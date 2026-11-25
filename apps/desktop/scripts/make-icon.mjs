@@ -60,7 +60,7 @@ function tilePath() {
 }
 
 /* ---------- Icon Composer bundle ---------- */
-const bundle = join(root, 'AppuBot.icon');
+const bundle = join(root, 'Labib.icon');
 rmSync(bundle, { recursive: true, force: true });
 mkdirSync(join(bundle, 'Assets'), { recursive: true });
 writeFileSync(join(bundle, 'Assets', 'visor.svg'), svg(visorEl('url(#visor)'), `<linearGradient id="visor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${VISOR_GLASS[0]}"/><stop offset="1" stop-color="${VISOR_GLASS[1]}"/></linearGradient>`));

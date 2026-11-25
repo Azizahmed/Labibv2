@@ -25,7 +25,7 @@ function make(deps: { cloud?: CloudDeps }) {
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: async () => ({ shown: false, error: 'test' }),
-    version: '2026.11.05', hostName: deps.cloud ? 'AppuBot Cloud' : 'Test Mac', log: silentLogger, validate: true, port: 0, quiet: true,
+    version: '2026.11.05', hostName: deps.cloud ? 'Labib Cloud' : 'Test Mac', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null, ...deps,
   });
   return { root, core, runtime: () => runtime };
@@ -59,7 +59,7 @@ describe('the included credit on a cloud computer', () => {
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     await s().providers.refresh([APPUBOT_AI_PROVIDER_ID]);
     const ai = s().providers.list().find((p) => p.id === APPUBOT_AI_PROVIDER_ID)!;
-    expect(ai).toMatchObject({ name: 'AppuBot AI', authStatus: 'authenticated', auth: { state: 'logged_in', account: 'Claude launch bonus' }, profile: { of: 'claude-code', source: 'credit' } });
+    expect(ai).toMatchObject({ name: 'Labib AI', authStatus: 'authenticated', auth: { state: 'logged_in', account: 'Claude launch bonus' }, profile: { of: 'claude-code', source: 'credit' } });
     expect(ai.profile!.home).toBe(join(root, 'data', 'profiles', 'claude-code', 'appubot-ai'));
     expect(existsSync(ai.profile!.home)).toBe(true);
     expect(s().settings.get()).toMatchObject({ defaultProviderId: APPUBOT_AI_PROVIDER_ID, defaultModelId: 'claude-haiku-5-5' });
@@ -69,7 +69,7 @@ describe('the included credit on a cloud computer', () => {
     expect(runtime().hooks.secretEnv?.('claude-code')).toBeUndefined();
   });
 
-  it('keeps AppuBot AI to Sonnet and Haiku with no fast mode: other picks refused with words, old ones dropped', async () => {
+  it('keeps Labib AI to Sonnet and Haiku with no fast mode: other picks refused with words, old ones dropped', async () => {
     const bot = s().bots.create({ name: 'Picky', providerId: APPUBOT_AI_PROVIDER_ID } as never);
     expect(bot).toMatchObject({ providerId: APPUBOT_AI_PROVIDER_ID, modelId: 'claude-haiku-5-5', fast: false });
     expect(() => s().bots.update(bot.id, { modelId: 'claude-opus-5-5' })).toThrow(/Sonnet and Haiku only.*Opus 5\.5/);

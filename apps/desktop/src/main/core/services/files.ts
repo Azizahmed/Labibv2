@@ -115,7 +115,7 @@ export class FilesService {
     });
     const att = this.toAttachment(rec);
     this.ctx.bus.emit('file.created', att);
-    let botName = 'AppuBot';
+    let botName = 'Labib';
     if (threadId && this.ctx.s.threads.get(threadId)) {
       const { messageId } = this.ctx.s.chat.appendPart(threadId, { type: 'file', file: att });
       // a turn Telegram started gets the file there at once

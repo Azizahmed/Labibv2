@@ -352,7 +352,7 @@ function PostPreview({ promo, text }: { promo: PromoStatus; text: string }) {
       <div className="mt-3 flex items-center gap-2.5 rounded-control-lg border border-[var(--ab-hairline)] px-3 py-2.5">
         <Logo size={30} className="rounded-[8px]" />
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-copy font-medium text-fg">AppuBot on Product Hunt</div>
+          <div className="truncate text-copy font-medium text-fg">Labib on Product Hunt</div>
           <div className="truncate text-note text-muted">{host}</div>
         </div>
       </div>

@@ -19,7 +19,7 @@ const PLATFORM_ICON: Partial<Record<Device['platform'], LucideIcon>> = {
   ios: Smartphone, android: Smartphone, desktop: Laptop, web: Globe, cli: Terminal,
 };
 /** How a device reaches this Mac (its latest connection). */
-const ROUTE_LABEL: Record<NetRoute, string> = { tailscale: 'Tailscale', lan: 'local network', local: THIS_MACHINE, connect: 'AppuBot Connect', cloud: 'the internet' };
+const ROUTE_LABEL: Record<NetRoute, string> = { tailscale: 'Tailscale', lan: 'local network', local: THIS_MACHINE, connect: 'Labib Connect', cloud: 'the internet' };
 
 const ROLE: Record<Device['role'], { label: string; tone: BadgeTone }> = {
   owner: { label: 'Owner', tone: 'accent' },
@@ -91,15 +91,15 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
         <div className={cn('mt-0.5 flex flex-wrap items-center gap-x-2', SETTINGS_ROW_DESCRIPTION)}>
           <span>{seen}</span>
           {via ? <span title={d.route === 'lan' ? `Same Wi-Fi as ${THIS_MACHINE}, without Tailscale` : 'Over your private Tailscale network'}>{via}</span> : null}
-          {d.appVersion && !self ? <span title="The AppuBot version it ran when it last connected">AppuBot {d.appVersion}</span> : null}
+          {d.appVersion && !self ? <span title="The Labib version it ran when it last connected">Labib {d.appVersion}</span> : null}
           {meta ? <span className="selectable font-mono text-note">{meta}</span> : null}
-          {phone && !self && !pushSetUp ? <span title="Turn them on in AppuBot on the phone: Settings › Notifications">Notifications not set up</span> : null}
+          {phone && !self && !pushSetUp ? <span title="Turn them on in Labib on the phone: Settings › Notifications">Notifications not set up</span> : null}
         </div>
       </div>
       {!editing ? (
         <div className="flex shrink-0 items-center gap-1">
           {phone && !self && pushSetUp ? (
-            <label className="mr-2 flex items-center gap-2 text-ui text-fg-2" title={mobileOn ? 'Notifications on this phone when a bot finishes, needs you or fails, also with AppuBot closed there' : 'Phone notifications are off in Settings › General'}>
+            <label className="mr-2 flex items-center gap-2 text-ui text-fg-2" title={mobileOn ? 'Notifications on this phone when a bot finishes, needs you or fails, also with Labib closed there' : 'Phone notifications are off in Settings › General'}>
               Notifications
               <Switch label={`Notifications on ${d.name}`} checked={!d.pushOff && mobileOn} disabled={!mobileOn} onChange={(on) => void setNotifications(on)} />
             </label>
@@ -119,7 +119,7 @@ function connectDescription(c: ConnectStatus | undefined, enabled: boolean, pair
   switch (c?.state) {
     case 'up': return 'Phones reach this computer from anywhere. Everything is encrypted between your phone and this computer.';
     case 'starting': return 'Connecting…';
-    case 'down': return 'Lost the connection to AppuBot Connect. Trying again by itself.';
+    case 'down': return 'Lost the connection to Labib Connect. Trying again by itself.';
     case 'error': return c.error ?? 'Something went wrong.';
     default: return 'Starting…';
   }
@@ -133,34 +133,34 @@ function ConnectRow() {
   const [busy, setBusy] = useState(false);
   const setOn = async (on: boolean) => {
     setBusy(true);
-    const res = await call('connect.set', { enabled: on }, { errorTitle: on ? 'Could not turn on AppuBot Connect' : 'Could not turn off AppuBot Connect' });
+    const res = await call('connect.set', { enabled: on }, { errorTitle: on ? 'Could not turn on Labib Connect' : 'Could not turn off Labib Connect' });
     setBusy(false);
     if (res) setState((s) => (s.system ? { system: { ...s.system, connect: res } } : {}));
   };
   const reset = () =>
     confirm({
       title: 'Get a new key?',
-      body: `${THIS_MACHINE}’s current AppuBot Connect key stops working at once. Paired phones learn the new one when they next connect over Tailscale; otherwise pair them again.`,
+      body: `${THIS_MACHINE}’s current Labib Connect key stops working at once. Paired phones learn the new one when they next connect over Tailscale; otherwise pair them again.`,
       confirmLabel: 'New key',
       onConfirm: async () => {
-        const res = await call('connect.reset', {}, { errorTitle: 'Could not reset AppuBot Connect' });
+        const res = await call('connect.reset', {}, { errorTitle: 'Could not reset Labib Connect' });
         if (res) setState((s) => (s.system ? { system: { ...s.system, connect: res } } : {}));
       },
     });
   const tone: BadgeTone = status?.state === 'up' ? 'success' : status?.state === 'error' ? 'danger' : status?.state === 'down' ? 'warning' : 'neutral';
   const label = !enabled ? null : status?.state === 'up' ? 'Connected' : status?.state === 'error' ? 'Problem' : status?.state === 'down' ? 'Reconnecting' : status?.state === 'off' ? (paired ? 'Starting' : null) : 'Connecting';
   return (
-    <div id={settingAnchorId('AppuBot Connect')} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
+    <div id={settingAnchorId('Labib Connect')} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className={SETTINGS_ROW_TITLE}>AppuBot Connect</h3>
+          <h3 className={SETTINGS_ROW_TITLE}>Labib Connect</h3>
           {label ? <Badge tone={tone}>{label}</Badge> : null}
         </div>
         <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{connectDescription(status, enabled, paired)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {enabled && status?.connectId && status.state !== 'off' ? <Button size="xs" variant="ghost" onClick={reset}>New key</Button> : null}
-        <Switch label="AppuBot Connect" checked={enabled} disabled={busy} onChange={(on) => void setOn(on)} />
+        <Switch label="Labib Connect" checked={enabled} disabled={busy} onChange={(on) => void setOn(on)} />
       </div>
     </div>
   );
@@ -173,7 +173,7 @@ function ConnectionGroup() {
   return (
     <SettingsGroup
       title="Connection"
-      description={`Your phone tries every way to reach ${THIS_MACHINE} and uses whichever works: the Wi-Fi you share, Tailscale, or AppuBot Connect from anywhere.`}
+      description={`Your phone tries every way to reach ${THIS_MACHINE} and uses whichever works: the Wi-Fi you share, Tailscale, or Labib Connect from anywhere.`}
     >
       <ConnectRow />
       <SettingRow
@@ -222,7 +222,7 @@ export function DevicesSection() {
           <EmptyState
             icon={Smartphone}
             title="No phones paired yet"
-            body={computer.remote ? `Sign in to the AppuBot app on your phone with the same account: ${computer.name} shows up there.` : 'Pair the AppuBot app on your phone to chat with your bots, approve actions and watch live from anywhere.'}
+            body={computer.remote ? `Sign in to the Labib app on your phone with the same account: ${computer.name} shows up there.` : 'Pair the Labib app on your phone to chat with your bots, approve actions and watch live from anywhere.'}
             action={computer.remote ? undefined : <Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>Pair a phone</Button>}
           />
         ) : null}

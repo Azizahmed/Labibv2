@@ -77,10 +77,10 @@ function bannerBody(pictures) {
 <div class="abs" style="inset:0; background:radial-gradient(55% 75% at 50% 38%, rgba(247,131,30,.13), transparent 70%)"></div>
 <div class="abs" style="inset:0; background:url('${GRAIN}'); opacity:.05"></div>
 <div class="abs" style="left:0; right:0; top:118px; display:flex; justify-content:center; align-items:center; gap:22px; font-size:92px; font-weight:600; letter-spacing:-2.2px; line-height:1">
-  <span>Meet</span><img src="${tileSvg()}" style="width:98px; height:98px; transform:translateY(4px); filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))"><span>AppuBot</span>
+  <span>Meet</span><img src="${tileSvg()}" style="width:98px; height:98px; transform:translateY(4px); filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))"><span>Labib</span>
 </div>
 <div class="abs" style="left:0; right:0; top:240px; text-align:center; font-size:29px; font-weight:450; letter-spacing:-.2px; color:#a3a7ad">AI teammates that use your apps for you.</div>
-<div class="abs" style="left:0; right:0; top:296px; text-align:center; font-size:19px; font-weight:550; letter-spacing:.2px; color:#F7831E">appubot.com</div>
+<div class="abs" style="left:0; right:0; top:296px; text-align:center; font-size:19px; font-weight:550; letter-spacing:.2px; color:#F7831E">labib.azoz.cloud</div>
 <div class="abs" style="left:0; right:0; bottom:0; height:80px; background:linear-gradient(180deg, transparent, rgba(10,10,10,.35))"></div>
 ${bots}`;
 }
@@ -122,7 +122,7 @@ try {
   const mock = `<div class="abs" style="inset:0; background:#000"></div>
 <img class="abs" src="${bannerUrl}" style="left:0; top:0; width:600px; height:200px">
 <img class="abs" src="${avatarUrl}" style="left:16px; top:134px; width:134px; height:134px; border-radius:50%; border:4px solid #000">
-<div class="abs" style="left:16px; top:282px; font-size:20px; font-weight:700">AppuBot</div>
+<div class="abs" style="left:16px; top:282px; font-size:20px; font-weight:700">Labib</div>
 <div class="abs" style="left:16px; top:308px; font-size:15px; color:#71767b">@AppuBot_</div>`;
   writeFileSync(join(out, 'x-profile-preview.png'), (await render(600, 340, mock, 2)).toPNG());
   console.log(`wrote x-avatar-v2.png, x-banner.png and x-profile-preview.png in ${out}`);

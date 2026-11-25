@@ -42,7 +42,7 @@ export function CreditsDialog({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <Dialog
       open={open} onClose={onClose} size="lg" title="Credits"
-      description="AppuBot stands on other people’s work. Thank you to everyone who made it."
+      description="Labib stands on other people’s work. Thank you to everyone who made it."
       footer={(
         <>
           <span className="mr-auto min-w-0 text-note text-muted">

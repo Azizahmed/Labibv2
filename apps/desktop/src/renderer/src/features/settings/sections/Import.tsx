@@ -102,7 +102,7 @@ export function ImportSection() {
       if (!text.trim()) { setProblem('The clipboard is empty. Copy the assistant’s whole answer first.'); return; }
       take(text, 'the pasted answer');
     } catch {
-      setProblem('AppuBot couldn’t read the clipboard. Save the answer as a file and choose it instead.');
+      setProblem('Labib couldn’t read the clipboard. Save the answer as a file and choose it instead.');
     }
   };
 
@@ -156,7 +156,7 @@ export function ImportSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={IMPORT_FROM_TITLE} description="Pick the assistant you use today. AppuBot gives you one message to send it, and it answers with everything it keeps for you." bare>
+      <SettingsGroup title={IMPORT_FROM_TITLE} description="Pick the assistant you use today. Labib gives you one message to send it, and it answers with everything it keeps for you." bare>
         <div role="radiogroup" aria-label="Assistant" className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-2">
           {IMPORT_SOURCES.map((s) => <SourceChip key={s.id} id={s.id} name={s.name} on={s.id === sourceId} onPick={() => setSourceId(s.id)} />)}
         </div>

@@ -796,7 +796,7 @@ export class LiveViewService {
       // a phone from before Take control (`legacy`: its connection never called computer.control, so it has no pill)
       // keeps its hand as before: its input takes control while nobody holds it
       if (legacy && watcherId !== undefined && !c) computer.control.take({ key: controlKey(watcherId), name: legacy.name, via: 'live' });
-      else throw new RpcError(c ? 'in_control' : 'not_in_control', c ? `${c.name} is in control of the screen right now.` : 'You’re watching: take control first (update AppuBot on this device if it has no Take control).');
+      else throw new RpcError(c ? 'in_control' : 'not_in_control', c ? `${c.name} is in control of the screen right now.` : 'You’re watching: take control first (update Labib on this device if it has no Take control).');
     }
     for (const fn of this.inputListeners) { try { fn(i, this.bounds); } catch { /* a listener's own trouble */ } }
     try {

@@ -1,5 +1,5 @@
-appId: ai.appubot.desktop
-productName: AppuBot
+appId: sa.labib.desktop
+productName: Labib
 directories:
   buildResources: resources
   output: release
@@ -32,8 +32,8 @@ extraResources:
 # which electron-updater reads (electron/appUpdater.ts; no token needed, the repo is public).
 publish:
   provider: github
-  owner: sarthakguptadev
-  repo: appubot
+  owner: Azizahmed
+  repo: labib-releases
 asarUnpack:
   - "**/node_modules/@trycua/**"
   - "**/node_modules/@ubjs/**"
@@ -55,8 +55,6 @@ mac:
     - from: ../../native/appubot-helper/.build/release/appubot-helper
       to: bin/appubot-helper
     # the icon, already compiled (see `icon` below)
-    - from: resources/compiled-icon/Assets.car
-      to: Assets.car
     # Chromium's licenses: Windows and Linux installs get them from electron-builder, the Mac app doesn't
     - from: node_modules/.cache/appubot-notices/LICENSES.chromium.html
       to: LICENSES.chromium.html
@@ -75,16 +73,15 @@ mac:
   # Download names carry the arch and no version, so github.com/…/releases/latest/download/<name> is always the newest
   # (appubot.com/download/<build>; the version is in each release's tag). Apple silicon and Intel are separate builds,
   # listed in one latest-mac.yml, where the updater tells them apart by "arm64" in the name
-  artifactName: AppuBot-${arch}.${ext}
+  artifactName: Labib-${arch}.${ext}
   hardenedRuntime: true
   entitlements: resources/entitlements.mac.plist
   entitlementsInherit: resources/entitlements.mac.plist
   extendInfo:
-    CFBundleIconName: Icon
-    NSAppleEventsUsageDescription: AppuBot automates apps on your behalf.
-    NSScreenCaptureUsageDescription: AppuBot takes screenshots so the agent can see your screen.
-    NSAccessibilityUsageDescription: AppuBot controls the mouse and keyboard on your behalf.
-    NSMicrophoneUsageDescription: AppuBot listens when you talk to a bot by voice.
+    NSAppleEventsUsageDescription: Labib automates apps on your behalf.
+    NSScreenCaptureUsageDescription: Labib takes screenshots so the agent can see your screen.
+    NSAccessibilityUsageDescription: Labib controls the mouse and keyboard on your behalf.
+    NSMicrophoneUsageDescription: Labib listens when you talk to a bot by voice.
     LSUIElement: false
   # teach mode records with the Swift helper here: the Windows/Linux recorder's hooks stay out of the Mac app
   # a platform's own list starts with what the app is (out/, package.json) again: one made only of exclusions makes
@@ -124,11 +121,11 @@ nsis:
   # no spaces (latest.yml has to name the file exactly as GitHub stores it), no version (see mac.artifactName), and the
   # arch: x64 and Arm are separate builds listed in one latest.yml, where the updater takes the .exe named after the
   # machine's arch
-  artifactName: AppuBot-Setup-${arch}.${ext}
+  artifactName: Labib-Setup-${arch}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  shortcutName: AppuBot
+  shortcutName: Labib
   # the assisted installer's pictures (scripts/make-installer-art.mjs): the welcome and finish pages' sidebar (the
   # uninstaller's too) and the other pages' header, right of their titles
   installerSidebar: resources/installerSidebar.bmp
@@ -138,12 +135,12 @@ linux:
   icon: resources/icon.png
   category: Utility
   # the npm name (@appubot/desktop) isn't a file name: the binary and its .desktop entry are `appubot`
-  executableName: appubot
+  executableName: labib
   # the .desktop file is package.json's desktopName, which Electron also uses as the window's WM_CLASS / app id, so
   # docks and taskbars link the running window to its launcher
   syncDesktopName: true
   # appubot:// links (electron/deeplinks.ts) open AppuBot
-  mimeTypes: [x-scheme-handler/appubot]
+  mimeTypes: [x-scheme-handler/labib]
   target: [AppImage, deb]
   # only Linux's prebuilds of teach mode's input hooks
   files:
@@ -151,20 +148,20 @@ linux:
     - package.json
     - "!**/node_modules/uiohook-napi/prebuilds/{darwin,win32}-*{,/**}"
     - "!**/node_modules/sherpa-onnx-{darwin,win}-*{,/**}"
-  synopsis: Your computer's AI agents, reachable from Telegram.
+  synopsis: Labib: a team of AI agents on your computer, reachable from Telegram.
   # deb packages list a maintainer (published in every .deb)
-  maintainer: Sarthak Gupta <sarthakguptadev@users.noreply.github.com>
+  maintainer: Labib <support@labib.azoz.cloud>
   # the window and tray icon (electron/window.ts appIconPath)
   extraResources:
     - from: resources/icon.png
       to: icon.png
 appImage:
   # like the other downloads: the arch (electron-builder spells x64 "x86_64" for an AppImage), no version
-  artifactName: AppuBot-${arch}.${ext}
+  artifactName: Labib-${arch}.${ext}
 deb:
   # a Debian package name is lowercase (without it, the npm name's "@appubot/desktop" ends up in the file name)
-  packageName: appubot
+  packageName: labib
   # amd64 / arm64, no version (see mac.artifactName)
-  artifactName: appubot_${arch}.${ext}
+  artifactName: labib_${arch}.${ext}
   # electron-builder's own list, plus what teach mode's input hooks (uiohook-napi: libXt, libXrandr) load
   depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libxt6, libxrandr2]

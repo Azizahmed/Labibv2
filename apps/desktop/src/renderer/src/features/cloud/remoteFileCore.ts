@@ -162,7 +162,7 @@ export class RemoteFileLoader {
     const path = disk ? await disk.cached(ref).catch(() => null) : null;
     if (path) return { path };
     if (!this.deps.connected()) {
-      if (!wake) throw new Error('Your AppuBot computer isn’t connected');
+      if (!wake) throw new Error('Your Labib computer isn’t connected');
       this.deps.onProgress(key, { phase: 'waking' });
       await this.deps.wake();
     }

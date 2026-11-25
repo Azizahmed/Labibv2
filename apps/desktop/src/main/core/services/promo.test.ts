@@ -121,8 +121,8 @@ describe('the free Claude day on a Mac', () => {
     expect(w.runtime.hooks.secretEnv?.(APPUBOT_AI_PROVIDER_ID)).toMatchObject({ ANTHROPIC_BASE_URL: 'https://cloud.test/v1/ai', ANTHROPIC_AUTH_TOKEN: 'cp_day_token', ANTHROPIC_MODEL: MODEL });
     const gift = s.providers.list().find((p) => p.id === APPUBOT_AI_PROVIDER_ID)!;
     // "Claude" under the profile "AppuBot Launch Gift"; its one model is "Claude" too, and no alias of Claude Code's runs another
-    expect(gift).toMatchObject({ name: 'Claude', authStatus: 'authenticated', auth: { account: 'AppuBot Launch Gift' }, profile: { of: 'claude-code', name: 'AppuBot Launch Gift', source: 'credit' } });
-    expect(agentDisplayName(gift, s.providers.list())).toBe('Claude · AppuBot Launch Gift');
+    expect(gift).toMatchObject({ name: 'Claude', authStatus: 'authenticated', auth: { account: 'Labib Launch Gift' }, profile: { of: 'claude-code', name: 'Labib Launch Gift', source: 'credit' } });
+    expect(agentDisplayName(gift, s.providers.list())).toBe('Claude · Labib Launch Gift');
     expect(w.runtime.getProviders().find((p) => p.id === APPUBOT_AI_PROVIDER_ID)!.oneModel).toEqual({ id: MODEL, name: 'Claude' });
     expect(w.runtime.hooks.secretEnv?.(APPUBOT_AI_PROVIDER_ID)).toMatchObject({ ANTHROPIC_DEFAULT_SONNET_MODEL: MODEL, ANTHROPIC_DEFAULT_OPUS_MODEL: MODEL, ANTHROPIC_DEFAULT_FABLE_MODEL: MODEL, CLAUDE_CODE_SUBAGENT_MODEL: MODEL });
     expect(JSON.stringify(gift)).not.toMatch(/haiku/i);
@@ -295,8 +295,8 @@ describe('the free Claude day on a Mac', () => {
   });
 });
 
-describe('on an AppuBot Cloud computer', () => {
-  it('there is no free day to start: its plan’s AppuBot AI is paid by the day without it', async () => {
+describe('on an Labib Cloud computer', () => {
+  it('there is no free day to start: its plan’s Labib AI is paid by the day without it', async () => {
     const w = make({ cloud: { publicUrl: 'https://abc.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 } });
     await w.core.start();
     await w.core.services.promo.check().catch(() => undefined);

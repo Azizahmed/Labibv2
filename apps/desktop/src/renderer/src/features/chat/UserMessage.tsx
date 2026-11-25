@@ -42,7 +42,7 @@ function waitingText(q: QueuedSend): string {
   }
   if (q.state === 'sending') return 'Sending…';
   if (isLocalId(q.threadId)) return 'Starting the chat…';
-  return q.key === MAC_KEY ? 'Waiting for AppuBot…' : 'Waiting for your AppuBot computer…';
+  return q.key === MAC_KEY ? 'Waiting for Labib…' : 'Waiting for your Labib computer…';
 }
 
 /** A file's line on a message still on its way: uploaded, uploading, or waiting its turn. */

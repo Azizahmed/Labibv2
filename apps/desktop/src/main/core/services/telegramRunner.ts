@@ -156,7 +156,7 @@ export class TelegramRunner {
     this.ctx.log.warn(`telegram ${this.id}: ${what}`, text);
     const again = isTransientTelegramError(e) && this.scheduleRetry();
     const c = this.svc.stored(this.id);
-    if (c && c.enabled) this.save({ status: 'error', error: again ? `${text} AppuBot will try again.` : text });
+    if (c && c.enabled) this.save({ status: 'error', error: again ? `${text} Labib will try again.` : text });
   }
 
   /** The next start of AppuBot's own, unless the bot was switched off meanwhile. */
@@ -458,7 +458,7 @@ export class TelegramRunner {
     const voice = s.settings.get().voice;
     if (voice.telegramVoiceReplies !== on) s.settings.update({ voice: { ...voice, telegramVoiceReplies: on } });
     if (!on) return 'Voice replies off: voice messages get their answer as text.';
-    return `Voice replies on: a voice message gets its answer as a voice note too${s.voice.ready('tts') ? '' : ` (once the voice model is downloaded in AppuBot on your ${machineName(process.platform)}: Settings → Voice)`}.`;
+    return `Voice replies on: a voice message gets its answer as a voice note too${s.voice.ready('tts') ? '' : ` (once the voice model is downloaded in Labib on your ${machineName(process.platform)}: Settings → Voice)`}.`;
   }
 
   private async onMessage(cx: Context): Promise<void> {
@@ -472,11 +472,11 @@ export class TelegramRunner {
       const pm = /^\/pair\s+(\d{6})$/.exec(text);
       if (pm && c.pairingCode && pm[1] === c.pairingCode) {
         this.save({ allowedUsers: [...c.allowedUsers, userId], pairingCode: newCode() });
-        await cx.reply('Paired ✅ You can now talk to your AppuBot here. Type / to see what you can do.');
+        await cx.reply('Paired ✅ You can now talk to your Labib here. Type / to see what you can do.');
         const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? 'your bot';
         this.ctx.s.notifications.notify({ title: 'Telegram paired', body: `${cx.from.first_name ?? 'A user'} can now message ${name}${c.botUsername ? ` (@${c.botUsername})` : ''}.`, level: 'success' });
       } else {
-        await cx.reply(`This AppuBot is private. Open AppuBot on your ${machineName(process.platform)} → Settings → Channels → Telegram, then send:\n/pair <code>`);
+        await cx.reply(`This Labib is private. Open Labib on your ${machineName(process.platform)} → Settings → Channels → Telegram, then send:\n/pair <code>`);
       }
       return;
     }
@@ -510,7 +510,7 @@ export class TelegramRunner {
     if (said) into.texts.push(said);
     const threadId = this.threadFor();
     for (const f of mediaOf(m)) {
-      if ((f.size ?? 0) > TG_DOWNLOAD_MAX) { into.notes.push(`${f.name} is too big for a bot to fetch from Telegram (20 MB at most). Send it in the AppuBot app instead, or as a link.`); continue; }
+      if ((f.size ?? 0) > TG_DOWNLOAD_MAX) { into.notes.push(`${f.name} is too big for a bot to fetch from Telegram (20 MB at most). Send it in the Labib app instead, or as a link.`); continue; }
       const heard = hear && f.fileId === voice!.file_id;
       into.downloads.push(this.download(f, threadId).then((id) => (heard ? this.transcribe(into, id, voice!.duration) : void into.attachments.push(id)), (e) => {
         this.ctx.log.warn('telegram download failed', errMsg(e));
@@ -529,7 +529,7 @@ export class TelegramRunner {
   private async hintSpeechModel(chatId: string): Promise<void> {
     if (this.sttHinted.has(chatId) || !this.tg) return;
     this.sttHinted.add(chatId);
-    await this.tg.api.sendMessage(chatId, `🎙 To have your voice messages understood, open AppuBot on your ${machineName(process.platform)} → Settings → Voice and download the speech model.`).catch(() => undefined);
+    await this.tg.api.sendMessage(chatId, `🎙 To have your voice messages understood, open Labib on your ${machineName(process.platform)} → Settings → Voice and download the speech model.`).catch(() => undefined);
   }
 
   /**
@@ -640,7 +640,7 @@ export class TelegramRunner {
     if (!api || !rec || !existsSync(rec.storedPath)) return;
     const caption = file.caption ? { caption: file.caption.slice(0, 1024) } : {};
     if (rec.size > TG_UPLOAD_MAX) {
-      await api.sendMessage(chatId, `📎 ${rec.name} (${Math.round(rec.size / 1024 / 1024)} MB) is too big for Telegram (50 MB at most). It's in the AppuBot app on your ${machineName(process.platform)}.`);
+      await api.sendMessage(chatId, `📎 ${rec.name} (${Math.round(rec.size / 1024 / 1024)} MB) is too big for Telegram (50 MB at most). It's in the Labib app on your ${machineName(process.platform)}.`);
       return;
     }
     const input = () => new InputFile(rec.storedPath, rec.name);
@@ -713,7 +713,7 @@ export class TelegramRunner {
     const data = cx.callbackQuery?.data;
     const chatId = cx.chat ? String(cx.chat.id) : undefined;
     if (!data || !chatId || !cx.from) return;
-    if (!this.stored().allowedUsers.includes(String(cx.from.id))) { await cx.answerCallbackQuery({ text: 'This AppuBot is private.' }); return; }
+    if (!this.stored().allowedUsers.includes(String(cx.from.id))) { await cx.answerCallbackQuery({ text: 'This Labib is private.' }); return; }
     if (data.startsWith('k:')) { await this.onMenu(cx, chatId, Number(data.slice(2))); return; }
     if (data.startsWith('p:')) {
       const ok = await this.answerPermission(chatId, data === 'p:allow');
@@ -757,18 +757,18 @@ export class TelegramRunner {
     if (q.form?.kind === 'vault') {
       // a Vault card's secrets are typed into AppuBot itself, never into a chat with Telegram's servers in it
       const reason = q.form.vault?.reason ? `\n${q.form.vault.reason}` : '';
-      await this.tg.api.sendMessage(chatId, `🔐 ${q.question}${reason}\n\nOpen AppuBot on your computer or phone to add it: it goes straight into your Vault. Don't send passwords, card numbers or keys here.`).catch(() => undefined);
+      await this.tg.api.sendMessage(chatId, `🔐 ${q.question}${reason}\n\nOpen Labib on your computer or phone to add it: it goes straight into your Vault. Don't send passwords, card numbers or keys here.`).catch(() => undefined);
       return;
     }
     if (q.form?.kind === 'telegram') {
-      await this.tg.api.sendMessage(chatId, `🤖 ${q.question}\n\nOpen AppuBot on your computer to paste the bot token there. Don't send tokens here.`).catch(() => undefined);
+      await this.tg.api.sendMessage(chatId, `🤖 ${q.question}\n\nOpen Labib on your computer to paste the bot token there. Don't send tokens here.`).catch(() => undefined);
       return;
     }
     if (q.form?.kind === 'app' && q.form.app) {
       // the card's buttons live in the apps: here, say where to do it
       const reason = q.form.app.reason ? `\n${q.form.app.reason}` : '';
       const where = q.form.app.state === 'turn-on' ? `turn ${q.form.app.name} on for this bot` : `connect ${q.form.app.name}`;
-      await this.tg.api.sendMessage(chatId, `🔌 ${q.question}${reason}\n\nOpen AppuBot on your computer or phone → Apps to ${where}. This card then finishes by itself.`).catch(() => undefined);
+      await this.tg.api.sendMessage(chatId, `🔌 ${q.question}${reason}\n\nOpen Labib on your computer or phone → Apps to ${where}. This card then finishes by itself.`).catch(() => undefined);
       return;
     }
     if (q.form?.kind === 'routine' || q.form?.kind === 'bot') {
@@ -779,9 +779,9 @@ export class TelegramRunner {
       q.options.forEach((o, i) => kb.text(o, `q:${i}`));
       this.pendingQuestion.set(chatId, { id: q.questionId, options: q.options });
       const tail = q.form.kind === 'bot'
-        ? (q.form.bot?.action === 'create' ? 'Allow it as proposed, or look it over and change its name on the card in AppuBot.' : 'Allow it, or look it over on the card in AppuBot.')
-        : r?.action === 'update' ? 'Allow the change as proposed, or adjust the schedule on the card in AppuBot.'
-          : 'Allow it as proposed, or adjust its time and days on the card in AppuBot.';
+        ? (q.form.bot?.action === 'create' ? 'Allow it as proposed, or look it over and change its name on the card in Labib.' : 'Allow it, or look it over on the card in Labib.')
+        : r?.action === 'update' ? 'Allow the change as proposed, or adjust the schedule on the card in Labib.'
+          : 'Allow it as proposed, or adjust its time and days on the card in Labib.';
       const body = r && r.action !== 'update' ? `\n\nIt will send this, on its own:\n${r.prompt}` : '';
       const sent = await this.tg.api.sendMessage(chatId, `${q.form.kind === 'bot' ? '🤖' : '⏰'} ${q.question}${body}\n\n${tail}`, q.options.length ? { reply_markup: kb } : {}).catch(() => undefined);
       const cur = this.pendingQuestion.get(chatId);
@@ -792,7 +792,7 @@ export class TelegramRunner {
       // a form, answered here in words: the fields listed, one reply with them all
       const fields = q.form.fields.map((f) => `• ${f.label}${f.required ? ' (required)' : ''}${f.options.length ? `: ${f.options.join(' / ')}` : ''}${f.value ? ` [${f.value}]` : ''}`);
       this.pendingQuestion.set(chatId, { id: q.questionId, options: [] });
-      const sent = await this.tg.api.sendMessage(chatId, `📝 ${q.question}\n\n${fields.join('\n')}\n\nReply with these in one message, or fill in the form in AppuBot.`).catch(() => undefined);
+      const sent = await this.tg.api.sendMessage(chatId, `📝 ${q.question}\n\n${fields.join('\n')}\n\nReply with these in one message, or fill in the form in Labib.`).catch(() => undefined);
       const cur = this.pendingQuestion.get(chatId);
       if (sent && cur?.id === q.questionId) cur.messageId = sent.message_id;
       return;

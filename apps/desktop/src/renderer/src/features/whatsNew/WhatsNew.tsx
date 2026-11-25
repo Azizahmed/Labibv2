@@ -121,7 +121,7 @@ export function WhatsNewCard() {
             >
               <span className="flex items-center gap-1.5 text-note leading-[18px] font-semibold text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">
                 <Logo size={14} />
-                New in AppuBot
+                New in Labib
               </span>
               <span className="mt-1 text-ui leading-[18px] font-semibold tracking-ui text-fg">{lead.title}</span>
               <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{lead.description}</span>

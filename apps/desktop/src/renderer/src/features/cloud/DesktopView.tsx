@@ -101,7 +101,7 @@ export function DesktopView() {
           key="desktop"
           role="dialog"
           aria-modal="true"
-          aria-label={teach ? `Show it on ${title === 'Your AppuBot computer' ? 'your AppuBot computer' : title}` : title}
+          aria-label={teach ? `Show it on ${title === 'Your Labib computer' ? 'your Labib computer' : title}` : title}
           initial={reveal ? { opacity: 0.6, clipPath: reveal } : { opacity: 0 }}
           animate={reveal ? { opacity: 1, clipPath: 'inset(0px 0px 0px 0px round 0px)' } : { opacity: 1 }}
           exit={{ opacity: 0 }}

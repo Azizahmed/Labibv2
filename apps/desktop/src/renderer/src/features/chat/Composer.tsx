@@ -401,7 +401,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** Files to carry over to a remote computer (the size check happens here, so a file too big is refused at once). */
   const keepFiles = useCallback((picked: globalThis.File[]) => {
     const big = tooBig(picked);
-    if (big) pushToast({ title: `${big.name} is too big to attach`, body: 'Files up to 200 MB can be sent to your AppuBot computer.', level: 'error' });
+    if (big) pushToast({ title: `${big.name} is too big to attach`, body: 'Files up to 200 MB can be sent to your Labib computer.', level: 'error' });
     const ok = picked.filter((f) => f !== big);
     if (ok.length) setFiles((cur) => [...cur, ...ok]);
   }, []);
@@ -503,8 +503,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               onKeyDown={onKeyDown}
               onPaste={onPaste}
               rows={1}
-              aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Appu' })}
-              placeholder={placeholder ?? t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Appu' })}
+              aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Labib' })}
+              placeholder={placeholder ?? t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Labib' })}
               className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted/50 placeholder:opacity-100"
             />
           </div>

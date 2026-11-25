@@ -57,7 +57,7 @@ export function FollowStep({ onNext, onBack }: { onNext: () => void; onBack: () 
               Follow
             </button>
           </div>
-          <div className="mt-3 text-[17px] font-bold text-fg">AppuBot</div>
+          <div className="mt-3 text-[17px] font-bold text-fg">Labib</div>
           <div className="text-copy text-muted">{X_HANDLE}</div>
           <p className="mt-2.5 text-copy leading-snug text-fg-2">Bots that do real work on your computer. News, tips and what’s next.</p>
         </div>

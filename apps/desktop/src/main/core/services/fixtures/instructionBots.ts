@@ -3,7 +3,7 @@ import type { Bot } from '@appubot/protocol';
 
 const base = {
   id: 'bot_fixture', emoji: '🪔', color: '#FF7A1F', shape: 'circle', providerId: 'claude-code', modelId: '', effort: 'medium', fast: false, modeId: 'auto',
-  workspace: '/Users/someone/AppuBot/ada', pinned: false, chief: false, autoApprove: false, appsOff: [], createdAt: 0, updatedAt: 0,
+  workspace: '/Users/someone/Labib/ada', pinned: false, chief: false, autoApprove: false, appsOff: [], createdAt: 0, updatedAt: 0,
 } as const;
 
 export const BOTS: Bot[] = [

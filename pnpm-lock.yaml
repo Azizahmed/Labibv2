@@ -56,6 +56,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.0
         version: 2.1.4(hono@4.13.13)
+      '@labib/wiring':
+        specifier: workspace:*
+        version: link:../../labib/packages/wiring
       '@novnc/novnc':
         specifier: 1.7.0
         version: 1.7.0
@@ -220,6 +223,16 @@ importers:
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
+  labib/packages/wiring:
+    dependencies:
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
 
   packages/agent-runtime:
     dependencies:

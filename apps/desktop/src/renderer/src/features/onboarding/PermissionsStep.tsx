@@ -193,11 +193,11 @@ function MacPermissions({ onNext, onBack }: Nav) {
 }
 
 const HOW: Record<Key, (mic: MicAccess) => ReactNode> = {
-  accessibility: () => <>In System Settings, turn on <b className="font-medium text-fg">AppuBot</b>.</>,
-  screenRecording: () => <>Turn on <b className="font-medium text-fg">AppuBot</b>. If macOS asks to reopen it, say yes: you’ll be back right here.</>,
+  accessibility: () => <>In System Settings, turn on <b className="font-medium text-fg">Labib</b>.</>,
+  screenRecording: () => <>Turn on <b className="font-medium text-fg">Labib</b>. If macOS asks to reopen it, say yes: you’ll be back right here.</>,
   notifications: () => <>macOS asks at the top right. Choose <b className="font-medium text-fg">Allow</b>.</>,
   microphone: (mic) => (mic === 'denied'
-    ? <>Turned off before. Turn on <b className="font-medium text-fg">AppuBot</b> under Microphone.</>
+    ? <>Turned off before. Turn on <b className="font-medium text-fg">Labib</b> under Microphone.</>
     : <>macOS asks once. Choose <b className="font-medium text-fg">Allow</b>.</>),
 };
 const ACTION: Record<Key, (mic: MicAccess, notAsked: boolean) => string> = {
@@ -236,7 +236,7 @@ function OtherPermissions({ onNext, onBack }: Nav) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-copy font-medium text-fg">Notifications</span>
-            <span className="mt-0.5 block text-note leading-snug text-muted">Lets AppuBot tell you when a bot is done or needs you.</span>
+            <span className="mt-0.5 block text-note leading-snug text-muted">Lets Labib tell you when a bot is done or needs you.</span>
           </span>
           {notify === 'on' ? <Badge tone="success">Allowed</Badge>
             : notify === 'unknown' || notify === null || PLATFORM === 'linux' ? <Badge tone="neutral">Can’t tell</Badge>

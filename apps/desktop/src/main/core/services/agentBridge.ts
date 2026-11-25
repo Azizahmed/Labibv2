@@ -136,10 +136,10 @@ export class AgentBridgeService {
     const q = this.questions.get(questionId);
     if (!q) throw notFound('Question', questionId);
     if (q.part.form?.kind === 'vault') {
-      throw new RpcError('form_required', 'Fill this in on its card in the chat: what you type there goes straight into your Vault, never to the bot. Update AppuBot if the card has no fields.');
+      throw new RpcError('form_required', 'Fill this in on its card in the chat: what you type there goes straight into your Vault, never to the bot. Update Labib if the card has no fields.');
     }
     if (q.part.form?.kind === 'telegram') {
-      throw new RpcError('form_required', 'Paste the token on its card in AppuBot on your computer: it stays there, never in the chat. Update AppuBot if the card has no field.');
+      throw new RpcError('form_required', 'Paste the token on its card in Labib on your computer: it stays there, never in the chat. Update Labib if the card has no field.');
     }
     this.finish(questionId, { answer });
     return { ok: true };

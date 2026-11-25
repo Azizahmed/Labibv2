@@ -73,10 +73,10 @@ const dmgBody = `
 <div class="abs" style="inset:0; background:${STONE}"></div>
 <div class="abs" style="inset:0; background:radial-gradient(90% 70% at 50% -12%, rgba(255,255,255,.28), transparent 62%)"></div>
 <div class="abs" style="left:${DMG.left - 110}px; top:${DMG.y - 110}px; width:220px; height:200px; background:radial-gradient(closest-side, rgba(255,150,60,.22), transparent)"></div>
-<div class="abs" style="left:0; right:0; top:46px; text-align:center; font-size:23px; font-weight:650; letter-spacing:-.2px">Drag AppuBot into Applications</div>
+<div class="abs" style="left:0; right:0; top:46px; text-align:center; font-size:23px; font-weight:650; letter-spacing:-.2px">Drag Labib into Applications</div>
 <div class="abs" style="left:0; right:0; top:80px; text-align:center; font-size:13.5px; color:rgba(30,23,19,.72)">Then open it from Applications, or with Spotlight.</div>
 ${dmgArrow()}
-<div class="abs" style="left:0; right:0; bottom:20px; text-align:center; font-size:11.5px; font-weight:500; color:rgba(255,244,232,.82)">appubot.com</div>`;
+<div class="abs" style="left:0; right:0; bottom:20px; text-align:center; font-size:11.5px; font-weight:500; color:rgba(255,244,232,.82)">labib.azoz.cloud</div>`;
 
 /* ---------- Windows: the installer's sidebar (welcome and finish pages) and its pages' header ---------- */
 const SIDEBAR = { w: 164, h: 314 };
@@ -84,15 +84,15 @@ const sidebarBody = `
 <div class="abs" style="inset:0; background:${NIGHT}"></div>
 <div class="abs" style="left:-20px; right:-20px; top:20px; height:170px; background:radial-gradient(closest-side, rgba(247,131,30,.22), transparent)"></div>
 <img class="abs" src="${TILE}" style="left:${(SIDEBAR.w - 76) / 2}px; top:62px; width:76px; height:76px; filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))">
-<div class="abs" style="left:0; right:0; top:160px; text-align:center; font-size:21px; font-weight:650; letter-spacing:-.2px; color:${CREAM}">AppuBot</div>
+<div class="abs" style="left:0; right:0; top:160px; text-align:center; font-size:21px; font-weight:650; letter-spacing:-.2px; color:${CREAM}">Labib</div>
 <div class="abs" style="left:14px; right:14px; top:190px; text-align:center; font-size:11.5px; line-height:1.4; color:rgba(255,242,226,.66)">AI teammates that use your apps for you</div>
-<div class="abs" style="left:0; right:0; bottom:16px; text-align:center; font-size:10.5px; font-weight:500; color:rgba(255,242,226,.5)">appubot.com</div>`;
+<div class="abs" style="left:0; right:0; bottom:16px; text-align:center; font-size:10.5px; font-weight:500; color:rgba(255,242,226,.5)">labib.azoz.cloud</div>`;
 
 const HEADER = { w: 150, h: 57 };
 const headerBody = `
 <div class="abs" style="inset:0; background:#FFFFFF"></div>
 <img class="abs" src="${TILE}" style="right:11px; top:11px; width:35px; height:35px">
-<div class="abs" style="right:54px; top:0; bottom:0; display:flex; align-items:center; font-size:15px; font-weight:650; letter-spacing:-.1px; color:#1B1B1F">AppuBot</div>`;
+<div class="abs" style="right:54px; top:0; bottom:0; display:flex; align-items:center; font-size:15px; font-weight:650; letter-spacing:-.1px; color:#1B1B1F">Labib</div>`;
 
 /* ---------- rendering ---------- */
 const work = mkdtempSync(join(tmpdir(), 'appubot-installer-art-'));
@@ -177,7 +177,7 @@ try {
     for (const [mode, ink] of [['light', '#000'], ['dark', '#fff']]) {
       const slot = (x, src, label) => `<img class="abs" src="${src}" style="left:${x - 52}px; top:${DMG.y - 52}px; width:104px; height:104px">`
         + `<div class="abs" style="left:${x - 70}px; width:140px; top:${DMG.y + 58}px; text-align:center; font-family:-apple-system, system-ui; font-size:13px; color:${ink}">${label}</div>`;
-      const mock = `<img class="abs" src="${bg}" style="left:0; top:0; width:${DMG.w}px; height:${DMG.h}px">${slot(DMG.left, ICON, 'AppuBot')}${slot(DMG.right, folderUrl, 'Applications')}`;
+      const mock = `<img class="abs" src="${bg}" style="left:0; top:0; width:${DMG.w}px; height:${DMG.h}px">${slot(DMG.left, ICON, 'Labib')}${slot(DMG.right, folderUrl, 'Applications')}`;
       writeFileSync(join(preview, `dmg-finder-${mode}@2x.png`), (await render(DMG.w, DMG.h, mock, 2)).toPNG());
     }
     writeFileSync(join(preview, 'nsis-sidebar@3x.png'), (await render(SIDEBAR.w, SIDEBAR.h, sidebarBody, 3)).toPNG());

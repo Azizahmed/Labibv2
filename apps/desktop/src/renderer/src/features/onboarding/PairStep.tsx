@@ -82,7 +82,7 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
         {/* how */}
         <div className="flex flex-col">
           <ol className="flex flex-col gap-5">
-            <Step n={1} done={!!connected} title="Get AppuBot on your phone">
+            <Step n={1} done={!!connected} title="Get Labib on your phone">
               <div className="mt-0.5 text-ui text-muted">Point your phone’s camera at one of these</div>
               <PhoneAppCodes size={72} className="mt-2 justify-start" />
             </Step>

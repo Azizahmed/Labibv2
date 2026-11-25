@@ -349,10 +349,10 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
     async logout(providerId, login) {
       const spec = getSpec(providerId);
       if (!LOGOUT_ARGS[providerBase(providerId)]) {
-        if (!statuses.get(providerId)?.canLogOut) return { ok: false, message: `${spec.name} can't be logged out from AppuBot.` };
+        if (!statuses.get(providerId)?.canLogOut) return { ok: false, message: `${spec.name} can't be logged out from Labib.` };
         const session = await handshakeSession(spec, login);
         try {
-          if (!(await session.logout(LOGOUT_TIMEOUT_MS))) return { ok: false, message: `${spec.name} can't be logged out from AppuBot.` };
+          if (!(await session.logout(LOGOUT_TIMEOUT_MS))) return { ok: false, message: `${spec.name} can't be logged out from Labib.` };
         } catch (err) {
           return { ok: false, message: errorMessage(err) };
         }

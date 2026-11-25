@@ -143,13 +143,13 @@ describe('priming a fresh session', () => {
       msg('user', at(2026, 10, 12, 18, 30), [text('Thanks!')]),
       msg('agent', at(2026, 10, 12, 18, 31), [], { status: 'cancelled' }),
     ];
-    const p = conversationPreface(list, { botName: 'Appu' })!;
+    const p = conversationPreface(list, { botName: 'Labib' })!;
     expect(p).toContain('<conversation-so-far>');
     expect(p).toContain('last 2 turns');
-    expect(p).toContain('[Sun 2026-10-11 09:02] User: Make an invoice for Acme\nAppu:\n  · Ran python3 make_invoice.py\nDone: INV-0042.');
-    expect(p).toContain('[Mon 2026-10-12 18:30] User: Thanks!\nAppu: [stopped by the user]');
+    expect(p).toContain('[Sun 2026-10-11 09:02] User: Make an invoice for Acme\nLabib:\n  · Ran python3 make_invoice.py\nDone: INV-0042.');
+    expect(p).toContain('[Mon 2026-10-12 18:30] User: Thanks!\nLabib: [stopped by the user]');
     expect(p.endsWith('The user’s new message:')).toBe(true);
-    expect(conversationPreface([], { botName: 'Appu' })).toBeNull();
+    expect(conversationPreface([], { botName: 'Labib' })).toBeNull();
   });
 });
 

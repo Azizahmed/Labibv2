@@ -116,11 +116,11 @@ export class MacLinkService {
 
   /** why the other computer can't reach this one now, or undefined when it can */
   private blocked(): string | undefined {
-    if (this.ctx.deps.cloud) return 'An AppuBot computer doesn’t lend its files this way.';
+    if (this.ctx.deps.cloud) return 'An Labib computer doesn’t lend its files this way.';
     const s = this.ctx.s.settings.get();
     if (s.gateway.bind === 'loopback') return 'This computer is set to answer only itself (Settings › Devices), so nothing else can reach its files.';
-    if (!s.connect.enabled) return 'AppuBot Connect is off on this computer (Settings › Devices). Turn it on so your AppuBot computer can reach these files.';
-    if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) return 'Sign in to AppuBot on this computer first.';
+    if (!s.connect.enabled) return 'Labib Connect is off on this computer (Settings › Devices). Turn it on so your Labib computer can reach these files.';
+    if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) return 'Sign in to Labib on this computer first.';
     return undefined;
   }
 
@@ -200,7 +200,7 @@ export class MacLinkService {
     const info = this.ctx.s.connect.connectInfo();
     if (!info) {
       this.drop(link.id);
-      throw new RpcError('unavailable', 'AppuBot Connect couldn’t start on this computer, so your AppuBot computer has no way to reach it. Check Settings › Devices.');
+      throw new RpcError('unavailable', 'Labib Connect couldn’t start on this computer, so your Labib computer has no way to reach it. Check Settings › Devices.');
     }
     this.ctx.log.info(`mac link: ${link.name} may read ${this.file.get().folders.length} lent folder(s)`);
     return { id: link.id, token, connectId: info.connectId, connectKey: info.connectKey, hostName: this.ctx.deps.hostName };
@@ -395,10 +395,10 @@ export class MacLinkService {
       let oldVersion: LinkPut['oldVersion'];
       if (old) oldVersion = await this.putAside(target);
       await rename(temp, target).catch((e: unknown) => {
-        throw new RpcError('unavailable', `Couldn’t save ${name}: ${errMsg(e)}${oldVersion ? ` (its old version is ${oldVersion === 'trash' ? 'in the Trash' : 'kept by AppuBot'})` : ''}`);
+        throw new RpcError('unavailable', `Couldn’t save ${name}: ${errMsg(e)}${oldVersion ? ` (its old version is ${oldVersion === 'trash' ? 'in the Trash' : 'kept by Labib'})` : ''}`);
       });
       this.saved(linkId, name);
-      this.ctx.log.info(`mac link: a bot saved ${name} (${bytes(size)})${old ? `, the old one ${oldVersion === 'trash' ? 'in the Trash' : 'kept by AppuBot'}` : ''}`);
+      this.ctx.log.info(`mac link: a bot saved ${name} (${bytes(size)})${old ? `, the old one ${oldVersion === 'trash' ? 'in the Trash' : 'kept by Labib'}` : ''}`);
       return { path: target, bytes: size, replaced: !!old, ...(oldVersion ? { oldVersion } : {}) };
     } catch (e) {
       await unlink(temp).catch(() => undefined);
@@ -412,7 +412,7 @@ export class MacLinkService {
     const why = refusal(real, rules);
     if (why) throw new RpcError('forbidden', why);
     const root = rules.folders.find((f) => inside(real, f))!;
-    if (!this.writable().includes(root)) throw new RpcError('forbidden', `${basename(root) || root} is read-only: the user hasn’t let bots save changes there. They can switch it on in AppuBot → Settings › Transfer › Files on that computer.`);
+    if (!this.writable().includes(root)) throw new RpcError('forbidden', `${basename(root) || root} is read-only: the user hasn’t let bots save changes there. They can switch it on in Labib → Settings › Transfer › Files on that computer.`);
     if (real === root) throw new RpcError('invalid_params', 'Give the path of a file inside the folder.');
     // hidden files and folders (.git, .env, .vscode…): config that tools run by themselves, never a bot's to change
     if (relative(root, real).split(sep).some((p) => p.startsWith('.'))) throw new RpcError('forbidden', 'Hidden files and folders (like .git or .env) can’t be changed from another computer.');

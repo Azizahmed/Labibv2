@@ -391,7 +391,7 @@ export function includedMatches(asked: Include, sharedSkills: string[], included
   return included.sharedSkills.every((s) => sharedSkills.includes(s));
 }
 
-export const OLD_MAC_TEXT = 'AppuBot on this Mac needs a restart to send only what you picked (Settings › About). Nothing was sent.';
+export const OLD_MAC_TEXT = 'Labib on this Mac needs a restart to send only what you picked (Settings › About). Nothing was sent.';
 
 /**
  * Runs one item from where its state stopped; `update` hears every change. Resolves with the final state (never

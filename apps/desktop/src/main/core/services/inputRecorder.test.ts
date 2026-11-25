@@ -304,10 +304,10 @@ describe('scrolling', () => {
   });
 });
 
-describe('AppuBot\'s own windows', () => {
+describe('Labib\'s own windows', () => {
   it('leaves out what happens in them', async () => {
     await startRec();
-    host.fg = (at) => ({ app: 'AppuBot', self: !!at && at.x > 1000 });
+    host.fg = (at) => ({ app: 'Labib', self: !!at && at.x > 1000 });
     click(1200, 50);
     click(10, 50);
     await settle();

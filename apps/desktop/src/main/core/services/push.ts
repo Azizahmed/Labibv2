@@ -62,9 +62,9 @@ const TEXT_MAX = 240;
 export function pushText(n: Pick<PushNotice, 'kind' | 'botName' | 'title' | 'text'>, previews: boolean): { title?: string; body: string } {
   if (!previews) {
     const what = n.kind === 'needs-you' ? 'needs you' : n.kind === 'failed' ? 'couldn’t finish' : 'finished';
-    return { body: cut(`${n.botName || 'AppuBot'} ${what}`, TEXT_MAX) };
+    return { body: cut(`${n.botName || 'Labib'} ${what}`, TEXT_MAX) };
   }
-  return { title: cut(n.title || n.botName || 'AppuBot', TITLE_MAX), body: cut(n.text.trim() || (n.kind === 'failed' ? 'Couldn’t finish' : 'Done'), TEXT_MAX) };
+  return { title: cut(n.title || n.botName || 'Labib', TITLE_MAX), body: cut(n.text.trim() || (n.kind === 'failed' ? 'Couldn’t finish' : 'Done'), TEXT_MAX) };
 }
 
 /**

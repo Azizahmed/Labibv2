@@ -631,7 +631,7 @@ export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
  * Connect is not a host in this list: it is one relay (connect.appubot.com) plus a room id, tracked on its own.
  */
 export const HostKind = z.enum(['tailscale', 'lan', 'loopback', 'magicdns']);
-export const CONNECT_DOMAIN = 'appubot.com';
+export const CONNECT_DOMAIN = 'labib.azoz.cloud';
 export type HostKind = z.infer<typeof HostKind>;
 export const HostCandidateSchema = z.object({ host: z.string(), port: z.number(), kind: HostKind });
 export type HostCandidate = z.infer<typeof HostCandidateSchema>;
@@ -979,7 +979,7 @@ export type AppsStatus = z.infer<typeof AppsStatusSchema>;
  * {redirectUri}`): the browser on the user's computer comes back to AppuBot with `?code=…&state=…` (or `?error=…`),
  * and the window hands them to the cloud with `apps.finishSignIn`. This computer's own sign-in keeps its loopback page.
  */
-export const APPS_SIGNED_IN_LINK = 'appubot://apps/signed-in';
+export const APPS_SIGNED_IN_LINK = 'labib://apps/signed-in';
 
 /** How a toolkit signs in: OAuth in a browser window, an API key, nothing at all, or only through Composio's page. */
 export const AppAuthKind = z.enum(['oauth', 'api_key', 'none', 'other']);

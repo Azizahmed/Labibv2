@@ -85,7 +85,7 @@ export class MockGateway implements GatewayLike {
   }
 
   /** A Linux computer in a data centre with bots of its own (renamed copies of the Mac's), its state from `?cloud=`. */
-  private becomeCloud(hostName = 'AppuBot computer'): void {
+  private becomeCloud(hostName = 'Labib computer'): void {
     const s = mockCloudState();
     const state = s === 'on-hold' ? 'on-hold' as const : s === 'export-only' ? 'export-only' as const : 'ok' as const;
     const resetsAt = Date.now() + 9 * 86_400_000;
@@ -99,7 +99,7 @@ export class MockGateway implements GatewayLike {
       [IDS.appu]: { name: 'Scout', color: '#3B82F6', job: 'Always on: watches the inbox and answers on Telegram' },
       [IDS.ledger]: { name: 'Atlas', color: '#10B981', job: 'Runs the nightly reports' },
     };
-    this.db.bots = this.db.bots.filter((b) => names[b.id]).map((b) => ({ ...b, ...names[b.id]!, computerUse: true, pinned: false, workspace: `/home/node/AppuBot/${names[b.id]!.name.toLowerCase()}`, providerId: APPUBOT_AI_PROVIDER_ID, modelId: credit.defaultModel }));
+    this.db.bots = this.db.bots.filter((b) => names[b.id]).map((b) => ({ ...b, ...names[b.id]!, computerUse: true, pinned: false, workspace: `/home/node/Labib/${names[b.id]!.name.toLowerCase()}`, providerId: APPUBOT_AI_PROVIDER_ID, modelId: credit.defaultModel }));
     for (const t of this.db.threads) if (names[t.botId]) { t.providerId = APPUBOT_AI_PROVIDER_ID; t.modelId = credit.defaultModel; }
     this.db.devices = [];
     this.db.pendingPermissions = [];
@@ -127,7 +127,7 @@ export class MockGateway implements GatewayLike {
   }
 
   async call<M extends MethodName>(method: M, params?: MethodParams<M>): Promise<MethodResult<M>> {
-    if (this.state !== 'connected') throw new GatewayError('not_connected', 'Not connected to AppuBot');
+    if (this.state !== 'connected') throw new GatewayError('not_connected', 'Not connected to Labib');
     await new Promise<void>((r) => setTimeout(r, 150 + Math.random() * 250));
     if (!Object.hasOwn(this.handlers, method)) throw new GatewayError('unknown_method', `Unknown method: ${String(method)}`);
     const handler = this.handlers[method];

@@ -148,7 +148,7 @@ function FreePlanCard() {
       tile={<MacTile size={44} />}
       title="Free"
       badges={<Badge>This {MACHINE}</Badge>}
-      line={`Your bots work while this ${MACHINE} is awake and AppuBot is open.`}
+      line={`Your bots work while this ${MACHINE} is awake and Labib is open.`}
     />
   );
 }
@@ -257,7 +257,7 @@ function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccoun
           loadingId={asking}
           onPick={(c, i, m) => void pick(c, i, m)}
         />
-      ) : <SettingsEmptyState>The plans show once AppuBot reaches its servers.</SettingsEmptyState>}
+      ) : <SettingsEmptyState>The plans show once Labib reaches its servers.</SettingsEmptyState>}
     </Section>
   );
 }
@@ -274,7 +274,7 @@ export function BillingSection() {
   const [showPlans, setShowPlans] = useState(false);
   const [seatsFor, setSeatsFor] = useState<string | null>(null);
   useCloudRefresh();
-  if (supported === false) return <SettingsEmptyState>Update AppuBot to see your plan.</SettingsEmptyState>;
+  if (supported === false) return <SettingsEmptyState>Update Labib to see your plan.</SettingsEmptyState>;
   if (!view) return <SectionLoading />;
 
   const phase = cloudPhase(view);
@@ -327,16 +327,16 @@ export function BillingSection() {
   );
 
   const plansGroup = plansOpen ? (
-    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? 'Start again' : 'Get your AppuBot computer'} description="Your bots keep working 24/7 in the cloud, even when this computer sleeps.">
+    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? 'Start again' : 'Get your Labib computer'} description="Your bots keep working 24/7 in the cloud, even when this computer sleeps.">
       {view.catalog ? (
         <PlanCards view={view} choice={choice} mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} />
-      ) : <SettingsEmptyState>The plans show once AppuBot reaches its servers.</SettingsEmptyState>}
+      ) : <SettingsEmptyState>The plans show once Labib reaches its servers.</SettingsEmptyState>}
     </Section>
   ) : view.signedIn && !live ? (
     <div id={settingAnchorId(BILLING_PLANS_TITLE)} className="scroll-mt-24"><SettingsCard>
       <LinkRow
         lead={<CloudTile size={32} />}
-        title="Your own AppuBot computer"
+        title="Your own Labib computer"
         description={`Bots of your own, running 24/7 in the cloud.${cheapest ? ` From ${cheapest.display} a month.` : ''}`}
         action={<Button size="sm" variant="outline" onClick={() => setShowPlans(true)}>See plans</Button>}
       />

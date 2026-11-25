@@ -499,7 +499,7 @@ func cmdClipboardSet(_ p: Params) throws -> Any {
 // MARK: - Misc
 
 func cmdNotify(_ p: Params) throws -> Any {
-    let title = try p.string("title") ?? "AppuBot"
+    let title = try p.string("title") ?? "Labib"
     let body = try p.string("body") ?? ""
     let (status, _) = runProcess("/usr/bin/osascript", [
         "-e", "on run argv",

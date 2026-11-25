@@ -85,7 +85,7 @@ try {
   if (readdirSync(skills).join() !== readdirSync(join(bot.workspace, '.claude', 'skills')).join()) fail('.agents/skills does not show .claude/skills');
   const claude = readFileSync(join(bot.workspace, 'CLAUDE.md'), 'utf8');
   const machine = process.platform === 'darwin' ? 'Mac' : process.platform === 'win32' ? 'PC' : 'computer';
-  if (!claude.includes(`the user's own ${machine} through AppuBot`)) fail(`CLAUDE.md doesn't name this ${machine}`);
+  if (!claude.includes(`the user's own ${machine} through Labib`)) fail(`CLAUDE.md doesn't name this ${machine}`);
 
   client.on('permission.requested', (req) => {
     const opt = req.options.find((o) => o.kind === 'allow_once') ?? req.options[0];

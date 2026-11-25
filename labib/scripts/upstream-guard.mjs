@@ -5,6 +5,7 @@
  *
  * Compares the working tree (commits and uncommitted changes alike) with the pristine upstream branch:
  *  - a path under Labib's own folders that upstream does not have is Labib's: free;
+ *  - a file that is exactly the rebrand of its upstream version (rebrand.mjs) is mechanical: free;
  *  - any other changed, added or deleted path must be a row of UPSTREAM.md's register (`| \`path\` | ... |`).
  *
  * Usage: node labib/scripts/upstream-guard.mjs [--base <ref>]   (default ref: `refs/heads/upstream`, or LABIB_UPSTREAM_REF)
@@ -13,6 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { rebrandFile } from './rebrand.mjs';
 
 const OWN_PREFIXES = ['labib/', 'apps/headless/', 'docs/'];
 const REGISTER = 'docs/UPSTREAM.md';
@@ -51,11 +53,18 @@ if (existsSync(join(root, REGISTER))) {
 }
 
 const isOwn = (p) => OWN_PREFIXES.some((pre) => p.startsWith(pre)) && !inBase.has(p);
-const unregistered = [...changed].filter(([p]) => !isOwn(p) && !registered.has(p));
+const isRebrand = (p) => {
+  if (!inBase.has(p) || !existsSync(join(root, p))) return false;
+  const made = rebrandFile(p, execFileSync('git', ['show', `${base}:${p}`], { maxBuffer: 256 * 1024 * 1024 }));
+  return !!made && made.equals(readFileSync(join(root, p)));
+};
+const rebranded = [...changed.keys()].filter((p) => !isOwn(p) && !registered.has(p) && isRebrand(p));
+const mechanical = new Set(rebranded);
+const unregistered = [...changed].filter(([p]) => !isOwn(p) && !registered.has(p) && !mechanical.has(p));
 const stale = [...registered].filter((p) => !changed.has(p));
 
 const own = [...changed.keys()].filter(isOwn).length;
-console.log(`upstream-guard: base ${base}, ${changed.size} changed paths (${own} Labib's own, ${changed.size - own - unregistered.length} registered)`);
+console.log(`upstream-guard: base ${base}, ${changed.size} changed paths (${own} Labib's own, ${mechanical.size} rebranded, ${changed.size - own - mechanical.size - unregistered.length} registered)`);
 for (const p of stale) console.log(`  note: ${p} is registered but no longer differs from upstream; remove its row`);
 if (unregistered.length) {
   console.error(`upstream-guard: ${unregistered.length} change(s) to AppuBot's files are not in ${REGISTER}:`);

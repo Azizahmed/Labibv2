@@ -17,7 +17,7 @@ describe('providerModes', () => {
     expect(providerModes('claude-code', CLAUDE.filter((m) => m.id !== 'bypassPermissions')).map((m) => m.id)).toEqual(['auto']);
   });
 
-  it("offers Codex its Auto review (as Approve for me) and Full access, and other agents AppuBot's two", () => {
+  it("offers Codex its Auto review (as Approve for me) and Full access, and other agents Labib's two", () => {
     const codex = ['read-only', 'workspace-write', 'agent', 'agent-full-access'].map((id) => ({ id, name: id }));
     expect(providerModes('codex', codex).map((m) => [m.id, m.name])).toEqual([['agent', 'Approve for me'], ['agent-full-access', 'Full access']]);
     const cursor = [{ id: 'agent', name: 'Agent' }, { id: 'plan', name: 'Plan' }];
@@ -25,7 +25,7 @@ describe('providerModes', () => {
     expect(providerModes('antigravity-acp', [])).toEqual(APPROVAL_MODES);
   });
 
-  it('moves a saved mode AppuBot no longer offers to Auto', () => {
+  it('moves a saved mode Labib no longer offers to Auto', () => {
     expect(toOfferedMode('claude-code', 'default')).toBe('auto');
     expect(toOfferedMode('claude-code@work', 'bypassPermissions')).toBe('bypassPermissions');
     expect(toOfferedMode('claude-code', undefined)).toBeUndefined();
@@ -96,7 +96,7 @@ describe('profiles', () => {
 
 describe('the CLIs Claude Code and Codex drive', () => {
   const spec = (id: string, env: Record<string, string> = {}) => ({ id, name: id, command: '$node', args: [], env });
-  it("are the user's own (AppuBot ships neither): one set in the env wins", async () => {
+  it("are the user's own (Labib ships neither): one set in the env wins", async () => {
     expect(await adapterCli(spec('codex@work', { CODEX_PATH: '/opt/codex' }), {})).toBe('/opt/codex');
     expect(await adapterCli(spec('claude-code'), { CLAUDE_CODE_EXECUTABLE: '/opt/claude' })).toBe('/opt/claude');
     expect(await adapterCli(spec('cursor'), {})).toBeNull();
@@ -119,7 +119,7 @@ describe('providerSessionMeta: Claude Code model catalog', () => {
     expect(CLAUDE_MODEL_CATALOG.map((r) => r.label)).toContain('Fable 5');
   });
 
-  it('gives AppuBot AI (the launch bonus) only the Sonnet and Haiku rows', () => {
+  it('gives Labib AI (the launch bonus) only the Sonnet and Haiku rows', () => {
     const rows = (providerSessionMeta({ ...claude, id: APPUBOT_AI_PROVIDER_ID }) as { claudeCode: { options: { settings: { modelPicker: { options: { model: string }[] } } } } }).claudeCode.options.settings.modelPicker.options;
     expect(rows.map((r) => r.model)).toEqual(['claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5']);
   });

@@ -18,7 +18,7 @@ import { errMsg } from '../util';
  * The overlay window's title. Windows and Linux list it among the app windows (it is always on top), so the computer
  * backend leaves the window with this title out of AppuBot's own process when it asks which window is in front.
  */
-export const AGENT_CURSOR_TITLE = 'AppuBot agent cursor';
+export const AGENT_CURSOR_TITLE = 'Labib agent cursor';
 
 /**
  * Can the overlay be drawn safely on this system (`os`: Node's `process.platform`, `env`: its environment, `release`:

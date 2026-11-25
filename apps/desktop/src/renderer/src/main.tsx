@@ -6,6 +6,7 @@ import '@fontsource-variable/geist/wght-italic.css';
 import '@fontsource-variable/jetbrains-mono';
 import App from './App';
 import './index.css';
+import '@labib/wiring/renderer'; // LABIB: Labib's look and pages, after AppuBot's CSS (docs/UPSTREAM.md)
 import { markOnce } from './lib/perfMarks';
 import { applyLanguage, i18nReady } from './lib/i18n';
 

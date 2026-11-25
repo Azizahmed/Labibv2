@@ -42,7 +42,7 @@ const bot = (id, slug, name, color) => ({
   modeId: 'bypassPermissions', effort: 'medium', fast: false, workspace: join(data, 'bots', slug), computerUse: true, autoApprove: 'safe',
   appsOff: [], pinned: false, createdAt: now - 86_400_000, updatedAt: now - 86_400_000,
 });
-const bots = [bot('bot_bench_appu', 'appu', 'Appu', '#FF7A1F'), bot('bot_bench_ledger', 'ledger', 'Ledger', '#2E8EFF')];
+const bots = [bot('bot_bench_appu', 'appu', 'Labib', '#FF7A1F'), bot('bot_bench_ledger', 'ledger', 'Ledger', '#2E8EFF')];
 const LONG = 600;
 const threadId = 'th_bench_long';
 const messages = benchMessages(threadId, LONG, now - 120_000);

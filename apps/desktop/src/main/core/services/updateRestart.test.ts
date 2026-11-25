@@ -20,19 +20,19 @@ import {
 const T0 = 1_800_000_000_000;
 const base = { now: T0, readySince: T0, lastActivity: 0, busyThreads: 0, voiceCall: false, required: false, focused: false, triedBefore: false };
 
-describe('when a downloaded update restarts AppuBot', () => {
+describe('when a downloaded update restarts Labib', () => {
   it('restarts once nothing is going on', () => {
     expect(shouldRestart(base)).toBe(true);
   });
 
-  it('waits while bots work, while someone uses AppuBot and during a call', () => {
+  it('waits while bots work, while someone uses Labib and during a call', () => {
     expect(shouldRestart({ ...base, busyThreads: 1 })).toBe(false);
     expect(shouldRestart({ ...base, lastActivity: T0 - USER_QUIET_MS + 1000 })).toBe(false);
     expect(shouldRestart({ ...base, lastActivity: T0 - USER_QUIET_MS })).toBe(true);
     expect(shouldRestart({ ...base, voiceCall: true })).toBe(false);
   });
 
-  it('stops waiting for busy bots after 6 hours, but never cuts into a call or someone using AppuBot', () => {
+  it('stops waiting for busy bots after 6 hours, but never cuts into a call or someone using Labib', () => {
     const late = { ...base, now: T0 + FORCE_AFTER_MS, busyThreads: 2 };
     expect(shouldRestart({ ...late, now: T0 + FORCE_AFTER_MS - 1 })).toBe(false);
     expect(shouldRestart(late)).toBe(true);
@@ -151,7 +151,7 @@ describe('AppUpdateService restarting by itself', () => {
     const { svc, host, notices } = setup({ work, hidden: true });
     host.emit({ type: 'downloaded', version: '2026.10.28' });
     expect(svc.restartTick()).toBe(true);
-    expect(notices.at(-1)).toBe('Updating AppuBot to 2026.10.28');
+    expect(notices.at(-1)).toBe('Updating Labib to 2026.10.28');
     expect(host.installs).toBe(0);
     vi.advanceTimersByTime(1500);
     expect(host.installs).toBe(1);
@@ -205,7 +205,7 @@ describe('AppUpdateService restarting by itself', () => {
     focused.now = true;
     vi.advanceTimersByTime(1500);
     expect(host.installs).toBe(0);
-    expect(notices.at(-1)).toBe('Updating AppuBot to 2026.10.28');
+    expect(notices.at(-1)).toBe('Updating Labib to 2026.10.28');
     focused.now = false;
     vi.advanceTimersByTime(30_000 + 1500);
     expect(host.installs).toBe(1);
@@ -311,7 +311,7 @@ describe('the chats after a restart for an update', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('lists the turn running and the messages waiting behind it, not AppuBot\'s own turns', async () => {
+  it('lists the turn running and the messages waiting behind it, not Labib\'s own turns', async () => {
     runtime.steering = false;
     const before = runtime.prompts.length;
     core.services.chat.send({ threadId: thread.id, text: 'write the slow report', attachments: [], images: [] });
@@ -348,7 +348,7 @@ describe('the chats after a restart for an update', () => {
     const all = core.services.threads.messages(thread.id, { limit: 50 });
     const after = all.slice(all.findIndex((m) => m.id === cut.id) + 1);
     // the notice, then the bot carrying on, then the answer to the message that was waiting; no new user message
-    const notice = after.findIndex((m) => m.parts.some((p) => p.type === 'system' && p.text === 'AppuBot updated to 2026.10.28 and picked up where it left off.'));
+    const notice = after.findIndex((m) => m.parts.some((p) => p.type === 'system' && p.text === 'Labib updated to 2026.10.28 and picked up where it left off.'));
     const carryOn = after.findIndex((m) => m.role === 'agent' && text(m) === 'Picking the report back up.');
     expect(notice).toBeGreaterThanOrEqual(0);
     expect(carryOn).toBeGreaterThan(notice);
@@ -361,7 +361,7 @@ describe('the chats after a restart for an update', () => {
   });
 
   // last: the chats stay shut down
-  it('starts nothing queued while AppuBot shuts down (it is picked up after the restart instead)', async () => {
+  it('starts nothing queued while Labib shuts down (it is picked up after the restart instead)', async () => {
     const before = runtime.prompts.length;
     core.services.chat.send({ threadId: thread.id, text: 'one more slow thing', attachments: [], images: [] });
     await vi.waitFor(() => expect(runtime.prompts.length).toBe(before + 1));

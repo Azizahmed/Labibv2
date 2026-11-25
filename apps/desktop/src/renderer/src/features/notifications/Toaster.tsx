@@ -224,6 +224,6 @@ function usePreview(): void {
     Object.assign(LIFE_MS, { info: life, success: life, warning: life, error: life });
     pushToast({ title: 'Saved Codex’s key', level: 'success' });
     pushToast({ title: 'Could not load earlier messages', body: 'The gateway closed the connection before the page arrived.', level: 'error' });
-    pushToast({ title: 'Appu has a question', body: 'Should I send the invoice to the whole team or only to Priya?', level: 'info', threadId: thread });
+    pushToast({ title: 'Labib has a question', body: 'Should I send the invoice to the whole team or only to Priya?', level: 'info', threadId: thread });
   }, [thread]);
 }

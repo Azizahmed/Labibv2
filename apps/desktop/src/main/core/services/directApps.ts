@@ -183,7 +183,7 @@ export class DirectApps {
     let at: RemoteSignIn | null = null;
     if (d.auth !== 'none') {
       // the page returns to this computer's own address, which another device's browser can't reach
-      if (onCaller) throw new RpcError('unsupported', `Add ${d.name} in AppuBot on the computer itself: its sign-in page comes back to that computer.`);
+      if (onCaller) throw new RpcError('unsupported', `Add ${d.name} in Labib on the computer itself: its sign-in page comes back to that computer.`);
       try { at = await this.api.signIn(d.url); }
       catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach ${d.name}: ${errMsg(e)}`); }
     }
@@ -200,7 +200,7 @@ export class DirectApps {
     let client = before?.client?.redirectUri === redirectUri && before.at?.tokenUrl === at.tokenUrl ? before.client : undefined;
     if (!client) {
       try { client = { ...await this.api.register(at, redirectUri), redirectUri }; }
-      catch (e) { throw new RpcError('apps_unavailable', `${d.name} didn't let AppuBot sign in: ${errMsg(e)}`); }
+      catch (e) { throw new RpcError('apps_unavailable', `${d.name} didn't let Labib sign in: ${errMsg(e)}`); }
       this.save(slug, { ...before, addedAt: before?.addedAt ?? Date.now(), client, at });
     }
     // a second click starts the sign-in over
@@ -267,13 +267,13 @@ export class DirectApps {
       this.ctx.s.notifications.notify({ title: `${d.name} needs connecting again`, body: 'Its sign-in ended. Connect it again in Apps.', level: 'warning', native: false });
       this.changed();
     }
-    return new RpcError('apps_unavailable', `${d.name}'s sign-in ended: ask the user to connect it again in AppuBot → Apps.`);
+    return new RpcError('apps_unavailable', `${d.name}'s sign-in ended: ask the user to connect it again in Labib → Apps.`);
   }
 
   /** A valid access token (none for an app that needs no sign-in), renewed when it is about to run out. */
   private token(d: DirectAppDef, force = false): Promise<string | undefined> {
     const s = this.stored(d.slug);
-    if (!this.usable(d, s)) return Promise.reject(new RpcError('apps_unavailable', `${d.name} isn't connected: ask the user to connect it in AppuBot → Apps.`));
+    if (!this.usable(d, s)) return Promise.reject(new RpcError('apps_unavailable', `${d.name} isn't connected: ask the user to connect it in Labib → Apps.`));
     const t = s!.tokens;
     if (!t) return Promise.resolve(undefined);
     if (!force && (!t.expiresAt || t.expiresAt - REFRESH_EARLY_MS > Date.now())) return Promise.resolve(t.accessToken);
@@ -431,7 +431,7 @@ export class DirectApps {
       } catch { /* nothing to tidy */ }
       return {
         data: `${text.slice(0, PREVIEW_CHARS)}…`,
-        full_answer: { path, bytes: Buffer.byteLength(text), note: 'The whole answer was too large to return here, so AppuBot saved all of it at `path`; `data` above is only its beginning. Read what you need from the file with your own tools; never print it whole.' },
+        full_answer: { path, bytes: Buffer.byteLength(text), note: 'The whole answer was too large to return here, so Labib saved all of it at `path`; `data` above is only its beginning. Read what you need from the file with your own tools; never print it whole.' },
       };
     } catch (e) {
       this.ctx.log.warn('apps: could not keep a large answer', errMsg(e));

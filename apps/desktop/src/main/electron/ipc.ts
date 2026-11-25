@@ -114,7 +114,7 @@ function themeWindow(w: BrowserWindow | null): void {
 export async function openExternalSafe(url: string): Promise<void> {
   if (!SAFE_EXTERNAL.test(url)) throw new Error(`Refusing to open ${url.split(':')[0]}: URLs`);
   // AppuBot's own key never goes to the browser (its history and sync would keep it): its files open in their own app
-  if (!browserMayOpen(url)) throw new Error('Refusing to open a link that carries AppuBot’s own key');
+  if (!browserMayOpen(url)) throw new Error('Refusing to open a link that carries Labib’s own key');
   await shell.openExternal(url);
 }
 

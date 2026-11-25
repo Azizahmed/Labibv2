@@ -32,7 +32,7 @@ export function VoiceBarApp({ botId }: { botId: string }) {
 
   useEffect(() => {
     document.documentElement.dataset.view = 'voicebar';
-    document.title = 'AppuBot call';
+    document.title = 'Labib call';
   }, []);
 
   // the call starts once the snapshot is in, on the bot's current thread (none yet: its first message makes it)
@@ -79,9 +79,9 @@ export function VoiceBarApp({ botId }: { botId: string }) {
   const onEnd = useCallback(() => native().voiceBarClose(), []);
 
   const line = needsYou
-    ? { text: `${bot?.name ?? 'Your bot'} needs your OK - open AppuBot`, open: true }
+    ? { text: `${bot?.name ?? 'Your bot'} needs your OK - open Labib`, open: true }
     : bootError
-      ? { text: 'Can’t reach AppuBot', open: true }
+      ? { text: 'Can’t reach Labib', open: true }
       : voiceError
         ? { text: voiceError, open: status === 'error' }
         : download !== null

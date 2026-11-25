@@ -38,7 +38,7 @@ export type AppsSignInReturn = { code: string; state: string } | { error: string
 export function parseAppsLink(url: string): AppsSignInReturn | null {
   let u: URL;
   try { u = new URL(url); } catch { return null; }
-  if (u.protocol !== 'appubot:') return null;
+  if (u.protocol !== 'labib:') return null;
   const path = `${u.host}${u.pathname}`.replace(/^\/+|\/+$/g, '').toLowerCase();
   if (path !== 'apps/signed-in') return null;
   const q = u.searchParams;
@@ -55,7 +55,7 @@ export function parseAppsLink(url: string): AppsSignInReturn | null {
 export function parseCloudLink(url: string): CloudLink | null {
   let u: URL;
   try { u = new URL(url); } catch { return null; }
-  if (u.protocol !== 'appubot:') return null;
+  if (u.protocol !== 'labib:') return null;
   // `appubot://cloud/signed-in`: host `cloud`, path `/signed-in` (some platforms fold the host into the path)
   const path = `${u.host}${u.pathname}`.replace(/^\/+|\/+$/g, '').toLowerCase();
   const q = u.searchParams;
@@ -111,9 +111,9 @@ export function handle(url: string, log: (msg: string) => void): void {
 
 export function registerDeepLinks(log: (msg: string) => void): void {
   if (process.defaultApp && process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient('appubot', process.execPath, [process.argv[1]!]);
+    app.setAsDefaultProtocolClient('labib', process.execPath, [process.argv[1]!]);
   } else {
-    app.setAsDefaultProtocolClient('appubot');
+    app.setAsDefaultProtocolClient('labib');
   }
   app.on('open-url', (e, url) => {
     e.preventDefault();
@@ -122,10 +122,10 @@ export function registerDeepLinks(log: (msg: string) => void): void {
   // Windows and Linux: the link starts a second instance, which hands its argv over and quits
   if (process.platform !== 'darwin') {
     app.on('second-instance', (_e, argv) => {
-      const url = argv.find((a) => a.startsWith('appubot://'));
+      const url = argv.find((a) => a.startsWith('labib://'));
       if (url) handle(url, log);
     });
-    const first = process.argv.find((a) => a.startsWith('appubot://'));
+    const first = process.argv.find((a) => a.startsWith('labib://'));
     if (first) handle(first, log);
   }
 }

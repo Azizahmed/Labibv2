@@ -8,7 +8,7 @@ import { getState, setState } from '../../lib/store';
 import { native } from '../../lib/native';
 
 /** for those who'd rather write an email */
-export const SUPPORT_EMAIL = 'sarthak@appubot.com';
+export const SUPPORT_EMAIL = 'support@labib.azoz.cloud';
 
 /** the email left in the old support chat (before Crisp), passed on so Crisp doesn't ask for it again */
 const OLD_EMAIL_KEY = 'appubot:supportEmail';
@@ -26,5 +26,5 @@ export function closeSupport(): void { setState({ supportOpen: false }); }
 export function toggleSupport(): void { setState({ supportOpen: !getState().supportOpen }); }
 
 export function emailSupport(): void {
-  void native().openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('AppuBot support')}`);
+  void native().openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Labib support')}`);
 }

@@ -27,16 +27,16 @@ interface Part { id: PartId; bytes: number; count?: number; path?: string }
  */
 const PARTS: Record<PartId, { title: string; description: string; icon: IconComponent; fill: string }> = {
   files: { title: 'Files in chats', description: 'Pictures and files you sent, files bots made for you, pages and voice messages.', icon: Paperclip, fill: 'bg-[#2a78d6] dark:bg-[#3987e5]' },
-  logs: { title: 'Logs', description: 'What AppuBot noted while it ran, for when something goes wrong.', icon: ScrollText, fill: 'bg-[#eb6834] dark:bg-[#d95926]' },
+  logs: { title: 'Logs', description: 'What Labib noted while it ran, for when something goes wrong.', icon: ScrollText, fill: 'bg-[#eb6834] dark:bg-[#d95926]' },
   voice: { title: 'Voice models', description: 'Speech models for voice mode and dictation (remove them in Voice).', icon: Mic, fill: 'bg-[#1baf7a] dark:bg-[#199e70]' },
   agents: { title: 'Downloaded agents', description: 'Agents added from More agents (remove them in Providers).', icon: Bot, fill: 'bg-[#eda100] dark:bg-[#c98500]' },
-  cloud: { title: 'AppuBot computers’ pages and files', description: 'Kept so their chats show at once. Signing out removes them.', icon: Cloud, fill: 'bg-[#e87ba4] dark:bg-[#d55181]' },
+  cloud: { title: 'Labib computers’ pages and files', description: 'Kept so their chats show at once. Signing out removes them.', icon: Cloud, fill: 'bg-[#e87ba4] dark:bg-[#d55181]' },
 };
 
 const FILE_DAYS = [0, 30, 90, 180, 365];
 /** how much of each AppuBot computer's pages and files this Mac keeps to show them at once (`cloudCopyMb`) */
 const CLOUD_COPY_MB = [250, 500, 1000, 2000, 5000];
-const KEEP_CLOUD_TITLE = 'Keep of each AppuBot computer';
+const KEEP_CLOUD_TITLE = 'Keep of each Labib computer';
 const mbLabel = (mb: number): string => (mb >= 1000 ? `${mb / 1000} GB` : `${mb} MB`);
 const LOG_DAYS = [7, 14, 30, 90];
 
@@ -174,7 +174,7 @@ export function StorageSection() {
             {FILE_DAYS.map((d) => <option key={d} value={d}>{daysLabel(d)}</option>)}
           </Select>
         </SettingRow>
-        <SettingRow title={KEEP_LOGS_TITLE} description="AppuBot’s own log files, one a day.">
+        <SettingRow title={KEEP_LOGS_TITLE} description="Labib’s own log files, one a day.">
           <Select aria-label={KEEP_LOGS_TITLE} fit value={storage.logsDays} onChange={(e) => set({ logsDays: Number(e.target.value) })}>
             {LOG_DAYS.map((d) => <option key={d} value={d}>{daysLabel(d)}</option>)}
           </Select>
@@ -183,7 +183,7 @@ export function StorageSection() {
         {!computer.remote && storage.cloudCopyMb !== undefined ? (
           <SettingRow
             title={KEEP_CLOUD_TITLE}
-            description="Pages and files a bot showed on your AppuBot computer, kept here so its chats show them at once, even while it sleeps. The least recently shown go first."
+            description="Pages and files a bot showed on your Labib computer, kept here so its chats show them at once, even while it sleeps. The least recently shown go first."
           >
             <Select aria-label={KEEP_CLOUD_TITLE} fit value={storage.cloudCopyMb} onChange={(e) => set({ cloudCopyMb: Number(e.target.value) })}>
               {[...new Set([...CLOUD_COPY_MB, storage.cloudCopyMb])].sort((a, b) => a - b).map((mb) => <option key={mb} value={mb}>{mbLabel(mb)}</option>)}

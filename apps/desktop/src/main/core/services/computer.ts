@@ -60,7 +60,7 @@ const NO_WINDOW_IN_BACKGROUND =
 function unavailableMsg(): string {
   const machine = machineName(process.platform);
   if (!computerUseSupported(process.platform)) return `Computer use is only available on macOS, Windows and Linux; it is not available on this ${machine}.`;
-  return `Computer use is not available on this ${machine} (no backend could start). Open AppuBot → Settings → Computer use.`;
+  return `Computer use is not available on this ${machine} (no backend could start). Open Labib → Settings → Computer use.`;
 }
 
 export class ComputerService {
@@ -606,7 +606,7 @@ export class ComputerService {
   }
 
   private ensureUsable(): ComputerBackend {
-    if (!this.cfg.enabled) throw new RpcError('disabled', 'Computer use is turned off in AppuBot settings');
+    if (!this.cfg.enabled) throw new RpcError('disabled', 'Computer use is turned off in Labib settings');
     if (this.paused) throw new RpcError('paused', 'Computer use is paused by the user');
     if (!this.backend) throw new RpcError('unavailable', unavailableMsg());
     return this.backend;
@@ -626,9 +626,9 @@ export class ComputerService {
 
   private screenshotHint(msg: string): string {
     if (this.perms.screenRecording) return msg;
-    if (process.platform === 'win32') return `${msg} - AppuBot can't capture the screen on this PC right now (Cua's screen capture check failed).`;
-    if (process.platform === 'linux') return `${msg} - AppuBot can't capture the screen here: it needs an X11 session (on Wayland, only apps running through XWayland).`;
-    return `${msg} - Screen Recording permission is not granted to AppuBot (System Settings → Privacy & Security → Screen Recording).`;
+    if (process.platform === 'win32') return `${msg} - Labib can't capture the screen on this PC right now (Cua's screen capture check failed).`;
+    if (process.platform === 'linux') return `${msg} - Labib can't capture the screen here: it needs an X11 session (on Wayland, only apps running through XWayland).`;
+    return `${msg} - Screen Recording permission is not granted to Labib (System Settings → Privacy & Security → Screen Recording).`;
   }
 
   async act(action: ComputerAction, threadId?: string): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {

@@ -164,7 +164,7 @@ export function voiceMenu(on: boolean, ready: { stt: boolean; tts: boolean }, ma
   return {
     kind: 'voice',
     text: card('🎙 Voice replies', 'When you send a voice message, the answer comes as a voice note too, with the text under it.', `Now: <b>${on ? 'On' : 'Off'}</b>`,
-      ...(missing ? [`<i>To use it, open AppuBot on your ${machine} → Settings → Voice and download the ${missing}.</i>`] : [])),
+      ...(missing ? [`<i>To use it, open Labib on your ${machine} → Settings → Voice and download the ${missing}.</i>`] : [])),
     options: [{ label: tick(on, 'On'), value: 'on' }, { label: tick(!on, 'Off'), value: 'off' }],
     perRow: 2,
   };

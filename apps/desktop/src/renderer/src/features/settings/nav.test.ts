@@ -84,7 +84,7 @@ describe('voice settings', () => {
 describe('account, billing and team', () => {
   it('lead the sidebar as You, and Cloud is gone as a tab', () => {
     expect(SETTINGS_NAV_ITEMS.filter((s) => s.group === 'account').map((s) => [s.id, s.label])).toEqual([['account', 'Account'], ['billing', 'Billing'], ['team', 'Team']]);
-    expect(SETTINGS_NAV_ITEMS.some((s) => (s.id as string) === 'cloud' || /cloud/i.test(s.label) || /AppuBot Cloud/.test(s.description))).toBe(false);
+    expect(SETTINGS_NAV_ITEMS.some((s) => (s.id as string) === 'cloud' || /cloud/i.test(s.label) || /Labib Cloud/.test(s.description))).toBe(false);
   });
 
   it('finds them, "cloud" still a keyword', () => {

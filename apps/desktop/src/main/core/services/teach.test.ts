@@ -25,7 +25,7 @@ class FakeWatch implements InputWatchHost {
   cursor() { return { x: 1, y: 2 }; }
   async foreground(at?: Point): Promise<Foreground> {
     // AppuBot's own window sits at the right of the screen
-    return at && at.x > 1000 ? { app: 'AppuBot', title: 'AppuBot', self: true } : { app: 'Notepad', title: 'Untitled - Notepad', self: false };
+    return at && at.x > 1000 ? { app: 'Labib', title: 'Labib', self: true } : { app: 'Notepad', title: 'Untitled - Notepad', self: false };
   }
   async screenshot() { return 'AAAA'; }
 }
@@ -57,7 +57,7 @@ afterAll(async () => {
 });
 
 describe('teach mode with the hooks recorder', () => {
-  it('records clicks and typing, leaves out AppuBot\'s own window and hands the steps to the bot', async () => {
+  it('records clicks and typing, leaves out Labib\'s own window and hands the steps to the bot', async () => {
     const teach = core.services.teach;
     expect(await teach.support()).toEqual({ recording: true, how: 'input' });
     const bot = core.services.bots.list()[0]!;
@@ -90,7 +90,7 @@ describe('teach mode with the hooks recorder', () => {
     expect(text).toContain('1. Clicked in Notepad ("Untitled - Notepad") at (200,300)');
     expect(text).toContain("2. Typed 'Hi' in Notepad");
     expect(text).toContain('3. Pressed ctrl+s in Notepad');
-    expect(text).not.toContain('AppuBot');
+    expect(text).not.toContain('Labib');
     expect(text).toContain('1 screenshot(s) taken at key clicks are attached in order.');
     expect(prompt.blocks.filter((b) => b.type === 'image')).toHaveLength(1);
     await vi.waitFor(() => expect(teach.status()?.status).toBe('done'), { timeout: 8000 });

@@ -30,7 +30,7 @@ const HELP_MENU: MenuItemConstructorOptions = {
   role: 'help',
   submenu: [
     { label: 'Chat with Sarthak', click: () => { openSupportChat(); } },
-    { label: 'Email sarthak@appubot.com', click: () => void shell.openExternal('mailto:sarthak@appubot.com') },
+    { label: 'Email support@labib.azoz.cloud', click: () => void shell.openExternal('mailto:support@labib.azoz.cloud') },
     { type: 'separator' },
     { label: 'Agent Client Protocol', click: () => void shell.openExternal('https://agentclientprotocol.com') },
   ],
@@ -60,7 +60,7 @@ export function installAppMenu(quit: () => void): void {
       submenu: [
         { role: 'minimize' },
         { role: 'zoom' },
-        { label: 'Show AppuBot', accelerator: 'Command+0', click: () => showMainWindow() },
+        { label: 'Show Labib', accelerator: 'Command+0', click: () => showMainWindow() },
         { type: 'separator' },
         { role: 'front' },
       ],

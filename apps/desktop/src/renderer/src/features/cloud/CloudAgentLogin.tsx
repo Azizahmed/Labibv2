@@ -49,7 +49,7 @@ function ClaudeTokenDialog({ provider: p, onClose }: { provider: Provider; onClo
     try {
       const r = await rpc('providers.setKeys', { id: p.id, methodId: method?.id ?? CLAUDE_TOKEN_METHOD, values: { [CLAUDE_TOKEN_VAR]: value } });
       if (!r.ok) { setError(r.message ?? `${p.name} didn’t take that token. Run the command again and paste the new one.`); return; }
-      pushToast({ title: `${p.name} is signed in on your AppuBot computer`, body: r.message, level: 'success' });
+      pushToast({ title: `${p.name} is signed in on your Labib computer`, body: r.message, level: 'success' });
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -63,7 +63,7 @@ function ClaudeTokenDialog({ provider: p, onClose }: { provider: Provider; onClo
       onClose={onClose}
       size="md"
       title={<span className="flex items-center gap-3"><ProviderMark provider={p} size={32} />Sign in with your Claude account</span>}
-      description={`Use the Claude account you’re signed in to on ${THIS_MACHINE}. The token is saved on your AppuBot computer only, readable only by AppuBot there, and goes only to ${p.name}.`}
+      description={`Use the Claude account you’re signed in to on ${THIS_MACHINE}. The token is saved on your Labib computer only, readable only by Labib there, and goes only to ${p.name}.`}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
@@ -136,7 +136,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
     const l = payload as DeviceLogin;
     if (l.id !== p.id) return;
     setLogin(l);
-    if (l.state === 'done') pushToast({ title: here ? `${p.name} is signed in` : `${p.name} is signed in on your AppuBot computer`, level: 'success' });
+    if (l.state === 'done') pushToast({ title: here ? `${p.name} is signed in` : `${p.name} is signed in on your Labib computer`, level: 'success' });
   }), [p.id]);
   // started once (a second mount in development must not start a second login)
   useEffect(() => {
@@ -201,7 +201,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
       size="sm"
       title={<span className="flex items-center gap-3"><ProviderMark provider={p} size={32} />Sign in to {p.name}</span>}
       description={browser
-        ? `Finish signing in in your browser on ${THIS_MACHINE}, with your own account. AppuBot brings it back to your AppuBot computer.`
+        ? `Finish signing in in your browser on ${THIS_MACHINE}, with your own account. Labib brings it back to your Labib computer.`
         : here && pasteWhat === 'code' ? `Sign in with your own account in the page ${p.name} opened in your browser, and you’re done. If no page opened, open the link, sign in, then paste the code it shows.`
         : pasteWhat === 'code' ? 'Open the link, sign in with your own account, then paste the code it shows.'
           : pasteWhat === 'address' ? 'Open the link and sign in. The last page won’t load: copy its address from the address bar and paste it here.'
@@ -209,7 +209,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
       footer={<Button variant={login?.state === 'done' ? 'primary' : 'ghost'} onClick={close}>{login?.state === 'done' ? 'Done' : 'Cancel'}</Button>}
     >
       {login?.state === 'done' ? (
-        <p className="flex items-center gap-2 text-copy text-success"><Check size={16} /> {here ? `Signed in. Bots on ${p.name} can work now.` : `Signed in. Bots on ${p.name} work on your AppuBot computer now.`}</p>
+        <p className="flex items-center gap-2 text-copy text-success"><Check size={16} /> {here ? `Signed in. Bots on ${p.name} can work now.` : `Signed in. Bots on ${p.name} work on your Labib computer now.`}</p>
       ) : failed ? (
         <div className="flex flex-col gap-3">
           <p className="selectable text-copy leading-snug text-danger">{error ?? login?.message ?? `${p.name} didn’t start its sign-in.`}</p>
@@ -217,7 +217,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
         </div>
       ) : browser ? (
         <div className="flex flex-col items-center gap-3 py-2">
-          <p className="flex items-center gap-2 text-copy text-muted"><Spinner size={14} /> {relay?.state === 'finishing' || login?.message ? 'Finishing the sign-in on your AppuBot computer…' : 'Waiting for you to sign in in your browser…'}</p>
+          <p className="flex items-center gap-2 text-copy text-muted"><Spinner size={14} /> {relay?.state === 'finishing' || login?.message ? 'Finishing the sign-in on your Labib computer…' : 'Waiting for you to sign in in your browser…'}</p>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" icon={ExternalLink} onClick={() => void native().openExternal(way.url)}>Open the page again</Button>
             <Button size="sm" variant="ghost" onClick={() => { if (relayed.current !== null) void native().authRelayCancel?.(relayed.current).catch(() => undefined); setManual(true); }}>{login?.prompt ? 'Use a code instead' : 'Paste the address instead'}</Button>
@@ -299,7 +299,7 @@ async function signInOnDesktop(p: Provider, m: AuthMethod | undefined): Promise<
   openCloudDesktop(useCloudLink.getState().team, { signIn: p.name });
   try {
     const r = await rpc('providers.authenticate', { id: p.id, methodId: m?.id }, { timeoutMs: 15 * 60_000 });
-    pushToast({ title: r.ok ? `${p.name} is signed in on your AppuBot computer` : 'Finish signing in on its desktop', body: r.message, level: r.ok ? 'success' : 'info' });
+    pushToast({ title: r.ok ? `${p.name} is signed in on your Labib computer` : 'Finish signing in on its desktop', body: r.message, level: r.ok ? 'success' : 'info' });
   } catch (e) {
     pushToast({ title: `Couldn’t sign in to ${p.name}`, body: errorMessage(e), level: 'error' });
   }
@@ -335,7 +335,7 @@ export function CloudLoginButton({ provider: p, variant, onKeys }: { provider: P
   }
   const items: MenuItem[] = [
     ...keyLogins.map((m): MenuItem => ({ label: m.name, icon: KeyRound, ...(m.description ? { hint: m.description } : {}), onSelect: () => onKeys(m) })),
-    { label: 'Sign in on its desktop', icon: Monitor, hint: `Its own login, on your AppuBot computer’s screen`, onSelect: () => void signInOnDesktop(p, p.authMethods.find((m) => !m.vars?.length)) },
+    { label: 'Sign in on its desktop', icon: Monitor, hint: `Its own login, on your Labib computer’s screen`, onSelect: () => void signInOnDesktop(p, p.authMethods.find((m) => !m.vars?.length)) },
   ];
   return (
     <>
@@ -356,7 +356,7 @@ export function CloudSignInDialog({ provider, onClose }: { provider: Provider; o
 }
 
 /** What the cloud's Agents page says above its list. */
-export const CLOUD_AGENTS_NOTE = `These agents run on your AppuBot computer and sign in with your own accounts, as on ${THIS_MACHINE}. Logins made on this ${MACHINE} don’t carry over.`;
+export const CLOUD_AGENTS_NOTE = `These agents run on your Labib computer and sign in with your own accounts, as on ${THIS_MACHINE}. Logins made on this ${MACHINE} don’t carry over.`;
 
 /**
  * One press for an AI on the cloud computer: installs it first where it is missing (the

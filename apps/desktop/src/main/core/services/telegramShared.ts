@@ -10,9 +10,9 @@ import { errMsg } from '../util';
 export const FIRST_TELEGRAM = 'telegram';
 
 /** What a Telegram bot whose token another AppuBot computer holds is told (the Mac finds the cloud's webhook, or the other way round). */
-export const TOKEN_ELSEWHERE = 'This Telegram bot is connected to another AppuBot computer. Disconnect it there first, then connect it here.';
+export const TOKEN_ELSEWHERE = 'This Telegram bot is connected to another Labib computer. Disconnect it there first, then connect it here.';
 /** The cloud computer's Telegram bots wait for the backend to tell the computer its public address. */
-export const NO_PUBLIC_URL = 'Waiting for this computer’s AppuBot Cloud address.';
+export const NO_PUBLIC_URL = 'Waiting for this computer’s Labib Cloud address.';
 /** the updates a webhook is asked for: what the runner handles */
 export const WEBHOOK_UPDATES = ['message', 'callback_query'] as const;
 
@@ -68,7 +68,7 @@ export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeou
 /** Telegram's limits: name 64, description 512, short description ("about") 120 characters. */
 export const cut = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
 /** What the Telegram bot's description says: the bot's job, or a line naming it. */
-export const telegramAbout = (bot: Pick<Bot, 'name' | 'job'>): string => bot.job.replace(/\s+/g, ' ').trim() || `${bot.name}, your AppuBot.`;
+export const telegramAbout = (bot: Pick<Bot, 'name' | 'job'>): string => bot.job.replace(/\s+/g, ' ').trim() || `${bot.name}, your Labib.`;
 /**
  * Changes when the avatar would look different (bump the version when the drawing does): the shape and colour, or the
  * character it wears (its id and a hash of its drawing) and the colour. v2: the flat avatar (chat-core `BOT_FLAT`,

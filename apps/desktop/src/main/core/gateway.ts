@@ -141,7 +141,7 @@ export function peerPolicy(rawIp: string | undefined, g: Settings['gateway'], cl
 }
 
 /** What a local-network peer that skipped the channel is told (an AppuBot from before it, or someone else on the Wi-Fi). */
-const SECURE_REQUIRED = 'On the same Wi-Fi AppuBot only talks over its encrypted connection. Update the AppuBot app on your phone, or connect over Tailscale.';
+const SECURE_REQUIRED = 'On the same Wi-Fi Labib only talks over its encrypted connection. Update the Labib app on your phone, or connect over Tailscale.';
 
 /** A peer on the local network that didn't come through the channel: it may reach /api/health and SECURE_PATH only. */
 export function plainLan(peer: { route?: NetRoute; secure?: boolean }): boolean {
@@ -171,7 +171,7 @@ export function connectionRole(a: { kind: 'owner' | 'agent' | 'device'; role: Ro
 }
 
 /** What a cloud peer that skipped the channel is told. */
-const CLOUD_SECURE_REQUIRED = 'AppuBot Cloud only talks over its encrypted connection. Update the AppuBot app.';
+const CLOUD_SECURE_REQUIRED = 'Labib Cloud only talks over its encrypted connection. Update the Labib app.';
 
 /** The paths a plain cloud peer may reach besides /api/health. */
 function cloudOpenPath(path: string): boolean {
@@ -257,10 +257,10 @@ function setMaxPayload(ws: WebSocket, bytes: number): void {
 
 /** Where an app sign-in lands when it ran in a browser (the Mac's in-app window closes before reaching it). */
 /** `app`: an app's own sign-in came back (its name, from AppuBot's own list); else Composio's. */
-const SIGNED_IN_PAGE = (ok: boolean, app?: string) => `<!doctype html><meta charset="utf-8"><title>AppuBot</title><meta name="color-scheme" content="light dark">
+const SIGNED_IN_PAGE = (ok: boolean, app?: string) => `<!doctype html><meta charset="utf-8"><title>Labib</title><meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <body style="font:15px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0"><div style="text-align:center;padding:0 24px">
-<h2 style="font-weight:500">${ok ? (app ? `${app.replace(/[<>&"]/g, '')} is connected` : 'Signed in to Composio') : app ? `${app.replace(/[<>&"]/g, '')} isn’t connected` : 'Not signed in'}</h2><p style="opacity:.65">${ok ? (app ? 'You can close this tab and go back to AppuBot.' : 'You can close this tab and go back to AppuBot to connect your apps.') : 'The sign-in did not finish. Try again from Apps in AppuBot.'}</p></div>`;
+<h2 style="font-weight:500">${ok ? (app ? `${app.replace(/[<>&"]/g, '')} is connected` : 'Signed in to Composio') : app ? `${app.replace(/[<>&"]/g, '')} isn’t connected` : 'Not signed in'}</h2><p style="opacity:.65">${ok ? (app ? 'You can close this tab and go back to Labib.' : 'You can close this tab and go back to Labib to connect your apps.') : 'The sign-in did not finish. Try again from Apps in Labib.'}</p></div>`;
 
 export class Gateway {
   readonly app: Hono<Env>;
@@ -315,9 +315,9 @@ export class Gateway {
       const phoneIp = normalizeIp(direct);
       return { ok: true, route: 'cloud', ip: isIP(phoneIp) ? phoneIp : 'cloud', secure: true, ...(isIP(phoneIp) ? {} : { pairKey: stream.stream ? `cloud/${stream.stream}` : 'cloud' }), ...stream };
     }
-    if (this.cloud && typeof via === 'string' && via && isLoopback(ip)) return { ok: false, reason: 'AppuBot Connect is off on AppuBot Cloud' };
+    if (this.cloud && typeof via === 'string' && via && isLoopback(ip)) return { ok: false, reason: 'Labib Connect is off on Labib Cloud' };
     if (typeof via === 'string' && via && isLoopback(ip)) {
-      if (!this.ctx.s.settings.get().connect.enabled || !this.ctx.s.connect.active()) return { ok: false, reason: 'AppuBot Connect is off' };
+      if (!this.ctx.s.settings.get().connect.enabled || !this.ctx.s.connect.active()) return { ok: false, reason: 'Labib Connect is off' };
       // the phone's address counts pairing tries; a missing or loopback-looking one never passes for this computer
       const phoneIp = normalizeIp(via);
       if (isIP(phoneIp) && !isLoopback(phoneIp)) return { ok: true, route: 'connect', ip: phoneIp, secure: true, ...stream };
@@ -769,7 +769,7 @@ export class Gateway {
     // each side must speak at least the other's oldest; a client that predates the range speaks only its own
     const match = protocolMatch({ version: f.protocolVersion, min: f.minProtocolVersion ?? f.protocolVersion }, { version: PROTOCOL_VERSION, min: MIN_PROTOCOL_VERSION });
     if (!match.ok) {
-      return this.helloError(conn, 'protocol_mismatch', match.update === 'client' ? 'This app is too old for AppuBot on this computer. Update the app.' : 'AppuBot on this computer is too old for this app. Update AppuBot.', {
+      return this.helloError(conn, 'protocol_mismatch', match.update === 'client' ? 'This app is too old for Labib on this computer. Update the app.' : 'Labib on this computer is too old for this app. Update Labib.', {
         update: match.update, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, serverVersion: this.ctx.deps.version,
       });
     }
@@ -781,7 +781,7 @@ export class Gateway {
       });
     }
     const a = this.ctx.auth.verify(f.token || queryToken, conn.route);
-    if (a.kind === 'revoked') return this.helloError(conn, 'revoked', 'This device was removed from AppuBot. Pair again.');
+    if (a.kind === 'revoked') return this.helloError(conn, 'revoked', 'This device was removed from Labib. Pair again.');
     if (a.kind === 'invalid') return this.helloError(conn, 'unauthorized', 'Invalid or expired token');
     conn.authed = true;
     setMaxPayload(conn.ws, MAX_PAYLOAD);
@@ -1053,7 +1053,7 @@ export class Gateway {
   }
 
   disconnectDevice(deviceId: string): void {
-    for (const c of this.conns) if (c.deviceId === deviceId) { this.helloError(c, 'revoked', 'This device was removed from AppuBot.'); this.dropOutbox(c); this.conns.delete(c); }
+    for (const c of this.conns) if (c.deviceId === deviceId) { this.helloError(c, 'revoked', 'This device was removed from Labib.'); this.dropOutbox(c); this.conns.delete(c); }
   }
 
   /**

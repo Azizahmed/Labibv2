@@ -78,7 +78,7 @@ export class SystemService {
    * and to the services that pause on it (`onCloudState`: chat, routines, channels). Only on a cloud computer.
    */
   setCloudState(next: { state: CloudState; resetsAt?: number; logins?: CloudTeamLogins; credit?: CloudCreditSettings }): CloudInfo {
-    if (!this.ctx.deps.cloud) throw new RpcError('unsupported', 'Not an AppuBot Cloud computer');
+    if (!this.ctx.deps.cloud) throw new RpcError('unsupported', 'Not an Labib Cloud computer');
     const prev = this.cloudInfo();
     // the included credit rides along (§6.13): kept by its own service, which offers or takes away the AppuBot AI agent
     if (next.credit) this.ctx.s.credit?.apply(next.credit);

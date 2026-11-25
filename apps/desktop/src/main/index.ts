@@ -40,9 +40,9 @@ import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
 
-app.setName('AppuBot');
+app.setName('Labib');
 // Windows shows notifications (and groups the taskbar button) by this id; electron-builder.yml's appId
-const BUNDLE_ID = 'ai.appubot.desktop';
+const BUNDLE_ID = 'sa.labib.desktop';
 
 /** shown notifications, held until they're done: a collected one loses its click handler */
 const liveNotifications = new Set<Notification>();
@@ -87,7 +87,7 @@ function resolvePaths(): CorePaths {
   const repoRoot = resolve(app.getAppPath(), '../..');
   return {
     dataDir,
-    botsRoot: process.env.APPUBOT_BOTS_ROOT ?? join(homedir(), 'AppuBot'),
+    botsRoot: process.env.APPUBOT_BOTS_ROOT ?? join(homedir(), 'Labib'),
     filesDir: join(dataDir, 'files'),
     logsDir: process.env.APPUBOT_DATA_DIR ? join(dataDir, 'logs') : app.getPath('logs'),
     bridgePath: app.isPackaged

@@ -58,10 +58,10 @@ export async function startCloudSignIn(): Promise<void> {
 function connected(client: GatewayLike, ms = CONNECT_WAIT_MS): Promise<void> {
   if (client.state === 'connected') return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { off(); reject(new Error('Your AppuBot computer didn’t answer in time.')); }, ms);
+    const timer = setTimeout(() => { off(); reject(new Error('Your Labib computer didn’t answer in time.')); }, ms);
     const off = client.onState((st, err) => {
       if (st === 'connected') { clearTimeout(timer); off(); resolve(); }
-      else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? 'Your AppuBot computer refused this computer.')); }
+      else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? 'Your Labib computer refused this computer.')); }
     });
     // listening first: a state that changes at once isn't missed
     if (client.state === 'idle' || client.state === 'closed') client.connect();
@@ -72,7 +72,7 @@ function connected(client: GatewayLike, ms = CONNECT_WAIT_MS): Promise<void> {
 export async function finishCloudSignIn(back: { code?: string; state?: string; error?: string }): Promise<void> {
   const client = cloudGateway();
   if (!client) {
-    pushToast({ title: 'Couldn’t finish the Composio sign-in', body: 'Open your AppuBot computer in the sidebar and sign in again.', level: 'error' });
+    pushToast({ title: 'Couldn’t finish the Composio sign-in', body: 'Open your Labib computer in the sidebar and sign in again.', level: 'error' });
     return;
   }
   // opened here only to hand this over: closed again unless the cloud is on screen by then (it keeps it awake)
@@ -81,7 +81,7 @@ export async function finishCloudSignIn(back: { code?: string; state?: string; e
     await connected(client);
     const r = await client.call('apps.finishSignIn', back);
     if (onCloud()) setState({ apps: r.status });
-    if (r.ok) pushToast({ title: 'Signed in to Composio', body: 'The bots on your AppuBot computer can use your apps now.', level: 'success' });
+    if (r.ok) pushToast({ title: 'Signed in to Composio', body: 'The bots on your Labib computer can use your apps now.', level: 'success' });
     else if (!back.error) pushToast({ title: 'The Composio sign-in didn’t finish', body: r.status.error ?? 'Try again in Apps.', level: 'error' });
   } catch (e) {
     pushToast({ title: 'Couldn’t finish the Composio sign-in', body: errorMessage(e), level: 'error' });

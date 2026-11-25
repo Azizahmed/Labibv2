@@ -4,7 +4,7 @@ import { actsInAccounts, bridgeTool, isOwnTool, isSetupTool, pickAllowOnce } fro
 import { BotSchema } from '@appubot/protocol';
 
 describe('a new bot setting itself up', () => {
-  it('may use only AppuBot’s own setup tools without an approval', () => {
+  it('may use only Labib’s own setup tools without an approval', () => {
     expect(bridgeTool('mcp__appubot__ask_user')).toBe('ask_user');
     expect(isSetupTool('ask_user')).toBe(true);
     expect(isSetupTool('Ask you')).toBe(false);
@@ -39,7 +39,7 @@ describe('a new bot setting itself up', () => {
   });
 });
 
-describe("Cursor's names for AppuBot's tools", () => {
+describe("Cursor's names for Labib's tools", () => {
   it('reads "appubot-ask_user: ask_user" as ask_user, one of its own tools', () => {
     expect(bridgeTool('appubot-ask_user: ask_user')).toBe('ask_user');
     expect(isOwnTool('appubot-ask_user: ask_user')).toBe(true);

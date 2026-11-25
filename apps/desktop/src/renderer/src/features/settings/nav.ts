@@ -265,7 +265,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'apps', title: 'Composio', keywords: 'apps account sign in connect gmail slack github notion integrations' },
   { section: 'apps', title: 'Connected apps', keywords: 'apps gmail slack github notion bots access reconnect disconnect' },
   { section: 'devices', title: 'Paired devices', keywords: 'phone pair revoke rename qr push' },
-  { section: 'devices', title: 'AppuBot Connect', keywords: 'tunnel cloudflare remote anywhere internet address reach phone' },
+  { section: 'devices', title: 'Labib Connect', keywords: 'tunnel cloudflare remote anywhere internet address reach phone' },
   { section: 'devices', title: 'Same Wi-Fi without Tailscale', keywords: 'wifi wi-fi local network lan home connection offline vpn' },
   { section: 'devices', title: 'How to set up Tailscale', keywords: 'guide help install phone anywhere remote connect troubleshoot' },
   ...(SHOW_COMPUTER_SETTINGS ? [

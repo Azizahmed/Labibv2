@@ -35,5 +35,5 @@ export function answerQuit(ok: boolean): void {
 
 export function quitBody(working: number): string {
   const now = working ? `${working} bot${working === 1 ? ' is' : 's are'} working right now and will stop. ` : '';
-  return `${now}Your bots and routines stop, your phone can’t reach ${THIS_MACHINE}, and Telegram goes quiet until you open AppuBot again.`;
+  return `${now}Your bots and routines stop, your phone can’t reach ${THIS_MACHINE}, and Telegram goes quiet until you open Labib again.`;
 }

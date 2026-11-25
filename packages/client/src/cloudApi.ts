@@ -78,7 +78,7 @@ export class CloudApi {
     try {
       res = await this.fetchFn(`${this.baseUrl}${CLOUD_API_PREFIX}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
     } catch (e) {
-      throw new CloudApiError('network', `Couldn’t reach AppuBot’s account service: ${(e as Error).message}`, 0);
+      throw new CloudApiError('network', `Couldn’t reach Labib’s account service: ${(e as Error).message}`, 0);
     } finally { clearTimeout(timer); }
     const text = await res.text();
     let json: unknown = null;
@@ -87,10 +87,10 @@ export class CloudApi {
       const err = CloudErrorSchema.safeParse(json);
       if (res.status === 401) this.onUnauthorized?.();
       if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter);
-      throw new CloudApiError(res.status === 401 ? 'unauthorized' : 'internal', `AppuBot’s account service answered ${res.status}`, res.status);
+      throw new CloudApiError(res.status === 401 ? 'unauthorized' : 'internal', `Labib’s account service answered ${res.status}`, res.status);
     }
     const parsed = schema.safeParse(json);
-    if (!parsed.success) throw new CloudApiError('bad_answer', `AppuBot’s account service answered in a shape this app doesn’t know (update AppuBot?): ${parsed.error.issues[0]?.message ?? ''}`, res.status);
+    if (!parsed.success) throw new CloudApiError('bad_answer', `Labib’s account service answered in a shape this app doesn’t know (update Labib?): ${parsed.error.issues[0]?.message ?? ''}`, res.status);
     return parsed.data;
   }
 

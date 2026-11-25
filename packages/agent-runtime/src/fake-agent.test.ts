@@ -79,12 +79,12 @@ describe('runtime against fake ACP agent', () => {
     expect(fake?.auth).toBeUndefined();
   }, 30000);
 
-  it('keeps AppuBot AI (the launch bonus) to Sonnet and Haiku, with no fast mode; the same agent elsewhere lists everything', async () => {
+  it('keeps Labib AI (the launch bonus) to Sonnet and Haiku, with no fast mode; the same agent elsewhere lists everything', async () => {
     runtime = makeRuntime();
     runtime.setProviders([
       { id: 'fake', name: 'Fake', command: '$node', args: [FAKE], env: { FAKE_CLAUDE: '1' } },
       // the user's own claude CLI the adapter drives, so the test needs no Claude Code installed
-      { id: APPUBOT_AI_PROVIDER_ID, name: 'AppuBot AI', command: '$node', args: [FAKE], env: { FAKE_CLAUDE: '1', CLAUDE_CODE_EXECUTABLE: process.execPath } },
+      { id: APPUBOT_AI_PROVIDER_ID, name: 'Labib AI', command: '$node', args: [FAKE], env: { FAKE_CLAUDE: '1', CLAUDE_CODE_EXECUTABLE: process.execPath } },
     ]);
     const plain = await runtime.createSession({ providerId: 'fake', cwd: dir });
     expect(plain.models.map((m) => m.id).sort()).toEqual(['claude-fable-5-1', 'claude-sonnet-4-6', 'default', 'haiku', 'opus', 'sonnet']);
@@ -286,7 +286,7 @@ describe('runtime against fake ACP agent', () => {
     expect(m.currentEffortId).toBeUndefined();
   }, 30000);
 
-  it("puts an agent on AppuBot's approvals on its own no-questions mode for Full access, and back for Approve for me", async () => {
+  it("puts an agent on Labib's approvals on its own no-questions mode for Full access, and back for Approve for me", async () => {
     runtime = makeRuntime();
     const said = async (id: string) => {
       ops = [];

@@ -419,7 +419,7 @@ export class GroupsService {
     if (!this.ctx.s.system.cloudWorking()) {
       this.pending.delete(hold);
       const goal = this.chatGoal(this.require(g.id), chatId);
-      if (goal?.status === 'active') this.setChatGoal(g.id, chatId, { ...goal, status: 'paused', note: 'This AppuBot computer is paused', updatedAt: Date.now() });
+      if (goal?.status === 'active') this.setChatGoal(g.id, chatId, { ...goal, status: 'paused', note: 'This Labib computer is paused', updatedAt: Date.now() });
       this.waiting.delete(g.id);
       return;
     }

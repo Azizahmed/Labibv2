@@ -37,8 +37,8 @@ describe('the Computer tab’s card', () => {
   });
 
   it('names the bot using it, else the computer', () => {
-    expect(screenCaption({ computer: 'Your AppuBot computer', botName: 'Ada' })).toBe('Ada is using it');
-    expect(screenCaption({ computer: 'Your AppuBot computer' })).toBe('Your AppuBot computer');
+    expect(screenCaption({ computer: 'Your Labib computer', botName: 'Ada' })).toBe('Ada is using it');
+    expect(screenCaption({ computer: 'Your Labib computer' })).toBe('Your Labib computer');
   });
 });
 

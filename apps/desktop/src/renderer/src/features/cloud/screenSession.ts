@@ -149,7 +149,7 @@ export function refitScreen(): void {
 /** who this viewer is, for "<name> has control" on the computer's other views */
 function viewerName(): string {
   const account = useCloud.getState().view?.account;
-  return account?.name?.trim() || account?.email || 'AppuBot on a Mac';
+  return account?.name?.trim() || account?.email || 'Labib on a Mac';
 }
 
 function set(s: Partial<ScreenState>): void { useScreen.setState(s); }
@@ -262,8 +262,8 @@ async function fetchLink(): Promise<void> {
   const l = (await desktopLink(runningTeam)) ?? null;
   if (my !== gen || !running) return;
   if (!l) {
-    if (failures) { lost('Your AppuBot computer didn’t hand out a desktop link.'); return; }
-    set({ phase: 'failed', why: 'Your AppuBot computer didn’t hand out a desktop link.' });
+    if (failures) { lost('Your Labib computer didn’t hand out a desktop link.'); return; }
+    set({ phase: 'failed', why: 'Your Labib computer didn’t hand out a desktop link.' });
     return;
   }
   void connect(l, my);
@@ -400,7 +400,7 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
   c.addEventListener('disconnect', (e) => {
     if (my !== gen) return;
     const clean = !!(e as CustomEvent<{ clean: boolean }>).detail?.clean;
-    lost(clean ? 'Your AppuBot computer closed the connection.' : 'The connection to your AppuBot computer dropped.');
+    lost(clean ? 'Your Labib computer closed the connection.' : 'The connection to your Labib computer dropped.');
   });
   c.addEventListener('clipboard', (e) => {
     if (my !== gen) return;
@@ -408,7 +408,7 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
   });
   c.addEventListener('securityfailure', (e) => {
     if (my !== gen) return;
-    lost(`Your AppuBot computer refused the link: ${(e as CustomEvent<{ reason?: string }>).detail?.reason ?? 'try again'}.`);
+    lost(`Your Labib computer refused the link: ${(e as CustomEvent<{ reason?: string }>).detail?.reason ?? 'try again'}.`);
   });
 }
 

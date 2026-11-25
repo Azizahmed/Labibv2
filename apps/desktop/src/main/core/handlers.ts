@@ -249,7 +249,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (cx.role === 'owner') return s.providers.upsert(p);
       // a phone only switches an existing agent on or off: a custom command would run anything on the computer
       const cur = (await s.providers.list()).find((x) => x.id === p.id);
-      if (!cur) throw new RpcError('forbidden', 'Add agents in AppuBot on the computer');
+      if (!cur) throw new RpcError('forbidden', 'Add agents in Labib on the computer');
       return s.providers.upsert({ id: cur.id, name: cur.name, description: cur.description, command: cur.command, args: cur.args, env: cur.env, icon: cur.icon, enabled: p.enabled ?? cur.enabled, installHint: cur.installHint });
     },
     'providers.delete': (p) => s.providers.delete(p.id),
@@ -527,7 +527,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.backups': (p) => s.cloudAccount.backups(p.team),
     'cloudAccount.repair': (p) => s.cloudAccount.repair(p),
     'cloud.export': async () => {
-      if (!ctx.deps.cloud) throw new RpcError('unsupported', 'Download my bots is for an AppuBot Cloud computer; this computer’s files are on its own disk.');
+      if (!ctx.deps.cloud) throw new RpcError('unsupported', 'Download my bots is for an Labib Cloud computer; this computer’s files are on its own disk.');
       const r = await s.cloudExport.export();
       return { fileId: r.id, name: r.name, size: r.size };
     },

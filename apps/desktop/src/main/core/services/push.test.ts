@@ -93,7 +93,7 @@ function phone(core: Core, id: string, extra: Partial<StoredDevice> = {}): { tok
   return { token };
 }
 
-const notice = (o: Partial<PushNotice> = {}): PushNotice => ({ nid: 'ntf_1', kind: 'done', botName: 'Appu', botId: 'bot_1', threadId: 'thr_1', title: 'Appu', text: 'All done: 3 invoices sent.', ...o });
+const notice = (o: Partial<PushNotice> = {}): PushNotice => ({ nid: 'ntf_1', kind: 'done', botName: 'Labib', botId: 'bot_1', threadId: 'thr_1', title: 'Labib', text: 'All done: 3 invoices sent.', ...o });
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -125,15 +125,15 @@ describe('who hears of a notice', () => {
   it('names the pairing and the chat, one banner per chat', () => {
     const [t] = pushTargets(notice(), [dev('a')], away);
     expect(t!.message).toEqual({
-      token: 't-a', platform: 'android', title: 'Appu', body: 'All done: 3 invoices sent.', collapse: 'thr_1',
+      token: 't-a', platform: 'android', title: 'Labib', body: 'All done: 3 invoices sent.', collapse: 'thr_1',
       data: { nid: 'ntf_1', kind: 'done', deviceId: 'a', threadId: 'thr_1', botId: 'bot_1' },
     });
   });
 
   it('with previews off says only who and what', () => {
-    expect(pushText(notice(), false)).toEqual({ body: 'Appu finished' });
-    expect(pushText(notice({ kind: 'needs-you', text: 'Approval needed: rm -rf build' }), false)).toEqual({ body: 'Appu needs you' });
-    expect(pushText(notice({ kind: 'failed', text: 'Error: the agent crashed' }), false)).toEqual({ body: 'Appu couldn’t finish' });
+    expect(pushText(notice(), false)).toEqual({ body: 'Labib finished' });
+    expect(pushText(notice({ kind: 'needs-you', text: 'Approval needed: rm -rf build' }), false)).toEqual({ body: 'Labib needs you' });
+    expect(pushText(notice({ kind: 'failed', text: 'Error: the agent crashed' }), false)).toEqual({ body: 'Labib couldn’t finish' });
     const [t] = pushTargets(notice(), [dev('a', { push: { token: 't', platform: 'ios', previews: false, kinds: ['done'], at: 1 } })], away);
     expect(t!.message.title).toBeUndefined();
     expect(JSON.stringify(t!.message)).not.toContain('invoices');
@@ -220,7 +220,7 @@ describe('the queue', () => {
     expect(relay.gets).toBe(1);
     expect(relay.posts).toHaveLength(1);
     expect(relay.posts[0]!.ok).toBe(true);
-    expect(relay.sent.map((m) => [m.token, m.body])).toEqual([['fcm-p1', 'All done: 3 invoices sent.'], ['fcm-p2', 'Appu finished']]);
+    expect(relay.sent.map((m) => [m.token, m.body])).toEqual([['fcm-p1', 'All done: 3 invoices sent.'], ['fcm-p2', 'Labib finished']]);
     core.services.push.notice(notice({ nid: 'ntf_2', threadId: 'thr_2' }));
     await settle();
     expect(relay.gets).toBe(1);
@@ -232,7 +232,7 @@ describe('the queue', () => {
     vi.useFakeTimers();
     const core = (current = makeCore(viaRelay()));
     phone(core, 'p1');
-    core.services.notifications.notify({ title: 'Appu', body: 'Done', threadId: 'thr_1', push: { kind: 'done', botId: 'b', botName: 'Appu', text: 'Done' } });
+    core.services.notifications.notify({ title: 'Labib', body: 'Done', threadId: 'thr_1', push: { kind: 'done', botId: 'b', botName: 'Labib', text: 'Done' } });
     core.services.notifications.notify({ title: 'Device paired', body: 'x' });
     await settle();
     expect(relay.sent).toHaveLength(1);
@@ -249,7 +249,7 @@ describe('the queue', () => {
     vi.useFakeTimers();
     const core = (current = makeCore({ ...viaRelay(), ...deps }));
     phone(core, 'p1');
-    core.services.notifications.notify({ title: 'Appu', body: 'Done', threadId: 'thr_1', push: { kind: 'done', botId: 'b', botName: 'Appu', text: 'Done' } });
+    core.services.notifications.notify({ title: 'Labib', body: 'Done', threadId: 'thr_1', push: { kind: 'done', botId: 'b', botName: 'Labib', text: 'Done' } });
     await settle();
     expect(relay.sent).toHaveLength(1);
   });

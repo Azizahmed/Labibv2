@@ -69,12 +69,12 @@ describe('how a CLI updates', () => {
     expect(latestSource(claude, 'other').url).toBe(`${NPM_REGISTRY}/@anthropic-ai/claude-code/latest`);
   });
 
-  it('knows a CLI AppuBot downloaded, and reads its newest version from its platform package', () => {
-    const appDirs = ['/home/me/.config/AppuBot/agents', 'C:\\Users\\Ana Lima\\AppData\\Roaming\\AppuBot\\agents'];
-    expect(installKind('/home/me/.config/AppuBot/agents/codex/0.172.0-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex', appDirs)).toBe('app');
+  it('knows a CLI Labib downloaded, and reads its newest version from its platform package', () => {
+    const appDirs = ['/home/me/.config/Labib/agents', 'C:\\Users\\Ana Lima\\AppData\\Roaming\\Labib\\agents'];
+    expect(installKind('/home/me/.config/Labib/agents/codex/0.172.0-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex', appDirs)).toBe('app');
     // Windows paths compare without case (the shim's target as the runtime reads it)
-    expect(installKind('c:\\users\\ana lima\\appdata\\roaming\\appubot\\agents\\codex\\0.172.0-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe', appDirs)).toBe('app');
-    expect(installKind('/home/me/.config/AppuBot/agents-old/codex', appDirs)).toBe('other');
+    expect(installKind('c:\\users\\ana lima\\appdata\\roaming\\labib\\agents\\codex\\0.172.0-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe', appDirs)).toBe('app');
+    expect(installKind('/home/me/.config/Labib/agents-old/codex', appDirs)).toBe('other');
     expect(updateCommand(codex, 'app', '/home/me/.local/bin/codex')).toBeUndefined();
     const src = latestSource(codex, 'app', 'codex');
     expect(src.url).toBe(packageUrl('@openai/codex', agentBuild('codex')!.tag));
@@ -217,7 +217,7 @@ describe('checking and updating', () => {
     expect(p).toMatchObject({ updateAvailable: false, update: { current: '1.1.0' } });
   });
 
-  it('skips built-ins without their CLI on PATH (the bundled adapter comes with AppuBot)', async () => {
+  it('skips built-ins without their CLI on PATH (the bundled adapter comes with Labib)', async () => {
     clis.delete('codex');
     const p = find(await core.services.providerUpdates.check(['codex']), 'codex');
     expect(p.update).toBeUndefined();

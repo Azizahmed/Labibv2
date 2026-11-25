@@ -45,7 +45,7 @@ class FakeConnect implements ComposioConnect {
   fileGone = false;
   private n = 0;
   async register(redirectUri: string) {
-    expect(redirectUri).toMatch(/^(http:\/\/127\.0\.0\.1:\d+\/apps\/signed-in|appubot:\/\/apps\/signed-in)$/);
+    expect(redirectUri).toMatch(/^(http:\/\/127\.0\.0\.1:\d+\/apps\/signed-in|labib:\/\/apps\/signed-in)$/);
     const id = `client_${this.clients.length + 1}`;
     this.clients.push(id);
     return { clientId: id };
@@ -313,7 +313,7 @@ describe('apps (Composio for You)', () => {
       // Composio takes seven tasks a search
       expect((await failure(agent.call('agent.apps.search', { queries: Array.from({ length: 8 }, () => ({ use_case: 'x' })) }))).message).toMatch(/At most 7/);
       expect(found.text).toContain('2) Read inputs with apps_tool_schemas, then run apps_execute');
-      expect(data.toolkit_connection_statuses.find((s) => s.toolkit === 'github')!.status_message).toMatch(/AppuBot → Apps/);
+      expect(data.toolkit_connection_statuses.find((s) => s.toolkit === 'github')!.status_message).toMatch(/Labib → Apps/);
 
       const ran = await agent.call('agent.apps.execute', { tools: [{ tool_slug: 'GMAIL_SEND_EMAIL', arguments: { to: 'a@b.c' } }] });
       expect(JSON.parse(ran.text).data.ran).toEqual(['GMAIL_SEND_EMAIL']);
@@ -384,7 +384,7 @@ describe('apps (Composio for You)', () => {
     const e = await failure(owner.call('apps.connect', { slug: 'airtable' }));
     expect(e.code).toBe('unsupported');
     // Composio's words to an agent ("show the user this link…") are not the person's
-    expect(e.message).toBe('Airtable can\'t be connected from AppuBot yet: Composio has no sign-in of its own for it.');
+    expect(e.message).toBe('Airtable can\'t be connected from Labib yet: Composio has no sign-in of its own for it.');
     expect((await owner.call('apps.status')).pending).not.toContain('airtable');
     core.ctx.store.flush();
     expect(appsFile().unavailable).toEqual({ airtable: 'needs-setup' });
@@ -461,12 +461,12 @@ describe('apps (Composio for You)', () => {
     // only the app's own link: never a web page, where the code could be read by someone else
     expect((await failure(owner.call('apps.signIn', { redirectUri: 'https://evil.example/cb' }))).message).toMatch(/return address/);
     const before = opened.length;
-    const s = await owner.call('apps.signIn', { redirectUri: 'appubot://apps/signed-in' });
+    const s = await owner.call('apps.signIn', { redirectUri: 'labib://apps/signed-in' });
     // nothing opens on the computer: the phone opens `url`
     expect(opened.length).toBe(before);
     expect(s.signingIn).toBe(true);
     const url = new URL(s.url!);
-    expect(url.searchParams.get('redirect_uri')).toBe('appubot://apps/signed-in');
+    expect(url.searchParams.get('redirect_uri')).toBe('labib://apps/signed-in');
     expect(url.searchParams.get('client_id')).toBe('client_2');
     const state = url.searchParams.get('state')!;
     expect((await owner.call('apps.finishSignIn', { code: 'good-code', state: 'forged' })).ok).toBe(false);
@@ -474,10 +474,10 @@ describe('apps (Composio for You)', () => {
     expect(r).toMatchObject({ ok: true, status: { configured: true, account: 'me@example.com' } });
     core.ctx.store.flush();
     // its own client, kept for next time; the computer's stays
-    expect(appsFile().deviceClients).toEqual({ 'appubot://apps/signed-in': 'client_2' });
+    expect(appsFile().deviceClients).toEqual({ 'labib://apps/signed-in': 'client_2' });
     expect(appsFile().client).toMatchObject({ clientId: 'client_1' });
     expect(appsFile().auth).toMatchObject({ clientId: 'client_2' });
-    await owner.call('apps.signIn', { redirectUri: 'appubot://apps/signed-in' });
+    await owner.call('apps.signIn', { redirectUri: 'labib://apps/signed-in' });
     expect(fake.clients).toEqual(['client_1', 'client_2']);
     await owner.call('apps.signOut');
   });
@@ -527,7 +527,7 @@ describe('Composio helpers', () => {
     expect(unavailableReason("The 'composio_search' toolkit is not available in Composio For You.")).toBe('not-offered');
     expect(unavailableReason('Toolkit weathermap is retired and can no longer be connected or used.')).toBe('retired');
     expect(unavailableReason('Rate limited, try again')).toBeUndefined();
-    expect(cantConnectText('Twitter', 'needs-setup')).toMatch(/^Twitter can't be connected from AppuBot yet/);
+    expect(cantConnectText('Twitter', 'needs-setup')).toMatch(/^Twitter can't be connected from Labib yet/);
   });
 
   it('lists only the apps that can be connected, and counts categories from them', () => {

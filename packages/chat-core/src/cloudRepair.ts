@@ -8,12 +8,12 @@ import { clockTime } from './format';
 import { shortDate } from './cloud';
 
 /** how the repair copy names the computer */
-export const FIX_COMPUTER_NAME = 'your AppuBot computer';
+export const FIX_COMPUTER_NAME = 'your Labib computer';
 export const FIX_TITLE = 'Fix your computer';
-export const FIX_DESCRIPTION = 'If your AppuBot computer is slow, stuck or won’t answer. Each one pauses your bots first and brings everything back paired, so nothing needs setting up again.';
+export const FIX_DESCRIPTION = 'If your Labib computer is slow, stuck or won’t answer. Each one pauses your bots first and brings everything back paired, so nothing needs setting up again.';
 /** the word Reset's confirmation asks to be typed */
 export const RESET_CONFIRM_WORD = 'reset';
-export const FIX_SUPPORT_NOTE = 'If it still won’t work, write to sarthak@appubot.com.';
+export const FIX_SUPPORT_NOTE = 'If it still won’t work, write to support@labib.azoz.cloud.';
 /** the unreachable state's suggestion */
 export const UNREACHABLE_FIX_HINT = 'Still not answering? Update it, or Recover it if that doesn’t help.';
 
@@ -38,21 +38,21 @@ export interface RepairOption {
 export const REPAIR_OPTIONS: Readonly<Record<CloudRepairKind, RepairOption>> = {
   update: {
     kind: 'update', title: 'Update', confirm: 'Update now', danger: false,
-    summary: 'Moves your AppuBot computer to the newest version.',
+    summary: 'Moves your Labib computer to the newest version.',
     when: 'Try this first.',
     keeps: ['Your bots, chats, files, memory and sign-ins', 'Apps and tools you installed in your home folder', 'Every paired phone, Mac and team member'],
     note: 'Running work restarts in about a minute.',
   },
   recover: {
     kind: 'recover', title: 'Recover', confirm: 'Recover now', danger: false,
-    summary: 'Saves what it can, rebuilds your AppuBot computer on the newest version, then puts your files back.',
+    summary: 'Saves what it can, rebuilds your Labib computer on the newest version, then puts your files back.',
     when: 'For a computer that is stuck or won’t answer.',
     keeps: ['Your bots, chats, files, memory and sign-ins, as saved at the start', 'Apps and tools you installed in your home folder', 'Every paired phone, Mac and team member'],
     note: 'Running work restarts in about a minute. If a fresh copy can’t be saved, it uses the newest saved one.',
   },
   reset: {
     kind: 'reset', title: 'Reset', confirm: 'Reset', danger: true,
-    summary: 'Puts your AppuBot computer back to a saved copy, on the newest version.',
+    summary: 'Puts your Labib computer back to a saved copy, on the newest version.',
     when: 'When something went wrong you can’t undo.',
     keeps: ['Your bots, chats, files, memory and tools as they were in that copy', 'Every paired phone, Mac and team member'],
     note: 'Running work stops.',
@@ -65,7 +65,7 @@ const STATE_WORDS: Record<CloudRepairState, string> = {
   'backing-up': 'Pausing your bots and saving a copy',
   rebuilding: 'Rebuilding on the newest version',
   restoring: 'Putting your files back',
-  starting: 'Starting AppuBot',
+  starting: 'Starting Labib',
   done: 'Done',
   failed: 'Didn’t finish',
 };

@@ -78,7 +78,7 @@ export class CloudExportService {
       };
       // the bots' folder: everything in it (their files, memory, skills, inboxes), except an export left there
       if (existsSync(paths.botsRoot)) {
-        for (const f of walk(paths.botsRoot, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(basename(abs)) || abs.startsWith(EXPORT_PREFIX))) await add(f.abs, `AppuBot/${f.rel}`, f.st);
+        for (const f of walk(paths.botsRoot, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(basename(abs)) || abs.startsWith(EXPORT_PREFIX))) await add(f.abs, `Labib/${f.rel}`, f.st);
       }
       // the store: AppuBot's own files, minus the secrets and what it makes again
       const dataRoot = paths.dataDir;
@@ -98,10 +98,10 @@ export class CloudExportService {
         await add(f.abs, `appubot-data/${f.rel}`, f.st);
       }
       const notes = [
-        `AppuBot Cloud export, ${new Date().toISOString()}`,
+        `Labib Cloud export, ${new Date().toISOString()}`,
         '',
-        'AppuBot/        your bots: their folders, files, memory (MEMORY.md), skills and inboxes',
-        'appubot-data/   AppuBot’s own records: bots, threads (chats), routines, settings, the chats’ files',
+        'Labib/        your bots: their folders, files, memory (MEMORY.md), skills and inboxes',
+        'appubot-data/   Labib’s own records: bots, threads (chats), routines, settings, the chats’ files',
         '',
         'Left out on purpose: your agents’ keys and logins, the Vault, Composio’s tokens, Telegram tokens, paired devices and this computer’s own keys.',
         ...(skipped.length ? ['', 'Too large for this zip:', ...skipped.map((s) => `  ${s}`)] : []),

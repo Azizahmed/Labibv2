@@ -10,9 +10,9 @@ import { ROW_DIVIDERS, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION } f
 type Pane = 'accessibility' | 'screen_recording' | 'input_monitoring';
 type Key = 'accessibility' | 'screenRecording' | 'inputMonitoring';
 const ROWS: { key: Key; pane: Pane; title: string; why: string; icon: typeof Accessibility; optional?: boolean }[] = [
-  { key: 'accessibility', pane: 'accessibility', title: 'Accessibility', why: 'Lets Appu click, type and read buttons in your apps, the same way you would.', icon: Accessibility },
-  { key: 'screenRecording', pane: 'screen_recording', title: 'Screen Recording', why: 'Lets Appu see the screen so it knows where things are. Frames stay on this Mac unless you open Live view.', icon: MonitorUp },
-  { key: 'inputMonitoring', pane: 'input_monitoring', title: 'Input Monitoring', why: 'Lets Teach mode follow your keystrokes while you show Appu a task.', icon: Keyboard, optional: true },
+  { key: 'accessibility', pane: 'accessibility', title: 'Accessibility', why: 'Lets Labib click, type and read buttons in your apps, the same way you would.', icon: Accessibility },
+  { key: 'screenRecording', pane: 'screen_recording', title: 'Screen Recording', why: 'Lets Labib see the screen so it knows where things are. Frames stay on this Mac unless you open Live view.', icon: MonitorUp },
+  { key: 'inputMonitoring', pane: 'input_monitoring', title: 'Input Monitoring', why: 'Lets Teach mode follow your keystrokes while you show Labib a task.', icon: Keyboard, optional: true },
 ];
 
 /**
@@ -20,11 +20,11 @@ const ROWS: { key: Key; pane: Pane; title: string; why: string; icon: typeof Acc
  * (the status's `accessibility` and `screenRecording`, from Cua's health check), and what to do when it doesn't.
  */
 const REACH_ROWS: { key: 'accessibility' | 'screenRecording'; title: string; why: string; fix: string; icon: typeof Accessibility }[] = PLATFORM === 'win32' ? [
-  { key: 'accessibility', title: 'UI Automation', why: 'Lets Appu click, type and read buttons in your apps, the same way you would.', fix: 'Windows UI Automation isn’t answering. Apps running as administrator can’t be used by AppuBot.', icon: Accessibility },
-  { key: 'screenRecording', title: 'Screen capture', why: 'Lets Appu see the screen so it knows where things are.', fix: 'Windows screen capture isn’t working right now.', icon: MonitorUp },
+  { key: 'accessibility', title: 'UI Automation', why: 'Lets Labib click, type and read buttons in your apps, the same way you would.', fix: 'Windows UI Automation isn’t answering. Apps running as administrator can’t be used by Labib.', icon: Accessibility },
+  { key: 'screenRecording', title: 'Screen capture', why: 'Lets Labib see the screen so it knows where things are.', fix: 'Windows screen capture isn’t working right now.', icon: MonitorUp },
 ] : [
-  { key: 'accessibility', title: 'Accessibility bus (AT-SPI)', why: 'Lets Appu click, type and read buttons in your apps, the same way you would.', fix: 'The accessibility bus isn’t answering: make sure at-spi2-core is installed and accessibility support is on in your desktop’s settings, then sign out and back in.', icon: Accessibility },
-  { key: 'screenRecording', title: 'Screen capture', why: 'Lets Appu see the screen so it knows where things are.', fix: 'AppuBot sees windows through X11: sign in to an X11 session (on Wayland only apps running through XWayland can be seen).', icon: MonitorUp },
+  { key: 'accessibility', title: 'Accessibility bus (AT-SPI)', why: 'Lets Labib click, type and read buttons in your apps, the same way you would.', fix: 'The accessibility bus isn’t answering: make sure at-spi2-core is installed and accessibility support is on in your desktop’s settings, then sign out and back in.', icon: Accessibility },
+  { key: 'screenRecording', title: 'Screen capture', why: 'Lets Labib see the screen so it knows where things are.', fix: 'Labib sees windows through X11: sign in to an X11 session (on Wayland only apps running through XWayland can be seen).', icon: MonitorUp },
 ];
 
 /** Re-checks the grants (the core asks macOS again), so a permission given in System Settings shows at once. */

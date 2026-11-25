@@ -9,11 +9,11 @@ export interface MessageInfoRow { label: string; value: string; text: string; no
 export interface MessageInfo { source: InfoSource; rows: MessageInfoRow[] }
 
 const SOURCES: Record<Message['via'], { source: InfoSource; value: (machine: string) => string; from: (machine: string) => string; note?: string }> = {
-  desktop: { source: 'computer', value: (m) => `Your ${m}`, from: (m) => `From your ${m}`, note: 'In the AppuBot app' },
-  mobile: { source: 'phone', value: () => 'Your phone', from: () => 'From your phone', note: 'In the AppuBot app' },
+  desktop: { source: 'computer', value: (m) => `Your ${m}`, from: (m) => `From your ${m}`, note: 'In the Labib app' },
+  mobile: { source: 'phone', value: () => 'Your phone', from: () => 'From your phone', note: 'In the Labib app' },
   channel: { source: 'telegram', value: () => 'Telegram', from: () => 'From Telegram', note: 'Its reply went to Telegram too' },
   routine: { source: 'routine', value: () => 'A routine', from: () => 'From a routine', note: 'Sent on its schedule' },
-  system: { source: 'appubot', value: () => 'AppuBot', from: () => 'From AppuBot' },
+  system: { source: 'appubot', value: () => 'Labib', from: () => 'From Labib' },
   bot: { source: 'bot', value: () => 'Another bot', from: () => 'From another bot', note: 'A bot messaged this one' },
 };
 

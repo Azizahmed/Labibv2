@@ -26,7 +26,7 @@ export function handleCloudLink(url: string, log: (m: string) => void = () => un
   const isSignedIn = url.startsWith(CLOUD_SIGNED_IN_LINK);
   const isCheckout = url.startsWith(CLOUD_CHECKOUT_DONE_LINK);
   // a team invite (§6.11): read the account again; the window lists it with Join / Decline (never joined by the link alone)
-  const isInvite = url.startsWith('appubot://cloud/invite');
+  const isInvite = url.startsWith('labib://cloud/invite');
   if (!isSignedIn && !isCheckout && !isInvite) return false;
   if (!core) { waiting.push(url); return true; }
   const acc = core.services.cloudAccount;

@@ -124,7 +124,7 @@ export function RepairDialog({ kind, team, version, onClose }: { kind: CloudRepa
     const r = await repairComputer({ kind, requestId, ...(kind === 'reset' && chosen ? { backupId: chosen.id, confirm: 'reset' as const } : {}) }, team);
     if (r) onClose();
   };
-  const title = kind === 'update' ? 'Update your AppuBot computer?' : kind === 'recover' ? 'Recover your AppuBot computer?' : 'Reset your AppuBot computer?';
+  const title = kind === 'update' ? 'Update your Labib computer?' : kind === 'recover' ? 'Recover your Labib computer?' : 'Reset your Labib computer?';
   return (
     <Dialog
       open

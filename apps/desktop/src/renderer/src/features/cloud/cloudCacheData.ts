@@ -245,5 +245,5 @@ export function keepInMemory(s: AppState): Partial<AppState> {
 export function syncStripView(l: { computer: 'local' | 'cloud'; cached: boolean; ready: boolean; conn: string; error?: string; late?: boolean }): { text: string } | null {
   if (l.computer !== 'cloud' || !l.cached || l.ready) return null;
   if (!l.late && l.conn !== 'unauthorized' && l.conn !== 'incompatible') return null;
-  return { text: l.error ? `Can’t reach your AppuBot computer: ${l.error}` : 'Can’t reach your AppuBot computer yet. Still trying; this is what it showed last.' };
+  return { text: l.error ? `Can’t reach your Labib computer: ${l.error}` : 'Can’t reach your Labib computer yet. Still trying; this is what it showed last.' };
 }

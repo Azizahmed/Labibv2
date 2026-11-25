@@ -100,7 +100,7 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     minWidth: MIN_WINDOW_SIZE.width,
     minHeight: MIN_WINDOW_SIZE.height,
     show: false,
-    title: 'AppuBot',
+    title: 'Labib',
     ...(process.platform === 'darwin'
       ? {
         titleBarStyle: 'hiddenInset' as const,

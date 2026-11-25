@@ -158,7 +158,7 @@ export function modifierNames(m: Mods, platform: string): string[] {
 export function linuxSessionProblem(env: Record<string, string | undefined>): string | null {
   const type = (env.XDG_SESSION_TYPE ?? '').toLowerCase();
   if (type === 'wayland' || (type !== 'x11' && env.WAYLAND_DISPLAY)) {
-    return 'Recording needs an X11 (Xorg) session: on Wayland, AppuBot can\'t see clicks and keys in other apps.';
+    return 'Recording needs an X11 (Xorg) session: on Wayland, Labib can\'t see clicks and keys in other apps.';
   }
   if (!env.DISPLAY) return 'Recording needs an X11 display, and none was found.';
   return null;

@@ -3,7 +3,7 @@ import type { CoreCtx, NotifyResult } from '../context';
 import { RpcError } from '../util';
 
 /** electron-builder.yml's appId: System Settings finds the app's notification pane by it */
-const BUNDLE_ID = 'ai.appubot.desktop';
+const BUNDLE_ID = 'sa.labib.desktop';
 
 /** How recently the keyboard or mouse was used for the user to count as at this computer (see `atComputer`). */
 export const AT_COMPUTER_MS = 2 * 60_000;
@@ -97,7 +97,7 @@ export class NotificationsService {
   /** Settings' "Send test": shown whatever the desktop switch says, so the user can see whether the OS lets it through. */
   async test(): Promise<NotifyResult> {
     try {
-      const r = await this.ctx.deps.nativeNotify('AppuBot', 'Notifications are working.');
+      const r = await this.ctx.deps.nativeNotify('Labib', 'Notifications are working.');
       if (r && !r.shown) this.ctx.log.warn('test notification not shown', r.error ?? '');
       return r ?? { shown: true };
     } catch (e) {
@@ -134,7 +134,7 @@ export class NotificationsService {
     } else if (process.platform === 'win32') {
       await this.ctx.deps.openExternal('ms-settings:notifications');
     } else {
-      throw new RpcError('unsupported', 'Open your desktop’s notification settings to allow AppuBot.');
+      throw new RpcError('unsupported', 'Open your desktop’s notification settings to allow Labib.');
     }
     return { ok: true };
   }

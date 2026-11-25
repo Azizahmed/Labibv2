@@ -250,7 +250,7 @@ function CustomCell() {
       cta={(
         <div className="pw-cta-stack">
           <button type="button" className="pw-btn" data-primary onClick={() => openSupport()}>{CUSTOM_CARD.talk}</button>
-          <button type="button" className="pw-btn" onClick={() => void native().openExternal('mailto:sarthak@appubot.com')}>{CUSTOM_CARD.email}</button>
+          <button type="button" className="pw-btn" onClick={() => void native().openExternal('mailto:support@labib.azoz.cloud')}>{CUSTOM_CARD.email}</button>
         </div>
       )}
       rows={CUSTOM_CARD.rows}

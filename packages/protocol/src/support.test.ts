@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CRISP, crispChatUrl, isCrispPage } from './util';
 
 describe('support chat (Crisp)', () => {
-  it('opens AppuBot’s hosted chat page', () => {
+  it('opens Labib’s hosted chat page', () => {
     expect(crispChatUrl()).toBe(`https://go.crisp.chat/chat/embed/?website_id=${CRISP.websiteId}`);
   });
 
@@ -24,7 +24,7 @@ describe('support chat (Crisp)', () => {
     expect(isCrispPage('https://image.crisp.chat/x.png')).toBe(true);
     expect(isCrispPage('http://go.crisp.chat/chat/embed/')).toBe(false);
     expect(isCrispPage('https://crisp.chat.evil.com/')).toBe(false);
-    expect(isCrispPage('https://appubot.com')).toBe(false);
+    expect(isCrispPage('https://labib.azoz.cloud')).toBe(false);
     expect(isCrispPage('not a url')).toBe(false);
   });
 });

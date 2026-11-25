@@ -327,7 +327,7 @@ export class AgentSession {
           // forms the agent asks the user to fill in (OpenCode's own `question` tool dismisses itself without this)
           ...(this.hooks.requestInput ? { elicitation: { form: {} } } : {}),
         },
-        clientInfo: { name: 'appubot', title: 'AppuBot', version: CLIENT_VERSION },
+        clientInfo: { name: 'appubot', title: 'Labib', version: CLIENT_VERSION },
       }),
       INIT_TIMEOUT_MS,
       'initialize',
@@ -902,7 +902,7 @@ export class AgentSession {
       this.info.currentModelId = modelId;
       return this.snapshot();
     }
-    if (this.creditOnly && !creditModelAllowed(modelId)) throw new Error(`AppuBot AI runs ${CREDIT_MODELS_TEXT} only`);
+    if (this.creditOnly && !creditModelAllowed(modelId)) throw new Error(`Labib AI runs ${CREDIT_MODELS_TEXT} only`);
     if (!this.modelConfigId) throw new Error(`${this.spec.name} does not expose model selection`);
     const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.modelConfigId, value: modelId });
     this.applyConfigOptions(res?.configOptions);
@@ -955,7 +955,7 @@ export class AgentSession {
 
   async setFast(enabled: boolean): Promise<SessionInfo> {
     this.ensureUsable();
-    if (this.creditOnly && enabled) throw new Error('AppuBot AI has no fast mode');
+    if (this.creditOnly && enabled) throw new Error('Labib AI has no fast mode');
     if (!this.fastConfigId) throw new Error(`${this.spec.name} offers no fast mode for this model`);
     const res = await this.conn!.setSessionConfigOption(
       this.fastKind === 'boolean'

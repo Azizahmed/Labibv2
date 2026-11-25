@@ -29,7 +29,7 @@ export type Readiness = { state: 'ready' } | { state: 'downloading'; progress: n
 
 /** Whether what a use needs is there. */
 export function readiness(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null, use: VoiceUse = 'converse'): Readiness {
-  if (!status) return { state: 'unsupported', message: 'Voice needs a newer AppuBot.' };
+  if (!status) return { state: 'unsupported', message: 'Voice needs a newer Labib.' };
   if (!status.supported) return { state: 'unsupported', message: status.reason ?? 'Voice doesn’t run on this computer.' };
   const models = neededModels(status, settings, use);
   const failed = models.find((m) => m.phase === 'error');

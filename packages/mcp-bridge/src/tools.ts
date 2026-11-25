@@ -37,7 +37,7 @@ const target = {
 };
 
 /** Background mode's escalation: send this one step with the window in front for a moment. */
-const front = z.boolean().optional().describe('Background mode only (AppuBot says when it is on): this same step did nothing behind the user\'s windows, so send it with the window briefly in front, once they pause');
+const front = z.boolean().optional().describe('Background mode only (Labib says when it is on): this same step did nothing behind the user\'s windows, so send it with the window briefly in front, once they pause');
 
 const STEP = z.object({
   do: z.enum(['click', 'double_click', 'right_click', 'type', 'key', 'scroll', 'drag', 'wait', 'open_app']),
@@ -70,7 +70,7 @@ export const computerTools = {
     input: z.object({ ...win, max_elements: z.number().int().min(20).max(1500).default(300).describe('Cap on listed elements') }),
   },
   computer_click: {
-    description: 'Click once in an app window, aimed by label, element number or x/y pixels of its latest picture. Returns a fresh picture. For several steps in a row use computer_batch. On web pages AppuBot clicks for real, so page buttons always react.',
+    description: 'Click once in an app window, aimed by label, element number or x/y pixels of its latest picture. Returns a fresh picture. For several steps in a row use computer_batch. On web pages Labib clicks for real, so page buttons always react.',
     input: z.object({ ...win, ...target, button: z.enum(['left', 'right', 'middle']).default('left'), count: z.number().int().min(1).max(3).default(1).describe('1=click, 2=double, 3=triple'), modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl'])).default([]).describe('Modifier keys (briefly brings the window to the front)'), front }),
   },
   computer_type: { description: 'Type text into an app: into the element aimed at by label/element, else the window\'s focused field (pid/window_id), else the frontmost app. For typing plus Enter/Tab and more, use computer_batch.', input: z.object({ text: z.string(), ...optWin, label: target.label, element: target.element, front }) },
@@ -100,7 +100,7 @@ export const userTools = {
   },
   send_file: { description: 'Deliver a file on this computer to the user (shows in their chat and on their phone with a download button, and in Telegram when they wrote from there). Use for PDFs, exports, screenshots, images, songs or recordings, videos you were asked to produce. On Telegram, images arrive as photos, MP3/M4A as playable audio, OGG/Opus as a voice note and MP4 as a video (Telegram takes up to 50 MB).', input: z.object({ path: z.string().describe('Absolute path'), caption: z.string().optional() }) },
   start_goal: {
-    description: 'Propose a goal to work on by yourself, step after step across many turns, without the user prompting each one: for work that takes many steps (research and write a report, clean up a folder, build and test something, go through an inbox). The user sees it on a card with the goal and how many turns you may take, may sharpen either, and taps Allow; then after each of your turns AppuBot sends you on to the next step until you call finish_goal, or the turns or time run out. Use it when you judge a task needs many steps of your own; not for quick answers or anything that needs the user at every step. One goal at a time per chat. In a group, the lead sets the group\'s goal from its group conversation: then the whole group works on it, the budget counts the bots\' messages (40 if left out), and AppuBot sends the lead on whenever the room goes quiet before it is done.',
+    description: 'Propose a goal to work on by yourself, step after step across many turns, without the user prompting each one: for work that takes many steps (research and write a report, clean up a folder, build and test something, go through an inbox). The user sees it on a card with the goal and how many turns you may take, may sharpen either, and taps Allow; then after each of your turns Labib sends you on to the next step until you call finish_goal, or the turns or time run out. Use it when you judge a task needs many steps of your own; not for quick answers or anything that needs the user at every step. One goal at a time per chat. In a group, the lead sets the group\'s goal from its group conversation: then the whole group works on it, the budget counts the bots\' messages (40 if left out), and Labib sends the lead on whenever the room goes quiet before it is done.',
     input: z.object({
       objective: z.string().min(1).max(2000).describe('What done looks like, in a sentence or two the user can check, e.g. "Every invoice in ~/Invoices is renamed by date and client, and a summary table is in invoices.md"'),
       max_turns: z.number().int().min(1).max(100).optional().describe('How many turns you think it takes, with a little room (20 if left out)'),
@@ -108,7 +108,7 @@ export const userTools = {
     }),
   },
   finish_goal: {
-    description: 'End the goal you are working on in this chat: status "done" once it is achieved (note: what you did, in a line or two), or "blocked" when you can\'t go on without the user (note: exactly what you need from them). Call it as soon as either is true; while the goal is on, AppuBot keeps sending you on after every turn.',
+    description: 'End the goal you are working on in this chat: status "done" once it is achieved (note: what you did, in a line or two), or "blocked" when you can\'t go on without the user (note: exactly what you need from them). Call it as soon as either is true; while the goal is on, Labib keeps sending you on after every turn.',
     input: z.object({
       status: z.enum(['done', 'blocked']),
       note: z.string().max(2000).optional().describe('Done: what you did. Blocked: what you need from the user.'),
@@ -152,11 +152,11 @@ export const userTools = {
     }),
   },
   telegram_request: {
-    description: 'Ask the user to connect a Telegram bot to you, on a card in the chat: they paste the bot token from @BotFather there (on their computer; it never reaches you), AppuBot starts the Telegram bot, and you get its @handle and the pairing code the user sends it as /pair <code> to be let in. Use it when the user wants to talk to you from Telegram and you have no Telegram bot yet. Blocks up to 15 minutes.',
+    description: 'Ask the user to connect a Telegram bot to you, on a card in the chat: they paste the bot token from @BotFather there (on their computer; it never reaches you), Labib starts the Telegram bot, and you get its @handle and the pairing code the user sends it as /pair <code> to be let in. Use it when the user wants to talk to you from Telegram and you have no Telegram bot yet. Blocks up to 15 minutes.',
     input: z.object({ reason: z.string().max(500).optional().describe('One line on why, shown on the card') }),
   },
   apps_request: {
-    description: 'Ask the user to connect an app (Gmail, Slack, Notion… by its slug) to AppuBot, or to turn one already connected on for you, on a card in the chat with the button that does it: they sign in to the app in their browser, and the card settles once the app is yours. Use it when a task needs an app you don\'t have (apps_search says so, or you have no apps_ tools), instead of telling them to find it in settings. Blocks up to 15 minutes.',
+    description: 'Ask the user to connect an app (Gmail, Slack, Notion… by its slug) to Labib, or to turn one already connected on for you, on a card in the chat with the button that does it: they sign in to the app in their browser, and the card settles once the app is yours. Use it when a task needs an app you don\'t have (apps_search says so, or you have no apps_ tools), instead of telling them to find it in settings. Blocks up to 15 minutes.',
     input: z.object({
       slug: z.string().min(1).max(80).describe('The app\'s slug: gmail, googlecalendar, slack, notion, github, googledrive, linear, googlesheets, outlook, hubspot, jira, discord… (as apps_search names them)'),
       reason: z.string().max(500).optional().describe('One line on what you need it for, shown on the card'),
@@ -226,7 +226,7 @@ export const vaultTools = {
 export function macFilesTools(mac: string) {
   return {
     mac_files_list: {
-      description: `Look at the files on the user's own computer, ${mac}: with no path, the folders they lent you there (and which of them take your changes: the rest are read-only); with a path, what is in that folder (name, full path, size, when it changed). Only inside those folders. It answers only while ${mac} is on with AppuBot open: if it doesn't, tell the user rather than guessing.`,
+      description: `Look at the files on the user's own computer, ${mac}: with no path, the folders they lent you there (and which of them take your changes: the rest are read-only); with a path, what is in that folder (name, full path, size, when it changed). Only inside those folders. It answers only while ${mac} is on with Labib open: if it doesn't, tell the user rather than guessing.`,
       input: z.object({ path: z.string().max(2048).optional().describe('A folder\'s full path, as an earlier listing showed it. Leave out to see the lent folders.') }),
     },
     mac_files_find: {
@@ -346,7 +346,7 @@ export const botTools = {
     }),
   },
   message_bot: {
-    description: 'Send a message to another bot on this ' + MACHINE + ' (by name or id from list_bots) and, by default, wait for its reply: it lands in that bot\'s own chat as a message from you (the user sees it there), it does the work with its own tools and its whole reply comes back to you. Use it to hand a bot work in its area, ask it what it knows, or get a second opinion; write the message as a clear request with everything it needs (it can\'t see your chat). wait=false sends and moves on (the reply stays in its chat for the user). Don\'t message back and forth: after a few exchanges AppuBot stops the loop and asks you to tell the user.',
+    description: 'Send a message to another bot on this ' + MACHINE + ' (by name or id from list_bots) and, by default, wait for its reply: it lands in that bot\'s own chat as a message from you (the user sees it there), it does the work with its own tools and its whole reply comes back to you. Use it to hand a bot work in its area, ask it what it knows, or get a second opinion; write the message as a clear request with everything it needs (it can\'t see your chat). wait=false sends and moves on (the reply stays in its chat for the user). Don\'t message back and forth: after a few exchanges Labib stops the loop and asks you to tell the user.',
     input: z.object({
       bot: z.string().min(1).describe("The bot's name or id"),
       text: z.string().min(1).max(20000),
@@ -362,7 +362,7 @@ export const botTools = {
     }),
   },
   list_groups: {
-    description: 'The groups you are in (every group, for a chief): bots that talk with each other in a room of their own to get work done together, each with its members and who leads it. The user makes groups in AppuBot; a message in a group reaches the bots it names with @Name, else the lead (the user\'s messages) or everyone (the lead\'s).',
+    description: 'The groups you are in (every group, for a chief): bots that talk with each other in a room of their own to get work done together, each with its members and who leads it. The user makes groups in Labib; a message in a group reaches the bots it names with @Name, else the lead (the user\'s messages) or everyone (the lead\'s).',
     input: z.object({}),
   },
   post_to_group: {

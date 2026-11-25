@@ -25,7 +25,7 @@ const SLEEP_IS_OFF = `/usr/sbin/ioreg -rn IOPMrootDomain -d1 | /usr/bin/grep -q 
 /** launchd loads it at the next login; nothing loads it now (the watchdog covers this session) */
 const RECOVERY_PLIST = join(homedir(), 'Library', 'LaunchAgents', `${RECOVERY_LABEL}.plist`);
 /** electron-builder.yml appId: the login item is listed under it */
-const APP_ID = 'ai.appubot.desktop';
+const APP_ID = 'sa.labib.desktop';
 
 function run(file: string, args: string[], timeout = 10_000): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -96,7 +96,7 @@ export function createPowerHost(): PowerHost {
       const lines = lidRuleLines(user).map(sh).join(' ');
       await asAdmin(
         `umask 077; /usr/bin/printf '%s\\n' ${lines} > ${staged} && /usr/sbin/visudo -cf ${staged} && /usr/sbin/chown root:wheel ${staged} && /bin/chmod 0440 ${staged} && /bin/mv -f ${staged} ${sh(rulePath)} || { /bin/rm -f ${staged}; exit 1; }`,
-        'AppuBot wants to switch sleep off and on by itself, so your Mac stays awake with the lid closed.',
+        'Labib wants to switch sleep off and on by itself, so your Mac stays awake with the lid closed.',
       );
     },
     async removeLidRule({ restoreSleep }) {
@@ -104,7 +104,7 @@ export function createPowerHost(): PowerHost {
       const restore = restoreSleep ? `/usr/bin/pmset -a disablesleep 0 || { echo 'Sleep could not be switched back on.' >&2; exit 1; }; ` : '';
       // an earlier build's Mac-wide file goes too, but only when it is this user's
       const legacy = `/usr/bin/grep -qxF ${sh(lidRuleLegacyLine(user))} ${LEGACY_LID_RULE_PATH} 2>/dev/null && /bin/rm -f ${LEGACY_LID_RULE_PATH}`;
-      await asAdmin(`${restore}/bin/rm -f ${sh(rulePath)}; ${legacy}; exit 0`, 'AppuBot wants to remove its permission to switch sleep off.');
+      await asAdmin(`${restore}/bin/rm -f ${sh(rulePath)}; ${legacy}; exit 0`, 'Labib wants to remove its permission to switch sleep off.');
     },
     async setSleepDisabled(on) {
       await run('/usr/bin/sudo', ['-n', '/usr/bin/pmset', '-a', 'disablesleep', on ? '1' : '0']);
@@ -301,7 +301,7 @@ export function createLinuxPowerHost(): PowerHost {
       child.unref();
       lock = child;
     },
-    restoreHint: 'Quit AppuBot: its lock ends with it.',
+    restoreHint: 'Quit Labib: its lock ends with it.',
     startWatchdog: () => undefined,
     stopWatchdog: () => undefined,
     installRecovery: () => undefined,

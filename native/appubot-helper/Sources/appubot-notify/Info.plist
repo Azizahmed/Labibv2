@@ -5,8 +5,8 @@
 	<!-- embedded in the binary: codesign then signs it as AppuBot (ai.appubot.desktop), which macOS's notification
 	     permission is keyed by -->
 	<key>CFBundleIdentifier</key>
-	<string>ai.appubot.desktop</string>
+	<string>sa.labib.desktop</string>
 	<key>CFBundleName</key>
-	<string>AppuBot</string>
+	<string>Labib</string>
 </dict>
 </plist>

@@ -1151,7 +1151,7 @@ export const PairResponseSchema = z.object({ token: z.string(), deviceId: Id, ro
 export type PairRequest = z.infer<typeof PairRequestSchema>;
 export type PairResponse = z.infer<typeof PairResponseSchema>;
 
-export const PAIR_URL_SCHEME = 'appubot://pair';
+export const PAIR_URL_SCHEME = 'labib://pair';
 export interface PairUrlInfo {
   hosts: string[];
   port: number;
@@ -1174,7 +1174,7 @@ export function buildPairUrl(info: PairUrlInfo): string {
 }
 export function parsePairUrl(url: string): PairUrlInfo | null {
   if (!url.startsWith(PAIR_URL_SCHEME)) return null;
-  const q = new URL(url.replace('appubot://', 'https://x/')).searchParams;
+  const q = new URL(url.replace('labib://', 'https://x/')).searchParams;
   const hosts = (q.get('h') ?? '').split(',').filter(Boolean);
   const port = Number(q.get('p'));
   const code = q.get('c') ?? '';
@@ -1183,7 +1183,7 @@ export function parsePairUrl(url: string): PairUrlInfo | null {
   const keyOk = /^[A-Za-z0-9_-]{43}$/.test(key);
   const connect = keyOk ? { connectKey: key, ...(/^[a-z2-7]{26}$/.test(room) ? { connectId: room } : {}) } : {};
   if ((!hosts.length && !('connectId' in connect)) || !Number.isFinite(port) || code.length !== 6) return null;
-  return { hosts, port, code, hostName: q.get('n') ?? 'AppuBot', ...connect };
+  return { hosts, port, code, hostName: q.get('n') ?? 'Labib', ...connect };
 }
 
 /** A thread as paired devices get it in lists, the hello and events: without its slash commands (`threads.commands`). */

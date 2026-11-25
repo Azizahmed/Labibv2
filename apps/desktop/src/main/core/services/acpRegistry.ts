@@ -312,13 +312,13 @@ export class AcpRegistryService {
     const cache = await this.load(false).catch(() => this.readCache());
     const entry = cache?.entries.find((e) => e.id === id);
     if (!entry) throw notFound('Registry agent', id);
-    if (BUILTIN_OF[id]) throw new RpcError('invalid_params', `${entry.name} is built into AppuBot: turn it on in Settings › Agents.`);
+    if (BUILTIN_OF[id]) throw new RpcError('invalid_params', `${entry.name} is built into Labib: turn it on in Settings › Agents.`);
     const how = chooseInstall(entry);
     if (!how) throw new RpcError('invalid_params', `${entry.name} has no build for this ${machineName(process.platform)}.`);
     const saved = this.ctx.store.providers.get();
     const prev = saved.find((p) => p.id === entry.id);
     if (prev && prev.registry?.id !== entry.id) throw new RpcError('invalid_params', `You already have an agent with the id "${entry.id}".`);
-    if (this.ctx.runtime.getProviders().some((s) => s.id === entry.id && s.builtin)) throw new RpcError('invalid_params', `${entry.name} is built into AppuBot.`);
+    if (this.ctx.runtime.getProviders().some((s) => s.id === entry.id && s.builtin)) throw new RpcError('invalid_params', `${entry.name} is built into Labib.`);
 
     let launch: Pick<ProviderSpec, 'command' | 'args' | 'env' | 'installHint'>;
     if (how.kind === 'binary') {

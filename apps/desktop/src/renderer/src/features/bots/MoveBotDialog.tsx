@@ -37,8 +37,8 @@ export interface MoveTarget { key: ComputerKey; label: string; team?: string }
 export function moveTargets(from: ComputerKey, view: { paired?: boolean; computer?: { state?: string } | null; teams?: { team: { id: string; name: string }; paired?: boolean }[] } | null | undefined): MoveTarget[] {
   // moving is one way: a bot on an AppuBot computer goes only to another one, never back to this Mac (as Transfer)
   const out: MoveTarget[] = from === 'local' ? [{ key: 'local', label: `${THIS_MACHINE[0]!.toUpperCase()}${THIS_MACHINE.slice(1)}` }] : [];
-  if (view && (view.paired || (view.computer?.state && view.computer.state !== 'none' && view.computer.state !== 'deleted'))) out.push({ key: 'cloud', label: 'Your AppuBot computer' });
-  for (const t of view?.teams ?? []) out.push({ key: `cloud:${t.team.id}`, label: `${t.team.name}’s AppuBot computer`, team: t.team.id });
+  if (view && (view.paired || (view.computer?.state && view.computer.state !== 'none' && view.computer.state !== 'deleted'))) out.push({ key: 'cloud', label: 'Your Labib computer' });
+  for (const t of view?.teams ?? []) out.push({ key: `cloud:${t.team.id}`, label: `${t.team.name}’s Labib computer`, team: t.team.id });
   return out.filter((t) => t.key !== from);
 }
 
@@ -93,7 +93,7 @@ export function MoveBotDialog() {
   useEffect(() => { if (bot) { setTarget(targets[0]?.key ?? null); setKeepCopy(false); setStep('idle'); setResult(null); setFailed(''); } }, [bot?.id]);
   const close = () => { if (step !== 'idle') return; useMoveBot.setState({ bot: null }); };
   const to = targets.find((t) => t.key === target) ?? targets[0];
-  const fromLabel = from === 'local' ? THIS_MACHINE : from === 'cloud' ? 'your AppuBot computer' : `${view?.teams?.find((t) => t.team.id === from.slice('cloud:'.length))?.team.name ?? 'your team'}’s AppuBot computer`;
+  const fromLabel = from === 'local' ? THIS_MACHINE : from === 'cloud' ? 'your Labib computer' : `${view?.teams?.find((t) => t.team.id === from.slice('cloud:'.length))?.team.name ?? 'your team'}’s Labib computer`;
 
   const run = async () => {
     if (!bot || !to) return;
@@ -180,7 +180,7 @@ export function MoveBotDialog() {
               ))}
             </div>
           ) : targets.length === 0 ? (
-            <div className="text-muted">Get your AppuBot computer first (Settings › Billing) to move bots to it.</div>
+            <div className="text-muted">Get your Labib computer first (Settings › Billing) to move bots to it.</div>
           ) : null}
           <div className="flex flex-col gap-1">
             <div className="text-note font-medium text-muted">What moves</div>

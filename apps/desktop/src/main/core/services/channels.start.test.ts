@@ -134,7 +134,7 @@ describe('starting a Telegram bot while Telegram is out of reach for a moment', 
     getMeFailures = [badGateway, badGateway];
     const c = await core.services.channels.configure({ id: ch.id, token: TOKEN, enabled: true });
     expect(c.status).toBe('error');
-    expect(c.error).toBe("Call to 'getMe' failed! (502: Bad Gateway) AppuBot will try again.");
+    expect(c.error).toBe("Call to 'getMe' failed! (502: Bad Gateway) Labib will try again.");
     // the first try of AppuBot's own meets the second 502, the next one gets through
     await until(() => core.services.channels.stored(ch.id)?.status === 'running');
     expect(getMeFailures).toEqual([]);

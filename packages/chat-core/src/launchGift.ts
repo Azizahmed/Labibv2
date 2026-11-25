@@ -20,7 +20,7 @@ export const LAUNCH_URL = 'https://www.producthunt.com/products/appubot';
  * experience the person may not have had. With X's 23-character link each fits a post (a test counts).
  */
 export const LAUNCH_POSTS: readonly string[] = [
-  'AppuBot is live on Product Hunt today 🚀\n\nAI bots that work on your own computer, and for launch day everyone gets unlimited Claude, free for 24 hours.\n\n@AppuBot_',
+  'Labib is live on Product Hunt today 🚀\n\nAI bots that work on your own computer, and for launch day everyone gets unlimited Claude, free for 24 hours.\n\n@AppuBot_',
   '@AppuBot_ just launched on Product Hunt.\n\nYou give a bot a job and it does it on your computer. Today only: unlimited Claude for every user, free for 24 hours.',
   'Launch day for @AppuBot_ on Product Hunt 🎉\n\nBots that click, type and get work done on your Mac or PC. They’re giving everyone 24 hours of unlimited Claude to celebrate.',
   'Free unlimited Claude for 24 hours? @AppuBot_ is doing it for their Product Hunt launch.\n\nIt’s an app where AI bots do jobs on your own computer.',
@@ -59,12 +59,12 @@ export type GiftStep = 'launch' | 'post' | 'gift';
 export const GIFT_STEPS: readonly GiftStep[] = ['launch', 'post', 'gift'];
 
 export const LAUNCH_GIFT = {
-  eyebrow: 'AppuBot Launch Gift',
+  eyebrow: 'Labib Launch Gift',
   /** the tracker's three steps */
   steps: { launch: 'Support the launch', post: 'Share it', gift: 'Open your gift' },
   launch: {
     title: 'We’re live on Product Hunt today',
-    body: 'To celebrate, everyone gets unlimited Claude in AppuBot, free for 24 hours. First, support the launch by upvoting and replying.',
+    body: 'To celebrate, everyone gets unlimited Claude in Labib, free for 24 hours. First, support the launch by upvoting and replying.',
     open: 'Open Product Hunt',
     done: 'Done, next',
     again: 'Open Product Hunt again',
@@ -78,16 +78,16 @@ export const LAUNCH_GIFT = {
   },
   gift: {
     title: 'Your gift: unlimited Claude, free',
-    body: 'Claude is added to AppuBot until the gift ends. You choose which bots use it. Nothing to pay and no key to enter.',
-    signIn: 'Sign in to AppuBot',
+    body: 'Claude is added to Labib until the gift ends. You choose which bots use it. Nothing to pay and no key to enter.',
+    signIn: 'Sign in to Labib',
     signInLine: 'Sign in so the gift is yours: with Google, Apple or your email, in your browser.',
-    waiting: 'Finish signing in in your browser. AppuBot comes back here by itself.',
+    waiting: 'Finish signing in in your browser. Labib comes back here by itself.',
     start: 'Open my gift',
     note: 'Fair use applies. It ends early if the gift runs out.',
   },
   on: {
     title: 'Claude is yours until it ends',
-    body: 'Turn it on for the bots you like. You can also pick “AppuBot Launch Gift” in any bot’s model picker, and they go back to what they used when the gift ends.',
+    body: 'Turn it on for the bots you like. You can also pick “Labib Launch Gift” in any bot’s model picker, and they go back to what they used when the gift ends.',
     choose: 'Use Claude',
     close: 'Done',
   },

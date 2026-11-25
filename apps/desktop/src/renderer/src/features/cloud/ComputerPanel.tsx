@@ -151,5 +151,5 @@ function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => 
 function mockCard(kind: string): ScreenCard {
   const phase: ScreenPhase = kind === 'connecting' ? 'connecting' : kind === 'live' ? 'connected' : kind === 'reconnecting' ? 'reconnecting' : kind === 'paused' ? 'paused' : kind === 'unreachable' ? 'failed' : 'idle';
   const cloud: CloudPhase = kind === 'asleep' ? 'asleep' : kind === 'waking' ? 'waking' : 'running';
-  return screenCard({ cloud, conn: 'connected', phase, why: kind === 'unreachable' ? 'The connection to your AppuBot computer dropped.' : '' });
+  return screenCard({ cloud, conn: 'connected', phase, why: kind === 'unreachable' ? 'The connection to your Labib computer dropped.' : '' });
 }

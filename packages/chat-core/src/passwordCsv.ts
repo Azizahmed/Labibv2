@@ -121,7 +121,7 @@ export function readPasswordFile(text: string): PasswordFile {
     throw new PasswordFileError('This doesn’t look like a passwords file. Export your passwords as a CSV file from your browser or password manager, then choose that file.');
   }
   const body = table.slice(1);
-  if (body.length > PASSWORD_ROWS_MAX) throw new PasswordFileError(`This file has ${body.length.toLocaleString('en-US')} rows, more than AppuBot brings in at once (${PASSWORD_ROWS_MAX.toLocaleString('en-US')}).`);
+  if (body.length > PASSWORD_ROWS_MAX) throw new PasswordFileError(`This file has ${body.length.toLocaleString('en-US')} rows, more than Labib brings in at once (${PASSWORD_ROWS_MAX.toLocaleString('en-US')}).`);
 
   const logins: ImportedLogin[] = [];
   const seen = new Set<string>();

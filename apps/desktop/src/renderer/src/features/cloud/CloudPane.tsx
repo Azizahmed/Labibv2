@@ -47,7 +47,7 @@ export function CloudPane() {
           </h2>
           <p className="text-copy leading-relaxed text-muted">
             {failed
-              ? link.error ?? words.line ?? 'It hasn’t answered yet. AppuBot keeps trying.'
+              ? link.error ?? words.line ?? 'It hasn’t answered yet. Labib keeps trying.'
               : 'Your bots there pick up where they left off.'}
           </p>
         </div>

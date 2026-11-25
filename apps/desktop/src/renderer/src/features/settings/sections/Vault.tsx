@@ -89,7 +89,7 @@ export function VaultSection() {
       <SettingsGroup
         bare
         title={VAULT_TITLE}
-        description="Every bot can use these items. AppuBot types passwords, card numbers and security codes into the app itself, so bots never see them. Bots read API keys from a private file, not from the chat. Each item asks for your Allow the first time a chat uses it."
+        description="Every bot can use these items. Labib types passwords, card numbers and security codes into the app itself, so bots never see them. Bots read API keys from a private file, not from the chat. Each item asks for your Allow the first time a chat uses it."
         action={(
           <span className="flex items-center gap-2">
             {/* on a remote computer whose Vault can't seal yet, a file of passwords stays out (one typed in is the person's call) */}
@@ -125,7 +125,7 @@ export function VaultSection() {
             <p className="px-1 text-note leading-normal text-muted">
               {unsealedRemote
                 ? unsealedVaultText(computer.cap, upToDate, 'page')
-                : `${computer.cap} has no keychain AppuBot can use, so secrets are kept in a file only your account can read rather than encrypted.`}
+                : `${computer.cap} has no keychain Labib can use, so secrets are kept in a file only your account can read rather than encrypted.`}
             </p>
           ) : null}
         </div>
@@ -229,7 +229,7 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
           {item ? item.name : `New ${k.one.toLowerCase()}`}
         </span>
       }
-      description={kind === 'contact' ? 'Bots may read contact info to fill in forms and write addresses.' : kind === 'apiKey' ? 'Bots get it in a private file they load from, never in the chat.' : 'Bots never see it: AppuBot types it into the app for them.'}
+      description={kind === 'contact' ? 'Bots may read contact info to fill in forms and write addresses.' : kind === 'apiKey' ? 'Bots get it in a private file they load from, never in the chat.' : 'Bots never see it: Labib types it into the app for them.'}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>

@@ -30,7 +30,7 @@ beforeAll(async () => {
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: async (title: string, body: string) => { notified.push({ title, body }); return { shown: true }; },
-    version: '0.0.0-test', hostName: 'AppuBot Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
+    version: '0.0.0-test', hostName: 'Labib Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
     cloud: { publicUrl: 'https://ab12cd34ef.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 },
   });
@@ -114,7 +114,7 @@ describe('routines on the cloud', () => {
     const thread = core.services.threads.chatFor(bot.id);
     const notice = core.services.threads.messages(thread.id).at(-1)!;
     expect(notice.via).toBe('system');
-    expect(notice.parts[0]).toMatchObject({ type: 'system', level: 'warning', text: expect.stringMatching(/2 routines didn’t run while your AppuBot computer was paused: “Morning brief”, “Inbox sweep”/) });
+    expect(notice.parts[0]).toMatchObject({ type: 'system', level: 'warning', text: expect.stringMatching(/2 routines didn’t run while your Labib computer was paused: “Morning brief”, “Inbox sweep”/) });
     expect(notified.at(-1)).toMatchObject({ title: expect.stringMatching(/Routines paused/) });
     // ok again: a run runs
     await core.services.routines.run(a.id);

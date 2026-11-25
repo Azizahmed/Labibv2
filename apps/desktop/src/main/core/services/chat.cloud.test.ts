@@ -31,7 +31,7 @@ beforeAll(async () => {
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
-    version: '0.0.0-test', hostName: 'AppuBot Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
+    version: '0.0.0-test', hostName: 'Labib Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
     cloud: { publicUrl: 'https://ab12cd34ef.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 1 },
   });
@@ -57,7 +57,7 @@ describe('a paused cloud computer', () => {
     const msgs = core.services.threads.messages(r.userMessage.threadId);
     const reply = msgs.find((m) => m.id === r.agentMessageId)!;
     expect(reply).toMatchObject({ role: 'agent', via: 'system', status: 'complete', stopReason: 'cloud_paused' });
-    expect(reply.parts[0]).toMatchObject({ type: 'text', text: expect.stringMatching(/^Your AppuBot computer is paused: the payment didn’t go through.*Your bots and files are kept/) });
+    expect(reply.parts[0]).toMatchObject({ type: 'text', text: expect.stringMatching(/^Your Labib computer is paused: the payment didn’t go through.*Your bots and files are kept/) });
     expect(runtime.prompts.length).toBe(before);
     expect(core.services.threads.require(r.userMessage.threadId).status).toBe('idle');
     expect(completed.at(-1)).toMatchObject({ threadId: r.userMessage.threadId, via: 'channel', status: 'complete' });

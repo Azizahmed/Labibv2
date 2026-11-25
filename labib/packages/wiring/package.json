@@ -1,0 +1,13 @@
+{
+  "name": "@labib/wiring",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./main": "./src/main.ts",
+    "./renderer": "./src/renderer.ts"
+  },
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "dependencies": { "@labib/brand": "workspace:*" },
+  "devDependencies": { "typescript": "^5.9.0" }
+}

@@ -295,7 +295,7 @@ export class ProviderUpdatesService {
     const base: Entry = {
       checkedAt: Date.now(),
       ...(cli.version ? { current: cli.version } : {}),
-      ...(kind === 'app' ? { via: 'AppuBot', app: true } : how ? { via: how.label, run: { command: how.command, args: how.args } } : {}),
+      ...(kind === 'app' ? { via: 'Labib', app: true } : how ? { via: how.label, run: { command: how.command, args: how.args } } : {}),
     };
     try {
       const latest = await this.fetchLatest(latestSource(u, kind, spec.id), force);
@@ -350,7 +350,7 @@ export class ProviderUpdatesService {
     if (!spec) throw notFound('Provider', id);
     if (!this.entries.has(id)) await this.doCheck([id], false);
     const e = this.entries.get(id);
-    if (!e) throw new RpcError('invalid_params', `AppuBot can't update ${spec.name}.`);
+    if (!e) throw new RpcError('invalid_params', `Labib can't update ${spec.name}.`);
     const from = spec.registry?.version ?? e.current;
     let ok: boolean;
     let output: string;
@@ -365,7 +365,7 @@ export class ProviderUpdatesService {
         output = errMsg(err);
       }
     } else if (e.app) {
-      this.ctx.log.info(`provider update: ${id}: AppuBot's own download`);
+      this.ctx.log.info(`provider update: ${id}: Labib's own download`);
       ({ ok, output } = await this.ctx.s.providers.install(id, { quiet: true }).catch((err: unknown) => ({ ok: false, output: errMsg(err) })));
     } else if (e.run) {
       this.ctx.log.info(`provider update: ${id}: ${e.via}`);
@@ -375,7 +375,7 @@ export class ProviderUpdatesService {
       if (run.command === 'brew') this.brew = job.catch(() => undefined);
       ({ ok, output } = await job);
     } else {
-      return { ok: false, output: '', message: `AppuBot can't tell how ${spec.name} was installed. Update it the way you installed it, then check again.` };
+      return { ok: false, output: '', message: `Labib can't tell how ${spec.name} was installed. Update it the way you installed it, then check again.` };
     }
     if (!ok) this.ctx.log.warn(`provider update of ${id} failed`, output.slice(-500));
     // read the installed version again (and the login: a new CLI can ask for one)

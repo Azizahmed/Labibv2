@@ -218,7 +218,7 @@ export class RoutinesService {
       } catch (e) { this.ctx.log.warn(`listing ${botId}'s skipped routines failed`, errMsg(e)); }
     }
     this.skipped.clear();
-    this.ctx.s.notifications.notify({ title: 'Routines paused while AppuBot Cloud was paused', body: skippedRoutinesText(all), level: 'warning' });
+    this.ctx.s.notifications.notify({ title: 'Routines paused while Labib Cloud was paused', body: skippedRoutinesText(all), level: 'warning' });
   }
 
   stop(): void {

@@ -121,9 +121,9 @@ function plainReason(said: string): string {
 
 /** Why an app can't be connected, in words for the person who pressed Add. */
 export function cantConnectText(name: string, why: UnavailableReason): string {
-  if (why === 'needs-setup') return `${name} can't be connected from AppuBot yet: Composio has no sign-in of its own for it.`;
+  if (why === 'needs-setup') return `${name} can't be connected from Labib yet: Composio has no sign-in of its own for it.`;
   if (why === 'retired') return `${name} has been retired by Composio and can't be connected any more.`;
-  return `${name} isn't offered through Composio for AppuBot.`;
+  return `${name} isn't offered through Composio for Labib.`;
 }
 
 /** The code AppuBot runs in Composio's sandbox to get a link to a file there (its own `upload_local_file` helper). */
@@ -150,7 +150,7 @@ export function ourToolNames(text: string): string {
 interface Pending { accountId: string; stop: () => void }
 /** A device's own return address for the sign-in: the AppuBot app's link, or Expo Go's while developing. */
 export function isDeviceRedirect(uri: string): boolean {
-  return /^(appubot|exps?):\/\/[^\s]+$/i.test(uri) && !/[\s<>"']/.test(uri);
+  return /^(labib|exps?):\/\/[^\s]+$/i.test(uri) && !/[\s<>"']/.test(uri);
 }
 
 interface SignIn { state: string; verifier: string; clientId: string; redirectUri: string; timer: ReturnType<typeof setTimeout> }
@@ -214,7 +214,7 @@ export class ComposioService {
    * on their phone or computer (this one has no window of theirs).
    */
   private get appsPage(): string {
-    return this.ctx.deps.cloud ? 'AppuBot → Apps (on their phone or computer)' : 'AppuBot → Apps';
+    return this.ctx.deps.cloud ? 'Labib → Apps (on their phone or computer)' : 'Labib → Apps';
   }
 
   /** An app's name as the directory has it. */
@@ -233,10 +233,10 @@ export class ComposioService {
    * page to open there (`url`) and hands back what came back with `apps.finishSignIn`.
    */
   async signIn(deviceUri?: string): Promise<AppsStatus & { url?: string }> {
-    if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', 'That return address isn’t an AppuBot app’s.');
+    if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', 'That return address isn’t an Labib app’s.');
     // an AppuBot Cloud computer has no browser of the user's and no loopback page they could reach: the device signing
     // in (the phone, or the desktop app with its own `appubot://` link) names its own return address, always
-    if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to Composio from AppuBot on your phone or computer: it opens the sign-in there and hands the result to your cloud computer.');
+    if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to Composio from Labib on your phone or computer: it opens the sign-in there and hands the result to your cloud computer.');
     const redirectUri = deviceUri ?? this.redirectUri();
     const client = await this.clientFor(redirectUri, deviceUri !== undefined);
     if (this.signingIn) clearTimeout(this.signingIn.timer);
@@ -641,7 +641,7 @@ export class ComposioService {
         onSubmit: () => {
           const l = live();
           if (l.connected && l.on) return { answer: `Connected ${name}`, values: { connected: 'yes' } };
-          throw new RpcError('invalid_params', `Connect ${name} in ${this.appsPage}${l.connected ? ` and turn it on for ${bot.name}` : ''}; this card does it by itself in the latest AppuBot.`);
+          throw new RpcError('invalid_params', `Connect ${name} in ${this.appsPage}${l.connected ? ` and turn it on for ${bot.name}` : ''}; this card does it by itself in the latest Labib.`);
         },
       });
       const l = live();
@@ -823,11 +823,11 @@ export class ComposioService {
       const saved = await this.bringBack(botId, label, String(remote.file_path ?? ''));
       full = {
         path: saved.path, bytes: saved.bytes,
-        note: 'The whole answer was too large to return here, so AppuBot saved all of it as a JSON file at `path`. What is above is only a preview: `structure_info` is the shape of each result and `data_preview` a few samples, cut short. In the file every tool\'s full result is under results[n].response.data. Read what you need from it with your own tools (jq, a short script, or reading it in parts); never print it whole.',
+        note: 'The whole answer was too large to return here, so Labib saved all of it as a JSON file at `path`. What is above is only a preview: `structure_info` is the shape of each result and `data_preview` a few samples, cut short. In the file every tool\'s full result is under results[n].response.data. Read what you need from it with your own tools (jq, a short script, or reading it in parts); never print it whole.',
       };
     } catch (e) {
       this.ctx.log.warn('apps: could not fetch a large answer', errMsg(e));
-      full = { note: `The whole answer was too large to return here and AppuBot couldn't fetch it (${errMsg(e)}). What is above is only a preview, cut short. Ask again for less: fewer items, only the fields you need, or one item at a time.` };
+      full = { note: `The whole answer was too large to return here and Labib couldn't fetch it (${errMsg(e)}). What is above is only a preview, cut short. Ask again for less: fewer items, only the fields you need, or one item at a time.` };
     }
     return JSON.stringify({ ...whole, data: { ...rest, results, full_answer: full } });
   }

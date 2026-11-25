@@ -199,7 +199,7 @@ export class ProvidersService {
     // AppuBot AI needs no login: the included credit is its sign-in; a plan on hold (or ended) pauses it
     if (id === APPUBOT_AI_PROVIDER_ID && this.ctx.s.credit?.offered()) {
       const on = this.ctx.s.credit.active();
-      const account = this.ctx.s.credit.promo() ? (on ? 'AppuBot Launch Gift' : 'Launch gift ended') : !on ? 'Launch bonus paused' : this.ctx.s.credit.ended() ? 'Launch bonus ended' : 'Claude launch bonus';
+      const account = this.ctx.s.credit.promo() ? (on ? 'Labib Launch Gift' : 'Launch gift ended') : !on ? 'Launch bonus paused' : this.ctx.s.credit.ended() ? 'Launch bonus ended' : 'Claude launch bonus';
       return { authStatus: on ? 'authenticated' : 'needs_auth', auth: { state: on ? 'logged_in' : 'logged_out', account, checkedAt: st.auth?.checkedAt ?? Date.now() } };
     }
     const keys = this.readKeys(scope)[id] ?? {};
@@ -710,7 +710,7 @@ export class ProvidersService {
       return { ok: true, message: `Opened ${terminalName()}. Finish logging in there, then press Check again.` };
     }
     this.watchLogin(id);
-    return { ok: true, message: `Opened ${terminalName()}. Finish logging in there; AppuBot notices when you are done.` };
+    return { ok: true, message: `Opened ${terminalName()}. Finish logging in there; Labib notices when you are done.` };
   }
 
   /** `id` runs one of AppuBot's built-in agents (a profile of one included): its logins are its CLI's, not its handshake's. */
@@ -739,14 +739,14 @@ export class ProvidersService {
         this.ctx.bus.emit('providers.updated', this.list());
       },
     );
-    return { ok: true, message: `${spec.name} is opening its sign-in. Finish it in your browser; AppuBot notices when you are done.` };
+    return { ok: true, message: `${spec.name} is opening its sign-in. Finish it in your browser; Labib notices when you are done.` };
   }
 
   /** Sign the CLI out (the runtime runs its logout command), then re-check it. */
   async logout(id: string, scope = ''): Promise<{ ok: boolean; message?: string }> {
     const spec = this.ctx.runtime.getProviders().find((s) => s.id === id);
     if (!spec) throw notFound('Provider', id);
-    if (!this.statuses.get(id)?.canLogOut) return { ok: false, message: `${spec.name} can't be logged out from AppuBot. Use its own CLI.` };
+    if (!this.statuses.get(id)?.canLogOut) return { ok: false, message: `${spec.name} can't be logged out from Labib. Use its own CLI.` };
     if (!scope) this.stopWatch(id);
     const res = await this.ctx.runtime.logout(id, this.ctx.s.logins.loginEnv(scope));
     if (!res.ok) this.ctx.log.warn(`logout of ${id} failed`, res.message ?? '');
@@ -766,7 +766,7 @@ export class ProvidersService {
     if (!spec) throw notFound('Provider', id);
     const route = this.installRouteOf(spec);
     if (route.kind === 'download' || route.kind === 'installer') return this.installHere(spec, route);
-    if (this.ctx.deps.cloud) return { ok: false, output: `${spec.name} can't be installed on AppuBot Cloud from here yet.` };
+    if (this.ctx.deps.cloud) return { ok: false, output: `${spec.name} can't be installed on Labib Cloud from here yet.` };
     if (opts.quiet) return { ok: false, output: `${spec.name} can't be installed from here. Install it from Settings › Agents.` };
     if (route.kind === 'needs-node') {
       return { ok: false, output: `${spec.name} installs with npm, which comes with Node.js, and Node.js isn't on this computer. Install Node.js from nodejs.org, then press Install again.` };

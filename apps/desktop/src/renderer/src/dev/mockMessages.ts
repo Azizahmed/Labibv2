@@ -187,22 +187,22 @@ function mainThread(opts: MockOptions): Message[] {
           },
         },
         {
-          type: 'question', questionId: 'q_mock_app', question: 'Appu needs Google Calendar', options: [],
+          type: 'question', questionId: 'q_mock_app', question: 'Labib needs Google Calendar', options: [],
           form: {
             kind: 'app', fields: [],
             app: { slug: 'googlecalendar', name: 'Google Calendar', logo: 'https://logos.composio.dev/api/googlecalendar', reason: 'To put the offsite on everyone’s calendar.', state: 'connect' },
           },
         },
         {
-          type: 'question', questionId: 'q_mock_telegram', question: 'Appu wants a Telegram bot of its own', options: [],
+          type: 'question', questionId: 'q_mock_telegram', question: 'Labib wants a Telegram bot of its own', options: [],
           form: {
             kind: 'telegram',
             fields: [{ id: 'token', label: 'Bot token', type: 'secret', required: true, options: [], placeholder: '123456789:AAH…', hint: 'From @BotFather on Telegram.' }],
-            telegram: { botName: 'Appu', reason: 'So you can send me receipts from your phone while travelling.' },
+            telegram: { botName: 'Labib', reason: 'So you can send me receipts from your phone while travelling.' },
           },
         },
         {
-          type: 'question', questionId: 'q_mock_routine', question: 'Appu wants to set up a routine: Morning expense check (every weekday at 09:00)', options: ['Allow', 'Don’t allow'],
+          type: 'question', questionId: 'q_mock_routine', question: 'Labib wants to set up a routine: Morning expense check (every weekday at 09:00)', options: ['Allow', 'Don’t allow'],
           form: {
             kind: 'routine',
             fields: [
@@ -217,7 +217,7 @@ function mainThread(opts: MockOptions): Message[] {
           },
         },
         {
-          type: 'question', questionId: 'q_mock_routine_change', question: 'Appu wants to change the routine Weekly digest:\n\n• When: every Thursday at 17:00 (was every Friday at 18:00)', options: ['Allow', 'Don’t allow'],
+          type: 'question', questionId: 'q_mock_routine_change', question: 'Labib wants to change the routine Weekly digest:\n\n• When: every Thursday at 17:00 (was every Friday at 18:00)', options: ['Allow', 'Don’t allow'],
           form: {
             kind: 'routine',
             fields: [
@@ -238,23 +238,23 @@ function mainThread(opts: MockOptions): Message[] {
           },
         },
         {
-          type: 'question', questionId: 'q_mock_bot_new', question: 'Appu wants to make a new bot, Scout.', options: ['Allow', 'Don’t allow'],
+          type: 'question', questionId: 'q_mock_bot_new', question: 'Labib wants to make a new bot, Scout.', options: ['Allow', 'Don’t allow'],
           form: {
             kind: 'bot',
             fields: [{ id: 'name', label: 'Name', type: 'text', required: true, options: [], value: 'Scout' }],
             bot: {
               action: 'create', name: 'Scout', color: '#2E8EFF', shape: 'hex', agent: 'Claude Code', computerUse: true, self: false, changes: [],
               job: 'Finds and qualifies leads for the offsite venue search',
-              instructions: 'Search venues near Goa for 40 people in early December. Shortlist five with prices, write them to leads.md and tell Appu when done. Never book anything.',
+              instructions: 'Search venues near Goa for 40 people in early December. Shortlist five with prices, write them to leads.md and tell Labib when done. Never book anything.',
             },
           },
         },
         {
-          type: 'question', questionId: 'q_mock_bot_change', question: 'Appu wants to change itself:\n\n• Permissions: Full access (was Approve for me)\n• Apps: Gmail', options: ['Allow', 'Don’t allow'],
+          type: 'question', questionId: 'q_mock_bot_change', question: 'Labib wants to change itself:\n\n• Permissions: Full access (was Approve for me)\n• Apps: Gmail', options: ['Allow', 'Don’t allow'],
           form: {
             kind: 'bot', fields: [],
             bot: {
-              action: 'update', name: 'Appu', color: '#FF7A1F', shape: 'circle', self: true,
+              action: 'update', name: 'Labib', color: '#FF7A1F', shape: 'circle', self: true,
               changes: [
                 { label: 'Permissions', value: 'Full access: runs everything without asking', was: 'Approve for me', grants: true },
                 { label: 'Apps', value: 'Gmail', grants: true },
@@ -264,7 +264,7 @@ function mainThread(opts: MockOptions): Message[] {
           },
         },
         {
-          type: 'question', questionId: 'q_mock_vault', question: 'Appu needs a login: “GST portal”', options: [],
+          type: 'question', questionId: 'q_mock_vault', question: 'Labib needs a login: “GST portal”', options: [],
           form: {
             kind: 'vault',
             fields: [

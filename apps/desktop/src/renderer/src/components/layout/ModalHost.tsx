@@ -79,7 +79,7 @@ function QuitDialog() {
       open={!!prompt}
       onClose={() => answerQuit(false)}
       size="sm"
-      title="Quit AppuBot?"
+      title="Quit Labib?"
       footer={
         <>
           <Button variant="ghost" onClick={() => answerQuit(false)}>Cancel</Button>

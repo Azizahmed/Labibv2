@@ -40,7 +40,7 @@ function Words({ title, version }: { title: string; version?: string }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col leading-tight">
       <span className="truncate text-ui font-semibold tracking-ui text-fg">{title}</span>
-      {version ? <span className="truncate text-note tabular-nums text-muted">AppuBot {version}</span> : null}
+      {version ? <span className="truncate text-note tabular-nums text-muted">Labib {version}</span> : null}
     </span>
   );
 }
@@ -51,7 +51,7 @@ export function UpdateRow() {
     const percent = Math.max(0, Math.min(100, Math.round(update.percent ?? 0)));
     return (
       <div className="shrink-0 px-2 pt-1.5">
-        <div role="status" aria-label={`Downloading AppuBot ${update.version ?? ''}, ${percent}%`} className={CARD}>
+        <div role="status" aria-label={`Downloading Labib ${update.version ?? ''}, ${percent}%`} className={CARD}>
           <ProgressRing percent={percent} />
           <Words title="Downloading update" version={update.version} />
           <span className="shrink-0 pr-1.5 text-note font-medium tabular-nums text-muted">{percent}%</span>

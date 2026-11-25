@@ -30,7 +30,7 @@ function makeCore(cloud = true): Core {
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => new FakeRuntime(hooks),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
-    version: '0.0.0-test', hostName: 'AppuBot Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
+    version: '0.0.0-test', hostName: 'Labib Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
     ...(cloud ? { cloud: CLOUD } : {}),
   });
@@ -94,7 +94,7 @@ describe('a repair keeps the devices paired (cloud computer)', () => {
 
   it('only on a cloud computer', () => {
     const mac = makeCore(false);
-    expect(() => mac.services.devices.snapshot()).toThrow(/Only an AppuBot Cloud computer/);
-    expect(() => mac.services.devices.mergeSnapshot({ devices: [], revoked: [], at: 1 })).toThrow(/Only an AppuBot Cloud computer/);
+    expect(() => mac.services.devices.snapshot()).toThrow(/Only an Labib Cloud computer/);
+    expect(() => mac.services.devices.mergeSnapshot({ devices: [], revoked: [], at: 1 })).toThrow(/Only an Labib Cloud computer/);
   });
 });

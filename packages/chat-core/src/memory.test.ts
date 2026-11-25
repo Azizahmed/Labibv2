@@ -8,14 +8,14 @@ const DAY = '2026-10-15';
 
 describe('memory', () => {
   it('starts empty from its template', () => {
-    expect(memoryIsEmpty(memoryTemplate('Appu'))).toBe(true);
+    expect(memoryIsEmpty(memoryTemplate('Labib'))).toBe(true);
     expect(memoryIsEmpty('')).toBe(true);
-    expect(memoryIsEmpty(`${memoryTemplate('Appu')}- [2026-10-01] Likes tea\n`)).toBe(false);
-    expect(memoryPreface(memoryTemplate('Appu'), { botName: 'Appu' })).toBeNull();
+    expect(memoryIsEmpty(`${memoryTemplate('Labib')}- [2026-10-01] Likes tea\n`)).toBe(false);
+    expect(memoryPreface(memoryTemplate('Labib'), { botName: 'Labib' })).toBeNull();
   });
 
   it('appends dated one-line entries, newest last, and skips what it already says', () => {
-    let m = memoryTemplate('Appu');
+    let m = memoryTemplate('Labib');
     const a = appendMemory(m, '  Invoices are in INR\n with 18% GST ', DAY);
     expect(a.added).toBe(true);
     expect(a.entry).toBe('- [2026-10-15] Invoices are in INR with 18% GST');
@@ -60,10 +60,10 @@ describe('memory', () => {
     const short = '# Memory\n- one\n';
     expect(capMemory(short)).toEqual({ text: '# Memory\n- one', omitted: 0 });
     const lines = Array.from({ length: 400 }, (_, i) => `- [2026-01-01] fact number ${i} ${'x'.repeat(40)}`);
-    const big = `# Memory - Appu\n\nPinned: the user is Sarthak.\n\n${lines.join('\n')}\n`;
+    const big = `# Memory - Labib\n\nPinned: the user is Sarthak.\n\n${lines.join('\n')}\n`;
     const { text, omitted } = capMemory(big, 4000);
     expect(text.length).toBeLessThanOrEqual(4000);
-    expect(text.startsWith('# Memory - Appu\n\nPinned: the user is Sarthak.\n')).toBe(true);
+    expect(text.startsWith('# Memory - Labib\n\nPinned: the user is Sarthak.\n')).toBe(true);
     expect(text.endsWith('fact number 399 ' + 'x'.repeat(40))).toBe(true);
     expect(text).not.toContain('fact number 0 ');
     expect(text).toContain(`[… ${omitted} older lines left out: read_memory shows all of it …]`);
@@ -77,14 +77,14 @@ describe('memory', () => {
   });
 
   it('wraps the memory for a new session, saying when it was cut', () => {
-    const m = `${memoryTemplate('Appu')}- [2026-10-01] Likes tea\n`;
-    const p = memoryPreface(m, { botName: 'Appu' })!;
+    const m = `${memoryTemplate('Labib')}- [2026-10-01] Likes tea\n`;
+    const p = memoryPreface(m, { botName: 'Labib' })!;
     expect(p.startsWith('<memory>\n')).toBe(true);
     expect(p.endsWith('\n</memory>')).toBe(true);
-    expect(p).toContain("This is Appu's memory (MEMORY.md in your folder)");
+    expect(p).toContain("This is Labib's memory (MEMORY.md in your folder)");
     expect(p).toContain('- [2026-10-01] Likes tea');
     expect(p).not.toContain('left out');
-    const long = memoryPreface(`# M\n${Array.from({ length: 50 }, (_, i) => `- fact ${i}`).join('\n')}`, { botName: 'Appu', max: 200 })!;
+    const long = memoryPreface(`# M\n${Array.from({ length: 50 }, (_, i) => `- fact ${i}`).join('\n')}`, { botName: 'Labib', max: 200 })!;
     expect(long).toContain('older lines are left out here (read_memory shows all of it)');
   });
 

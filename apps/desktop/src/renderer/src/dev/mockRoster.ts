@@ -29,7 +29,7 @@ export function rosterExtras(base: { bot: Bot; thread: (p: Pick<Thread, 'id' | '
   const now = Date.now();
   const bots: Bot[] = LOOKS.map((l, i) => ({
     ...base.bot, id: `bot_many_${i}`, slug: `many-${i}`, name: l.name, color: l.color, shape: l.shape, job: l.job,
-    pinned: !!l.pinned, workspace: `/Users/sarthak/AppuBot/many-${i}`, createdAt: now - (30 - i) * DAY, updatedAt: now - i * HOUR,
+    pinned: !!l.pinned, workspace: `/Users/sarthak/Labib/many-${i}`, createdAt: now - (30 - i) * DAY, updatedAt: now - i * HOUR,
   }));
   const threads: Thread[] = [];
   bots.forEach((b, i) => {

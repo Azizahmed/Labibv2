@@ -151,18 +151,18 @@ export class MacFilesService {
     }
     // asked first: a computer from before, or a folder that is read-only, is said without sending the file; and an
     // answered request lets the channel stream stay, however long a big file then takes to arrive
-    const tooOld = `AppuBot on ${link.name} is too old to take changes from bots. The user can update it there (Settings › About), then switch on “Bots can save changes here” for the folder in Settings › Transfer.`;
+    const tooOld = `Labib on ${link.name} is too old to take changes from bots. The user can update it there (Settings › About), then switch on “Bots can save changes here” for the folder in Settings › Transfer.`;
     const roots = LinkRootsSchema.parse(await this.ask(LINK_ROOTS_PATH, {}));
     if (!roots.saves) throw new RpcError('unavailable', tooOld);
     const typed = p.path.trim();
     const folder = roots.folders.find((f) => inFolder(typed, f.path));
-    if (folder && !folder.writable) throw new RpcError('forbidden', `${folder.name} is read-only: the user hasn’t let bots save changes there. They can switch it on in AppuBot → Settings › Transfer › Files on that computer.`);
+    if (folder && !folder.writable) throw new RpcError('forbidden', `${folder.name} is read-only: the user hasn’t let bots save changes there. They can switch it on in Labib → Settings › Transfer › Files on that computer.`);
     const res = await this.request('POST', LINK_PUT_PATH, { path: p.path }, FILE_SILENCE_MS, body);
     if (res.status !== 200) throw this.refused(res, link, tooOld);
     try {
       return { mac: link.name, ...LinkPutSchema.parse(JSON.parse(Buffer.from(res.body).toString('utf8'))) };
     } catch {
-      throw new RpcError('unavailable', `${link.name} answered with something AppuBot couldn’t read. It may need an update.`);
+      throw new RpcError('unavailable', `${link.name} answered with something Labib couldn’t read. It may need an update.`);
     }
   }
 
@@ -170,7 +170,7 @@ export class MacFilesService {
 
   private require(): StoredLink {
     const l = this.file.get().link;
-    if (!l) throw new RpcError('unavailable', 'None of the user’s own computers is linked to this one. They can link one in AppuBot → Settings › Transfer › Files on your computer, from that computer.');
+    if (!l) throw new RpcError('unavailable', 'None of the user’s own computers is linked to this one. They can link one in Labib → Settings › Transfer › Files on your computer, from that computer.');
     return l;
   }
 
@@ -193,11 +193,11 @@ export class MacFilesService {
   private async ask(path: string, query: Record<string, string>, timeoutMs = ASK_TIMEOUT_MS): Promise<unknown> {
     const res = await this.request('GET', path, query, timeoutMs);
     if (res.status !== 200) throw this.refused(res, this.require());
-    try { return JSON.parse(Buffer.from(res.body).toString('utf8')); } catch { throw new RpcError('unavailable', `${this.require().name} answered with something AppuBot couldn’t read. It may need an update.`); }
+    try { return JSON.parse(Buffer.from(res.body).toString('utf8')); } catch { throw new RpcError('unavailable', `${this.require().name} answered with something Labib couldn’t read. It may need an update.`); }
   }
 
   /** `tooOld`: what to say when the other computer has no such path (it answers 404 with no `code` of the link's) */
-  private refused(res: RelayResponse, l: StoredLink, tooOld = `AppuBot on ${l.name} is too old to lend files. The user can update it there (Settings › About).`): RpcError {
+  private refused(res: RelayResponse, l: StoredLink, tooOld = `Labib on ${l.name} is too old to lend files. The user can update it there (Settings › About).`): RpcError {
     let said = '';
     let code = '';
     try {
@@ -205,7 +205,7 @@ export class MacFilesService {
       said = String(b.error ?? '');
       code = typeof b.code === 'string' ? b.code : '';
     } catch { /* not JSON */ }
-    if (res.status === 401) return new RpcError('forbidden', `${l.name} no longer lends its files to this computer. The user can link it again in AppuBot → Settings › Transfer, from that computer.`);
+    if (res.status === 401) return new RpcError('forbidden', `${l.name} no longer lends its files to this computer. The user can link it again in Labib → Settings › Transfer, from that computer.`);
     if (res.status === 404 && !code) return new RpcError('unavailable', tooOld);
     return new RpcError(res.status === 403 ? 'forbidden' : res.status === 404 ? 'not_found' : res.status === 413 ? 'too_large' : 'unavailable', said || `${l.name} answered ${res.status}.`);
   }
@@ -214,8 +214,8 @@ export class MacFilesService {
 /** Why the other computer couldn't be reached, for a bot to pass on. */
 export function unreachableText(name: string, e: unknown): string {
   const code = e instanceof GatewayError ? e.code : '';
-  if (code === 'busy') return `AppuBot Connect is busy right now, so ${name} couldn’t be reached. Try again in a minute.`;
-  return `${name} isn’t reachable right now: it may be asleep, offline, or AppuBot isn’t open on it. Tell the user; its files can be read once it is on. (${errMsg(e)})`;
+  if (code === 'busy') return `Labib Connect is busy right now, so ${name} couldn’t be reached. Try again in a minute.`;
+  return `${name} isn’t reachable right now: it may be asleep, offline, or Labib isn’t open on it. Tell the user; its files can be read once it is on. (${errMsg(e)})`;
 }
 
 /**

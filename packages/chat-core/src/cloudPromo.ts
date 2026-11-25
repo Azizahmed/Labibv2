@@ -8,7 +8,7 @@
 import { trialCtaYour, trialFree, trialTry } from './paywall';
 
 export const CLOUD_PROMO = {
-  eyebrow: 'AppuBot Cloud',
+  eyebrow: 'Labib Cloud',
   title: 'Keep your bots working 24/7',
   line: 'A computer in the cloud for your bots, on even when this one sleeps.',
   cta: 'See plans',
@@ -35,7 +35,7 @@ export function cloudPromoShows(s: { eligible: boolean; loaded: boolean; snoozed
  * "Mac" / "PC" / "computer". The Claude line is the launch bonus (it may change or end, so it never names an amount).
  */
 export const CLOUD_ONBOARDING = {
-  eyebrow: 'AppuBot Cloud',
+  eyebrow: 'Labib Cloud',
   title: 'Keep your bots working 24/7',
   body: 'Give them a computer of their own in the cloud. Nothing to set up, and your {machine} can sleep.',
   points: [

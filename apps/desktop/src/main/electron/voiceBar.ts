@@ -60,7 +60,7 @@ export function openVoiceBar(bot: string): void {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    title: 'AppuBot call',
+    title: 'Labib call',
     // macOS: an NSPanel floats over full-screen apps without taking the app's other windows along
     ...(process.platform === 'darwin' ? { type: 'panel' as const, hiddenInMissionControl: true } : {}),
     webPreferences: {

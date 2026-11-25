@@ -10,9 +10,9 @@ describe('thisComputer', () => {
   it('names this Mac on its own computer', () => {
     expect(thisComputer(false, undefined)).toEqual({ name: 'this Mac', cap: 'This Mac', of: 'this Mac’s', remote: false });
   });
-  it('names the person’s own AppuBot computer', () => {
+  it('names the person’s own Labib computer', () => {
     const c = thisComputer(true, undefined);
-    expect(c).toEqual({ name: 'your AppuBot computer', cap: 'Your AppuBot computer', of: 'your AppuBot computer’s', remote: true });
+    expect(c).toEqual({ name: 'your Labib computer', cap: 'Your Labib computer', of: 'your Labib computer’s', remote: true });
   });
   it('names a team’s computer like a device', () => {
     expect(thisComputer(true, 'Acme').name).toBe('Acme Cloud Computer');

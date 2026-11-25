@@ -134,7 +134,7 @@ export function withPty(cmd: DeviceLoginCommand, platform = process.platform): D
 
 /** The `BROWSER` a CLI login runs with: a script that writes the link it was given to the run's file, opening nothing. */
 const BROWSER_SCRIPT = `#!/bin/sh
-# AppuBot: a sign-in link an agent opened while signing in for another device. It goes there, not to this screen.
+# Labib: a sign-in link an agent opened while signing in for another device. It goes there, not to this screen.
 [ -n "$APPUBOT_LOGIN_URLS" ] && printf '%s\\n' "$1" >> "$APPUBOT_LOGIN_URLS"
 exit 0
 `;
@@ -242,7 +242,7 @@ export class DeviceLoginService {
   }
 
   stopAll(): void {
-    for (const run of this.runs.values()) this.end(run, 'failed', 'AppuBot stopped.', true);
+    for (const run of this.runs.values()) this.end(run, 'failed', 'Labib stopped.', true);
   }
 
   /** The `agent`-kind login (ACP `authenticate`) of an agent AppuBot doesn't build in: the one asked for, else its first. */

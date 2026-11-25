@@ -16,7 +16,7 @@ function setup(o: { enabled?: boolean } = {}) {
     dispose: () => undefined,
   };
   const bots: Record<string, { id: string; name: string; shape: string; color: string }> = {
-    b1: { id: 'b1', name: 'Appu', shape: 'circle', color: '#FF7A1F' },
+    b1: { id: 'b1', name: 'Labib', shape: 'circle', color: '#FF7A1F' },
     b2: { id: 'b2', name: 'Tiny', shape: 'hex', color: '#3B82F6' },
   };
   const bus = new EventBus();

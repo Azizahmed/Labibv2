@@ -68,7 +68,7 @@ describe('Apps on the cloud computer, from this window', () => {
   it('signs in with this app’s own link and opens the page in this computer’s browser', async () => {
     h.rpc.mockResolvedValueOnce({ ...status({ signingIn: true }), url: 'https://connect.composio.dev/oauth/authorize?state=s1' });
     await startCloudSignIn();
-    expect(h.rpc).toHaveBeenCalledWith('apps.signIn', { redirectUri: 'appubot://apps/signed-in' });
+    expect(h.rpc).toHaveBeenCalledWith('apps.signIn', { redirectUri: 'labib://apps/signed-in' });
     expect(h.opened).toEqual(['https://connect.composio.dev/oauth/authorize?state=s1']);
     expect(h.store.getState().apps).toEqual(status({ signingIn: true }));
     // the way back is listened for

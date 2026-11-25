@@ -66,7 +66,7 @@ export const LID_POLICY_KEY = 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Power\\Power
  */
 export function windowsKeepAwakeScript(pid: number): string {
   return [
-    "$k = Add-Type -Name 'Awake' -Namespace 'AppuBot' -PassThru -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint esFlags);'",
+    "$k = Add-Type -Name 'Awake' -Namespace 'Labib' -PassThru -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint esFlags);'",
     'if ($k::SetThreadExecutionState([uint32]2147483649) -eq 0) { exit 1 }',
     `while (Get-Process -Id ${pid} -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 5 }`,
   ].join('\n');
@@ -110,7 +110,7 @@ export function windowsLidSwitch(io: WindowsLidIo, tools: { powercfg: string; re
       io.clear();
       return;
     }
-    if (await managed()) throw new Error('Your organisation’s policy decides what closing the lid does on this PC, so AppuBot can’t change it.');
+    if (await managed()) throw new Error('Your organisation’s policy decides what closing the lid does on this PC, so Labib can’t change it.');
     if (!io.load()) {
       const scheme = parseActiveScheme(await io.run(tools.powercfg, ['/getactivescheme']));
       if (!scheme) throw new Error('Couldn’t find the active power plan.');
@@ -199,7 +199,7 @@ export function encodePowerShell(script: string): string {
  */
 export function linuxInhibitArgs(pid: number): string[] {
   return [
-    '--what=handle-lid-switch:sleep', '--who=AppuBot', '--why=Your bots keep working with the lid closed', '--mode=block',
+    '--what=handle-lid-switch:sleep', '--who=Labib', '--why=Your bots keep working with the lid closed', '--mode=block',
     '/bin/sh', '-c', 'while kill -0 "$1" 2>/dev/null; do sleep 5; done', 'appubot-lid', String(pid),
   ];
 }

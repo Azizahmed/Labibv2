@@ -241,7 +241,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
       ) : null}
 
       <p className="max-w-[340px] text-center text-copy leading-relaxed text-fg-2">
-        Open AppuBot on your phone → <span className="font-medium text-fg">Pair</span> → scan this code, or type the 6 digits.
+        Open Labib on your phone → <span className="font-medium text-fg">Pair</span> → scan this code, or type the 6 digits.
       </p>
 
       {pairing?.hosts.length ? (
@@ -262,7 +262,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
             ) : null}
           </SettingsCard>
           {pairing.connectId ? (
-            <p className="px-1 text-center text-note leading-snug text-muted">Your phone reaches {THIS_MACHINE} from anywhere through AppuBot Connect, and directly on the same Wi-Fi.</p>
+            <p className="px-1 text-center text-note leading-snug text-muted">Your phone reaches {THIS_MACHINE} from anywhere through Labib Connect, and directly on the same Wi-Fi.</p>
           ) : (tailscale ? !tailscale.running : !pairing.hosts.some((h) => h.kind === 'tailscale' || h.kind === 'magicdns')) ? (
             <div className="flex items-start gap-2.5 rounded-control-lg bg-warning-soft px-3.5 py-2.5 text-note leading-snug text-warning">
               <Icon icon={Wifi} size={15} className="mt-px shrink-0" />

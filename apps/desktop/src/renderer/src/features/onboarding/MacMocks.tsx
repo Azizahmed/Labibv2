@@ -116,7 +116,7 @@ export function SettingsPaneMock({ pane, on }: { pane: keyof typeof PANES; on: b
             <p className="text-[9.5px] leading-snug text-[var(--m-muted)]">{p.text}</p>
             <div className="mt-2 rounded-[7px] bg-[var(--m-group)] shadow-[0_0_0_.5px_var(--m-line)] [&>*+*]:shadow-[inset_0_.5px_0_var(--m-line)]">
               <AppRow name="Terminal" on icon={<span className="flex size-[16px] items-center justify-center rounded-[4px] bg-[#1c1c1e] font-mono text-[7px] font-bold text-[#e5e5ea] shadow-[inset_0_0_0_.5px_rgba(255,255,255,.2)]">&gt;_</span>} />
-              <AppRow name="AppuBot" on={on} icon={<Logo size={16} className="rounded-[4px]" />}>
+              <AppRow name="Labib" on={on} icon={<Logo size={16} className="rounded-[4px]" />}>
                 <span className={cn('relative rounded-full', !on && 'ob-ring')}>
                   <MacSwitch on={on} />
                 </span>
@@ -146,7 +146,7 @@ export function NotificationPromptMock({ on }: { on: boolean }) {
         <div className="flex items-start gap-2.5 rounded-[14px] bg-[var(--m-banner)] p-2.5 shadow-[var(--m-shadow)] backdrop-blur-xl">
           <Logo size={30} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <div className="text-[10.5px] leading-snug font-semibold">“AppuBot” Would Like to Send You Notifications</div>
+            <div className="text-[10.5px] leading-snug font-semibold">“Labib” Would Like to Send You Notifications</div>
             <div className="mt-0.5 text-[9.5px] leading-snug text-[var(--m-muted)]">Notifications may include alerts, sounds and icon badges.</div>
           </div>
           {on ? (
@@ -176,8 +176,8 @@ export function MicPromptMock({ on }: { on: boolean }) {
     <MacStage className="h-full w-full">
       <div className={cn('absolute top-1/2 left-1/2 w-[236px] -translate-x-1/2 -translate-y-1/2 rounded-[12px] bg-[var(--m-alert)] px-4 pt-4 pb-3 text-center shadow-[var(--m-shadow)] [@media(max-height:720px)]:scale-[.84]', !on && 'ob-loop')}>
         <Logo size={44} className="mx-auto" />
-        <div className="mt-2 text-[11px] leading-snug font-semibold">“AppuBot” would like to access the microphone.</div>
-        <div className="mt-1 text-[9.5px] leading-snug text-[var(--m-muted)]">AppuBot listens when you talk to a bot by voice.</div>
+        <div className="mt-2 text-[11px] leading-snug font-semibold">“Labib” would like to access the microphone.</div>
+        <div className="mt-1 text-[9.5px] leading-snug text-[var(--m-muted)]">Labib listens when you talk to a bot by voice.</div>
         <div className="mt-3 grid grid-cols-2 gap-1.5">
           <span className="flex h-[22px] items-center justify-center rounded-[6px] bg-[var(--m-button)] text-[10.5px] font-medium">Don’t Allow</span>
           <span className="relative">
@@ -196,7 +196,7 @@ export function MicPromptMock({ on }: { on: boolean }) {
 function MenuBar() {
   return (
     <div className="absolute inset-x-0 top-0 flex h-[18px] items-center gap-3 bg-[var(--m-menubar)] px-3 text-[9.5px] backdrop-blur-md">
-      <span className="font-semibold">AppuBot</span>
+      <span className="font-semibold">Labib</span>
       <span>File</span><span>Edit</span><span>View</span><span>Window</span>
       <span className="ml-auto flex items-center gap-2.5"><Icon icon={MonitorUp} size={10} /><span>9:41</span></span>
     </div>

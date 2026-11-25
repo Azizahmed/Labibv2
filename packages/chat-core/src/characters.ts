@@ -787,7 +787,7 @@ export function importSvg(text: string): SvgImport {
     if (!SHAPES.has(tag) || node.skip) continue;
     if (styleOf(a, 'fill') === 'none' || styleOf(a, 'fill-opacity') === '0') { notes.add('Outline-only shapes are left out (only filled areas count).'); continue; }
     const d = shapeData(tag, a);
-    if (d === null) { notes.add('A shape with sizes AppuBot can’t read (like percentages) was left out.'); continue; }
+    if (d === null) { notes.add('A shape with sizes Labib can’t read (like percentages) was left out.'); continue; }
     total += d.length;
     if (total > IMPORT.maxChars || segCount >= IMPORT.maxSegments) return fail('The drawing is too detailed to import.');
     const parsed = parsePathData(d, { maxChars: IMPORT.maxChars, maxSegments: IMPORT.maxSegments - segCount });
@@ -824,13 +824,13 @@ export function cleanCharacterPrompt(prompt: string): string {
 /** What the user's agent is asked (a hidden one-off session, no tools): JSON with `n` characters. */
 export function characterPrompt(description: string, n = CHARACTER_CANDIDATES): string {
   return [
-    'You design avatar characters for AppuBot. Reply with JSON only: no prose, no code fence. Use no tools and make no files.',
+    'You design avatar characters for Labib. Reply with JSON only: no prose, no code fence. Use no tools and make no files.',
     '',
     `Draw ${n} different takes on: "${cleanCharacterPrompt(description)}"`,
     '',
     'Each one is a cute, simple, bold silhouette in a 100×100 box (y grows downwards), drawn as ONE SVG path "d" filled with fill-rule nonzero:',
     '- one closed solid shape, or a few overlapping closed shapes (body, ears, horns, tail, feet…) in the same path, each closed with Z and all drawn clockwise',
-    '- no eyes, mouth, face details, holes or outlines: AppuBot puts its own dark visor with glowing eyes on top',
+    '- no eyes, mouth, face details, holes or outlines: Labib puts its own dark visor with glowing eyes on top',
     '- it must read at 24 px: chunky parts, no thin lines or tiny details, and one big rounded area for the face',
     '- fill most of the box (about 8 to 92), commands M L H V C S Q T A Z only, at most 1500 characters',
     '- face: where the visor\'s centre goes and its size (s 1 = 56 wide and 26 tall; 0.6 to 1), inside the body in its widest part',

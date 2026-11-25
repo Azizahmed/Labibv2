@@ -262,7 +262,7 @@ export function failWaiting(reason: string, key: string | null = screenKey()): v
 const RETRY_MS = 1000;
 
 const noAnswer = (key: string): string =>
-  key === MAC_KEY ? 'AppuBot didn’t answer in time. Try again.' : 'Your AppuBot computer didn’t answer in time. Try again.';
+  key === MAC_KEY ? 'Labib didn’t answer in time. Try again.' : 'Your Labib computer didn’t answer in time. Try again.';
 
 /** Upload what a message carries that isn't uploaded yet; returns the attachments, or throws. */
 async function uploadFiles(c: GatewayLike, q: QueuedSend): Promise<{ id: string }[]> {

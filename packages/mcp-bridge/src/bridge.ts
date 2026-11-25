@@ -25,7 +25,7 @@ const log = (...a: unknown[]) => process.stderr.write(`[appubot-mcp] ${a.map(Str
 
 const client = new GatewayClient({
   baseUrl: url, token,
-  device: { id: `agent-${threadId || process.pid}`, name: 'AppuBot agent bridge', platform: 'cli' },
+  device: { id: `agent-${threadId || process.pid}`, name: 'Labib agent bridge', platform: 'cli' },
   WebSocketImpl: WebSocket as unknown as typeof globalThis.WebSocket,
   callTimeoutMs: 11 * 60 * 1000,
   log,
@@ -34,7 +34,7 @@ const client = new GatewayClient({
 function waitConnected(timeoutMs = 10_000): Promise<void> {
   if (client.state === 'connected') return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const t = setTimeout(() => { off(); reject(new Error('Could not reach the AppuBot gateway at ' + url)); }, timeoutMs);
+    const t = setTimeout(() => { off(); reject(new Error('Could not reach the Labib gateway at ' + url)); }, timeoutMs);
     const off = client.onState((s, err) => {
       if (s === 'connected') { clearTimeout(t); off(); resolve(); }
       if (s === 'unauthorized') { clearTimeout(t); off(); reject(new Error('Gateway rejected the agent token: ' + err)); }
@@ -118,7 +118,7 @@ server.registerTool('start_goal', { description: U.start_goal.description, input
   try {
     await waitConnected();
     const { goal } = await client.call('agent.goal.start', { objective, ...(max_turns ? { maxTurns: max_turns } : {}), ...(hours ? { hours } : {}) });
-    return text(`The user allowed the goal: "${goal.objective}", up to ${goal.maxTurns} turns. Start on it now; after this turn AppuBot sends you on to the next step until you call finish_goal.`);
+    return text(`The user allowed the goal: "${goal.objective}", up to ${goal.maxTurns} turns. Start on it now; after this turn Labib sends you on to the next step until you call finish_goal.`);
   } catch (e) { return err(e); }
 });
 server.registerTool('finish_goal', { description: U.finish_goal.description, inputSchema: U.finish_goal.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async ({ status, note }) => {
@@ -278,7 +278,7 @@ if (macFiles) {
     try {
       await waitConnected();
       const r = await client.call('agent.mac.list', a.path ? { path: a.path } : {});
-      if (r.folders) return text(r.folders.length ? `The folders ${r.mac} lends you:\n${r.folders.map((f) => `- ${f.path}${f.writable ? '  (takes your changes: mac_files_put may save files here)' : '  (read-only)'}`).join('\n')}\nList one with its path.` : `${r.mac} is linked but lends no folders yet. The user picks them in AppuBot → Settings › Transfer › Files on your computer, on that computer.`);
+      if (r.folders) return text(r.folders.length ? `The folders ${r.mac} lends you:\n${r.folders.map((f) => `- ${f.path}${f.writable ? '  (takes your changes: mac_files_put may save files here)' : '  (read-only)'}`).join('\n')}\nList one with its path.` : `${r.mac} is linked but lends no folders yet. The user picks them in Labib → Settings › Transfer › Files on your computer, on that computer.`);
       const entries = r.entries ?? [];
       return text(`${r.path ?? a.path} on ${r.mac}:\n${entries.length ? entries.map(entryLine).join('\n') : '(empty)'}${r.truncated ? '\n(More than this: the list is cut. Use mac_files_find for a name.)' : ''}`);
     } catch (e) { return err(e); }
@@ -302,7 +302,7 @@ if (macFiles) {
       if ((a.from === undefined) === (a.text === undefined)) return err(new Error('Give either from (a file in your folder) or text, not both.'));
       await waitConnected();
       const r = await client.call('agent.mac.put', { path: a.path, ...(a.from !== undefined ? { from: a.from } : { text: a.text! }) });
-      const old = r.replaced ? (r.oldVersion === 'trash' ? ` It replaced the file that was there, whose old version is in the Trash on ${r.mac}.` : ` It replaced the file that was there; AppuBot on ${r.mac} kept the old version.`) : '';
+      const old = r.replaced ? (r.oldVersion === 'trash' ? ` It replaced the file that was there, whose old version is in the Trash on ${r.mac}.` : ` It replaced the file that was there; Labib on ${r.mac} kept the old version.`) : '';
       return text(`Saved ${r.path} on ${r.mac} (${size(r.bytes)}).${old}`);
     } catch (e) { return err(e); }
   });
@@ -383,7 +383,7 @@ server.registerTool('list_groups', { description: B.list_groups.description, inp
   try {
     await waitConnected();
     const list = await client.call('agent.groups.list', {});
-    return text(list.length ? list.map((g) => `${g.name} (${g.id}): ${g.members.map((m) => m.name + (g.lead === m.name ? ' (lead)' : '')).join(', ')}${g.lastMessagePreview ? ` · last: ${g.lastMessagePreview}` : ''}`).join('\n') : 'No groups yet. The user makes them in AppuBot, or ask with create_group.');
+    return text(list.length ? list.map((g) => `${g.name} (${g.id}): ${g.members.map((m) => m.name + (g.lead === m.name ? ' (lead)' : '')).join(', ')}${g.lastMessagePreview ? ` · last: ${g.lastMessagePreview}` : ''}`).join('\n') : 'No groups yet. The user makes them in Labib, or ask with create_group.');
   } catch (e) { return err(e); }
 });
 server.registerTool('post_to_group', { description: B.post_to_group.description, inputSchema: B.post_to_group.input.shape }, async ({ group, text: t }) => {

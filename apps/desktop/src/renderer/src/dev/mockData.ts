@@ -137,18 +137,18 @@ export function mockGroup(film = false): Group {
     const now = Date.now();
     return {
       id: GROUP_ID, name: 'Launch team', botIds: [IDS.appu, IDS.ledger, FILM_IDS.scout, FILM_IDS.pixel, FILM_IDS.echo], leadId: IDS.appu,
-      lastMessagePreview: 'Appu: All set for Friday 9:00.', working: [FILM_IDS.echo], workingIn: { [FILM_IDS.echo]: GROUP_ID },
-      chats: [{ id: GROUP_ID, title: 'We launch on Friday', lastMessagePreview: 'Appu: All set for Friday 9:00.', createdAt: ago(30 * MIN), lastActiveAt: ago(MIN),
+      lastMessagePreview: 'Labib: All set for Friday 9:00.', working: [FILM_IDS.echo], workingIn: { [FILM_IDS.echo]: GROUP_ID },
+      chats: [{ id: GROUP_ID, title: 'We launch on Friday', lastMessagePreview: 'Labib: All set for Friday 9:00.', createdAt: ago(30 * MIN), lastActiveAt: ago(MIN),
         goal: { objective: 'Get the Friday launch ready: the thread, the graphic, the ad budget and the creators', status: 'active', turns: 9, maxTurns: 40, startedAt: now - 20 * MIN, updatedAt: now - MIN } }],
       createdAt: ago(3 * DAY), updatedAt: ago(MIN), lastActiveAt: ago(MIN),
     };
   }
-  return { id: GROUP_ID, name: 'Launch team', botIds: [IDS.appu, IDS.ledger], lastMessagePreview: 'Appu: All set: the venue is booked and the budget sheet is updated.', working: [], workingIn: {}, chats: [], createdAt: ago(3 * DAY), updatedAt: ago(10 * MIN), lastActiveAt: ago(10 * MIN) };
+  return { id: GROUP_ID, name: 'Launch team', botIds: [IDS.appu, IDS.ledger], lastMessagePreview: 'Labib: All set: the venue is booked and the budget sheet is updated.', working: [], workingIn: {}, chats: [], createdAt: ago(3 * DAY), updatedAt: ago(10 * MIN), lastActiveAt: ago(10 * MIN) };
 }
 export function mockGroupMessages(film = false): GroupMessage[] {
   const t0 = ago(film ? 24 * MIN : 42 * MIN);
   const m = (i: number, from: GroupMessage['from'], text: string, mentions: string[] = [], hop = 0): GroupMessage => ({ id: `gm_mock_${i}`, groupId: GROUP_ID, from, text, mentions, hop, createdAt: t0 + i * (film ? 150_000 : 90_000) });
-  const appu = { kind: 'bot' as const, botId: IDS.appu, name: 'Appu' };
+  const appu = { kind: 'bot' as const, botId: IDS.appu, name: 'Labib' };
   const ledger = { kind: 'bot' as const, botId: IDS.ledger, name: 'Ledger' };
   if (film) {
     const scout = { kind: 'bot' as const, botId: FILM_IDS.scout, name: 'Scout' };
@@ -178,8 +178,8 @@ export function mockGroupMessages(film = false): GroupMessage[] {
 /* ---------- entities ---------- */
 const bots: Bot[] = [
   {
-    id: IDS.appu, slug: 'appu', name: 'Appu', emoji: '🪔', color: '#FF7A1F', shape: 'circle', job: 'Your teammate on this Mac',
-    instructions: 'You are Appu, Sarthak\'s helpful teammate on his Mac. Be concise, ask before deleting anything, and keep invoices in ~/AppuBot/appu/invoices.',
+    id: IDS.appu, slug: 'appu', name: 'Labib', emoji: '🪔', color: '#FF7A1F', shape: 'circle', job: 'Your teammate on this Mac',
+    instructions: 'You are Labib, Sarthak\'s helpful teammate on his Mac. Be concise, ask before deleting anything, and keep invoices in ~/Labib/appu/invoices.',
     providerId: 'claude-code', modelId: 'sonnet', modeId: 'auto', effort: 'medium', fast: false, workspace: APPU_WS, computerUse: true, autoApprove: 'safe', appsOff: [], pinned: true, chief: true,
     createdAt: ago(40 * DAY), updatedAt: ago(2 * DAY),
   },
@@ -218,7 +218,7 @@ export function newThreadFor(bot: Bot, id: string, title: string, extra: Partial
  * login unknown, and switched off. */
 const NO_CAPS = { loadSession: false, image: false, audio: false, embeddedContext: false };
 const ACP_CAPS = { loadSession: true, image: true, audio: false, embeddedContext: true };
-const ADAPTERS = '/Applications/AppuBot.app/Contents/Resources/app.asar.unpacked/node_modules/@agentclientprotocol';
+const ADAPTERS = '/Applications/Labib.app/Contents/Resources/app.asar.unpacked/node_modules/@agentclientprotocol';
 const providers: Provider[] = [
   {
     id: 'claude-code', name: 'Claude Code', description: "Anthropic's coding agent. Uses your Claude subscription or API key.", command: '$node', args: [`${ADAPTERS}/claude-agent-acp/dist/index.js`], env: {},
@@ -263,7 +263,7 @@ const providers: Provider[] = [
   {
     // added from the ACP registry, one version behind it
     id: 'goose', name: 'goose', description: 'A local, extensible, open source AI agent that automates engineering tasks',
-    command: '/Users/sarthak/Library/Application Support/AppuBot/agents/goose/1.11.2/goose', args: ['acp'], env: {},
+    command: '/Users/sarthak/Library/Application Support/Labib/agents/goose/1.11.2/goose', args: ['acp'], env: {},
     icon: 'bot', builtin: false, enabled: true, installed: true, authStatus: 'authenticated', authMethods: [{ id: 'oauth', name: 'Sign in', kind: 'agent' }],
     capabilities: ACP_CAPS, version: '1.11.2', canLogOut: false, keysSaved: [], registry: { id: 'goose', version: '1.11.2' },
     latestVersion: '1.12.0', updateAvailable: true, update: { current: '1.11.2', checkedAt: T0, via: 'the ACP registry', running: false },
@@ -344,7 +344,7 @@ export const computerStatus: ComputerStatus = {
 const system: SystemInfo = {
   groupPins: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
-  dataDir: '/Users/sarthak/Library/Application Support/AppuBot',
+  dataDir: '/Users/sarthak/Library/Application Support/Labib',
   tailscale: { installed: true, running: true, ips: [TS_IP], dnsName: TS_DNS, tailnet: 'tail1234.ts.net', loginName: 'sarthak@github' },
   gateway: {
     port: PORT, hosts: [TS_IP, TS_DNS, LAN_IP],
@@ -475,15 +475,15 @@ export function buildSeed(opts: MockOptions): Seed {
 
   return {
     snapshot: stressSnapshot({
-      bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/AppuBot/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
-        : opts.longName && b.id === IDS.appu ? { ...b, name: 'Appu the Extraordinarily Thorough Bookkeeping Assistant' }
+      bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/Labib/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
+        : opts.longName && b.id === IDS.appu ? { ...b, name: 'Labib the Extraordinarily Thorough Bookkeeping Assistant' }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' } : { ...b })),
       threads,
       providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : { ...p })), ...(prof ? [prof.provider] : [])],
       pendingPermissions: opts.approval ? [permissionRequest()] : [],
       computer,
       settings,
-      system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of AppuBot has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },
+      system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of Labib has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },
       devices: devices.map((d) => ({ ...d })),
       routines: routines.map((r) => ({ ...r })),
       groups: opts.groups ? [{ ...mockGroup(opts.groupsFilm), ...(opts.groupsPinned ? { pinned: true } : {}) }] : [],

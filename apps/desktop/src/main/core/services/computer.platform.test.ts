@@ -369,7 +369,7 @@ describe('agent cursor overlay support', () => {
 });
 
 describe("Cua's own cursor overlay", () => {
-  it('is hidden on Windows and Linux (AppuBot draws the bot cursor), once per busy spell; never touched on macOS', async () => {
+  it('is hidden on Windows and Linux (Labib draws the bot cursor), once per busy spell; never touched on macOS', async () => {
     for (const os of ['win32', 'linux']) {
       const { backend, calls } = fakeCua(os);
       await backend.init();

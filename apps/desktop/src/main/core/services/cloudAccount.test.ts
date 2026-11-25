@@ -42,14 +42,14 @@ const base = (dir: string, extra: Partial<CoreDeps>): CoreDeps => ({
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'appubot-cloud-account-'));
   // the cloud computer: a cloud-mode core whose public address is its own port (the fake backend hands out its pairings)
-  cloud = createCore(base(join(root, 'cloud'), { hostName: 'AppuBot Cloud', cloud: { publicUrl: '', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 } }));
+  cloud = createCore(base(join(root, 'cloud'), { hostName: 'Labib Cloud', cloud: { publicUrl: '', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 } }));
   await cloud.start();
   cloud.ctx.deps.cloud!.publicUrl = `http://127.0.0.1:${cloud.gateway.port}`;
   fake = new CloudFakeBackend({
     state: 'no-plan',
     pairing: async () => {
       const info = await cloud.services.devices.startPairing(120, { role: 'owner' });
-      return { code: info.code, key: cloud.services.connect.key(), hosts: ['127.0.0.1'], port: cloud.gateway.port, hostName: 'AppuBot Cloud', publicUrl: `http://127.0.0.1:${cloud.gateway.port}`, expiresAt: info.expiresAt };
+      return { code: info.code, key: cloud.services.connect.key(), hosts: ['127.0.0.1'], port: cloud.gateway.port, hostName: 'Labib Cloud', publicUrl: `http://127.0.0.1:${cloud.gateway.port}`, expiresAt: info.expiresAt };
     },
     publicUrl: () => `http://127.0.0.1:${cloud.gateway.port}`,
     onChange: () => { void mac?.services.cloudAccount.refresh().catch(() => undefined); },
@@ -81,7 +81,7 @@ describe('the cloud account', () => {
     const q = new URL(url).searchParams;
     expect(url.startsWith('https://cloud.test/sign-in?')).toBe(true);
     expect(q.get('challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(q.get('redirect')).toBe('appubot://cloud/signed-in');
+    expect(q.get('redirect')).toBe('labib://cloud/signed-in');
     expect(q.get('state')).toBe(state);
     expect((await acc.status()).signingIn).toBe(true);
     await expect(acc.finishSignIn({ code: 'c', state: 'not-it' })).rejects.toMatchObject({ code: 'sign_in_failed' });
@@ -103,7 +103,7 @@ describe('the cloud account', () => {
     await expect(acc.portal()).rejects.toMatchObject({ code: 'no_subscription' });
     fake.set('running');
     const v = await acc.status(true);
-    expect(v.computer).toMatchObject({ state: 'running', awake: { used: 37.5 }, plan: { id: 'pro', name: 'Pro', interval: 'monthly', shape: { cpu: 4, memory: 8, disk: 20 } }, computer: { hostName: 'AppuBot Cloud', shape: { memory: 8 }, recentWakes: expect.any(Array) } });
+    expect(v.computer).toMatchObject({ state: 'running', awake: { used: 37.5 }, plan: { id: 'pro', name: 'Pro', interval: 'monthly', shape: { cpu: 4, memory: 8, disk: 20 } }, computer: { hostName: 'Labib Cloud', shape: { memory: 8 }, recentWakes: expect.any(Array) } });
     expect(v.account).toMatchObject({ status: 'active', subscription: { status: 'active', cancelAtPeriodEnd: false } });
     const portal = await acc.portal();
     expect(opened.at(-1)).toBe(portal.url);
@@ -122,7 +122,7 @@ describe('the cloud account', () => {
     const dev = cloud.services.devices.list().find((d) => d.id === r.deviceId);
     expect(dev).toMatchObject({ role: 'owner', name: 'Sarthak’s Mac', platform: 'desktop' });
     const conn = acc.connection();
-    expect(conn).toMatchObject({ publicUrl: `http://127.0.0.1:${cloud.gateway.port}`, key: cloud.services.connect.key(), deviceId: r.deviceId, hostName: 'AppuBot Cloud', role: 'owner' });
+    expect(conn).toMatchObject({ publicUrl: `http://127.0.0.1:${cloud.gateway.port}`, key: cloud.services.connect.key(), deviceId: r.deviceId, hostName: 'Labib Cloud', role: 'owner' });
     expect(conn!.token).toMatch(/^[A-Za-z0-9_-]{20,}$/);
     const file = JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-account.json'), 'utf8'));
     expect(file.cloud).toMatchObject({ token: `sealed:${conn!.token}`, sealed: true, role: 'owner' });

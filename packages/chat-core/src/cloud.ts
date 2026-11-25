@@ -114,9 +114,9 @@ export const CLOUD_KEEP_DAYS = 1;
 export const CLOUD_ENDED_KEEP_DAYS = 1;
 /** "one day", "7 days" */
 export const keepDaysText = (days: number): string => (days === 1 ? 'one day' : `${days} days`);
-export const ON_HOLD_TEXT = `Your AppuBot computer is paused: the payment didn’t go through. Your bots and files are kept for ${keepDaysText(CLOUD_KEEP_DAYS)}, then deleted; update your card in Settings › Billing in AppuBot on your computer to carry on.`;
+export const ON_HOLD_TEXT = `Your Labib computer is paused: the payment didn’t go through. Your bots and files are kept for ${keepDaysText(CLOUD_KEEP_DAYS)}, then deleted; update your card in Settings › Billing in Labib on your computer to carry on.`;
 /** said on every device (a stopped computer's reply, pushes, Telegram), so it names no price or purchase */
-export const EXPORT_ONLY_TEXT = `Your plan has ended, so your AppuBot computer is stopped. Its bots and files are kept for ${keepDaysText(CLOUD_ENDED_KEEP_DAYS)}, then deleted.`;
+export const EXPORT_ONLY_TEXT = `Your plan has ended, so your Labib computer is stopped. Its bots and files are kept for ${keepDaysText(CLOUD_ENDED_KEEP_DAYS)}, then deleted.`;
 
 /** One line for the computer's state, or '' while it works (`ok`). */
 export function cloudStateText(state: CloudState): string {
@@ -146,7 +146,7 @@ export function skippedRoutinesText(names: readonly string[]): string {
   const list = [...new Set(names)];
   if (!list.length) return '';
   const shown = list.slice(0, 6).map((n) => `“${n}”`).join(', ') + (list.length > 6 ? ` and ${list.length - 6} more` : '');
-  return `${list.length === 1 ? 'A routine' : `${list.length} routines`} didn’t run while your AppuBot computer was paused: ${shown}. ${list.length === 1 ? 'It runs' : 'They run'} again on schedule from now.`;
+  return `${list.length === 1 ? 'A routine' : `${list.length} routines`} didn’t run while your Labib computer was paused: ${shown}. ${list.length === 1 ? 'It runs' : 'They run'} again on schedule from now.`;
 }
 
 /** A cloud bot's notice, with only its name and the kind: "Ada finished", "Ada needs you", "Ada couldn’t finish". */
@@ -165,7 +165,7 @@ export function wakeReasonText(reason: WakeReason): string {
     case 'routine': return 'a routine';
     case 'telegram': return 'a Telegram message';
     case 'client': return 'you opened it';
-    case 'backend': return 'AppuBot';
+    case 'backend': return 'Labib';
     case 'boot': return 'it started';
     case 'unknown': return 'unknown';
   }
@@ -484,7 +484,7 @@ export function creditFraction(c: Pick<CreditLike, 'budgetCents' | 'usedCents' |
 }
 
 /** under the credit line: what it is and covers */
-export const CREDIT_NOTE = 'A launch bonus for a limited time, spent by bots on AppuBot AI with Claude Sonnet or Haiku (Sonnet uses it faster). Resets every month; nothing carries over. We may change or end it with notice.';
+export const CREDIT_NOTE = 'A launch bonus for a limited time, spent by bots on Labib AI with Claude Sonnet or Haiku (Sonnet uses it faster). Resets every month; nothing carries over. We may change or end it with notice.';
 /** a team's pool */
 export const CREDIT_SHARED_NOTE = 'One pool for the whole team, shared by everyone’s bots.';
 /** once the bonus has ended (the backend's refusal says the same) */
@@ -511,11 +511,11 @@ export function runsOnClaudeCode(providerId: string | undefined): boolean {
 export function agentSetupNotice(setup: AgentSetupLike | undefined, providerId: string | undefined, now = Date.now()): { title: string; detail: string; tone: 'info' | 'attention'; busy: boolean; retry: boolean } | null {
   if (!setup || !runsOnClaudeCode(providerId)) return null;
   if (setup.state === 'failed') {
-    return { title: 'Claude couldn’t be set up', detail: 'Its download didn’t finish. AppuBot tries again when you send a message, or try now.', tone: 'attention', busy: false, retry: true };
+    return { title: 'Claude couldn’t be set up', detail: 'Its download didn’t finish. Labib tries again when you send a message, or try now.', tone: 'attention', busy: false, retry: true };
   }
   if (setup.state === 'retrying') {
     const secs = setup.retryAt ? Math.max(0, Math.ceil((setup.retryAt - now) / 1000)) : 0;
     return { title: 'Setting up Claude…', detail: `The first try didn’t finish; trying again${secs > 0 ? ` in ${secs} s` : ' now'}. Messages you send wait for it.`, tone: 'info', busy: true, retry: false };
   }
-  return { title: 'Setting up Claude…', detail: `Getting Claude ready on your AppuBot computer, about a minute. Messages you send now go out once it’s ready.`, tone: 'info', busy: true, retry: false };
+  return { title: 'Setting up Claude…', detail: `Getting Claude ready on your Labib computer, about a minute. Messages you send now go out once it’s ready.`, tone: 'info', busy: true, retry: false };
 }

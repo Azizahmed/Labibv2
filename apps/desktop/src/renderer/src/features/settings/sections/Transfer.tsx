@@ -50,7 +50,7 @@ export function TransferSection() {
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
   const { mac, all, loadError, reload, refs, plan, pickOf, setPick, setAll, allSelected, shared, setShared, groups, groupRefs, groupPickOf, setGroupPick, rooms, limit, states, running, ran, failed, finished, run, startOver } = useTransfer();
 
-  if (!onCloud) return <SettingsEmptyState>Switch to your AppuBot computer (the computer menu at the top) to bring bots to it from {macName}.</SettingsEmptyState>;
+  if (!onCloud) return <SettingsEmptyState>Switch to your Labib computer (the computer menu at the top) to bring bots to it from {macName}.</SettingsEmptyState>;
   if (loadError) {
     return (
       <SettingsEmptyState>

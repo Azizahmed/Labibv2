@@ -61,7 +61,7 @@ export function createAppUpdaterHost(log: Logger): AppUpdaterHost | undefined {
       // silent: the Windows installer is the assisted one (nsis.oneClick false) and would show its pages; then reopen
       autoUpdater.quitAndInstall(true, true);
       // still running a while later: the install failed (the core won't try this version by itself again)
-      const t = setTimeout(() => { unmarkQuitting(); log.warn('updater: the install did not quit AppuBot'); }, INSTALL_GIVE_UP_MS);
+      const t = setTimeout(() => { unmarkQuitting(); log.warn('updater: the install did not quit Labib'); }, INSTALL_GIVE_UP_MS);
       t.unref?.();
     },
     onEvent(fn) {

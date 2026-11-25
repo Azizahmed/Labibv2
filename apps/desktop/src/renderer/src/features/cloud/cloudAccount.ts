@@ -174,7 +174,7 @@ function takeComputer(computer: CloudAccountView['computer'], team?: string): vo
 
 /** Wakes the computer now (refused on hold or after the plan ended: the toast says why). */
 export async function startCloud(team?: string): Promise<void> {
-  takeComputer(await act(busyKey('start', team), 'Couldn’t start your AppuBot computer', () => cloudCall('cloudAccount.start', target(team))), team);
+  takeComputer(await act(busyKey('start', team), 'Couldn’t start your Labib computer', () => cloudCall('cloudAccount.start', target(team))), team);
 }
 
 /** A 60 s signed link to the cloud's desktop (Open desktop). */
@@ -204,7 +204,7 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
       ui.openModal({ kind: 'cloud-devices', message: errorMessage(e), ...(team ? { team } : {}), ...(teamName ? { teamName } : {}) });
       return 'full';
     }
-    pushToast({ title: team ? 'Couldn’t connect to your team’s AppuBot computer' : 'Couldn’t connect to your AppuBot computer', body: errorMessage(e), level: 'error' });
+    pushToast({ title: team ? 'Couldn’t connect to your team’s Labib computer' : 'Couldn’t connect to your Labib computer', body: errorMessage(e), level: 'error' });
     return false;
   } finally {
     setBusy(key, false);

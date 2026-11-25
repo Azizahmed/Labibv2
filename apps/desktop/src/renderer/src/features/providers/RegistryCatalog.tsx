@@ -13,9 +13,9 @@ import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCar
 import { ProviderMark } from './providerLogos';
 
 const INSTALL_LABEL: Record<RegistryAgent['install'], { label: string; title: string }> = {
-  binary: { label: 'Download', title: 'AppuBot downloads its build and checks it against the registry' },
-  npx: { label: 'Node.js', title: `AppuBot installs its npm package: needs Node.js on ${THIS_MACHINE}` },
-  uvx: { label: 'Python', title: `AppuBot installs its Python package with uv: needs uv on ${THIS_MACHINE}` },
+  binary: { label: 'Download', title: 'Labib downloads its build and checks it against the registry' },
+  npx: { label: 'Node.js', title: `Labib installs its npm package: needs Node.js on ${THIS_MACHINE}` },
+  uvx: { label: 'Python', title: `Labib installs its Python package with uv: needs uv on ${THIS_MACHINE}` },
 };
 
 export interface Registry {

@@ -45,18 +45,18 @@ const codexLines = (cwd: string, ts = at(0)): string[] => [
 
 describe('parseClaudeLine', () => {
   it('reads an assistant message’s usage, model, time and key', () => {
-    const r = parseClaudeLine(claudeLine({ write1h: 50 }), '/Users/me/AppuBot');
+    const r = parseClaudeLine(claudeLine({ write1h: 50 }), '/Users/me/Labib');
     expect(r).toMatchObject({ key: 'claude:msg_1:req_1', model: 'claude-opus-4-5-20251101', input: 10, output: 100, cacheRead: 1000, cacheWrite: 200, cacheWrite1h: 50, bot: false });
   });
   it('marks a request made in a bot’s folder', () => {
-    expect(parseClaudeLine(claudeLine({ cwd: '/Users/me/AppuBot/appu' }), '/Users/me/AppuBot')?.bot).toBe(true);
-    expect(parseClaudeLine(claudeLine({ cwd: '/Users/me/AppuBotOther' }), '/Users/me/AppuBot')?.bot).toBe(false);
+    expect(parseClaudeLine(claudeLine({ cwd: '/Users/me/Labib/appu' }), '/Users/me/Labib')?.bot).toBe(true);
+    expect(parseClaudeLine(claudeLine({ cwd: '/Users/me/AppuBotOther' }), '/Users/me/Labib')?.bot).toBe(false);
   });
   it('knows a bot’s folder on Windows whatever its slashes and case', () => {
-    expect(inBotsRoot('c:/users/me/appubot/appu', 'C:\\Users\\me\\AppuBot', 'win32')).toBe(true);
-    expect(inBotsRoot('C:\\Users\\me\\AppuBot\\', 'C:\\Users\\me\\AppuBot', 'win32')).toBe(true);
-    expect(inBotsRoot('C:\\Users\\me\\AppuBotOther', 'C:\\Users\\me\\AppuBot', 'win32')).toBe(false);
-    expect(inBotsRoot('/Users/me/appubot/appu', '/Users/me/AppuBot', 'darwin')).toBe(false);
+    expect(inBotsRoot('c:/users/me/labib/appu', 'C:\\Users\\me\\Labib', 'win32')).toBe(true);
+    expect(inBotsRoot('C:\\Users\\me\\Labib\\', 'C:\\Users\\me\\Labib', 'win32')).toBe(true);
+    expect(inBotsRoot('C:\\Users\\me\\AppuBotOther', 'C:\\Users\\me\\Labib', 'win32')).toBe(false);
+    expect(inBotsRoot('/Users/me/labib/appu', '/Users/me/Labib', 'darwin')).toBe(false);
   });
   it('skips user lines, placeholders and broken lines', () => {
     expect(parseClaudeLine(JSON.stringify({ type: 'user', message: { usage: { input_tokens: 5 } } }))).toBeNull();
@@ -68,7 +68,7 @@ describe('parseClaudeLine', () => {
 describe('parseCodexLine', () => {
   it('takes the model from turn_context, splits cached input out and counts a re-emitted event once', () => {
     const state = codexState();
-    const recs = codexLines('/Users/me/AppuBot/appu').map((l) => parseCodexLine(l, state, '/Users/me/AppuBot')).filter((r): r is UsageRecord => !!r);
+    const recs = codexLines('/Users/me/Labib/appu').map((l) => parseCodexLine(l, state, '/Users/me/Labib')).filter((r): r is UsageRecord => !!r);
     expect(recs).toHaveLength(3);
     expect(recs[0]).toMatchObject({ model: 'gpt-5.5', input: 200, cacheRead: 800, output: 50, bot: true });
     // the re-emitted one has the same key, so the summary drops it
@@ -202,9 +202,9 @@ describe('UsageService', () => {
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), 'appubot-usage-'));
     home = join(root, 'home');
-    const bots = join(home, 'AppuBot');
+    const bots = join(home, 'Labib');
     const claudeDir = join(home, '.claude', 'projects', '-Users-me-code');
-    const workDir = join(home, '.claude-work', 'projects', '-Users-me-AppuBot-appu', 'session-1', 'subagents');
+    const workDir = join(home, '.claude-work', 'projects', '-Users-me-Labib-appu', 'session-1', 'subagents');
     const codexDir = join(home, '.codex', 'sessions', '2026', '10', '28');
     for (const d of [claudeDir, workDir, codexDir]) mkdirSync(d, { recursive: true });
     providers[1]!.profile!.home = join(home, '.claude-work');
@@ -442,7 +442,7 @@ describe('SQLite readers', () => {
 describe('UsageService with every agent', () => {
   let root: string;
   let service: UsageService;
-  const bots = '/Users/me/AppuBot';
+  const bots = '/Users/me/Labib';
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), 'appubot-usage-all-'));

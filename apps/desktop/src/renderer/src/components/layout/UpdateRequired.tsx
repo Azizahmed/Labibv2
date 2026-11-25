@@ -4,7 +4,7 @@ import { Button, Logo, Spinner } from '../ui';
 import { native } from '../../lib/native';
 import { macCall, useAppUpdate } from '../../lib/thisMac';
 
-const DOWNLOAD_PAGE = 'https://appubot.com/download';
+const DOWNLOAD_PAGE = 'https://labib.azoz.cloud/download';
 
 /**
  * This version was stopped (the version policy in the releases repo): AppuBot refuses everything but updating, so the
@@ -50,7 +50,7 @@ export function UpdateRequired() {
         {update.state === 'error' && update.error ? <p className="text-note text-danger">Couldn’t update: {update.error}</p> : null}
         {update.state === 'up-to-date' ? <p className="text-note text-muted">No newer version is out yet. Check again in a little while.</p> : null}
         <Button variant="primary" icon={RefreshCw} onClick={() => void checkAgain()}>{update.state === 'up-to-date' ? 'Check again' : 'Update now'}</Button>
-        <button type="button" className="text-note text-muted underline underline-offset-4 hover:text-fg" onClick={openDownloads}>Or download it from appubot.com</button>
+        <button type="button" className="text-note text-muted underline underline-offset-4 hover:text-fg" onClick={openDownloads}>Or download it from labib.azoz.cloud</button>
       </>
     );
   }

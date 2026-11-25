@@ -59,13 +59,13 @@ export const CURRENT_PLAN = 'Current plan';
 /** where a card's bots run, the icon at its top right */
 export type PaywallWhere = 'cloud' | 'own';
 export const PAYWALL_WHERE: Record<PaywallWhere, { icon: PaywallIcon; label: string }> = {
-  cloud: { icon: 'cloud', label: 'Runs on your AppuBot computer in the cloud' },
+  cloud: { icon: 'cloud', label: 'Runs on your Labib computer in the cloud' },
   own: { icon: 'laptop', label: 'Runs on your own computer' },
 };
 /** the muted line over a paid card's rows: whose computer the specs describe */
 export const PAYWALL_SPEC_LABEL: Record<PaywallKind, string> = {
-  personal: 'Your AppuBot computer in the cloud',
-  work: 'Your team’s AppuBot computer in the cloud',
+  personal: 'Your Labib computer in the cloud',
+  work: 'Your team’s Labib computer in the cloud',
 };
 export const PAYWALL_KIND_LABELS: Record<PaywallKind, string> = { personal: 'Personal', work: 'Work' };
 export const PAYWALL_INTERVAL_LABELS: Record<CloudInterval, string> = { monthly: 'Monthly', yearly: 'Yearly' };

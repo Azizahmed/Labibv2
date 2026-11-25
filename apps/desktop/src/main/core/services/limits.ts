@@ -327,7 +327,7 @@ export class LimitsService {
       }
       if (base === 'antigravity-acp') {
         const version = spec.registry?.version ?? provider?.version;
-        if (!version) return unavailable('AppuBot can’t tell this Antigravity’s version, so it doesn’t ask its quota', 'antigravity');
+        if (!version) return unavailable('Labib can’t tell this Antigravity’s version, so it doesn’t ask its quota', 'antigravity');
         if (compareVersions(version, ANTIGRAVITY_USAGE_MIN) < 0) return unavailable(`Antigravity ${ANTIGRAVITY_USAGE_MIN} or newer tells its quota (this is ${version})`, 'antigravity');
         const answer = await this.fetch.antigravity({ prompt: (text) => this.sidePrompt(providerId, scope, text, ANTIGRAVITY_TIMEOUT_MS) });
         const limits = limitsFromAntigravity(providerId, answer, now());

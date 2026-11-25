@@ -37,7 +37,7 @@ export interface GitIo {
 
 const GITHUB_HOST = 'github.com';
 const GITHUB_API = 'https://api.github.com';
-const GH_HOSTS_MARK = '# Written by AppuBot (Settings › Transfer). Sign in with `gh auth login` to replace it.';
+const GH_HOSTS_MARK = '# Written by Labib (Settings › Transfer). Sign in with `gh auth login` to replace it.';
 /** SSH-style GitHub remotes that go over https instead, so they use the saved sign-in */
 const SSH_PREFIXES = ['git@github.com:', 'ssh://git@github.com/'];
 
@@ -207,7 +207,7 @@ export class GitHubService {
     if (p.email) await set(['user.email', p.email], 'the email for commits');
 
     if (p.token) {
-      if (!looksLikeToken(p.token)) throw new RpcError('invalid_params', 'That isn’t a GitHub sign-in AppuBot can read.');
+      if (!looksLikeToken(p.token)) throw new RpcError('invalid_params', 'That isn’t a GitHub sign-in Labib can read.');
       const login = await this.githubLogin(p.token);
       const file = join(home, '.git-credentials');
       let cur = '';
@@ -239,7 +239,7 @@ export class GitHubService {
     let res: Response;
     try {
       res = await f(`${GITHUB_API}/user`, {
-        headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'AppuBot', 'x-github-api-version': '2022-11-28' },
+        headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'Labib', 'x-github-api-version': '2022-11-28' },
         signal: AbortSignal.timeout(15_000),
       });
     } catch (e) {

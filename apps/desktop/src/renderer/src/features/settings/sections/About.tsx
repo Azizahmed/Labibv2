@@ -15,10 +15,10 @@ import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow,
 
 /** Where AppuBot lives outside the app (the same as the website's); a row may carry more than one link. */
 const LINKS: { title: string; description: string; links: { label: string; url: string }[] }[] = [
-  { title: 'Website', description: 'Downloads, guides and answers.', links: [{ label: 'appubot.com', url: 'https://appubot.com' }] },
-  { title: 'On X', description: 'News and what’s coming from AppuBot, and from me, Sarthak, who makes it.', links: [{ label: X_HANDLE, url: X_URL }, { label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] },
+  { title: 'Website', description: 'Downloads, guides and answers.', links: [{ label: 'labib.azoz.cloud', url: 'https://labib.azoz.cloud' }] },
+  { title: 'On X', description: 'News and what’s coming from Labib, and from me, Sarthak, who makes it.', links: [{ label: X_HANDLE, url: X_URL }, { label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] },
   ...(TELEGRAM_GROUP_URL ? [{ title: 'Telegram group', description: 'Ask questions, share what your bots do, and hear first what’s new.', links: [{ label: TELEGRAM_GROUP_HANDLE, url: TELEGRAM_GROUP_URL }] }] : []),
-  { title: 'Email', description: 'For anything you’d rather not post.', links: [{ label: 'sarthak@appubot.com', url: 'mailto:sarthak@appubot.com' }] },
+  { title: 'Email', description: 'For anything you’d rather not post.', links: [{ label: 'support@labib.azoz.cloud', url: 'mailto:support@labib.azoz.cloud' }] },
 ];
 
 /** the line under the version: where AppuBot's own update stands */
@@ -29,7 +29,7 @@ function updateLine(u: AppUpdateStatus | undefined): string {
     case 'checking': return 'Checking for updates…';
     case 'up-to-date': return u.checkedAt && timeAgo(u.checkedAt) !== 'now' ? `Up to date · checked ${timeAgo(u.checkedAt)} ago` : 'Up to date';
     case 'downloading': return `Downloading version ${u.version ?? ''}… ${u.percent ?? 0}%`;
-    case 'ready': return `Version ${u.version ?? ''} is ready. It installs when AppuBot restarts.`;
+    case 'ready': return `Version ${u.version ?? ''} is ready. It installs when Labib restarts.`;
     case 'error': return `Couldn’t update: ${u.error ?? 'unknown error'}`;
   }
 }
@@ -86,7 +86,7 @@ export function AboutSection() {
       <SettingsCard divided={false} className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
         <Logo size={40} />
         <div className="min-w-0 flex-1 space-y-0.5">
-          <div className={SETTINGS_ROW_TITLE}>AppuBot</div>
+          <div className={SETTINGS_ROW_TITLE}>Labib</div>
           <div className={SETTINGS_ROW_DESCRIPTION}>
             Version <span className="selectable font-mono text-fg-2">{version}</span>
           </div>

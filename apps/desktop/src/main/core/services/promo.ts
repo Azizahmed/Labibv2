@@ -193,10 +193,10 @@ export class PromoService {
 
   /** Start: one at a time (a second press joins the first). */
   begin(): Promise<PromoStatus> {
-    if (this.ctx.deps.cloud) throw new RpcError('unsupported', 'Your AppuBot computer’s Claude is already free while the launch gift lasts.');
+    if (this.ctx.deps.cloud) throw new RpcError('unsupported', 'Your Labib computer’s Claude is already free while the launch gift lasts.');
     if (this.job) return this.job;
     if (this.active()) return Promise.resolve(this.status()!);
-    if (!this.ctx.s.cloudAccount.isSignedIn()) throw new RpcError('sign_in_required', 'Sign in to AppuBot to open your launch gift.');
+    if (!this.ctx.s.cloudAccount.isSignedIn()) throw new RpcError('sign_in_required', 'Sign in to Labib to open your launch gift.');
     this.error = undefined;
     const done = () => { this.job = null; this.step = undefined; };
     const job: Promise<PromoStatus> = this.run().then(
@@ -222,7 +222,7 @@ export class PromoService {
     const credit = await s.cloudAccount.startPromo();
     if (!credit.enabled || !credit.token || !credit.baseUrl) {
       if (this.stored) this.save({ ...this.stored, open: false, checkedAt: Date.now() });
-      throw new RpcError('unavailable', 'AppuBot’s launch gift has ended.');
+      throw new RpcError('unavailable', 'Labib’s launch gift has ended.');
     }
     if (credit.exhausted) throw new RpcError('unavailable', 'This account has reached the launch gift’s fair-use limit.');
     const model = credit.defaultModel ?? this.stored?.model ?? PROMO_DEFAULT_MODEL;
@@ -240,7 +240,7 @@ export class PromoService {
 
     // the token: AppuBot AI is offered from here on
     s.credit.apply(credit);
-    if (!s.credit.active()) throw new RpcError('internal', 'AppuBot AI couldn’t be set up here.');
+    if (!s.credit.active()) throw new RpcError('internal', 'Labib AI couldn’t be set up here.');
     await s.providers.refresh([APPUBOT_AI_PROVIDER_ID]).catch(() => undefined);
 
     // nothing moves by itself: the agent is there to pick, bot by bot (the model picker, or `useBot`). What the
@@ -281,7 +281,7 @@ export class PromoService {
 
   /** The gift's last page: put one bot on the gift, or back on what it used (the agent for new bots when nothing is known). */
   useBot(botId: string, on: boolean): Bot {
-    if (!this.active()) throw new RpcError('unavailable', 'AppuBot’s launch gift isn’t on.');
+    if (!this.active()) throw new RpcError('unavailable', 'Labib’s launch gift isn’t on.');
     const s = this.ctx.s;
     const bot = s.bots.get(botId);
     if (!bot) throw new RpcError('not_found', 'That bot isn’t here any more.');
@@ -384,7 +384,7 @@ export class PromoService {
     this.save({ ...p, open: why === 'ended' ? false : p.open, finishedAt: Date.now(), why });
     try {
       s.notifications.notify({
-        title: why === 'used-up' ? 'You’ve reached the launch gift’s fair-use limit' : 'AppuBot’s launch gift has ended',
+        title: why === 'used-up' ? 'You’ve reached the launch gift’s fair-use limit' : 'Labib’s launch gift has ended',
         body: back ? 'The bots you put on it are back on what they used before.' : '', level: 'info',
       });
     } catch (e) { this.ctx.log.debug('promo: the notice failed', errMsg(e)); }

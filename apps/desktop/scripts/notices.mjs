@@ -174,9 +174,9 @@ export function writeNotices() {
   const packages = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 
   const out = [
-    'AppuBot: third-party notices',
+    'Labib: third-party notices',
     '',
-    'AppuBot is made with the open-source software below. Thank you to everyone who wrote it.',
+    'Labib is made with the open-source software below. Thank you to everyone who wrote it.',
     'Each part keeps its own license, reproduced here.',
     '',
     RULE,

@@ -139,7 +139,7 @@ async function startTurn(p: Phone): Promise<{ sid: string; messageId: string }> 
   return { sid: runtime.prompts.at(-1)!.sessionId, messageId };
 }
 
-describe('a streaming reply over AppuBot Connect', () => {
+describe('a streaming reply over Labib Connect', () => {
   it('reaches a phone that reads batches in several times fewer frames, no later than the window, everything in order', async () => {
     const legacy = await Phone.open({ connect: true });
     const batched = await Phone.open({ connect: true, features: [BATCH_FEATURE] });

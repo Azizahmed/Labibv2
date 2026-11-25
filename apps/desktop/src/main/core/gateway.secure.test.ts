@@ -92,7 +92,7 @@ const uploadForm = async (bytes: Uint8Array<ArrayBuffer>) => {
 };
 
 describe('the channel on the same Wi-Fi', () => {
-  it('with AppuBot Connect off the QR still carries the key, and a phone on the Wi-Fi pairs and connects only through the channel', async () => {
+  it('with Labib Connect off the QR still carries the key, and a phone on the Wi-Fi pairs and connects only through the channel', async () => {
     const core = makeCore();
     await core.start();
     const info = await core.services.devices.startPairing(120);
@@ -222,7 +222,7 @@ describe('the channel on the same Wi-Fi', () => {
     expect(await core.gateway.checkPeer('127.0.0.1', {})).toEqual({ ok: true, route: 'local', ip: '127.0.0.1' });
   });
 
-  it('waking up, unlocking or a network change nudges AppuBot Connect', async () => {
+  it('waking up, unlocking or a network change nudges Labib Connect', async () => {
     let wake: ((why: string) => void) | null = null;
     const core = makeCore({ onWake: (fn) => { wake = fn; return () => { wake = null; }; } });
     const nudge = vi.spyOn(core.services.connect, 'nudge');

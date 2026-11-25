@@ -142,7 +142,7 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
   });
 
   const initialize = (url: string, token: string | undefined): Promise<Response> =>
-    post(url, token, { jsonrpc: '2.0', id: nextId++, method: 'initialize', params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'AppuBot', version: '1' } } }, undefined, CALL_TIMEOUT_MS);
+    post(url, token, { jsonrpc: '2.0', id: nextId++, method: 'initialize', params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'Labib', version: '1' } } }, undefined, CALL_TIMEOUT_MS);
 
   const key = (url: string, token: string | undefined) => `${url}\n${token ?? ''}`;
 
@@ -245,12 +245,12 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({
-          client_name: 'AppuBot', redirect_uris: [redirectUri], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
+          client_name: 'Labib', redirect_uris: [redirectUri], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
           token_endpoint_auth_method: 'none', ...(at.scopes.length ? { scope: at.scopes.join(' ') } : {}),
         }),
         signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
-      if (!r.ok) throw await failure(r, "The app didn't register AppuBot");
+      if (!r.ok) throw await failure(r, "The app didn't register Labib");
       const j = await r.json() as { client_id?: unknown; client_secret?: unknown; token_endpoint_auth_method?: unknown };
       if (typeof j.client_id !== 'string' || !j.client_id) throw new Error('the app sent no client id');
       const clientSecret = typeof j.client_secret === 'string' && j.client_secret ? j.client_secret : undefined;

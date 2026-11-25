@@ -77,7 +77,7 @@ describe('OpenCode with nothing signed in', () => {
     expect(providerLogin(p)).toMatchObject({ kind: 'logged_in', label: 'Ready', detail: 'Free models · No account needed' });
   });
 
-  it('is installed by AppuBot itself where it is missing, with no terminal', async () => {
+  it('is installed by Labib itself where it is missing, with no terminal', async () => {
     const r = await rig({ onboarded: true });
     expect(openCode(r).installed).toBe(false);
     expect(await r.core.services.freeAgent.ensure('test')).toBe(true);
@@ -114,7 +114,7 @@ describe('OpenCode with nothing signed in', () => {
 });
 
 describe('who starts on OpenCode', () => {
-  it('an AppuBot Cloud computer: the default for new bots, and bots never talked to move; one in use stays', async () => {
+  it('an Labib Cloud computer: the default for new bots, and bots never talked to move; one in use stays', async () => {
     const r = await rig({ cloud: true });
     const s = r.core.services;
     const used = s.bots.create({ name: 'Busy', providerId: 'claude-code' });

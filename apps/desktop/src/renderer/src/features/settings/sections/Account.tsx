@@ -144,7 +144,7 @@ function WhereGroup() {
     { on: false, icon: Laptop, title: `Cloud and this ${MACHINE}`, line: `Bots work in both places, each with its own routines and Telegram bots.` },
   ];
   const note = c.chosen && !c.inEffect
-    ? `None of your AppuBot computers can work right now, so ${macName} runs its bots as before until one can.`
+    ? `None of your Labib computers can work right now, so ${macName} runs its bots as before until one can.`
     : `Nothing is deleted. Switch back any time and everything on this ${MACHINE} runs again as it was.`;
   return (
     <SettingsGroup title={ACCOUNT_WHERE_TITLE} description={`Keep using this ${MACHINE} for bots, or let ${YOUR_COMPUTER} do it all.`} bare>
@@ -234,7 +234,7 @@ export function AccountSection() {
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
   useCloudRefresh();
-  if (supported === false) return <SettingsEmptyState>Update AppuBot to sign in.</SettingsEmptyState>;
+  if (supported === false) return <SettingsEmptyState>Update Labib to sign in.</SettingsEmptyState>;
   if (!view) return <SectionLoading />;
   return (
     <div className="space-y-6">

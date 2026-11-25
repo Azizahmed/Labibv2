@@ -190,7 +190,7 @@ describe('ACP registry', () => {
   });
 
   it('refuses built-ins and a download that fails its checksum', async () => {
-    await expect(registry().add('claude-acp')).rejects.toThrow(/built into AppuBot/);
+    await expect(registry().add('claude-acp')).rejects.toThrow(/built into Labib/);
     await expect(registry().add('tampered')).rejects.toThrow(/checksum/);
     expect(existsSync(join(data, 'agents', 'tampered'))).toBe(false);
     expect(providers().list().some((x) => x.id === 'tampered')).toBe(false);

@@ -55,7 +55,7 @@ export function importPrompt(sourceId: string): string {
   const src = importSource(sourceId);
   const from = src.name;
   return [
-    'I’m moving my setup to AppuBot. Write out everything of mine that you hold as one JSON document, so AppuBot can read it in.',
+    'I’m moving my setup to Labib. Write out everything of mine that you hold as one JSON document, so Labib can read it in.',
     '',
     src.hint,
     '',
@@ -173,7 +173,7 @@ function readBot(v: unknown, at: number, notes: string[]): ImportBot | null {
     if (!prompt) continue;
     const schedule = plainCron(pick(ro, 'cron', 'schedule'));
     const when = line(pick(ro, 'when', 'schedule_words', 'frequency'), 120);
-    if (!schedule) { notes.push(`${name}: the routine “${rname}” has no schedule AppuBot could read${when ? ` (“${when}”)` : ''}, so it was left out. You can add it by hand.`); continue; }
+    if (!schedule) { notes.push(`${name}: the routine “${rname}” has no schedule Labib could read${when ? ` (“${when}”)` : ''}, so it was left out. You can add it by hand.`); continue; }
     routines.push({ name: rname, prompt, schedule, when });
   }
   if (routines.length > IMPORT_ROUTINES_MAX) notes.push(`${name}: only the first ${IMPORT_ROUTINES_MAX} routines were kept.`);

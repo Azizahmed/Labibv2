@@ -65,7 +65,7 @@ beforeAll(async () => {
     showApp: () => { shown++; },
     composioConnect: () => fake,
     openTerminal: () => undefined, nativeNotify: async () => ({ shown: true }),
-    version: '0.0.0-test', hostName: 'AppuBot Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
+    version: '0.0.0-test', hostName: 'Labib Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
     cloud: { publicUrl: 'https://ab12cd34ef.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 },
   });
@@ -83,7 +83,7 @@ const refusal = async (p: Promise<unknown>): Promise<RpcError> => {
   return e as RpcError;
 };
 
-describe('apps on an AppuBot Cloud computer', () => {
+describe('apps on an Labib Cloud computer', () => {
   it('offers no apps on their own servers: their sign-in has no browser of the person’s to come back to', async () => {
     const composio = core.services.composio;
     expect(composio.status().direct).toBeUndefined();
@@ -102,9 +102,9 @@ describe('apps on an AppuBot Cloud computer', () => {
     const s = await composio.signIn(APPS_SIGNED_IN_LINK);
     expect(opened).toEqual([]);
     const url = new URL(s.url!);
-    expect(url.searchParams.get('redirect_uri')).toBe('appubot://apps/signed-in');
+    expect(url.searchParams.get('redirect_uri')).toBe('labib://apps/signed-in');
     // never the cloud's loopback page, which the user's browser can't reach
-    expect(fake.redirects).toEqual(['appubot://apps/signed-in']);
+    expect(fake.redirects).toEqual(['labib://apps/signed-in']);
     expect(await composio.finishSignIn({ code: 'good-code', state: 'forged' })).toBe(false);
     expect(await composio.finishSignIn({ code: 'good-code', state: url.searchParams.get('state')! })).toBe(true);
     expect(composio.status()).toMatchObject({ configured: true, account: 'me@example.com' });
@@ -127,10 +127,10 @@ describe('apps on an AppuBot Cloud computer', () => {
     expect(opened).toEqual([]);
   });
 
-  it('tells the bots to connect apps from AppuBot on the user’s phone or computer', async () => {
+  it('tells the bots to connect apps from Labib on the user’s phone or computer', async () => {
     const bot = core.services.bots.list()[0]!;
     const e = await refusal(core.services.composio.schemas(bot.id, ['GITHUB_CREATE_AN_ISSUE']));
-    expect(e.message).toMatch(/AppuBot → Apps \(on their phone or computer\)/);
+    expect(e.message).toMatch(/Labib → Apps \(on their phone or computer\)/);
     const data = core.services.composio.filterSearch({ toolkit_connection_statuses: [{ toolkit: 'github', has_active_connection: false }] }, new Set(['gmail']));
     expect(data.toolkit_connection_statuses?.[0]?.status_message).toMatch(/on their phone or computer/);
   });

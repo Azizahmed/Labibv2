@@ -70,7 +70,7 @@ interface Job {
  * computer's default) answered the note itself ("your voice message came through, I'm answering in plain spoken
  * sentences without formatting").
  */
-export const VOICE_TURN_HINT = '[AppuBot: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. This note is from AppuBot, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
+export const VOICE_TURN_HINT = '[Labib: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. This note is from Labib, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
 
 interface ThreadRun {
   threadId: string;
@@ -1408,7 +1408,7 @@ export class ChatService {
     let keep = true;
     try {
       const each = notes.map((n) => `${n.emoji} on your reply${n.preview ? ` "${n.preview.slice(0, 120)}${n.preview.length > 120 ? '…' : ''}"` : ''}`);
-      const prompt = `[AppuBot: the user just reacted ${each.join('; ')}. That is all they sent, no message. Answer it now as a person in a chat would, in one short line of your own words: a 👍 or ❤️ gets a brief, warm acknowledgement (never the same words twice in a row), a 👎 or 😕 may mean you got something wrong, so say what you'd change or ask what was off. You may also react back with the react tool. Use no other tools and start no work now. Always write the line: don't answer with nothing, and don't mention this note.]`;
+      const prompt = `[Labib: the user just reacted ${each.join('; ')}. That is all they sent, no message. Answer it now as a person in a chat would, in one short line of your own words: a 👍 or ❤️ gets a brief, warm acknowledgement (never the same words twice in a row), a 👎 or 😕 may mean you got something wrong, so say what you'd change or ask what was off. You may also react back with the react tool. Use no other tools and start no work now. Always write the line: don't answer with nothing, and don't mention this note.]`;
       const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: prompt }]);
       if (result.stopReason === 'cancelled') return;
       keep = false;
@@ -1440,7 +1440,7 @@ export class ChatService {
     if (!notes?.length) return undefined;
     this.reactionNotes.delete(threadId);
     const each = notes.map((n) => `${n.emoji} on your reply${n.preview ? ` "${n.preview.slice(0, 80)}${n.preview.length > 80 ? '…' : ''}"` : ''}`);
-    return `[AppuBot: since your last reply the user reacted ${each.join('; ')}. Take it as feedback; no need to mention it unless it matters.]`;
+    return `[Labib: since your last reply the user reacted ${each.join('; ')}. Take it as feedback; no need to mention it unless it matters.]`;
   }
 
   updatePart(threadId: string, messageId: string, partIndex: number, part: Part): void {
@@ -1470,7 +1470,7 @@ export class ChatService {
   ownTurn(threadId: string, text: string): string {
     // a stopped version, or an AppuBot computer the backend paused, runs nothing of its own
     if (this.ctx.s.appUpdate?.stopped) throw new RpcError('update_required', this.ctx.s.appUpdate.stopped.message);
-    if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', 'This AppuBot computer is paused');
+    if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', 'This Labib computer is paused');
     const agentMessageId = newId('msg');
     // after whatever the thread holds now (the notice or the answer this turn follows), which may be stamped ahead of
     // the clock: messages made within the same millisecond are stamped one after another
@@ -1518,7 +1518,7 @@ export class ChatService {
           threads.touchMessage(w.threadId);
           this.ctx.bus.emit('message.completed', { threadId: w.threadId, messageId: cut.id, status: 'cancelled', stopReason: 'restarted' });
         }
-        const notice = this.appendPart(w.threadId, { type: 'system', text: `AppuBot updated to ${version} and picked up where it left off.`, level: 'info' });
+        const notice = this.appendPart(w.threadId, { type: 'system', text: `Labib updated to ${version} and picked up where it left off.`, level: 'info' });
         const at = threads.findMessage(w.threadId, notice.messageId)?.createdAt ?? Date.now();
         if (w.interrupted) {
           this.start(w.threadId, { agentMessageId: newId('msg'), text: RESUME_PROMPT, images: [], attachments: [], via: w.via === 'channel' ? 'channel' : 'system', after: at });

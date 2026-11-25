@@ -26,7 +26,7 @@ export function useGatewayBoot(): { error?: string } {
             if (activeComputer() !== 'local') return;
             setState({ conn: state, connError: err });
             // a gateway that refuses this window (or a stopped version) takes nothing: what waits shows "Not sent"
-            if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? 'AppuBot refused this message.', MAC_KEY);
+            if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? 'Labib refused this message.', MAC_KEY);
             // after a reconnect, cached messages may be stale: mark them for reload
             if (state === 'reconnecting') {
               const convo = getState().convo;

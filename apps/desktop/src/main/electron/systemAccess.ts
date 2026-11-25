@@ -107,7 +107,7 @@ export function loginItem(appId: string): LoginItem {
         writeFileSync(file, [
           '[Desktop Entry]',
           'Type=Application',
-          'Name=AppuBot',
+          'Name=Labib',
           'Comment=Your bots, ready when you log in',
           `Exec=${execArg(exe)} ${HIDDEN_ARG}`,
           'Terminal=false',

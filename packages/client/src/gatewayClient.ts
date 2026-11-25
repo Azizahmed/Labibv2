@@ -162,7 +162,7 @@ export class GatewayClient {
     this.ws = null;
     if (old) {
       try { old.close(); } catch { /* ignore */ }
-      this.rejectAll(new GatewayError('disconnected', 'Disconnected from AppuBot'));
+      this.rejectAll(new GatewayError('disconnected', 'Disconnected from Labib'));
     }
     this.open();
   }
@@ -185,7 +185,7 @@ export class GatewayClient {
   }
 
   async call<M extends MethodName>(method: M, params?: MethodParams<M>, opts: CallOptions = {}): Promise<MethodResult<M>> {
-    if (!this.ws || this.state !== 'connected') throw new GatewayError('not_connected', 'Not connected to AppuBot');
+    if (!this.ws || this.state !== 'connected') throw new GatewayError('not_connected', 'Not connected to Labib');
     const id = `${Date.now().toString(36)}_${(this.seqCounter++).toString(36)}`;
     const frame = JSON.stringify({ type: 'req', id, method, params: params ?? {} });
     return new Promise<MethodResult<M>>((resolve, reject) => {
@@ -269,7 +269,7 @@ export class GatewayClient {
       if (this.ws !== ws) return;
       this.ws = null;
       this.clearHelloTimer();
-      this.rejectAll(new GatewayError('disconnected', 'Disconnected from AppuBot'));
+      this.rejectAll(new GatewayError('disconnected', 'Disconnected from Labib'));
       if (this.closedByUser) return;
       if (this.state === 'unauthorized' || this.state === 'incompatible') return;
       // the end-to-end channel refused: the two sides' AppuBots differ (connect.ts `RelaySocket._fail`)
@@ -337,7 +337,7 @@ export class GatewayClient {
           if (!match.ok) {
             this.updateNeeded = match.update;
             this.serverVersion = typeof f.serverVersion === 'string' ? f.serverVersion : this.serverVersion;
-            this.setState('incompatible', match.update === 'server' ? 'AppuBot on the computer is too old for this app.' : 'This app is too old for AppuBot on the computer.');
+            this.setState('incompatible', match.update === 'server' ? 'Labib on the computer is too old for this app.' : 'This app is too old for Labib on the computer.');
             this.ws?.close();
             break;
           }

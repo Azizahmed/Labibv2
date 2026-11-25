@@ -2,11 +2,11 @@
   "name": "@appubot/desktop",
   "version": "2026.11.01",
   "private": true,
-  "description": "AppuBot desktop — your laptop's AI agent (ACP agents + computer use), controlled from your phone over Tailscale.",
+  "description": "Labib desktop: a team of AI agents on your computer.",
   "main": "./out/main/index.js",
-  "desktopName": "appubot.desktop",
-  "author": "AppuBot",
-  "homepage": "https://appubot.com",
+  "desktopName": "labib.desktop",
+  "author": "Labib",
+  "homepage": "https://labib.azoz.cloud",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "electron-vite dev",
@@ -22,6 +22,7 @@
     "bench": "node bench/run.mjs"
   },
   "dependencies": {
+    "@labib/wiring": "workspace:*",
     "@agentclientprotocol/claude-agent-acp": "^0.89.1",
     "@agentclientprotocol/codex-acp": "^2.2.2",
     "@agentclientprotocol/sdk": "^1.8.0",

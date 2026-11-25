@@ -30,10 +30,10 @@ export function CloudSignIn({ className, description }: { className?: string; de
   return (
     <div id={ANCHOR} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8', className)}>
       <div className="min-w-0 flex-1 space-y-1">
-        <h3 className={SETTINGS_ROW_TITLE}>{waiting ? 'Finish signing in in your browser' : 'Sign in to AppuBot'}</h3>
+        <h3 className={SETTINGS_ROW_TITLE}>{waiting ? 'Finish signing in in your browser' : 'Sign in to Labib'}</h3>
         <p className={SETTINGS_ROW_DESCRIPTION}>
           {waiting
-            ? 'Continue with Google, Apple or your email there. AppuBot comes back here by itself.'
+            ? 'Continue with Google, Apple or your email there. Labib comes back here by itself.'
             : description ?? 'With Google, Apple or your email, in your browser. Bots on this computer never need an account.'}
         </p>
         {error && !waiting ? <p className="selectable text-note leading-normal text-danger">{error}</p> : null}

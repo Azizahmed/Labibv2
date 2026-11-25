@@ -491,7 +491,7 @@ describe('QR and base64url', () => {
     expect(parsePairUrl(keyOnly)).toEqual({ hosts: ['192.168.1.5'], port: 7890, code: '123456', hostName: 'Mac', connectKey: key });
     // a room alone isn't written, nor read
     expect(buildPairUrl({ hosts: ['192.168.1.5'], port: 7890, code: '123456', hostName: 'Mac', connectId: room })).not.toContain('r=');
-    expect(parsePairUrl(`appubot://pair?h=192.168.1.5&p=7890&c=123456&n=Mac&r=${room}`)).toEqual({ hosts: ['192.168.1.5'], port: 7890, code: '123456', hostName: 'Mac' });
+    expect(parsePairUrl(`labib://pair?h=192.168.1.5&p=7890&c=123456&n=Mac&r=${room}`)).toEqual({ hosts: ['192.168.1.5'], port: 7890, code: '123456', hostName: 'Mac' });
     // a key alone, no address: nothing to reach
     expect(parsePairUrl(buildPairUrl({ hosts: [], port: 7890, code: '123456', hostName: 'Mac', connectKey: key }))).toBeNull();
   });

@@ -120,7 +120,7 @@ export function composioConnect(fetchImpl: typeof fetch = fetch): ComposioConnec
     if (!s) {
       s = (async () => {
         const id = nextId++;
-        const r = await post(token, { jsonrpc: '2.0', id, method: 'initialize', params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'AppuBot', version: '1' } } }, undefined, CALL_TIMEOUT_MS);
+        const r = await post(token, { jsonrpc: '2.0', id, method: 'initialize', params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'Labib', version: '1' } } }, undefined, CALL_TIMEOUT_MS);
         if (!r.ok) throw await failure(r, "Couldn't reach Composio");
         const sid = r.headers.get('mcp-session-id') ?? undefined;
         await r.text().catch(() => '');
@@ -147,10 +147,10 @@ export function composioConnect(fetchImpl: typeof fetch = fetch): ComposioConnec
       const r = await fetchImpl(REGISTER_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ client_name: 'AppuBot', redirect_uris: [redirectUri], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }),
+        body: JSON.stringify({ client_name: 'Labib', redirect_uris: [redirectUri], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }),
         signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
-      if (!r.ok) throw await failure(r, "Composio didn't register AppuBot");
+      if (!r.ok) throw await failure(r, "Composio didn't register Labib");
       const j = await r.json() as { client_id?: unknown };
       if (typeof j.client_id !== 'string') throw new Error('Composio sent no client id');
       return { clientId: j.client_id };

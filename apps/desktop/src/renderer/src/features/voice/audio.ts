@@ -9,7 +9,7 @@ import tapUrl from './pcmTap.worklet.ts?worker&url';
 
 export const MIC_DENIED = IS_MAC
   ? 'Allow the microphone in System Settings › Privacy & Security › Microphone, then try again.'
-  : 'Allow AppuBot to use the microphone in your system’s privacy settings, then try again.';
+  : 'Allow Labib to use the microphone in your system’s privacy settings, then try again.';
 
 let ctx: AudioContext | null = null;
 /** One audio context for the window: the meters and the speaker share it. */

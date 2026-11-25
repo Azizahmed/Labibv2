@@ -146,4 +146,4 @@ export function installTried(dataDir: string, version: string): boolean {
  * What the bot is told when its turn was cut short by the restart (a hidden prompt: never shown as a message). Its
  * reply lands in the chat like any other.
  */
-export const RESUME_PROMPT = 'AppuBot just restarted to install an update, which interrupted what you were doing in this chat. Continue where you left off. Start with one short sentence saying what you are picking up, then carry on. If the task was already done, say so briefly.';
+export const RESUME_PROMPT = 'Labib just restarted to install an update, which interrupted what you were doing in this chat. Continue where you left off. Start with one short sentence saying what you are picking up, then carry on. If the task was already done, say so briefly.';

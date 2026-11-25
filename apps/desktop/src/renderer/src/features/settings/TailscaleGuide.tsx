@@ -64,9 +64,9 @@ export function TailscaleGuideSteps({ onPair }: { onPair?: () => void }) {
           {onPair ? (
             <>
               <button type="button" className="text-fg-2 underline decoration-[var(--ab-hairline)] underline-offset-2 hover:text-fg" onClick={onPair}>Pair a phone</button>
-              {' '}and scan the code with the AppuBot app.
+              {' '}and scan the code with the Labib app.
             </>
-          ) : 'Scan the code with the AppuBot app.'}{' '}
+          ) : 'Scan the code with the Labib app.'}{' '}
           It carries both the Tailscale and the Wi-Fi addresses, so the phone uses whichever works.
         </Step>
       </ol>
@@ -74,7 +74,7 @@ export function TailscaleGuideSteps({ onPair }: { onPair?: () => void }) {
       <div className="flex items-start gap-2.5 rounded-[12px] bg-surface-2 px-3.5 py-2.5 text-ui leading-snug text-fg-2 shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
         <Icon icon={Wifi} size={15} className="mt-px shrink-0 text-muted" />
         <span>
-          On the same Wi-Fi as {THIS_MACHINE}, the phone connects directly. From anywhere else it comes in through AppuBot
+          On the same Wi-Fi as {THIS_MACHINE}, the phone connects directly. From anywhere else it comes in through Labib
           Connect (above), or over Tailscale if you prefer your own private network: set up below.
         </span>
       </div>
@@ -83,9 +83,9 @@ export function TailscaleGuideSteps({ onPair }: { onPair?: () => void }) {
         <div className="text-note font-medium text-muted">If it doesn’t connect</div>
         <ul className="list-disc space-y-1 pl-4 text-ui leading-relaxed text-muted marker:text-muted/60">
           <li>Both devices show Connected in Tailscale, signed in to the same account.</li>
-          <li>{THIS_MACHINE_CAP} is awake and AppuBot is open (Settings › General › {keepAwakeTitle()}).</li>
+          <li>{THIS_MACHINE_CAP} is awake and Labib is open (Settings › General › {keepAwakeTitle()}).</li>
           <li>Works at home but not away: Tailscale is off on the phone or on {THIS_MACHINE}.</li>
-          <li>Same Wi-Fi but no connection: guest and office networks often keep devices apart; use Tailscale. On an iPhone, allow Local Network for AppuBot in Settings › Privacy &amp; Security.</li>
+          <li>Same Wi-Fi but no connection: guest and office networks often keep devices apart; use Tailscale. On an iPhone, allow Local Network for Labib in Settings › Privacy &amp; Security.</li>
           <li>Still stuck: pair again. The new code carries {THIS_MACHINE}’s current addresses.</li>
         </ul>
       </div>

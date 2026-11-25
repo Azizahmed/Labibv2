@@ -283,7 +283,7 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
 
 const STEP_TEXT = {
   menu: { title: 'Add custom', description: 'Models for OpenCode, or an agent of its own.' },
-  agent: { title: 'Custom ACP agent', description: 'Any agent that speaks ACP: AppuBot starts it like the others.' },
+  agent: { title: 'Custom ACP agent', description: 'Any agent that speaks ACP: Labib starts it like the others.' },
 } as const;
 
 /** `start`: open straight at a form (editing an endpoint); else the menu. */

@@ -20,7 +20,7 @@ export function PairDialog({ open, onClose }: { open: boolean; onClose: () => vo
     >
       {computer.remote ? (
         <p className="pt-2 pb-1 text-copy leading-relaxed text-fg-2">
-          Install AppuBot on your phone and sign in with the same account in its Settings › Account: {computer.name} shows up there, no code needed. Pairing here is for this Mac.
+          Install Labib on your phone and sign in with the same account in its Settings › Account: {computer.name} shows up there, no code needed. Pairing here is for this Mac.
         </p>
       ) : <PairingView className="pt-2 pb-1" />}
     </Dialog>

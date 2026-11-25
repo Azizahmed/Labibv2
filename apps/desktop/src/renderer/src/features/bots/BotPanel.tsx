@@ -201,7 +201,7 @@ export function BotPanel() {
             <button
               type="button"
               onClick={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))}
-              aria-label="macOS hasn’t given AppuBot Accessibility and Screen Recording yet. Allow"
+              aria-label="macOS hasn’t given Labib Accessibility and Screen Recording yet. Allow"
               className="ab-pill squircle -mr-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none transition-colors hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
             >
               <Icon icon={AlertCircle} size={14} className="shrink-0" />

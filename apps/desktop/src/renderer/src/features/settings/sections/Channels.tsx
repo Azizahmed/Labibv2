@@ -110,7 +110,7 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
   const remove = () =>
     confirm({
       title: channel.botUsername ? `Disconnect @${channel.botUsername}?` : `Disconnect ${linkedBot.name} from Telegram?`,
-      body: 'AppuBot stops answering there and forgets its token. Its chats stay in your threads.',
+      body: 'Labib stops answering there and forgets its token. Its chats stay in your threads.',
       confirmLabel: 'Disconnect',
       danger: true,
       onConfirm: async () => {
@@ -189,7 +189,7 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
                 <Button type="submit" variant="primary" icon={KeyRound} loading={saving} disabled={!token.trim()}>Save</Button>
               </div>
               <span className={SETTINGS_ROW_DESCRIPTION}>
-                Create a bot with <span className="font-mono">@BotFather</span> in Telegram (one per AppuBot bot) and paste its token here. It stays on {computer.name}.
+                Create a bot with <span className="font-mono">@BotFather</span> in Telegram (one per Labib bot) and paste its token here. It stays on {computer.name}.
               </span>
             </form>
           </div>

@@ -48,7 +48,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       const until = c?.exportUntil ?? v?.account?.exportUntil;
       return { label: 'Plan ended', tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
     }
-    case 'suspended': return { label: 'Suspended', tone: 'danger', line: c?.message ?? `${YOUR_COMPUTER_CAP} was stopped for a review. Write to sarthak@appubot.com and we’ll sort it out.` };
+    case 'suspended': return { label: 'Suspended', tone: 'danger', line: c?.message ?? `${YOUR_COMPUTER_CAP} was stopped for a review. Write to support@labib.azoz.cloud and we’ll sort it out.` };
     case 'failed': return { label: 'Setting up is taking longer', tone: 'warning', line: c?.message ?? 'Setting up is taking longer than usual. We’re on it and will email you when it’s ready.' };
     case 'deleted': return { label: 'Deleted', tone: 'neutral', line: `${YOUR_COMPUTER_CAP} was deleted.` };
   }

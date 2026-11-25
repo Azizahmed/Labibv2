@@ -7,7 +7,7 @@
  */
 import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, shortDate } from '@appubot/chat-core';
 
-export const COMPUTER_NAME = 'AppuBot computer';
+export const COMPUTER_NAME = 'Labib computer';
 export const YOUR_COMPUTER = `your ${COMPUTER_NAME}`;
 /** "Your AppuBot computer" at the start of a sentence */
 export const YOUR_COMPUTER_CAP = `Your ${COMPUTER_NAME}`;

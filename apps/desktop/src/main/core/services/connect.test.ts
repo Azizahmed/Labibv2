@@ -192,7 +192,7 @@ const until = async (test: () => boolean, ms = 4000) => {
 
 async function newRelay(): Promise<FakeRelay> { const r = new FakeRelay(); relays.push(r); await r.listening; return r; }
 
-describe('AppuBot Connect', () => {
+describe('Labib Connect', () => {
   it('does nothing until a phone pairs; then a phone pairs and talks to the gateway through the relay', async () => {
     const relay = await newRelay();
     const core = makeCore(newRoot(), relay);
@@ -340,7 +340,7 @@ describe('AppuBot Connect', () => {
     phone.sendText(7, JSON.stringify({ type: 'connect', token, device: { id: deviceId, name: 'iPhone', platform: 'ios', appVersion: '1' } }));
     expect(await phone.nextText(7)).toContain('"hello"');
     let bot = core.services.bots.list()[0];
-    if (!bot) bot = await core.services.bots.create({ name: 'Appu' } as never);
+    if (!bot) bot = await core.services.bots.create({ name: 'Labib' } as never);
     // a memory bigger than three channel messages, there and back
     const memory = `# Memory\n${'remember this, नमस्ते. '.repeat(30_000)}`;
     expect(Buffer.byteLength(memory)).toBeGreaterThan(CHANNEL_CHUNK * 3);
@@ -447,7 +447,7 @@ describe('AppuBot Connect', () => {
     const core = makeCore(newRoot(), relay);
     await core.start();
     const via = { 'x-appubot-connect': '198.51.100.4' };
-    expect(await core.gateway.checkPeer('127.0.0.1', via)).toMatchObject({ ok: false, reason: expect.stringContaining('AppuBot Connect') });
+    expect(await core.gateway.checkPeer('127.0.0.1', via)).toMatchObject({ ok: false, reason: expect.stringContaining('Labib Connect') });
     expect(await core.gateway.checkPeer('127.0.0.1', {})).toMatchObject({ ok: true, route: 'local' });
     expect(await core.gateway.checkPeer('192.168.1.30', via)).toMatchObject({ ok: true, route: 'lan' });
 
@@ -493,7 +493,7 @@ describe('AppuBot Connect', () => {
     expect(relay2.hostDials).toBe(2);
   });
 
-  it('runs only while this computer is signed in to AppuBot', async () => {
+  it('runs only while this computer is signed in to Labib', async () => {
     const relay = await newRelay();
     const root = newRoot();
     const core = makeCore(root, relay, { accountRequired: true, cloudFetch: async () => new Response('{}', { status: 404 }) });
@@ -526,7 +526,7 @@ describe('AppuBot Connect', () => {
     expect((await b.services.devices.startPairing(120)).connectId).toBe(info.connectId);
     await until(() => b.services.connect.info().state === 'up');
     await until(() => a.services.connect.info().state === 'error');
-    expect(a.services.connect.info().error).toMatch(/Another computer is using this AppuBot Connect identity/);
+    expect(a.services.connect.info().error).toMatch(/Another computer is using this Labib Connect identity/);
     const claims = relay.claims;
     a.services.connect.nudge('woke up');
     await new Promise((r) => setTimeout(r, 1600));
@@ -630,7 +630,7 @@ describe('AppuBot Connect', () => {
     phone.close();
   });
 
-  it('bind: loopback is this computer alone: AppuBot Connect stops, its phones are dropped, and it comes back after', async () => {
+  it('bind: loopback is this computer alone: Labib Connect stops, its phones are dropped, and it comes back after', async () => {
     const relay = await newRelay();
     const core = makeCore(newRoot(), relay);
     await core.start();
@@ -682,9 +682,9 @@ describe('AppuBot Connect', () => {
 });
 
 /** The real relay on the internet (connect.appubot.com): run with APPUBOT_LIVE_CONNECT=1. */
-describe.runIf(process.env.APPUBOT_LIVE_CONNECT === '1')('AppuBot Connect, live relay', () => {
-  it('pairs a phone and opens the gateway through connect.appubot.com', async () => {
-    const live = process.env.APPUBOT_CONNECT_URL ?? 'wss://connect.appubot.com';
+describe.runIf(process.env.APPUBOT_LIVE_CONNECT === '1')('Labib Connect, live relay', () => {
+  it('pairs a phone and opens the gateway through relay.labib.azoz.cloud', async () => {
+    const live = process.env.APPUBOT_CONNECT_URL ?? 'wss://relay.labib.azoz.cloud';
     const relay = { url: live } as FakeRelay;
     const core = makeCore(newRoot(), relay);
     await core.start();
@@ -709,7 +709,7 @@ describe.runIf(process.env.APPUBOT_LIVE_CONNECT === '1')('AppuBot Connect, live 
   }, 60_000);
 });
 
-describe('AppuBot Connect: the relay pass', () => {
+describe('Labib Connect: the relay pass', () => {
   it('answers the challenge with a pass from the account service, kept until it runs low', async () => {
     const relay = await newRelay();
     const core = makeCore(newRoot(), relay);

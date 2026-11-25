@@ -37,7 +37,7 @@ export function usePermissionsNeeded(): boolean {
   return (computer && !lacks.permissions) || notifications;
 }
 
-const NOTIFY_WHY = 'Lets AppuBot tell you when a bot finishes, needs approval, or asks you something.';
+const NOTIFY_WHY = 'Lets Labib tell you when a bot finishes, needs approval, or asks you something.';
 
 function NotificationRow() {
   const access = useNotificationAccess();
@@ -70,8 +70,8 @@ export function PermissionsGroup() {
   const lacks = useCloudLacks();
   useEffect(() => { void refreshComputerStatus(); }, []);
 
-  const description = !needed ? 'Everything AppuBot needs is allowed.'
-    : !COMPUTER_USE || lacks.permissions ? 'What AppuBot needs to tell you when bots finish or need you.'
+  const description = !needed ? 'Everything Labib needs is allowed.'
+    : !COMPUTER_USE || lacks.permissions ? 'What Labib needs to tell you when bots finish or need you.'
       : IS_MAC ? 'Accessibility and Screen Recording let bots see and use your apps; notifications tell you when they finish or need you. Input Monitoring is only for Teach mode.'
         : PLATFORM === 'win32' ? 'Bots use your apps through Windows UI Automation and see them through screen capture (nothing to grant), and notifications tell you when they finish or need you.'
           : 'Bots use your apps through the accessibility bus (AT-SPI) and see them through X11 screen capture (nothing to grant), and notifications tell you when they finish or need you.';
@@ -89,7 +89,7 @@ export function PermissionsGroup() {
       <SettingsGroup title="Computer use" description={description} action={<CheckAgain />} bare>
         <PermissionRows settings />
         {computerMissing && IS_MAC ? (
-          <p className="px-4 text-note leading-snug text-muted">Screen Recording takes effect after AppuBot restarts; macOS offers to do it.</p>
+          <p className="px-4 text-note leading-snug text-muted">Screen Recording takes effect after Labib restarts; macOS offers to do it.</p>
         ) : null}
       </SettingsGroup>
       <SettingsGroup title="Notifications" bare>

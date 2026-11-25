@@ -99,7 +99,7 @@ export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status'
     { slug: 'notion', connectedAccountId: 'ca_notion', status: 'EXPIRED' },
   ];
 
-  const status = (): AppsStatus => ({ configured: signedIn, account: signedIn ? 'sarthak@appubot.com' : undefined, signingIn, pending: [...pending], direct: true });
+  const status = (): AppsStatus => ({ configured: signedIn, account: signedIn ? 'support@labib.azoz.cloud' : undefined, signingIn, pending: [...pending], direct: true });
   const emit = () => g.emit('apps.updated', status());
   const need = () => { if (!signedIn) throw new GatewayError('apps_not_configured', 'Sign in to Composio in Apps'); };
   const toolkit = (slug: string) => TOOLKITS.find((t) => t.slug === slug);

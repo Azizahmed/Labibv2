@@ -16,7 +16,7 @@ import { CloudTeamLogins } from './entities';
 import { withoutRetired } from './freeModels';
 
 /** the backend's public origin (staging: account-staging.appubot.com) */
-export const CLOUD_API_URL = 'https://account.appubot.com';
+export const CLOUD_API_URL = 'https://api.labib.azoz.cloud';
 /** the version prefix of every backend route */
 export const CLOUD_API_PREFIX = '/v1';
 /**
@@ -25,9 +25,9 @@ export const CLOUD_API_PREFIX = '/v1';
  */
 export const TIME_ZONE_HEADER = 'x-appubot-time-zone';
 /** where the apps' browser sign-in returns to (deep link; §6.5); the phone in Expo Go uses its own `exp://…/--/cloud/signed-in` */
-export const CLOUD_SIGNED_IN_LINK = 'appubot://cloud/signed-in';
+export const CLOUD_SIGNED_IN_LINK = 'labib://cloud/signed-in';
 /** where Dodo's return page sends the user back to the app (§6.6) */
-export const CLOUD_CHECKOUT_DONE_LINK = 'appubot://cloud/checkout-done';
+export const CLOUD_CHECKOUT_DONE_LINK = 'labib://cloud/checkout-done';
 /** how long a desktop link (signed noVNC URL) lives: the shortest the flow tolerates (§5.7, V8) */
 export const CLOUD_DESKTOP_LINK_TTL_S = 60;
 /** the computer sends a heartbeat this often while awake (§5.8 item 3) */
@@ -56,9 +56,9 @@ export const CLOUD_CREDIT_SHARE = 0.25;
 export const cloudCreditUsd = (monthlyUsd: number): number => Math.round(monthlyUsd * CLOUD_CREDIT_SHARE);
 /** the agent that runs on the included credit: a Claude Code profile of AppuBot's own (`providerBase` = `claude-code`) */
 export const APPUBOT_AI_PROVIDER_ID = 'claude-code@appubot-ai';
-export const APPUBOT_AI_NAME = 'AppuBot AI';
+export const APPUBOT_AI_NAME = 'Labib AI';
 /** what the pickers call it where there is room for the whole line */
-export const APPUBOT_AI_LABEL = 'AppuBot AI (Claude launch bonus)';
+export const APPUBOT_AI_LABEL = 'Labib AI (Claude launch bonus)';
 /** the model a new subscriber's bots start on: Haiku, so the credit lasts (Sonnet can be picked too) */
 export const APPUBOT_AI_DEFAULT_MODEL = 'claude-haiku-5-5';
 /** the Sonnet AppuBot AI runs where Claude Code asks for a bigger model (its `opus`/`fable` aliases, a subagent's pick) */
@@ -144,7 +144,7 @@ export type CloudCreditSettings = z.infer<typeof CloudCreditSettingsSchema>;
 export const PROMO_DEFAULT_MODEL = 'claude-haiku-5-5';
 /** what the gift's agent and its one model are called, and the profile it shows under */
 export const PROMO_AGENT_NAME = 'Claude';
-export const PROMO_PROFILE_NAME = 'AppuBot Launch Gift';
+export const PROMO_PROFILE_NAME = 'Labib Launch Gift';
 /** whether the gift pays for a model: its own family only (the id, with a date, a `[1m]` suffix or a prefix, or Claude Code's alias) */
 export function promoModelAllowed(model: string | null | undefined): boolean {
   if (!model) return false;

@@ -26,9 +26,9 @@ const BATCH = 10;
 
 function dataDir(): string {
   if (process.env.APPUBOT_DATA_DIR) return process.env.APPUBOT_DATA_DIR;
-  if (process.platform === 'darwin') return join(homedir(), 'Library/Application Support/AppuBot');
-  if (process.platform === 'win32') return join(process.env.APPDATA ?? join(homedir(), 'AppData/Roaming'), 'AppuBot');
-  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'AppuBot');
+  if (process.platform === 'darwin') return join(homedir(), 'Library/Application Support/Labib');
+  if (process.platform === 'win32') return join(process.env.APPDATA ?? join(homedir(), 'AppData/Roaming'), 'Labib');
+  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'Labib');
 }
 
 const appsFile = join(dataDir(), 'apps.json');
@@ -38,9 +38,9 @@ const api = composioConnect();
 async function token(): Promise<string> {
   let stored: StoredApps;
   try { stored = JSON.parse(readFileSync(appsFile, 'utf8')) as StoredApps; }
-  catch { throw new Error(`No AppuBot data at ${appsFile}. Open AppuBot, sign in to Composio in Apps, quit it, and run this again.`); }
+  catch { throw new Error(`No Labib data at ${appsFile}. Open Labib, sign in to Composio in Apps, quit it, and run this again.`); }
   const auth = stored.auth;
-  if (!auth) throw new Error('AppuBot is not signed in to Composio on this computer: sign in in Apps, quit AppuBot, and run this again.');
+  if (!auth) throw new Error('Labib is not signed in to Composio on this computer: sign in in Apps, quit Labib, and run this again.');
   if (auth.expiresAt - 120_000 > Date.now()) return auth.accessToken;
   if (!auth.refreshToken) throw new Error('The Composio sign-in has run out: sign in again in Apps.');
   const next = await api.refresh({ clientId: auth.clientId, refreshToken: auth.refreshToken });

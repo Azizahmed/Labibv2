@@ -89,7 +89,7 @@ describe('login status', () => {
     expect(list.find((p) => p.id === 'codex')).toMatchObject({ authStatus: 'needs_auth', auth: { state: 'logged_out' }, canLogOut: true });
   });
 
-  it('watches a login started from AppuBot until it lands', async () => {
+  it('watches a login started from Labib until it lands', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const res = await core.services.providers.authenticate('codex');

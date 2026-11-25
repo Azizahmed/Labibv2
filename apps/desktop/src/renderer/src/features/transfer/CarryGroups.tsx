@@ -30,7 +30,7 @@ import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow,
 import { carryLine, carrySave, defaultCarryPicks, itemsCount, planVaultCarry } from './vaultCarryPlan';
 
 const isOld = (e: unknown): boolean => /unknown[_ ]method/i.test(errorMessage(e));
-const NEEDS_UPDATE_HERE = 'AppuBot on this Mac needs a restart to do this (Settings › About).';
+const NEEDS_UPDATE_HERE = 'Labib on this Mac needs a restart to do this (Settings › About).';
 
 function Note({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'warn' | 'ok' }) {
   return (
@@ -320,7 +320,7 @@ export function MacFilesGroup() {
   return (
     <SettingsGroup
       title={TRANSFER_FILES_TITLE}
-      description={`Let the bots on ${target.name} use the folders you pick on ${macName}, so your files don’t have to move. They can always look and copy a file over to work on. They can save changes only in a folder you switch on, and a file they replace goes to the Trash first. Nothing here is ever deleted, and they reach it only while ${macName} is on with AppuBot open.`}
+      description={`Let the bots on ${target.name} use the folders you pick on ${macName}, so your files don’t have to move. They can always look and copy a file over to work on. They can save changes only in a folder you switch on, and a file they replace goes to the Trash first. Nothing here is ever deleted, and they reach it only while ${macName} is on with Labib open.`}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
       {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />Checking…</div>) : (

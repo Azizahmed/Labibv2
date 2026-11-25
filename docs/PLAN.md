@@ -432,9 +432,9 @@ labib-app/                       ← نسخة AppuBot (ملفاتهم بأقل �
 │  │  ├─ office-mcp/             ← أدوات مدير المكتب (خادم MCP)
 │  │  └─ vm-client/              ← عميل labib-vmd (JSON-RPC عبر stdio)
 │  ├─ ui/                        ← صفحات وظّف فريقًا ومدير المكتب والكمبيوتر
-│  ├─ wiring/
-│  │  ├─ main.ts                 ← نقطة الربط في العملية الرئيسية: يضيف وحداتنا إلى CoreDeps
-│  │  └─ renderer.ts             ← نقطة الربط في الواجهة: المسارات وعناصر القوائم والمكوّنات البديلة
+│  │  └─ wiring/                 ← @labib/wiring: نقطتا الربط
+│  │     ├─ src/main.ts          ← العملية الرئيسية: يضيف وحداتنا إلى CoreDeps
+│  │     └─ src/renderer.ts      ← الواجهة: الثيم، والمسارات، وعناصر القوائم، والمكوّنات البديلة
 │  └─ scripts/
 │     ├─ rebrand.mjs             ← تغيير الهوية الظاهرة للمستخدم
 │     └─ upstream-guard.mjs      ← فحص ميزانية التعديل
@@ -467,8 +467,8 @@ labib-app/                       ← نسخة AppuBot (ملفاتهم بأقل �
 | المكان | النقطة | ما نضيفه |
 |---|---|---|
 | العملية الرئيسية | `CoreDeps` (`apps/desktop/src/main/core/context.ts`) | `computerBackends` و`liveScreen` و`cloudBackendUrl` و`connect` و`fetch` |
-| بداية التشغيل | `apps/desktop/src/main/index.ts` | **سطر واحد** يستدعي `labib/wiring/main.ts` |
-| الواجهة | جذر التطبيق (`App.tsx`) | **سطر واحد** يستدعي `labib/wiring/renderer.ts` |
+| بداية التشغيل | `apps/desktop/src/main/index.ts` | **سطر واحد** يستورد `@labib/wiring/main` (الحزمة `labib/packages/wiring`) |
+| الواجهة | نقطة البداية (`main.tsx`) | **سطر واحد** يستورد `@labib/wiring/renderer` |
 | أدوات البوتات | MCP | `office-mcp` خادم MCP إضافي يُسجَّل لمدير المكتب فقط |
 | مساحة العمل | `pnpm-workspace.yaml` | سطر يضيف `labib/packages/*` و`apps/headless` |
 

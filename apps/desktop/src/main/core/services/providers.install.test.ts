@@ -69,7 +69,7 @@ describe('providers.install on a person’s own computer', () => {
 
   const codex = () => core.services.providers.list().find((p) => p.id === 'codex')!;
 
-  it('downloads Codex’s own build into AppuBot’s folder, shows installing meanwhile, and finds it after', async () => {
+  it('downloads Codex’s own build into Labib’s folder, shows installing meanwhile, and finds it after', async () => {
     // no npm line to show: AppuBot installs it itself
     expect(codex()).toMatchObject({ installed: false, authStatus: 'not_installed' });
     expect(codex().installHint).toBeUndefined();

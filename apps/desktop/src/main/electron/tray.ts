@@ -64,7 +64,7 @@ const LID_LINE: Record<PowerStatus['lidClosed'], string> = {
 
 export function createTray(core: Core, quit: () => void): Tray {
   const tray = new Tray(trayIcon());
-  tray.setToolTip('AppuBot');
+  tray.setToolTip('Labib');
   const rebuild = (): void => {
     const cs = core.services.computer.status();
     const running = core.services.threads.list({ limit: 200 }).filter((t) => t.status !== 'idle').length;
@@ -114,12 +114,12 @@ export function createTray(core: Core, quit: () => void): Tray {
       ...(cs.waiting ? [`A bot needs ${cs.waiting.app ?? 'its window'} in front: waiting for you to pause`] : []),
     ];
     tray.setContextMenu(Menu.buildFromTemplate([
-      header(`AppuBot: ${status}`),
+      header(`Labib: ${status}`),
       ...notes.map((label) => ({ label, enabled: false })),
       { type: 'separator' },
       // "Only in the cloud": this computer's bots aren't offered for a call (one already on stays, to be ended)
       ...(bots.length && (inCall || !core.services.cloudAccount.cloudOnly()) ? [header(inCall ? 'On a Call:' : 'Talk to:'), ...talk, { type: 'separator' as const }] : []),
-      { label: 'Open AppuBot', accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
+      { label: 'Open Labib', accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
       ...(quick.length ? [{ label: 'Quick Settings', submenu: quick }] : []),
       { label: 'Settings…', accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => go({ to: 'settings' }) },
       { type: 'separator' },
@@ -128,10 +128,10 @@ export function createTray(core: Core, quit: () => void): Tray {
         label: 'Feedback & Support',
         submenu: [
           { label: 'Chat with Sarthak', click: () => { openSupportChat(); } },
-          { label: 'Email sarthak@appubot.com', click: () => void shell.openExternal('mailto:sarthak@appubot.com') },
+          { label: 'Email support@labib.azoz.cloud', click: () => void shell.openExternal('mailto:support@labib.azoz.cloud') },
           { type: 'separator' },
           { label: "What's New", click: () => go({ to: 'settings', id: 'whats-new' }) },
-          { label: 'appubot.com', click: () => void shell.openExternal('https://appubot.com') },
+          { label: 'labib.azoz.cloud', click: () => void shell.openExternal('https://labib.azoz.cloud') },
         ],
       },
       { type: 'separator' },

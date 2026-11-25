@@ -45,7 +45,7 @@ export function modelCredits(): Credit[] {
 export function creditGroups(): CreditGroup[] {
   const of = (kind: CreditKind) => CREDITS.filter((c) => c.kind === kind);
   const groups: CreditGroup[] = [
-    { kind: 'code', title: 'Built on', line: 'Code and designs ported into AppuBot. Each keeps its own licence.', credits: of('code') },
+    { kind: 'code', title: 'Built on', line: 'Code and designs ported into Labib. Each keeps its own licence.', credits: of('code') },
     { kind: 'service', title: 'Runs on', line: 'What the apps are built with and talk to.', credits: of('service') },
     { kind: 'asset', title: 'Fonts and icons', line: 'The logos of agents and apps are their owners’, shown only to name them.', credits: of('asset') },
     { kind: 'models', title: 'Speech models', line: 'Downloaded to your computer when you first use voice.', credits: modelCredits() },

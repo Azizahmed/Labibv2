@@ -91,7 +91,7 @@ export class CloudPages {
   /** Keeps a page's HTML (checked again: the same HTML only notes when). Nothing is kept while signed out. */
   set(team: string | undefined, id: string, html: string): KeptPage & { changed: boolean } {
     const owner = this.deps.owner();
-    if (!owner) throw new Error('Sign in to your AppuBot account first.');
+    if (!owner) throw new Error('Sign in to your Labib account first.');
     if (!html || html.length > CLOUD_PAGE_MAX_CHARS) throw new Error('That page is too big to keep.');
     const computer = cloudFilesDir(team);
     const file = this.fileOf(computer, id);

@@ -1,0 +1,41 @@
+# Labib's own CI (docs/PLAN.md, phase 1). AppuBot's workflows in this folder are disabled on GitHub (their releases,
+# store uploads and badge jobs are theirs); this one checks every push and pull request on Linux. Mac and Windows
+# runners are added when signing and packaging start (phase 10): on a private repo they cost 10x and 2x the minutes.
+name: Labib CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labib-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # the pristine upstream branch, for the edit budget and the rebrand check
+      - run: git fetch origin upstream:upstream
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Edit budget (every change to AppuBot's files is registered or mechanical)
+        run: node labib/scripts/upstream-guard.mjs
+      - name: Rebrand is complete
+        run: node labib/scripts/rebrand.mjs --check
+      - run: pnpm -C packages/mcp-bridge build
+      - run: pnpm typecheck
+      - run: pnpm exec turbo run test --continue

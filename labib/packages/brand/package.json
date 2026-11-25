@@ -7,8 +7,15 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./assets/*": "./assets/*"
+    "./assets/*": "./assets/*",
+    "./theme.css": "./src/theme.css"
   },
-  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run" },
-  "devDependencies": { "typescript": "^5.9.0", "vitest": "^3.2.7" }
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7"
+  }
 }

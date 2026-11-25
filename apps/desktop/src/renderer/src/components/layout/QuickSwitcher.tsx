@@ -153,7 +153,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     ...page('theme', 'Theme…', 'appearance dark light mode colour color'),
     // found by what people type when they need help, not only by the label
     a('support', MessageCircle, 'Support: chat with Sarthak', () => openSupport(), undefined, 'help contact feedback bug problem question'),
-    a('email-support', Mail, 'Support: email sarthak@appubot.com', emailSupport, undefined, 'help contact feedback bug problem mail'),
+    a('email-support', Mail, 'Support: email support@labib.azoz.cloud', emailSupport, undefined, 'help contact feedback bug problem mail'),
     a('whats-new', Sparkles, 'What’s new', openWhatsNew, undefined, 'changelog release notes'),
     a('update', RefreshCw, 'Check for updates', () => void macCall('system.checkForUpdate', {}, { errorTitle: 'Could not check for updates' }), undefined, 'upgrade version'),
     a('settings', Settings, 'Settings', () => ui.openSettings(), shortcut(','), 'preferences options'),
@@ -410,7 +410,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       open={open}
       onClose={onClose}
       hideClose
-      label="Search AppuBot"
+      label="Search Labib"
       className="mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(576px,calc(100vw-48px))] self-start"
       bodyClassName="flex flex-col overflow-hidden p-0!"
     >

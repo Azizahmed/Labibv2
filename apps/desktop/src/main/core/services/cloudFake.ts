@@ -294,8 +294,8 @@ export class CloudFakeBackend {
     const b = (body ?? {}) as { kind?: CloudRepairKind; backupId?: string; confirm?: string };
     if (!b.kind || !['update', 'recover', 'reset'].includes(b.kind)) return this.error(400, 'invalid_request', 'kind: update | recover | reset');
     const running = this.repairs.get(key);
-    if (running && running.state !== 'done' && running.state !== 'failed') return running.kind === b.kind ? this.json(200, { repair: running }) : this.error(409, 'repair_running', 'A fix is already running on your AppuBot computer. Wait for it to finish, then try again.');
-    if (b.kind === 'update' && this.fixVersion === 4) return this.json(200, { repair: null, message: 'Your AppuBot computer is already on the newest version (4). If it isn’t working, try Recover.' });
+    if (running && running.state !== 'done' && running.state !== 'failed') return running.kind === b.kind ? this.json(200, { repair: running }) : this.error(409, 'repair_running', 'A fix is already running on your Labib computer. Wait for it to finish, then try again.');
+    if (b.kind === 'update' && this.fixVersion === 4) return this.json(200, { repair: null, message: 'Your Labib computer is already on the newest version (4). If it isn’t working, try Recover.' });
     if (b.kind === 'reset' && b.confirm !== 'reset') return this.error(400, 'invalid_request', 'Reset needs confirming: type reset.');
     const backup = b.kind === 'reset' ? (this.backups().find((x) => x.id === b.backupId) ?? this.backups().find((x) => x.kind === 'nightly')) : b.kind === 'recover' ? { id: 'bk_fake_fresh', kind: 'manual' as const, createdAt: this.now() } : undefined;
     const now = this.now();
@@ -324,10 +324,10 @@ export class CloudFakeBackend {
     if (state === 'on-hold') out.resetsAt = now + 25 * DAY;
     if (this.state === 'export-only' || this.state === 'on-hold') out.exportUntil = now + DAY;
     if (state === 'provisioning') { out.progress = 'Creating your computer'; }
-    if (state === 'failed') out.message = 'Setting up didn’t finish. We’re on it; write to sarthak@appubot.com if it takes more than a day.';
+    if (state === 'failed') out.message = 'Setting up didn’t finish. We’re on it; write to support@labib.azoz.cloud if it takes more than a day.';
     if (!['none', 'provisioning', 'failed', 'deleted'].includes(state)) {
       out.computer = {
-        id: 'cmp_fake', region: 'us', version: 3, shape: this.currentShape(), publicUrl: this.o.publicUrl?.() ?? 'https://ab12cd34ef.agent37.app', hostName: 'AppuBot Cloud',
+        id: 'cmp_fake', region: 'us', version: 3, shape: this.currentShape(), publicUrl: this.o.publicUrl?.() ?? 'https://ab12cd34ef.agent37.app', hostName: 'Labib Cloud',
         ...(state === 'asleep' ? { nextWakeAt: now + 50 * 60_000 } : {}), lastHeartbeatAt: now - 40_000,
         recentWakes: [{ at: now - 3 * 3_600_000, reason: 'routine', cold: false }, { at: now - 26 * 3_600_000, reason: 'telegram', cold: true }, { at: now - 2 * DAY, reason: 'client', cold: false }],
       };
@@ -424,7 +424,7 @@ export class CloudFakeBackend {
     if (path === '/computer') return this.json(200, this.computer());
     // the account views in one request, as the backend answers them
     if (path === '/overview' && method === 'GET') return this.json(200, { account: this.account(), computer: this.computer(), teams: this.teams.map((t) => ({ team: this.team(t), computer: this.teamComputer(t) })) });
-    if (path === '/computer/backups' || path === '/computer/repair') { if (!this.hasPlan()) return this.error(409, 'no_subscription', 'There’s no AppuBot computer on this account.'); return this.repairRoute('', method, path, body)!; }
+    if (path === '/computer/backups' || path === '/computer/repair') { if (!this.hasPlan()) return this.error(409, 'no_subscription', 'There’s no Labib computer on this account.'); return this.repairRoute('', method, path, body)!; }
     if (path === '/computer/start' && method === 'POST') {
       const refused = this.refusal();
       if (refused) return refused;
@@ -439,7 +439,7 @@ export class CloudFakeBackend {
       const b = body as { role?: 'owner' | 'full' } | undefined;
       const out: CloudPairResponse = {
         code: p.code, hosts: p.hosts, port: p.port, hostName: p.hostName, key: p.key, role: b?.role === 'owner' ? 'owner' : 'full', expiresAt: p.expiresAt,
-        url: `appubot://pair?h=${encodeURIComponent(p.hosts.join(','))}&p=${p.port}&c=${p.code}&n=${encodeURIComponent(p.hostName)}&k=${encodeURIComponent(p.key)}`,
+        url: `labib://pair?h=${encodeURIComponent(p.hosts.join(','))}&p=${p.port}&c=${p.code}&n=${encodeURIComponent(p.hostName)}&k=${encodeURIComponent(p.key)}`,
       };
       return this.json(200, out);
     }
@@ -473,9 +473,9 @@ export class CloudFakeBackend {
       const b = (body as { plan?: CloudPlanId; interval?: CloudInterval; members?: number; teamName?: string } | undefined) ?? {};
       const plan = b.plan && b.plan in PLANS ? b.plan : 'starter';
       const interval = b.interval ?? 'monthly';
-      if (this.state === 'sold-out') return this.error(503, 'signups_closed', 'AppuBot Cloud is sold out for now.');
+      if (this.state === 'sold-out') return this.error(503, 'signups_closed', 'Labib Cloud is sold out for now.');
       if (isWorkPlan(plan)) return this.teamCheckout(plan, interval, b.members, b.teamName);
-      if (!['no-plan', 'export-only', 'deleted'].includes(this.state)) return this.error(409, 'conflict', 'You already have an AppuBot Cloud plan. Change it from your account page.');
+      if (!['no-plan', 'export-only', 'deleted'].includes(this.state)) return this.error(409, 'conflict', 'You already have an Labib Cloud plan. Change it from your account page.');
       this.plan = { plan, interval }; this.shape = { ...PLANS[plan].shape }; this.scheduled = null;
       this.later(3000, () => this.set('provisioning'));
       this.later(11_000, () => { if (this.state === 'provisioning') this.set('running'); });
@@ -486,7 +486,7 @@ export class CloudFakeBackend {
       return this.json(200, { url: 'https://cloud.fake/portal', expiresAt: this.now() + DAY });
     }
     if ((path === '/billing/change-plan' || path === '/billing/change-plan/preview') && method === 'POST') {
-      if (!this.hasPlan()) return this.error(409, 'no_subscription', 'There’s no AppuBot Cloud plan to change on this account.');
+      if (!this.hasPlan()) return this.error(409, 'no_subscription', 'There’s no Labib Cloud plan to change on this account.');
       if (this.state === 'on-hold') return this.error(409, 'on_hold', 'Settle the last payment first (Manage billing), then change the plan.');
       if (this.state === 'past-due') return this.error(409, 'conflict', 'Settle the last payment first (Manage billing), then change the plan.');
       const b = (body as { plan?: CloudPlanId; interval?: CloudInterval } | undefined) ?? {};
@@ -739,7 +739,7 @@ export class CloudFakeBackend {
     const role = this.myRole(t) === 'admin' ? 'owner' : 'full';
     const out: CloudPairResponse = {
       code: p.code, hosts: p.hosts, port: p.port, hostName: t.name, key: p.key, role, expiresAt: p.expiresAt,
-      url: `appubot://pair?h=${encodeURIComponent(p.hosts.join(','))}&p=${p.port}&c=${p.code}&n=${encodeURIComponent(t.name)}&k=${encodeURIComponent(p.key)}`,
+      url: `labib://pair?h=${encodeURIComponent(p.hosts.join(','))}&p=${p.port}&c=${p.code}&n=${encodeURIComponent(t.name)}&k=${encodeURIComponent(p.key)}`,
     };
     return this.json(200, out);
   }
@@ -753,8 +753,8 @@ export class CloudFakeBackend {
       case 'provisioning': return this.error(409, 'not_ready', 'Your cloud computer is still being set up.');
       case 'failed': return this.error(409, 'not_ready', 'Setting up didn’t finish; support is on it.');
       case 'on-hold': return this.error(409, 'on_hold', 'Your payment is on hold; update your card from Manage billing.');
-      case 'export-only': return this.error(409, 'export_only', 'This plan has ended, so your AppuBot computer is stopped. Subscribe again from Settings › Billing to bring it back.');
-      case 'suspended': return this.error(409, 'suspended', 'This computer is paused; write to sarthak@appubot.com.');
+      case 'export-only': return this.error(409, 'export_only', 'This plan has ended, so your Labib computer is stopped. Subscribe again from Settings › Billing to bring it back.');
+      case 'suspended': return this.error(409, 'suspended', 'This computer is paused; write to support@labib.azoz.cloud.');
       default: return null;
     }
   }

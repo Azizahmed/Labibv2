@@ -21,7 +21,7 @@ export async function restartToUpdate(version: string | undefined): Promise<void
   if (!working) return void install();
   confirm({
     title: 'Restart to update?',
-    body: `${working} bot${working === 1 ? ' is' : 's are'} working right now and will stop. AppuBot opens again${version ? ` with version ${version}` : ''}.`,
+    body: `${working} bot${working === 1 ? ' is' : 's are'} working right now and will stop. Labib opens again${version ? ` with version ${version}` : ''}.`,
     confirmLabel: 'Restart',
     onConfirm: install,
   });

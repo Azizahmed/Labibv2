@@ -44,17 +44,17 @@ let mockEndpoints: ModelEndpoint[] = typeof location !== 'undefined' && new URLS
   : [];
 const MOCK_STORAGE = {
   items: [
-    { id: 'files' as const, bytes: 486_000_000, count: 312, path: '/Users/you/Library/Application Support/AppuBot/files' },
-    { id: 'logs' as const, bytes: 12_400_000, count: 14, path: '/Users/you/Library/Logs/AppuBot' },
-    { id: 'voice' as const, bytes: 1_020_000_000, path: '/Users/you/Library/Application Support/AppuBot/voice-models' },
-    { id: 'agents' as const, bytes: 214_000_000, path: '/Users/you/Library/Application Support/AppuBot/agents' },
+    { id: 'files' as const, bytes: 486_000_000, count: 312, path: '/Users/you/Library/Application Support/Labib/files' },
+    { id: 'logs' as const, bytes: 12_400_000, count: 14, path: '/Users/you/Library/Logs/Labib' },
+    { id: 'voice' as const, bytes: 1_020_000_000, path: '/Users/you/Library/Application Support/Labib/voice-models' },
+    { id: 'agents' as const, bytes: 214_000_000, path: '/Users/you/Library/Application Support/Labib/agents' },
   ],
 };
 const notFound = (what: string): GatewayError => new GatewayError('not_found', `${what} not found`);
 
 /** teach mode records everywhere but a browser preview of Linux (`?platform=linux`), which shows the Wayland fallback */
 const mockTeachRecords = (): boolean => typeof window === 'undefined' || new URLSearchParams(window.location.search).get('platform') !== 'linux';
-const MOCK_NO_RECORDING = 'Recording needs an X11 (Xorg) session: on Wayland, AppuBot can\'t see clicks and keys in other apps.';
+const MOCK_NO_RECORDING = 'Recording needs an X11 (Xorg) session: on Wayland, Labib can\'t see clicks and keys in other apps.';
 
 export function createHandlers(g: MockGateway): Handlers {
   let registry = MOCK_REGISTRY.map((a) => ({ ...a }));
@@ -152,7 +152,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'bots.create': (p) => {
       const now = Date.now();
       const slug = slugify(p.name);
-      const b = BotSchema.parse({ ...p, fast: p.fast ?? g.db.settings.defaultFast, id: newId('bot'), slug, workspace: `/Users/sarthak/AppuBot/${slug}`, createdAt: now, updatedAt: now });
+      const b = BotSchema.parse({ ...p, fast: p.fast ?? g.db.settings.defaultFast, id: newId('bot'), slug, workspace: `/Users/sarthak/Labib/${slug}`, createdAt: now, updatedAt: now });
       g.memory[b.id] = memoryTemplate(b.name);
       return putBot(b);
     },
@@ -390,7 +390,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const base = g.db.providers.find((x) => x.id === p.of);
       if (!base) throw notFound('Provider');
       const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'profile';
-      const home = p.home ?? `/Users/sarthak/Library/Application Support/AppuBot/profiles/${p.of}/${slug}`;
+      const home = p.home ?? `/Users/sarthak/Library/Application Support/Labib/profiles/${p.of}/${slug}`;
       const found = MOCK_FOUND_PROFILES.find((f) => f.home === home);
       return putProvider(ProviderSchema.parse({
         ...base, id: `${p.of}@${slug}`, name: `${base.name} · ${p.name.trim()}`, builtin: false, enabled: true,
@@ -417,7 +417,7 @@ export function createHandlers(g: MockGateway): Handlers {
       registry = registry.map((x) => (x.id === a.id ? { ...x, providerId: a.id, installedVersion: a.version } : x));
       return putProvider(ProviderSchema.parse({
         ...prev, id: a.id, name: a.name, description: a.description, enabled: prev?.enabled ?? true, installed: true, authStatus: prev?.authStatus ?? 'needs_auth',
-        command: a.install === 'binary' ? `~/Library/Application Support/AppuBot/agents/${a.id}/${a.version}/${a.id}` : a.install, args: [], env: {},
+        command: a.install === 'binary' ? `~/Library/Application Support/Labib/agents/${a.id}/${a.version}/${a.id}` : a.install, args: [], env: {},
         authMethods: [{ id: 'oauth', name: 'Sign in', kind: 'agent' }], registry: { id: a.id, version: a.version }, iconSvg: a.iconSvg, version: a.version,
       }));
     },
@@ -431,8 +431,8 @@ export function createHandlers(g: MockGateway): Handlers {
     'providers.update': async (p) => {
       const prev = g.db.providers.find((x) => x.id === p.id);
       if (!prev) throw notFound('Provider');
-      if (!prev.update) throw new GatewayError('invalid_params', `AppuBot can't update ${prev.name}.`);
-      if (!prev.registry && !prev.update.via) return { ok: false, output: '', message: `AppuBot can't tell how ${prev.name} was installed. Update it the way you installed it, then check again.` };
+      if (!prev.update) throw new GatewayError('invalid_params', `Labib can't update ${prev.name}.`);
+      if (!prev.registry && !prev.update.via) return { ok: false, output: '', message: `Labib can't tell how ${prev.name} was installed. Update it the way you installed it, then check again.` };
       putProvider({ ...prev, update: { ...prev.update, running: true } });
       await new Promise((r) => setTimeout(r, 2200));
       const to = prev.latestVersion ?? prev.update.current;
@@ -447,7 +447,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'providers.logout': (p) => {
       const prev = g.db.providers.find((x) => x.id === p.id);
       if (!prev) throw notFound('Provider');
-      if (!prev.canLogOut) return { ok: false, message: `${prev.name} can't be logged out from AppuBot.` };
+      if (!prev.canLogOut) return { ok: false, message: `${prev.name} can't be logged out from Labib.` };
       g.later(() => putProvider({ ...prev, authStatus: 'needs_auth', auth: { state: 'logged_out', checkedAt: Date.now() } }), 500);
       return { ok: true };
     },
@@ -811,7 +811,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.bots.message': (p) => { const b = g.db.bots.find((x) => x.id === p.bot || x.name === p.bot) ?? bot(IDS.ledger); return { bot: { id: b.id, name: b.name }, threadId: IDS.main, reply: 'Sure.', timedOut: false }; },
     'agent.bots.broadcast': (p) => ({ replies: g.db.bots.filter((b) => b.id !== IDS.appu).map((b) => ({ bot: { id: b.id, name: b.name }, reply: `Heard: ${p.text}`, timedOut: false })) }),
     'agent.groups.list': () => (g.db.groups ?? []).map((grp) => ({ ...grp, members: grp.botIds.map((id) => g.db.bots.find((b) => b.id === id)).filter((b): b is Bot => !!b).map((b) => ({ id: b.id, name: b.name, chief: b.chief })) })),
-    'agent.groups.post': (p) => { const grp = (g.db.groups ?? []).find((x) => x.id === p.group || x.name === p.group); if (!grp) throw notFound('Group'); const msg: GroupMessage = { id: newId('gm'), groupId: grp.id, from: { kind: 'bot', botId: IDS.appu, name: 'Appu' }, text: p.text, mentions: [], hop: 1, createdAt: Date.now() }; groupMessages[grp.id] = [...(groupMessages[grp.id] ?? []), msg]; g.emit('group.message', msg); return msg; },
+    'agent.groups.post': (p) => { const grp = (g.db.groups ?? []).find((x) => x.id === p.group || x.name === p.group); if (!grp) throw notFound('Group'); const msg: GroupMessage = { id: newId('gm'), groupId: grp.id, from: { kind: 'bot', botId: IDS.appu, name: 'Labib' }, text: p.text, mentions: [], hop: 1, createdAt: Date.now() }; groupMessages[grp.id] = [...(groupMessages[grp.id] ?? []), msg]; g.emit('group.message', msg); return msg; },
     'agent.goal.start': (p) => { const now = Date.now(); return { goal: { objective: p.objective, status: 'active' as const, turns: 0, maxTurns: p.maxTurns ?? 20, startedAt: now, updatedAt: now } }; },
     'agent.goal.finish': (p) => { const now = Date.now(); return { goal: { objective: 'Mock goal', status: p.status, turns: 3, maxTurns: 20, note: p.note, startedAt: now - 300_000, updatedAt: now } }; },
     'agent.groups.create': (p) => { const now = Date.now(); return putGroup({ id: newId('grp'), name: p.name, botIds: p.botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now }); },

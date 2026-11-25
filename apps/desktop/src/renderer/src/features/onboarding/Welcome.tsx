@@ -62,7 +62,7 @@ export function Welcome({ onNext }: { onNext: () => void }) {
           </Standing>
         </div>
         <motion.h1 {...reveal(0.35)} className="mt-9 font-display text-[46px] leading-[1.05] font-medium tracking-display text-fg">
-          Meet AppuBot
+          Meet Labib
         </motion.h1>
         <motion.p {...reveal(0.45)} className="mt-3 text-title leading-relaxed text-fg-2">
           Give a bot a job. It gets it done on a computer of its own, or on your {MACHINE}.

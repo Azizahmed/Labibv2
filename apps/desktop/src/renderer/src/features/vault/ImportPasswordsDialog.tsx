@@ -93,7 +93,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
           Import passwords
         </span>
       )}
-      description={`Bring the passwords saved in your browser or password manager into the Vault on ${where}. The file is read here and goes nowhere else. Bots never see a password: AppuBot types it for them, after your Allow.`}
+      description={`Bring the passwords saved in your browser or password manager into the Vault on ${where}. The file is read here and goes nowhere else. Bots never see a password: Labib types it for them, after your Allow.`}
       footer={file ? (
         <>
           <Button variant="ghost" disabled={!!busy} onClick={() => { setFile(null); setError(''); }}>Choose another file</Button>

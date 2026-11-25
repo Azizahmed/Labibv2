@@ -73,7 +73,7 @@ describe('sent ids, per device and across a restart', () => {
     expect(userMessages()).toHaveLength(before + 2);
   });
 
-  it('hold after AppuBot restarts: the message sent before comes back, not a second one', async () => {
+  it('hold after Labib restarts: the message sent before comes back, not a second one', async () => {
     const first = core.services.chat.send({ threadId: thread.id, text: 'sent just before the restart', attachments: [], images: [], clientId: 'local:restart-1' }, 'mobile', { device: 'phone-a' });
     await vi.waitFor(() => expect(core.services.threads.get(thread.id)?.status).toBe('idle'));
     await core.stop();

@@ -254,7 +254,7 @@ function Storage({ models }: { models: VoiceModelStatus[] }) {
 export function VoiceSection() {
   const settings = useStore((s) => s.settings);
   const status = useStore((s) => s.voice);
-  const botName = useStore((s) => selectSelectedBot(s)?.name ?? s.bots[0]?.name ?? 'Appu');
+  const botName = useStore((s) => selectSelectedBot(s)?.name ?? s.bots[0]?.name ?? 'Labib');
   const [browsing, setBrowsing] = useState<VoiceKind | null>(null);
 
   // the models' state may have moved while this window wasn't listening (a download that ended)
@@ -266,7 +266,7 @@ export function VoiceSection() {
   if (!status || (!status.supported && !speaksOnly)) {
     return (
       <SettingsGroup bare>
-        <SettingsEmptyState>{status?.reason ?? (status ? `Speech can’t run on ${THIS_MACHINE}.` : 'Voice needs a newer version of AppuBot.')}</SettingsEmptyState>
+        <SettingsEmptyState>{status?.reason ?? (status ? `Speech can’t run on ${THIS_MACHINE}.` : 'Voice needs a newer version of Labib.')}</SettingsEmptyState>
       </SettingsGroup>
     );
   }

@@ -136,17 +136,17 @@ const BODY_WAIT_MS = 60_000;
 const DROP_LOG_MS = 10_000;
 
 const RELAY_ERRORS: Record<string, string> = {
-  relay_full: 'AppuBot Connect is full right now. It will keep trying.',
-  relay_busy: 'AppuBot Connect is busy right now. It will keep trying.',
-  rate_limited: 'AppuBot Connect asked this computer to slow down. It will try again shortly.',
-  challenge_timeout: 'AppuBot Connect didn’t hear back from this computer in time. It will keep trying.',
-  bad_signature: 'AppuBot Connect did not accept this computer’s key. Try a new key in Settings › Devices.',
-  bad_pubkey: 'AppuBot Connect did not accept this computer’s key. Try a new key in Settings › Devices.',
-  ticket_required: 'AppuBot Connect needs this computer signed in to AppuBot. Sign in again; it will keep trying.',
+  relay_full: 'Labib Connect is full right now. It will keep trying.',
+  relay_busy: 'Labib Connect is busy right now. It will keep trying.',
+  rate_limited: 'Labib Connect asked this computer to slow down. It will try again shortly.',
+  challenge_timeout: 'Labib Connect didn’t hear back from this computer in time. It will keep trying.',
+  bad_signature: 'Labib Connect did not accept this computer’s key. Try a new key in Settings › Devices.',
+  bad_pubkey: 'Labib Connect did not accept this computer’s key. Try a new key in Settings › Devices.',
+  ticket_required: 'Labib Connect needs this computer signed in to Labib. Sign in again; it will keep trying.',
 };
-const REPLACED_ERROR = 'Another computer is using this AppuBot Connect identity, so phones reach that one instead. If you copied AppuBot’s data to another computer, make a new key on one of them in Settings › Devices. Trying again in 5 minutes.';
-const TOO_MANY_HOSTS_ERROR = 'Too many computers on this network are using AppuBot Connect right now. Trying again in a few minutes.';
-const REFUSED_ERROR = 'AppuBot Connect isn’t taking more computers from this network right now. It will try again shortly.';
+const REPLACED_ERROR = 'Another computer is using this Labib Connect identity, so phones reach that one instead. If you copied Labib’s data to another computer, make a new key on one of them in Settings › Devices. Trying again in 5 minutes.';
+const TOO_MANY_HOSTS_ERROR = 'Too many computers on this network are using Labib Connect right now. Trying again in a few minutes.';
+const REFUSED_ERROR = 'Labib Connect isn’t taking more computers from this network right now. It will try again shortly.';
 
 export class ConnectService {
   /** the relay pass (protocol connectTicket.ts) for the key it was given for, and the one being fetched */
@@ -347,7 +347,7 @@ export class ConnectService {
    * Tailscale or an existing Connect session (which tells them the new key) or pair again.
    */
   async reset(): Promise<ConnectStatus> {
-    if (!this.ctx.s.settings.get().connect.enabled) throw new RpcError('invalid_params', 'AppuBot Connect is off');
+    if (!this.ctx.s.settings.get().connect.enabled) throw new RpcError('invalid_params', 'Labib Connect is off');
     await this.stop('reset');
     // a new room: whatever held the old one (another computer with this key) no longer applies
     this.heldUntil = 0;
@@ -403,7 +403,7 @@ export class ConnectService {
     let ws: WebSocket;
     try {
       ws = new WebSocket(`${this.relayUrl}/host`, {
-        headers: { 'x-connect-pubkey': Buffer.from(id.edPublic).toString('base64'), 'user-agent': `AppuBot/${this.ctx.deps.version}` },
+        headers: { 'x-connect-pubkey': Buffer.from(id.edPublic).toString('base64'), 'user-agent': `Labib/${this.ctx.deps.version}` },
         handshakeTimeout: 15_000,
       });
     } catch (e) {
@@ -420,7 +420,7 @@ export class ConnectService {
         refused = true;
         const after = Number(res.headers['retry-after']) * 1000;
         if (res.statusCode === 429) this.hold(Number.isFinite(after) ? after : 0, this.ctx.deps.connect?.waits?.refused ?? REFUSED_WAIT_MS, REFUSED_ERROR);
-        else this.lastError = `AppuBot Connect answered ${res.statusCode}`;
+        else this.lastError = `Labib Connect answered ${res.statusCode}`;
         this.ctx.log.warn(`connect: the relay answered ${res.statusCode}`);
       }
       ws.terminate();
@@ -458,7 +458,7 @@ export class ConnectService {
       this.ctx.log.info(`connect: up, room ${msg.room ?? '?'}`);
       this.setState('up');
     } else if (msg.t === 'error') {
-      this.lastError = RELAY_ERRORS[msg.reason ?? ''] ?? `AppuBot Connect refused this computer (${msg.reason ?? 'unknown'})`;
+      this.lastError = RELAY_ERRORS[msg.reason ?? ''] ?? `Labib Connect refused this computer (${msg.reason ?? 'unknown'})`;
       this.ctx.log.warn('connect: relay refused', msg.reason);
     }
   }
@@ -484,7 +484,7 @@ export class ConnectService {
       this.streams.get(f.streamId)?.close(false);
       // full: a phone that hasn't signed in yet makes room; one that has never does
       if (this.streams.size >= MAX_STREAMS && !this.makeRoom(this.streams.values())) {
-        this.noteDrop('too many phones on AppuBot Connect');
+        this.noteDrop('too many phones on Labib Connect');
         this.sendFrame(encodeRelayFrame(RelayFrame.CLOSE, f.streamId));
         return;
       }

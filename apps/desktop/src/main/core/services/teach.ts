@@ -99,7 +99,7 @@ export class TeachService {
     const watch = this.ctx.deps.inputWatch;
     if (!watch) {
       if (this.liveRecordable()) return { recording: true, how: 'live' };
-      return { recording: false, reason: `AppuBot can't record clicks and keys on this ${machineName(process.platform)}.` };
+      return { recording: false, reason: `Labib can't record clicks and keys on this ${machineName(process.platform)}.` };
     }
     const a = await watch.available().catch((e: unknown) => ({ ok: false, reason: errMsg(e) }));
     if (a.ok) return { recording: true, how: 'input' };
@@ -236,7 +236,7 @@ export class TeachService {
       const lines = [
         manual
           ? `I want to teach you a reusable skill called "${s.name}". I couldn't record my screen, so work from this description.`
-          : `I just showed you how to do a task on this ${this.ctx.deps.cloud ? 'computer (my AppuBot computer, through its screen)' : machineName(process.platform)}. Turn my recording into a reusable skill called "${s.name}".`,
+          : `I just showed you how to do a task on this ${this.ctx.deps.cloud ? 'computer (my Labib computer, through its screen)' : machineName(process.platform)}. Turn my recording into a reusable skill called "${s.name}".`,
         s.goal ? `\nGoal: ${s.goal}` : '',
         steps.length ? `\nRecorded steps (${steps.length}):\n${steps.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : '',
         shots.length ? `\n${shots.length} screenshot(s) taken at key clicks are attached in order.` : '',

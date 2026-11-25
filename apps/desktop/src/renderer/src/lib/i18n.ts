@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { LOCALES, addTranslations, getLocale, hasTranslations, isLocaleCode, isRtl, localeInfo, matchLocale, onLocaleChange, resolveLocale, setLocale, t, tn, type LanguageSetting, type LocaleCode } from '@appubot/chat-core';
+import { LOCALES as ALL_LOCALES, addTranslations, getLocale, hasTranslations, isLocaleCode, isRtl, localeInfo, matchLocale, onLocaleChange, resolveLocale, setLocale, t, tn, type LanguageSetting, type LocaleCode } from '@appubot/chat-core';
 import { PLATFORM } from './platform';
 
 /*
@@ -11,10 +11,16 @@ import { PLATFORM } from './platform';
  */
 const KEY = 'appubot:language';
 
+// LABIB: Labib offers two languages only, Arabic and English (docs/PLAN.md, decision 12); the other translations stay
+// in chat-core untouched, unused. Anything else (a system language, a stale setting) falls back to English.
+const OFFERED = new Set<LocaleCode>(['en', 'ar']);
+const LOCALES = ALL_LOCALES.filter((l) => OFFERED.has(l.code));
+const offered = (code: LocaleCode): LocaleCode => (OFFERED.has(code) ? code : 'en');
+
 function read(): LanguageSetting {
   try {
     const v = localStorage.getItem(KEY);
-    return v && v !== 'auto' && isLocaleCode(v) ? v : 'auto';
+    return v && v !== 'auto' && isLocaleCode(v) && OFFERED.has(v) ? v : 'auto'; // LABIB: offered languages only
   } catch { return 'auto'; }
 }
 
@@ -27,7 +33,7 @@ export function systemTags(): string[] {
 }
 
 /** What Automatic resolves to here. */
-export function systemLocale(): LocaleCode { return matchLocale(systemTags()); }
+export function systemLocale(): LocaleCode { return offered(matchLocale(systemTags())); } // LABIB: offered only
 
 /**
  * Every language but English is a chunk of its own (~200 KB the window would otherwise parse at every launch), loaded
@@ -39,7 +45,7 @@ function loadTranslations(): Promise<void> {
   loading ??= import('@appubot/chat-core/translations').then((m) => addTranslations(m.TRANSLATIONS));
   return loading;
 }
-const wanted = (): LocaleCode => resolveLocale(setting, systemTags());
+const wanted = (): LocaleCode => offered(resolveLocale(setting, systemTags())); // LABIB: offered only
 
 /** Resolves once the language the interface will start in can be drawn: at once (null) for English. */
 export function i18nReady(): Promise<void> | null {

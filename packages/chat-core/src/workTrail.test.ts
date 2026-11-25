@@ -134,7 +134,7 @@ describe('summary line', () => {
     expect(workSummaryLine(steps([shell('rg -n theme src')]))).toBe('Searched files');
   });
 
-  it('names AppuBot’s own kinds of work', () => {
+  it('names Labib’s own kinds of work', () => {
     const click = tool('computer', { title: 'Click', computer: { action: { type: 'click', app: 'Numbers', pid: 1 } } });
     const open = tool('computer', { title: 'Open app', computer: { action: { type: 'open_app', app: 'Numbers' } } });
     expect(workSummaryLine(steps([open, click]))).toBe('Used Numbers');
@@ -205,7 +205,7 @@ describe('words', () => {
     expect(proseSummary('```ts\ncode\n```\n\n- the list item')).toBe('the list item');
   });
 
-  it('names AppuBot’s own tools in words', () => {
+  it('names Labib’s own tools in words', () => {
     expect(bridgeTool('mcp__appubot__apps_execute')).toBe('apps_execute');
     expect(bridgeTool('Read a.ts')).toBeUndefined();
     const gmail = tool('other', { title: 'mcp__appubot__apps_execute', rawInput: { tools: [{ tool_slug: 'GMAIL_SEND_EMAIL' }] } });

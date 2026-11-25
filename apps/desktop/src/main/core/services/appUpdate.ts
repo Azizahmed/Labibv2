@@ -124,7 +124,7 @@ export class AppUpdateService {
   /** Settings › About's "Check for updates" (and the background checks): a download or check in flight is waited on, not repeated. */
   async check(): Promise<AppUpdateStatus> {
     const host = this.host;
-    if (!host) throw new RpcError('unsupported', 'This build of AppuBot doesn’t update itself. Install it from the download page to get updates.');
+    if (!host) throw new RpcError('unsupported', 'This build of Labib doesn’t update itself. Install it from the download page to get updates.');
     if (this.state.state === 'downloading' || this.state.state === 'ready') return this.state;
     this.checking ??= host.check()
       .catch((e) => this.onEvent({ type: 'error', message: errMsg(e) }))
@@ -135,10 +135,10 @@ export class AppUpdateService {
 
   install(): { ok: true } {
     const host = this.host;
-    if (!host) throw new RpcError('unsupported', 'This build of AppuBot doesn’t update itself.');
+    if (!host) throw new RpcError('unsupported', 'This build of Labib doesn’t update itself.');
     if (this.state.state !== 'ready') throw new RpcError('unavailable', 'No update has been downloaded yet.');
     const version = this.state.version ?? '';
-    this.ctx.log.info(`installing AppuBot ${version}`);
+    this.ctx.log.info(`installing Labib ${version}`);
     try { noteInstallAttempt(this.ctx.paths.dataDir, version); } catch (e) { this.ctx.log.warn('noting the install failed', errMsg(e)); }
     this.saveResume(version);
     this.restarting = true;
@@ -146,7 +146,7 @@ export class AppUpdateService {
     // still here a while later: the install failed (the host lets the quit prompt work again); the user may retry
     const t = setTimeout(() => {
       this.restarting = false;
-      this.ctx.log.warn(`installing AppuBot ${version} didn't restart it`);
+      this.ctx.log.warn(`installing Labib ${version} didn't restart it`);
     }, INSTALL_GIVE_UP_MS);
     t.unref?.();
     return { ok: true };
@@ -164,8 +164,8 @@ export class AppUpdateService {
     this.restarting = true;
     const version = this.state.version ?? '';
     const busy = this.ctx.s.chat.busyThreads();
-    this.ctx.log.info(`restarting for AppuBot ${version}${busy ? ` with ${busy} busy thread(s)` : ''}`);
-    this.ctx.s.notifications.notify({ title: `Updating AppuBot to ${version}`, body: 'Back in a moment.', level: 'info' });
+    this.ctx.log.info(`restarting for Labib ${version}${busy ? ` with ${busy} busy thread(s)` : ''}`);
+    this.ctx.s.notifications.notify({ title: `Updating Labib to ${version}`, body: 'Back in a moment.', level: 'info' });
     // a moment for the notice to show; whatever changed meanwhile (the user came back, a message went out) wins
     const t = setTimeout(() => {
       this.restarting = false;
@@ -265,17 +265,17 @@ export class AppUpdateService {
     const was = !!this.required;
     this.required = message ? { message } : undefined;
     if (this.required && !was) {
-      this.ctx.log.warn(`AppuBot ${this.ctx.deps.version} was stopped: ${message}`);
+      this.ctx.log.warn(`Labib ${this.ctx.deps.version} was stopped: ${message}`);
       void this.onStopped(this.required.message);
     } else if (!this.required) {
-      this.ctx.log.info(`AppuBot ${this.ctx.deps.version} works again`);
+      this.ctx.log.info(`Labib ${this.ctx.deps.version} works again`);
     }
     this.ctx.bus.emit('system.updated', this.ctx.s.system.info());
   }
 
   /** Stopped: running turns end, the user hears why, and the update is looked for at once. */
   private async onStopped(message: string): Promise<void> {
-    this.ctx.s.notifications.notify({ title: 'AppuBot needs an update', body: message, level: 'warning' });
+    this.ctx.s.notifications.notify({ title: 'Labib needs an update', body: message, level: 'warning' });
     this.ctx.s.analytics?.capture('version_stopped');
     await this.ctx.s.chat.cancelAll().catch((e) => this.ctx.log.warn('stopping running turns failed', errMsg(e)));
     if (this.host) void this.check().catch(() => undefined);
@@ -306,7 +306,7 @@ export class AppUpdateService {
         this.state = { state: 'up-to-date', checkedAt: Date.now() };
         break;
       case 'available':
-        this.ctx.log.info(`AppuBot ${e.version} is available: downloading`);
+        this.ctx.log.info(`Labib ${e.version} is available: downloading`);
         this.state = { state: 'downloading', version: e.version, percent: 0, checkedAt: Date.now() };
         break;
       case 'progress': {
@@ -317,13 +317,13 @@ export class AppUpdateService {
       }
       case 'downloaded':
         this.state = { state: 'ready', version: e.version, checkedAt: prev.checkedAt ?? Date.now() };
-        this.ctx.log.info(`AppuBot ${e.version} downloaded`);
+        this.ctx.log.info(`Labib ${e.version} downloaded`);
         if (!this.readySince) this.readySince = Date.now();
         if (this.told !== e.version) {
           this.told = e.version;
           this.ctx.s.notifications.notify({
-            title: `AppuBot ${e.version} is ready`, level: 'success',
-            body: 'AppuBot restarts by itself to install it once your bots are idle, and they carry on where they left off.',
+            title: `Labib ${e.version} is ready`, level: 'success',
+            body: 'Labib restarts by itself to install it once your bots are idle, and they carry on where they left off.',
           });
         }
         if (!this.restartTimer) {

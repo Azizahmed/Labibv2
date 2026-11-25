@@ -1,0 +1,19 @@
+/*
+ * Labib's look over AppuBot's tokens (packages/theme/src/tokens.css): the accent becomes the owl's amber, and Arabic
+ * text gets IBM Plex Sans Arabic (SIL OFL 1.1, assets/fonts/IBMPlexSansArabic-OFL.txt; bundled unmodified, so the
+ * Reserved Font Name "Plex" is respected). Loaded after AppuBot's CSS by labib/wiring/renderer.ts.
+ */
+@font-face { font-family: 'IBM Plex Sans Arabic'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Regular.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+@font-face { font-family: 'IBM Plex Sans Arabic'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Medium.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+@font-face { font-family: 'IBM Plex Sans Arabic'; font-style: normal; font-weight: 600; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-SemiBold.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+@font-face { font-family: 'IBM Plex Sans Arabic'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Bold.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+
+:root {
+  --font-sans: "Geist Variable", "Geist", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans Devanagari", system-ui, sans-serif;
+  --ab-accent: #c88840; --ab-accent-strong: #b06030; --ab-accent-soft: rgba(200, 136, 64, .14);
+  --ab-link: #b06030; --ab-ring: color-mix(in srgb, #c88840 70%, transparent);
+}
+.dark {
+  --ab-accent: #e8b868; --ab-accent-strong: #e8b868; --ab-accent-soft: rgba(232, 184, 104, .16);
+  --ab-link: #e8b868; --ab-ring: color-mix(in srgb, #e8b868 65%, transparent);
+}

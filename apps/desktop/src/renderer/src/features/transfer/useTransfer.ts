@@ -90,7 +90,7 @@ export function useTransfer(o: { only?: (item: ExportableBot) => boolean } = {})
     setLoadError('');
     localGateway().call('bots.exportable', {}, { timeoutMs: 60_000 }).then(setRaw, (e: unknown) => {
       const msg = errorMessage(e);
-      setLoadError(/unknown_method|Unknown method/i.test(msg) ? 'AppuBot on this Mac needs a restart to transfer bots (Settings › About).' : `Couldn’t read this Mac’s bots: ${msg}`);
+      setLoadError(/unknown_method|Unknown method/i.test(msg) ? 'Labib on this Mac needs a restart to transfer bots (Settings › About).' : `Couldn’t read this Mac’s bots: ${msg}`);
     });
     // this Mac's groups (an AppuBot here from before groups has none to bring)
     localGateway().call('groups.list', {}).then(setMacGroups, () => setMacGroups([]));

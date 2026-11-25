@@ -28,7 +28,7 @@ import { expand, extract } from '@noble/hashes/hkdf';
 import { CHANNEL_NONCE, CHANNEL_TAG, localChannelCipher, type ChannelCipher, type CipherResult, type SyncChannelCipher } from './channelCipher';
 
 /** The one relay everyone dials. Override in dev with a wss:// URL. */
-export const CONNECT_RELAY_URL = 'wss://connect.appubot.com';
+export const CONNECT_RELAY_URL = 'wss://relay.labib.azoz.cloud';
 
 /** Base32 (RFC 4648 lowercase, no padding) — matches the relay's own `base32`, so a room id reads the same everywhere. */
 const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567';

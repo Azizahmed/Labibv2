@@ -12,7 +12,7 @@ import { Cdp, launchChrome, sleep } from '../apps/desktop/bench/lib/cdp.mjs';
 const out = process.argv[2];
 if (!out) throw new Error('usage: node scripts/readme-badges.mjs <out dir>');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const REPO = process.env.GITHUB_REPOSITORY ?? 'sarthakguptadev/AppuBot';
+const REPO = process.env.GITHUB_REPOSITORY ?? 'sarthakguptadev/Labib';
 const headers = { accept: 'application/vnd.github+json', ...(process.env.GH_TOKEN ? { authorization: `Bearer ${process.env.GH_TOKEN}` } : {}) };
 const api = async (path) => {
   const res = await fetch(`https://api.github.com/${path}`, { headers });

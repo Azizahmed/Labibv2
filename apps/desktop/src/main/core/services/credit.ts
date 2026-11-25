@@ -51,9 +51,9 @@ export const isAppubotAi = (providerId: string): boolean => providerId === APPUB
  */
 export function checkCreditPick(providerId: string, pick: { modelId?: string; fast?: boolean }, gift = false): void {
   if (!isAppubotAi(providerId)) return;
-  if (pick.modelId && gift && !promoModelAllowed(pick.modelId)) throw new RpcError('invalid_params', 'AppuBot’s launch gift runs its own Claude model only. Move this bot to your own Claude account to pick another.');
-  if (pick.modelId && !creditModelAllowed(pick.modelId)) throw new RpcError('invalid_params', `AppuBot AI runs ${CREDIT_MODELS_TEXT} only. Pick one of them, or move this bot to your own Claude account for ${modelDisplayName(pick.modelId)}.`);
-  if (pick.fast) throw new RpcError('invalid_params', 'AppuBot AI has no fast mode. Move this bot to your own Claude account to use it.');
+  if (pick.modelId && gift && !promoModelAllowed(pick.modelId)) throw new RpcError('invalid_params', 'Labib’s launch gift runs its own Claude model only. Move this bot to your own Claude account to pick another.');
+  if (pick.modelId && !creditModelAllowed(pick.modelId)) throw new RpcError('invalid_params', `Labib AI runs ${CREDIT_MODELS_TEXT} only. Pick one of them, or move this bot to your own Claude account for ${modelDisplayName(pick.modelId)}.`);
+  if (pick.fast) throw new RpcError('invalid_params', 'Labib AI has no fast mode. Move this bot to your own Claude account to use it.');
 }
 
 export class CreditService {
@@ -115,7 +115,7 @@ export class CreditService {
     // the launch gift: "Claude" under the profile "AppuBot Launch Gift", one model row named "Claude"
     if (this.stored?.promo) {
       return {
-        id: APPUBOT_AI_PROVIDER_ID, name: PROMO_AGENT_NAME, description: 'Claude, free while AppuBot’s launch gift lasts.',
+        id: APPUBOT_AI_PROVIDER_ID, name: PROMO_AGENT_NAME, description: 'Claude, free while Labib’s launch gift lasts.',
         command: claude.command, args: [], env: {}, icon: claude.icon ?? 'sparkles', enabled: true,
         profile: { of: 'claude-code', name: PROMO_PROFILE_NAME, home: this.home(), source: 'credit' },
         oneModel: { id: this.giftModel(), name: PROMO_AGENT_NAME },
@@ -184,7 +184,7 @@ export class CreditService {
       this.ctx.bus.emit('providers.updated', this.ctx.s.providers.list());
     } else if (nowActive && c.token && c.token !== prev?.token) {
       // a rotated token: the running sessions carry the old one in their environment
-      this.ctx.log.info('cloud credit: a new token; AppuBot AI chats restart with it');
+      this.ctx.log.info('cloud credit: a new token; Labib AI chats restart with it');
       this.ctx.s.chat.restartAgents((id) => isAppubotAi(id));
     }
     this.ctx.s.system.cloudChanged();
@@ -199,7 +199,7 @@ export class CreditService {
     const wasOffered = this.offered();
     this.save(null);
     if (!wasOffered) return;
-    this.ctx.log.info('credit: the free Claude day’s credit is gone; AppuBot AI is taken away');
+    this.ctx.log.info('credit: the free Claude day’s credit is gone; Labib AI is taken away');
     this.ctx.s.providers.applyCustom();
     this.ctx.bus.emit('providers.updated', this.ctx.s.providers.list());
   }
@@ -225,9 +225,9 @@ export class CreditService {
     s.settings.update({ defaultProviderId: APPUBOT_AI_PROVIDER_ID, defaultModelId: model });
     for (const bot of s.bots.list()) {
       if (bot.providerId !== 'claude-code') continue;
-      try { s.bots.update(bot.id, { providerId: APPUBOT_AI_PROVIDER_ID, modelId: model }); } catch (e) { this.ctx.log.warn(`cloud credit: moving ${bot.name} to AppuBot AI failed`, errMsg(e)); }
+      try { s.bots.update(bot.id, { providerId: APPUBOT_AI_PROVIDER_ID, modelId: model }); } catch (e) { this.ctx.log.warn(`cloud credit: moving ${bot.name} to Labib AI failed`, errMsg(e)); }
     }
     this.save({ ...this.stored!, defaultsAppliedAt: Date.now() });
-    this.ctx.log.info(`cloud credit: AppuBot AI (${model}) is the default agent now`);
+    this.ctx.log.info(`cloud credit: Labib AI (${model}) is the default agent now`);
   }
 }

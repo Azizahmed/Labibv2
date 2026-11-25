@@ -54,13 +54,13 @@ export class DevicesService {
   async startPairing(ttlSec = 300, o: PairingOptions = {}): Promise<PairingInfo> {
     // an owner pairing exists only on an AppuBot Cloud computer (the backend's control API asks for it, for the phone
     // or computer that owns the account); on a Mac the window is the owner and every paired device is full or limited
-    if (o.role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer pairs an owner device.');
+    if (o.role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an Labib Cloud computer pairs an owner device.');
     // a phone pairs only with a computer signed in to AppuBot (the phone checks its own sign-in)
     if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) {
-      throw new RpcError('sign_in_required', `Sign in to AppuBot on this ${machineName(process.platform)} first (Settings › Account), then pair your phone.`);
+      throw new RpcError('sign_in_required', `Sign in to Labib on this ${machineName(process.platform)} first (Settings › Account), then pair your phone.`);
     }
     const p = this.ctx.auth.startPairing(ttlSec);
-    if (o.member && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer pairs a team member.');
+    if (o.member && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an Labib Cloud computer pairs a team member.');
     this.pairingRole = o.role ?? 'full';
     this.pairingMember = o.member ?? null;
     // the QR carries every address the gateway admits, Tailscale's and the local network's, whichever the phone
@@ -122,7 +122,7 @@ export class DevicesService {
     if (r !== 'ok') {
       if (!this.ctx.auth.pairing) this.clearPairing();
       const msg = r === 'expired' ? `The pairing code expired. Start pairing again on your ${machineName(process.platform)}.`
-        : r === 'none' ? `No pairing in progress. Open AppuBot on your ${machineName(process.platform)} → Devices → Pair a phone.`
+        : r === 'none' ? `No pairing in progress. Open Labib on your ${machineName(process.platform)} → Devices → Pair a phone.`
         : r === 'blocked' ? `Too many wrong codes from this device. Make a new code on your ${machineName(process.platform)} and try again.`
         : 'Wrong pairing code.';
       return [403, { error: msg }];
@@ -166,7 +166,7 @@ export class DevicesService {
     this.clearPairing();
     void this.ctx.s.connect.start('paired');
     this.ctx.bus.emit('device.updated', publicDevice(dev, false));
-    this.ctx.s.notifications.notify({ title: 'Device paired', body: `${dev.name} can now control AppuBot.`, level: 'success' });
+    this.ctx.s.notifications.notify({ title: 'Device paired', body: `${dev.name} can now control Labib.`, level: 'success' });
     return [200, { token, deviceId: dev.id, role, hostName: this.ctx.deps.hostName, serverVersion: this.ctx.deps.version }];
   }
 
@@ -224,7 +224,7 @@ export class DevicesService {
    * `mergeSnapshot`.
    */
   snapshot(): ControlDevicesSnapshot {
-    if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer hands out its device list.');
+    if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an Labib Cloud computer hands out its device list.');
     const f = this.ctx.store.devices.get();
     return { devices: f.devices.map((d) => ({ ...d }) as unknown as Record<string, unknown>), revoked: [...f.revoked], removedMembers: [...(f.removedMembers ?? [])], at: Date.now() };
   }
@@ -237,7 +237,7 @@ export class DevicesService {
    * and how many went.
    */
   mergeSnapshot(snap: ControlDevicesSnapshot): { added: number; removed: number } {
-    if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer takes a device list.');
+    if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an Labib Cloud computer takes a device list.');
     const f = this.ctx.store.devices.get();
     const valid = (d: Record<string, unknown>): d is Record<string, unknown> & StoredDevice =>
       typeof d.id === 'string' && !!d.id && typeof d.tokenHash === 'string' && !!d.tokenHash && typeof d.name === 'string' && (d.role === 'owner' || d.role === 'full' || d.role === 'limited');
@@ -269,7 +269,7 @@ export class DevicesService {
    * connected device is dropped so it reconnects with the new role (roles are read at sign-in). Answers how many.
    */
   setMemberRole(memberId: string, role: 'owner' | 'full'): number {
-    if (role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer has owner devices.');
+    if (role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an Labib Cloud computer has owner devices.');
     const changed: StoredDevice[] = [];
     this.ctx.store.devices.update((f) => ({ ...f, devices: f.devices.map((d) => (d.memberId === memberId && d.role !== role ? (changed.push({ ...d, role }), { ...d, role }) : d)) }));
     for (const d of changed) {
@@ -352,6 +352,6 @@ export function lanAdmitted(g: { bind: string; allowLan: boolean }): boolean {
 export function deviceLimitText(where: 'mac' | 'cloud' | 'member'): string {
   const n = PAIRED_DEVICES_MAX;
   if (where === 'member') return `You already have ${n} devices on this team’s computer, the most each person can. Remove one in Settings › Devices, then try again.`;
-  if (where === 'cloud') return `Your AppuBot computer already has ${n} devices paired, the most it allows. Remove one in Settings › Devices, then try again.`;
-  return `This ${machineName(process.platform)} already has ${n} devices paired, the most it allows. Remove one in AppuBot › Settings › Devices on it, then pair again.`;
+  if (where === 'cloud') return `Your Labib computer already has ${n} devices paired, the most it allows. Remove one in Settings › Devices, then try again.`;
+  return `This ${machineName(process.platform)} already has ${n} devices paired, the most it allows. Remove one in Labib › Settings › Devices on it, then pair again.`;
 }

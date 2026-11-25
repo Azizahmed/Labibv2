@@ -41,8 +41,8 @@ export const IDS = {
   routineInvoices: 'rt_invoices',
 } as const;
 
-export const APPU_WS = '/Users/sarthak/AppuBot/appu';
-export const LEDGER_WS = '/Users/sarthak/AppuBot/ledger';
+export const APPU_WS = '/Users/sarthak/Labib/appu';
+export const LEDGER_WS = '/Users/sarthak/Labib/ledger';
 export const HOST_NAME = "Sarthak's MacBook Pro";
 export const TS_IP = '100.91.133.6';
 export const TS_DNS = 'sarthaks-mbp.tail1234.ts.net';

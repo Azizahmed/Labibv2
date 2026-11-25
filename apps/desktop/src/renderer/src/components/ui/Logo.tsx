@@ -3,7 +3,7 @@ import appIcon from '../../assets/app-icon.png';
 
 /** AppuBot's app icon (the orange bot; `scripts/make-icon.mjs` renders it from the Icon Composer bundle). */
 export function Logo({ size = 40, className }: { size?: number; className?: string }) {
-  return <img src={appIcon} width={size} height={size} alt="AppuBot" draggable={false} className={className} />;
+  return <img src={appIcon} width={size} height={size} alt="Labib" draggable={false} className={className} />;
 }
 
 /**

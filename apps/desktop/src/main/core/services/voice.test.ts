@@ -84,7 +84,7 @@ describe('VoiceService', () => {
     expect(voice.prepare().supported).toBe(false);
   });
 
-  it('only reads aloud where the computer hears nothing (an AppuBot computer)', async () => {
+  it('only reads aloud where the computer hears nothing (an Labib computer)', async () => {
     const why = 'This computer reads replies aloud, and your phone hears you.';
     const voice = await boot({ models: ['supertonic-3', 'parakeet-unified-en'], deps: { voiceRuntime: { addonPath: __filename, speakOnly: why } } });
     const st = voice.status();

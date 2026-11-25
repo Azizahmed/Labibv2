@@ -101,7 +101,7 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
       onClose={onClose}
       size="md"
       title="Teach a task"
-      description={manual ? `Tell ${who} the steps once: it saves them as a skill.` : throughScreen ? `Show ${who} once on your AppuBot computer’s screen: it learns the steps and repeats them.` : `Show ${who} once: it learns the steps and repeats them.`}
+      description={manual ? `Tell ${who} the steps once: it saves them as a skill.` : throughScreen ? `Show ${who} once on your Labib computer’s screen: it learns the steps and repeats them.` : `Show ${who} once: it learns the steps and repeats them.`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>

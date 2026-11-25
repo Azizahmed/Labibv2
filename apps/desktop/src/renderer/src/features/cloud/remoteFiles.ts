@@ -84,12 +84,12 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
   fetchBytes: async (ref, onProgress) => {
     const client = cloudGateway();
     if (mock() || (client && !(client instanceof GatewayClient))) {
-      if (!client) throw new Error('Your AppuBot computer isn’t connected');
+      if (!client) throw new Error('Your Labib computer isn’t connected');
       return new Uint8Array(await (await cloudFileBlob(client, ref)).arrayBuffer());
     }
     const info = await connectionOf(teamOf(ref));
     const macKey = info ? fromBase64Url(info.key) : null;
-    if (!info || !macKey || macKey.length !== 32) throw new Error('Your AppuBot computer isn’t ready to connect yet.');
+    if (!info || !macKey || macKey.length !== 32) throw new Error('Your Labib computer isn’t ready to connect yet.');
     const session = directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
     const res = await session.request(
       { method: 'GET', path: `/files/${encodeURIComponent(ref.id)}?download=1`, headers: { authorization: `Bearer ${info.token}` } },

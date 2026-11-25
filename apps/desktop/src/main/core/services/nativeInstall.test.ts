@@ -40,7 +40,7 @@ describe('which build', () => {
   });
 
   it('runs a Windows program through a shim with its full path quoted, and unpacks with System32’s tar', () => {
-    const exe = 'C:\\Users\\RISEIM~1\\AppData\\Roaming\\AppuBot\\agents\\codex\\0.172.0-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe';
+    const exe = 'C:\\Users\\RISEIM~1\\AppData\\Roaming\\Labib\\agents\\codex\\0.172.0-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe';
     expect(cmdShim(exe)).toBe(`@echo off\r\n"${exe}" %*\r\n`);
     expect(cmdShim('C:\\Users\\Ana Lima\\100%\\codex.exe')).toBe('@echo off\r\n"C:\\Users\\Ana Lima\\100%%\\codex.exe" %*\r\n');
     expect(tarCommand('win32', { SystemRoot: 'C:\\Windows' })).toBe(win32.join('C:\\Windows', 'System32', 'tar.exe'));

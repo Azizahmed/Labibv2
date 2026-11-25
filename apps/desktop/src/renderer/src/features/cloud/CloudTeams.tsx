@@ -75,7 +75,7 @@ export function InviteCard({ invite: i }: { invite: CloudInviteForMe }) {
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         <TeamTile name={i.teamName} size={40} />
         <div className="min-w-0">
-          <p className="text-copy leading-5 font-semibold text-fg">{i.invitedBy ? `${i.invitedBy} invited you to ${i.teamName} on AppuBot` : `You’re invited to ${i.teamName} on AppuBot`}</p>
+          <p className="text-copy leading-5 font-semibold text-fg">{i.invitedBy ? `${i.invitedBy} invited you to ${i.teamName} on Labib` : `You’re invited to ${i.teamName} on Labib`}</p>
           <p className="text-ui leading-5 text-muted">As {i.role === 'admin' ? 'an admin' : 'a member'} · {teamComputerLong(i.teamName)} · expires {shortDate(i.expiresAt, now)}</p>
         </div>
       </div>

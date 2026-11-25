@@ -88,7 +88,7 @@ export function renderHandoffPrompt(o: { you: GroupBot; chatBot: GroupBot; from:
     return words ? [`- ${speaker(m, o.chatBot.name)}: ${words}`] : [];
   });
   return [
-    `[A hand-off: ${where} Do it yourself, with your own tools and apps, and answer as you would in your own chat: your whole reply is shown in ${o.chatBot.name}'s chat under your name, and ${o.chatBot.name} reads it. Name another bot with @Name only to hand it a part; don't hand things back and forth: after ${HANDOFF_HOPS_MAX} messages between bots AppuBot stops passing them on until the user writes.]`,
+    `[A hand-off: ${where} Do it yourself, with your own tools and apps, and answer as you would in your own chat: your whole reply is shown in ${o.chatBot.name}'s chat under your name, and ${o.chatBot.name} reads it. Name another bot with @Name only to hand it a part; don't hand things back and forth: after ${HANDOFF_HOPS_MAX} messages between bots Labib stops passing them on until the user writes.]`,
     ...(lines.length ? ['Earlier in that chat:', ...lines] : []),
     `${asker} wrote:`,
   ].join('\n');

@@ -17,7 +17,7 @@ export interface AuthRelayRequest { url: string; port: number; path: string }
 /** a sign-in not finished in this long stops listening */
 export const AUTH_RELAY_TIMEOUT_MS = 10 * 60_000;
 
-const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AppuBot</title><style>body{font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0}main{max-width:380px;padding:32px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{line-height:1.6;opacity:.7;margin:0}</style></head><body><main><h1>Back to AppuBot</h1><p>Your sign-in reached AppuBot, which is finishing it on your AppuBot computer. You can close this tab.</p></main></body></html>`;
+const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Labib</title><style>body{font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0}main{max-width:380px;padding:32px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{line-height:1.6;opacity:.7;margin:0}</style></head><body><main><h1>Back to Labib</h1><p>Your sign-in reached Labib, which is finishing it on your Labib computer. You can close this tab.</p></main></body></html>`;
 
 const live = new Map<number, AbortController>();
 

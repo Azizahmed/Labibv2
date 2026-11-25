@@ -151,7 +151,7 @@ export class GoalsService {
       try { this.ctx.s.chat.ownTurn(threadId, goalPrompt(g)); } catch (e) {
         // AppuBot can't run turns now (a stopped version, a paused computer): the goal waits, paused, for the user
         this.ctx.log.warn(`goal turn for ${threadId} failed to start`, errMsg(e));
-        this.save(threadId, { ...g, status: 'paused', note: 'AppuBot couldn’t carry on', updatedAt: Date.now() });
+        this.save(threadId, { ...g, status: 'paused', note: 'Labib couldn’t carry on', updatedAt: Date.now() });
       }
     }, ms);
     t.unref?.();

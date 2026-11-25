@@ -97,7 +97,7 @@ describe('messages and tools', () => {
     }
   });
 
-  it('picks a row glyph by kind, then by AppuBot tool title', () => {
+  it('picks a row glyph by kind, then by Labib tool title', () => {
     const t = (kind: ToolCallPart['kind'], title = 'x'): ToolCallPart => ({ type: 'tool_call', toolCallId: 'i', title, kind, status: 'completed', content: [], locations: [] });
     expect(toolIconKey(t('execute'))).toBe('command');
     expect(toolIconKey(t('delete'))).toBe('edit');
@@ -146,7 +146,7 @@ describe('new bot setup', () => {
   });
 
   it('names a new bot New Bot, then New Bot 2…', () => {
-    expect(newBotName(['Appu'])).toBe('New Bot');
+    expect(newBotName(['Labib'])).toBe('New Bot');
     expect(newBotName(['new bot', 'New Bot 2'])).toBe('New Bot 3');
     expect(hasPlaceholderName(' New Bot 2 ')).toBe(true);
     expect(hasPlaceholderName('Munshi')).toBe(false);

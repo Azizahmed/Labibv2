@@ -131,7 +131,7 @@ export async function prefetchChats(): Promise<void> {
  */
 async function whenUp<R>(send: () => Promise<R>): Promise<R> {
   if (activeComputer() === 'cloud' && !(await whenCloudReady())) {
-    throw new GatewayError('not_connected', 'Your AppuBot computer didn’t answer in time. Try again in a minute.');
+    throw new GatewayError('not_connected', 'Your Labib computer didn’t answer in time. Try again in a minute.');
   }
   return send();
 }
@@ -416,7 +416,7 @@ export function deleteThread(threadId: string): void {
   const bot = s.bots.find((b) => b.id === t.botId)?.name ?? 'the bot';
   confirm({
     title: 'Delete this thread?',
-    body: `Its messages are removed from AppuBot. What ${bot} saved to memory stays.`,
+    body: `Its messages are removed from Labib. What ${bot} saved to memory stays.`,
     confirmLabel: 'Delete', danger: true,
     onConfirm: () => {
       void optimistic(

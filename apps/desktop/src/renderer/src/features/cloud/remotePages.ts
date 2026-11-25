@@ -35,7 +35,7 @@ const isUnknown = (e: unknown) => e instanceof GatewayError && e.code === 'unkno
 
 async function bringHtml(file: { id: string; name: string }): Promise<string> {
   const client = cloudGateway();
-  if (!client) throw new Error('Your AppuBot computer isn’t connected');
+  if (!client) throw new Error('Your Labib computer isn’t connected');
   return (await cloudFileBlob(client, file)).text();
 }
 

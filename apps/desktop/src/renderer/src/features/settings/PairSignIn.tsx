@@ -15,7 +15,7 @@ export function PairSignIn({ className, card = true }: { className?: string; car
         <div className="min-w-0 space-y-1">
           <div className="text-copy font-medium text-fg">Sign in to pair a phone</div>
           <p className="max-w-xl text-note leading-normal text-muted">
-            {`Phones connect to ${THIS_MACHINE} only when both are signed in to AppuBot, on the same Wi-Fi, over Tailscale or from anywhere. Your bots keep working on ${THIS_MACHINE} either way.`}
+            {`Phones connect to ${THIS_MACHINE} only when both are signed in to Labib, on the same Wi-Fi, over Tailscale or from anywhere. Your bots keep working on ${THIS_MACHINE} either way.`}
           </p>
         </div>
       </div>

@@ -24,12 +24,12 @@ export interface VersionPolicy extends VersionRules {
 
 export const VERSION_POLICY_URL = 'https://raw.githubusercontent.com/sarthakguptadev/appubot/main/version-policy.json';
 
-export const STOPPED_MESSAGE = 'This version of AppuBot has stopped working. Update to keep using it.';
+export const STOPPED_MESSAGE = 'This version of Labib has stopped working. Update to keep using it.';
 
 /** `os`: where the phone gets its update; unknown names both stores */
 export function phoneStoppedMessage(os?: 'ios' | 'android' | string): string {
   const store = os === 'ios' ? 'the App Store' : os === 'android' ? 'Google Play' : 'the App Store or Google Play';
-  return `This version of the AppuBot app has stopped working. Update it from ${store} to keep using it.`;
+  return `This version of the Labib app has stopped working. Update it from ${store} to keep using it.`;
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);

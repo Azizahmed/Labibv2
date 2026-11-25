@@ -70,7 +70,7 @@ describe('providers.install on a cloud computer', () => {
           return result;
         },
       },
-      version: '2026.11.04', hostName: 'AppuBot Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
+      version: '2026.11.04', hostName: 'Labib Cloud', log: silentLogger, validate: true, port: 0, quiet: true,
       computerBackends: () => [], helperTransport: () => null,
       cloud: { publicUrl: '', controlToken: 'c', backendUrl: 'https://cloud.test', backendToken: 'b', maxLiveSessions: 3 },
     });

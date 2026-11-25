@@ -37,7 +37,7 @@ export function workingCount(core: Core): number {
 
 export function quitDetail(working: number): string {
   const now = working ? `${working} bot${working === 1 ? ' is' : 's are'} working right now and will stop. ` : '';
-  return `${now}Your bots and routines stop, your phone can’t reach this ${machineName(process.platform)}, and Telegram goes quiet until you open AppuBot again.`;
+  return `${now}Your bots and routines stop, your phone can’t reach this ${machineName(process.platform)}, and Telegram goes quiet until you open Labib again.`;
 }
 
 /**
@@ -133,7 +133,7 @@ async function askNative(working: number): Promise<boolean> {
   const abort = new AbortController();
   const opts = {
     type: 'question' as const, buttons: ['Quit', 'Cancel'], defaultId: 0, cancelId: 1,
-    message: 'Quit AppuBot?', detail: quitDetail(working), signal: abort.signal,
+    message: 'Quit Labib?', detail: quitDetail(working), signal: abort.signal,
   };
   const win = mainWindow();
   cancelOpen = () => abort.abort();
@@ -146,7 +146,7 @@ async function askNative(working: number): Promise<boolean> {
 }
 
 /** Where AppuBot's icon lives once its window is closed, in the words of each system (macOS keeps it in the Dock). */
-const STILL_RUNNING = `AppuBot keeps running in ${process.platform === 'win32' ? 'the taskbar’s notification area' : 'the system tray'}. To quit, use its icon there or press Ctrl+Q in its window.`;
+const STILL_RUNNING = `Labib keeps running in ${process.platform === 'win32' ? 'the taskbar’s notification area' : 'the system tray'}. To quit, use its icon there or press Ctrl+Q in its window.`;
 
 /** Once ever: AppuBot went out of sight but keeps running (closing the window on Windows and Linux). */
 export function stillRunningHint(): void {
@@ -156,6 +156,6 @@ export function stillRunningHint(): void {
     writeFileSync(seen, '');
   } catch { /* shown again next time */ }
   if (Notification.isSupported()) {
-    new Notification({ title: 'AppuBot is still running', body: STILL_RUNNING }).show();
+    new Notification({ title: 'Labib is still running', body: STILL_RUNNING }).show();
   }
 }

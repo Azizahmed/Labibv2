@@ -82,7 +82,7 @@ describe('telegram profile sync', () => {
   });
 
   it('describes a bot without a job by its name', () => {
-    expect(telegramAbout({ name: 'Appu', job: '  ' })).toBe('Appu, your AppuBot.');
+    expect(telegramAbout({ name: 'Labib', job: '  ' })).toBe('Labib, your Labib.');
   });
 });
 
@@ -261,7 +261,7 @@ describe('telegram messages', () => {
       await voiceNote(voice, 6);
       const notes = sent.filter((x) => x[0] === 'message');
       expect(notes).toHaveLength(1);
-      expect(notes[0]![2]).toMatch(/^🎙 To have your voice messages understood, open AppuBot on your .+ → Settings → Voice and download the speech model\.$/);
+      expect(notes[0]![2]).toMatch(/^🎙 To have your voice messages understood, open Labib on your .+ → Settings → Voice and download the speech model\.$/);
     });
 
     it('on a computer that hears nothing (it only reads aloud): the file goes, and nobody is sent to Settings › Voice', async () => {

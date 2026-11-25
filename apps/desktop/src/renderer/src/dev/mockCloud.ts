@@ -160,7 +160,7 @@ function mockRepair(kind: CloudRepairKind, state: CloudRepairState, backup?: Clo
 function computerFor(s: MockCloudState): CloudComputer | undefined {
   const now = Date.now();
   const machine = {
-    id: 'cmp_mock', region: 'us' as const, publicUrl: 'https://k3v9x2mq8p0w4rt7zb1c.agent37.app', hostName: 'AppuBot computer',
+    id: 'cmp_mock', region: 'us' as const, publicUrl: 'https://k3v9x2mq8p0w4rt7zb1c.agent37.app', hostName: 'Labib computer',
     shape: catalogPlan(currentPlan).shape,
     nextWakeAt: now + 3 * H * 1000,
     recentWakes: [
@@ -174,7 +174,7 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
   switch (s) {
     case 'signed-out': return undefined;
     case 'no-plan': case 'sold-out': return { state: 'none', noticeSeq: 0 };
-    case 'provisioning': return { state: 'provisioning', plan: planInfo(), progress: 'Starting AppuBot', noticeSeq: 0 };
+    case 'provisioning': return { state: 'provisioning', plan: planInfo(), progress: 'Starting Labib', noticeSeq: 0 };
     case 'failed': return { state: 'failed', plan: planInfo(), noticeSeq: 0 };
     case 'running': case 'past-due': case 'ending': return { state: 'running', ...withPlan, awake: awake(37.5), computer: machine };
     case 'asleep': case 'scheduled': return { state: 'asleep', ...withPlan, awake: awake(37.5), computer: machine };
@@ -256,7 +256,7 @@ function makeTeam(role: CloudTeamRole): MockTeam {
   ];
   return { state: 'asleep', paired: true, team: recount({
     id: 'team_acme', name: 'Acme', role, plan: 'team', interval: 'monthly', status: 'active', seats: 5, members: 0, used: 0,
-    minMembers: 2, maxMembers: 5, people, canManage: role === 'admin', accountUrl: 'https://account.appubot.com/account/teams/team_acme',
+    minMembers: 2, maxMembers: 5, people, canManage: role === 'admin', accountUrl: 'https://api.labib.azoz.cloud/account/teams/team_acme',
     subscription: { status: 'active', plan: 'team', interval: 'monthly', periodStart: now - 20 * DAY, periodEnd: now + 10 * DAY, cancelAtPeriodEnd: false, seats: 5 },
   }) };
 }
@@ -410,7 +410,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
   const teamAnswer = (team: CloudTeam): CloudTeam => { g.later(refresh, 200); return team; };
   return {
     'cloudAccount.status': () => view,
-    'cloudAccount.signIn': () => { move('no-plan', 1800); return { url: 'https://account.appubot.com/sign-in?mock=1', state: 'mock-state' }; },
+    'cloudAccount.signIn': () => { move('no-plan', 1800); return { url: 'https://api.labib.azoz.cloud/sign-in?mock=1', state: 'mock-state' }; },
     'cloudAccount.finishSignIn': () => { state = 'no-plan'; view = mockCloudView(state); return view; },
     'cloudAccount.signOut': () => { move('signed-out'); return { ok: true as const }; },
     'cloudAccount.checkout': (p) => {
@@ -432,7 +432,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       return { checkoutUrl: 'https://checkout.dodopayments.com/mock', sessionId: 'cks_mock' };
     },
     'cloudAccount.portal': (p) => { if (p.team) needAdmin(p.team); return { url: 'https://customer.dodopayments.com/mock', expiresAt: Date.now() + 600_000 }; },
-    'cloudAccount.accountPage': (p) => { if (p.team) needAdmin(p.team); return { url: p.team ? `https://account.appubot.com/account/teams/${p.team}` : 'https://account.appubot.com/account' }; },
+    'cloudAccount.accountPage': (p) => { if (p.team) needAdmin(p.team); return { url: p.team ? `https://api.labib.azoz.cloud/account/teams/${p.team}` : 'https://api.labib.azoz.cloud/account' }; },
     'cloudAccount.previewPlanChange': (p) => (p.team ? teamChange(needAdmin(p.team), p) : preview(p)),
     'cloudAccount.changePlan': (p) => {
       if (p.team) {
@@ -455,7 +455,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     'cloudAccount.pair': (p) => {
       // `?devices=stuck`: the computer is full and no room could be made, so it refuses (CloudDevicesDialog lists them);
       // `?devices=full`: the backend makes room, the device unused longest goes, and the answer says which
-      if (paired.length >= 3 && q().get('devices') === 'stuck') throw new GatewayError('device_limit', 'Your AppuBot computer already has 3 devices paired, the most it allows. Remove one in Settings › Devices, then try again.');
+      if (paired.length >= 3 && q().get('devices') === 'stuck') throw new GatewayError('device_limit', 'Your Labib computer already has 3 devices paired, the most it allows. Remove one in Settings › Devices, then try again.');
       const replaced = paired.length >= 3 ? [...paired].sort((a, b) => (a.lastSeenAt ?? 0) - (b.lastSeenAt ?? 0)).slice(0, paired.length - 2) : [];
       paired = paired.filter((d) => !replaced.includes(d));
       if (p.team) { needTeam(p.team).paired = true; g.later(refresh, 100); }
@@ -471,7 +471,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       }
       return view.paired ? {
         publicUrl: 'https://k3v9x2mq8p0w4rt7zb1c.agent37.app', key: 'A'.repeat(43), token: 'mock-cloud-token', deviceId: 'dev_mock_mac',
-        hostName: 'AppuBot computer', role: 'owner' as const, pairedAt: Date.now() - DAY,
+        hostName: 'Labib computer', role: 'owner' as const, pairedAt: Date.now() - DAY,
       } : null;
     },
     'cloudAccount.desktopLink': () => ({ websocketUrl: 'wss://example.invalid/websockify', expiresAt: Date.now() + 60_000 }),
@@ -493,7 +493,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       };
     },
     'cloudAccount.exportStart': () => ({ ...computer(), state: 'waking' as const }),
-    'cloud.export': () => ({ fileId: 'file_export', name: 'AppuBot bots.zip', size: 48_200_000 }),
+    'cloud.export': () => ({ fileId: 'file_export', name: 'Labib bots.zip', size: 48_200_000 }),
     'cloudAccount.backups': (p) => { if (p.team) needAdmin(p.team); return { backups: mockBackups(), asOf: Date.now() }; },
     'cloudAccount.repair': (p) => {
       if (p.team) needAdmin(p.team);
@@ -501,9 +501,9 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       const running = repairs.get(key);
       if (running && running.state !== 'done' && running.state !== 'failed') {
         if (running.kind === p.kind) return { repair: running };
-        throw new GatewayError('repair_running', `${running.kind === 'update' ? 'Update' : running.kind === 'recover' ? 'Recover' : 'Reset'} is already running on your AppuBot computer. Wait for it to finish, then try again.`);
+        throw new GatewayError('repair_running', `${running.kind === 'update' ? 'Update' : running.kind === 'recover' ? 'Recover' : 'Reset'} is already running on your Labib computer. Wait for it to finish, then try again.`);
       }
-      if (p.kind === 'update' && updated) return { repair: null, message: `Your AppuBot computer is already on the newest version (${LATEST_VERSION}). If it isn’t working, try Recover.` };
+      if (p.kind === 'update' && updated) return { repair: null, message: `Your Labib computer is already on the newest version (${LATEST_VERSION}). If it isn’t working, try Recover.` };
       if (p.kind === 'reset' && p.confirm !== 'reset') throw new GatewayError('invalid_request', 'Reset needs confirming: type reset.');
       const backup = p.kind === 'reset' ? mockBackups().find((b) => b.id === p.backupId) ?? mockBackups().find((b) => b.kind === 'nightly') : undefined;
       let r = mockRepair(p.kind, 'queued', backup);

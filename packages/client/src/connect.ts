@@ -175,14 +175,14 @@ async function bodyBytes(body: unknown, headers: Record<string, string>): Promis
     return textBytes(body.toString());
   }
   if (typeof FormData !== 'undefined' && body instanceof FormData) {
-    throw new GatewayError('unsupported', 'Form data can’t go through AppuBot Connect: send the bytes with uploadBytes');
+    throw new GatewayError('unsupported', 'Form data can’t go through Labib Connect: send the bytes with uploadBytes');
   }
   const blob = body as { arrayBuffer?: () => Promise<ArrayBuffer>; type?: string };
   if (typeof blob.arrayBuffer === 'function') {
     if (blob.type) headers['content-type'] ??= blob.type;
     return new Uint8Array(await blob.arrayBuffer());
   }
-  throw new GatewayError('unsupported', 'This kind of request body can’t go through AppuBot Connect');
+  throw new GatewayError('unsupported', 'This kind of request body can’t go through Labib Connect');
 }
 
 /** A fetch Response for a relay answer: the global Response where there is one, else a small stand-in. */
