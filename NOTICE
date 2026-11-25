@@ -29,3 +29,11 @@ What the licence does not cover
 4. Other third-party code keeps its own licence, and other companies' names
    and logos in this repository belong to their owners. See
    THIRD_PARTY_NOTICES.md.
+
+Labib
+-----
+
+Labib is based on AppuBot by Sarthak Gupta (https://github.com/sarthakguptadev/AppuBot),
+used under the Apache License, Version 2.0. Labib is not AppuBot, and is not made,
+sponsored or approved by AppuBot's maker. Labib's own additions (the labib/ folder)
+are copyright 2026 Aziz Ahmed.

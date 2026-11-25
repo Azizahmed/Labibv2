@@ -2,6 +2,8 @@ packages:
   - apps/*
   - packages/*
   - scripts
+  # LABIB: Labib's own packages (docs/PLAN.md, section 8.2)
+  - labib/packages/*
 allowBuilds:
   electron: true
   electron-winstaller: false
