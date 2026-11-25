@@ -29,8 +29,13 @@ export class ComputerService {
     return { computerId: c.id, publicUrl: c.publicUrl, controlToken: controlTokenFor(this.ctx, c.id) };
   }
 
+  /** the last time written per computer: two entries in one millisecond still list newest first (`at` strictly grows) */
+  private lastLogAt = new Map<string, number>();
+
   async log(computerId: string, action: string, actor: 'system' | 'user' | 'support', reason?: string): Promise<void> {
-    await this.ctx.repo.accessLog.insert({ id: newId('log'), computerId, at: this.ctx.clock(), action, actor, reason: reason ?? null });
+    const at = Math.max(this.ctx.clock(), (this.lastLogAt.get(computerId) ?? 0) + 1);
+    this.lastLogAt.set(computerId, at);
+    await this.ctx.repo.accessLog.insert({ id: newId('log'), computerId, at, action, actor, reason: reason ?? null });
   }
 
   /** the computer, or the refusal its state calls for (`requireMode` of the apps' fake: no plan, still setting up, on hold, ended, suspended) */
