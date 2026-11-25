@@ -5,7 +5,7 @@ Labib's thin backend (docs/PLAN.md, phase 5): accounts and sign-in, subscription
 [docs/contracts/backend-api.md](../../docs/contracts/backend-api.md); read it first.
 
 TypeScript on Node 22, [Hono](https://hono.dev), `zod` with the schemas of `@appubot/protocol` (the same ones the client checks answers with), PostgreSQL through a thin repository layer.
-The WebSocket relay is a separate task (the contract section 6 says what it must do).
+The WebSocket relay is `labib/relay` (`@labib/relay`); this server signs its passes and wakes a paused computer when the relay asks (`POST /v1/relay/wake`).
 
 ```
 src/
@@ -51,7 +51,8 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string. The tables are created at start (idempotent) |
 | `SERVER_SECRET` | >= 32 chars. HMAC key for one-time codes, portal links and the tokens computers use against this backend and the backend uses against computers |
-| `CONNECT_TICKET_SECRET_HEX` | 64 hex chars (an Ed25519 secret). Relay passes are signed with it; the relay is given its public key (`connectTicketPublicKey` in `@appubot/protocol`) |
+| `CONNECT_TICKET_SECRET_HEX` | 64 hex chars (an Ed25519 secret). Relay passes are signed with it; the relay is given its public key (`pnpm --filter @labib/relay public-key` prints it) |
+| `RELAY_TOKEN` | >= 32 chars, the secret the relay shows at `POST /v1/relay/wake` (the relay's `BACKEND_TOKEN`). Unset: that route is closed and a paused computer is not woken by a phone joining the relay |
 | `PAYMENT_PROVIDER=edfapay`, `EDFAPAY_API_KEY`, `EDFAPAY_WEBHOOK_SECRET` | the EdfaPay merchant API key, and the webhook secret you set in its dashboard |
 | `COMPUTE_PROVIDER=cranl`, `CRANL_API_KEY`, `CRANL_PROJECT_ID`, `CRANL_IMAGE` | a CranL API key (scopes `sandboxes:read`, `sandboxes:write`, `billing:spend`; set a monthly spend cap on it), the project in `riyadh-1`, the computer's Docker image |
 | `OTP_SENDER` | `dev` only logs codes. **No real email or SMS sender is written yet**: production fails to start on `dev`, and `none` makes sign-in fail loudly until one is added (`adapters/messaging`) |
@@ -75,7 +76,7 @@ Things you set up by hand at the providers:
 
 ## What is real, what is not
 
-Real: every route of the contract except the two below; the EdfaPay and CranL adapters (written from their public docs, **never run against the live services**: see the assumptions in the headers of `edfapay.ts` and `cranl.ts` and section 8 of the contract); the Postgres repository (tested against Postgres 17).
+Real: every route of the contract except the ones below; the EdfaPay and CranL adapters (written from their public docs, **never run against the live services**: see the assumptions in the headers of `edfapay.ts` and `cranl.ts` and section 8 of the contract); the Postgres repository (tested against Postgres 17).
 
-Not done: the relay; a real email/SMS sender; ZATCA e-invoicing; EdfaPay's older hash-signed API (this is the v2 JSON one); account deletion; the control API on the computer's side (`apps/headless`, phase 6); an admin panel (refunds and suspensions are service methods).
+Not done: a real email/SMS sender; ZATCA e-invoicing; EdfaPay's older hash-signed API (this is the v2 JSON one); account deletion; the control API on the computer's side (`apps/headless`, phase 6); an admin panel (refunds and suspensions are service methods).
 Transactions: each repository call is atomic, a flow across several is not (a webhook that fails halfway forgets its delivery so the gateway's retry redoes it; the steps are written to be repeatable).

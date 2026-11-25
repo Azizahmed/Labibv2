@@ -21,6 +21,7 @@ export interface Repo {
   pairings: Table<T.PairingRow>;
   accessLog: Table<T.AccessLogRow>;
   jobs: Table<T.JobRow>;
+  relayRooms: Table<T.RelayRoomRow>;
   /** take the oldest queued job that is due (or whose lock ran out): it is `running` and locked for `lockMs` */
   claimJob(now: number, lockMs: number): Promise<T.JobRow | undefined>;
   close(): Promise<void>;
@@ -32,7 +33,7 @@ export function memoryRepo(): Repo {
     teams: new MemoryTable(T.teams), teamMembers: new MemoryTable(T.teamMembers), teamInvites: new MemoryTable(T.teamInvites),
     subscriptions: new MemoryTable(T.subscriptions), payments: new MemoryTable(T.payments), paymentEvents: new MemoryTable(T.paymentEvents),
     computers: new MemoryTable(T.computers), notices: new MemoryTable(T.notices), pairings: new MemoryTable(T.pairings), accessLog: new MemoryTable(T.accessLog),
-    jobs: new MemoryTable(T.jobs),
+    jobs: new MemoryTable(T.jobs), relayRooms: new MemoryTable(T.relayRooms),
   };
   return {
     ...tables,
@@ -54,7 +55,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     teams: new PgTable(pool, T.teams), teamMembers: new PgTable(pool, T.teamMembers), teamInvites: new PgTable(pool, T.teamInvites),
     subscriptions: new PgTable(pool, T.subscriptions), payments: new PgTable(pool, T.payments), paymentEvents: new PgTable(pool, T.paymentEvents),
     computers: new PgTable(pool, T.computers), notices: new PgTable(pool, T.notices), pairings: new PgTable(pool, T.pairings), accessLog: new PgTable(pool, T.accessLog),
-    jobs: new PgTable(pool, T.jobs),
+    jobs: new PgTable(pool, T.jobs), relayRooms: new PgTable(pool, T.relayRooms),
   };
   return {
     ...tables,

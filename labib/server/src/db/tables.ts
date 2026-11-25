@@ -193,5 +193,17 @@ export const jobs: TableDef<JobRow> = {
   index: [['status', 'runAt']],
 };
 
+/**
+ * Which cloud computer a relay room belongs to (docs/PLAN.md, 5.4): written when the computer asks for a relay pass
+ * (`POST /v1/connect/ticket` with its backend token, the only time this server sees the room's key), read when the relay
+ * asks to wake the computer because a phone joined an empty room. `id` is the room.
+ */
+export interface RelayRoomRow { id: string; computerId: string; accountId: string; updatedAt: number }
+export const relayRooms: TableDef<RelayRoomRow> = {
+  name: 'relay_rooms',
+  cols: { id: t(), computerId: t(), accountId: t(), updatedAt: n() },
+  index: [['computerId']],
+};
+
 export type { CloudBackup };
-export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs] as const;
+export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms] as const;

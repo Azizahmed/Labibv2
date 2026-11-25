@@ -287,8 +287,11 @@ For the separate relay task. Sources: `packages/protocol/src/connect.ts`, `conne
 - **Phone side**: `WS <relay>/join/<room>`. The relay answers `{"t":"ready"}`, or `{"t":"no_host"}` (then closes), or `{"t":"error","reason":...}`; `reason: host_gone` as the close reason means the computer left.
 - **Multiplexing** on the host socket, binary frames `[type u8][streamId u32 BE][payload]` (`RELAY_HEADER` = 5; `RelayFrame`: `OPEN` 1 (payload = the phone's address as text), `DATA` 2, `CLOSE` 3, `PING` 4 (echoed back)).
   Phone binary messages become `DATA` frames to the host and back. Single messages must stay under ~1 MB (`CHANNEL_FRAME_MAX` is 256 KiB sealed).
-- **Wake** (PLAN 5.4): not in the client contract. The relay has no way to know which computer a room is: the backend only sees a room's key when a computer calls `/connect/ticket`. Proposed: the ticket call records `room -> computer`, and
-  the relay asks `POST /v1/relay/wake { room }` (shared secret) when a phone joins a room with no host. **Not implemented.**
+- **Wake** (PLAN 5.4, built: `labib/relay`, `labib/server`): the relay can't tell what a room is, so the backend records it: a cloud computer's own `POST /v1/connect/ticket` (backend token `bk_...`) stores `room -> computer`
+  (table `relay_rooms`; the room follows the computer's key). When a phone joins a room with no host, the relay answers `no_host` as always and, without waiting, calls `POST /v1/relay/wake { room }` with `Authorization: Bearer <RELAY_TOKEN>`
+  (the shared secret; the route is `404` until the server has `RELAY_TOKEN`, `401` for a wrong one, 30 wrong tries a minute per address). Answers: `200 { ok, state, woke }` (`woke: true` when a sleeping or stopped computer was queued to wake;
+  a running or waking one is left alone), `404 not_found` (no computer has that room: a desktop's room), `409` with the state's own code (`on_hold`, `export_only`, `suspended`, `not_ready`: never woken). The relay asks about a room at most every 30 s
+  and forgets a `404` room for 10 minutes. The phone isn't held: its next try finds the computer.
   Cloud computers don't need the relay to be reached: the app dials `wss://<publicUrl host>/secure` directly (`cloudDirectUrl`, `connect.ts:85`).
 
 ---

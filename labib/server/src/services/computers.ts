@@ -317,7 +317,33 @@ export class ComputerService {
     const id = computerIdFromBackendToken(this.ctx, bearer);
     const c = id ? await this.ctx.repo.computers.get(id) : undefined;
     if (!c || ['deleted', 'export-only', 'on-hold', 'suspended'].includes(c.state)) throw E.unauthorized('Unknown computer.');
-    return this.makeTicket(publicKey, c.ownerId);
+    const ticket = this.makeTicket(publicKey, c.ownerId);
+    // the one moment this server learns which room is this computer's: kept, so the relay can ask to wake it (`wakeForRoom`)
+    const room = roomIdForPublicKey(fromBase64Url(publicKey)!);
+    const now = this.ctx.clock();
+    const known = await this.ctx.repo.relayRooms.get(room);
+    if (known) await this.ctx.repo.relayRooms.update(room, { computerId: c.id, accountId: c.ownerId, updatedAt: now });
+    else await this.ctx.repo.relayRooms.insert({ id: room, computerId: c.id, accountId: c.ownerId, updatedAt: now });
+    // a computer that changed its key leaves its old room behind: forget it
+    await this.ctx.repo.relayRooms.deleteWhere({ computerId: c.id, id: { ne: room } });
+    return ticket;
+  }
+
+  /**
+   * The relay says a phone joined `room` and no computer is there (`POST /v1/relay/wake`). A paused cloud computer of that
+   * room is woken (once: `wake` queues one job); a running or waking one is left alone; one that may not run (on hold,
+   * ended, suspended, still being made) is refused with the state's own error. A room this server never gave a pass for
+   * is `not_found`: the relay remembers that and stops asking.
+   */
+  async wakeForRoom(room: string): Promise<{ ok: true; state: string; woke: boolean }> {
+    const r = await this.ctx.repo.relayRooms.get(room);
+    const c = r ? await this.ctx.repo.computers.get(r.computerId) : undefined;
+    if (!r || !c || c.state === 'deleted') throw E.notFound('No computer has that room.');
+    const { c: usable } = await this.usable({ kind: c.ownerKind, id: c.ownerId });
+    if (usable.state !== 'asleep' && usable.state !== 'stopped') return { ok: true, state: usable.state, woke: false };
+    const woken = await this.wake(usable, 'relay');
+    await this.log(usable.id, 'instance.wake', 'system', 'a phone joined the relay');
+    return { ok: true, state: woken.state, woke: true };
   }
 
   /**

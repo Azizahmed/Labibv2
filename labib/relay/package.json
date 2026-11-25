@@ -1,0 +1,27 @@
+{
+  "name": "@labib/relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Labib Connect's relay: copies the end-to-end encrypted channel between a phone and its computer without reading it, and asks the backend to wake a sleeping cloud computer (docs/PLAN.md, 5.4).",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "public-key": "tsx src/publicKey.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/protocol": "workspace:*",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@appubot/client": "workspace:*",
+    "@labib/server": "workspace:*",
+    "@types/node": "^24.19.2",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7"
+  }
+}

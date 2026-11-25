@@ -12,4 +12,5 @@ files is listed in docs/UPSTREAM.md and checked by `node labib/scripts/upstream-
 | `packages/wiring` | `@labib/wiring`: the two seams. `renderer` (imported once from apps/desktop/src/renderer/src/main.tsx: Labib's theme, later its pages) and `main` (the main process, empty so far) |
 | `scripts/rebrand.mjs` | the repeatable rebrand of what a person sees (`--check` verifies it) |
 | `server` | the thin backend (`@labib/server`): accounts, EdfaPay billing, CranL computers, teams; its contract is `docs/contracts/backend-api.md` |
+| `relay` | Labib Connect's relay (`@labib/relay`): copies the end-to-end encrypted channel between a phone and its computer without reading it; asks the backend to wake a paused cloud computer when a phone joins an empty room |
 | `scripts/upstream-guard.mjs` | the edit budget: fails on any unregistered change to AppuBot's files |
