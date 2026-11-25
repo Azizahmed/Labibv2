@@ -162,6 +162,8 @@ export function createCore(deps: CoreDeps): Core {
       s.providers.applyCustom();
       s.providers.migrateRetired();
       s.bots.ensureDefault();
+      // LABIB: the Office manager (a built-in bot, made once) stands after the default bot, which it must not replace
+      s.office = deps.office?.(ctx);
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });

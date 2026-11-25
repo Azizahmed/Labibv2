@@ -22,6 +22,9 @@ npmRebuild: false
 extraResources:
   - from: ../../packages/mcp-bridge/dist/bridge.mjs
     to: bridge/bridge.mjs
+  # LABIB: the Office manager's tools (labib/packages/office-mcp), launched beside the bridge for its sessions only
+  - from: ../../labib/packages/office-mcp/dist/office-mcp.mjs
+    to: bridge/office-mcp.mjs
   # the licenses of what the app is made with, as a plain file in the resources folder (written by every
   # `electron-vite build`: scripts/notices.mjs)
   - from: node_modules/.cache/appubot-notices/THIRD_PARTY_NOTICES.txt

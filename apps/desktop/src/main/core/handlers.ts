@@ -64,6 +64,8 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
+  // LABIB: any agent session may knock; the handler below answers the Office manager's alone
+  'agent.office',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -181,7 +183,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return bot;
     },
     'bots.update': (p) => s.bots.update(p.id, p.patch),
-    'bots.delete': (p) => s.bots.delete(p.id, p.deleteWorkspace),
+    // LABIB: the Office manager is built in: it is never deleted
+    'bots.delete': (p) => {
+      if (s.office?.isManager(p.id)) throw new RpcError('forbidden', 'The Office manager is built in and cannot be deleted.');
+      return s.bots.delete(p.id, p.deleteWorkspace);
+    },
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
     'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, ...(cx.member ? { member: cx.member } : {}) }),
@@ -467,6 +473,16 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.mac.put': (p, cx) => s.macFiles.agentPut(agentCtx(cx), p),
     'agent.vault.request': (p, cx) => s.vault.request(agentCtx(cx), p),
     'agent.react': (p, cx) => s.agentBridge.react(agentCtx(cx), p.emoji, p.messageId),
+    // LABIB: the check is here, in the core, on the bot the session's token belongs to; nothing a bot writes can change it
+    'agent.office': (p, cx) => {
+      const a = agentCtx(cx);
+      const office = s.office;
+      if (!office?.isManager(a.botId)) {
+        office?.refused(a, p.tool);
+        throw new RpcError('forbidden', 'Only the Office manager may use the office tools.');
+      }
+      return office.call(a, p.tool, p.args);
+    },
 
     'settings.get': () => s.settings.get(),
     'settings.update': (p) => s.settings.update(p),

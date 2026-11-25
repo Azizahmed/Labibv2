@@ -1,0 +1,32 @@
+{
+  "name": "@labib/office-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Office manager (docs/PLAN.md, phase 4): its tools as a stdio MCP server, and the host in the main process that answers them.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/agent-runtime": "workspace:*",
+    "@appubot/client": "workspace:*",
+    "@appubot/protocol": "workspace:*",
+    "@labib/catalogue": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "ws": "^8.22.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.27.7",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7"
+  }
+}

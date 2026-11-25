@@ -27,6 +27,15 @@
 | `apps/desktop/src/renderer/src/lib/i18n.ts` | حصر اللغات في العربية والإنجليزية (`OFFERED`) | القرار 12: لغتان فقط | 1 |
 | `apps/desktop/package.json` | إضافة الاعتماد `@labib/wiring` (والسكربت يطبّق الهوية فوقه) | لاستيراد نقطة الربط باسم الحزمة | 1 |
 | `.github/workflows/labib-ci.yml` | ملف جديد | CI لبيب (سير عمل AppuBot معطّلة على GitHub) | 1 |
+| `packages/protocol/src/wire.ts` | طريقة واحدة جديدة `agent.office` (أدوات مدير المكتب كلها تمر بها) | بدونها لا يستطيع خادم MCP الخاص بالمدير الكلام مع النواة | 4 |
+| `apps/desktop/src/main/core/context.ts` | واجهة `OfficeHost`، و`CoreDeps.office`، و`Services.office` (ثلاثة مواضع، كلها اختيارية) | نقطة الربط: النواة تسأل المضيف ولا تستورد كود لبيب | 4 |
+| `apps/desktop/src/main/core/app.ts` | سطر واحد في `start()` بعد `ensureDefault()`: `s.office = deps.office?.(ctx)` | إنشاء بوت المدير بعد البوت الافتراضي، فلا يحل محله | 4 |
+| `apps/desktop/src/main/core/handlers.ts` | ثلاثة مواضع: `agent.office` في `AGENT_ALLOWED`، ومعالجها (**التحقق في النواة من معرّف البوت المتصل**، ويُسجَّل الرفض)، ورفض `bots.delete` لبوت المدير | التحقق من الصلاحية في الكود لا في التعليمات؛ والبوت المدمج لا يُحذف | 4 |
+| `apps/desktop/src/main/core/services/chat.ts` | سطر واحد في `openSession`: إضافة خادم MCP الخاص بالمدير إلى `mcpServers` لجلساته وحدها | أدوات المدير لا تُعرض إلا له | 4 |
+| `apps/desktop/src/main/index.ts` | سطران: استيراد `labibMainOverrides` من `@labib/wiring/main` ونشره في `createCore` | نقطة الربط الوحيدة في العملية الرئيسية (القسم 8.4) | 4 |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | سطر واحد: `'agent.office'` في معالجات المعاينة (جدول `Handlers` شامل لكل طريقة) | تعريف الطريقة الجديدة في البروتوكول يفرض ردًا في كل جدول معالجات | 4 |
+| `apps/desktop/electron.vite.config.ts` | إضافة `@labib/wiring` إلى `exclude` في `externalizeDepsPlugin` | كود TypeScript من مساحة العمل يُضمَّن في حزمة العملية الرئيسية كبقية الحزم | 4 |
+| `apps/desktop/electron-builder.yml` | عنصر في `extraResources` لملف `office-mcp.mjs` | شحن خادم أدوات المدير مع التطبيق بجانب `bridge.mjs` | 4 |
 
 ## سجل الدمج
 

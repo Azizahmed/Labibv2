@@ -942,7 +942,8 @@ export class ChatService {
     const opts = {
       providerId: thread.providerId,
       cwd: thread.cwd || bot.workspace,
-      mcpServers: [mcp],
+      // LABIB: the Office manager's own tools, as a second MCP server, for its sessions only (`OfficeHost.mcpServers`)
+      mcpServers: [mcp, ...(this.ctx.s.office?.mcpServers({ botId: bot.id, threadId: thread.id, token, port: this.ctx.gateway.port, bridgePath: this.ctx.paths.bridgePath, launcher: this.ctx.deps.bridgeLauncher }) ?? [])],
       env: { APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id },
       ...this.ctx.s.logins.loginEnv(scope),
       modeId: thread.modeId,

@@ -12,6 +12,8 @@ import { pathToFileURL } from 'node:url';
 import { Notification, app, nativeImage, powerMonitor, safeStorage, shell } from 'electron';
 import { createAgentRuntime } from '@appubot/agent-runtime';
 import { computerUseSupported } from '@appubot/protocol';
+// LABIB: the one seam of the main process (labib/packages/wiring): Labib's parts for `createCore` (the Office manager)
+import { labibMainOverrides } from '@labib/wiring/main';
 import { createCore, type Core } from './core/app';
 import type { CorePaths, ImageCodec } from './core/context';
 import type { VoiceRuntime } from './core/services/voice';
@@ -208,6 +210,7 @@ async function main(): Promise<void> {
   let pageLoading: () => void = () => undefined;
   const computerStartAfter = new Promise<void>((r) => { pageLoading = r; setTimeout(r, 2000).unref?.(); });
   core = createCore({
+    ...labibMainOverrides(), // LABIB: see the import
     paths,
     computerStartAfter,
     runtime: (hooks) => createAgentRuntime({ hooks, dataDir: paths.dataDir }),
