@@ -526,7 +526,7 @@ labib-app/                       ← نسخة AppuBot (ملفاتهم بأقل �
 | 5.4 الوسيط | `labib/relay`، مع الإيقاظ عند الانضمام | ✅ 56 اختبارًا، منها عملاء حقيقيون | النشر وDNS |
 | 6 السحابة | `labib/images/computer`، و`apps/headless` (`/control/*`، ونبض القلب، وRFB، والعرض عالي الدقة بـ voxl عبر `/screen/` وزر في التطبيق) | ✅ صورة Docker بُنيت وشُغّلت (بلا voxl) | تجربة CranL الفعلية (أسئلة القسم 7) |
 | 7 الكمبيوتر المحلي (Linux) | `labib/vmd` (Rust)، و`@labib/vm-client`، و`VmBackend` | ✅ بالمحاكاة فقط (لا KVM هنا) | تجربة على Linux فيه KVM، وتشغيل `fetch-vm-tools.sh` (لم يُسمح بتنزيل البرامج الخارجية هنا) |
-| 8 الماك وWindows | Virtualization.framework (حزمة Swift `labib-vz`)، وHyper-V HCS، ورسالة Windows Home | ⚠️ فحص أنواع فقط؛ Swift لم يُترجم. `labib-platforms.yml` يبنيه ويختبره على ماك وWindows حقيقيين عند تفعيل Actions | قائمة الفحص في `labib/vmd/README.md` على ماك وWindows 11 Pro |
+| 8 الماك وWindows | Virtualization.framework (حزمة Swift `labib-vz`)، وHyper-V HCS، ورسالة Windows Home | ⚠️ Rust: فحص أنواع للهدفين. Swift: الجزء المستقل عن النظام (`LabibVZCore`: البروتوكول والخيارات) تُرجم في Swift 6.0 ونجحت اختباراته الستة، ومنها المتجهات المشتركة مع Rust (`check-linux.sh`). الجزء الخاص بالماك يبنيه `labib-platforms.yml` عند تفعيل Actions | قائمة الفحص في `labib/vmd/README.md` على ماك وWindows 11 Pro |
 | 9 الجوال | `labib/mobile` (Expo): الاقتران، والبوتات، والمحادثة، والموافقات، والمجموعات | ✅ 105 اختبارات، وتصدير حزمة Android | حسابات Apple وGoogle، وFirebase للإشعارات |
 | 10 الإطلاق | `labib/site` (عربي وإنجليزي، وأسعار بالريال)، ومسودات قانونية `docs/legal` | ✅ | مراجعة محامٍ، والسجل التجاري، والضريبة، وZATCA، وتوقيع الشهادات |
 | مستقبلي: التعريب الكامل وRTL | — | — | مؤجل بقرار عزيز |
