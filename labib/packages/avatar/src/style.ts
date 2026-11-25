@@ -1,0 +1,121 @@
+/**
+ * One agent's saved choices: a named character, or a shape tinted with a swatch; an expression; an eye size.
+ *
+ * The rules are the kit's backend's (`schemas.py`, AgenticOS, Apache 2.0), as crates/labib-avatar/src/style.rs
+ * keeps them: exactly one of a character or a shape, a character keeps its own colour, a swatch is 0..=11 and the
+ * eye size is 0.7..=1.6. A saved style is checked each time it is read.
+ */
+import {
+  COLOURS, EYE_SIZE_MAX, EYE_SIZE_MIN, isCharacter, isExpression, isShape,
+  type Character, type Expression, type Shape,
+} from './catalog';
+
+/** A face's saved style. Build one with {@link characterStyle} or {@link shapeStyle}. */
+export interface AvatarStyle {
+  character: Character | null;
+  shape: Shape | null;
+  /** A swatch index into COLOURS; only with a shape. `null` on a shape draws it in the fallback colour. */
+  colour: number | null;
+  expression: Expression;
+  /** The eyes' scale; a style saved before the slider existed reads as 1. */
+  eyeSize: number;
+}
+
+/** Why a style breaks the rules. */
+export type StyleError = 'oneBody' | 'characterColour' | 'swatch' | 'eyeSize';
+
+export const STYLE_ERROR_MESSAGES: Record<StyleError, string> = {
+  oneBody: 'Choose a character or a shape, not both and not neither',
+  characterColour: 'A character keeps its own colour; pick a shape to tint it',
+  swatch: 'A colour is a swatch from 0 to 11',
+  eyeSize: 'The eye size is from 0.7 to 1.6',
+};
+
+/** A character wearing its own face. */
+export const characterStyle = (character: Character): AvatarStyle => ({
+  character, shape: null, colour: null, expression: 'own', eyeSize: 1,
+});
+
+/** A shape in a swatch, wearing its own face. */
+export const shapeStyle = (shape: Shape, colour: number | null = null): AvatarStyle => ({
+  character: null, shape, colour, expression: 'own', eyeSize: 1,
+});
+
+export const withExpression = (style: AvatarStyle, expression: Expression): AvatarStyle => ({ ...style, expression });
+export const withEyeSize = (style: AvatarStyle, eyeSize: number): AvatarStyle => ({ ...style, eyeSize });
+
+/** Whether the style keeps the rules: the first rule it breaks, or `null`. */
+export function checkStyle(style: AvatarStyle): StyleError | null {
+  if ((style.character === null) === (style.shape === null)) return 'oneBody';
+  if (style.character !== null && style.colour !== null) return 'characterColour';
+  if (style.colour !== null && !(Number.isInteger(style.colour) && style.colour >= 0 && style.colour < COLOURS.length)) return 'swatch';
+  if (!(style.eyeSize >= EYE_SIZE_MIN && style.eyeSize <= EYE_SIZE_MAX)) return 'eyeSize';
+  return null;
+}
+
+/** The two styles are the same face. */
+export const sameStyle = (a: AvatarStyle, b: AvatarStyle): boolean =>
+  a.character === b.character && a.shape === b.shape && a.colour === b.colour && a.expression === b.expression && a.eyeSize === b.eyeSize;
+
+/** The same body, for the studio's "has the body changed": the character, or the shape and swatch. */
+export function bodyKey(style: AvatarStyle): { character: Character | null; shape: Shape | null; colour: number | null } {
+  if (style.character !== null) return { character: style.character, shape: null, colour: null };
+  return { character: null, shape: style.shape, colour: style.colour };
+}
+
+export const sameBody = (a: AvatarStyle, b: AvatarStyle): boolean => {
+  const x = bodyKey(a), y = bodyKey(b);
+  return x.character === y.character && x.shape === y.shape && x.colour === y.colour;
+};
+
+export type StyleResult = { ok: true; style: AvatarStyle } | { ok: false; error: StyleError | 'unreadable' };
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const absent = (v: unknown): boolean => v === undefined || v === null;
+
+/**
+ * A style read from somewhere else (parsed JSON), checked against the rules. Reads what the Rust side writes
+ * (`{"character":null,"shape":"diamond","colour":11,"expression":"sleepy","eye_size":0.85}`) and the camelCase form
+ * (`eyeSize`). Unknown keys are ignored. A missing expression reads as `own`, a missing eye size as 1.
+ */
+export function parseStyle(input: unknown): StyleResult {
+  const unreadable = { ok: false, error: 'unreadable' } as const;
+  if (!isRecord(input)) return unreadable;
+  const { character, shape, colour } = input;
+  if (!absent(character) && !isCharacter(character)) return unreadable;
+  if (!absent(shape) && !isShape(shape)) return unreadable;
+  if (!absent(colour)) {
+    if (typeof colour !== 'number' || !Number.isInteger(colour)) return unreadable;
+    if (colour < 0 || colour > 255) return { ok: false, error: 'swatch' };
+  }
+  const expression = input.expression === undefined ? 'own' : input.expression;
+  if (!isExpression(expression)) return unreadable;
+  const rawEye = input.eye_size !== undefined ? input.eye_size : input.eyeSize;
+  const eyeSize = rawEye === undefined ? 1 : rawEye;
+  if (typeof eyeSize !== 'number') return unreadable;
+  const style: AvatarStyle = {
+    character: absent(character) ? null : (character as Character),
+    shape: absent(shape) ? null : (shape as Shape),
+    colour: absent(colour) ? null : (colour as number),
+    expression,
+    eyeSize,
+  };
+  const error = checkStyle(style);
+  return error ? { ok: false, error } : { ok: true, style };
+}
+
+/**
+ * For a record's optional style field: a style that is missing, unreadable or breaks the rules reads as `null`
+ * (the derived face), so one hand-edited style never stops the rest of the file from loading.
+ */
+export function lenient(input: unknown): AvatarStyle | null {
+  const r = parseStyle(input);
+  return r.ok ? r.style : null;
+}
+
+/** The style as the Rust side saves it (snake_case `eye_size`), for files and wires both read. */
+export const styleToWire = (style: AvatarStyle): {
+  character: Character | null; shape: Shape | null; colour: number | null; expression: Expression; eye_size: number;
+} => ({
+  character: style.character, shape: style.shape, colour: style.colour, expression: style.expression, eye_size: style.eyeSize,
+});

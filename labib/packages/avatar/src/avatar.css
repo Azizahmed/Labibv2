@@ -1,0 +1,225 @@
+/*
+ * The agents' faces' motion: the owner's Fluffy Avatars kit from
+ * AgenticOS (source/frontend/fluffy.css) as it is, Apache License 2.0,
+ * Copyright Aziz Ahmed (AgenticOS, Alfareeq); see NOTICE in this package.
+ * Labib's one addition is the `.ff-host` box at the end (the web client's copy called it `.face`).
+ * Copied from crates/labib-server/web/fluffy.css, held to the markup of ./render.ts (its `ff-*` classes).
+ */
+/*
+ * The avatars' motion: a breath and a blink on hover, all the time while the
+ * agent works (`data-animate="always"`), and nothing at all under reduced
+ * motion - the console's own `data-motion` switch or the system's.
+ */
+.ff-host svg {
+  overflow: visible;
+}
+.ff-body {
+  transform-origin: 50% 90%;
+  transform-box: view-box;
+}
+.ff-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ff-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.04, 0.96);
+  }
+}
+@keyframes ff-blink {
+  0%,
+  90%,
+  100% {
+    scale: 1 1;
+  }
+  95% {
+    scale: 1 0.1;
+  }
+}
+@keyframes ff-wink {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  30%,
+  60% {
+    scale: 1 0.15;
+  }
+}
+@keyframes ff-dots {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes ff-pop {
+  0% {
+    transform: scale(0.82, 1.14);
+  }
+  45% {
+    transform: scale(1.1, 0.9);
+  }
+  75% {
+    transform: scale(0.97, 1.03);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+@keyframes ff-flip {
+  0% {
+    transform: scaleX(0);
+  }
+  60% {
+    transform: scaleX(1.08);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes ff-warp {
+  0% {
+    transform: skewX(14deg) scale(0.9, 1.08);
+  }
+  40% {
+    transform: skewX(-8deg) scale(1.05, 0.95);
+  }
+  70% {
+    transform: skewX(3deg) scale(0.98, 1.02);
+  }
+  100% {
+    transform: skewX(0) scale(1, 1);
+  }
+}
+@keyframes ff-dissolve {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes ff-ink {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  70%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ff-write {
+  0%,
+  100% {
+    transform: translate(-30px, 2px);
+  }
+  20% {
+    transform: translate(-22px, -1px);
+  }
+  40% {
+    transform: translate(-14px, 2px);
+  }
+  60% {
+    transform: translate(-6px, -1px);
+  }
+  70% {
+    transform: translate(0, 1px);
+  }
+}
+@keyframes ff-ping {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+@keyframes ff-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .ff-host[data-animate="always"] .ff-body,
+  :root:not([data-motion="reduce"]) :hover > .ff-host .ff-body,
+  :root:not([data-motion="reduce"]) .ff-host:hover .ff-body {
+    animation: ff-breathe 2.4s ease-in-out infinite;
+  }
+  :root:not([data-motion="reduce"]) .ff-host[data-animate="always"] .ff-eye,
+  :root:not([data-motion="reduce"]) .ff-host:hover .ff-eye {
+    animation: ff-blink 3.2s ease-in-out infinite;
+  }
+  /* The wink: on hover, an idle face closes its right eye for a beat. */
+  :root:not([data-motion="reduce"]) .ff-host:hover svg[data-state="idle"] .ff-eye:last-child {
+    animation: ff-wink 1.6s ease-in-out 1;
+  }
+  :root:not([data-motion="reduce"]) .ff-host .ff-thinking circle {
+    animation: ff-dots 1.2s ease-in-out infinite;
+  }
+  :root:not([data-motion="reduce"]) .ff-host .ff-thinking circle:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  :root:not([data-motion="reduce"]) .ff-host .ff-thinking circle:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+  /* Writing: the pencil travels along the line it draws, then goes back. */
+  :root:not([data-motion="reduce"]) .ff-host .ff-ink {
+    stroke-dasharray: 100;
+    animation: ff-ink 1.8s linear infinite;
+  }
+  :root:not([data-motion="reduce"]) .ff-host .ff-pencil {
+    animation: ff-write 1.8s ease-in-out infinite;
+  }
+  :root:not([data-motion="reduce"]) .ff-host .ff-ping {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ff-ping 1.4s ease-in-out infinite;
+  }
+  /* Opening a conversation, the face greets the person with a wink now and then. */
+  :root:not([data-motion="reduce"]) .ff-host[data-greet] svg[data-state="idle"] .ff-eye:last-child {
+    animation: ff-wink 1.6s ease-in-out 0.8s 2;
+  }
+  :root:not([data-motion="reduce"]) .ff-host .ff-zzz {
+    animation: ff-float 2.6s ease-in-out infinite;
+  }
+  /* The studio's body transitions, replayed whenever the body changes; `cut` has none. */
+  :root:not([data-motion="reduce"]) .ff-enter-pop .ff-body {
+    animation: ff-pop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  :root:not([data-motion="reduce"]) .ff-enter-flip .ff-body {
+    animation: ff-flip 0.55s cubic-bezier(0.3, 1.2, 0.5, 1);
+  }
+  :root:not([data-motion="reduce"]) .ff-enter-warp .ff-body {
+    animation: ff-warp 0.6s ease-out;
+  }
+  :root:not([data-motion="reduce"]) .ff-enter-dissolve .ff-body {
+    animation: ff-dissolve 0.5s ease-out;
+  }
+}
+
+/* Labib: a face's box in a row (LabibAvatar sets its size). The svg fills it; a face is never mirrored in RTL. */
+.ff-host {
+  display: inline-block;
+  flex-shrink: 0;
+  line-height: 0;
+  direction: ltr;
+}
+.ff-host > svg {
+  display: block;
+}

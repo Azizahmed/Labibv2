@@ -1,0 +1,25 @@
+labib-avatar is a Rust port of the Fluffy Avatars kit from AgenticOS
+(source/frontend/catalog.ts, derive.ts, render.ts and fluffy.css).
+
+Copyright Aziz Ahmed (AgenticOS, Alfareeq)
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use these files except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Changes made in this port: the TypeScript tables and functions are
+rewritten in Rust with the same values and the same output; the CSS
+animations are expressed as keyframe tables evaluated in code
+(crates/labib-ui/src/avatar/motion.rs); the face is split into
+separately drawn layers so a native window can animate it without
+re-running the fur filter (crates/labib-ui/src/avatar/layers.rs); the
+style's validation follows the kit's backend schemas.py; the rounded
+polygons' outlines are written out as the kit computes them.

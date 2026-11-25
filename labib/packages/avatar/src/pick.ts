@@ -1,0 +1,82 @@
+/**
+ * Faces chosen on purpose: the face a new agent is given when nobody picked one, the one "Surprise me" draws next,
+ * and the swatches the new-agent page offers. Ported from crates/labib-avatar/src/pick.rs.
+ *
+ * `derivedStyle` stays what it is: agents that already wear a derived face keep it. A new agent instead gets
+ * {@link DEFAULT_FACE}, the dark gray owl. {@link CURATED} are the looks that were looked at and kept.
+ */
+import type { Expression, Shape } from './catalog';
+import { CHARACTERS, SHAPES } from './catalog';
+import { hash } from './derive';
+import { DEFAULT_FACE, PAGE_SWATCHES } from './faces';
+import { pickColour, pickShape } from './studio';
+import { characterStyle, sameBody, shapeStyle, withExpression, type AvatarStyle } from './style';
+
+export { DARK_GRAY, DEFAULT_FACE, PAGE_SWATCHES, swatchOf } from './faces';
+
+const shape = (s: Shape, colour: number, expression: Expression): AvatarStyle =>
+  Object.freeze({ ...shapeStyle(s, colour), expression });
+
+/** Looks that were chosen on purpose: the default owl, every named character, then shapes in the brighter swatches with a friendly or attentive face. */
+export const CURATED: readonly AvatarStyle[] = Object.freeze([
+  DEFAULT_FACE,
+  ...CHARACTERS.map((c) => Object.freeze(characterStyle(c))),
+  shape('cloud', 7, 'happy'),
+  shape('circle', 6, 'curious'),
+  shape('squircle', 8, 'attentive'),
+  shape('droplet', 9, 'shy'),
+  shape('pebble', 5, 'happy'),
+  shape('diamond', 3, 'excited'),
+  shape('capsule', 4, 'proud'),
+  shape('pentagon', 2, 'curious'),
+  shape('hexagon', 7, 'attentive'),
+  shape('square', 6, 'neutral'),
+  shape('triangle', 8, 'happy'),
+  shape('cloud', 9, 'laughing'),
+  shape('circle', 3, 'happy'),
+  shape('squircle', 5, 'curious'),
+  shape('droplet', 7, 'attentive'),
+  shape('pebble', 4, 'excited'),
+  shape('pentagon', 8, 'proud'),
+  shape('diamond', 6, 'happy'),
+]);
+
+/** The faces a "Surprise me" draws from: friendly and attentive ones (the studio has the rest). */
+const SURPRISE_FACES: readonly Expression[] = ['own', 'happy', 'curious', 'attentive', 'excited', 'proud', 'laughing', 'shy'];
+
+/**
+ * "Surprise me": the next face from `nonce` (any whole number that changes between presses), never the body `now`
+ * has. A third of the draws a named character, else a shape in a page swatch with a friendly face.
+ */
+export function surprise(now: AvatarStyle, nonce: number): AvatarStyle {
+  let n = nonce;
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const h = hash(`surprise-${n}`);
+    const next: AvatarStyle = h % 3 === 0
+      ? characterStyle(CHARACTERS[(h >>> 2) % CHARACTERS.length] ?? 'nexo')
+      : withExpression(
+        shapeStyle(SHAPES[(h >>> 3) % SHAPES.length] ?? 'owl', PAGE_SWATCHES[(h >>> 7) % (PAGE_SWATCHES.length - 1)] ?? 0),
+        SURPRISE_FACES[(h >>> 11) % SURPRISE_FACES.length] ?? 'own',
+      );
+    if (!sameBody(next, now)) return next;
+    n += 1;
+  }
+  // Every draw matched (it cannot, but never loop): the next curated look.
+  const at = CURATED.findIndex((c) => sameBody(c, now));
+  const i = at < 0 ? 0 : at + 1;
+  return { ...(CURATED[i % CURATED.length] ?? DEFAULT_FACE) };
+}
+
+/** "Surprise me" with an injectable random source (default `Math.random`; any `() => number` in [0, 1)). */
+export function surpriseRandom(now: AvatarStyle, rng: () => number = Math.random): AvatarStyle {
+  return surprise(now, Math.floor(rng() * 2 ** 32));
+}
+
+/** The style with page swatch `colour`: a shape takes it; a character becomes its own body shape in that colour, keeping its face. */
+export const withColour = (style: AvatarStyle, colour: number): AvatarStyle => pickColour(style, colour);
+
+/** The style with body `shape` in the colour it shows now. */
+export const withShape = (style: AvatarStyle, s: Shape): AvatarStyle => pickShape(style, s);
+
+/** The curated looks as fresh, editable styles. */
+export const curatedStyles = (): AvatarStyle[] => CURATED.map((c) => ({ ...c }));

@@ -1,0 +1,26 @@
+{
+  "name": "@labib/avatar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Labib's agent faces: a TypeScript port of the labib-avatar crate (itself a port of the Fluffy Avatars kit). License: MIT AND Apache-2.0 (see NOTICE).",
+  "license": "MIT AND Apache-2.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./avatar.css": "./src/avatar.css"
+  },
+  "sideEffects": ["*.css"],
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run" },
+  "peerDependencies": { "react": ">=18" },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7"
+  }
+}
