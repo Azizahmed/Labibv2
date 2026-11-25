@@ -40,3 +40,6 @@ jobs:
       - run: pnpm -C labib/packages/office-mcp build
       - run: pnpm typecheck
       - run: pnpm exec turbo run test --continue
+      - name: labib-vmd (Rust, the local computer)
+        working-directory: labib/vmd
+        run: cargo test --locked
