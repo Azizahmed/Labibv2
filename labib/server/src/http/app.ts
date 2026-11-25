@@ -5,7 +5,7 @@ import { z } from 'zod';
 import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
-  CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, TIME_ZONE_HEADER,
+  CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, ROOM_ID_RE, TIME_ZONE_HEADER,
   type CloudAccount, type CloudOverview,
 } from '@appubot/protocol';
 import { ApiError, E } from '../errors';
@@ -40,6 +40,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   const ipLimit = new RateLimiter(ctx.config.RATE_LIMIT_IP_PER_MIN, 60_000, ctx.clock);
   const accountLimit = new RateLimiter(ctx.config.RATE_LIMIT_ACCOUNT_PER_MIN, 60_000, ctx.clock);
   const signInLimit = new RateLimiter(30, 60_000, ctx.clock);
+  // wrong relay secrets only: the relay's own calls are bounded by its wake cooldown and the address limit above
+  const relayDenied = new RateLimiter(30, 60_000, ctx.clock);
 
   const clientIp = (c: Context): string => (opts.trustProxy ? (c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown') : 'direct');
   const body = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> => {
@@ -91,7 +93,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path;
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket'];
+    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -158,6 +160,19 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (token?.startsWith('bk_')) return c.json(await s.computers.ticketForComputer(token, b.publicKey));
     const { account } = await authed(c);
     return c.json(s.computers.makeTicket(b.publicKey, account.id));
+  });
+  // the relay's own call (a shared secret, not a session): a phone joined a room whose computer isn't there
+  v1.post('/relay/wake', async (c) => {
+    const secret = ctx.config.RELAY_TOKEN;
+    if (!secret) throw E.notFound();
+    const given = bearer(c);
+    if (!given || !safeEqual(given, secret)) {
+      const gate = relayDenied.hit(clientIp(c));
+      if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+      throw E.unauthorized('Not the relay.');
+    }
+    const b = await body(c, z.object({ room: z.string().regex(ROOM_ID_RE) }));
+    return c.json(await s.computers.wakeForRoom(b.room));
   });
   v1.post('/computer/heartbeat', async (c) => {
     const hb = await body(c, CloudHeartbeatSchema);

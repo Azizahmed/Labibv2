@@ -14,4 +14,5 @@ files is listed in docs/UPSTREAM.md and checked by `node labib/scripts/upstream-
 | `server` | the thin backend (`@labib/server`): accounts, EdfaPay billing, CranL computers, teams; its contract is `docs/contracts/backend-api.md` |
 | `vmd/` | `labib-vmd`, the Rust sidecar that runs the agents' computer (a private VM): JSON-RPC over stdio, Hypervisor trait, Cloud Hypervisor on Linux, a fake for tests (phase 7) |
 | `packages/vm-client` | `@labib/vm-client`: the TypeScript client of `labib-vmd`, `VmService`, `VmBackend` (AppuBot's `ComputerBackend`) and the live-view `ScreenSource` (phase 7) |
+| `relay` | Labib Connect's relay (`@labib/relay`): copies the end-to-end encrypted channel between a phone and its computer without reading it; asks the backend to wake a paused cloud computer when a phone joins an empty room |
 | `scripts/upstream-guard.mjs` | the edit budget: fails on any unregistered change to AppuBot's files |

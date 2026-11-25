@@ -45,7 +45,7 @@ describe('the web pages', () => {
     const { token } = await subscribe(h);
     const p = (await h.call('POST', '/v1/billing/portal', { token, body: {} })).json.url as string;
     const [body, sig] = decodeURIComponent(p.split('?t=')[1]!).split('.');
-    expect((await h.call('GET', `/portal?t=${encodeURIComponent(`${body}.${sig!.replace(/.$/, '0')}`)}`)).status).toBe(400);
+    expect((await h.call('GET', `/portal?t=${encodeURIComponent(`${body}.${sig!.replace(/.$/, (c) => (c === '0' ? '1' : '0'))}`)}`)).status).toBe(400);
     expect((await h.call('GET', p.replace('https://api.test', ''))).status).toBe(302);
     // it lapses after a day
     h.advance(25 * 3_600_000);
