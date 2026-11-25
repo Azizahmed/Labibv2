@@ -1,0 +1,157 @@
+# Labib for phones (`@labib/mobile`)
+
+The phone app of Labib (docs/PLAN.md, phase 9): Expo, React Native, TypeScript. Labib itself runs on a computer
+(the person's own, or their cloud computer); the phone is a **screen** for it. It pairs with a computer, then shows that
+computer's bots, chats, approvals and groups over an end-to-end encrypted channel, straight on the same network or
+through the relay when the phone is elsewhere. No chat is stored anywhere but on the computer.
+
+App identity: **Labib / لبيب**, bundle id and package `sa.labib.app`, scheme `labib` (`app.config.js`). Arabic and
+English only; Arabic is right to left. Brand colours, logo and fonts come from `@labib/brand`, the bots' faces from
+`@labib/avatar` (drawn with react-native-svg).
+
+## What it does (and what it does not yet)
+
+| Screen | State |
+|---|---|
+| Pair with a computer: scan the QR, paste the `labib://pair?...` link, or type an address and the 6-digit code | works (typing an address only where the computer answers plain requests: Tailscale, itself; on the same Wi-Fi the QR or link is needed for the key) |
+| List of computers (up to 3), switch, unpair | works |
+| Bots list with faces, working / needs-you / unread | works |
+| A bot's chat: send text, streaming replies, tool steps folded to one line, a bot's questions, Try again for a failed send | works. Not yet: attachments, voice, images the bot sends (shown as file names), the live screen |
+| Approvals: allow once / always allow / reject (the tab, and inline in the chat) | works |
+| Groups list and a group's room (send, @mentions, stop) | works. Not yet: creating or editing groups |
+| Settings: language (Arabic / English / like the phone), notifications, unpair | works |
+| Push notifications | the phone side is done for **Android**; **stubbed** until `labib/server` exists, and on **iPhone** until the Firebase iOS token is added (see below) |
+| Hire a team (catalogue), live screen, voice | not in this MVP |
+
+## Run it
+
+```sh
+# from the repository root, once
+ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install
+
+cd labib/mobile
+npx expo start            # then press a (Android emulator), i (iOS simulator), or scan the QR with Expo Go
+```
+
+Expo Go is enough for the screens, the camera and the encrypted connection. Notifications need a real phone and a
+development build (`eas build --profile development`, below).
+
+```sh
+pnpm --filter @labib/mobile typecheck     # tsc
+pnpm --filter @labib/mobile test          # vitest: pairing, stores, i18n, cipher, route choice, approvals, chat rows...
+npx expo-doctor                           # project health (19 of 20 checks pass; see "Known notes")
+npx expo export --platform android --output-dir /tmp/labib-export   # a production bundle: proves it bundles
+```
+
+## How it is built
+
+The phone does not reimplement the protocol. It uses the packages the desktop app shares with phones:
+
+- `@appubot/protocol`: the entities, `Methods`/`Events`, the pairing link (`parsePairUrl`), the channel's handshake and cipher
+  contract, the push contract (`push.ts`).
+- `@appubot/client`: `GatewayClient` (typed calls, events, reconnect with resume), `pairWithCode`, `probeHosts`, and the
+  encrypted channel: `directSession` (same Wi-Fi, Tailscale), `relaySession` (through the relay), `relayFetch`,
+  `RelaySession.openSocket`.
+- `@appubot/chat-core`: the transcript logic (`localMessages`/`settleLocal`/`absorbLocals` for sending without waiting,
+  `buildRoster`, `toolSentence`, `openQuestion`, group helpers).
+
+Layout:
+
+```
+index.js            entry: polyfills first, then expo-router
+app/                screens (expo-router): (tabs)/{index,groups,approvals,settings}, pair, computers, bot/[id], group/[id]
+src/core/           pure logic, no React and no Expo: everything the tests cover
+  pairing.ts        the QR / link / typed address -> PairUrlInfo
+  computers.ts      the paired computers (what is kept; the token is not, it is in the secure store)
+  route.ts          which route reaches a computer now: an address that answers, else the relay
+  store.ts          the computer's snapshot and events -> the phone's lists, messages, approvals
+  chatView.ts       messages -> rows (words, folded steps, questions); a room's rows
+  approvals.ts      requests -> cards with three answers
+  push.ts           registration and where a tap on a notification goes
+  cipher.ts         the native AES-256-GCM as the channel's cipher
+  i18n.ts strings.ts  Arabic and English
+src/platform/       the parts that touch the phone: storage (secure store), link (the connection), app (the model),
+                    push (expo-notifications), cipher (expo-crypto), polyfills
+src/ui/             components
+```
+
+### Pairing and connecting
+
+1. The computer shows a QR and a 6-digit code (Settings > Devices). The QR is `labib://pair?h=<addresses>&p=<port>&c=<code>&n=<name>&k=<key>&r=<room>`:
+   its addresses, the computer's X25519 public key (`k`: pinned, so only the real computer can open the channel) and its Labib Connect
+   room (`r`).
+2. `findRoute` (src/core/route.ts) probes the addresses through `probeHosts` (each one inside its own encrypted `directSession`: the
+   same Wi-Fi before Tailscale), else joins the room with `relaySession`.
+3. `pairWithCode` posts the code through that route's `relayFetch`: inside the encrypted channel, so neither the code nor
+   the device token ever crosses the network in the clear. The computer answers with a token; the token goes to the secure
+   store (iOS Keychain, Android Keystore), the rest to app storage.
+4. `ComputerLink` (src/platform/link.ts) drives a `GatewayClient` over that route: hello (the snapshot), events, calls. When the line
+   stays down it looks for the route again and `retarget`s the same client (keeping its place in the event stream); coming back to the front
+   reconnects at once and says `devices.presence`.
+5. The channel's cipher on the phone is expo-crypto's native AES-256-GCM (`setChannelCipher`), held to the computer's own cipher byte for
+   byte by a test.
+
+A link opened by the system (`labib://pair?...`) opens the pairing screen and asks before pairing (anyone can send a link).
+
+## Push notifications
+
+Contract: the computer asks the relay to send through Firebase Cloud Messaging; the phone gives each computer its FCM token
+(`devices.setPush`) and says it is in front (`devices.presence`) so nothing is sent for what it is showing. A tap carries
+`{nid, kind, deviceId, threadId, botId}` and opens that bot's chat (or Approvals).
+
+- Done: permission, token, registration per computer, language of the settings, presence, tap routing (src/core/push.ts, src/platform/push.ts).
+- **TODO(labib/server)**: Labib's relay (`relay.labib.azoz.cloud`, `POST /push`) is not built, nor is the Firebase project it needs.
+  Until then a registered phone never receives a push.
+- **TODO(iOS)**: the relay sends through FCM, whose iOS token is not the raw APNs token `expo-notifications` returns. It takes the
+  Firebase iOS SDK (`@react-native-firebase/messaging`, with a development build). `IOS_FCM_READY` in src/platform/push.ts stays `false`
+  until that is added, so an iPhone says notifications are not available yet instead of registering a token Firebase would refuse.
+
+## Build and ship (EAS)
+
+`eas.json` has `development`, `preview` (an installable APK) and `production` profiles.
+
+```sh
+npm i -g eas-cli
+eas login
+cd labib/mobile
+eas init                                   # creates the project; put its id in EAS_PROJECT_ID (or app.config.js)
+eas build --profile development --platform android     # a dev build (notifications, dev tools)
+eas build --profile preview --platform android         # an APK to hand to testers
+eas build --profile production --platform all          # the store builds
+eas submit --profile production --platform ios         # and --platform android
+```
+
+EAS uploads the whole repository (it is a monorepo; the build runs `pnpm install` at the root). Set `ELECTRON_SKIP_BINARY_DOWNLOAD=1`
+in the profile's `env` so the install does not fetch Electron.
+
+### What the owner has to do (accounts and decisions only a person can make)
+
+**Apple (App Store)**
+1. Join the Apple Developer Program (a yearly fee; as a business it needs a D-U-N-S number and takes days). The seller name on the store is that account's.
+2. In App Store Connect create the app: bundle id `sa.labib.app`, name Labib, primary language Arabic (add English). Put its numeric id in `eas.json` (`ascAppId`).
+3. Fill in what the store asks: a privacy policy URL (docs/PLAN.md phase 10 writes it; PDPL wording), the App Privacy answers (the app keeps no
+   chats on any server; it stores a device token and its computers' addresses on the phone), age rating, screenshots (6.9" and 6.5" iPhone), description in both languages.
+4. Export compliance: the app uses standard encryption (AES-256-GCM, X25519) for its own traffic. Answer the questions honestly; `ITSAppUsesNonExemptEncryption`
+   is deliberately not set in `app.config.js`, so Apple asks at each upload. Decide with whoever handles the commercial registration whether the exemption applies.
+5. Review notes: the reviewers need a computer to pair with. Give them a ready computer (a cloud computer of a demo account) and its pairing link, or a demo video.
+6. Push (when `labib/server` exists): an APNs key in the Apple account, uploaded to the Firebase project; the Firebase iOS step above.
+7. `eas credentials` creates the certificates and profiles once you sign in with the Apple account.
+
+**Google (Play Store)**
+1. Create a Google Play Console developer account (one-time fee; an organisation account needs the D-U-N-S number too). Personal accounts created after Nov 2023 must run a closed test with 12+ testers for 14 days before production.
+2. Create the app: package `sa.labib.app`, default language Arabic. Use Play App Signing (EAS can make the upload key).
+3. Fill in Data safety, content rating, target audience, privacy policy URL, store listing and screenshots.
+4. The first upload to Play must be done by hand (`eas build --profile production --platform android`, then upload the `.aab` in the Console); after that `eas submit` works with a service-account key.
+5. Push: create a Firebase project, add the Android app `sa.labib.app`, download `google-services.json` to `labib/mobile/` (or set the `GOOGLE_SERVICES_JSON` file secret in EAS). The relay needs the project's service account.
+
+**Both**: the final domain (docs/PLAN.md phase 10) changes `SITE_ROOT` in `@labib/brand`; the relay address in the protocol package follows it.
+
+## Known notes
+
+- `expo-doctor` expects TypeScript ~6.0; this repository is on 5.9 and `expo.install.exclude` in package.json keeps it that way.
+- Metro warns that `@noble/hashes/crypto.js` is not in the package's `exports`; it falls back to the file, which is what the protocol package needs.
+- Not run on a simulator or a phone (none here): the screens are checked by the typecheck, the logic by the tests, and the bundle by `expo export`. Expect
+  visual polish to need a pass on real devices, especially Arabic layout details, the faces' filters in react-native-svg, and the keyboard on Android.
+- Arabic layout: each screen sets its own `direction` (so changing language in Settings takes effect at once), and `I18nManager.forceRTL` is set too so the
+  system's own parts (tab order, back swipe) mirror from the next launch.
+- A tool's own sentence in a chat ("Ran npm test") is chat-core's English: it comes from the agent's tool titles. The app's own words are Arabic or English.

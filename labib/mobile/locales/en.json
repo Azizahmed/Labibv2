@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Labib",
+    "NSCameraUsageDescription": "Labib uses the camera to scan the pairing code on your computer.",
+    "NSLocalNetworkUsageDescription": "Labib connects to your computer on the same Wi-Fi."
+  },
+  "android": {
+    "app_name": "Labib"
+  }
+}

@@ -1,0 +1,55 @@
+/**
+ * Phone notifications, the phone's half (protocol push.ts has the contract). The computer asks the relay to send them
+ * through Firebase Cloud Messaging (`POST /push` on the relay, signed with the computer's key), so they reach a phone
+ * whose app is closed. For that the phone tells each computer its FCM token (`devices.setPush`), and says now and then
+ * that it is in front (`devices.presence`) so nothing is pushed for what it already shows.
+ *
+ * TODO(labib/server): the relay that does the sending (`relay.labib.azoz.cloud`) is Labib's own server and is not built
+ * yet (docs/PLAN.md, phase 5), nor is the Firebase project it needs a service account of. Until then a registered phone
+ * simply never gets a push. The phone side below is complete for Android; iOS needs the extra step in
+ * platform/push.ts (an FCM token, not the raw APNs one).
+ */
+import { PUSH_KINDS, PUSH_SINCE_PROTOCOL, PushKindSchema, type PushData, type PushKind, type PushRegistration } from '@appubot/protocol';
+import type { Computer } from './computers';
+import type { PhoneSettings } from './settings';
+
+/** A computer on an older protocol has no `devices.setPush`: asking it would only fail. */
+export const supportsPush = (protocolVersion: number): boolean => protocolVersion >= PUSH_SINCE_PROTOCOL;
+
+/** What `devices.setPush` takes: this phone's token and what it wants. */
+export function pushRegistration(token: string, platform: 'ios' | 'android', prefs: PhoneSettings['push']): PushRegistration {
+  return { token, platform, previews: prefs.previews, kinds: prefs.kinds.length ? prefs.kinds : [...PUSH_KINDS] };
+}
+
+/** A notification's data as the relay put it, checked: anything else on a notification is not ours to act on. */
+export function parsePushData(data: unknown): PushData | null {
+  if (!data || typeof data !== 'object') return null;
+  const d = data as Record<string, unknown>;
+  const kind = PushKindSchema.safeParse(d.kind);
+  if (typeof d.nid !== 'string' || typeof d.deviceId !== 'string' || !kind.success) return null;
+  return {
+    nid: d.nid, kind: kind.data, deviceId: d.deviceId,
+    ...(typeof d.threadId === 'string' && d.threadId ? { threadId: d.threadId } : {}),
+    ...(typeof d.botId === 'string' && d.botId ? { botId: d.botId } : {}),
+  };
+}
+
+export interface PushTarget {
+  /** the paired computer the notice came from (a push names the phone's id on it) */
+  computerId: string;
+  /** where a tap goes (an app route) */
+  href: string;
+}
+
+/** Where a tap on a notification goes: the computer it is about, and that bot's chat (a request that needs the person: Approvals). */
+export function pushTarget(data: unknown, computers: readonly Computer[]): PushTarget | null {
+  const d = parsePushData(data);
+  if (!d) return null;
+  const computer = computers.find((c) => c.deviceId === d.deviceId);
+  if (!computer) return null;
+  if (d.kind === 'needs-you') return { computerId: computer.id, href: '/approvals' };
+  if (d.botId) return { computerId: computer.id, href: `/bot/${encodeURIComponent(d.botId)}${d.threadId ? `?thread=${encodeURIComponent(d.threadId)}` : ''}` };
+  return { computerId: computer.id, href: '/' };
+}
+
+export const kindWanted = (prefs: PhoneSettings['push'], kind: PushKind): boolean => prefs.kinds.includes(kind);

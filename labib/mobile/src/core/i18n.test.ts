@@ -1,0 +1,70 @@
+import { describe, expect, test } from 'vitest';
+import { LANGS, interpolate, isRtl, missingKeys, resolveLang, translate, translatePlural } from './i18n';
+import { ar, en } from './strings';
+
+describe('the two languages', () => {
+  test('Arabic and English only; Arabic is right to left', () => {
+    expect([...LANGS].sort()).toEqual(['ar', 'en']);
+    expect(isRtl('ar')).toBe(true);
+    expect(isRtl('en')).toBe(false);
+  });
+
+  test('every English key is in Arabic', () => {
+    expect(missingKeys('ar')).toEqual([]);
+    expect(missingKeys('en')).toEqual([]);
+  });
+
+  test('Arabic has no key English lacks (a typo would never show)', () => {
+    const base = (k: string) => k.replace(/_(zero|one|two|few|many|other)$/, '');
+    const english = new Set(Object.keys(en).map(base));
+    expect(Object.keys(ar).filter((k) => !english.has(base(k)))).toEqual([]);
+  });
+
+  test('the same {parameters} in both', () => {
+    const params = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort().join(',');
+    const bad = Object.keys(en).filter((k) => ar[k] !== undefined && params(ar[k]) !== params((en as Record<string, string>)[k]!) && !/_(zero|one|two)$/.test(k));
+    expect(bad).toEqual([]);
+  });
+
+  test('Arabic’s plural forms are all there for every plural', () => {
+    const forms = new Intl.PluralRules('ar').resolvedOptions().pluralCategories;
+    const plurals = [...new Set(Object.keys(en).filter((k) => /_one$/.test(k)).map((k) => k.replace(/_one$/, '')))];
+    expect(plurals.length).toBeGreaterThan(0);
+    for (const p of plurals) for (const f of forms) expect(ar[`${p}_${f}`], `${p}_${f}`).toBeTypeOf('string');
+  });
+});
+
+describe('choosing', () => {
+  test('a chosen language is itself', () => {
+    expect(resolveLang('ar', ['en-US'])).toBe('ar');
+    expect(resolveLang('en', ['ar-SA'])).toBe('en');
+  });
+  test('automatic follows the phone’s first language that is ours, else English', () => {
+    expect(resolveLang('auto', ['ar-SA', 'en-US'])).toBe('ar');
+    expect(resolveLang('auto', ['fr-FR', 'ar'])).toBe('ar');
+    expect(resolveLang('auto', ['de-DE', 'en-GB'])).toBe('en');
+    expect(resolveLang('auto', ['de-DE'])).toBe('en');
+    expect(resolveLang(null, [])).toBe('en');
+    expect(resolveLang('klingon', ['ar_SA'])).toBe('ar');
+  });
+});
+
+describe('words', () => {
+  test('parameters fill in; an unknown one stays as written', () => {
+    expect(interpolate('Hi {name}, {x}', { name: 'Ali' })).toBe('Hi Ali, {x}');
+    expect(translate('en', 'pair.confirm', { name: 'Mac' })).toBe('Pair with “Mac”?');
+    expect(translate('ar', 'pair.confirm', { name: 'ماك' })).toBe('الاقتران بـ «ماك»؟');
+  });
+  test('plurals follow each language’s own rules', () => {
+    expect(translatePlural('en', 'groups.members', 1)).toBe('1 member');
+    expect(translatePlural('en', 'groups.members', 3)).toBe('3 members');
+    expect(translatePlural('ar', 'groups.members', 1)).toBe('عضو واحد');
+    expect(translatePlural('ar', 'groups.members', 2)).toBe('عضوان');
+    expect(translatePlural('ar', 'groups.members', 5)).toBe('5 أعضاء');
+    expect(translatePlural('ar', 'groups.members', 11)).toBe('11 عضوًا');
+    expect(translatePlural('ar', 'groups.members', 100)).toBe('100 عضو');
+  });
+  test('a missing key reads as the key itself rather than nothing', () => {
+    expect(translate('en', 'no.such.key' as never)).toBe('no.such.key');
+  });
+});

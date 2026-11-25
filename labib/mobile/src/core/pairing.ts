@@ -1,0 +1,101 @@
+/**
+ * What a person gives the phone to pair: the QR's text, a pasted pairing link, or an address and the 6-digit code.
+ * All of them end as the protocol's `PairUrlInfo` (hosts, port, code, and, when the computer has them, its key and
+ * Labib Connect room). Parsing is the protocol's `parsePairUrl`; this adds what a person does around it (spaces, text
+ * around the link, the link opened by the system and arriving as route parameters).
+ */
+import { PAIR_URL_SCHEME, buildPairUrl, hostKind, parsePairUrl, plainIp, type PairUrlInfo } from '@appubot/protocol';
+
+/** The port a computer's gateway listens on unless its settings say otherwise (Settings > gateway.port on the computer). */
+export const DEFAULT_GATEWAY_PORT = 7890;
+
+export type PairParse =
+  | { ok: true; info: PairUrlInfo }
+  | {
+      ok: false;
+      /**
+       * `empty`: nothing yet; `code_only`: six digits alone, which say nothing of where the computer is (and, on the
+       * same Wi-Fi, nothing of its key); `not_a_link`: some other text; `bad_link`: a Labib link that doesn't hold
+       * together; `bad_address`: the manual address makes no sense; `bad_code`: not six digits
+       */
+      reason: 'empty' | 'code_only' | 'not_a_link' | 'bad_link' | 'bad_address' | 'bad_code';
+    };
+
+const isCode = (s: string): boolean => /^\d{6}$/.test(s);
+/** "123 456" and "123-456" are how a code gets typed */
+export const cleanCode = (s: string): string => s.replace(/[\s-]/g, '');
+
+/** The text from a QR or a paste: the link inside it, whatever surrounds it. */
+export function parsePairingText(raw: string): PairParse {
+  const text = raw.trim();
+  if (!text) return { ok: false, reason: 'empty' };
+  const at = text.indexOf(PAIR_URL_SCHEME);
+  if (at >= 0) {
+    // the link ends at the first space; a copy from a chat may leave punctuation after it
+    const link = text.slice(at).split(/\s/)[0]!.replace(/[.,;)\]>]+$/, '');
+    let info: PairUrlInfo | null = null;
+    try { info = parsePairUrl(link); } catch { info = null; }
+    return info ? { ok: true, info } : { ok: false, reason: 'bad_link' };
+  }
+  if (isCode(cleanCode(text))) return { ok: false, reason: 'code_only' };
+  return { ok: false, reason: 'not_a_link' };
+}
+
+/**
+ * The link the system opened the app with (`labib://pair?h=…&p=…&c=…`): expo-router hands the query over as route
+ * parameters, which become the link again.
+ */
+export function pairLinkFromParams(params: Record<string, string | string[] | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    const value = Array.isArray(v) ? v[0] : v;
+    if (typeof value === 'string') q.set(k, value);
+  }
+  return `${PAIR_URL_SCHEME}?${q.toString()}`;
+}
+
+/** The address a person types, as host and port: `192.168.1.5`, `192.168.1.5:7890`, `http://mac.tail1234.ts.net:7890`, `[fe80::1]:7890`. */
+export function parseAddress(raw: string): { host: string; port: number } | null {
+  let s = raw.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '');
+  if (!s) return null;
+  let port = DEFAULT_GATEWAY_PORT;
+  const bracket = /^\[([^\]]+)\](?::(\d+))?$/.exec(s);
+  if (bracket) {
+    s = bracket[1]!;
+    if (bracket[2]) port = Number(bracket[2]);
+  } else if ((s.match(/:/g) ?? []).length === 1) {
+    const [h, p] = s.split(':') as [string, string];
+    if (!/^\d+$/.test(p)) return null;
+    s = h;
+    port = Number(p);
+  }
+  // a name or an address, nothing else (no spaces, no quotes)
+  if (!/^[A-Za-z0-9._:-]+$/.test(s) || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return { host: plainIp(s) || s, port };
+}
+
+/**
+ * Pairing by typing: the computer's address and the code. There is no key in this (it is in the QR), so it can only
+ * pair where the computer answers plain requests: itself, or over Tailscale. On the same Wi-Fi the gateway answers
+ * nothing but its encrypted door, which needs the key: scan the QR or paste the link there.
+ */
+export function manualPairing(address: string, code: string): PairParse {
+  const where = parseAddress(address);
+  if (!where) return { ok: false, reason: address.trim() ? 'bad_address' : 'empty' };
+  const digits = cleanCode(code);
+  if (!isCode(digits)) return { ok: false, reason: 'bad_code' };
+  return { ok: true, info: { hosts: [where.host], port: where.port, code: digits, hostName: where.host } };
+}
+
+/** Whether pairing with this has to go through the encrypted channel (a key is pinned), or can only be plain. */
+export function isEncrypted(info: PairUrlInfo): boolean {
+  return !!info.connectKey;
+}
+
+/** For the pairing screen: whether typing could ever work for this address (no key, so not on the Wi-Fi). */
+export function canPairPlain(host: string): boolean {
+  return hostKind(host) !== 'lan';
+}
+
+/** The link again (what the QR holds), e.g. to show or log a parsed pairing without its key. */
+export const pairLink = (info: PairUrlInfo): string => buildPairUrl(info);
