@@ -1,0 +1,28 @@
+[package]
+name = "labib-vmd"
+description = "Labib's sidecar for the agents' computer: JSON-RPC 2.0 over stdio in front of labib-vm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "labib_vmd"
+path = "src/lib.rs"
+
+[[bin]]
+name = "labib-vmd"
+path = "src/main.rs"
+
+[dependencies]
+base64.workspace = true
+image.workspace = true
+labib-vm.workspace = true
+labib-vm-guest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
