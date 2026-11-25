@@ -261,11 +261,27 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
+  labib/packages/vm-client:
+    dependencies:
+      '@appubot/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
   labib/packages/wiring:
     dependencies:
       '@labib/brand':
         specifier: workspace:*
         version: link:../brand
+      '@labib/vm-client':
+        specifier: workspace:*
+        version: link:../vm-client
     devDependencies:
       typescript:
         specifier: ^5.9.0

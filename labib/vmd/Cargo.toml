@@ -1,0 +1,54 @@
+# labib-vmd: Labib's sidecar for the agents' computer (docs/PLAN.md, phase 7).
+# Taken from the Rust Labib's labib-vm and labib-vm-guest (MIT, Aziz Ahmed);
+# see README.md for what was kept and what was pruned.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+# The Rust Labib pins 1.97; this tree builds with 1.87 (so no let-chains).
+rust-version = "1.85"
+
+[workspace.dependencies]
+labib-vm = { path = "crates/labib-vm" }
+labib-vm-guest = { path = "crates/labib-vm-guest" }
+
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+libc = "0.2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+thiserror = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+strip = "debuginfo"
+
+# The helper inside the machine is one small static binary.
+[profile.release.package.labib-vm-guest]
+opt-level = "s"
+
+# Frames are encoded per picture: keep the image crates quick in tests too.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.zune-core]
+opt-level = 3

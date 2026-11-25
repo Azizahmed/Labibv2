@@ -7,7 +7,14 @@
     "./main": "./src/main.ts",
     "./renderer": "./src/renderer.ts"
   },
-  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" },
-  "dependencies": { "@labib/brand": "workspace:*" },
-  "devDependencies": { "typescript": "^5.9.0" }
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@labib/brand": "workspace:*",
+    "@labib/vm-client": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
 }

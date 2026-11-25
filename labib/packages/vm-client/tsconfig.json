@@ -1,0 +1,6 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "noEmit": true, "lib": ["ES2022", "DOM"], "types": ["node"] },
+  // labib/wiring/main.ts builds on this package, so its type-check lives here too
+  "include": ["src", "../../wiring/main.ts"]
+}

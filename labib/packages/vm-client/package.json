@@ -1,0 +1,15 @@
+{
+  "name": "@labib/vm-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Client for labib-vmd, the sidecar that runs the agents' computer (a private VM), and the VmBackend that gives it to AppuBot's computer use.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run" },
+  "dependencies": { "@appubot/protocol": "workspace:*" },
+  "devDependencies": { "typescript": "^5.9.0", "vitest": "^3.2.7" }
+}
