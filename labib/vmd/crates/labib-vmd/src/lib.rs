@@ -10,13 +10,10 @@ pub mod encode;
 pub mod rpc;
 pub mod server;
 
-use labib_vm::fake::FakeHypervisor;
-use labib_vm::image::{ImageSource, ImageSpec};
 use labib_vm::{Computer, ComputerConfig, Hypervisor, Settings, Unavailable};
 use rpc::{Line, MAX_LINE_BYTES, Out, RpcError, codes, read_bounded_line};
 use serde_json::{Value, json};
 use server::{DOOR_WAIT, Info, Server};
-use sha2::Digest;
 use std::io::{self, BufRead};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -67,13 +64,85 @@ fn platform_hypervisor() -> (Arc<dyn Hypervisor>, Result<PathBuf, Unavailable>) 
             guest,
         )
     }
-    #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+    // macOS (docs/PLAN.md, 8.1): Virtualization.framework through `labib-vz`.
+    #[cfg(target_os = "macos")]
+    {
+        (
+            Arc::new(labib_vm::macos::VirtualizationFramework::new(
+                labib_vm::Tools::locate_vz(),
+            )),
+            labib_vm::Tools::locate_guest(),
+        )
+    }
+    // Windows (8.2, 8.3): Hyper-V through HCS; Windows Home reports
+    // `Unavailable::WindowsHome` from its `available()`.
+    #[cfg(windows)]
+    {
+        (
+            Arc::new(labib_vm::hyperv::HyperV::new()),
+            labib_vm::Tools::locate_guest(),
+        )
+    }
+    #[cfg(not(any(
+        all(target_os = "linux", target_arch = "x86_64"),
+        target_os = "macos",
+        windows
+    )))]
     {
         (
             Arc::new(labib_vm::Unsupported(Unavailable::NotThisPlatform)),
             Err(Unavailable::NotThisPlatform),
         )
     }
+}
+
+/// The fake machine (tests and `--fake`): no hypervisor, a helper in
+/// process. It talks over Unix socket pairs, so it exists on Unix only.
+#[cfg(unix)]
+fn fake_computer(config: &Config) -> io::Result<(ComputerConfig, Info)> {
+    use labib_vm::fake::FakeHypervisor;
+    use labib_vm::image::{ImageSource, ImageSpec};
+    use sha2::Digest;
+    let mut hypervisor = FakeHypervisor::new().with_boot(config.fake_boot);
+    if let Some((host, port)) = &config.fake_mirror {
+        hypervisor = hypervisor.with_setup_mirror(host, *port);
+    }
+    let bytes = b"labib-vmd fake disk image".to_vec();
+    let source = config.data.join("fake-image.src");
+    std::fs::write(&source, &bytes)?;
+    let guest = config.data.join("fake-guest");
+    std::fs::write(&guest, b"fake helper")?;
+    let sha: String = sha2::Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let mut c = ComputerConfig::new(&config.data, Arc::new(hypervisor), Ok(guest));
+    c.image = ImageSpec {
+        name: "fake image",
+        url: "https://example.invalid/never",
+        sha256: Box::leak(sha.into_boxed_str()),
+        sha512: "",
+        size: bytes.len() as u64,
+        file: "fake-image.qcow2",
+    };
+    c.image_source = ImageSource::File(source);
+    c.boot = Duration::from_secs(20);
+    c.first_boot = Duration::from_secs(20);
+    Ok((
+        c,
+        Info {
+            hypervisor: "fake",
+            fake: true,
+        },
+    ))
+}
+
+#[cfg(not(unix))]
+fn fake_computer(_config: &Config) -> io::Result<(ComputerConfig, Info)> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "the fake machine runs on Unix only",
+    ))
 }
 
 /// The computer of `config` and what it needs to be served.
@@ -85,37 +154,7 @@ pub fn build(config: &Config) -> io::Result<(Arc<Computer>, Info, PathBuf)> {
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
     let (computer_config, info) = if config.fake {
-        let mut hypervisor = FakeHypervisor::new().with_boot(config.fake_boot);
-        if let Some((host, port)) = &config.fake_mirror {
-            hypervisor = hypervisor.with_setup_mirror(host, *port);
-        }
-        let bytes = b"labib-vmd fake disk image".to_vec();
-        let source = config.data.join("fake-image.src");
-        std::fs::write(&source, &bytes)?;
-        let guest = config.data.join("fake-guest");
-        std::fs::write(&guest, b"fake helper")?;
-        let sha: String = sha2::Sha256::digest(&bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        let mut c = ComputerConfig::new(&config.data, Arc::new(hypervisor), Ok(guest));
-        c.image = ImageSpec {
-            name: "fake image",
-            url: "https://example.invalid/never",
-            sha256: Box::leak(sha.into_boxed_str()),
-            size: bytes.len() as u64,
-            file: "fake-image.qcow2",
-        };
-        c.image_source = ImageSource::File(source);
-        c.boot = Duration::from_secs(20);
-        c.first_boot = Duration::from_secs(20);
-        (
-            c,
-            Info {
-                hypervisor: "fake",
-                fake: true,
-            },
-        )
+        fake_computer(config)?
     } else {
         let (hypervisor, guest) = platform_hypervisor();
         let name = hypervisor.name();

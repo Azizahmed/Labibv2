@@ -14,7 +14,7 @@ use std::time::Duration;
 
 const USAGE: &str = "usage: labib-vmd --data <folder> [--fake] [--fake-boot-ms <n>] [--fake-mirror <host:port>] [--door-wait-s <n>]\n\
 JSON-RPC 2.0 over stdin and stdout (newline-delimited); see labib/vmd/README.md.\n\
-Environment: LABIB_VMD_DATA, LABIB_VMD_FAKE=1, LABIB_CLOUD_HYPERVISOR, LABIB_VM_FIRMWARE, LABIB_VM_GUEST, LABIB_VM_IMAGE.";
+Environment: LABIB_VMD_DATA, LABIB_VMD_FAKE=1, LABIB_CLOUD_HYPERVISOR, LABIB_VM_FIRMWARE, LABIB_VM_GUEST, LABIB_VM_IMAGE, LABIB_VZ (macOS: the labib-vz helper).";
 
 fn parse_args() -> Result<Config, String> {
     let mut data: Option<PathBuf> = std::env::var_os("LABIB_VMD_DATA").map(PathBuf::from);

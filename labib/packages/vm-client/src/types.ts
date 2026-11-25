@@ -9,7 +9,12 @@ export const PROTOCOL_VERSION = '1';
 export type VmStatusName = 'not_set_up' | 'not_available' | 'setting_up' | 'off' | 'starting' | 'running' | 'asleep' | 'failed';
 export type SetupStep = 'download' | 'disk' | 'first_boot' | 'desktop';
 /** Why the computer cannot run here (`status.unavailable`). */
-export type UnavailableKind = 'no_kvm' | 'kvm_denied' | 'missing_tool' | 'not_this_platform';
+export type UnavailableKind =
+  | 'no_kvm' | 'kvm_denied' | 'missing_tool' | 'not_this_platform'
+  // macOS (Virtualization.framework through labib-vz), docs/PLAN.md 8.1
+  | 'macos_too_old' | 'virtualization_unsupported' | 'not_entitled'
+  // Windows (Hyper-V through HCS), 8.2; windows_home is 8.3: the app offers the cloud computer
+  | 'windows_home' | 'hyperv_off' | 'hyperv_denied';
 
 export interface VmSettings {
   on: boolean;
@@ -32,6 +37,8 @@ export interface VmStatus {
   /** not_available: the reason in English */
   reason?: string;
   unavailable?: UnavailableKind;
+  /** not_available: nothing the person can do here makes it run, so offer the cloud computer instead */
+  cloud_instead?: boolean;
   /** setting_up */
   step?: SetupStep;
   done?: number;

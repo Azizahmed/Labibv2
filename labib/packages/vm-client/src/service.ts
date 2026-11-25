@@ -4,7 +4,7 @@
  * handler that fails, is a no), hands out the `VmBackend` and the `ScreenSource`, and stops the machine on `dispose`.
  */
 import { VmdClient, VmdError, type SpawnOptions } from './client';
-import { locateVmd, vmdCandidates, type LocateOptions } from './locate';
+import { locateVmd, locateVz, vmdCandidates, type LocateOptions } from './locate';
 import { VmBackend, type VmBackendOptions } from './backend';
 import { VmScreenSource } from './screenSource';
 import type { DoorAnswer, DoorRequest, VmStatus, VmdEvents } from './types';
@@ -55,7 +55,11 @@ export class VmService {
     if (!binary && !this.opts.spawn) {
       throw new VmdError(`labib-vmd is not with this copy of Labib (looked in ${vmdCandidates(this.opts.locate).join(', ')})`, -32001, 'missing_binary');
     }
-    const so: SpawnOptions = { binary: binary ?? '', dataDir: this.opts.dataDir, ...(this.opts.fake ? { fake: true } : {}), ...(this.opts.args ? { args: this.opts.args } : {}), ...(this.opts.env ? { env: this.opts.env } : {}) };
+    // On a Mac, labib-vmd drives Virtualization.framework through labib-vz: say where it is (labib-vmd also looks beside
+    // itself; an explicit LABIB_VZ from the app's own environment wins).
+    const vz = locateVz(this.opts.locate);
+    const env = vz && !this.opts.env?.LABIB_VZ ? { ...this.opts.env, LABIB_VZ: vz } : this.opts.env;
+    const so: SpawnOptions = { binary: binary ?? '', dataDir: this.opts.dataDir, ...(this.opts.fake ? { fake: true } : {}), ...(this.opts.args ? { args: this.opts.args } : {}), ...(env ? { env } : {}) };
     const client = await (this.opts.spawn ? this.opts.spawn(so) : VmdClient.spawn(so));
     this.opts.log?.('info', `labib-vmd started${binary ? ` (${binary})` : ''}`);
     for (const event of FORWARDED) {

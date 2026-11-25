@@ -5,6 +5,8 @@
 //! errors, the whole life of the computer, screens and their frames, input
 //! and who drives, files, and the door's approval round trip.
 
+#![cfg(unix)]
+
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use labib_vmd::rpc::Out;

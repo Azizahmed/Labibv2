@@ -10,7 +10,7 @@ use crate::hypervisor::{Duplex, Hypervisor, MachineSpec, Vm};
 use crate::image::{self, ImageSource, ImageSpec};
 use crate::screen::{DEFAULT_HEIGHT, DEFAULT_WIDTH, Driver, Screen};
 use crate::tools::Unavailable;
-use crate::{COMPUTER_DIR, Error, Settings as ComputerSettings, clean, qcow2, seed};
+use crate::{COMPUTER_DIR, Error, Settings as ComputerSettings, clean, disk, seed};
 use labib_vm_guest::proto::{self, Entry, Open, Purpose, Reply, Request, Response};
 use std::collections::HashMap;
 use std::io::Write;
@@ -133,7 +133,7 @@ impl ComputerConfig {
             dir: data.join(COMPUTER_DIR),
             hypervisor,
             guest,
-            image: image::DEBIAN_13,
+            image: image::for_host(),
             image_source: ImageSource::from_env(),
             resolver: system_resolver(),
             desktop: DESKTOP_PACKAGES.iter().map(|p| p.to_string()).collect(),
@@ -834,10 +834,29 @@ impl Inner {
             done: 0,
             total: 0,
         });
-        let disk = dir.join("disk.qcow2");
-        if !disk.exists() {
+        let kind = self.config.hypervisor.disk_kind();
+        let disk_path = dir.join(kind.file_name());
+        if !disk_path.exists() {
             let size = u64::from(self.settings().disk_gib) << 30;
-            qcow2::create_overlay(&disk, &std::fs::canonicalize(&image_path)?, size)?;
+            let mut last = Instant::now();
+            disk::create(kind, dir, &image_path, size, &mut |done, total| {
+                if last.elapsed() > Duration::from_millis(250) || done == total {
+                    last = Instant::now();
+                    self.set_status(Status::SettingUp {
+                        step: SetupStep::Disk,
+                        done,
+                        total,
+                    });
+                }
+                !self.cancel.load(Ordering::SeqCst)
+            })
+            .map_err(|e| {
+                if disk::stopped(&e) {
+                    Error::Image(image::ImageError::Stopped)
+                } else {
+                    Error::Io(e)
+                }
+            })?;
             let instance = format!("labib-{}", now_ms());
             crate::write_atomic(&dir.join(INSTANCE), instance.as_bytes())
                 .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?;
@@ -921,11 +940,12 @@ impl Inner {
             });
             e
         };
-        let disk = dir.join("disk.qcow2");
-        let (size, base) = qcow2::read_overlay(&disk).map_err(|e| fail(e.into()))?;
+        let kind = self.config.hypervisor.disk_kind();
+        let disk_path = dir.join(kind.file_name());
+        let (size, base) = disk::open(kind, &disk_path).map_err(|e| fail(e.into()))?;
         let want = u64::from(settings.disk_gib) << 30;
         if want > size {
-            qcow2::grow(&disk, want).map_err(|e| fail(e.into()))?;
+            disk::grow(kind, &disk_path, want).map_err(|e| fail(e.into()))?;
         }
         let instance =
             std::fs::read_to_string(dir.join(INSTANCE)).unwrap_or_else(|_| "labib-computer".into());
@@ -937,11 +957,12 @@ impl Inner {
             )))
         })?;
         std::fs::create_dir_all(&run).map_err(|e| fail(e.into()))?;
+        #[cfg(unix)]
         let _ = std::fs::set_permissions(&run, std::os::unix::fs::PermissionsExt::from_mode(0o700));
         let logs = dir.join("logs");
         std::fs::create_dir_all(&logs).map_err(|e| fail(e.into()))?;
         let spec = MachineSpec {
-            disk,
+            disk: disk_path,
             seed: seed_path,
             base,
             run,

@@ -1,0 +1,71 @@
+# The line protocol of labib-vz, as vectors both sides test against:
+#   the Rust side:  labib/vmd/crates/labib-vm/src/vz_protocol.rs
+#   the Swift side: Tests/LabibVZCoreTests/ProtocolTests.swift
+# One vector a line: <kind> <wire text>. Lines starting with # and empty lines are skipped.
+#
+#   command <wire>        the host's command: it parses, and encoding it again gives the same text
+#   message <wire>        the helper's reply or event: the same
+#   bad-command <wire>    must NOT parse as a command
+#   bad-message <wire>    must NOT parse as a reply or an event
+#   check <output> => <k> what `labib-vz check` printed, and what it means: ok, or an Unavailable kind
+#
+# (A line of text is written as is, with no trailing new line. For bad-* the wire text may be empty.)
+
+command 1 pause
+command 2 resume
+command 3 state
+command 4 power-button
+command 5 stop
+command 6 quit
+command 4294967295 stop
+command 0 state
+
+message 1 ok
+message 3 ok running
+message 3 ok paused
+message 9 ok some words after ok
+message 2 err cannot pause a machine that is not running
+message 77 err no
+message * ready
+message * state running
+message * state pausing
+message * stopped
+message * error the disk could not be opened: no such file
+message * error x
+
+bad-command
+bad-command pause
+bad-command 1
+bad-command 1 pauze
+bad-command 1 pause now
+bad-command x pause
+bad-command -1 pause
+bad-command 4294967296 pause
+bad-command * pause
+bad-command 1 ok
+bad-command 1  pause
+bad-command 1 PAUSE
+
+bad-message
+bad-message ok
+bad-message 1
+bad-message 1 pause
+bad-message 1 maybe
+bad-message 1 err
+bad-message x ok
+bad-message * ready now
+bad-message * stopped soon
+bad-message * state
+bad-message * state two words
+bad-message * error
+bad-message * unknown
+bad-message *
+bad-message 4294967296 ok
+
+check ok => ok
+check unavailable macos_too_old needs macOS 13 => macos_too_old
+check unavailable virtualization_unsupported => virtualization_unsupported
+check unavailable not_entitled => not_entitled
+check unavailable something_new => virtualization_unsupported
+check Segmentation fault => missing_tool
+check okay => missing_tool

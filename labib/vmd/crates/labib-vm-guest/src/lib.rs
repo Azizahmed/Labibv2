@@ -7,4 +7,7 @@
 //! musl service started by systemd in the machine.
 
 pub mod proto;
+/// `AF_VSOCK` inside the machine: the helper runs only in Linux, so the
+/// host's programs (macOS, Windows) build this crate without it.
+#[cfg(target_os = "linux")]
 pub mod vsock;

@@ -1,2 +1,4 @@
 /target/
 /dist/
+/macos/labib-vz/.build/
+/macos/labib-vz/.swiftpm/

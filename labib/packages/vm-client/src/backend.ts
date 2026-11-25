@@ -12,6 +12,7 @@ import type { ComputerAction, ComputerTarget } from '@appubot/protocol';
 import type { ActOptions, ComputerBackend, Opened, Perms, ScreenInfo as AppScreenInfo, Shot, WindowSnapshot } from '../../../../apps/desktop/src/main/core/services/computerBackend';
 import type { VmdClient } from './client';
 import { VmdError } from './client';
+import { describeUnavailable } from './unavailable';
 import type { Driver, Frame, ScreenInfo, VmInput } from './types';
 
 /** the one window the machine's screen is, as the backend names it to AppuBot */
@@ -21,9 +22,22 @@ export const VM_APP = 'Labib computer';
 const DEFAULT_SCREEN = { width: 1280, height: 800 };
 const MAX_TYPED = 10_000;
 
-/** The computer cannot be used now (not set up, no KVM, being set up): AppuBot falls back to its other backends. */
+/**
+ * The computer cannot be used now (not set up, no KVM, no Hyper-V, being set up): AppuBot falls back to its other backends.
+ * `textKey` and `cloudInstead` are the app's cue for its own words and for offering the cloud computer (`unavailable.ts`).
+ */
 export class VmUnavailableError extends Error {
-  constructor(message: string, readonly kind: string) { super(message); this.name = 'VmUnavailableError'; }
+  /** the app's string-table key for the reason (`computer.unavailable.<kind>`) */
+  readonly textKey: string;
+  /** offer "use the cloud computer instead": nothing on this computer makes the local one run */
+  readonly cloudInstead: boolean;
+  constructor(message: string, readonly kind: string, cloudInstead?: boolean) {
+    super(message);
+    this.name = 'VmUnavailableError';
+    const text = describeUnavailable(kind);
+    this.textKey = text.key;
+    this.cloudInstead = cloudInstead ?? text.cloudInstead;
+  }
 }
 
 export interface VmBackendOptions {
@@ -86,7 +100,7 @@ export class VmBackend implements ComputerBackend {
     const c = await this.getClient();
     const st = await c.status();
     switch (st.status) {
-      case 'not_available': throw new VmUnavailableError(st.reason ?? "Labib's computer cannot run here", st.unavailable ?? 'not_available');
+      case 'not_available': throw new VmUnavailableError(st.reason ?? "Labib's computer cannot run here", st.unavailable ?? 'not_available', st.cloud_instead);
       case 'not_set_up': throw new VmUnavailableError("Labib's computer is not set up yet (Settings > Computer)", 'not_set_up');
       case 'setting_up': throw new VmUnavailableError("Labib's computer is being set up", 'setting_up');
       default: break;
