@@ -295,14 +295,16 @@ For the separate relay task. Sources: `packages/protocol/src/connect.ts`, `conne
 
 ## 7. Client-side gaps for the Labib build (found while writing this)
 
-These need changes in AppuBot files (each to be registered in `docs/UPSTREAM.md`, marked `// LABIB:`); the server cannot fix them.
+Fixed in phase 6 (registered in `docs/UPSTREAM.md`, marked `// LABIB:`) unless said otherwise.
 
-1. `isCloudUrl` (`packages/client/src/connect.ts:93`) and the gateway's `hostAllowed` (`apps/desktop/src/main/core/gateway.ts:238`) recognise a cloud computer only by `*.agent37.app`. CranL's address is `*.sandbox.cranl.net`
-   (or whatever domain fronts it): the client would not use the cloud wake timeouts, and the computer would refuse the Host. Both need the brand's computer domain.
-2. `CLOUD_BACKEND_URL` (`cloudAccount.ts:36`), `CLOUD_API_URL`, `CLOUD_SIGNED_IN_LINK`, `CLOUD_CHECKOUT_DONE_LINK` (`cloud.ts:19-30`), `CONNECT_RELAY_URL` (`connect.ts`): phase 1's rebrand.
-3. `CloudRegion` is `'us'|'eu'|'ap-south'` (`cloud.ts:213`): there is no `riyadh-1`. The server answers `ap-south` (the nearest of the three); a new member would need a protocol change.
-4. `apps/headless` (phase 6) must serve `/control/*` (bootstrap, pairing, state, prepare, locale, members/revoke, members/role, and the two assumed ones) and send the heartbeat, reading the env of section 5.
-5. The pairing step of `CloudAccountService.pair` (the channel to the computer) can't be exercised without a running computer: `labib/server`'s tests cover the backend half only.
+1. **Fixed.** `isCloudUrl` (`packages/client/src/connect.ts`) and the gateway's `hostAllowed` (`apps/desktop/src/main/core/gateway.ts`) now know `*.sandbox.cranl.net` beside `*.agent37.app`.
+   A sandbox's host name must be a DNS label (letters, digits, hyphens): the gateway's `HOST_RE` has no underscore, so CranL's real sandbox ids must be hyphenated (the in-memory fake's `sbx_1_ab` is not a real host name).
+2. `CLOUD_BACKEND_URL` (`cloudAccount.ts:36`), `CLOUD_API_URL`, `CLOUD_SIGNED_IN_LINK`, `CLOUD_CHECKOUT_DONE_LINK` (`cloud.ts:19-30`), `CONNECT_RELAY_URL` (`connect.ts`): phase 1's rebrand (done by `labib/scripts/rebrand.mjs`).
+3. **Fixed.** `CloudRegion` is now `'us'|'eu'|'ap-south'|'sa'`; the client never shows the region, and the server answers `sa` (Riyadh) by default.
+4. **Done.** `apps/headless` serves `/control/*` (bootstrap, pairing, state, prepare, locale, members/revoke, members/role, devices/revoke, devices/save, devices/restore, desktop, status, health) on the gateway's own port and sends the heartbeat, reading the env of section 5.
+   The two assumed routes are now defined by their implementation: `POST /control/devices/revoke {id}` (the id the device paired as, or the computer's own: `{ ok, revoked }`) and `POST /control/desktop {ttlSec}` -> `{ websocketUrl, expiresAt }`
+   (`wss://<host>/websockify?token=<expiry>.<mac>`, bridged to Xvnc on localhost for noVNC). Also served: `GET /control/status` (`ControlStatusResponseSchema`) and `GET /control/health`.
+5. **Done.** The pairing step of `CloudAccountService.pair` is exercised end to end by `apps/headless/test/e2e.test.ts` (this server in-process, a real headless process, the desktop's own account service).
 
 ## 8. Uncertain or assumed, in one list
 

@@ -57,7 +57,7 @@ export class BillingService {
     const now = this.ctx.clock();
     const order: PaymentRow = {
       id: newId('ord'), subscriptionId: null, ownerKind: null, ownerId: null, accountId: account.id, purpose: 'checkout', amount, currency: 'SAR', status: 'pending', providerTxnId: null,
-      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'ap-south', trial }, createdAt: now, updatedAt: now,
+      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial }, createdAt: now, updatedAt: now,
     };
     await this.ctx.repo.payments.insert(order);
     try {
@@ -139,7 +139,7 @@ export class BillingService {
     const trialEnd = m.trial ? now + this.ctx.config.TRIAL_DAYS * DAY : null;
     const fields = {
       plan: m.plan!, interval: m.interval!, status: 'active' as const, periodStart: now, periodEnd: trialEnd ?? now + periodLengthMs(m.interval!), seats: work ? m.members ?? null : null,
-      cancelAtPeriodEnd: false, scheduledChange: null, trialEndsAt: trialEnd, pastDueEndsAt: null, recurringToken: ev.recurringToken ?? null, region: m.region ?? 'ap-south' as const, endedAt: null, updatedAt: now,
+      cancelAtPeriodEnd: false, scheduledChange: null, trialEndsAt: trialEnd, pastDueEndsAt: null, recurringToken: ev.recurringToken ?? null, region: m.region ?? 'sa' as const, endedAt: null, updatedAt: now,
     };
     const had = await subOf(this.ctx, owner);
     const sub = had

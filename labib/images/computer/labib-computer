@@ -13,6 +13,14 @@ VOXL_PORT=${LABIB_VOXL_PORT:-7900}
 mkdir -p "$RUN" "$LOG"; chown labib:labib "$RUN" "$LOG"
 
 as_labib() { sudo -u labib -H env DISPLAY=":$DISPLAY_NUM" XDG_RUNTIME_DIR="$RUN" "$@"; }
+# The LABIB_* variables the backend created the computer with (its control token and backend token) go to the headless core
+# alone, in a file it reads once and deletes: not in the environment, which every program of the user `labib` (the agents
+# too) could read back from /proc, and not to the desktop or the browser.
+labib_env_file() {
+  local f="$RUN/headless.env" k
+  rm -f "$f"; ( umask 077; for k in $(compgen -e | grep '^LABIB_'); do printf '%s=%s\n' "$k" "${!k}"; done > "$f" )
+  chown labib:labib "$f"; echo "$f"
+}
 running() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
 spawn() { # name, command...
   local name=$1; shift
@@ -28,7 +36,7 @@ start() {
   # localhost only, behind the relay; its own password stays on (VOXL_PASSWORD, made up when unset); files: /workspace
   if command -v voxl >/dev/null; then spawn voxl voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace; fi
   if [ -x /opt/labib/headless/bin/labib-headless ]; then
-    spawn headless /opt/labib/headless/bin/labib-headless --data /home/labib/.labib --bots /workspace
+    spawn headless env LABIB_ENV_FILE="$(labib_env_file)" /opt/labib/headless/bin/labib-headless --data /home/labib/.labib --bots /workspace
   else
     echo "headless: not installed (/opt/labib/headless), skipped"
   fi

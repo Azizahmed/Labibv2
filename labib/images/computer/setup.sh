@@ -22,8 +22,8 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   ca-certificates curl gnupg sudo dbus-x11 xauth x11-xserver-utils xdotool \
   xfce4 xfce4-terminal tigervnc-standalone-server tigervnc-tools \
-  chromium fonts-noto-core fonts-noto-color-emoji fonts-kacst fonts-hosny-amiri \
-  pulseaudio git jq unzip python3 locales >/dev/null
+  chromium fonts-noto-core fonts-noto-color-emoji fonts-kacst-one fonts-hosny-amiri \
+  pulseaudio git jq unzip python3 locales xdg-utils at-spi2-core >/dev/null
 sed -i 's/^# *\(ar_SA.UTF-8\)/\1/; s/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen >/dev/null
 
 step "Node 22 (Labib's headless core)"

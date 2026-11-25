@@ -1,10 +1,29 @@
-# Labib's computer image as a container (docs/PLAN.md, phase 6.1): the same machine setup.sh makes on a CranL sandbox.
-#   docker build -t labib-computer labib/images/computer
-#   docker run --rm -it -p 127.0.0.1:7900:7900 labib-computer
+# Labib's computer image as a container (docs/PLAN.md, phase 6.1 and 6.2): the same machine setup.sh makes on a CranL sandbox,
+# with Labib's headless core (apps/headless) installed at /opt/labib/headless.
+#
+# Build from the repository root (the headless core is built from the workspace):
+#   docker build -f labib/images/computer/Dockerfile -t labib-computer .
+#   docker build -f labib/images/computer/Dockerfile --build-arg WITH_VOXL=0 -t labib-computer .   # without voxl: skips its
+#                                                    # Rust compile, which takes many minutes on a small machine
+# Run it (the backend gives a real sandbox these; LABIB_CLOUD_CONTROL_TOKEN is the only one required):
+#   docker run --rm -it -p 127.0.0.1:3000:3000 -e LABIB_CLOUD_CONTROL_TOKEN=<16+ characters> -e LABIB_CLOUD_PORT=3000 labib-computer
+
+# --- stage 1: the headless core, packed (bin/labib-headless, lib/, node_modules with Cua and the ACP adapters)
+FROM node:22-trixie-slim AS headless
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 CI=1
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile \
+ && node apps/headless/scripts/pack.mjs --out /out --install
+
+# --- stage 2: the machine
 FROM debian:trixie-slim
-COPY setup.sh labib-computer /opt/labib-setup/
-RUN /opt/labib-setup/setup.sh && rm -rf /var/lib/apt/lists/* /root/.cargo/registry /root/.rustup
-# the headless core and labib-vm-guest are copied in by the release build (apps/headless, labib/vmd) when present
+ARG WITH_VOXL=1
+COPY labib/images/computer/setup.sh labib/images/computer/labib-computer /opt/labib-setup/
+RUN /opt/labib-setup/setup.sh $([ "$WITH_VOXL" = 1 ] || echo --no-voxl) && rm -rf /var/lib/apt/lists/* /root/.cargo/registry /root/.rustup
+# labib-vm-guest comes with the local computer (phase 7); the headless core is here
+COPY --from=headless /out /opt/labib/headless
 ENV LABIB_VOXL_PORT=7900
-EXPOSE 7900
+EXPOSE 7900 3000
 CMD ["bash", "-c", "labib-computer start && tail -F /var/log/labib/*.log"]

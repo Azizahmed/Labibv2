@@ -1,4 +1,6 @@
 /** Shared types for the core: injected dependencies and the service registry. */
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 import type { AgentRuntime, RuntimeHooks } from '@appubot/agent-runtime';
 import type { NotificationAccess } from '@appubot/protocol';
 import type { Store } from './store';
@@ -133,6 +135,14 @@ export interface ScreenFrame {
   height?: number;
   bounds?: { x: number; y: number; width: number; height: number };
   cursor?: { x: number; y: number };
+}
+
+// LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
+export interface GatewayEdge {
+  /** true: the request is handled here (the gateway never sees it) */
+  request?(req: IncomingMessage, res: ServerResponse): boolean;
+  /** true: the upgrade is handled here */
+  upgrade?(req: IncomingMessage, socket: Duplex, head: Buffer): boolean;
 }
 
 export interface CoreDeps {
@@ -287,6 +297,8 @@ export interface CoreDeps {
   quiet?: boolean;
   /** this is an AppuBot Cloud computer (see `CloudDeps`); absent everywhere else */
   cloud?: CloudDeps;
+  // LABIB: the backend's `/control/*` API and the desktop's screen socket, served by apps/headless on the gateway's own port
+  edge?: GatewayEdge;
   /**
    * The AppuBot Cloud backend the Mac's `cloudAccount` service talks to (default `https://account.appubot.com`; a staging
    * backend, or a fake in tests). Only read on the user's own computer, never on the cloud one.
