@@ -518,7 +518,7 @@ labib-app/                       ← نسخة AppuBot (ملفاتهم بأقل �
 | المرحلة | ما بُني | التحقق هنا | ينتظر |
 |---|---|---|---|
 | 0 التأسيس | المستودع، والفرع `upstream`، و`upstream-guard`، و`BASELINE.md` | ✅ | — |
-| 1 الهوية | `rebrand.mjs` (279 ملفًا)، والأيقونات المؤقتة، والثيم، والخط العربي، ولغتان فقط، وCI | ✅ الاختبارات كاملة (ما عدا 3 إخفاقات من البيئة، `BASELINE.md`) | شعار SVG ونسخة بحروف داكنة؛ تفعيل GitHub Actions |
+| 1 الهوية | `rebrand.mjs` (279 ملفًا)، والأيقونات المؤقتة، والثيم، والخط العربي، ولغتان فقط، وCI | ✅ الاختبارات كاملة (ما عدا 3 إخفاقات من البيئة، `BASELINE.md`) | شعار SVG ونسخة بحروف داكنة؛ **تفعيل GitHub Actions** (ملفا `labib-ci.yml` و`labib-platforms.yml` جاهزان، لكن تفعيل Actions يحتاج إذنك) |
 | 2 الأفاتار | `@labib/avatar` (مطابق لنسخة Rust بـ 1,027 لقطة SVG)، و`@labib/ui` BotAvatar وFacePicker، وصورة Telegram، ومؤشر التحكم | ✅ اختبارات، وبناء الواجهة | مراجعة بصرية على شاشة |
 | 3 وظّف فريقًا | `@labib/catalogue` (12 فريقًا، 30 مهارة، 12 وكيلًا)، والمعرض، وصفحة التوظيف بثلاث خطوات، و`hopsMax` لكل غرفة | ✅ | مراجعة بصرية |
 | 4 مدير المكتب | `@labib/office-mcp`: البوت المدمج، و16 أداة، والتحقق في النواة، والبطاقات، وسجل التدقيق | ✅ 58 اختبارًا | — |
@@ -526,7 +526,7 @@ labib-app/                       ← نسخة AppuBot (ملفاتهم بأقل �
 | 5.4 الوسيط | `labib/relay`، مع الإيقاظ عند الانضمام | ✅ 56 اختبارًا، منها عملاء حقيقيون | النشر وDNS |
 | 6 السحابة | `labib/images/computer`، و`apps/headless` (`/control/*`، ونبض القلب، وRFB، والعرض عالي الدقة بـ voxl عبر `/screen/` وزر في التطبيق) | ✅ صورة Docker بُنيت وشُغّلت (بلا voxl) | تجربة CranL الفعلية (أسئلة القسم 7) |
 | 7 الكمبيوتر المحلي (Linux) | `labib/vmd` (Rust)، و`@labib/vm-client`، و`VmBackend` | ✅ بالمحاكاة فقط (لا KVM هنا) | تجربة على Linux فيه KVM، وتشغيل `fetch-vm-tools.sh` (لم يُسمح بتنزيل البرامج الخارجية هنا) |
-| 8 الماك وWindows | Virtualization.framework (حزمة Swift `labib-vz`)، وHyper-V HCS، ورسالة Windows Home | ⚠️ فحص أنواع فقط؛ Swift لم يُترجم | قائمة الفحص في `labib/vmd/README.md` على ماك وWindows 11 Pro |
+| 8 الماك وWindows | Virtualization.framework (حزمة Swift `labib-vz`)، وHyper-V HCS، ورسالة Windows Home | ⚠️ فحص أنواع فقط؛ Swift لم يُترجم. `labib-platforms.yml` يبنيه ويختبره على ماك وWindows حقيقيين عند تفعيل Actions | قائمة الفحص في `labib/vmd/README.md` على ماك وWindows 11 Pro |
 | 9 الجوال | `labib/mobile` (Expo): الاقتران، والبوتات، والمحادثة، والموافقات، والمجموعات | ✅ 105 اختبارات، وتصدير حزمة Android | حسابات Apple وGoogle، وFirebase للإشعارات |
 | 10 الإطلاق | `labib/site` (عربي وإنجليزي، وأسعار بالريال)، ومسودات قانونية `docs/legal` | ✅ | مراجعة محامٍ، والسجل التجاري، والضريبة، وZATCA، وتوقيع الشهادات |
 | مستقبلي: التعريب الكامل وRTL | — | — | مؤجل بقرار عزيز |
