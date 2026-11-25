@@ -51,6 +51,20 @@ describe('VmBackend: whether the computer can be used', () => {
     expect(e).toMatchObject({ kind });
     expect((e as Error).message).toMatch(message);
   });
+
+  it.each([
+    ['windows_home', true, 'Windows Home has no Hyper-V'],
+    ['macos_too_old', true, 'needs macOS 13'],
+    ['hyperv_off', false, 'Hyper-V is not turned on'],
+    ['hyperv_denied', false, 'may not manage virtual machines'],
+    ['not_entitled', false, 'not signed'],
+  ])('carries the app\'s text key and the cloud cue for %s', async (kind, cloud, reason) => {
+    const { backend } = rig({ status: () => ({ status: 'not_available', set_up: false, hypervisor: 'none', settings, screens: [], reason, unavailable: kind, cloud_instead: cloud }) });
+    const e = (await backend.init().catch((x: unknown) => x)) as VmUnavailableError;
+    expect(e).toBeInstanceOf(VmUnavailableError);
+    expect(e).toMatchObject({ kind, textKey: `computer.unavailable.${kind}`, cloudInstead: cloud });
+    expect(e.message).toBe(reason);
+  });
 });
 
 describe('VmBackend: pictures', () => {

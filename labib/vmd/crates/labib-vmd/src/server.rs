@@ -107,12 +107,7 @@ pub struct Server {
 }
 
 fn unavailable_kind(u: &Unavailable) -> &'static str {
-    match u {
-        Unavailable::NoKvm => "no_kvm",
-        Unavailable::KvmDenied => "kvm_denied",
-        Unavailable::Missing(_) => "missing_tool",
-        Unavailable::NotThisPlatform => "not_this_platform",
-    }
+    u.kind()
 }
 
 /// An error of the computer as a JSON-RPC error.
@@ -476,6 +471,10 @@ impl Server {
             map.insert("screens".into(), json!(self.computer.screens()));
             if let Some(u) = self.computer.unavailable() {
                 map.insert("unavailable".into(), json!(unavailable_kind(&u)));
+                // Nothing the person can do here makes it run: the app
+                // offers the cloud computer instead (a Windows Home
+                // computer, a Mac too old).
+                map.insert("cloud_instead".into(), json!(u.cloud_instead()));
             }
         }
         value

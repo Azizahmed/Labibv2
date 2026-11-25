@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VmdClient } from './client';
+import { VmdClient, type SpawnOptions } from './client';
 import { FakeVmd } from './fakeVmd';
 import { VmService, type VmServiceOptions } from './service';
 
@@ -105,5 +105,40 @@ describe('VmService', () => {
     await service.dispose();
     expect(spawned[0]!.calls('shutdown')).toHaveLength(1);
     await expect(service.client()).rejects.toMatchObject({ kind: 'closed' });
+  });
+
+  describe('labib-vz on a Mac', () => {
+    const seen: SpawnOptions[] = [];
+    const make = (platform: string, env?: Record<string, string | undefined>) => new VmService({
+      dataDir: '/data',
+      ...(env ? { env } : {}),
+      locate: { env: {}, execPath: '/app/Labib', resourcesPath: '/res', platform, exists: (p) => p === '/res/lib/labib/labib-vmd' || p === '/res/lib/labib/labib-vz' || p === '/res/lib/labib/labib-vmd.exe' },
+      spawn: async (o) => {
+        seen.push(o);
+        return new VmdClient(new FakeVmd({ status: () => ({ status: 'off', set_up: true, hypervisor: 'fake', settings, screens: [] }), shutdown: () => ({ ok: true }) }));
+      },
+    });
+
+    it('tells labib-vmd where it is', async () => {
+      seen.length = 0;
+      await make('darwin').client();
+      expect(seen[0]!.env).toEqual({ LABIB_VZ: '/res/lib/labib/labib-vz' });
+    });
+
+    it('leaves an explicit LABIB_VZ alone and keeps the rest of the environment', async () => {
+      seen.length = 0;
+      await make('darwin', { LABIB_VZ: '/mine/labib-vz', OTHER: '1' }).client();
+      expect(seen[0]!.env).toEqual({ LABIB_VZ: '/mine/labib-vz', OTHER: '1' });
+      seen.length = 0;
+      await make('darwin', { OTHER: '1' }).client();
+      expect(seen[0]!.env).toEqual({ OTHER: '1', LABIB_VZ: '/res/lib/labib/labib-vz' });
+    });
+
+    it('says nothing about it off a Mac', async () => {
+      seen.length = 0;
+      await make('linux').client();
+      await make('win32').client();
+      expect(seen.map((o) => o.env)).toEqual([undefined, undefined]);
+    });
   });
 });

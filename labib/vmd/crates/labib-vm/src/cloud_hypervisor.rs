@@ -6,10 +6,12 @@
 //! [`Hypervisor`] trait. Flags as v54.1's `--help` says them
 //! (`docs/contracts/computer.md` of the Rust Labib, 2.1).
 
-use crate::hypervisor::{Duplex, Hypervisor, Listener, MachineSpec, UnixListenerPoll, Vm};
+use crate::hypervisor::{Duplex, Hypervisor, Listener, MachineSpec, Vm};
+pub use crate::vsock_unix::connect;
+use crate::vsock_unix::{self, listen_path};
 use crate::tools::{self, Tools, Unavailable};
 use std::io::{self, Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -46,7 +48,7 @@ impl Launch {
 
     /// Where the host listens for the machine's connections to `port`.
     pub fn listen_socket(&self, port: u32) -> PathBuf {
-        self.run.join(format!("vsock.sock_{port}"))
+        listen_path(&self.run, port)
     }
 
     /// The arguments: no network card at all (no `--net`), a vsock device,
@@ -222,42 +224,6 @@ pub fn act(socket: &Path, action: &str) -> io::Result<()> {
     }
 }
 
-/// A stream to `port` in the machine, through Cloud Hypervisor's vsock
-/// socket (`CONNECT <port>` / `OK <n>`).
-pub fn connect(vsock: &Path, port: u32, timeout: Duration) -> io::Result<UnixStream> {
-    let mut s = UnixStream::connect(vsock)?;
-    s.set_read_timeout(Some(timeout))?;
-    s.set_write_timeout(Some(timeout))?;
-    s.write_all(format!("CONNECT {port}\n").as_bytes())?;
-    let mut line = Vec::new();
-    let mut byte = [0u8; 1];
-    loop {
-        if s.read(&mut byte)? == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::ConnectionRefused,
-                "the machine did not answer on that port",
-            ));
-        }
-        if byte[0] == b'\n' {
-            break;
-        }
-        line.push(byte[0]);
-        if line.len() > 64 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "a long vsock answer",
-            ));
-        }
-    }
-    if !line.starts_with(b"OK ") {
-        return Err(io::Error::new(
-            io::ErrorKind::ConnectionRefused,
-            "the machine refused the connection",
-        ));
-    }
-    Ok(s)
-}
-
 impl Launch {
     fn from_spec(tools: Tools, spec: &MachineSpec) -> Launch {
         Launch {
@@ -420,9 +386,7 @@ impl Vm for CloudVm {
     }
 
     fn listen(&self, port: u32) -> io::Result<Box<dyn Listener>> {
-        let path = self.launch.listen_socket(port);
-        let _ = std::fs::remove_file(&path);
-        Ok(Box::new(UnixListenerPoll(UnixListener::bind(path)?)))
+        vsock_unix::listen(&self.launch.run, port)
     }
 
     fn log_tail(&self) -> String {

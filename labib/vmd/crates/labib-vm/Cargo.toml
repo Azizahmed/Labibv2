@@ -7,17 +7,33 @@ license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["download"]
+# The image download (reqwest, and with it TLS). Turned off only to type-check
+# the Mac and Windows code from a computer with no C cross-compiler.
+download = ["dep:reqwest"]
+
 [dependencies]
 image.workspace = true
 labib-vm-guest.workspace = true
-libc.workspace = true
+# qcow2's compressed clusters are raw deflate (already in the lock, through
+# the image crates).
+miniz_oxide.workspace = true
 # The image is downloaded once, on the person's yes, from its official
 # address (blocking: set-up runs on a thread of its own).
-reqwest.workspace = true
+reqwest = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+# Hyper-V: the Host Compute Service (computecore.dll) and Windows sockets
+# (AF_HYPERV). Only built on Windows; nothing here is compiled elsewhere.
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

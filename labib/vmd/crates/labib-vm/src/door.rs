@@ -305,7 +305,7 @@ pub(crate) fn splice(a: Box<dyn Duplex>, b: TcpStream) {
     let _ = up.join();
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::hypervisor::UnixListenerPoll;

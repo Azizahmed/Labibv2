@@ -3,7 +3,7 @@
 
 //! The agents' computer: one private virtual machine per Labib data folder,
 //! run by a [`Hypervisor`] (Cloud Hypervisor on Linux with KVM; a fake in
-//! tests; Virtualization.framework and Hyper-V later, see the README), with
+//! tests; Virtualization.framework on macOS and Hyper-V on Windows, see the README), with
 //! a screen for each agent read by Labib's own VNC client, a network door
 //! decided per host, files under `/workspace`, and commands.
 //!
@@ -16,18 +16,36 @@
 //! Everything the machine sends is untrusted: the agent controls it.
 
 mod computer;
+pub mod disk;
 pub mod door;
+#[cfg(unix)]
 pub mod fake;
+pub mod hcs;
 pub mod hypervisor;
 pub mod image;
 pub mod keys;
 pub mod qcow2;
+pub mod qcow2_read;
 pub mod rfb;
 mod screen;
 pub mod seed;
 pub mod tools;
+pub mod vhdx;
+pub mod vz_protocol;
 
+/// Cloud Hypervisor on Linux (KVM).
+#[cfg(target_os = "linux")]
 pub mod cloud_hypervisor;
+/// The Unix-socket vsock link that Cloud Hypervisor and `labib-vz` share.
+#[cfg(unix)]
+pub mod vsock_unix;
+/// Virtualization.framework through the `labib-vz` helper (macOS). The
+/// process driving is plain Unix, so its tests run on Linux too.
+#[cfg(unix)]
+pub mod macos;
+/// Hyper-V through the Host Compute Service (Windows only).
+#[cfg(windows)]
+pub mod hyperv;
 
 use std::io::Write;
 use std::path::Path;
@@ -127,7 +145,6 @@ pub fn clean(text: &str, max_chars: usize) -> String {
 /// Writes `bytes` to `path` all or nothing: into a file beside it, then
 /// renamed into place (mode 0600).
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path
         .file_name()
@@ -135,11 +152,14 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let part = dir.join(format!(".{}.part", name.to_string_lossy()));
     let _ = std::fs::remove_file(&part);
     let result = (|| {
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&part)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut f = options.open(&part)?;
         f.write_all(bytes)?;
         f.sync_all()?;
         std::fs::rename(&part, path)

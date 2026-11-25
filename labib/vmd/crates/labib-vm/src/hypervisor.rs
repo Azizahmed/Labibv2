@@ -10,15 +10,17 @@
 //! |---|---|---|
 //! | [`crate::cloud_hypervisor::CloudHypervisor`] | Linux x86_64 (KVM) | Cloud Hypervisor's vsock Unix socket |
 //! | [`crate::fake::FakeHypervisor`] | tests and `labib-vmd --fake` | in-process socket pairs, no machine |
-//! | Virtualization.framework (plan, phase 8.1) | macOS | `VZVirtioSocketDevice` |
-//! | Hyper-V through HCS (plan, phase 8.2) | Windows Pro and Enterprise | hvsocket |
+//! | [`crate::macos::VirtualizationFramework`] | macOS (Apple Silicon and Intel) | `VZVirtioSocketDevice`, relayed by the `labib-vz` helper to Unix sockets |
+//! | `hyperv::HyperV` (Windows only) | Windows Pro and Enterprise, through HCS | hvsocket (`AF_HYPERV`) |
 //!
 //! The link is a plain byte stream per purpose ([`Duplex`]); the helper's
 //! protocol (`labib_vm_guest::proto`) rides on it unchanged on every
 //! platform.
 
+use crate::disk::DiskKind;
 use crate::tools::Unavailable;
 use std::io::{self, Read, Write};
+#[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,7 +29,7 @@ use std::time::Duration;
 /// Everything one start needs, in terms every hypervisor understands.
 #[derive(Clone, Debug)]
 pub struct MachineSpec {
-    /// The machine's disk, a qcow2 layer over the base image.
+    /// The machine's disk, in the format [`Hypervisor::disk_kind`] says.
     pub disk: PathBuf,
     /// The cloud-init seed, an ISO 9660 image labelled `cidata`.
     pub seed: PathBuf,
@@ -54,6 +56,7 @@ pub trait Duplex: Read + Write + Send + Sync {
     fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()>;
 }
 
+#[cfg(unix)]
 impl Duplex for UnixStream {
     fn try_clone_duplex(&self) -> io::Result<Box<dyn Duplex>> {
         Ok(Box::new(self.try_clone()?))
@@ -77,8 +80,10 @@ pub trait Listener: Send + Sync {
 }
 
 /// A Unix socket listener, polled without blocking.
+#[cfg(unix)]
 pub struct UnixListenerPoll(pub UnixListener);
 
+#[cfg(unix)]
 impl Listener for UnixListenerPoll {
     fn try_accept(&self) -> io::Result<Option<Box<dyn Duplex>>> {
         self.0.set_nonblocking(true)?;
@@ -131,6 +136,11 @@ pub trait Hypervisor: Send + Sync {
     /// Hypervisor, the virtualization entitlement on a Mac, Hyper-V on
     /// Windows) and everything the hypervisor needs is here.
     fn available(&self) -> Result<(), Unavailable>;
+    /// The format of the disk this hypervisor boots (see [`crate::disk`]):
+    /// the set-up makes the machine's disk in it.
+    fn disk_kind(&self) -> DiskKind {
+        DiskKind::Qcow2Overlay
+    }
     /// Starts a machine. The caller waits for its helper to answer.
     fn start(&self, spec: &MachineSpec) -> io::Result<Arc<dyn Vm>>;
 }

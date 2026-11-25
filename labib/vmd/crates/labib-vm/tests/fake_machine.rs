@@ -6,6 +6,8 @@
 //! files, sleep, stop and remove. No machine boots and nothing leaves this
 //! computer. (Ported from the Rust Labib's `tests/fake_machine.rs`.)
 
+#![cfg(unix)]
+
 use labib_vm::fake::FakeHypervisor;
 use labib_vm::image::{ImageSource, ImageSpec};
 use labib_vm::{
@@ -64,6 +66,7 @@ fn config(
         name: "fake",
         url: "https://example.invalid/never",
         sha256: Box::leak(sha.into_boxed_str()),
+        sha512: "",
         size: image_bytes.len() as u64,
         file: "image.qcow2",
     };
