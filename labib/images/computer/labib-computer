@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Starts and stops what a Labib computer runs, without systemd (a container or a sandbox may not have it):
+#   - Xvnc on display :1 (localhost only) with an Xfce session, the agents' screen;
+#   - voxl streaming display :1 on 127.0.0.1 (the headless core forwards it through the relay; never exposed raw);
+#   - Labib's headless core (apps/headless), when installed at /opt/labib/headless.
+# Each runs as user `labib`; logs in /var/log/labib. Usage: labib-computer start|stop|status
+set -euo pipefail
+LOG=/var/log/labib
+RUN=/run/labib
+DISPLAY_NUM=${LABIB_DISPLAY:-1}
+GEOMETRY=${LABIB_GEOMETRY:-1440x900}
+VOXL_PORT=${LABIB_VOXL_PORT:-7900}
+mkdir -p "$RUN" "$LOG"; chown labib:labib "$RUN" "$LOG"
+
+as_labib() { sudo -u labib -H env DISPLAY=":$DISPLAY_NUM" XDG_RUNTIME_DIR="$RUN" "$@"; }
+running() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
+spawn() { # name, command...
+  local name=$1; shift
+  if running "$name"; then echo "$name: running"; return; fi
+  as_labib bash -c 'exec "$@" >>"'"$LOG"'/'"$name"'.log" 2>&1 & echo $! >"'"$RUN"'/'"$name"'.pid"' _ "$@"
+  echo "$name: started"
+}
+
+start() {
+  spawn xvnc Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -localhost -SecurityTypes None -AlwaysShared
+  for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break; sleep 0.1; done
+  spawn desktop dbus-launch --exit-with-session startxfce4
+  # localhost only, behind the relay; its own password stays on (VOXL_PASSWORD, made up when unset); files: /workspace
+  if command -v voxl >/dev/null; then spawn voxl voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace; fi
+  if [ -x /opt/labib/headless/bin/labib-headless ]; then
+    spawn headless /opt/labib/headless/bin/labib-headless --data /home/labib/.labib --bots /workspace
+  else
+    echo "headless: not installed (/opt/labib/headless), skipped"
+  fi
+}
+
+stop() {
+  for name in headless voxl desktop xvnc; do
+    if running "$name"; then kill "$(cat "$RUN/$name.pid")" 2>/dev/null || true; echo "$name: stopped"; fi
+    rm -f "$RUN/$name.pid"
+  done
+}
+
+status() { for name in xvnc desktop voxl headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }
+
+case "${1:-}" in
+  start) start ;;
+  stop) stop ;;
+  status) status ;;
+  *) echo "usage: labib-computer start|stop|status" >&2; exit 2 ;;
+esac
