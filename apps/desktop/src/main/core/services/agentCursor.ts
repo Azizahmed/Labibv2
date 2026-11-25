@@ -13,6 +13,7 @@ import { botFigure, characterKey, motionSeed, type BotFigure, type BotMood } fro
 import type { ComputerAction, EventPayload } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
+import { avatarForBot, styleSvg } from '@labib/avatar/core'; // LABIB: the cursor's companion is the bot's Labib face
 
 /**
  * The overlay window's title. Windows and Linux list it among the app windows (it is always on top), so the computer
@@ -53,7 +54,7 @@ export interface AgentCursorHost {
    * Show the cursor as this bot (its avatar's look; `seed` offsets its loops), in the `rest` mood. A hidden cursor
    * pops in at the user's pointer; a showing one keeps its place.
    */
-  show(o: { figure: BotFigure; color: string; seed: number }): void;
+  show(o: { figure: BotFigure; color: string; seed: number; face?: string }): void; // LABIB: `face`: the bot's Labib face (SVG)
   /** Glide to a point in GLOBAL screen points (any display); resolves when the pointer arrives. */
   moveTo(x: number, y: number, durationMs: number): Promise<void>;
   react(kind: CursorReaction): void;
@@ -215,11 +216,13 @@ export class AgentCursorController {
     this.listen();
     // the shape, or the character it wears (a gone one: the shape)
     const figure = botFigure(bot, this.ctx.s.characters?.list());
-    const key = `${bot.id} ${typeof figure === 'object' ? characterKey(figure) : figure} ${bot.color}`;
+    // LABIB: the face is Labib's (`@labib/avatar`), never AppuBot's robot; its style is part of the key
+    const face = styleSvg(avatarForBot(bot), { id: 'cb' });
+    const key = `${bot.id} ${typeof figure === 'object' ? characterKey(figure) : figure} ${bot.color} ${JSON.stringify(bot.avatarStyle ?? null)}`;
     if (key !== this.drawn) {
       this.drawn = key;
       this.mood = 'rest';
-      this.host!.show({ figure, color: bot.color, seed: motionSeed(bot.id) });
+      this.host!.show({ figure, color: bot.color, seed: motionSeed(bot.id), face });
     }
     return true;
   }

@@ -35,6 +35,8 @@
 | `apps/desktop/src/main/core/services/bots.ts` | سطران في `create` و`update`: حفظ `avatarStyle` وإبقاء الوجه القديم إذا رُفض الجديد | حفظ وجه البوت في النواة | 2 |
 | `apps/desktop/src/main/core/services/groups.ts` | قراءة `hopsMax` في `create` و`update`، وتطبيقه في `post` بدل الحد العام عند وجوده | حد الرسائل لكل غرفة | 3 |
 | `apps/desktop/src/main/core/services/telegramRunner.ts` | صورة الملف الشخصي من `telegramPhoto` (وجه لبيب) بدل `botAvatarSvg` (روبوت AppuBot) | العلامة التجارية لروبوت AppuBot لا تظهر في لبيب | 2 |
+| `apps/desktop/src/main/core/services/agentCursor.ts` | يمرّر وجه لبيب (`styleSvg(avatarForBot(bot))`) إلى المؤشر، ونمط الوجه جزء من مفتاح الرسم | العلامة التجارية: لا وجه روبوت AppuBot في مؤشر التحكم | 2 |
+| `apps/desktop/src/main/electron/agentCursorPage.ts` | `cursorLook` يرسم الوجه المُمرَّر بدل الروبوت (ويبقى الروبوت احتياطًا إن لم يُمرَّر وجه) | نفس السبب | 2 |
 | `apps/desktop/src/main/core/services/channels.test.ts` | تحديث توقعات صورة Telegram إلى وجه لبيب، وإضافة اختبار لوجه محدد | السلوك تغيّر عن قصد | 2 |
 | `apps/desktop/src/main/core/services/labib.test.ts` | ملف جديد: اختبارات `avatarStyle` و`hopsMax` في النواة | تغطية تعديلاتنا في النواة | 2، 3 |
 | `apps/desktop/src/renderer/src/components/ui/BotAvatar.tsx` | استُبدل بسطر إعادة تصدير من `@labib/ui/BotAvatar` | نقطة الربط الوحيدة للأفاتار (نحو 30 مستخدمًا)، وروبوت AppuBot (جسم بقناع) علامة تجارية لا تظهر | 2 |

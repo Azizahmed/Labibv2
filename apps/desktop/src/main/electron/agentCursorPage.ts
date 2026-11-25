@@ -60,9 +60,13 @@ function avatarSvg(l: BotAvatarLook): string {
 /** What the page needs to draw a bot: its avatar's markup, the pointer's gradient (the body's), edge and ripple. */
 export interface CursorLook { key: string; fill: readonly [string, string, string]; edge: string; ripple: string; svg: string; seed: number }
 
-export function cursorLook(o: { figure: BotFigure; color: string; seed: number }): CursorLook {
+export function cursorLook(o: { figure: BotFigure; color: string; seed: number; face?: string }): CursorLook {
   const l = botAvatarLook(o.figure, o.color);
-  return { key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed}`, fill: l.fill, ...botPointerInk(o.color), svg: avatarSvg(l), seed: o.seed };
+  // LABIB: the bot's Labib face in place of AppuBot's robot; `.cb-gaze` wraps it whole, so a blink squashes the face
+  const svg = o.face
+    ? `<svg viewBox="0 0 100 100" overflow="visible" class="ab-bot-svg" aria-hidden="true"><g class="cb-gaze" style="transform-origin:50px 50px">${o.face.replace('<svg', '<svg x="0" y="0" width="100" height="100"')}</g></svg>`
+    : avatarSvg(l);
+  return { key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed} ${o.face ? o.face.length : ''}`, fill: l.fill, ...botPointerInk(o.color), svg, seed: o.seed };
 }
 
 /* The pointer: an arrow with its tip at (3, 2.3) of its box, so the box sits at (-3, -2) to put the tip on the point. */
