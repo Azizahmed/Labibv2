@@ -1,0 +1,71 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { safeEqual } from '../../util';
+import {
+  WebhookSignatureError, type ChargeRequest, type ChargeResult, type CheckoutRequest, type CheckoutSession, type PaymentEvent, type PaymentProvider, type PaymentStatus,
+} from './types';
+
+/**
+ * A payment gateway that lives in memory: the dev server's default and the tests'. It signs and checks webhooks exactly
+ * like EdfaPay's (HMAC-SHA256 over the raw body in `x-edfapay-signature`), so a test can play "the customer paid" by
+ * posting `webhookFor(orderId)` to the real webhook route.
+ */
+export class FakePaymentProvider implements PaymentProvider {
+  readonly name = 'fake';
+  readonly checkouts: CheckoutRequest[] = [];
+  readonly charges: ChargeRequest[] = [];
+  readonly refunds: { transactionId: string; amountHalalas: number }[] = [];
+  /** the next recurring charges decline (a card that ran out) */
+  declineCharges = false;
+  private txns = new Map<string, { orderId: string; amountHalalas: number; status: PaymentStatus }>();
+  constructor(public secret = 'fake-webhook-secret') {}
+
+  async createCheckout(req: CheckoutRequest): Promise<CheckoutSession> {
+    this.checkouts.push(req);
+    return { redirectUrl: `https://pay.fake.test/checkout/${encodeURIComponent(req.orderId)}` };
+  }
+
+  /** what the gateway would POST when the customer finished (or failed) paying `orderId` */
+  webhookFor(orderId: string, o: { status?: 'Approved' | 'Declined' | 'Pending'; transactionId?: string; token?: string | null; type?: string } = {}): { body: string; headers: Record<string, string> } {
+    const co = this.checkouts.find((c) => c.orderId === orderId);
+    const transactionId = o.transactionId ?? randomUUID();
+    const status = o.status ?? 'Approved';
+    this.txns.set(transactionId, { orderId, amountHalalas: co?.amountHalalas ?? 0, status: status === 'Approved' ? 'approved' : status === 'Declined' ? 'declined' : 'pending' });
+    const payload = {
+      transactionId, orderId, amount: (co?.amountHalalas ?? 0) / 100, currencyCode: '682', status, channel: 'Payment Gateway', type: o.type ?? 'Purchase',
+      createdAt: new Date().toISOString(), finishedAt: new Date().toISOString(), pgDetails: { reason: status === 'Declined' ? 'insufficient funds' : null },
+      ...(o.token === null ? {} : co?.saveCard ? { cardToken: o.token ?? `tok_${orderId}` } : {}),
+    };
+    const body = JSON.stringify(payload);
+    return { body, headers: { 'content-type': 'text/plain', 'x-edfapay-signature': createHmac('sha256', this.secret).update(body).digest('hex') } };
+  }
+
+  parseWebhook(rawBody: string, headers: { get(name: string): string | null | undefined }): PaymentEvent | null {
+    const sig = headers.get('x-edfapay-signature');
+    if (!sig || !safeEqual(createHmac('sha256', this.secret).update(rawBody).digest('hex'), sig)) throw new WebhookSignatureError();
+    const j = JSON.parse(rawBody) as { transactionId: string; orderId: string; status: string; type: string; amount: number; cardToken?: string; pgDetails?: { reason?: string | null } };
+    const status: PaymentStatus = j.status === 'Approved' ? 'approved' : j.status === 'Declined' ? 'declined' : 'pending';
+    const t = j.type.toLowerCase();
+    return {
+      id: `${j.transactionId}:${j.status.toLowerCase()}:${t}`, transactionId: j.transactionId, orderId: j.orderId, status, rawStatus: j.status,
+      type: (['purchase', 'authorization', 'capture', 'refund', 'void'] as const).find((x) => x === t) ?? 'other', amountHalalas: Math.round(j.amount * 100),
+      ...(j.cardToken ? { recurringToken: j.cardToken } : {}), ...(j.pgDetails?.reason ? { reason: j.pgDetails.reason } : {}),
+    };
+  }
+
+  async chargeRecurring(req: ChargeRequest): Promise<ChargeResult> {
+    this.charges.push(req);
+    if (this.declineCharges) return { status: 'declined', reason: 'insufficient funds' };
+    const transactionId = randomUUID();
+    this.txns.set(transactionId, { orderId: req.orderId, amountHalalas: req.amountHalalas, status: 'approved' });
+    return { status: 'approved', transactionId };
+  }
+
+  async refund(req: { transactionId: string; amountHalalas: number }): Promise<{ refundId: string }> {
+    this.refunds.push(req);
+    return { refundId: `ref_${this.refunds.length}` };
+  }
+
+  async getTransaction(transactionId: string): Promise<{ status: PaymentStatus; orderId: string; amountHalalas: number } | null> {
+    return this.txns.get(transactionId) ?? null;
+  }
+}

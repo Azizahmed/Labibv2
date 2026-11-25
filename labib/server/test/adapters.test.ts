@@ -1,0 +1,203 @@
+import { createHmac } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { CranlProvider, RateGate } from '../src/adapters/compute/cranl';
+import { HttpControl } from '../src/adapters/compute/control';
+import { EdfaPayProvider } from '../src/adapters/payment/edfapay';
+import { WebhookSignatureError } from '../src/adapters/payment/types';
+
+type Call = { url: string; method: string; headers: Record<string, string>; body: any };
+/** a fetch that answers from a script and records what it was asked */
+function scripted(answers: ((c: Call) => { status?: number; json?: unknown; headers?: Record<string, string> })[]) {
+  const calls: Call[] = [];
+  const f = (async (input: string | URL | Request, init?: RequestInit) => {
+    const call: Call = { url: String(input), method: init?.method ?? 'GET', headers: Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v])), body: init?.body ? JSON.parse(String(init.body)) : undefined };
+    calls.push(call);
+    const a = (answers[calls.length - 1] ?? answers[answers.length - 1]!)(call);
+    return new Response(JSON.stringify(a.json ?? {}), { status: a.status ?? 200, headers: { 'content-type': 'application/json', ...(a.headers ?? {}) } });
+  }) as typeof fetch;
+  return { f, calls };
+}
+
+describe('EdfaPay', () => {
+  const secret = 'whsec_test';
+  const sign = (body: string, s = secret) => createHmac('sha256', s).update(body).digest('hex');
+  const hdr = (sig?: string) => ({ get: (n: string) => (n.toLowerCase() === 'x-edfapay-signature' ? sig : undefined) });
+
+  it('starts a hosted checkout the way the initiate page documents', async () => {
+    const s = scripted([() => ({ json: { code: 200, message: 'Success', errorCode: null, data: { redirectUrl: 'https://pay.edfapay.com/merchant/abc' } } })]);
+    const p = new EdfaPayProvider({ apiKey: 'key-1', webhookSecret: secret, fetch: s.f });
+    const r = await p.createCheckout({ orderId: 'ord_1', amountHalalas: 8_900, currency: 'SAR', saveCard: true, customer: { name: 'Ada', email: 'ada@example.com' }, successUrl: 'https://api/ok', failureUrl: 'https://api/no' });
+    expect(r).toEqual({ redirectUrl: 'https://pay.edfapay.com/merchant/abc' });
+    expect(s.calls[0]).toMatchObject({
+      url: 'https://app-api.edfapay.com/api/v1/payment-gateway/initiate', method: 'POST', headers: { 'x-api-key': 'key-1', 'content-type': 'application/json' },
+      body: { orderId: 'ord_1', currency: 'SAR', amount: 89, auth: 'N', recurringInit: 'Y', successUrl: 'https://api/ok', failureUrl: 'https://api/no', customerDetails: { name: 'Ada', email: 'ada@example.com' } },
+    });
+    // no card kept: no recurringInit
+    const s2 = scripted([() => ({ json: { data: { redirectUrl: 'https://pay.edfapay.com/x' } } })]);
+    await new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret, fetch: s2.f }).createCheckout({ orderId: 'o', amountHalalas: 150, currency: 'SAR', saveCard: false, customer: { name: 'A', email: 'a@b.co' }, successUrl: 'u', failureUrl: 'u' });
+    expect(s2.calls[0]!.body).not.toHaveProperty('recurringInit');
+    expect(s2.calls[0]!.body.amount).toBe(1.5);
+  });
+
+  it('turns a refusal or an unreachable gateway into a provider error', async () => {
+    const bad = scripted([() => ({ status: 400, json: { code: 400, message: 'Invalid request body: amount: Amount must be greater than 0;', errorCode: '400', data: null } })]);
+    await expect(new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret, fetch: bad.f }).createCheckout({ orderId: 'o', amountHalalas: 0, currency: 'SAR', saveCard: false, customer: { name: 'A', email: 'a@b.co' }, successUrl: 'u', failureUrl: 'u' })).rejects.toMatchObject({ code: 'provider_error', message: expect.stringContaining('Amount must be greater than 0') });
+    const down = (async () => { throw new Error('ECONNRESET'); }) as unknown as typeof fetch;
+    await expect(new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret, fetch: down }).createCheckout({ orderId: 'o', amountHalalas: 100, currency: 'SAR', saveCard: false, customer: { name: 'A', email: 'a@b.co' }, successUrl: 'u', failureUrl: 'u' })).rejects.toMatchObject({ code: 'provider_error' });
+  });
+
+  it('verifies the webhook signature over the raw body and reads the documented payload', () => {
+    const p = new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret });
+    const body = JSON.stringify({ transactionId: 'tx-1', orderId: 'ord_1', amount: 89, currencyCode: '682', status: 'Approved', channel: 'Payment Gateway', type: 'Purchase', cardToken: 'tok_abc', pgDetails: { reason: null }, rrn: '123' });
+    expect(p.parseWebhook(body, hdr(sign(body)))).toEqual({ id: 'tx-1:approved:purchase', transactionId: 'tx-1', orderId: 'ord_1', status: 'approved', rawStatus: 'Approved', type: 'purchase', amountHalalas: 8_900, recurringToken: 'tok_abc' });
+    expect(p.parseWebhook(body, hdr(sign(body).toUpperCase()))).toMatchObject({ status: 'approved' });
+    expect(() => p.parseWebhook(body, hdr(sign(body, 'other')))).toThrow(WebhookSignatureError);
+    expect(() => p.parseWebhook(body, hdr(undefined))).toThrow(WebhookSignatureError);
+    expect(() => p.parseWebhook(body + ' ', hdr(sign(body)))).toThrow(WebhookSignatureError);
+    const declined = JSON.stringify({ transactionId: 'tx-2', orderId: 'ord_2', amount: 10.5, status: 'Declined', type: 'Purchase', pgDetails: { reason: 'Insufficient funds' } });
+    expect(p.parseWebhook(declined, hdr(sign(declined)))).toMatchObject({ status: 'declined', amountHalalas: 1_050, reason: 'Insufficient funds' });
+    for (const status of ['Redirect', 'Pending']) {
+      const b = JSON.stringify({ transactionId: 'tx-3', orderId: 'o', amount: 1, status, type: 'Purchase' });
+      expect(p.parseWebhook(b, hdr(sign(b)))!.status).toBe('pending');
+    }
+    // not about a payment we can read: acknowledged and ignored
+    const other = JSON.stringify({ event: 'invoice.paid' });
+    expect(p.parseWebhook(other, hdr(sign(other)))).toBeNull();
+    expect(p.parseWebhook('not json', hdr(sign('not json')))).toBeNull();
+  });
+
+  it('charges a saved card, refunds, and reads a transaction back', async () => {
+    const s = scripted([
+      () => ({ json: { statusCode: 200, responseBody: { result: 'SUCCESS', status: 'SUCCESS', payment_id: 'pay-9' } } }),
+      () => ({ json: { statusCode: 200, responseBody: { result: 'DECLINED', status: 'FAILED' } } }),
+      () => ({ json: { code: 200, message: 'ok', errorCode: null, data: { result: 'accepted', refundId: 'rf-1' } } }),
+      () => ({ status: 400, json: { code: 400, message: 'Refund amount exceeds the sale', errorCode: '400', data: null } }),
+      () => ({ json: { code: 200, data: { content: [{ transactionId: 'tx-1', orderId: 'ord_1', amount: 89, paymentStatus: 'APPROVED' }] } } }),
+      () => ({ json: { code: 200, data: { content: [] } } }),
+    ]);
+    const p = new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret, fetch: s.f });
+    expect(await p.chargeRecurring({ orderId: 'ord_r1', recurringToken: 'tok', amountHalalas: 8_900, currency: 'SAR', description: 'renewal' })).toEqual({ status: 'approved', transactionId: 'pay-9' });
+    expect(s.calls[0]).toMatchObject({ url: 'https://app-api.edfapay.com/api/v1/payment-gateway/recurring', body: { transactionId: 'ord_r1', recurringToken: 'tok', amount: 89, order: { number: 'ord_r1', amount: 89, currency: 'SAR', description: 'renewal' } } });
+    expect(await p.chargeRecurring({ orderId: 'ord_r2', recurringToken: 'tok', amountHalalas: 100, currency: 'SAR', description: 'x' })).toMatchObject({ status: 'declined' });
+    expect(await p.refund({ transactionId: 'tx-1', amountHalalas: 8_900 })).toEqual({ refundId: 'rf-1' });
+    expect(s.calls[2]).toMatchObject({ url: 'https://app-api.edfapay.com/api/v1/payment/refund', body: { transactionId: 'tx-1', amount: '89' } });
+    await expect(p.refund({ transactionId: 'tx-1', amountHalalas: 9_900 })).rejects.toMatchObject({ code: 'provider_error' });
+    expect(await p.getTransaction('tx-1')).toEqual({ status: 'approved', orderId: 'ord_1', amountHalalas: 8_900 });
+    expect(s.calls[4]!.url).toBe('https://app-api.edfapay.com/api/v1/transactions/filterTransaction?id=tx-1');
+    expect(await p.getTransaction('nope')).toBeNull();
+  });
+});
+
+describe('CranL', () => {
+  const spec = { name: 'labib-cmp_x', image: 'ghcr.io/azizahmed/labib-computer:1', shape: { cpu: 4, memory: 8, disk: 20 }, env: { A: '1' }, port: 7443, labels: { app: 'labib' }, idempotencyKey: 'create-1' };
+
+  it('creates a persistent sandbox from the public image and publishes the gateway port', async () => {
+    const s = scripted([() => ({ json: { id: 'sbx_abc', status: 'running' } }), () => ({ json: { port: 7443, url: 'https://7443-sbx_abc.sandbox.cranl.net' } })]);
+    const p = new CranlProvider({ apiKey: 'cranl_sk_test', projectId: 'prj_1', fetch: s.f });
+    const box = await p.create(spec);
+    expect(box).toEqual({ id: 'sbx_abc', status: 'running', publicUrl: 'https://7443-sbx_abc.sandbox.cranl.net' });
+    expect(s.calls[0]).toMatchObject({
+      url: 'https://app.cranl.com/api/v1/sandboxes', method: 'POST', headers: { authorization: 'Bearer cranl_sk_test' },
+      body: { name: 'labib-cmp_x', image: spec.image, vcpu: 4, ram_gb: 8, disk_gb: 20, env: { A: '1' }, keep: true, wait: true, idempotency_key: 'create-1', project_id: 'prj_1' },
+    });
+    expect(s.calls[1]).toMatchObject({ url: 'https://app.cranl.com/api/v1/sandboxes/sbx_abc/ports', method: 'POST', body: { port: 7443, public: true } });
+  });
+
+  it('starts, pauses, stops, resizes, takes checkpoints and restores them, mapping the answers', async () => {
+    const s = scripted([
+      () => ({ json: { sandbox: { id: 'sbx_1', status: 'sleeping' } } }), () => ({ json: { id: 'sbx_1', status: 'running' } }), () => ({ json: { id: 'sbx_1', status: 'paused' } }), () => ({ json: { id: 'sbx_1', status: 'stopped' } }),
+      () => ({ json: {} }), () => ({ json: { id: 'ckp_1', name: 'labib-nightly-20261125', created_at: '2026-11-25T02:10:00Z', size_bytes: 5 } }),
+      () => ({ json: { checkpoints: [{ id: 'ckp_1', name: 'labib-nightly-20261125', created_at: 1000 }, { id: 'ckp_2', name: 'labib-manual-x', created_at: 2000 }] } }), () => ({ json: {} }), () => ({ json: {} }),
+    ]);
+    const p = new CranlProvider({ apiKey: 'k', fetch: s.f });
+    expect((await p.get('sbx_1'))!.status).toBe('sleeping');
+    expect((await p.start('sbx_1')).status).toBe('running');
+    expect((await p.pause('sbx_1')).status).toBe('paused');
+    expect((await p.stop('sbx_1')).status).toBe('stopped');
+    await p.resize('sbx_1', { cpu: 4, memory: 16, disk: 40 });
+    expect((await p.createBackup('sbx_1', 'nightly')).id).toBe('ckp_1');
+    expect((await p.listBackups('sbx_1')).map((b) => [b.id, b.kind])).toEqual([['ckp_2', 'manual'], ['ckp_1', 'nightly']]);
+    await p.restoreBackup('sbx_1', 'ckp_1');
+    await p.deleteBackup('sbx_1', 'ckp_1');
+    expect(s.calls.map((c) => `${c.method} ${c.url.replace('https://app.cranl.com/api/v1', '')}`)).toEqual([
+      'GET /sandboxes/sbx_1', 'POST /sandboxes/sbx_1/start', 'POST /sandboxes/sbx_1/pause', 'POST /sandboxes/sbx_1/stop', 'POST /sandboxes/sbx_1/resize', 'POST /sandboxes/sbx_1/checkpoints',
+      'GET /sandboxes/checkpoints?sandbox_id=sbx_1', 'POST /sandboxes/sbx_1/restore', 'DELETE /sandboxes/checkpoints/ckp_1',
+    ]);
+    expect(s.calls[4]!.body).toMatchObject({ vcpu: 4, ram_gb: 16, disk_gb: 40 });
+    expect(s.calls[7]!.body).toMatchObject({ checkpoint_id: 'ckp_1' });
+  });
+
+  it('asks the confirmation a delete needs, then sends its token back', async () => {
+    const s = scripted([
+      () => ({ status: 409, json: { error: { code: 'confirmation_required', message: 'Confirm', details: { confirm_token: 'cfm_123' } } } }),
+      () => ({ json: { deleted: true } }),
+    ]);
+    await new CranlProvider({ apiKey: 'k', fetch: s.f }).delete('sbx_9');
+    expect(s.calls.map((c) => `${c.method} ${c.url.replace('https://app.cranl.com/api/v1', '')}`)).toEqual(['DELETE /sandboxes/sbx_9', 'DELETE /sandboxes/sbx_9?confirm=cfm_123']);
+  });
+
+  it('treats an absent sandbox as gone, and a refusal as a provider error with CranL’s own code', async () => {
+    const s = scripted([() => ({ status: 404, json: { error: { code: 'not_found', message: 'no' } } }), () => ({ status: 402, json: { error: { code: 'insufficient_credit', message: 'Top up your credit' } } })]);
+    const p = new CranlProvider({ apiKey: 'k', fetch: s.f });
+    expect(await p.get('sbx_gone')).toBeNull();
+    await expect(p.create(spec)).rejects.toMatchObject({ code: 'provider_error', message: expect.stringContaining('insufficient_credit') });
+  });
+
+  it('waits out a 429 (Retry-After) and tries again', async () => {
+    const waits: number[] = [];
+    const s = scripted([() => ({ status: 429, headers: { 'retry-after': '7' }, json: { error: { code: 'rate_limited', message: 'slow down' } } }), () => ({ json: { id: 'sbx_1', status: 'running' } })]);
+    const p = new CranlProvider({ apiKey: 'k', fetch: s.f, sleep: async (ms) => { waits.push(ms); } });
+    expect((await p.start('sbx_1')).status).toBe('running');
+    expect(waits).toEqual([7000]);
+    expect(s.calls).toHaveLength(2);
+  });
+
+  it('never makes more creates than the limit in a minute (30 an account: it stays under)', async () => {
+    let t = 0;
+    const waits: number[] = [];
+    const gate = new RateGate(25, 60_000, () => t, async (ms) => { waits.push(ms); t += ms; });
+    for (let i = 0; i < 25; i++) await gate.take();
+    expect(waits).toEqual([]);
+    await gate.take(); // the 26th must wait for the first to leave the window
+    expect(waits).toHaveLength(1);
+    expect(waits[0]).toBeGreaterThanOrEqual(60_000);
+    const stamps: number[] = [];
+    t = 0;
+    const g2 = new RateGate(25, 60_000, () => t, async (ms) => { t += ms; });
+    for (let i = 0; i < 80; i++) { await g2.take(); stamps.push(t); }
+    for (let i = 25; i < stamps.length; i++) expect(stamps[i]! - stamps[i - 25]!).toBeGreaterThanOrEqual(60_000);
+  });
+
+  it('keeps creates under the limit when many are asked at once', async () => {
+    const s = scripted([() => ({ json: { id: 'sbx_1', status: 'running' } })]);
+    let t = 0;
+    const slept: number[] = [];
+    const p = new CranlProvider({ apiKey: 'k', fetch: s.f, createsPerMinute: 3, now: () => t, sleep: async (ms) => { slept.push(ms); t += ms; } });
+    for (let i = 0; i < 5; i++) await p.create({ ...spec, idempotencyKey: `k${i}` });
+    expect(slept.length).toBeGreaterThan(0);
+    expect(s.calls.filter((c) => c.url.endsWith('/sandboxes'))).toHaveLength(5);
+  });
+
+  it('reads the credit', async () => {
+    const s = scripted([() => ({ json: { balance_usd: 12.5, hours_left: 40 } })]);
+    expect(await new CranlProvider({ apiKey: 'k', fetch: s.f }).credit()).toEqual({ balanceUsd: 12.5, hoursLeft: 40 });
+  });
+});
+
+describe('the computer’s control API', () => {
+  it('posts to /control/... with the control token and checks the answers against the protocol', async () => {
+    const key = Buffer.alloc(32, 1).toString('base64url');
+    const s = scripted([
+      () => ({ json: { key, version: '1.0.0', revision: 2, publicUrl: 'https://7443-sbx.sandbox.cranl.net' } }),
+      () => ({ json: { code: '123456', key, hosts: ['7443-sbx.sandbox.cranl.net'], port: 443, hostName: 'Labib Cloud', expiresAt: 1234 } }),
+      () => ({ status: 500, json: {} }),
+    ]);
+    const c = new HttpControl(s.f);
+    const t = { computerId: 'cmp_1', publicUrl: 'https://7443-sbx.sandbox.cranl.net/', controlToken: 'ctl_x' };
+    expect((await c.bootstrap(t, { publicUrl: t.publicUrl, backendUrl: 'https://api.labib.azoz.cloud', hostName: 'Labib Cloud' })).revision).toBe(2);
+    expect(s.calls[0]).toMatchObject({ url: 'https://7443-sbx.sandbox.cranl.net/control/bootstrap', headers: { authorization: 'Bearer ctl_x' } });
+    expect((await c.pairing(t, { role: 'owner', device: { name: 'Mac', platform: 'macos' }, member: { id: 'acc_1', email: 'a@b.co' } })).code).toBe('123456');
+    expect(s.calls[1]!.body).toEqual({ role: 'owner', device: { name: 'Mac', platform: 'macos' }, member: { id: 'acc_1', email: 'a@b.co' } });
+    await expect(c.prepare(t, { reason: 'stop', graceMs: 1000 })).rejects.toMatchObject({ code: 'provider_error' });
+  });
+});

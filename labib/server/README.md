@@ -1,0 +1,81 @@
+# @labib/server
+
+Labib's thin backend (docs/PLAN.md, phase 5): accounts and sign-in, subscriptions (EdfaPay), the cloud computers (CranL sandboxes), teams, pairing.
+**It stores no chats and no memory**: each computer is the source of truth for its own data. The contract with the apps is
+[docs/contracts/backend-api.md](../../docs/contracts/backend-api.md); read it first.
+
+TypeScript on Node 22, [Hono](https://hono.dev), `zod` with the schemas of `@appubot/protocol` (the same ones the client checks answers with), PostgreSQL through a thin repository layer.
+The WebSocket relay is a separate task (the contract section 6 says what it must do).
+
+```
+src/
+  config.ts            every setting, from the environment (see .env.example)
+  plans.ts             plans and SAR prices (VAT included)
+  db/                  tables.ts (the only tables), table.ts (the repository interface), memory.ts, pg.ts, repo.ts
+  adapters/
+    payment/           PaymentProvider: edfapay.ts (real), fake.ts
+    compute/           ComputerProvider: cranl.ts (real), fake.ts;  ComputerControl: control.ts (HTTP to the computer), fake.ts
+    messaging/         OtpSender and InviteMailer: a dev one that logs, and one that refuses (production until configured)
+  services/            auth, billing (the subscription engine), computers, teams, views (what the apps read)
+  worker/worker.ts     the provisioning worker (a job queue in Postgres)
+  http/                app.ts (routes), pages.ts (sign-in, account, return pages), ratelimit.ts
+  build.ts, main.ts    wiring and the process
+test/                  vitest: unit tests with fakes, the real client against the server, Postgres runs
+```
+
+## Run it
+
+```sh
+pnpm install                                   # at the repository root (ELECTRON_SKIP_BINARY_DOWNLOAD=1 skips the app's binary)
+cp labib/server/.env.example labib/server/.env # then fill it (see below)
+pnpm --filter @labib/server dev                # API + worker, on :8080, with the fakes if you left them on
+```
+
+With `MEMORY_DB=1`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake` and `OTP_SENDER=dev` it runs with no outside service: sign-in codes are printed in the log,
+and there is no way to pay (the fake gateway has no page; the tests play the webhook). Point a desktop build at it with `cloudBackendUrl`.
+
+```sh
+pnpm --filter @labib/server typecheck
+pnpm --filter @labib/server test                       # in-memory: always runs
+DATABASE_URL=postgres://postgres:pw@127.0.0.1:5432/labib pnpm --filter @labib/server test   # also runs the Postgres tests
+docker run -d --name labib-pg -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=labib -p 5432:5432 postgres:17   # a database for them
+```
+
+The Postgres tests each use a schema of their own in that database, so they never meet one another's rows.
+
+## Environment
+
+The full list, with comments, is [.env.example](.env.example). Every secret comes from the environment; none is in the repository. **Production** (`NODE_ENV=production`) refuses to start unless these are set and are not fakes:
+
+| Variable | What it is |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string. The tables are created at start (idempotent) |
+| `SERVER_SECRET` | >= 32 chars. HMAC key for one-time codes, portal links and the tokens computers use against this backend and the backend uses against computers |
+| `CONNECT_TICKET_SECRET_HEX` | 64 hex chars (an Ed25519 secret). Relay passes are signed with it; the relay is given its public key (`connectTicketPublicKey` in `@appubot/protocol`) |
+| `PAYMENT_PROVIDER=edfapay`, `EDFAPAY_API_KEY`, `EDFAPAY_WEBHOOK_SECRET` | the EdfaPay merchant API key, and the webhook secret you set in its dashboard |
+| `COMPUTE_PROVIDER=cranl`, `CRANL_API_KEY`, `CRANL_PROJECT_ID`, `CRANL_IMAGE` | a CranL API key (scopes `sandboxes:read`, `sandboxes:write`, `billing:spend`; set a monthly spend cap on it), the project in `riyadh-1`, the computer's Docker image |
+| `OTP_SENDER` | `dev` only logs codes. **No real email or SMS sender is written yet**: production fails to start on `dev`, and `none` makes sign-in fail loudly until one is added (`adapters/messaging`) |
+
+Also: `PUBLIC_URL` / `WEB_URL` (default the brand's `SITE.api` and `SITE.web`), `APP_SCHEME`, `ALLOWED_REDIRECTS`, `CRANL_WEBHOOK_SECRET`, `COMPUTER_PORT`, `COMPUTER_IMAGE_REVISION`, `TRIAL_DAYS`,
+`IDLE_MINUTES`, `KEEP_DAYS_AFTER_END`, `GRACE_DAYS`, the rate limits, `RUN_WORKER`.
+
+Things you set up by hand at the providers:
+
+1. **EdfaPay dashboard** -> Configuration -> Webhook: URL `https://api.labib.azoz.cloud/v1/webhooks/edfapay`, a secret (that is `EDFAPAY_WEBHOOK_SECRET`), events for transactions. Ask EdfaPay support to enable recurring (card token) payments for the merchant.
+2. **CranL**: a project in `riyadh-1`; an API key with a spend cap; (optionally) an account webhook `POST /api/v1/sandboxes/webhooks` to `.../v1/webhooks/cranl` for `sandbox.*` and `credit.*`; prepaid credit (the worker logs `ALERT` when it runs low).
+3. **DNS**: `api.labib.azoz.cloud` to this app on CranL (PLAN.md, section 7, question 12).
+
+## How it works, briefly
+
+- **Sign-in**: the app opens `/sign-in?challenge&state&redirect`; the page asks for an email (or a mobile already on the account) and a 6-digit code; the grant goes back through the deep link; the app redeems it at `/v1/auth/token` with its PKCE verifier.
+- **Billing engine**: EdfaPay has hosted checkout, webhooks and a saved-card token, but no subscriptions, so `services/billing.ts` is the engine: periods, trial, renewal by charging the card token, a 3-day grace then on hold, upgrades with proration, scheduled downgrades, cancel at the period's end, one-day keep after the plan ends, refunds.
+- **Computers**: a paid plan queues `computer.create`; the worker creates the sandbox, publishes its port, and bootstraps the computer through its control API. Idle computers are paused; a request wakes them; an ended plan stops the computer and deletes it a day later.
+- **Worker**: `jobs` table, claimed with `FOR UPDATE SKIP LOCKED`; retries with backoff; periodic work is queued once per time slot, so several processes can run it. Run the API and worker together (default) or `RUN_WORKER=0` on API-only instances plus a separate worker process.
+- **Security**: per-address and per-account rate limits (in memory, per process: put an edge limit in front for more), one-time codes and grants stored hashed, session tokens stored as SHA-256, webhooks verified over the raw body, CSP with nonces on every page, secrets only from the environment. Computers authenticate with HMAC-derived tokens that are never stored.
+
+## What is real, what is not
+
+Real: every route of the contract except the two below; the EdfaPay and CranL adapters (written from their public docs, **never run against the live services**: see the assumptions in the headers of `edfapay.ts` and `cranl.ts` and section 8 of the contract); the Postgres repository (tested against Postgres 17).
+
+Not done: the relay; a real email/SMS sender; ZATCA e-invoicing; EdfaPay's older hash-signed API (this is the v2 JSON one); account deletion; the control API on the computer's side (`apps/headless`, phase 6); an admin panel (refunds and suspensions are service methods).
+Transactions: each repository call is atomic, a flow across several is not (a webhook that fails halfway forgets its delivery so the gateway's retry redoes it; the steps are written to be repeatable).

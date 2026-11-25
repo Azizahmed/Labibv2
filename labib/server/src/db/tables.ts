@@ -1,0 +1,197 @@
+import type { CloudBackup, CloudInterval, CloudPlanId, CloudRegion, CloudRepair, CloudShape } from '@appubot/protocol';
+
+/**
+ * The tables, and nothing else (docs/PLAN.md, 5.2): accounts and their sessions, paired devices, teams and invites,
+ * subscriptions (and the payments and webhook events that move them), cloud computers with their states, and the access
+ * log. NO chats, NO memory: those live on the computer. The same definitions give the SQL (`db/pg.ts`) and the in-memory
+ * repository (`db/memory.ts`), so the two cannot drift.
+ */
+export type ColType = 'text' | 'int' | 'bigint' | 'bool' | 'json';
+export interface Col { type: ColType; nullable?: boolean }
+export interface TableDef<T> {
+  name: string;
+  /** every key of the row (the TS key; the column is its snake_case) */
+  cols: { [K in keyof T & string]-?: Col };
+  unique?: string[][];
+  index?: string[][];
+}
+const t = (nullable = false): Col => ({ type: 'text', nullable });
+const n = (nullable = false): Col => ({ type: 'bigint', nullable });
+const i = (nullable = false): Col => ({ type: 'int', nullable });
+const b = (): Col => ({ type: 'bool' });
+const j = (nullable = false): Col => ({ type: 'json', nullable });
+
+export interface AccountRow {
+  id: string; email: string; phone: string | null; name: string | null; createdAt: number; emailVerified: boolean;
+  /** the owner's IANA time zone, from the apps' `x-appubot-time-zone` header */
+  timeZone: string | null; locale: string | null;
+  /** the operator suspended this account (abuse review) */
+  suspended: boolean; deletedAt: number | null;
+}
+export const accounts: TableDef<AccountRow> = {
+  name: 'accounts',
+  cols: { id: t(), email: t(), phone: t(true), name: t(true), createdAt: n(), emailVerified: b(), timeZone: t(true), locale: t(true), suspended: b(), deletedAt: n(true) },
+  unique: [['email'], ['phone']],
+};
+
+export interface SessionRow {
+  /** sha256 of the token: the token itself is never stored */
+  id: string; accountId: string; deviceName: string; devicePlatform: string; createdAt: number; expiresAt: number; revokedAt: number | null; lastSeenAt: number;
+}
+export const sessions: TableDef<SessionRow> = {
+  name: 'sessions',
+  cols: { id: t(), accountId: t(), deviceName: t(), devicePlatform: t(), createdAt: n(), expiresAt: n(), revokedAt: n(true), lastSeenAt: n() },
+  index: [['accountId']],
+};
+
+export interface OtpRow {
+  id: string; identifier: string; channel: 'email' | 'sms'; codeHash: string; createdAt: number; expiresAt: number; attempts: number; consumedAt: number | null;
+}
+export const otps: TableDef<OtpRow> = {
+  name: 'otp_challenges',
+  cols: { id: t(), identifier: t(), channel: t(), codeHash: t(), createdAt: n(), expiresAt: n(), attempts: i(), consumedAt: n(true) },
+  index: [['identifier']],
+};
+
+export interface GrantRow {
+  /** sha256 of the one-time code handed to the app through the deep link */
+  id: string; accountId: string; challenge: string; state: string; redirect: string; createdAt: number; expiresAt: number; usedAt: number | null;
+}
+export const grants: TableDef<GrantRow> = {
+  name: 'auth_grants',
+  cols: { id: t(), accountId: t(), challenge: t(), state: t(), redirect: t(), createdAt: n(), expiresAt: n(), usedAt: n(true) },
+};
+
+export interface TeamRow { id: string; name: string; logins: 'own' | 'shared'; createdAt: number; deletedAt: number | null }
+export const teams: TableDef<TeamRow> = {
+  name: 'teams',
+  cols: { id: t(), name: t(), logins: t(), createdAt: n(), deletedAt: n(true) },
+};
+
+export interface TeamMemberRow { id: string; teamId: string; accountId: string; role: 'admin' | 'member'; since: number }
+export const teamMembers: TableDef<TeamMemberRow> = {
+  name: 'team_members',
+  cols: { id: t(), teamId: t(), accountId: t(), role: t(), since: n() },
+  unique: [['teamId', 'accountId']],
+  index: [['accountId']],
+};
+
+export interface TeamInviteRow {
+  id: string; teamId: string; email: string; role: 'admin' | 'member'; tokenHash: string; invitedBy: string; since: number; expiresAt: number;
+  status: 'open' | 'accepted' | 'revoked' | 'declined';
+}
+export const teamInvites: TableDef<TeamInviteRow> = {
+  name: 'team_invites',
+  cols: { id: t(), teamId: t(), email: t(), role: t(), tokenHash: t(), invitedBy: t(), since: n(), expiresAt: n(), status: t() },
+  index: [['teamId'], ['email']],
+};
+
+export interface ScheduledChange { plan: CloudPlanId; interval: CloudInterval; at: number; seats?: number }
+export interface SubscriptionRow {
+  id: string; ownerKind: 'account' | 'team'; ownerId: string; plan: CloudPlanId; interval: CloudInterval;
+  status: 'pending' | 'active' | 'past_due' | 'on_hold' | 'paused' | 'cancelled' | 'failed' | 'expired';
+  periodStart: number; periodEnd: number; seats: number | null; cancelAtPeriodEnd: boolean; scheduledChange: ScheduledChange | null;
+  trialEndsAt: number | null; pastDueEndsAt: number | null;
+  /** EdfaPay's token for charging the saved card again (assumption: see adapters/payment/edfapay.ts) */
+  recurringToken: string | null;
+  region: CloudRegion; endedAt: number | null; createdAt: number; updatedAt: number;
+}
+export const subscriptions: TableDef<SubscriptionRow> = {
+  name: 'subscriptions',
+  cols: {
+    id: t(), ownerKind: t(), ownerId: t(), plan: t(), interval: t(), status: t(), periodStart: n(), periodEnd: n(), seats: i(true), cancelAtPeriodEnd: b(),
+    scheduledChange: j(true), trialEndsAt: n(true), pastDueEndsAt: n(true), recurringToken: t(true), region: t(), endedAt: n(true), createdAt: n(), updatedAt: n(),
+  },
+  unique: [['ownerKind', 'ownerId']],
+  index: [['status', 'periodEnd']],
+};
+
+export interface PaymentMeta {
+  plan?: CloudPlanId; interval?: CloudInterval; members?: number; teamName?: string; region?: CloudRegion;
+  /** a plan change paid now: what to apply when it is approved */
+  change?: { plan: CloudPlanId; interval: CloudInterval; seats?: number };
+  trial?: boolean;
+  returnTo?: string;
+}
+export interface PaymentRow {
+  /** the order id we gave the provider (`ord_…`) */
+  id: string; subscriptionId: string | null; ownerKind: 'account' | 'team' | null; ownerId: string | null; accountId: string;
+  purpose: 'checkout' | 'renewal' | 'upgrade'; amount: number; currency: string; status: 'pending' | 'approved' | 'declined';
+  providerTxnId: string | null; meta: PaymentMeta; createdAt: number; updatedAt: number;
+}
+export const payments: TableDef<PaymentRow> = {
+  name: 'payments',
+  cols: { id: t(), subscriptionId: t(true), ownerKind: t(true), ownerId: t(true), accountId: t(), purpose: t(), amount: n(), currency: t(), status: t(), providerTxnId: t(true), meta: j(), createdAt: n(), updatedAt: n() },
+  index: [['accountId'], ['subscriptionId']],
+};
+
+/** a webhook delivery already seen (the idempotency key), so a retry changes nothing */
+export interface PaymentEventRow { id: string; receivedAt: number }
+export const paymentEvents: TableDef<PaymentEventRow> = { name: 'payment_events', cols: { id: t(), receivedAt: n() } };
+
+export type ComputerState = 'provisioning' | 'running' | 'asleep' | 'waking' | 'stopped' | 'on-hold' | 'export-only' | 'suspended' | 'failed' | 'deleted';
+export interface ComputerRow {
+  id: string; ownerKind: 'account' | 'team'; ownerId: string;
+  /** the sandbox's id at CranL */
+  providerId: string | null;
+  state: ComputerState; region: CloudRegion; shape: CloudShape; publicUrl: string | null; hostName: string; version: number | null;
+  noticeSeq: number; lastHeartbeatAt: number | null;
+  /** the computer's earliest routine, so the sweep wakes it in time (heartbeat `nextWakeAt`) */
+  nextWakeAt: number | null;
+  /** the last time a client or the computer said it was in use: the idle pause counts from it */
+  lastActiveAt: number; progress: string | null; message: string | null; exportUntil: number | null;
+  /** the computer's X25519 public key (base64url), from bootstrap */
+  controlKey: string | null;
+  repair: CloudRepair | null; resizing: boolean; suspended: boolean;
+  createdAt: number; deletedAt: number | null;
+}
+export const computers: TableDef<ComputerRow> = {
+  name: 'computers',
+  cols: {
+    id: t(), ownerKind: t(), ownerId: t(), providerId: t(true), state: t(), region: t(), shape: j(), publicUrl: t(true), hostName: t(), version: i(true), noticeSeq: i(),
+    lastHeartbeatAt: n(true), nextWakeAt: n(true), lastActiveAt: n(), progress: t(true), message: t(true), exportUntil: n(true), controlKey: t(true), repair: j(true),
+    resizing: b(), suspended: b(), createdAt: n(), deletedAt: n(true),
+  },
+  unique: [['ownerKind', 'ownerId']],
+  index: [['state']],
+};
+
+export interface NoticeRow { id: string; computerId: string; seq: number; at: number; bot: string; kind: 'done' | 'failed' | 'needs-you'; threadId: string | null }
+export const notices: TableDef<NoticeRow> = {
+  name: 'computer_notices',
+  cols: { id: t(), computerId: t(), seq: i(), at: n(), bot: t(), kind: t(), threadId: t(true) },
+  index: [['computerId']],
+};
+
+export interface PairingRow {
+  id: string; computerId: string; accountId: string; deviceId: string; name: string; platform: string; role: 'owner' | 'full';
+  /** a team's computer: the person it was paired for (so removing them revokes it) */
+  memberId: string | null; pairedAt: number; lastSeenAt: number;
+}
+export const pairings: TableDef<PairingRow> = {
+  name: 'pairings',
+  cols: { id: t(), computerId: t(), accountId: t(), deviceId: t(), name: t(), platform: t(), role: t(), memberId: t(true), pairedAt: n(), lastSeenAt: n() },
+  unique: [['computerId', 'deviceId']],
+  index: [['computerId']],
+};
+
+export interface AccessLogRow { id: string; computerId: string; at: number; action: string; actor: 'system' | 'user' | 'support'; reason: string | null }
+export const accessLog: TableDef<AccessLogRow> = {
+  name: 'access_log',
+  cols: { id: t(), computerId: t(), at: n(), action: t(), actor: t(), reason: t(true) },
+  index: [['computerId', 'at']],
+};
+
+export interface JobRow {
+  id: string; key: string | null; kind: string; payload: Record<string, unknown>; runAt: number; attempts: number;
+  status: 'queued' | 'running' | 'done' | 'failed'; lastError: string | null; createdAt: number; lockedUntil: number | null;
+}
+export const jobs: TableDef<JobRow> = {
+  name: 'jobs',
+  cols: { id: t(), key: t(true), kind: t(), payload: j(), runAt: n(), attempts: i(), status: t(), lastError: t(true), createdAt: n(), lockedUntil: n(true) },
+  unique: [['key']],
+  index: [['status', 'runAt']],
+};
+
+export type { CloudBackup };
+export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs] as const;

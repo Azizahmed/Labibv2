@@ -1,0 +1,73 @@
+import pg from 'pg';
+import { MemoryTable } from './memory';
+import { migrate, PgTable } from './pg';
+import * as T from './tables';
+import type { Table } from './table';
+
+/** All tables, plus the few operations that must be atomic in the database. */
+export interface Repo {
+  accounts: Table<T.AccountRow>;
+  sessions: Table<T.SessionRow>;
+  otps: Table<T.OtpRow>;
+  grants: Table<T.GrantRow>;
+  teams: Table<T.TeamRow>;
+  teamMembers: Table<T.TeamMemberRow>;
+  teamInvites: Table<T.TeamInviteRow>;
+  subscriptions: Table<T.SubscriptionRow>;
+  payments: Table<T.PaymentRow>;
+  paymentEvents: Table<T.PaymentEventRow>;
+  computers: Table<T.ComputerRow>;
+  notices: Table<T.NoticeRow>;
+  pairings: Table<T.PairingRow>;
+  accessLog: Table<T.AccessLogRow>;
+  jobs: Table<T.JobRow>;
+  /** take the oldest queued job that is due (or whose lock ran out): it is `running` and locked for `lockMs` */
+  claimJob(now: number, lockMs: number): Promise<T.JobRow | undefined>;
+  close(): Promise<void>;
+}
+
+export function memoryRepo(): Repo {
+  const tables = {
+    accounts: new MemoryTable(T.accounts), sessions: new MemoryTable(T.sessions), otps: new MemoryTable(T.otps), grants: new MemoryTable(T.grants),
+    teams: new MemoryTable(T.teams), teamMembers: new MemoryTable(T.teamMembers), teamInvites: new MemoryTable(T.teamInvites),
+    subscriptions: new MemoryTable(T.subscriptions), payments: new MemoryTable(T.payments), paymentEvents: new MemoryTable(T.paymentEvents),
+    computers: new MemoryTable(T.computers), notices: new MemoryTable(T.notices), pairings: new MemoryTable(T.pairings), accessLog: new MemoryTable(T.accessLog),
+    jobs: new MemoryTable(T.jobs),
+  };
+  return {
+    ...tables,
+    async claimJob(now, lockMs) {
+      const due = await tables.jobs.find({}, { orderBy: ['runAt', 'asc'] });
+      const j = due.find((x) => (x.status === 'queued' && x.runAt <= now) || (x.status === 'running' && (x.lockedUntil ?? 0) <= now));
+      if (!j) return undefined;
+      return tables.jobs.update(j.id, { status: 'running', lockedUntil: now + lockMs, attempts: j.attempts + 1 });
+    },
+    async close() { /* nothing to close */ },
+  };
+}
+
+export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
+  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  await migrate(pool);
+  const tables = {
+    accounts: new PgTable(pool, T.accounts), sessions: new PgTable(pool, T.sessions), otps: new PgTable(pool, T.otps), grants: new PgTable(pool, T.grants),
+    teams: new PgTable(pool, T.teams), teamMembers: new PgTable(pool, T.teamMembers), teamInvites: new PgTable(pool, T.teamInvites),
+    subscriptions: new PgTable(pool, T.subscriptions), payments: new PgTable(pool, T.payments), paymentEvents: new PgTable(pool, T.paymentEvents),
+    computers: new PgTable(pool, T.computers), notices: new PgTable(pool, T.notices), pairings: new PgTable(pool, T.pairings), accessLog: new PgTable(pool, T.accessLog),
+    jobs: new PgTable(pool, T.jobs),
+  };
+  return {
+    ...tables,
+    pool,
+    async claimJob(now, lockMs) {
+      const r = await pool.query(
+        `UPDATE jobs SET status = 'running', locked_until = $1, attempts = attempts + 1
+         WHERE id = (SELECT id FROM jobs WHERE (status = 'queued' AND run_at <= $2) OR (status = 'running' AND locked_until <= $2)
+                     ORDER BY run_at ASC FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`,
+        [now + lockMs, now],
+      );
+      return r.rows[0] ? tables.jobs.get(r.rows[0].id as string) : undefined;
+    },
+    async close() { await pool.end(); },
+  };
+}

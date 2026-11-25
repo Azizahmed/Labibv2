@@ -1,0 +1,312 @@
+# Backend API contract (phase 5.0)
+
+What the Labib apps (desktop, later phone) ask of the cloud backend, derived from AppuBot's client code and tests, and
+what `labib/server` answers. Written in English so the relay and headless tasks can read it; the plan is in Arabic
+([PLAN.md](../PLAN.md), section 5, "المرحلة 5").
+
+Sources read (all paths relative to the repository root):
+
+| File | What it fixes |
+|---|---|
+| `packages/client/src/cloudApi.ts` | every HTTP request the apps make: method, path, auth, body, which schema checks the answer |
+| `packages/protocol/src/cloud.ts` | the zod schemas of every request and answer, the error codes, the deep links |
+| `packages/protocol/src/connectTicket.ts`, `connect.ts` | the relay pass, the relay's wire protocol, the end-to-end channel |
+| `apps/desktop/src/main/core/services/cloudAccount.ts` | when the requests are made, how errors are handled, the sign-in and pairing flows |
+| `apps/desktop/src/main/core/services/cloudFake.ts` | the fake backend: the rules each route keeps (teams, seats, states), the best statement of intended behaviour |
+| `cloudAccount.test.ts`, `cloudAccount.teams.test.ts`, `cloudAccount.requests.test.ts`, `gateway.cloud.test.ts`, `connect.test.ts`, `testing/fakeRelay.ts` | the behaviour the app relies on |
+| `apps/desktop/src/main/electron/cloudLinks.ts` | the deep links the browser hands back |
+
+`cloudFiles.ts`, `cloudPages.ts`, `cloudCache.ts`, `cloudExport.ts` make **no backend request**: files, pages, caches and the
+export zip travel over the end-to-end channel to the computer (or are local files). The backend is never in the data path.
+
+Conventions marked **(assumed)** are not settled by the code: they are our decision or a guess to verify.
+
+---
+
+## 1. Conventions
+
+- **Base URL**: `CoreDeps.cloudBackendUrl`, default `CLOUD_BACKEND_URL` (`cloudAccount.ts:36`, `https://account.appubot.com`). Labib's is
+  `SITE.api` = `https://api.labib.azoz.cloud` (`labib/packages/brand`). Phase 1's rebrand changes the constant (a line registered in
+  `docs/UPSTREAM.md`).
+- **Prefix**: every API route is under `/v1` (`CLOUD_API_PREFIX`, `cloud.ts:21`). Browser pages are at the root (`/sign-in`, `/account`, ...).
+- **Format**: JSON in, JSON out, UTF-8. A request with a body sends `content-type: application/json`; every request sends `accept: application/json`.
+  The client parses the answer even on errors; an empty body is read as `null`.
+- **Auth**: `Authorization: Bearer <session token>` (the token is `cs_...`). Routes marked *public* take none (the client sends the
+  header anyway when signed in, except `auth: false` calls: `/auth/token`, `/promo`).
+- **Time zone header**: every request carries `x-appubot-time-zone: <IANA zone>` when the device can say (`TIME_ZONE_HEADER`, `cloud.ts:26`;
+  `cloudApi.ts:75`). The backend keeps the owner's zone and tells their computer (`POST /control/locale`).
+- **Timeouts** (client side, `cloudApi.ts`): 20 s by default; `pair`, `devices` and `devices/remove` wait up to `CLOUD_PAIR_WAIT_MS` = 240 s
+  (the backend wakes the computer first); `repair` 40 s. The server waits for a waking computer at most 200 s.
+- **A read never wakes the computer** (`GET /overview`, `/computer`, `/computer/notices`, `/computer/access-log`, `/computer/backups`
+  and `/computer/devices` in Labib). Wakes happen on `start`, `pair`, `desktop`, `export-start`.
+- **Request budget**: the app reads `GET /overview` about every two minutes with the window open (`cloudAccount.requests.test.ts`), nothing for a
+  free user; rate limits must leave room for that (the server allows 300 requests/min per address, 240 per account by default).
+- **Idempotency**: `POST /computer/repair` with the same `requestId` is the same repair. `POST /webhooks/*` deliveries are idempotent. Other POSTs are not.
+
+### 1.1 Errors
+
+Every non-2xx answer is (`CloudErrorSchema`, `cloud.ts:1028`; parsed at `cloudApi.ts:87`):
+
+```json
+{ "error": { "code": "<CloudErrorCode>", "message": "<sentence for the user>", "retryAfter": 12 } }
+```
+
+`message` is shown to the user as is. `retryAfter` (seconds, optional) rides `429`. A body that isn't this shape becomes `unauthorized` (for 401) or
+`internal` (anything else) on the client. A 2xx whose body fails the route's schema becomes `bad_answer` on the client ("update the app").
+
+| code | HTTP | meaning, and what the client does |
+|---|---|---|
+| `unauthorized` | 401 | no, unknown, expired or revoked session. **The client signs out** (`onUnauthorized`, `cloudAccount.ts:531`: forgets the token, saved view and caches) |
+| `invalid_request` | 400 | body or query failed validation |
+| `not_found` | 404 | unknown route (the client then falls back: `/overview` 404 -> reads the parts, `cloudApi.ts:125`), or a team the person isn't on |
+| `rate_limited` | 429 | with `retryAfter` and `Retry-After` header |
+| `signups_closed` | 503 | "sold out for now"; `account.signupsOpen` is `false` too |
+| `no_subscription` | 409 | no plan / no computer (`start`, `desktop`, `pair`, `portal`...) |
+| `not_ready` | 409 | still being set up, or setting up failed |
+| `on_hold` | 409 | payment on hold |
+| `export_only` | 409 | plan ended, computer stopped, kept until `exportUntil` |
+| `suspended` | 409 | stopped by the operator |
+| `email_unverified` | 403 | checkout refused until the address is verified (Labib: addresses are verified by the sign-in code, so never sent in practice) |
+| `conflict` | 409 | already subscribed, same plan, no change waiting, card declined on a change... |
+| `not_admin` | 403 | team: only an admin may |
+| `seat_limit` | 409 | team: no free seat to invite; seats below the people on the team; a seat that can't be dropped |
+| `plan_limit` | 409 | team: more people than the plan takes |
+| `last_admin` | 409 | team: the last admin can't go |
+| `invite_invalid` | 409 | invite gone, lapsed, used, or for another email |
+| `repair_running` | 409 | a fix is running |
+| `provider_error` | 502 | CranL, EdfaPay or the computer's control API failed |
+| `catalog_missing` | - | declared by the protocol; Labib's catalog is static, never sent |
+| `internal` | 500 | |
+
+`CloudApiError.isState` is true for `on_hold`, `export_only`, `suspended`, `not_ready`, `no_subscription`: the apps explain instead of retrying.
+`device_limit` is **not** a backend code: the Mac raises it itself when the *computer* answers 409 to `/api/pair`.
+
+---
+
+## 2. Routes
+
+Auth: **P** public, **S** session token, **C** a cloud computer's backend token (`bk_...`), **W** signed webhook. Client = the call in `cloudApi.ts`
+(line) and the service method in `cloudAccount.ts`. Schemas are in `packages/protocol/src/cloud.ts` (line).
+
+### 2.1 Sign-in and session
+
+| Method path | Auth | Request | Answer | Client |
+|---|---|---|---|---|
+| `GET /sign-in?challenge&state&redirect` | P | query `CloudSignInQuerySchema` (`cloud.ts:295`): `challenge` = 43 chars base64url (SHA-256 of the verifier), `state` 8-200, `redirect` <= 400 | HTML page (the browser round trip, section 3) | opened by `startSignIn`, `cloudAccount.ts:488`; URL built by `startPkce`, `cloudApi.ts:236` |
+| `POST /v1/auth/token` | P | `CloudAuthPkceRequestSchema` (`cloud.ts:293`): `{ code (16-200), codeVerifier (43-128), device }` | `CloudAuthTokenResponseSchema` (`cloud.ts:279`): `{ token, session: { account, device, expiresAt } }` | `redeemGrant`, `cloudApi.ts:105`; `finishSignIn`, `cloudAccount.ts:511` |
+| `GET /v1/auth/session` | S | - | `CloudSessionSchema` (`cloud.ts:276`) | `session`, `cloudApi.ts:110` |
+| `POST /v1/auth/signout` | S | `{}` | `{ ok: true }` | `signOut`, `cloudApi.ts:111`; failures are ignored, the token is forgotten anyway |
+| ~~`POST /v1/auth/firebase`~~ | | `CloudAuthFirebaseRequestSchema` (`cloud.ts:287`) | | `signInWithFirebase`, `cloudApi.ts:99`. **Removed in Labib** (404 `not_found`): no Firebase (PLAN decision 2). Nothing in the apps calls it (scripts and dev fakes only). Replaced by the next two rows |
+
+`device` is `{ name: 1-80 chars, platform: macos|windows|linux|ios|android|web }` (`CloudDeviceSchema`, `cloud.ts:217`). The Mac sends its host name and
+`process.platform` (`cloudAccount.ts:273`).
+
+**Labib additions (not called by AppuBot's client)**, used by the sign-in page and by scripts or a phone without a browser:
+
+| Method path | Auth | Request | Answer |
+|---|---|---|---|
+| `POST /sign-in/otp/request` | P | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s or 5 per 15 min per address |
+| `POST /sign-in/otp/complete` | P | `{ identifier, code (6 digits), challenge, state, redirect }`, or `{ ..., next }` for the website | `{ redirectUrl }`: `<redirect>?code=<grant>&state=<state>` (the page navigates there); with no `challenge` it sets the web session cookie and returns `next` |
+| `POST /v1/auth/otp/request` | P | same as `/sign-in/otp/request` | same |
+| `POST /v1/auth/otp/verify` | P | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was) |
+
+### 2.2 Account, overview, computer
+
+| Method path | Auth | Request | Answer | Client |
+|---|---|---|---|---|
+| `GET /v1/overview` | S | - | `CloudOverviewSchema` (`cloud.ts:703`): `{ account, computer, teams: [{ team, computer? }], failedTeams? }` | `overview`, `cloudApi.ts:123`; the one read the timer makes (`doRefresh`, `cloudAccount.ts:437`). 404 makes the client read the next three rows instead |
+| `GET /v1/account` | S | - | `CloudAccountSchema` (`cloud.ts:243`) | `account`, `cloudApi.ts:117` |
+| `GET /v1/computer` | S | - | `CloudComputerSchema` (`cloud.ts:476`): `{ state: 'none', noticeSeq: 0 }` before a plan | `computer`, `cloudApi.ts:141` |
+| `GET /v1/teams/:id/computer` | S | - | `CloudComputerSchema` with `team` | `cloudApi.ts:141` with `team` |
+| `POST /v1/computer/start` | S | `{}` | `CloudComputerSchema` (`waking` at once when it was asleep) | `start`, `cloudApi.ts:142`; `cloudAccount.ts:621` |
+| `POST /v1/computer/pair` | S | `CloudPairRequestSchema` (`cloud.ts:551`): `{ device, role?: 'owner'\|'full', identity? }` | `CloudPairResponseSchema` (`cloud.ts:552`): `{ code, hosts[], port, hostName, key, url, role, expiresAt, replaced? }` | `pair`, `cloudApi.ts:146`; `cloudAccount.ts:700` |
+| `GET /v1/computer/devices` | S | - | `CloudPairedDevicesSchema` (`cloud.ts:535`): `{ devices[], max: 3 }` | `pairedDevices`, `cloudApi.ts:152` |
+| `POST /v1/computer/devices/remove` | S | `{ id }` (`cloud.ts:537`) | `CloudPairedDevicesSchema` | `removePairedDevice`, `cloudApi.ts:155` |
+| `POST /v1/computer/desktop` | S | `{}` | `CloudDesktopLinkSchema` (`cloud.ts:569`): `{ websocketUrl, expiresAt }` (60 s). No `url` property: no page for a browser (`cloudAccount.test.ts`) | `desktopLink`, `cloudApi.ts:157` |
+| `GET /v1/computer/notices?after=<seq>` | S | query `after` >= 0 | `CloudNoticesSchema` (`cloud.ts:581`): `{ seq, items[] }`, names and kinds only, never text | `notices`, `cloudApi.ts:158`; only when the overview's `noticeSeq` moved |
+| `GET /v1/computer/access-log` | S | - | `CloudAccessLogSchema` (`cloud.ts:586`): `{ items: [{ at, action, actor: system\|user\|support, reason? }] }`, newest first | `cloudApi.ts:159` |
+| `POST /v1/computer/export-start` | S | `{}` | `CloudComputerSchema`. Wakes a live computer for "Download my bots"; refused `on_hold` / `export_only` | `cloudApi.ts:161` |
+| `GET /v1/computer/backups` | S (owner; a team's admins) | - | `CloudBackupListSchema` (`cloud.ts:440`): `{ backups: [{ id, kind: nightly\|manual, createdAt, sizeBytes? }], asOf }`, newest first | `cloudApi.ts:163` |
+| `POST /v1/computer/repair` | S (owner; a team's admins) | `CloudRepairRequestSchema` (`cloud.ts:464`): `{ kind: update\|recover\|reset, backupId?, confirm?: 'reset', requestId? (8-80) }` | `CloudRepairResponseSchema` (`cloud.ts:472`): `{ repair, message? }`; `repair: null` + a message when Update has nothing to do. Progress rides `computer.repair` | `repair`, `cloudApi.ts:165` |
+| `POST /v1/connect/ticket` | S, or C | `ConnectTicketRequestSchema` (`cloud.ts:540`): `{ publicKey }` (base64url Ed25519, 40-64 chars) | `ConnectTicketResponseSchema` (`cloud.ts:541`): `{ ticket, expiresAt }` | `connectTicket`, `cloudApi.ts:154`; a cloud computer calls it itself with its backend token, `cloudAccount.ts:288` |
+| `GET /v1/promo` | P | - | `CloudPromoSchema` (`cloud.ts:156`) | `promo`, `cloudApi.ts:169`. Labib has no free Claude day: answers `{ id: 'none', open: false, model: 'none' }` |
+| `POST /v1/promo/start` | S | `{}` | `CloudCreditSettingsSchema` (`cloud.ts:124`) | `startPromo`, `cloudApi.ts:171`. Answers `{ enabled: false }` |
+
+Every computer route (`/computer...`) also exists under `/v1/teams/:id/computer...` for a team's shared computer: any member may use it, only
+admins `backups` and `repair`; a non-member gets 404 `not_found`. `devices` on a team's computer lists and removes only the caller's own devices.
+The pairing role on a team follows the person's role (admin -> `owner`, member -> `full`); the request's `role` is not sent there.
+
+Notes on **state refusals**. `usable()` in `labib/server/src/services/computers.ts` gives the refusal `requireMode` gave in the fake: no plan or deleted ->
+`no_subscription`; `provisioning` or `failed` -> `not_ready`; `on-hold` -> `on_hold`; `export-only` -> `export_only`; `suspended` -> `suspended`.
+It applies to `start`, `pair`, `desktop`, `export-start`, `backups`, `repair`. Reads never refuse.
+
+Notes on **pair**. The backend wakes the computer and waits for it (up to 200 s), asks the computer's control API for a pairing (`POST /control/pairing`,
+section 5), and answers its code and the X25519 key to pin. A computer that already keeps `PAIRED_DEVICES_MAX` = 3 devices makes room for a new one by
+removing the one unused longest (`replaced`), unless `identity` is already paired (a device coming back takes its old place). The client then sends
+`POST <publicUrl>/api/pair` over the end-to-end channel (`wss://<host>/secure`) with `{ code, device: { id: identity, name, platform: 'desktop', appVersion } }`;
+that is the computer's API, not the backend's. `publicUrl` comes from the computer view's `computer.publicUrl` (`cloudAccount.ts:709`), so the view must carry it.
+
+### 2.3 Billing
+
+| Method path | Auth | Request | Answer | Client |
+|---|---|---|---|---|
+| `GET /v1/billing/catalog?v=2` | P | query `v` = `CLOUD_CATALOG_VERSION` (2) | `CloudCatalogSchema` (`cloud.ts:377`); read through `knownCatalogPlans` (`cloud.ts:396`), so plans with unknown ids are dropped. With no `v` (or 1) only `starter`, `pro`, `max` are listed (`CATALOG_PLANS_V1`) | `catalog`, `cloudApi.ts:175`; fetched with the view at most hourly, also signed out |
+| `POST /v1/billing/checkout` | S | `CloudCheckoutRequestSchema` (`cloud.ts:596`): `{ plan, interval, region?, members? (2-30), teamName? }` | `CloudCheckoutResponseSchema` (`cloud.ts:602`): `{ checkoutUrl, sessionId, trialDays? }` | `checkout`, `cloudApi.ts:177`; the app opens `checkoutUrl` in the browser, `cloudAccount.ts:569` |
+| `POST /v1/billing/portal` | S (a team's: admin) | `{}` | `CloudPortalResponseSchema` (`cloud.ts:641`): `{ url, expiresAt }` | `portal`, `cloudApi.ts:178` |
+| `POST /v1/billing/change-plan/preview` | S (a team's: admin) | `CloudPlanChangeRequestSchema` (`cloud.ts:613`): `{ plan, interval, seats? }` | `CloudPlanChangePreviewSchema` (`cloud.ts:620`) | `cloudApi.ts:180` |
+| `POST /v1/billing/change-plan` | S (a team's: admin) | same | `CloudPlanChangeResponseSchema` (`cloud.ts:635`): the preview plus `subscription` | `cloudApi.ts:182` |
+| `POST /v1/billing/change-plan/cancel` | S (a team's: admin) | `{}` | `{ ok: true }` | `cloudApi.ts:184` |
+
+The same four `/billing/portal` and `/billing/change-plan...` routes exist under `/v1/teams/:id/billing/...` (admin only, else `not_admin`).
+
+Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the **server owns the billing engine**):
+
+- Prices are SAR halalas, **VAT (15%) included**, `taxInclusive: true`, `currency: 'SAR'`, `display: 'SAR 89'`. `starter` 89, `pro` 199, `max` 299, `ultra` 409 a month;
+  yearly = 10 months. `team`, `business`, `scale` = the base of `pro`, `max`, `ultra` plus 75 SAR a month per member after the first (assumed mapping; PLAN section 6 does not name them).
+- `checkoutUrl` is EdfaPay's hosted page; `sessionId` is our order id. EdfaPay sends the customer to `GET /checkout/return?order&status=success|failure`, a page that hands back to
+  the app with `<APP_SCHEME>://cloud/checkout-done?status=<success|failure>&order=<id>` (`CLOUD_CHECKOUT_DONE_LINK`, `cloud.ts:30`; handled by `electron/cloudLinks.ts`, which reads the
+  account again and polls quickly for 3 minutes: `afterCheckout`, `cloudAccount.ts:399`). The plan itself becomes active on EdfaPay's **webhook**, which may land after the redirect.
+- Upgrades charge the saved card at once (`chargeNow` = new cycle less the unused part of the old; seats alone: the difference for the time left); downgrades and fewer seats wait for the period's end
+  (`subscription.scheduledChange`). `cancelAtPeriodEnd` is set from the account page (`/portal` link), not by the app.
+- `portal` answers `{ url: <server>/portal?t=<signed token>, expiresAt }`: a signed link, valid a day, that becomes a web session and opens `/account` (or `/account/teams/:id`), where the person
+  sees the plan and can cancel at the period's end or keep it. `accountPage` in the app opens `<backend>/account` (`cloudAccount.ts:576`) and `<backend>/account/teams/<id>` for a team: those routes exist.
+
+### 2.4 Teams (Work plans)
+
+`CloudTeamSchema` (`cloud.ts:681`) is the answer of every team route unless noted. The rules are those of `cloudFake.ts` (`teamRoute`).
+
+| Method path | Auth | Request | Answer | Rules |
+|---|---|---|---|---|
+| `GET /v1/teams/:id` | S (member) | - | `CloudTeam` | 404 for a non-member |
+| `POST /v1/teams/:id/rename` | admin | `{ name }` 1-60 | `CloudTeam` | |
+| `POST /v1/teams/:id/logins` | admin | `{ logins: 'own'\|'shared' }` | `CloudTeam` | tells the computer (`/control/state`) |
+| `POST /v1/teams/:id/invites` | admin | `{ email, role?: admin\|member }` | `CloudTeam` | needs a free seat (`seat_limit`); `conflict` if on the team or invited; the invitee gets an email link `<web>/invite?token=` (which opens `<scheme>://cloud/invite?token=`); 14 days |
+| `POST /v1/teams/:id/invites/:inviteId/resend` | admin | `{}` | `CloudTeam` | new token, new 14 days |
+| `POST /v1/teams/:id/invites/:inviteId/revoke` | admin | `{ dropSeat? }` | `CloudTeam` | same answer if already gone; `dropSeat` schedules one seat less at the renewal |
+| `POST /v1/teams/:id/members/:memberId/role` | admin | `{ role }` | `CloudTeam` | `last_admin` |
+| `POST /v1/teams/:id/members/:memberId/remove` | admin | `{ dropSeat? }` | `CloudTeam` | their devices lose the computer at once; same answer if already gone; `last_admin` |
+| `POST /v1/teams/:id/leave` | member | `{}` | `{ ok: true }` | `last_admin` |
+| `POST /v1/invites/accept` | S | `{ inviteId }` or `{ token }` (`cloud.ts:735`) | `CloudTeam` | `invite_invalid` for another email, used or lapsed |
+| `POST /v1/invites/decline` | S | `{ inviteId }` | `{ ok: true }` | |
+
+`CloudAccount.invites` lists the open invites for the signed-in email; `CloudAccount.teams` the teams (role, plan, seats, members).
+
+### 2.5 The computer's own calls (not the apps')
+
+| Method path | Auth | Request | Answer |
+|---|---|---|---|
+| `POST /v1/computer/heartbeat` | C | `CloudHeartbeatSchema` (`cloud.ts:743`) every minute while awake | `CloudHeartbeatResponseSchema` (`cloud.ts:775`): `{ state: ok\|on-hold\|export-only, idleSleepSeconds, noticeSeq }` |
+| `POST /v1/connect/ticket` | C | as above | as above (account = the owner) |
+
+The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses
+a computer unseen for `IDLE_MINUTES`); `nextWakeAt` is when a routine is due (the server wakes it then); `notices` are stored (<= 50 kept); `revision` is the image revision (`Fix your computer`).
+
+### 2.6 Webhooks (providers -> server)
+
+| Method path | Auth | What |
+|---|---|---|
+| `POST /v1/webhooks/edfapay` | W: `X-EdfaPay-Signature` = hex HMAC-SHA256(webhook secret, raw body) | payment events (section 4). Always `200` for a valid delivery; `401` for a bad signature |
+| `POST /v1/webhooks/cranl` | W: `CranL-Signature: t=<unix>,v1=<hex HMAC-SHA256("<t>.<body>")>`, within 10 minutes | sandbox state (`sandbox.sleeping`, `sandbox.running`, `sandbox.failed`, `sandbox.deleted`) and credit alerts (`credit.low`, `credit.depleted`, `budget.threshold`) |
+| `GET /v1/health`, `GET /health` | P | `{ ok: true }` |
+
+---
+
+## 3. The sign-in round trip (browser)
+
+```
+app (CloudAccountService.startSignIn)                 browser                         server
+  verifier = 32 random bytes (base64url)
+  challenge = base64url(SHA-256(verifier))
+  state = 16 random bytes (base64url)
+  open  GET <base>/sign-in?challenge=..&state=..&redirect=appubot://cloud/signed-in  ----->  page (ar/en)
+                                                       person types email or mobile ----->  POST /sign-in/otp/request   (code sent by email/SMS)
+                                                       person types the 6-digit code ---->  POST /sign-in/otp/complete
+                                                       <-- { redirectUrl: appubot://cloud/signed-in?code=<grant>&state=<state> }
+                                                       navigates to the deep link
+  electron/cloudLinks.ts parses it (`parseSignedInLink`, cloudApi.ts:245) -> finishSignIn({ code, state })
+  state must equal the one started (else RpcError sign_in_failed); expires after 15 min (sign_in_expired)
+  POST /v1/auth/token { code, codeVerifier: verifier, device }  ---------------------------------------------->  checks SHA-256(verifier) = challenge, code unused and < 5 min old
+  <-- { token, session }   token is kept (sealed with the OS keychain); the app then reads /v1/overview
+```
+
+Server rules: the grant `code` is `grant_<256 bits>`, stored hashed, single use (a wrong verifier burns it), valid 5 minutes. `redirect` must start with one of
+`ALLOWED_REDIRECTS` (default `appubot://cloud/signed-in`, `labib://cloud/signed-in`, `exp://`): the phone's Expo dev client uses its own `exp://.../--/cloud/signed-in` (`cloud.ts:27`).
+The one-time code is 6 digits, valid 10 minutes, 5 tries, stored as an HMAC. The deep link also carries `?error=` when the person cancels; the page doesn't produce it today.
+
+**Checkout round trip**: app calls `POST /v1/billing/checkout` -> opens `checkoutUrl` (EdfaPay) -> customer pays (3-D Secure) -> EdfaPay redirects the browser to our `/checkout/return` and, independently, posts the
+webhook -> the return page opens `<scheme>://cloud/checkout-done?status=...` -> the app calls `afterCheckout()` and polls `/v1/overview` every 15 s for 3 minutes, until `computer.state` leaves `provisioning`.
+
+`APP_SCHEME` is the scheme the server hands browsers back to (checkout-done, invites). The sign-in uses whatever allowed `redirect` the app sent. Until phase 1 rebrands the app, set `APP_SCHEME=appubot`.
+
+---
+
+## 4. Payments (EdfaPay)
+
+See `labib/server/src/adapters/payment/edfapay.ts` for the documented endpoints and the **assumptions**. Summary of the flow the server implements:
+
+1. `POST /v1/billing/checkout` creates a `payments` row (`pending`, our `ord_...` id) and calls `POST {EDFAPAY}/api/v1/payment-gateway/initiate` (`X-API-KEY`, JSON: `orderId`, `amount` in SAR, `currency`, `customerDetails`, `auth: 'N'`,
+   `recurringInit: 'Y'` to keep the card, `successUrl`, `failureUrl`). It answers EdfaPay's `data.redirectUrl`.
+2. The webhook (`text/plain` JSON: `transactionId`, `orderId`, `amount`, `status` Redirect|Pending|Approved|Declined, `type`, `cardToken`) is verified over the raw body, recorded in `payment_events` (the idempotency key
+   `<provider>:<transactionId>:<status>:<type>`: a retry changes nothing), matched to the order, and its **amount must equal the order's**. `Approved` for a `checkout` order activates the subscription, creates the team (Work plans) and queues the computer.
+3. Renewals: at each period's end the worker charges the saved card (`POST /api/v1/payment-gateway/recurring`); a decline makes the plan `past_due` for `GRACE_DAYS` (retrying every 12 h), then `on_hold` and the computer is stopped; a new checkout restores it.
+4. Refunds (operator tool, `BillingService.refund`): `POST /api/v1/payment/refund`.
+5. VAT: prices include 15%; `vatIn()` in `plans.ts` gives the VAT inside an amount. **ZATCA e-invoicing is not implemented** (PLAN 5.3, a separate task: it needs the owner's registration).
+
+---
+
+## 5. Computers (CranL) and the computer's side
+
+**Backend -> provider** (`labib/server/src/adapters/compute/cranl.ts`, see its header for URLs and assumptions): create a persistent sandbox from the public image (`POST /sandboxes`, `keep: true`), publish the gateway port
+publicly (`POST /sandboxes/{id}/ports`), `start`/`pause`/`stop`, resize, checkpoints (backups), delete (with CranL's confirmation token). The public URL is `https://<port>-<sandbox id>.sandbox.cranl.net`.
+
+**Backend -> computer** control API (`HttpControl`): `POST <publicUrl>/control/<route>` with `Authorization: Bearer <controlToken>` (`CloudDeps.controlToken`, `context.ts:78`). Schemas exist for `bootstrap`
+(`ControlBootstrapRequestSchema`, `cloud.ts:803`), `pairing` (`:821`), `state` (`:831`), `prepare` (`:839`), `locale` (`:798`), `members/revoke` (`:823`), `members/role` (`:826`). **(assumed)** `devices/revoke {id}` and `desktop {ttlSec}` have no schema.
+
+**What a computer is created with** (env on the sandbox; the names are ours, for `apps/headless` to read and fill `CloudDeps`): `LABIB_CLOUD_CONTROL_TOKEN`, `LABIB_CLOUD_BACKEND_URL`, `LABIB_CLOUD_BACKEND_TOKEN`, `LABIB_CLOUD_PORT`.
+The server bootstraps it right after creation (it retries while the gateway boots).
+
+**Lifecycle the apps see** (`CloudComputerState`, `cloud.ts:304`): `provisioning` (plan paid, being created) -> `running` <-> `asleep` (idle pause) / `waking`; `on-hold`, `export-only` (stopped, kept
+`KEEP_DAYS_AFTER_END` = 1 day, then `deleted`); `suspended`; `failed` (creation gave up after 8 tries). Subscribing again inside the day brings the same computer back; after it, a new one is created.
+
+---
+
+## 6. Relay (not built here): what the client expects
+
+For the separate relay task. Sources: `packages/protocol/src/connect.ts`, `connectTicket.ts`, `packages/client/src/connect.ts`, `relaySession.ts`, `apps/desktop/src/main/core/services/connect.ts` and its test relay (`connect.test.ts`),
+`testing/fakeRelay.ts`.
+
+- **Address**: `CONNECT_RELAY_URL` (`connect.ts`), Labib's is `SITE.relay` = `wss://relay.labib.azoz.cloud`. The relay terminates TLS and copies bytes it cannot read; everything inside is sealed end to end (`CHANNEL_VERSION` 3, AES-256-GCM).
+- **Rooms**: `room = base32(SHA-256(ed25519 public key))[0:26]` (`roomIdForPublicKey`, `ROOM_ID_RE = /^[a-z2-7]{26}$/`).
+- **Computer (host) side**: `WS <relay>/host` with header `x-connect-pubkey: <std base64 of the 32-byte Ed25519 public key>`. The relay sends text `{"t":"challenge","nonce":"<b64 32 bytes>"}`; the computer answers
+  `{"t":"auth","sig":"<b64 Ed25519 over challengeMessage(nonce)>","ticket":"<relay pass>"}` (`challengeMessage` = `"appubot-connect-host-v1\n"` + nonce); the relay answers `{"t":"ready","room":"<id>"}` or
+  `{"t":"error","reason":"..."}`. Reasons the client knows: `relay_full`, `relay_busy`, `rate_limited`, `challenge_timeout`, `bad_signature`, `bad_pubkey`, `ticket_required`. Close codes: `1012` (restart, reason `restart <seconds>` spreads the return), `4004` full,
+  `4008` too many hosts from one address, `4009` replaced (another socket proved the same key), `4011` ticket required, `4029` rate limited. A second socket proving the same key replaces the first (`4009`). Before the upgrade a `429` with `Retry-After` is understood.
+- **Relay pass**: `v1.<payload>.<signature>`; payload JSON `{ r: room, a: account id, e: expiry in unix seconds }`; signature = Ed25519 over `"appubot-connect-ticket-v1\n"` + payload bytes (`makeConnectTicket`, `connectTicket.ts`). The relay checks it with `verifyConnectTicket(ticket, publicKey, room, now)` using only
+  the public key of `CONNECT_TICKET_SECRET_HEX` (`connectTicketPublicKey`): it never calls this backend. Passes last 7 days; the computer renews with < 24 h left. Send an `ticket_required` error/close `4011` when it is missing or bad.
+  This server signs them at `POST /v1/connect/ticket`; it never stores them.
+- **Phone side**: `WS <relay>/join/<room>`. The relay answers `{"t":"ready"}`, or `{"t":"no_host"}` (then closes), or `{"t":"error","reason":...}`; `reason: host_gone` as the close reason means the computer left.
+- **Multiplexing** on the host socket, binary frames `[type u8][streamId u32 BE][payload]` (`RELAY_HEADER` = 5; `RelayFrame`: `OPEN` 1 (payload = the phone's address as text), `DATA` 2, `CLOSE` 3, `PING` 4 (echoed back)).
+  Phone binary messages become `DATA` frames to the host and back. Single messages must stay under ~1 MB (`CHANNEL_FRAME_MAX` is 256 KiB sealed).
+- **Wake** (PLAN 5.4): not in the client contract. The relay has no way to know which computer a room is: the backend only sees a room's key when a computer calls `/connect/ticket`. Proposed: the ticket call records `room -> computer`, and
+  the relay asks `POST /v1/relay/wake { room }` (shared secret) when a phone joins a room with no host. **Not implemented.**
+  Cloud computers don't need the relay to be reached: the app dials `wss://<publicUrl host>/secure` directly (`cloudDirectUrl`, `connect.ts:85`).
+
+---
+
+## 7. Client-side gaps for the Labib build (found while writing this)
+
+These need changes in AppuBot files (each to be registered in `docs/UPSTREAM.md`, marked `// LABIB:`); the server cannot fix them.
+
+1. `isCloudUrl` (`packages/client/src/connect.ts:93`) and the gateway's `hostAllowed` (`apps/desktop/src/main/core/gateway.ts:238`) recognise a cloud computer only by `*.agent37.app`. CranL's address is `*.sandbox.cranl.net`
+   (or whatever domain fronts it): the client would not use the cloud wake timeouts, and the computer would refuse the Host. Both need the brand's computer domain.
+2. `CLOUD_BACKEND_URL` (`cloudAccount.ts:36`), `CLOUD_API_URL`, `CLOUD_SIGNED_IN_LINK`, `CLOUD_CHECKOUT_DONE_LINK` (`cloud.ts:19-30`), `CONNECT_RELAY_URL` (`connect.ts`): phase 1's rebrand.
+3. `CloudRegion` is `'us'|'eu'|'ap-south'` (`cloud.ts:213`): there is no `riyadh-1`. The server answers `ap-south` (the nearest of the three); a new member would need a protocol change.
+4. `apps/headless` (phase 6) must serve `/control/*` (bootstrap, pairing, state, prepare, locale, members/revoke, members/role, and the two assumed ones) and send the heartbeat, reading the env of section 5.
+5. The pairing step of `CloudAccountService.pair` (the channel to the computer) can't be exercised without a running computer: `labib/server`'s tests cover the backend half only.
+
+## 8. Uncertain or assumed, in one list
+
+- EdfaPay: card token field name (`cardToken` vs `recurringToken`), the recurring answer shape, decimal SAR amounts, no documented zero-amount verification (trial = a small charge), the webhook URL and secret are set by hand in the dashboard. See `edfapay.ts`.
+- CranL: sandbox answers are free-form in the OpenAPI (we read `id`, `status`); checkpoint list path and item fields; `rebuild` path (docs only); region is not selectable per sandbox; public sandbox URLs wake on use only for *sleeping* (not `paused`) sandboxes - unverified. See `cranl.ts`.
+- Work plan names and prices (our mapping of PLAN section 6); `PAIRED_DEVICES_MAX` applies per person on a team's computer.
+- `GET /computer/devices` reads the backend's own pairing record (it never wakes the computer); AppuBot's backend asked the computer.
