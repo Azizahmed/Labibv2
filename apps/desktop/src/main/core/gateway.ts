@@ -235,7 +235,8 @@ export function hostAllowed(host: string | undefined, cloud = false): boolean {
   const name = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase();
   if (host.startsWith('[')) return isIP(name) === 6;
   // an AppuBot Cloud computer is named by its public port's address, `<slug>.agent37.app`
-  if (cloud && /\.agent37\.app$/.test(name)) return true;
+  // LABIB: Labib's computers are CranL sandboxes, `<port>-<id>.sandbox.cranl.net`
+  if (cloud && /\.(agent37\.app|sandbox\.cranl\.net)$/.test(name)) return true;
   return isIP(name) === 4 || !name.includes('.') || /\.(ts\.net|local|lan|home\.arpa|internal)$/.test(name);
 }
 
@@ -599,8 +600,10 @@ export class Gateway {
     let lastErr: unknown;
     for (let i = 0; i < tries; i++) {
       const port = preferredPort === 0 ? 0 : preferredPort + i;
-      const server = createServer((req, res) => { void listener(req, res); });
-      server.on('upgrade', (req, socket, head) => { void this.onUpgrade(req, socket, head); });
+      // LABIB: the headless computer's own routes (`/control/*`, the desktop's screen socket) come first (`CoreDeps.edge`)
+      const edge = this.ctx.deps.edge;
+      const server = createServer((req, res) => { if (edge?.request?.(req, res)) return; void listener(req, res); });
+      server.on('upgrade', (req, socket, head) => { if (edge?.upgrade?.(req, socket, head)) return; void this.onUpgrade(req, socket, head); });
       try {
         const bound = await this.tryListen(server, port, opts.host);
         this.server = server;

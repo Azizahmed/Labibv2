@@ -1,0 +1,71 @@
+/**
+ * Starts Labib's core without Electron: the gateway (the one port the sandbox publishes), the `/control/*` API for the
+ * backend on that same port, the heartbeat to the backend, and the services AppuBot's core runs on a cloud computer
+ * (routines, Telegram webhooks, agents installed on demand). What it needs from outside: the config (`config.ts`).
+ */
+import { mkdirSync } from 'node:fs';
+import { createCore, type Core } from '../../desktop/src/main/core/app';
+import type { CloudDeps, CoreDeps } from '../../desktop/src/main/core/context';
+import { errMsg, type Logger } from '../../desktop/src/main/core/util';
+import type { HeadlessConfig } from './config';
+import { ControlApi, controlEdge } from './control';
+import { buildDeps } from './deps';
+import { Heartbeat } from './heartbeat';
+import { LocaleState } from './locale';
+
+export interface StartOptions {
+  log?: Logger;
+  /** replaces any `CoreDeps` entry (tests) */
+  deps?: Partial<CoreDeps>;
+  /** the environment the owner's locale is applied to (default `process.env`) */
+  env?: NodeJS.ProcessEnv;
+  fetch?: typeof fetch;
+}
+
+export interface Headless {
+  core: Core;
+  control: ControlApi;
+  heartbeat: Heartbeat;
+  locale: LocaleState;
+  cloud: CloudDeps;
+  /** the port the gateway (and with it `/control`) listens on */
+  port: number;
+  stop(): Promise<void>;
+}
+
+/** A log with the time on each line (the start script appends stdout to /var/log/labib/headless.log). */
+export function stdLogger(debug = false): Logger {
+  const line = (level: string, m: string, meta?: unknown): string => `${new Date().toISOString()} ${level} ${m}${meta === undefined || meta === '' ? '' : ` ${typeof meta === 'string' ? meta : JSON.stringify(meta)}`}`;
+  return {
+    debug: debug ? (m, meta) => console.log(line('debug', m, meta)) : () => undefined,
+    info: (m, meta) => console.log(line('info', m, meta)),
+    warn: (m, meta) => console.warn(line('warn', m, meta)),
+    error: (m, meta) => console.error(line('error', m, meta)),
+  };
+}
+
+export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): Promise<Headless> {
+  const log = o.log ?? stdLogger(process.env.LABIB_DEBUG === '1');
+  mkdirSync(cfg.systemDir, { recursive: true, mode: 0o700 });
+  const locale = new LocaleState(cfg.systemDir, o.env ?? process.env);
+  locale.apply();
+  const cloud: CloudDeps = { publicUrl: cfg.publicUrl, controlToken: cfg.controlToken, backendUrl: cfg.backendUrl, backendToken: cfg.backendToken, maxLiveSessions: cfg.maxLiveSessions };
+  let core: Core | null = null;
+  const control = new ControlApi({ cfg, cloud, locale, log, core: () => core });
+  const deps = buildDeps(cfg, { cloud, edge: controlEdge(control, { vncPort: cfg.vncPort, log }), locale, log, ...(o.deps || o.fetch ? { override: { ...(o.fetch ? { fetch: o.fetch, cloudFetch: o.fetch } : {}), ...o.deps } } : {}) });
+  core = createCore(deps);
+  await core.start();
+  const heartbeat = new Heartbeat({ cfg, cloud, log, core: () => core, ...(o.fetch ? { fetch: o.fetch } : {}) });
+  heartbeat.start();
+  log.info(`labib-headless: gateway on port ${core.gateway.port}, ${cloud.publicUrl ? `public address ${cloud.publicUrl}` : 'waiting for the backend to bootstrap it'}`);
+  const running = core;
+  return {
+    core: running, control, heartbeat, locale, cloud, port: running.gateway.port,
+    async stop() {
+      heartbeat.stop();
+      try { await running.stop(); } catch (e) { log.warn('stopping the core failed', errMsg(e)); }
+      core = null;
+    },
+  };
+}
+

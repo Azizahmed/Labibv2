@@ -92,7 +92,8 @@ export function cloudDirectUrl(publicUrl: string): string {
 export function isCloudUrl(url: string): boolean {
   try {
     const u = new URL(url.trim());
-    return (u.protocol === 'https:' || u.protocol === 'wss:') && /\.agent37\.app$/i.test(u.hostname);
+    // LABIB: Labib's computers are CranL sandboxes, `<port>-<id>.sandbox.cranl.net`
+    return (u.protocol === 'https:' || u.protocol === 'wss:') && /\.(agent37\.app|sandbox\.cranl\.net)$/i.test(u.hostname);
   } catch {
     return false;
   }

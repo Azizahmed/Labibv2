@@ -1,0 +1,33 @@
+{
+  "name": "@labib/headless",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Labib without a window: AppuBot's core (apps/desktop/src/main/core) on a Labib cloud computer, with its /control API and heartbeats (docs/PLAN.md, phase 6.2).",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "bundle": "node scripts/pack.mjs"
+  },
+  "dependencies": {
+    "@appubot/agent-runtime": "workspace:*",
+    "@appubot/protocol": "workspace:*",
+    "jpeg-js": "^0.4.4",
+    "ws": "^8.22.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@agentclientprotocol/sdk": "^1.8.0",
+    "@appubot/chat-core": "workspace:*",
+    "@appubot/client": "workspace:*",
+    "@hono/node-server": "^2.1.0",
+    "@types/node": "^24.19.2",
+    "@types/ws": "^8.18.0",
+    "esbuild": "^0.27.7",
+    "hono": "^4.13.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7"
+  }
+}

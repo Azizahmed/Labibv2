@@ -41,13 +41,16 @@
 | `apps/desktop/src/renderer/src/features/bots/BotHero.tsx` | منتقي الشكل (`CharacterPicker`) استُبدل بـ `FacePicker` من `@labib/ui`، والحلقة دائرية | منتقي وجوه لبيب | 2 |
 | `apps/desktop/src/renderer/src/features/bots/NewBotDialog.tsx` | الأشكال والألوان وتبويبا "Generate" و"Image" استُبدلت بـ `FacePicker` ووجه مُنتقى، ويُرسَل `avatarStyle` مع `bots.create` | بوت جديد بوجه لبيب (تبويبا التوليد والصورة يرسمان شخصيات بقناع الروبوت) | 2 |
 | `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | زر "وظّف فريقًا" بجانب زر +، واستيراد `@labib/ui/hire` وجسر البوابة `hireBridge` | مدخل معرض الفرق من الشريط الجانبي | 3 |
-| `apps/desktop/src/main/core/context.ts` | واجهة `OfficeHost`، و`CoreDeps.office`، و`Services.office` (ثلاثة مواضع، كلها اختيارية) | نقطة الربط: النواة تسأل المضيف ولا تستورد كود لبيب | 4 |
+| `apps/desktop/src/main/core/context.ts` | واجهة `OfficeHost`، و`CoreDeps.office`، و`Services.office` (ثلاثة مواضع، كلها اختيارية)؛ وواجهة `GatewayEdge` وحقل `CoreDeps.edge` (نحو عشرة أسطر، مع `// LABIB:`) | نقطة الربط: النواة تسأل المضيف ولا تستورد كود لبيب؛ تتيح لـ `apps/headless` أن يخدم `/control/*` للخادم الخلفي وقناة الشاشة على منفذ البوابة نفسه قبل قواعد النظراء، بدون أن نعدّل البوابة أكثر | 4، 6 |
 | `apps/desktop/src/main/core/app.ts` | سطر واحد في `start()` بعد `ensureDefault()`: `s.office = deps.office?.(ctx)` | إنشاء بوت المدير بعد البوت الافتراضي، فلا يحل محله | 4 |
 | `apps/desktop/src/main/core/handlers.ts` | ثلاثة مواضع: `agent.office` في `AGENT_ALLOWED`، ومعالجها (**التحقق في النواة من معرّف البوت المتصل**، ويُسجَّل الرفض)، ورفض `bots.delete` لبوت المدير | التحقق من الصلاحية في الكود لا في التعليمات؛ والبوت المدمج لا يُحذف | 4 |
 | `apps/desktop/src/main/core/services/chat.ts` | سطر واحد في `openSession`: إضافة خادم MCP الخاص بالمدير إلى `mcpServers` لجلساته وحدها | أدوات المدير لا تُعرض إلا له | 4 |
 | `apps/desktop/src/main/index.ts` | سطران: استيراد `labibMainOverrides` من `@labib/wiring/main` ونشره في `createCore` | نقطة الربط الوحيدة في العملية الرئيسية (القسم 8.4) | 4 |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | سطر واحد: `'agent.office'` في معالجات المعاينة (جدول `Handlers` شامل لكل طريقة) | تعريف الطريقة الجديدة في البروتوكول يفرض ردًا في كل جدول معالجات | 4 |
 | `apps/desktop/electron-builder.yml` | عنصر في `extraResources` لملف `office-mcp.mjs` | شحن خادم أدوات المدير مع التطبيق بجانب `bridge.mjs` | 4 |
+| `apps/desktop/src/main/core/gateway.ts` | في `listen`: سطران يستدعيان `deps.edge` قبل المعالج الأصلي (طلبات وترقيات)، وفي `hostAllowed` نطاق `*.sandbox.cranl.net` | الجهاز السحابي على CranL وليس agent37.app، فكان يرفض اسمه (`Host`) | 6 |
+| `packages/client/src/connect.ts` | في `isCloudUrl` نطاق `*.sandbox.cranl.net` | لتعامل التطبيق مع جهاز لبيب كجهاز سحابي (مهلات الإيقاظ، قناة `/secure`) | 6 |
+| `packages/protocol/src/cloud.ts` | إضافة القيمة `sa` إلى `CloudRegion` | منطقة الرياض (`riyadh-1`)، والخادم الخلفي يجيب بها | 6 |
 
 ## سجل الدمج
 

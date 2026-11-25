@@ -8,10 +8,15 @@ in the desktop app), Node 22 for the headless core, and user `labib` owning `/wo
 |---|---|
 | `setup.sh` | prepares a fresh Debian/Ubuntu machine (idempotent). Used by the Dockerfile and, on a CranL sandbox, by the backend's CranL provider on first start |
 | `labib-computer` | `start` / `stop` / `status` without systemd: Xvnc :1 (localhost), Xfce, voxl on 127.0.0.1:7900, the headless core |
-| `Dockerfile` | the same machine as a container, for local testing |
+| `Dockerfile` | the same machine as a container, with the headless core packed in by a first stage (`apps/headless/scripts/pack.mjs`) at `/opt/labib/headless` |
 
-Nothing listens on a public address: the headless core reaches the app and the phone through Labib's relay
-(end-to-end encrypted), and forwards voxl's stream the same way.
+Build from the repository root: `docker build -f labib/images/computer/Dockerfile -t labib-computer .`; add
+`--build-arg WITH_VOXL=0` to skip voxl's Rust compile (many minutes on a small machine).
+
+The one port the sandbox publishes is the headless core's (`LABIB_CLOUD_PORT`): the end-to-end channel (`/secure`), Telegram's
+webhooks, `/api/health`, the backend's `/control/*` (token-checked) and the desktop's screen socket (`/websockify`, signed link).
+Xvnc listens on localhost only. `labib-computer` gives the `LABIB_*` variables (the control and backend tokens) to the headless
+core alone, which then removes the tokens from its own environment so the agents never inherit them.
 
 Open questions for CranL (PLAN section 7): whether sandboxes run in riyadh-1, can run a desktop (Xvnc), can stay up
 around the clock, and accept a custom image (else `setup.sh` runs on first start).

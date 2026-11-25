@@ -210,7 +210,8 @@ export type CloudInterval = z.infer<typeof CloudInterval>;
 /** a computer's size: vCPUs, GB of RAM, GB of disk (Agent37's `resources`) */
 export const CloudShapeSchema = z.object({ cpu: z.number().int().positive(), memory: z.number().int().positive(), disk: z.number().int().positive() });
 export type CloudShape = z.infer<typeof CloudShapeSchema>;
-export const CloudRegion = z.enum(['us', 'eu', 'ap-south']);
+// LABIB: `sa` is Riyadh (CranL's `riyadh-1`), where Labib's computers run
+export const CloudRegion = z.enum(['us', 'eu', 'ap-south', 'sa']);
 export type CloudRegion = z.infer<typeof CloudRegion>;
 /** what a client is, for the session's label (shown in Settings › Cloud › Devices) */
 export const CloudDevicePlatform = z.enum(['macos', 'windows', 'linux', 'ios', 'android', 'web']);

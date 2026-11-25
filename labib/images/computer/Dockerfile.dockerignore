@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/dist
+**/out
+**/.turbo
+native
+assets
+docs
+labib/site
+apps/desktop/release
+apps/desktop/bench

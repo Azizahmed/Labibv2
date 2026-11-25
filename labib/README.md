@@ -18,4 +18,6 @@ files is listed in docs/UPSTREAM.md and checked by `node labib/scripts/upstream-
 | `vmd/` | `labib-vmd`, the Rust sidecar that runs the agents' computer (a private VM): JSON-RPC over stdio, Hypervisor trait, Cloud Hypervisor on Linux, a fake for tests (phase 7) |
 | `packages/vm-client` | `@labib/vm-client`: the TypeScript client of `labib-vmd`, `VmService`, `VmBackend` (AppuBot's `ComputerBackend`) and the live-view `ScreenSource` (phase 7) |
 | `relay` | Labib Connect's relay (`@labib/relay`): copies the end-to-end encrypted channel between a phone and its computer without reading it; asks the backend to wake a paused cloud computer when a phone joins an empty room |
+| `../apps/headless` | `@labib/headless`: AppuBot's core without Electron on the cloud computer: the `/control/*` API for the backend, heartbeats, the screen (RFB to Xvnc), agents installed on demand; packed by `scripts/pack.mjs` into `/opt/labib/headless` |
+| `images/computer` | the cloud computer's image: `setup.sh`, the start script, the Dockerfile (builds `apps/headless` into `/opt/labib/headless`) |
 | `scripts/upstream-guard.mjs` | the edit budget: fails on any unregistered change to AppuBot's files |

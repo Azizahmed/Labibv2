@@ -1,0 +1,66 @@
+/**
+ * `CoreDeps` for a Labib cloud computer: what apps/desktop/src/main/index.ts builds for a desktop, minus everything that
+ * needs Electron or a person at the keyboard, plus what the cloud needs (`cloud`, `liveScreen`, `edge`).
+ */
+import { spawn } from 'node:child_process';
+import { createAgentRuntime } from '@appubot/agent-runtime';
+import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/core/context';
+import desktopPackage from '../../desktop/package.json';
+import type { Logger } from '../../desktop/src/main/core/util';
+import type { HeadlessConfig } from './config';
+import { SECRET_ENV, agentBin } from './env';
+import type { LocaleState } from './locale';
+import { xvncScreen } from './rfb';
+
+export interface BuildOptions {
+  cloud: CloudDeps;
+  edge: GatewayEdge;
+  locale: LocaleState;
+  log: Logger;
+  /** replaces any dep (tests: a fake agent runtime, no screen) */
+  override?: Partial<CoreDeps>;
+}
+
+/** the core's version: the desktop app's own, since the phones and the version policy compare it with theirs */
+export const CORE_VERSION: string = desktopPackage.version;
+
+/** Cua's entry, loaded when computer use starts (a name the bundle leaves to node_modules) */
+function importCua(entry: '' | '/electron'): Promise<unknown> {
+  const name = `@trycua/cua-driver${entry}`;
+  return import(/* @vite-ignore */ name);
+}
+
+/** A link a bot or a login wants opened: shown in the desktop's browser, where the person can see it through the screen view. */
+function openOnDisplay(cfg: HeadlessConfig, url: string): void {
+  if (!/^https?:\/\//i.test(url)) return;
+  const child = spawn('xdg-open', [url], { detached: true, stdio: 'ignore', env: { ...process.env, DISPLAY: cfg.display } });
+  child.on('error', () => undefined);
+  child.unref();
+}
+
+export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
+  return {
+    paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath },
+    runtime: (hooks) => createAgentRuntime({ hooks, dataDir: cfg.dataDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] }),
+    homeDir: cfg.home,
+    openExternal: (url) => openOnDisplay(cfg, url),
+    openTerminal: () => { throw new Error('A cloud computer has no terminal window: Labib runs the install command itself.'); },
+    nativeNotify: async () => ({ shown: false, error: 'headless' }),
+    version: CORE_VERSION,
+    hostName: cfg.hostName,
+    systemLanguage: () => o.locale.get().locale,
+    log: o.log,
+    port: cfg.port,
+    ...(cfg.host ? { host: cfg.host } : {}),
+    // a cloud computer is the account's own: no sign-in to ask for before pairing a phone
+    accountRequired: false,
+    threadOpeners: true,
+    quiet: cfg.quiet,
+    cloud: o.cloud,
+    edge: o.edge,
+    // the screen for live view comes from Xvnc on this machine; input and computer use go through Cua on X11
+    liveScreen: xvncScreen({ port: cfg.vncPort, log: (m) => o.log.debug(m) }),
+    importCua,
+    ...o.override,
+  };
+}
