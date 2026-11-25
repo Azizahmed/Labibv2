@@ -1,9 +1,9 @@
 /** Shared types for the core: injected dependencies and the service registry. */
-import type { AgentRuntime, RuntimeHooks } from '@appubot/agent-runtime';
+import type { AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime';
 import type { NotificationAccess } from '@appubot/protocol';
 import type { Store } from './store';
 import type { EventBus } from './events';
-import type { Auth } from './auth';
+import type { AgentContext, Auth } from './auth';
 import type { Logger } from './util';
 import type { SettingsService } from './services/settings';
 import type { BotsService } from './services/bots';
@@ -135,8 +135,23 @@ export interface ScreenFrame {
   cursor?: { x: number; y: number };
 }
 
+// LABIB: the Office manager's host (labib/packages/office-mcp), given by the app (`CoreDeps.office`, from
+// `@labib/wiring/main`). The core only asks it three things: whether a bot is the Office manager (the one bot
+// `agent.office` answers and `bots.delete` spares), what to run when a tool is called, and which extra MCP servers
+// that bot's session gets. Absent (tests, the headless computer for now): no bot is the Office manager.
+export interface OfficeHost {
+  isManager(botId: string): boolean;
+  /** a call the core refused (the caller was not the Office manager): for the audit */
+  refused(a: AgentContext, tool: string): void;
+  call(a: AgentContext, tool: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
+  /** the MCP servers a session of this bot gets besides AppuBot's own (none for any bot but the Office manager) */
+  mcpServers(o: { botId: string; threadId: string; token: string; port: number; bridgePath: string; launcher?: { command: string; env: Record<string, string> } }): McpServerStdio[];
+}
+
 export interface CoreDeps {
   paths: CorePaths;
+  // LABIB: the Office manager's host, made once the core's services stand (`OfficeHost`)
+  office?: (ctx: CoreCtx) => OfficeHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -371,6 +386,8 @@ export interface Services {
   cloudAccount: CloudAccountService;
   /** an agent's CLI login run here for a phone (`providers.deviceLogin.*`) */
   deviceLogin: DeviceLoginService;
+  // LABIB: the Office manager (`CoreDeps.office`); absent where the app gave none
+  office?: OfficeHost;
 }
 
 export interface CoreCtx {

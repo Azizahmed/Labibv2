@@ -27,11 +27,11 @@
 | `apps/desktop/src/renderer/src/lib/i18n.ts` | حصر اللغات في العربية والإنجليزية (`OFFERED`) | القرار 12: لغتان فقط | 1 |
 | `apps/desktop/package.json` | إضافة الاعتمادات `@labib/wiring` و`@labib/avatar` و`@labib/ui` (والسكربت يطبّق الهوية فوقه) | لاستيراد نقطة الربط، وصورة بوت Telegram (`@labib/avatar/core`)، وصفحات وظّف فريقًا والأفاتار | 1، 2، 3 |
 | `.github/workflows/labib-ci.yml` | ملف جديد | CI لبيب (سير عمل AppuBot معطّلة على GitHub) | 1 |
-| `apps/desktop/electron.vite.config.ts` | إضافة `@labib/avatar` إلى قائمة الحزم التي تُضمَّن في حزمة العملية الرئيسية | الحزمة بصيغة TypeScript، والبروتوكول (وهو مضمَّن) يستوردها لقراءة `avatarStyle` | 2 |
+| `apps/desktop/electron.vite.config.ts` | إضافة `@labib/avatar` إلى قائمة الحزم التي تُضمَّن في حزمة العملية الرئيسية؛ وإضافة `@labib/wiring` إلى `exclude` في `externalizeDepsPlugin` | الحزمة بصيغة TypeScript، والبروتوكول (وهو مضمَّن) يستوردها لقراءة `avatarStyle`؛ كود TypeScript من مساحة العمل يُضمَّن في حزمة العملية الرئيسية كبقية الحزم | 2، 4 |
 | `packages/protocol/package.json` | إضافة الاعتماد `@labib/avatar` | قراءة `avatarStyle` بقواعد حزمة الأفاتار (`@labib/avatar/style`) | 2 |
 | `packages/protocol/src/entities.ts` | حقل اختياري `avatarStyle` في `BotSchema` (يُقرأ بقراءة `lenient`: ما كسر القواعد يُتجاهل) | وجه البوت المحفوظ | 2 |
 | `packages/protocol/src/groups.ts` | حقل اختياري `hopsMax` في `GroupSchema`، والثابت `GROUP_HOPS_LIMIT` (50) | حدّ رسائل البوتات لكل غرفة بدل الحد العام الوحيد (الكتالوج فيه `hops` لكل فريق) | 3 |
-| `packages/protocol/src/wire.ts` | `avatarStyle` في `bots.create` (و`bots.update` تأخذه من `BotSchema`)، و`hopsMax` في `groups.create` و`groups.update` (0 يعيد الحد العام) | تمرير الوجه وحد الرسائل عبر البوابة | 2، 3 |
+| `packages/protocol/src/wire.ts` | `avatarStyle` في `bots.create` (و`bots.update` تأخذه من `BotSchema`)، و`hopsMax` في `groups.create` و`groups.update` (0 يعيد الحد العام)؛ وطريقة واحدة جديدة `agent.office` (أدوات مدير المكتب كلها تمر بها) | تمرير الوجه وحد الرسائل عبر البوابة؛ بدونها لا يستطيع خادم MCP الخاص بالمدير الكلام مع النواة | 2، 3، 4 |
 | `apps/desktop/src/main/core/services/bots.ts` | سطران في `create` و`update`: حفظ `avatarStyle` وإبقاء الوجه القديم إذا رُفض الجديد | حفظ وجه البوت في النواة | 2 |
 | `apps/desktop/src/main/core/services/groups.ts` | قراءة `hopsMax` في `create` و`update`، وتطبيقه في `post` بدل الحد العام عند وجوده | حد الرسائل لكل غرفة | 3 |
 | `apps/desktop/src/main/core/services/telegramRunner.ts` | صورة الملف الشخصي من `telegramPhoto` (وجه لبيب) بدل `botAvatarSvg` (روبوت AppuBot) | العلامة التجارية لروبوت AppuBot لا تظهر في لبيب | 2 |
@@ -41,6 +41,13 @@
 | `apps/desktop/src/renderer/src/features/bots/BotHero.tsx` | منتقي الشكل (`CharacterPicker`) استُبدل بـ `FacePicker` من `@labib/ui`، والحلقة دائرية | منتقي وجوه لبيب | 2 |
 | `apps/desktop/src/renderer/src/features/bots/NewBotDialog.tsx` | الأشكال والألوان وتبويبا "Generate" و"Image" استُبدلت بـ `FacePicker` ووجه مُنتقى، ويُرسَل `avatarStyle` مع `bots.create` | بوت جديد بوجه لبيب (تبويبا التوليد والصورة يرسمان شخصيات بقناع الروبوت) | 2 |
 | `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | زر "وظّف فريقًا" بجانب زر +، واستيراد `@labib/ui/hire` وجسر البوابة `hireBridge` | مدخل معرض الفرق من الشريط الجانبي | 3 |
+| `apps/desktop/src/main/core/context.ts` | واجهة `OfficeHost`، و`CoreDeps.office`، و`Services.office` (ثلاثة مواضع، كلها اختيارية) | نقطة الربط: النواة تسأل المضيف ولا تستورد كود لبيب | 4 |
+| `apps/desktop/src/main/core/app.ts` | سطر واحد في `start()` بعد `ensureDefault()`: `s.office = deps.office?.(ctx)` | إنشاء بوت المدير بعد البوت الافتراضي، فلا يحل محله | 4 |
+| `apps/desktop/src/main/core/handlers.ts` | ثلاثة مواضع: `agent.office` في `AGENT_ALLOWED`، ومعالجها (**التحقق في النواة من معرّف البوت المتصل**، ويُسجَّل الرفض)، ورفض `bots.delete` لبوت المدير | التحقق من الصلاحية في الكود لا في التعليمات؛ والبوت المدمج لا يُحذف | 4 |
+| `apps/desktop/src/main/core/services/chat.ts` | سطر واحد في `openSession`: إضافة خادم MCP الخاص بالمدير إلى `mcpServers` لجلساته وحدها | أدوات المدير لا تُعرض إلا له | 4 |
+| `apps/desktop/src/main/index.ts` | سطران: استيراد `labibMainOverrides` من `@labib/wiring/main` ونشره في `createCore` | نقطة الربط الوحيدة في العملية الرئيسية (القسم 8.4) | 4 |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | سطر واحد: `'agent.office'` في معالجات المعاينة (جدول `Handlers` شامل لكل طريقة) | تعريف الطريقة الجديدة في البروتوكول يفرض ردًا في كل جدول معالجات | 4 |
+| `apps/desktop/electron-builder.yml` | عنصر في `extraResources` لملف `office-mcp.mjs` | شحن خادم أدوات المدير مع التطبيق بجانب `bridge.mjs` | 4 |
 
 ## سجل الدمج
 

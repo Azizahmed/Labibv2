@@ -937,6 +937,12 @@ export const Methods = {
     params: z.object({ id: Id.optional(), before: HistoryCursor.optional(), limit: z.number().int().min(1).max(100).default(30) }),
     result: z.object({ messages: z.array(AgentHistoryMessageSchema), hasMore: z.boolean() }),
   },
+  // LABIB: the Office manager's tools (labib/packages/office-mcp). One method for all of them: the core answers it only
+  // when the calling session's bot is the Office manager (handlers.ts), and what each tool is lives in Labib's package.
+  'agent.office': {
+    params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
+    result: z.object({ text: z.string(), isError: z.boolean().optional() }),
+  },
 
   /*
    * voice: speech on this computer, for every client. Models (`VOICE_MODELS`) download once on first use into

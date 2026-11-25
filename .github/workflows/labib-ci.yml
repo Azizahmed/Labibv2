@@ -37,5 +37,6 @@ jobs:
       - name: Rebrand is complete
         run: node labib/scripts/rebrand.mjs --check
       - run: pnpm -C packages/mcp-bridge build
+      - run: pnpm -C labib/packages/office-mcp build
       - run: pnpm typecheck
       - run: pnpm exec turbo run test --continue

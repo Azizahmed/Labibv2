@@ -358,6 +358,43 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
+  labib/packages/office-mcp:
+    dependencies:
+      '@appubot/agent-runtime':
+        specifier: workspace:*
+        version: link:../../../packages/agent-runtime
+      '@appubot/client':
+        specifier: workspace:*
+        version: link:../../../packages/client
+      '@appubot/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+      '@labib/catalogue':
+        specifier: workspace:*
+        version: link:../catalogue
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.0
+        version: 1.32.1(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.6)
+      ws:
+        specifier: ^8.22.0
+        version: 8.22.0
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.6
+    devDependencies:
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      esbuild:
+        specifier: ^0.27.7
+        version: 0.27.7
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
   labib/packages/ui:
     dependencies:
       '@appubot/chat-core':
@@ -413,6 +450,9 @@ importers:
       '@labib/brand':
         specifier: workspace:*
         version: link:../brand
+      '@labib/office-mcp':
+        specifier: workspace:*
+        version: link:../office-mcp
       '@labib/ui':
         specifier: workspace:*
         version: link:../ui

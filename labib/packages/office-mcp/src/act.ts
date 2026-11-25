@@ -1,0 +1,241 @@
+/**
+ * What the Office manager does. Everything that changes something is a card the person accepts first (`askPerson`),
+ * and applies with the core's own services only after "Allow". What is not here is as deliberate as what is: no way to
+ * answer a request, to accept a card, to read a key, or to turn on Full access.
+ */
+import { currentChat, type MethodParams } from '@appubot/protocol';
+import { HireFailed, descriptionOf, langFor, planTeam, runHire, titleOf, type Catalogue, type GatewayCall, type Lang } from '@labib/catalogue';
+import { askPerson, refusal } from './cards';
+import { officeLang } from './manager';
+import { findBot, modeWord } from './read';
+import { fence, hasHiddenChars, redact, clip, plain } from './redact';
+import { SETTING_KEYS, isSettingKey } from './settings';
+import type { CallerContext, OfficeCore } from './core';
+import type { SafetyArea } from './spec';
+
+type Args = Record<string, unknown>;
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/* ------------------------------------------------------------------ talking */
+
+const REPLY_CHARS = 6000;
+
+/**
+ * Says something to any bot and, with `wait`, holds for its reply (at most `waitMs`). AppuBot's own `message_bot` path
+ * does the sending (its hop limit and its rule against answering a bot that waits for you both apply).
+ */
+export async function message(core: OfficeCore, a: CallerContext, args: Args, waitMs: number): Promise<string> {
+  const to = findBot(core, str(args.bot));
+  const text = str(args.text);
+  if (args.wait === false) {
+    const r = await core.s.agentBridge.messageBot(a, { bot: to.id, text, wait: false });
+    return fence('reply', JSON.stringify({ state: 'sent', from: to.name, conversation: r.threadId, note: `Its reply will be in that conversation: office_read gets it later.` }, null, 2));
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), waitMs); });
+  const sending = core.s.agentBridge.messageBot(a, { bot: to.id, text, wait: true });
+  // when we stop waiting, a later failure of the send is not ours to report
+  sending.catch(() => undefined);
+  const r = await Promise.race([sending, timeout]).finally(() => clearTimeout(timer));
+  if (r === 'timeout' || r.timedOut) {
+    const chat = currentChat(core.s.threads.list({ botId: to.id, limit: 100_000 }), to.id);
+    return fence('reply', JSON.stringify({ state: 'still_running', from: to.name, ...(chat ? { conversation: chat.id } : {}), note: 'It is still working: its reply will stay in its chat and office_read gets it later.' }, null, 2));
+  }
+  if (r.reply === '(stopped before answering)') return fence('reply', JSON.stringify({ state: 'stopped', from: to.name, conversation: r.threadId }, null, 2));
+  return fence('reply', JSON.stringify({ state: 'answered', from: to.name, conversation: r.threadId, reply: clip(redact(plain(r.reply ?? '')), REPLY_CHARS) }, null, 2));
+}
+
+/** Shows the person a text as the manager's own message in the chat its turn runs in (no turn of its own is started). */
+export function present(core: OfficeCore, a: CallerContext, markdown: string): string {
+  const text = markdown.trim();
+  if (!text) throw new Error('There is nothing to show.');
+  if (hasHiddenChars(text)) throw new Error('That text holds hidden or direction-changing characters. Leave them out and show it again.');
+  core.s.chat.appendPart(a.threadId, { type: 'text', text, said: true });
+  return 'Shown in the chat.';
+}
+
+/* ----------------------------------------------------------------- settings */
+
+export function settingList(core: OfficeCore): string {
+  const s = core.s.settings.get();
+  const rows = Object.entries(SETTING_KEYS).map(([key, def]) => ({ key, now: def.current(s), what: def.describe }));
+  return fence('settings', JSON.stringify(rows, null, 2));
+}
+
+export async function settingSuggest(core: OfficeCore, a: CallerContext, args: Args): Promise<string> {
+  const key = str(args.key);
+  if (!isSettingKey(key)) {
+    throw new Error(`"${key}" is not a preference you may suggest. setting_list names them; approval modes are safety_mode, and keys, the vault, addresses and the phone link are the person's own.`);
+  }
+  const def = SETTING_KEYS[key];
+  const settings = core.s.settings.get();
+  const { shown, patch } = def.parse(args.value, { providers: core.s.providers.list() });
+  const was = def.current(settings);
+  if (was === shown) return `${key} is already ${shown}.`;
+  const d = await askPerson(core, a, `${core.s.bots.get(a.botId)?.name ?? 'The Office manager'} suggests a change to a setting:`, [`• ${key}: ${shown} (now ${was})`, '', def.describe]);
+  if (d !== 'allowed') return refusal(d, key);
+  core.s.settings.update(patch);
+  return `Done: ${key} is now ${shown}.`;
+}
+
+/* ------------------------------------------------------------------- safety */
+
+/** Words that mean "no questions asked": never suggested, whatever the person's wording. */
+const FULL_ACCESS_WORDS = /bypass|full|yolo|danger|unrestrict|allow[\s_-]?all|skip|never[\s_-]?ask|no[\s_-]?ask/i;
+
+export function safetyList(core: OfficeCore): string {
+  const s = core.s.settings.get();
+  return fence('safety', JSON.stringify({
+    bots: core.s.bots.list().map((b) => ({ id: b.id, name: b.name, engine: b.providerId, approval_mode: modeWord(b.providerId, b.modeId) })),
+    new_bots_start_with: modeWord(s.defaultProviderId, s.defaultModeId),
+    modes: { auto: 'Approve for me: it asks the person before it changes files or runs commands', 'full-access': 'Full access: runs everything without asking (only the person turns it on)' },
+  }, null, 2));
+}
+
+export async function safetyMode(core: OfficeCore, a: CallerContext, args: Args): Promise<string> {
+  const mode = str(args.mode).trim().toLowerCase();
+  if (FULL_ACCESS_WORDS.test(mode)) throw new Error('Full access is only ever turned on by the person themselves, in the agent\'s settings. The only mode you can suggest is "auto" (Approve for me).');
+  if (!['auto', 'approve for me', 'approve-for-me'].includes(mode)) throw new Error('The only approval mode you can suggest is "auto" (Approve for me).');
+  const who = str(args.bot).trim();
+  const proposer = core.s.bots.get(a.botId)?.name ?? 'The Office manager';
+  if (['default', 'new bots', 'defaults'].includes(who.toLowerCase())) {
+    const s = core.s.settings.get();
+    const was = modeWord(s.defaultProviderId, s.defaultModeId);
+    if (was === 'auto') return 'New bots already start on Approve for me.';
+    const d = await askPerson(core, a, `${proposer} suggests a safety change:`, ['• New bots start on: Approve for me (now Full access)']);
+    if (d !== 'allowed') return refusal(d, "the mode new bots start on");
+    core.s.settings.update({ defaultModeId: 'auto' });
+    return 'Done: new bots start on Approve for me.';
+  }
+  const bot = findBot(core, who);
+  if (modeWord(bot.providerId, bot.modeId) === 'auto') return `${bot.name} is already on Approve for me.`;
+  const d = await askPerson(core, a, `${proposer} suggests a safety change:`, [`• ${bot.name}'s approval mode: Approve for me (now Full access)`]);
+  if (d !== 'allowed') return refusal(d, `${bot.name}'s approval mode`);
+  // the bot may have been deleted while the card waited: a stale card changes nothing
+  if (!core.s.bots.get(bot.id)) return `${bot.name} is gone: nothing was changed.`;
+  core.s.bots.update(bot.id, { modeId: 'auto' });
+  return `Done: ${bot.name} is on Approve for me.`;
+}
+
+const PAGES: Record<SafetyArea, string> = {
+  providers: "the providers page (an engine's keys and sign-ins)",
+  vault: 'the Vault page (passwords and cards the agents may use)',
+  storage: 'the storage page (what Labib keeps, and clearing it)',
+  updates: "Labib's updates",
+  phone: 'the phone page (the paired devices)',
+};
+
+export async function safetyOpen(core: OfficeCore, a: CallerContext, area: SafetyArea): Promise<string> {
+  const d = await askPerson(core, a, `${core.s.bots.get(a.botId)?.name ?? 'The Office manager'} asks you to open a settings page:`, [`• ${PAGES[area]}`, '', 'Whatever is typed there, you type: the Office manager never sees it.']);
+  if (d !== 'allowed') return refusal(d, 'the page');
+  core.deps.showApp?.(a.threadId);
+  return `The person agreed: Labib is in front. Tell them to open Settings, ${PAGES[area]}. You cannot type or see anything there: it is theirs.`;
+}
+
+/* ------------------------------------------------------------------- hiring */
+
+export type CatalogueLoader = () => Catalogue;
+
+export function catalogueTeams(core: OfficeCore, load: CatalogueLoader): string {
+  const lang = officeLang(core);
+  const c = load();
+  return fence('teams', JSON.stringify(c.teams.map((t) => ({ id: t.id, title: titleOf(t, lang), for: descriptionOf(t, lang), languages: t.languages })), null, 2));
+}
+
+/** The core's own services as the gateway calls hiring makes (`runHire`'s `GatewayCall`), with no gateway between. */
+function hireCall(core: OfficeCore): GatewayCall {
+  return (async (method: string, params: unknown) => {
+    switch (method) {
+      case 'bots.create': { const { greet: _greet, ...fields } = params as MethodParams<'bots.create'>; return core.s.bots.create(fields); }
+      case 'skills.save': { const p = params as MethodParams<'skills.save'>; return core.s.skills.save(p.botId, p.name, p.description ?? '', p.body); }
+      case 'groups.create': return core.s.groups.create(params as MethodParams<'groups.create'>);
+      case 'bots.delete': { const p = params as MethodParams<'bots.delete'>; return core.s.bots.delete(p.id, p.deleteWorkspace ?? false); }
+      case 'groups.delete': return core.s.groups.delete((params as MethodParams<'groups.delete'>).id);
+      default: throw new Error(`hiring does not use ${method}`);
+    }
+  }) as GatewayCall;
+}
+
+export async function hireTeam(core: OfficeCore, a: CallerContext, args: Args, load: CatalogueLoader): Promise<string> {
+  const c = load();
+  const want = str(args.team).trim().toLowerCase();
+  const entry = c.teams.find((t) => t.id.toLowerCase() === want) ?? c.teams.find((t) => t.id.toLowerCase().startsWith(want));
+  if (!entry) throw new Error(`No team "${str(args.team)}". catalogue_teams lists them.`);
+  const lang: Lang = langFor(entry, args.lang === 'ar' || args.lang === 'en' ? args.lang : officeLang(core));
+  const available = core.s.providers.list().filter((p) => p.installed && p.enabled).map((p) => p.id);
+  const plan = planTeam(c, entry, lang, { availableProviders: available });
+  const lines = [
+    `• ${plan.title}`, `  ${plan.description}`, '',
+    ...plan.bots.map((b) => `• ${b.name}: ${b.role}${b.skills.length ? ` (${b.skills.map((s) => s.id).join(', ')})` : ''}`),
+    ...(plan.group ? ['', `• A room: ${plan.group.name}`] : []),
+  ];
+  const d = await askPerson(core, a, `${core.s.bots.get(a.botId)?.name ?? 'The Office manager'} wants to hire a team:`, lines);
+  if (d !== 'allowed') return refusal(d, 'the team');
+  try {
+    const hired = await runHire({ bots: plan.bots, group: plan.group }, hireCall(core), core.s.settings.get().defaultProviderId);
+    const names = plan.bots.map((b) => `${b.name} (${hired.botIds[b.key]})`);
+    return `Hired ${plan.title}: ${names.join(', ')}${hired.groupId ? `. The room is ${plan.group?.name} (${hired.groupId}).` : '.'}`;
+  } catch (e) {
+    if (e instanceof HireFailed) {
+      return `Hiring failed at ${e.step} and what was made has been taken back${e.leftover.length ? ` (except: ${e.leftover.join(', ')})` : ''}: ${e.message}`;
+    }
+    throw e;
+  }
+}
+
+/* --------------------------------------------------------- bots and routines */
+
+/** A new bot: AppuBot's own card (`create_bot`'s) shows it, and nothing is made until the person allows it. */
+export async function createBot(core: OfficeCore, a: CallerContext, args: Args): Promise<string> {
+  const r = await core.s.agentBridge.createBot(a, {
+    name: str(args.name),
+    ...(typeof args.job === 'string' ? { job: args.job } : {}),
+    ...(typeof args.instructions === 'string' ? { instructions: args.instructions } : {}),
+    ...(typeof args.agent_id === 'string' ? { providerId: args.agent_id } : {}),
+    ...(typeof args.computer_use === 'boolean' ? { computerUse: args.computer_use } : {}),
+  });
+  return `Made ${r.bot.name} (${r.bot.id}).`;
+}
+
+/** A routine for any bot: AppuBot's own card (`create_routine`'s), with the schedule the person may adjust. */
+export async function createRoutine(core: OfficeCore, a: CallerContext, args: Args): Promise<string> {
+  const bot = findBot(core, str(args.bot));
+  const r = await core.s.agentBridge.createRoutine(a, {
+    botId: bot.id, name: str(args.name), prompt: str(args.prompt), schedule: str(args.schedule),
+    ...(args.deliver_to === 'thread' || args.deliver_to === 'notify' ? { deliverTo: args.deliver_to } : {}),
+  });
+  return `Made the routine "${r.name}" for ${bot.name} (${r.id}): ${r.when}.`;
+}
+
+/** Changes to one bot, every one of them on a card (AppuBot's own `update_bot` cards only the ones that grant power). */
+export async function updateBot(core: OfficeCore, a: CallerContext, args: Args): Promise<string> {
+  const bot = findBot(core, str(args.bot));
+  const patch: MethodParams<'bots.update'>['patch'] = {};
+  const rows: string[] = [];
+  const none = (t: string | undefined) => t?.trim() || '(none)';
+  if (typeof args.name === 'string' && args.name.trim() && args.name.trim() !== bot.name) { patch.name = args.name.trim(); rows.push(`• Name: ${patch.name} (was ${bot.name})`); }
+  if (typeof args.job === 'string' && args.job !== bot.job) { patch.job = args.job; rows.push(`• Job: ${none(args.job)} (was ${none(bot.job)})`); }
+  if (typeof args.instructions === 'string' && args.instructions !== bot.instructions) { patch.instructions = args.instructions; rows.push(`• Instructions: ${none(args.instructions)} (was ${none(bot.instructions)})`); }
+  if (typeof args.color === 'string' && args.color !== bot.color) { patch.color = args.color; rows.push(`• Colour: ${args.color} (was ${bot.color})`); }
+  if (typeof args.pinned === 'boolean' && args.pinned !== bot.pinned) { patch.pinned = args.pinned; rows.push(`• Pinned: ${args.pinned ? 'yes' : 'no'}`); }
+  const chat = currentChat(core.s.threads.list({ botId: bot.id, limit: 100_000 }), bot.id);
+  if (typeof args.effort === 'string' && args.effort !== bot.effort) {
+    const efforts = chat?.efforts ?? [];
+    if (efforts.length && !efforts.some((e) => e.id === args.effort)) throw new Error(`No effort "${args.effort}". Efforts: ${efforts.map((e) => e.id).join(', ')}`);
+    patch.effort = args.effort; rows.push(`• Effort: ${args.effort} (was ${bot.effort})`);
+  }
+  if (typeof args.model_id === 'string' && args.model_id !== (bot.modelId ?? '')) {
+    const models = chat?.models ?? [];
+    if (args.model_id && !models.some((m) => m.id === args.model_id)) {
+      throw new Error(models.length ? `${bot.name}'s engine has no model "${args.model_id}". Its models: ${models.map((m) => m.id).join(', ')}` : `${bot.name}'s engine has not listed its models yet`);
+    }
+    patch.modelId = args.model_id; rows.push(`• Model: ${args.model_id || "(the engine's own)"} (was ${bot.modelId ?? "the engine's own"})`);
+  }
+  if (!rows.length) return `Nothing to change for ${bot.name}.`;
+  const d = await askPerson(core, a, `${core.s.bots.get(a.botId)?.name ?? 'The Office manager'} wants to change ${bot.name}:`, rows.map((r) => clip(r, 600)));
+  if (d !== 'allowed') return refusal(d, bot.name);
+  if (!core.s.bots.get(bot.id)) return `${bot.name} is gone: nothing was changed.`;
+  core.s.bots.update(bot.id, patch);
+  return `Done: ${bot.name} changed (${Object.keys(patch).join(', ')}).`;
+}
+

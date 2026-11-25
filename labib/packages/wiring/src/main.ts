@@ -2,12 +2,13 @@
  * Labib's one seam in the desktop app's main process (docs/PLAN.md, section 8.4).
  *
  * AppuBot's core takes its parts from outside (`CoreDeps`, apps/desktop/src/main/core/context.ts). Labib adds its own
- * here instead of editing AppuBot's files: the VM computer (`computerBackends`, `liveScreen`, phase 7), the backend
- * address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5). apps/desktop/src/main/index.ts calls this with one
- * `// LABIB:` line (registered in docs/UPSTREAM.md once it is added, phase 1).
+ * here instead of editing AppuBot's files: the Office manager (`office`, phase 4), the VM computer (`computerBackends`,
+ * `liveScreen`, phase 7), the backend address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5).
+ * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
+ * docs/UPSTREAM.md).
  *
- * Without options it returns no overrides, so the app runs exactly as AppuBot does. `createLabibVm` (phase 7) makes the
- * computer's parts; passing its result to `labibMainOverrides({ vm })` is the whole wiring:
+ * The Office manager is always on. The computer is added when its parts are passed in: `createLabibVm` makes them, and
+ * `labibMainOverrides({ vm })` gives them to the core:
  *
  *   const vm = createLabibVm({ dataDir, onDoorRequest: (req) => askThePerson(req) });
  *   const deps = { ...coreDeps, ...labibMainOverrides({ vm }) };
@@ -16,6 +17,7 @@
 import type { ComputerBackend } from '../../../../apps/desktop/src/main/core/services/computerBackend';
 import type { ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
+import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -24,6 +26,8 @@ export interface LabibMainOverrides {
   computerBackends?: () => ComputerBackend[];
   /** live view's pictures of the computer's screen (`CoreDeps.liveScreen`), phase 7 */
   liveScreen?: () => ScreenSource | null;
+  /** the Office manager's host (`CoreDeps.office`): its built-in bot, its tools, its audit */
+  office?: (ctx: OfficeCore) => OfficeHostApi;
 }
 
 export interface LabibVmOptions {
@@ -68,5 +72,8 @@ export function createLabibVm(o: LabibVmOptions): LabibVm {
 }
 
 export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides {
-  return o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {};
+  return {
+    office: (ctx) => createOfficeHost(ctx),
+    ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
+  };
 }
