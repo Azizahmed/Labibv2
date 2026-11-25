@@ -1,0 +1,195 @@
+import { Methods } from '@appubot/protocol';
+import { describe, expect, it } from 'vitest';
+import {
+  addSkill, canHire, draftFromStarter, goBack, goNext, goTo, greetingAs, hireDraft, initialHire, nextStep, pickFirst, pickScratch,
+  pickStarter, prevStep, removeSkill, scratchDraft, searchCards, setApproval, setFolder, setName, setProvider, setQuery, setRole,
+  setTemperament, skillChips, starterCards, stepIndex, STEPS,
+} from './hire';
+import { checkFace, DEFAULT_FACE } from './face';
+import { botCreateParams } from './mapping';
+import { loadCatalogueFromDir } from './node';
+import { mostlyArabic } from './soul';
+import { LANGS } from './types';
+
+const catalogue = loadCatalogueFromDir();
+
+describe('the steps', () => {
+  it('go Job, Who, Work, in order', () => {
+    expect(STEPS).toEqual(['job', 'who', 'work']);
+    expect(nextStep('job')).toBe('who');
+    expect(nextStep('work')).toBeUndefined();
+    expect(prevStep('who')).toBe('job');
+    expect(prevStep('job')).toBeUndefined();
+    expect(STEPS.map(stepIndex)).toEqual([0, 1, 2]);
+    let s = initialHire('en');
+    expect(s.step).toBe('job');
+    s = goNext(goNext(goNext(s)));
+    expect(s.step).toBe('work');
+    expect(goBack(goBack(goBack(s))).step).toBe('job');
+    expect(goTo(s, 'who').step).toBe('who');
+  });
+});
+
+describe('the starter cards', () => {
+  for (const lang of LANGS) {
+    it(`are whole in ${lang}`, () => {
+      const cards = starterCards(catalogue, lang);
+      expect(cards).toHaveLength(12);
+      const names = new Set<string>();
+      for (const c of cards) {
+        expect(c.lang).toBe(lang);
+        expect(names.has(c.name), `${c.name} twice`).toBe(false);
+        names.add(c.name);
+        expect([c.role, c.work, c.firstWords].every((x) => x.trim() !== ''), c.id).toBe(true);
+        expect(() => checkFace(c.face), c.id).not.toThrow();
+        expect(c.question, c.id).toBeDefined();
+        expect(c.question!.choices.length).toBeGreaterThanOrEqual(2);
+        expect(c.skills.length, c.id).toBeGreaterThan(0);
+        for (const s of c.skills) expect(s.title !== '' && s.description !== '', `${c.id}: ${s.id}`).toBe(true);
+        expect(mostlyArabic(`${c.name} ${c.role}`), `${c.id} reads in its language`).toBe(lang === 'ar');
+      }
+      expect(new Set(cards.map((c) => JSON.stringify(c.face))).size, 'the starters look different').toBeGreaterThanOrEqual(10);
+    });
+  }
+
+  it('offers the catalogue’s 30 skills as chips', () => {
+    expect(skillChips(catalogue, 'ar')).toHaveLength(30);
+    expect(skillChips(catalogue, 'en').find((c) => c.id === 'day-ahead')!.title).toBe('The day ahead');
+  });
+});
+
+describe('search', () => {
+  const cards = starterCards(catalogue, 'en');
+  const by = (q: string) => searchCards(cards, q).map((i) => cards[i]!.id);
+
+  it('finds by job, skill and either language, every word in any order', () => {
+    expect(by('')).toHaveLength(cards.length);
+    expect(by('translat')).toContain('translator');
+    expect(by('رفيق')).toContain('day-planner');
+    expect(by('budget')).toContain('home-budget');
+    expect(by('REVIEW code')).toContain('code-reviewer');
+    expect(by('zzzz nothing')).toEqual([]);
+  });
+});
+
+describe('picking a starter', () => {
+  const cards = starterCards(catalogue, 'en');
+  const rafiq = cards.find((c) => c.id === 'day-planner')!;
+
+  it('fills the draft with everything the starter says and moves on to Who', () => {
+    const s = pickStarter(initialHire('en'), rafiq);
+    expect(s.step).toBe('who');
+    expect(s.draft).toEqual(draftFromStarter(rafiq));
+    expect(s.draft.name).toBe('Rafiq');
+    expect(s.draft.face).toEqual(rafiq.face);
+    expect(s.draft.temperament).toBe('warm');
+    expect(s.draft.skills).toHaveLength(3);
+    expect(s.draft.greeting).toBe(rafiq.firstWords);
+    expect(s.draft.question).toBeDefined();
+    expect(s.draft.starterId).toBe('day-planner');
+    expect(s.approval).toBe('auto');
+  });
+
+  it('says its new name in its first words when renamed', () => {
+    const d = draftFromStarter(rafiq);
+    const hello = greetingAs(d, 'Omar')!;
+    expect(hello).toContain('Omar');
+    expect(hello).not.toContain('Rafiq');
+    expect(greetingAs(d, ' ')).toBe(rafiq.firstWords);
+    expect(greetingAs(d, 'Rafiq')).toBe(rafiq.firstWords);
+    expect(greetingAs(scratchDraft(), 'Omar')).toBeUndefined();
+  });
+
+  it('adds and removes skills, each once', () => {
+    let d = draftFromStarter(rafiq);
+    const first = d.skills[0]!;
+    d = removeSkill(d, first.id);
+    expect(d.skills).toHaveLength(2);
+    d = addSkill(addSkill(d, first), first);
+    expect(d.skills).toHaveLength(3);
+    expect(skillChips(catalogue, 'en').some((c) => c.id === first.id)).toBe(true);
+  });
+
+  it('chooses the provider of a starter’s engine only when it is installed', () => {
+    const reviewer = cards.find((c) => c.id === 'code-reviewer')!;
+    expect(pickStarter(initialHire('en'), reviewer).providerId).toBeUndefined();
+    expect(pickStarter(initialHire('en'), reviewer, ['claude-code']).providerId).toBe('claude-code');
+    expect(pickStarter(initialHire('en'), rafiq, ['claude-code']).providerId).toBeUndefined();
+  });
+
+  it('starts from scratch with the default face and the calm temperament', () => {
+    const s = pickScratch(initialHire('ar'));
+    expect(s.step).toBe('who');
+    expect(s.draft).toEqual(scratchDraft());
+    expect(s.draft.face).toEqual(DEFAULT_FACE);
+    expect(s.draft.temperament).toBe('calm');
+    expect(s.draft.skills).toEqual([]);
+    expect(s.draft.greeting).toBeUndefined();
+  });
+
+  it('takes the first match on Enter in the search, a blank page when nothing is typed, nothing when nothing matches', () => {
+    expect(pickFirst(initialHire('en'), cards)!.draft.starterId).toBeUndefined();
+    expect(pickFirst(setQuery(initialHire('en'), 'translat'), cards)!.draft.starterId).toBe('translator');
+    expect(pickFirst(setQuery(initialHire('en'), 'zzzz'), cards)).toBeUndefined();
+  });
+});
+
+describe('hiring from any step once named', () => {
+  it('needs a name, whatever the step', () => {
+    let s = initialHire('en');
+    for (const step of STEPS) expect(canHire(goTo(s, step)), step).toBe(false);
+    expect(() => hireDraft(s, catalogue)).toThrow(/needs a name/);
+    s = setName(s, '   ');
+    expect(canHire(s)).toBe(false);
+    s = setName(s, 'Sam');
+    for (const step of STEPS) expect(canHire(goTo(s, step)), step).toBe(true);
+  });
+
+  it('hires a starter as a bot the gateway accepts, in the starter’s language', () => {
+    for (const lang of LANGS) {
+      const cards = starterCards(catalogue, lang);
+      for (const card of cards) {
+        let s = pickStarter(initialHire(lang), card);
+        s = goTo(s, 'job');
+        const hired = hireDraft(s, catalogue);
+        const params = botCreateParams(hired.bot, 'claude-code');
+        Methods['bots.create'].params.parse(params);
+        expect(params.name).toBe(card.name);
+        expect(params.job).toBe(card.role);
+        expect(params.modeId).toBe('auto');
+        expect(params.instructions).toContain(card.work);
+        expect(hired.bot.skills.map((x) => x.id)).toEqual(card.skills.map((x) => x.id));
+        expect(hired.greeting).toBe(card.firstWords);
+        expect(hired.question).toEqual(card.question);
+      }
+    }
+  });
+
+  it('hires from scratch from the Job step, using the Work step’s choices', () => {
+    let s = setRole(setName(pickScratch(initialHire('en')), 'Sam'), 'Helper');
+    s = setApproval(setProvider(setFolder(goTo(s, 'job'), '/work'), 'codex'), 'full');
+    const hired = hireDraft(s, catalogue);
+    const params = botCreateParams(hired.bot, 'claude-code');
+    Methods['bots.create'].params.parse(params);
+    expect(params).toMatchObject({ name: 'Sam', job: 'Helper', providerId: 'codex', modeId: 'bypassPermissions' });
+    expect(params.instructions).toContain('You are Sam, helper.');
+    expect(hired.greeting).toBeUndefined();
+    // the folder has no gateway parameter: it is kept on the page, not sent
+    expect(JSON.stringify(params)).not.toContain('/work');
+  });
+
+  it('writes the soul in Arabic for an Arabic name, and in the page’s language when the name has no letters', () => {
+    const ar = hireDraft(setName(pickScratch(initialHire('en')), 'سلمى'), catalogue);
+    expect(ar.bot.create.instructions).toContain('## من أنت');
+    expect(ar.bot.lang).toBe('ar');
+    const num = hireDraft(setName(pickScratch(initialHire('ar')), '42'), catalogue);
+    expect(num.bot.create.instructions).toContain('## من أنت');
+    const en = hireDraft(setName(pickScratch(initialHire('ar')), 'Sam'), catalogue);
+    expect(en.bot.create.instructions).toContain('## Who you are');
+  });
+
+  it('leaves the instructions blank on a blank page', () => {
+    const s = setTemperament(setName(pickScratch(initialHire('en')), 'Sam'), undefined);
+    expect(hireDraft(s, catalogue).bot.create.instructions).toBe('');
+  });
+});
