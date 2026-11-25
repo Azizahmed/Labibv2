@@ -52,7 +52,7 @@ export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): 
   const cloud: CloudDeps = { publicUrl: cfg.publicUrl, controlToken: cfg.controlToken, backendUrl: cfg.backendUrl, backendToken: cfg.backendToken, maxLiveSessions: cfg.maxLiveSessions };
   let core: Core | null = null;
   const control = new ControlApi({ cfg, cloud, locale, log, core: () => core });
-  const deps = buildDeps(cfg, { cloud, edge: controlEdge(control, { vncPort: cfg.vncPort, log }), locale, log, ...(o.deps || o.fetch ? { override: { ...(o.fetch ? { fetch: o.fetch, cloudFetch: o.fetch } : {}), ...o.deps } } : {}) });
+  const deps = buildDeps(cfg, { cloud, edge: controlEdge(control, { vncPort: cfg.vncPort, voxlPort: cfg.voxlPort, log }), locale, log, ...(o.deps || o.fetch ? { override: { ...(o.fetch ? { fetch: o.fetch, cloudFetch: o.fetch } : {}), ...o.deps } } : {}) });
   core = createCore(deps);
   await core.start();
   const heartbeat = new Heartbeat({ cfg, cloud, log, core: () => core, ...(o.fetch ? { fetch: o.fetch } : {}) });

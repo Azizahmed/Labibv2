@@ -38,11 +38,14 @@ import { RpcError, errMsg, type Logger } from '../../desktop/src/main/core/util'
 import type { HeadlessConfig } from './config';
 import { LocaleError, type LocaleState } from './locale';
 import { pulse } from './pulse';
+import { SCREEN_PREFIX, screenProxy } from './screen';
 
 /** the most a `prepare` waits for turns to finish: the backend's own wait for the answer is 120 s */
 const PREPARE_GRACE_MAX_MS = 100_000;
 const BODY_MAX = 4 * 1024 * 1024;
 const DESKTOP_TTL_DEFAULT_S = 60;
+/** a high-definition screen link (voxl, `/screen/`) stays good this long: its page reconnects with the same token */
+const SCREEN_TTL_S = 8 * 3600;
 const DESKTOP_SOCKETS_MAX = 3;
 export const DESKTOP_PATH = '/websockify';
 
@@ -99,14 +102,23 @@ export class ControlApi {
     const expiresAt = this.now() + ttlSec * 1000;
     return { token: `${expiresAt}.${this.mac(expiresAt)}`, expiresAt };
   }
-  desktopTokenValid(token: string | null): boolean {
+  desktopTokenValid(token: string | null): boolean { return this.tokenValid(token, 'desktop'); }
+
+  /** a signed `/screen/` token (voxl's page): the same shape under its own key, so one kind never opens the other */
+  screenToken(ttlSec: number): { token: string; expiresAt: number } {
+    const expiresAt = this.now() + ttlSec * 1000;
+    return { token: `${expiresAt}.${this.mac(expiresAt, 'screen')}`, expiresAt };
+  }
+  screenTokenValid(token: string | null): boolean { return this.tokenValid(token, 'screen'); }
+
+  private tokenValid(token: string | null, kind: 'desktop' | 'screen'): boolean {
     const [exp, mac] = (token ?? '').split('.');
     const at = Number(exp);
     if (!mac || !Number.isFinite(at) || at < this.now()) return false;
-    return timingSafeEqual(digest(mac), digest(this.mac(at)));
+    return timingSafeEqual(digest(mac), digest(this.mac(at, kind)));
   }
-  private mac(expiresAt: number): string {
-    return createHmac('sha256', `desktop:${this.o.cfg.controlToken}`).update(String(expiresAt)).digest('base64url');
+  private mac(expiresAt: number, kind: 'desktop' | 'screen' = 'desktop'): string {
+    return createHmac('sha256', `${kind}:${this.o.cfg.controlToken}`).update(String(expiresAt)).digest('base64url');
   }
 
   /** one call: the HTTP method, the path after `/control` and the parsed JSON body */
@@ -131,7 +143,7 @@ export class ControlApi {
         case '/devices/revoke': return this.revokeDevice(core, body);
         case '/devices/save': return ok(core.ctx.s.devices.snapshot());
         case '/devices/restore': return ok(core.ctx.s.devices.mergeSnapshot(ControlDevicesRestoreRequestSchema.parse(body).snapshot));
-        case '/desktop': return this.desktop(body);
+        case '/desktop': return await this.desktop(body);
         default: return fail(404, 'not_found', `No such control route: ${path}`);
       }
     } catch (e) {
@@ -231,14 +243,32 @@ export class ControlApi {
     return ok({ ok: true, revoked: true });
   }
 
-  private desktop(body: unknown): Reply {
+  private async desktop(body: unknown): Promise<Reply> {
     const { ttlSec } = DesktopRequestSchema.parse(body ?? {});
     const { cloud } = this.o;
     if (!cloud.publicUrl) return fail(409, 'not_ready', 'This computer does not know its public address yet (no bootstrap).');
     const u = new URL(cloud.publicUrl);
     const t = this.desktopToken(ttlSec ?? DESKTOP_TTL_DEFAULT_S);
-    return ok({ websocketUrl: `${u.protocol === 'http:' ? 'ws' : 'wss'}://${u.host}${DESKTOP_PATH}?token=${encodeURIComponent(t.token)}`, expiresAt: t.expiresAt });
+    // the high-definition view (voxl) when it runs here: a page the app opens, signed for a working session
+    const voxl = this.o.cfg.voxlPort && (await reachable(this.o.cfg.voxlPort));
+    const page = voxl ? this.screenToken(SCREEN_TTL_S) : null;
+    return ok({
+      websocketUrl: `${u.protocol === 'http:' ? 'ws' : 'wss'}://${u.host}${DESKTOP_PATH}?token=${encodeURIComponent(t.token)}`,
+      expiresAt: t.expiresAt,
+      ...(page ? { pageUrl: `${u.protocol}//${u.host}${SCREEN_PREFIX}/?token=${encodeURIComponent(page.token)}` } : {}),
+    });
   }
+}
+
+/** whether something listens on 127.0.0.1:`port` (voxl started, or not installed) */
+function reachable(port: number, timeoutMs = 300): Promise<boolean> {
+  return new Promise((resolve) => {
+    const s = netConnect(port, '127.0.0.1');
+    const end = (v: boolean): void => { s.destroy(); resolve(v); };
+    s.setTimeout(timeoutMs, () => end(false));
+    s.once('connect', () => end(true));
+    s.once('error', () => end(false));
+  });
 }
 
 /** a request body, at most `BODY_MAX` bytes of JSON; null when there is none */
@@ -264,8 +294,10 @@ function send(res: ServerResponse, [status, body]: Reply): void {
  * The gateway's `edge`: `/control/*` for the backend, and the desktop's VNC socket (`/websockify?token=`, the signed link
  * `POST /control/desktop` made) bridged to Xvnc on localhost, which is what noVNC speaks to.
  */
-export function controlEdge(api: ControlApi, o: { vncPort: number; log: Logger }): GatewayEdge {
+export function controlEdge(api: ControlApi, o: { vncPort: number; voxlPort?: number; log: Logger }): GatewayEdge {
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 4 * 1024 * 1024 });
+  // voxl's page and stream under `/screen/` (screen.ts), when the computer runs voxl
+  const screen = o.voxlPort ? screenProxy({ port: o.voxlPort, valid: (t) => api.screenTokenValid(t), log: o.log }) : null;
   const sockets = new Set<WebSocket>();
 
   const serve = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<void> => {
@@ -281,6 +313,7 @@ export function controlEdge(api: ControlApi, o: { vncPort: number; log: Logger }
 
   return {
     request(req, res) {
+      if (screen?.request(req, res)) return true;
       const url = req.url ?? '';
       const path = url.split('?')[0] ?? '';
       if (path !== '/control' && !path.startsWith('/control/')) return false;
@@ -291,6 +324,7 @@ export function controlEdge(api: ControlApi, o: { vncPort: number; log: Logger }
       return true;
     },
     upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+      if (screen?.upgrade(req, socket, head)) return true;
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (url.pathname !== DESKTOP_PATH) return false;
       if (!api.desktopTokenValid(url.searchParams.get('token')) || sockets.size >= DESKTOP_SOCKETS_MAX) {

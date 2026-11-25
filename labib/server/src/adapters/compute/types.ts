@@ -74,6 +74,6 @@ export interface ComputerControl {
   /** remove one paired device (assumed route, see `control.ts`) */
   revokeDevice(c: ControlTarget, deviceId: string): Promise<void>;
   /** a signed link to the computer's VNC socket, valid for `ttlSeconds` (assumed route, see `control.ts`) */
-  desktop(c: ControlTarget, ttlSeconds: number): Promise<{ websocketUrl: string }>;
+  desktop(c: ControlTarget, ttlSeconds: number): Promise<{ websocketUrl: string; pageUrl?: string }>;
 }
 export interface ControlTarget { computerId: string; publicUrl: string; controlToken: string }

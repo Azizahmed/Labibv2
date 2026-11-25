@@ -46,6 +46,8 @@ const EXPR_AR: Table = {
 
 /** English: the source, as chat-core's en.ts is for the rest. */
 export const EN: Table = {
+  'labib.screen.hd': 'HD view',
+  'labib.screen.hdHint': 'Watch and use this computer in high definition (voxl), in your browser',
   ...SHAPES_EN,
   ...EXPR_EN,
   // the face picker
@@ -118,6 +120,8 @@ export const EN: Table = {
 
 /** Arabic. */
 export const AR: Table = {
+  'labib.screen.hd': 'عرض عالي الدقة',
+  'labib.screen.hdHint': 'شاهد هذا الكمبيوتر واستخدمه بدقة عالية (voxl) في متصفحك',
   ...SHAPES_AR,
   ...EXPR_AR,
   'labib.face.tab': 'الوجوه',

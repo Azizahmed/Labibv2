@@ -36,6 +36,8 @@
 | `apps/desktop/src/main/core/services/groups.ts` | قراءة `hopsMax` في `create` و`update`، وتطبيقه في `post` بدل الحد العام عند وجوده | حد الرسائل لكل غرفة | 3 |
 | `apps/desktop/src/main/core/services/telegramRunner.ts` | صورة الملف الشخصي من `telegramPhoto` (وجه لبيب) بدل `botAvatarSvg` (روبوت AppuBot) | العلامة التجارية لروبوت AppuBot لا تظهر في لبيب | 2 |
 | `apps/desktop/src/main/core/services/agentCursor.ts` | يمرّر وجه لبيب (`styleSvg(avatarForBot(bot))`) إلى المؤشر، ونمط الوجه جزء من مفتاح الرسم | العلامة التجارية: لا وجه روبوت AppuBot في مؤشر التحكم | 2 |
+| `apps/desktop/src/renderer/src/features/cloud/screenSession.ts` | حقل `page` في `useCloudDesktop`، وسطر في `connect` يحفظ `pageUrl` | زر العرض عالي الدقة يحتاج الرابط | 6.3 |
+| `apps/desktop/src/renderer/src/features/cloud/DesktopView.tsx` | زر "عرض عالي الدقة" بجانب ✕ (مكوّن `HdView` في آخر الملف) يفتح صفحة voxl في المتصفح | طريق بث voxl إلى التطبيق | 6.3 |
 | `apps/desktop/src/main/electron/agentCursorPage.ts` | `cursorLook` يرسم الوجه المُمرَّر بدل الروبوت (ويبقى الروبوت احتياطًا إن لم يُمرَّر وجه) | نفس السبب | 2 |
 | `apps/desktop/src/main/core/services/channels.test.ts` | تحديث توقعات صورة Telegram إلى وجه لبيب، وإضافة اختبار لوجه محدد | السلوك تغيّر عن قصد | 2 |
 | `apps/desktop/src/main/core/services/labib.test.ts` | ملف جديد: اختبارات `avatarStyle` و`hopsMax` في النواة | تغطية تعديلاتنا في النواة | 2، 3 |
@@ -52,7 +54,7 @@
 | `apps/desktop/electron-builder.yml` | عنصر في `extraResources` لملف `office-mcp.mjs` | شحن خادم أدوات المدير مع التطبيق بجانب `bridge.mjs` | 4 |
 | `apps/desktop/src/main/core/gateway.ts` | في `listen`: سطران يستدعيان `deps.edge` قبل المعالج الأصلي (طلبات وترقيات)، وفي `hostAllowed` نطاق `*.sandbox.cranl.net` | الجهاز السحابي على CranL وليس agent37.app، فكان يرفض اسمه (`Host`) | 6 |
 | `packages/client/src/connect.ts` | في `isCloudUrl` نطاق `*.sandbox.cranl.net` | لتعامل التطبيق مع جهاز لبيب كجهاز سحابي (مهلات الإيقاظ، قناة `/secure`) | 6 |
-| `packages/protocol/src/cloud.ts` | إضافة القيمة `sa` إلى `CloudRegion` | منطقة الرياض (`riyadh-1`)، والخادم الخلفي يجيب بها | 6 |
+| `packages/protocol/src/cloud.ts` | إضافة القيمة `sa` إلى `CloudRegion`؛ وحقل اختياري `pageUrl` في `CloudDesktopLinkSchema` (رابط العرض عالي الدقة، voxl) | منطقة الرياض (`riyadh-1`)، والخادم الخلفي يجيب بها | 6، 6.3 |
 
 ## سجل الدمج
 

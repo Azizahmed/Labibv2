@@ -32,6 +32,8 @@ export interface HeadlessConfig {
   /** Xvnc's display (`:1`) and the port it listens on (5900 + n) on localhost */
   display: string;
   vncPort: number;
+  /** voxl's port on localhost (the high-definition screen, `/screen/`); 0: none */
+  voxlPort: number;
   maxLiveSessions: number;
   /** the image's revision (`Fix your computer`: the backend compares it with its own) */
   revision: number;
@@ -120,6 +122,7 @@ export function parseConfig(argv: string[], env: Record<string, string | undefin
     publicUrl: (env.LABIB_CLOUD_PUBLIC_URL ?? '').replace(/\/+$/, ''),
     display,
     vncPort: int(env.LABIB_VNC_PORT, 'LABIB_VNC_PORT', 5900 + displayNum, 1),
+    voxlPort: int(env.LABIB_VOXL_PORT, 'LABIB_VOXL_PORT', 7900, 0),
     maxLiveSessions: int(env.LABIB_MAX_SESSIONS, 'LABIB_MAX_SESSIONS', 3, 1),
     revision: int(env.LABIB_IMAGE_REVISION, 'LABIB_IMAGE_REVISION', 1),
     hostName: env.LABIB_HOST_NAME || 'Labib Cloud',

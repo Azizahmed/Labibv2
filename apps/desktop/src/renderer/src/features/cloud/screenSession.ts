@@ -68,7 +68,8 @@ export const useScreen = create<ScreenState>()(() => ({ phase: 'idle', why: '', 
  * is taken as the screen opens, since its terminal or browser waits for you there). `control`: the id of the screen control this window
  * holds now (the chats say "Paused while you’re in control").
  */
-export const useCloudDesktop = create<{ open: boolean; team?: string; teach: boolean; signIn?: string; control?: string; from?: DOMRect }>()(() => ({ open: false, teach: false }));
+// LABIB: `page`: the high-definition view's link (voxl) from the last desktop link, when the computer runs it
+export const useCloudDesktop = create<{ open: boolean; team?: string; teach: boolean; signIn?: string; control?: string; from?: DOMRect; page?: string }>()(() => ({ open: false, teach: false }));
 
 /** no mouse or keyboard in this window for this long: pause */
 const IDLE_PAUSE_MS = 15 * 60_000;
@@ -314,6 +315,7 @@ function applyLevels(q: { quality: number; compression: number }): void {
 }
 
 async function connect(link: CloudDesktopLink, my: number): Promise<void> {
+  useCloudDesktop.setState({ page: link.pageUrl }); // LABIB: the HD view's link, for DesktopView's button
   const target = screenElement();
   set({ phase: failures ? 'reconnecting' : 'connecting' });
   samples = [];

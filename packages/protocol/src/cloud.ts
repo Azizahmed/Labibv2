@@ -571,6 +571,8 @@ export const CloudDesktopLinkSchema = z.object({
   /** the VNC socket (`/websockify`) with the token */
   websocketUrl: z.string(),
   expiresAt: Ms,
+  /** LABIB: the high-definition view (voxl's page under `/screen/`, signed for a working session), when the computer runs it */
+  pageUrl: z.string().url().optional(),
 });
 export type CloudDesktopLink = z.infer<typeof CloudDesktopLinkSchema>;
 

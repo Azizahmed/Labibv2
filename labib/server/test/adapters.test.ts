@@ -200,4 +200,17 @@ describe('the computer’s control API', () => {
     expect(s.calls[1]!.body).toEqual({ role: 'owner', device: { name: 'Mac', platform: 'macos' }, member: { id: 'acc_1', email: 'a@b.co' } });
     await expect(c.prepare(t, { reason: 'stop', graceMs: 1000 })).rejects.toMatchObject({ code: 'provider_error' });
   });
+
+  it('passes the high-definition page link (voxl) on only when it is https', async () => {
+    const s = scripted([
+      () => ({ json: { websocketUrl: 'wss://h/websockify?token=a', pageUrl: 'https://h/screen/?token=b' } }),
+      () => ({ json: { websocketUrl: 'wss://h/websockify?token=a', pageUrl: 'http://h/screen/?token=b' } }),
+      () => ({ json: { websocketUrl: 'wss://h/websockify?token=a' } }),
+    ]);
+    const c = new HttpControl(s.f);
+    const t = { computerId: 'cmp_1', publicUrl: 'https://h/', controlToken: 'ctl_x' };
+    expect(await c.desktop(t, 60)).toEqual({ websocketUrl: 'wss://h/websockify?token=a', pageUrl: 'https://h/screen/?token=b' });
+    expect(await c.desktop(t, 60)).toEqual({ websocketUrl: 'wss://h/websockify?token=a' });
+    expect(await c.desktop(t, 60)).toEqual({ websocketUrl: 'wss://h/websockify?token=a' });
+  });
 });

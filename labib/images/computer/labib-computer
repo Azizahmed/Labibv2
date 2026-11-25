@@ -33,8 +33,9 @@ start() {
   spawn xvnc Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -localhost -SecurityTypes None -AlwaysShared
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break; sleep 0.1; done
   spawn desktop dbus-launch --exit-with-session startxfce4
-  # localhost only, behind the relay; its own password stays on (VOXL_PASSWORD, made up when unset); files: /workspace
-  if command -v voxl >/dev/null; then spawn voxl voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace; fi
+  # voxl's own sign-in is off: it listens on 127.0.0.1 only, and its one door is the headless core's /screen/ proxy,
+  # which takes a signed link (apps/headless/src/screen.ts)
+  if command -v voxl >/dev/null; then spawn voxl voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace --enable-basic-auth=false; fi
   if [ -x /opt/labib/headless/bin/labib-headless ]; then
     spawn headless env LABIB_ENV_FILE="$(labib_env_file)" /opt/labib/headless/bin/labib-headless --data /home/labib/.labib --bots /workspace
   else

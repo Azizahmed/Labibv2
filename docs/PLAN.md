@@ -524,7 +524,7 @@ labib-app/                       ← نسخة AppuBot (ملفاتهم بأقل �
 | 4 مدير المكتب | `@labib/office-mcp`: البوت المدمج، و16 أداة، والتحقق في النواة، والبطاقات، وسجل التدقيق | ✅ 58 اختبارًا | — |
 | 5 الخادم الخلفي | `labib/server`: الدخول برمز، وEdfaPay، وCranL، والفرق، والمنسّق، و`docs/contracts/backend-api.md` | ✅ 100 اختبار، منها تشغيل كود العميل الحقيقي ضده | مفاتيح EdfaPay وCranL، ومزوّد SMS أو بريد، وDNS، والنشر |
 | 5.4 الوسيط | `labib/relay`، مع الإيقاظ عند الانضمام | ✅ 56 اختبارًا، منها عملاء حقيقيون | النشر وDNS |
-| 6 السحابة | `labib/images/computer`، و`apps/headless` (`/control/*`، ونبض القلب، وRFB) | ✅ صورة Docker بُنيت وشُغّلت (بلا voxl) | تجربة CranL الفعلية (أسئلة القسم 7) |
+| 6 السحابة | `labib/images/computer`، و`apps/headless` (`/control/*`، ونبض القلب، وRFB، والعرض عالي الدقة بـ voxl عبر `/screen/` وزر في التطبيق) | ✅ صورة Docker بُنيت وشُغّلت (بلا voxl) | تجربة CranL الفعلية (أسئلة القسم 7) |
 | 7 الكمبيوتر المحلي (Linux) | `labib/vmd` (Rust)، و`@labib/vm-client`، و`VmBackend` | ✅ بالمحاكاة فقط (لا KVM هنا) | تجربة على Linux فيه KVM، وتشغيل `fetch-vm-tools.sh` (لم يُسمح بتنزيل البرامج الخارجية هنا) |
 | 8 الماك وWindows | Virtualization.framework (حزمة Swift `labib-vz`)، وHyper-V HCS، ورسالة Windows Home | ⚠️ فحص أنواع فقط؛ Swift لم يُترجم | قائمة الفحص في `labib/vmd/README.md` على ماك وWindows 11 Pro |
 | 9 الجوال | `labib/mobile` (Expo): الاقتران، والبوتات، والمحادثة، والموافقات، والمجموعات | ✅ 105 اختبارات، وتصدير حزمة Android | حسابات Apple وGoogle، وFirebase للإشعارات |
@@ -536,7 +536,6 @@ labib-app/                       ← نسخة AppuBot (ملفاتهم بأقل �
 **فجوات معروفة** (موثّقة في ملفات كل مرحلة):
 - لا يوجد في AppuBot نظام "قواعد موافقة" (`safety_rule_*` غير مبني).
 - العمل المخفي في المكالمات (4.4) غير مبني.
-- البث بـ voxl ليس له ممرّر بعد، والسحابة تستخدم RFB.
 - الوكلاء في السحابة يشاركون المستخدم `labib` مع النواة.
 
 ---

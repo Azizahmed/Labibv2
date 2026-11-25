@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { WATCHING_KEEPS_AWAKE, controlNote, controlPill, computerDisplayName } from '@appubot/chat-core';
 import { Eye, Hand, RotateCw, X } from '../../components/ui/icons';
+import { t } from '@appubot/chat-core'; // LABIB: the HD view button's words (Labib's strings, @labib/ui/i18n)
+import { native } from '../../lib/native'; // LABIB: the HD view opens in the browser
 import { Button, Icon, Spinner, Tooltip } from '../../components/ui';
 import { cn } from '../../components/ui/cn';
 import { useNow } from '../../lib/hooks';
@@ -217,6 +219,8 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
     <>
       {/* the top: the traffic lights' row (left clear; right of Windows' and Linux's window buttons), only ✕ */}
       <header className="drag flex h-[42px] shrink-0 items-center justify-end pr-[calc(10px+var(--wco-right))]">
+        {/* LABIB: the high-definition view (voxl), when this computer runs it: its page in the browser */}
+        <HdView />
         <Tooltip label="Close (Esc)">
           <button
             type="button"
@@ -296,5 +300,22 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
         </div>
       </div>
     </>
+  );
+}
+
+// LABIB: the HD view's button (voxl's page, signed by the computer for a working session)
+function HdView() {
+  const page = useCloudDesktop((s) => s.page);
+  if (!page) return null;
+  return (
+    <Tooltip label={t('labib.screen.hdHint' as never)}>
+      <button
+        type="button"
+        onClick={() => void native().openExternal(page)}
+        className="no-drag me-2 flex h-7 shrink-0 items-center rounded-full bg-white/[0.08] px-3 text-[12px] text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+      >
+        {t('labib.screen.hd' as never)}
+      </button>
+    </Tooltip>
   );
 }

@@ -101,7 +101,7 @@ export class ComputerService {
     const c = await this.awake(o, 'client');
     const link = await this.ctx.control.desktop(this.target(c), CLOUD_DESKTOP_LINK_TTL_S);
     await this.log(c.id, 'instance.signed_url', 'user', 'open desktop');
-    return { websocketUrl: link.websocketUrl, expiresAt: this.ctx.clock() + CLOUD_DESKTOP_LINK_TTL_S * 1000 };
+    return { websocketUrl: link.websocketUrl, expiresAt: this.ctx.clock() + CLOUD_DESKTOP_LINK_TTL_S * 1000, ...(link.pageUrl ? { pageUrl: link.pageUrl } : {}) };
   }
 
   async notices(o: Owner, after: number): Promise<CloudNotices> {

@@ -44,8 +44,9 @@ export class HttpControl implements ComputerControl {
   async memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full') { await this.post(c, '/members/role', { memberId, role }); }
   async revokeDevice(c: ControlTarget, deviceId: string) { await this.post(c, '/devices/revoke', { id: deviceId }); }
   async desktop(c: ControlTarget, ttlSeconds: number) {
-    const r = (await this.post(c, '/desktop', { ttlSec: ttlSeconds })) as { websocketUrl?: string };
+    const r = (await this.post(c, '/desktop', { ttlSec: ttlSeconds })) as { websocketUrl?: string; pageUrl?: string };
     if (!r.websocketUrl) throw E.providerError('the computer gave no desktop link');
-    return { websocketUrl: r.websocketUrl };
+    // the high-definition view (voxl), when the computer runs it
+    return { websocketUrl: r.websocketUrl, ...(typeof r.pageUrl === 'string' && r.pageUrl.startsWith('https://') ? { pageUrl: r.pageUrl } : {}) };
   }
 }
