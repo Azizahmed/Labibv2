@@ -4,6 +4,7 @@ import {
   botCreateParams, groupCreateParams, interimLook, MAPPING_NOTES, modeFor, planStarter, planTeam, providerFor, skillDraft, skillSaveParams,
   type BotDraft,
 } from './mapping';
+import { faceToStyle } from './face';
 import { loadCatalogueFromDir } from './node';
 import { HireFailed, runHire, type GatewayCall } from './run';
 import { LANGS, type Lang } from './types';
@@ -90,7 +91,7 @@ describe('the operations office, in Arabic', () => {
       answers: 'lead',
       leadApplied: true,
       hops: 4,
-      hopsApplied: false,
+      hopsApplied: true,
     });
   });
 
@@ -112,6 +113,7 @@ describe('the operations office, in Arabic', () => {
       instructions: lamia.create.instructions,
       color: '#ef3b3b',
       shape: 'pill',
+      avatarStyle: { character: 'yoshi', shape: null, colour: null, expression: 'attentive', eyeSize: 1 },
       modeId: 'auto',
       providerId: 'claude-code',
     });
@@ -123,6 +125,7 @@ describe('the operations office, in Arabic', () => {
       name: 'مكتب العمليات',
       botIds: ['bot-1', 'bot-2', 'bot-3', 'bot-4', 'bot-5'],
       leadId: 'bot-1',
+      hopsMax: 4,
     });
     const memo = lamia.skills[0]!;
     expect(skillSaveParams('bot-1', memo)).toEqual({ botId: 'bot-1', name: 'decision-memo', description: memo.description, body: memo.body });
@@ -199,9 +202,15 @@ describe('the pieces of the mapping', () => {
 
   it('says what it does not carry over', () => {
     expect(Object.keys(MAPPING_NOTES).sort()).toEqual(['answers', 'asks', 'engine', 'face', 'hops', 'skills', 'starter']);
-    // groups.create takes no hop limit: the draft keeps it, the call does not carry it
+    // groups.create takes a hop limit of its own now (Labib's `hopsMax`): every team's reaches the call
     const shape = Methods['groups.create'].params.shape as Record<string, unknown>;
-    expect(Object.keys(shape).sort()).toEqual(['botIds', 'leadId', 'name']);
+    expect(Object.keys(shape).sort()).toEqual(['botIds', 'hopsMax', 'leadId', 'name']);
+    for (const entry of catalogue.teams) {
+      const p = planTeam(catalogue, entry, entry.languages[0]!);
+      if (!p.group) continue;
+      const ids = Object.fromEntries(p.bots.map((b, i) => [b.key, `bot-${i}`]));
+      expect(groupCreateParams(p.group, ids).hopsMax).toBe(entry.body.team.room!.hops);
+    }
   });
 });
 
@@ -244,6 +253,16 @@ describe('hiring through the gateway, all or nothing', () => {
     const group = [...gw.groups.values()][0] as { name: string; botIds: string[]; leadId: string };
     expect(group.botIds).toEqual(Object.values(hired.botIds));
     expect(group.leadId).toBe(hired.botIds['operations-office:1']);
+    expect((group as unknown as { hopsMax: number }).hopsMax).toBe(4);
+  });
+
+  it('sends every bot its face as avatarStyle, and the protocol reads it back', async () => {
+    const seen: unknown[] = [];
+    const gw = fakeGateway((m, p) => { if (m === 'bots.create') seen.push((p as { avatarStyle?: unknown }).avatarStyle); return false; });
+    await runHire(plan, gw.call, 'claude-code');
+    expect(seen).toEqual(plan.bots.map((b) => faceToStyle(b.face)));
+    const parsed = Methods['bots.create'].params.parse({ name: 'x', providerId: 'claude-code', avatarStyle: seen[1] }) as { avatarStyle?: unknown };
+    expect(parsed.avatarStyle).toEqual(seen[1]);
   });
 
   it('takes everything back when the group is refused', async () => {

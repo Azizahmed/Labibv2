@@ -1,0 +1,214 @@
+/**
+ * Labib's strings, in English and Arabic, for AppuBot's `t()`/`tn()` (chat-core i18n). They live here, not in chat-core's
+ * en.ts and translations.ts, so a merge from AppuBot never meets them. Every key starts with `labib.`.
+ *
+ * How they reach `t()`:
+ *  - English: `t` reads `en` for the English interface and as the fallback of every other language, and `addTranslations`
+ *    cannot change it, so the English strings are added to that table in place.
+ *  - Arabic: chat-core's Arabic table is handed to `addTranslations` as a chunk the window loads when the interface needs
+ *    it, and a later `addTranslations` replaces a whole language's table. So ours go into that table's own object (the
+ *    chunk's `TRANSLATIONS.ar`, which `addTranslations` keeps) as soon as the interface is Arabic, and `addTranslations`
+ *    is called once more so the components draw again.
+ * `installTranslations()` is called once, from the window seam (`@labib/wiring/renderer`).
+ */
+import { addTranslations, en, getLocale, hasTranslations, onLocaleChange, type Messages } from '@appubot/chat-core';
+
+type Table = Record<string, string>;
+
+const SHAPES_EN: Table = {
+  'labib.face.shape.circle': 'Circle', 'labib.face.shape.pebble': 'Pebble', 'labib.face.shape.squircle': 'Squircle',
+  'labib.face.shape.capsule': 'Capsule', 'labib.face.shape.triangle': 'Triangle', 'labib.face.shape.hexagon': 'Hexagon',
+  'labib.face.shape.cloud': 'Cloud', 'labib.face.shape.droplet': 'Droplet', 'labib.face.shape.square': 'Square',
+  'labib.face.shape.diamond': 'Diamond', 'labib.face.shape.pentagon': 'Pentagon', 'labib.face.shape.owl': 'Owl',
+};
+const SHAPES_AR: Table = {
+  'labib.face.shape.circle': 'دائرة', 'labib.face.shape.pebble': 'حصاة', 'labib.face.shape.squircle': 'مربّع مدوّر',
+  'labib.face.shape.capsule': 'كبسولة', 'labib.face.shape.triangle': 'مثلّث', 'labib.face.shape.hexagon': 'سداسي',
+  'labib.face.shape.cloud': 'سحابة', 'labib.face.shape.droplet': 'قطرة', 'labib.face.shape.square': 'مربّع',
+  'labib.face.shape.diamond': 'معيّن', 'labib.face.shape.pentagon': 'خماسي', 'labib.face.shape.owl': 'بومة',
+};
+const EXPR_EN: Table = {
+  'labib.face.expr.own': 'Its own', 'labib.face.expr.neutral': 'Neutral', 'labib.face.expr.attentive': 'Attentive',
+  'labib.face.expr.surprised': 'Surprised', 'labib.face.expr.excited': 'Excited', 'labib.face.expr.happy': 'Happy',
+  'labib.face.expr.laughing': 'Laughing', 'labib.face.expr.angry': 'Angry', 'labib.face.expr.sad': 'Sad',
+  'labib.face.expr.scared': 'Scared', 'labib.face.expr.suspicious': 'Suspicious', 'labib.face.expr.confused': 'Confused',
+  'labib.face.expr.curious': 'Curious', 'labib.face.expr.proud': 'Proud', 'labib.face.expr.shy': 'Shy',
+  'labib.face.expr.unimpressed': 'Unimpressed', 'labib.face.expr.sleepy': 'Sleepy',
+};
+const EXPR_AR: Table = {
+  'labib.face.expr.own': 'الأصلي', 'labib.face.expr.neutral': 'محايد', 'labib.face.expr.attentive': 'منتبه',
+  'labib.face.expr.surprised': 'مندهش', 'labib.face.expr.excited': 'متحمّس', 'labib.face.expr.happy': 'سعيد',
+  'labib.face.expr.laughing': 'ضاحك', 'labib.face.expr.angry': 'غاضب', 'labib.face.expr.sad': 'حزين',
+  'labib.face.expr.scared': 'خائف', 'labib.face.expr.suspicious': 'مرتاب', 'labib.face.expr.confused': 'محتار',
+  'labib.face.expr.curious': 'فضولي', 'labib.face.expr.proud': 'فخور', 'labib.face.expr.shy': 'خجول',
+  'labib.face.expr.unimpressed': 'غير مكترث', 'labib.face.expr.sleepy': 'نعسان',
+};
+
+/** English: the source, as chat-core's en.ts is for the rest. */
+export const EN: Table = {
+  ...SHAPES_EN,
+  ...EXPR_EN,
+  // the face picker
+  'labib.face.tab': 'Faces',
+  'labib.face.surprise': 'Surprise me',
+  'labib.face.characters': 'Characters',
+  'labib.face.shapes': 'Shapes',
+  'labib.face.colour': 'Colour',
+  'labib.face.colourN': 'Colour {n}',
+  'labib.face.expression': 'Expression',
+  'labib.face.eyes': 'Eye size',
+  'labib.face.change': 'Change {name}’s face',
+  'labib.face.preview': 'Face',
+  // the entry in the sidebar, and the gallery
+  'labib.hire.open': 'Hire a team',
+  'labib.hire.title': 'Hire a team',
+  'labib.hire.subtitle': 'Pick a ready-made team. It comes with its agents, their skills and a room that brings them together.',
+  'labib.hire.search': 'Search teams',
+  'labib.hire.noMatch': 'Nothing matches “{query}”.',
+  'labib.hire.members_one': '{count} agent',
+  'labib.hire.members_other': '{count} agents',
+  'labib.hire.lead': 'Led by {name}',
+  'labib.hire.room': 'Up to {hops} messages between the agents before the room pauses.',
+  'labib.hire.hireTeam': 'Hire this team',
+  'labib.hire.hiring': 'Hiring…',
+  'labib.hire.failed': 'Could not hire: {error}',
+  'labib.hire.failedClean': 'Nothing was created.',
+  'labib.hire.failedLeft': 'Some of it could not be taken back: {ids}.',
+  'labib.hire.single': 'Or start with a single agent',
+  'labib.hire.singleHint': 'Pick a ready-made agent, or start from scratch.',
+  'labib.hire.newAgent': 'New agent',
+  'labib.hire.noEngine': 'No agent engine is installed and switched on yet. Set one up in Settings first.',
+  // the new-agent page
+  'labib.agent.title': 'New agent',
+  'labib.agent.steps': 'Steps',
+  'labib.agent.step.job': 'Job',
+  'labib.agent.step.who': 'Who',
+  'labib.agent.step.work': 'How it works',
+  'labib.agent.job.heading': 'What should it do?',
+  'labib.agent.job.search': 'Search ready-made agents',
+  'labib.agent.job.scratch': 'Start from scratch',
+  'labib.agent.job.scratchHint': 'A blank agent: you choose everything yourself.',
+  'labib.agent.who.name': 'Name',
+  'labib.agent.who.role': 'Role',
+  'labib.agent.who.rolePlaceholder': 'What it does, in one line',
+  'labib.agent.who.manner': 'Manner',
+  'labib.agent.who.blank': 'No manner (a blank page)',
+  'labib.agent.who.skills': 'Skills',
+  'labib.agent.who.noSkills': 'No skills yet.',
+  'labib.agent.who.addSkill': 'Add a skill',
+  'labib.agent.who.removeSkill': 'Remove {name}',
+  'labib.agent.manner.calm': 'Calm',
+  'labib.agent.manner.warm': 'Warm',
+  'labib.agent.manner.brisk': 'Brisk',
+  'labib.agent.manner.careful': 'Careful',
+  'labib.agent.work.engine': 'Agent engine',
+  'labib.agent.work.engineDefault': 'The default from Settings',
+  'labib.agent.work.approvals': 'Approvals',
+  'labib.agent.work.auto': 'Approve for me',
+  'labib.agent.work.full': 'Full access',
+  'labib.agent.work.folder': 'Folder',
+  'labib.agent.work.folderNote': 'Labib gives every agent a folder of its own on this computer, named after it.',
+  'labib.agent.next': 'Next',
+  'labib.agent.hire': 'Hire',
+  'labib.agent.needName': 'Give it a name to hire it.',
+  'labib.agent.preview': 'Preview',
+  'labib.agent.unnamed': 'Unnamed',
+  'labib.agent.saysFirst': 'It says first',
+};
+
+/** Arabic. */
+export const AR: Table = {
+  ...SHAPES_AR,
+  ...EXPR_AR,
+  'labib.face.tab': 'الوجوه',
+  'labib.face.surprise': 'فاجئني',
+  'labib.face.characters': 'الشخصيات',
+  'labib.face.shapes': 'الأشكال',
+  'labib.face.colour': 'اللون',
+  'labib.face.colourN': 'اللون {n}',
+  'labib.face.expression': 'التعبير',
+  'labib.face.eyes': 'حجم العينين',
+  'labib.face.change': 'غيّر وجه {name}',
+  'labib.face.preview': 'الوجه',
+  'labib.hire.open': 'وظّف فريقًا',
+  'labib.hire.title': 'وظّف فريقًا',
+  'labib.hire.subtitle': 'اختر فريقًا جاهزًا. يأتيك بوكلائه ومهاراتهم وغرفة تجمعهم.',
+  'labib.hire.search': 'ابحث عن فريق',
+  'labib.hire.noMatch': 'لا شيء يطابق «{query}».',
+  'labib.hire.members_zero': 'لا وكلاء',
+  'labib.hire.members_one': 'وكيل واحد',
+  'labib.hire.members_two': 'وكيلان',
+  'labib.hire.members_few': '{count} وكلاء',
+  'labib.hire.members_many': '{count} وكيلًا',
+  'labib.hire.members_other': '{count} وكيل',
+  'labib.hire.lead': 'بقيادة {name}',
+  'labib.hire.room': 'حتى {hops} رسائل بين الوكلاء قبل أن تتوقف الغرفة.',
+  'labib.hire.hireTeam': 'وظّف هذا الفريق',
+  'labib.hire.hiring': 'جارٍ التوظيف…',
+  'labib.hire.failed': 'تعذّر التوظيف: {error}',
+  'labib.hire.failedClean': 'لم يُنشأ شيء.',
+  'labib.hire.failedLeft': 'تعذّر التراجع عن بعضه: {ids}.',
+  'labib.hire.single': 'أو ابدأ بوكيل واحد',
+  'labib.hire.singleHint': 'اختر وكيلًا جاهزًا، أو ابدأ من الصفر.',
+  'labib.hire.newAgent': 'وكيل جديد',
+  'labib.hire.noEngine': 'لا يوجد محرّك وكلاء مثبّت ومفعّل بعد. أعدّ واحدًا من الإعدادات أولًا.',
+  'labib.agent.title': 'وكيل جديد',
+  'labib.agent.steps': 'الخطوات',
+  'labib.agent.step.job': 'الوظيفة',
+  'labib.agent.step.who': 'من هو',
+  'labib.agent.step.work': 'طريقة العمل',
+  'labib.agent.job.heading': 'ماذا سيعمل؟',
+  'labib.agent.job.search': 'ابحث عن وكيل جاهز',
+  'labib.agent.job.scratch': 'ابدأ من الصفر',
+  'labib.agent.job.scratchHint': 'وكيل فارغ: تختار كل شيء بنفسك.',
+  'labib.agent.who.name': 'الاسم',
+  'labib.agent.who.role': 'الدور',
+  'labib.agent.who.rolePlaceholder': 'ما يفعله، في سطر واحد',
+  'labib.agent.who.manner': 'الأسلوب',
+  'labib.agent.who.blank': 'بلا أسلوب (صفحة بيضاء)',
+  'labib.agent.who.skills': 'المهارات',
+  'labib.agent.who.noSkills': 'لا مهارات بعد.',
+  'labib.agent.who.addSkill': 'أضف مهارة',
+  'labib.agent.who.removeSkill': 'أزل {name}',
+  'labib.agent.manner.calm': 'هادئ',
+  'labib.agent.manner.warm': 'ودود',
+  'labib.agent.manner.brisk': 'سريع',
+  'labib.agent.manner.careful': 'دقيق',
+  'labib.agent.work.engine': 'محرّك الوكيل',
+  'labib.agent.work.engineDefault': 'الافتراضي من الإعدادات',
+  'labib.agent.work.approvals': 'الموافقات',
+  'labib.agent.work.auto': 'وافق عنّي',
+  'labib.agent.work.full': 'وصول كامل',
+  'labib.agent.work.folder': 'المجلد',
+  'labib.agent.work.folderNote': 'يمنح لبيب كل وكيل مجلدًا خاصًا به على هذا الكمبيوتر، باسمه.',
+  'labib.agent.next': 'التالي',
+  'labib.agent.hire': 'وظّف',
+  'labib.agent.needName': 'أعطه اسمًا ليمكن توظيفه.',
+  'labib.agent.preview': 'معاينة',
+  'labib.agent.unnamed': 'بلا اسم',
+  'labib.agent.saysFirst': 'أول ما يقوله',
+};
+
+let installed = false;
+let arabicMerged = false;
+
+async function mergeArabic(): Promise<void> {
+  if (arabicMerged) return;
+  const { TRANSLATIONS } = await import('@appubot/chat-core/translations');
+  const ar = TRANSLATIONS.ar;
+  if (!ar) return;
+  Object.assign(ar, AR);
+  arabicMerged = true;
+  // the table is the same object `t` reads; this only tells the components to draw again
+  addTranslations({ ar: ar as Messages });
+}
+
+/** Give `t()` Labib's strings (once). */
+export function installTranslations(): void {
+  if (installed) return;
+  installed = true;
+  Object.assign(en as Table, EN);
+  const check = (): void => { if (getLocale() === 'ar' && hasTranslations('ar') && !arabicMerged) void mergeArabic(); };
+  onLocaleChange(check);
+  check();
+}

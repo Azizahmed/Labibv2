@@ -7,11 +7,10 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Bot } from '@appubot/protocol';
-import type { BotFigure } from '@appubot/chat-core';
 import { BotAvatar, Popover, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
-import { useStore } from '../../lib/store';
-import { CharacterPicker, type Look } from './CharacterPicker';
+import { faceOf } from '@labib/ui/BotAvatar'; // LABIB: the look picker is Labib's face picker (labib/packages/ui), not AppuBot's shapes and characters
+import { FacePicker } from '@labib/ui/FacePicker';
 import { OutlineRing } from './LookTile';
 
 const NAME_MAX = 60;
@@ -23,11 +22,9 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
   // the avatar cheers at each pick
   const [cheer, setCheer] = useState<number | undefined>(undefined);
   useEffect(() => { setOpen(false); setCheer(undefined); }, [bot.id]);
-  // what it wears: a saved character, else its shape
-  const worn = useStore((st) => (bot.characterId ? st.characters.find((c) => c.id === bot.characterId) : undefined));
-  const figure: BotFigure = worn ?? bot.shape;
-  const pick = (patch: Partial<Look>) => {
-    void updateBot(bot, patch, { errorTitle: 'Could not change the look' });
+  // LABIB: the highlight is a plain round ring (the face has no AppuBot body to follow), and a pick saves the bot's face
+  const pick = (avatarStyle: ReturnType<typeof faceOf>) => {
+    void updateBot(bot, { avatarStyle }, { errorTitle: 'Could not change the look' });
     setCheer((n) => (n ?? 0) + 1);
   };
   return (
@@ -43,7 +40,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
         {/* the highlight is the avatar's own outline, a few px out (LookTile's ring): faint under the pointer,
             darker while its picker is open or it has the keyboard; no pencil and no tile behind it */}
         <OutlineRing
-          figure={figure}
+          figure="circle"
           size={72}
           gap={4}
           line={1.5}
@@ -56,14 +53,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={`${bot.name}’s look`} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
-          <CharacterPicker
-            value={{ shape: bot.shape, characterId: bot.characterId ?? '', color: bot.color }}
-            onChange={pick}
-            providerId={bot.providerId}
-            modelId={bot.modelId}
-            botId={bot.id}
-            open={open}
-          />
+          <FacePicker value={faceOf({ bot })} onChange={pick} />
         </div>
       </Popover>
     </span>

@@ -1,0 +1,82 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
+import type { GatewayCall } from '@labib/catalogue';
+import { HireGallery } from '../src/HireGallery';
+import { HirePage } from '../src/HirePage';
+import { installTranslations } from '../src/i18n';
+import type { HireBridge } from '../src/hireStore';
+
+const bridge = (providers: HireBridge['providers'] = [{ id: 'claude-code', name: 'Claude Code', installed: true, enabled: true }]): HireBridge => ({
+  call: (async () => { throw new Error('not called while rendering'); }) as unknown as GatewayCall,
+  providers,
+  defaultProviderId: 'claude-code',
+});
+
+beforeAll(() => {
+  installTranslations();
+  addTranslations(TRANSLATIONS);
+});
+
+describe('the Hire a team gallery', () => {
+  it('shows the twelve teams as cards with faces, a title, a description and a hire button, in English', () => {
+    setLocale('en');
+    const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
+    expect(out.match(/<article class="lb-card"/g)).toHaveLength(12);
+    expect(out).toContain('Hire a team');
+    expect(out).toContain('Search teams');
+    expect(out.match(/Hire this team/g)).toHaveLength(12);
+    expect(out).toContain('5 agents');
+    expect(out).toContain('Led by ');
+    expect(out).toContain('class="ff-host"');
+    expect(out).not.toContain('disabled=""><');
+  });
+
+  it('shows them in Arabic, with Arabic cards and the page\'s own words', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
+    expect(out.match(/<article class="lb-card"/g)).toHaveLength(12);
+    expect(out).toContain('وظّف فريقًا');
+    expect(out).toContain('مكتب العمليات');
+    expect(out).toContain('وظّف هذا الفريق');
+    expect(out).toContain('بقيادة لمياء');
+    expect(out).toContain('dir="rtl"');
+    expect(out).toContain('5 وكلاء');
+    setLocale('en');
+  });
+
+  it('says so, and does not let a team be hired, when no agent engine can run', () => {
+    setLocale('en');
+    const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge([]) }));
+    expect(out).toContain('No agent engine is installed');
+    expect(out.match(/disabled=""/g)?.length).toBe(12);
+  });
+});
+
+describe('the new-agent page', () => {
+  it('starts on the Job step: a blank start and the twelve ready-made agents, with three steps in the bar', () => {
+    setLocale('en');
+    const out = renderToStaticMarkup(createElement(HirePage, { bridge: bridge() }));
+    expect(out).toContain('1. Job');
+    expect(out).toContain('2. Who');
+    expect(out).toContain('3. How it works');
+    expect(out).toContain('aria-current="step"');
+    expect(out).toContain('Start from scratch');
+    expect(out.match(/data-starter="/g)).toHaveLength(12);
+    expect(out).toContain('Give it a name to hire it.');
+    expect(out).toMatch(/disabled=""[^>]*>Hire</);
+  });
+
+  it('is in Arabic when the interface is', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    const out = renderToStaticMarkup(createElement(HirePage, { bridge: bridge() }));
+    expect(out).toContain('وكيل جديد');
+    expect(out).toContain('1. الوظيفة');
+    expect(out).toContain('ابدأ من الصفر');
+    expect(out).toContain('أعطه اسمًا ليمكن توظيفه.');
+    setLocale('en');
+  });
+});

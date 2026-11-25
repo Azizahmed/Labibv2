@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { VOICE_SPEAK_MAX_CHARS, type Bot } from '@appubot/protocol';
-import { botAvatarSvg } from '@appubot/chat-core';
+import { telegramPhoto, avatarForBot, shapeStyle } from '@labib/avatar/core'; // LABIB: the profile photo is the bot's Labib face
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -58,7 +58,10 @@ describe('telegram profile sync', () => {
     attach(42);
     await core.services.channels.syncProfile();
     expect(calls).toEqual([['name', 'Ledger'], ['description', 'Keeps the books'], ['short', 'Keeps the books'], ['photo', 'static']]);
-    expect(drawn).toEqual([botAvatarSvg('hex', '#3B82F6', 640)]);
+    // LABIB: the photo is the bot's Labib face (derived from its id and the colour it was given), not AppuBot's robot
+    expect(drawn).toEqual([telegramPhoto({ id: bot.id, color: '#3B82F6' }, 640).svg]);
+    expect(drawn[0]).not.toContain('visor');
+    expect(avatarForBot({ id: bot.id, color: '#3B82F6' })).toMatchObject({ character: null, colour: 7 }); // a blue shape
     calls.length = 0;
     await core.services.channels.syncProfile();
     expect(calls).toEqual([]);
@@ -72,6 +75,21 @@ describe('telegram profile sync', () => {
     core.services.bots.update(bot.id, { color: '#EF4444' });
     await core.services.channels.syncProfile();
     expect(calls).toEqual([['photo', 'static']]);
+    calls.length = 0;
+  });
+
+  // LABIB: a face the person picked is what Telegram shows, and a new face is pushed once
+  it('draws the face the bot was given, and pushes it again only when it changes', async () => {
+    drawn.length = 0;
+    const face = shapeStyle('cloud', 7);
+    core.services.bots.update(bot.id, { avatarStyle: face });
+    await core.services.channels.syncProfile();
+    expect(calls).toEqual([['photo', 'static']]);
+    expect(drawn).toEqual([telegramPhoto({ id: bot.id, avatarStyle: face }, 640).svg]);
+    calls.length = 0;
+    core.services.bots.update(bot.id, { job: 'Keeps the books, quietly' }); // not the face
+    await core.services.channels.syncProfile();
+    expect(calls.map((c) => c[0])).not.toContain('photo');
     calls.length = 0;
   });
 

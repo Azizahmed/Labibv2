@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { lenient } from '@labib/avatar/style'; // LABIB: a saved face is read with the avatar package's rules
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
 
 /**
@@ -244,6 +245,12 @@ export const BotSchema = z.object({
    * that is gone, draws `shape`. `''` in `bots.update` takes it off.
    */
   characterId: z.string().optional(),
+  /**
+   * LABIB: the face the bot wears (`@labib/avatar`: a character, or a shape in a swatch, an expression, an eye size).
+   * Read with the avatar package's lenient rules, so a style that breaks them is ignored, never an error; absent: the
+   * face is derived from the bot's id. Sent as `eyeSize` (camelCase); the snake_case `eye_size` is read too.
+   */
+  avatarStyle: z.unknown().transform((v) => lenient(v) ?? undefined).optional(),
   /**
    * A team's AppuBot Cloud computer (`CloudInfo.logins`): the team member whose logins, keys, Vault and connected
    * apps this bot uses while the team's setting is "each person uses their own" (set from the device that made it;

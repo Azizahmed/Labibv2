@@ -6,14 +6,15 @@ import { Bot as TgBot, GrammyError, HttpError, InputFile, InlineKeyboard, webhoo
 import type { Context as HonoContext } from 'hono';
 import type { Message as TgMessage } from 'grammy/types';
 import { machineName, VOICE_SPEAK_MAX_CHARS, type Thread, type FileAttachment, type Part, type QuestionForm } from '@appubot/protocol';
-import { botAvatarSvg, botFigure, escapeHtml as esc, htmlToPlain, telegramChunks } from '@appubot/chat-core';
+import { escapeHtml as esc, htmlToPlain, telegramChunks } from '@appubot/chat-core';
+import { telegramPhoto } from '@labib/avatar/core'; // LABIB: the profile photo is the bot's Labib face
 import type { CoreCtx } from '../context';
 import type { StoredChannel, TelegramProfileSync } from '../store';
 import { errMsg, RpcError } from '../util';
 import type { TurnCompleted } from './chat';
 import { agentMenu, agentName, chatsMenu, effortMenu, fastMenu, helpText, modeMenu, modelMenu, routinesMenu, statusText, TELEGRAM_COMMANDS, voiceMenu, type MenuKind, type MenuSpec } from './telegramCommands';
 import type { ChannelsService } from './channels';
-import { GETME_RETRY_MS, NO_PUBLIC_URL, PHOTO_PX, TIMEOUT_TEXT, TOKEN_ELSEWHERE, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, photoKey, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
+import { GETME_RETRY_MS, NO_PUBLIC_URL, PHOTO_PX, TIMEOUT_TEXT, TOKEN_ELSEWHERE, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
 
 /** One Telegram bot: its polling, its chats and the face it wears. */
 export class TelegramRunner {
@@ -279,11 +280,11 @@ export class TelegramRunner {
       await tg.api.setMyDescription(cut(about, 512));
       await tg.api.setMyShortDescription(cut(about, 120));
     })) done.about = about;
-    const figure = botFigure(bot, this.ctx.s.characters.list());
-    const photo = photoKey(bot, typeof figure === 'object' ? figure : null);
+    // LABIB: the profile photo is the bot's Labib face (`@labib/avatar`), not AppuBot's robot
+    const { key: photo, svg: photoSvg } = telegramPhoto(bot, PHOTO_PX);
     const draw = this.ctx.deps.svgToJpeg;
     if (done.photo !== photo && draw && await step('photo', async () => {
-      const jpeg = await draw(botAvatarSvg(figure, bot.color, PHOTO_PX), PHOTO_PX);
+      const jpeg = await draw(photoSvg, PHOTO_PX);
       await tg.api.setMyProfilePhoto({ type: 'static', photo: new InputFile(jpeg, 'avatar.jpg') });
     })) done.photo = photo;
     // still the same Telegram bot: keep what went through (no event: the app never shows this)

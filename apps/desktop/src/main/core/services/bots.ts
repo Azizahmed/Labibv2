@@ -328,6 +328,7 @@ export class BotsService {
     });
     // a character from the library, or none
     if (!bot.characterId || !this.ctx.s.characters?.get(bot.characterId)) delete bot.characterId;
+    if (!bot.avatarStyle) delete bot.avatarStyle; // LABIB: no face chosen (or an unreadable one): derived from the id
     this.scaffold(bot, true);
     this.ctx.store.bots.update((l) => [...l, bot]);
     this.ctx.bus.emit('bot.updated', bot);
@@ -344,6 +345,8 @@ export class BotsService {
     // a character from the library ('' takes it off: the bot wears its shape again)
     if (patch.characterId && !this.ctx.s.characters?.get(patch.characterId)) throw new RpcError('invalid_params', 'That character isn’t in the library any more');
     if (!next.characterId) delete next.characterId;
+    // LABIB: a style the avatar rules refuse reads as absent (protocol `avatarStyle`): the bot keeps the face it had
+    if (patch.avatarStyle === undefined) { if (prev.avatarStyle) next.avatarStyle = prev.avatarStyle; else delete next.avatarStyle; }
     // an empty model is the agent's own default; another agent doesn't have the old one's model
     if (patch.modelId === '' || (next.providerId !== prev.providerId && patch.modelId === undefined)) delete next.modelId;
     // AppuBot AI (the launch bonus): Sonnet and Haiku, no fast mode; a pick of anything else is refused, an old one dropped

@@ -116,7 +116,7 @@ export class GroupsService {
     const botIds = this.checkMembers(p.botIds);
     if (p.leadId && !botIds.includes(p.leadId)) throw new RpcError('invalid_params', 'The lead must be one of the members');
     const now = Date.now();
-    return this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
+    return this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.hopsMax ? { hopsMax: p.hopsMax } : {} /* LABIB: this room's own hop limit */), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
   }
 
   update(id: string, patch: MethodParams<'groups.update'>['patch']): Group {
@@ -128,6 +128,7 @@ export class GroupsService {
     if (!name) throw new RpcError('invalid_params', 'A group needs a name');
     const next: Group = { ...g, name, botIds, leadId, updatedAt: Date.now() };
     if (!leadId) delete next.leadId;
+    if (patch.hopsMax !== undefined) { if (patch.hopsMax) next.hopsMax = patch.hopsMax; else delete next.hopsMax; } // LABIB: 0 is the global limit again
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
     // the model every member answers on: another agent drops the model and effort picked for the last one
     if (patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
@@ -321,8 +322,10 @@ export class GroupsService {
     } else if (from.kind === 'user') goalOn = this.chatGoal(this.require(g.id), chatId)?.status === 'active';
     const recipients = groupRecipients({ from, mentions, members, lead });
     if (!recipients.length) return msg;
-    if (!goalOn && groupPaused(hop)) {
-      this.note(this.require(g.id), chatId, `Paused: the bots have sent each other ${GROUP_HOPS_MAX} messages since you last wrote. Send a message to carry on.`);
+    // LABIB: the room's own hop limit (`Group.hopsMax`) over the global one
+    const hopsMax = this.require(g.id).hopsMax ?? GROUP_HOPS_MAX;
+    if (!goalOn && (hopsMax === GROUP_HOPS_MAX ? groupPaused(hop) : hop >= hopsMax)) {
+      this.note(this.require(g.id), chatId, `Paused: the bots have sent each other ${hopsMax} messages since you last wrote. Send a message to carry on.`);
       return msg;
     }
     const queue = this.waiting.get(g.id) ?? [];

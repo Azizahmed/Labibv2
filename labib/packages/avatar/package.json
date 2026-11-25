@@ -9,6 +9,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./core": "./src/core.ts",
+    "./style": "./src/style.ts",
     "./avatar.css": "./src/avatar.css"
   },
   "sideEffects": ["*.css"],
