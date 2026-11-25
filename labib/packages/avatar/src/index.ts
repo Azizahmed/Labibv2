@@ -11,20 +11,9 @@
  * - line: a face on one catalogue line.
  * - studio: what the studio's pickers do to a draft.
  * - adapter: `avatarForBot`, the face an AppuBot bot wears.
+ * - telegram: the bot's Telegram profile picture.
+ * - core: all of the above without React (`@labib/avatar/core`, what the main process and the protocol import).
  * - LabibAvatar: the React element (it imports avatar.css, the motion).
  */
-export * from './catalog';
-export * from './style';
-export { hash, colourForSlot, nearestSlot, derivedStyle } from './derive';
-export {
-  body, bodyDefs, bodyPath, clampEyeSize, eyeFilter, eyeMarkup, eyeShape, eyes, faceEyes, fluffySvg, resolveStyle, safeId,
-  stateColour, stateFace, styleSvg, overlay,
-  type Body, type Eye, type EyeShape, type FluffyOptions, type ResolvedAvatar,
-} from './render';
-export { desaturate, hex, parseHex, shade } from './colour';
-export { LIVE_IDLE, live, type Activity, type Live, type TurnPhase } from './live';
-export { CURATED, DARK_GRAY, DEFAULT_FACE, PAGE_SWATCHES, curatedStyles, surprise, surpriseRandom, swatchOf, withColour, withShape } from './pick';
-export { parseFaceLine, parseLine, writeFaceLine, writeLine, type LineResult } from './line';
-export * as studio from './studio';
-export { avatarForBot, type BotFaceInput } from './adapter';
+export * from './core';
 export { LabibAvatar, type LabibAvatarProps } from './LabibAvatar';

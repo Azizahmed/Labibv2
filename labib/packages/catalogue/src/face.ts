@@ -104,3 +104,28 @@ export const CHARACTER_LOOKS: Record<FaceCharacter, { shape: FaceShape; colour: 
   yoshi: { shape: 'capsule', colour: '#ef3b3b' },
   fred: { shape: 'hexagon', colour: '#f6c12b' },
 };
+
+/**
+ * A face as the avatar package's saved style (`@labib/avatar` `AvatarStyle`: `null` for what is not set, `eyeSize` for the eye
+ * size), the form `bots.create` and `bots.update` take as `avatarStyle`. A plain object: this package does not import the avatar.
+ */
+export interface FaceStyle {
+  character: FaceCharacter | null;
+  shape: FaceShape | null;
+  colour: number | null;
+  expression: FaceExpression;
+  eyeSize: number;
+}
+
+export const faceToStyle = (f: FaceLine): FaceStyle => ({
+  character: f.character ?? null, shape: f.shape ?? null, colour: f.colour ?? null, expression: f.expression, eyeSize: f.eyes,
+});
+
+/** The other way: a saved style as a catalogue face line's object (what a picker's pick becomes on the new-agent page). */
+export const styleToFace = (s: FaceStyle): FaceLine => ({
+  ...(s.character !== null ? { character: s.character } : {}),
+  ...(s.shape !== null ? { shape: s.shape } : {}),
+  ...(s.colour !== null ? { colour: s.colour } : {}),
+  expression: s.expression,
+  eyes: s.eyeSize,
+});

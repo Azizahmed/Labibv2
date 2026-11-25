@@ -22,6 +22,8 @@
     "bench": "node bench/run.mjs"
   },
   "dependencies": {
+    "@labib/avatar": "workspace:*",
+    "@labib/ui": "workspace:*",
     "@labib/wiring": "workspace:*",
     "@agentclientprotocol/claude-agent-acp": "^0.89.1",
     "@agentclientprotocol/codex-acp": "^2.2.2",

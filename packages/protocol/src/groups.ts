@@ -31,6 +31,9 @@ export const GroupChatSchema = z.object({
 });
 export type GroupChat = z.infer<typeof GroupChatSchema>;
 
+/** LABIB: the most a room's own `hopsMax` may be set to */
+export const GROUP_HOPS_LIMIT = 50;
+
 export const GroupSchema = z.object({
   id: Id,
   name: z.string(),
@@ -38,6 +41,8 @@ export const GroupSchema = z.object({
   botIds: z.array(Id).default([]),
   /** the member that leads it (a chief bot); absent: the first chief among the members, else no lead */
   leadId: Id.optional(),
+  /** LABIB: how many messages bots may send each other here after the user's last; absent: `GROUP_HOPS_MAX` for every room */
+  hopsMax: z.number().int().min(1).max(GROUP_HOPS_LIMIT).optional(),
   /** pinned to the top of the roster as a tile, like a pinned bot (`Bot.pinned`); any device sees it. Absent: not pinned */
   pinned: z.boolean().optional(),
   lastMessagePreview: z.string().default(''),

@@ -1,0 +1,123 @@
+/**
+ * LABIB: what Labib added to AppuBot's core: a bot's `avatarStyle` (kept by `bots.create` / `bots.update`, read with the
+ * avatar package's rules), and a group's own hop limit (`hopsMax`, over the global `GROUP_HOPS_MAX`).
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { GROUP_HOPS_MAX, Methods, type Bot, type GroupMessage } from '@appubot/protocol';
+import { createCore, type Core } from '../app';
+import { FakeRuntime } from '../testing/fakeRuntime';
+import { silentLogger } from '../util';
+
+let core: Core;
+let root: string;
+let runtime: FakeRuntime;
+let ada: Bot, bo: Bot;
+const script = new Map<string, (text: string) => string>();
+const until = async (ok: () => boolean, ms = 5000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
+const room = (id: string): GroupMessage[] => core.services.groups.history(id).messages;
+/** a request as the gateway reads it (the schema, then the service), so a style is checked on the way in */
+const createParams = (p: unknown) => Methods['bots.create'].params.parse(p);
+const updatePatch = (p: unknown) => Methods['bots.update'].params.parse({ id: 'x', patch: p }).patch;
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), 'labib-core-'));
+  core = createCore({
+    paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+    runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
+    openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+    version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, quiet: true,
+    computerBackends: () => [], helperTransport: () => null,
+  });
+  await core.start();
+  await core.services.providers.refresh();
+  ada = core.services.bots.update(core.services.bots.list()[0]!.id, { name: 'Ada', chief: true });
+  bo = core.services.bots.create({ name: 'Bo', providerId: ada.providerId, computerUse: false });
+  runtime.reply = (text) => {
+    const who = /you \((\w+)\)/.exec(text)?.[1];
+    return who ? script.get(who)?.(text) ?? 'NO_REPLY' : undefined;
+  };
+});
+afterAll(async () => {
+  await core.stop();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('a bot’s face (avatarStyle)', () => {
+  it('is kept as given at creation, in the camelCase form, and reads the Rust side’s eye_size', () => {
+    const made = core.services.bots.create(createParams({ name: 'Faced', providerId: ada.providerId, avatarStyle: { character: null, shape: 'cloud', colour: 7, expression: 'happy', eye_size: 1.2 } }));
+    expect(made.avatarStyle).toEqual({ character: null, shape: 'cloud', colour: 7, expression: 'happy', eyeSize: 1.2 });
+    expect(core.services.bots.require(made.id).avatarStyle).toEqual(made.avatarStyle);
+  });
+
+  it('is absent when none was given, or the one given breaks the rules (the face is then derived from the id)', () => {
+    const none = core.services.bots.create({ name: 'Plain', providerId: ada.providerId });
+    expect('avatarStyle' in none).toBe(false);
+    for (const broken of [{ shape: 'blob' }, { character: 'fred', colour: 3 }, { shape: 'owl', eyeSize: 5 }, 'owl', 7, {}]) {
+      const made = core.services.bots.create(createParams({ name: 'Broken', providerId: ada.providerId, avatarStyle: broken }));
+      expect('avatarStyle' in made).toBe(false);
+    }
+  });
+
+  it('changes with bots.update, and a style that breaks the rules leaves the one it had', () => {
+    const made = core.services.bots.create(createParams({ name: 'Change', providerId: ada.providerId, avatarStyle: { shape: 'owl', colour: 0 } }));
+    const pebble = { character: null, shape: 'pebble', colour: 5, expression: 'curious', eyeSize: 1 };
+    expect(core.services.bots.update(made.id, updatePatch({ avatarStyle: pebble })).avatarStyle).toEqual(pebble);
+    // another field only: the face stays
+    expect(core.services.bots.update(made.id, updatePatch({ job: 'Does things' })).avatarStyle).toEqual(pebble);
+    // a style the rules refuse: ignored, not an error
+    expect(core.services.bots.update(made.id, updatePatch({ avatarStyle: { character: 'fred', colour: 3 } })).avatarStyle).toEqual(pebble);
+    expect(core.services.bots.require(made.id).avatarStyle).toEqual(pebble);
+  });
+
+  it('is on the bots the gateway lists, so every window draws the same face', () => {
+    const listed = core.services.bots.list().find((b) => b.name === 'Faced');
+    expect(listed?.avatarStyle?.shape).toBe('cloud');
+  });
+});
+
+describe('a group’s own hop limit (hopsMax)', () => {
+  it('is kept at creation and cleared by 0; absent means the global limit', () => {
+    const plain = core.services.groups.create({ name: 'Plain room', botIds: [ada.id, bo.id] });
+    expect(plain.hopsMax).toBeUndefined();
+    const g = core.services.groups.create({ name: 'Short room', botIds: [ada.id, bo.id], hopsMax: 4 });
+    expect(g.hopsMax).toBe(4);
+    expect(core.services.groups.update(g.id, { name: 'Short room 2' }).hopsMax).toBe(4);
+    expect(core.services.groups.update(g.id, { hopsMax: 6 }).hopsMax).toBe(6);
+    expect(core.services.groups.update(g.id, { hopsMax: 0 }).hopsMax).toBeUndefined();
+  });
+
+  it('is held to 1..GROUP_HOPS_LIMIT by the schema, and a record saved without one still parses', () => {
+    const params = Methods['groups.create'].params;
+    expect(params.safeParse({ name: 'x', botIds: ['a'], hopsMax: 0 }).success).toBe(false);
+    expect(params.safeParse({ name: 'x', botIds: ['a'], hopsMax: 51 }).success).toBe(false);
+    expect(params.safeParse({ name: 'x', botIds: ['a'], hopsMax: 2.5 }).success).toBe(false);
+    expect(params.safeParse({ name: 'x', botIds: ['a'], hopsMax: 3 }).success).toBe(true);
+    expect(params.safeParse({ name: 'x', botIds: ['a'] }).success).toBe(true);
+  });
+
+  it('pauses the bots’ exchange after its own limit, not the global one', async () => {
+    const g = core.services.groups.create({ name: 'Loop 3', botIds: [ada.id, bo.id], leadId: ada.id, hopsMax: 3 });
+    script.set('Ada', () => '@Bo again?');
+    script.set('Bo', () => '@Ada again!');
+    core.services.groups.send({ id: g.id, text: 'Go', limit: undefined } as never);
+    await until(() => room(g.id).some((x) => x.from.kind === 'system' && x.text.startsWith('Paused')), 15000);
+    expect(room(g.id).filter((x) => x.from.kind === 'bot').length).toBe(3);
+    expect(room(g.id).find((x) => x.from.kind === 'system')?.text).toContain('each other 3 messages');
+    await until(() => core.services.groups.require(g.id).working.length === 0);
+    await core.services.groups.stop(g.id);
+  });
+
+  it('still pauses at the global limit when the room has none of its own', async () => {
+    const g = core.services.groups.create({ name: 'Loop global', botIds: [ada.id, bo.id], leadId: ada.id });
+    script.set('Ada', () => '@Bo again?');
+    script.set('Bo', () => '@Ada again!');
+    core.services.groups.send({ id: g.id, text: 'Go', limit: undefined } as never);
+    await until(() => room(g.id).some((x) => x.from.kind === 'system' && x.text.startsWith('Paused')), 15000);
+    expect(room(g.id).filter((x) => x.from.kind === 'bot').length).toBe(GROUP_HOPS_MAX);
+    await until(() => core.services.groups.require(g.id).working.length === 0);
+    await core.services.groups.stop(g.id);
+  });
+});

@@ -9,14 +9,15 @@
  *  - agent name, role           -> `bots.create` `name`, `job`
  *  - soul (or temperament+work) -> `bots.create` `instructions` (a first soul composed like Labib (Rust) does)
  *  - skills                     -> `skills.save` `{ botId, name, description, body }` once per skill per bot
- *  - room                       -> `groups.create` `{ name, botIds, leadId }`
+ *  - room                       -> `groups.create` `{ name, botIds, leadId, hopsMax }`
  *  - engine: any                -> providerId left out (AppuBot's default applies); a named engine only when installed
  *  - asks                       -> `bots.create` `modeId: 'auto'` ("Approve for me"); no asks: left out
- *  - face                       -> kept as a plain `FaceLine` (the avatar package consumes it); plus an interim shape/colour
+ *  - face                       -> `bots.create` `avatarStyle` (a plain object in the avatar package's saved-style form); the
+ *                                  `FaceLine` is kept on the draft too, plus an AppuBot shape/colour for computers that predate Labib
  */
-import type { MethodParams } from '@appubot/protocol';
+import { GROUP_HOPS_LIMIT, type MethodParams } from '@appubot/protocol';
 import { descriptionOf, skillById, titleOf, type Catalogue } from './catalogue';
-import { CHARACTER_LOOKS, DEFAULT_FACE, FACE_COLOURS } from './face';
+import { CHARACTER_LOOKS, DEFAULT_FACE, FACE_COLOURS, faceToStyle } from './face';
 import { composeSoul } from './soul';
 import type {
   AgentPlan, AnswerMode, AskKind, EngineHint, FaceLine, FaceShape, FirstQuestion, Lang, StarterEntry, Temperament, TeamEntry,
@@ -29,8 +30,9 @@ export type GroupCreateParams = MethodParams<'groups.create'>;
 /** The notes a person (or a review) can read about what the mapping does not carry over. */
 export const MAPPING_NOTES = {
   hops:
-    "AppuBot's group has no hop limit of its own: `groups.create` takes name, botIds and leadId only, and the limit is one " +
-    'constant for every room (`GROUP_HOPS_MAX`, 12). The team\'s `hops` is kept on the draft (`GroupDraft.hops`) but is not applied.',
+    "AppuBot has one hop limit for every room (`GROUP_HOPS_MAX`, 12). Labib adds `hopsMax` to a group (`groups.create`/`update`, " +
+    "`Group.hopsMax`, 1 to `GROUP_HOPS_LIMIT`), and the team's `hops` is sent as it. A computer that predates it ignores the field " +
+    'and keeps the global limit.',
   answers:
     'AppuBot sends a message that names nobody to the group lead when there is one, else to every member. `answers: lead` ' +
     'maps to leadId; `everyone` leaves leadId out; `auto` (a model picks who answers) has no equivalent and uses the lead.',
@@ -45,8 +47,9 @@ export const MAPPING_NOTES = {
     'files cannot be written as files through it: they are added to the SKILL.md body under "Reference file" headings. The ' +
     'skill is named by its English id in both languages, because AppuBot only takes a-z, 0-9 and - as a skill folder name.',
   face:
-    '`avatarStyle` does not exist in AppuBot yet (phase 2). The face is kept as `BotDraft.face`; until then `bots.create` ' +
-    'gets an approximate shape and colour only where the shape exists among AppuBot\'s eight everywhere-supported shapes.',
+    '`bots.create` takes the face as `avatarStyle` (Labib, phase 2); a computer that predates it ignores the field. The face is ' +
+    'also kept as `BotDraft.face`, and `bots.create` still gets an approximate AppuBot shape and colour (the shape only where ' +
+    'it exists among AppuBot\'s eight everywhere-supported shapes) so an older computer draws something close.',
   starter:
     "A starter's first words and first question have no gateway call: AppuBot's `greet` is its own greeting. They are kept on " +
     'the draft (`firstWords`, `question`) for the new-agent page to show.',
@@ -105,9 +108,9 @@ export interface GroupDraft {
   answers: AnswerMode;
   /** true when `leadId` is sent: `lead` and `auto` send it, `everyone` does not */
   leadApplied: boolean;
-  /** the team's hop limit; AppuBot cannot apply it (`MAPPING_NOTES.hops`) */
+  /** the team's hop limit, sent as `hopsMax` (`MAPPING_NOTES.hops`), held to what the protocol takes */
   hops: number;
-  hopsApplied: false;
+  hopsApplied: true;
 }
 
 /** What hiring a team makes. */
@@ -144,6 +147,9 @@ export function interimLook(face: FaceLine): { shape?: NonNullable<BotCreatePara
   return { ...(mapped ? { shape: mapped } : {}), color };
 }
 
+/** A team's hop limit as the protocol takes it: a whole number from 1 to `GROUP_HOPS_LIMIT`. */
+export const hopsOf = (hops: number): number => Math.min(GROUP_HOPS_LIMIT, Math.max(1, Math.round(hops)));
+
 /** `auto` (Approve for me) when the agent asks for anything; no choice made (AppuBot's default) when it asks for nothing. */
 export function modeFor(asks: readonly AskKind[]): 'auto' | undefined {
   return asks.length > 0 ? 'auto' : undefined;
@@ -176,7 +182,7 @@ export function makeBotDraft(
   return {
     key, lang, name, role, face, engine: plan.engine, asks: [...plan.asks], skills,
     providerId: providerFor(plan.engine, opts.availableProviders),
-    create: { name, job: role, instructions, ...interimLook(face), ...(mode ? { modeId: mode } : {}) },
+    create: { name, job: role, instructions, ...interimLook(face), avatarStyle: faceToStyle(face), ...(mode ? { modeId: mode } : {}) },
   };
 }
 
@@ -202,8 +208,8 @@ export function planTeam(catalogue: Catalogue, entry: TeamEntry, lang: Lang, opt
       leadKey: lead.key,
       answers: team.room.answers,
       leadApplied: team.room.answers !== 'everyone',
-      hops: team.room.hops,
-      hopsApplied: false,
+      hops: hopsOf(team.room.hops),
+      hopsApplied: true,
     };
   }
   return { teamId: entry.id, lang, title: face.title, description: face.description, bots, group };
@@ -240,7 +246,7 @@ export function groupCreateParams(group: GroupDraft, botIds: Readonly<Record<str
     return id;
   });
   const leadId = botIds[group.leadKey];
-  return { name: group.name, botIds: ids, ...(group.leadApplied && leadId ? { leadId } : {}) };
+  return { name: group.name, botIds: ids, ...(group.leadApplied && leadId ? { leadId } : {}), hopsMax: group.hops };
 }
 
 /** A skill entry's words for a card: title and description in `lang`. */

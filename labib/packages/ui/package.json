@@ -1,0 +1,35 @@
+{
+  "name": "@labib/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Labib's pages and components for the desktop window: the bot's face, the face picker, Hire a team and the new-agent page.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./BotAvatar": "./src/BotAvatar.tsx",
+    "./FacePicker": "./src/FacePicker.tsx",
+    "./hire": "./src/hireStore.ts",
+    "./mount": "./src/HireHost.tsx",
+    "./i18n": "./src/i18n.ts"
+  },
+  "sideEffects": ["*.css", "./src/i18n.ts"],
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run" },
+  "dependencies": {
+    "@appubot/chat-core": "workspace:*",
+    "@appubot/protocol": "workspace:*",
+    "@labib/avatar": "workspace:*",
+    "@labib/catalogue": "workspace:*"
+  },
+  "peerDependencies": { "react": ">=18", "react-dom": ">=18" },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7"
+  }
+}

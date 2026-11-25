@@ -12,7 +12,8 @@ import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, ren
 import { rpc } from '../../lib/gateway';
 import { shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { SIDEBAR_WIDTH, setState, ui, upsertThreads, useStore } from '../../lib/store';
+import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
+import { openHire, type HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui)
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
@@ -27,6 +28,18 @@ import { deleteGroup, updateGroup } from '../../features/groups/groups';
  * `text-muted`), so the list reads by its names. No row says when it was last active (the owner's call, 2026-11-11).
  */
 const AVATAR = 36;
+
+// LABIB: what the Hire a team pages take from the app: the window's gateway, its agents, and what to select once hired
+const hireBridge = (): HireBridge => ({
+  call: rpc,
+  providers: getState().providers,
+  defaultProviderId: getState().settings?.defaultProviderId ?? 'claude-code',
+  onHired: (hired) => {
+    if (hired.groupId) { ui.selectGroup(hired.groupId); return; }
+    const first = Object.values(hired.botIds)[0];
+    if (first) ui.selectBot(first);
+  },
+});
 /** a pinned bot's picture: well over a row's, so the pinned ones lead the roster (three still fit the narrowest sidebar) */
 const PINNED_AVATAR = 64;
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
@@ -482,6 +495,12 @@ export function Sidebar() {
           <Tooltip label={t('sidebar.newBot')}>
             <button type="button" aria-label={t('sidebar.newBot')} onClick={() => ui.openModal({ kind: 'new-bot' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Plus} size={16} />
+            </button>
+          </Tooltip>
+          {/* LABIB: Hire a team: the gallery of ready-made teams (and from it, a single agent from a starter) */}
+          <Tooltip label={t('labib.hire.open')}>
+            <button type="button" aria-label={t('labib.hire.open')} onClick={() => openHire(hireBridge())} className={cn(STRIP_BUTTON, RAISED)}>
+              <Icon icon={Users} size={16} />
             </button>
           </Tooltip>
         </div>
