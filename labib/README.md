@@ -7,6 +7,7 @@ files is listed in docs/UPSTREAM.md and checked by `node labib/scripts/upstream-
 | Folder | What |
 |---|---|
 | `packages/brand` | the logo, colours, the app's identity and the one site root (`labib.azoz.cloud` during the trial) |
+| `packages/catalogue` | the "Hire a team" catalogue (30 skills, 12 starters, 12 teams, copied from Labib (Rust)), its `@@@` reader, the mapping to AppuBot's gateway and the new-agent page's state |
 | `wiring/main.ts` | the one seam in the main process (empty in phase 0) |
 | `wiring/renderer.ts` | the one seam in the window (empty in phase 0) |
 | `scripts/upstream-guard.mjs` | the edit budget: fails on any unregistered change to AppuBot's files |
