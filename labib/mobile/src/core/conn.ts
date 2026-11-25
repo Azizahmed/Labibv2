@@ -1,0 +1,65 @@
+/**
+ * Where the phone stands with the active computer, and what to tell the person about it. The link
+ * (platform/link.ts) moves it; the screens only read it.
+ */
+import { GatewayError } from '@appubot/client';
+import type { Route } from './route';
+import type { MessageKey } from './i18n';
+
+export type Conn =
+  /** no computer paired */
+  | { phase: 'none' }
+  /** looking for an address that answers, or joining the relay */
+  | { phase: 'finding' }
+  | { phase: 'connecting'; route: Route['kind'] }
+  | { phase: 'connected'; route: Route['kind']; protocolVersion: number }
+  /** it was connected and the line dropped: trying again */
+  | { phase: 'reconnecting'; route: Route['kind'] | null }
+  /** no route found (the computer is off, asleep, or out of reach); `code` is a `GatewayError` code */
+  | { phase: 'offline'; code: string }
+  /** the computer no longer knows this phone (it was removed there): pair again */
+  | { phase: 'unauthorized' }
+  /** this app and the computer speak different protocols: `update` says which one needs updating, when known */
+  | { phase: 'incompatible'; update: 'client' | 'server' | null };
+
+export const isConnected = (c: Conn): c is Extract<Conn, { phase: 'connected' }> => c.phase === 'connected';
+
+/** The words for a state (a short line for the status strip). */
+export function connLabel(c: Conn): MessageKey {
+  switch (c.phase) {
+    case 'none': return 'conn.none';
+    case 'finding': return 'conn.finding';
+    case 'connecting': return 'conn.connecting';
+    case 'connected': return 'conn.connected';
+    case 'reconnecting': return 'conn.reconnecting';
+    case 'offline': return 'conn.offline';
+    case 'unauthorized': return 'conn.unauthorized';
+    case 'incompatible': return c.update === 'client' ? 'conn.incompatible.client' : c.update === 'server' ? 'conn.incompatible.server' : 'conn.incompatible';
+  }
+}
+
+/** How the connection runs, in the words of the settings and the computers list. */
+export function routeLabel(kind: Route['kind']): MessageKey {
+  switch (kind) {
+    case 'wifi': return 'route.wifi';
+    case 'tailscale': return 'route.tailscale';
+    case 'local': return 'route.local';
+    case 'relay': return 'route.relay';
+    case 'plain': return 'route.plain';
+  }
+}
+
+const KNOWN = new Set(['no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit']);
+
+/** The app string for an error from the client (pairing, a call, a route): by its code, else the generic one. */
+export function errorKey(e: unknown): MessageKey {
+  const code = e instanceof GatewayError ? e.code : '';
+  return KNOWN.has(code) ? (`err.${code}` as MessageKey) : 'err.generic';
+}
+
+export const errorCode = (e: unknown): string => (e instanceof GatewayError ? e.code : '');
+
+/** Whether a failed call may be sent again as it is (the line failed, not the computer's answer). */
+export function isTransient(e: unknown): boolean {
+  return ['disconnected', 'timeout', 'not_connected', 'closed'].includes(errorCode(e));
+}

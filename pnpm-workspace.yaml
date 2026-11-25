@@ -6,6 +6,8 @@ packages:
   - labib/packages/*
   - labib/server
   - labib/relay
+  # LABIB: the phone app (Expo), docs/PLAN.md phase 9
+  - labib/mobile
 allowBuilds:
   electron: true
   electron-winstaller: false

@@ -20,7 +20,7 @@
 | الملف | التعديل | السبب | المرحلة |
 |---|---|---|---|
 | `NOTICE` | إضافة فقرة "Labib" في آخره | إشعار رخصة Apache 2.0: لبيب مبني على AppuBot | 0 |
-| `pnpm-workspace.yaml` | إضافة `labib/packages/*` و`labib/server` و`labib/relay` | ضم حزم لبيب وخادمها الخلفي والوسيط إلى مساحة العمل | 0، 5 |
+| `pnpm-workspace.yaml` | إضافة `labib/packages/*` و`labib/server` و`labib/relay` و`labib/mobile` | ضم حزم لبيب وخادمها الخلفي والوسيط وتطبيق الجوال إلى مساحة العمل | 0، 5، 9 |
 | `pnpm-lock.yaml` | مُولَّد: مدخلات حزم لبيب | يتغير كلما أضفنا حزمة. **عند التعارض في الدمج:** خذ نسخة AppuBot ثم شغّل `pnpm install` | 0 |
 | `README.md` | استبدال كامل بصفحة لبيب | واجهة المستودع للبيب، مع الإشارة إلى AppuBot | 1 |
 | `apps/desktop/src/renderer/src/main.tsx` | سطر استيراد `@labib/wiring/renderer` بعد `index.css` | نقطة الربط الوحيدة في الواجهة (القسم 8.4) | 1 |
