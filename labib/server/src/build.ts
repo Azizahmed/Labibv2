@@ -1,0 +1,43 @@
+import { createHash } from 'node:crypto';
+import type { Hono } from 'hono';
+import { CranlProvider } from './adapters/compute/cranl';
+import { HttpControl } from './adapters/compute/control';
+import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
+import { DevMessenger, UnconfiguredMessenger } from './adapters/messaging';
+import { EdfaPayProvider } from './adapters/payment/edfapay';
+import { FakePaymentProvider } from './adapters/payment/fake';
+import type { Config } from './config';
+import type { Ctx } from './context';
+import { memoryRepo, pgRepo, type Repo } from './db/repo';
+import { createApp } from './http/app';
+import { createServices, type Services } from './services';
+import { sleep, systemClock } from './util';
+import { Worker } from './worker/worker';
+
+export interface Built { app: Hono<any>; services: Services; worker: Worker; ctx: Ctx; close(): Promise<void> }
+
+/** Wire the configured adapters (or the ones a test passes in) into the context, services, HTTP app and worker. */
+export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; trustProxy?: boolean } = {}): Promise<Built> {
+  const repo = over.repo ?? (config.DATABASE_URL ? await pgRepo(config.DATABASE_URL) : memoryRepo());
+  const log = over.log ?? ((l: string) => console.log(`${new Date().toISOString()} ${l}`));
+  const ctx: Ctx = {
+    config, repo, log, clock: systemClock, sleep,
+    payments: config.PAYMENT_PROVIDER === 'edfapay'
+      ? new EdfaPayProvider({ apiKey: config.EDFAPAY_API_KEY!, webhookSecret: config.EDFAPAY_WEBHOOK_SECRET!, baseUrl: config.EDFAPAY_BASE_URL })
+      : new FakePaymentProvider(),
+    compute: config.COMPUTE_PROVIDER === 'cranl'
+      ? new CranlProvider({ apiKey: config.CRANL_API_KEY!, baseUrl: config.CRANL_BASE_URL, ...(config.CRANL_PROJECT_ID ? { projectId: config.CRANL_PROJECT_ID } : {}) })
+      : new FakeComputerProvider(),
+    control: config.COMPUTE_PROVIDER === 'cranl' ? new HttpControl() : new FakeControl(),
+    messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger(),
+    connectTicketSecret: config.CONNECT_TICKET_SECRET_HEX
+      ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))
+      // development: a stable key derived from the server secret, so tickets survive a restart
+      : config.production ? null : Uint8Array.from(createHash('sha256').update(`ticket:${config.serverSecret}`).digest()),
+    ...over,
+  };
+  const services = createServices(ctx);
+  const app = createApp(services, { trustProxy: over.trustProxy ?? false });
+  const worker = new Worker(services);
+  return { app, services, worker, ctx, close: async () => { worker.stop(); await repo.close(); } };
+}

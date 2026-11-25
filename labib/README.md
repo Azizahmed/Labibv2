@@ -11,4 +11,5 @@ files is listed in docs/UPSTREAM.md and checked by `node labib/scripts/upstream-
 | `packages/catalogue` | the "Hire a team" catalogue (30 skills, 12 starters, 12 teams, copied from Labib (Rust)), its `@@@` reader, the mapping to AppuBot's gateway and the new-agent page's state |
 | `packages/wiring` | `@labib/wiring`: the two seams. `renderer` (imported once from apps/desktop/src/renderer/src/main.tsx: Labib's theme, later its pages) and `main` (the main process, empty so far) |
 | `scripts/rebrand.mjs` | the repeatable rebrand of what a person sees (`--check` verifies it) |
+| `server` | the thin backend (`@labib/server`): accounts, EdfaPay billing, CranL computers, teams; its contract is `docs/contracts/backend-api.md` |
 | `scripts/upstream-guard.mjs` | the edit budget: fails on any unregistered change to AppuBot's files |

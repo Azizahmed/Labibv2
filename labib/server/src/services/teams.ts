@@ -1,0 +1,180 @@
+import { CLOUD_INVITE_TTL_DAYS, CLOUD_TEAM_MEMBERS, type CloudTeam, type CloudTeamLogins, type CloudTeamRole } from '@appubot/protocol';
+import { controlTokenFor, type Ctx } from '../context';
+import type { AccountRow, TeamInviteRow, TeamMemberRow, TeamRow } from '../db/tables';
+import { E } from '../errors';
+import { DAY, newId, newToken, sha256hex } from '../util';
+import type { BillingService } from './billing';
+import type { ComputerService, Target } from './computers';
+import { subOf, teamView } from './views';
+
+export const INVITE_TTL_MS = CLOUD_INVITE_TTL_DAYS * DAY;
+
+/** Teams (Work plans): one cloud computer a team shares; the buyer is its first admin (protocol `cloud.ts`, "Teams"). */
+export class TeamService {
+  constructor(private ctx: Ctx, private computers: ComputerService, private billing: BillingService) {}
+
+  /** the team and this person's place on it, or 404 (a team a person isn't on doesn't exist for them) */
+  async member(account: AccountRow, teamId: string): Promise<{ team: TeamRow; me: TeamMemberRow }> {
+    const team = await this.ctx.repo.teams.get(teamId);
+    const me = team && !team.deletedAt ? await this.ctx.repo.teamMembers.get(`${teamId}:${account.id}`) : undefined;
+    if (!team || !me) throw E.notFound('No such team (or you aren’t on it).');
+    return { team, me };
+  }
+  async admin(account: AccountRow, teamId: string): Promise<{ team: TeamRow; me: TeamMemberRow }> {
+    const r = await this.member(account, teamId);
+    if (r.me.role !== 'admin') throw E.notAdmin();
+    return r;
+  }
+  /** a computer request for a team: who is asking and as what */
+  async target(account: AccountRow, teamId: string, adminOnly = false): Promise<Target> {
+    const { team, me } = adminOnly ? await this.admin(account, teamId) : await this.member(account, teamId);
+    return { owner: { kind: 'team', id: team.id }, role: me.role === 'admin' ? 'admin' : 'member', team };
+  }
+
+  async view(account: AccountRow, teamId: string): Promise<CloudTeam> {
+    const { team } = await this.member(account, teamId);
+    return teamView(this.ctx, team, account.id);
+  }
+
+  private async fresh(account: AccountRow, teamId: string): Promise<CloudTeam> { return this.view(account, teamId); }
+
+  private async used(teamId: string): Promise<number> {
+    return (await this.ctx.repo.teamMembers.count({ teamId })) + (await this.ctx.repo.teamInvites.count({ teamId, status: 'open', expiresAt: { gt: this.ctx.clock() } }));
+  }
+  private async admins(teamId: string): Promise<number> { return this.ctx.repo.teamMembers.count({ teamId, role: 'admin' }); }
+
+  async rename(account: AccountRow, teamId: string, name: string): Promise<CloudTeam> {
+    const { team } = await this.admin(account, teamId);
+    await this.ctx.repo.teams.update(team.id, { name: name.trim().slice(0, 60) });
+    return this.fresh(account, teamId);
+  }
+
+  async setLogins(account: AccountRow, teamId: string, logins: CloudTeamLogins): Promise<CloudTeam> {
+    const { team } = await this.admin(account, teamId);
+    await this.ctx.repo.teams.update(team.id, { logins });
+    const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: team.id });
+    if (c?.state === 'running' && c.publicUrl) {
+      await this.ctx.control.state({ computerId: c.id, publicUrl: c.publicUrl, controlToken: controlTokenFor(this.ctx, c.id) }, { state: 'ok', logins }).catch((e) => this.ctx.log(`logins push failed: ${String(e)}`));
+    }
+    return this.fresh(account, teamId);
+  }
+
+  /* ---------------------------------------------------------------- invites */
+
+  async invite(account: AccountRow, teamId: string, emailRaw: string, role: CloudTeamRole = 'member'): Promise<CloudTeam> {
+    const { team } = await this.admin(account, teamId);
+    const email = emailRaw.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw E.invalid('That isn’t an email address.');
+    const now = this.ctx.clock();
+    const people = await this.ctx.repo.teamMembers.find({ teamId });
+    for (const m of people) if ((await this.ctx.repo.accounts.get(m.accountId))?.email === email) throw E.conflict(`${email} is on the team or invited already.`);
+    if ((await this.ctx.repo.teamInvites.count({ teamId, email, status: 'open', expiresAt: { gt: now } })) > 0) throw E.conflict(`${email} is on the team or invited already.`);
+    const sub = await subOf(this.ctx, { kind: 'team', id: teamId });
+    const seats = Math.min(sub?.seats ?? 0, sub?.scheduledChange?.seats ?? sub?.seats ?? 0);
+    if (await this.used(teamId) >= seats) throw E.seatLimit(`All ${seats} seats are taken. Add a seat first.`);
+    const token = newToken('invtok');
+    const row: TeamInviteRow = { id: newId('inv'), teamId, email, role, tokenHash: sha256hex(token), invitedBy: account.email, since: now, expiresAt: now + INVITE_TTL_MS, status: 'open' };
+    await this.ctx.repo.teamInvites.insert(row);
+    await this.ctx.messenger.sendInvite({ to: email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.webUrl}/invite?token=${encodeURIComponent(token)}` }).catch((e) => this.ctx.log(`invite mail failed: ${String(e)}`));
+    return this.fresh(account, teamId);
+  }
+
+  async resendInvite(account: AccountRow, teamId: string, inviteId: string): Promise<CloudTeam> {
+    const { team } = await this.admin(account, teamId);
+    const inv = await this.ctx.repo.teamInvites.get(inviteId);
+    if (!inv || inv.teamId !== teamId || inv.status !== 'open') throw E.notFound('No such invite.');
+    const now = this.ctx.clock();
+    const token = newToken('invtok');
+    await this.ctx.repo.teamInvites.update(inv.id, { tokenHash: sha256hex(token), since: now, expiresAt: now + INVITE_TTL_MS });
+    await this.ctx.messenger.sendInvite({ to: inv.email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.webUrl}/invite?token=${encodeURIComponent(token)}` }).catch((e) => this.ctx.log(`invite mail failed: ${String(e)}`));
+    return this.fresh(account, teamId);
+  }
+
+  /** removing someone or taking an invite back may drop their seat at the renewal; refused (nothing done) below the least seats or the people left */
+  private async seatDrop(teamId: string): Promise<number | null> {
+    const sub = await subOf(this.ctx, { kind: 'team', id: teamId });
+    if (!sub) return null;
+    const from = sub.scheduledChange?.seats ?? sub.seats ?? 0;
+    const left = (await this.used(teamId)) - 1;
+    if (from - 1 < CLOUD_TEAM_MEMBERS.min) throw E.seatLimit(`Their seat can’t be dropped: a team keeps at least ${CLOUD_TEAM_MEMBERS.min} seats. Remove them without dropping it.`);
+    if (from - 1 < left) throw E.seatLimit(`Their seat can’t be dropped: the other ${left} seats are in use. Remove them without dropping it.`);
+    return from - 1;
+  }
+
+  private async applyDrop(teamId: string, seats: number | null): Promise<void> {
+    if (seats === null) return;
+    const sub = await subOf(this.ctx, { kind: 'team', id: teamId });
+    if (sub) await this.billing.scheduleSeats(sub, seats);
+  }
+
+  async revokeInvite(account: AccountRow, teamId: string, inviteId: string, dropSeat = false): Promise<CloudTeam> {
+    await this.admin(account, teamId);
+    const inv = await this.ctx.repo.teamInvites.get(inviteId);
+    // gone already: the same answer, nothing more
+    if (!inv || inv.teamId !== teamId || inv.status !== 'open') return this.fresh(account, teamId);
+    const drop = dropSeat ? await this.seatDrop(teamId) : null;
+    await this.ctx.repo.teamInvites.update(inv.id, { status: 'revoked' });
+    await this.applyDrop(teamId, drop);
+    return this.fresh(account, teamId);
+  }
+
+  async setMemberRole(account: AccountRow, teamId: string, memberId: string, role: CloudTeamRole): Promise<CloudTeam> {
+    await this.admin(account, teamId);
+    const m = await this.ctx.repo.teamMembers.get(`${teamId}:${memberId}`);
+    if (!m) throw E.notFound('No such member.');
+    if (m.role === 'admin' && role === 'member' && (await this.admins(teamId)) === 1) throw E.lastAdmin();
+    await this.ctx.repo.teamMembers.update(m.id, { role });
+    const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: teamId });
+    if (c) await this.computers.memberRole(c.id, memberId, role === 'admin' ? 'owner' : 'full');
+    return this.fresh(account, teamId);
+  }
+
+  async removeMember(account: AccountRow, teamId: string, memberId: string, dropSeat = false): Promise<CloudTeam> {
+    await this.admin(account, teamId);
+    const m = await this.ctx.repo.teamMembers.get(`${teamId}:${memberId}`);
+    // removed already: the same answer, no second seat dropped
+    if (!m) return this.fresh(account, teamId);
+    if (m.role === 'admin' && (await this.admins(teamId)) === 1) throw E.lastAdmin();
+    const drop = dropSeat ? await this.seatDrop(teamId) : null;
+    await this.dropMember(teamId, m);
+    await this.applyDrop(teamId, drop);
+    // an admin who removed themselves sees the team as a non-member (read-only)
+    if (memberId === account.id) return teamView(this.ctx, (await this.ctx.repo.teams.get(teamId))!, account.id);
+    return this.fresh(account, teamId);
+  }
+
+  private async dropMember(teamId: string, m: TeamMemberRow): Promise<void> {
+    await this.ctx.repo.teamMembers.delete(m.id);
+    const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: teamId });
+    // their devices lose the team's computer at once
+    if (c) await this.computers.revokeMember(c.id, m.accountId);
+  }
+
+  async leave(account: AccountRow, teamId: string): Promise<void> {
+    const { me } = await this.member(account, teamId);
+    if (me.role === 'admin' && (await this.admins(teamId)) === 1) throw E.lastAdmin('Make someone else an admin first: a team always has one.');
+    await this.dropMember(teamId, me);
+  }
+
+  /* ---------------------------------------------------------- invites for me */
+
+  async acceptInvite(account: AccountRow, by: { inviteId?: string; token?: string }): Promise<CloudTeam> {
+    const now = this.ctx.clock();
+    const inv = by.inviteId ? await this.ctx.repo.teamInvites.get(by.inviteId) : by.token ? await this.ctx.repo.teamInvites.one({ tokenHash: sha256hex(by.token) }) : undefined;
+    // for another email, gone or lapsed: all one answer
+    if (!inv || inv.status !== 'open' || inv.expiresAt < now || inv.email !== account.email) throw E.inviteInvalid();
+    const team = await this.ctx.repo.teams.get(inv.teamId);
+    if (!team || team.deletedAt) throw E.inviteInvalid();
+    if (!(await this.ctx.repo.teamMembers.get(`${team.id}:${account.id}`))) {
+      await this.ctx.repo.teamMembers.insert({ id: `${team.id}:${account.id}`, teamId: team.id, accountId: account.id, role: inv.role, since: now });
+    }
+    await this.ctx.repo.teamInvites.update(inv.id, { status: 'accepted' });
+    return teamView(this.ctx, team, account.id);
+  }
+
+  async declineInvite(account: AccountRow, inviteId: string): Promise<void> {
+    const inv = await this.ctx.repo.teamInvites.get(inviteId);
+    if (!inv || inv.status !== 'open' || inv.email !== account.email) throw E.inviteInvalid('This invite is gone.');
+    await this.ctx.repo.teamInvites.update(inv.id, { status: 'declined' });
+  }
+}

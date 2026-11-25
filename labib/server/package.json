@@ -1,0 +1,30 @@
+{
+  "name": "@labib/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Labib's thin backend: accounts, billing (EdfaPay), cloud computers (CranL), teams. No chats, no memory (docs/PLAN.md, phase 5).",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "migrate": "tsx src/db/migrate.ts"
+  },
+  "dependencies": {
+    "@appubot/protocol": "workspace:*",
+    "@hono/node-server": "^1.13.0",
+    "@labib/brand": "workspace:*",
+    "hono": "^4.6.0",
+    "pg": "^8.13.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@appubot/client": "workspace:*",
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.11.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7"
+  }
+}

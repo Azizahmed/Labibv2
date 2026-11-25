@@ -1,0 +1,114 @@
+import type { JobRow } from '../db/tables';
+import { enqueue } from '../context';
+import type { Services } from '../services';
+import { MINUTE, errMessage } from '../util';
+
+/**
+ * The provisioning worker: a queue in Postgres (`jobs`), claimed with `FOR UPDATE SKIP LOCKED`, so any number of server
+ * processes can run it. It
+ *  - creates a computer when a plan is paid (`computer.create`, then bootstraps it through its control API),
+ *  - pauses an idle one (`computer.pause`, queued by the minute sweep) and wakes one on demand or when a routine is due
+ *    (`computer.wake`),
+ *  - stops one whose payment is on hold or whose plan ended (`computer.stop`) and deletes it a day later (`computer.delete`),
+ *  - resizes after an upgrade, repairs, takes nightly copies, tells computers about removed devices and members,
+ *  - renews subscriptions (`billing.renewals`) and watches CranL's credit (`provider.credit`).
+ * Periodic work is queued under a key per time slot, so however many processes tick, a slot runs once.
+ */
+interface Policy { maxAttempts: number; backoffMs: (attempt: number) => number; giveUp?: (j: JobRow, s: Services) => Promise<void> }
+
+const expo = (base: number, cap: number) => (n: number) => Math.min(cap, base * 2 ** Math.max(0, n - 1));
+const POLICIES: Record<string, Policy> = {
+  'computer.create': { maxAttempts: 8, backoffMs: expo(20_000, 5 * MINUTE), giveUp: (j, s) => s.computers.giveUpCreate(String(j.payload.computerId), j.lastError ?? '') },
+  'computer.wake': { maxAttempts: 5, backoffMs: expo(10_000, 2 * MINUTE), giveUp: (j, s) => s.computers.giveUpWake(String(j.payload.computerId)) },
+  'computer.revoke': { maxAttempts: 500, backoffMs: () => 10 * MINUTE },
+};
+const DEFAULT_POLICY: Policy = { maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE) };
+
+export class Worker {
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private running = false;
+  constructor(private s: Services) {}
+
+  private async handle(j: JobRow): Promise<'done' | { retryAt: number }> {
+    const p = j.payload as Record<string, unknown>;
+    const cs = this.s.computers;
+    switch (j.kind) {
+      case 'computer.create': await cs.runCreate(String(p.computerId)); break;
+      case 'computer.wake': await cs.runWake(String(p.computerId), String(p.reason ?? 'client'), p.fromStopped === true); break;
+      case 'computer.pause': await cs.runPause(String(p.computerId)); break;
+      case 'computer.stop': await cs.runStop(String(p.computerId), p.to === 'on-hold' ? 'on-hold' : 'export-only'); break;
+      case 'computer.delete': await cs.runDelete(String(p.computerId)); break;
+      case 'computer.resize': await cs.runResize(String(p.computerId), p.shape as { cpu: number; memory: number; disk: number }); break;
+      case 'computer.repair': await cs.runRepair(String(p.computerId), String(p.repairId)); break;
+      case 'computer.backup': await cs.runBackup(String(p.computerId)); break;
+      case 'computer.revoke': {
+        const r = await cs.runRevoke({ computerId: String(p.computerId), deviceId: p.deviceId as string | undefined, memberId: p.memberId as string | undefined, role: p.role as 'owner' | 'full' | undefined });
+        if (r === 'later') return { retryAt: this.s.ctx.clock() + 10 * MINUTE };
+        break;
+      }
+      case 'computers.sweep': await cs.sweep(); break;
+      case 'billing.renewals': await this.s.billing.runRenewals(); break;
+      case 'provider.credit': await this.checkCredit(); break;
+      default: this.s.ctx.log(`worker: unknown job kind ${j.kind}`);
+    }
+    return 'done';
+  }
+
+  /** CranL's prepaid credit: shout (log at warn) well before it runs out (PLAN.md, 5.5) */
+  private async checkCredit(): Promise<void> {
+    const c = await this.s.ctx.compute.credit?.();
+    if (!c) return;
+    if ((c.hoursLeft !== null && c.hoursLeft < 72) || (c.balanceUsd !== null && c.balanceUsd < 10)) {
+      this.s.ctx.log(`ALERT: ${this.s.ctx.compute.name} credit is low (balance ${c.balanceUsd ?? '?'} USD, about ${c.hoursLeft ?? '?'} hours left at the current rate). Top it up.`);
+    }
+  }
+
+  /** run every job that is due, one after another; returns how many ran */
+  async runDue(max = 100): Promise<number> {
+    const { ctx } = this.s;
+    let n = 0;
+    while (n < max) {
+      const j = await ctx.repo.claimJob(ctx.clock(), 10 * MINUTE);
+      if (!j) break;
+      n += 1;
+      const policy = POLICIES[j.kind] ?? DEFAULT_POLICY;
+      try {
+        const r = await this.handle(j);
+        if (r === 'done') await ctx.repo.jobs.update(j.id, { status: 'done', lockedUntil: null, lastError: null });
+        else await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: r.retryAt, lockedUntil: null });
+      } catch (e) {
+        const msg = errMessage(e).slice(0, 500);
+        ctx.log(`worker: ${j.kind} (${j.id}) attempt ${j.attempts} failed: ${msg}`);
+        if (j.attempts >= policy.maxAttempts) {
+          await ctx.repo.jobs.update(j.id, { status: 'failed', lastError: msg, lockedUntil: null });
+          await policy.giveUp?.({ ...j, lastError: msg }, this.s).catch((x) => ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`));
+        } else {
+          await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: ctx.clock() + policy.backoffMs(j.attempts), lastError: msg, lockedUntil: null });
+        }
+      }
+    }
+    return n;
+  }
+
+  /** queue the periodic work for this time slot (a key per slot: once, whoever ticks) */
+  async schedule(): Promise<void> {
+    const now = this.s.ctx.clock();
+    await enqueue(this.s.ctx, 'computers.sweep', {}, { key: `sweep:${Math.floor(now / MINUTE)}`, replaceDone: false });
+    await enqueue(this.s.ctx, 'billing.renewals', {}, { key: `renewals:${Math.floor(now / (10 * MINUTE))}`, replaceDone: false });
+    await enqueue(this.s.ctx, 'provider.credit', {}, { key: `credit:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
+  }
+
+  /** every `tickMs`: queue the slot's periodic jobs and run what is due */
+  start(tickMs = 5_000): void {
+    if (this.timer) return;
+    const tick = async (): Promise<void> => {
+      if (this.running) return;
+      this.running = true;
+      try { await this.schedule(); await this.runDue(); } catch (e) { this.s.ctx.log(`worker tick failed: ${errMessage(e)}`); } finally { this.running = false; }
+    };
+    this.timer = setInterval(() => void tick(), tickMs);
+    this.timer.unref?.();
+    void tick();
+  }
+  stop(): void { if (this.timer) clearInterval(this.timer); this.timer = null; }
+}

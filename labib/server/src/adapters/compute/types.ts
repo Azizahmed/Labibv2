@@ -1,0 +1,79 @@
+import type { z } from 'zod';
+import {
+  type CloudBackup, type CloudShape, type ControlBootstrapResponse, type ControlLocaleRequest,
+  type ControlBootstrapRequestSchema, type ControlPairingResponseSchema, type ControlPrepareRequestSchema, type ControlPrepareResponseSchema, type ControlStateRequestSchema,
+} from '@appubot/protocol';
+type ControlBootstrapRequest = z.infer<typeof ControlBootstrapRequestSchema>;
+type ControlPairingResponse = z.infer<typeof ControlPairingResponseSchema>;
+type ControlPrepareRequest = z.infer<typeof ControlPrepareRequestSchema>;
+type ControlPrepareResponse = z.infer<typeof ControlPrepareResponseSchema>;
+type ControlStateRequest = z.infer<typeof ControlStateRequestSchema>;
+
+/** the lifecycle of one machine, in the words this server uses (the provider's own are mapped onto them) */
+export type SandboxStatus = 'creating' | 'running' | 'sleeping' | 'paused' | 'stopped' | 'failed' | 'deleted' | 'unknown';
+
+export interface SandboxSpec {
+  /** at most 60 characters */
+  name: string;
+  /** the Labib computer's public Docker image */
+  image: string;
+  shape: CloudShape;
+  /** what the computer is told at boot (its control token, this backend's address and its token) */
+  env: Record<string, string>;
+  /** the port its gateway listens on: published publicly (the traffic on it is end-to-end encrypted) */
+  port: number;
+  labels?: Record<string, string>;
+  /** the same key returns the same machine when a retry follows a lost answer */
+  idempotencyKey: string;
+}
+export interface Sandbox { id: string; status: SandboxStatus; publicUrl: string | null }
+
+/**
+ * The machines behind the computers. `cranl.ts` is the real one; `fake.ts` runs in memory. Every call may throw
+ * `ApiError('provider_error')`; the worker retries.
+ */
+export interface ComputerProvider {
+  readonly name: string;
+  /** create the machine, wait until it runs, and publish its port */
+  create(spec: SandboxSpec): Promise<Sandbox>;
+  get(id: string): Promise<Sandbox | null>;
+  /** wake or start it and wait until it runs */
+  start(id: string): Promise<Sandbox>;
+  /** pause it (its memory is kept): the idle sleep */
+  pause(id: string): Promise<Sandbox>;
+  /** stop it (its disk is kept, compute billing stops): payment on hold, plan ended */
+  stop(id: string): Promise<Sandbox>;
+  /** delete it and its disk: not recoverable */
+  delete(id: string): Promise<void>;
+  /** more CPU or memory, more disk (disk never shrinks); the machine restarts */
+  resize(id: string, shape: CloudShape): Promise<void>;
+  /** saved copies of its files, newest first */
+  listBackups(id: string): Promise<CloudBackup[]>;
+  createBackup(id: string, kind: 'nightly' | 'manual'): Promise<CloudBackup>;
+  deleteBackup(id: string, backupId: string): Promise<void>;
+  restoreBackup(id: string, backupId: string): Promise<void>;
+  /** recreate the machine from its image (the latest) keeping its disk's files where the provider can */
+  rebuild(id: string): Promise<Sandbox>;
+  /** the account's credit, to warn before it runs out (null when the provider can't say) */
+  credit?(): Promise<{ balanceUsd: number | null; hoursLeft: number | null } | null>;
+}
+
+/**
+ * The control API every Labib computer serves to this backend (protocol `cloud.ts`, section 5.7: `/control/...`,
+ * authorised by the control token the computer was created with).
+ */
+export interface ComputerControl {
+  bootstrap(c: ControlTarget, req: ControlBootstrapRequest): Promise<ControlBootstrapResponse>;
+  /** a pairing code for a device (the answer of `POST /v1/computer/pair` is built from it) */
+  pairing(c: ControlTarget, req: { role: 'owner' | 'full'; device: { name: string; platform: string }; ttlSec?: number; member?: { id: string; email: string } }): Promise<ControlPairingResponse>;
+  prepare(c: ControlTarget, req: ControlPrepareRequest): Promise<ControlPrepareResponse>;
+  state(c: ControlTarget, req: ControlStateRequest): Promise<void>;
+  locale(c: ControlTarget, req: ControlLocaleRequest): Promise<void>;
+  revokeMember(c: ControlTarget, memberId: string): Promise<void>;
+  memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full'): Promise<void>;
+  /** remove one paired device (assumed route, see `control.ts`) */
+  revokeDevice(c: ControlTarget, deviceId: string): Promise<void>;
+  /** a signed link to the computer's VNC socket, valid for `ttlSeconds` (assumed route, see `control.ts`) */
+  desktop(c: ControlTarget, ttlSeconds: number): Promise<{ websocketUrl: string }>;
+}
+export interface ControlTarget { computerId: string; publicUrl: string; controlToken: string }

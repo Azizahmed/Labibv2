@@ -1,0 +1,346 @@
+import { createHmac } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import {
+  CloudAccessLogSchema, CloudBackupListSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudHeartbeatResponseSchema, CloudNoticesSchema, CloudPairResponseSchema, CloudPairedDevicesSchema,
+  CloudRepairResponseSchema, ConnectTicketResponseSchema, PAIRED_DEVICES_MAX, createIdentity, parsePairUrl, roomIdForPublicKey, toBase64Url, verifyConnectTicket, connectTicketPublicKey,
+} from '@appubot/protocol';
+import { backendTokenFor } from '../src/context';
+import { MINUTE } from '../src/util';
+import { harness, SECRET, subscribe, type Harness } from './helpers';
+
+const computerRow = async (h: Harness) => (await h.ctx.repo.computers.find())[0]!;
+const view = async (h: Harness, token: string) => CloudComputerSchema.parse((await h.call('GET', '/v1/computer', { token })).json);
+const MAC = { name: 'Aziz’s Mac', platform: 'macos' };
+
+describe('setting up a computer', () => {
+  it('shows nothing before a plan, and the refusals the apps branch on', async () => {
+    const h = await harness();
+    const token = await h.signIn('you@example.com');
+    expect(await view(h, token)).toEqual({ state: 'none', noticeSeq: 0 });
+    for (const [m, p] of [['POST', '/v1/computer/start'], ['POST', '/v1/computer/desktop'], ['POST', '/v1/computer/export-start'], ['GET', '/v1/computer/backups']] as const) {
+      const r = await h.call(m, p, { token, body: m === 'POST' ? {} : undefined });
+      expect(r.status, p).toBe(409);
+      expect(r.json.error.code, p).toBe('no_subscription');
+    }
+    expect(CloudNoticesSchema.parse((await h.call('GET', '/v1/computer/notices?after=0', { token })).json)).toEqual({ seq: 0, items: [] });
+    expect(CloudAccessLogSchema.parse((await h.call('GET', '/v1/computer/access-log', { token })).json)).toEqual({ items: [] });
+  });
+
+  it('says "setting up" until it runs, and refuses to start or pair meanwhile', async () => {
+    const h = await harness();
+    const token = await h.signIn('you@example.com');
+    const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan: 'starter', interval: 'monthly' } });
+    await h.pay(co.json.sessionId);
+    expect((await view(h, token)).state).toBe('provisioning');
+    expect((await h.call('POST', '/v1/computer/start', { token, body: {} })).json.error.code).toBe('not_ready');
+    expect((await h.call('POST', '/v1/computer/pair', { token, body: { device: MAC } })).json.error.code).toBe('not_ready');
+    await h.work();
+    expect((await view(h, token)).state).toBe('running');
+  });
+
+  it('retries a creation that fails (the provider down, the computer still booting) and gives up as "failed" after eight tries', async () => {
+    const h = await harness();
+    const token = await h.signIn('you@example.com');
+    const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan: 'starter', interval: 'monthly' } });
+    await h.pay(co.json.sessionId);
+    h.compute.failNext = 'CranL is down';
+    await h.work();
+    expect((await view(h, token)).state).toBe('provisioning');
+    // the machine is made on the next try, but its gateway isn't up yet: bootstrap fails, then works
+    h.advance(MINUTE);
+    h.control.failNext = 'connection refused';
+    await h.work();
+    expect((await view(h, token)).state).toBe('provisioning');
+    expect(h.compute.boxes.size).toBe(1);
+    h.advance(MINUTE);
+    await h.work();
+    expect((await view(h, token)).state).toBe('running');
+    expect(h.compute.boxes.size).toBe(1);
+    // a creation that never works
+    const h2 = await harness();
+    const t2 = await h2.signIn('two@example.com');
+    const c2 = await h2.call('POST', '/v1/billing/checkout', { token: t2, body: { plan: 'starter', interval: 'monthly' } });
+    await h2.pay(c2.json.sessionId);
+    for (let i = 0; i < 8; i++) { h2.compute.failNext = 'down'; h2.advance(10 * MINUTE); await h2.work(); }
+    const v = await view(h2, t2);
+    expect(v).toMatchObject({ state: 'failed', message: expect.stringContaining('Setting up didn’t finish') });
+    expect((await h2.call('POST', '/v1/computer/start', { token: t2, body: {} })).json.error.code).toBe('not_ready');
+  });
+});
+
+describe('sleeping and waking', () => {
+  it('pauses an idle computer, wakes it on demand, and keeps a busy one up', async () => {
+    const h = await harness({ IDLE_MINUTES: '15' });
+    const { token } = await subscribe(h);
+    const run = async () => { await h.worker.schedule(); await h.work(); };
+    h.advance(10 * MINUTE);
+    await run();
+    expect((await view(h, token)).state).toBe('running');
+    // a heartbeat that says busy keeps it awake
+    const bk = backendTokenFor(h.ctx, (await computerRow(h)).id);
+    h.advance(10 * MINUTE);
+    expect((await h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: true, clients: 0, takeover: false, noticeSeq: 0 } })).status).toBe(200);
+    h.advance(10 * MINUTE);
+    await run();
+    expect((await view(h, token)).state).toBe('running');
+    // idle for 15 minutes: paused
+    h.advance(16 * MINUTE);
+    await run();
+    expect((await view(h, token)).state).toBe('asleep');
+    expect([...h.compute.boxes.values()][0]!.status).toBe('paused');
+    // start wakes it: answered "waking" at once, running after the worker
+    const r = await h.call('POST', '/v1/computer/start', { token, body: {} });
+    expect(CloudComputerSchema.parse(r.json).state).toBe('waking');
+    await h.work();
+    expect((await view(h, token)).state).toBe('running');
+    expect([...h.compute.boxes.values()][0]!.status).toBe('running');
+    expect((await h.ctx.repo.accessLog.find({ action: 'instance.sleep' })).length).toBe(1);
+    expect((await h.ctx.repo.accessLog.find({ action: 'instance.start' })).length).toBe(1);
+  });
+
+  it('wakes a sleeping computer when its routine is due (the heartbeat said when)', async () => {
+    const h = await harness({ IDLE_MINUTES: '15' });
+    const { token } = await subscribe(h);
+    const bk = backendTokenFor(h.ctx, (await computerRow(h)).id);
+    const due = h.now() + 2 * 60 * MINUTE;
+    await h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: false, clients: 0, takeover: false, noticeSeq: 0, nextWakeAt: due } });
+    h.advance(20 * MINUTE);
+    await h.worker.schedule(); await h.work();
+    const asleep = await view(h, token);
+    expect(asleep).toMatchObject({ state: 'asleep', computer: { nextWakeAt: due } });
+    h.advance(100 * MINUTE);
+    await h.worker.schedule(); await h.work();
+    expect((await view(h, token)).state).not.toBe('asleep');
+    expect((await h.ctx.repo.accessLog.find({ action: 'instance.start' }))[0]!.reason).toBe('routine');
+  });
+
+  it('follows CranL telling it a sandbox went to sleep or woke (the signed webhook)', async () => {
+    const h = await harness({ CRANL_WEBHOOK_SECRET: 'whsec' });
+    const { token } = await subscribe(h);
+    const c = await computerRow(h);
+    const send = (type: string, secret = 'whsec') => {
+      const t = Math.floor(h.now() / 1000);
+      const body = JSON.stringify({ id: 'evt_1', type, created_at: t, data: { sandbox_id: c.providerId } });
+      const sig = createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
+      return h.app.request('/v1/webhooks/cranl', { method: 'POST', headers: { 'cranl-signature': `t=${t},v1=${sig}` }, body });
+    };
+    expect((await send('sandbox.sleeping')).status).toBe(200);
+    expect((await view(h, token)).state).toBe('asleep');
+    expect((await send('sandbox.running')).status).toBe(200);
+    expect((await view(h, token)).state).toBe('running');
+    expect((await send('sandbox.sleeping', 'wrong')).status).toBe(401);
+    expect((await view(h, token)).state).toBe('running');
+    expect((await send('credit.low')).status).toBe(200);
+    expect(h.logs.some((l) => l.includes('ALERT') && l.includes('credit.low'))).toBe(true);
+  });
+
+  it('warns in the log when CranL’s credit is running low', async () => {
+    const h = await harness();
+    h.compute.credits = { balanceUsd: 3, hoursLeft: 20 };
+    await h.worker.schedule(); await h.work();
+    expect(h.logs.some((l) => l.includes('ALERT') && l.includes('credit is low'))).toBe(true);
+  });
+});
+
+describe('pairing and devices', () => {
+  it('wakes a sleeping computer, asks it for a pairing and answers what the client needs to open the channel', async () => {
+    const h = await harness({ IDLE_MINUTES: '5' });
+    const { token } = await subscribe(h);
+    h.advance(10 * MINUTE);
+    await h.worker.schedule(); await h.work();
+    expect((await view(h, token)).state).toBe('asleep');
+    const r = await h.call('POST', '/v1/computer/pair', { token, body: { device: MAC, role: 'owner', identity: 'dev_mac_1' } });
+    expect(r.status).toBe(200);
+    const p = CloudPairResponseSchema.parse(r.json);
+    expect(p).toMatchObject({ role: 'owner', code: expect.stringMatching(/^\d{6}$/), key: expect.any(String) });
+    expect(parsePairUrl(p.url)).toMatchObject({ code: p.code, connectKey: p.key });
+    expect((await view(h, token)).state).toBe('running');
+    expect(h.control.calls.at(-1)).toMatchObject({ call: 'pairing', arg: { role: 'owner', device: MAC } });
+    const devices = CloudPairedDevicesSchema.parse((await h.call('GET', '/v1/computer/devices', { token })).json);
+    expect(devices).toMatchObject({ max: PAIRED_DEVICES_MAX, devices: [{ id: 'dev_mac_1', name: MAC.name, platform: 'macos' }] });
+    // pairing again as the same device takes its old place
+    await h.call('POST', '/v1/computer/pair', { token, body: { device: MAC, identity: 'dev_mac_1' } });
+    expect(CloudPairedDevicesSchema.parse((await h.call('GET', '/v1/computer/devices', { token })).json).devices).toHaveLength(1);
+  });
+
+  it('keeps three devices: a fourth makes room by replacing the one unused longest', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    for (const id of ['dev_a', 'dev_b', 'dev_c']) {
+      h.advance(1000);
+      const r = await h.call('POST', '/v1/computer/pair', { token, body: { device: { name: id, platform: 'ios' }, identity: id } });
+      expect(CloudPairResponseSchema.parse(r.json).replaced).toBeUndefined();
+    }
+    h.advance(1000);
+    const r = await h.call('POST', '/v1/computer/pair', { token, body: { device: { name: 'fourth', platform: 'android' }, identity: 'dev_d' } });
+    expect(CloudPairResponseSchema.parse(r.json).replaced).toEqual([expect.objectContaining({ id: 'dev_a' })]);
+    expect(CloudPairedDevicesSchema.parse((await h.call('GET', '/v1/computer/devices', { token })).json).devices.map((d) => d.id).sort()).toEqual(['dev_b', 'dev_c', 'dev_d']);
+    await h.work();
+    expect(h.control.calls.some((x) => x.call === 'revokeDevice' && x.arg === 'dev_a')).toBe(true);
+    // one removed by hand
+    const after = await h.call('POST', '/v1/computer/devices/remove', { token, body: { id: 'dev_b' } });
+    expect(CloudPairedDevicesSchema.parse(after.json).devices.map((d) => d.id).sort()).toEqual(['dev_c', 'dev_d']);
+  });
+
+  it('hands out a 60 second desktop link and logs it in the access log', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const r = await h.call('POST', '/v1/computer/desktop', { token, body: {} });
+    const link = CloudDesktopLinkSchema.parse(r.json);
+    expect(link.websocketUrl).toContain('/websockify');
+    expect(link.expiresAt - h.now()).toBeLessThanOrEqual(60_000);
+    expect(link.expiresAt - h.now()).toBeGreaterThan(55_000);
+    expect(r.json).not.toHaveProperty('url');
+    const log = CloudAccessLogSchema.parse((await h.call('GET', '/v1/computer/access-log', { token })).json);
+    expect(log.items[0]).toMatchObject({ action: 'instance.signed_url', actor: 'user', reason: 'open desktop' });
+    expect(log.items.map((i) => i.action)).toContain('instance.create');
+  });
+});
+
+describe('the computer’s own calls', () => {
+  it('takes heartbeats with notices (names and kinds only), answers the state, and serves them to the apps', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const bk = backendTokenFor(h.ctx, (await computerRow(h)).id);
+    expect((await h.call('POST', '/v1/computer/heartbeat', { body: { busy: false, clients: 0, takeover: false, noticeSeq: 0 } })).status).toBe(401);
+    expect((await h.call('POST', '/v1/computer/heartbeat', { token: `${bk}0`, body: { busy: false, clients: 0, takeover: false, noticeSeq: 0 } })).status).toBe(401);
+    const now = h.now();
+    const hb = await h.call('POST', '/v1/computer/heartbeat', {
+      token: bk, body: {
+        busy: false, clients: 1, takeover: false, noticeSeq: 2, revision: 3,
+        notices: [{ seq: 1, at: now - 2000, bot: 'Ada', kind: 'done' }, { seq: 2, at: now - 1000, bot: 'Bo', kind: 'needs-you', threadId: 'thr_1' }],
+      },
+    });
+    expect(CloudHeartbeatResponseSchema.parse(hb.json)).toEqual({ state: 'ok', idleSleepSeconds: 900, noticeSeq: 2 });
+    // the same heartbeat again stores nothing twice
+    await h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: false, clients: 1, takeover: false, noticeSeq: 2, notices: [{ seq: 2, at: now, bot: 'Bo', kind: 'needs-you' }] } });
+    const n = CloudNoticesSchema.parse((await h.call('GET', '/v1/computer/notices?after=0', { token })).json);
+    expect(n.seq).toBe(2);
+    expect(n.items.map((i) => [i.seq, i.bot, i.kind])).toEqual([[1, 'Ada', 'done'], [2, 'Bo', 'needs-you']]);
+    expect(CloudNoticesSchema.parse((await h.call('GET', '/v1/computer/notices?after=1', { token })).json).items.map((i) => i.seq)).toEqual([2]);
+    expect(await view(h, token)).toMatchObject({ noticeSeq: 2, computer: { lastHeartbeatAt: expect.any(Number), version: 3 } });
+  });
+
+  it('signs relay passes the relay can check with the public key alone, for a signed-in app and for a computer', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const id = createIdentity();
+    const publicKey = toBase64Url(id.edPublic);
+    const r = await h.call('POST', '/v1/connect/ticket', { token, body: { publicKey } });
+    const t = ConnectTicketResponseSchema.parse(r.json);
+    const pub = connectTicketPublicKey(h.ctx.connectTicketSecret!);
+    expect(verifyConnectTicket(t.ticket, pub, roomIdForPublicKey(id.edPublic), h.now())).toBe(true);
+    expect(verifyConnectTicket(t.ticket, pub, roomIdForPublicKey(createIdentity().edPublic), h.now())).toBe(false);
+    expect(verifyConnectTicket(t.ticket, pub, roomIdForPublicKey(id.edPublic), t.expiresAt + 1)).toBe(false);
+    expect((await h.call('POST', '/v1/connect/ticket', { body: { publicKey } })).status).toBe(401);
+    expect((await h.call('POST', '/v1/connect/ticket', { token, body: { publicKey: 'x'.repeat(50) } })).status).toBe(400);
+    // the cloud computer asks with its backend token
+    const bk = backendTokenFor(h.ctx, (await computerRow(h)).id);
+    const c = await h.call('POST', '/v1/connect/ticket', { token: bk, body: { publicKey } });
+    expect(ConnectTicketResponseSchema.parse(c.json).ticket.startsWith('v1.')).toBe(true);
+  });
+
+  it('keeps the owner’s time zone (the apps send it with every request) and tells the running computer', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    await h.call('GET', '/v1/account', { token, headers: { 'x-appubot-time-zone': 'Asia/Riyadh' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await h.ctx.repo.accounts.find())[0]!.timeZone).toBe('Asia/Riyadh');
+    expect(h.control.calls.at(-1)).toMatchObject({ call: 'locale', arg: { timeZone: 'Asia/Riyadh' } });
+  });
+});
+
+describe('stopping and the plan’s edges', () => {
+  it('drains a running computer before stopping it (prepare, state, stop) and tells it which state to show', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const sub = (await h.ctx.repo.subscriptions.find())[0]!;
+    await h.ctx.repo.subscriptions.update(sub.id, { cancelAtPeriodEnd: true, periodEnd: h.now() - 1000 });
+    h.control.calls.length = 0;
+    await h.worker.schedule(); await h.work();
+    expect(h.control.calls.map((c) => c.call)).toEqual(['prepare', 'state']);
+    expect(h.control.calls[0]!.arg).toMatchObject({ reason: 'stop' });
+    expect(h.control.calls[1]!.arg).toMatchObject({ state: 'export-only' });
+    expect((await view(h, token)).state).toBe('export-only');
+  });
+
+  it('takes a nightly copy of every computer and keeps seven', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    for (let day = 0; day < 9; day++) { h.advance(24 * 60 * MINUTE); await h.worker.schedule(); await h.work(); }
+    const backups = CloudBackupListSchema.parse((await h.call('GET', '/v1/computer/backups', { token })).json);
+    expect(backups.backups).toHaveLength(7);
+    expect(backups.backups.every((b) => b.kind === 'nightly')).toBe(true);
+    expect(backups.backups[0]!.createdAt).toBeGreaterThan(backups.backups[6]!.createdAt);
+  });
+});
+
+describe('fix your computer', () => {
+  it('updates when behind, says so when up to date, and walks through the steps', async () => {
+    const h = await harness({ COMPUTER_IMAGE_REVISION: '4' });
+    const { token } = await subscribe(h);
+    // the fake computer reports revision 3 at bootstrap: behind the newest 4
+    expect(await view(h, token)).toMatchObject({ fix: { latestVersion: 4, upToDate: false }, computer: { version: 3 } });
+    const r = await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'update', requestId: 'req-00000001' } });
+    const started = CloudRepairResponseSchema.parse(r.json);
+    expect(started.repair).toMatchObject({ id: 'rep_req-00000001', kind: 'update', state: 'queued', fromVersion: 3, toVersion: 4 });
+    // the same press again is the same repair; another kind meanwhile is refused
+    expect(CloudRepairResponseSchema.parse((await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'update', requestId: 'req-00000001' } })).json).repair!.id).toBe('rep_req-00000001');
+    expect((await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'reset', confirm: 'reset' } })).json.error.code).toBe('repair_running');
+    await h.work();
+    const done = await view(h, token);
+    expect(done.repair).toMatchObject({ state: 'done', finishedAt: expect.any(Number), backup: expect.objectContaining({ kind: 'manual' }) });
+    expect(done).toMatchObject({ state: 'running' });
+    expect(h.compute.calls).toEqual(expect.arrayContaining(['createBackup', 'rebuild']));
+    expect(done.computer!.version).toBe(4);
+    const again = CloudRepairResponseSchema.parse((await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'update' } })).json);
+    expect(again.repair).toBeNull();
+    expect(again.message).toContain('already on the newest version');
+  });
+
+  it('resets from a chosen copy only when confirmed, restoring its files, and reports a failure without losing anything', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    await h.ctx.compute.createBackup([...h.compute.boxes.keys()][0]!, 'nightly');
+    const list = CloudBackupListSchema.parse((await h.call('GET', '/v1/computer/backups', { token })).json);
+    expect((await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'reset' } })).json.error.code).toBe('invalid_request');
+    const r = await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'reset', confirm: 'reset', backupId: list.backups[0]!.id } });
+    expect(CloudRepairResponseSchema.parse(r.json).repair).toMatchObject({ kind: 'reset', backup: { id: list.backups[0]!.id } });
+    await h.work();
+    expect((await view(h, token)).repair).toMatchObject({ state: 'done' });
+    expect(h.compute.calls).toContain('restoreBackup');
+    // a rebuild that fails
+    await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'recover' } });
+    h.compute.failNext = null;
+    const origRebuild = h.compute.rebuild.bind(h.compute);
+    h.compute.rebuild = async () => { throw new Error('rebuild failed'); };
+    await h.work();
+    h.compute.rebuild = origRebuild;
+    const f = await view(h, token);
+    expect(f.repair).toMatchObject({ state: 'failed', message: expect.stringContaining('Nothing was deleted') });
+  });
+});
+
+describe('who can ask', () => {
+  it('keeps one account’s computer from another’s', async () => {
+    const h = await harness();
+    const a = await subscribe(h, 'a@example.com');
+    const b = await h.signIn('b@example.com');
+    expect(await view(h, b)).toEqual({ state: 'none', noticeSeq: 0 });
+    expect((await h.call('POST', '/v1/computer/desktop', { token: b, body: {} })).json.error.code).toBe('no_subscription');
+    expect((await h.call('GET', '/v1/computer/access-log', { token: b })).json).toEqual({ items: [] });
+    expect((await view(h, a.token)).state).toBe('running');
+  });
+
+  it('refuses a bad body with invalid_request and unknown routes with not_found, in the client’s error shape', async () => {
+    const h = await harness();
+    const token = await h.signIn('you@example.com');
+    const bad = await h.call('POST', '/v1/computer/pair', { token, body: { device: { name: '', platform: 'beos' } } });
+    expect(bad.status).toBe(400);
+    expect(bad.json.error.code).toBe('invalid_request');
+    const nf = await h.call('GET', '/v1/nope', { token });
+    expect(nf.status).toBe(404);
+    expect(nf.json).toEqual({ error: { code: 'not_found', message: 'No such route.' } });
+    expect(SECRET.length).toBeGreaterThan(31);
+  });
+});

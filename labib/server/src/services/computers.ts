@@ -1,0 +1,533 @@
+import {
+  CLOUD_DESKTOP_LINK_TTL_S, CLOUD_NOTICES_KEPT, PAIRED_DEVICES_MAX, buildPairUrl,
+  type CloudAccessLog, type CloudBackupList, type CloudComputer, type CloudDesktopLink, type CloudHeartbeat, type CloudHeartbeatResponse, type CloudNotices, type CloudPairResponse,
+  type CloudPairedDevice, type CloudPairedDevices, type CloudRepair, type CloudRepairRequest, type CloudRepairResponse, type CloudRepairState,
+} from '@appubot/protocol';
+import { ConnectTicketResponseSchema, fromBase64Url, makeConnectTicket, roomIdForPublicKey, CONNECT_TICKET_TTL_MS } from '@appubot/protocol';
+import type { ControlTarget } from '../adapters/compute/types';
+import { backendTokenFor, computerIdFromBackendToken, controlTokenFor, enqueue, type Ctx } from '../context';
+import type { AccountRow, ComputerRow, PairingRow, SubscriptionRow, TeamRow } from '../db/tables';
+import { E } from '../errors';
+import { PLANS } from '../plans';
+import { DAY, MINUTE, errMessage, newId } from '../util';
+import { computerOf, computerView, subOf, type Owner } from './views';
+
+/** how long a pairing may wait for a sleeping computer (the client waits CLOUD_PAIR_WAIT_MS = 240 s for the answer) */
+const WAKE_WAIT_MS = 200_000;
+const MAX_NOTICES = CLOUD_NOTICES_KEPT;
+
+/** who is asking, and as what, about which computer */
+export interface Target { owner: Owner; role: 'owner' | 'admin' | 'member'; team?: TeamRow }
+
+export class ComputerService {
+  constructor(private ctx: Ctx) {}
+
+  /* --------------------------------------------------------------- helpers */
+
+  private target(c: ComputerRow): ControlTarget {
+    if (!c.publicUrl) throw E.notReady();
+    return { computerId: c.id, publicUrl: c.publicUrl, controlToken: controlTokenFor(this.ctx, c.id) };
+  }
+
+  async log(computerId: string, action: string, actor: 'system' | 'user' | 'support', reason?: string): Promise<void> {
+    await this.ctx.repo.accessLog.insert({ id: newId('log'), computerId, at: this.ctx.clock(), action, actor, reason: reason ?? null });
+  }
+
+  /** the computer, or the refusal its state calls for (`requireMode` of the apps' fake: no plan, still setting up, on hold, ended, suspended) */
+  async usable(o: Owner): Promise<{ c: ComputerRow; sub: SubscriptionRow | undefined }> {
+    const c = await computerOf(this.ctx, o);
+    const sub = await subOf(this.ctx, o);
+    if (!c) throw E.noSubscription();
+    switch (c.state) {
+      case 'deleted': throw E.noSubscription();
+      case 'provisioning': throw E.notReady();
+      case 'failed': throw E.notReady('Setting up didn’t finish; support is on it.');
+      case 'on-hold': throw E.onHold();
+      case 'export-only': throw E.exportOnly();
+      case 'suspended': throw E.suspended();
+      default: return { c, sub };
+    }
+  }
+
+  view(o: Owner): Promise<CloudComputer> { return computerView(this.ctx, o); }
+
+  /* -------------------------------------------------- waking and waiting */
+
+  /** mark a sleeping computer as waking and queue the wake (once) */
+  async wake(c: ComputerRow, reason: string): Promise<ComputerRow> {
+    if (c.state !== 'asleep' && c.state !== 'stopped') return c;
+    const next = (await this.ctx.repo.computers.update(c.id, { state: 'waking', lastActiveAt: this.ctx.clock() }))!;
+    await enqueue(this.ctx, 'computer.wake', { computerId: c.id, reason }, { key: `wake:${c.id}` });
+    return next;
+  }
+
+  /** wake it if need be and wait until it runs (the worker does the waking) */
+  async awake(o: Owner, reason: string, timeoutMs = WAKE_WAIT_MS): Promise<ComputerRow> {
+    let { c } = await this.usable(o);
+    c = await this.wake(c, reason);
+    const t0 = this.ctx.clock();
+    while (c.state === 'waking') {
+      if (this.ctx.clock() - t0 > timeoutMs) throw E.notReady('Your cloud computer is taking a while to wake up. Try again in a moment.');
+      await this.ctx.sleep(250);
+      c = (await this.ctx.repo.computers.get(c.id)) ?? c;
+    }
+    if (c.state !== 'running') return (await this.usable(o)).c;
+    await this.ctx.repo.computers.update(c.id, { lastActiveAt: this.ctx.clock() });
+    return c;
+  }
+
+  /* ----------------------------------------------- what the apps ask for */
+
+  async start(o: Owner): Promise<CloudComputer> {
+    const { c } = await this.usable(o);
+    if (c.state === 'asleep' || c.state === 'stopped') await this.wake(c, 'client');
+    else await this.ctx.repo.computers.update(c.id, { lastActiveAt: this.ctx.clock() });
+    return this.view(o);
+  }
+
+  async exportStart(o: Owner): Promise<CloudComputer> {
+    const { c } = await this.usable(o);
+    if (c.state === 'asleep' || c.state === 'stopped') await this.wake(c, 'export');
+    await this.log(c.id, 'instance.export', 'user', 'download my bots');
+    return this.view(o);
+  }
+
+  async desktop(o: Owner): Promise<CloudDesktopLink> {
+    const c = await this.awake(o, 'client');
+    const link = await this.ctx.control.desktop(this.target(c), CLOUD_DESKTOP_LINK_TTL_S);
+    await this.log(c.id, 'instance.signed_url', 'user', 'open desktop');
+    return { websocketUrl: link.websocketUrl, expiresAt: this.ctx.clock() + CLOUD_DESKTOP_LINK_TTL_S * 1000 };
+  }
+
+  async notices(o: Owner, after: number): Promise<CloudNotices> {
+    const c = await computerOf(this.ctx, o);
+    if (!c) return { seq: 0, items: [] };
+    const rows = await this.ctx.repo.notices.find({ computerId: c.id, seq: { gt: after } }, { orderBy: ['seq', 'asc'], limit: MAX_NOTICES });
+    return { seq: c.noticeSeq, items: rows.map((n) => ({ seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, ...(n.threadId ? { threadId: n.threadId } : {}) })) };
+  }
+
+  async accessLog(o: Owner): Promise<CloudAccessLog> {
+    const c = await computerOf(this.ctx, o);
+    if (!c) return { items: [] };
+    const rows = await this.ctx.repo.accessLog.find({ computerId: c.id }, { orderBy: ['at', 'desc'], limit: 100 });
+    return { items: rows.map((r) => ({ at: r.at, action: r.action, actor: r.actor, ...(r.reason ? { reason: r.reason } : {}) })) };
+  }
+
+  /* -------------------------------------------------------------- pairing */
+
+  private async deviceList(c: ComputerRow, scopeAccount: string | null): Promise<PairingRow[]> {
+    return this.ctx.repo.pairings.find({ computerId: c.id, ...(scopeAccount ? { accountId: scopeAccount } : {}) }, { orderBy: ['lastSeenAt', 'asc'] });
+  }
+
+  /**
+   * `POST /v1/computer/pair`: wake the computer and wait for it, ask its control API for a pairing, and answer with the
+   * code and the key to pin. A computer that already keeps the most devices makes room for a new one: the one unused
+   * longest goes (`replaced`), unless this is a device coming back (same `identity`).
+   */
+  async pair(account: AccountRow, t: Target, req: { device: { name: string; platform: string }; role?: 'owner' | 'full'; identity?: string }): Promise<CloudPairResponse> {
+    const c = await this.awake(t.owner, 'client');
+    const isTeam = t.owner.kind === 'team';
+    const role: 'owner' | 'full' = isTeam ? (t.role === 'admin' ? 'owner' : 'full') : (req.role ?? 'owner');
+    const deviceId = req.identity ?? newId('dev');
+    // a team's computer: each person keeps their own devices (the limit counts theirs); a personal one counts them all
+    const mine = await this.deviceList(c, isTeam ? account.id : null);
+    const replaced: CloudPairedDevice[] = [];
+    if (!mine.some((d) => d.deviceId === deviceId)) {
+      for (const d of mine.slice(0, Math.max(0, mine.length - (PAIRED_DEVICES_MAX - 1)))) {
+        await this.ctx.repo.pairings.delete(d.id);
+        await this.revokeDevice(c, d.deviceId);
+        replaced.push(this.deviceView(d));
+      }
+    }
+    const info = await this.ctx.control.pairing(this.target(c), {
+      role, device: { name: req.device.name, platform: req.device.platform },
+      ...(isTeam ? { member: { id: account.id, email: account.email } } : {}),
+    });
+    const now = this.ctx.clock();
+    const row: PairingRow = {
+      id: `${c.id}:${deviceId}`, computerId: c.id, accountId: account.id, deviceId, name: req.device.name, platform: req.device.platform, role, memberId: isTeam ? account.id : null, pairedAt: now, lastSeenAt: now,
+    };
+    const had = await this.ctx.repo.pairings.get(row.id);
+    if (had) await this.ctx.repo.pairings.update(row.id, { name: row.name, platform: row.platform, role, pairedAt: now, lastSeenAt: now, accountId: account.id });
+    else await this.ctx.repo.pairings.insert(row);
+    await this.log(c.id, 'control.pairing', 'user', isTeam ? account.email : `${req.device.platform} ${role}`);
+    return {
+      code: info.code, hosts: info.hosts, port: info.port, hostName: info.hostName, key: info.key, role, expiresAt: info.expiresAt,
+      url: buildPairUrl({ hosts: info.hosts, port: info.port, code: info.code, hostName: info.hostName, connectKey: info.key }),
+      ...(replaced.length ? { replaced } : {}),
+    };
+  }
+
+  private deviceView(d: PairingRow): CloudPairedDevice { return { id: d.deviceId, name: d.name, platform: d.platform, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt }; }
+
+  /** the paired devices (a team's computer: only this person's own). Read from the backend's own record: never wakes it. */
+  async devices(account: AccountRow, o: Owner): Promise<CloudPairedDevices> {
+    const c = await computerOf(this.ctx, o);
+    if (!c) return { devices: [], max: PAIRED_DEVICES_MAX };
+    return { devices: (await this.deviceList(c, o.kind === 'team' ? account.id : null)).map((d) => this.deviceView(d)), max: PAIRED_DEVICES_MAX };
+  }
+
+  async removeDevice(account: AccountRow, o: Owner, deviceId: string): Promise<CloudPairedDevices> {
+    const c = await computerOf(this.ctx, o);
+    if (c) {
+      const d = await this.ctx.repo.pairings.get(`${c.id}:${deviceId}`);
+      if (d && (o.kind === 'account' || d.accountId === account.id)) {
+        await this.ctx.repo.pairings.delete(d.id);
+        await this.revokeDevice(c, deviceId);
+        await this.log(c.id, 'control.device_removed', 'user', d.name);
+      }
+    }
+    return this.devices(account, o);
+  }
+
+  /** tell the computer to drop a device now, or when it next runs (a stopped computer can't be asked) */
+  private async revokeDevice(c: ComputerRow, deviceId: string): Promise<void> {
+    await enqueue(this.ctx, 'computer.revoke', { computerId: c.id, deviceId }, { key: `revoke:${c.id}:device:${deviceId}` });
+  }
+  async revokeMember(computerId: string, memberId: string): Promise<void> {
+    await this.ctx.repo.pairings.deleteWhere({ computerId, memberId });
+    await enqueue(this.ctx, 'computer.revoke', { computerId, memberId }, { key: `revoke:${computerId}:member:${memberId}` });
+  }
+  async memberRole(computerId: string, memberId: string, role: 'owner' | 'full'): Promise<void> {
+    for (const p of await this.ctx.repo.pairings.find({ computerId, memberId })) await this.ctx.repo.pairings.update(p.id, { role });
+    await enqueue(this.ctx, 'computer.revoke', { computerId, memberId, role }, { key: `role:${computerId}:${memberId}` });
+  }
+
+  /* -------------------------------------------------------- fix the computer */
+
+  async backups(o: Owner): Promise<CloudBackupList> {
+    const { c } = await this.usable(o);
+    if (!c.providerId) throw E.notReady();
+    return { backups: await this.ctx.compute.listBackups(c.providerId), asOf: this.ctx.clock() };
+  }
+
+  /**
+   * `POST /v1/computer/repair`: Update, Recover or Reset. It runs on the worker (`computer.repair`) and its progress rides
+   * `computer().repair`. The same `requestId` is the same repair.
+   */
+  async repair(o: Owner, req: CloudRepairRequest): Promise<CloudRepairResponse> {
+    const { c } = await this.usable(o);
+    const now = this.ctx.clock();
+    const id = req.requestId ? `rep_${req.requestId}` : newId('rep');
+    if (c.repair && !['done', 'failed'].includes(c.repair.state)) {
+      if (c.repair.id === id || c.repair.kind === req.kind) return { repair: c.repair };
+      throw E.repairRunning();
+    }
+    if (c.repair && c.repair.id === id) return { repair: c.repair };
+    if (req.kind === 'update' && (c.version ?? 0) >= this.ctx.config.COMPUTER_IMAGE_REVISION) {
+      return { repair: null, message: `Your cloud computer is already on the newest version (${this.ctx.config.COMPUTER_IMAGE_REVISION}). If it isn’t working, try Recover.` };
+    }
+    if (req.kind === 'reset' && req.confirm !== 'reset') throw E.invalid('Reset needs confirming: type reset.');
+    let backup;
+    if (req.kind === 'reset') {
+      const list = await this.ctx.compute.listBackups(c.providerId!);
+      backup = list.find((b) => b.id === req.backupId) ?? list.find((b) => b.kind === 'nightly');
+      if (!backup) throw E.conflict('There is no saved copy to go back to yet.');
+    }
+    const repair: CloudRepair = {
+      id, kind: req.kind, state: 'queued', startedAt: now, updatedAt: now, ...(backup ? { backup } : {}),
+      ...(c.version !== null ? { fromVersion: c.version } : {}), toVersion: this.ctx.config.COMPUTER_IMAGE_REVISION, notes: [],
+    };
+    await this.ctx.repo.computers.update(c.id, { repair });
+    await enqueue(this.ctx, 'computer.repair', { computerId: c.id, repairId: id }, { key: `repair:${id}` });
+    await this.log(c.id, `instance.repair.${req.kind}`, 'user');
+    return { repair };
+  }
+
+  private async step(c: ComputerRow, state: CloudRepairState, patch: Partial<CloudRepair> = {}): Promise<ComputerRow> {
+    const now = this.ctx.clock();
+    const repair = { ...c.repair!, state, updatedAt: now, ...(state === 'done' || state === 'failed' ? { finishedAt: now } : {}), ...patch };
+    return (await this.ctx.repo.computers.update(c.id, { repair }))!;
+  }
+
+  /** the repair, step by step (a job): save a copy, rebuild on the latest image, put the files back, start Labib */
+  async runRepair(computerId: string, repairId: string): Promise<void> {
+    let c = await this.ctx.repo.computers.get(computerId);
+    if (!c?.repair || c.repair.id !== repairId || ['done', 'failed'].includes(c.repair.state) || !c.providerId) return;
+    const kind = c.repair.kind;
+    const notes = [...c.repair.notes];
+    try {
+      c = await this.step(c, 'backing-up');
+      let saved = c.repair!.backup;
+      if (kind !== 'reset') {
+        try { saved = await this.ctx.compute.createBackup(c.providerId!, 'manual'); } catch (e) { notes.push(`Couldn’t save a fresh copy first, so the newest nightly copy is used (${errMessage(e).slice(0, 80)}).`); }
+        if (!saved && kind === 'recover') saved = (await this.ctx.compute.listBackups(c.providerId!))[0];
+      }
+      c = await this.step(c, 'rebuilding', { notes, ...(saved ? { backup: saved } : {}) });
+      await this.ctx.compute.rebuild(c.providerId!);
+      if (saved && kind !== 'update') {
+        c = await this.step(c, 'restoring');
+        await this.ctx.compute.restoreBackup(c.providerId!, saved.id);
+      }
+      c = await this.step(c, 'starting');
+      await this.bootstrap(c);
+      await this.ctx.repo.computers.update(c.id, { version: this.ctx.config.COMPUTER_IMAGE_REVISION, state: 'running', lastActiveAt: this.ctx.clock() });
+      c = (await this.ctx.repo.computers.get(c.id))!;
+      await this.step(c, 'done', { toVersion: this.ctx.config.COMPUTER_IMAGE_REVISION, message: kind === 'update' ? 'Your computer is on the newest version.' : 'Done.' });
+    } catch (e) {
+      const cur = await this.ctx.repo.computers.get(computerId);
+      if (cur?.repair) await this.step(cur, 'failed', { notes, message: `It didn’t finish: ${errMessage(e).slice(0, 160)}. Nothing was deleted; try again or write to support.` });
+    }
+  }
+
+  /* ------------------------------------------------------ the computer calls */
+
+  /** the computer's own call: it is alive (and busy or not); the answer says what state to show and when we'd sleep it */
+  async heartbeat(bearer: string | null, hb: CloudHeartbeat): Promise<CloudHeartbeatResponse> {
+    const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
+    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
+    const now = this.ctx.clock();
+    const inUse = hb.busy || hb.clients > 0 || hb.takeover || (hb.viewers ?? 0) > 0;
+    // the computer says it is awake, so a "waking"/"asleep" row is brought right (it was woken by something other than us)
+    const state = c.state === 'asleep' || c.state === 'waking' ? 'running' : c.state;
+    await this.ctx.repo.computers.update(c.id, {
+      lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse ? { lastActiveAt: now } : {}),
+      ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq),
+    });
+    for (const n of hb.notices ?? []) {
+      const rowId = `${c.id}:${n.seq}`;
+      if (!(await this.ctx.repo.notices.get(rowId))) await this.ctx.repo.notices.insert({ id: rowId, computerId: c.id, seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
+    }
+    await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: Math.max(c.noticeSeq, hb.noticeSeq) - MAX_NOTICES } });
+    const gateway = c.state === 'on-hold' ? 'on-hold' : c.state === 'export-only' ? 'export-only' : 'ok';
+    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq) };
+  }
+
+  /**
+   * A relay pass (protocol connectTicket.ts) for a computer's Ed25519 key. `accountId` is the account, or for a cloud
+   * computer calling with its backend token, the owner it belongs to.
+   */
+  makeTicket(publicKey: string, accountId: string): { ticket: string; expiresAt: number } {
+    const secret = this.ctx.connectTicketSecret;
+    if (!secret) throw E.notReady('The relay isn’t set up on this server yet.');
+    const pub = fromBase64Url(publicKey);
+    if (!pub || pub.length !== 32) throw E.invalid('That isn’t an Ed25519 public key.');
+    const expiresAt = this.ctx.clock() + CONNECT_TICKET_TTL_MS;
+    const r = { ticket: makeConnectTicket(secret, { room: roomIdForPublicKey(pub), account: accountId, expiresAt }), expiresAt };
+    return ConnectTicketResponseSchema.parse(r);
+  }
+
+  async ticketForComputer(bearer: string, publicKey: string): Promise<{ ticket: string; expiresAt: number }> {
+    const id = computerIdFromBackendToken(this.ctx, bearer);
+    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    if (!c || ['deleted', 'export-only', 'on-hold', 'suspended'].includes(c.state)) throw E.unauthorized('Unknown computer.');
+    return this.makeTicket(publicKey, c.ownerId);
+  }
+
+  /**
+   * A machine event from CranL's webhook (`sandbox.sleeping`, `sandbox.running`, `sandbox.failed`, `credit.low`…): CranL
+   * puts a persistent sandbox to sleep by itself when idle, so the row follows it. ASSUMPTION: the sandbox id is in
+   * `data.sandbox_id`, `data.id` or `data.sandbox.id` (the docs name the event types and `id/type/created_at/data`, not `data`'s fields).
+   */
+  async providerEvent(type: string, data: Record<string, unknown>): Promise<void> {
+    if (type.startsWith('credit.') || type === 'budget.threshold') { this.ctx.log(`ALERT: CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`); return; }
+    const id = String(data.sandbox_id ?? data.id ?? (data.sandbox as { id?: string } | undefined)?.id ?? '');
+    const c = id ? await this.ctx.repo.computers.one({ providerId: id }) : undefined;
+    if (!c) return;
+    if ((type === 'sandbox.sleeping' || type === 'sandbox.paused') && c.state === 'running') await this.ctx.repo.computers.update(c.id, { state: 'asleep' });
+    else if (type === 'sandbox.running' && (c.state === 'asleep' || c.state === 'waking')) await this.ctx.repo.computers.update(c.id, { state: 'running', lastActiveAt: this.ctx.clock() });
+    else if (type === 'sandbox.failed') await this.log(c.id, 'instance.provider_failed', 'system', type);
+    else if (type === 'sandbox.deleted' && c.state !== 'deleted') await this.log(c.id, 'instance.provider_deleted', 'system', 'deleted at the provider');
+  }
+
+  async noteTimeZone(account: AccountRow, tz: string): Promise<void> {
+    if (account.timeZone === tz) return;
+    await this.ctx.repo.accounts.update(account.id, { timeZone: tz });
+    const c = await computerOf(this.ctx, { kind: 'account', id: account.id });
+    if (c?.state === 'running' && c.publicUrl) {
+      void this.ctx.control.locale(this.target(c), { timeZone: tz }).catch((e) => this.ctx.log(`locale push failed: ${errMessage(e)}`));
+    }
+  }
+
+  /* ------------------------------------------------ plan-driven lifecycle */
+
+  /**
+   * A plan is paid for this owner: make sure a computer is on its way. A new one is created; a stopped one (on hold, plan
+   * ended) comes back, and its deletion is called off; a deleted one is made again.
+   */
+  async ensure(o: Owner, sub: SubscriptionRow, hostName: string): Promise<ComputerRow> {
+    const now = this.ctx.clock();
+    const shape = { ...PLANS[sub.plan].shape };
+    let c = await computerOf(this.ctx, o);
+    if (!c) {
+      c = await this.ctx.repo.computers.insert({
+        id: newId('cmp'), ownerKind: o.kind, ownerId: o.id, providerId: null, state: 'provisioning', region: sub.region, shape, publicUrl: null, hostName, version: null, noticeSeq: 0, lastHeartbeatAt: null,
+        nextWakeAt: null, lastActiveAt: now, progress: 'Creating your computer', message: null, exportUntil: null, controlKey: null, repair: null, resizing: false, suspended: false, createdAt: now, deletedAt: null,
+      });
+      await enqueue(this.ctx, 'computer.create', { computerId: c.id }, { key: `create:${c.id}` });
+      await this.log(c.id, 'instance.requested', 'system', `plan ${sub.plan}`);
+      return c;
+    }
+    await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}` });
+    if (c.state === 'deleted' || (c.state === 'failed' && !c.providerId)) {
+      c = (await this.ctx.repo.computers.update(c.id, { state: 'provisioning', providerId: null, publicUrl: null, shape, progress: 'Creating your computer', message: null, exportUntil: null, deletedAt: null, hostName, controlKey: null }))!;
+      await enqueue(this.ctx, 'computer.create', { computerId: c.id }, { key: `create:${c.id}` });
+    } else if (c.state === 'on-hold' || c.state === 'export-only' || c.state === 'stopped') {
+      c = (await this.ctx.repo.computers.update(c.id, { state: 'waking', exportUntil: null, message: null, lastActiveAt: now }))!;
+      await enqueue(this.ctx, 'computer.wake', { computerId: c.id, reason: 'plan', fromStopped: true }, { key: `wake:${c.id}` });
+      await this.log(c.id, 'instance.resume', 'system', 'plan active again');
+    }
+    return c;
+  }
+
+  /** the plan's shape changed (an upgrade): the machine is resized, the row says so meanwhile */
+  async resize(o: Owner, shape: { cpu: number; memory: number; disk: number }): Promise<void> {
+    const c = await computerOf(this.ctx, o);
+    if (!c) return;
+    // the disk never shrinks
+    const next = { cpu: shape.cpu, memory: shape.memory, disk: Math.max(shape.disk, c.shape.disk) };
+    await this.ctx.repo.computers.update(c.id, { resizing: true });
+    await enqueue(this.ctx, 'computer.resize', { computerId: c.id, shape: next }, { key: `resize:${c.id}` });
+  }
+
+  /** the plan ended or went on hold: stop it (a job), keep it a day, then delete it */
+  async stopFor(o: Owner, to: 'on-hold' | 'export-only'): Promise<void> {
+    const c = await computerOf(this.ctx, o);
+    if (!c || c.state === to) return;
+    const exportUntil = this.ctx.clock() + this.ctx.config.KEEP_DAYS_AFTER_END * DAY;
+    await this.ctx.repo.computers.update(c.id, { exportUntil });
+    await enqueue(this.ctx, 'computer.stop', { computerId: c.id, to }, { key: `stop:${c.id}:${to}` });
+    await enqueue(this.ctx, 'computer.delete', { computerId: c.id }, { key: `delete:${c.id}`, runAt: exportUntil });
+  }
+
+  /* ---------------------------------------------------------- job bodies */
+
+  private async bootstrap(c: ComputerRow): Promise<void> {
+    const owner = c.ownerKind === 'account' ? await this.ctx.repo.accounts.get(c.ownerId) : null;
+    const team = c.ownerKind === 'team' ? await this.ctx.repo.teams.get(c.ownerId) : null;
+    const res = await this.ctx.control.bootstrap(this.target(c), {
+      publicUrl: c.publicUrl!, backendUrl: this.ctx.config.publicUrl, hostName: c.hostName,
+      ...(owner?.timeZone ? { timeZone: owner.timeZone } : {}), ...(owner?.locale ? { locale: owner.locale } : {}), ...(team ? { logins: team.logins } : {}),
+    });
+    await this.ctx.repo.computers.update(c.id, { controlKey: res.key, ...(res.revision !== undefined ? { version: res.revision } : {}) });
+    await this.ctx.control.state(this.target(c), { state: 'ok' }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));
+  }
+
+  async runCreate(computerId: string): Promise<void> {
+    let c = await this.ctx.repo.computers.get(computerId);
+    if (!c || c.state !== 'provisioning') return;
+    if (!c.providerId) {
+      const box = await this.ctx.compute.create({
+        name: `labib-${c.id}`.slice(0, 60), image: this.ctx.config.CRANL_IMAGE, shape: c.shape, port: this.ctx.config.COMPUTER_PORT,
+        labels: { app: 'labib', computer: c.id, owner: c.ownerKind },
+        env: {
+          // what apps/headless reads at boot (docs/contracts/backend-api.md, "The computer's side")
+          LABIB_CLOUD_CONTROL_TOKEN: controlTokenFor(this.ctx, c.id), LABIB_CLOUD_BACKEND_URL: this.ctx.config.publicUrl, LABIB_CLOUD_BACKEND_TOKEN: backendTokenFor(this.ctx, c.id),
+          LABIB_CLOUD_PORT: String(this.ctx.config.COMPUTER_PORT),
+        },
+        idempotencyKey: `create-${c.id}-${c.createdAt}-${c.deletedAt ?? 0}`,
+      });
+      c = (await this.ctx.repo.computers.update(c.id, { providerId: box.id, publicUrl: box.publicUrl, progress: 'Starting Labib' }))!;
+      await this.log(c.id, 'instance.create', 'system', this.ctx.compute.name);
+    }
+    await this.bootstrap(c);
+    await this.ctx.repo.computers.update(c.id, { state: 'running', progress: null, message: null, lastActiveAt: this.ctx.clock() });
+    await this.log(c.id, 'instance.ready', 'system');
+  }
+
+  async giveUpCreate(computerId: string, why: string): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (c && c.state === 'provisioning') {
+      await this.ctx.repo.computers.update(c.id, { state: 'failed', progress: null, message: 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.' });
+      await this.log(c.id, 'instance.failed', 'system', why.slice(0, 200));
+    }
+  }
+
+  async runWake(computerId: string, reason: string, fromStopped: boolean): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c || c.state !== 'waking' || !c.providerId) return;
+    await this.ctx.compute.start(c.providerId);
+    if (fromStopped || !c.controlKey) await this.ctx.control.state(this.target(c), { state: 'ok' });
+    await this.ctx.repo.computers.update(c.id, { state: 'running', lastActiveAt: this.ctx.clock(), message: null });
+    await this.log(c.id, 'instance.start', 'system', reason);
+  }
+
+  /** a wake that never worked leaves the computer asleep (not failed): the next ask tries again */
+  async giveUpWake(computerId: string): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (c?.state === 'waking') await this.ctx.repo.computers.update(c.id, { state: 'asleep', message: 'Waking your computer didn’t work this time. Try again in a moment.' });
+  }
+
+  async runPause(computerId: string): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c || c.state !== 'running' || !c.providerId) return;
+    // seen in use meanwhile: leave it
+    if (this.ctx.clock() - c.lastActiveAt < this.ctx.config.IDLE_MINUTES * MINUTE) return;
+    await this.ctx.compute.pause(c.providerId);
+    await this.ctx.repo.computers.update(c.id, { state: 'asleep' });
+    await this.log(c.id, 'instance.sleep', 'system', `idle ${this.ctx.config.IDLE_MINUTES} min`);
+  }
+
+  async runStop(computerId: string, to: 'on-hold' | 'export-only'): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c || c.state === 'deleted') return;
+    // the plan came back before this ran
+    const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
+    if (sub && sub.status === 'active') return;
+    if (c.state === 'running' && c.publicUrl) {
+      await this.ctx.control.prepare(this.target(c), { reason: 'stop', graceMs: 60_000 }).catch((e) => this.ctx.log(`prepare failed: ${errMessage(e)}`));
+      await this.ctx.control.state(this.target(c), { state: to, ...(c.exportUntil ? { resetsAt: c.exportUntil } : {}) }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));
+    }
+    if (c.providerId) await this.ctx.compute.stop(c.providerId);
+    await this.ctx.repo.computers.update(c.id, { state: to });
+    await this.log(c.id, 'instance.stop', 'system', to);
+  }
+
+  async runDelete(computerId: string): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c || c.state === 'deleted') return;
+    const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
+    // paid again meanwhile
+    if (sub && sub.status === 'active') return;
+    if (c.exportUntil && c.exportUntil > this.ctx.clock()) return;
+    if (c.providerId) await this.ctx.compute.delete(c.providerId);
+    await this.ctx.repo.pairings.deleteWhere({ computerId: c.id });
+    await this.ctx.repo.computers.update(c.id, { state: 'deleted', providerId: null, publicUrl: null, controlKey: null, deletedAt: this.ctx.clock(), progress: null, message: null, exportUntil: null });
+    await this.log(c.id, 'instance.delete', 'system', 'a day after the plan ended');
+  }
+
+  async runResize(computerId: string, shape: { cpu: number; memory: number; disk: number }): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c?.providerId || c.state === 'deleted') { if (c) await this.ctx.repo.computers.update(c.id, { resizing: false }); return; }
+    await this.ctx.compute.resize(c.providerId, shape);
+    await this.ctx.repo.computers.update(c.id, { shape, resizing: false });
+    await this.log(c.id, 'instance.resize', 'system', `${shape.cpu} vCPU / ${shape.memory} GB / ${shape.disk} GB`);
+  }
+
+  /** tell the computer about a removed device or member; a computer that isn't running is asked later */
+  async runRevoke(p: { computerId: string; deviceId?: string; memberId?: string; role?: 'owner' | 'full' }): Promise<'done' | 'later'> {
+    const c = await this.ctx.repo.computers.get(p.computerId);
+    if (!c || !c.publicUrl || ['deleted', 'export-only', 'on-hold'].includes(c.state)) return 'done';
+    if (c.state !== 'running') return 'later';
+    if (p.deviceId) await this.ctx.control.revokeDevice(this.target(c), p.deviceId);
+    else if (p.memberId && p.role) await this.ctx.control.memberRole(this.target(c), p.memberId, p.role);
+    else if (p.memberId) await this.ctx.control.revokeMember(this.target(c), p.memberId);
+    return 'done';
+  }
+
+  /** every minute: idle computers go to sleep, sleeping ones with a routine due wake up, nightly copies are taken */
+  async sweep(): Promise<void> {
+    const now = this.ctx.clock();
+    const idleMs = this.ctx.config.IDLE_MINUTES * MINUTE;
+    for (const c of await this.ctx.repo.computers.find({ state: 'running', lastActiveAt: { lt: now - idleMs } })) {
+      await enqueue(this.ctx, 'computer.pause', { computerId: c.id }, { key: `pause:${c.id}` });
+    }
+    for (const c of await this.ctx.repo.computers.find({ state: 'asleep', nextWakeAt: { lte: now + 60_000 } })) {
+      if (c.nextWakeAt !== null) await this.wake(c, 'routine');
+    }
+    const day = new Date(now).toISOString().slice(0, 10);
+    for (const c of await this.ctx.repo.computers.find({ state: { in: ['running', 'asleep'] } })) {
+      await enqueue(this.ctx, 'computer.backup', { computerId: c.id }, { key: `backup:${c.id}:${day}`, replaceDone: false });
+    }
+    await this.ctx.repo.jobs.deleteWhere({ status: 'done', createdAt: { lt: now - 3 * DAY } });
+  }
+
+  async runBackup(computerId: string): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c?.providerId || !['running', 'asleep'].includes(c.state)) return;
+    await this.ctx.compute.createBackup(c.providerId, 'nightly');
+    const nightly = (await this.ctx.compute.listBackups(c.providerId)).filter((b) => b.kind === 'nightly');
+    for (const old of nightly.slice(7)) await this.ctx.compute.deleteBackup(c.providerId, old.id);
+  }
+}

@@ -1,0 +1,53 @@
+import type { Config } from './config';
+import type { Repo } from './db/repo';
+import { UniqueViolation } from './db/table';
+import type { InviteMailer, OtpSender } from './adapters/messaging';
+import type { ComputerControl, ComputerProvider } from './adapters/compute/types';
+import type { PaymentProvider } from './adapters/payment/types';
+import { hmacHex, newId, sleep, type Clock } from './util';
+
+/** everything the services share: configuration, the repository, the adapters and the clock */
+export interface Ctx {
+  config: Config;
+  repo: Repo;
+  payments: PaymentProvider;
+  compute: ComputerProvider;
+  control: ComputerControl;
+  messenger: OtpSender & InviteMailer;
+  clock: Clock;
+  log: (line: string) => void;
+  /** the Ed25519 secret relay passes are signed with (null: relay passes are refused as `not_ready`) */
+  connectTicketSecret: Uint8Array | null;
+  /** how a wait sleeps (tests make it instant) */
+  sleep: (ms: number) => Promise<void>;
+}
+
+/** the token a cloud computer authenticates to this backend with (heartbeat, relay pass): `bk_<computer id>.<mac>` */
+export function backendTokenFor(ctx: Ctx, computerId: string): string {
+  return `bk_${computerId}.${hmacHex(ctx.config.serverSecret, `backend:${computerId}`).slice(0, 48)}`;
+}
+export function computerIdFromBackendToken(ctx: Ctx, token: string): string | null {
+  const m = /^bk_([^.]+)\.([0-9a-f]{48})$/.exec(token);
+  if (!m) return null;
+  return hmacHex(ctx.config.serverSecret, `backend:${m[1]}`).slice(0, 48) === m[2] ? m[1]! : null;
+}
+/** the token this backend sends a computer's control API */
+export const controlTokenFor = (ctx: Ctx, computerId: string): string => `ctl_${hmacHex(ctx.config.serverSecret, `control:${computerId}`).slice(0, 48)}`;
+
+/**
+ * Put a job on the queue. With a `key`, one live job per key: a second one while the first is queued or running is dropped
+ * (returns false); a finished one with that key is replaced.
+ */
+export async function enqueue(ctx: Ctx, kind: string, payload: Record<string, unknown>, o: { key?: string; runAt?: number; /** a finished job with this key is replaced (default); false: it stays and blocks */ replaceDone?: boolean } = {}): Promise<boolean> {
+  const now = ctx.clock();
+  if (o.key && o.replaceDone !== false) await ctx.repo.jobs.deleteWhere({ key: o.key, status: { in: ['done', 'failed'] } });
+  try {
+    await ctx.repo.jobs.insert({ id: newId('job'), key: o.key ?? null, kind, payload, runAt: o.runAt ?? now, attempts: 0, status: 'queued', lastError: null, createdAt: now, lockedUntil: null });
+    return true;
+  } catch (e) {
+    if (e instanceof UniqueViolation) return false;
+    throw e;
+  }
+}
+
+export { sleep };
