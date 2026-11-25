@@ -35,7 +35,7 @@ corepack enable >/dev/null 2>&1 || true
 
 if [ "$WITH_VOXL" = 1 ] && ! command -v voxl >/dev/null; then
   step "voxl (MIT; links GPL-2.0 libx264: it lives on this machine only, never in the desktop app)"
-  apt-get install -y -qq --no-install-recommends build-essential pkg-config libx264-dev libyuv-dev libopus-dev \
+  apt-get install -y -qq --no-install-recommends build-essential pkg-config clang libclang-dev libx264-dev libyuv-dev libopus-dev \
     libpulse-dev libx11-dev libxext-dev libxfixes-dev libxtst-dev libxrandr-dev libxdamage-dev nasm esbuild >/dev/null
   if ! command -v cargo >/dev/null; then
     curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null
