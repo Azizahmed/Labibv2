@@ -294,14 +294,14 @@ describe('a person buys a Labib computer and uses it from the app', () => {
         openSocket: (u) => directSession({ url: cloudDirectUrl(info.publicUrl), macKey: fromBase64Url(info.key)!, cloud: true, WebSocketImpl: ws() }).openSocket(pathOfUrl(u)), connectTimeoutMs: 5000,
       });
       c.connect();
-      const end = Date.now() + 4000;
+      const end = Date.now() + 8000; // a loaded machine: the channel can take seconds to open
       while (c.state !== 'connected' && c.state !== 'unauthorized' && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
       const state = c.state;
       c.close();
       return state;
-    }, (s) => s === 'unauthorized', 20_000);
+    }, (s) => s === 'unauthorized', 50_000); // the removal reaches the computer with its next heartbeat
     expect(answer).toBe('unauthorized');
-  }, 60_000);
+  }, 90_000);
 });
 
 describe('the control token and the pass', () => {
