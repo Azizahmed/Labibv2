@@ -22,7 +22,7 @@ export interface VersionPolicy extends VersionRules {
   phone?: VersionRules;
 }
 
-export const VERSION_POLICY_URL = 'https://raw.githubusercontent.com/sarthakguptadev/appubot/main/version-policy.json';
+export const VERSION_POLICY_URL = 'https://raw.githubusercontent.com/Azizahmed/labib-releases/main/version-policy.json';
 
 export const STOPPED_MESSAGE = 'This version of Labib has stopped working. Update to keep using it.';
 

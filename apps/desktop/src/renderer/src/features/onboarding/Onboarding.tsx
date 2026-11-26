@@ -15,6 +15,7 @@ import { CloudSetupStep } from './CloudSetupStep';
 import { ComputerStep } from './ComputerStep';
 import { DoneStep } from './DoneStep';
 import { FollowStep } from './FollowStep';
+import { X_URL } from '../../lib/links'; // LABIB: see ORDER
 import { PairStep } from './PairStep';
 import { PermissionsStep } from './PermissionsStep';
 import { PlansStep, type PlanPick } from './PlansStep';
@@ -25,7 +26,8 @@ import { EASE_OUT } from '../../lib/motion';
 export type { OnboardingStep };
 
 /** every step in one order, for which way a move slides */
-const ORDER: readonly OnboardingStep[] = ['welcome', 'computer', 'plans', 'cloud', 'agents', 'permissions', 'pair', 'follow', 'done'];
+// LABIB: the Follow on X step only once Labib has an X account (lib/links.ts)
+const ORDER: readonly OnboardingStep[] = (['welcome', 'computer', 'plans', 'cloud', 'agents', 'permissions', 'pair', 'follow', 'done'] as const).filter((s) => s !== 'follow' || !!X_URL);
 
 /**
  * Where setup was: granting Screen Recording makes macOS offer to reopen AppuBot, and a checkout in the browser may

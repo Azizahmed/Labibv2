@@ -39,6 +39,9 @@
 | `apps/desktop/src/main/core/services/agentCursor.ts` | يمرّر وجه لبيب (`styleSvg(avatarForBot(bot))`) إلى المؤشر، ونمط الوجه جزء من مفتاح الرسم | العلامة التجارية: لا وجه روبوت AppuBot في مؤشر التحكم | 2 |
 | `apps/desktop/src/renderer/src/features/cloud/screenSession.ts` | حقل `page` في `useCloudDesktop`، وسطر في `connect` يحفظ `pageUrl` | زر العرض عالي الدقة يحتاج الرابط | 6.3 |
 | `apps/desktop/src/renderer/src/features/cloud/DesktopView.tsx` | زر "عرض عالي الدقة" بجانب ✕ (مكوّن `HdView` في آخر الملف) يفتح صفحة voxl في المتصفح | طريق بث voxl إلى التطبيق | 6.3 |
+| `apps/desktop/src/renderer/src/lib/links.ts` | حسابات AppuBot (X، المؤسس، مجموعة Telegram) فارغة، وروابط تطبيقي الجوال إلى موقع لبيب | لا روابط لحسابات AppuBot وتطبيقاته في لبيب | 1 |
+| `apps/desktop/src/renderer/src/features/settings/sections/About.tsx` | صف X يظهر فقط إن وُجد حساب، بلا سطر صانع AppuBot | نفس السبب | 1 |
+| `apps/desktop/src/renderer/src/features/onboarding/Onboarding.tsx` | خطوة "تابعنا على X" تُتخطى ما دام لا حساب | نفس السبب | 1 |
 | `apps/desktop/src/main/electron/agentCursorPage.ts` | `cursorLook` يرسم الوجه المُمرَّر بدل الروبوت (ويبقى الروبوت احتياطًا إن لم يُمرَّر وجه) | نفس السبب | 2 |
 | `apps/desktop/src/main/core/services/channels.test.ts` | تحديث توقعات صورة Telegram إلى وجه لبيب، وإضافة اختبار لوجه محدد | السلوك تغيّر عن قصد | 2 |
 | `apps/desktop/src/main/core/services/labib.test.ts` | ملف جديد: اختبارات `avatarStyle` و`hopsMax` في النواة | تغطية تعديلاتنا في النواة | 2، 3 |

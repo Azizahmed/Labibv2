@@ -47,6 +47,8 @@ const TEXT_RULES = [
   ['github.com/sarthakguptadev/AppuBot/releases', 'github.com/Azizahmed/labib-releases/releases'],
   ['github.com/sarthakguptadev/appubot/releases', 'github.com/Azizahmed/labib-releases/releases'],
   ['github.com/sarthakguptadev/AppuBot', 'github.com/Azizahmed/Labibv2'],
+  // the version policy (which versions still work) is read from the releases repo: Labib's, never AppuBot's
+  ['raw.githubusercontent.com/sarthakguptadev/appubot/', 'raw.githubusercontent.com/Azizahmed/labib-releases/'],
   [host('appubot.com'), SITE],
   ['ai.appubot.', 'sa.labib.'],
   ['appubot://', 'labib://'],
