@@ -151,7 +151,7 @@ linux:
     - package.json
     - "!**/node_modules/uiohook-napi/prebuilds/{darwin,win32}-*{,/**}"
     - "!**/node_modules/sherpa-onnx-{darwin,win}-*{,/**}"
-  synopsis: Labib: a team of AI agents on your computer, reachable from Telegram.
+  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.
   # deb packages list a maintainer (published in every .deb)
   maintainer: Labib <support@labib.azoz.cloud>
   # the window and tray icon (electron/window.ts appIconPath)

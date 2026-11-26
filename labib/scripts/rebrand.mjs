@@ -145,7 +145,9 @@ function rebrandBuilder(src) {
     '  packageName: appubot': '  packageName: labib',
     '  artifactName: appubot_${arch}.${ext}': '  artifactName: labib_${arch}.${ext}',
     '  maintainer: Sarthak Gupta <sarthakguptadev@users.noreply.github.com>': '  maintainer: Labib <support@labib.azoz.cloud>',
-    "  synopsis: Your computer's AI agents, reachable from Telegram.": "  synopsis: Labib: a team of AI agents on your computer, reachable from Telegram.",
+    "  synopsis: Your computer's AI agents, reachable from Telegram.": "  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.",
+    // an earlier run's line: a colon followed by a space inside a plain YAML value broke the file
+    "  synopsis: Labib: a team of AI agents on your computer, reachable from Telegram.": "  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.",
     // AppuBot's icon compiled for macOS 26 (Assets.car, named Icon) would win over Labib's icns: left out until a Mac
     // compiles Labib's own (scripts/make-icon.mjs needs Xcode 26)
     '    - from: resources/compiled-icon/Assets.car': null,
