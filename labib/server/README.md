@@ -66,6 +66,21 @@ Things you set up by hand at the providers:
 2. **CranL**: a project in `riyadh-1`; an API key with a spend cap; (optionally) an account webhook `POST /api/v1/sandboxes/webhooks` to `.../v1/webhooks/cranl` for `sandbox.*` and `credit.*`; prepaid credit (the worker logs `ALERT` when it runs low).
 3. **DNS**: `run.labib.bot` to this app on CranL (PLAN.md, section 7, question 12).
 
+## Where it runs (CranL, test deploy since 2026-11-26)
+
+| What | CranL (project **Labib**, region Riyadh) | Address |
+|---|---|---|
+| API and worker | app `labib-api`, Dockerfile path `Dockerfile.server`, port 8080 | `https://run.labib.bot` (CNAME `labib-api-mr8ehr.cranl.net`) |
+| Relay | app `labib-relay`, Dockerfile path `Dockerfile.relay`, port 8080 | `wss://relay.labib.bot` (CNAME `labib-relay-qit2np.cranl.net`) |
+| Database | `labib-db`, PostgreSQL 17 | internal host only, `DATABASE_URL` of `labib-api` |
+
+DNS for `labib.bot` is at Namecheap (BasicDNS): two CNAME records, `run` and `relay`. CranL issues the certificates.
+Both apps build from `main` of this repository. CranL builds with the Dockerfile's own folder as the context, which is why both Dockerfiles are at the root.
+The secrets (`SERVER_SECRET`, `CONNECT_TICKET_SECRET_HEX`, `RELAY_TOKEN`; the relay's `CONNECT_TICKET_PUBLIC_KEY_HEX` and `BACKEND_TOKEN`) live only in each app's environment on CranL.
+
+**This is a test deploy**: `NODE_ENV=development`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake`, `OTP_SENDER=dev` (sign-in codes appear in the app's log on CranL), with `TRUST_PROXY=1`.
+Nobody can pay, so no cloud computer is ever created. Production needs the EdfaPay keys, an email or SMS sender for the codes, a CranL key for sandboxes, and `NODE_ENV=production`.
+
 ## How it works, briefly
 
 - **Sign-in**: the app opens `/sign-in?challenge&state&redirect`; the page asks for an email (or a mobile already on the account) and a 6-digit code; the grant goes back through the deep link; the app redeems it at `/v1/auth/token` with its PKCE verifier.
