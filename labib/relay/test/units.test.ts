@@ -11,10 +11,10 @@ const ROOM = 'abcdefghijklmnopqrstuvwxyz';
 
 describe('configuration', () => {
   it('reads the environment, with the defaults of a production relay', () => {
-    const c = loadRelayConfig({ CONNECT_TICKET_PUBLIC_KEY_HEX: PUB_HEX, BACKEND_URL: 'https://api.labib.azoz.cloud/', BACKEND_TOKEN: TOKEN });
+    const c = loadRelayConfig({ CONNECT_TICKET_PUBLIC_KEY_HEX: PUB_HEX, BACKEND_URL: 'https://run.labib.bot/', BACKEND_TOKEN: TOKEN });
     expect(c).toMatchObject({ port: 8080, host: '0.0.0.0', tickets: 'require', trustProxy: 1, statsToken: null });
     expect(Buffer.from(c.ticketPublicKey!).toString('hex')).toBe(PUB_HEX);
-    expect(c.backend).toMatchObject({ url: 'https://api.labib.azoz.cloud', token: TOKEN, cooldownMs: 30_000 });
+    expect(c.backend).toMatchObject({ url: 'https://run.labib.bot', token: TOKEN, cooldownMs: 30_000 });
     expect(c.limits).toEqual(defaultLimits());
   });
 
@@ -33,7 +33,7 @@ describe('configuration', () => {
     expect(() => loadRelayConfig({})).toThrow(/CONNECT_TICKET_PUBLIC_KEY_HEX is required/);
     expect(() => loadRelayConfig({ CONNECT_TICKET_PUBLIC_KEY_HEX: 'abc' })).toThrow(/64 hex/);
     expect(() => loadRelayConfig({ RELAY_TICKETS: 'maybe', CONNECT_TICKET_PUBLIC_KEY_HEX: PUB_HEX })).toThrow(/require, allow or off/);
-    expect(() => loadRelayConfig({ CONNECT_TICKET_PUBLIC_KEY_HEX: PUB_HEX, BACKEND_URL: 'api.labib.azoz.cloud' })).toThrow(/http\(s\)/);
+    expect(() => loadRelayConfig({ CONNECT_TICKET_PUBLIC_KEY_HEX: PUB_HEX, BACKEND_URL: 'run.labib.bot' })).toThrow(/http\(s\)/);
     expect(() => loadRelayConfig({ CONNECT_TICKET_PUBLIC_KEY_HEX: PUB_HEX, BACKEND_URL: 'https://x.test' })).toThrow(/BACKEND_TOKEN is required/);
     expect(() => loadRelayConfig({ CONNECT_TICKET_PUBLIC_KEY_HEX: PUB_HEX, BACKEND_URL: 'https://x.test', BACKEND_TOKEN: 'short' })).toThrow(/32 characters/);
     expect(() => loadRelayConfig({ CONNECT_TICKET_PUBLIC_KEY_HEX: PUB_HEX, MAX_HOSTS: 'many' })).toThrow(/MAX_HOSTS/);

@@ -1,14 +1,17 @@
 /**
- * Where Labib lives on the internet. One place for every address, so moving from the trial domain
- * (labib.azoz.cloud) to the launch domain is a change to `SITE_ROOT` only (docs/PLAN.md, phase 10).
+ * Where Labib lives on the internet. One place for every address. The backend and the relay run on CranL under
+ * Labib's own domain (`SITE_ROOT`); the website stays on the trial domain until it moves there too (docs/PLAN.md,
+ * phase 10). The app's copies of these addresses are written by labib/scripts/rebrand.mjs (`API_HOST`, `RELAY_HOST`).
  */
-export const SITE_ROOT = 'labib.azoz.cloud';
+export const SITE_ROOT = 'labib.bot';
+/** the trial domain, still the website's */
+export const WEB_ROOT = 'labib.azoz.cloud';
 
 export const SITE = {
   /** the website: downloads, pricing, legal pages */
-  web: `https://${SITE_ROOT}`,
+  web: `https://${WEB_ROOT}`,
   /** the thin backend: accounts, billing (EdfaPay), cloud computers, pairing (docs/PLAN.md, phase 5) */
-  api: `https://api.${SITE_ROOT}`,
+  api: `https://run.${SITE_ROOT}`,
   /** the relay between devices and computers; it carries end-to-end encrypted traffic it cannot read */
   relay: `wss://relay.${SITE_ROOT}`,
 } as const;

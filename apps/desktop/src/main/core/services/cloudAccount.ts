@@ -33,7 +33,7 @@ import { CloudPages, type KeptPage } from './cloudPages';
 import { errMsg, RpcError } from '../util';
 
 /** where the backend lives unless `CoreDeps.cloudBackendUrl` says otherwise */
-export const CLOUD_BACKEND_URL = 'https://api.labib.azoz.cloud';
+export const CLOUD_BACKEND_URL = 'https://run.labib.bot';
 /** a sign-in started but not finished is forgotten after this long */
 const SIGN_IN_TTL_MS = 15 * 60_000;
 /**

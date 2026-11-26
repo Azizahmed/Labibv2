@@ -16,7 +16,7 @@ import { CloudTeamLogins } from './entities';
 import { withoutRetired } from './freeModels';
 
 /** the backend's public origin (staging: account-staging.appubot.com) */
-export const CLOUD_API_URL = 'https://api.labib.azoz.cloud';
+export const CLOUD_API_URL = 'https://run.labib.bot';
 /** the version prefix of every backend route */
 export const CLOUD_API_PREFIX = '/v1';
 /**

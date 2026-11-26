@@ -286,7 +286,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       return c.json({ redirectUrl: g.redirectUrl });
     }
     const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
-    setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.production, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
+    setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
     const next = b.next && b.next.startsWith('/') && !b.next.startsWith('//') ? b.next : '/account';
     return c.json({ redirectUrl: next });
   });
@@ -306,7 +306,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const account = await ctx.repo.accounts.get(p.a);
     if (!account || account.deletedAt) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
     const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
-    setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.production, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
+    setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
     return c.redirect(p.t ? `/account/teams/${encodeURIComponent(p.t)}` : '/account');
   });
 

@@ -194,7 +194,7 @@ describe('the computer’s control API', () => {
     ]);
     const c = new HttpControl(s.f);
     const t = { computerId: 'cmp_1', publicUrl: 'https://7443-sbx.sandbox.cranl.net/', controlToken: 'ctl_x' };
-    expect((await c.bootstrap(t, { publicUrl: t.publicUrl, backendUrl: 'https://api.labib.azoz.cloud', hostName: 'Labib Cloud' })).revision).toBe(2);
+    expect((await c.bootstrap(t, { publicUrl: t.publicUrl, backendUrl: 'https://run.labib.bot', hostName: 'Labib Cloud' })).revision).toBe(2);
     expect(s.calls[0]).toMatchObject({ url: 'https://7443-sbx.sandbox.cranl.net/control/bootstrap', headers: { authorization: 'Bearer ctl_x' } });
     expect((await c.pairing(t, { role: 'owner', device: { name: 'Mac', platform: 'macos' }, member: { id: 'acc_1', email: 'a@b.co' } })).code).toBe('123456');
     expect(s.calls[1]!.body).toEqual({ role: 'owner', device: { name: 'Mac', platform: 'macos' }, member: { id: 'acc_1', email: 'a@b.co' } });

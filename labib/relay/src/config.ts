@@ -54,7 +54,7 @@ export interface RelayConfig {
   /** proxies in front of the relay that each add the caller's address to `x-forwarded-for` (CranL's edge: 1); 0 trusts nothing and uses the socket */
   trustProxy: number;
   backend: {
-    /** e.g. https://api.labib.azoz.cloud ; null: a phone joining an empty room is only told `no_host` */
+    /** e.g. https://run.labib.bot ; null: a phone joining an empty room is only told `no_host` */
     url: string | null;
     /** the backend's `RELAY_TOKEN` */
     token: string | null;

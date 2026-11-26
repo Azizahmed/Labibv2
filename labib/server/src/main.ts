@@ -5,7 +5,7 @@ import { loadConfig } from './config';
 /** `pnpm --filter @labib/server start`: the API and (unless RUN_WORKER=0) the provisioning worker in one process. */
 async function main(): Promise<void> {
   const config = loadConfig();
-  const b = await build(config, { trustProxy: config.production });
+  const b = await build(config, { trustProxy: config.trustProxy });
   if (config.RUN_WORKER) b.worker.start();
   const server = serve({ fetch: b.app.fetch, port: config.PORT, hostname: config.HOST }, (i) => b.ctx.log(`labib-server listening on ${i.address}:${i.port} (payments: ${b.ctx.payments.name}, computers: ${b.ctx.compute.name}, worker: ${config.RUN_WORKER})`));
   const stop = (): void => {

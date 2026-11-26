@@ -58,13 +58,13 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `OTP_SENDER` | `dev` only logs codes. **No real email or SMS sender is written yet**: production fails to start on `dev`, and `none` makes sign-in fail loudly until one is added (`adapters/messaging`) |
 
 Also: `PUBLIC_URL` / `WEB_URL` (default the brand's `SITE.api` and `SITE.web`), `APP_SCHEME`, `ALLOWED_REDIRECTS`, `CRANL_WEBHOOK_SECRET`, `COMPUTER_PORT`, `COMPUTER_IMAGE_REVISION`, `TRIAL_DAYS`,
-`IDLE_MINUTES`, `KEEP_DAYS_AFTER_END`, `GRACE_DAYS`, the rate limits, `RUN_WORKER`.
+`IDLE_MINUTES`, `KEEP_DAYS_AFTER_END`, `GRACE_DAYS`, the rate limits, `RUN_WORKER`, `TRUST_PROXY` (read the client address from `X-Forwarded-For`; default on in production only).
 
 Things you set up by hand at the providers:
 
-1. **EdfaPay dashboard** -> Configuration -> Webhook: URL `https://api.labib.azoz.cloud/v1/webhooks/edfapay`, a secret (that is `EDFAPAY_WEBHOOK_SECRET`), events for transactions. Ask EdfaPay support to enable recurring (card token) payments for the merchant.
+1. **EdfaPay dashboard** -> Configuration -> Webhook: URL `https://run.labib.bot/v1/webhooks/edfapay`, a secret (that is `EDFAPAY_WEBHOOK_SECRET`), events for transactions. Ask EdfaPay support to enable recurring (card token) payments for the merchant.
 2. **CranL**: a project in `riyadh-1`; an API key with a spend cap; (optionally) an account webhook `POST /api/v1/sandboxes/webhooks` to `.../v1/webhooks/cranl` for `sandbox.*` and `credit.*`; prepaid credit (the worker logs `ALERT` when it runs low).
-3. **DNS**: `api.labib.azoz.cloud` to this app on CranL (PLAN.md, section 7, question 12).
+3. **DNS**: `run.labib.bot` to this app on CranL (PLAN.md, section 7, question 12).
 
 ## How it works, briefly
 

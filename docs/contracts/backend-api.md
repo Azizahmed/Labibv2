@@ -26,7 +26,7 @@ Conventions marked **(assumed)** are not settled by the code: they are our decis
 ## 1. Conventions
 
 - **Base URL**: `CoreDeps.cloudBackendUrl`, default `CLOUD_BACKEND_URL` (`cloudAccount.ts:36`, `https://account.appubot.com`). Labib's is
-  `SITE.api` = `https://api.labib.azoz.cloud` (`labib/packages/brand`). Phase 1's rebrand changes the constant (a line registered in
+  `SITE.api` = `https://run.labib.bot` (`labib/packages/brand`). Phase 1's rebrand changes the constant (a line registered in
   `docs/UPSTREAM.md`).
 - **Prefix**: every API route is under `/v1` (`CLOUD_API_PREFIX`, `cloud.ts:21`). Browser pages are at the root (`/sign-in`, `/account`, ...).
 - **Format**: JSON in, JSON out, UTF-8. A request with a body sends `content-type: application/json`; every request sends `accept: application/json`.
@@ -275,7 +275,7 @@ The server bootstraps it right after creation (it retries while the gateway boot
 For the separate relay task. Sources: `packages/protocol/src/connect.ts`, `connectTicket.ts`, `packages/client/src/connect.ts`, `relaySession.ts`, `apps/desktop/src/main/core/services/connect.ts` and its test relay (`connect.test.ts`),
 `testing/fakeRelay.ts`.
 
-- **Address**: `CONNECT_RELAY_URL` (`connect.ts`), Labib's is `SITE.relay` = `wss://relay.labib.azoz.cloud`. The relay terminates TLS and copies bytes it cannot read; everything inside is sealed end to end (`CHANNEL_VERSION` 3, AES-256-GCM).
+- **Address**: `CONNECT_RELAY_URL` (`connect.ts`), Labib's is `SITE.relay` = `wss://relay.labib.bot`. The relay terminates TLS and copies bytes it cannot read; everything inside is sealed end to end (`CHANNEL_VERSION` 3, AES-256-GCM).
 - **Rooms**: `room = base32(SHA-256(ed25519 public key))[0:26]` (`roomIdForPublicKey`, `ROOM_ID_RE = /^[a-z2-7]{26}$/`).
 - **Computer (host) side**: `WS <relay>/host` with header `x-connect-pubkey: <std base64 of the 32-byte Ed25519 public key>`. The relay sends text `{"t":"challenge","nonce":"<b64 32 bytes>"}`; the computer answers
   `{"t":"auth","sig":"<b64 Ed25519 over challengeMessage(nonce)>","ticket":"<relay pass>"}` (`challengeMessage` = `"appubot-connect-host-v1\n"` + nonce); the relay answers `{"t":"ready","room":"<id>"}` or

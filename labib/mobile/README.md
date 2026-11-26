@@ -100,7 +100,7 @@ Contract: the computer asks the relay to send through Firebase Cloud Messaging; 
 `{nid, kind, deviceId, threadId, botId}` and opens that bot's chat (or Approvals).
 
 - Done: permission, token, registration per computer, language of the settings, presence, tap routing (src/core/push.ts, src/platform/push.ts).
-- **TODO(labib/server)**: Labib's relay (`relay.labib.azoz.cloud`, `POST /push`) is not built, nor is the Firebase project it needs.
+- **TODO(labib/server)**: Labib's relay (`relay.labib.bot`, `POST /push`) is not built, nor is the Firebase project it needs.
   Until then a registered phone never receives a push.
 - **TODO(iOS)**: the relay sends through FCM, whose iOS token is not the raw APNs token `expo-notifications` returns. It takes the
   Firebase iOS SDK (`@react-native-firebase/messaging`, with a development build). `IOS_FCM_READY` in src/platform/push.ts stays `false`

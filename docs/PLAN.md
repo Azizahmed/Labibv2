@@ -79,7 +79,7 @@
 └──────────────┬────────────────────────────────────────────────────────────────────────┘
                │ HTTPS + WebSocket (المحتوى مشفّر من طرف إلى طرف)
 ┌──────────────▼──────── الخادم الخلفي الخفيف (CranL، riyadh-1) ──────────────────────────┐
-│  api.labib.azoz.cloud: الحسابات، الفرق، الأجهزة المربوطة، الاشتراكات                  │
+│  run.labib.bot: الحسابات، الفرق، الأجهزة المربوطة، الاشتراكات                  │
 │   ├─ PostgreSQL (الحسابات والاشتراكات فقط، وليس المحادثات)                            │
 │   ├─ الوسيط (Realtime): عنوان ثابت + إيقاظ الجهاز النائم                               │
 │   ├─ EdfaPay (الدفع + webhooks) + الفوترة الإلكترونية                                  │
@@ -147,8 +147,8 @@
 | `ai.appubot.desktop` | `sa.labib.desktop` |
 | `appubot://` | `labib://` |
 | اسم الأداة المساعدة الظاهر في نوافذ صلاحيات الماك | `Labib Helper` |
-| `CLOUD_BACKEND_URL = 'https://account.appubot.com'` (`cloudAccount.ts:36`) | `https://api.labib.azoz.cloud` |
-| `connect.appubot.com` (الوسيط) | `relay.labib.azoz.cloud` |
+| `CLOUD_BACKEND_URL = 'https://account.appubot.com'` (`cloudAccount.ts:36`) | `https://run.labib.bot` |
+| `connect.appubot.com` (الوسيط) | `relay.labib.bot` |
 | `publish: sarthakguptadev / appubot` | `Azizahmed / labib-releases` |
 | روابط `appubot.com` | `labib.azoz.cloud` |
 
@@ -248,7 +248,7 @@
   - webhook مع التحقق من التوقيع ومنع المعالجة المكررة
   - الأسعار بالريال شاملة الضريبة 15٪، والفاتورة الإلكترونية حسب ZATCA
   - فترة التجربة، والإلغاء، والاسترجاع
-- [ ] **5.4 الوسيط:** عنوان ثابت `relay.labib.azoz.cloud`. يمرر القناة المشفّرة بين التطبيق والجوال والكمبيوتر **بدون أن يقرأها**، ويوقظ الجهاز النائم عند وصول رسالة. يُبنى على نمط `labib-remote` (الربط والتشفير) و`packages/protocol/src/connect.ts` و`channelCipher.ts`.
+- [ ] **5.4 الوسيط:** عنوان ثابت `relay.labib.bot`. يمرر القناة المشفّرة بين التطبيق والجوال والكمبيوتر **بدون أن يقرأها**، ويوقظ الجهاز النائم عند وصول رسالة. يُبنى على نمط `labib-remote` (الربط والتشفير) و`packages/protocol/src/connect.ts` و`channelCipher.ts`.
 - [ ] **5.5 منسّق الأجهزة:** طابور يستدعي Sandbox API لـ CranL:
   - إنشاء الجهاز عند الاشتراك، وإيقافه مؤقتًا عند الخمول، وإيقاظه عند وصول رسالة أو موعد روتين، وحذفه بعد يوم من انتهاء الاشتراك
   - احترام حدود CranL، ومراقبة الرصيد مع تنبيه قبل نفاده

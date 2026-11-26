@@ -4,7 +4,7 @@
  * whose app is closed. For that the phone tells each computer its FCM token (`devices.setPush`), and says now and then
  * that it is in front (`devices.presence`) so nothing is pushed for what it already shows.
  *
- * TODO(labib/server): the relay that does the sending (`relay.labib.azoz.cloud`) is Labib's own server and is not built
+ * TODO(labib/server): the relay that does the sending (`relay.labib.bot`) is Labib's own server and is not built
  * yet (docs/PLAN.md, phase 5), nor is the Firebase project it needs a service account of. Until then a registered phone
  * simply never gets a push. The phone side below is complete for Android; iOS needs the extra step in
  * platform/push.ts (an FCM token, not the raw APNs one).

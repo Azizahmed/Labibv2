@@ -683,8 +683,8 @@ describe('Labib Connect', () => {
 
 /** The real relay on the internet (connect.appubot.com): run with APPUBOT_LIVE_CONNECT=1. */
 describe.runIf(process.env.APPUBOT_LIVE_CONNECT === '1')('Labib Connect, live relay', () => {
-  it('pairs a phone and opens the gateway through relay.labib.azoz.cloud', async () => {
-    const live = process.env.APPUBOT_CONNECT_URL ?? 'wss://relay.labib.azoz.cloud';
+  it('pairs a phone and opens the gateway through relay.labib.bot', async () => {
+    const live = process.env.APPUBOT_CONNECT_URL ?? 'wss://relay.labib.bot';
     const relay = { url: live } as FakeRelay;
     const core = makeCore(newRoot(), relay);
     await core.start();

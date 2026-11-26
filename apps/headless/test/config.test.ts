@@ -14,11 +14,11 @@ afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, f
 describe('the configuration', () => {
   it('reads the folders from the command line the image starts it with and the rest from the environment the backend made', () => {
     const c = parseConfig(ARGS, {
-      LABIB_CLOUD_CONTROL_TOKEN: TOKEN, LABIB_CLOUD_BACKEND_URL: 'https://api.labib.azoz.cloud/', LABIB_CLOUD_BACKEND_TOKEN: 'bk_cmp_1.abc', LABIB_CLOUD_PORT: '3000', HOME: '/home/labib',
+      LABIB_CLOUD_CONTROL_TOKEN: TOKEN, LABIB_CLOUD_BACKEND_URL: 'https://run.labib.bot/', LABIB_CLOUD_BACKEND_TOKEN: 'bk_cmp_1.abc', LABIB_CLOUD_PORT: '3000', HOME: '/home/labib',
     }, '/opt/labib/headless/lib');
     expect(c).toMatchObject({
       dataDir: '/home/labib/.labib', systemDir: '/home/labib/.labib-system', botsRoot: '/workspace', filesDir: '/home/labib/.labib/files', logsDir: '/home/labib/.labib/logs', home: '/home/labib',
-      port: 3000, controlToken: TOKEN, backendUrl: 'https://api.labib.azoz.cloud', backendToken: 'bk_cmp_1.abc',
+      port: 3000, controlToken: TOKEN, backendUrl: 'https://run.labib.bot', backendToken: 'bk_cmp_1.abc',
       display: ':1', vncPort: 5901, maxLiveSessions: 3, revision: 1, heartbeatMs: 60_000, wakeReason: 'boot', quiet: false, publicUrl: '',
     });
     expect(c.bridgePath).toMatch(/bridge\.mjs$/);

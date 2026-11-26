@@ -29,7 +29,7 @@ describe('push signing', () => {
   });
 
   it('finds the push endpoint from the relay URL', () => {
-    expect(pushUrl()).toBe('https://relay.labib.azoz.cloud/push');
+    expect(pushUrl()).toBe('https://relay.labib.bot/push');
     expect(pushUrl('ws://127.0.0.1:9/')).toBe('http://127.0.0.1:9/push');
   });
 });

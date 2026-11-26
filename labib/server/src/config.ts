@@ -24,6 +24,8 @@ const EnvSchema = z.object({
   /** run without Postgres (an in-memory repository): development and tests only, refused in production */
   MEMORY_DB: bool(false),
   NODE_ENV: z.string().default('development'),
+  /** read the client address from X-Forwarded-For (behind CranL's proxy). Unset: on in production only */
+  TRUST_PROXY: z.enum(['1', '0', 'true', 'false']).optional(),
 
   /** HMAC key for one-time codes, portal links and the tokens a cloud computer authenticates with (>= 32 chars) */
   SERVER_SECRET: z.string().min(32).optional(),
@@ -88,6 +90,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   return {
     ...e,
     production,
+    trustProxy: e.TRUST_PROXY === undefined ? production : e.TRUST_PROXY === '1' || e.TRUST_PROXY === 'true',
+    /** cookies are Secure whenever the server is reached over HTTPS (a test deploy runs in development mode) */
+    secureCookies: production || e.PUBLIC_URL.startsWith('https://'),
     publicUrl: e.PUBLIC_URL.replace(/\/+$/, ''),
     webUrl: e.WEB_URL.replace(/\/+$/, ''),
     allowedRedirects: e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean),

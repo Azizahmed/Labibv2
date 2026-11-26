@@ -31,6 +31,9 @@ const ts = require('typescript');
 
 const BRAND = 'labib/packages/brand/assets';
 const SITE = 'labib.azoz.cloud';
+// the backend and the relay live on Labib's own domain, on CranL (labib/packages/brand SITE.api, SITE.relay)
+const API_HOST = 'run.labib.bot';
+const RELAY_HOST = 'relay.labib.bot';
 
 /** Text rules, in order, for any text a person can see. */
 // a word, also right after an escape in source text (`\nAppu` is "newline, Appu")
@@ -41,9 +44,9 @@ const host = (h) => new RegExp(`${h.replace(/\./g, '\\.')}(?![A-Za-z0-9_-])`, 'g
 /** Text rules, in order, for any text a person can see. */
 const TEXT_RULES = [
   ['sarthak@appubot.com', `support@${SITE}`],
-  ['https://account.appubot.com', `https://api.${SITE}`],
-  [host('account.appubot.com'), `api.${SITE}`],
-  [host('connect.appubot.com'), `relay.${SITE}`],
+  ['https://account.appubot.com', `https://${API_HOST}`],
+  [host('account.appubot.com'), API_HOST],
+  [host('connect.appubot.com'), RELAY_HOST],
   ['github.com/sarthakguptadev/AppuBot/releases', 'github.com/Azizahmed/labib-releases/releases'],
   ['github.com/sarthakguptadev/appubot/releases', 'github.com/Azizahmed/labib-releases/releases'],
   ['github.com/sarthakguptadev/AppuBot', 'github.com/Azizahmed/Labibv2'],

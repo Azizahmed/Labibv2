@@ -2,7 +2,7 @@
  * Notification permission and the phone's push token (expo-notifications). core/push.ts is the logic; this is the
  * platform. What reaches the computer is `devices.setPush` (platform/app.ts `syncPush`).
  *
- * TODO(labib/server): the relay that sends the pushes (relay.labib.azoz.cloud: `POST /push`, protocol push.ts) and the
+ * TODO(labib/server): the relay that sends the pushes (relay.labib.bot: `POST /push`, protocol push.ts) and the
  * Firebase project behind it are Labib's own server work, not built yet (docs/PLAN.md, phase 5). The owner creates the
  * Firebase project, adds `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) to labib/mobile (see
  * app.config.js and README.md), and gives the relay the project's service account.

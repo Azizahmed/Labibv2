@@ -1,6 +1,6 @@
 # @labib/relay
 
-Labib Connect's relay (docs/PLAN.md, 5.4): the one address, `wss://relay.labib.azoz.cloud`, where a person's computer and their phone (or another computer) meet. It copies the
+Labib Connect's relay (docs/PLAN.md, 5.4): the one address, `wss://relay.labib.bot`, where a person's computer and their phone (or another computer) meet. It copies the
 **end-to-end encrypted** channel between them and **never reads it**: the keys exist only on the two ends (the phone pins the computer's key from the pairing QR), so the relay
 sees sealed bytes, five bytes of framing, and the address each side connected from. It also asks the backend to **wake a paused cloud computer** when a phone joins an empty room.
 
@@ -70,7 +70,7 @@ The full list, with comments, is [.env.example](.env.example). **Production** ne
 |---|---|
 | `CONNECT_TICKET_PUBLIC_KEY_HEX` | 64 hex chars: the public key of the backend's `CONNECT_TICKET_SECRET_HEX`. `CONNECT_TICKET_SECRET_HEX=<secret> pnpm --filter @labib/relay public-key` prints it. The relay never holds the secret |
 | `RELAY_TICKETS` | `require` (default). `off` is for development only: anyone could then use the relay |
-| `BACKEND_URL`, `BACKEND_TOKEN` | `https://api.labib.azoz.cloud` and the backend's **`RELAY_TOKEN`** (>= 32 chars, the same value on both): without them there is no wake |
+| `BACKEND_URL`, `BACKEND_TOKEN` | `https://run.labib.bot` and the backend's **`RELAY_TOKEN`** (>= 32 chars, the same value on both): without them there is no wake |
 | `TRUST_PROXY` | `1` behind CranL's edge, so the address of each phone and computer is the one the edge saw. If it is wrong, every client looks like it comes from the edge and the per-address limits bite everyone |
 | `PORT` | the port the app listens on (8080) |
 
@@ -87,8 +87,8 @@ The image was built and started locally; the CranL steps are written from its pu
 3. **Environment**: the variables above, as the app's secrets (`BACKEND_TOKEN`) and settings.
 4. **One instance**: rooms live in this process's memory, so a computer and the phones that join it must reach **the same instance**. Run one (a 0.5-1 vCPU and 512 MB hold thousands of computers; the sockets are idle most of the time). More than one needs a
    shared room table and sticky routing by room, which this relay does not do.
-5. **Domain**: `relay.labib.azoz.cloud` -> this app (CNAME to what CranL gives), TLS certificate issued for it (PLAN.md, section 7, question 12).
-6. **Check**: `curl https://relay.labib.azoz.cloud/health` answers `{"ok":true}`; then sign in on a desktop build, pair a phone and watch `GET /stats` (`hosts`, `phones`).
+5. **Domain**: `relay.labib.bot` -> this app (CNAME to what CranL gives), TLS certificate issued for it (PLAN.md, section 7, question 12).
+6. **Check**: `curl https://relay.labib.bot/health` answers `{"ok":true}`; then sign in on a desktop build, pair a phone and watch `GET /stats` (`hosts`, `phones`).
 7. **Deploys**: CranL stops the old instance with SIGTERM: the relay drains (every computer is told `restart <n>` and comes back spread over a few seconds, phones reconnect). Give it a stop grace period of at least `DRAIN_MS` + 5 s (20 s).
 
 ## What the tests prove
