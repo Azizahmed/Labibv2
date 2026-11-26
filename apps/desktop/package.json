@@ -85,6 +85,12 @@
     "zustand": "^5.0.0"
   },
   "optionalDependencies": {
+    "@trycua/cua-driver-darwin-arm64": "0.35.4",
+    "@trycua/cua-driver-darwin-x64": "0.35.4",
+    "@trycua/cua-driver-linux-arm64-gnu": "0.35.4",
+    "@trycua/cua-driver-linux-x64-gnu": "0.35.4",
+    "@trycua/cua-driver-win32-arm64-msvc": "0.35.4",
+    "@trycua/cua-driver-win32-x64-msvc": "0.35.4",
     "sherpa-onnx-darwin-arm64": "2.0.0",
     "sherpa-onnx-darwin-x64": "2.0.0",
     "sherpa-onnx-linux-arm64": "2.0.0",

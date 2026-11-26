@@ -205,6 +205,24 @@ importers:
         specifier: ^5.0.0
         version: 5.0.15(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
     optionalDependencies:
+      '@trycua/cua-driver-darwin-arm64':
+        specifier: 0.35.4
+        version: 0.35.4
+      '@trycua/cua-driver-darwin-x64':
+        specifier: 0.35.4
+        version: 0.35.4
+      '@trycua/cua-driver-linux-arm64-gnu':
+        specifier: 0.35.4
+        version: 0.35.4
+      '@trycua/cua-driver-linux-x64-gnu':
+        specifier: 0.35.4
+        version: 0.35.4
+      '@trycua/cua-driver-win32-arm64-msvc':
+        specifier: 0.35.4
+        version: 0.35.4
+      '@trycua/cua-driver-win32-x64-msvc':
+        specifier: 0.35.4
+        version: 0.35.4
       sherpa-onnx-darwin-arm64:
         specifier: 2.0.0
         version: 2.0.0

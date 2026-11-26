@@ -25,7 +25,7 @@
 | `README.md` | استبدال كامل بصفحة لبيب | واجهة المستودع للبيب، مع الإشارة إلى AppuBot | 1 |
 | `apps/desktop/src/renderer/src/main.tsx` | سطر استيراد `@labib/wiring/renderer` بعد `index.css` | نقطة الربط الوحيدة في الواجهة (القسم 8.4) | 1 |
 | `apps/desktop/src/renderer/src/lib/i18n.ts` | حصر اللغات في العربية والإنجليزية (`OFFERED`) | القرار 12: لغتان فقط | 1 |
-| `apps/desktop/package.json` | إضافة الاعتمادات `@labib/wiring` و`@labib/avatar` و`@labib/ui` (والسكربت يطبّق الهوية فوقه) | لاستيراد نقطة الربط، وصورة بوت Telegram (`@labib/avatar/core`)، وصفحات وظّف فريقًا والأفاتار | 1، 2، 3 |
+| `apps/desktop/package.json` | إضافة الاعتمادات `@labib/wiring` و`@labib/avatar` و`@labib/ui` (والسكربت يطبّق الهوية فوقه)؛ ومنصّات `@trycua/cua-driver` في `optionalDependencies` (كما `sherpa-onnx`)، وإلا لم تُضمَّن في حزمة Linux فتعطّل التحكم بالكمبيوتر | لاستيراد نقطة الربط، وصورة بوت Telegram (`@labib/avatar/core`)، وصفحات وظّف فريقًا والأفاتار | 1، 2، 3 |
 | `.github/workflows/labib-ci.yml` | ملف جديد | CI لبيب (سير عمل AppuBot معطّلة على GitHub) | 1 |
 | `.github/workflows/labib-platforms.yml` | ملف جديد | فحص كود الماك (حزمة Swift) وWindows (Hyper-V) على أجهزة GitHub الحقيقية | 8 |
 | `apps/desktop/electron.vite.config.ts` | إضافة `@labib/avatar` إلى قائمة الحزم التي تُضمَّن في حزمة العملية الرئيسية؛ وإضافة `@labib/wiring` إلى `exclude` في `externalizeDepsPlugin` | الحزمة بصيغة TypeScript، والبروتوكول (وهو مضمَّن) يستوردها لقراءة `avatarStyle`؛ كود TypeScript من مساحة العمل يُضمَّن في حزمة العملية الرئيسية كبقية الحزم | 2، 4 |
