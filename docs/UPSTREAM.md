@@ -19,6 +19,10 @@
 
 | الملف | التعديل | السبب | المرحلة |
 |---|---|---|---|
+| `Dockerfile.server` | ملف جديد | بناء الخادم الخلفي على CranL، الذي يبني بمجلد ملف Dockerfile نفسه سياقًا، فيلزم أن يكون في جذر المستودع | 5.6 |
+| `Dockerfile.server.dockerignore` | ملف جديد | ما لا يدخل في بناء الخادم الخلفي | 5.6 |
+| `Dockerfile.relay` | ملف جديد (كان `labib/relay/Dockerfile`) | بناء الوسيط على CranL، للسبب نفسه | 5.6 |
+| `Dockerfile.relay.dockerignore` | ملف جديد | ما لا يدخل في بناء الوسيط | 5.6 |
 | `NOTICE` | إضافة فقرة "Labib" في آخره | إشعار رخصة Apache 2.0: لبيب مبني على AppuBot | 0 |
 | `pnpm-workspace.yaml` | إضافة `labib/packages/*` و`labib/server` و`labib/relay` و`labib/mobile` | ضم حزم لبيب وخادمها الخلفي والوسيط وتطبيق الجوال إلى مساحة العمل | 0، 5، 9 |
 | `pnpm-lock.yaml` | مُولَّد: مدخلات حزم لبيب | يتغير كلما أضفنا حزمة. **عند التعارض في الدمج:** خذ نسخة AppuBot ثم شغّل `pnpm install` | 0 |

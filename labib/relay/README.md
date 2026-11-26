@@ -80,7 +80,7 @@ On the **backend** set `RELAY_TOKEN` (the route `POST /v1/relay/wake` is closed 
 
 The image was built and started locally; the CranL steps are written from its public documentation and were not run against the live service: check each in the dashboard.
 
-1. **Image**: build from the repository root, `docker build -f labib/relay/Dockerfile -t labib-relay .` (the Dockerfile copies the workspace and installs only the relay and what it needs). In CranL: a new **app** in the project that is in region
+1. **Image**: build from the repository root, `docker build -f Dockerfile.relay -t labib-relay .` (the Dockerfile copies the workspace and installs only the relay and what it needs). In CranL: a new **app** in the project that is in region
    **`riyadh-1`**, built from the repository with that Dockerfile path (or from a pushed image).
 2. **Port and health**: the app listens on `PORT` (8080); health check `GET /health`. CranL's edge terminates TLS and forwards WebSocket upgrades: confirm in the app's settings that WebSockets and long-lived connections are allowed,
    and that its idle timeout is longer than `HEARTBEAT_MS` (20 s) twice over (the relay pings every socket, the computer pings every 20 s as well).
