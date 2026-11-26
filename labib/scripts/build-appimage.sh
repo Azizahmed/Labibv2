@@ -5,11 +5,13 @@
 # The version is stamped first (year.MMDD.n, no leading zeros: a valid semver, which electron-updater requires; the
 # app does not start without one): AppuBot's release pipeline does this with scripts/stamp-version.mjs, and so does this.
 #
-# Usage: labib/scripts/build-appimage.sh [version]      (default: today's year.MMDD.1, in UTC)
-# Out:   apps/desktop/release/Labib-x86_64.AppImage
+# Usage: labib/scripts/build-appimage.sh [version] [targets]   (default: today's year.MMDD.1 in UTC; targets: AppImage)
+#        labib/scripts/build-appimage.sh '' "AppImage deb"
+# Out:   apps/desktop/release/Labib-x86_64.AppImage, labib_amd64.deb
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-version="${1:-$(date -u +%Y).$((10#$(date -u +%m%d))).1}"
+version="${1:-}"; [ -n "$version" ] || version="$(date -u +%Y).$((10#$(date -u +%m%d))).1"
+targets="${2:-AppImage}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git -C "$root" archive -o "$work/src.tar" HEAD
@@ -25,11 +27,9 @@ pnpm -C packages/mcp-bridge build >/dev/null
 pnpm -C labib/packages/office-mcp build >/dev/null
 cd apps/desktop
 npx electron-vite build --logLevel error
-npx electron-builder --linux AppImage --x64 --publish never 2>&1 | grep -E "building|⨯|Error" || true
-cp release/Labib-x86_64.AppImage /io/
+npx electron-builder --linux $targets --x64 --publish never 2>&1 | grep -E "building|⨯|Error" || true
+cp release/*.AppImage release/*.deb /io/ 2>/dev/null || true
 EOF
 docker run --rm -v "$work:/io" node:22-bookworm-slim bash /io/build.sh
 mkdir -p "$root/apps/desktop/release"
-mv "$work/Labib-x86_64.AppImage" "$root/apps/desktop/release/"
-echo "built apps/desktop/release/Labib-x86_64.AppImage (version $version)"
-sha256sum "$root/apps/desktop/release/Labib-x86_64.AppImage"
+for f in "$work"/*.AppImage "$work"/*.deb; do [ -e "$f" ] && mv "$f" "$root/apps/desktop/release/" && echo "built apps/desktop/release/$(basename "$f") (version $version)" && sha256sum "$root/apps/desktop/release/$(basename "$f")"; done

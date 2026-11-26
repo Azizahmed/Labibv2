@@ -253,7 +253,8 @@ async function main(): Promise<void> {
       : process.platform === 'darwin' ? createPowerHost()
         : process.platform === 'win32' ? createWindowsPowerHost(paths.dataDir) : createLinuxPowerHost(),
     // only the real app updates itself (never dev builds or test instances)
-    appUpdater: app.isPackaged && powerAllowed() ? createAppUpdaterHost(log) : undefined,
+    // LABIB: an updater that can't start (a bad version, a missing releases repo) must never stop the app from starting
+    appUpdater: app.isPackaged && powerAllowed() ? safeUpdater(() => createAppUpdaterHost(log), log) : undefined,
     ...(app.isPackaged && powerAllowed() ? { versionPolicyUrl: VERSION_POLICY_URL } : {}),
     // anonymous usage analytics: the real app only (APPUBOT_ANALYTICS=1 tries them from a dev build given MAIN_VITE_POSTHOG_KEY)
     ...(ANALYTICS && ((app.isPackaged && powerAllowed()) || process.env.APPUBOT_ANALYTICS === '1') ? { analytics: ANALYTICS } : {}),
@@ -390,4 +391,9 @@ async function main(): Promise<void> {
       })();
     });
   }
+}
+
+// LABIB: the updater is optional: any error building it is logged and the app starts without it
+function safeUpdater<T>(make: () => T | undefined, log: { warn: (m: string, d?: unknown) => void }): T | undefined {
+  try { return make(); } catch (e) { log.warn('updater unavailable', e instanceof Error ? e.message : String(e)); return undefined; }
 }
