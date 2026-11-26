@@ -167,4 +167,6 @@ deb:
   # amd64 / arm64, no version (see mac.artifactName)
   artifactName: labib_${arch}.${ext}
   # electron-builder's own list, plus what teach mode's input hooks (uiohook-napi: libXt, libXrandr) load
-  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libxt6, libxrandr2]
+  # LABIB: and what Electron itself loads at start that a minimal system may lack: ALSA (libasound2t64 on Ubuntu 24.04
+  # and later), GBM and DRM; without them the installed app does not start ("libasound.so.2: cannot open shared object")
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libxt6, libxrandr2, "libasound2 | libasound2t64", libgbm1, libdrm2]

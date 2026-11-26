@@ -55,7 +55,7 @@
 | `apps/desktop/src/main/core/services/chat.ts` | سطر واحد في `openSession`: إضافة خادم MCP الخاص بالمدير إلى `mcpServers` لجلساته وحدها | أدوات المدير لا تُعرض إلا له | 4 |
 | `apps/desktop/src/main/index.ts` | سطران: استيراد `labibMainOverrides` من `@labib/wiring/main` ونشره في `createCore`؛ و`safeUpdater`: خطأ في بناء المحدِّث لا يوقف تشغيل التطبيق | نقطة الربط الوحيدة في العملية الرئيسية (القسم 8.4) | 4، 10 |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | سطر واحد: `'agent.office'` في معالجات المعاينة (جدول `Handlers` شامل لكل طريقة) | تعريف الطريقة الجديدة في البروتوكول يفرض ردًا في كل جدول معالجات | 4 |
-| `apps/desktop/electron-builder.yml` | عنصر في `extraResources` لملف `office-mcp.mjs` | شحن خادم أدوات المدير مع التطبيق بجانب `bridge.mjs` | 4 |
+| `apps/desktop/electron-builder.yml` | عنصر في `extraResources` لملف `office-mcp.mjs`؛ واعتمادات `.deb` لما يحمّله Electron (`libasound2 | libasound2t64`، `libgbm1`، `libdrm2`) | شحن خادم أدوات المدير مع التطبيق بجانب `bridge.mjs` | 4 |
 | `apps/desktop/src/main/core/gateway.ts` | في `listen`: سطران يستدعيان `deps.edge` قبل المعالج الأصلي (طلبات وترقيات)، وفي `hostAllowed` نطاق `*.sandbox.cranl.net` | الجهاز السحابي على CranL وليس agent37.app، فكان يرفض اسمه (`Host`) | 6 |
 | `packages/client/src/connect.ts` | في `isCloudUrl` نطاق `*.sandbox.cranl.net` | لتعامل التطبيق مع جهاز لبيب كجهاز سحابي (مهلات الإيقاظ، قناة `/secure`) | 6 |
 | `packages/protocol/src/cloud.ts` | إضافة القيمة `sa` إلى `CloudRegion`؛ وحقل اختياري `pageUrl` في `CloudDesktopLinkSchema` (رابط العرض عالي الدقة، voxl) | منطقة الرياض (`riyadh-1`)، والخادم الخلفي يجيب بها | 6، 6.3 |
