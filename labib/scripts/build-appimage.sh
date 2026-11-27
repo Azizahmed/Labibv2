@@ -54,4 +54,4 @@ else
   docker run --rm -v "$work:/io" -e IO=/io -e B=/build -e VERSION="$version" -e TARGETS="$targets" node:22-bookworm-slim bash /io/build.sh
 fi
 mkdir -p "$root/apps/desktop/release"
-for f in "$work"/*.AppImage "$work"/*.deb; do [ -e "$f" ] && mv "$f" "$root/apps/desktop/release/" && echo "built apps/desktop/release/$(basename "$f") (version $version)" && sha256sum "$root/apps/desktop/release/$(basename "$f")"; done
+for f in "$work"/*.AppImage "$work"/*.deb; do [ -e "$f" ] || continue; mv "$f" "$root/apps/desktop/release/" && echo "built apps/desktop/release/$(basename "$f") (version $version)" && sha256sum "$root/apps/desktop/release/$(basename "$f")"; done
