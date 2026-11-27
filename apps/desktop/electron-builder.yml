@@ -158,6 +158,10 @@ linux:
   extraResources:
     - from: resources/icon.png
       to: icon.png
+    # LABIB: the local computer (labib-vmd, its helper, Cloud Hypervisor and firmware), staged by labib/vmd/build.sh;
+    # the app looks in resources/lib/labib (labib/packages/vm-client locate.ts). Absent: the build goes on without it
+    - from: ../../labib/vmd/dist/lib/labib
+      to: lib/labib
 appImage:
   # like the other downloads: the arch (electron-builder spells x64 "x86_64" for an AppImage), no version
   artifactName: Labib-${arch}.${ext}
