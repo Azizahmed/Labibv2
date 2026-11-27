@@ -87,7 +87,8 @@ The certificate for `host1` needs the site's port-80 block first: copy the confs
 issue. Until its certificate exists nginx refuses the 443 block, so issue it with only the port-80 server in place, or
 start with a temporary self-signed pair at that path.
 
-Computers' certificates: `labib-nginx-sync` gets one per computer from Let's Encrypt when it appears in the map. With a
+Computers' certificates: `labib-nginx-sync` gets one per computer from Let's Encrypt when it appears in the map. nginx's
+workers read a computer's key at the handshake (the certificate is chosen by name), so its key is group `nginx`, mode 0640. With a
 wildcard certificate for `*.c.labib.bot` (acme.sh `dns_namecheap`, which needs Namecheap API access), put
 `WILDCARD_DIR=/path/with/fullchain.pem+key.pem` in `/etc/conf.d/labib-nginx-sync` and it is linked instead.
 

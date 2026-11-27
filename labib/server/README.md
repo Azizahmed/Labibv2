@@ -73,13 +73,17 @@ Things you set up by hand at the providers:
 | API and worker | app `labib-api`, Dockerfile path `Dockerfile.server`, port 8080 | `https://run.labib.bot` (CNAME `labib-api-mr8ehr.cranl.net`) |
 | Relay | app `labib-relay`, Dockerfile path `Dockerfile.relay`, port 8080 | `wss://relay.labib.bot` (CNAME `labib-relay-qit2np.cranl.net`) |
 | Database | `labib-db`, PostgreSQL 17 | internal host only, `DATABASE_URL` of `labib-api` |
+| Cloud computers | **Hostinger** `76.13.5.113` (not CranL): `labib-hostd` + `docker-socket-proxy` (compose project `labib-hostd`), image `labib-computer:latest` (with voxl), at most 1 computer of 1 CPU / 2500 MB | API `https://host1.labib.bot`; computers `https://<id>.c.labib.bot` (A records `host1`, `*.c`) |
 
 DNS for `labib.bot` is at Namecheap (BasicDNS): two CNAME records, `run` and `relay`. CranL issues the certificates.
 Both apps build from `main` of this repository. CranL builds with the Dockerfile's own folder as the context, which is why both Dockerfiles are at the root.
 The secrets (`SERVER_SECRET`, `CONNECT_TICKET_SECRET_HEX`, `RELAY_TOKEN`; the relay's `CONNECT_TICKET_PUBLIC_KEY_HEX` and `BACKEND_TOKEN`) live only in each app's environment on CranL.
 
-**This is a test deploy**: `NODE_ENV=development`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake`, `OTP_SENDER=dev` (sign-in codes appear in the app's log on CranL), with `TRUST_PROXY=1`.
-Nobody can pay, so no cloud computer is ever created. Production needs the EdfaPay keys, an email or SMS sender for the codes, a CranL key for sandboxes, and `NODE_ENV=production`.
+**This is a test deploy**: `NODE_ENV=development`, `PAYMENT_PROVIDER=fake`, `OTP_SENDER=dev` (sign-in codes appear in the app's log on CranL), `TRUST_PROXY=1`,
+`COMPUTE_PROVIDER=host` with `COMPUTE_HOSTS` (host1; its token is the host's `HOSTD_TOKEN` in `/srv/labib/hostd.env`) and `TEST_CHECKOUT_EMAILS` (Aziz's
+account only): that account's checkout opens the test page (Pay (test)), which creates a real computer on host1. Everyone else's checkout goes nowhere.
+On host1: `/srv/labib/hostd-deploy` (compose), nginx sites `/etc/nginx/http.d/20-labib-computers.conf` and `21-labib-hostd.conf`, certificates in
+`/etc/nginx/labib/certs` (acme.sh, renewed by the host's daily cron), `labib-nginx-sync` (OpenRC), backups in `/srv/labib/backups`; see labib/hostd/README.md. Production needs the EdfaPay keys, an email or SMS sender for the codes, a CranL key for sandboxes, and `NODE_ENV=production`.
 
 ## How it works, briefly
 
