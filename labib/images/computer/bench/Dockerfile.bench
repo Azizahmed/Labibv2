@@ -1,0 +1,10 @@
+# Benchmark copy of labib/images/computer/Dockerfile: the headless core is packed on the host (pack.mjs, no --install)
+# and its native deps installed here, so the build context is a few MB instead of the whole repo.
+FROM debian:trixie-slim
+COPY setup.sh labib-computer /opt/labib-setup/
+RUN /opt/labib-setup/setup.sh --no-voxl && rm -rf /var/lib/apt/lists/*
+COPY headless /opt/labib/headless
+RUN cd /opt/labib/headless && npm install --omit=dev --no-audit --no-fund --loglevel=error
+ENV LABIB_VOXL_PORT=7900
+EXPOSE 3000
+CMD ["bash", "-c", "labib-computer start && tail -F /var/log/labib/*.log"]
