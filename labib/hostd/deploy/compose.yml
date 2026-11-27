@@ -41,12 +41,12 @@ services:
     ports:
       - 127.0.0.1:8787:8787
     volumes:
-      - /etc/nginx/labib:/nginx
+      - /etc/nginx/labib/map:/nginx
       - /srv/labib/backups:/srv/labib/backups
     tmpfs:
       - /tmp
     read_only: true
-    # the image's `node` user: /etc/nginx/labib and /srv/labib/backups belong to 1000:1000 (README, "Deploy")
+    # the image's `node` user: /etc/nginx/labib/map and /srv/labib/backups belong to 1000:1000 (README, "Deploy")
     user: "1000:1000"
     networks: [proxy, labib-computers]
     depends_on: [docker-proxy]

@@ -1,12 +1,12 @@
 #!/bin/sh
-# labib-nginx-sync: keeps the host's nginx in step with labib-hostd's map (/etc/nginx/labib/computers.map).
+# labib-nginx-sync: keeps the host's nginx in step with labib-hostd's map (/etc/nginx/labib/map/computers.map).
 #  - a new computer gets its certificate: the wildcard one linked (WILDCARD_DIR) or its own from Let's Encrypt (acme.sh,
 #    HTTP-01 through /var/lib/labib-acme);
 #  - a deleted computer's certificate is removed;
 #  - nginx is checked and reloaded (nginx -t && nginx -s reload), never restarted.
 # Runs as root under OpenRC (labib-nginx-sync.initd). Settings (optional): /etc/conf.d/labib-nginx-sync, e.g. WILDCARD_DIR=...
 [ -r /etc/conf.d/labib-nginx-sync ] && . /etc/conf.d/labib-nginx-sync
-MAP=${MAP:-/etc/nginx/labib/computers.map}
+MAP=${MAP:-/etc/nginx/labib/map/computers.map}
 CERTS=${CERTS:-/etc/nginx/labib/certs}
 WEBROOT=${WEBROOT:-/var/lib/labib-acme}
 ACME=${ACME:-$(command -v acme.sh || { [ -x /usr/share/acme.sh/acme.sh ] && echo /usr/share/acme.sh/acme.sh; } || echo /root/.acme.sh/acme.sh)}

@@ -68,9 +68,9 @@ docker build -f labib/images/computer/Dockerfile -t labib-computer:latest .   # 
 Then, once:
 
 ```sh
-mkdir -p /etc/nginx/labib/certs /srv/labib/backups /var/lib/labib-acme
-chown 1000:1000 /etc/nginx/labib /srv/labib/backups      # hostd runs as uid 1000
-touch /etc/nginx/labib/computers.map && chown 1000:1000 /etc/nginx/labib/computers.map
+mkdir -p /etc/nginx/labib/certs /etc/nginx/labib/map /srv/labib/backups /var/lib/labib-acme
+chown 1000:1000 /etc/nginx/labib/map /srv/labib/backups  # hostd runs as uid 1000 and writes only these
+touch /etc/nginx/labib/map/computers.map && chown 1000:1000 /etc/nginx/labib/map/computers.map
 ( umask 077; printf 'HOSTD_TOKEN=%s\nMAX_COMPUTERS=1\nMAX_CPUS=1\nMAX_MEMORY_MB=2500\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > /srv/labib/hostd.env )
 cp deploy/nginx/*.conf /etc/nginx/http.d/
 install -m 0755 deploy/labib-nginx-sync /usr/local/bin/ && install -m 0755 deploy/labib-nginx-sync.initd /etc/init.d/labib-nginx-sync
