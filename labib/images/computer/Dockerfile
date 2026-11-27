@@ -20,6 +20,8 @@ RUN pnpm install --frozen-lockfile \
 # --- stage 2: the machine
 FROM debian:trixie-slim
 ARG WITH_VOXL=1
+# voxl's compile jobs (empty: one per core); 1 on a small host that runs other services keeps the build's memory low
+ARG LABIB_CARGO_JOBS=
 COPY labib/images/computer/setup.sh labib/images/computer/labib-computer /opt/labib-setup/
 RUN /opt/labib-setup/setup.sh $([ "$WITH_VOXL" = 1 ] || echo --no-voxl) && rm -rf /var/lib/apt/lists/* /root/.cargo/registry /root/.rustup
 # labib-vm-guest comes with the local computer (phase 7); the headless core is here

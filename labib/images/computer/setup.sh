@@ -41,7 +41,7 @@ if [ "$WITH_VOXL" = 1 ] && ! command -v voxl >/dev/null; then
     curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null
     . "$HOME/.cargo/env"
   fi
-  cargo install --locked voxl-server --version 0.4.0 --root /usr/local
+  cargo install --locked ${LABIB_CARGO_JOBS:+-j "$LABIB_CARGO_JOBS"} voxl-server --version 0.4.0 --root /usr/local
 fi
 
 step "user labib and its folders"

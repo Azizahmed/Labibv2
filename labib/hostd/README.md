@@ -68,14 +68,14 @@ docker build -f labib/images/computer/Dockerfile -t labib-computer:latest .   # 
 Then, once:
 
 ```sh
-mkdir -p /etc/nginx/labib/certs /srv/labib/backups /var/www/acme
+mkdir -p /etc/nginx/labib/certs /srv/labib/backups /var/lib/labib-acme
 chown 1000:1000 /etc/nginx/labib /srv/labib/backups      # hostd runs as uid 1000
 touch /etc/nginx/labib/computers.map && chown 1000:1000 /etc/nginx/labib/computers.map
 ( umask 077; printf 'HOSTD_TOKEN=%s\nMAX_COMPUTERS=1\nMAX_CPUS=1\nMAX_MEMORY_MB=2500\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > /srv/labib/hostd.env )
 cp deploy/nginx/*.conf /etc/nginx/http.d/
 install -m 0755 deploy/labib-nginx-sync /usr/local/bin/ && install -m 0755 deploy/labib-nginx-sync.initd /etc/init.d/labib-nginx-sync
-/root/.acme.sh/acme.sh --issue -d host1.labib.bot -w /var/www/acme --server letsencrypt --keylength ec-256
-/root/.acme.sh/acme.sh --install-cert -d host1.labib.bot --ecc --fullchain-file /etc/nginx/labib/certs/host1.labib.bot.crt \
+/usr/share/acme.sh/acme.sh --home /root/.acme.sh --issue -d host1.labib.bot -w /var/lib/labib-acme --server letsencrypt --keylength ec-256
+/usr/share/acme.sh/acme.sh --home /root/.acme.sh --install-cert -d host1.labib.bot --ecc --fullchain-file /etc/nginx/labib/certs/host1.labib.bot.crt \
   --key-file /etc/nginx/labib/certs/host1.labib.bot.key --reloadcmd "nginx -t -q && nginx -s reload"
 nginx -t && nginx -s reload
 rc-update add labib-nginx-sync default && rc-service labib-nginx-sync start
