@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Labib's computer image (docs/PLAN.md, phase 6.1): turns a fresh Debian 13 / Ubuntu 24.04+ machine into "a Labib
 # computer": an Xfce desktop on TigerVNC (Xvnc) for the agents, Chromium, voxl for streaming the screen to the app and
-# the phone (H.264 over WebSocket), Node 22 for Labib's headless core, and a user `labib` that owns /workspace.
+# the phone (H.264 over WebSocket), Node 22 for Labib's headless core, and a user `labib` that owns /workspace (/data/workspace).
 #
 # The same script builds the Docker image (Dockerfile) and prepares a CranL sandbox in place (labib/server's CranL
 # provider runs it through the sandbox API on first start), so both paths give the same machine.
@@ -45,9 +45,16 @@ if [ "$WITH_VOXL" = 1 ] && ! command -v voxl >/dev/null; then
 fi
 
 step "user labib and its folders"
-id labib >/dev/null 2>&1 || useradd -m -s /bin/bash labib
-mkdir -p /workspace "$LABIB_HOME/bin" /var/log/labib
-chown labib:labib /workspace /var/log/labib
+# Everything the computer keeps is under /data: the volume of a container computer (labib-hostd mounts labib-c-<id>
+# there), plain folders elsewhere. /data/home is labib's home, /data/workspace the bots' folders (/workspace points
+# there), /data/core the headless core's data (its keys, chats, memory).
+mkdir -p /data/home /data/workspace /data/core
+id labib >/dev/null 2>&1 || useradd -d /data/home -s /bin/bash labib
+cp -rn /etc/skel/. /data/home/ 2>/dev/null || true
+if [ ! -e /workspace ]; then ln -s /data/workspace /workspace; fi
+mkdir -p "$LABIB_HOME/bin" /var/log/labib
+chown -R labib:labib /data/home /data/workspace /data/core /var/log/labib
+chmod 0700 /data/core
 
 step "the start script"
 install -m 0755 "$(dirname "$0")/labib-computer" "$LABIB_HOME/bin/labib-computer"

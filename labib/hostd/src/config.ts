@@ -35,6 +35,8 @@ const EnvSchema = z.object({
   MAX_MEMORY_MB: int(2500, 256),
   PIDS_LIMIT: int(2048, 64),
   SHM_MB: int(512, 64),
+  /** run the computers with no-new-privileges (1, the default; 0 only where the Docker can't, e.g. a confined snap Docker) */
+  NO_NEW_PRIVILEGES: z.enum(['0', '1']).default('1'),
   /** the host's MemAvailable under which every running computer is stopped (0: no watchdog) */
   MIN_AVAILABLE_MB: int(800, 0),
   WATCHDOG_SECONDS: int(15, 1),

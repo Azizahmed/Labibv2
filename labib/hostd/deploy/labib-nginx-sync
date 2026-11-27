@@ -1,0 +1,46 @@
+#!/bin/sh
+# labib-nginx-sync: keeps the host's nginx in step with labib-hostd's map (/etc/nginx/labib/computers.map).
+#  - a new computer gets its certificate: the wildcard one linked (WILDCARD_DIR) or its own from Let's Encrypt (acme.sh,
+#    HTTP-01 through /var/www/acme);
+#  - a deleted computer's certificate is removed;
+#  - nginx is checked and reloaded (nginx -t && nginx -s reload), never restarted.
+# Runs as root under OpenRC (labib-nginx-sync.initd). Settings (optional): /etc/conf.d/labib-nginx-sync, e.g. WILDCARD_DIR=...
+[ -r /etc/conf.d/labib-nginx-sync ] && . /etc/conf.d/labib-nginx-sync
+MAP=${MAP:-/etc/nginx/labib/computers.map}
+CERTS=${CERTS:-/etc/nginx/labib/certs}
+WEBROOT=${WEBROOT:-/var/www/acme}
+ACME=${ACME:-/root/.acme.sh/acme.sh}
+DOMAIN=${DOMAIN:-c.labib.bot}
+WILDCARD_DIR=${WILDCARD_DIR:-}
+log() { echo "$(date -u +%FT%TZ) $*"; }
+mkdir -p "$CERTS" "$WEBROOT"
+last=""
+while :; do
+  sum=$(md5sum "$MAP" 2>/dev/null | cut -d' ' -f1)
+  if [ -n "$sum" ] && [ "$sum" != "$last" ]; then
+    ids=$(grep -oE '^c[a-z0-9]{11} ' "$MAP" | tr -d ' ')
+    for id in $ids; do
+      name="$id.$DOMAIN"
+      [ -s "$CERTS/$name.crt" ] && [ -s "$CERTS/$name.key" ] && continue
+      if [ -n "$WILDCARD_DIR" ]; then
+        ln -sf "$WILDCARD_DIR/fullchain.pem" "$CERTS/$name.crt" && ln -sf "$WILDCARD_DIR/key.pem" "$CERTS/$name.key" && log "linked the wildcard certificate for $name"
+      elif "$ACME" --issue -d "$name" -w "$WEBROOT" --server letsencrypt --keylength ec-256 >/dev/null 2>&1 || [ $? -eq 2 ]; then
+        "$ACME" --install-cert -d "$name" --ecc --fullchain-file "$CERTS/$name.crt" --key-file "$CERTS/$name.key" \
+          --reloadcmd "nginx -t -q && nginx -s reload" >/dev/null 2>&1 && log "certificate issued for $name" || log "ERROR installing the certificate for $name"
+      else
+        log "ERROR issuing a certificate for $name (will retry when the map changes)"
+      fi
+    done
+    for f in "$CERTS"/c*."$DOMAIN".crt; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      name=$(basename "$f" .crt); id=${name%%.*}
+      echo "$ids" | grep -qx "$id" && continue
+      rm -f "$CERTS/$name.crt" "$CERTS/$name.key"
+      [ -z "$WILDCARD_DIR" ] && "$ACME" --remove -d "$name" --ecc >/dev/null 2>&1
+      log "removed the certificate of $name"
+    done
+    if nginx -t -q 2>/dev/null; then nginx -s reload && log "nginx reloaded ($(echo "$ids" | grep -c . ) computer(s))"; else log "ERROR nginx -t failed; not reloaded"; fi
+    last=$sum
+  fi
+  sleep 3
+done

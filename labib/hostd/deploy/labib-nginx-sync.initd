@@ -1,0 +1,9 @@
+#!/sbin/openrc-run
+# OpenRC service for labib-nginx-sync (install as /etc/init.d/labib-nginx-sync; settings in /etc/conf.d/labib-nginx-sync)
+name="labib-nginx-sync"
+description="Keeps nginx in step with labib-hostd's computers (certificates, reloads)"
+command="/usr/local/bin/labib-nginx-sync"
+supervisor="supervise-daemon"
+output_log="/var/log/labib-nginx-sync.log"
+error_log="/var/log/labib-nginx-sync.log"
+depend() { need nginx; after docker; }

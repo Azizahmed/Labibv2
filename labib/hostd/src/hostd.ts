@@ -6,8 +6,8 @@ import { DockerError, type ContainerInspect, type ContainerSpec, type Docker } f
 
 /**
  * The computers on this host. Docker is the only state: each computer is a container `lc-<id>` labelled with its id, its
- * host port and its idempotency key, with its files on the volume `labib-c-<id>` (mounted at /home/labib; the image's
- * /workspace points into it). Backups are tar archives of that volume under BACKUP_DIR/<id>/.
+ * host port and its idempotency key, with its files on the volume `labib-c-<id>` (mounted at /data: labib's home, the bots'
+ * folders and the core's data; see labib/images/computer/setup.sh). Backups are tar archives of that volume under BACKUP_DIR/<id>/.
  */
 
 export type Status = 'creating' | 'running' | 'paused' | 'stopped' | 'failed';
@@ -140,10 +140,10 @@ export class Hostd {
       Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem },
       ExposedPorts: { [`${gateway}/tcp`]: {} },
       HostConfig: {
-        Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/home/labib' }],
+        Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data' }],
         PortBindings: { [`${gateway}/tcp`]: [{ HostIp: '127.0.0.1', HostPort: String(port) }] },
         NanoCpus: Math.round(cpu * 1e9), Memory: memory, MemorySwap: memory, PidsLimit: this.c.PIDS_LIMIT, ShmSize: this.c.SHM_MB * 1048576,
-        NetworkMode: this.c.NETWORK, RestartPolicy: { Name: 'unless-stopped' }, SecurityOpt: ['no-new-privileges:true'], Init: true,
+        NetworkMode: this.c.NETWORK, RestartPolicy: { Name: 'unless-stopped' }, SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [], Init: true,
       },
     };
   }
@@ -296,7 +296,7 @@ export class Hostd {
       Image: this.c.IMAGE, Entrypoint: ['/bin/sh', '-c'], Cmd: [script], User: 'root', Labels: { [LABEL.job]: id },
       HostConfig: {
         Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data', ReadOnly: readOnly }, { Type: 'bind', Source: this.backupDir(id), Target: '/backups' }],
-        NetworkMode: 'none', Memory: 512 * 1048576, MemorySwap: 512 * 1048576, NanoCpus: 5e8, SecurityOpt: ['no-new-privileges:true'],
+        NetworkMode: 'none', Memory: 512 * 1048576, MemorySwap: 512 * 1048576, NanoCpus: 5e8, SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [],
       },
     });
     try {

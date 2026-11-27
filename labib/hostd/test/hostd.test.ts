@@ -63,7 +63,7 @@ describe('labib-hostd', () => {
     const c = s.fd.containers.get(`lc-${v.id}`)!;
     expect(c.spec.Image).toBe('labib-computer:latest');
     expect(c.spec.HostConfig.PortBindings).toEqual({ '7443/tcp': [{ HostIp: '127.0.0.1', HostPort: '32100' }] });
-    expect(c.spec.HostConfig.Mounts).toEqual([{ Type: 'volume', Source: `labib-c-${v.id}`, Target: '/home/labib' }]);
+    expect(c.spec.HostConfig.Mounts).toEqual([{ Type: 'volume', Source: `labib-c-${v.id}`, Target: '/data' }]);
     expect(c.spec.HostConfig).toMatchObject({ NanoCpus: 1e9, Memory: 2500 * 1048576, MemorySwap: 2500 * 1048576, PidsLimit: 2048, NetworkMode: 'labib-computers', SecurityOpt: ['no-new-privileges:true'] });
     expect(c.spec.Env).toEqual(expect.arrayContaining(['LABIB_CLOUD_PORT=7443', `LABIB_CLOUD_PUBLIC_URL=https://${v.id}.c.labib.bot`, 'LABIB_CLOUD_CONTROL_TOKEN=ctl_0123456789abcdef']));
     expect(s.fd.volumes.has(`labib-c-${v.id}`)).toBe(true);

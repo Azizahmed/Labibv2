@@ -1,0 +1,98 @@
+/**
+ * labib-hostd against the real Docker on this machine, through a real docker-socket-proxy. Opt-in, slow:
+ *   LABIB_HOSTD_DOCKER=1 pnpm --filter @labib/hostd test
+ * It builds a tiny stand-in for the computer image (answers /api/health on LABIB_CLOUD_PORT) and removes everything it made.
+ * Needs the docker CLI and a daemon that can bind-mount folders under $HOME. LABIB_HOSTD_NNP=0 where the Docker refuses
+ * no-new-privileges (a confined snap Docker).
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config';
+import { Docker } from '../src/docker';
+import { Hostd } from '../src/hostd';
+
+const ON = process.env.LABIB_HOSTD_DOCKER === '1';
+const IMAGE = 'labib-hostd-e2e-computer:test';
+const NET = 'labib-hostd-e2e';
+const PROXY = 'labib-hostd-e2e-proxy';
+const PROXY_PORT = 23_751;
+const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+
+describe.skipIf(!ON)('labib-hostd on real Docker', () => {
+  let dir = '';
+  let hostd: Hostd;
+  let portOf: (id: string) => number;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(homedir(), '.labib-hostd-e2e-'));
+    mkdirSync(join(dir, 'nginx'));
+    // the stand-in computer: node answering /api/health; has tar and sh for the backup jobs
+    const ctx = join(dir, 'img');
+    mkdirSync(ctx);
+    writeFileSync(join(ctx, 's.js'), "require('http').createServer((q, s) => s.end(q.url === '/api/health' ? '{\"ok\":true}' : 'labib')).listen(+process.env.LABIB_CLOUD_PORT);\n");
+    writeFileSync(join(ctx, 'Dockerfile'), 'FROM node:22-bookworm-slim\nRUN mkdir -p /data/workspace && echo hello > /data/workspace/note.txt\nCOPY s.js /srv/s.js\nCMD ["node", "/srv/s.js"]\n');
+    docker('build', '-q', '-t', IMAGE, ctx);
+    try { docker('network', 'create', NET); } catch { /* exists */ }
+    docker('run', '-d', '--rm', '--name', PROXY, '-p', `127.0.0.1:${PROXY_PORT}:2375`, '-v', '/var/run/docker.sock:/var/run/docker.sock:ro',
+      '-e', 'CONTAINERS=1', '-e', 'IMAGES=1', '-e', 'VOLUMES=1', '-e', 'NETWORKS=1', '-e', 'POST=1', 'tecnativa/docker-socket-proxy:3.4');
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PROXY_PORT}/_ping`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+    const c = loadConfig({
+      HOSTD_TOKEN: 'e'.repeat(40), DOCKER_URL: `http://127.0.0.1:${PROXY_PORT}`, IMAGE, NETWORK: NET, MAP_FILE: join(dir, 'nginx', 'computers.map'),
+      BACKUP_DIR: join(dir, 'backups'), MAX_COMPUTERS: '1', MAX_MEMORY_MB: '256', PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '60', PORT_FIRST: '32190', PORT_LAST: '32199', NO_NEW_PRIVILEGES: process.env.LABIB_HOSTD_NNP ?? '1',
+    });
+    const d = new Docker(c.DOCKER_URL);
+    portOf = (id) => Number(readFileSync(c.MAP_FILE, 'utf8').split('\n').find((l) => l.startsWith(id))?.split(':')[1]?.replace(';', '') ?? 0);
+    // from this test process the computer is reached on its 127.0.0.1 port, not by its name on the Docker network
+    hostd = new Hostd(c, {
+      docker: d, log: () => undefined,
+      probe: async (url) => {
+        const id = /lc-([a-z0-9]+):/.exec(url)?.[1];
+        const cs = await d.listContainers('labib.computer');
+        const port = cs.find((x) => x.Labels['labib.computer'] === id)?.Labels['labib.port'];
+        try { return !!port && (await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; }
+      },
+    });
+  }, 300_000);
+
+  afterAll(() => {
+    if (!ON) return;
+    for (const n of docker('ps', '-aq', '--filter', 'label=labib.computer').split('\n').filter(Boolean)) {
+      if (docker('inspect', '-f', '{{index .Config.Labels "labib.computer"}}', n).length === 12) try { docker('rm', '-f', n); } catch { /* gone */ }
+    }
+    try { docker('rm', '-f', PROXY); } catch { /* gone */ }
+    try { docker('network', 'rm', NET); } catch { /* in use */ }
+    try { docker('image', 'rm', IMAGE); } catch { /* in use */ }
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('creates, answers on 127.0.0.1 only, sleeps, wakes, backs up, restores, rebuilds and deletes', async () => {
+    const v = await hostd.create({ idempotencyKey: `e2e-${Date.now()}`, cpu: 0.5, memoryMb: 256, port: 7443, env: { LABIB_CLOUD_CONTROL_TOKEN: 'e2e-control-token-0123' } });
+    expect(v.status).toBe('running');
+    const port = portOf(v.id);
+    expect(port).toBeGreaterThanOrEqual(32190);
+    expect(await (await fetch(`http://127.0.0.1:${port}/api/health`)).text()).toBe('{"ok":true}');
+    expect(docker('port', `lc-${v.id}`)).toMatch(/^7443\/tcp -> 127\.0\.0\.1:/);
+    expect(docker('inspect', '-f', '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}', `lc-${v.id}`)).toBe(`${256 * 1048576} 500000000 2048`);
+
+    expect((await hostd.pause(v.id)).status).toBe('paused');
+    expect((await hostd.start(v.id)).status).toBe('running');
+
+    const b = await hostd.createBackup(v.id, 'manual');
+    expect(b.sizeBytes).toBeGreaterThan(0);
+    docker('exec', `lc-${v.id}`, 'sh', '-c', 'echo changed > /data/workspace/note.txt');
+    await hostd.restoreBackup(v.id, b.id);
+    expect(docker('exec', `lc-${v.id}`, 'cat', '/data/workspace/note.txt')).toBe('hello');
+
+    const before = docker('inspect', '-f', '{{.Id}}', `lc-${v.id}`);
+    await hostd.rebuild(v.id);
+    expect(docker('inspect', '-f', '{{.Id}}', `lc-${v.id}`)).not.toBe(before);
+    expect(docker('exec', `lc-${v.id}`, 'cat', '/data/workspace/note.txt')).toBe('hello');
+
+    await hostd.delete(v.id);
+    expect(await hostd.get(v.id)).toBeNull();
+    expect(docker('volume', 'ls', '-q', '--filter', `name=labib-c-${v.id}`)).toBe('');
+  }, 300_000);
+});

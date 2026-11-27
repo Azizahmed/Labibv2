@@ -1,0 +1,13 @@
+# BuildKit reads this next to the Dockerfile (the build context is the repository root)
+**/node_modules
+.git
+**/.env
+apps/desktop/release
+apps/desktop/bench
+native
+assets
+docs
+labib/site
+labib/images
+labib/mobile
+labib/vmd

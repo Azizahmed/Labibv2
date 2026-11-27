@@ -21,6 +21,8 @@
 |---|---|---|---|
 | `Dockerfile.server` | ملف جديد | بناء الخادم الخلفي على CranL، الذي يبني بمجلد ملف Dockerfile نفسه سياقًا، فيلزم أن يكون في جذر المستودع | 5.6 |
 | `Dockerfile.server.dockerignore` | ملف جديد | ما لا يدخل في بناء الخادم الخلفي | 5.6 |
+| `Dockerfile.hostd` | ملف جديد | بناء `labib-hostd` (خدمة مضيف الكمبيوترات) على المضيف، بالنمط نفسه | ب |
+| `Dockerfile.hostd.dockerignore` | ملف جديد | ما لا يدخل في بنائه | ب |
 | `Dockerfile.relay` | ملف جديد (كان `labib/relay/Dockerfile`) | بناء الوسيط على CranL، للسبب نفسه | 5.6 |
 | `Dockerfile.relay.dockerignore` | ملف جديد | ما لا يدخل في بناء الوسيط | 5.6 |
 | `NOTICE` | إضافة فقرة "Labib" في آخره | إشعار رخصة Apache 2.0: لبيب مبني على AppuBot | 0 |

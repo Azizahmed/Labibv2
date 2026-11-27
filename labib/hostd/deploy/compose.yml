@@ -1,0 +1,63 @@
+# labib-hostd on a compute host (README.md, "Deploy"). From this folder:
+#   docker compose -p labib-hostd up -d
+# Its settings and its token are in /srv/labib/hostd.env (mode 600, never in the repository).
+name: labib-hostd
+
+services:
+  # the only door to Docker: containers, images (read), volumes and networks; no exec, no swarm, no secrets
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:3.4
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      VOLUMES: 1
+      NETWORKS: 1
+      POST: 1
+      EXEC: 0
+      BUILD: 0
+      SWARM: 0
+      SECRETS: 0
+      SERVICES: 0
+      TASKS: 0
+      NODES: 0
+      PLUGINS: 0
+      SYSTEM: 0
+      AUTH: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [proxy]
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
+    restart: unless-stopped
+
+  hostd:
+    image: labib-hostd:latest
+    env_file: /srv/labib/hostd.env
+    environment:
+      DOCKER_URL: http://docker-proxy:2375
+      MAP_FILE: /nginx/computers.map
+      BACKUP_DIR: /srv/labib/backups
+    ports:
+      - 127.0.0.1:8787:8787
+    volumes:
+      - /etc/nginx/labib:/nginx
+      - /srv/labib/backups:/srv/labib/backups
+    tmpfs:
+      - /tmp
+    read_only: true
+    # the image's `node` user: /etc/nginx/labib and /srv/labib/backups belong to 1000:1000 (README, "Deploy")
+    user: "1000:1000"
+    networks: [proxy, labib-computers]
+    depends_on: [docker-proxy]
+    mem_limit: 192m
+    cpus: 0.5
+    pids_limit: 128
+    restart: unless-stopped
+
+networks:
+  proxy:
+    internal: true
+  # the computers' network (hostd joins it to check their health)
+  labib-computers:
+    name: labib-computers
