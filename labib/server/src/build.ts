@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Hono } from 'hono';
 import { CranlProvider } from './adapters/compute/cranl';
 import { HttpControl } from './adapters/compute/control';
+import { HostProvider } from './adapters/compute/host';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
 import { DevMessenger, UnconfiguredMessenger } from './adapters/messaging';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
@@ -27,8 +28,9 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       : new FakePaymentProvider(),
     compute: config.COMPUTE_PROVIDER === 'cranl'
       ? new CranlProvider({ apiKey: config.CRANL_API_KEY!, baseUrl: config.CRANL_BASE_URL, ...(config.CRANL_PROJECT_ID ? { projectId: config.CRANL_PROJECT_ID } : {}) })
+      : config.COMPUTE_PROVIDER === 'host' ? new HostProvider(config.computeHosts)
       : new FakeComputerProvider(),
-    control: config.COMPUTE_PROVIDER === 'cranl' ? new HttpControl() : new FakeControl(),
+    control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
     messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger(),
     connectTicketSecret: config.CONNECT_TICKET_SECRET_HEX
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))

@@ -1,0 +1,382 @@
+import { randomBytes, createHash } from 'node:crypto';
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { HostdConfig } from './config';
+import { DockerError, type ContainerInspect, type ContainerSpec, type Docker } from './docker';
+
+/**
+ * The computers on this host. Docker is the only state: each computer is a container `lc-<id>` labelled with its id, its
+ * host port and its idempotency key, with its files on the volume `labib-c-<id>` (mounted at /home/labib; the image's
+ * /workspace points into it). Backups are tar archives of that volume under BACKUP_DIR/<id>/.
+ */
+
+export type Status = 'creating' | 'running' | 'paused' | 'stopped' | 'failed';
+export interface ComputerView { id: string; status: Status; publicUrl: string; cpu: number; memoryMb: number }
+export interface Backup { id: string; kind: 'nightly' | 'manual'; createdAt: number; sizeBytes: number }
+export interface CreateRequest { idempotencyKey: string; cpu: number; memoryMb: number; port: number; env: Record<string, string> }
+
+export class HostdError extends Error {
+  constructor(readonly status: 400 | 404 | 409 | 422 | 500 | 503, readonly code: string, message: string) { super(message); this.name = 'HostdError'; }
+}
+
+const LABEL = { computer: 'labib.computer', port: 'labib.port', gateway: 'labib.gateway', idem: 'labib.idem', job: 'labib.job' } as const;
+const ID_RE = /^[a-z][a-z0-9]{11}$/;
+const BACKUP_RE = /^(nightly|manual)-(\d{8}T\d{6})(\d{3})?$/;
+const ENV_KEY_RE = /^LABIB_[A-Z0-9_]{1,60}$/;
+
+export interface HostdDeps {
+  docker: Docker;
+  /** does the computer's gateway answer (inside the Docker network)? */
+  probe?: (url: string) => Promise<boolean>;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  /** the host's MemAvailable in MiB (the watchdog) */
+  memAvailableMb?: () => Promise<number | null>;
+  log?: (line: string) => void;
+}
+
+const defaultProbe = async (url: string): Promise<boolean> => {
+  try { return (await fetch(url, { signal: AbortSignal.timeout(5_000) })).ok; } catch { return false; }
+};
+
+export class Hostd {
+  private docker: Docker;
+  private probe: (url: string) => Promise<boolean>;
+  private sleep: (ms: number) => Promise<void>;
+  private now: () => number;
+  private log: (line: string) => void;
+  /** one operation at a time per computer, and one create at a time (ports and the count) */
+  private locks = new Map<string, Promise<unknown>>();
+
+  constructor(private c: HostdConfig, private d: HostdDeps) {
+    this.docker = d.docker;
+    this.probe = d.probe ?? defaultProbe;
+    this.sleep = d.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.now = d.now ?? Date.now;
+    this.log = d.log ?? ((l) => console.log(`${new Date().toISOString()} ${l}`));
+  }
+
+  private serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.locks.get(key) ?? Promise.resolve();
+    const next = prev.then(fn, fn);
+    const settled = next.then(() => undefined, () => undefined);
+    this.locks.set(key, settled);
+    void settled.then(() => { if (this.locks.get(key) === settled) this.locks.delete(key); });
+    return next;
+  }
+
+  /* --------------------------------------------------------------- helpers */
+
+  private name(id: string): string { return `lc-${id}`; }
+  private volume(id: string): string { return `labib-c-${id}`; }
+  publicUrl(id: string): string { return `https://${id}.${this.c.COMPUTER_DOMAIN}`; }
+
+  private check(id: string): void { if (!ID_RE.test(id)) throw new HostdError(404, 'not_found', 'No such computer.'); }
+
+  private async must(id: string): Promise<ContainerInspect> {
+    this.check(id);
+    const i = await this.docker.inspect(this.name(id));
+    if (!i || i.Config.Labels?.[LABEL.computer] !== id) throw new HostdError(404, 'not_found', 'No such computer.');
+    return i;
+  }
+
+  private view(id: string, i: ContainerInspect, status?: Status): ComputerView {
+    const s = i.State.Status;
+    const mapped: Status = s === 'running' || s === 'restarting' ? 'running' : s === 'created' ? 'creating' : s === 'dead' ? 'failed' : 'stopped';
+    return { id, status: status ?? mapped, publicUrl: this.publicUrl(id), cpu: (i.HostConfig.NanoCpus ?? 0) / 1e9, memoryMb: Math.round((i.HostConfig.Memory ?? 0) / 1048576) };
+  }
+
+  /** the request cut down to this host's hard limits */
+  private limits(cpu: number, memoryMb: number): { cpu: number; memoryMb: number } {
+    if (!(cpu > 0) || !(memoryMb > 0)) throw new HostdError(400, 'invalid', 'cpu and memoryMb must be positive.');
+    return { cpu: Math.min(cpu, this.c.MAX_CPUS), memoryMb: Math.max(256, Math.min(Math.round(memoryMb), this.c.MAX_MEMORY_MB)) };
+  }
+
+  private async computers() {
+    return (await this.docker.listContainers(LABEL.computer)).filter((x) => ID_RE.test(x.Labels[LABEL.computer] ?? ''));
+  }
+
+  private async waitReady(id: string, gateway: number): Promise<void> {
+    const deadline = this.now() + this.c.READY_TIMEOUT_SECONDS * 1000;
+    while (this.now() < deadline) {
+      if (await this.probe(`http://${this.name(id)}:${gateway}/api/health`)) return;
+      const i = await this.docker.inspect(this.name(id));
+      if (i && !i.State.Running && i.State.Status !== 'restarting' && i.State.Status !== 'created') {
+        throw new HostdError(500, 'start_failed', `The computer stopped while starting (exit code ${i.State.ExitCode}).`);
+      }
+      await this.sleep(1000);
+    }
+    throw new HostdError(503, 'not_ready', `The computer did not answer within ${this.c.READY_TIMEOUT_SECONDS} s.`);
+  }
+
+  /** after a create: wait (bounded) until the public address answers, so the backend's first call finds it (nginx, the certificate) */
+  private async waitPublic(id: string): Promise<boolean> {
+    const deadline = this.now() + this.c.PUBLIC_TIMEOUT_SECONDS * 1000;
+    while (this.now() < deadline) {
+      if (await this.probe(`${this.publicUrl(id)}/api/health`)) return true;
+      await this.sleep(3000);
+    }
+    return false;
+  }
+
+  /** rewrite the nginx map from Docker (every computer, running or not): `<id> 127.0.0.1:<port>;` */
+  async writeMap(): Promise<void> {
+    const lines = (await this.computers())
+      .map((x) => ({ id: x.Labels[LABEL.computer]!, port: Number(x.Labels[LABEL.port]) }))
+      .filter((x) => Number.isInteger(x.port) && x.port >= this.c.PORT_FIRST && x.port <= this.c.PORT_LAST)
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((x) => `${x.id} 127.0.0.1:${x.port};`);
+    const body = `# written by labib-hostd: the computers on this host (do not edit)\n${lines.join('\n')}${lines.length ? '\n' : ''}`;
+    const tmp = `${this.c.MAP_FILE}.tmp`;
+    await writeFile(tmp, body, { mode: 0o644 });
+    await rename(tmp, this.c.MAP_FILE);
+  }
+
+  private spec(id: string, port: number, gateway: number, env: Record<string, string>, idem: string, cpu: number, memoryMb: number): ContainerSpec {
+    const memory = memoryMb * 1048576;
+    return {
+      Image: this.c.IMAGE,
+      Env: Object.entries({ ...env, LABIB_CLOUD_PORT: String(gateway), LABIB_CLOUD_PUBLIC_URL: this.publicUrl(id) }).map(([k, v]) => `${k}=${v}`),
+      Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem },
+      ExposedPorts: { [`${gateway}/tcp`]: {} },
+      HostConfig: {
+        Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/home/labib' }],
+        PortBindings: { [`${gateway}/tcp`]: [{ HostIp: '127.0.0.1', HostPort: String(port) }] },
+        NanoCpus: Math.round(cpu * 1e9), Memory: memory, MemorySwap: memory, PidsLimit: this.c.PIDS_LIMIT, ShmSize: this.c.SHM_MB * 1048576,
+        NetworkMode: this.c.NETWORK, RestartPolicy: { Name: 'unless-stopped' }, SecurityOpt: ['no-new-privileges:true'], Init: true,
+      },
+    };
+  }
+
+  /* -------------------------------------------------------------- the API */
+
+  async info(): Promise<{ computers: number; running: number; maxComputers: number; memAvailableMb: number | null; image: string; imagePresent: boolean }> {
+    const all = await this.computers();
+    return {
+      computers: all.length, running: all.filter((x) => x.State === 'running').length, maxComputers: this.c.MAX_COMPUTERS,
+      memAvailableMb: (await this.d.memAvailableMb?.()) ?? null, image: this.c.IMAGE, imagePresent: await this.docker.imageExists(this.c.IMAGE),
+    };
+  }
+
+  private idem(key: string): string { return createHash('sha256').update(key).digest('hex').slice(0, 32); }
+
+  /** the computer made with this idempotency key, if this host has it */
+  async lookup(idempotencyKey: string): Promise<ComputerView | null> {
+    const idem = this.idem(idempotencyKey);
+    const same = (await this.computers()).find((x) => x.Labels[LABEL.idem] === idem);
+    return same ? this.get(same.Labels[LABEL.computer]!) : null;
+  }
+
+  create(req: CreateRequest): Promise<ComputerView> {
+    return this.serial('create', async () => {
+      if (!req.idempotencyKey || req.idempotencyKey.length > 200) throw new HostdError(400, 'invalid', 'An idempotencyKey (at most 200 characters) is required.');
+      if (!Number.isInteger(req.port) || req.port < 1 || req.port > 65535) throw new HostdError(400, 'invalid', 'port must be a TCP port.');
+      const env: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.env ?? {})) {
+        if (!ENV_KEY_RE.test(k) || typeof v !== 'string' || v.length > 4096 || /[\0\n]/.test(v)) throw new HostdError(400, 'invalid', `Environment variable ${k.slice(0, 60)} is not allowed.`);
+        env[k] = v;
+      }
+      if (!env.LABIB_CLOUD_CONTROL_TOKEN || env.LABIB_CLOUD_CONTROL_TOKEN.length < 16) throw new HostdError(400, 'invalid', 'LABIB_CLOUD_CONTROL_TOKEN (16+ characters) is required.');
+      const idem = this.idem(req.idempotencyKey);
+      const all = await this.computers();
+      const same = all.find((x) => x.Labels[LABEL.idem] === idem);
+      if (same) {
+        const id = same.Labels[LABEL.computer]!;
+        return this.view(id, await this.must(id));
+      }
+      if (all.length >= this.c.MAX_COMPUTERS) throw new HostdError(409, 'host_full', `This host keeps at most ${this.c.MAX_COMPUTERS} computer(s).`);
+      if (!(await this.docker.imageExists(this.c.IMAGE))) throw new HostdError(503, 'no_image', `The computer image ${this.c.IMAGE} is not on this host.`);
+      const used = new Set(all.map((x) => Number(x.Labels[LABEL.port])));
+      let port = 0;
+      for (let p = this.c.PORT_FIRST; p <= this.c.PORT_LAST; p++) if (!used.has(p)) { port = p; break; }
+      if (!port) throw new HostdError(409, 'host_full', 'No free port is left on this host.');
+      const { cpu, memoryMb } = this.limits(req.cpu, req.memoryMb);
+      const id = `c${randomBytes(8).toString('hex').slice(0, 11)}`;
+      return this.serial(id, async () => {
+        await this.docker.createVolume(this.volume(id), { [LABEL.computer]: id });
+        try {
+          await this.docker.create(this.name(id), this.spec(id, port, req.port, env, idem, cpu, memoryMb));
+          await this.docker.start(this.name(id));
+          await this.waitReady(id, req.port);
+        } catch (e) {
+          this.log(`create ${id}: ${(e as Error).message}; removing it`);
+          await this.docker.remove(this.name(id)).catch(() => undefined);
+          await this.docker.removeVolume(this.volume(id)).catch(() => undefined);
+          throw e;
+        }
+        await this.writeMap();
+        const reachable = this.c.PUBLIC_TIMEOUT_SECONDS > 0 ? await this.waitPublic(id) : true;
+        this.log(`created ${id} (port ${port}, ${cpu} CPU, ${memoryMb} MB)${reachable ? '' : '; its public address did not answer yet'}`);
+        return this.view(id, await this.must(id));
+      });
+    });
+  }
+
+  async get(id: string): Promise<ComputerView | null> {
+    try { return this.view(id, await this.must(id)); } catch (e) {
+      if (e instanceof HostdError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  start(id: string): Promise<ComputerView> {
+    return this.serial(id, async () => {
+      const i = await this.must(id);
+      if (!i.State.Running) {
+        const avail = await this.d.memAvailableMb?.();
+        const need = Math.round((i.HostConfig.Memory ?? 0) / 1048576);
+        if (this.c.MIN_AVAILABLE_MB > 0 && avail != null && avail - need < this.c.MIN_AVAILABLE_MB) {
+          throw new HostdError(503, 'low_memory', `The host has ${avail} MB free; starting a ${need} MB computer would leave less than ${this.c.MIN_AVAILABLE_MB} MB.`);
+        }
+        await this.docker.start(this.name(id));
+      }
+      await this.waitReady(id, Number(i.Config.Labels?.[LABEL.gateway]));
+      return this.view(id, await this.must(id));
+    });
+  }
+
+  /** the idle sleep: the container stops (a computer boots in a few seconds, so its memory is not held while it sleeps) */
+  pause(id: string): Promise<ComputerView> {
+    return this.serial(id, async () => { await this.must(id); await this.docker.stop(this.name(id)); return this.view(id, await this.must(id), 'paused'); });
+  }
+
+  stop(id: string): Promise<ComputerView> {
+    return this.serial(id, async () => { await this.must(id); await this.docker.stop(this.name(id)); return this.view(id, await this.must(id)); });
+  }
+
+  delete(id: string): Promise<void> {
+    return this.serial(id, async () => {
+      this.check(id);
+      await this.docker.remove(this.name(id));
+      await this.docker.removeVolume(this.volume(id));
+      await rm(join(this.c.BACKUP_DIR, id), { recursive: true, force: true });
+      await this.writeMap();
+      this.log(`deleted ${id}`);
+    });
+  }
+
+  resize(id: string, cpu: number, memoryMb: number): Promise<ComputerView> {
+    return this.serial(id, async () => {
+      await this.must(id);
+      const l = this.limits(cpu, memoryMb);
+      const memory = l.memoryMb * 1048576;
+      await this.docker.update(this.name(id), { NanoCpus: Math.round(l.cpu * 1e9), Memory: memory, MemorySwap: memory });
+      return this.view(id, await this.must(id));
+    });
+  }
+
+  /** a new container from the current image, the same volume, address and settings */
+  rebuild(id: string): Promise<ComputerView> {
+    return this.serial(id, async () => {
+      const i = await this.must(id);
+      const labels = i.Config.Labels ?? {};
+      const env = Object.fromEntries((i.Config.Env ?? []).map((kv) => [kv.slice(0, kv.indexOf('=')), kv.slice(kv.indexOf('=') + 1)]).filter(([k]) => ENV_KEY_RE.test(k!)));
+      const port = Number(labels[LABEL.port]);
+      const gateway = Number(labels[LABEL.gateway]);
+      const cpu = (i.HostConfig.NanoCpus ?? 1e9) / 1e9;
+      const memoryMb = Math.round((i.HostConfig.Memory ?? 2048 * 1048576) / 1048576);
+      await this.docker.remove(this.name(id));
+      await this.docker.create(this.name(id), this.spec(id, port, gateway, env, labels[LABEL.idem] ?? '', cpu, memoryMb));
+      await this.docker.start(this.name(id));
+      await this.waitReady(id, gateway);
+      this.log(`rebuilt ${id} from ${this.c.IMAGE}`);
+      return this.view(id, await this.must(id));
+    });
+  }
+
+  /* -------------------------------------------------------------- backups */
+
+  private backupDir(id: string): string { return join(this.c.BACKUP_DIR, id); }
+
+  /** a short-lived container of the computer image with the volume at /data and this computer's backup folder at /backups */
+  private async job(id: string, script: string, readOnly: boolean): Promise<void> {
+    await mkdir(this.backupDir(id), { recursive: true });
+    const name = `lc-${id}-job-${randomBytes(3).toString('hex')}`;
+    await this.docker.create(name, {
+      Image: this.c.IMAGE, Entrypoint: ['/bin/sh', '-c'], Cmd: [script], User: 'root', Labels: { [LABEL.job]: id },
+      HostConfig: {
+        Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data', ReadOnly: readOnly }, { Type: 'bind', Source: this.backupDir(id), Target: '/backups' }],
+        NetworkMode: 'none', Memory: 512 * 1048576, MemorySwap: 512 * 1048576, NanoCpus: 5e8, SecurityOpt: ['no-new-privileges:true'],
+      },
+    });
+    try {
+      await this.docker.start(name);
+      const code = await this.docker.wait(name);
+      if (code !== 0) throw new HostdError(500, 'job_failed', `The backup job exited with code ${code}.`);
+    } finally {
+      await this.docker.remove(name).catch(() => undefined);
+    }
+  }
+
+  async listBackups(id: string): Promise<Backup[]> {
+    await this.must(id);
+    let names: string[] = [];
+    try { names = await readdir(this.backupDir(id)); } catch { return []; }
+    const out: Backup[] = [];
+    for (const n of names) {
+      const b = n.replace(/\.tar\.gz$/, '');
+      const m = BACKUP_RE.exec(b);
+      if (!m || !n.endsWith('.tar.gz')) continue;
+      const s = await stat(join(this.backupDir(id), n));
+      const t = m[2]!;
+      const createdAt = Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8), +t.slice(9, 11), +t.slice(11, 13), +t.slice(13, 15), Number(m[3] ?? 0));
+      out.push({ id: b, kind: m[1] as Backup['kind'], createdAt, sizeBytes: s.size });
+    }
+    return out.sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  createBackup(id: string, kind: 'nightly' | 'manual'): Promise<Backup> {
+    return this.serial(id, async () => {
+      await this.must(id);
+      const iso = new Date(this.now()).toISOString(); // 2026-11-27T10:15:00.123Z
+      const bid = `${kind}-${iso.slice(0, 10).replace(/-/g, '')}T${iso.slice(11, 19).replace(/:/g, '')}${iso.slice(20, 23)}`;
+      await this.job(id, `tar -czf /backups/${bid}.tar.gz.part -C /data . && mv /backups/${bid}.tar.gz.part /backups/${bid}.tar.gz`, true);
+      const list = await this.listBackups(id);
+      for (const old of list.filter((b) => b.kind === kind).slice(this.c.BACKUPS_KEPT)) await rm(join(this.backupDir(id), `${old.id}.tar.gz`), { force: true });
+      const made = list.find((b) => b.id === bid);
+      if (!made) throw new HostdError(500, 'job_failed', 'The backup was not written.');
+      this.log(`backup ${id}/${bid} (${made.sizeBytes} bytes)`);
+      return made;
+    });
+  }
+
+  deleteBackup(id: string, backupId: string): Promise<void> {
+    return this.serial(id, async () => {
+      await this.must(id);
+      if (!BACKUP_RE.test(backupId)) throw new HostdError(404, 'not_found', 'No such backup.');
+      await rm(join(this.backupDir(id), `${backupId}.tar.gz`), { force: true });
+    });
+  }
+
+  restoreBackup(id: string, backupId: string): Promise<void> {
+    return this.serial(id, async () => {
+      const i = await this.must(id);
+      if (!BACKUP_RE.test(backupId) || !(await this.listBackups(id)).some((b) => b.id === backupId)) throw new HostdError(404, 'not_found', 'No such backup.');
+      const wasRunning = i.State.Running;
+      await this.docker.stop(this.name(id));
+      await this.job(id, `find /data -mindepth 1 -delete && tar -xzf /backups/${backupId}.tar.gz -C /data`, false);
+      if (wasRunning) {
+        await this.docker.start(this.name(id));
+        await this.waitReady(id, Number(i.Config.Labels?.[LABEL.gateway]));
+      }
+      this.log(`restored ${id} from ${backupId}`);
+    });
+  }
+
+  /* ------------------------------------------------------------- watchdog */
+
+  /** one check: if the host is short of memory, stop every running computer (the host's other services come first) */
+  async watchdogTick(): Promise<number> {
+    if (this.c.MIN_AVAILABLE_MB <= 0) return 0;
+    const avail = await this.d.memAvailableMb?.();
+    if (avail == null || avail >= this.c.MIN_AVAILABLE_MB) return 0;
+    const running = (await this.computers()).filter((x) => x.State === 'running');
+    for (const x of running) {
+      try { await this.docker.stop(`lc-${x.Labels[LABEL.computer]}`, 5); } catch (e) { this.log(`watchdog: could not stop ${x.Labels[LABEL.computer]}: ${(e as Error).message}`); }
+    }
+    if (running.length) this.log(`ALERT watchdog: host MemAvailable ${avail} MB < ${this.c.MIN_AVAILABLE_MB} MB; stopped ${running.length} computer(s)`);
+    return running.length;
+  }
+}
+
+export { DockerError };

@@ -1,0 +1,113 @@
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { HostProvider, parseComputeHosts, type ComputeHost } from '../src/adapters/compute/host';
+import { loadConfig } from '../src/config';
+// the real labib-hostd (its HTTP app and service) over an in-memory Docker: the fake host
+import { loadConfig as hostdConfig } from '../../hostd/src/config';
+import { Docker } from '../../hostd/src/docker';
+import { Hostd } from '../../hostd/src/hostd';
+import { createApp } from '../../hostd/src/http';
+import { FakeDocker } from '../../hostd/test/fakeDocker';
+
+const TOKEN = 't'.repeat(40);
+
+function host(name: string, max = 1, mem = 4000) {
+  const dir = mkdtempSync(join(tmpdir(), `host-${name}-`));
+  mkdirSync(join(dir, 'nginx'));
+  const c = hostdConfig({ HOSTD_TOKEN: TOKEN, MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'b'), MAX_COMPUTERS: String(max), PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '5' });
+  const docker = new FakeDocker();
+  docker.onJob = async (j) => {
+    const m = /tar -czf \/backups\/(\S+)\.part/.exec(j.spec.Cmd?.[0] ?? '');
+    if (m) writeFileSync(join(j.spec.HostConfig.Mounts!.find((x) => x.Type === 'bind')!.Source, m[1]!), 'x');
+    return 0;
+  };
+  const hostd = new Hostd(c, { docker: new Docker(c.DOCKER_URL, docker.fetch), probe: async () => true, sleep: async () => undefined, memAvailableMb: async () => mem, log: () => undefined });
+  const app = createApp(hostd, c);
+  return { name, docker, hostd, app, url: `https://${name}.labib.bot` };
+}
+type H = ReturnType<typeof host>;
+
+/** a fetch that routes https://<name>.labib.bot/... to that host's app */
+function router(hosts: H[], down = new Set<string>()): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(input));
+    const h = hosts.find((x) => new URL(x.url).host === u.host);
+    if (!h || down.has(h.name)) throw new TypeError('fetch failed');
+    return h.app.request(u.pathname + u.search, init);
+  }) as typeof fetch;
+}
+const list = (hosts: H[]): ComputeHost[] => hosts.map((h) => ({ name: h.name, url: h.url, token: TOKEN }));
+const spec = (key = 'create-cmp_1') => ({
+  name: 'labib-cmp_1', image: 'ghcr.io/ignored', shape: { cpu: 2, memory: 4, disk: 12 }, port: 7443, idempotencyKey: key,
+  env: { LABIB_CLOUD_CONTROL_TOKEN: 'ctl_0123456789abcdef0123', LABIB_CLOUD_BACKEND_URL: 'https://run.labib.bot', LABIB_CLOUD_BACKEND_TOKEN: 'bk_cmp_1.x', LABIB_CLOUD_PORT: '7443' },
+});
+
+describe('COMPUTE_HOSTS', () => {
+  it('parses the host list and refuses bad ones', () => {
+    expect(parseComputeHosts(undefined)).toEqual([]);
+    expect(parseComputeHosts(`[{"name":"host1","url":"https://host1.labib.bot/","token":"${TOKEN}"}]`)).toEqual([{ name: 'host1', url: 'https://host1.labib.bot', token: TOKEN }]);
+    expect(() => parseComputeHosts('nope')).toThrow(/JSON/);
+    expect(() => parseComputeHosts(`[{"name":"Host 1","url":"https://x","token":"${TOKEN}"}]`)).toThrow(/name/);
+    expect(() => parseComputeHosts('[{"name":"h","url":"https://x","token":"short"}]')).toThrow(/token/);
+  });
+  it('is required by COMPUTE_PROVIDER=host', () => {
+    expect(() => loadConfig({ MEMORY_DB: '1', COMPUTE_PROVIDER: 'host' })).toThrow(/COMPUTE_HOSTS is required/);
+    const c = loadConfig({ MEMORY_DB: '1', COMPUTE_PROVIDER: 'host', COMPUTE_HOSTS: `[{"name":"host1","url":"https://host1.labib.bot","token":"${TOKEN}"}]` });
+    expect(c.computeHosts).toHaveLength(1);
+  });
+});
+
+describe('HostProvider over labib-hostd', () => {
+  it('creates on the host with room, remembers the host in the id, and runs the whole life', async () => {
+    const a = host('host1', 1), b = host('host2', 2);
+    const p = new HostProvider(list([a, b]), { fetch: router([a, b]) });
+    const box = await p.create(spec());
+    expect(box.id).toMatch(/^host2:c[a-z0-9]{11}$/);
+    expect(box.status).toBe('running');
+    expect(box.publicUrl).toBe(`https://${box.id.split(':')[1]}.c.labib.bot`);
+    // hostd cut the plan down to its limits (1 CPU, 2500 MB by default)
+    const ctr = [...b.docker.containers.values()][0]!;
+    expect(ctr.spec.HostConfig).toMatchObject({ NanoCpus: 1e9, Memory: 2500 * 1048576 });
+    expect(ctr.spec.Image).toBe('labib-computer:latest');
+
+    // a retry with the same key (a lost answer) finds the same computer, even though host1 now has more room
+    expect((await p.create(spec())).id).toBe(box.id);
+    expect(b.docker.containers.size).toBe(1);
+
+    expect((await p.get(box.id))!.status).toBe('running');
+    expect((await p.pause(box.id)).status).toBe('paused');
+    expect((await p.get(box.id))!.status).toBe('stopped');
+    expect((await p.start(box.id)).status).toBe('running');
+    await p.resize(box.id, { cpu: 0.5, memory: 1, disk: 12 });
+    expect([...b.docker.containers.values()][0]!.spec.HostConfig).toMatchObject({ NanoCpus: 5e8, Memory: 1024 * 1048576 });
+    const bk = await p.createBackup(box.id, 'manual');
+    expect(bk).toMatchObject({ kind: 'manual' });
+    expect((await p.rebuild(box.id)).status).toBe('running');
+    await p.delete(box.id);
+    expect(await p.get(box.id)).toBeNull();
+    await p.delete(box.id); // twice: fine
+  });
+
+  it('skips a host that is down, full or without the image; says why when none has room', async () => {
+    const a = host('host1', 1), b = host('host2', 1);
+    b.docker.images.clear();
+    const down = new Set(['host1']);
+    const p = new HostProvider(list([a, b]), { fetch: router([a, b], down) });
+    await expect(p.create(spec())).rejects.toThrow(/host1: unreachable; host2: 0\/1, no image/);
+    down.clear();
+    const box = await p.create(spec());
+    expect(box.id.startsWith('host1:')).toBe(true);
+    await expect(p.create(spec('other'))).rejects.toThrow(/no compute host has room/);
+  });
+
+  it('refuses ids of hosts it does not know, and passes the host\'s errors on', async () => {
+    const a = host('host1');
+    const p = new HostProvider(list([a]), { fetch: router([a]) });
+    await expect(p.start('host9:cabcdefabcdef')).rejects.toThrow(/does not know/);
+    await expect(p.start('host1:cabcdefabcdef')).rejects.toThrow(/404 not_found/);
+    const wrong = new HostProvider([{ name: 'host1', url: a.url, token: 'x'.repeat(40) }], { fetch: router([a]) });
+    await expect(wrong.get('host1:cabcdefabcdef')).rejects.toThrow(/401 unauthorized/);
+  });
+});

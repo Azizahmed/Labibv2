@@ -1,0 +1,92 @@
+/**
+ * The few Docker Engine API calls labib-hostd makes (https://docs.docker.com/reference/api/engine/), over HTTP to
+ * docker-socket-proxy. Unversioned paths: the daemon answers with its own API version.
+ */
+export class DockerError extends Error {
+  constructor(readonly status: number, message: string) { super(message); this.name = 'DockerError'; }
+}
+
+export interface ContainerSummary { Id: string; Names: string[]; State: string; Labels: Record<string, string> }
+export interface ContainerInspect {
+  Id: string; Name: string;
+  State: { Status: string; Running: boolean; ExitCode: number };
+  Config: { Image: string; Env: string[] | null; Labels: Record<string, string> | null };
+  HostConfig: { NanoCpus?: number; Memory?: number };
+}
+export interface Mount { Type: 'volume' | 'bind'; Source: string; Target: string; ReadOnly?: boolean }
+export interface ContainerSpec {
+  Image: string;
+  Env?: string[];
+  Labels?: Record<string, string>;
+  Entrypoint?: string[];
+  Cmd?: string[];
+  User?: string;
+  ExposedPorts?: Record<string, Record<string, never>>;
+  HostConfig: {
+    Mounts?: Mount[];
+    PortBindings?: Record<string, { HostIp: string; HostPort: string }[]>;
+    NanoCpus?: number; Memory?: number; MemorySwap?: number; PidsLimit?: number; ShmSize?: number;
+    NetworkMode?: string;
+    RestartPolicy?: { Name: 'no' | 'unless-stopped' | 'always' | 'on-failure' };
+    SecurityOpt?: string[];
+    Init?: boolean;
+  };
+}
+
+export class Docker {
+  constructor(private base: string, private f: typeof fetch = (i, init) => fetch(i, init)) {}
+
+  private async call(method: string, path: string, body?: unknown, ok: number[] = [200, 201, 204]): Promise<unknown> {
+    let res: Response;
+    try {
+      res = await this.f(`${this.base}${path}`, {
+        method, headers: body === undefined ? {} : { 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(method === 'POST' && path.endsWith('/wait') ? 3_600_000 : 120_000),
+      });
+    } catch (e) { throw new DockerError(0, `Docker is unreachable: ${(e as Error).message}`); }
+    const text = await res.text();
+    if (!ok.includes(res.status)) {
+      let msg = text.slice(0, 300);
+      try { msg = (JSON.parse(text) as { message?: string }).message ?? msg; } catch { /* plain text */ }
+      throw new DockerError(res.status, `Docker ${method} ${path.split('?')[0]} answered ${res.status}: ${msg}`);
+    }
+    try { return text ? JSON.parse(text) : null; } catch { return null; }
+  }
+
+  async listContainers(label: string): Promise<ContainerSummary[]> {
+    return (await this.call('GET', `/containers/json?all=1&filters=${encodeURIComponent(JSON.stringify({ label: [label] }))}`)) as ContainerSummary[];
+  }
+  async inspect(name: string): Promise<ContainerInspect | null> {
+    try { return (await this.call('GET', `/containers/${encodeURIComponent(name)}/json`)) as ContainerInspect; } catch (e) {
+      if (e instanceof DockerError && e.status === 404) return null;
+      throw e;
+    }
+  }
+  async create(name: string, spec: ContainerSpec): Promise<string> {
+    return ((await this.call('POST', `/containers/create?name=${encodeURIComponent(name)}`, spec)) as { Id: string }).Id;
+  }
+  /** 304 (already running / already stopped) is fine */
+  async start(name: string): Promise<void> { await this.call('POST', `/containers/${encodeURIComponent(name)}/start`, undefined, [204, 304]); }
+  async stop(name: string, seconds = 10): Promise<void> { await this.call('POST', `/containers/${encodeURIComponent(name)}/stop?t=${seconds}`, undefined, [204, 304]); }
+  async remove(name: string): Promise<void> { await this.call('DELETE', `/containers/${encodeURIComponent(name)}?force=1`, undefined, [204, 404]); }
+  async update(name: string, limits: { NanoCpus: number; Memory: number; MemorySwap: number }): Promise<void> {
+    await this.call('POST', `/containers/${encodeURIComponent(name)}/update`, limits);
+  }
+  async wait(name: string): Promise<number> {
+    return ((await this.call('POST', `/containers/${encodeURIComponent(name)}/wait`)) as { StatusCode: number }).StatusCode;
+  }
+  async createVolume(name: string, labels: Record<string, string>): Promise<void> { await this.call('POST', '/volumes/create', { Name: name, Labels: labels }); }
+  async removeVolume(name: string): Promise<void> { await this.call('DELETE', `/volumes/${encodeURIComponent(name)}`, undefined, [204, 404]); }
+  async imageExists(image: string): Promise<boolean> {
+    try { await this.call('GET', `/images/${encodeURIComponent(image)}/json`); return true; } catch (e) {
+      if (e instanceof DockerError && e.status === 404) return false;
+      throw e;
+    }
+  }
+  async networkExists(name: string): Promise<boolean> {
+    try { await this.call('GET', `/networks/${encodeURIComponent(name)}`); return true; } catch (e) {
+      if (e instanceof DockerError && e.status === 404) return false;
+      throw e;
+    }
+  }
+}

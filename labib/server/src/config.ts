@@ -1,5 +1,6 @@
 import { SITE, APP } from '@labib/brand';
 import { z } from 'zod';
+import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
 
 /**
  * Everything the server reads from its environment (labib/server/README.md lists them with what they do). Secrets only
@@ -39,7 +40,9 @@ const EnvSchema = z.object({
   EDFAPAY_BASE_URL: z.string().url().default('https://app-api.edfapay.com'),
   EDFAPAY_WEBHOOK_SECRET: z.string().optional(),
 
-  COMPUTE_PROVIDER: z.enum(['cranl', 'fake']).default('fake'),
+  COMPUTE_PROVIDER: z.enum(['cranl', 'host', 'fake']).default('fake'),
+  /** COMPUTE_PROVIDER=host: the hosts running labib-hostd, a JSON array of {"name","url","token"} (the tokens are secrets) */
+  COMPUTE_HOSTS: z.string().optional(),
   CRANL_API_KEY: z.string().optional(),
   CRANL_BASE_URL: z.string().url().default('https://app.cranl.com/api/v1'),
   CRANL_PROJECT_ID: z.string().optional(),
@@ -85,11 +88,15 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   if (e.PAYMENT_PROVIDER === 'edfapay' && (!e.EDFAPAY_API_KEY || !e.EDFAPAY_WEBHOOK_SECRET)) problems.push('EDFAPAY_API_KEY and EDFAPAY_WEBHOOK_SECRET are required for PAYMENT_PROVIDER=edfapay');
   if (e.COMPUTE_PROVIDER === 'cranl' && !e.CRANL_API_KEY) problems.push('CRANL_API_KEY is required for COMPUTE_PROVIDER=cranl');
+  let computeHosts: ComputeHost[] = [];
+  try { computeHosts = parseComputeHosts(e.COMPUTE_HOSTS); } catch (err) { problems.push((err as Error).message); }
+  if (e.COMPUTE_PROVIDER === 'host' && !computeHosts.length) problems.push('COMPUTE_HOSTS is required for COMPUTE_PROVIDER=host');
   if (!e.DATABASE_URL && !e.MEMORY_DB) problems.push('set DATABASE_URL (or MEMORY_DB=1 for development)');
   if (problems.length) throw new Error(`Bad configuration:\n - ${problems.join('\n - ')}`);
   return {
     ...e,
     production,
+    computeHosts,
     trustProxy: e.TRUST_PROXY === undefined ? production : e.TRUST_PROXY === '1' || e.TRUST_PROXY === 'true',
     /** cookies are Secure whenever the server is reached over HTTPS (a test deploy runs in development mode) */
     secureCookies: production || e.PUBLIC_URL.startsWith('https://'),

@@ -1,0 +1,49 @@
+/**
+ * labib-hostd: `pnpm --filter @labib/hostd start` (settings from the environment, see README.md). Checks Docker, the
+ * image and the network, writes the nginx map once, then serves the API and runs the memory watchdog.
+ */
+import { readFile } from 'node:fs/promises';
+import { serve } from '@hono/node-server';
+import { loadConfig } from './config';
+import { Docker } from './docker';
+import { Hostd } from './hostd';
+import { createApp } from './http';
+
+const stamp = (line: string): void => console.log(`${new Date().toISOString()} ${line}`);
+
+/** the host's MemAvailable: /proc/meminfo inside a container shows the host's (no lxcfs on these hosts) */
+export async function memAvailableMb(path = '/proc/meminfo'): Promise<number | null> {
+  try {
+    const m = /^MemAvailable:\s+(\d+) kB/m.exec(await readFile(path, 'utf8'));
+    return m ? Math.floor(Number(m[1]) / 1024) : null;
+  } catch { return null; }
+}
+
+let config;
+try { config = loadConfig(); } catch (e) { console.error(e instanceof Error ? e.message : e); process.exit(1); }
+
+const docker = new Docker(config.DOCKER_URL);
+const hostd = new Hostd(config, { docker, memAvailableMb: () => memAvailableMb(), log: stamp });
+
+try {
+  if (!(await docker.networkExists(config.NETWORK))) stamp(`WARNING: the Docker network ${config.NETWORK} does not exist; creating computers will fail`);
+  if (!(await docker.imageExists(config.IMAGE))) stamp(`WARNING: the image ${config.IMAGE} is not on this host; creating computers will fail`);
+  await hostd.writeMap();
+} catch (e) {
+  stamp(`WARNING: Docker check failed: ${(e as Error).message}`);
+}
+
+const app = createApp(hostd, config);
+const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, (i) =>
+  stamp(`labib-hostd listening on ${i.address}:${i.port} (image ${config.IMAGE}, at most ${config.MAX_COMPUTERS} computer(s), ${config.MAX_CPUS} CPU / ${config.MAX_MEMORY_MB} MB each, watchdog under ${config.MIN_AVAILABLE_MB} MB)`));
+
+const tick = setInterval(() => { hostd.watchdogTick().catch((e) => stamp(`watchdog: ${(e as Error).message}`)); }, config.WATCHDOG_SECONDS * 1000);
+
+for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(sig, () => {
+    clearInterval(tick);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 5_000).unref();
+  });
+}
+process.on('unhandledRejection', (e) => stamp(`unhandled rejection: ${e instanceof Error ? e.message : String(e)}`));
