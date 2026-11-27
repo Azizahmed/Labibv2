@@ -22,6 +22,11 @@ describe('a CranL sandbox is a cloud computer', () => {
     expect(isCloudUrl('https://cranl.net')).toBe(false);
     expect(isCloudUrl('https://192.168.1.5')).toBe(false);
     expect(isCloudUrl('not a url')).toBe(false);
+    // a container on Labib's own hosts (labib-hostd)
+    expect(isCloudUrl('https://cab12cd34ef56.c.labib.bot')).toBe(true);
+    expect(isCloudUrl('wss://cab12cd34ef56.c.labib.bot/secure')).toBe(true);
+    expect(isCloudUrl('https://c.labib.bot.evil.com')).toBe(false);
+    expect(isCloudUrl('https://run.labib.bot')).toBe(false);
   });
 
   it('the app dials its channel socket at wss://<host>/secure', () => {
@@ -35,6 +40,9 @@ describe('a CranL sandbox is a cloud computer', () => {
     expect(hostAllowed('sandbox.cranl.net.evil.com', true)).toBe(false);
     expect(hostAllowed('evil.com', true)).toBe(false);
     expect(hostAllowed('ab12cd34ef.agent37.app', true)).toBe(true);
+    expect(hostAllowed('cab12cd34ef56.c.labib.bot', true)).toBe(true);
+    expect(hostAllowed('cab12cd34ef56.c.labib.bot')).toBe(false);
+    expect(hostAllowed('c.labib.bot.evil.com', true)).toBe(false);
   });
 
   it('a running computer answers /api/health to its sandbox name and refuses another site’s', async () => {
@@ -45,6 +53,7 @@ describe('a CranL sandbox is a cloud computer', () => {
       req.end();
     });
     expect(await get('3000-sbx-1a2b3c.sandbox.cranl.net')).toBe(200);
+    expect(await get('cab12cd34ef56.c.labib.bot')).toBe(200);
     expect(await get('evil.com')).toBe(403);
   });
 });

@@ -235,8 +235,8 @@ export function hostAllowed(host: string | undefined, cloud = false): boolean {
   const name = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase();
   if (host.startsWith('[')) return isIP(name) === 6;
   // an AppuBot Cloud computer is named by its public port's address, `<slug>.agent37.app`
-  // LABIB: Labib's computers are CranL sandboxes, `<port>-<id>.sandbox.cranl.net`
-  if (cloud && /\.(agent37\.app|sandbox\.cranl\.net)$/.test(name)) return true;
+  // LABIB: Labib's computers are CranL sandboxes, `<port>-<id>.sandbox.cranl.net`, or containers on Labib's hosts, `<id>.c.labib.bot`
+  if (cloud && /\.(agent37\.app|sandbox\.cranl\.net|c\.labib\.bot)$/.test(name)) return true;
   return isIP(name) === 4 || !name.includes('.') || /\.(ts\.net|local|lan|home\.arpa|internal)$/.test(name);
 }
 
