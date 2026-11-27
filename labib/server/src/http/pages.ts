@@ -41,6 +41,14 @@ const T = {
   inviteTitle: { ar: 'دعوة للانضمام إلى فريق', en: 'You are invited to a team' },
   inviteHelp: { ar: 'افتح لبيب لقبول الدعوة. سجّل الدخول بالبريد الذي وصلته عليه.', en: 'Open Labib to accept. Sign in with the email this was sent to.' },
   signOut: { ar: 'خروج', en: 'Sign out' },
+  testPayTitle: { ar: 'دفع تجريبي', en: 'Test payment' },
+  testPayNote: { ar: 'صفحة للتجربة فقط: لا يُخصم أي مبلغ ولا توجد بطاقة. تعمل خارج الإنتاج ولحسابات محددة فقط.', en: 'For testing only: nothing is charged and there is no card. It works outside production, for listed accounts only.' },
+  testPayAmount: { ar: 'المبلغ', en: 'Amount' },
+  testPayAccount: { ar: 'الحساب', en: 'Account' },
+  testPayApprove: { ar: 'ادفع (تجربة)', en: 'Pay (test)' },
+  testPayDecline: { ar: 'ارفض الدفع (تجربة)', en: 'Decline (test)' },
+  testPayNotAllowed: { ar: 'هذا الطلب غير متاح للدفع التجريبي.', en: 'This order can’t be paid on the test page.' },
+  testPayDone: { ar: 'هذا الطلب لم يعد بانتظار الدفع.', en: 'This order is no longer waiting for payment.' },
 } as const;
 export const tr = (k: keyof typeof T, lang: Lang): string => T[k][lang];
 
@@ -101,4 +109,14 @@ export function accountPage(lang: Lang, nonce: string, d: AccountPageData): stri
     ? `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${d.cancelling ? 'keep' : 'cancel'}"><button type="submit" class="${d.cancelling ? '' : 'secondary'}">${esc(d.cancelling ? tr('keep', lang) : tr('cancel', lang))}</button></form><p class="hint">${esc(tr('cancelNote', lang))}</p>`
     : '';
   return layout(lang, d.heading, `<h1>${esc(d.heading)}</h1>${rows}${act}`, nonce);
+}
+
+/** the test checkout (fake payments only, outside production, listed accounts only): approve or decline an order */
+export function testCheckoutPage(lang: Lang, nonce: string, d: { action: string; token: string; planName: string; amountHalalas: number; email: string }): string {
+  const sar = (d.amountHalalas / 100).toFixed(2);
+  const form = (result: 'approve' | 'decline', label: string, cls = '') => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="token" value="${esc(d.token)}"><input type="hidden" name="result" value="${result}"><button type="submit"${cls ? ` class="${cls}"` : ''}>${esc(label)}</button></form>`;
+  const body = `<h1>${esc(tr('testPayTitle', lang))}</h1><p class="hint">${esc(tr('testPayNote', lang))}</p>
+<dl><dt>${esc(tr('plan', lang))}</dt><dd>${esc(d.planName)}</dd><dt>${esc(tr('testPayAmount', lang))}</dt><dd dir="ltr">${esc(sar)} SAR</dd><dt>${esc(tr('testPayAccount', lang))}</dt><dd dir="ltr">${esc(d.email)}</dd></dl>
+${form('approve', tr('testPayApprove', lang))}${form('decline', tr('testPayDecline', lang), 'secondary')}`;
+  return layout(lang, tr('testPayTitle', lang), body, nonce);
 }

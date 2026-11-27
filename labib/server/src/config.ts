@@ -55,6 +55,11 @@ const EnvSchema = z.object({
   CRANL_WEBHOOK_SECRET: z.string().optional(),
 
   OTP_SENDER: z.enum(['dev', 'none']).default('dev'),
+  /**
+   * the test checkout page (`/test-checkout/<order>`, a "pay (test)" button): only with PAYMENT_PROVIDER=fake, outside
+   * production, and only for these accounts (emails, comma separated). Empty: off.
+   */
+  TEST_CHECKOUT_EMAILS: z.string().default(''),
   SIGNUPS_OPEN: bool(true),
   /** a first plan's free trial in days (0: none); `TRIAL_PRICE_HALALAS` is charged to put the card on file */
   TRIAL_DAYS: int(0),
@@ -97,6 +102,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ...e,
     production,
     computeHosts,
+    testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
+    /** the test checkout page is served (never in production, never with a real gateway) */
+    testCheckout: !production && e.PAYMENT_PROVIDER === 'fake' && e.TEST_CHECKOUT_EMAILS.split(',').some((x) => x.trim()),
     trustProxy: e.TRUST_PROXY === undefined ? production : e.TRUST_PROXY === '1' || e.TRUST_PROXY === 'true',
     /** cookies are Secure whenever the server is reached over HTTPS (a test deploy runs in development mode) */
     secureCookies: production || e.PUBLIC_URL.startsWith('https://'),

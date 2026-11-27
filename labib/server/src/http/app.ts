@@ -16,7 +16,8 @@ import type { Services } from '../services';
 import type { Target } from '../services/computers';
 import { accountStatus, accountView, computerOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
 import { errMessage, hmacHex, openPayload, safeEqual } from '../util';
-import { accountPage, messagePage, pickLang, signInPage, tr } from './pages';
+import { FakePaymentProvider } from '../adapters/payment/fake';
+import { accountPage, messagePage, pickLang, signInPage, testCheckoutPage, tr } from './pages';
 import { RateLimiter } from './ratelimit';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
@@ -356,6 +357,39 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const link = `${ctx.config.APP_SCHEME}://cloud/checkout-done?status=${status}&order=${encodeURIComponent(order)}`;
     return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr(status === 'success' ? 'paymentOk' : 'paymentFail', l), { href: link, label: tr('back', l) }, true));
   });
+  // the test checkout (docs/DEV-PLAN.md, phase B.3): the fake gateway sends the browser here instead of a payment page
+  if (ctx.config.testCheckout && ctx.payments instanceof FakePaymentProvider) {
+    const fake = ctx.payments;
+    const testToken = (order: string) => hmacHex(ctx.config.serverSecret, `test-checkout:${order}`).slice(0, 40);
+    const testOrder = async (order: string) => {
+      const pay = /^ord_[A-Za-z0-9_-]{1,80}$/.test(order) ? await ctx.repo.payments.get(order) : undefined;
+      const account = pay ? await ctx.repo.accounts.get(pay.accountId) : undefined;
+      return pay && account && ctx.config.testCheckoutEmails.includes(account.email.toLowerCase()) ? { pay, account } : null;
+    };
+    app.get('/test-checkout/:order', async (c) => {
+      const l = lang(c);
+      const order = c.req.param('order');
+      const t = await testOrder(order);
+      if (!t) return html(c, messagePage(l, c.get('nonce'), tr('testPayTitle', l), tr('testPayNotAllowed', l)), 403);
+      if (t.pay.status !== 'pending') return html(c, messagePage(l, c.get('nonce'), tr('testPayTitle', l), tr('testPayDone', l)), 400);
+      const planName = PLANS[t.pay.meta.plan as keyof typeof PLANS]?.name ?? String(t.pay.meta.plan ?? '');
+      return html(c, testCheckoutPage(l, c.get('nonce'), { action: `/test-checkout/${encodeURIComponent(order)}`, token: testToken(order), planName, amountHalalas: t.pay.amount, email: t.account.email }));
+    });
+    app.post('/test-checkout/:order', async (c) => {
+      const l = lang(c);
+      const order = c.req.param('order');
+      const form = await c.req.parseBody();
+      const t = await testOrder(order);
+      if (!t || typeof form.token !== 'string' || !safeEqual(form.token, testToken(order))) return html(c, messagePage(l, c.get('nonce'), tr('testPayTitle', l), tr('testPayNotAllowed', l)), 403);
+      if (t.pay.status !== 'pending') return html(c, messagePage(l, c.get('nonce'), tr('testPayTitle', l), tr('testPayDone', l)), 400);
+      const approve = form.result === 'approve';
+      const w = fake.webhookForOrder({ orderId: order, amountHalalas: t.pay.amount, saveCard: true }, { status: approve ? 'Approved' : 'Declined' });
+      await s.billing.handleWebhook(w.body, new Headers(w.headers));
+      ctx.log(`test checkout: ${order} ${approve ? 'approved' : 'declined'} for ${t.account.email}`);
+      return c.redirect(`/checkout/return?order=${encodeURIComponent(order)}&status=${approve ? 'success' : 'failure'}`, 303);
+    });
+  }
+
   app.get('/invite', (c) => {
     const l = lang(c);
     const token = c.req.query('token') ?? '';

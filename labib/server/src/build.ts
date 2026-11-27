@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import type { Hono } from 'hono';
 import { CranlProvider } from './adapters/compute/cranl';
 import { HttpControl } from './adapters/compute/control';
@@ -25,7 +25,8 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
     config, repo, log, clock: systemClock, sleep,
     payments: config.PAYMENT_PROVIDER === 'edfapay'
       ? new EdfaPayProvider({ apiKey: config.EDFAPAY_API_KEY!, webhookSecret: config.EDFAPAY_WEBHOOK_SECRET!, baseUrl: config.EDFAPAY_BASE_URL })
-      : new FakePaymentProvider(),
+      // its webhooks are signed with a key derived from the server secret: nobody else can post a "paid" one
+      : new FakePaymentProvider(createHmac('sha256', config.serverSecret).update('fake-payment-webhook').digest('hex'), config.testCheckout ? { checkoutBase: config.publicUrl } : {}),
     compute: config.COMPUTE_PROVIDER === 'cranl'
       ? new CranlProvider({ apiKey: config.CRANL_API_KEY!, baseUrl: config.CRANL_BASE_URL, ...(config.CRANL_PROJECT_ID ? { projectId: config.CRANL_PROJECT_ID } : {}) })
       : config.COMPUTE_PROVIDER === 'host' ? new HostProvider(config.computeHosts)

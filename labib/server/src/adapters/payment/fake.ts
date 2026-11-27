@@ -17,23 +17,35 @@ export class FakePaymentProvider implements PaymentProvider {
   /** the next recurring charges decline (a card that ran out) */
   declineCharges = false;
   private txns = new Map<string, { orderId: string; amountHalalas: number; status: PaymentStatus }>();
-  constructor(public secret = 'fake-webhook-secret') {}
+  /**
+   * `secret` signs the webhooks: a deployed server passes one derived from its SERVER_SECRET, so nobody can post a "paid"
+   * webhook it did not make. `checkoutBase`: the test checkout page (`<base>/test-checkout/<order>`) instead of a made-up
+   * address nobody can open.
+   */
+  constructor(public secret = 'fake-webhook-secret', private o: { checkoutBase?: string } = {}) {}
 
   async createCheckout(req: CheckoutRequest): Promise<CheckoutSession> {
     this.checkouts.push(req);
-    return { redirectUrl: `https://pay.fake.test/checkout/${encodeURIComponent(req.orderId)}` };
+    const base = this.o.checkoutBase ? `${this.o.checkoutBase.replace(/\/+$/, '')}/test-checkout` : 'https://pay.fake.test/checkout';
+    return { redirectUrl: `${base}/${encodeURIComponent(req.orderId)}` };
   }
 
   /** what the gateway would POST when the customer finished (or failed) paying `orderId` */
   webhookFor(orderId: string, o: { status?: 'Approved' | 'Declined' | 'Pending'; transactionId?: string; token?: string | null; type?: string } = {}): { body: string; headers: Record<string, string> } {
     const co = this.checkouts.find((c) => c.orderId === orderId);
+    return this.webhookForOrder({ orderId, amountHalalas: co?.amountHalalas ?? 0, saveCard: !!co?.saveCard }, o);
+  }
+
+  /** the same, from the order itself (the test checkout page reads it from the database: the server may have restarted) */
+  webhookForOrder(order: { orderId: string; amountHalalas: number; saveCard: boolean }, o: { status?: 'Approved' | 'Declined' | 'Pending'; transactionId?: string; token?: string | null; type?: string } = {}): { body: string; headers: Record<string, string> } {
+    const { orderId, amountHalalas } = order;
     const transactionId = o.transactionId ?? randomUUID();
     const status = o.status ?? 'Approved';
-    this.txns.set(transactionId, { orderId, amountHalalas: co?.amountHalalas ?? 0, status: status === 'Approved' ? 'approved' : status === 'Declined' ? 'declined' : 'pending' });
+    this.txns.set(transactionId, { orderId, amountHalalas, status: status === 'Approved' ? 'approved' : status === 'Declined' ? 'declined' : 'pending' });
     const payload = {
-      transactionId, orderId, amount: (co?.amountHalalas ?? 0) / 100, currencyCode: '682', status, channel: 'Payment Gateway', type: o.type ?? 'Purchase',
+      transactionId, orderId, amount: amountHalalas / 100, currencyCode: '682', status, channel: 'Payment Gateway', type: o.type ?? 'Purchase',
       createdAt: new Date().toISOString(), finishedAt: new Date().toISOString(), pgDetails: { reason: status === 'Declined' ? 'insufficient funds' : null },
-      ...(o.token === null ? {} : co?.saveCard ? { cardToken: o.token ?? `tok_${orderId}` } : {}),
+      ...(o.token === null ? {} : order.saveCard ? { cardToken: o.token ?? `tok_${orderId}` } : {}),
     };
     const body = JSON.stringify(payload);
     return { body, headers: { 'content-type': 'text/plain', 'x-edfapay-signature': createHmac('sha256', this.secret).update(body).digest('hex') } };
