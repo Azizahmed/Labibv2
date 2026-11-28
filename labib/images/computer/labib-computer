@@ -57,7 +57,19 @@ spawn() { # name, command... (a command that says whose it is: "${AS_LABIB[@]}" 
   echo "$name: started"
 }
 
+# A computer that slept (docker stop) and woke (docker start) keeps its /tmp and /run: the last run's X lock and socket
+# would stop Xvnc ("Server is already active for display 1"), and with it the desktop, voxl and the agents' browser, and
+# its pid files, whose numbers the new run gives out again, could name a process that is not the service. A new start of
+# the container (PID 1 started at another time) clears them; `start` run again in the same container does not.
+clear_stale() {
+  local boot; boot=$(cut -d' ' -f22 /proc/1/stat 2>/dev/null || echo unknown)
+  [ "$(cat "$RUN/boot" 2>/dev/null)" = "$boot" ] && return
+  rm -f "$RUN"/*.pid "$RUN/bus" "/tmp/.X$DISPLAY_NUM-lock" "/tmp/.X11-unix/X$DISPLAY_NUM"
+  echo "$boot" > "$RUN/boot"
+}
+
 start() {
+  clear_stale
   prepare
   spawn xvnc "${AS_LABIB[@]}" Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -localhost -SecurityTypes None -AlwaysShared
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break; sleep 0.1; done
