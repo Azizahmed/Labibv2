@@ -15,6 +15,15 @@ export interface ComputeHost { name: string; url: string; token: string }
 interface HostView { id: string; status: string; publicUrl: string; cpu: number; memoryMb: number }
 interface HostInfo { computers: number; running: number; maxComputers: number; memAvailableMb: number | null; imagePresent: boolean }
 
+/**
+ * A backup of a computer's own data takes seconds to a few minutes (the agents' programs are left out; hostd's archive of a
+ * 15 MB volume is quick). The wait is under the worker's job lock (10 minutes) and nginx's read timeout in front of hostd
+ * (15 minutes), so a call that runs out of time is ours, not a lost answer; hostd joins the retry to the backup still
+ * running (labib/hostd: one backup at a time per computer), so it makes no second one.
+ */
+const BACKUP_TIMEOUT_MS = 9 * 60_000;
+const RESTORE_TIMEOUT_MS = 14 * 60_000;
+
 const STATUS: Record<string, SandboxStatus> = { creating: 'creating', running: 'running', paused: 'paused', stopped: 'stopped', failed: 'failed' };
 
 /** parse COMPUTE_HOSTS: a JSON array of {name, url, token} */
@@ -127,7 +136,7 @@ export class HostProvider implements ComputerProvider {
   }
   async createBackup(providerId: string, kind: 'nightly' | 'manual'): Promise<CloudBackup> {
     const { host, id } = this.split(providerId);
-    return (await this.call<CloudBackup>(host, 'POST', `/computers/${encodeURIComponent(id)}/backups`, { kind }, { timeoutMs: 1_800_000 }))!;
+    return (await this.call<CloudBackup>(host, 'POST', `/computers/${encodeURIComponent(id)}/backups`, { kind }, { timeoutMs: BACKUP_TIMEOUT_MS }))!;
   }
   async deleteBackup(providerId: string, backupId: string): Promise<void> {
     const { host, id } = this.split(providerId);
@@ -135,6 +144,6 @@ export class HostProvider implements ComputerProvider {
   }
   async restoreBackup(providerId: string, backupId: string): Promise<void> {
     const { host, id } = this.split(providerId);
-    await this.call(host, 'POST', `/computers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}/restore`, undefined, { timeoutMs: 1_800_000 });
+    await this.call(host, 'POST', `/computers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}/restore`, undefined, { timeoutMs: RESTORE_TIMEOUT_MS });
   }
 }

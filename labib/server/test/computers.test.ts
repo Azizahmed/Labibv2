@@ -273,6 +273,27 @@ describe('stopping and the plan’s edges', () => {
     expect(backups.backups.every((b) => b.kind === 'nightly')).toBe(true);
     expect(backups.backups[0]!.createdAt).toBeGreaterThan(backups.backups[6]!.createdAt);
   });
+
+  it('does not back a new computer up minutes after it was made: its first nightly copy comes on a night', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const count = async () => CloudBackupListSchema.parse((await h.call('GET', '/v1/computer/backups', { token })).json).backups.length;
+    for (let i = 0; i < 5; i++) { h.advance(MINUTE); await h.worker.schedule(); await h.work(); }
+    expect(await count()).toBe(0);
+    expect(h.compute.calls).not.toContain('createBackup');
+    // a computer made today is still not due at the end of the day; the one made yesterday is, at the next sweep
+    h.advance(24 * 60 * MINUTE); await h.worker.schedule(); await h.work();
+    expect(await count()).toBe(1);
+    // a second try the same night (a retried job) does not make another
+    const c = (await h.ctx.repo.computers.find({}))[0]!;
+    h.advance(10 * MINUTE);
+    await h.services.computers.runBackup(c.id);
+    expect(await count()).toBe(1);
+    // the next night's is taken
+    h.advance(24 * 60 * MINUTE);
+    await h.services.computers.runBackup(c.id);
+    expect(await count()).toBe(2);
+  });
 });
 
 describe('fix your computer', () => {

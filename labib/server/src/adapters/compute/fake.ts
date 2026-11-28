@@ -12,6 +12,8 @@ export class FakeComputerProvider implements ComputerProvider {
   failNext: string | null = null;
   credits: { balanceUsd: number | null; hoursLeft: number | null } | null = { balanceUsd: 40, hoursLeft: 900 };
   private n = 0;
+  /** the clock a backup is stamped with (the harness sets the server's, so a test that moves time moves it too) */
+  now: () => number = Date.now;
 
   private enter(call: string): void {
     this.calls.push(call);
@@ -41,7 +43,7 @@ export class FakeComputerProvider implements ComputerProvider {
   async listBackups(id: string): Promise<CloudBackup[]> { this.enter('listBackups'); return [...this.box(id).backups].sort((a, b) => b.createdAt - a.createdAt); }
   async createBackup(id: string, kind: 'nightly' | 'manual'): Promise<CloudBackup> {
     this.enter('createBackup');
-    const b: CloudBackup = { id: `bk_${++this.n}`, kind, createdAt: Date.now() + this.n, sizeBytes: 1_000_000 };
+    const b: CloudBackup = { id: `bk_${++this.n}`, kind, createdAt: this.now() + this.n, sizeBytes: 1_000_000 };
     this.box(id).backups.push(b);
     return b;
   }

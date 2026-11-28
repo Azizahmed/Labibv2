@@ -29,6 +29,7 @@ try {
   if (!(await docker.networkExists(config.NETWORK))) stamp(`WARNING: the Docker network ${config.NETWORK} does not exist; creating computers will fail`);
   if (!(await docker.imageExists(config.IMAGE))) stamp(`WARNING: the image ${config.IMAGE} is not on this host; creating computers will fail`);
   await hostd.writeMap();
+  await hostd.cleanupAtStart();
 } catch (e) {
   stamp(`WARNING: Docker check failed: ${(e as Error).message}`);
 }

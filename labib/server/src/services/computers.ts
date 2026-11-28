@@ -10,6 +10,10 @@ import type { AccountRow, ComputerRow, PairingRow, SubscriptionRow, TeamRow } fr
 import { E } from '../errors';
 import { PLANS } from '../plans';
 import { DAY, MINUTE, errMessage, newId } from '../util';
+
+/** a computer gets its first nightly copy only once it is this old (and was made before today), and a nightly copy is not repeated within this gap */
+const NIGHTLY_MIN_AGE = 6 * 60 * MINUTE;
+const NIGHTLY_MIN_GAP = 12 * 60 * MINUTE;
 import { computerOf, computerView, subOf, type Owner } from './views';
 
 /** how long a pairing may wait for a sleeping computer (the client waits CLOUD_PAIR_WAIT_MS = 240 s for the answer) */
@@ -554,14 +558,24 @@ export class ComputerService {
     }
     const day = new Date(now).toISOString().slice(0, 10);
     for (const c of await this.ctx.repo.computers.find({ state: { in: ['running', 'asleep'] } })) {
+      // a computer that was just made is still installing its agents: its first nightly copy comes with the next night's, not minutes after it was created
+      if (!this.dueForNightly(c, now)) continue;
       await enqueue(this.ctx, 'computer.backup', { computerId: c.id }, { key: `backup:${c.id}:${day}`, replaceDone: false });
     }
     await this.ctx.repo.jobs.deleteWhere({ status: 'done', createdAt: { lt: now - 3 * DAY } });
   }
 
+  /** the first nightly copy waits for a night: the computer was made before today (UTC) and is at least NIGHTLY_MIN_AGE old */
+  private dueForNightly(c: ComputerRow, now: number): boolean {
+    return c.createdAt < now - (now % DAY) && now - c.createdAt >= NIGHTLY_MIN_AGE;
+  }
+
   async runBackup(computerId: string): Promise<void> {
     const c = await this.ctx.repo.computers.get(computerId);
     if (!c?.providerId || !['running', 'asleep'].includes(c.state)) return;
+    // a retry after a call that timed out while the host went on and finished: that copy counts, no second one
+    const newest = (await this.ctx.compute.listBackups(c.providerId)).filter((b) => b.kind === 'nightly').sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (newest && this.ctx.clock() - newest.createdAt < NIGHTLY_MIN_GAP) return;
     await this.ctx.compute.createBackup(c.providerId, 'nightly');
     const nightly = (await this.ctx.compute.listBackups(c.providerId)).filter((b) => b.kind === 'nightly');
     for (const old of nightly.slice(7)) await this.ctx.compute.deleteBackup(c.providerId, old.id);
