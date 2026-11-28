@@ -1,3 +1,5 @@
+// first: Intl.PluralRules for Hermes, before anything counts a word (src/core/pluralRules.ts)
+import '../src/platform/intl';
 import { useFonts } from 'expo-font';
 import * as Localization from 'expo-localization';
 import * as Notifications from 'expo-notifications';
