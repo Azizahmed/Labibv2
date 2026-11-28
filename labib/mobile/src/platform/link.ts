@@ -9,6 +9,7 @@
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, type ConnectionState } from '@appubot/client';
 import { PRESENCE_EVERY_MS, type DeviceIdentity, type EventName, type MethodName, type MethodParams, type MethodResult } from '@appubot/protocol';
 import type { Computer } from '../core/computers';
+import { calmConn, type CalmConn } from '../core/calmConn';
 import type { Conn } from '../core/conn';
 import { supportsPush } from '../core/push';
 import { findRoute, type Route, type RouteDeps } from '../core/route';
@@ -42,6 +43,8 @@ export class ComputerLink {
   private reroutePending = false;
   private rerouteTimer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribe: (() => void)[] = [];
+  /** what the status strip is told: a drop that is over within a few seconds is not worth a word (core/calmConn.ts) */
+  private calm: CalmConn;
 
   constructor(
     private computer: Computer,
@@ -49,18 +52,20 @@ export class ComputerLink {
     private device: DeviceIdentity,
     private on: LinkHandlers,
     private deps?: RouteDeps,
-  ) {}
+  ) {
+    this.calm = calmConn((conn) => this.on.onConn(conn));
+  }
 
   /** Find a route and connect. Safe to call again after `stop`. */
   async start(): Promise<void> {
     this.stopped = false;
-    this.on.onConn({ phase: 'finding' });
+    this.calm.push({ phase: 'finding' });
     let route: Route;
     try {
       route = await findRoute(this.computer, { prefer: this.computer.lastHost, deps: this.deps });
     } catch (e) {
       if (this.stopped) return;
-      this.on.onConn({ phase: 'offline', code: (e as { code?: string })?.code ?? 'unreachable' });
+      this.calm.push({ phase: 'offline', code: (e as { code?: string })?.code ?? 'unreachable' });
       this.later(() => { void this.start(); }, RETRY_MS[Math.min(this.retry++, RETRY_MS.length - 1)]!);
       return;
     }
@@ -93,7 +98,7 @@ export class ComputerLink {
         if ((event as string) === 'hello') this.onHello(client);
       }),
     );
-    this.on.onConn({ phase: 'connecting', route: route.kind });
+    this.calm.push({ phase: 'connecting', route: route.kind });
     client.connect();
   }
 
@@ -105,23 +110,23 @@ export class ComputerLink {
       case 'closed':
         return;
       case 'connecting':
-        this.on.onConn({ phase: 'connecting', route: kind });
+        this.calm.push({ phase: 'connecting', route: kind });
         return;
       case 'connected':
         this.clearReroute();
-        this.on.onConn({ phase: 'connected', route: kind, protocolVersion: client.protocolVersion });
+        this.calm.push({ phase: 'connected', route: kind, protocolVersion: client.protocolVersion });
         return;
       case 'reconnecting':
-        this.on.onConn({ phase: 'reconnecting', route: kind });
+        this.calm.push({ phase: 'reconnecting', route: kind });
         this.scheduleReroute();
         return;
       case 'unauthorized':
         this.clearReroute();
-        this.on.onConn({ phase: 'unauthorized' });
+        this.calm.push({ phase: 'unauthorized' });
         return;
       case 'incompatible':
         this.clearReroute();
-        this.on.onConn({ phase: 'incompatible', update: client.updateNeeded });
+        this.calm.push({ phase: 'incompatible', update: client.updateNeeded });
         return;
     }
   }
@@ -215,6 +220,7 @@ export class ComputerLink {
   stop(): void {
     this.stopped = true;
     this.clearReroute();
+    this.calm.dispose();
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     if (this.presenceTimer) clearInterval(this.presenceTimer);

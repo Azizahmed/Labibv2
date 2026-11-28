@@ -127,8 +127,8 @@ export class Wire {
 /** a computer talking to the relay: the challenge, the proof, then frames */
 export class RawHost extends Wire {
   readonly room: string;
-  constructor(url: string, readonly identity: Identity = createIdentity(), headers: Record<string, string> = {}) {
-    super(`${url}/host`, { headers: { 'x-connect-pubkey': Buffer.from(identity.edPublic).toString('base64'), ...headers } });
+  constructor(url: string, readonly identity: Identity = createIdentity(), headers: Record<string, string> = {}, options: ClientOptions = {}) {
+    super(`${url}/host`, { ...options, headers: { 'x-connect-pubkey': Buffer.from(identity.edPublic).toString('base64'), ...headers } });
     this.room = roomIdForPublicKey(identity.edPublic);
   }
 
@@ -143,8 +143,8 @@ export class RawHost extends Wire {
   }
 
   /** a host that is in its room */
-  static async ready(url: string, identity?: Identity, headers?: Record<string, string>): Promise<RawHost> {
-    const h = new RawHost(url, identity, headers);
+  static async ready(url: string, identity?: Identity, headers?: Record<string, string>, options?: ClientOptions): Promise<RawHost> {
+    const h = new RawHost(url, identity, headers, options);
     const r = await h.claim();
     if (r.t !== 'ready') throw new Error(`not ready: ${JSON.stringify(r)}`);
     return h;

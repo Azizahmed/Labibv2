@@ -38,8 +38,10 @@ export interface RelayLimits {
 export interface RelayTimers {
   /** how long a computer has to answer the challenge */
   challengeMs: number;
-  /** a ping to every socket this often; one that never answered the one before is dropped */
+  /** a ping to every socket this often */
   heartbeatMs: number;
+  /** a socket that said nothing at all for this many beats in a row is ended (at least 1) */
+  missedBeats: number;
   /** how long a drain waits for sockets to close before it ends them */
   drainMs: number;
 }
@@ -101,7 +103,7 @@ export function defaultLimits(): RelayLimits {
 }
 
 export function defaultTimers(): RelayTimers {
-  return { challengeMs: 10_000, heartbeatMs: 20_000, drainMs: 15_000 };
+  return { challengeMs: 10_000, heartbeatMs: 20_000, missedBeats: 3, drainMs: 15_000 };
 }
 
 export function loadRelayConfig(env: Record<string, string | undefined> = process.env): RelayConfig {
@@ -156,6 +158,7 @@ export function loadRelayConfig(env: Record<string, string | undefined> = proces
       timers: {
         challengeMs: num(env, 'CHALLENGE_TIMEOUT_MS', T.challengeMs, 10),
         heartbeatMs: num(env, 'HEARTBEAT_MS', T.heartbeatMs, 10),
+        missedBeats: num(env, 'HEARTBEAT_MISSES', T.missedBeats, 1),
         drainMs: num(env, 'DRAIN_MS', T.drainMs, 0),
       },
     };

@@ -32,7 +32,7 @@ test/          vitest: the protocol with raw sockets, units, and AppuBot's real 
 | Close codes | `1012` restart (`restart <seconds>` spreads the computers' return), `4004` full, `4008` too many computers from one address, `4009` replaced, `4011` pass required, `4029` rate limited; to a phone `1013` when it can't keep up, `1009` for a message over the limit, `1008` for a refusal. A `429` with `Retry-After` before the upgrade when an address dials too fast. |
 
 Limits (all in [.env.example](.env.example)): frame size (1 MiB), computers and phones in total, per address and per room (32 phones), host dials / joins / wrong signatures per minute per address, messages per second per socket,
-queued bytes for a phone or computer that doesn't read (past it the phone is dropped with `1013` and reconnects). Every socket is pinged every `HEARTBEAT_MS`; one that never answers is dropped.
+queued bytes for a phone or computer that doesn't read (past it the phone is dropped with `1013` and reconnects). Every socket is pinged every `HEARTBEAT_MS`; one that says nothing at all (no message, no pong, not a byte) through `HEARTBEAT_MISSES` beats in a row (3) is dropped, and the log says so.
 On SIGTERM the relay stops taking sockets, tells every computer `1012 restart <n>` (n grows with how many there are: they come back spread over that long), closes the phones, and exits.
 
 Other routes: `GET /health` (200, or 503 while draining), `GET /stats` (counts and refusals by reason; needs `STATS_TOKEN`).
@@ -83,7 +83,7 @@ The image was built and started locally; the CranL steps are written from its pu
 1. **Image**: build from the repository root, `docker build -f Dockerfile.relay -t labib-relay .` (the Dockerfile copies the workspace and installs only the relay and what it needs). In CranL: a new **app** in the project that is in region
    **`riyadh-1`**, built from the repository with that Dockerfile path (or from a pushed image).
 2. **Port and health**: the app listens on `PORT` (8080); health check `GET /health`. CranL's edge terminates TLS and forwards WebSocket upgrades: confirm in the app's settings that WebSockets and long-lived connections are allowed,
-   and that its idle timeout is longer than `HEARTBEAT_MS` (20 s) twice over (the relay pings every socket, the computer pings every 20 s as well).
+   and that its idle timeout is longer than `HEARTBEAT_MS` (20 s) twice over (the relay pings every socket, the computer pings every 10 s as well).
 3. **Environment**: the variables above, as the app's secrets (`BACKEND_TOKEN`) and settings.
 4. **One instance**: rooms live in this process's memory, so a computer and the phones that join it must reach **the same instance**. Run one (a 0.5-1 vCPU and 512 MB hold thousands of computers; the sockets are idle most of the time). More than one needs a
    shared room table and sticky routing by room, which this relay does not do.
