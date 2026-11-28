@@ -18,6 +18,7 @@ import { createCore, type Core } from './core/app';
 import type { CorePaths, ImageCodec } from './core/context';
 import type { VoiceRuntime } from './core/services/voice';
 import { linuxSessionProblem } from './core/services/inputRecorder';
+import { excludeReportNetwork } from './core/services/nativeInstall';
 import { errMsg } from './core/util';
 import { agentCursorSupported, createAgentCursorHost } from './electron/agentCursor';
 import { decodeAudio } from './electron/audioDecode';
@@ -41,6 +42,9 @@ import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, sh
 import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
+// Node's diagnostic report (process.report.getReport(), which some code asks for the C library) looks up the name of every
+// open connection's address synchronously on this thread: with slow reverse DNS that froze Labib for minutes. Leave it out.
+excludeReportNetwork();
 
 app.setName('Labib');
 // Windows shows notifications (and groups the taskbar button) by this id; electron-builder.yml's appId

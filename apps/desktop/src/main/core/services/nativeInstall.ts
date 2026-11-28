@@ -67,15 +67,31 @@ export function openCodePackage(platform: NodeJS.Platform = process.platform, ar
   return undefined;
 }
 
-/** This Linux runs on musl (Alpine and the like) rather than glibc: Node's report names no glibc then. */
+let musl: boolean | undefined;
+
+/** Node's report (`process.report`) without its network part from now on: Node 22.13+ (`excludeNetwork`; @types/node lags) */
+export function excludeReportNetwork(): void {
+  const report = process.report as (NodeJS.ProcessReport & { excludeNetwork?: boolean }) | undefined;
+  if (report) report.excludeNetwork = true;
+}
+
+/**
+ * This Linux runs on musl (Alpine and the like) rather than glibc: Node's report names no glibc then. Asked once, and
+ * without the report's network part: that part looks up the name of every open connection's address, synchronously on
+ * the main thread, and where reverse DNS is slow (the relay's address took 6.5 s on a home router) the whole app froze
+ * for minutes after each start.
+ */
 export function muslLinux(platform: NodeJS.Platform = process.platform): boolean {
   if (platform !== 'linux') return false;
+  if (musl !== undefined) return musl;
   try {
+    excludeReportNetwork();
     const header = (process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header;
-    return !!header && !header.glibcVersionRuntime;
+    musl = !!header && !header.glibcVersionRuntime;
   } catch {
-    return false;
+    musl = false;
   }
+  return musl;
 }
 
 /** The build of `agent` for this platform and processor, or undefined where its maker publishes none. */
