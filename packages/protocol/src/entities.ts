@@ -552,7 +552,11 @@ export const PartSchema = z.discriminatedUnion('type', [
     declined: z.boolean().optional(),
     savedId: Id.optional(),
   }),
-  z.object({ type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info') }),
+  /**
+   * A note from the app in the thread. `signIn`: the turn stopped because this agent isn't signed in on the computer
+   * the bot runs on (`text` then says so in plain words); every client offers the sign-in for it, in its own language.
+   */
+  z.object({ type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'), signIn: z.object({ providerId: Id }).optional() }),
   /**
    * Speech: the user's recording behind a spoken message (`kind: 'recording'`; the bot only ever got its text) or the
    * reading of a bot's reply (`kind: 'reply'`), an OGG/Opus or WebM/Opus file any client plays. `transcript`: what was
