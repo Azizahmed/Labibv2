@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { PAIRED_DEVICES_MAX } from '@appubot/protocol';
+import { PAIRED_DEVICES_MAX, parsePairUrl } from '@appubot/protocol';
 import { join } from 'node:path';
 import { createCore, type Core } from '../app';
 import type { CoreDeps } from '../context';
@@ -131,6 +131,38 @@ describe('the cloud account', () => {
     expect(JSON.stringify(events)).not.toContain(conn!.token);
   });
 
+  it('LABIB: makes a link for a phone to pair with the cloud computer itself, over the channel, as its owner', async () => {
+    const acc = mac.services.cloudAccount;
+    const devices = cloud.services.devices;
+    const before = devices.list().length;
+    const r = await acc.pairPhone();
+    // asked of the backend as a phone's own device (a new id), as the owner of the person's computer
+    expect(fake.requests.at(-1)).toMatchObject({ path: '/computer/pair', body: { device: { name: 'Phone', platform: 'ios' }, role: 'owner', identity: r.deviceId } });
+    expect(r.deviceId).toMatch(/^ph_[a-z0-9]+$/);
+    const info = parsePairUrl(r.url)!;
+    expect(info).toMatchObject({ hosts: ['127.0.0.1'], port: cloud.gateway.port, code: r.code, hostName: 'Labib Cloud', connectKey: cloud.services.connect.key() });
+    expect(new URL(r.url.replace('labib://', 'https://x/')).searchParams.get('d')).toBe(r.deviceId);
+    // no token, and nothing of this Mac's own pairing, in what goes to the phone
+    expect(r.url).not.toContain(acc.connection()!.token);
+    // the phone's side of it: the code the link carries pairs a device as the id the link names
+    const [status, body] = await devices.pair({ code: r.code, device: { id: r.deviceId, name: 'Pixel', platform: 'android' } }, '127.0.0.1');
+    expect(status).toBe(200);
+    expect(devices.list()).toHaveLength(before + 1);
+    expect(devices.list().find((d) => d.id === (body as { deviceId: string }).deviceId)).toMatchObject({ name: 'Pixel', role: 'owner' });
+    // a code is used once
+    expect((await devices.pair({ code: r.code, device: { id: 'later-device-1', name: 'Another', platform: 'android' } }, '127.0.0.1'))[0]).toBe(403);
+    // a new code for the same phone asks for the same id (one device, not one more); an id that isn't safe, or is this Mac's own, is refused
+    const again = await acc.pairPhone(undefined, r.deviceId);
+    expect(again.deviceId).toBe(r.deviceId);
+    expect(fake.requests.at(-1)).toMatchObject({ body: { identity: r.deviceId } });
+    await expect(acc.pairPhone(undefined, 'a b/../c')).rejects.toMatchObject({ code: 'invalid_request' });
+    const own = JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-device.json'), 'utf8')).id as string;
+    await expect(acc.pairPhone(undefined, own)).rejects.toMatchObject({ code: 'invalid_request' });
+    // put the computer back as it was for the tests after this one
+    devices.revoke(devices.list().find((d) => d.name === 'Pixel')!.id);
+    devices.cancelPairing();
+  });
+
   it('raises a notification per cloud notice while the window is hidden, and only the event while it shows', async () => {
     const acc = mac.services.cloudAccount;
     notified.length = 0;
@@ -205,7 +237,7 @@ describe('the cloud account', () => {
     expect(now.filter((d) => d.platform === 'desktop').map((d) => d.id)).toEqual([r.deviceId]);
     expect(JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-device.json'), 'utf8')).id).toMatch(/^dev_/);
     // the backend hears the same id at every pairing, so it knows this Mac from a new device when the computer is full
-    const asked = fake.requests.filter((q) => q.path === '/computer/pair').map((q) => (q.body as { identity?: string }).identity);
+    const asked = fake.requests.filter((q) => q.path === '/computer/pair').map((q) => (q.body as { identity?: string }).identity).filter((id) => !id?.startsWith('ph_')); // (a phone's own pairings are another device)
     expect(asked.at(-1)).toMatch(/^dev_/);
     expect(asked.at(-1)).toBe(JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-device.json'), 'utf8')).id);
     expect(new Set(asked).size).toBe(1);

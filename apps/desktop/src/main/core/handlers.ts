@@ -517,6 +517,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(p),
     'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(p.team),
     'cloudAccount.pair': (p) => s.cloudAccount.pair(p.team),
+    'cloudAccount.pairPhone': (p) => s.cloudAccount.pairPhone(p.team, p.deviceId), // LABIB
     'cloudAccount.devices': (p) => s.cloudAccount.devices(p.team),
     'cloudAccount.removeDevice': (p) => s.cloudAccount.removeDevice(p.id, p.team),
     'cloudAccount.connection': (p) => s.cloudAccount.connection(p.team),
