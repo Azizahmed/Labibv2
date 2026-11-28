@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { buildPairUrl, toBase64Url } from '@appubot/protocol';
-import { manualPairing, pairLinkFromParams, parseAddress, parsePairingText } from './pairing';
+import { fetchWithSignal, isAbort, manualPairing, pairBack, pairLinkFromParams, parseAddress, parsePairingText } from './pairing';
 
 const key = toBase64Url(new Uint8Array(32).fill(7));
 const room = 'abcdefghijklmnopqrstuvwxyz';
@@ -88,5 +88,63 @@ describe('manual pairing', () => {
     expect(manualPairing('100.64.0.1', '12345')).toEqual({ ok: false, reason: 'bad_code' });
     expect(manualPairing('??', '123456')).toEqual({ ok: false, reason: 'bad_address' });
     expect(manualPairing('', '123456')).toEqual({ ok: false, reason: 'empty' });
+  });
+});
+
+describe('Android’s back on the pairing screen (#19: the app closed when the person tried to pair again)', () => {
+  test('leaves the screen only from its first view; anywhere deeper it goes one step in', () => {
+    expect(pairBack({ mode: 'home', phase: 'idle' })).toBe('leave');
+    // the three ways to start: back to the first view, even with an error or a question showing
+    for (const mode of ['scan', 'paste', 'manual'] as const) {
+      expect(pairBack({ mode, phase: 'idle' })).toBe('home');
+      expect(pairBack({ mode, phase: 'error' })).toBe('home');
+    }
+    // an error or a question over the first view is cleared first
+    expect(pairBack({ mode: 'home', phase: 'error' })).toBe('idle');
+    expect(pairBack({ mode: 'home', phase: 'confirm' })).toBe('idle');
+  });
+
+  test('a pairing under way is stopped, whatever else the screen shows', () => {
+    expect(pairBack({ mode: 'home', phase: 'working' })).toBe('cancel');
+    expect(pairBack({ mode: 'scan', phase: 'working' })).toBe('cancel');
+  });
+});
+
+describe('giving up on a pairing', () => {
+  let calls = 0;
+  /** a fetch that never answers until its signal says stop */
+  const slow = ((_url: string, init?: RequestInit) => new Promise<Response>((_res, rej) => {
+    calls++;
+    const aborted = () => rej(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    if (init?.signal?.aborted) aborted();
+    else init?.signal?.addEventListener('abort', aborted, { once: true });
+  })) as unknown as typeof fetch;
+
+  test('the person’s cancel stops the request that is out, as an abort', async () => {
+    calls = 0;
+    const ctl = new AbortController();
+    const pending = fetchWithSignal(slow, ctl.signal)('https://x/api/pair', { method: 'POST' });
+    ctl.abort();
+    const e = await pending.catch((x: unknown) => x);
+    expect(isAbort(e)).toBe(true);
+    expect(calls).toBe(1);
+  });
+
+  test('the request’s own time limit still stops it, and a cancel already made stops it at once', async () => {
+    const own = new AbortController();
+    const pending = fetchWithSignal(slow, new AbortController().signal)('https://x/api/pair', { signal: own.signal });
+    own.abort();
+    expect(isAbort(await pending.catch((x: unknown) => x))).toBe(true);
+    const done = new AbortController();
+    done.abort();
+    expect(isAbort(await fetchWithSignal(slow, done.signal)('https://x/api/pair').catch((x: unknown) => x))).toBe(true);
+  });
+
+  test('an answer that comes first is passed on', async () => {
+    const ok = (async () => new Response('{}')) as typeof fetch;
+    const res = await fetchWithSignal(ok, new AbortController().signal)('https://x/api/pair');
+    expect(res.status).toBe(200);
+    expect(isAbort(new Error('x'))).toBe(false);
+    expect(isAbort(null)).toBe(false);
   });
 });

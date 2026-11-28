@@ -125,3 +125,44 @@ export function canPairPlain(host: string): boolean {
 
 /** The link again (what the QR holds), e.g. to show or log a parsed pairing without its key. */
 export const pairLink = (info: PairInfo): string => buildPairUrl(info) + (info.deviceId ? `&d=${info.deviceId}` : '');
+
+/**
+ * What Android's back button does on the pairing screen. The screen is often the app's only one (nothing paired yet), so
+ * a back the screen does not handle leaves the app, and that must happen only from its first view. Anywhere deeper (the
+ * camera, the paste box, a question, an error, a pairing under way) back goes one step in, and while a pairing is under
+ * way it stops it.
+ *  - `cancel`: a pairing is under way: stop it
+ *  - `home`: the camera, the paste box or the typed address: back to the three ways to start
+ *  - `idle`: a question or an error shown over the three ways: clear it
+ *  - `leave`: the first view: the system's own back (the screen before it, or the app)
+ */
+export type PairBack = 'cancel' | 'home' | 'idle' | 'leave';
+export function pairBack(s: { mode: 'home' | 'scan' | 'paste' | 'manual'; phase: 'idle' | 'confirm' | 'working' | 'error' }): PairBack {
+  if (s.phase === 'working') return 'cancel';
+  if (s.mode !== 'home') return 'home';
+  if (s.phase === 'confirm' || s.phase === 'error') return 'idle';
+  return 'leave';
+}
+
+/**
+ * `fetch` that also stops when `signal` aborts: a pairing can be cancelled by the person while its request is out (the
+ * client's `pairWithCode` makes a signal of its own for its time limit; either one stops it). An aborted request
+ * rejects with an `AbortError`, as a fetch does.
+ */
+export function fetchWithSignal(fetchImpl: typeof fetch, signal: AbortSignal): typeof fetch {
+  return ((input: Parameters<typeof fetch>[0], init: RequestInit = {}) => {
+    const both = new AbortController();
+    const stop = (): void => both.abort();
+    const own = init.signal;
+    if (signal.aborted || own?.aborted) both.abort();
+    signal.addEventListener('abort', stop, { once: true });
+    own?.addEventListener('abort', stop, { once: true });
+    return fetchImpl(input, { ...init, signal: both.signal }).finally(() => {
+      signal.removeEventListener('abort', stop);
+      own?.removeEventListener('abort', stop);
+    });
+  }) as typeof fetch;
+}
+
+/** Whether an error is a request that was aborted (the person's own cancel): nothing to tell them. */
+export const isAbort = (e: unknown): boolean => (e as { name?: string } | null)?.name === 'AbortError';

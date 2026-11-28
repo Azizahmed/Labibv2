@@ -7,10 +7,10 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { errorCode, errorKey } from '../src/core/conn';
+import { BackHandler, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { errorCode, errorKey, pairingDetail } from '../src/core/conn';
 import type { MessageKey } from '../src/core/i18n';
-import { manualPairing, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
+import { isAbort, manualPairing, pairBack, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
 import { cloudAddress } from '../src/core/route';
 import { pairWith, hasComputer, type PairStep } from '../src/platform/app';
 import { useApp, useWords } from '../src/ui/hooks';
@@ -22,7 +22,7 @@ type Phase =
   | { kind: 'idle' }
   | { kind: 'confirm'; info: PairInfo }
   | { kind: 'working'; step: PairStep; name: string; cloud: boolean }
-  | { kind: 'error'; key: MessageKey };
+  | { kind: 'error'; key: MessageKey; /** the computer's own words for a refusal */ detail?: string };
 
 const PARSE_ERRORS: Record<Exclude<PairParse, { ok: true }>['reason'], MessageKey> = {
   empty: 'pair.err.empty', code_only: 'pair.err.code_only', not_a_link: 'pair.err.not_a_link', bad_link: 'pair.err.bad_link', bad_address: 'pair.err.bad_address', bad_code: 'pair.err.bad_code_format',
@@ -40,19 +40,52 @@ export default function Pair() {
   const [code, setCode] = useState('');
   const [permission, requestPermission] = useCameraPermissions();
   const scanned = useRef(false);
+  /** the pairing under way, so the person can give up on it */
+  const pairing = useRef<AbortController | null>(null);
 
   const run = async (info: PairInfo) => {
     const cloud = !!info.connectKey && !!cloudAddress(info);
+    const ctl = new AbortController();
+    pairing.current = ctl;
     setPhase({ kind: 'working', step: 'finding', name: info.hostName, cloud });
     try {
-      await pairWith(info, (step) => setPhase({ kind: 'working', step, name: info.hostName, cloud }));
+      await pairWith(info, (step) => setPhase({ kind: 'working', step, name: info.hostName, cloud }), ctl.signal);
       router.replace('/');
     } catch (e) {
       scanned.current = false;
+      // the person gave up (`stopPairing` has put the screen back)
+      if (ctl.signal.aborted || isAbort(e)) return;
       // a wrong or expired code is the likeliest failure and the one the person can fix: say how
-      setPhase({ kind: 'error', key: errorCode(e) === 'bad_code' ? 'pair.err.code' : errorKey(e) });
+      setPhase({ kind: 'error', key: errorCode(e) === 'bad_code' ? 'pair.err.code' : errorKey(e), detail: pairingDetail(e) });
+    } finally {
+      if (pairing.current === ctl) pairing.current = null;
     }
   };
+
+  /** Give up on the pairing under way (the button, or Android's back): the request stops and nothing is kept. */
+  const stopPairing = () => {
+    pairing.current?.abort();
+    pairing.current = null;
+    scanned.current = false;
+    setPhase({ kind: 'idle' });
+  };
+
+  // Android's back: on this screen, often the app's only one, it goes one step in (core/pairing.ts `pairBack`) and leaves only from the first view
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const step = pairBack({ mode, phase: phase.kind });
+      if (step === 'leave') return false;
+      if (step === 'cancel') stopPairing();
+      else {
+        scanned.current = false;
+        if (step === 'home') setMode('home');
+        setPhase({ kind: 'idle' });
+      }
+      return true;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, phase.kind]);
 
   const start = (parsed: PairParse) => {
     if (!parsed.ok) { setPhase({ kind: 'error', key: PARSE_ERRORS[parsed.reason] }); return; }
@@ -78,6 +111,7 @@ export default function Pair() {
           <Image source={require('@labib/brand/assets/labib-logo-transparent.png')} style={styles.logo} resizeMode="contain" />
           <AppText weight="semibold" size="heading">{t(phase.step === 'finding' ? 'pair.step.finding' : 'pair.step.pairing', { name: phase.name })}</AppText>
           <AppText tone="dim" style={{ textAlign: 'center' }}>{t(phase.cloud ? 'pair.step.hint.cloud' : 'pair.step.hint')}</AppText>
+          <Button variant="ghost" label={t('common.cancel')} onPress={stopPairing} />
         </View>
       </Screen>
     );
@@ -139,6 +173,7 @@ export default function Pair() {
           {phase.kind === 'error' ? (
             <Card style={{ borderColor: color.danger, borderWidth: 1 }}>
               <AppText tone="danger" auto>{t(phase.key)}</AppText>
+              {phase.detail ? <AppText size="small" tone="dim" auto>{phase.detail}</AppText> : null}
             </Card>
           ) : null}
 
