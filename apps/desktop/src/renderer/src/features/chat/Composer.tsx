@@ -10,7 +10,7 @@ import type { Bot, SlashCommand, Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { call } from '../../lib/actions';
-import { basename, mentionChoices, mentionQuery } from '@appubot/chat-core';
+import { basename, firstStrongDir, mentionChoices, mentionQuery } from '@appubot/chat-core';
 import { isSendKey } from '../../lib/appearance';
 import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
@@ -497,6 +497,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             ) : null}
             <textarea
               ref={ta}
+              // the draft reads in its own text's direction (an Arabic message in the English app, and the reverse)
+              dir={firstStrongDir(text) ?? undefined}
               value={text}
               onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
               onSelect={(e) => setCaret(e.currentTarget.selectionStart)}

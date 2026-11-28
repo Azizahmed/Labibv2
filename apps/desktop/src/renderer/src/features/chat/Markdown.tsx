@@ -10,7 +10,7 @@ import { AlertCircle, AlertTriangle, Check, Code, Copy, Info, Lightbulb, ShieldA
 import { CachedImg, Icon, cn } from '../../components/ui';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
-import { MENTION_HREF, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
+import { MENTION_HREF, firstStrongDir, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
 import { MentionChip } from './MentionChip';
 import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/streaming';
 import { cachedHighlight, highlight, resolveLang } from './highlight';
@@ -50,6 +50,21 @@ const StreamingCtx = createContext(false);
 interface HastNode { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(hastText).join(''));
 
+/**
+ * A block's own reading direction, from its text like `dir="auto"` (first strong character), but decided here so every
+ * block (a list and its items, a loose item's paragraph, a table and its cells) agrees with itself: code, inline or
+ * fenced, doesn't count (an Arabic line may start with `npm`), and a block with no letters inherits its parent's.
+ */
+const proseText = (n: HastNode | undefined): string => (!n || n.tagName === 'code' || n.tagName === 'pre' ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(proseText).join(''));
+export const blockDir = (node: HastNode | undefined): 'rtl' | 'ltr' | undefined => firstStrongDir(proseText(node)) ?? undefined;
+
+/** A markdown element drawn as itself with its own `dir` (the element's other props pass through). */
+function directed(Tag: 'p' | 'ul' | 'ol' | 'li' | 'th' | 'td' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'): never {
+  const Block = ({ node, ...rest }: { node?: HastNode } & Record<string, unknown>) => <Tag {...rest} dir={blockDir(node)} />;
+  Block.displayName = `Directed(${Tag})`;
+  return Block as never;
+}
+
 function ShikiCode({ code: liveCode, lang }: { code: string; lang: string | null }) {
   const streaming = useContext(StreamingCtx);
   // while streaming, re-tokenize the growing block at a cadence that stretches with its length (Synara)
@@ -86,6 +101,7 @@ function CodeBlock({ node }: { node?: HastNode }) {
   const drawn = diagram?.ok && !source ? diagram.svg : null;
   return (
     <CodeFrame
+      dir="ltr"
       code={code}
       label={fence || 'text'}
       wrap={wrap}
@@ -124,9 +140,10 @@ const ALERTS: Record<AlertKind, { label: string; icon: IconComponent }> = {
 function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: ReactNode } & Record<string, unknown>) {
   const kind = (rest['data-github-alert'] ?? node?.properties?.['data-github-alert'] ?? node?.properties?.dataGithubAlert) as AlertKind | undefined;
   const alert = kind ? ALERTS[kind] : undefined;
-  if (!alert) return <blockquote>{children}</blockquote>;
+  const dir = blockDir(node);
+  if (!alert) return <blockquote dir={dir}>{children}</blockquote>;
   return (
-    <blockquote data-github-alert={kind}>
+    <blockquote data-github-alert={kind} dir={dir}>
       <p className="markdown-alert-title"><Icon icon={alert.icon} size={15} />{alert.label}</p>
       {children}
     </blockquote>
@@ -146,7 +163,11 @@ const components: Components = {
   )),
   pre: ({ node }) => <CodeBlock node={node as HastNode | undefined} />,
   blockquote: ({ node, children, ...rest }) => <Blockquote node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
-  table: ({ children }) => <div className="chat-markdown-table"><table>{children}</table></div>,
+  table: ({ node, children }) => <div className="chat-markdown-table"><table dir={blockDir(node as HastNode | undefined)}>{children}</table></div>,
+  // every block reads in its own text's direction (an Arabic paragraph with a Latin word in it stays Arabic, right
+  // aligned; an English one beside it stays left to right), whatever language the app is in
+  p: directed('p'), ul: directed('ul'), ol: directed('ol'), li: directed('li'), th: directed('th'), td: directed('td'),
+  h1: directed('h1'), h2: directed('h2'), h3: directed('h3'), h4: directed('h4'), h5: directed('h5'), h6: directed('h6'),
   input: ({ type, checked }) => (type === 'checkbox' ? <input type="checkbox" checked={!!checked} readOnly disabled className="chat-markdown-task-checkbox" /> : null),
   // opens the message's image gallery (one inside a link opens the link instead)
   img: ({ src, alt, title }) => (typeof src === 'string' && /^(https?:|data:image\/)/.test(src)
