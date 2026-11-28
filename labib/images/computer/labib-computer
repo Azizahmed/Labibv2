@@ -16,8 +16,11 @@ RUN=/run/labib
 DISPLAY_NUM=${LABIB_DISPLAY:-1}
 GEOMETRY=${LABIB_GEOMETRY:-1440x900}
 VOXL_PORT=${LABIB_VOXL_PORT:-7900}
+# the desktop's session bus, at an address the core knows: computer use reaches the accessibility bus through it (the core
+# may connect: setup.sh allows labib-core on both buses)
+BUS="unix:path=$RUN/bus"
 CORE_CAPS=+setuid,+setgid,+kill,+dac_override,+chown,+fowner
-ENV_COMMON=(HOME=/data/home DISPLAY=":$DISPLAY_NUM" XDG_RUNTIME_DIR="$RUN" LANG="${LANG:-C.UTF-8}" PATH="$PATH")
+ENV_COMMON=(HOME=/data/home DISPLAY=":$DISPLAY_NUM" XDG_RUNTIME_DIR="$RUN" DBUS_SESSION_BUS_ADDRESS="$BUS" LANG="${LANG:-C.UTF-8}" PATH="$PATH")
 AS_LABIB=(setpriv --reuid=labib --regid=labib --init-groups --inh-caps=-all --ambient-caps=-all --no-new-privs -- env -i "${ENV_COMMON[@]}" USER=labib LOGNAME=labib)
 # the core: its user, its six capabilities (kept across exec as ambient ones), a bounding set of just those six, and the
 # agents' home as HOME (where the agents keep their sign-ins and logs, which the core reads)
@@ -60,7 +63,9 @@ start() {
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break; sleep 0.1; done
   # the core (another user) may use the display too: computer use
   "${AS_LABIB[@]}" xhost +SI:localuser:labib-core >/dev/null 2>&1 || true
-  spawn desktop "${AS_LABIB[@]}" dbus-launch --exit-with-session startxfce4
+  spawn bus "${AS_LABIB[@]}" dbus-daemon --session --nofork --nopidfile --address="$BUS"
+  for _ in $(seq 50); do [ -S "$RUN/bus" ] && break; sleep 0.1; done
+  spawn desktop "${AS_LABIB[@]}" startxfce4
   # voxl's own sign-in is off: it listens on 127.0.0.1 only, and its one door is the headless core's /screen/ proxy,
   # which takes a signed link (apps/headless/src/screen.ts)
   if command -v voxl >/dev/null; then spawn voxl "${AS_LABIB[@]}" voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace --enable-basic-auth=false; fi
@@ -72,13 +77,13 @@ start() {
 }
 
 stop() {
-  for name in headless voxl desktop xvnc; do
+  for name in headless voxl desktop bus xvnc; do
     if running "$name"; then kill "$(cat "$RUN/$name.pid")" 2>/dev/null || true; echo "$name: stopped"; fi
     rm -f "$RUN/$name.pid"
   done
 }
 
-status() { for name in xvnc desktop voxl headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }
+status() { for name in xvnc bus desktop voxl headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }
 
 case "${1:-}" in
   start) start ;;

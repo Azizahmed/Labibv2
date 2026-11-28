@@ -59,6 +59,18 @@ chown -R labib:labib /data/home /data/workspace /var/log/labib
 chown -R labib-core:labib-core /data/core
 chmod 0700 /data/core
 
+step "computer use for the core"
+# The core (labib-core) drives the agents' screen with Cua, which reads windows through AT-SPI: it needs the desktop's
+# session bus (at the address labib-computer gives it) and the accessibility bus that bus hands out. Both let only their
+# own user (labib) and root in: let labib-core in too. The agents still can't reach anything of the core's.
+cat > /etc/dbus-1/session-local.conf <<'CONF'
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig><policy context="default"><allow user="labib-core"/></policy></busconfig>
+CONF
+A11Y=/usr/share/defaults/at-spi2/accessibility.conf
+grep -q 'allow user="labib-core"' "$A11Y" || sed -i 's|<allow user="root"/>|<allow user="root"/>\n    <allow user="labib-core"/>|' "$A11Y"
+grep -q 'allow user="labib-core"' "$A11Y"
+
 step "the start script"
 install -m 0755 "$(dirname "$0")/labib-computer" "$LABIB_HOME/bin/labib-computer"
 ln -sf "$LABIB_HOME/bin/labib-computer" /usr/local/bin/labib-computer
