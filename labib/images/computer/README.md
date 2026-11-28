@@ -2,7 +2,11 @@
 
 The machine Labib's agents work on in the cloud (docs/PLAN.md, phase 6): Debian 13, an Xfce desktop on TigerVNC,
 Chromium, Arabic fonts and locale, voxl (screen streaming, MIT; it links GPL-2.0 libx264, so it lives only here, never
-in the desktop app), Node 22 for the headless core, and user `labib` owning `/workspace`.
+in the desktop app), Node 22 for the headless core, and two users: `labib`, owning `/workspace` and `/data/home`, runs the screen, voxl and every
+program the core starts (agents, terminals, sign-ins, installs) with no capabilities; `labib-core` runs the core, whose data
+(`/data/core`, 0700) the agents cannot open. The core gets six capabilities and no more (`labib-computer`, and
+`apps/headless/src/agentUser.ts` for how its children are started; tested on real Docker by
+`LABIB_HEADLESS_DOCKER=1 pnpm --filter @labib/headless test`).
 
 | File | What |
 |---|---|

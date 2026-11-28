@@ -3,41 +3,69 @@
 #   - Xvnc on display :1 (localhost only) with an Xfce session, the agents' screen;
 #   - voxl streaming display :1 on 127.0.0.1 (the headless core forwards it through the relay; never exposed raw);
 #   - Labib's headless core (apps/headless), when installed at /opt/labib/headless.
-# Each runs as user `labib`; logs in /var/log/labib. Usage: labib-computer start|stop|status
+# Two users (docs/DEV-PLAN.md, B.4): the screen, voxl and every program the core starts (agents, terminals, sign-ins,
+# installs) run as `labib`, with no capabilities; the core runs as `labib-core`, its data in /data/core (0700), with six
+# capabilities and no others: setuid and setgid (to start programs as labib, through setpriv: apps/headless/src/agentUser.ts),
+# kill (to stop them), dac_override (to read what the agents keep, their sign-ins included), chown and fowner (to hand
+# them the folders it makes for them). Logs in /var/log/labib. Usage: labib-computer start|stop|status
+#   labib-computer prepare            the folders, their owners and the agents' default ACL (start does it first)
+#   labib-computer as-core <cmd...>   run a command the way the core runs (tests)
 set -euo pipefail
 LOG=/var/log/labib
 RUN=/run/labib
 DISPLAY_NUM=${LABIB_DISPLAY:-1}
 GEOMETRY=${LABIB_GEOMETRY:-1440x900}
 VOXL_PORT=${LABIB_VOXL_PORT:-7900}
+CORE_CAPS=+setuid,+setgid,+kill,+dac_override,+chown,+fowner
+ENV_COMMON=(HOME=/data/home DISPLAY=":$DISPLAY_NUM" XDG_RUNTIME_DIR="$RUN" LANG="${LANG:-C.UTF-8}" PATH="$PATH")
+AS_LABIB=(setpriv --reuid=labib --regid=labib --init-groups --inh-caps=-all --ambient-caps=-all --no-new-privs -- env -i "${ENV_COMMON[@]}" USER=labib LOGNAME=labib)
+# the core: its user, its six capabilities (kept across exec as ambient ones), a bounding set of just those six, and the
+# agents' home as HOME (where the agents keep their sign-ins and logs, which the core reads)
+AS_CORE=(setpriv --reuid=labib-core --regid=labib-core --init-groups --inh-caps="$CORE_CAPS" --ambient-caps="$CORE_CAPS" --bounding-set=-all,"$CORE_CAPS" -- env -i "${ENV_COMMON[@]}" LABIB_AGENT_USER=labib USER=labib-core LOGNAME=labib-core)
 mkdir -p "$RUN" "$LOG"; chown labib:labib "$RUN" "$LOG"
 
-as_labib() { sudo -u labib -H env DISPLAY=":$DISPLAY_NUM" XDG_RUNTIME_DIR="$RUN" "$@"; }
+prepare() {
+  mkdir -p /data/home/.labib /data/workspace /data/core
+  chown labib:labib /data/home /data/home/.labib /data/workspace
+  # the core's data is its user's alone (a computer made before the two users had it as labib's)
+  [ "$(stat -c %U /data/core)" = labib-core ] || chown -R labib-core:labib-core /data/core
+  chmod 0700 /data/core
+  # what the core makes in the agents' folders stays theirs to change: a default ACL for labib on both (umask aside)
+  local d
+  for d in /data/home /data/workspace; do
+    getfacl -cp "$d" 2>/dev/null | grep -q '^default:user:labib:rwx' || setfacl -R -m u:labib:rwX,d:u:labib:rwX "$d"
+  done
+  touch "$LOG/headless.log"; chown labib-core:labib-core "$LOG/headless.log"; chmod 0600 "$LOG/headless.log"
+}
+
 # The LABIB_* variables the backend created the computer with (its control token and backend token) go to the headless core
-# alone, in a file it reads once and deletes: not in the environment, which every program of the user `labib` (the agents
-# too) could read back from /proc, and not to the desktop or the browser.
+# alone, in a file only its user can read, which it reads once and deletes: not in the environment, and not to the agents,
+# the desktop or the browser.
 labib_env_file() {
   local f="$RUN/headless.env" k
   rm -f "$f"; ( umask 077; for k in $(compgen -e | grep '^LABIB_'); do printf '%s=%s\n' "$k" "${!k}"; done > "$f" )
-  chown labib:labib "$f"; echo "$f"
+  chown labib-core:labib-core "$f"; echo "$f"
 }
 running() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
-spawn() { # name, command...
+spawn() { # name, command... (a command that says whose it is: "${AS_LABIB[@]}" or "${AS_CORE[@]}")
   local name=$1; shift
   if running "$name"; then echo "$name: running"; return; fi
-  as_labib bash -c 'exec "$@" >>"'"$LOG"'/'"$name"'.log" 2>&1 & echo $! >"'"$RUN"'/'"$name"'.pid"' _ "$@"
+  bash -c 'exec "$@" >>"'"$LOG"'/'"$name"'.log" 2>&1 & echo $! >"'"$RUN"'/'"$name"'.pid"' _ "$@"
   echo "$name: started"
 }
 
 start() {
-  spawn xvnc Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -localhost -SecurityTypes None -AlwaysShared
+  prepare
+  spawn xvnc "${AS_LABIB[@]}" Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -localhost -SecurityTypes None -AlwaysShared
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break; sleep 0.1; done
-  spawn desktop dbus-launch --exit-with-session startxfce4
+  # the core (another user) may use the display too: computer use
+  "${AS_LABIB[@]}" xhost +SI:localuser:labib-core >/dev/null 2>&1 || true
+  spawn desktop "${AS_LABIB[@]}" dbus-launch --exit-with-session startxfce4
   # voxl's own sign-in is off: it listens on 127.0.0.1 only, and its one door is the headless core's /screen/ proxy,
   # which takes a signed link (apps/headless/src/screen.ts)
-  if command -v voxl >/dev/null; then spawn voxl voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace --enable-basic-auth=false; fi
+  if command -v voxl >/dev/null; then spawn voxl "${AS_LABIB[@]}" voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace --enable-basic-auth=false; fi
   if [ -x /opt/labib/headless/bin/labib-headless ]; then
-    spawn headless env LABIB_ENV_FILE="$(labib_env_file)" /opt/labib/headless/bin/labib-headless --data /data/core/.labib --bots /workspace
+    spawn headless "${AS_CORE[@]}" LABIB_ENV_FILE="$(labib_env_file)" /opt/labib/headless/bin/labib-headless --data /data/core/.labib --agents /data/home/.labib --bots /workspace
   else
     echo "headless: not installed (/opt/labib/headless), skipped"
   fi
@@ -54,7 +82,9 @@ status() { for name in xvnc desktop voxl headless; do running "$name" && echo "$
 
 case "${1:-}" in
   start) start ;;
+  prepare) prepare ;;
+  as-core) shift; exec "${AS_CORE[@]}" "$@" ;;
   stop) stop ;;
   status) status ;;
-  *) echo "usage: labib-computer start|stop|status" >&2; exit 2 ;;
+  *) echo "usage: labib-computer start|stop|status|prepare|as-core <cmd...>" >&2; exit 2 ;;
 esac

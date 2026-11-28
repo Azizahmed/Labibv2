@@ -23,7 +23,7 @@ apt-get install -y -qq --no-install-recommends \
   ca-certificates curl gnupg sudo dbus-x11 xauth x11-xserver-utils xdotool \
   xfce4 xfce4-terminal tigervnc-standalone-server tigervnc-tools \
   chromium fonts-noto-core fonts-noto-color-emoji fonts-kacst-one fonts-hosny-amiri \
-  pulseaudio git jq unzip python3 locales xdg-utils at-spi2-core >/dev/null
+  pulseaudio git jq unzip python3 locales acl xdg-utils at-spi2-core >/dev/null
 sed -i 's/^# *\(ar_SA.UTF-8\)/\1/; s/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen >/dev/null
 
 step "Node 22 (Labib's headless core)"
@@ -44,16 +44,19 @@ if [ "$WITH_VOXL" = 1 ] && ! command -v voxl >/dev/null; then
   cargo install --locked ${LABIB_CARGO_JOBS:+-j "$LABIB_CARGO_JOBS"} voxl-server --version 0.4.0 --root /usr/local
 fi
 
-step "user labib and its folders"
+step "users labib and labib-core, and their folders"
 # Everything the computer keeps is under /data: the volume of a container computer (labib-hostd mounts labib-c-<id>
-# there), plain folders elsewhere. /data/home is labib's home, /data/workspace the bots' folders (/workspace points
-# there), /data/core the headless core's data (its keys, chats, memory).
-mkdir -p /data/home /data/workspace /data/core
+# there), plain folders elsewhere. /data/home is labib's home (the agents' sign-ins, and /data/home/.labib their programs
+# and profiles), /data/workspace the bots' folders (/workspace points there), /data/core the headless core's data (its keys,
+# chats, memory), which only labib-core, the core's own user, can open (labib-computer prepare sets the owners at each start).
+mkdir -p /data/home/.labib /data/workspace /data/core
 id labib >/dev/null 2>&1 || useradd -d /data/home -s /bin/bash labib
+id labib-core >/dev/null 2>&1 || useradd -r -M -d /data/core -s /usr/sbin/nologin labib-core
 cp -rn /etc/skel/. /data/home/ 2>/dev/null || true
 if [ ! -e /workspace ]; then ln -s /data/workspace /workspace; fi
 mkdir -p "$LABIB_HOME/bin" /var/log/labib
-chown -R labib:labib /data/home /data/workspace /data/core /var/log/labib
+chown -R labib:labib /data/home /data/workspace /var/log/labib
+chown -R labib-core:labib-core /data/core
 chmod 0700 /data/core
 
 step "the start script"
