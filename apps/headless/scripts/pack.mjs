@@ -17,6 +17,7 @@ import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, r
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { BUNDLE } from './bundleOptions.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkgDir = resolve(here, '..');
@@ -40,10 +41,8 @@ execFileSync('node', ['build.mjs'], { cwd: join(root, 'packages/mcp-bridge'), st
 copyFileSync(join(root, 'packages/mcp-bridge/dist/bridge.mjs'), join(out, 'lib/bridge.mjs'));
 
 await build({
-  entryPoints: [join(pkgDir, 'src/main.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node22', outfile: join(out, 'lib/headless.mjs'),
+  ...BUNDLE, entryPoints: [join(pkgDir, 'src/main.ts')], outfile: join(out, 'lib/headless.mjs'),
   external: [...EXTERNAL, 'bufferutil', 'utf-8-validate'],
-  // some dependencies are CommonJS and still `require` Node's own modules
-  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   logLevel: 'info',
 });
 
