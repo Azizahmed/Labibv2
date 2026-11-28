@@ -608,9 +608,15 @@ export function watchCloudVisibility(): () => void {
 async function connected(client: GatewayLike, timeoutMs = CLOUD_READY_TIMEOUT_MS + 10_000): Promise<void> {
   if (client.state === 'connected') return;
   if (client.state === 'idle' || client.state === 'closed') client.connect();
+  // LABIB: what the last try ran into, so a connection that fails (an address the app can't reach) isn't told as a computer asleep
+  let lastError: string | undefined;
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => { off(); reject(new Error('Your Labib computer didn’t wake up in time. Try again in a minute.')); }, timeoutMs);
+    const timer = setTimeout(() => {
+      off();
+      reject(new Error(lastError ? `The connection kept failing: ${lastError}. Try again in a minute.` : 'Your Labib computer didn’t wake up in time. Try again in a minute.'));
+    }, timeoutMs);
     const off = client.onState((st, err) => {
+      if (st === 'reconnecting' && err) lastError = err;
       if (st === 'connected') { clearTimeout(timer); off(); resolve(); }
       else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? `Your Labib computer refused this ${MACHINE}. Sign out and in again.`)); }
     });
