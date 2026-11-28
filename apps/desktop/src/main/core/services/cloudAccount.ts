@@ -749,7 +749,9 @@ export class CloudAccountService {
     if (deviceId !== undefined && (!PHONE_ID_RE.test(deviceId) || deviceId === this.pairId())) throw new RpcError('invalid_request', 'That isn’t an id a phone can pair as.');
     const identity = deviceId ?? newId('ph');
     // the person's own computer: their phone is its owner, as this one is (a team's: the backend decides by the person's role there)
-    const p = await this.call(() => this.api.pair({ name: 'Phone', platform: 'ios' }, team ? undefined : 'owner', team, identity));
+    // `keep`: this desktop's own identity. A computer that is full makes room for the phone by removing a device, and
+    // must never remove the one asking (that cut the desktop's own link to its computer, 2026-11-28)
+    const p = await this.call(() => this.api.pair({ name: 'Phone', platform: 'ios' }, team ? undefined : 'owner', team, identity, this.pairId()));
     if (!fromBase64Url(p.key)) throw new RpcError('cloud_error', 'Labib answered with a key this app can’t read.');
     const url = phonePairLink(p, identity);
     this.ctx.log.info(`cloud: a pairing for a phone${team ? ' (a team’s computer)' : ''}`);
@@ -795,6 +797,20 @@ export class CloudAccountService {
     this.notCloud();
     if (!this.account) throw new RpcError('not_signed_in', 'Sign in to your Labib account first.');
     return this.pages.set(team, id, html);
+  }
+
+  /**
+   * LABIB: forget the stored link to a cloud computer (the window calls it when the computer refused this device as
+   * revoked), so the next connect pairs again under the same id (`pairId`). Never touches the account or the computer.
+   */
+  forgetLink(team?: string): { ok: true } {
+    this.notCloud();
+    if (this.cloudOf(team)) {
+      this.setCloud(team, undefined);
+      this.ctx.log.info(`cloud: the link to ${team ? 'a team’s' : 'the'} Labib computer was refused as revoked; forgotten, to pair again`);
+      this.publish({});
+    }
+    return { ok: true };
   }
 
   /** How the window reaches the cloud computer's channel (null until paired). Owner only; never in an event. */

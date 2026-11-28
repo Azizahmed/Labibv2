@@ -57,14 +57,14 @@
 | `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | زر "وظّف فريقًا" بجانب زر +، واستيراد `@labib/ui/hire` وجسر البوابة `hireBridge` | مدخل معرض الفرق من الشريط الجانبي | 3 |
 | `apps/desktop/src/main/core/context.ts` | واجهة `OfficeHost`، و`CoreDeps.office`، و`Services.office` (ثلاثة مواضع، كلها اختيارية)؛ وواجهة `GatewayEdge` وحقل `CoreDeps.edge` (نحو عشرة أسطر، مع `// LABIB:`)؛ و`CorePaths.agentDir` و`agentDirOf()` و`CoreDeps.agentOwn` (ب.4) | نقطة الربط: النواة تسأل المضيف ولا تستورد كود لبيب؛ تتيح لـ `apps/headless` أن يخدم `/control/*` للخادم الخلفي وقناة الشاشة على منفذ البوابة نفسه قبل قواعد النظراء، بدون أن نعدّل البوابة أكثر؛ وعلى كمبيوتر لبيب تكون مجلدات الوكلاء خارج بيانات النواة، لأن الوكلاء يعملون بمستخدم لا يقرأ بياناتها | 4، 6، ب |
 | `apps/desktop/src/main/core/app.ts` | سطر واحد في `start()` بعد `ensureDefault()`: `s.office = deps.office?.(ctx)` | إنشاء بوت المدير بعد البوت الافتراضي، فلا يحل محله | 4 |
-| `apps/desktop/src/main/core/handlers.ts` | (و#14: سطر `cloudAccount.pairPhone`) ثلاثة مواضع: `agent.office` في `AGENT_ALLOWED`، ومعالجها (**التحقق في النواة من معرّف البوت المتصل**، ويُسجَّل الرفض)، ورفض `bots.delete` لبوت المدير | التحقق من الصلاحية في الكود لا في التعليمات؛ والبوت المدمج لا يُحذف | 4 |
+| `apps/desktop/src/main/core/handlers.ts` | (و#14: سطر `cloudAccount.pairPhone`) ثلاثة مواضع: `agent.office` في `AGENT_ALLOWED`، ومعالجها (**التحقق في النواة من معرّف البوت المتصل**، ويُسجَّل الرفض)، ورفض `bots.delete` لبوت المدير (و#20: سطر `cloudAccount.forgetLink`) | التحقق من الصلاحية في الكود لا في التعليمات؛ والبوت المدمج لا يُحذف (و#20 (اختبار 2026-11-28، جدول مشاكل جداول 1171)) | 4 |
 | `apps/desktop/src/main/core/services/chat.ts` | (و#9، 2026-11-28: فشل الدخول يُكتب بوضوح مع `signIn` في الجزء) سطر واحد في `openSession`: إضافة خادم MCP الخاص بالمدير إلى `mcpServers` لجلساته وحدها | أدوات المدير لا تُعرض إلا له | 4 |
 | `apps/desktop/src/main/index.ts` | سطران: استيراد `labibMainOverrides` من `@labib/wiring/main` ونشره في `createCore`؛ و`safeUpdater`: خطأ في بناء المحدِّث لا يوقف تشغيل التطبيق؛ و`excludeReportNetwork()` عند البدء (#16) | نقطة الربط الوحيدة في العملية الرئيسية (القسم 8.4) | 4، 10 |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | سطر واحد: `'agent.office'` في معالجات المعاينة (جدول `Handlers` شامل لكل طريقة) | تعريف الطريقة الجديدة في البروتوكول يفرض ردًا في كل جدول معالجات | 4 |
 | `apps/desktop/electron-builder.yml` | عنصر في `extraResources` لملف `office-mcp.mjs`، وفي `linux.extraResources` لمجلد `labib/vmd/dist/lib/labib` (الكمبيوتر المحلي)؛ واعتمادات `.deb` لما يحمّله Electron (`libasound2 | libasound2t64`، `libgbm1`، `libdrm2`) | شحن خادم أدوات المدير مع التطبيق بجانب `bridge.mjs` | 4 |
 | `apps/desktop/src/main/core/gateway.ts` | في `listen`: سطران يستدعيان `deps.edge` قبل المعالج الأصلي (طلبات وترقيات)، وفي `hostAllowed` نطاقا `*.sandbox.cranl.net` و`*.c.labib.bot` | الجهاز السحابي على CranL أو على مضيفي لبيب، وليس agent37.app، فكان يرفض اسمه (`Host`) | 6 |
 | `packages/client/src/connect.ts` | في `isCloudUrl` نطاقا `*.sandbox.cranl.net` و`*.c.labib.bot` | لتعامل التطبيق مع جهاز لبيب كجهاز سحابي (مهلات الإيقاظ، قناة `/secure`) | 6 |
-| `packages/protocol/src/cloud.ts` | (و#14: `cloudAccount.pairPhone`) إضافة القيمة `sa` إلى `CloudRegion`؛ وحقل اختياري `pageUrl` في `CloudDesktopLinkSchema` (رابط العرض عالي الدقة، voxl) | منطقة الرياض (`riyadh-1`)، والخادم الخلفي يجيب بها | 6، 6.3 |
+| `packages/protocol/src/cloud.ts` | (و#14: `cloudAccount.pairPhone`) إضافة القيمة `sa` إلى `CloudRegion`؛ وحقل اختياري `pageUrl` في `CloudDesktopLinkSchema` (رابط العرض عالي الدقة، voxl) (و#20: `devices` في نبضة الحاسوب، و`keep` في طلب الاقتران، و`cloudAccount.forgetLink`) | منطقة الرياض (`riyadh-1`)، والخادم الخلفي يجيب بها (و#20 (اختبار 2026-11-28، جدول مشاكل جداول 1171)) | 6، 6.3 |
 | `apps/desktop/src/main/core/services/acpRegistry.ts` | مجلد `agents` تحت `agentDirOf(paths)` بدل `paths.dataDir` | ب.4: الوكلاء يعملون بمستخدم `labib` ولا يدخلون مجلد بيانات النواة؛ على سطح المكتب `agentDir` غير مضبوط فلا يتغير شيء | ب |
 | `apps/desktop/src/main/core/services/characters.ts` | مجلد `character-studio` تحت `agentDirOf(paths)` بدل `paths.dataDir` | ب.4: الوكلاء يعملون بمستخدم `labib` ولا يدخلون مجلد بيانات النواة؛ على سطح المكتب `agentDir` غير مضبوط فلا يتغير شيء | ب |
 | `apps/desktop/src/main/core/services/freeAgent.ts` | مجلد `free-agent` تحت `agentDirOf(paths)` بدل `paths.dataDir` | ب.4: الوكلاء يعملون بمستخدم `labib` ولا يدخلون مجلد بيانات النواة؛ على سطح المكتب `agentDir` غير مضبوط فلا يتغير شيء | ب |
@@ -76,11 +76,11 @@
 | `apps/desktop/src/main/core/services/deviceLogin.ts` | ملتقط روابط الدخول `login-links` تحت `agentDirOf(paths)`، و`agentOwn` للمجلد والسكربت وملف الروابط | ب.4: مجلدات الوكلاء خارج بيانات النواة، وما تنشئه النواة لهم بصلاحية 0700/0600 يملكه مستخدمهم وإلا لم يفتحوه | ب |
 | `apps/desktop/src/main/core/services/logins.ts` | بيوت أعضاء الفريق تحت `agentDir` عند ضبطه (مفاتيحهم تبقى عند النواة)، و`agentOwn` للبيت | ب.4: مجلدات الوكلاء خارج بيانات النواة، وما تنشئه النواة لهم بصلاحية 0700/0600 يملكه مستخدمهم وإلا لم يفتحوه | ب |
 | `apps/desktop/src/renderer/index.html` | `connect-src` يضيف `wss://*.c.labib.bot` و`wss://*.sandbox.cranl.net` | كمبيوترات لبيب السحابية على هذين النطاقين؛ بدونهما يحجب المتصفح الاتصال فلا ينتقل بوت ولا تفتح محادثة | ب |
-| `apps/desktop/src/renderer/src/features/cloud/cloudClient.ts` | `connected()` يذكر آخر خطأ اتصال بدل "didn’t wake up" حين يتكرر الفشل | رسالة صادقة: الاتصال المحجوب ليس جهازًا نائمًا | ب |
+| `apps/desktop/src/renderer/src/features/cloud/cloudClient.ts` | `connected()` يذكر آخر خطأ اتصال بدل "didn’t wake up" حين يتكرر الفشل (و#20: إعادة اقتران هذا الجهاز مرة واحدة حين يرفضه الحاسوب السحابي بوصفه ملغى) | رسالة صادقة: الاتصال المحجوب ليس جهازًا نائمًا (و#20 (اختبار 2026-11-28، جدول مشاكل جداول 1171)) | ب |
 | `apps/desktop/src/renderer/src/features/settings/sections/Billing.tsx` | جملة الدفع: صفحة لبيب للفوترة بدل "Dodo Payments" | الدفع في لبيب عبر صفحته على خادمه | ب |
 | `apps/desktop/src/main/core/services/chat.signIn.test.ts` | ملف اختبار جديد | #9: فشل الدخول يُكتب بوضوح ويُعلَّم (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
-| `apps/desktop/src/main/core/services/cloudAccount.ts` | `pairPhone`: رابط اقتران لهاتف مع الكمبيوتر السحابي، وسطرا استيراد | #14: هاتف لبيب لا يسجّل الدخول بالحساب، فيقترن بالسحابة عبر QR من سطح المكتب (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
-| `apps/desktop/src/main/core/services/cloudAccount.test.ts` | اختبار `pairPhone`، وتجاهل اقترانات `ph_` في اختبار المعرّف الثابت | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/cloudAccount.ts` | `pairPhone`: رابط اقتران لهاتف مع الكمبيوتر السحابي، وسطرا استيراد (و#20: `keep` في `pairPhone`، و`forgetLink`) | #14: هاتف لبيب لا يسجّل الدخول بالحساب، فيقترن بالسحابة عبر QR من سطح المكتب (اختبار 2026-11-28، جدول مشاكل جداول 1171) (و#20 (اختبار 2026-11-28، جدول مشاكل جداول 1171)) | ب |
+| `apps/desktop/src/main/core/services/cloudAccount.test.ts` | اختبار `pairPhone`، وتجاهل اقترانات `ph_` في اختبار المعرّف الثابت (و#20: اختبار `keep` و`forgetLink`) | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) (و#20 (اختبار 2026-11-28، جدول مشاكل جداول 1171)) | ب |
 | `apps/desktop/src/main/core/services/phonePairing.ts` | ملف جديد: بناء رابط `labib://pair` للهاتف مع السحابة | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/connect.ts` | PING كل 10 ثوانٍ، وتجاهل التأخر الناتج عن انشغال التطبيق، وتسجيل سبب الإغلاق | #15: انقطاع الاتصال عبر الوسيط كل 30 إلى 60 ثانية (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/connect.test.ts` | اختباران للسلوك السابق | #15 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
@@ -92,7 +92,7 @@
 | `apps/desktop/src/main/core/services/computerHelpers.ts` | `formatAppList`: المشغَّلة ثم المثبَّتة مع مسار تشغيلها | #21 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/computer.cua.test.ts` | اختبار السلوك السابق | #21 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `packages/mcp-bridge/src/tools.ts` | `computer_list_apps`: `running_only` افتراضيًا false، ووصف يقول ما يُمرَّر لـ open_app | #21 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
-| `apps/desktop/src/renderer/src/dev/mockCloud.ts` | معالج وهمي لـ`cloudAccount.pairPhone` | قائمة المعالجات المكتوبة تتطلبه (#14) (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/dev/mockCloud.ts` | معالج وهمي لـ`cloudAccount.pairPhone` (و#20: معالج وهمي لـ`cloudAccount.forgetLink`) | قائمة المعالجات المكتوبة تتطلبه (#14) (اختبار 2026-11-28، جدول مشاكل جداول 1171) (و#20 (اختبار 2026-11-28، جدول مشاكل جداول 1171)) | ب |
 | `apps/desktop/src/renderer/src/features/chat/Composer.tsx` | `dir` لمربع الكتابة من نصه | #8: اتجاه العربي (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/renderer/src/features/chat/FailureCard.tsx` | "Sign in to <agent> on <computer>" مع زر تسجيل الدخول، بالعربية والإنجليزية | #9 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/renderer/src/features/chat/Markdown.tsx` | `dir` لكل كتلة من نصها، والكود دائمًا من اليسار | #8 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
@@ -110,6 +110,13 @@
 | `packages/chat-core/src/textDirection.test.ts` | ملف اختبار جديد | #8 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `packages/chat-core/src/turnFailure.ts` | `signInNeeded` | #9 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `packages/chat-core/src/turnFailure.test.ts` | حالات `signInNeeded` | #9 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/devices.ts` | `reportedToBackend`: هوية كل جهاز مقترن ووقت آخر ظهور له (بلا رموز) لنبضة الحاسوب | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171): الخادم يحتفظ بصفوف الاقتران بحسب ما يبلّغه الحاسوب، فلا يُطرد جهاز مستخدم | ب |
+| `apps/desktop/src/renderer/src/features/cloud/cloudAccount.ts` | `forgetCloudLink`: نسيان رابط هذا الجهاز بالحاسوب السحابي | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/lib/gateway.ts` | حقل اختياري `refusal` في `GatewayLike` | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/cloud/cloudClient.revoked.test.ts` | ملف اختبار جديد: إعادة الاقتران مرة واحدة عند الرفض بوصفه ملغى | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/client/src/cloudApi.ts` | وسيط `keep` في `pair` | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/client/src/gatewayClient.ts` | `refusal`: التمييز بين جهاز أسقطه الحاسوب (`revoked`) وأي رفض آخر | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/client/src/refusal.test.ts` | ملف اختبار جديد | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 
 ## سجل الدمج
 

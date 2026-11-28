@@ -28,7 +28,7 @@ import { MACHINE } from '../../lib/platform';
 import { macName } from '../../lib/macName';
 import { getState, isVoiceBarView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection } from '@appubot/protocol';
-import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
+import { cloudConnection, forgetCloudLink, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase, teamAsView } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
@@ -196,6 +196,34 @@ function dropClient(): void {
   setCloudGateway(null);
 }
 
+/**
+ * LABIB: the computers whose link this run already paired again after a refusal as revoked. Once each: a computer that
+ * revokes the same Mac straight after being paired would otherwise loop, pairing again and again.
+ */
+const pairedAgain = new Set<string>();
+
+/**
+ * The cloud computer refused this Mac as revoked: its pairing is gone, so the stored link is useless. Forgets it and
+ * connects again, which pairs this Mac anew under the same id (`ensureClient`). At most once per computer per run; after
+ * that the refusal shows as it did (Settings › Account has the rest).
+ */
+async function pairAgainOnce(team?: string): Promise<void> {
+  const key = team ?? '';
+  if (pairedAgain.has(key)) return;
+  pairedAgain.add(key);
+  const onScreen = activeComputer() === 'cloud' && (useCloudLink.getState().team ?? undefined) === team;
+  try {
+    await forgetCloudLink(team);
+    await loadCloud();
+    if (onScreen) await switchComputer('local');
+    if (made && (made.info.team ?? undefined) === team) dropClient();
+    useCloudLink.setState({ conn: 'idle', ready: false, error: undefined });
+    if (onScreen) await switchComputer('cloud', team);
+  } catch (e) {
+    pushToast({ title: team ? 'Couldn’t reconnect to your team’s Labib computer' : 'Couldn’t reconnect to your Labib computer', body: errorMessage(e), level: 'error' });
+  }
+}
+
 /** The client for one cloud computer, made (pairing this Mac first when it isn't yet) on first use. */
 /** a failure the person has already been told about another way (a dialog is open): no toast on top of it */
 class SaidAlready extends Error {}
@@ -231,6 +259,8 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
       if (activeComputer() === 'cloud') setState({ conn: state, connError: err });
       // a computer that refuses this Mac (or speaks another version) takes nothing: what waits shows "Not sent"
       if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? 'Your Labib computer refused this message.');
+      // LABIB: the computer dropped this Mac's pairing (it was made room for another device, or removed): pair again, once
+      if (state === 'unauthorized' && client.refusal === 'revoked') void pairAgainOnce(made?.info.team);
       // a computer coming up reads as waking in Settings and the switcher meanwhile: once it answers, its state is read
       // again (a few seconds' old view will do); a drop asks only for a view over a minute old, so a socket retrying
       // doesn't read the backend on every try

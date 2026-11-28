@@ -984,6 +984,12 @@ export const CloudGatewayMethods = {
   'cloudAccount.devices': { params: z.object(Target), result: CloudPairedDevicesSchema },
   'cloudAccount.removeDevice': { params: z.object({ ...Target, id: z.string().min(1).max(80) }), result: CloudPairedDevicesSchema },
   /** how the window reaches a cloud computer's channel (null until paired); owner only */
+  /**
+   * LABIB: forget this computer's stored link to the cloud computer (its address, key and device token) so the next
+   * connect pairs again. For a link the cloud computer revoked: nothing else would ever clear it. Nothing is deleted on
+   * the cloud computer or the account.
+   */
+  'cloudAccount.forgetLink': { params: z.object(Target), result: z.object({ ok: z.literal(true) }) },
   'cloudAccount.connection': { params: z.object(Target), result: CloudConnectionSchema.nullable() },
   /**
    * The window's saved copy of a cloud computer's chats (its own JSON: bots, threads, recent messages, never a secret),

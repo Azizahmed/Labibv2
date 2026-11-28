@@ -57,6 +57,12 @@ export class GatewayClient {
    * predates saying so (either may be). Cleared by the next hello.
    */
   updateNeeded: UpdateSide | null = null;
+  /**
+   * While `unauthorized`: why the computer refused this device. `revoked` means it knew the device and dropped it (the
+   * pairing is gone, so only pairing again helps); `unauthorized` is any other refusal (a token it doesn't recognise).
+   * Cleared by the next hello. LABIB: lets the desktop pair itself again when its link to its cloud computer was revoked.
+   */
+  refusal: 'unauthorized' | 'revoked' | null = null;
   lastSeq = 0;
   /** the server run `lastSeq` counts in (hello's `bootId`) */
   bootId: string | null = null;
@@ -345,6 +351,7 @@ export class GatewayClient {
           this.updateNeeded = null;
           this.attempt = 0;
           this.snapshot = f.snapshot as Snapshot;
+          this.refusal = null;
           this.deviceId = f.deviceId as string;
           this.role = f.role as 'owner' | 'full' | 'limited';
           this.serverVersion = f.serverVersion as string;
@@ -363,6 +370,7 @@ export class GatewayClient {
             this.updateNeeded = f.update === 'client' || f.update === 'server' ? f.update : null;
             if (typeof f.serverVersion === 'string' && f.serverVersion) this.serverVersion = f.serverVersion;
           }
+          this.refusal = code === 'revoked' ? 'revoked' : code === 'unauthorized' ? 'unauthorized' : null;
           this.setState(code === 'unauthorized' || code === 'revoked' ? 'unauthorized' : code === 'protocol_mismatch' ? 'incompatible' : 'reconnecting', f.error as string);
           this.ws?.close();
         }

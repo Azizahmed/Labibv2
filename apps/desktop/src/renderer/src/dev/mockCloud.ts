@@ -30,7 +30,7 @@ import type { MockGateway } from './MockGateway';
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
-  | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
+  | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
   | 'cloudAccount.team' | 'cloudAccount.invite' | 'cloudAccount.resendInvite' | 'cloudAccount.revokeInvite' | 'cloudAccount.setMemberRole'
@@ -479,6 +479,8 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
         hostName: 'Labib computer', role: 'owner' as const, pairedAt: Date.now() - DAY,
       } : null;
     },
+    // the dev mock never revokes a link: nothing to forget
+    'cloudAccount.forgetLink': () => ({ ok: true as const }),
     'cloudAccount.desktopLink': () => ({ websocketUrl: 'wss://example.invalid/websockify', expiresAt: Date.now() + 60_000 }),
     'cloudAccount.start': (p) => {
       if (p.team) { const t = needTeam(p.team); t.state = 'waking'; g.later(() => { t.state = 'running'; refresh(); }, 1200); g.later(refresh, 50); return teamsOf(state)[0]!.computer!; }

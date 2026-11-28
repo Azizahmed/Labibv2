@@ -15,6 +15,8 @@ export interface GatewayLike {
   call<M extends MethodName>(method: M, params?: MethodParams<M>, opts?: CallOptions): Promise<MethodResult<M>>;
   onAny(fn: (event: EventName, payload: unknown, seq: number) => void): () => void;
   onState(fn: (s: ConnectionState, err?: string) => void): () => void;
+  /** while `unauthorized`: whether the computer dropped this device (`revoked`) or refused it otherwise (the real client only) */
+  refusal?: 'unauthorized' | 'revoked' | null;
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string;
   /** stores a file in AppuBot (the dev mock's own; the real client goes through `POST /api/files`) */
   upload?(file: Blob, name: string): Promise<FileAttachment>;

@@ -136,8 +136,10 @@ describe('the cloud account', () => {
     const devices = cloud.services.devices;
     const before = devices.list().length;
     const r = await acc.pairPhone();
-    // asked of the backend as a phone's own device (a new id), as the owner of the person's computer
-    expect(fake.requests.at(-1)).toMatchObject({ path: '/computer/pair', body: { device: { name: 'Phone', platform: 'ios' }, role: 'owner', identity: r.deviceId } });
+    const own = JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-device.json'), 'utf8')).id as string;
+    // asked of the backend as a phone's own device (a new id), as the owner of the person's computer; `keep` is this
+    // Mac's own id, so a full computer never makes room for the phone by removing this Mac's own link
+    expect(fake.requests.at(-1)).toMatchObject({ path: '/computer/pair', body: { device: { name: 'Phone', platform: 'ios' }, role: 'owner', identity: r.deviceId, keep: own } });
     expect(r.deviceId).toMatch(/^ph_[a-z0-9]+$/);
     const info = parsePairUrl(r.url)!;
     expect(info).toMatchObject({ hosts: ['127.0.0.1'], port: cloud.gateway.port, code: r.code, hostName: 'Labib Cloud', connectKey: cloud.services.connect.key() });
@@ -156,11 +158,26 @@ describe('the cloud account', () => {
     expect(again.deviceId).toBe(r.deviceId);
     expect(fake.requests.at(-1)).toMatchObject({ body: { identity: r.deviceId } });
     await expect(acc.pairPhone(undefined, 'a b/../c')).rejects.toMatchObject({ code: 'invalid_request' });
-    const own = JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-device.json'), 'utf8')).id as string;
     await expect(acc.pairPhone(undefined, own)).rejects.toMatchObject({ code: 'invalid_request' });
     // put the computer back as it was for the tests after this one
     devices.revoke(devices.list().find((d) => d.name === 'Pixel')!.id);
     devices.cancelPairing();
+  });
+
+  it('LABIB: forgetting the link (a computer that revoked this Mac) leaves it unpaired and pairs again under the same id', async () => {
+    const acc = mac.services.cloudAccount;
+    const idBefore = acc.connection()!.deviceId;
+    const own = JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-device.json'), 'utf8')).id as string;
+    // the computer drops this Mac (as a revoke from the backend does), then the window forgets the link
+    cloud.services.devices.revoke(idBefore);
+    expect(acc.forgetLink()).toEqual({ ok: true });
+    expect(acc.connection()).toBeNull();
+    expect((await acc.status()).paired).toBe(false);
+    // pairing again goes out under the same identity, and the computer has this Mac as a device again
+    const again = await acc.pair();
+    expect(fake.requests.at(-1)).toMatchObject({ path: '/computer/pair', body: { identity: own } });
+    expect(acc.connection()).toMatchObject({ deviceId: again.deviceId });
+    expect(cloud.services.devices.list().some((d) => d.id === again.deviceId)).toBe(true);
   });
 
   it('raises a notification per cloud notice while the window is hidden, and only the event while it shows', async () => {

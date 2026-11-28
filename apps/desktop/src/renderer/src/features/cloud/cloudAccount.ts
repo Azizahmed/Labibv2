@@ -29,6 +29,14 @@ export function cloudConnection(team?: string): Promise<CloudConnection | null> 
   return cloudCall('cloudAccount.connection', target(team));
 }
 
+/**
+ * LABIB: forgets this Mac's stored link to a cloud computer, so the next connect pairs this Mac again (under the same
+ * id). Used once when the computer refused this Mac as revoked (`cloudClient.ts`).
+ */
+export function forgetCloudLink(team?: string): Promise<{ ok: true }> {
+  return cloudCall('cloudAccount.forgetLink', target(team));
+}
+
 /** a method's `team` param: absent for the person's own cloud computer */
 const target = (team?: string): { team?: string } => (team ? { team } : {});
 /** a busy key per computer, so one team's spinner doesn't spin another's */
