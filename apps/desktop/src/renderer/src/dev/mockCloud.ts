@@ -30,7 +30,7 @@ import type { MockGateway } from './MockGateway';
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
-  | 'cloudAccount.pair' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
+  | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
   | 'cloudAccount.team' | 'cloudAccount.invite' | 'cloudAccount.resendInvite' | 'cloudAccount.revokeInvite' | 'cloudAccount.setMemberRole'
@@ -461,6 +461,11 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       if (p.team) { needTeam(p.team).paired = true; g.later(refresh, 100); }
       if (macUnpaired && !p.team) { macUnpaired = false; view = mockCloudView(state); g.later(refresh, 100); }
       return { paired: true as const, deviceId: 'dev_mock_mac', ...(replaced.length ? { replaced } : {}) };
+    },
+    // LABIB: a link for a phone to pair with the cloud computer (the shape the core makes; the key here is a stand-in)
+    'cloudAccount.pairPhone': (p) => {
+      const deviceId = p.deviceId ?? `ph_mock${Math.random().toString(36).slice(2, 8)}`;
+      return { url: `labib://pair?h=mock7x2mq8p0w4rt.c.labib.bot&p=443&c=482916&n=${encodeURIComponent('Labib Cloud')}&k=${'A'.repeat(43)}&d=${deviceId}`, code: '482916', expiresAt: Date.now() + 300_000, hostName: 'Labib Cloud', deviceId };
     },
     'cloudAccount.devices': () => ({ devices: paired, max: 3 }),
     'cloudAccount.removeDevice': (p) => { paired = paired.filter((d) => d.id !== p.id); return { devices: paired, max: 3 }; },

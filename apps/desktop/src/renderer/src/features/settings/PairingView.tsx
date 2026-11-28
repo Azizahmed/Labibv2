@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { PhoneAppCodes } from './PhoneApps';
-import { Check, RefreshCw, Smartphone, Wifi } from '../../components/ui/icons';
+import { Check, Copy, RefreshCw, Smartphone, Wifi } from '../../components/ui/icons';
 import { PAIRED_DEVICES_MAX, type Device, type PairingInfo } from '@appubot/protocol';
 import { Badge, Button, Icon, SettingsCard, Spinner, cn, type BadgeTone } from '../../components/ui';
 import { toastCallError } from '../../lib/actions';
 import { useCloud } from '../cloud/cloudAccount';
+import { useCloudLink } from '../cloud/cloudClient'; // LABIB
+import { useT } from '../../lib/i18n'; // LABIB
+import { phonePaired, startCloudPhonePairing } from './cloudPhonePairing'; // LABIB
 import { PairSignIn } from './PairSignIn';
 import { GatewayError, rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
@@ -23,6 +26,18 @@ let cancelTimer: ReturnType<typeof setTimeout> | null = null;
  * `sign_in_required`): the views show Sign in instead of a code and start again once signed in.
  */
 function startPairing(): Promise<PairingInfo | 'sign_in' | undefined> {
+  // LABIB: a cloud computer on screen is paired with a phone through the account (its own addresses are no use to a phone)
+  const link = useCloudLink.getState();
+  if (link.computer === 'cloud') {
+    const team = link.team;
+    const teamName = team ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
+    const q = startCloudPhonePairing(team, teamName).then(
+      (info) => info,
+      (e: unknown) => { toastCallError(e, 'Could not start pairing'); return undefined; },
+    );
+    inflight = q;
+    return q;
+  }
   const p = rpc('pairing.start', { ttlSec: 300 }).then(
     (info) => {
       if (info && inflight === p) setState({ pairing: info });
@@ -50,7 +65,11 @@ const HOST_LABEL: Record<PairingInfo['hosts'][number]['kind'], string> = {
  * countdown, and the phone that paired meanwhile. PairingView draws it for Settings, onboarding's Pair step its own way.
  */
 export function usePairingSession(onConnected?: (device: Device) => void) {
-  const pairing = useStore((s) => s.pairing);
+  const localPairing = useStore((s) => s.pairing);
+  // LABIB: a cloud computer's pairing for a phone is kept here, not in the store (see cloudPhonePairing.ts)
+  const remote = useCloudLink((s) => s.computer === 'cloud');
+  const [cloudPairing, setCloudPairing] = useState<PairingInfo | null>(null);
+  const pairing = remote ? cloudPairing : localPairing;
   const devices = useStore((s) => s.devices);
   const now = useNow(1000);
 
@@ -73,7 +92,7 @@ export function usePairingSession(onConnected?: (device: Device) => void) {
     let alive = true;
     const reuse = inflight;
     setLoading(true);
-    void (reuse ?? startPairing()).then((r) => { if (alive) setNeedsSignIn(r === 'sign_in'); }).finally(() => { if (alive) setLoading(false); });
+    void (reuse ?? startPairing()).then((r) => { if (alive) { setNeedsSignIn(r === 'sign_in'); setCloudPairing(remote && r && r !== 'sign_in' ? r : null); } }).finally(() => { if (alive) setLoading(false); });
     return () => {
       alive = false;
       mountCount--;
@@ -93,9 +112,9 @@ export function usePairingSession(onConnected?: (device: Device) => void) {
     if (!needsSignIn || !signedIn) return;
     let alive = true;
     setLoading(true);
-    void startPairing().then((r) => { if (alive) setNeedsSignIn(r === 'sign_in'); }).finally(() => { if (alive) setLoading(false); });
+    void startPairing().then((r) => { if (alive) { setNeedsSignIn(r === 'sign_in'); setCloudPairing(remote && r && r !== 'sign_in' ? r : null); } }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [needsSignIn, signedIn]);
+  }, [needsSignIn, signedIn, remote]);
 
   /* QR image */
   useEffect(() => {
@@ -118,19 +137,24 @@ export function usePairingSession(onConnected?: (device: Device) => void) {
       .sort((a, b) => b.pairedAt - a.pairedAt)[0];
     if (!fresh) return;
     connectedRef.current = true;
+    if (remote) phonePaired(); // LABIB: the next phone is another device, not this one again
     setConnected(fresh);
     onConnectedRef.current?.(fresh);
   }, [devices, baseline]);
 
   const regenerate = async () => {
     setLoading(true);
-    setNeedsSignIn((await startPairing()) === 'sign_in');
+    const r = await startPairing();
+    setNeedsSignIn(r === 'sign_in');
+    setCloudPairing(remote && r && r !== 'sign_in' ? r : null);
     setLoading(false);
   };
 
   const remaining = pairing ? pairing.expiresAt - now : 0;
   return {
     pairing, qr, loading, regenerate, remaining,
+    /** LABIB: the pairing is for a phone with the cloud computer on screen (a link to scan, no code to type) */
+    remote,
     /** this computer must sign in to AppuBot before it can pair a phone */
     needsSignIn,
     expired: !!pairing && remaining <= 0,
@@ -149,8 +173,14 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
   const tailscale = useStore((s) => s.system?.tailscale);
   const systemLoaded = useStore((s) => !!s.system);
   useEffect(() => { if (!systemLoaded) void loadSystemInfo(); }, [systemLoaded]);
-  const { pairing, qr, loading, regenerate, remaining, expired, connected, needsSignIn } = usePairingSession(onConnected);
-  const full = useStore((s) => s.devices.length >= PAIRED_DEVICES_MAX);
+  const { pairing, qr, loading, regenerate, remaining, expired, connected, needsSignIn, remote } = usePairingSession(onConnected);
+  const full = useStore((s) => s.devices.length >= PAIRED_DEVICES_MAX) && !remote; // LABIB: a cloud computer makes room by itself
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const copyLink = () => {
+    if (!pairing) return;
+    navigator.clipboard.writeText(pairing.url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); }, () => undefined);
+  };
 
   if (needsSignIn) return <PairSignIn className={className} />;
 
@@ -194,7 +224,8 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
       </div>
 
       <div className="flex flex-col items-center gap-2">
-        <div className="selectable flex items-center gap-1" aria-label={pairing ? `Pairing code ${pairing.code}` : 'Pairing code loading'}>
+        {/* LABIB: a cloud computer is paired by scanning (or opening the link): the phone can't use six digits without its address */}
+        {remote ? null : <div className="selectable flex items-center gap-1" aria-label={pairing ? `Pairing code ${pairing.code}` : 'Pairing code loading'}>
           {(digits.length ? digits : Array.from({ length: 6 }, () => '')).map((d, i) => (
             <span
               key={i}
@@ -207,7 +238,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
               {d}
             </span>
           ))}
-        </div>
+        </div>}
         <div className="flex h-6 items-center gap-2 text-note text-muted">
           {pairing && !expired ? (
             <>
@@ -227,6 +258,13 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         </div>
       </div>
 
+      {remote && pairing && !expired ? (
+        <div className="flex flex-col items-center gap-1.5">
+          <Button size="xs" variant="secondary" icon={copied ? Check : Copy} onClick={copyLink}>{copied ? t('labib.pair.cloud.copied') : t('labib.pair.cloud.copy')}</Button>
+          <p className="max-w-[320px] text-center text-note leading-snug text-muted">{t('labib.pair.cloud.copyHint')}</p>
+        </div>
+      ) : null}
+
       {/* no app on the phone yet: the stores' codes */}
       <div className="flex flex-col items-center gap-1 pt-1">
         <div className="text-note text-muted">Don’t have the app yet? Point your phone’s camera at one of these</div>
@@ -240,11 +278,22 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         </div>
       ) : null}
 
+      {remote ? (
+        <div className="flex w-full max-w-[360px] flex-col items-center gap-2">
+          <p className="text-center text-copy leading-relaxed text-fg-2">{t('labib.pair.cloud.steps')}</p>
+          <div className="flex items-start gap-2.5 rounded-control-lg bg-surface-2 px-3.5 py-2.5 text-note leading-snug text-fg-2">
+            <Icon icon={Wifi} size={15} className="mt-px shrink-0 text-success" />
+            <span>{t('labib.pair.cloud.reach')}</span>
+          </div>
+          <p className="px-1 text-center text-note leading-snug text-muted">{t('labib.pair.cloud.once')}</p>
+        </div>
+      ) : (
       <p className="max-w-[340px] text-center text-copy leading-relaxed text-fg-2">
         Open Labib on your phone → <span className="font-medium text-fg">Pair</span> → scan this code, or type the 6 digits.
       </p>
+      )}
 
-      {pairing?.hosts.length ? (
+      {!remote && pairing?.hosts.length ? (
         <div className="flex w-full flex-col gap-2">
           <SettingsCard className="text-left">
             <div className="px-3.5 pt-2.5 pb-2 text-note font-medium text-muted">Your phone will try</div>
@@ -280,7 +329,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         </div>
       ) : null}
 
-      <TailscaleGuide compact defaultOpen={tailscale ? !tailscale.installed : false} />
+      {remote ? null : <TailscaleGuide compact defaultOpen={tailscale ? !tailscale.installed : false} />}
     </div>
   );
 }
