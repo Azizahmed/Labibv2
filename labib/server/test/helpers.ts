@@ -39,6 +39,7 @@ export async function harness(env: Record<string, string> = {}, repo?: Repo): Pr
   const logs: string[] = [];
   let offset = 0;
   const now = () => Date.now() + offset;
+  compute.now = now;
   // a wait in the server is the worker doing its jobs: so a pairing that waits for a waking computer finishes in a test
   let work = async (): Promise<void> => undefined;
   const b = await build(config, {
