@@ -36,7 +36,7 @@
 | `.github/workflows/labib-platforms.yml` | ملف جديد | فحص كود الماك (حزمة Swift) وWindows (Hyper-V) على أجهزة GitHub الحقيقية | 8 |
 | `apps/desktop/electron.vite.config.ts` | إضافة `@labib/avatar` إلى قائمة الحزم التي تُضمَّن في حزمة العملية الرئيسية؛ وإضافة `@labib/wiring` إلى `exclude` في `externalizeDepsPlugin` | الحزمة بصيغة TypeScript، والبروتوكول (وهو مضمَّن) يستوردها لقراءة `avatarStyle`؛ كود TypeScript من مساحة العمل يُضمَّن في حزمة العملية الرئيسية كبقية الحزم | 2، 4 |
 | `packages/protocol/package.json` | إضافة الاعتماد `@labib/avatar` | قراءة `avatarStyle` بقواعد حزمة الأفاتار (`@labib/avatar/style`) | 2 |
-| `packages/protocol/src/entities.ts` | حقل اختياري `avatarStyle` في `BotSchema` (يُقرأ بقراءة `lenient`: ما كسر القواعد يُتجاهل) | وجه البوت المحفوظ | 2 |
+| `packages/protocol/src/entities.ts` | (و#9: حقل اختياري `signIn` في جزء `system`) حقل اختياري `avatarStyle` في `BotSchema` (يُقرأ بقراءة `lenient`: ما كسر القواعد يُتجاهل) | وجه البوت المحفوظ | 2 |
 | `packages/protocol/src/groups.ts` | حقل اختياري `hopsMax` في `GroupSchema`، والثابت `GROUP_HOPS_LIMIT` (50) | حدّ رسائل البوتات لكل غرفة بدل الحد العام الوحيد (الكتالوج فيه `hops` لكل فريق) | 3 |
 | `packages/protocol/src/wire.ts` | `avatarStyle` في `bots.create` (و`bots.update` تأخذه من `BotSchema`)، و`hopsMax` في `groups.create` و`groups.update` (0 يعيد الحد العام)؛ وطريقة واحدة جديدة `agent.office` (أدوات مدير المكتب كلها تمر بها) | تمرير الوجه وحد الرسائل عبر البوابة؛ بدونها لا يستطيع خادم MCP الخاص بالمدير الكلام مع النواة | 2، 3، 4 |
 | `apps/desktop/src/main/core/services/bots.ts` | سطران في `create` و`update`: حفظ `avatarStyle` وإبقاء الوجه القديم إذا رُفض الجديد | حفظ وجه البوت في النواة | 2 |
@@ -57,14 +57,14 @@
 | `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | زر "وظّف فريقًا" بجانب زر +، واستيراد `@labib/ui/hire` وجسر البوابة `hireBridge` | مدخل معرض الفرق من الشريط الجانبي | 3 |
 | `apps/desktop/src/main/core/context.ts` | واجهة `OfficeHost`، و`CoreDeps.office`، و`Services.office` (ثلاثة مواضع، كلها اختيارية)؛ وواجهة `GatewayEdge` وحقل `CoreDeps.edge` (نحو عشرة أسطر، مع `// LABIB:`)؛ و`CorePaths.agentDir` و`agentDirOf()` و`CoreDeps.agentOwn` (ب.4) | نقطة الربط: النواة تسأل المضيف ولا تستورد كود لبيب؛ تتيح لـ `apps/headless` أن يخدم `/control/*` للخادم الخلفي وقناة الشاشة على منفذ البوابة نفسه قبل قواعد النظراء، بدون أن نعدّل البوابة أكثر؛ وعلى كمبيوتر لبيب تكون مجلدات الوكلاء خارج بيانات النواة، لأن الوكلاء يعملون بمستخدم لا يقرأ بياناتها | 4، 6، ب |
 | `apps/desktop/src/main/core/app.ts` | سطر واحد في `start()` بعد `ensureDefault()`: `s.office = deps.office?.(ctx)` | إنشاء بوت المدير بعد البوت الافتراضي، فلا يحل محله | 4 |
-| `apps/desktop/src/main/core/handlers.ts` | ثلاثة مواضع: `agent.office` في `AGENT_ALLOWED`، ومعالجها (**التحقق في النواة من معرّف البوت المتصل**، ويُسجَّل الرفض)، ورفض `bots.delete` لبوت المدير | التحقق من الصلاحية في الكود لا في التعليمات؛ والبوت المدمج لا يُحذف | 4 |
-| `apps/desktop/src/main/core/services/chat.ts` | سطر واحد في `openSession`: إضافة خادم MCP الخاص بالمدير إلى `mcpServers` لجلساته وحدها | أدوات المدير لا تُعرض إلا له | 4 |
+| `apps/desktop/src/main/core/handlers.ts` | (و#14: سطر `cloudAccount.pairPhone`) ثلاثة مواضع: `agent.office` في `AGENT_ALLOWED`، ومعالجها (**التحقق في النواة من معرّف البوت المتصل**، ويُسجَّل الرفض)، ورفض `bots.delete` لبوت المدير | التحقق من الصلاحية في الكود لا في التعليمات؛ والبوت المدمج لا يُحذف | 4 |
+| `apps/desktop/src/main/core/services/chat.ts` | (و#9، 2026-11-28: فشل الدخول يُكتب بوضوح مع `signIn` في الجزء) سطر واحد في `openSession`: إضافة خادم MCP الخاص بالمدير إلى `mcpServers` لجلساته وحدها | أدوات المدير لا تُعرض إلا له | 4 |
 | `apps/desktop/src/main/index.ts` | سطران: استيراد `labibMainOverrides` من `@labib/wiring/main` ونشره في `createCore`؛ و`safeUpdater`: خطأ في بناء المحدِّث لا يوقف تشغيل التطبيق | نقطة الربط الوحيدة في العملية الرئيسية (القسم 8.4) | 4، 10 |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | سطر واحد: `'agent.office'` في معالجات المعاينة (جدول `Handlers` شامل لكل طريقة) | تعريف الطريقة الجديدة في البروتوكول يفرض ردًا في كل جدول معالجات | 4 |
 | `apps/desktop/electron-builder.yml` | عنصر في `extraResources` لملف `office-mcp.mjs`، وفي `linux.extraResources` لمجلد `labib/vmd/dist/lib/labib` (الكمبيوتر المحلي)؛ واعتمادات `.deb` لما يحمّله Electron (`libasound2 | libasound2t64`، `libgbm1`، `libdrm2`) | شحن خادم أدوات المدير مع التطبيق بجانب `bridge.mjs` | 4 |
 | `apps/desktop/src/main/core/gateway.ts` | في `listen`: سطران يستدعيان `deps.edge` قبل المعالج الأصلي (طلبات وترقيات)، وفي `hostAllowed` نطاقا `*.sandbox.cranl.net` و`*.c.labib.bot` | الجهاز السحابي على CranL أو على مضيفي لبيب، وليس agent37.app، فكان يرفض اسمه (`Host`) | 6 |
 | `packages/client/src/connect.ts` | في `isCloudUrl` نطاقا `*.sandbox.cranl.net` و`*.c.labib.bot` | لتعامل التطبيق مع جهاز لبيب كجهاز سحابي (مهلات الإيقاظ، قناة `/secure`) | 6 |
-| `packages/protocol/src/cloud.ts` | إضافة القيمة `sa` إلى `CloudRegion`؛ وحقل اختياري `pageUrl` في `CloudDesktopLinkSchema` (رابط العرض عالي الدقة، voxl) | منطقة الرياض (`riyadh-1`)، والخادم الخلفي يجيب بها | 6، 6.3 |
+| `packages/protocol/src/cloud.ts` | (و#14: `cloudAccount.pairPhone`) إضافة القيمة `sa` إلى `CloudRegion`؛ وحقل اختياري `pageUrl` في `CloudDesktopLinkSchema` (رابط العرض عالي الدقة، voxl) | منطقة الرياض (`riyadh-1`)، والخادم الخلفي يجيب بها | 6، 6.3 |
 | `apps/desktop/src/main/core/services/acpRegistry.ts` | مجلد `agents` تحت `agentDirOf(paths)` بدل `paths.dataDir` | ب.4: الوكلاء يعملون بمستخدم `labib` ولا يدخلون مجلد بيانات النواة؛ على سطح المكتب `agentDir` غير مضبوط فلا يتغير شيء | ب |
 | `apps/desktop/src/main/core/services/characters.ts` | مجلد `character-studio` تحت `agentDirOf(paths)` بدل `paths.dataDir` | ب.4: الوكلاء يعملون بمستخدم `labib` ولا يدخلون مجلد بيانات النواة؛ على سطح المكتب `agentDir` غير مضبوط فلا يتغير شيء | ب |
 | `apps/desktop/src/main/core/services/freeAgent.ts` | مجلد `free-agent` تحت `agentDirOf(paths)` بدل `paths.dataDir` | ب.4: الوكلاء يعملون بمستخدم `labib` ولا يدخلون مجلد بيانات النواة؛ على سطح المكتب `agentDir` غير مضبوط فلا يتغير شيء | ب |
@@ -78,6 +78,30 @@
 | `apps/desktop/src/renderer/index.html` | `connect-src` يضيف `wss://*.c.labib.bot` و`wss://*.sandbox.cranl.net` | كمبيوترات لبيب السحابية على هذين النطاقين؛ بدونهما يحجب المتصفح الاتصال فلا ينتقل بوت ولا تفتح محادثة | ب |
 | `apps/desktop/src/renderer/src/features/cloud/cloudClient.ts` | `connected()` يذكر آخر خطأ اتصال بدل "didn’t wake up" حين يتكرر الفشل | رسالة صادقة: الاتصال المحجوب ليس جهازًا نائمًا | ب |
 | `apps/desktop/src/renderer/src/features/settings/sections/Billing.tsx` | جملة الدفع: صفحة لبيب للفوترة بدل "Dodo Payments" | الدفع في لبيب عبر صفحته على خادمه | ب |
+| `apps/desktop/src/main/core/services/chat.signIn.test.ts` | ملف اختبار جديد | #9: فشل الدخول يُكتب بوضوح ويُعلَّم (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/cloudAccount.ts` | `pairPhone`: رابط اقتران لهاتف مع الكمبيوتر السحابي، وسطرا استيراد | #14: هاتف لبيب لا يسجّل الدخول بالحساب، فيقترن بالسحابة عبر QR من سطح المكتب (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/cloudAccount.test.ts` | اختبار `pairPhone`، وتجاهل اقترانات `ph_` في اختبار المعرّف الثابت | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/phonePairing.ts` | ملف جديد: بناء رابط `labib://pair` للهاتف مع السحابة | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/connect.ts` | PING كل 10 ثوانٍ، وتجاهل التأخر الناتج عن انشغال التطبيق، وتسجيل سبب الإغلاق | #15: انقطاع الاتصال عبر الوسيط كل 30 إلى 60 ثانية (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/connect.test.ts` | اختباران للسلوك السابق | #15 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/dev/mockCloud.ts` | معالج وهمي لـ`cloudAccount.pairPhone` | قائمة المعالجات المكتوبة تتطلبه (#14) (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/chat/Composer.tsx` | `dir` لمربع الكتابة من نصه | #8: اتجاه العربي (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/chat/FailureCard.tsx` | "Sign in to <agent> on <computer>" مع زر تسجيل الدخول، بالعربية والإنجليزية | #9 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/chat/Markdown.tsx` | `dir` لكل كتلة من نصها، والكود دائمًا من اليسار | #8 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/chat/failureCardSignIn.test.ts` | ملف اختبار جديد | #9 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/chat/markdownDirection.test.ts` | ملف اختبار جديد | #8 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/onboarding/PairStep.tsx` | نص الوصول للسحابة، وبلا أرقام في حالة السحابة | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/settings/PairDialog.tsx` | QR للسحابة بدل "سجّل الدخول على الهاتف"، و"this computer" بدل "this Mac" | #13 و#14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/settings/PairingView.tsx` | فرع السحابة في `usePairingSession`، ونسخ الرابط | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/settings/cloudPhonePairing.ts` | ملف جديد: جلسة اقتران الهاتف مع السحابة | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/settings/cloudPhonePairing.test.ts` | ملف اختبار جديد | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/features/settings/sections/Devices.tsx` | نصوص السحابة، وزر الاقتران في الحالة الفارغة | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/index.css` | خصائص منطقية وtext-align: start لكتل markdown، والكود من اليسار دائمًا | #8 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/chat-core/src/index.ts` | تصدير `firstStrongDir` | #8 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/chat-core/src/textDirection.ts` | ملف جديد: `firstStrongDir` (أول حرف قوي) | #8 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/chat-core/src/textDirection.test.ts` | ملف اختبار جديد | #8 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/chat-core/src/turnFailure.ts` | `signInNeeded` | #9 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/chat-core/src/turnFailure.test.ts` | حالات `signInNeeded` | #9 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 
 ## سجل الدمج
 
