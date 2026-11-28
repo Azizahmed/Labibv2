@@ -76,3 +76,14 @@ export function turnFailure(error: string | undefined, who: { botName: string; a
       return { ...base, title: `${who.botName} couldn’t finish`, body: detail ? '' : 'Something went wrong on the way.', fixes: [...retry, 'model'] };
   }
 }
+
+/**
+ * Whether a failed turn stopped on a missing sign-in, and for which agent: the note the computer marked
+ * (a `system` part's `signIn`, which every client reads the same), else a turn whose error text reads as one
+ * (a computer from before the mark). `providerId` is absent in that second case: the chat's own agent is meant.
+ */
+export function signInNeeded(parts: readonly { type: string; signIn?: { providerId: string } }[], error?: string): { providerId?: string } | null {
+  const marked = parts.find((p) => p.type === 'system' && p.signIn);
+  if (marked?.signIn) return { providerId: marked.signIn.providerId };
+  return failureKind(error) === 'sign-in' ? {} : null;
+}

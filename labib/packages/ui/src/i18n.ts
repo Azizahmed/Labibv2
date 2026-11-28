@@ -116,6 +116,12 @@ export const EN: Table = {
   'labib.agent.preview': 'Preview',
   'labib.agent.unnamed': 'Unnamed',
   'labib.agent.saysFirst': 'It says first',
+  // a turn stopped because its agent isn't signed in on that computer (the failure card in the chat)
+  'labib.signIn.title': 'Sign in to {agent} on {computer} to continue',
+  'labib.signIn.body': '{bot} can’t answer until {agent} is signed in.',
+  'labib.signIn.action': 'Sign in',
+  'labib.signIn.retry': 'Try again',
+  'labib.signIn.thisAgent': 'its agent',
 };
 
 /** Arabic. */
@@ -191,6 +197,11 @@ export const AR: Table = {
   'labib.agent.preview': 'معاينة',
   'labib.agent.unnamed': 'بلا اسم',
   'labib.agent.saysFirst': 'أول ما يقوله',
+  'labib.signIn.title': 'سجّل الدخول إلى {agent} على {computer} للمتابعة',
+  'labib.signIn.body': 'لا يستطيع {bot} الرد قبل تسجيل الدخول إلى {agent}.',
+  'labib.signIn.action': 'تسجيل الدخول',
+  'labib.signIn.retry': 'حاول مرة أخرى',
+  'labib.signIn.thisAgent': 'وكيله',
 };
 
 let installed = false;

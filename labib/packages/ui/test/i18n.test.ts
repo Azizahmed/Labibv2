@@ -50,4 +50,18 @@ describe('Labib\'s strings', () => {
     expect(t('labib.hire.open')).toBe('وظّف فريقًا');
     setLocale('en');
   });
+
+  it('say "sign in to <agent> on <computer>" in both languages (the failure card of a turn that needs a sign-in)', async () => {
+    installTranslations();
+    addTranslations(TRANSLATIONS);
+    const who = { agent: 'Claude Code', computer: 'Aziz’s Cloud Computer', bot: 'Office manager' };
+    setLocale('en');
+    expect(t('labib.signIn.title', who)).toBe('Sign in to Claude Code on Aziz’s Cloud Computer to continue');
+    expect(t('labib.signIn.action')).toBe('Sign in');
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(t('labib.signIn.title', who)).toBe('سجّل الدخول إلى Claude Code على Aziz’s Cloud Computer للمتابعة');
+    expect(t('labib.signIn.action')).toBe('تسجيل الدخول');
+    setLocale('en');
+  });
 });

@@ -3,15 +3,20 @@
 // `turnFailure.ts`): what went wrong in plain words, then the fixes for it right there: the chat's own model picker,
 // Try again (the same message once more), Sign in / Install (Settings › Agents), New thread. The agent's own words
 // sit under them, small, to read or copy. Only the chat's latest message offers the fixes: a failure further up is
-// history, and gets the words alone.
+// history, and gets the words alone. A turn that stopped on a missing sign-in (the agent isn't signed in on that
+// computer: a moved bot's first message on a new cloud computer) says "Sign in to <agent> on <computer> to continue"
+// instead, in the interface's language, with the Sign in button that opens Settings › Agents (its own sign-in flows).
 import { useState } from 'react';
 import type { Message } from '@appubot/protocol';
-import { agentDisplayName, turnFailure, type FailureFix } from '@appubot/chat-core';
+import { agentDisplayName, signInNeeded, turnFailure, type FailureFix } from '@appubot/chat-core';
 import { AlertTriangle, LogIn, RefreshCw, SquarePen } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { sendMessage, startThread } from '../../lib/actions';
+import { machineParams, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { ThreadModelPicker } from './ComposerBar';
+import { useCloudLink } from '../cloud/cloudClient';
+import { useScreenTitle } from '../cloud/DesktopView';
 
 export function FailureCard({ msg, botName }: { msg: Message; botName: string }) {
   const thread = useStore((s) => s.threads.find((t) => t.id === msg.threadId));
@@ -33,7 +38,18 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
   });
   const latest = useStore((s) => { const c = s.convo[msg.threadId]; return !!c && c.ids[c.ids.length - 1] === msg.id; });
   const [busy, setBusy] = useState(false);
-  const f = turnFailure(msg.error, { botName, agentName: provider ? agentDisplayName(provider, providers) : undefined, asked: !!asked });
+  const t = useT();
+  // the computer the bot runs on, as its own name: "Sarthak’s Cloud Computer", or "this computer" on this one
+  const remote = useCloudLink((c) => c.computer === 'cloud');
+  const remoteName = useScreenTitle(useCloudLink((c) => c.team));
+  const computer = remote ? remoteName : machineParams().thisMachine;
+  const signIn = signInNeeded(msg.parts, msg.error);
+  const signInProvider = (signIn?.providerId ? providers.find((p) => p.id === signIn.providerId) : undefined) ?? provider;
+  const agentName = signInProvider ? agentDisplayName(signInProvider, providers) : undefined;
+  const base = turnFailure(msg.error, { botName, agentName, asked: !!asked });
+  const f = signIn
+    ? { ...base, kind: 'sign-in' as const, title: t('labib.signIn.title', { agent: agentName ?? t('labib.signIn.thisAgent'), computer }), body: t('labib.signIn.body', { bot: botName, agent: agentName ?? t('labib.signIn.thisAgent') }), fixes: ['agents' as const, ...(asked ? ['retry' as const] : [])], agentsLabel: t('labib.signIn.action'), detail: '' }
+    : base;
   const fixes: FailureFix[] = latest && thread ? f.fixes : [];
   const retry = async () => {
     if (!thread || !asked || busy) return;
@@ -64,7 +80,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
           <div className="flex flex-wrap items-center gap-2">
             {buttons.map((fix, i) => {
               const variant = i === 0 ? 'primary' : 'secondary';
-              if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>Try again</Button>;
+              if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>{t('labib.signIn.retry')}</Button>;
               if (fix === 'agents') return <Button key={fix} size="sm" variant={variant} icon={LogIn} onClick={() => ui.openSettings('providers')}>{f.agentsLabel}</Button>;
               return <Button key={fix} size="sm" variant={variant} icon={SquarePen} onClick={() => void startThread(thread!.botId)}>New thread</Button>;
             })}
