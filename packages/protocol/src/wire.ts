@@ -18,6 +18,7 @@ import {
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
 } from './carry';
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
+import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -391,7 +392,12 @@ export const Methods = {
     }).refine((p) => !!(p.botId || p.threadId), { message: 'botId or threadId is required' }),
     result: z.object({ userMessage: MessageSchema, agentMessageId: Id }),
   },
-  'chat.cancel': { params: z.object({ threadId: Id }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * Stop: the running turn ends and so does every message waiting behind it. `keepQueued`: only the running turn ends,
+   * and what waits behind it runs next (the chat's "Stop and read now" under a message a busy bot hasn't read yet);
+   * with nothing waiting it does nothing.
+   */
+  'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
   /** `clientId`: as for `chat.send`, an answer sent again after a dropped connection is taken once (and answers ok) */
   'chat.answer': { params: z.object({ questionId: Id, answer: z.string(), clientId: z.string().max(100).optional() }), result: z.object({ ok: z.literal(true) }) },
   /**
@@ -543,6 +549,23 @@ export const Methods = {
   'vault.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** a saved secret, for the owner's editor (Show) */
   'vault.reveal': { params: z.object({ id: Id, field: VaultSecretField }), result: z.object({ value: z.string() }) },
+
+  /* custom connectors: MCP servers the person adds (see connectors.ts); the computer's own window only */
+  /** `encrypted`: the saved values are sealed with the computer's keychain */
+  'connectors.list': { params: Empty, result: z.object({ connectors: z.array(ConnectorSchema), encrypted: z.boolean() }) },
+  /** Adds a connector or changes one, then reaches it and reads its tools (its status says how that went). */
+  'connectors.save': { params: ConnectorSaveSchema, result: ConnectorSchema },
+  'connectors.remove': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  /** Reaches it again and reads its tools afresh. */
+  'connectors.check': { params: z.object({ id: Id }), result: ConnectorSchema },
+  /** One tool on or off for every bot. */
+  'connectors.setTool': { params: z.object({ id: Id, tool: z.string().min(1), on: z.boolean() }), result: ConnectorSchema },
+  /** Which bots may use it. */
+  'connectors.setBots': { params: z.object({ id: Id, bots: ConnectorBots }), result: ConnectorSchema },
+  /** Opens the server's own sign-in page in this computer's browser (it comes back to the gateway). */
+  'connectors.signIn': { params: z.object({ id: Id }), result: z.object({ redirectUrl: z.string() }) },
+  /** Forgets its sign-in here. */
+  'connectors.signOut': { params: z.object({ id: Id }), result: ConnectorSchema },
 
   /* git and GitHub, carried from one of the person's computers to another (carry.ts): the computer's own window only */
   /** what this computer's git has to carry: its name and email, and whether a GitHub sign-in was found */
@@ -717,6 +740,8 @@ export const Methods = {
    */
   'apps.connect': { params: z.object({ slug: z.string().min(1), open: z.enum(['computer', 'caller']).optional() }), result: z.object({ redirectUrl: z.string().optional() }) },
   'apps.disconnect': { params: z.object({ connectedAccountId: z.string().min(1), slug: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
+  /** of an app with several accounts, the one the bots' calls use when they name none (`apps.updated` follows) */
+  'apps.setDefault': { params: z.object({ connectedAccountId: z.string().min(1), slug: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
 
   /* devices & pairing */
   'devices.list': { params: Empty, result: z.array(DeviceSchema) },
@@ -784,6 +809,13 @@ export const Methods = {
   'agent.apps.execute': {
     params: z.object({ tools: z.array(z.object({ tool_slug: z.string().min(1), arguments: z.record(z.string(), z.unknown()), account: z.string().optional() })).min(1).max(50), thought: z.string().optional() }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
+  },
+  /** The tools of the custom connectors this bot may use, as the bridge offers them (`<connector>__<tool>`). */
+  'agent.connectors.tools': { params: Empty, result: z.object({ tools: z.array(ConnectorAgentToolSchema) }) },
+  /** Runs one of them on its connector. */
+  'agent.connectors.call': {
+    params: z.object({ name: z.string().min(1).max(128), arguments: z.record(z.string(), z.unknown()).default({}) }),
+    result: z.object({ content: z.array(ConnectorContentSchema), isError: z.boolean() }),
   },
   'agent.notify': { params: z.object({ title: z.string(), body: z.string().default('') }), result: z.object({ ok: z.literal(true) }) },
   'agent.sendFile': { params: z.object({ path: z.string(), caption: z.string().optional() }), result: FileAttachmentSchema },
@@ -1079,7 +1111,7 @@ export const Events = {
    * `nothingNew`: a routine's run whose reply had nothing to say (chat-core `isNothingNewRun`: "✓", "No new items"): the
    * chat folds it away, so it neither marks the thread unread nor becomes its preview, and no notice went out for it
    */
-  'message.completed': z.object({ threadId: Id, messageId: Id, status: z.enum(['complete', 'cancelled', 'error']), stopReason: z.string().optional(), error: z.string().optional(), rev: MessageRev, nothingNew: z.boolean().optional() }),
+  'message.completed': z.object({ threadId: Id, messageId: Id, status: z.enum(['complete', 'cancelled', 'error']), stopReason: z.string().optional(), error: z.string().optional(), rev: MessageRev, nothingNew: z.boolean().optional(), followUps: z.array(z.string()).optional() }),
   'permission.requested': PermissionRequestSchema,
   'permission.resolved': z.object({ id: Id, optionId: z.string(), by: z.string().optional() }),
   'question.asked': z.object({ threadId: Id, messageId: Id, questionId: Id, question: z.string(), options: z.array(z.string()), form: QuestionFormSchema.optional() }),
@@ -1116,6 +1148,8 @@ export const Events = {
   'channel.removed': z.object({ id: z.string() }),
   /** the key, a connection or a pending sign-in changed (refetch `apps.connections`) */
   'apps.updated': AppsStatusSchema,
+  /** a custom connector was added, changed, reached or removed: all of them */
+  'connectors.updated': z.object({ connectors: z.array(ConnectorSchema) }),
   'device.updated': DeviceSchema,
   'device.deleted': z.object({ id: Id }),
   'pairing.updated': PairingInfoSchema.nullable(),

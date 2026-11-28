@@ -261,7 +261,7 @@ function setMaxPayload(ws: WebSocket, bytes: number): void {
 const SIGNED_IN_PAGE = (ok: boolean, app?: string) => `<!doctype html><meta charset="utf-8"><title>Labib</title><meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <body style="font:15px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0"><div style="text-align:center;padding:0 24px">
-<h2 style="font-weight:500">${ok ? (app ? `${app.replace(/[<>&"]/g, '')} is connected` : 'Signed in to Composio') : app ? `${app.replace(/[<>&"]/g, '')} isn’t connected` : 'Not signed in'}</h2><p style="opacity:.65">${ok ? (app ? 'You can close this tab and go back to Labib.' : 'You can close this tab and go back to Labib to connect your apps.') : 'The sign-in did not finish. Try again from Apps in Labib.'}</p></div>`;
+<h2 style="font-weight:500">${ok ? (app ? `${app.replace(/[<>&"]/g, '')} is connected` : 'Apps are ready') : app ? `${app.replace(/[<>&"]/g, '')} isn’t connected` : 'Not signed in'}</h2><p style="opacity:.65">${ok ? (app ? 'You can close this tab and go back to Labib.' : 'You can close this tab and go back to Labib to connect your apps.') : 'The sign-in did not finish. Try again from Apps in Labib.'}</p></div>`;
 
 export class Gateway {
   readonly app: Hono<Env>;
@@ -431,6 +431,12 @@ export class Gateway {
     app.get('/apps/signed-in', async (c) => {
       const { ok, app } = await this.ctx.s.composio.returned({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
       return c.html(SIGNED_IN_PAGE(ok, app));
+    });
+    // the browser back from a custom connector's own sign-in
+    app.get('/connectors/signed-in', async (c) => {
+      const name = this.ctx.s.connectors.signingIn(c.req.query('state'));
+      const ok = await this.ctx.s.connectors.finish({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
+      return c.html(SIGNED_IN_PAGE(!!ok, name ?? 'The connector'));
     });
 
     // no token yet here: a few KB at most (a longer one is refused by its declared length, or as soon as it passes it)

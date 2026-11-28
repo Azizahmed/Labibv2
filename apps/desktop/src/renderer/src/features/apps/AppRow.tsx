@@ -1,19 +1,19 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/protocol';
-import { Check, ChevronDown, Trash2 } from '../../components/ui/icons';
+import { Check, ChevronDown, Plus, Trash2 } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { disconnect, startConnect, useAppsUi } from './appsData';
 
-/** 40px logo tile: brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. */
+/** A logo tile (40px in a row): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. */
 export function AppLogo({ toolkit, size = 40 }: { toolkit: Pick<AppToolkit, 'name' | 'logo'>; size?: number }) {
   const [broken, setBroken] = useState(false);
   const logo = toolkit.logo && !broken ? toolkit.logo : null;
   return (
     <span
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, '--tile-r': `${size / 4}px` } as CSSProperties}
       className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--ab-hairline)]',
+        'ab-pill flex shrink-0 items-center justify-center overflow-hidden rounded-(--tile-r) border border-[var(--ab-hairline)]',
         logo ? 'bg-white' : 'bg-surface-2 text-lead font-medium text-fg-2',
       )}
     >
@@ -26,12 +26,26 @@ export function AppLogo({ toolkit, size = 40 }: { toolkit: Pick<AppToolkit, 'nam
   );
 }
 
+/** A few apps' logos as a row of small tiles, each lying over the one before it; `ring` is the colour they sit on. */
+export function AppLogoStack({ toolkits, ring, max = 4 }: { toolkits: Pick<AppToolkit, 'slug' | 'name' | 'logo'>[]; ring: string; max?: number }) {
+  return (
+    <span aria-hidden className="flex shrink-0 items-center -space-x-1.5">
+      {toolkits.slice(0, max).map((t) => (
+        <span key={t.slug} className="ab-pill flex rounded-[5px]" style={{ boxShadow: `0 0 0 2px ${ring}` }}><AppLogo toolkit={t} size={20} /></span>
+      ))}
+    </span>
+  );
+}
+
 const PILL =
   'ab-press ab-pill squircle no-drag inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-surface-2 px-3.5 text-ui font-semibold tracking-ui text-fg ' +
-  'transition-colors duration-100 hover:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]';
+  'hover:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]';
 
-/** The row's right side: Add / Connect, a spinner while signing in, or "Added" (with Disconnect in its menu). */
-export function AppAction({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
+/**
+ * The row's right side: Add / Connect, a spinner while signing in, or "Added" (with Add another account and Disconnect
+ * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green.
+ */
+export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppToolkit; conns: AppConnection[]; listed?: boolean }) {
   const pending = useStore((s) => !!s.apps?.pending.includes(t.slug));
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
   // Add was pressed while signed out of Composio: its sign-in is open in the browser, and this app follows it
@@ -51,17 +65,26 @@ export function AppAction({ toolkit: t, conns }: { toolkit: AppToolkit; conns: A
   if (active.length) {
     return (
       <Menu
-        items={[{ label: 'Disconnect', icon: Trash2, danger: true, onSelect: () => disconnect(t, conns) }]}
+        items={[
+          // a second Gmail, a work calendar: Composio's page again, and the account in use stays the default
+          ...(isDirectApp(t.slug) || t.authKind === 'none' ? [] : [{ label: 'Add another account', icon: Plus, onSelect: () => void startConnect(t) }]),
+          { label: 'Disconnect', icon: Trash2, danger: true, onSelect: () => disconnect(t, conns) },
+        ]}
         className="min-w-[160px]"
         trigger={(p) => (
           <button
             {...p}
             type="button"
-            className="ab-pill squircle no-drag group/added inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+            className={cn(
+              'ab-pill squircle no-drag group/added inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+              // the word ends at the row's edge, like the pills above and below it
+              listed ? '-mr-2 font-medium text-success' : 'text-muted hover:text-fg',
+            )}
           >
-            <Icon icon={Check} size={14} />
-            Added
-            <Icon icon={ChevronDown} size={12} className="opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100" />
+            {listed ? null : <Icon icon={Check} size={14} />}
+            {listed ? 'Connected' : 'Added'}
+            {/* in the connected list its menu (Add another account, Disconnect) is the row's only control: the arrow always shows */}
+            <Icon icon={ChevronDown} size={12} className={listed ? 'opacity-80' : 'opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100'} />
           </button>
         )}
       />
@@ -97,7 +120,7 @@ export function AppRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppC
 export function AppRowSkeleton() {
   return (
     <div className="flex items-center gap-3 py-2" aria-hidden>
-      <span className="size-10 shrink-0 rounded-[10px] bg-surface-2" />
+      <span className="ab-pill size-10 shrink-0 rounded-[10px] bg-surface-2" />
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="h-3 w-24 rounded-full bg-surface-2" />
         <span className="h-2.5 w-40 max-w-full rounded-full bg-surface-2 opacity-70" />

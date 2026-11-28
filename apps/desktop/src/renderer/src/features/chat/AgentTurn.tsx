@@ -16,7 +16,7 @@ import { PagePart } from './PagePart';
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
-import { FileTile, ImageTiles } from './MediaParts';
+import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
 import { VoiceNote } from '../voice/VoiceNote';
 import { Notice, PlanChecklist } from './Notices';
 import { FailureCard } from './FailureCard';
@@ -27,14 +27,12 @@ import { MessageActions } from './MessageActions';
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
-  linkMentions, reactionBy,
+  botWorkMood, linkMentions, liveStepLabel, reactionBy, type BotMood,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
 import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
 import { WorkTrail } from './WorkTrail';
 import { Bubble, type BubbleSpot } from './Bubble';
-
-type ImagePart = Extract<Part, { type: 'image' }>;
 
 /** How long a turn that just ended keeps its live layout before folding (Synara's ACTIVE_TURN_LAYOUT_SETTLE_DELAY_MS). */
 export const SETTLE_HOLD_MS = 180;
@@ -66,12 +64,12 @@ interface Ctx {
   mentions?: readonly Bot[];
 }
 
-/** A text message's corners: round all over; the last bubble of a bot's run ends it on a small tail, its bottom corner on the bot's side tightened. */
+/** A text message's corners (16px): bubbles of one run join like a messaging app's, the corners between them on the bot's side tightened to 4px. */
 export const BUBBLE_CORNERS: Record<BubbleSpot, string> = {
-  only: 'squircle rounded-[18px] rounded-bl-[6px]',
-  first: 'squircle rounded-[18px]',
-  middle: 'squircle rounded-[18px]',
-  last: 'squircle rounded-[18px] rounded-bl-[6px]',
+  only: 'squircle rounded-[16px]',
+  first: 'squircle rounded-[16px] rounded-bl-[4px]',
+  middle: 'squircle rounded-[16px] rounded-l-[4px]',
+  last: 'squircle rounded-[16px] rounded-tl-[4px]',
 };
 
 /** The reply's text bubbles in order, each with its place in the run (the corners of a chat's grouped messages). */
@@ -82,10 +80,10 @@ function bubbleRun(list: Chunk[]): Map<number, BubbleSpot> {
 
 /**
  * The bot's bubble: an ink wash under a faint sheen at its top (index.css `.chat-bubble-reply`), no outline or shadow in
- * either scheme, a text message's padding (12 by 7 around 15px text) and width (a group room's bots wear the same:
- * features/groups/GroupView.tsx).
+ * either scheme, a text message's padding (12 by 7 around 15px text) and a messaging app's width, 58% of the column (a table or code block may take more: index.css). A group room's bots wear
+ * the same: features/groups/GroupView.tsx.
  */
-export const REPLY_BUBBLE = 'chat-bubble-reply w-fit max-w-[88%] min-w-9 bg-agent-bubble px-3 py-[7px]';
+export const REPLY_BUBBLE = 'chat-bubble-reply w-fit max-w-[58%] min-w-9 bg-agent-bubble px-3 py-[7px]';
 
 /**
  * The bot's reply as a text message (answers-only view): a left-aligned bubble sized to its text, the user bubble's
@@ -127,21 +125,31 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
     case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
-    case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} botColor={ctx.botColor} expired={ctx.settled} />;
+    case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} />;
     case 'system': return <Notice part={part} />;
     default: return null;
   }
 }
 
-/** Parts in order; consecutive images share one tile grid. */
+/** a picture the turn shows as itself: an image, or a file that is one */
+function pictureOf(part: Part): Picture | undefined {
+  if (part.type === 'image') return part.data || part.url ? { part } : undefined;
+  return part.type === 'file' && isPictureFile(part.file) ? { file: part.file } : undefined;
+}
+
+/** Parts in order; consecutive pictures share one box. */
 function blocks(items: Indexed[], ctx: Ctx): ReactNode[] {
   const out: ReactNode[] = [];
   for (let k = 0; k < items.length; k++) {
     const item = items[k]!;
-    if (item.part.type === 'image') {
-      const run: ImagePart[] = [item.part];
-      while (items[k + 1]?.part.type === 'image') run.push(items[++k]!.part as ImagePart);
-      out.push(<ImageTiles key={`img${item.index}`} images={run} />);
+    const first = pictureOf(item.part);
+    if (first) {
+      const run: Picture[] = [first];
+      let next: Picture | undefined;
+      while (k + 1 < items.length && (next = pictureOf(items[k + 1]!.part))) { run.push(next); k++; }
+      out.push(<ImageBox key={`img${item.index}`} pictures={run} />);
+    } else if (item.part.type === 'image') {
+      continue;
     } else {
       out.push(<Block key={item.index} item={item} ctx={ctx} />);
     }
@@ -191,7 +199,7 @@ function WorkBlock({ list, ctx, tail, className }: { list: Chunk[]; ctx: Ctx; ta
       <div className={ctx.live ? 'space-y-0.5' : 'space-y-px'}>{cap.chunks.map((c) => chunkRow(c, ctx, tail && c === last))}</div>
       {cap.hidden ? (
         <div className="py-0.5">
-          <button type="button" onClick={() => setExpanded((e) => !e)} className="text-copy text-muted transition-colors duration-150 hover:text-fg">
+          <button type="button" onClick={() => setExpanded((e) => !e)} className="text-copy text-muted hover:text-fg">
             {expanded ? 'Show less' : `+${cap.hidden} more tool calls`}
           </button>
         </div>
@@ -244,22 +252,34 @@ const WORKING_STATES = {
 } as const;
 
 /**
- * The working row of the answers view, on Rare UI's status line: the bot's avatar, "Working" shimmering and how long.
- * Nothing about what it is doing (the owner's call, 2026-11-15, on seeing "Running nohup google-chrome --no-…" beside
- * it: the answers view names no tool and shows no command).
+ * The working row of the answers view, on Rare UI's status line: the bot's avatar, what it is doing in plain words,
+ * shimmering ("Reading report.md", "Using Gmail", "Typing…" once the reply comes in; chat-core's `liveStepLabel`), and
+ * how long. It says "Working" from the moment you send, before the bot's first step (the owner, 2026-11-27: an avatar
+ * alone with a bare clock read as nothing happening). It names no tool and shows no command (the owner's call, 2026-11-15, on
+ * seeing "Running nohup google-chrome --no-…" beside it): a step with no plain words for it says "Working".
  */
-const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId }: { threadId: string; since: number; /** another bot working on a task handed to it from this chat (`Message.from`): it waits for you in its own chat */ botId?: string }) {
+const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood }: {
+  threadId: string; since: number;
+  /** what its avatar shows the bot doing (chat-core botWorkMood); unknown: `working` */
+  mood?: BotMood;
+  /** another bot working on a task handed to it from this chat (`Message.from`): it waits for you in its own chat */
+  botId?: string;
+  /** what the bot is doing now, in plain words */
+  step?: string;
+}) {
   const thread = useStore((s) => s.threads.find((t) => t.id === threadId));
   const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? thread?.botId)));
   const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && t.source !== 'group' && t.status === 'waiting') : thread?.status === 'waiting'));
+  const label = needsYou ? (botId && bot ? `${bot.name} is waiting for you` : WORKING_STATES['needs-you'].label)
+    : botId && bot ? `${bot.name} is working` : (step ?? WORKING_STATES.working.label);
   return (
     <AiStatus
       ref={syncAnimationsToTimelineOrigin}
       className="py-1"
       state={needsYou ? 'needs-you' : 'working'}
       states={WORKING_STATES}
-      {...(botId && bot ? { label: needsYou ? `${bot.name} is waiting for you` : `${bot.name} is working` } : {})}
-      icon={<BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />}
+      label={label}
+      icon={<BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : mood ?? 'working'} />}
       iconSize={26}
       time={<LiveElapsed since={since} />}
     />
@@ -271,12 +291,14 @@ function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx;
   // the Messages theme: the bubbles so far are one run, its newest carrying the tail
   const themed = useMessagesTheme();
   const run = useMemo(() => (themed && answers ? bubbleRun(list) : undefined), [themed, answers, list]);
+  const step = useMemo(() => (answers && !msg.from ? liveStepLabel(msg.parts) : undefined), [answers, msg.from, msg.parts]);
+  const mood = useMemo(() => (msg.from ? undefined : botWorkMood(msg.parts)), [msg.from, msg.parts]);
   return (
     <div className="flex flex-col">
       {ended || answers ? null : <WorkingHeader since={msg.createdAt} />}
       {list.length ? <div className="pb-1"><Flow list={list} ctx={run ? { ...ctx, bubbleRun: run } : ctx} /></div> : null}
       {/* with the work trail on, its status line above says the bot is working */}
-      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} /> : <ThinkingRow />}
+      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} /> : <ThinkingRow />}
     </div>
   );
 }
@@ -308,7 +330,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       {L.hasWork && !answers ? (
         <div className="mb-3">
           <div className="-ml-0.5 pb-2 text-copy leading-normal text-muted">
-            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-left transition-colors duration-200 hover:text-fg">
+            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-left hover:text-fg">
               <span className="inline-flex min-w-0 items-center gap-1">
                 <span>{label}</span>
                 <DisclosureChevron open={open} className="text-muted/70" />

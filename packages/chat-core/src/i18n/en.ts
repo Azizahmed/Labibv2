@@ -40,7 +40,6 @@ export const en = {
   'settings.search.none': 'No settings found',
   'settings.search.results': 'Settings search results',
   'settings.closeHint': 'Close (Esc)',
-  'settings.backToApp': 'Back to app',
   'settings.needsAttention': 'needs attention',
   'settings.group.you': 'You',
   'settings.group.bots': 'Bots',
@@ -70,7 +69,7 @@ export const en = {
   'settings.page.instructions': 'Instructions',
   'settings.page.instructions.desc': 'What every bot should know and how it should work, on top of its own instructions.',
 
-  // Settings › Agents › Instructions
+  // Settings › Instructions
   'instructions.title': 'Instructions for every bot',
   'instructions.desc': 'Who you are, how you like things done, what to avoid. Every bot gets these before its own instructions, so a bot’s own can refine them. Changes reach the bots at their next message.',
   'instructions.placeholder': 'I’m Sarthak, a product designer in Mumbai. Reply in English, keep it short, use metric units and 24-hour times. Never send emails without showing me the draft first…',
@@ -80,7 +79,7 @@ export const en = {
   'instructions.saveFailed': 'Could not save the instructions',
   'instructions.count': '{count} characters',
   'settings.page.apps': 'Apps',
-  'settings.page.apps.desc': 'Gmail, Slack, GitHub and the other apps your bots use, through Composio.',
+  'settings.page.apps.desc': 'Gmail, Slack, GitHub and the other apps your bots use.',
   'settings.page.vault': 'Vault',
   'settings.page.vault.desc': 'Logins, cards, contact info and API keys your bots use without seeing them.',
   'settings.page.voice': 'Voice',
@@ -227,6 +226,7 @@ export const en = {
   // the composer
   'composer.message': 'Message {name}',
   'composer.tellMore': 'Tell {name} more',
+  'composer.answer': 'Type your answer, or ask something else',
   'composer.stop': 'Stop',
   'composer.stopFailed': 'Could not stop',
   'composer.voice': 'Voice mode',

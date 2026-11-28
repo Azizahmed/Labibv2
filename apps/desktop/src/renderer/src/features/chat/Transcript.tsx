@@ -6,7 +6,7 @@
 // A routine's prompt is one line, and its runs with nothing to say fold into one (chat-core `foldRoutineRuns`).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
-import { conversationSeparators, foldRoutineRuns, routineOf, type TranscriptItem } from '@appubot/chat-core';
+import { conversationSeparators, foldRoutineRuns, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
 import { ArrowDown } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
@@ -34,33 +34,58 @@ const GROW = 30;
 /** start loading older messages this far before the top comes into view */
 const PRELOAD_PX = 800;
 const EMPTY: string[] = [];
+/** how far back from the chat's end a message still waiting for the bot can be: the reply being written and what was sent after it */
+const WAITING_TAIL = 12;
 
-/** A message you just sent from this Mac; only those animate in (Synara's chat-message-send-enter). */
+/** A message you just sent from this Mac: the scroll glides to it. */
 const isLocalSend = (m: Message | undefined) => m?.role === 'user' && m.via === 'desktop';
 
 /** Where the conversation resumes: a quiet centred date and time, words alone (the hairlines either side went on 2026-11-17). */
 export function Separator({ label }: { label: string }) {
   return (
     <div role="separator" aria-label={label} className="chat-separator mt-4 mb-3 flex items-center justify-center px-1 first:mt-0">
-      <span className="shrink-0 text-xs text-muted tabular-nums">{label}</span>
+      <span className="shrink-0 text-xs text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
     </div>
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, animate, separator }: {
-  threadId: string; id: string; botName: string; cwd?: string; animate: boolean; separator: string | null;
+/**
+ * Where the replies you haven't seen begin: a hairline across the column with NEW in the accent,
+ * centred. It stays while the chat is open and is gone the next time it opens (lib/store.ts `unread`).
+ */
+export function NewDivider() {
+  return (
+    <div role="separator" aria-label="New" className="chat-new mt-3 mb-3 flex items-center gap-3 px-1">
+      <span aria-hidden className="h-px flex-1 bg-accent/45" />
+      <span className="shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent">NEW</span>
+      <span aria-hidden className="h-px flex-1 bg-accent/45" />
+    </div>
+  );
+}
+
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false }: {
+  threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
+  /** the first reply you hadn't seen when the chat opened: the NEW line goes above it */
+  isNew?: boolean;
 }) {
   const msg = useStore((s) => s.convo[threadId]?.byId[id]);
-  const [enter] = useState(() => animate && isLocalSend(msg));
+  // a message of yours the bot hasn't read yet because it is still on the job before it (only the chat's last few can be)
+  const waiting = useStore((s) => {
+    const c = s.convo[threadId];
+    const tail = c?.ids.slice(-WAITING_TAIL);
+    return !!c && !!tail?.includes(id) && c.byId[id]?.role === 'user' && waitingSends(tail.flatMap((x) => c.byId[x] ?? [])).includes(id);
+  });
   if (!msg) return null;
-  // Synara's row: px-1 inside the 46rem column; a sent message pb-3.5, the same gap a settled reply leaves under itself
-  // in the answers view, so the chat changes sides at one even step (bubbles of one side sit 4px apart)
+  // a row runs edge to edge of the chat's column, so bubbles line up with the composer under them; a sent message pb-3.5,
+  // the same gap a settled reply leaves under itself in the answers view, so the chat changes sides at one even step
+  // (bubbles of one side sit 4px apart)
   return (
     <>
       {separator ? <Separator label={separator} /> : null}
-      <div data-message-id={id} className={cn('flex flex-col px-1', msg.role === 'user' && 'pb-3.5', enter && 'chat-message-send-enter')}>
+      {isNew ? <NewDivider /> : null}
+      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5')}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} />
-          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} />}
+          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} />}
       </div>
     </>
   );
@@ -86,6 +111,8 @@ const AT_END_PX = 1;
 const SHOW_JUMP_DELAY_MS = 150;
 /** Scroll events this soon after our own scrollTo are layout, not the reader. */
 const PROGRAMMATIC_SCROLL_MS = 200;
+/** the glide to a message you just sent; the message itself is there at once */
+export const SEND_GLIDE_MS = 160;
 
 const distanceFromEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
 const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
@@ -129,7 +156,14 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     const row = content.current?.querySelector(`[data-message-id="${CSS.escape(id)}"]`);
     return row && content.current ? row.getBoundingClientRect().top - content.current.getBoundingClientRect().top : null;
   };
-  /** ids present when the chat first loaded (or paged in) don't animate; later arrivals do */
+  /**
+   * The first reply not seen yet when this chat opened (it is marked read as it shows), or one that turns up unseen
+   * while it is open behind another window: the NEW line stays above it until the chat opens again.
+   */
+  const unreadFrom = useStore((s) => { const u = s.unread[threadId]; return typeof u === 'string' ? u : null; });
+  const [newFrom, setNewFrom] = useState(unreadFrom);
+  if (unreadFrom && !newFrom) setNewFrom(unreadFrom);
+  /** ids present when the chat first loaded (or paged in): a later one you sent from here brings the end back into view */
   const known = useRef<Set<string> | null>(null);
   if (!known.current && loaded) known.current = new Set(ids);
 
@@ -152,12 +186,30 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     [foldSig, threadId, visible, separators],
   );
 
+  const glideFrame = useRef<number | null>(null);
   const toBottom = useCallback((smooth = false) => {
     const el = scroller.current;
     if (!el) return;
-    programmaticUntil.current = performance.now() + PROGRAMMATIC_SCROLL_MS;
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    const now = performance.now();
+    // a glide under way keeps going to the end as it moves (rows still landing under the sent message)
+    if (glideFrame.current !== null && !smooth) { programmaticUntil.current = Math.max(programmaticUntil.current, now + PROGRAMMATIC_SCROLL_MS); return; }
+    if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current);
+    glideFrame.current = null;
+    const from = el.scrollTop;
+    if (!smooth || matchMedia('(prefers-reduced-motion: reduce)').matches || el.scrollHeight - el.clientHeight - from <= 1) {
+      programmaticUntil.current = now + PROGRAMMATIC_SCROLL_MS;
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    programmaticUntil.current = now + SEND_GLIDE_MS + PROGRAMMATIC_SCROLL_MS;
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - now) / SEND_GLIDE_MS));
+      el.scrollTop = from + (el.scrollHeight - el.clientHeight - from) * (1 - (1 - p) ** 3);
+      glideFrame.current = p < 1 ? requestAnimationFrame(step) : null;
+    };
+    glideFrame.current = requestAnimationFrame(step);
   }, []);
+  useEffect(() => () => { if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current); }, []);
 
   const hideJump = useCallback(() => {
     clearTimeout(jumpTimer.current);
@@ -452,21 +504,21 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         onTouchStart={detach}
         onTouchMove={detach}
         onTouchEnd={release}
-        // Synara's list: the 20px gutter and the scrollbar's own 10px track sit outside the 46rem column
+        // Synara's list: the 20px gutter and the scrollbar's own 10px track sit outside the chat's column (index.css .chat-column)
         className="h-full overflow-x-hidden overflow-y-auto px-5 [overflow-anchor:none] [scrollbar-gutter:stable]"
         style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
       >
-        <div ref={content} className="mx-auto flex w-full max-w-[46rem] flex-col pt-4">
+        <div ref={content} className="chat-column flex flex-col pt-4">
           {loading ? <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div> : null}
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} animate={!!known.current && !known.current.has(item.id) && !known.current.has(rowKeyOf(item.id))} />
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}
               <RoutineFoldLine fold={item}>
-                {() => item.ids.map((id) => <Row key={rowKeyOf(id)} threadId={threadId} id={id} botName={botName} cwd={cwd} separator={null} animate={false} />)}
+                {() => item.ids.map((id) => <Row key={rowKeyOf(id)} threadId={threadId} id={id} botName={botName} cwd={cwd} separator={null} />)}
               </RoutineFoldLine>
             </div>
           )))}

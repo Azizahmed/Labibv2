@@ -9,6 +9,201 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1128.4',
+    features: [
+      {
+        id: 'chief-star-badge',
+        title: 'A gold star for your chief',
+        description: 'Your chief bot wears a small gold badge with a white star on the corner of its avatar, in the app, on its cursor and as its Telegram picture. It replaces the crown.',
+      },
+      {
+        id: 'flat-bots',
+        title: 'A cleaner look for your bots',
+        description: 'Bots are now one flat colour, with no shading, and still turn, nod and move in 3D as before. New bots’ orange is a slightly deeper shade.',
+      },
+    ],
+  },
+  {
+    version: '2026.1128.3',
+    features: [
+      {
+        id: 'chief-crown',
+        title: 'A crown for your chief',
+        description: 'Your chief bot wears a gold crown on its avatar, in the app, on its cursor and as its Telegram picture. In the app the crown turns with the bot’s head.',
+      },
+      {
+        id: 'settings-own-pages',
+        title: 'Settings pages of their own',
+        description: 'Vault, Usage, Instructions, Permissions and What’s new each have their own entry in the Settings sidebar instead of sitting behind tabs on another page.',
+      },
+      {
+        id: 'side-panel-per-bot',
+        title: 'The side panel stays where you left it',
+        description: 'Opening the side panel on one bot no longer opens it on every bot. Switching bots closes it, and it stays closed when you come back.',
+      },
+      {
+        id: 'phone-app-code',
+        title: 'Get Labib on your phone',
+        description: 'Get Labib for mobile in the account menu shows a code to scan with your phone’s camera, with the App Store and Google Play buttons under it.',
+      },
+      {
+        id: 'tidier-menus',
+        title: 'A tidier account menu, chat and About',
+        description: 'The account menu no longer shows your plan’s usage (Settings › Usage has it), the “is using an app” bar above the message box is gone, and Settings › About shows the app’s name, version and update status in a cleaner card.',
+      },
+    ],
+  },
+  {
+    version: '2026.1128.2',
+    features: [
+      {
+        id: 'bot-screen-desktop',
+        title: 'Every bot’s screen is a full desktop',
+        description: 'On Labib Cloud, each bot’s own screen now shows the same desktop as your cloud computer, with the wallpaper and the dock at the bottom, instead of a black screen.',
+      },
+      {
+        id: 'simpler-screen-view',
+        title: 'A simpler screen view',
+        description: 'A bot’s Computer tab shows just its screen. Expand opens it straight to full size, with Take control under the screen and Esc to go back, and Watch in a chat opens that bot’s own screen.',
+      },
+      {
+        id: 'screen-try-again',
+        title: 'Try again when a screen can’t start',
+        description: 'If a bot’s screen can’t start, the viewer says so and offers Try again, instead of reconnecting over and over.',
+      },
+    ],
+  },
+  {
+    version: '2026.1128.1',
+    features: [
+      {
+        id: 'new-look-1127',
+        title: 'A fresh new look',
+        description: 'Labib has a cleaner, roomier look: pinned bots are tiles in the sidebar, chats are wider and a bot’s messages group together, the message box is slimmer, and search, menus and dialogs open the moment you ask for them.',
+      },
+      {
+        id: 'avatars-3d',
+        title: 'Bots in 3D',
+        description: 'Bot avatars are now 3D characters. The round bot is a shaded ball that turns to look at your pointer, glances about, spins and flips while it works, and does a little happy dance when it’s done.',
+      },
+      {
+        id: 'new-settings',
+        title: 'A new Settings',
+        description: 'Settings opens over your chats as its own window, with one search box that finds any setting, rounded cards, larger text and blue switches. Esc or a click outside closes it.',
+      },
+      {
+        id: 'custom-connectors',
+        title: 'Add your own connectors',
+        description: 'In Settings › Apps you can add your own MCP servers, remote or on this computer, or paste a config from another app. Your bots can use their tools, and you choose which bots get each one and which tools are on.',
+      },
+      {
+        id: 'bot-screens',
+        title: 'A screen for each bot',
+        description: 'On Labib Cloud every bot gets a screen of its own, so several bots can use the cloud computer at once. A bot’s Computer tab shows its screen live, with Take control and Full size.',
+      },
+      {
+        id: 'media-in-chat',
+        title: 'Audio, video and pictures in chat',
+        description: 'Songs, recordings and clips play right in the chat in Labib’s own player, with their real length, a scrubber and Open or Download. Pictures show as themselves in a rounded box, and the ones you send sit right over your message.',
+      },
+      {
+        id: 'what-its-doing',
+        title: 'See what a bot is doing',
+        description: 'While a bot works, its chat says what it is doing right now, like “Reading report.md” or “Searching the web”, and “Working” shows the moment you send.',
+      },
+      {
+        id: 'new-replies',
+        title: 'New replies stand out',
+        description: 'Pinned bots show a blue dot when they have a reply for you, and a chat marks where its new replies begin.',
+      },
+      {
+        id: 'clearer-questions',
+        title: 'Clearer questions',
+        description: 'When a bot asks you something, its options are lettered A, B, C and fold to the one you pick, and the message box tells you that typing answers it.',
+      },
+      {
+        id: 'several-messages',
+        title: 'Several messages in a row',
+        description: 'Bots can send as many separate messages in a row as you ask for.',
+      },
+    ],
+  },
+  {
+    version: '2026.1126.2',
+    features: [
+      {
+        id: 'add-account',
+        title: 'Add another account',
+        description: 'Connect apps now shows the account each app is signed in with, and an Add another account button under it. Adding a second Gmail, or a second account of any app, now opens its sign-in instead of doing nothing.',
+      },
+      {
+        id: 'apps-search',
+        title: 'Better app search',
+        description: 'Search in Connect apps finds an app by several words at once, such as “send email”, and by its category, such as “CRM”.',
+      },
+    ],
+  },
+  {
+    version: '2026.1126.1',
+    features: [
+      {
+        id: 'mid-job-notes',
+        title: 'Bots keep you posted',
+        description: 'During a long job a bot now tells you what it is doing in a short line or two, and answers a question you ask mid-job without dropping the job. Where an AI can’t read a message mid-job, yours waits until it finishes instead of cutting the job short, and the chat says so.',
+      },
+      {
+        id: 'follow-ups',
+        title: 'Next steps under a reply',
+        description: 'The suggestions under a bot’s reply are no longer the same five every time: you get two to five that still apply. A bot can add next steps of its own too, such as “Email it to the team”. Tap one to send it.',
+      },
+      {
+        id: 'several-accounts',
+        title: 'Several accounts of one app',
+        description: 'Connect two Gmails, or a second account of any app, and the first one stays. Both are listed under Connect apps, you choose which is the default, and you can tell a bot which account to use.',
+      },
+      {
+        id: 'apps-popup',
+        title: 'Connect apps opens over your chat',
+        description: 'Connect apps is now a popup instead of a separate page, so your chat stays where it was. Your connected apps are inside it, one click away.',
+      },
+      {
+        id: 'opencode-tools',
+        title: 'OpenCode bots get Labib’s tools',
+        description: 'Bots on OpenCode 2.2 or later can now use the computer, send files and pages to the chat, ask you questions, and reach your connected apps, the vault, memory and goals. OpenCode 2 had hidden these from the bot.',
+      },
+      {
+        id: 'round-rows',
+        title: 'Rows and menus are round too',
+        description: 'Rows, menus and icon tiles now match the round buttons: pills and circles with Shape set to Round, and as before with Squircle. Small boxes with tight corners now have the same corner as cards.',
+      },
+      {
+        id: 'segmented-keys',
+        title: 'Arrow keys in Settings',
+        description: 'In Settings, the arrow keys move between the choices of a setting, and Home and End jump to the first and the last.',
+      },
+      {
+        id: 'steadier-connect',
+        title: 'Quicker to notice a lost connection',
+        description: 'After your computer wakes or changes network, Labib Connect notices a dead connection within seconds instead of sometimes taking most of a minute. When bots hand a task back and forth quickly, their messages stay in the order they were written.',
+      },
+      {
+        id: 'cloud-payment-day',
+        title: 'A payment that didn’t go through',
+        description: 'When a payment for Labib Cloud doesn’t go through, the app now says your bots and files are kept for one day and then deleted, with the date.',
+      },
+      {
+        id: 'clearer-words',
+        title: 'Clearer words',
+        description: 'Thirteen apps under Connect apps have new descriptions, and the note for a thread that has grown too long for its model says more plainly what to do.',
+      },
+      {
+        id: 'apache-licence',
+        title: 'Open source under Apache 2.0',
+        description: 'Labib’s code, every version from the first release on, is now available under the Apache License 2.0.',
+      },
+    ],
+  },
+  {
     version: '2026.1124.2',
     features: [
       {
@@ -809,7 +1004,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'apps-sign-in',
         title: 'Connect apps by signing in',
-        description: 'Connect Gmail, GitHub, Notion and more by signing in to your Composio account in the browser, with no keys to copy. Apps you already connected elsewhere show up by themselves.',
+        description: 'Connect Gmail, GitHub, Notion and more by signing in once in the browser, with no keys to copy. Apps you already connected elsewhere show up by themselves.',
       },
       {
         id: 'settings',

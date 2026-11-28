@@ -4,6 +4,7 @@
  * Telegram chat of its own.
  */
 import type { ComputerAction, Message, Part } from '@appubot/protocol';
+import { suggestionCount } from '@appubot/chat-core';
 import type { MockOptions } from './mockData';
 import { APPU_WS, DAY, FILM_IDS, FILM_PIXEL_CHAT, HOUR, IDS, MIN, ago } from './mockIds';
 import { frameImage } from './mockFrame';
@@ -254,7 +255,7 @@ function mainThread(opts: MockOptions): Message[] {
           form: {
             kind: 'bot', fields: [],
             bot: {
-              action: 'update', name: 'Labib', color: '#FF7A1F', shape: 'circle', self: true,
+              action: 'update', name: 'Labib', color: '#E87031', shape: 'circle', self: true,
               changes: [
                 { label: 'Permissions', value: 'Full access: runs everything without asking', was: 'Approve for me', grants: true },
                 { label: 'Apps', value: 'Gmail', grants: true },
@@ -562,6 +563,54 @@ function workThread(id: string): Message[] {
   ];
 }
 
+/* ---------- `?thread=note|question|waits`: a job in hand, and what the chat shows of it before the reply ---------- */
+function midJobThread(id: string, kind: 'note' | 'question' | 'waits'): Message[] {
+  const t0 = ago(4 * MIN);
+  let k = 0;
+  const call = (title: string, toolKind: ToolCallPart['kind'], at: number, took: number, extra: Partial<ToolCallPart> = {}): ToolCallPart => ({
+    type: 'tool_call', toolCallId: `tc_mid_${++k}`, title, kind: toolKind, status: 'completed', content: [], locations: [], startedAt: at, endedAt: at + took, ...extra,
+  });
+  const note = (t: string): Part => ({ type: 'text', text: t, said: true });
+  const building = (at: number): ToolCallPart => ({ ...call('python3 build_report.py --month 2026-10', 'execute', at, 0, { rawInput: { command: 'python3 build_report.py --month 2026-10' } }), status: 'in_progress', endedAt: undefined });
+  const ask = msg('m_mid_1', id, 'user', t0 - 2_000, [text('Pull together the October expense report: check the card statement, fix any wrong categories, rebuild the PDF and send it to me.')]);
+  const looked: Part[] = [
+    call('Read inbox/card-statement-october.csv', 'read', t0 + 6_000, 900, { locations: [{ path: `${APPU_WS}/inbox/card-statement-october.csv` }] }),
+    call('grep', 'search', t0 + 9_000, 700, { rawInput: { pattern: 'Other' } }),
+    call('Read rules/categories.yaml', 'read', t0 + 12_000, 600, { locations: [{ path: `${APPU_WS}/rules/categories.yaml` }] }),
+  ];
+  const fixed = call('Edit rules/categories.yaml', 'edit', t0 + 70_000, 1_100, { locations: [{ path: `${APPU_WS}/rules/categories.yaml` }] });
+  if (kind === 'waits') {
+    // an agent that can't take a message into its turn: no notes of AppuBot's making, and the second message waits
+    return [
+      ask,
+      msg('m_mid_2', id, 'agent', t0, [...looked, fixed, building(ago(40_000))], { status: 'streaming', updatedAt: ago(40_000) }),
+      msg('m_mid_3', id, 'user', ago(30_000), [text('Also send a copy to Priya when it’s done.')]),
+    ];
+  }
+  const opening = note('On it. I’ll check the statement against the category rules, fix what’s filed wrong, then rebuild the PDF. A few minutes.');
+  const milestone = note('Two things were filed under Other: Notion and one Uber ride. Fixed; rebuilding the PDF now.');
+  if (kind === 'note') return [ask, msg('m_mid_2', id, 'agent', t0, [opening, ...looked, fixed, milestone, building(ago(20_000))], { status: 'streaming', updatedAt: ago(20_000) })];
+  const t1 = ago(70_000);
+  return [
+    ask,
+    msg('m_mid_2', id, 'agent', t0, [opening, ...looked], { updatedAt: t1 - 1_000 }),
+    msg('m_mid_3', id, 'user', t1 - 1_000, [text('Quick one while you work: what did software come to in September?')]),
+    msg('m_mid_4', id, 'agent', t1, [note('₹39,800 in September, so October is up about 6%. Carrying on with the report.'), { ...fixed, startedAt: t1 + 9_000, endedAt: t1 + 10_100 }, building(ago(20_000))], { status: 'streaming', updatedAt: ago(20_000) }),
+  ];
+}
+
+/** What the mock bot offers as the next step (`?followups=`). */
+export const MOCK_FOLLOW_UPS = ['Email it to Acme', 'Make it due in 30 days', 'Do the same for October', 'Send this every month'];
+
+/** `?followups=` and `?pills=`: the chat's newest reply with follow-ups of the bot's own, as a reply that gets that many pills. */
+function withPills(list: Message[], opts: MockOptions): Message[] {
+  const last = list[list.length - 1];
+  if (!last || last.role !== 'agent' || last.status !== 'complete' || (opts.pills === undefined && !opts.followUps)) return list;
+  let id = last.id;
+  if (opts.pills !== undefined) for (let i = 0; i < 500 && suggestionCount(`${IDS.appu}:${id}`) !== opts.pills; i++) id = `${last.id}_${i}`;
+  return [...list.slice(0, -1), { ...last, id, ...(opts.followUps ? { followUps: MOCK_FOLLOW_UPS.slice(0, opts.followUps) } : {}) }];
+}
+
 /* ---------- the conversations ---------- */
 export function buildMessages(opts: MockOptions): Record<string, Message[]> {
   const appu = IDS.main;
@@ -575,6 +624,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
     [IDS.appuRoutines]: routinesThread(IDS.appuRoutines),
     ...(opts.thread === 'work' ? { [IDS.appuWork]: workThread(IDS.appuWork) } : {}),
     ...(opts.thread === 'handoff' ? { [IDS.appuHandoff]: handoffThread(IDS.appuHandoff) } : {}),
+    ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? { [IDS.appuMidJob]: midJobThread(IDS.appuMidJob, opts.thread) } : {}),
     ...(opts.thread === 'failed' ? {
       [IDS.appuFailed]: [
         msg('m_failed_1', IDS.appuFailed, 'user', ago(2 * MIN), [text('Plan a two-day offsite for 40 people near Goa in early December.')]),
@@ -594,13 +644,13 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
         text('Done - moved **63 screenshots** into `~/Pictures/Screenshots/` (July → October). Your Desktop is clear.'),
       ]),
     ],
-    [appu]: [
+    [appu]: withPills([
       msg('m_inbox_1', appu, 'user', ago(3 * HOUR), [text('Check my Mail inbox for anything unread since yesterday. Summarise what needs a reply today and draft short answers for the easy ones.')], { via: 'routine', routine: { id: IDS.routineInbox, name: 'Morning inbox digest' } }),
       msg('m_inbox_2', appu, 'agent', ago(3 * HOUR) + 40_000, [
         text('**4 emails need you today:**\n\n1. **Priya (Ledgerworks)** - needs the September bank statement by Wednesday.\n2. **Acme Corp** - asking for the retainer invoice.\n3. **Razorpay** - settlement report for Oct 9 is ready.\n4. **Rahul** - lunch Thursday? I drafted a “yes, 1pm works”.\n\nThe other 11 are newsletters; I left them unread.'),
       ], { via: 'routine' }),
       ...mainThread(opts),
-    ],
+    ], opts),
     ...(opts.groupsFilm ? {
       [FILM_PIXEL_CHAT]: [
         msg('m_px_1', FILM_PIXEL_CHAT, 'user', ago(6 * MIN), [text('The launch thread goes out Friday at 9:00. Can you make a square version of the graphic for the first post, with the headline a little bigger?')], { via: 'bot', from: { botId: FILM_IDS.echo, name: 'Echo' } }),

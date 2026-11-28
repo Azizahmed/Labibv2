@@ -8,8 +8,8 @@
 |---|---|
 | المستودع | https://github.com/sarthakguptadev/AppuBot |
 | الفرع | `main` (نسخة طبق الأصل في الفرع المحلي `upstream`) |
-| آخر نسخة دُمجت | `3d677cfd81c542565ea3897c2a286769c057617f` |
-| تاريخها | 2026-11-25T20:54:17+05:30 |
+| آخر نسخة دُمجت | `19ea88b` (الإصدار `v2026.1128.4`) |
+| تاريخها | 2026-11-28T14:15:49Z |
 
 ## سجل الملفات المعدّلة من ملفات AppuBot
 
@@ -117,9 +117,14 @@
 | `packages/client/src/cloudApi.ts` | وسيط `keep` في `pair` | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `packages/client/src/gatewayClient.ts` | `refusal`: التمييز بين جهاز أسقطه الحاسوب (`revoked`) وأي رفض آخر | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `packages/client/src/refusal.test.ts` | ملف اختبار جديد | #20 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/renderer/src/components/ui/chiefBadge.test.ts` | حُذف | يختبر شارة "الرئيس" على روبوت AppuBot، ووجوه لبيب لا روبوت فيها ولا شارة (`BotAvatar` لبيب يقبل الخاصية `chief` ويتجاهلها) | دمج v2026.1128.4 |
+| `apps/desktop/src/renderer/src/features/settings/PhoneApps.tsx` | نافذة "Get Labib for mobile" لا تعرض شارتي App Store وGoogle Play ما دام `PHONE_IN_STORES` (في `links.ts`) خطأ: الرمز وحده، إلى موقع لبيب | تطبيق لبيب للجوال ليس في المتجرين بعد، فالشارتان كانتا ستفتحان الموقع (قرار عزيز 2026-11-28) | دمج v2026.1128.4 |
+| `apps/desktop/src/renderer/src/components/layout/accountMenuRows.test.ts` | يختبر أن النافذة بلا شارتي المتجرين، وأن رمزها إلى موقع لبيب | السبب نفسه | دمج v2026.1128.4 |
+| `apps/desktop/src/renderer/src/components/layout/sidebarFoot.test.ts` | الشريط العلوي فيه ثلاثة أزرار لا اثنان: البحث و+ و"وظّف فريقًا" | زر لبيب بجانب + | دمج v2026.1128.4 |
 
 ## سجل الدمج
 
 | التاريخ | من نسخة | إلى نسخة | ملاحظات |
 |---|---|---|---|
 | 2026-11-25 | (البداية) | `3d677cf` | إنشاء المستودع |
+| 2026-11-28 | `3d677cf` | `19ea88b` (v2026.1128.4) | 37 التزامًا. وجوه لبيب وزر وظّف فريقًا وزر العرض عالي الدقة وحد رسائل الغرف ومدير المكتب كما هي. `BotHero` يرسم حلقته بـ `@labib/ui/FaceRing` بعد حذف `OutlineRing`؛ `electron.vite.config.ts` يضيف `@modelcontextprotocol/sdk`؛ `links.ts` فيه `PHONE_DOWNLOAD_URL` إلى موقع لبيب و`PHONE_IN_STORES = false` (نافذة الجوال بلا شارات المتجرين) |

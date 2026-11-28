@@ -63,6 +63,10 @@ export function BotAvatar({ bot, shape, figure, color, size = 32, presence, mood
   cheer?: boolean;
   /** wink once now, and again whenever this changes (a picker's pick) */
   cheerKey?: number;
+  /** AppuBot's: a small place (a sidebar row, the chat header). Labib's face reads the same at any size, so it is accepted and has no effect */
+  compact?: boolean;
+  /** AppuBot's chief's badge on its robot. Labib's face wears none, so it is accepted and has no effect */
+  chief?: boolean;
   className?: string;
 }) {
   const face = faceOf({ bot, shape, figure, color, happy });

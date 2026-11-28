@@ -63,6 +63,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
+  'agent.connectors.tools', 'agent.connectors.call',
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
   // LABIB: any agent session may knock; the handler below answers the Office manager's alone
   'agent.office',
@@ -108,6 +109,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // so do the Vault's secrets and a model server's key: typed in and shown only on the computer (clearing one, or
       // anything else about an item or a server, works from a phone too)
       if (method === 'vault.reveal' || (method === 'vault.save' && carriesSecret(params, 'secrets'))) deny();
+      // custom connectors start commands on the computer and keep its secrets: its own window only
+      if (method.startsWith('connectors.')) deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
       // through the computer's own window only, like the Vault's secrets
       if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
@@ -235,7 +238,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.warm': (p) => { s.chat.warm(p.botId, p.threadId, { session: p.session }); return { ok: true as const }; },
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
-    'chat.cancel': (p) => s.chat.cancel(p.threadId),
+    'chat.cancel': (p) => s.chat.cancel(p.threadId, { keepQueued: p.keepQueued }),
     'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId),
     'chat.answerForm': (p, cx) => s.chat.answerForm(p, cx.role, cx.deviceId),
     'chat.react': (p) => { s.chat.react(p.threadId, p.messageId, 'user', p.emoji); return { ok: true as const }; },
@@ -281,6 +284,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'vault.saveMany': (p, cx) => s.vault.saveMany(p.items, scopeOf(cx)),
     'vault.delete': (p, cx) => s.vault.delete(p.id, scopeOf(cx)),
     'vault.reveal': (p, cx) => s.vault.reveal(p.id, p.field, scopeOf(cx)),
+    'connectors.list': () => s.connectors.list(),
+    'connectors.save': (p) => s.connectors.save(p),
+    'connectors.remove': (p) => s.connectors.remove(p.id),
+    'connectors.check': (p) => s.connectors.check(p.id),
+    'connectors.setTool': (p) => s.connectors.setTool(p.id, p.tool, p.on),
+    'connectors.setBots': (p) => s.connectors.setBots(p.id, p.bots),
+    'connectors.signIn': (p) => s.connectors.signIn(p.id),
+    'connectors.signOut': (p) => s.connectors.signOut(p.id),
 
     // git and GitHub carried between the person's computers (the computer's own window: `checkRole`)
     'github.local': (_p, cx) => s.github.local(scopeOf(cx)),
@@ -312,8 +323,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // the app's own ask re-checks the grants (macOS applies a new one without a restart); a bot gets what is known
     'computer.status': (_p, cx) => (cx.agent ? s.computer.status() : s.computer.refreshPermissions()),
     'computer.screenshot': (p) => s.computer.screenshot(p.maxWidth, p.quality),
-    'computer.act': (p, cx) => s.computer.act(p.action, cx.agent?.threadId ?? p.threadId),
-    'computer.batch': (p, cx) => s.computer.batch(p.steps, p.look, cx.agent?.threadId ?? p.threadId),
+    // a bot's steps go to its own screen where it has one (your AppuBot computer: `botScreens.ts`)
+    'computer.act': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t); },
+    'computer.batch': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).batch(p.steps, p.look, t); },
     'computer.pause': () => s.computer.pause(),
     'computer.resume': () => s.computer.resume(),
     'computer.setLiveView': (p) => s.computer.setLiveView(p.enabled),
@@ -396,6 +408,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'apps.connections': (_p, cx) => appsOf(cx).connections(),
     'apps.connect': (p, cx) => appsOf(cx).connect(p.slug, p.open === 'caller'),
     'apps.disconnect': (p, cx) => appsOf(cx).disconnect(p.connectedAccountId, p.slug),
+    'apps.setDefault': (p, cx) => appsOf(cx).setDefault(p.connectedAccountId, p.slug),
 
     'devices.list': () => s.devices.list(),
     'devices.revoke': (p, cx) => {
@@ -428,8 +441,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.askForm': (p, cx) => s.agentBridge.askForm(agentCtx(cx), p),
     'agent.say': (p, cx) => {
       const text = p.text.trim();
-      const { messageId } = s.chat.appendPart(agentCtx(cx).threadId, { type: 'text', text, said: true });
-      s.channels.said(messageId, text);
+      const { messageId, text: note } = s.chat.say(agentCtx(cx).threadId, text);
+      s.channels.said(messageId, note);
       return { ok: true as const };
     },
     'agent.notify': (p, cx) => s.agentBridge.notify(agentCtx(cx), p.title, p.body),
@@ -467,6 +480,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.vault.list': (p, cx) => s.vault.agentList(agentCtx(cx), p.kind),
     'agent.vault.fill': (p, cx) => s.vault.fill(agentCtx(cx), p),
     'agent.vault.key': (p, cx) => s.vault.key(agentCtx(cx), p.id),
+    'agent.connectors.tools': (_p, cx) => ({ tools: s.connectors.toolsFor(agentCtx(cx).botId) }),
+    'agent.connectors.call': (p, cx) => s.connectors.call(agentCtx(cx).botId, p.name, p.arguments),
     'agent.mac.list': (p, cx) => s.macFiles.agentList(agentCtx(cx), p.path),
     'agent.mac.find': (p, cx) => s.macFiles.agentFind(agentCtx(cx), p.query, p.path),
     'agent.mac.fetch': (p, cx) => s.macFiles.agentFetch(agentCtx(cx), p.path),

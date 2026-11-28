@@ -24,7 +24,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { bytes, computerDisplayName } from '@appubot/chat-core';
 import type { BotExportPart, ExportableBot } from '@appubot/protocol';
 import { BotAvatar, Button, Icon, Logo, Spinner, cn, useModalPresence } from '../../components/ui';
-import { AlertTriangle, ArrowRight, Blocks, Check, CircleCheck, Cloud, Laptop, Plug, RotateCw, Send, Smartphone, X } from '../../components/ui/icons';
+import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, Cloud, Laptop, RotateCw, Send, Smartphone, X } from '../../components/ui/icons';
 import { localGateway } from '../../lib/gateway';
 import { IS_MAC, MACHINE } from '../../lib/platform';
 import { ui, useStore, type Modal } from '../../lib/store';
@@ -207,7 +207,7 @@ function Choice({ on, onPick, tag, icons, title, line }: { on: boolean; onPick: 
     <button
       type="button" role="radio" aria-checked={on} onClick={onPick}
       className={cn(
-        'no-drag relative flex flex-col gap-3 rounded-[20px] border-[1.5px] p-5 text-left transition-colors focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+        'no-drag relative flex flex-col gap-3 rounded-[20px] border-[1.5px] p-5 text-left focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
         on ? 'border-accent bg-accent-soft' : 'border-[var(--ab-hairline)] bg-surface-2 hover:bg-surface-3',
       )}
     >
@@ -384,7 +384,7 @@ function Tick({ on, disabled, onChange, label }: { on: boolean; disabled?: boole
   return (
     <span className="relative flex size-5 shrink-0">
       <input type="checkbox" className="peer absolute inset-0 cursor-[inherit] opacity-0" checked={on} disabled={disabled} onChange={() => onChange(!on)} aria-label={label} />
-      <span className={cn('flex size-5 items-center justify-center rounded-[7px] border transition-colors peer-focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', on ? 'border-accent bg-accent text-white' : 'border-[var(--ab-hairline)] bg-transparent text-transparent', disabled && 'opacity-60')}>
+      <span className={cn('ab-pill flex size-5 items-center justify-center rounded-[7px] border transition-colors peer-focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', on ? 'border-accent bg-accent text-white' : 'border-[var(--ab-hairline)] bg-transparent text-transparent', disabled && 'opacity-60')}>
         <Check size={13} strokeWidth={2.4} />
       </span>
     </span>
@@ -397,7 +397,7 @@ function Chip({ on, disabled, onChange, children }: { on: boolean; disabled?: bo
     <button
       type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}
       className={cn(
-        'ab-pill squircle flex h-[30px] items-center gap-1.5 rounded-control-sm border pr-2.5 pl-1.5 text-ui transition-colors focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:cursor-default',
+        'ab-pill squircle flex h-[30px] items-center gap-1.5 rounded-control-sm border pr-2.5 pl-1.5 text-ui focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:cursor-default',
         on ? 'border-[color-mix(in_srgb,var(--ab-accent)_45%,transparent)] bg-accent-soft text-fg' : 'border-[var(--ab-hairline)] text-muted hover:text-fg',
       )}
     >
@@ -452,7 +452,7 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
             </div>
           ) : <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('providers'))}>Sign in</Button>}
         </NextRow>
-        <NextRow icon={Plug} title="Connect your apps" line="Gmail, Calendar, Notion and more.">
+        <NextRow icon={AppsAdd} title="Connect your apps" line="Gmail, Calendar, Notion and more.">
           <Button size="sm" variant="secondary" onClick={go(() => ui.openApps())}>Connect</Button>
         </NextRow>
         <NextRow icon={Send} title="Set up Telegram" line="Message your bots from anywhere.">
@@ -466,7 +466,7 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
 function NextRow({ icon, title, line, children }: { icon: typeof Smartphone; title: string; line: string; children: ReactNode }) {
   return (
     <div className="flex items-center gap-3.5 border-t border-[var(--ab-hairline)] px-4 py-3 first:border-t-0">
-      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-3 text-fg-2"><Icon icon={icon} size={17} /></span>
+      <span aria-hidden className="ab-pill flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-3 text-fg-2"><Icon icon={icon} size={17} /></span>
       <div className="min-w-0 flex-1">
         <div className="text-copy font-medium text-fg">{title}</div>
         <div className="text-ui leading-snug text-muted">{line}</div>

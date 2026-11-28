@@ -167,7 +167,7 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
             aria-expanded={showCommand}
             aria-label={showCommand ? 'Hide command' : 'Show command'}
             title={showCommand ? 'Hide command' : 'Show command'}
-            className="ab-pill inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+            className="ab-pill inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
           >
             <Icon icon={ChevronRight} size={12} className={cn('transition-transform duration-150', showCommand && 'rotate-90')} />
           </button>}
@@ -176,7 +176,7 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
           <p className="selectable mt-1 truncate font-mono text-note text-muted" title={command}>{command}</p>
         ) : null}
         {missing && p.installHint ? (
-          <p className="selectable squircle mt-1.5 truncate rounded-control-sm bg-surface-2 px-2.5 py-1.5 font-mono text-note text-fg-2" title={p.installHint}>{p.installHint}</p>
+          <p className="selectable ab-pill squircle mt-1.5 truncate rounded-control-sm bg-surface-2 px-2.5 py-1.5 font-mono text-note text-fg-2" title={p.installHint}>{p.installHint}</p>
         ) : null}
         {missing && p.installNeeds === 'node' ? (
           <p className="mt-1.5 text-ui leading-snug text-warning">

@@ -23,6 +23,7 @@ import { ProvidersService } from './services/providers';
 import { AcpRegistryService } from './services/acpRegistry';
 import { ProviderUpdatesService } from './services/providerUpdates';
 import { ComputerService } from './services/computer';
+import { BotScreens } from './services/botScreens';
 import { LiveViewService } from './services/liveView';
 import { SkillsService } from './services/skills';
 import { TeachService } from './services/teach';
@@ -46,6 +47,7 @@ import { UsageService } from './services/usage';
 import { LimitsService } from './services/limits';
 import { ModelEndpointsService } from './services/modelEndpoints';
 import { VaultService } from './services/vault';
+import { ConnectorsService } from './services/connectors';
 import { StorageService } from './services/storage';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
@@ -106,9 +108,11 @@ export function createCore(deps: CoreDeps): Core {
   s.providers = new ProvidersService(ctx);
   s.endpoints = new ModelEndpointsService(ctx);
   s.vault = new VaultService(ctx);
+  s.connectors = new ConnectorsService(ctx);
   s.acpRegistry = new AcpRegistryService(ctx);
   s.providerUpdates = new ProviderUpdatesService(ctx);
   s.computer = new ComputerService(ctx);
+  s.screens = new BotScreens(ctx);
   s.liveView = new LiveViewService(ctx);
   s.devices = new DevicesService(ctx);
   s.connect = new ConnectService(ctx);
@@ -181,6 +185,7 @@ export function createCore(deps: CoreDeps): Core {
       // ~70ms of it on this thread): once the window's page is loading (CoreDeps.computerStartAfter), else on the next
       // turn of the event loop. The gateway's hello waits for it, so the first snapshot still says what it can do
       void s.computer.init({ after: deps.computerStartAfter ?? new Promise<void>((r) => setImmediate(r)) }).catch((e) => log.error('computer init failed', errMsg(e))).then(() => traceMark('core:computer'));
+      s.screens.start();
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
       s.routines.start();
@@ -210,6 +215,8 @@ export function createCore(deps: CoreDeps): Core {
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
         // check (or make) the bots' Composio sessions before their first turns need them
         void s.composio.warm();
+        // the person's own MCP servers, so their status is known and their tools are fresh
+        s.connectors.start();
         // the work a restart for an update stopped
         s.appUpdate.scheduleResume();
       }
@@ -246,10 +253,12 @@ export function createCore(deps: CoreDeps): Core {
       s.goals.shutdown();
       await step('channels', () => s.channels.stop(false));
       await step('apps', () => s.composio.shutdown());
+      await step('connectors', () => s.connectors.shutdown());
       await step('agent bridge', () => s.agentBridge.shutdown());
       await step('chat', () => s.chat.shutdown());
       await step('runtime', () => Promise.race([ctx.runtime.shutdown(), new Promise((r) => setTimeout(r, 4000))]));
       s.liveView.shutdown();
+      await step('bot screens', () => s.screens.shutdown());
       await step('computer', () => s.computer.shutdown());
       await step('voice', () => s.voice.shutdown());
       await step('gateway', () => gateway.close());

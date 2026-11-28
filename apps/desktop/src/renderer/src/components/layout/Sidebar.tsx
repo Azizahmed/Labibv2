@@ -2,30 +2,34 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview, threadTitle } from '@appubot/chat-core';
-import { ChevronRight, FolderOpen, Pencil, Pin, Plus, Search, Settings, SquarePen, Trash2, Users } from '../ui/icons';
-import gmailLogo from '../../assets/app-logos/gmail.svg';
-import slackLogo from '../../assets/app-logos/slack.svg';
-import notionLogo from '../../assets/app-logos/notion.svg';
-import githubLogo from '../../assets/app-logos/github.svg';
-import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence } from '../ui';
+import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
+import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
 import { openHire, type HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui)
+import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
-import { useCloudLink } from '../../features/cloud/cloudClient';
+import { forgetCloud, useCloudLink } from '../../features/cloud/cloudClient';
+import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
+import { emailSupport, openSupport } from '../../features/support/support';
+import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
+import { accountPlan } from './accountMenu';
+import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 
 /**
- * The roster's type and fills, one set for bots and groups. A row's two lines are as tall as its picture (18 + 17 + 1 =
- * 36), so the name starts level with the avatar's top; the second line sits a step back from the name (dimmer than
- * `text-muted`), so the list reads by its names. No row says when it was last active (the owner's call, 2026-11-11).
+ * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
+ * one to the next with no fill at rest; its two lines are as tall as its picture (18 + 1 + 17 = 36), so the name starts
+ * level with the avatar's top; the second line sits a step back from the name, so the list reads by its names. The
+ * hover and the chosen row's wash are rounded rectangles (two-line rows are never pills). No row says when it was last
+ * active (the owner's call, 2026-11-11).
  */
 const AVATAR = 36;
 
@@ -40,20 +44,28 @@ const hireBridge = (): HireBridge => ({
     if (first) ui.selectBot(first);
   },
 });
-/** a pinned bot's picture: well over a row's, so the pinned ones lead the roster (three still fit the narrowest sidebar) */
-const PINNED_AVATAR = 64;
+/** a pinned bot's picture on its tile: three tiles across the default sidebar, each about 95×92 */
+const PINNED_AVATAR = 56;
+/** a pinned tile: filled at rest (the rows aren't), a step lighter under the pointer and when open */
+const TILE = 'squircle relative min-w-0 rounded-[12px]';
+const TILE_IDLE = 'bg-surface-2 hover:bg-surface-3';
+const TILE_ON = 'bg-surface-3 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_6%,transparent)]';
+const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
+/** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
+const TILE_UNREAD = 'absolute -right-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
-const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row p-2 text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
-const ROW_NAME = 'min-w-0 truncate text-copy leading-[18px] font-semibold tracking-ui text-fg';
+const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracking-ui text-fg';
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
-const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]';
-/** the sidebar's round buttons, one size: search and + in the top strip, Settings at the bottom (Connect apps is as tall) */
-const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-9 shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
+/** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
+const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
 /** The chosen row's wash, in place (T3 Code's sidebar: nothing slides between rows). */
-function RowWash({ radius }: { radius: number }) {
-  return <span aria-hidden style={{ borderRadius: radius }} className={cn('squircle pointer-events-none absolute inset-0', ROW_ON)} />;
+function RowWash() {
+  return <span aria-hidden className={cn('squircle pointer-events-none absolute inset-0 rounded-row', ROW_ON)} />;
 }
 
 /**
@@ -101,9 +113,9 @@ function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
   return (
     <div
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-group-actions]')?.click(); }}
-      className={cn('group/row squircle relative flex w-full items-center rounded-row transition-colors duration-100', !selected && ROW_HOVER)}
+      className={cn('group/row squircle relative flex w-full items-center rounded-row', !selected && ROW_HOVER)}
     >
-      {selected ? <RowWash radius={10} /> : null}
+      {selected ? <RowWash /> : null}
       <button type="button" aria-current={selected || undefined} onClick={() => ui.selectGroup(group.id)} className={ROW_BUTTON}>
         <span className="relative grid size-9 shrink-0 place-items-center">
           <GroupTile members={members} />
@@ -152,17 +164,16 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
   return (
     <div
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-group-actions]')?.click(); }}
-      className={cn('group/tile squircle relative min-w-0 rounded-[14px] transition-colors duration-100', !selected && ROW_HOVER)}
+      className={cn('group/tile', TILE, selected ? TILE_ON : TILE_IDLE)}
     >
-      {selected ? <RowWash radius={14} /> : null}
       <button
         type="button"
         aria-current={selected || undefined}
         onClick={() => ui.selectGroup(group.id)}
-        className="ab-press squircle no-drag relative flex w-full min-w-0 flex-col items-center gap-1.5 rounded-[14px] px-1 pt-2.5 pb-2 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+        className={TILE_BUTTON}
       >
         <span className="grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}><GroupTile members={members} size={PINNED_AVATAR} /></span>
-        <span className="max-w-full min-w-0 truncate text-ui leading-[17px] font-medium text-fg">{group.name}</span>
+        <span className={cn(TILE_NAME, 'max-w-full')}>{group.name}</span>
       </button>
       <GroupRowMenu group={group} className="top-1.5 right-1.5" />
     </div>
@@ -179,16 +190,17 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
   /** its threads are listed under it; clicking the bot that is already open shows or hides them */
   expanded: boolean; onToggle: () => void;
 }) {
+  const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   return (
     <div
       // right-click opens the bot's actions (the menu button only shows for keyboard focus)
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
       className={cn(
-        'group/row squircle relative flex w-full items-center rounded-row transition-colors duration-100',
+        'group/row squircle relative flex w-full items-center rounded-row',
         !selected && ROW_HOVER,
       )}
     >
-      {selected ? <RowWash radius={10} /> : null}
+      {selected ? <RowWash /> : null}
       <button
         type="button"
         aria-current={selected || undefined}
@@ -196,7 +208,7 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
         onClick={() => (selected ? onToggle() : openBot(bot.id))}
         className={ROW_BUTTON}
       >
-        <BotAvatar bot={bot} size={AVATAR} presence={presence} />
+        <BotAvatar bot={bot} size={AVATAR} presence={presence} compact mood={presence === 'working' ? work ?? 'working' : undefined} />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span className={ROW_NAME}>{bot.name}</span>
@@ -242,29 +254,31 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
 }
 
 /**
- * A pinned bot at the top of the roster: its avatar large with its presence, its name under it, an unread dot; the
- * open one filled like a selected row. Right-click for its actions (Unpin…).
+ * A pinned bot at the top of the roster: its avatar large with its presence, its name under it; the open one filled
+ * like a selected row. A reply you haven't seen puts a blue dot where the presence dot sits, at the avatar's
+ * bottom-right, while the bot isn't working or waiting on you. Right-click for its actions (Unpin…).
  */
 function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: boolean; unread: boolean; presence: BotPresence }) {
+  const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   return (
     <div
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
-      className={cn(
-        'group/tile squircle relative min-w-0 rounded-[14px] transition-colors duration-100',
-        !selected && ROW_HOVER,
-      )}
+      className={cn('group/tile', TILE, selected ? TILE_ON : TILE_IDLE)}
     >
-      {selected ? <RowWash radius={14} /> : null}
       <button
         type="button"
         aria-current={selected || undefined}
         onClick={() => openBot(bot.id)}
-        className="ab-press squircle no-drag relative flex w-full min-w-0 flex-col items-center gap-1.5 rounded-[14px] px-1 pt-2.5 pb-2 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+        className={TILE_BUTTON}
       >
-        <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} />
-        <span className="flex max-w-full min-w-0 items-center gap-1">
-          <span className="min-w-0 truncate text-ui leading-[17px] font-medium text-fg">{bot.name}</span>
-          {unread ? <span role="img" aria-label="Unread" className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
+        <span className="relative">
+          <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} compact mood={presence === 'working' ? work ?? 'working' : undefined} />
+          {unread && !presence ? (
+            <span role="img" aria-label="Unread" className={TILE_UNREAD} />
+          ) : null}
+        </span>
+        <span className="flex max-w-full min-w-0 items-center">
+          <span className={TILE_NAME}>{bot.name}</span>
         </span>
       </button>
       <BotRowMenu bot={bot} className="top-1.5 right-1.5" />
@@ -352,7 +366,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
  */
 function BotThreads({ bot }: { bot: Bot }) {
   const all = useStore((s) => s.threads);
-  const onScreenId = useStore((s) => (s.appsOpen ? null : s.selectedThreadId));
+  const onScreenId = useStore((s) => s.selectedThreadId);
   const unread = useStore((s) => s.unread);
   const pending = useStore((s) => s.pendingPermissions);
   const threads = useMemo(() => botThreads(all, bot.id), [all, bot.id]);
@@ -365,7 +379,7 @@ function BotThreads({ bot }: { bot: Bot }) {
 
   // a hairline drops from the bot's avatar (its centre: the row's 8px inset + half the 36px avatar) and the titles
   // line up with the bot's name (54px in); rows hover inside the line, quieter than the bot row's own fill
-  const ROW = 'no-drag ml-1.5 flex h-7 w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-control-sm pr-2 pl-[21px] text-left text-ui leading-normal outline-none transition-colors duration-100 hover:bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+  const ROW = 'no-drag ml-1.5 flex h-7 w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-row pr-2 pl-[21px] text-left text-ui leading-normal outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
   return (
     <ul className="mt-0.5 mb-2 ml-[26px] flex flex-col border-l border-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" aria-label={`${bot.name}'s threads`}>
       {threads.slice(0, shown).map((t) => {
@@ -391,50 +405,85 @@ function BotThreads({ bot }: { bot: Bot }) {
 }
 
 /**
- * The sidebar's buttons (search, +, Settings, Connect apps) are the app's secondary button (components/ui/Button.tsx):
- * an ink fill with no outline, a shade deeper under the pointer or while what they open is open.
+ * The sidebar's round buttons (search, +, Connect apps) are the app's secondary button (components/ui/Button.tsx): an
+ * ink fill with the reference's hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
+ * while pressed or while what they open is open.
  */
-const RAISED = 'bg-surface-2 hover:bg-surface-3';
-const RAISED_ON = 'bg-surface-3';
+const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
-/** Opens (or, open, closes) the Apps page. */
+/** Opens the Connect apps popup: a round button at the foot's right, its name in its tooltip. */
 function ConnectApps() {
   const open = useStore((s) => s.appsOpen);
   return (
-    <button
-      type="button"
-      aria-pressed={open}
-      onClick={() => (open ? ui.closeApps() : ui.openApps())}
-      className={cn(
-        'ab-press ab-pill squircle no-drag flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-semibold tracking-ui text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
-        RAISED, open && RAISED_ON,
-      )}
-    >
-      <span className="truncate">Connect apps</span>
-      <AppStack />
-    </button>
+    <Tooltip label="Connect apps" side="top">
+      <button type="button" aria-label="Connect apps" aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
+        <Icon icon={AppsAdd} size={16} />
+      </button>
+    </Tooltip>
   );
 }
 
-/** a few of the apps that connect, shown on the Connect apps button: their logos ship with the app, so the button is whole from the first frame and offline */
-const STACK_APPS = [gmailLogo, slackLogo, notionLogo, githubLogo];
-const STACK_TILE = 18;
-const STACK_STEP = 12;
-
-/** Those apps' logos as a row of small tiles, each lying over the one before it (the Apps page's sign-in banner in small). */
-function AppStack() {
+/**
+ * Who is using AppuBot, at the foot's left: their picture (or initials) and name, signed in; else the Settings gear and
+ * its word. Only a lost connection puts a dot on it. It opens the account menu, in three groups: the plan (Upgrade plan,
+ * not on the top plan; Invite teammates, on a Work plan you run; how much is used lives in Settings › Usage, not here:
+ * the owner's call, 2026-11-28), then AppuBot on your phone (a code to scan and the stores' badges), Support (a chat
+ * with us or an email) and Settings, then Log out. The row has no fill of its own, under the pointer, pressed or open (the owner's call, 2026-11-27: "rm
+ * this hover bro on name"). The name is grey at rest and turns white under the pointer and while the menu is open.
+ * The picture is the round buttons' size with their edge, centred on their line, so the foot reads as one row of circles.
+ */
+function AccountButton({ down }: { down: boolean }) {
+  const t = useT();
+  const view = useCloud((s) => s.view);
+  const supported = useCloud((s) => s.supported !== false);
+  const email = view?.signedIn ? view.account?.email : undefined;
+  const name = view?.signedIn ? (view.account?.name ?? email) : undefined;
+  const plan = accountPlan(view);
+  const upgrade = () => {
+    paywallStart.kind = plan.upgrade ?? 'personal';
+    ui.openSettings('billing', plan.name === 'Free' ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
+  };
+  const planRows: MenuItem[] = !supported ? [] : [
+    ...(plan.upgrade ? [{ label: 'Upgrade plan', icon: CircleArrowUp, onSelect: upgrade }] : []),
+    ...(plan.inviteTeam ? [{ label: 'Invite teammates', icon: UserPlus, onSelect: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)) }] : []),
+  ];
+  const items: (MenuItem | 'separator')[] = [
+    ...planRows,
+    ...(planRows.length ? ['separator' as const] : []),
+    { label: 'Get Labib for mobile', icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
+    { label: 'Support', icon: Headset, onSelect: () => {}, items: [
+      { label: 'Chat with us', icon: MessageCircle, onSelect: openSupport },
+      { label: 'Email us', icon: Mail, onSelect: emailSupport },
+    ] },
+    { label: t('common.settings'), icon: Settings, hint: <span className="text-note text-muted">{shortcut(',')}</span>, onSelect: () => ui.openSettings() },
+    ...(view?.signedIn ? ['separator' as const, { label: 'Log out', icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
+  ];
   return (
-    <span aria-hidden className="flex shrink-0 items-center" style={{ width: STACK_TILE + STACK_STEP * (STACK_APPS.length - 1), height: STACK_TILE }}>
-      {STACK_APPS.map((logo, i) => (
-        <span
-          key={logo}
-          className="grid shrink-0 place-items-center overflow-hidden rounded-[6px] bg-white shadow-[0_0_0_2px_var(--ab-surface)]"
-          style={{ width: STACK_TILE, height: STACK_TILE, marginLeft: i ? STACK_STEP - STACK_TILE : 0, zIndex: i }}
-        >
-          <img src={logo} alt="" draggable={false} className="size-[68%] object-contain" />
-        </span>
-      ))}
-    </span>
+    <Menu
+      align="start"
+      anchorClassName="min-w-0 flex-1"
+      className="mb-1 min-w-[248px]"
+      items={items}
+      trigger={(p) => (
+        <Tooltip label={down ? t('common.reconnecting') : null} side="top">
+          <button
+            {...p}
+            type="button"
+            aria-label={name ? `${name}, ${t('common.settings')}` : t('common.settings')}
+            className="ab-press ab-pill squircle no-drag flex h-[43px] w-full min-w-0 items-center gap-2.5 rounded-row px-1 text-left text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+          >
+            <span className="relative grid size-[35px] shrink-0 place-items-center">
+              {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
+                : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2"><Icon icon={Settings} size={16} /></span>}
+              <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
+              {down ? <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
+            </span>
+            <span className="min-w-0 truncate text-copy font-medium">{name ?? t('common.settings')}</span>
+          </button>
+        </Tooltip>
+      )}
+    />
   );
 }
 
@@ -449,11 +498,9 @@ export function Sidebar() {
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   const conn = useStore((s) => s.conn);
-  // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the gear's dot shows
+  // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the account's dot shows
   // only once the connection has been down a while, or at once for a refusal that waiting can't fix
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
-  // the Apps page is where you are while it's open, not the selected bot's chat
-  const appsOpen = useStore((s) => s.appsOpen);
   /** bots whose threads are listed under them */
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setExpanded((prev) => {
@@ -481,11 +528,10 @@ export function Sidebar() {
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
-        {/* top strip: traffic lights at its left, and at its right three round buttons: the computer picker (its icon
-            alone; with AppuBot Cloud), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the
-            roster has no field) and +, which makes a bot (a group starts from a bot's menu). The room between drags the window. */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end gap-2 pr-2.5 pl-[84px]">
-          <ComputerMenu />
+        {/* top strip: traffic lights at its left, and at its right two round buttons, 11px apart: search (it opens the ⌘K
+            palette: bots, groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group
+            starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
+        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 pl-[84px]">
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />
@@ -511,11 +557,11 @@ export function Sidebar() {
             <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
               {pinned.map((r) => (
                 <li key={r.bot.id} className="min-w-0">
-                  <BotTile bot={r.bot} selected={!appsOpen && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} />
+                  <BotTile bot={r.bot} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} />
                 </li>
               ))}
               {pinnedGroups.map((g) => (
-                <li key={g.id} className="min-w-0"><GroupPinTile group={g} selected={!appsOpen && g.id === selectedGroupId} /></li>
+                <li key={g.id} className="min-w-0"><GroupPinTile group={g} selected={g.id === selectedGroupId} /></li>
               ))}
             </ul>
           ) : null}
@@ -523,13 +569,13 @@ export function Sidebar() {
             {listed.map((r) => (
               <li key={r.bot.id}>
                 <BotRow
-                  bot={r.bot} latest={r.latest} selected={!appsOpen && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
+                  bot={r.bot} latest={r.latest} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
                   expanded={expanded.has(r.bot.id)} onToggle={() => toggle(r.bot.id)}
                 />
                 {expanded.has(r.bot.id) ? <BotThreads bot={r.bot} /> : null}
               </li>
             ))}
-            {groups.map((g) => <li key={g.id}><GroupRow group={g} selected={!appsOpen && g.id === selectedGroupId} /></li>)}
+            {groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
           </ul>
           {!rows.length && !groups.length && !pinnedGroups.length ? (
             cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
@@ -540,20 +586,10 @@ export function Sidebar() {
         <WhatsNewCard />
         <CloudPromoCard />
         <UpdateRow />
-        <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 pb-2">
-          {/* the gear says what it is: only a lost connection (its dot) gets a word */}
-          <Tooltip label={down ? t('common.reconnecting') : null} side="top">
-            <button
-              type="button"
-              aria-label={t('common.settings')}
-              onClick={() => ui.openSettings()}
-              className={cn(STRIP_BUTTON, RAISED)}
-            >
-              <Icon icon={Settings} size={16} />
-              {/* only a lost connection gets a dot */}
-              {down ? <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
-            </button>
-          </Tooltip>
+        {/* the foot: who you are (Settings and Account in its menu) at the left; the computer picker and Connect apps at the right */}
+        <div className="flex shrink-0 items-center gap-2 px-2 pt-1 pb-2">
+          <AccountButton down={down} />
+          <ComputerMenu />
           <ConnectApps />
         </div>
       </>

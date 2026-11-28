@@ -20,7 +20,7 @@ function Mark({ icon, tone = 'accent', spin }: { icon?: IconComponent; tone?: 'a
   return (
     <motion.span
       initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
-      className={`mb-6 flex size-16 items-center justify-center rounded-[20px] ${look}`}
+      className={`ab-pill mb-6 flex size-16 items-center justify-center rounded-[20px] ${look}`}
     >
       {spin ? <Spinner size={24} /> : icon ? <Icon icon={icon} size={28} /> : null}
     </motion.span>
@@ -140,7 +140,7 @@ export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlan
     >
       {screen.note ? <p className="text-center text-ui leading-relaxed text-balance text-muted">{screen.note}</p> : null}
       {screen.quiet ? (
-        <button type="button" onClick={onOwn} className="ab-pill squircle no-drag mx-auto mt-3 block rounded-control-sm px-3 py-1.5 text-ui text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
+        <button type="button" onClick={onOwn} className="ab-pill squircle no-drag mx-auto mt-3 block rounded-control-sm px-3 py-1.5 text-ui text-muted hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
           {own}
         </button>
       ) : null}

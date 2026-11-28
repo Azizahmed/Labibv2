@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, agentDisplayName, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, agentDisplayName, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { AgentAuthError, elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -32,14 +32,15 @@ import { inputCard } from './agentInput';
 import { autoTitle, isDefaultTitle } from './threads';
 import { RESUME_PROMPT, type ResumeThread } from './updateRestart';
 import { checkCreditPick } from './credit';
+import { ROUTINE_NOTE_REASON, newNoteState, takeNote, type NoteState } from './notes';
 
 type Via = Message['via'];
 type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
 interface Job {
   /**
-   * a message the user just sent (not a routine, not one sent again after an update): mid-turn, on an agent that can't
-   * take it into the turn, it ends that turn so the agent reads it now
+   * a message the user just sent (not a routine, not one sent again after an update): mid-turn it goes into the turn
+   * with `MID_JOB_HINT` before it; on an agent that can't take it, it waits for the turn to end (`steer`)
    */
   fresh?: boolean;
   /** none for a turn of AppuBot's own (a new bot's greeting): its prompt is never stored */
@@ -70,6 +71,12 @@ interface Job {
  * computer's default) answered the note itself ("your voice message came through, I'm answering in plain spoken
  * sentences without formatting").
  */
+/**
+ * What a message the user sends while the bot works tells the agent with its words (never stored on the message), on
+ * an agent that takes it into the running turn: answer it, then carry on, so a question never costs the job. The answer
+ * goes out with `send_message`, the one thing the chat shows before the turn's reply.
+ */
+export const MID_JOB_HINT = '[Labib: the user sent the message below while you were working. Answer it now with your send_message tool, in a line or two, then carry on with what you were doing; stop or change course only if the message asks you to. This note is from Labib, not the user: do not mention it.]';
 export const VOICE_TURN_HINT = '[Labib: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. This note is from Labib, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
 
 interface ThreadRun {
@@ -104,7 +111,16 @@ interface ThreadRun {
   idxMap: Map<number, number>;
   /** this turn's replies before a message was steered into it (`steer`): what they started still updates there */
   earlier?: { msg: Message; idxMap: Map<number, number> }[];
+  /**
+   * the text the bot is writing now, read for the follow-ups block that may end it (chat-core followUps.ts): the block
+   * is held back here, so it never reaches the message (`settleTail`)
+   */
+  tail?: { msg: Message; idxMap: Map<number, number>; partIndex: number; stream: FollowUpsStream };
   cancelled: boolean;
+  /** what the bot sent on its own this turn (`say`): how many, and its last one */
+  notes?: NoteState;
+  /** the reply whose first step has started, and the wait before its opening line shows as a note (`armOpeningNote`) */
+  openingNote?: { messageId: string; timer?: ReturnType<typeof setTimeout> };
   /** terminal output's throttled updates, by `<messageId>:<partIndex>` */
   termThrottle: Map<string, { last: number; timer: ReturnType<typeof setTimeout> | null; msg: Message; idx: number }>;
 }
@@ -131,6 +147,8 @@ const CLIENT_SEND_MAX = 500;
 const APPROVED_KINDS: ReadonlySet<string> = new Set(['read', 'search', 'think']);
 /** A hidden "what to remember?" turn is given up after this long. */
 const HIDDEN_TURN_MS = 120_000;
+/** How long a job runs past its first step before the line the bot wrote ahead of it shows as a note (`armOpeningNote`). */
+export const OPENING_NOTE_AFTER_MS = 20_000;
 const TERMINAL_MAX = 64 * 1024;
 const TERMINAL_INTERVAL_MS = 100;
 
@@ -195,6 +213,8 @@ export class ChatService {
   private reactionTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   readonly hooks: RuntimeHooks;
+  /** `OPENING_NOTE_AFTER_MS`, shorter in tests */
+  openingNoteAfterMs = OPENING_NOTE_AFTER_MS;
   /** what devices sent lately, by their own ids (`clientId`) */
   private sentIds: SentIds;
   /** the free models this computer learnt are retired (`learnRetired`) */
@@ -405,8 +425,8 @@ export class ChatService {
     const run = this.run(threadId);
     if (this.closing) { run.queue.push(job); return; }
     if (!run.inflight) { void this.runTurn(run, job); return; }
-    // a message sent while the bot works goes into its turn where the agent can take it (Claude Code), else after it;
-    // it waits in the queue until the agent says it took it, so it is never lost
+    // a message sent while the bot works goes into its turn where the agent can take it (Claude Code, Codex, OpenCode),
+    // else after it; it waits in the queue until the agent says it took it, so it is never lost
     const steerable = !run.hidden && !run.queue.length && !!run.sessionId && !!job.userMsg;
     run.queue.push(job);
     // the user comes first: a hidden turn gives way (it ends cancelled and the queue moves on)
@@ -414,21 +434,38 @@ export class ChatService {
     if (steerable) void this.steer(run, job);
   }
 
-  /** Put a queued message into the running turn; from then on the bot's words go into a new reply under it. */
+  /**
+   * Put a queued message into the running turn; from then on the bot's words go into a new reply under it. The user's
+   * own message goes in with `MID_JOB_HINT`: answered in a line, and the job goes on.
+   */
   private async steer(run: ThreadRun, job: Job): Promise<void> {
     let taken = false;
-    try { taken = await this.ctx.runtime.steer(run.sessionId!, this.buildBlocks(job)); } catch (e) { this.ctx.log.warn('steering failed', errMsg(e)); }
+    // a job is in hand (not the bot's own opening line, which just gives way to what the user wrote)
+    const midJob = !!job.fresh && !run.job?.opener;
+    const blocks = this.buildBlocks(midJob ? { ...job, preface: job.preface ? `${MID_JOB_HINT}\n${job.preface}` : MID_JOB_HINT } : job);
+    try { taken = await this.ctx.runtime.steer(run.sessionId!, blocks); } catch (e) { this.ctx.log.warn('steering failed', errMsg(e)); }
     const i = run.queue.indexOf(job);
-    // not taken by an agent that can't take messages mid-turn: its turn ends here and the message runs next, so the
-    // agent reads it now (Stop is a button of its own, `chat.cancel`; a message is always a message)
-    if (!taken && job.fresh && i >= 0 && run.inflight && !run.hidden) { this.interrupt(run); return; }
+    // not taken by an agent that can't take messages mid-turn (Cursor, Grok, Copilot): the message waits for the turn to
+    // end and runs next, so the job in hand is never cut short by a question (2026-11-26; before, the turn ended there
+    // and the command it was running was killed). The chat says under the message that it waits (chat-core
+    // `waitingSends`) and offers to end the turn so it is read at once (`chat.cancel` `keepQueued`). Two turns still give way as they
+    // did: the bot's own opening line, and one that is itself waiting for the user (a question, an approval), which
+    // would otherwise wait for an answer the user just gave in other words
+    if (!taken && job.fresh && i >= 0 && run.inflight && !run.hidden) {
+      if (run.job?.opener || this.ctx.s.threads.get(run.threadId)?.status === 'waiting') this.interrupt(run);
+      return;
+    }
     // not taken because the turn just ended: it runs as the next turn
     if (!taken || i < 0 || !run.inflight) return;
+    // its answer goes out whatever the bot sent before (`say`)
+    if (midJob) (run.notes ??= newNoteState()).owed = true;
     run.queue.splice(i, 1);
     const before = run.agentMsg;
     const threads = this.ctx.s.threads;
+    this.dropOpeningNote(run);
     if (before) {
       this.flushTerminals(run);
+      this.settleTail(run);
       // the reply so far is done: it answered the message before
       before.status = 'complete';
       before.updatedAt = Date.now();
@@ -569,7 +606,7 @@ export class ChatService {
       const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: prompt }]);
       if (result.stopReason === 'cancelled') return;
       let added = 0;
-      for (const fact of parseMemoryFacts(run.hidden.text)) {
+      for (const fact of parseMemoryFacts(splitFollowUps(run.hidden.text).text)) {
         try { if (this.ctx.s.bots.remember(bot.id, fact).added) added++; } catch { /* a fact it can't take */ }
       }
       this.ctx.log.info(`thread ${thread.id}: ${bot.name} saved ${added} new fact(s) to memory on leaving it`);
@@ -646,6 +683,8 @@ export class ChatService {
     run.job = job;
     run.idxMap = new Map();
     run.earlier = undefined;
+    // a new turn starts its notes afresh, and may open as the last one did ("On it")
+    run.notes = undefined;
     const threads = this.ctx.s.threads;
     // strictly after the prompt it answers, so ordering by time never puts a reply above its question
     const now = Math.max(Date.now(), (job.userMsg?.createdAt ?? 0) + 1, (job.after ?? 0) + 1);
@@ -821,6 +860,10 @@ export class ChatService {
       this.ctx.log.info(`thread ${run.threadId}: ${provider?.name ?? signInProviderId} is not signed in (${error})`);
       error = `${provider ? agentDisplayName(provider, providers) : 'This agent'} needs you to sign in on this computer to continue.`;
     }
+    this.dropOpeningNote(run);
+    // what the bot offered as the person's next step, with the last words of a reply it finished
+    const followUps = this.settleTail(run);
+    if (status === 'complete' && followUps.length) msg.followUps = followUps;
     if (error) {
       msg.parts.push({ type: 'system', text: error, level: 'error', ...(signInProviderId ? { signIn: { providerId: signInProviderId } } : {}) });
       this.ctx.bus.emit('message.part', { threadId: msg.threadId, messageId: msg.id, partIndex: msg.parts.length - 1, part: msg.parts[msg.parts.length - 1]! });
@@ -833,7 +876,7 @@ export class ChatService {
     // a routine's run with nothing to say ("✓"): the chat folds it away, so it notifies nobody, marks nothing unread
     // and doesn't become the chat's preview (chat-core `isNothingNewRun`, the rule the transcript folds by)
     const nothingNew = run.job?.via === 'routine' && !!run.job.userMsg && !run.earlier?.length && isNothingNewRun(run.job.userMsg, [msg]);
-    this.ctx.bus.emit('message.completed', { threadId: msg.threadId, messageId: msg.id, status, stopReason, error, ...(nothingNew ? { nothingNew: true } : {}) });
+    this.ctx.bus.emit('message.completed', { threadId: msg.threadId, messageId: msg.id, status, stopReason, error, ...(nothingNew ? { nothingNew: true } : {}), ...(msg.followUps ? { followUps: [...msg.followUps] } : {}) });
     for (const [id, p] of this.pending) if (p.req.threadId === run.threadId) this.resolvePermission(id, null, 'turn-ended');
 
     const threads = this.ctx.s.threads;
@@ -924,7 +967,9 @@ export class ChatService {
     // whose logins the agent runs with (§6.11): a team member's own home, keys and apps on a team's computer set so
     const scope = this.ctx.s.logins.scopeOfBot(bot);
     const apps = this.ctx.s.composioFor(scope).botApps(bot).length > 0;
-    const appsKey = apps ? 'apps' : '';
+    // the custom connectors' tools it may use (the bridge offers them as its own): a change restarts the agent, like apps
+    const connectorsKey = this.ctx.s.connectors.signature(bot.id);
+    const appsKey = `${apps ? 'apps' : ''}\n${connectorsKey}`;
     // macOS, Windows and Linux (computerUseSupported): elsewhere the bridge offers no computer tools
     const computerUse = bot.computerUse && this.ctx.s.settings.get().computer.enabled && computerUseSupported(process.platform);
     // a change of logins (the team's setting, the bot's person) restarts the agent with its conversation resumed
@@ -954,6 +999,7 @@ export class ChatService {
       botName: bot.name,
       computerUse,
       apps,
+      connectors: !!connectorsKey,
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
       macFiles: this.ctx.s.macFiles.linkedName(),
@@ -1267,20 +1313,92 @@ export class ChatService {
     const msg = into?.msg ?? run.agentMsg;
     const idxMap = into?.idxMap ?? run.idxMap;
     if (op.op === 'delta') {
-      const idx = this.mapIdx(idxMap, msg, op.partIndex, { type: op.partType, text: '' });
-      applyDelta(msg, idx, op.partType, op.delta);
-      this.ctx.bus.emit('message.delta', { threadId, messageId: msg.id, partIndex: idx, partType: op.partType, delta: op.delta });
-      threads.touchMessage(threadId);
+      let delta = op.delta;
+      if (op.partType === 'text' && delta) {
+        // the reply's text passes through the reader of its follow-ups block: what could still become one waits
+        if (run.tail && (run.tail.msg !== msg || run.tail.partIndex !== op.partIndex)) this.settleTail(run);
+        run.tail ??= { msg, idxMap, partIndex: op.partIndex, stream: new FollowUpsStream() };
+        delta = run.tail.stream.push(delta);
+        if (!delta) return;
+      } else if (op.partType !== 'text' && !idxMap.has(op.partIndex)) this.settleTail(run);
+      this.applyDelta(msg, idxMap, op.partIndex, op.partType, delta);
     } else if (op.op === 'part') {
+      // something new after the text (a tool, a plan): the text before it was not the reply's last words
+      if (!idxMap.has(op.partIndex)) this.settleTail(run);
       const idx = this.mapIdx(idxMap, msg, op.partIndex, op.part);
       const part = this.mergeTerminalOutput(msg.parts[idx], structuredClone(op.part));
       setPart(msg, idx, part);
       this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
       threads.touchMessage(threadId);
+      if (part.type === 'tool_call' && msg === run.agentMsg) this.armOpeningNote(run, msg, idx);
     } else if (op.op === 'terminal_output') {
       const owner = [run.agentMsg, ...(run.earlier ?? []).map((e) => e.msg)].find((m) => hasTerminal(m, op.terminalId)) ?? run.agentMsg;
       this.appendTerminal(run, owner, op.terminalId, op.chunk);
     }
+  }
+
+  /**
+   * The line a bot writes before it starts on a job ("I'll pull the three reports and compare them") is what a note
+   * would say, but the chat shows nothing a bot writes until its turn ends, and most models write that line rather
+   * than send it (`send_message`; 2026-11-26: OpenCode's free model sent none in six real long jobs, and wrote it every
+   * time). So when a reply's first step starts, the words before it are kept in mind, and if the job is still running
+   * `OPENING_NOTE_AFTER_MS` later with nothing sent by the bot itself, they become a note (`said`), under the limits
+   * of one it sends: no model call, and never for a quick task. In the reply to a message taken mid-job those words
+   * are its answer when the bot didn't send one: they show at once. Only for a message the user wrote (not a routine,
+   * a bot's message, or one said aloud, which is read out whole).
+   */
+  private armOpeningNote(run: ThreadRun, msg: Message, toolIdx: number): void {
+    const tool = msg.parts[toolIdx];
+    // Claude Code's tool lookups are no step of the job
+    if (run.openingNote?.messageId === msg.id || (tool?.type === 'tool_call' && tool.title === 'ToolSearch')) return;
+    const armed: NonNullable<ThreadRun['openingNote']> = { messageId: msg.id };
+    run.openingNote = armed;
+    if (!run.job?.fresh || run.job.spoken) return;
+    // the last thing it wrote before the step
+    let at = -1;
+    for (let i = 0; i < toolIdx; i++) { const p = msg.parts[i]!; if (p.type === 'text' && p.text.trim()) at = i; }
+    if (at < 0) return;
+    const show = () => {
+      const part = msg.parts[at];
+      if (run.agentMsg !== msg || msg.status !== 'streaming' || part?.type !== 'text' || part.said) return;
+      // the bot told the user something itself meanwhile: nothing to add
+      if (msg.parts.some((p) => p.type === 'text' && p.said)) return;
+      const now = Date.now();
+      const text = part.text.trim();
+      if (!takeNote((run.notes ??= newNoteState()), text).ok) return;
+      part.said = true;
+      msg.updatedAt = now;
+      this.ctx.bus.emit('message.part', { threadId: msg.threadId, messageId: msg.id, partIndex: at, part: structuredClone(part) });
+      this.ctx.s.threads.touchMessage(msg.threadId);
+      this.ctx.s.channels.said(msg.id, text);
+    };
+    if (run.notes?.owed) show();
+    else armed.timer = setTimeout(show, this.openingNoteAfterMs);
+  }
+
+  private dropOpeningNote(run: ThreadRun): void {
+    if (run.openingNote?.timer) clearTimeout(run.openingNote.timer);
+    run.openingNote = undefined;
+  }
+
+  private applyDelta(msg: Message, idxMap: Map<number, number>, runtimeIdx: number, partType: 'text' | 'thought', delta: string): void {
+    const idx = this.mapIdx(idxMap, msg, runtimeIdx, { type: partType, text: '' });
+    applyDelta(msg, idx, partType, delta);
+    this.ctx.bus.emit('message.delta', { threadId: msg.threadId, messageId: msg.id, partIndex: idx, partType, delta });
+    this.ctx.s.threads.touchMessage(msg.threadId);
+  }
+
+  /**
+   * The text the bot was writing is over (something else follows it, or its turn ended): what was held back of it and
+   * is no follow-ups block goes to the message after all. Returns the block's lines, for a turn that ended on them.
+   */
+  private settleTail(run: ThreadRun): string[] {
+    const tail = run.tail;
+    if (!tail) return [];
+    run.tail = undefined;
+    const { text, followUps } = tail.stream.end();
+    if (text) this.applyDelta(tail.msg, tail.idxMap, tail.partIndex, 'text', text);
+    return followUps;
   }
 
   private mapIdx(idxMap: Map<number, number>, msg: Message, runtimeIdx: number, placeholder: Part): number {
@@ -1359,6 +1477,28 @@ export class ChatService {
     return { messageId: m.id, partIndex: 0 };
   }
 
+  /**
+   * A message the bot sends on its own while it works (`send_message`, `agent.say`): a bubble of its own in the reply
+   * being written (`said`). Short and never its last one again (`notes.ts`): one that isn't is turned
+   * down with the reason as the tool's answer. It notifies nobody: only the turn's end does (`finish`).
+   *
+   * A note is not the reply: a follow-ups block written into one is taken out of it and offers nothing (only the
+   * reply's last words do). Returns the note as it went out.
+   *
+   * A routine's run sends none (`ROUTINE_NOTE_REASON`): with a note in it, a run with nothing to say would stop
+   * folding and notify every time. A message the user writes into that run is a turn of its own, and is answered.
+   */
+  say(threadId: string, text: string): { messageId: string; text: string } {
+    this.ctx.s.threads.require(threadId);
+    const run = this.run(threadId);
+    if (run.inflight && run.job?.via === 'routine') throw new RpcError('invalid_params', ROUTINE_NOTE_REASON);
+    const note = splitFollowUps(text).text.trim();
+    if (!note && text.trim()) throw new RpcError('invalid_params', 'Not sent: follow-ups go at the very end of your reply, never in a message sent while you work.');
+    const verdict = takeNote((run.notes ??= newNoteState()), note);
+    if (!verdict.ok) throw new RpcError('invalid_params', verdict.reason);
+    return { messageId: this.appendPart(threadId, { type: 'text', text: note, said: true }).messageId, text: note };
+  }
+
   /* --------------------------------------------------------- reactions */
 
   /**
@@ -1433,7 +1573,7 @@ export class ChatService {
       const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: prompt }]);
       if (result.stopReason === 'cancelled') return;
       keep = false;
-      const text = withoutNoReply(run.hidden.text);
+      const text = withoutNoReply(splitFollowUps(run.hidden.text).text);
       if (text) {
         const now = Date.now();
         this.ctx.s.threads.addMessage({ id: newId('msg'), threadId, role: 'agent', parts: [{ type: 'text', text }], status: 'complete', via: 'system', createdAt: now, updatedAt: now });
@@ -1575,8 +1715,17 @@ export class ChatService {
     await Promise.all(busy.map((id) => this.cancel(id).catch((e) => this.ctx.log.warn(`cancelling ${id} failed`, errMsg(e)))));
   }
 
-  async cancel(threadId: string): Promise<{ ok: true }> {
+  /**
+   * Stop (`chat.cancel`): the running turn ends, and every turn waiting behind it with it. `keepQueued`: only the
+   * running turn ends, so a message waiting behind it is read now ("Stop and read now"); nothing happens when none waits.
+   */
+  async cancel(threadId: string, o: { keepQueued?: boolean } = {}): Promise<{ ok: true }> {
     this.ctx.s.threads.require(threadId);
+    if (o.keepQueued) {
+      const waiting = this.runs.get(threadId);
+      if (waiting?.inflight && waiting.queue.length) this.interrupt(waiting);
+      return { ok: true };
+    }
     this.ctx.s.handoffs?.stopFor(threadId);
     const run = this.runs.get(threadId);
     if (!run) return { ok: true };

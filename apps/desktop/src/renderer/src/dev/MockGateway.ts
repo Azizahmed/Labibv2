@@ -5,11 +5,13 @@
  *
  * URL switches: ?onboarding=1 (first-run setup: Accessibility, Screen Recording and notifications not given yet; add
  *               &step=welcome|agents|permissions|pair|follow|done to open a step, &perms=granted to start granted)
- *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable)  ?page=apps (the Apps page)
+ *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable)  ?page=apps|connected (the Connect apps popup, or its connected apps)
  *               ?settings=providers (or any Settings section)
- *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding (signed out of Composio)
+ *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding|none|one|many|accounts (signed out of Composio, nothing connected, one Gmail, fifteen connected, apps with several accounts)
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
+ *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
+ *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)
  *               ?characters=off|fail|worn (a computer without characters / Generate failing / Ledger wearing one)
  *               ?cloud=signed-out|no-plan|sold-out|provisioning|running|asleep|waking|on-hold|past-due|ending|scheduled|export-only|failed|suspended
  *               (AppuBot Cloud's account, dev/mockCloud.ts; &on=cloud starts on the cloud computer's bots, &catalog=0 hides the plans' prices,
@@ -78,6 +80,11 @@ export class MockGateway implements GatewayLike {
       const main = this.threadMessages(IDS.main);
       this.messages[IDS.main] = [...benchMessages(IDS.main, long, (main[0]?.createdAt ?? Date.now()) - 3_600_000), ...main];
       // the long chat is Appu's current one (what opening Appu shows), ahead of the routine chat that runs every few minutes
+      const t = this.db.threads.find((x) => x.id === IDS.main);
+      if (t) t.lastActiveAt = Date.now();
+    }
+    // `?pills=` and `?followups=` are about Appu's main chat: it is the one that opens
+    if (!this.cloud && (this.opts.pills !== undefined || this.opts.followUps)) {
       const t = this.db.threads.find((x) => x.id === IDS.main);
       if (t) t.lastActiveAt = Date.now();
     }
@@ -223,16 +230,19 @@ export class MockGateway implements GatewayLike {
     if (this.opts.thread === 'routines') void openThread(IDS.appuRoutines);
     if (this.opts.thread === 'work') void openThread(IDS.appuWork);
     if (this.opts.thread === 'failed') void openThread(IDS.appuFailed);
+    if (this.opts.thread === 'note' || this.opts.thread === 'question' || this.opts.thread === 'waits') void openThread(IDS.appuMidJob);
     if (this.opts.thread === 'handoff') void openThread(IDS.appuHandoff);
+    // the room first: showing it closes the side panel, which the switches below open
+    if (this.opts.groups && !this.opts.bot) ui.selectGroup(GROUP_ID);
     const panel = this.opts.panel;
     if (panel) setState({ rightOpen: true, rightTab: panel });
-    if (this.opts.page === 'apps') ui.openApps();
-    if (this.opts.groups && !this.opts.bot) ui.selectGroup(GROUP_ID);
+    if (this.opts.page) ui.openApps(this.opts.page === 'connected' ? 'connected' : 'browse');
     if (this.opts.settings) ui.openSettings(this.opts.settings);
     if (this.opts.threads) {
       ui.markUnread(IDS.appuScreens);
       setState({ rightOpen: true, rightTab: 'threads' });
     }
+    if (this.opts.unread) ui.markUnread(IDS.ledgerChat, 'm_gst_2');
     if (this.opts.editor) setState({ rightOpen: true, rightTab: 'bot' });
     if (this.opts.newBot) ui.openModal({ kind: 'new-bot' });
   }
@@ -285,10 +295,10 @@ export class MockGateway implements GatewayLike {
     this.emit('message.part', { threadId, messageId, partIndex, part });
   }
 
-  completeMessage(threadId: string, messageId: string, status: 'complete' | 'cancelled' | 'error', stopReason?: string): void {
+  completeMessage(threadId: string, messageId: string, status: 'complete' | 'cancelled' | 'error', stopReason?: string, followUps?: string[]): void {
     const m = this.findMessage(threadId, messageId);
-    if (m) { m.status = status; m.stopReason = stopReason; m.updatedAt = Date.now(); }
-    this.emit('message.completed', { threadId, messageId, status, stopReason });
+    if (m) { m.status = status; m.stopReason = stopReason; m.updatedAt = Date.now(); if (followUps) m.followUps = followUps; }
+    this.emit('message.completed', { threadId, messageId, status, stopReason, ...(followUps ? { followUps } : {}) });
   }
 }
 

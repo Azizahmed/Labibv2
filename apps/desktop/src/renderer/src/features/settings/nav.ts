@@ -1,4 +1,8 @@
-import { BarChart3, Blocks, CreditCard, Download, FileText, HardDrive, Info, KeyRound, Mic, MousePointerClick, Plug, Send, MonitorSmartphone, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Upload, User, Users, type LucideIcon } from '../../components/ui/icons';
+import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
+import {
+  SettingsBlocks, SettingsCard, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
+  SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
+} from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
 import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
@@ -8,9 +12,9 @@ import { machineParams, t } from '../../lib/i18n';
  * Settings taxonomy shared by the sidebar nav, the page header and the settings search (Synara's settingsNavigation).
  *
  * Pages (`SETTINGS_PAGES`, one per `SettingsSection`) are what deep links, `ui.openSettings` and the search name; the
- * sidebar (`SETTINGS_NAV_ITEMS`) is shorter: four groups of rows, a row holding one page or a few as tabs along the
- * top of its page (Agents › Usage › Instructions, Apps › Vault, Computer use › Permissions, About › What’s new). Every
- * page id still opens (its row, its tab), so old links and the search keep working.
+ * sidebar (`SETTINGS_NAV_ITEMS`) has one row per page, in five groups, and no page hides behind tabs on another (the
+ * owner's call 2026-11-28: Vault, Usage, Instructions, Permissions and What’s new each got their own row). The ids are
+ * the ones the tabs had, so every old link opens its page directly.
  *
  * The groups are named for what is in them (the owner's ask 2026-11-14, after You / AppuBot / Bots / This Mac read
  * as arbitrary): Account (the person, the money, the team), AI (what bots think and speak with), Connections (what
@@ -22,7 +26,7 @@ export type SettingsGroupId = 'account' | 'ai' | 'connections' | 'computer' | 'a
 
 export interface SettingsPage {
   id: SettingsSection;
-  /** the page's tab label (and its name in the search) */
+  /** the page's name in the nav, over the page and in the search */
   label: string;
   /** the line under the page's title */
   description: string;
@@ -31,8 +35,6 @@ export interface SettingsPage {
 
 export interface SettingsNavItem extends SettingsPage {
   group: SettingsGroupId;
-  /** the pages it holds, as tabs when more than one shows; the first is the row's own */
-  pages: SettingsSection[];
 }
 
 /*
@@ -51,13 +53,15 @@ export const SETTINGS_NAV_GROUPS: { id: SettingsGroupId; label: string }[] = [
 ];
 
 /**
- * The Computer use tab: allowing it, background mode, the bot's cursor, and while the system still has to allow
- * something, a way to the Permissions tab (where Teach mode's "Set up" goes too).
+ * The Computer use page: allowing it, background mode, the bot's cursor, and while the system still has to allow
+ * something, a way to the Permissions page (where Teach mode's "Set up" goes too).
  */
 export const SHOW_COMPUTER_SETTINGS = COMPUTER_USE;
 
 /** Settings › Vault's section: the search finds it by this title. */
 export const VAULT_TITLE = 'Saved items';
+/** Settings › Apps' own MCP servers */
+export const CONNECTORS_TITLE = 'Custom connectors';
 
 /** A page whose label and line are read in the current language (`settings.page.<id>`, `.desc`). */
 const page = (id: SettingsSection, icon: LucideIcon): SettingsPage => ({
@@ -68,79 +72,70 @@ const page = (id: SettingsSection, icon: LucideIcon): SettingsPage => ({
 });
 
 export const SETTINGS_PAGES: SettingsPage[] = [
-  page('account', User),
-  page('billing', CreditCard),
-  page('team', Users),
-  page('providers', Blocks),
-  page('usage', BarChart3),
-  page('instructions', FileText),
-  page('apps', Plug),
-  page('vault', KeyRound),
-  page('voice', Mic),
-  page('channels', Send),
-  page('transfer', Upload),
-  page('import', Download),
-  page('general', SlidersHorizontal),
-  page('appearance', Sun),
-  page('computer', MousePointerClick),
-  page('permissions', ShieldCheck),
-  page('devices', MonitorSmartphone),
-  page('about', Info),
-  page('whats-new', Sparkles),
-  page('storage', HardDrive),
+  page('account', SettingsUser),
+  page('billing', SettingsCard),
+  page('team', SettingsUsers),
+  page('providers', SettingsBlocks),
+  page('usage', SettingsChart),
+  page('instructions', SettingsFileText),
+  page('apps', AppsAdd),
+  page('vault', SettingsVault),
+  page('voice', SettingsMic),
+  page('channels', SettingsSend),
+  page('transfer', SettingsUpload),
+  page('import', SettingsDownload),
+  page('general', SettingsGear),
+  page('appearance', SettingsSun),
+  page('computer', SettingsMonitor),
+  page('permissions', SettingsShield),
+  page('devices', SettingsDevices),
+  page('about', SettingsInfo),
+  page('whats-new', SettingsSparkles),
+  page('storage', SettingsDrive),
 ];
 
 export function settingsPage(id: SettingsSection): SettingsPage {
   return SETTINGS_PAGES.find((s) => s.id === id) ?? SETTINGS_PAGES[0]!;
 }
 
-const row = (group: SettingsGroupId, pages: SettingsSection[], label?: string): SettingsNavItem => {
-  const first = settingsPage(pages[0]!);
-  return {
-    id: first.id,
-    icon: first.icon,
-    get label() { return label ?? first.label; },
-    get description() { return first.description; },
-    group,
-    pages,
-  };
+const row = (group: SettingsGroupId, id: SettingsSection): SettingsNavItem => {
+  const page = settingsPage(id);
+  return { id, icon: page.icon, group, get label() { return page.label; }, get description() { return page.description; } };
 };
 
 export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   // the account, the money and the team first: where people look for them (Team only while on one: SettingsView)
-  row('account', ['account']),
-  row('account', ['billing']),
-  row('account', ['team']),
-  // what bots think and speak with: Agents › Usage › Instructions (the instructions every bot gets, beside the agents)
-  row('ai', ['providers', 'usage', 'instructions']),
-  row('ai', ['voice']),
-  // what bots reach and what reaches them
-  row('connections', ['apps', 'vault']),
-  row('connections', ['channels']),
-  row('connections', ['devices']),
+  row('account', 'account'),
+  row('account', 'billing'),
+  row('account', 'team'),
+  // what bots think and speak with: the agents, how much of their plans is left, what every bot is told, their voice
+  row('ai', 'providers'),
+  row('ai', 'usage'),
+  row('ai', 'instructions'),
+  row('ai', 'voice'),
+  // what bots reach and what reaches them: apps and the Vault's saved logins beside them first
+  row('connections', 'apps'),
+  row('connections', 'vault'),
+  row('connections', 'channels'),
+  row('connections', 'devices'),
   // only while an AppuBot computer is on screen (SettingsView): one way, from this Mac to it
-  row('connections', ['transfer']),
+  row('connections', 'transfer'),
   // bots from another assistant (Grok Bot, dots, Muse…): a prompt to send it, then the file it answers with
-  row('connections', ['import']),
-  // how the computer behaves; where computer use doesn't exist, the row is Permissions alone
-  row('computer', ['general']),
-  ...(SHOW_COMPUTER_SETTINGS ? [row('computer', ['computer', 'permissions'])] : [row('computer', ['permissions'])]),
-  row('computer', ['storage']),
+  row('connections', 'import'),
+  // how the computer behaves; Computer use only where it exists, Permissions on every system
+  row('computer', 'general'),
+  ...(SHOW_COMPUTER_SETTINGS ? [row('computer', 'computer')] : []),
+  row('computer', 'permissions'),
+  row('computer', 'storage'),
   // the app itself
-  row('app', ['appearance']),
-  row('app', ['about', 'whats-new']),
+  row('app', 'appearance'),
+  row('app', 'about'),
+  row('app', 'whats-new'),
 ];
 
-/** The sidebar row a page sits in (its own, or the one it is a tab of). */
+/** The sidebar row of a page (General's for Computer use where it doesn't exist). */
 export function settingsNavItem(id: SettingsSection): SettingsNavItem {
-  return SETTINGS_NAV_ITEMS.find((s) => s.pages.includes(id)) ?? SETTINGS_NAV_ITEMS.find((s) => s.id === 'general')!;
-}
-
-/** where a page is, for the search's second line: "Agents › Usage", or the row alone ("Billing") */
-export function settingsTrail(id: SettingsSection): string {
-  const nav = settingsNavItem(id);
-  const page = settingsPage(id);
-  return nav.label === page.label ? nav.label : `${nav.label} › ${page.label}`;
+  return SETTINGS_NAV_ITEMS.find((s) => s.id === id) ?? SETTINGS_NAV_ITEMS.find((s) => s.id === 'general')!;
 }
 
 /** Stable DOM id for a setting row or group, so search results can scroll to it. */
@@ -158,6 +153,8 @@ export function settingAnchorId(title: string): string {
 export const keepAwakeTitle = (): string => t('general.keepAwake', machineParams());
 export const openAtLoginTitle = (): string => t('general.openAtLogin');
 export const WHATS_NEW_TITLE = 'What’s new';
+/** Settings › Apps' last row (what was Sign out of the apps account) */
+export const DISCONNECT_APPS_TITLE = 'Disconnect all apps';
 /** Settings › Appearance's rows */
 export const colorSchemeTitle = (): string => t('appearance.colorScheme');
 export const backgroundTitle = (): string => t('appearance.background');
@@ -201,6 +198,9 @@ export const FIX_COMPUTER_TITLE = 'Fix your computer';
 /** Settings › Billing's groups */
 export const BILLING_PLAN_TITLE = 'Your plan';
 export const BILLING_PLANS_TITLE = 'Plans';
+/** Settings › Team opened on a team's invite (the account menu's Invite teammates), and the team it names */
+export const teamInviteTarget = (team: string): string => `invite:${team}`;
+export const invitedTeam = (target: string | null): string | null => (target?.startsWith('invite:') ? target.slice(7) : null);
 export const BILLING_TEAMS_TITLE = 'Teams';
 /** Settings › Team's groups */
 export const TEAM_PEOPLE_TITLE = 'People';
@@ -262,7 +262,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   tr('instructions', 'instructions.title', 'global custom instructions every bot all agents shared rules system prompt preferences behaviour behavior'),
   ...(ACP_REGISTRY ? [{ section: 'providers' as const, title: 'More agents', keywords: 'acp registry add install gemini goose amp cline qwen kimi droid junie agents subscription' }] : []),
   { section: 'providers', title: 'Tailscale', keywords: 'tailnet network ip dns phone integrations' },
-  { section: 'apps', title: 'Composio', keywords: 'apps account sign in connect gmail slack github notion integrations' },
+  { section: 'apps', title: DISCONNECT_APPS_TITLE, keywords: 'apps account sign out log out disconnect remove access integrations' },
   { section: 'apps', title: 'Connected apps', keywords: 'apps gmail slack github notion bots access reconnect disconnect' },
   { section: 'devices', title: 'Paired devices', keywords: 'phone pair revoke rename qr push' },
   { section: 'devices', title: 'Labib Connect', keywords: 'tunnel cloudflare remote anywhere internet address reach phone' },
@@ -298,6 +298,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'channels', title: 'Bot token', keywords: 'telegram botfather' },
   { section: 'channels', title: 'Allowed users', keywords: 'telegram username pair' },
   { section: 'vault', title: VAULT_TITLE, keywords: 'vault passwords logins cards credit debit contact address phone email api keys secrets saved' },
+  { section: 'apps', title: CONNECTORS_TITLE, keywords: 'mcp server servers custom connector connectors integrations add remote local stdio sse http url command npx tools json config claude cursor' },
   { section: 'usage', title: USAGE_LIMITS_TITLE, keywords: 'usage limit limits quota remaining left reset resets 5-hour weekly plan subscription max pro plus rate limit claude chatgpt codex opencode go extra usage' },
   { section: 'usage', title: USAGE_TITLE, keywords: 'usage tokens cost spend price money billing api claude codex grok opencode copilot gemini pi cache savings statistics' },
   { section: 'usage', title: USAGE_ACTIVITY_TITLE, keywords: 'usage activity days year calendar grid heatmap streak history tokens most used' },
@@ -319,24 +320,3 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'storage', title: KEEP_LOGS_TITLE, keywords: 'storage logs delete old days retention clean' },
   { section: 'voice', title: VOICE_STORAGE_TITLE, keywords: 'voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro' },
 ];
-
-/** Ranked matches: title prefix, then a word in the title, then anywhere in title, keywords or section name. */
-export function rankSettingsSearch(query: string, limit: number): SettingsSearchEntry[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const score = (e: SettingsSearchEntry): number => {
-    const title = e.title.toLowerCase();
-    if (title.startsWith(q)) return 0;
-    if (title.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(q))) return 1;
-    if (title.includes(q)) return 2;
-    if (e.keywords?.includes(q)) return 3;
-    if (settingsTrail(e.section).toLowerCase().includes(q)) return 4;
-    return -1;
-  };
-  return SETTINGS_SEARCH_ENTRIES
-    .map((e, i) => ({ e, i, s: score(e) }))
-    .filter((x) => x.s >= 0)
-    .sort((a, b) => a.s - b.s || a.i - b.i)
-    .slice(0, limit)
-    .map((x) => x.e);
-}

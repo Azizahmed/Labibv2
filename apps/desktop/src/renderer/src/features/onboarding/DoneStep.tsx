@@ -52,7 +52,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
       body={bot ? <>{bot.name} is ready. Try one of these, or just say hi.</> : 'Try one of these, or just say hi.'}
       hero={
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.25, 1, 0.5, 1] }} className="mb-7">
-          <BotAvatar bot={bot} color={bot ? undefined : '#FF7A1F'} size={96} cheerKey={cheer} />
+          <BotAvatar bot={bot} color={bot ? undefined : '#E87031'} size={96} cheerKey={cheer} />
         </motion.div>
       }
       onBack={onBack}
@@ -68,12 +68,12 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
             key={t.title} type="button" disabled={!bot || !!sending} onClick={() => void tryIt(t.prompt)}
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.15 + 0.07 * i, ease: [0.25, 1, 0.5, 1] }}
             className={cn(
-              'glass-raised squircle group flex flex-col rounded-[18px] p-4 text-left transition-colors duration-150 hover:bg-surface-2 disabled:pointer-events-none',
+              'glass-raised squircle group flex flex-col rounded-[18px] p-4 text-left hover:bg-surface-2 disabled:pointer-events-none',
               sending && sending !== t.prompt && 'opacity-50',
             )}
           >
             <span className="flex w-full items-center justify-between">
-              <span className="flex size-8 items-center justify-center rounded-[10px] bg-accent-soft text-accent"><Icon icon={t.icon} size={16} /></span>
+              <span className="ab-pill flex size-8 items-center justify-center rounded-[10px] bg-accent-soft text-accent"><Icon icon={t.icon} size={16} /></span>
               {sending === t.prompt ? <Spinner size={14} className="text-muted" /> : <Icon icon={ArrowRight} size={15} className="text-muted opacity-0 transition-[opacity,translate] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" />}
             </span>
             <span className="mt-3 text-copy font-medium text-fg">{t.title}</span>
@@ -85,7 +85,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
         <motion.button
           type="button" onClick={onCloud} disabled={!!sending}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.45 }}
-          className="ab-pill squircle group mx-auto mt-5 flex max-w-full items-center gap-2.5 rounded-control px-3.5 py-2 text-left text-ui text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none"
+          className="ab-pill squircle group mx-auto mt-5 flex max-w-full items-center gap-2.5 rounded-control px-3.5 py-2 text-left text-ui text-muted hover:bg-surface-2 hover:text-fg disabled:pointer-events-none"
         >
           <Icon icon={Cloud} size={16} className="shrink-0 text-accent" />
           <span className="min-w-0">{withMachine(SETUP_LATER.line, MACHINE)}</span>

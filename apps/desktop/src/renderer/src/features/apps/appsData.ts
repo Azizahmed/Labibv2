@@ -215,12 +215,37 @@ export async function startConnect(t: AppToolkit): Promise<boolean> {
   return !!res;
 }
 
+/** What an account of an app is called where they are listed: who it is, else the name it was given, else its place. */
+export function accountName(c: Pick<AppConnection, 'label' | 'alias'>, index: number): string {
+  return c.label ?? c.alias ?? `Account ${index + 1}`;
+}
+
+/** Of an app with several accounts, make this one the one the bots use when they aren't told which. */
+export async function makeDefault(t: Pick<AppToolkit, 'name'>, c: AppConnection): Promise<void> {
+  if (await call('apps.setDefault', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: `Couldn't change ${t.name}'s default account` })) await loadConnections();
+}
+
+/** Remove one account of an app that has several; the others stay. */
+export function removeAccount(t: Pick<AppToolkit, 'name'>, c: AppConnection, name: string): void {
+  confirm({
+    title: `Remove ${name}?`,
+    body: `Your bots lose access to this ${t.name} account. ${t.name}'s other accounts stay connected.`,
+    confirmLabel: 'Remove',
+    danger: true,
+    onConfirm: async () => {
+      await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: `Couldn't remove ${name}` });
+      await loadConnections();
+    },
+  });
+}
+
 export function disconnect(t: Pick<AppToolkit, 'name'>, conns: AppConnection[]): void {
+  const several = conns.filter((c) => c.status === 'ACTIVE').length > 1 ? `${conns.length === 2 ? 'both' : `all ${conns.length}`} ${t.name} accounts` : t.name;
   confirm({
     title: `Disconnect ${t.name}?`,
     body: conns.every((c) => isDirectApp(c.slug))
       ? `Your bots lose access to ${t.name}. You can add it again any time.`
-      : `Your bots lose access to ${t.name}, and so does anything else using your Composio account. You can add it again any time.`,
+      : `Your bots lose access to ${several}. You can add it again any time.`,
     confirmLabel: 'Disconnect',
     danger: true,
     onConfirm: async () => {
@@ -232,20 +257,20 @@ export function disconnect(t: Pick<AppToolkit, 'name'>, conns: AppConnection[]):
   });
 }
 
-/** Opens Composio's sign-in in the browser; `apps.updated` says when it's done. */
+/** Opens the apps sign-in (Composio's) in the browser; `apps.updated` says when it's done. */
 export async function signIn(): Promise<void> {
   // the cloud computer's sign-in comes back to this app's own link (`appubot://apps/signed-in`)
   if (onCloud()) return startCloudSignIn();
-  const s = await call('apps.signIn', undefined, { errorTitle: "Couldn't start the Composio sign-in" });
+  const s = await call('apps.signIn', undefined, { errorTitle: "Couldn't start the sign-in" });
   if (s) setState({ apps: s });
 }
 
-/** Signs out of Composio on this computer, after a confirm (the connections stay in the account). */
+/** Signs out of Composio on this computer, after a confirm (the connections stay in the account): "Disconnect all apps". */
 export function signOut(): void {
   confirm({
-    title: 'Sign out of Composio?',
-    body: 'Your bots lose access to your connected apps until you sign in again. The connections stay in your Composio account.',
-    confirmLabel: 'Sign out',
+    title: 'Disconnect all apps?',
+    body: 'Your bots lose access to every connected app until you connect one again.',
+    confirmLabel: 'Disconnect all',
     danger: true,
     onConfirm: async () => {
       const s = await call('apps.signOut', undefined, { errorTitle: "Couldn't sign out" });

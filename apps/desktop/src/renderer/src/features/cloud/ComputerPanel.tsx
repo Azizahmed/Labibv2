@@ -10,15 +10,16 @@ import { cloudPhase, teamAsView, type CloudPhase } from './cloudView';
 import { ScreenSurface, openCloudDesktop, useScreenTitle } from './DesktopView';
 import { RepairDialog } from './FixComputer';
 import { releaseScreen, retryScreen, useCloudDesktop, useScreen, wantScreen } from './screenSession';
-import { mayStream, screenCaption, screenCard, type ScreenCard, type ScreenPhase } from './screenView';
+import { mayStream, screenCard, type ScreenCard, type ScreenPhase } from './screenView';
 
 /*
  * The side panel's Computer tab (only while the app is on your AppuBot computer or a team's: watching this Mac from
- * itself makes no sense), after Grok Bot's: a small live picture of the computer's screen (16:10, one picture a second
- * at the cheapest quality: `screenSession.ts` paces it) with a line under it (which bot is using it now, else whose
- * computer it is), and its states: waking up, asleep (Wake), connecting, live, can't reach (the Fix your computer
- * choices). View only; a click opens the full-screen viewer (`DesktopView`), where Take control is. It streams only
- * while this tab shows in an open panel and the window is visible, and never wakes a sleeping computer by itself.
+ * itself makes no sense): a small live picture of the screen (16:10, one picture a second at the cheapest quality:
+ * `screenSession.ts` paces it), nothing under it, and its states: waking up, asleep (Wake), connecting, live, can't
+ * reach (the Fix your computer choices). View only; a click opens the full-screen viewer (`DesktopView`) straight
+ * away, where Take control is. It streams only while this tab shows in an open panel and the window is visible, and
+ * never wakes a sleeping computer by itself. Where bots have screens of their own (the computer's status lists
+ * `screens`), a bot's Computer tab is that bot's screen: opening the tab starts it if it sleeps.
  */
 
 /** dev: `?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable` shows that state (the browser mock has no screen) */
@@ -48,18 +49,15 @@ export function ComputerPanel() {
   const [woke, setWoke] = useState(false);
   const allowed = !MOCK && (woke || mayStream({ cloud, conn: link.conn, linkError: link.error }));
   const title = useScreenTitle(link.team);
-  // the bot using it now: the one holding the screen (bots take turns on it), else the one acting
-  const botName = useStore((s) => {
-    const threadId = s.computer?.screenThreadId ?? (s.computer?.busy ? s.computer.activeThreadId : undefined);
-    const t = threadId ? s.threads.find((x) => x.id === threadId) : undefined;
-    return t ? s.bots.find((b) => b.id === t.botId)?.name : undefined;
-  });
+  // a bot's own screen, where bots have them (a group's room shows the computer's own)
+  const bot = useStore((s) => (s.computer?.screens && s.selectedGroupId === null ? s.bots.find((b) => b.id === s.selectedBotId) : undefined));
+  const screen = bot?.id;
 
   useEffect(() => {
     if (!visible || !allowed) return;
-    wantScreen('panel', { full: false, team: link.team });
+    wantScreen('panel', { full: false, team: link.team, screen });
     return () => releaseScreen('panel');
-  }, [visible, allowed, link.team]);
+  }, [visible, allowed, link.team, screen]);
   useEffect(() => { setWoke(false); }, [link.team]);
 
   const card: ScreenCard = MOCK ? mockCard(MOCK) : screenCard({ cloud, conn: link.conn, linkError: link.error, phase, why });
@@ -68,7 +66,7 @@ export function ComputerPanel() {
   const [fixing, setFixing] = useState<CloudRepairKind | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const canExpand = card.kind === 'live' || card.kind === 'reconnecting' || card.kind === 'connecting' || card.kind === 'waking';
-  const expand = () => openCloudDesktop(link.team, { from: cardRef.current?.getBoundingClientRect() });
+  const expand = () => openCloudDesktop(link.team, { screen, from: cardRef.current?.getBoundingClientRect() });
 
   const wake = () => {
     setWoke(true);
@@ -97,14 +95,14 @@ export function ComputerPanel() {
           {canExpand ? (
             <button
               type="button"
-              onClick={expand}
-              aria-label={`Open ${title} full screen`}
+              onClick={() => expand()}
+              aria-label={`Open ${bot ? `${bot.name}’s screen` : title} full screen`}
               title={`Open full screen. ${WATCHING_KEEPS_AWAKE}.`}
               className="absolute inset-0 cursor-zoom-in rounded-card outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
             />
           ) : null}
           {card.kind === 'live' || card.kind === 'reconnecting' ? (
-            <span className="pointer-events-none absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+            <span className="pointer-events-none absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
               <Icon icon={Maximize2} size={14} />
             </span>
           ) : null}
@@ -115,7 +113,6 @@ export function ComputerPanel() {
           ) : null}
           {card.kind !== 'live' && card.kind !== 'reconnecting' ? <CardState card={card} onWake={wake} onRetry={tryAgain} /> : null}
         </div>
-        <p className="mt-2.5 truncate text-center text-copy text-muted">{screenCaption({ computer: title, botName })}</p>
 
         {fixes.length ? (
           <div className="mt-5 flex flex-col items-center gap-2.5 text-center">
@@ -136,7 +133,7 @@ function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => 
   const busy = card.kind === 'waking' || card.kind === 'connecting';
   return (
     <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-2/85 px-4 text-center" role="status">
-      <span className="squircle flex size-9 items-center justify-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] text-fg-2">
+      <span className="ab-pill squircle flex size-9 items-center justify-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] text-fg-2">
         {busy ? <Spinner size={16} /> : <Icon icon={card.kind === 'asleep' ? Moon : card.kind === 'unreachable' ? Cloud : RotateCw} size={17} />}
       </span>
       <span className="text-copy font-medium text-fg-2">{card.title}</span>

@@ -25,8 +25,8 @@ export interface MockOptions {
   cloudOnly?: boolean;
   theme?: 'light' | 'dark';
   panel?: RightTab;
-  /** `?page=apps` opens the Apps page */
-  page?: 'apps';
+  /** `?page=apps` opens the Connect apps popup, `?page=connected` on its connected apps */
+  page?: 'apps' | 'connected';
   /** `?bot=bot_ledger` opens another bot than Appu */
   bot?: string;
   approval: boolean;
@@ -43,10 +43,14 @@ export interface MockOptions {
   groupsFilm: boolean;
   /** signed in to Composio (`?apps=onboarding` starts signed out) */
   appsKey: boolean;
+  /** `?apps=none`: nothing connected yet; `?apps=one`: one Gmail; `?apps=many`: fifteen apps connected; `?apps=accounts`: two Gmail accounts and three Google Calendars */
+  appsSeed?: 'none' | 'one' | 'many' | 'accounts';
   /** `?settings=providers` (any section) opens Settings there */
   settings?: SettingsSection;
   /** `?threads=1` opens the side panel on its Threads tab, with one thread unread */
   threads: boolean;
+  /** `?unread=1`: Ledger pinned, with a reply you haven't seen (its tile's blue dot; its chat's NEW line) */
+  unread: boolean;
   /** `?editor=1` opens the side panel on Details (a bot's settings) for the bot on screen */
   editor: boolean;
   /** `?editor=new`: the New bot dialog open */
@@ -65,10 +69,19 @@ export interface MockOptions {
   /** `?thread=media` opens Appu's thread of media and odd cases (images, a page, voice, a failed turn); `?thread=routines`
    * its chat where a routine runs every 10 minutes (runs with nothing to say fold into one line); `?thread=work` a long
    * working turn and one still running (the work trail: add `&work=1`); `?thread=handoff` a chat with Appu where
-   * tasks were handed to Ledger with @Ledger, its answers in its name */
-  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff';
+   * tasks were handed to Ledger with @Ledger, its answers in its name; `?thread=note` a job in hand with the bot's notes
+   * on the way, `?thread=question` a question asked mid-job and answered while the job goes on, `?thread=waits` a
+   * message sent to a bot whose agent can't take it mid-job (it waits, and says so) */
+  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits';
   /** `?longname=1`: Appu has a very long name (truncation in the header, roster and composer) */
   longName: boolean;
+  /**
+   * `?followups=1..4`: the newest reply of Appu's main chat came with that many follow-ups of the bot's own (the first
+   * pills under it), and so does every reply the mock bot gives after it
+   */
+  followUps: number;
+  /** `?pills=2..5`: that reply is one that gets this many of the app's own pills (chat-core `suggestionCount`) */
+  pills?: number;
   /**
    * `?profile=sarthakfour`: a Claude Code profile of that name is the agent for new bots and Appu's, on Sonnet 5
    * (Claude Code's own list, as a real session reports it): the model picker's trigger with a long account label
@@ -99,7 +112,7 @@ export function readOptions(): MockOptions {
     cloudOnly: q.get('cloudonly') === '1',
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     panel: PANELS.find((p) => p === panel),
-    page: q.get('page') === 'apps' ? 'apps' : undefined,
+    page: q.get('page') === 'apps' ? 'apps' : q.get('page') === 'connected' ? 'connected' : undefined,
     bot: q.get('bot') ?? undefined,
     approval: q.get('approval') !== '0' && q.get('working') !== '1',
     working: q.get('working') === '1',
@@ -108,16 +121,20 @@ export function readOptions(): MockOptions {
     groupsPinned: q.get('groups') === 'pinned',
     groupsFilm: q.get('groups') === 'film',
     appsKey: q.get('apps') !== 'onboarding',
+    appsSeed: (['none', 'one', 'many', 'accounts'] as const).find((x) => x === q.get('apps')),
     settings: SECTIONS.find((x) => x === q.get('settings')) ?? (q.get('settings') === 'cloud' ? 'billing' : undefined),
     threads: q.get('threads') === '1',
+    unread: q.get('unread') === '1',
     editor: q.get('editor') === '1',
     newBot: q.get('editor') === 'new',
     updateRequired: q.get('update') === 'required',
     updateState: (['downloading', 'ready'] as const).find((x) => x === q.get('update')),
     gift: q.get('gift') === '1' ? 'offer' : (['signedout', 'on', 'over'] as const).find((x) => x === q.get('gift')),
     computer: (['on-screen', 'background', 'waiting'] as const).find((x) => x === q.get('computer')),
-    thread: (['media', 'routines', 'work', 'failed', 'handoff'] as const).find((x) => x === q.get('thread')),
+    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits'] as const).find((x) => x === q.get('thread')),
     longName: q.get('longname') === '1',
+    followUps: Math.max(0, Math.min(4, Number(q.get('followups')) || 0)),
+    pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
     profile: q.get('profile')?.trim() || undefined,
     limits: MOCK_LIMITS_STATES.find((x) => x === q.get('limits')),
     agents: (['signin', 'installing'] as const).find((x) => x === q.get('agents')),
@@ -178,7 +195,7 @@ export function mockGroupMessages(film = false): GroupMessage[] {
 /* ---------- entities ---------- */
 const bots: Bot[] = [
   {
-    id: IDS.appu, slug: 'appu', name: 'Labib', emoji: '🪔', color: '#FF7A1F', shape: 'circle', job: 'Your teammate on this Mac',
+    id: IDS.appu, slug: 'appu', name: 'Labib', emoji: '🪔', color: '#E87031', shape: 'circle', job: 'Your teammate on this Mac',
     instructions: 'You are Labib, Sarthak\'s helpful teammate on his Mac. Be concise, ask before deleting anything, and keep invoices in ~/Labib/appu/invoices.',
     providerId: 'claude-code', modelId: 'sonnet', modeId: 'auto', effort: 'medium', fast: false, workspace: APPU_WS, computerUse: true, autoApprove: 'safe', appsOff: [], pinned: true, chief: true,
     createdAt: ago(40 * DAY), updatedAt: ago(2 * DAY),
@@ -339,6 +356,11 @@ export const computerStatus: ComputerStatus = {
   // starts with neither (`&perms=granted`: both)
   permissions: mockPermissions(),
   screen: { width: 1512, height: 982, scale: 2 }, busy: false, paused: false, liveView: true, background: false,
+  // `?botscreens=1`: your AppuBot computer with bots' own screens (Appu working on its own, Ledger's asleep)
+  ...(new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('botscreens') === '1' ? {
+    onScreenOnly: true,
+    screens: [{ botId: IDS.appu, state: 'on' as const, busy: true, activeThreadId: IDS.main }, { botId: IDS.ledger, state: 'asleep' as const, busy: false }],
+  } : {}),
 };
 
 const system: SystemInfo = {
@@ -442,6 +464,7 @@ export function buildSeed(opts: MockOptions): Seed {
     thread({ id: IDS.appuRoutines, botId: IDS.appu, title: 'Asana check', status: 'running', lastMessagePreview: '2 new tasks for you: “Logo review” (due Friday) and a comment from Anna on “Budget 2027”.', createdAt: ago(4 * HOUR), lastActiveAt: ago(2 * MIN) }),
     // only where asked for: it is the newest thread, so it would be Appu's current one everywhere
     ...(opts.thread === 'work' ? [thread({ id: IDS.appuWork, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
+    ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? [thread({ id: IDS.appuMidJob, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
     // `?thread=failed`: a chat whose latest turn failed on its model (the failure card with its fixes)
     ...(opts.thread === 'failed' ? [thread({ id: IDS.appuFailed, botId: IDS.appu, title: 'Plan the offsite', status: 'error', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
     // `?thread=handoff`: a chat where Appu and the user handed Ledger tasks with @Ledger
@@ -477,6 +500,7 @@ export function buildSeed(opts: MockOptions): Seed {
     snapshot: stressSnapshot({
       bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/Labib/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Labib the Extraordinarily Thorough Bookkeeping Assistant' }
+        : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' } : { ...b })),
       threads,
       providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : { ...p })), ...(prof ? [prof.provider] : [])],

@@ -15,12 +15,12 @@
  *       #squash       click squash (ab-bot-boing); grab lean-back; nod                       animation, rotate, scale, translate
  *        .ab-bot[data-mood] > svg > .ab-bot-joy > .ab-bot-body > .ab-bot-tilt > …            botAvatar.css + BOT_MOTION_CSS (mood loops)
  *         .cb-gaze    where the eyes look; squint, blink, widen                              translate, scale
- *          .ab-bot-look > .ab-bot-eye                                                        BOT_MOTION_CSS (glance, scan, think, blink)
+ *          .ab-bot-look > .ab-bot-eye > .ab-bot-pill                                         BOT_MOTION_CSS (the pose's gaze and eyes)
  *   #cur              the pointer's position (tip at 0,0), gliding on a curve; ripples       transform
  *    #tip             appear / hide around the tip; press and hold                            transform, opacity; scale
  * Reduce motion: no loops, wobble, squash or tilt; the glide (it carries information), the ripples and fades stay.
  */
-import { BOT_MOTION, botAvatarLook, botPointerInk, characterKey, type BotAvatarLook, type BotFigure, type RoundRect } from '@appubot/chat-core';
+import { BOT_MOTION, botAvatarLook, botPointerInk, chiefBadgeSvg, characterKey, type BotAvatarLook, type BotFigure, type RoundRect } from '@appubot/chat-core';
 import { BOT_MOTION_CSS, BOT_MOTION_VARS } from '../../renderer/src/components/ui/botAvatarMotion';
 
 /** The avatar's size (px) and how far beside the tip it rides. */
@@ -39,8 +39,9 @@ const rect = (r: RoundRect, fill: string, cls = '') =>
   `<rect${cls ? ` class="${cls}"` : ''} x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${r.r}" fill="${attr(fill)}"/>`;
 const stops = (c: readonly string[], at: readonly number[]) => c.map((s, i) => `<stop offset="${at[i]}" stop-color="${attr(s)}"/>`).join('');
 
-/** The avatar as SVG markup, the same drawing and layers as the app's BotAvatar.tsx (plus .cb-gaze round the eyes). */
-function avatarSvg(l: BotAvatarLook): string {
+/** The avatar as SVG markup, the same drawing and layers as the app's BotAvatar.tsx (plus .cb-gaze round the eyes); a chief
+ *  wears its badge (chat-core chiefBadgeSvg) outside the moving layers, ringed in white like the pointer's edge. */
+function avatarSvg(l: BotAvatarLook, chief: boolean): string {
   const g = l.gloss;
   const v = l.visor;
   return `<svg viewBox="0 0 100 100" overflow="visible" class="ab-bot-svg" aria-hidden="true"><defs>`
@@ -52,21 +53,23 @@ function avatarSvg(l: BotAvatarLook): string {
     + `<path d="${attr(l.body)}" fill="url(#cb-body)"/>`
     + `<g clip-path="url(#cb-clip)"><ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}" transform="rotate(${g.rotate} ${g.cx} ${g.cy})" fill="#fff" opacity="${g.opacity}"/></g>`
     + rect(v, 'url(#cb-glass)')
-    + `<g class="cb-gaze"><g class="ab-bot-look">${l.eyes.map((e) => rect(e, l.eye, 'ab-bot-eye')).join('')}</g></g>`
+    + `<g class="cb-gaze"><g class="ab-bot-look">${l.eyes.map((e, i) => `<g class="ab-bot-eye ab-bot-eye${i ? 'R' : 'L'}">${rect(e, l.eye, 'ab-bot-pill').replace('/>', ` style="--ab-rx:${e.r};--ab-ry:${e.h / 2}"/>`)}</g>`).join('')}</g></g>`
     + `<g clip-path="url(#cb-visor)"><rect class="ab-bot-sweep" x="${50 - v.h * 0.25}" y="${v.y - 2}" width="${v.h * 0.5}" height="${v.h + 4}" fill="#fff"/></g>`
-    + `</g></g></g></svg>`;
+    + `</g></g></g>`
+    + (chief ? chiefBadgeSvg('#ffffff') : '')
+    + `</svg>`;
 }
 
 /** What the page needs to draw a bot: its avatar's markup, the pointer's gradient (the body's), edge and ripple. */
 export interface CursorLook { key: string; fill: readonly [string, string, string]; edge: string; ripple: string; svg: string; seed: number }
 
-export function cursorLook(o: { figure: BotFigure; color: string; seed: number; face?: string }): CursorLook {
+export function cursorLook(o: { figure: BotFigure; color: string; seed: number; face?: string; chief?: boolean }): CursorLook {
   const l = botAvatarLook(o.figure, o.color);
   // LABIB: the bot's Labib face in place of AppuBot's robot; `.cb-gaze` wraps it whole, so a blink squashes the face
   const svg = o.face
     ? `<svg viewBox="0 0 100 100" overflow="visible" class="ab-bot-svg" aria-hidden="true"><g class="cb-gaze" style="transform-origin:50px 50px">${o.face.replace('<svg', '<svg x="0" y="0" width="100" height="100"')}</g></svg>`
-    : avatarSvg(l);
-  return { key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed} ${o.face ? o.face.length : ''}`, fill: l.fill, ...botPointerInk(o.color), svg, seed: o.seed };
+    : avatarSvg(l, !!o.chief);
+  return { key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed} ${o.face ? o.face.length : ''}${o.chief ? ' chief' : ''}`, fill: l.fill, ...botPointerInk(o.color), svg, seed: o.seed };
 }
 
 /* The pointer: an arrow with its tip at (3, 2.3) of its box, so the box sits at (-3, -2) to put the tip on the point. */
@@ -94,7 +97,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #squash.boing{animation:ab-bot-boing var(--ab-boing) cubic-bezier(.3,.7,.4,1)}
 .cb-gaze{transform-box:fill-box;transform-origin:center}
 #bot .ab-bot-sweep{opacity:0}
-#bot[data-mood='working'] .ab-bot-sweep{opacity:.16}
+#bot[data-mood='tool'] .ab-bot-sweep{opacity:.16}
 #bot[data-look] .ab-bot-sweep{opacity:.16;animation:ab-bot-sweep var(--ab-sweep) ease-in-out both}
 .r{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid var(--col);pointer-events:none}
 </style></head><body><div id="w">

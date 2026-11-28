@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { CONTROL_IDLE_MS } from '@appubot/protocol';
-import { DEFAULT_SCREEN, VIEWER_MARGIN, VIEWER_PILL_H, controlUntil, fitScreen, localControl, mayStream, screenCaption, screenCard, shortcutKeysym } from './screenView';
+import { DEFAULT_SCREEN, NO_SCREEN_CLOSE, VIEWER_HEADER_H, VIEWER_MARGIN, VIEWER_PILL_H, controlUntil, fitScreen, fullRoom, localControl, mayStream, screenCard, screenRefused, screenUrl, shortcutKeysym } from './screenView';
+
+describe('a bot’s own screen', () => {
+  it('asks the screen port for that screen, keeping the signed link’s own query', () => {
+    const link = 'wss://ab12cd34ef-6080.agent37.app/websockify?a37_token=t0k';
+    expect(screenUrl(link, undefined)).toBe(link);
+    expect(screenUrl(link, 'bot_ada')).toBe('wss://ab12cd34ef-6080.agent37.app/websockify?a37_token=t0k&screen=bot_ada');
+  });
+
+  it('fails at once with the computer’s reason when the screen can’t start, and reconnects after any other close', () => {
+    expect(screenRefused(NO_SCREEN_CLOSE, 'This bot’s screen couldn’t start. Try again in a moment.')).toBe('This bot’s screen couldn’t start. Try again in a moment.');
+    expect(screenRefused(NO_SCREEN_CLOSE, undefined)).toBe('This bot’s screen couldn’t start.');
+    expect(screenRefused(NO_SCREEN_CLOSE, '  ')).toBe('This bot’s screen couldn’t start.');
+    expect(screenRefused(1006, 'whatever')).toBeNull();
+    expect(screenRefused(1000, undefined)).toBeNull();
+    // the card shows it as a screen that can't be reached, with Try again
+    expect(screenCard({ cloud: 'running', conn: 'connected', phase: 'failed', why: screenRefused(NO_SCREEN_CLOSE, undefined)! })).toMatchObject({ kind: 'unreachable', line: 'This bot’s screen couldn’t start.' });
+  });
+
+});
 
 describe('the Computer tab’s card', () => {
   it('is live while the screen is up, with the reconnecting and paused states over the last picture', () => {
@@ -36,10 +55,6 @@ describe('the Computer tab’s card', () => {
     expect(mayStream({ cloud: 'running', conn: 'unauthorized' })).toBe(false);
   });
 
-  it('names the bot using it, else the computer', () => {
-    expect(screenCaption({ computer: 'Your Labib computer', botName: 'Ada' })).toBe('Ada is using it');
-    expect(screenCaption({ computer: 'Your Labib computer' })).toBe('Your Labib computer');
-  });
 });
 
 describe('control held here (a computer without the control channel)', () => {
@@ -101,5 +116,16 @@ describe('⌘ shortcuts on the computer', () => {
     expect(shortcutKeysym('Slash')).toBe(0x2f);
     expect(shortcutKeysym('ArrowLeft')).toBeNull();
     expect(shortcutKeysym('MetaLeft')).toBeNull();
+  });
+});
+
+describe('full size', () => {
+  it('is the whole window less its top row, 28px at each side and 12px at the foot, the screen letterboxed in its shape', () => {
+    const room = fullRoom({ w: 1440, h: 900 });
+    expect(room).toEqual({ w: 1440 - 56, h: 900 - VIEWER_HEADER_H - 12 });
+    const box = fitScreen(room, { w: 1440, h: 900 });
+    expect(box.h).toBe(room.h - VIEWER_PILL_H - VIEWER_MARGIN);
+    expect(box.w).toBeLessThan(room.w);
+    expect(Math.abs(box.w / box.h - 1.6)).toBeLessThan(0.01);
   });
 });

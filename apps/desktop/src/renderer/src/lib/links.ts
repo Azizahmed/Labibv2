@@ -9,6 +9,10 @@ export const X_URL = '';
 // LABIB: Labib's phone apps are not in the stores yet: the codes open Labib's website (labib/mobile, phase 9)
 export const IOS_APP_URL = 'https://labib.azoz.cloud';
 export const ANDROID_APP_URL = 'https://labib.azoz.cloud';
+/** LABIB: the phone downloads (the account menu's code): Labib's site, as the codes above */
+export const PHONE_DOWNLOAD_URL = 'https://labib.azoz.cloud';
+/** LABIB: Labib's phone app is in neither store yet: the phone window shows only its code (Labib's site), no store badges */
+export const PHONE_IN_STORES = false;
 
 /** the maker's own X account (the site's `FOUNDER`) */
 // LABIB: AppuBot's maker's account is not Labib's

@@ -47,9 +47,26 @@ export function screenCard(o: { cloud: CloudPhase; conn: LinkConn; linkError?: s
   return { kind: 'connecting', title: 'Connecting…' };
 }
 
-/** Under the preview: which bot is using it now, else whose computer it is. */
-export function screenCaption(o: { computer: string; botName?: string }): string {
-  return o.botName ? `${o.botName} is using it` : o.computer;
+/**
+ * The screen port's socket for one screen: a bot's own (`screen`: its id, the gateway's `?screen=`), else the
+ * computer's own screen (the link as it came).
+ */
+export function screenUrl(websocketUrl: string, screen: string | undefined): string {
+  if (!screen) return websocketUrl;
+  const u = new URL(websocketUrl);
+  u.searchParams.set('screen', screen);
+  return u.toString();
+}
+
+/** the screen port's close when the screen asked for can't be had (the cloud gateway's NO_SCREEN_CLOSE) */
+export const NO_SCREEN_CLOSE = 4404;
+
+/**
+ * A closed socket that is a failure to show at once, with Try again, rather than a drop to reconnect after: the bot's
+ * screen couldn't start (the computer says why just before closing). Null: reconnect as usual.
+ */
+export function screenRefused(code: number, said: string | undefined): string | null {
+  return code === NO_SCREEN_CLOSE ? said?.trim() || 'This bot’s screen couldn’t start.' : null;
 }
 
 /**
@@ -68,6 +85,15 @@ export function controlUntil(lastInput: number): number {
 /** the full viewer's layout, in CSS pixels: the room around the screen, the pill under it and the gap between */
 export const VIEWER_MARGIN = 12;
 export const VIEWER_PILL_H = 40;
+/** the viewer's top row (✕) */
+export const VIEWER_HEADER_H = 44;
+/** the viewer is the whole window: the screen this far from its sides and the pill this far from its foot */
+export const VIEWER_FULL = { side: 28, bottom: 12 } as const;
+/** The room for the screen and the pill at full size in a window of `win`: the window less the top row and the edges. */
+export function fullRoom(win: { w: number; h: number }): { w: number; h: number } {
+  return { w: Math.max(0, win.w - 2 * VIEWER_FULL.side), h: Math.max(0, win.h - VIEWER_HEADER_H - VIEWER_FULL.bottom) };
+}
+
 /** the shape a screen is drawn in before its size is known (the cloud computer's own 1440×900) */
 export const DEFAULT_SCREEN = { w: 1440, h: 900 } as const;
 

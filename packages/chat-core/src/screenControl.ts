@@ -5,7 +5,26 @@
  * control; while they do, every bot's computer use waits, and control goes back on Watching, on leaving, or after
  * CONTROL_IDLE_MS without input (the last CONTROL_WARN_MS count down, with Keep control).
  */
-import { CONTROL_WARN_MS, type ScreenControl, type ScreenWait } from '@appubot/protocol';
+import { CONTROL_WARN_MS, type ComputerStatus, type ScreenControl, type ScreenWait } from '@appubot/protocol';
+
+/**
+ * The screen a thread's bot uses the computer on: its own (your AppuBot computer, `ComputerStatus.screens`) while it
+ * works or waits there, else the computer's own. A chat's "working", its wait line and who has control are that
+ * screen's.
+ */
+export function threadScreen(st: ComputerStatus | null | undefined, threadId: string | undefined): Pick<ComputerStatus, 'activeThreadId' | 'waits' | 'control'> | undefined {
+  if (!st) return undefined;
+  return ownScreen(st, threadId) ?? st;
+}
+
+/** The bot whose own screen a thread works or waits on (a chat's Watch opens that one); undefined: the computer's own. */
+export function threadScreenBot(st: ComputerStatus | null | undefined, threadId: string | undefined): string | undefined {
+  return st ? ownScreen(st, threadId)?.botId : undefined;
+}
+
+function ownScreen(st: ComputerStatus, threadId: string | undefined) {
+  return threadId ? st.screens?.find((x) => x.activeThreadId === threadId || !!x.waits?.some((w) => w.threadId === threadId)) : undefined;
+}
 
 export type ControlAction = 'take' | 'give' | 'keep';
 export interface ControlPill {

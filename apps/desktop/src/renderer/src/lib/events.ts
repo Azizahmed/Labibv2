@@ -73,6 +73,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
         const threadPick = { ...s.threadPick };
         delete threadPick[id];
         return {
+          ...(lostSelection ? { rightOpen: false } : {}),
           bots, threadPick,
           skills: s.skills.filter((k) => k.botId !== id),
           routines: s.routines.filter((r) => r.botId !== id),
@@ -136,6 +137,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
         m.status = d.status;
         m.stopReason = d.stopReason;
         m.error = d.error;
+        // what the bot offered as your next step with this reply (the pills under it: features/chat/Suggestions.tsx)
+        if (d.followUps) m.followUps = d.followUps;
         m.updatedAt = Date.now();
       });
       const s = getState();
@@ -147,7 +150,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       // a reply you haven't looked at yet: a dot on the thread and its bot (Telegram chats are read in Telegram)
       const seen = threadOnScreen(s, d.threadId) && document.hasFocus();
       const known = s.threads.some((t) => t.id === d.threadId);
-      if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId);
+      if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId, d.messageId);
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
         pushToast({ title: 'A run failed', body: d.error ?? 'The agent stopped with an error.', level: 'error', threadId: d.threadId });
       }
@@ -298,6 +301,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'apps.updated':
       setState({ apps: payload as P<'apps.updated'> });
       return;
+    /* custom connectors: Settings › Apps keeps them while it shows them (features/apps/connectorsData) */
+    case 'connectors.updated':
+      return;
 
     /* ---------- devices & pairing ---------- */
     case 'device.updated': {
@@ -343,7 +349,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (n.threadId && seenOnScreen(s, n.threadId) && document.hasFocus()) return;
       if (n.kind && toastHere(s)) return;
       // a group's notice (a member's report, its goal done or stuck): the room on screen needs none
-      if (n.groupId && s.selectedGroupId === n.groupId && s.settingsSection === null && !s.appsOpen) return;
+      if (n.groupId && s.selectedGroupId === n.groupId && s.settingsSection === null) return;
       pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, threadId: n.threadId, ...(n.groupId ? { groupId: n.groupId } : {}) });
       return;
     }

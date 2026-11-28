@@ -18,7 +18,7 @@ import { errMsg, RpcError, todayStamp } from '../util';
 
 /** files of the data folder that never go in an export: secrets, this computer's own identity and pairings, scratch */
 export const EXCLUDED_DATA_FILES: ReadonlySet<string> = new Set([
-  'agent-keys.json', 'vault.json', 'connect.json', 'apps.json', 'devices.json', 'sent-ids.json', 'model-endpoints.json',
+  'agent-keys.json', 'vault.json', 'connect.json', 'apps.json', 'connectors.json', 'devices.json', 'sent-ids.json', 'model-endpoints.json',
   'cloud-state.json', 'cloud-wake.json', 'cloud.json', 'login-item.json', 'analytics-id', 'analytics-version', 'update-attempt.json',
   'version-policy.json', 'provider-choices.json', 'provider-updates.json', 'acp-registry.json', 'agent-auth.json',
 ]);
@@ -103,7 +103,7 @@ export class CloudExportService {
         'Labib/        your bots: their folders, files, memory (MEMORY.md), skills and inboxes',
         'appubot-data/   Labib’s own records: bots, threads (chats), routines, settings, the chats’ files',
         '',
-        'Left out on purpose: your agents’ keys and logins, the Vault, Composio’s tokens, Telegram tokens, paired devices and this computer’s own keys.',
+        'Left out on purpose: your agents’ keys and logins, the Vault, your apps sign-in, Telegram tokens, paired devices and this computer’s own keys.',
         ...(skipped.length ? ['', 'Too large for this zip:', ...skipped.map((s) => `  ${s}`)] : []),
         '',
       ].join('\n');

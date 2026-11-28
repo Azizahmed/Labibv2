@@ -32,7 +32,7 @@ function CloudMark({ team, size, warn }: { team?: string; size: number; warn?: b
 }
 
 /**
- * The sidebar's computer picker (plan §4.3), the first of the round buttons at the right of its top strip, always
+ * The sidebar's computer picker (plan §4.3), a round button at its foot beside Connect apps (2026-11-27), always
  * there: the icon alone of the computer on screen (this Mac's laptop, a cloud for the person's own cloud computer, a
  * team's in its colour; a spinner while switching), no name (the owner's call, 2026-11-17; the name is its label and in
  * the menu). Its menu: this Mac by its own name (`useMacName`; left out while "Only in the cloud" holds: chat-core
@@ -95,8 +95,8 @@ export function ComputerMenu({ inSettings = false }: {
     ...(addOwn ? [{ label: ADD_COMPUTER_LABEL, leading: <AddComputerIcon />, onSelect: addComputer }] : []),
   ];
   const mark = busy ? <Spinner size={inSettings ? 15 : 13} className="shrink-0 text-muted" />
-    : onCloud ? <CloudMark team={team ? (shown?.teamName ?? label) : undefined} size={inSettings ? 17 : 16} warn={shown?.warn} />
-      : <Icon icon={Laptop} size={inSettings ? 17 : 16} className="shrink-0 text-fg-2" />;
+    : onCloud ? <CloudMark team={team ? (shown?.teamName ?? label) : undefined} size={16} warn={shown?.warn} />
+      : <Icon icon={Laptop} size={16} className="shrink-0 text-fg-2" />;
 
   if (inSettings) {
     // this computer alone, and no cloud computer to add (or, only in the cloud, one cloud computer): nothing to switch between
@@ -113,12 +113,13 @@ export function ComputerMenu({ inSettings = false }: {
             type="button"
             aria-label={`Settings for: ${label}`}
             className={cn(
-              'ab-press ab-pill squircle no-drag flex h-10 w-full min-w-0 items-center gap-2.5 rounded-control bg-surface-2 pr-2 pl-3 text-left outline-none',
-              'hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', p['aria-expanded'] && 'bg-surface-3',
+              // Settings' nav row (SettingsView), with a hairline round it: it picks whose settings these are
+              'no-drag flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] pr-2 pl-[9px] text-left outline-none shadow-[inset_0_0_0_1px_var(--st-field-edge)]',
+              'hover:bg-[var(--st-hover)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', p['aria-expanded'] && 'bg-[var(--st-selected)] hover:bg-[var(--st-selected)]',
             )}
           >
             {mark}
-            <span className="min-w-0 flex-1 truncate text-ui font-semibold tracking-ui text-fg">{label}</span>
+            <span className="min-w-0 flex-1 truncate text-[15px] text-fg">{label}</span>
             <Icon icon={ChevronsUpDown} size={14} className="shrink-0 text-muted" />
           </button>
         )}
@@ -126,7 +127,8 @@ export function ComputerMenu({ inSettings = false }: {
     );
   }
 
-  // the sidebar's: the computer's icon alone in a round button, like search and + beside it (its name is in the menu)
+  // the sidebar's: the computer's icon alone in a round button at its foot, beside Connect apps (its name is in the menu),
+  // a blue dot always on its top-right edge so it reads as a switch (the owner, 2026-11-27: "so able to look switch")
   return (
     <Menu
       align="end"
@@ -140,11 +142,12 @@ export function ComputerMenu({ inSettings = false }: {
           aria-label={`Computer: ${label}`}
           title={label}
           className={cn(
-            'ab-press ab-pill squircle no-drag grid size-9 shrink-0 place-items-center rounded-control bg-surface-2 outline-none',
+            'ab-edge ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control bg-surface-2 outline-none',
             'hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', p['aria-expanded'] && 'bg-surface-3',
           )}
         >
           {mark}
+          <span aria-hidden className="absolute top-px right-px size-2 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" />
         </button>
       )}
     />

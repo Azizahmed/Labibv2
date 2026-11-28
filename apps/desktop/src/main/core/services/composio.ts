@@ -1,6 +1,6 @@
 /**
  * Apps: the user's own Composio account ("Composio for You"), signed in with OAuth in the browser. The directory of
- * toolkits ships with the app (composioDirectory.json, built before a release with the maker's key). Connections are
+ * toolkits ships with the app as it is in the source (composioDirectory.json; nothing fetches it). Connections are
  * made once for every bot, through Composio's MCP (`COMPOSIO_MANAGE_CONNECTIONS`, its link page in the browser), and each bot reaches the connected
  * apps it may use (`appsOn`: all of them unless turned off for that bot) through the bridge's apps tools, which come
  * here: search, input schemas and execute, filtered and checked against that bot's apps on every call. The tokens
@@ -16,21 +16,22 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appOn, appsOn, type AppConnection, type AppToolkit, type AppsStatus, type Bot, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
-import { appCardState } from '@appubot/chat-core';
+import { appOn, appsOn, type AppConnection, type AppsStatus, type Bot, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
+import { appCardState, searchApps } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import type { JsonFile, StoredApps } from '../store';
 import type { StoredComposioAuth } from '../store';
 import { errMsg, notFound, RpcError, sleep } from '../util';
+import { NEEDS_ACCOUNT, accountLabel, accountNames, accountsText, defaultAccount, pickAccount, workingAccounts } from './composioAccounts';
 import { ComposioHttpError, composioConnect, pkce, type ComposioConnect } from './composioConnect';
 import { listedDirectory, unavailableReason, type AppsDirectory, type UnavailableReason } from './composioDirectory';
 import { DirectApps } from './directApps';
 import directoryJson from './composioDirectory.json';
 import unavailableJson from './composioUnavailable.json';
 
-export const NEEDS_SIGN_IN = 'Sign in to Composio in Apps';
-const SIGNED_OUT = 'Your Composio sign-in ended. Sign in again in Apps.';
+export const NEEDS_SIGN_IN = 'Sign in once in Apps to connect apps';
+const SIGNED_OUT = 'Your apps sign-in ended. Sign in again in Apps.';
 const DIRECTORY = listedDirectory(directoryJson as AppsDirectory, (unavailableJson as { unavailable: Record<string, UnavailableReason> }).unavailable);
 /** a browser sign-in may sit open while the user finds their password */
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
@@ -64,21 +65,6 @@ const FAILED = new Set(['FAILED', 'EXPIRED', 'REVOKED']);
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** Short queries: the very name, name prefix, slug prefix, a word of the name, anywhere in the name, then the description. */
-function localSearch(items: AppToolkit[], q: string): AppToolkit[] {
-  const n = q.toLowerCase();
-  const rank = (t: AppToolkit): number => {
-    const name = t.name.toLowerCase();
-    if (name === n) return 0;
-    if (name.startsWith(n)) return 1;
-    if (t.slug.startsWith(n)) return 2;
-    if (name.split(/\W+/).some((w) => w.startsWith(n))) return 3;
-    if (name.includes(n)) return 4;
-    return t.description?.toLowerCase().includes(n) ? 5 : -1;
-  };
-  return items.map((t, i) => ({ t, i, r: rank(t) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.t);
-}
-
 /** Composio's tool results are JSON text; anything else stays as it is. */
 function parseJson(text: string): Record<string, unknown> | undefined {
   try {
@@ -87,12 +73,26 @@ function parseJson(text: string): Record<string, unknown> | undefined {
   } catch { return undefined; }
 }
 
+/** One account as Composio lists it. */
+interface ListedAccount { id?: unknown; status?: unknown; alias?: unknown; user_info?: unknown; is_default?: unknown }
+
+/** A listed account as AppuBot keeps it; `isDefault` is still Composio's own default here (`defaultAccount` decides ours). */
+function accountOf(slug: string, a: ListedAccount): AppConnection {
+  const label = accountLabel(a.user_info);
+  return {
+    slug, connectedAccountId: a.id as string, status: String(a.status ?? '').toUpperCase(),
+    ...(label ? { label } : {}),
+    ...(typeof a.alias === 'string' && a.alias.trim() ? { alias: a.alias.trim().slice(0, 120) } : {}),
+    ...(a.is_default === true ? { isDefault: true } : {}),
+  };
+}
+
 /** The accounts per toolkit in a `COMPOSIO_MANAGE_CONNECTIONS` answer (`data.results[slug].accounts`). */
 export function accountsIn(text: string): Map<string, AppConnection[]> {
   const out = new Map<string, AppConnection[]>();
-  const results = (parseJson(text)?.data as { results?: Record<string, { accounts?: { id?: unknown; status?: unknown }[]; redirect_url?: unknown }> } | undefined)?.results ?? {};
+  const results = (parseJson(text)?.data as { results?: Record<string, { accounts?: ListedAccount[]; redirect_url?: unknown }> } | undefined)?.results ?? {};
   for (const [slug, r] of Object.entries(results)) {
-    out.set(slug, (r.accounts ?? []).filter((a) => typeof a.id === 'string').map((a) => ({ slug, connectedAccountId: a.id as string, status: String(a.status ?? '').toUpperCase() })));
+    out.set(slug, (r.accounts ?? []).filter((a) => typeof a.id === 'string').map((a) => accountOf(slug, a)));
   }
   return out;
 }
@@ -121,9 +121,9 @@ function plainReason(said: string): string {
 
 /** Why an app can't be connected, in words for the person who pressed Add. */
 export function cantConnectText(name: string, why: UnavailableReason): string {
-  if (why === 'needs-setup') return `${name} can't be connected from Labib yet: Composio has no sign-in of its own for it.`;
-  if (why === 'retired') return `${name} has been retired by Composio and can't be connected any more.`;
-  return `${name} isn't offered through Composio for Labib.`;
+  if (why === 'needs-setup') return `${name} can't be connected from Labib yet: there is no sign-in of its own for it.`;
+  if (why === 'retired') return `${name} has been retired and can't be connected any more.`;
+  return `${name} isn't offered for Labib.`;
 }
 
 /** The code AppuBot runs in Composio's sandbox to get a link to a file there (its own `upload_local_file` helper). */
@@ -136,10 +136,10 @@ export function fileLinkIn(answer: string): { url?: string; error?: string } {
   const out = String((parseJson(answer)?.data as { stdout?: unknown } | undefined)?.stdout ?? answer);
   const failed = out.split(FILE_ERROR_MARK)[1]?.split('\n')[0]?.trim();
   const url = out.split(FILE_URL_MARK)[1]?.split(/\s/)[0]?.trim();
-  if (!url) return { error: failed ? failed.slice(0, 160) : 'Composio gave no link to it' };
+  if (!url) return { error: failed ? failed.slice(0, 160) : 'No link to it came back' };
   let host = '';
   try { const u = new URL(url); if (u.protocol === 'https:') host = u.hostname; } catch { /* not a link */ }
-  return /(^|\.)composio\.dev$/.test(host) ? { url } : { error: 'Composio gave an unexpected link' };
+  return /(^|\.)composio\.dev$/.test(host) ? { url } : { error: 'An unexpected link came back' };
 }
 
 /** Composio's text with its tool names as the bot knows them. */
@@ -161,6 +161,8 @@ export class ComposioService {
   private refreshing: Promise<string> | null = null;
   /** accounts per toolkit, as last listed */
   private accounts = new Map<string, AppConnection[]>();
+  /** who an account is, by its id, where a search said and the list didn't */
+  private labels = new Map<string, string>();
   private listedAt = 0;
   private listJob: Promise<void> | null = null;
   private sweepJob: Promise<void> | null = null;
@@ -236,7 +238,7 @@ export class ComposioService {
     if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', 'That return address isn’t an Labib app’s.');
     // an AppuBot Cloud computer has no browser of the user's and no loopback page they could reach: the device signing
     // in (the phone, or the desktop app with its own `appubot://` link) names its own return address, always
-    if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to Composio from Labib on your phone or computer: it opens the sign-in there and hands the result to your cloud computer.');
+    if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to apps from Labib on your phone or computer: it opens the sign-in there and hands the result to your cloud computer.');
     const redirectUri = deviceUri ?? this.redirectUri();
     const client = await this.clientFor(redirectUri, deviceUri !== undefined);
     if (this.signingIn) clearTimeout(this.signingIn.timer);
@@ -258,7 +260,7 @@ export class ComposioService {
     if (known) return { clientId: known };
     let clientId: string;
     try { ({ clientId } = await this.api.register(redirectUri)); }
-    catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach Composio: ${errMsg(e)}`); }
+    catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach the apps service: ${errMsg(e)}`); }
     // a computer's: another gateway port is another client; a device's: kept by address (a few at most)
     this.file.update((v) => device
       ? { ...v, deviceClients: Object.fromEntries([...Object.entries(v.deviceClients ?? {}), [redirectUri, clientId]].slice(-8)) }
@@ -287,7 +289,7 @@ export class ComposioService {
     try { tokens = await this.api.exchange({ clientId: s.clientId, redirectUri: s.redirectUri, code: q.code, verifier: s.verifier }); }
     catch (e) {
       this.ctx.log.warn('apps: the Composio sign-in did not finish', errMsg(e));
-      this.setError(`The Composio sign-in did not finish: ${errMsg(e)}`);
+      this.setError(`The apps sign-in did not finish: ${errMsg(e)}`);
       this.emit();
       return false;
     }
@@ -297,7 +299,7 @@ export class ComposioService {
     this.file.update((f) => ({ ...f, auth, connected: [], watched: [], sweptAt: undefined }));
     this.error = undefined;
     this.signedInOrOut();
-    this.ctx.s.notifications.notify({ title: 'Composio connected', body: 'Connect apps for your bots in Apps.', level: 'success', native: false });
+    this.ctx.s.notifications.notify({ title: 'Apps are ready', body: 'Connect apps for your bots in Apps.', level: 'success', native: false });
     // apps connected before (here or in Claude.ai, Codex…) show up and reach the bots
     void this.sweep().catch((e: unknown) => this.ctx.log.warn('apps: could not look for connected apps', errMsg(e)));
     return true;
@@ -317,6 +319,7 @@ export class ComposioService {
     for (const p of this.pending.values()) p.stop();
     this.pending.clear();
     this.accounts.clear();
+    this.labels.clear();
     this.listedAt = 0;
     this.refreshing = null;
   }
@@ -338,7 +341,7 @@ export class ComposioService {
       try { next = await this.api.refresh({ clientId: auth.clientId, refreshToken: auth.refreshToken }); }
       catch (e) {
         if (e instanceof ComposioHttpError && (e.status === 400 || e.status === 401)) throw this.ended();
-        throw new RpcError('apps_unavailable', `Couldn't reach Composio: ${errMsg(e)}`);
+        throw new RpcError('apps_unavailable', `Couldn't reach the apps service: ${errMsg(e)}`);
       }
       // signed out (or in again) meanwhile: these tokens are stale
       if (this.auth()?.refreshToken !== auth.refreshToken) throw new RpcError('apps_not_configured', NEEDS_SIGN_IN);
@@ -371,7 +374,7 @@ export class ComposioService {
         if (e instanceof ComposioHttpError && e.status === 401 && attempt === 0) continue;
         if (e instanceof ComposioHttpError && e.status === 401) throw this.ended();
         if (e instanceof RpcError) throw e;
-        const msg = `Couldn't reach Composio: ${errMsg(e)}`;
+        const msg = `Couldn't reach the apps service: ${errMsg(e)}`;
         this.setError(msg);
         throw new RpcError('apps_unavailable', msg);
       }
@@ -390,7 +393,7 @@ export class ComposioService {
     if (p.slugs?.length) return { categories, toolkits: p.slugs.flatMap((s) => this.bySlug.get(s) ?? []) };
     const q = p.search?.trim() ?? '';
     let list = p.category ? toolkits.filter((t) => t.categories.includes(p.category!)) : toolkits;
-    if (q) list = localSearch(list, q);
+    if (q) list = searchApps(list, q, categories);
     const offset = Math.max(0, Math.floor(Number(p.cursor) || 0));
     const end = offset + limit;
     return { categories, toolkits: list.slice(offset, end), nextCursor: end < list.length ? String(end) : undefined, total: list.length };
@@ -406,7 +409,7 @@ export class ComposioService {
     for (let i = 0; i < batches.length; i += LIST_PARALLEL) {
       await Promise.all(batches.slice(i, i + LIST_PARALLEL).map(async (batch) => {
         const r = await this.call('COMPOSIO_MANAGE_CONNECTIONS', { toolkits: batch.map((name) => ({ name, action: 'list' })) });
-        if (r.isError) throw new RpcError('apps_unavailable', `Composio couldn't list the connections: ${r.text.slice(0, 200)}`);
+        if (r.isError) throw new RpcError('apps_unavailable', `Couldn't list the connections: ${r.text.slice(0, 200)}`);
         const found = accountsIn(r.text);
         for (const s of batch) out.set(s, found.get(s) ?? []);
       }));
@@ -417,9 +420,12 @@ export class ComposioService {
   /** Takes in listed accounts: the Apps page's list, and which apps are connected (what the bots follow). */
   private note(listed: Map<string, AppConnection[]>): void {
     for (const [slug, accounts] of listed) {
-      const shown = accounts.filter((a) => !STARTING.has(a.status));
+      const shown = accounts.filter((a) => !STARTING.has(a.status)).map((a) => (a.label || !this.labels.has(a.connectedAccountId) ? a : { ...a, label: this.labels.get(a.connectedAccountId) }));
       if (shown.length) this.accounts.set(slug, shown); else this.accounts.delete(slug);
     }
+    // a chosen default that is gone (removed here or at Composio) is no longer a choice
+    const gone = Object.entries(this.file.get().defaults ?? {}).filter(([slug, id]) => listed.has(slug) && !this.accounts.get(slug)?.some((a) => a.connectedAccountId === id)).map(([slug]) => slug);
+    if (gone.length) this.file.update((x) => ({ ...x, defaults: Object.fromEntries(Object.entries(x.defaults ?? {}).filter(([slug]) => !gone.includes(slug))) }));
     const f = this.file.get();
     const watched = [...new Set([...(f.watched ?? []).filter((s) => !listed.has(s) || this.accounts.has(s)), ...this.accounts.keys()])].sort();
     const connected = [...this.accounts].filter(([, a]) => a.some((x) => x.status === 'ACTIVE')).map(([s]) => s).sort();
@@ -438,6 +444,12 @@ export class ComposioService {
       this.listedAt = Date.now();
     })().finally(() => { this.listJob = null; });
     return this.listJob;
+  }
+
+  /** The accounts listed at least once since launch (`warm` starts it; whoever needs them first waits for it). */
+  private async listedOnce(): Promise<void> {
+    if (!this.auth() || this.listedAt) return;
+    await this.refresh().catch((e: unknown) => this.ctx.log.warn('apps: could not check the connections', errMsg(e)));
   }
 
   /** `refresh` while the Apps page shows what was listed before: `apps.updated` brings it the new list if anything changed. */
@@ -483,7 +495,27 @@ export class ComposioService {
     else if (Date.now() - this.listedAt > LISTED_TTL_MS) void this.refreshBehind();
     // someone is looking at their apps: one connected on another computer (or at Composio) should turn up soon
     this.sweepIfDue(SWEEP_ON_VIEW_MS);
-    return [...[...this.accounts.values()].flat(), ...own];
+    return [...[...this.accounts].flatMap(([slug, accounts]) => {
+      const first = this.defaultOf(slug);
+      // `isDefault` as the clients read it: AppuBot's default, not Composio's
+      return accounts.map(({ isDefault: _theirs, ...a }) => (a.connectedAccountId === first?.connectedAccountId ? { ...a, isDefault: true } : a));
+    }), ...own];
+  }
+
+  /** The account an app's calls use when the bot names none (see `defaultAccount`). */
+  private defaultOf(slug: string): AppConnection | undefined {
+    return defaultAccount(this.accounts.get(slug), this.file.get().defaults?.[slug]);
+  }
+
+  /** The user picks which of an app's accounts the bots use when they name none. */
+  async setDefault(connectedAccountId: string, slug: string): Promise<{ ok: true }> {
+    const working = (list: AppConnection[] | undefined) => workingAccounts(list).some((a) => a.connectedAccountId === connectedAccountId);
+    // one connected a moment ago, or on another computer, may not be listed here yet
+    if (!working(this.accounts.get(slug)) && !this.direct.has(slug)) this.note(await this.list([slug]));
+    if (!working(this.accounts.get(slug))) throw notFound('Connection', connectedAccountId);
+    this.file.update((f) => ({ ...f, defaults: { ...f.defaults, [slug]: connectedAccountId } }));
+    this.emit();
+    return { ok: true };
   }
 
   /**
@@ -502,7 +534,12 @@ export class ComposioService {
     if (known) throw new RpcError('unsupported', cantConnectText(name, known));
     // a second click starts the sign-in over
     this.pending.get(slug)?.stop();
-    const r = await this.call('COMPOSIO_MANAGE_CONNECTIONS', { toolkits: [{ name: slug, action: 'add' }] });
+    // the accounts it has, even right after launch, before `warm` has listed them
+    await this.listedOnce();
+    // another account of an app that works (a second Gmail): Composio answers a plain `add` for it with the app's status
+    // and no link, so the new account is asked for under a name of its own
+    const alias = workingAccounts(this.accounts.get(slug)).length || this.file.get().connected?.includes(slug) ? this.newAlias(slug) : undefined;
+    const r = await this.call('COMPOSIO_MANAGE_CONNECTIONS', { toolkits: [{ name: slug, action: 'add', ...(alias ? { alias } : {}) }] });
     const whole = parseJson(r.text);
     const res = (whole?.data as { results?: Record<string, { status?: unknown; redirect_url?: unknown; accounts?: { id?: unknown; status?: unknown }[]; error?: unknown; error_message?: unknown }> } | undefined)?.results?.[slug];
     const redirectUrl = typeof res?.redirect_url === 'string' ? res.redirect_url : undefined;
@@ -517,10 +554,20 @@ export class ComposioService {
         this.emit();
         throw new RpcError('unsupported', cantConnectText(name, why));
       }
-      // nothing to sign in to after all
-      if (!r.isError && !redirectUrl && String(res?.status ?? '').toLowerCase() === 'active') return {};
-      throw new RpcError('apps_unavailable', plainReason(said) || `Composio didn't start ${name}'s sign-in. Try again in a moment.`);
+      if (!r.isError && !redirectUrl && String(res?.status ?? '').toLowerCase() === 'active') {
+        // asked for another account and given the one there is: said, rather than nothing happening
+        if (alias) throw new RpcError('apps_unavailable', `No sign-in opened for another ${name} account. Try again in a moment.`);
+        // connected already (somewhere else): nothing to sign in to, and it shows as connected
+        await this.refreshSlugs([slug]);
+        this.emit();
+        return {};
+      }
+      throw new RpcError('apps_unavailable', plainReason(said) || `${name}'s sign-in didn't start. Try again in a moment.`);
     }
+    // another account of an app that has one: the one in use stays the default until the user picks the new one
+    const listed = accountsIn(r.text).get(slug);
+    const inUse = defaultAccount(workingAccounts(listed).length ? listed : this.accounts.get(slug), this.file.get().defaults?.[slug]);
+    if (inUse && this.file.get().defaults?.[slug] !== inUse.connectedAccountId) this.file.update((f) => ({ ...f, defaults: { ...f.defaults, [slug]: inUse.connectedAccountId } }));
     this.watch(slug, name, account.id as string, redirectUrl, onCaller);
     return { redirectUrl };
   }
@@ -567,12 +614,25 @@ export class ComposioService {
     })();
   }
 
+  /** A name for an app's next account, one none of its accounts has: `gmail-2`, `gmail-3`… */
+  private newAlias(slug: string): string {
+    const taken = new Set((this.accounts.get(slug) ?? []).map((a) => a.alias?.toLowerCase()));
+    let n = (this.accounts.get(slug)?.length ?? 1) + 1;
+    while (taken.has(`${slug}-${n}`)) n++;
+    return `${slug}-${n}`;
+  }
+
   private remove(slug: string, accountId: string): Promise<{ text: string; isError: boolean }> {
     return this.call('COMPOSIO_MANAGE_CONNECTIONS', { toolkits: [{ name: slug, action: 'remove', account_id: accountId }] });
   }
 
   private connected(slug: string, name: string, accountId: string): void {
-    this.ctx.s.notifications.notify({ title: `${name} connected`, body: 'Your bots can use it now.', level: 'success', native: false });
+    const working = workingAccounts(this.accounts.get(slug));
+    const kept = this.defaultOf(slug);
+    if (working.length > 1 && kept && kept.connectedAccountId !== accountId) {
+      // nothing is swapped: the account the bots were using is still the one they use
+      this.ctx.s.notifications.notify({ title: `Another ${name} account connected`, body: `Your bots keep using ${accountNames(working).get(kept.connectedAccountId)} unless they are told to use the new one. Change the default in Apps.`, level: 'success', native: false });
+    } else this.ctx.s.notifications.notify({ title: `${name} connected`, body: 'Your bots can use it now.', level: 'success', native: false });
     this.emit();
     // older broken or unfinished accounts of the same app only clutter the list
     void this.list([slug])
@@ -681,7 +741,7 @@ export class ComposioService {
 
   private allowedFor(botId: string): string[] {
     const apps = this.botApps(this.ctx.s.bots.require(botId));
-    if (!this.auth() && !apps.length) throw new RpcError('apps_not_configured', `Apps aren't set up: ask the user to sign in to Composio in ${this.appsPage}.`);
+    if (!this.auth() && !apps.length) throw new RpcError('apps_not_configured', `Apps aren't set up: ask the user to sign in once in ${this.appsPage}.`);
     if (!apps.length) throw new RpcError('forbidden', `You have no apps: ask the user to connect one in ${this.appsPage}, or to turn one on for you there.`);
     return apps;
   }
@@ -701,6 +761,8 @@ export class ComposioService {
     const apps = this.allowedFor(botId);
     if (queries.length > SEARCH_QUERIES_MAX) throw new RpcError('invalid_params', `At most ${SEARCH_QUERIES_MAX} tasks in one search: split them over two calls.`);
     const own = apps.filter((s) => this.direct.has(s));
+    // the bot is told an app's accounts, which are listed once after launch
+    await this.listedOnce();
     const parts = [this.yourApps(apps)];
     // Composio is asked only for the apps that are its own
     if (this.auth() && own.length < apps.length) {
@@ -723,7 +785,32 @@ export class ComposioService {
     // the ones that need no sign-in are many: a few by name, the rest found by searching
     const ready = apps.filter((s) => !connected.has(s));
     const also = ready.length ? ` No sign-in needed, also yours: ${named(ready.slice(0, 6))}${ready.length > 6 ? ` and ${ready.length - 6} more` : ''}.` : '';
-    return `Your apps: ${mine.length ? named(mine) : 'none connected'}.${also} Run tools with apps_execute; read a tool's inputs with apps_tool_schemas when they aren't below. Only these apps' tools work for you.`;
+    const several = mine.filter((s) => this.several(s)).map((s) => `${this.accountsOf(s)}.`);
+    const accounts = several.length ? ` ${several.join(' ')} A tool runs on the default account unless you name another in its \`account\` (apps_execute): name it whenever the user says which account, and ask when sending or changing something and it isn't clear which they mean.` : '';
+    return `Your apps: ${mine.length ? named(mine) : 'none connected'}.${also}${accounts} Run tools with apps_execute; read a tool's inputs with apps_tool_schemas when they aren't below. Only these apps' tools work for you.`;
+  }
+
+  /** Whether an app has several working accounts: only then does AppuBot name the account on its calls. */
+  private several(slug: string): boolean {
+    return workingAccounts(this.accounts.get(slug)).length > 1;
+  }
+
+  /** An app's accounts in words for a bot. */
+  private accountsOf(slug: string): string {
+    return accountsText(this.appName(slug), this.accounts.get(slug) ?? [], this.file.get().defaults?.[slug]);
+  }
+
+  /**
+   * A bot's call with its account named, for an app with several: the one it asked for, or the user's default. An app
+   * with one account goes through as the bot wrote it.
+   */
+  private withAccount<T extends { tool_slug: string; account?: string }>(t: T): T {
+    const slug = this.toolkitOf(t.tool_slug);
+    if (!slug || !this.several(slug)) return t;
+    const working = workingAccounts(this.accounts.get(slug));
+    const account = t.account?.trim() ? pickAccount(working, t.account) : this.defaultOf(slug);
+    if (!account) throw new RpcError('invalid_params', `${this.appName(slug)} has no account “${t.account}”. ${this.accountsOf(slug)}. Write one of them in \`account\` as it is written here.`);
+    return { ...t, account: account.connectedAccountId };
   }
 
   /** What search says about tools (their toolkit) and connections (an app connected or gone meanwhile). */
@@ -733,7 +820,21 @@ export class ComposioService {
     }
     // an app that needs no sign-in always reads as connected there
     const connected = this.usableSlugs();
-    const changed = (data.toolkit_connection_statuses ?? []).some((c) => typeof c.toolkit === 'string' && !!c.has_active_connection !== connected.includes(c.toolkit));
+    let learned = false;
+    const changed = (data.toolkit_connection_statuses ?? []).some((c) => {
+      if (typeof c.toolkit !== 'string') return false;
+      const theirs = Array.isArray(c.accounts) ? (c.accounts as { id?: unknown; status?: unknown; user_info?: unknown }[]).filter((a) => typeof a?.id === 'string') : undefined;
+      // who an account is, when search knows and the list didn't say
+      for (const a of theirs ?? []) {
+        const label = accountLabel(a.user_info);
+        if (label && this.labels.get(a.id as string) !== label) { this.labels.set(a.id as string, label); learned = true; }
+      }
+      // an account connected or removed elsewhere since the last look (only where search says each one's state)
+      const working = theirs?.every((a) => typeof a.status === 'string') ? theirs.filter((a) => String(a.status).toUpperCase() === 'ACTIVE').map((a) => a.id as string).sort() : undefined;
+      const ours = workingAccounts(this.accounts.get(c.toolkit)).map((a) => a.connectedAccountId).sort();
+      return !!c.has_active_connection !== connected.includes(c.toolkit) || (!!working && !this.direct.has(c.toolkit) && !sameList(working, ours));
+    });
+    if (learned) for (const [slug, list] of this.accounts) this.accounts.set(slug, list.map((a) => (a.label || !this.labels.has(a.connectedAccountId) ? a : { ...a, label: this.labels.get(a.connectedAccountId) })));
     if (changed) void this.refreshSlugs((data.toolkit_connection_statuses ?? []).map((c) => c.toolkit).filter((s): s is string => typeof s === 'string'));
   }
 
@@ -759,6 +860,14 @@ export class ComposioService {
       const slug = String(c.toolkit ?? '');
       const name = this.appName(slug);
       if (!apps.has(slug)) return { toolkit: slug, has_active_connection: false, status_message: `${name} isn't one of your apps: ask the user to connect it in ${this.appsPage}, or to turn it on for you there if it is connected.` };
+      // several accounts: as AppuBot names them and with its default, which is not always Composio's
+      if (c.has_active_connection && this.several(slug)) {
+        const { accounts: _accounts, account_selection: _selection, ...rest } = c;
+        const working = workingAccounts(this.accounts.get(slug));
+        const names = accountNames(working);
+        const first = this.defaultOf(slug);
+        return { ...rest, accounts: working.map((a) => ({ account: names.get(a.connectedAccountId), ...(a === first ? { default: true } : {}) })), status_message: `${this.accountsOf(slug)}.` };
+      }
       return { ...c, status_message: c.has_active_connection ? `${name} is connected.` : `${name} isn't connected right now: ask the user to reconnect it in ${this.appsPage}.` };
     });
     // its session id is for Composio's own tools (the apps tools don't take one); next steps that send the bot to
@@ -790,17 +899,30 @@ export class ComposioService {
     const bad = p.tools.find((t) => !apps.has(this.toolkitOf(t.tool_slug) ?? ''));
     if (bad) throw new RpcError('forbidden', this.refused(this.toolkitOf(bad.tool_slug), bad.tool_slug));
     const own = p.tools.filter((t) => this.direct.appOfTool(t.tool_slug));
-    const theirs = p.tools.filter((t) => !this.direct.appOfTool(t.tool_slug));
+    // right after launch the accounts may not be listed yet: a call then would name none, and Composio would pick
+    if (own.length < p.tools.length) await this.listedOnce();
+    const theirs = p.tools.filter((t) => !this.direct.appOfTool(t.tool_slug)).map((t) => this.withAccount(t));
     const viaComposio = async (): Promise<{ text: string; isError: boolean }> => {
       // no workbench: its sandbox runs any app's tools, past this bot's apps
       const r = await this.call('COMPOSIO_MULTI_EXECUTE_TOOL', { tools: theirs, ...(p.thought ? { thought: p.thought } : {}), sync_response_to_workbench: false });
       const text = await this.withWholeAnswer(botId, theirs.length === 1 ? theirs[0]!.tool_slug : 'answer', r.text);
-      return { ...r, text: ourToolNames(text) };
+      return { ...r, text: ourToolNames(text) + (NEEDS_ACCOUNT.test(r.text) ? await this.accountsNote(theirs.map((t) => this.toolkitOf(t.tool_slug)).filter((s): s is string => !!s)) : '') };
     };
     if (!own.length) return viaComposio();
     if (!theirs.length) return this.direct.execute(botId, own);
     const [a, b] = await Promise.all([viaComposio(), this.direct.execute(botId, own)]);
     return { text: `${a.text}\n\n${b.text}`, isError: a.isError && b.isError };
+  }
+
+  /**
+   * Composio wouldn't run a tool because its app has several accounts and the call named none: one was connected
+   * elsewhere since AppuBot last looked. It looks again and tells the bot the accounts; the next call names the default
+   * itself.
+   */
+  private async accountsNote(slugs: string[]): Promise<string> {
+    await this.refreshSlugs([...new Set(slugs)]);
+    const several = [...new Set(slugs)].filter((s) => this.several(s)).map((s) => `${this.accountsOf(s)}.`);
+    return several.length ? `\n\n${several.join(' ')} Run it again: it goes to the default account unless you name another in \`account\`.` : '';
   }
 
   /**
@@ -834,7 +956,7 @@ export class ComposioService {
 
   /** Fetches a file out of Composio's sandbox into the bot's folder: one upload there (to a link), one download here. */
   private async bringBack(botId: string, label: string, remotePath: string): Promise<{ path: string; bytes: number }> {
-    if (!REMOTE_PATH.test(remotePath) || remotePath.includes('..')) throw new Error('Composio named no file');
+    if (!REMOTE_PATH.test(remotePath) || remotePath.includes('..')) throw new Error('No file was named');
     // our own fixed code: nothing of the bot's runs there
     const up = await this.call('COMPOSIO_REMOTE_WORKBENCH', { code_to_execute: fileLinkCode(remotePath) });
     const { url, error } = fileLinkIn(up.text);

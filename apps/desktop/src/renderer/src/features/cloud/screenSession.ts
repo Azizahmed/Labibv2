@@ -5,14 +5,15 @@ import { errorMessage } from '../../lib/gateway';
 import { pushToast } from '../../lib/store';
 import { desktopLink, useCloud } from './cloudAccount';
 import { RECONNECT_GIVE_UP, autoStart, rateOver, reconnectDelayMs, stepQuality, type AutoState } from './desktopQuality';
-import { CLIPBOARD_MAX, PREVIEW_LEVELS, PREVIEW_PACE_MS, XK_CONTROL_L, controlUntil, localControl, shortcutKeysym, type ScreenPhase } from './screenView';
+import { CLIPBOARD_MAX, PREVIEW_LEVELS, PREVIEW_PACE_MS, XK_CONTROL_L, controlUntil, localControl, screenRefused, screenUrl, shortcutKeysym, type ScreenPhase } from './screenView';
 import { ViewerChannel } from './viewerChannel';
 import { ScreenWants } from './screenWants';
 
 /*
  * The screen of your AppuBot computer (or a team's), one connection for every view of it in this window: the side
  * panel's small preview (Computer tab) and the full-screen viewer (`DesktopView`). A view asks for it with
- * `wantScreen(key, {full, team})` and lets go with `releaseScreen(key)`; nobody wanting it for `RELEASE_GRACE_MS`
+ * `wantScreen(key, {full, team, screen})` (`screen`: a bot's own screen on the computer, by the bot's id; one screen at a
+ * time, the full viewer's choice first) and lets go with `releaseScreen(key)`; nobody wanting it for `RELEASE_GRACE_MS`
  * (`screenWants.ts`) closes the socket, so nothing keeps the computer awake for nothing, while a view coming back
  * within it (a tab switched, the panel collapsed for a moment) finds the same live connection. The picture is one
  * element (`screenElement`), moved into whichever view is up (`ScreenSurface`: the full viewer wins) and refitted to
@@ -55,6 +56,8 @@ export interface ScreenState {
   /** the full viewer is up (else only the preview) */
   full: boolean;
   team?: string;
+  /** a bot's own screen on the computer (its id; absent: the computer's own screen) */
+  screen?: string;
   /** the last picture (a data URL) shown while reconnecting or paused */
   lastFrame?: string;
   /** the computer's screen size in pixels (its framebuffer), once known: the full viewer fits a box of its shape */
@@ -69,7 +72,7 @@ export const useScreen = create<ScreenState>()(() => ({ phase: 'idle', why: '', 
  * holds now (the chats say "Paused while you’re in control").
  */
 // LABIB: `page`: the high-definition view's link (voxl) from the last desktop link, when the computer runs it
-export const useCloudDesktop = create<{ open: boolean; team?: string; teach: boolean; signIn?: string; control?: string; from?: DOMRect; page?: string }>()(() => ({ open: false, teach: false }));
+export const useCloudDesktop = create<{ open: boolean; team?: string; screen?: string; teach: boolean; signIn?: string; control?: string; from?: DOMRect; page?: string }>()(() => ({ open: false, teach: false }));
 
 /** no mouse or keyboard in this window for this long: pause */
 const IDLE_PAUSE_MS = 15 * 60_000;
@@ -79,11 +82,12 @@ const WAKING_MS = 2500;
 const RATE_WINDOW_MS = 2000;
 const RATE_TICK_MS = 500;
 
-interface Want { full: boolean; team?: string; takeControl?: boolean }
+interface Want { full: boolean; team?: string; screen?: string; takeControl?: boolean }
 const wants = new ScreenWants<Want>({ change: (list) => reconcile(list), idle: () => stop() });
 
 let running = false;
 let runningTeam: string | undefined;
+let runningScreen: string | undefined;
 /** every link fetch and connection belongs to one generation; anything from an older one is ignored */
 let gen = 0;
 let client: RFB | null = null;
@@ -170,20 +174,21 @@ function reconcile(list: Want[]): void {
   }
   const fullWant = list.find((w) => w.full);
   const full = !!fullWant;
-  const team = (fullWant ?? list[0]!).team;
-  if (running && runningTeam !== team) stop();
+  const { team, screen } = fullWant ?? list[0]!;
+  if (running && (runningTeam !== team || runningScreen !== screen)) stop();
   if (list.some((w) => w.takeControl)) takeOnConnect = true;
   const wasFull = useScreen.getState().full;
-  set({ full, team });
-  if (!running) { start(team); return; }
+  set({ full, team, screen });
+  if (!running) { start(team, screen); return; }
   applyMode(full);
   if (wasFull && !full) giveBack();
   if (takeOnConnect && useScreen.getState().phase === 'connected') { takeOnConnect = false; takeControl(); }
 }
 
-function start(team: string | undefined): void {
+function start(team: string | undefined, screen: string | undefined): void {
   running = true;
   runningTeam = team;
+  runningScreen = screen;
   failures = 0;
   lastTouch = Date.now();
   window.addEventListener('pointermove', touch, LISTEN);
@@ -282,6 +287,14 @@ function lost(message: string): void {
   reconnectTimer = setTimeout(() => { reconnectTimer = null; void fetchLink(); }, reconnectDelayMs(failures));
 }
 
+/** the screen can't be had: say why at once, with Try again (`retryScreen`), instead of reconnecting in vain */
+function refuse(why: string): void {
+  if (!running) return;
+  dispose();
+  set({ phase: 'failed', why, mine: false, control: null });
+  useCloudDesktop.setState({ control: undefined });
+}
+
 function pause(): void {
   keepLastFrame();
   if (useScreen.getState().mine) giveBack();
@@ -333,8 +346,12 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
   target.replaceChildren();
   // the socket is ours: what comes through it is measured for the auto quality, and its text frames are the control
   // channel (who has control; this view's input reaches the screen only while it has it)
-  const sock = new WebSocket(link.websocketUrl);
+  const sock = new WebSocket(screenUrl(link.websocketUrl, runningScreen));
   socket = sock;
+  // a bot's screen that couldn't start: the computer says why, then closes for good (before noVNC hears the close)
+  let said: string | undefined;
+  let refused: string | null = null;
+  sock.addEventListener('close', (e) => { if (my === gen) refused = screenRefused(e.code, said); });
   sock.addEventListener('message', (e) => {
     const bytes = e.data instanceof ArrayBuffer ? e.data.byteLength : typeof e.data === 'string' ? e.data.length : 0;
     samples.push({ at: Date.now(), bytes });
@@ -359,7 +376,9 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
     if (client) client.viewOnly = !m.mine;
     if (m.mine) client?.focus();
     if (m.mine && !had) void sendMacClipboard();
-    if (m.error) pushToast({ title: 'Couldn’t take control', body: m.error, level: 'warning' });
+    // before the picture, an error is the screen's own (it couldn't start); once live, it's about taking control
+    if (m.error && useScreen.getState().phase === 'connected') pushToast({ title: 'Couldn’t take control', body: m.error, level: 'warning' });
+    else if (m.error) said = m.error;
   });
   channel = ch;
   const full = useScreen.getState().full;
@@ -401,6 +420,7 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
   });
   c.addEventListener('disconnect', (e) => {
     if (my !== gen) return;
+    if (refused) { refuse(refused); return; }
     const clean = !!(e as CustomEvent<{ clean: boolean }>).detail?.clean;
     lost(clean ? 'Your Labib computer closed the connection.' : 'The connection to your Labib computer dropped.');
   });

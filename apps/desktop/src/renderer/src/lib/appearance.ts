@@ -35,9 +35,10 @@ const THEME_KEY = 'appubot:app-theme';
 const BACKGROUND_KEY = 'appubot:background';
 const SHAPE_KEY = 'appubot:shape';
 /**
- * How buttons, one-line fields, chips and the other small controls are cut: `round` (the default) makes them pills, and
- * circles where they are square; `squircle` keeps the rounded squares they were until 2026-11-17. Cards, menus, rows
- * and multi-line fields are the same in both.
+ * How buttons, one-line fields, chips, one-line rows (a menu's, Settings' list) and icon tiles are cut: `round` (the
+ * default) makes them pills, and circles where they are square; `squircle` keeps the rounded squares they were until
+ * 2026-11-17. Cards, menu bodies, multi-line fields and list rows (the sidebar's bots and threads, search results, the
+ * side panel's lists, all `rounded-row`) are the same in both.
  */
 export type ControlShape = 'round' | 'squircle';
 export const DEFAULT_SHAPE: ControlShape = 'round';

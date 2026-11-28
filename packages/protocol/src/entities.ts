@@ -201,7 +201,7 @@ export function botShapesOf(system: { botShapes?: readonly string[] } | null | u
   return BotShape.options.filter((s) => listed.includes(s));
 }
 /** Avatar palette for bots (blob colours). */
-export const BOT_COLORS = ['#FF4A5A', '#FF7A1F', '#FFA826', '#16C47A', '#1FBFAE', '#2E8EFF', '#9A68FF', '#FF4FA8', '#A0764F', '#8E8E93'] as const;
+export const BOT_COLORS = ['#FF4A5A', '#E87031', '#FFA826', '#16C47A', '#1FBFAE', '#2E8EFF', '#9A68FF', '#FF4FA8', '#A0764F', '#8E8E93'] as const;
 /** The palette's names, in order (what a bot calls its colours; any #RRGGBB works too). */
 export const BOT_COLOR_NAMES = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'grey'] as const;
 
@@ -608,6 +608,14 @@ export const MessageSchema = z.object({
    */
   routine: z.object({ id: Id, name: z.string() }).optional(),
   reactions: z.array(ReactionSchema).optional(),
+  /**
+   * What the person may want next, in their words: up to four short lines the bot wrote at the end of this reply
+   * (chat-core followUps.ts; the computer takes them out of the text). The apps offer them as pills under the chat's
+   * newest message, where a tap sends the line as the person's next message. Absent on a reply without any, and from
+   * a computer from before them. Read with chat-core `cleanFollowUps`: the count and the length are the reader's to
+   * hold, so a later computer may send more.
+   */
+  followUps: z.array(z.string()).optional(),
   /** a user message's id on the device that sent it (`chat.send clientId`) */
   clientId: z.string().max(100).optional(),
   /** which change this copy is at (`MessageRev`): of two copies of a message, the higher one is newer */
@@ -756,6 +764,22 @@ export const CONTROL_WARN_MS = 20_000;
 export const ScreenWaitSchema = z.object({ threadId: Id, for: z.enum(['control', 'screen']), since: Timestamp, holder: Id.optional() });
 export type ScreenWait = z.infer<typeof ScreenWaitSchema>;
 
+/**
+ * Your AppuBot computer: a bot's own screen (a display of its own on the computer, beside the computer's own), so bots
+ * use their computers at the same time without taking turns. `on`: its display is up (`starting` until its computer use
+ * is ready); `asleep`: stopped after a while unused, started again by the bot's next computer step or a viewer.
+ * `busy`/`activeThreadId`/`control`/`waits` are that screen's own, as in ComputerStatus.
+ */
+export const BotScreenSchema = z.object({
+  botId: Id,
+  state: z.enum(['starting', 'on', 'asleep']),
+  busy: z.boolean().default(false),
+  activeThreadId: Id.optional(),
+  control: ScreenControlSchema.optional(),
+  waits: z.array(ScreenWaitSchema).optional(),
+});
+export type BotScreen = z.infer<typeof BotScreenSchema>;
+
 export const ComputerStatusSchema = z.object({
   backend: z.enum(['cua-driver', 'native', 'none']),
   available: z.boolean(),
@@ -785,6 +809,11 @@ export const ComputerStatusSchema = z.object({
   screenThreadId: Id.optional(),
   /** the bots always work on the real screen here (your AppuBot computer: it is theirs); no background mode */
   onScreenOnly: z.boolean().optional(),
+  /**
+   * Your AppuBot computer: every bot has a screen of its own there (listed once it has been started; the others are
+   * asleep). Absent where bots share one screen.
+   */
+  screens: z.array(BotScreenSchema).optional(),
 });
 export type ComputerStatus = z.infer<typeof ComputerStatusSchema>;
 
@@ -1010,8 +1039,16 @@ export const AppToolkitSchema = z.object({
 });
 export type AppToolkit = z.infer<typeof AppToolkitSchema>;
 
-/** A connected account in the user's Composio account; `status` is Composio's (ACTIVE, INITIATED, FAILED, …), upper case. */
-export const AppConnectionSchema = z.object({ slug: z.string(), connectedAccountId: z.string(), status: z.string() });
+/**
+ * A connected account in the user's Composio account; `status` is Composio's (ACTIVE, INITIATED, FAILED, …), upper case.
+ * An app can have several (two Gmails): `label` is who the account is at the app (its address or name, when the app
+ * says), `alias` the name it was given at Composio, and `isDefault` marks the one the bots' calls use when they name
+ * no account.
+ */
+export const AppConnectionSchema = z.object({
+  slug: z.string(), connectedAccountId: z.string(), status: z.string(),
+  label: z.string().optional(), alias: z.string().optional(), isDefault: z.boolean().optional(),
+});
 export type AppConnection = z.infer<typeof AppConnectionSchema>;
 
 
@@ -1083,7 +1120,7 @@ export const SettingsSchema = z.object({
    */
   chatView: ChatView.default('answers'),
   /**
-   * Instructions for every bot on this computer (Settings › Agents › Instructions): rendered into each bot's generated
+   * Instructions for every bot on this computer (Settings › Instructions): rendered into each bot's generated
    * CLAUDE.md/AGENTS.md before its own, so a bot's own instructions can refine them. Changing them regenerates every
    * bot's file and restarts its agents (with resume) at their next turn, like editing a bot.
    */

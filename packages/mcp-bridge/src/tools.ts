@@ -114,7 +114,10 @@ export const userTools = {
       note: z.string().max(2000).optional().describe('Done: what you did. Blocked: what you need from the user.'),
     }),
   },
-  send_message: { description: 'Send the user a chat message right now, as a bubble of its own: a quick "On it" before long work, a heads-up while you work, or two separate messages when asked. Your reply at the end still arrives as usual: don\'t repeat in it what you already sent.', input: z.object({ text: z.string().min(1).max(4000) }) },
+  send_message: {
+    description: 'Send the user a short chat message right now, while you are still working: a bubble of its own in their chat, and the only thing they see from you before your turn ends. When a job will take a while (more than a few steps, or anything slow), send one line before you start saying what you are about to do, then a line at each real milestone, and at once when something blocks you. When the user writes to you mid-job, answer here in a line or two and carry on. Never for a quick task, and never a running commentary of your steps. Also for separate messages when the user asks for them. Write in the user\'s language, 500 characters at most; Labib turns down a repeat of your last message. It is not your answer: your reply at the end must be complete on its own, as if none of these had been sent.',
+    input: z.object({ text: z.string().min(1).max(4000).describe('One to three plain sentences, 500 characters at most') }),
+  },
   transcribe_audio: {
     description: 'Hear an audio or video file on this computer (a voice message or audio clip the user sent, saved in your inbox; a recording; a video\'s sound) and get its words. Use it whenever the user sends audio, before answering. Up to 3 minutes of sound, heard on this computer (nothing is uploaded).',
     input: z.object({
@@ -270,12 +273,12 @@ export const appsTools = {
     input: z.object({ tool_slugs: z.array(z.string().min(1)).min(1).max(50) }),
   },
   apps_execute: {
-    description: 'Run app tools found with apps_search: up to 50 at once when they don\'t depend on each other (run dependent ones in order, one call after another). Pass each tool\'s arguments exactly as its schema says. Sending, posting, deleting or paying acts in the user\'s real accounts: do it only when the user asked for it, and check the details (recipients, amounts, channels) first. When the user has several accounts of an app, name the one to use in `account`. Ask for no more than you need (a limit, only the fields you want): an answer too large to return comes back as a preview plus `full_answer.path`, a JSON file in your folder holding all of it, to read with your own tools.',
+    description: 'Run app tools found with apps_search: up to 50 at once when they don\'t depend on each other (run dependent ones in order, one call after another). Pass each tool\'s arguments exactly as its schema says. Sending, posting, deleting or paying acts in the user\'s real accounts: do it only when the user asked for it, and check the details (recipients, amounts, channels) first. When the user has several accounts of an app, apps_search lists them and says which is the default: a tool runs on the default unless you name another in its `account`. Ask for no more than you need (a limit, only the fields you want): an answer too large to return comes back as a preview plus `full_answer.path`, a JSON file in your folder holding all of it, to read with your own tools.',
     input: z.object({
       tools: z.array(z.object({
         tool_slug: z.string().min(1).describe('A tool slug from apps_search, e.g. GMAIL_SEND_EMAIL'),
         arguments: z.record(z.string(), z.unknown()).describe('The tool\'s arguments, as its input schema says'),
-        account: z.string().optional().describe('Which account, by its alias (e.g. "work") or id, when the app has several'),
+        account: z.string().optional().describe('Which account, when the app has several: its address, name or id as apps_search lists it (e.g. "me@work.com"). Left out, the default account is used'),
       })).min(1).max(50),
       thought: z.string().optional().describe('One sentence: why these tools'),
     }),

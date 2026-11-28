@@ -8,7 +8,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
 import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon } from '@hugeicons/core-free-icons';
 import {
-  AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
+  AccessIcon, Target02Icon, ArrowExpand01Icon, ArrowShrink01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
   BookOpen01Icon, BubbleChatIcon, Cancel01Icon, CancelCircleIcon, CheckListIcon,
   CheckmarkCircle02Icon, Clock01Icon, ComputerIcon, ComputerPhoneSyncIcon, ComputerScreenShareIcon,
@@ -16,14 +16,14 @@ import {
   FolderOpenIcon, FolderSearchIcon, Globe02Icon, HammerIcon, Image01Icon, InformationCircleIcon, InternetIcon, CleanIcon,
   Key01Icon, LaptopIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, MagicWand01Icon, Mic02Icon, Moon02Icon,
   MoreHorizontalIcon, Mortarboard02Icon, MouseLeftClick01Icon, PencilEdit01Icon, PencilEdit02Icon,
-  Pin02Icon, PlayIcon, Plug01Icon, PlusSignIcon, PuzzleIcon, QrCodeIcon, ReloadIcon, RepeatIcon,
+  Pin02Icon, PauseIcon, PlayIcon, Plug01Icon, PlusSignIcon, PuzzleIcon, QrCodeIcon, ReloadIcon, RepeatIcon,
   Refresh01Icon, Search01Icon, SecurityCheckIcon, SecurityIcon, SecurityWarningIcon, SentIcon,
   Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon,
   TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
-  ToggleOnIcon, Wrench01Icon, BulbIcon,
+  ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, DashboardSpeed02Icon, CircleArrowUp01Icon, CustomerSupportIcon,
   KeyboardIcon, Navigation03Icon, SquareTerminalIcon, TextWrapIcon, FileEmpty02Icon, ViewIcon, ViewOffSlashIcon,
   MusicNote01Icon, Video01Icon, Message01Icon, Mail01Icon, MicOff02Icon, AudioLinesIcon, SourceCodeIcon,
-  CloudIcon, ScrollTextIcon, MinusSignIcon, UserGroupIcon, UserIcon, UserAdd01Icon, Crown02Icon,
+  CloudIcon, ScrollTextIcon, MinusSignIcon, UserGroupIcon, UserIcon, UserAdd01Icon,
 } from '@hugeicons/core-free-icons';
 
 export { HugeiconsIcon, type IconSvgElement };
@@ -142,6 +142,7 @@ export const MicOff = createIcon(MicOff02Icon, 'MicOff');
 export const PhoneOff = createIcon(CallEnd01Icon, 'PhoneOff');
 export const AudioLines = createIcon(AudioLinesIcon, 'AudioLines');
 export const Play = createIcon(PlayIcon, 'Play');
+export const Pause = createIcon(PauseIcon, 'Pause');
 export const Square = createIcon(SquareIcon, 'Square');
 export const Stop = createIcon(StopIcon, 'Stop');
 export const Pin = createIcon(Pin02Icon, 'Pin');
@@ -152,6 +153,12 @@ export const Sparkles = createIcon(SparklesIcon, 'Sparkles');
 export const Zap = createIcon(FlashIcon, 'Zap');
 export const SlidersHorizontal = createIcon(FilterHorizontalIcon, 'SlidersHorizontal');
 export const Plug = createIcon(Plug01Icon, 'Plug');
+/** apps (Settings › Apps and its search results, the sidebar's Connect apps, the palette's action, the cloud welcome's row): three squares and a +, the owner's pick (2026-11-27) */
+export const AppsAdd = createIcon(DashboardSquareAddIcon, 'AppsAdd');
+/** the account menu: the plan and how much of it is used, Upgrade plan, Support */
+export const Gauge = createIcon(DashboardSpeed02Icon, 'Gauge');
+export const CircleArrowUp = createIcon(CircleArrowUp01Icon, 'CircleArrowUp');
+export const Headset = createIcon(CustomerSupportIcon, 'Headset');
 export const ToggleLeft = createIcon(ToggleOnIcon, 'ToggleLeft');
 export const Wrench = createIcon(Wrench01Icon, 'Wrench');
 export const BarChart3 = createIcon(Analytics01Icon, 'BarChart3');
@@ -227,6 +234,7 @@ export const Keyboard = createIcon(KeyboardIcon, 'Keyboard');
 export const Laptop = createIcon(LaptopIcon, 'Laptop');
 export const Monitor = createIcon(ComputerIcon, 'Monitor');
 export const Maximize2 = createIcon(ArrowExpand01Icon, 'Maximize2');
+export const Minimize2 = createIcon(ArrowShrink01Icon, 'Minimize2');
 export const MonitorUp = createIcon(ComputerScreenShareIcon, 'MonitorUp');
 export const MonitorSmartphone = createIcon(ComputerPhoneSyncIcon, 'MonitorSmartphone');
 export const Smartphone = createIcon(SmartPhone01Icon, 'Smartphone');
@@ -235,7 +243,6 @@ export const Cloud = createIcon(CloudIcon, 'Cloud');
 export const Minus = createIcon(MinusSignIcon, 'Minus');
 export const Users = createIcon(UserGroupIcon, 'Users');
 /** a chief bot */
-export const Crown = createIcon(Crown02Icon, 'Crown');
 export const User = createIcon(UserIcon, 'User');
 export const UserPlus = createIcon(UserAdd01Icon, 'UserPlus');
 export const ScrollText = createIcon(ScrollTextIcon, 'ScrollText');
@@ -245,12 +252,13 @@ export const Sun = createIcon(Sun03Icon, 'Sun');
 export const Moon = createIcon(Moon02Icon, 'Moon');
 
 /**
- * Voice mode's glyph on the composer's round button (2026-11-17, the owner's call: Hugeicons' AudioLines read uneven at
- * that size, "make one"): five round-capped bars, tallest in the middle, one weight whatever the size. Drawn here
- * rather than from Hugeicons, so it is the one hand-drawn icon in the set.
+ * Voice mode's glyph on the composer's round button, the reference's (the owner's call, 2026-11-27, after his own of
+ * 2026-11-17 for a hand-drawn one): five round-capped bars, the 2nd and 4th tall, the middle one half as tall, the outer
+ * two short, measured off his shot of the reference's composer. Drawn here rather than from Hugeicons, as is the composer's
+ * mic below.
  */
 const VOICE_WAVE_BARS: readonly (readonly [number, number, number])[] = [
-  [4, 10, 14], [8, 7, 17], [12, 4, 20], [16, 7.5, 16.5], [20, 10, 14],
+  [2.3, 9.2, 14.8], [7.1, 3, 21], [12, 8, 16], [16.9, 3, 21], [21.7, 9.2, 14.8],
 ];
 export const VoiceWave: IconComponent = forwardRef<SVGSVGElement, IconProps>(function VoiceWave(
   { size = 24, strokeWidth: _sw, absoluteStrokeWidth: _a, color = 'currentColor', ...rest },
@@ -259,8 +267,21 @@ export const VoiceWave: IconComponent = forwardRef<SVGSVGElement, IconProps>(fun
   return (
     <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
       {VOICE_WAVE_BARS.map(([x, y1, y2]) => (
-        <line key={x} x1={x} x2={x} y1={y1} y2={y2} stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+        <line key={x} x1={x} x2={x} y1={y1} y2={y2} stroke={color} strokeWidth={2.6} strokeLinecap="round" />
       ))}
+    </svg>
+  );
+}) as IconComponent;
+
+/** The composer's mic, the reference's: a filled capsule in a U-shaped cradle on a short stem, no foot. */
+export const MicSolid: IconComponent = forwardRef<SVGSVGElement, IconProps>(function MicSolid(
+  { size = 24, strokeWidth: _sw, absoluteStrokeWidth: _a, color = 'currentColor', ...rest },
+  ref,
+) {
+  return (
+    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <rect x={8.25} y={1} width={7.5} height={14} rx={3.75} fill={color} />
+      <path d="M4 8.5v.5a8 9.6 0 0 0 16 0v-.5M12 18.8V22.6" stroke={color} strokeWidth={1.9} strokeLinecap="round" />
     </svg>
   );
 }) as IconComponent;

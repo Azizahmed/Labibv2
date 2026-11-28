@@ -12,13 +12,13 @@ import { cloudClientIfAny } from './cloudClient';
 import {
   giveBack, keepControl, noteInput, placeSurface, refitScreen, releaseScreen, retryScreen, screenCanvas, takeControl, useCloudDesktop, useScreen, wantScreen,
 } from './screenSession';
-import { VIEWER_MARGIN, VIEWER_PILL_H, fitScreen } from './screenView';
+import { VIEWER_FULL, VIEWER_HEADER_H, VIEWER_MARGIN, VIEWER_PILL_H, fitScreen, fullRoom } from './screenView';
 
 /*
- * Open desktop (plan §4.4): your AppuBot computer's own screen (or a team's) full screen over the app window, after
- * Grok Bot's computer view: only ✕ at the top (the traffic lights' row), the screen centred as large as it fits in its
- * own shape (`fitScreen`: a box of the screen's shape that noVNC's canvas fills, rounded, on the window's own
- * background, so no letterbox shows), and right under it, centred, the Watching /
+ * Open desktop (plan §4.4): your AppuBot computer's screen (a bot's own, where bots have one; or a team's computer's)
+ * filling the app window, on one dark surface: only ✕ at the top right (the traffic lights' row stays clear, so the
+ * window still drags by its top), the screen centred as large as it fits in its own shape (`fitScreen`: a box of the
+ * screen's shape that noVNC's canvas fills, rounded, so no letterbox shows), and right under it, centred, the Watching /
  * Take control pill (chat-core `controlPill`: "👁 Watching" + a white "Take control"; "You’re in control" + Give back,
  * counting down with Keep control near the end of the two idle minutes). Nothing else: the quality follows the link
  * by itself and a dropped connection comes back by itself ("Reconnecting…" over the last picture). The connection is
@@ -27,19 +27,22 @@ import { VIEWER_MARGIN, VIEWER_PILL_H, fitScreen } from './screenView';
  * says so). Esc closes it, except while you're in control (the key is the computer's then; ✕ still closes).
  * Teach mode (`teach`) takes control as soon as the screen is up, and what the user does is mirrored to the
  * computer's gateway (`teach.input`), which is how the bot learns the steps.
+ * A bot's screen is reached from that bot (its Computer tab, its chat's Watch), so the viewer shows that one screen
+ * and nothing to switch; Take control is that screen's alone.
  */
 
 export { useCloudDesktop } from './screenSession';
 
 /**
- * `team`: a team's shared computer (absent: the person's own); `teach`: mirror the input to its teach session;
+ * `team`: a team's shared computer (absent: the person's own); `screen`: a bot's own screen there (its id; absent: the
+ * computer's own, where bots have none); `teach`: mirror the input to its teach session;
  * `signIn`: an agent's sign-in runs on its screen (the agent's name): control is taken at once, so its terminal or
  * browser takes your keys straight away; `from`: the preview it grows out of
  */
-export function openCloudDesktop(team?: string, o: { teach?: boolean; signIn?: string; from?: DOMRect } = {}): void {
-  useCloudDesktop.setState({ open: true, team, teach: !!o.teach, signIn: o.signIn, from: o.from });
+export function openCloudDesktop(team?: string, o: { screen?: string; teach?: boolean; signIn?: string; from?: DOMRect } = {}): void {
+  useCloudDesktop.setState({ open: true, team, screen: o.screen, teach: !!o.teach, signIn: o.signIn, from: o.from });
 }
-export function closeCloudDesktop(): void { useCloudDesktop.setState({ open: false, teach: false, signIn: undefined }); }
+export function closeCloudDesktop(): void { useCloudDesktop.setState({ open: false, screen: undefined, teach: false, signIn: undefined }); }
 
 /** what the viewer mirrors to a teach session on the computer: a click, a key, a wheel turn, at 0..1 of the screen */
 export type ViewerInput =
@@ -77,6 +80,7 @@ export function DesktopView() {
   const open = useCloudDesktop((s) => s.open);
   useEffect(() => { if (PREVIEW) openCloudDesktop(undefined, { teach: PREVIEW === 'teach' }); }, []);
   const team = useCloudDesktop((s) => s.team);
+  const screen = useCloudDesktop((s) => s.screen);
   const teach = useCloudDesktop((s) => s.teach);
   const signIn = useCloudDesktop((s) => s.signIn);
   const from = useCloudDesktop((s) => s.from);
@@ -86,9 +90,9 @@ export function DesktopView() {
   // the full viewer wants the screen while it's open (closing it lets the preview, if any, carry on paced)
   useEffect(() => {
     if (!open) return;
-    wantScreen('viewer', { full: true, team, takeControl: teach || !!signIn });
+    wantScreen('viewer', { full: true, team, screen, takeControl: teach || !!signIn });
     return () => releaseScreen('viewer');
-  }, [open, team, teach, signIn]);
+  }, [open, team, screen, teach, signIn]);
 
   // grows out of the preview it was opened from: a clip opening from the preview's place, never a transform (noVNC
   // measures its place with getBoundingClientRect, which a scale would shrink, and keeps the canvas that small)
@@ -108,9 +112,12 @@ export function DesktopView() {
           animate={reveal ? { opacity: 1, clipPath: 'inset(0px 0px 0px 0px round 0px)' } : { opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reduce ? 0.12 : 0.28, ease: [0.25, 1, 0.5, 1] }}
-          className="fixed inset-0 z-[70] flex flex-col bg-[#0a0a0a] text-white"
+          className="fixed inset-0 z-[70] flex items-center justify-center"
         >
-          <Viewer teach={teach} signIn={signIn} />
+          {/* the whole window: one dark surface edge to edge, no card around it */}
+          <div className="no-drag relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#161616] text-white">
+            <Viewer teach={teach} signIn={signIn} />
+          </div>
         </motion.div>
       ) : null}
     </AnimatePresence>
@@ -130,7 +137,7 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
   const now = useNow(mine ? 500 : 30_000);
   const close = () => closeCloudDesktop();
 
-  // Esc closes, unless you're in control: then the key is the computer's (noVNC takes it on its canvas; ✕ still closes)
+  // Esc closes it, unless you're in control: then the key is the computer's (noVNC takes it on its canvas; ✕ still works)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || useScreen.getState().mine) return;
@@ -153,24 +160,26 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
     if (!r || !r.width || !r.height) return null;
     return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
   };
-  // the room for the screen and the pill (inside the margins), measured as it changes: window resizes, full screen,
-  // the side panel; the screen's box follows it and the screen's own size (`fb`), and noVNC refits to the box
+  // the room for the screen and the pill (inside the edges), measured as it changes: window resizes, full screen;
+  // the screen's box follows it and the screen's own size (`fb`), and noVNC refits to the box
   const roomRef = useRef<HTMLDivElement | null>(null);
-  // first guess: the window less the header (measured before the first paint anyway), so the picture lands at its size
-  const [room, setRoom] = useState(() => ({ w: window.innerWidth - 2 * VIEWER_MARGIN, h: window.innerHeight - 42 - VIEWER_MARGIN }));
+  const side = VIEWER_FULL.side;
+  const foot = VIEWER_FULL.bottom;
+  // first guess: the window less the top row and the edges (measured before the first paint anyway), so the picture lands at its size
+  const [room, setRoom] = useState(() => fullRoom({ w: window.innerWidth, h: window.innerHeight }));
   useLayoutEffect(() => {
     const el = roomRef.current;
     if (!el) return;
     const read = () => {
-      const w = el.clientWidth - 2 * VIEWER_MARGIN;
-      const h = el.clientHeight - VIEWER_MARGIN;
+      const w = el.clientWidth - 2 * side;
+      const h = el.clientHeight - foot;
       setRoom((r) => (r.w === w && r.h === h ? r : { w, h }));
     };
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [side, foot]);
   const box = fitScreen(room, fb);
   // noVNC would refit a frame later on its own: fit it before this paints
   useLayoutEffect(() => { refitScreen(); }, [box.w, box.h]);
@@ -217,8 +226,9 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
 
   return (
     <>
-      {/* the top: the traffic lights' row (left clear; right of Windows' and Linux's window buttons), only ✕ */}
-      <header className="drag flex h-[42px] shrink-0 items-center justify-end pr-[calc(10px+var(--wco-right))]">
+      {/* the top: the traffic lights' row, which drags the window, and only ✕ at the right (left of Windows' and
+          Linux's window buttons) */}
+      <header className="drag relative flex shrink-0 items-center justify-end pr-[calc(8px+var(--wco-right))]" style={{ height: VIEWER_HEADER_H }}>
         {/* LABIB: the high-definition view (voxl), when this computer runs it: its page in the browser */}
         <HdView />
         <Tooltip label="Close (Esc)">
@@ -226,18 +236,18 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
             type="button"
             aria-label="Close"
             onClick={close}
-            className="no-drag flex size-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="no-drag flex size-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             <Icon icon={X} size={15} />
           </button>
         </Tooltip>
       </header>
 
-      {/* the screen and, right under it, the pill: one group centred in the room, a margin around it */}
+      {/* the screen and, right under it, the pill: one group centred in the room, an edge around it */}
       <div
         ref={roomRef}
         className="flex min-h-0 flex-1 flex-col items-center justify-center"
-        style={{ padding: `0 ${VIEWER_MARGIN}px ${VIEWER_MARGIN}px` }}
+        style={{ padding: `0 ${side}px ${foot}px` }}
         onPointerMoveCapture={() => noteInput()}
         onPointerDownCapture={onPointerDown}
         onKeyDownCapture={onKeyDown}
@@ -272,14 +282,14 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
           ) : null}
         </div>
 
-        {/* Watching / Take control (Grok Bot's pill: a dark capsule, the button white); its height is kept while it's away */}
+        {/* Watching / Take control; its height is kept while it's away */}
         <div className="flex shrink-0 items-center justify-center" style={{ height: VIEWER_PILL_H, marginTop: VIEWER_MARGIN }}>
           {live || phase === 'reconnecting' ? (
             <div
               role="group"
               aria-label="Watching or in control"
               title={note}
-              className="ab-pill squircle flex h-10 max-w-full items-center gap-1 rounded-pop border border-white/[0.08] bg-[#1c1c1c] py-1 pr-1 pl-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+              className="ab-pill squircle flex h-10 max-w-full items-center gap-1 rounded-pop border border-white/[0.08] bg-[#1f1f1f] py-1 pr-1 pl-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
             >
               <span className={cn('flex min-w-0 items-center gap-2 pr-2 text-copy', pill.mode === 'mine' ? 'text-white' : 'text-white/55')}>
                 <Icon icon={pill.mode === 'mine' ? Hand : Eye} size={16} className="shrink-0" />
@@ -290,7 +300,7 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
                   type="button"
                   disabled={pill.action.disabled || !live}
                   onClick={onPill}
-                  className="ab-pill squircle h-8 shrink-0 rounded-control bg-[#f4f4f4] px-3.5 text-copy font-medium text-[#111] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:bg-white/10 disabled:text-white/40"
+                  className="ab-pill squircle h-8 shrink-0 rounded-control bg-[#f4f4f4] px-3.5 text-copy font-medium text-[#111] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:bg-white/10 disabled:text-white/40"
                 >
                   {pill.action.label}
                 </button>
@@ -312,7 +322,7 @@ function HdView() {
       <button
         type="button"
         onClick={() => void native().openExternal(page)}
-        className="no-drag me-2 flex h-7 shrink-0 items-center rounded-full bg-white/[0.08] px-3 text-[12px] text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        className="no-drag me-2 flex h-7 shrink-0 items-center rounded-full bg-white/[0.08] px-3 text-[12px] text-white/80 hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
       >
         {t('labib.screen.hd' as never)}
       </button>

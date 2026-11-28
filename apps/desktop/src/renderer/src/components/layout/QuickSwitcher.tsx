@@ -1,6 +1,6 @@
-import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type Thread } from '@appubot/protocol';
-import { ArrowDown, ArrowLeft, ArrowUp, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plug, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
+import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
 import { openBot, openThread, startThread, updateBot } from '../../lib/actions';
 import { buildRoster, effortsFor, messageRawText, threadTitle, timeAgo } from '@appubot/chat-core';
@@ -8,7 +8,8 @@ import { COMPUTER_USE, TEACH, shortcut } from '../../lib/platform';
 import { getState, macSettingsOf, ui, useStore } from '../../lib/store';
 import { setThreadEffort, setThreadModel } from '../../lib/choices';
 import { macCall, updateMacSettings } from '../../lib/thisMac';
-import { SETTINGS_PAGES, SETTINGS_SEARCH_ENTRIES, settingAnchorId, settingsNavItem, settingsTrail } from '../../features/settings/nav';
+import { SETTINGS_PAGES } from '../../features/settings/nav';
+import { settingRows as settingSearchRows } from '../../features/settings/settingsSearch';
 import { updateSettings } from '../../features/settings/sections/shared';
 import { openFind } from '../../features/chat/ThreadSearch';
 import { emailSupport, openSupport } from '../../features/support/support';
@@ -16,8 +17,9 @@ import { startVoice } from '../../features/voice/useVoiceConversation';
 import { currentVoiceRoute } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
-import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, splitByRanges, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
+import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
+import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
 
 /** a sub-page of the palette: a list to pick from, which the root search reaches too ("Theme: Dark") */
 type PageId = 'theme' | 'model' | 'effort' | 'new-thread' | 'settings';
@@ -74,6 +76,8 @@ const THREAD_LIMIT = 12;
 const SETTINGS_LIMIT = 6;
 /** chats found by their messages, under the rest */
 const MESSAGE_LIMIT = 8;
+/** how long a search runs with nothing found before grey rows stand in for its results */
+const SKELETON_AFTER_MS = 120;
 
 const keywords = (value: string, weight = 0.6): SearchField => ({ value, weight, keyword: true });
 
@@ -114,7 +118,7 @@ function pages(botId: string | null): Record<PageId, Page | null> {
     } : null,
     settings: {
       title: 'Settings', icon: Settings, placeholder: 'Pick a settings page…',
-      rows: SETTINGS_PAGES.map((t) => pick(`tab:${t.id}`, t.label, () => ui.openSettings(t.id), { icon: t.icon, sub: settingsTrail(t.id) === t.label ? '' : settingsNavItem(t.id).label, verb: 'Open' })),
+      rows: SETTINGS_PAGES.map((t) => pick(`tab:${t.id}`, t.label, () => ui.openSettings(t.id), { icon: t.icon, verb: 'Open' })),
     },
   };
 }
@@ -141,7 +145,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     ...(s.selectedThreadId ? [a('find', Search, 'Find in chat', openFind, shortcut('F'), 'search')] : []),
     ...page('model', 'Switch model…', 'agent llm'),
     ...page('effort', 'Reasoning effort…', 'thinking think'),
-    a('apps', Plug, 'Connect apps', () => ui.openApps(), undefined, 'integrations gmail slack composio'),
+    a('apps', AppsAdd, 'Connect apps', () => ui.openApps(), undefined, 'integrations gmail slack'),
     a('pair', QrCode, 'Pair a phone', () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices'),
     // teach mode records the user's clicks and keys: where computer use runs
     ...(TEACH && !lacks.teach ? [a('teach', GraduationCap, 'Teach a task', () => ui.openModal({ kind: 'teach' }), undefined, 'record skill')] : []),
@@ -163,16 +167,10 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
 
 /** Settings' pages and the settings on them, as rows the search finds (the list without a query shows none). */
 function settingRows(): Row[] {
-  const tabs: Row[] = SETTINGS_PAGES.map((t) => {
-    const trail = settingsTrail(t.id);
-    return { key: `tab:${t.id}`, icon: t.icon, label: t.label, sub: trail === t.label ? 'Settings' : `Settings › ${settingsNavItem(t.id).label}`, run: () => ui.openSettings(t.id), verb: 'Open', find: [keywords(t.description, 0.4)] };
-  });
-  const rows: Row[] = SETTINGS_SEARCH_ENTRIES.filter((e) => !tabs.some((t) => t.label === e.title)).map((e) => ({
-    key: `setting:${e.section}:${e.title}`, icon: settingsNavItem(e.section).icon, label: e.title, sub: `Settings › ${settingsTrail(e.section)}`,
-    run: () => ui.openSettings(e.section, settingAnchorId(e.title)), verb: 'Open',
-    find: [...(e.keywords ? [keywords(e.keywords)] : []), keywords(settingsTrail(e.section), 0.25)],
+  return settingSearchRows().map((r) => ({
+    key: r.key, icon: r.icon, label: r.label, sub: r.trail ? `Settings › ${r.trail}` : 'Settings',
+    run: () => ui.openSettings(r.section, r.anchor), verb: 'Open', find: r.find,
   }));
-  return [...tabs, ...rows];
 }
 
 const preview = (t: Pick<Thread, 'lastMessagePreview'> | undefined): string => {
@@ -190,13 +188,6 @@ function threadRow(t: Thread, botName: string, withBot: boolean): Row {
 }
 
 /** The name with what matched in semibold, as T3's palette marks it. */
-function Marked({ text, ranges }: { text: string; ranges?: SearchRange[] }): ReactNode {
-  if (!ranges?.length) return text;
-  return splitByRanges(text, ranges).map((p, i) => (p.hit ? <mark key={i} className="bg-transparent font-semibold text-fg">{p.text}</mark> : p.text));
-}
-
-const FOOTER_KEY = 'h-[18px] min-w-[18px] bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] text-fg';
-
 /**
  * ⌘K, the command palette (T3 Code's; the sidebar's search button opens it too): jump to a bot (its latest message
  * shows), a group or a chat (the selected bot's latest; with a query any bot's, and chats whose messages say it), run
@@ -227,6 +218,15 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   const listId = `qs-${useId().replace(/:/g, '')}`;
   // typing stays quick while a long list (or the messages) is searched
   const query = useDeferredValue(q);
+  // the list keeps an earlier query's results while the new one is searched; a search that takes a moment (a long
+  // history on a slow Mac) puts grey rows in their place, and one that doesn't never flashes them
+  const searching = q !== query;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!searching) { setSlow(false); return; }
+    const t = setTimeout(() => setSlow(true), SKELETON_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [searching]);
   const pageId = stack[stack.length - 1]?.id ?? null;
 
   useEffect(() => { if (open) { setQ(''); setStack([]); setActive(0); setPicks(loadPicks()); } }, [open]);
@@ -362,7 +362,8 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     input.current?.focus();
   };
   const choose = (r: Row | undefined) => {
-    if (!r) return;
+    // (while grey rows stand in, the highlight is an earlier query's)
+    if (!r || slow) return;
     if (r.page) { enter(r.page); return; }
     savePick(r.key, foldQuery(q));
     onClose();
@@ -440,8 +441,8 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
           className="h-12 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
         />
       </div>
-      <div ref={list} id={listId} role="listbox" aria-label="Results" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-        {view.map((g) => (
+      <div ref={list} id={listId} role="listbox" aria-label="Results" aria-busy={searching || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+        {(slow ? [] : view).map((g) => (
           <Fragment key={g.id}>
             {g.label ? <div role="presentation" className="px-2 pt-1.5 pb-1 text-note font-medium text-muted/80 first:pt-0.5">{g.label}</div> : null}
             {g.rows.map((r) => {
@@ -460,7 +461,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
                   // the field keeps the focus (and its caret)
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => choose(r)}
-                  className={cn('squircle flex min-h-9 w-full items-center gap-2.5 rounded-control-sm px-2 py-1.5 text-left outline-none', i === at && 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]')}
+                  className={cn(PALETTE_ROW, i === at && PALETTE_ROW_ON)}
                 >
                   {r.bot ? <BotAvatar bot={r.bot} size={20} /> : <span className="flex size-5 shrink-0 items-center justify-center text-fg-2"><Icon icon={r.icon ?? SlidersHorizontal} size={16} /></span>}
                   {r.hit ? (
@@ -488,22 +489,12 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
             })}
           </Fragment>
         ))}
-        {!rows.length ? <div role="presentation" className="px-3 py-10 text-center text-copy text-muted">{empty}</div> : null}
+        {/* a search that takes a moment: grey rows in place of an earlier query's results */}
+        {slow ? <PaletteSkeleton /> : null}
+        {!rows.length && !slow ? <div role="presentation" className="px-3 py-10 text-center text-copy text-muted">{empty}</div> : null}
       </div>
       {/* T3's footer: the keys the list answers to */}
-      <div className="flex shrink-0 items-center gap-3 border-t border-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] bg-[color-mix(in_srgb,var(--ab-fg)_2.5%,transparent)] px-4 py-2.5 text-note font-medium text-muted">
-        <span className="flex items-center gap-1.5">
-          <Kbd className={FOOTER_KEY}><Icon icon={ArrowUp} size={11} /></Kbd>
-          <Kbd className={FOOTER_KEY}><Icon icon={ArrowDown} size={11} /></Kbd>
-          Navigate
-        </span>
-        {current ? <span className="flex items-center gap-1.5"><Kbd className={FOOTER_KEY}>↵</Kbd>{current.verb}</span> : null}
-        {page ? (
-          <span className="flex items-center gap-1.5"><Kbd className={FOOTER_KEY}>⌫</Kbd><Kbd className={FOOTER_KEY}>esc</Kbd>Back</span>
-        ) : (
-          <span className="flex items-center gap-1.5"><Kbd className={FOOTER_KEY}>esc</Kbd>Close</span>
-        )}
-      </div>
+      <PaletteFooter verb={slow ? undefined : current?.verb} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? 'Back' : 'Close'} />
     </Dialog>
   );
 }

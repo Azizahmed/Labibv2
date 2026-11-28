@@ -35,7 +35,7 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
   const shown = files.slice(0, MAX_FILES);
   return (
     // Synara's turn changes card: the label over its diff stat, a quiet icon and chevron, a lighter border in dark
-    <div className="mt-2 mb-1 overflow-hidden rounded-[0.65rem] border border-border-subtle dark:border-[color-mix(in_srgb,var(--ab-border-subtle)_55%,transparent)]">
+    <div className="mt-2 mb-1 overflow-hidden rounded-card border border-border-subtle dark:border-[color-mix(in_srgb,var(--ab-border-subtle)_55%,transparent)]">
       <button
         type="button"
         aria-expanded={open}
@@ -67,7 +67,7 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
                 <DiffStat added={f.added} removed={f.removed} className="ml-auto shrink-0" />
               </button>
               {remote ? null : <Tooltip label={SHOW_IN_FOLDER} side="top">
-                <button type="button" aria-label={SHOW_IN_FOLDER} onClick={() => void native().showInFolder(f.path)} className="ab-pill flex size-6 shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition-opacity group-hover/file-row:opacity-100 hover:text-fg focus-visible:opacity-100">
+                <button type="button" aria-label={SHOW_IN_FOLDER} onClick={() => void native().showInFolder(f.path)} className="ab-pill flex size-6 shrink-0 items-center justify-center rounded-md text-muted opacity-0 group-hover/file-row:opacity-100 hover:text-fg focus-visible:opacity-100">
                   <Icon icon={FolderOpen} size={14} />
                 </button>
               </Tooltip>}

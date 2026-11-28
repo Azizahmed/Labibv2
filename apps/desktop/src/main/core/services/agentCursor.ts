@@ -2,7 +2,7 @@
  * Agent cursor: while a bot uses the computer, its own avatar rides a small pointer on the screen. The pointer
  * glides to each target before the click lands; the avatar reacts to what the bot does (a press and a ripple on a
  * click, a grab on a drag, eyes that follow a scroll, keystroke bounces while it types, a wide-eyed look when it takes
- * a snapshot), thinks between actions (its `working` mood) and asks for you while the turn waits for a permission. It
+ * a snapshot), thinks between actions (its `tool` mood: round eyes, wandering) and asks for you while the turn waits for a permission. It
  * stays until the bot's turn ends (Cua Driver has the same idea, but its overlay needs Cua's standalone GUI service,
  * which an embedded app can't use). The drawing lives behind `AgentCursorHost` (an Electron overlay window in the
  * app, absent in tests); this controller decides when the cursor shows, moves, reacts and hides. The bot's real input
@@ -54,13 +54,13 @@ export interface AgentCursorHost {
    * Show the cursor as this bot (its avatar's look; `seed` offsets its loops), in the `rest` mood. A hidden cursor
    * pops in at the user's pointer; a showing one keeps its place.
    */
-  show(o: { figure: BotFigure; color: string; seed: number; face?: string }): void; // LABIB: `face`: the bot's Labib face (SVG)
+  show(o: { figure: BotFigure; color: string; seed: number; face?: string; chief?: boolean }): void; // LABIB: `face`: the bot's Labib face (SVG)
   /** Glide to a point in GLOBAL screen points (any display); resolves when the pointer arrives. */
   moveTo(x: number, y: number, durationMs: number): Promise<void>;
   react(kind: CursorReaction): void;
   /** A loop for as long as the bot keeps doing something (`typing`); `null` ends it with a small nod. */
   activity(kind: 'typing' | null): void;
-  /** The avatar's mood loop: `rest` while it acts, `working` while it thinks, `needs-you` while it waits for you. */
+  /** The avatar's mood: `rest` while it acts, `tool` while it thinks, `needs-you` while it waits for you. */
   mood(mood: BotMood): void;
   hide(): void;
   dispose(): void;
@@ -218,11 +218,11 @@ export class AgentCursorController {
     const figure = botFigure(bot, this.ctx.s.characters?.list());
     // LABIB: the face is Labib's (`@labib/avatar`), never AppuBot's robot; its style is part of the key
     const face = styleSvg(avatarForBot(bot), { id: 'cb' });
-    const key = `${bot.id} ${typeof figure === 'object' ? characterKey(figure) : figure} ${bot.color} ${JSON.stringify(bot.avatarStyle ?? null)}`;
+    const key = `${bot.id} ${typeof figure === 'object' ? characterKey(figure) : figure} ${bot.color} ${JSON.stringify(bot.avatarStyle ?? null)}${bot.chief ? ' chief' : ''}`;
     if (key !== this.drawn) {
       this.drawn = key;
       this.mood = 'rest';
-      this.host!.show({ figure, color: bot.color, seed: motionSeed(bot.id), face });
+      this.host!.show({ figure, color: bot.color, seed: motionSeed(bot.id), face, chief: bot.chief });
     }
     return true;
   }
@@ -260,7 +260,7 @@ export class AgentCursorController {
   }
 
   private applyMood(): void {
-    const m: BotMood = this.waiting.size ? 'needs-you' : this.thinking ? 'working' : 'rest';
+    const m: BotMood = this.waiting.size ? 'needs-you' : this.thinking ? 'tool' : 'rest';
     if (!this.threadId || m === this.mood) return;
     this.mood = m;
     try { this.host?.mood(m); } catch (e) { this.ctx.log.debug('agent cursor: mood failed', errMsg(e)); }
