@@ -69,7 +69,10 @@ export class HostProvider implements ComputerProvider {
   }
 
   private sandbox(host: ComputeHost, v: HostView): Sandbox {
-    return { id: `${host.name}:${v.id}`, status: STATUS[v.status] ?? 'unknown', publicUrl: v.publicUrl };
+    return {
+      id: `${host.name}:${v.id}`, status: STATUS[v.status] ?? 'unknown', publicUrl: v.publicUrl,
+      ...(v.cpu && v.memoryMb ? { size: { cpu: v.cpu, memory: Math.round(v.memoryMb / 102.4) / 10 } } : {}),
+    };
   }
 
   /** the host with the most free places (then the most free memory) that has the image */

@@ -435,6 +435,11 @@ export class ComputerService {
     await this.ctx.control.state(this.target(c), { state: 'ok' }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));
   }
 
+  /** the machine's real CPUs and memory into the row's shape when the provider says them (the app shows them beside the plan's) */
+  private sizeOf(c: { shape: { cpu: number; memory: number; disk: number } }, box: { size?: { cpu: number; memory: number } }): { shape?: { cpu: number; memory: number; disk: number } } {
+    return box.size ? { shape: { ...c.shape, cpu: box.size.cpu, memory: box.size.memory } } : {};
+  }
+
   async runCreate(computerId: string): Promise<void> {
     let c = await this.ctx.repo.computers.get(computerId);
     if (!c || c.state !== 'provisioning') return;
@@ -449,7 +454,7 @@ export class ComputerService {
         },
         idempotencyKey: `create-${c.id}-${c.createdAt}-${c.deletedAt ?? 0}`,
       });
-      c = (await this.ctx.repo.computers.update(c.id, { providerId: box.id, publicUrl: box.publicUrl, progress: 'Starting Labib' }))!;
+      c = (await this.ctx.repo.computers.update(c.id, { providerId: box.id, publicUrl: box.publicUrl, progress: 'Starting Labib', ...this.sizeOf(c, box) }))!;
       await this.log(c.id, 'instance.create', 'system', this.ctx.compute.name);
     }
     await this.bootstrap(c);
@@ -468,9 +473,9 @@ export class ComputerService {
   async runWake(computerId: string, reason: string, fromStopped: boolean): Promise<void> {
     const c = await this.ctx.repo.computers.get(computerId);
     if (!c || c.state !== 'waking' || !c.providerId) return;
-    await this.ctx.compute.start(c.providerId);
+    const box = await this.ctx.compute.start(c.providerId);
     if (fromStopped || !c.controlKey) await this.ctx.control.state(this.target(c), { state: 'ok' });
-    await this.ctx.repo.computers.update(c.id, { state: 'running', lastActiveAt: this.ctx.clock(), message: null });
+    await this.ctx.repo.computers.update(c.id, { state: 'running', lastActiveAt: this.ctx.clock(), message: null, ...this.sizeOf(c, box) });
     await this.log(c.id, 'instance.start', 'system', reason);
   }
 

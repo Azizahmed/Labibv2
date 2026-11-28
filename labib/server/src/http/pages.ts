@@ -22,7 +22,11 @@ const T = {
   sendCode: { ar: 'أرسل الرمز', en: 'Send code' },
   codeLabel: { ar: 'رمز التحقق (6 أرقام)', en: 'Verification code (6 digits)' },
   verify: { ar: 'دخول', en: 'Sign in' },
-  sent: { ar: 'أرسلنا الرمز. صلاحيته 10 دقائق.', en: 'We sent a code. It is good for 10 minutes.' },
+  sent: { ar: 'أرسلنا الرمز إلى', en: 'We sent a code to' },
+  valid: { ar: 'صلاحيته 10 دقائق.', en: 'It is good for 10 minutes.' },
+  resend: { ar: 'أرسل رمزًا جديدًا', en: 'Send a new code' },
+  resent: { ar: 'أرسلنا رمزًا جديدًا.', en: 'We sent a new code.' },
+  changeId: { ar: 'استخدم عنوانًا آخر', en: 'Use another address' },
   back: { ar: 'العودة إلى التطبيق', en: 'Back to the app' },
   openApp: { ar: 'افتح لبيب', en: 'Open Labib' },
   done: { ar: 'تم تسجيل الدخول. يمكنك إغلاق هذه الصفحة.', en: 'You are signed in. You can close this page.' },
@@ -79,14 +83,19 @@ export function signInPage(lang: Lang, nonce: string, ctx: { challenge?: string;
   const body = `<h1>${esc(tr('signInTitle', lang))}</h1>
 <form id="f1"><label for="id">${esc(tr('idLabel', lang))}</label><input id="id" name="id" autocomplete="username" inputmode="email" required dir="ltr">
 <p class="hint">${esc(tr('idHint', lang))}</p><button type="submit">${esc(tr('sendCode', lang))}</button></form>
-<form id="f2" hidden><p class="hint">${esc(tr('sent', lang))}</p><label for="code">${esc(tr('codeLabel', lang))}</label>
-<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required dir="ltr"><button type="submit">${esc(tr('verify', lang))}</button></form>
+<form id="f2" hidden><p class="hint">${esc(tr('sent', lang))} <bdi id="to" dir="ltr"></bdi>. ${esc(tr('valid', lang))}</p><label for="code">${esc(tr('codeLabel', lang))}</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required dir="ltr"><button type="submit">${esc(tr('verify', lang))}</button>
+<p><button type="button" class="secondary" id="resend">${esc(tr('resend', lang))}</button> <button type="button" class="secondary" id="change">${esc(tr('changeId', lang))}</button></p></form>
+<p class="hint" id="note" role="status"></p>
 <p class="err" id="err" role="alert"></p>
 <p id="ok" hidden>${esc(tr('done', lang))} <a class="btn" id="open" href="#">${esc(tr('openApp', lang))}</a></p>`;
   const cfg = JSON.stringify({ challenge: ctx.challenge ?? null, state: ctx.state ?? null, redirect: ctx.redirect ?? null, next: ctx.next ?? null }).replace(/</g, '\\u003c');
   const script = `const C=${cfg};const $=i=>document.getElementById(i);const err=m=>{$('err').textContent=m||''};
 async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error&&j.error.message||'Error');return j}
-$('f1').addEventListener('submit',async e=>{e.preventDefault();err('');try{await post('/sign-in/otp/request',{identifier:$('id').value});$('f1').hidden=true;$('f2').hidden=false;$('code').focus()}catch(x){err(x.message)}});
+const note=m=>{$('note').textContent=m||''};
+$('f1').addEventListener('submit',async e=>{e.preventDefault();err('');note('');try{await post('/sign-in/otp/request',{identifier:$('id').value});$('to').textContent=$('id').value.trim();$('f1').hidden=true;$('f2').hidden=false;$('code').focus()}catch(x){err(x.message)}});
+$('resend').addEventListener('click',async()=>{err('');note('');try{await post('/sign-in/otp/request',{identifier:$('id').value});$('code').value='';note(${JSON.stringify(tr('resent', lang))});$('code').focus()}catch(x){err(x.message)}});
+$('change').addEventListener('click',()=>{err('');note('');$('code').value='';$('f2').hidden=true;$('f1').hidden=false;$('id').focus()});
 $('f2').addEventListener('submit',async e=>{e.preventDefault();err('');try{const j=await post('/sign-in/otp/complete',{identifier:$('id').value,code:$('code').value,challenge:C.challenge,state:C.state,redirect:C.redirect,next:C.next});$('f2').hidden=true;$('ok').hidden=false;$('open').href=j.redirectUrl;location.href=j.redirectUrl}catch(x){err(x.message)}});`;
   return layout(lang, tr('signInTitle', lang), body, nonce, script);
 }

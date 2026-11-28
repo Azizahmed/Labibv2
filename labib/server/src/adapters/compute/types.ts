@@ -26,7 +26,11 @@ export interface SandboxSpec {
   /** the same key returns the same machine when a retry follows a lost answer */
   idempotencyKey: string;
 }
-export interface Sandbox { id: string; status: SandboxStatus; publicUrl: string | null }
+export interface Sandbox {
+  id: string; status: SandboxStatus; publicUrl: string | null;
+  /** the CPUs and memory (GB) the machine really has, when the provider says (a host cuts a request down to its limits) */
+  size?: { cpu: number; memory: number };
+}
 
 /**
  * The machines behind the computers. `cranl.ts` is the real one; `fake.ts` runs in memory. Every call may throw

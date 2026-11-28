@@ -384,7 +384,7 @@ export function BillingSection() {
               />
             ))}
           </SettingsCard>
-          <p className="-mt-1 text-note leading-5 text-muted">Payments are handled by Dodo Payments; these open its secure page in your browser.</p>
+          <p className="-mt-1 text-note leading-5 text-muted">These open Labib’s secure billing page in your browser.</p>
         </Section>
       ) : null}
 

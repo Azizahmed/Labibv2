@@ -67,6 +67,8 @@ describe('HostProvider over labib-hostd', () => {
     expect(box.id).toMatch(/^host2:c[a-z0-9]{11}$/);
     expect(box.status).toBe('running');
     expect(box.publicUrl).toBe(`https://${box.id.split(':')[1]}.c.labib.bot`);
+    // the host cut the plan's 2 vCPU / 4 GB down to its limits (1 / 2500 MB): the backend is told the real size
+    expect(box.size).toEqual({ cpu: 1, memory: 2.4 });
     // hostd cut the plan down to its limits (1 CPU, 2500 MB by default)
     const ctr = [...b.docker.containers.values()][0]!;
     expect(ctr.spec.HostConfig).toMatchObject({ NanoCpus: 1e9, Memory: 2500 * 1048576 });
