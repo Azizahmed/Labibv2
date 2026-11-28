@@ -23,6 +23,8 @@ import {
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
   type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
+import type { CloudPhonePairing } from '@appubot/protocol'; // LABIB
+import { PHONE_ID_RE, phonePairLink } from './phonePairing'; // LABIB
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type RelayTransportCtor } from '@appubot/client';
 import { cloudNoticeTitle, cloudOnlyInEffect, computerDisplayName, repairActive, workingClouds } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
@@ -732,6 +734,26 @@ export class CloudAccountService {
     this.publish({});
     // `replaced`: the devices the backend removed from a full computer to let this one in (the window says which)
     return { paired: true, deviceId: res.deviceId, ...(p.replaced?.length ? { replaced: p.replaced } : {}) };
+  }
+
+  /**
+   * LABIB: a pairing for the person's PHONE with the cloud computer. The phone has no account sign-in, so it pairs the
+   * way it does on the Wi-Fi, from a QR: this asks the backend for a pairing as `pair` does (it wakes the computer and
+   * asks its control API for a one-time code and the computer's public key) and answers the link for the phone, with the
+   * computer's public address; the phone then pairs itself over `wss://<id>.c.labib.bot/secure`, end to end encrypted.
+   * Nothing is stored here: the phone's token goes to the phone. `deviceId`: the id of an earlier, unused pairing of the
+   * same phone (a new code in place of the old one, not one more device on a computer that keeps only a few).
+   */
+  async pairPhone(team?: string, deviceId?: string): Promise<CloudPhonePairing> {
+    this.signedIn();
+    if (deviceId !== undefined && (!PHONE_ID_RE.test(deviceId) || deviceId === this.pairId())) throw new RpcError('invalid_request', 'That isn’t an id a phone can pair as.');
+    const identity = deviceId ?? newId('ph');
+    // the person's own computer: their phone is its owner, as this one is (a team's: the backend decides by the person's role there)
+    const p = await this.call(() => this.api.pair({ name: 'Phone', platform: 'ios' }, team ? undefined : 'owner', team, identity));
+    if (!fromBase64Url(p.key)) throw new RpcError('cloud_error', 'Labib answered with a key this app can’t read.');
+    const url = phonePairLink(p, identity);
+    this.ctx.log.info(`cloud: a pairing for a phone${team ? ' (a team’s computer)' : ''}`);
+    return { url, code: p.code, expiresAt: p.expiresAt, hostName: p.hostName, deviceId: identity, ...(p.replaced?.length ? { replaced: p.replaced } : {}) };
   }
 
   /**

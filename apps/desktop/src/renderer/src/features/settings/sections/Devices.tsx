@@ -7,6 +7,7 @@ import { call, confirm } from '../../../lib/actions';
 import { optimisticCall } from '../../../lib/optimistic';
 import { timeAgo } from '@appubot/chat-core';
 import { useNow } from '../../../lib/hooks';
+import { useT } from '../../../lib/i18n'; // LABIB
 import { native } from '../../../lib/native';
 import { MACHINE, THIS_MACHINE } from '../../../lib/platform';
 import { setState, ui, useStore } from '../../../lib/store';
@@ -196,6 +197,7 @@ export function DevicesSection() {
   const devices = useStore((s) => s.devices);
   // a remote computer's devices are paired through the account; its Connect, Wi-Fi and Tailscale settings don't apply
   const computer = useThisComputer();
+  const t = useT(); // LABIB
   const now = useNow(30_000);
   const [selfId, setSelfId] = useState<string | null>(null);
 
@@ -214,7 +216,7 @@ export function DevicesSection() {
     <div className="space-y-6">
       <SettingsGroup
         title="Paired devices"
-        description={computer.remote ? `Phones and computers signed in to ${computer.name} through your account.` : 'Phones and computers that can talk to your bots over Tailscale or your local network.'}
+        description={computer.remote ? t('labib.pair.cloud.devices') : 'Phones and computers that can talk to your bots over Tailscale or your local network.'}
         action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>Pair a phone</Button>}
       >
         {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}
@@ -222,8 +224,8 @@ export function DevicesSection() {
           <EmptyState
             icon={Smartphone}
             title="No phones paired yet"
-            body={computer.remote ? `Sign in to the Labib app on your phone with the same account: ${computer.name} shows up there.` : 'Pair the Labib app on your phone to chat with your bots, approve actions and watch live from anywhere.'}
-            action={computer.remote ? undefined : <Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>Pair a phone</Button>}
+            body={computer.remote ? t('labib.pair.cloud.none') : 'Pair the Labib app on your phone to chat with your bots, approve actions and watch live from anywhere.'}
+            action={<Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>Pair a phone</Button>}
           />
         ) : null}
         {!others.length ? (

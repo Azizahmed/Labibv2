@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { GatewayError, type ProbeOptions, type RelaySession } from '@appubot/client';
 import { toBase64Url } from '@appubot/protocol';
-import { findRoute, keyBytes, type RouteDeps } from './route';
+import { cloudAddress, findRoute, keyBytes, type RouteDeps } from './route';
 
 const KEY = toBase64Url(new Uint8Array(32).fill(9));
 const ROOM = 'abcdefghijklmnopqrstuvwxyz';
@@ -11,6 +11,7 @@ function deps(o: { probe?: string | null; relay?: 'ok' | GatewayError } = {}) {
   const probed: { hosts: readonly string[]; port: number; opts: ProbeOptions }[] = [];
   const d: RouteDeps = {
     direct: vi.fn(() => ({ openSocket: vi.fn(() => ({}) as never) }) as unknown as RelaySession),
+    cloud: vi.fn(() => ({ openSocket: vi.fn(() => ({}) as never) }) as unknown as RelaySession),
     relay: vi.fn(() => ({ ready: o.relay instanceof GatewayError ? Promise.reject(o.relay) : Promise.resolve(), openSocket: vi.fn(() => ({}) as never) }) as unknown as RelaySession),
     probe: async (hosts, port, opts) => {
       probed.push({ hosts, port, opts });
@@ -91,5 +92,39 @@ describe('findRoute', () => {
     expect(r.openSocket).toBeUndefined();
     expect(probed[0]!.opts.fetchFor).toBeUndefined();
     expect(probed[0]!.opts.fetchImpl).toBe(plain);
+  });
+});
+
+describe('a Labib cloud computer', () => {
+  const CLOUD = { hosts: ['abc123.c.labib.bot'], port: 443, connectKey: KEY };
+
+  test('is told by its public address in the pairing link, and only by Labib’s own hosts', () => {
+    expect(cloudAddress(CLOUD)).toBe('https://abc123.c.labib.bot');
+    expect(cloudAddress({ hosts: ['192.168.1.5'], port: 7890 })).toBeNull();
+    expect(cloudAddress({ hosts: ['example.com'], port: 443 })).toBeNull();
+    // a look-alike or a host that is not just a name is no cloud computer
+    expect(cloudAddress({ hosts: ['c.labib.bot.evil.com'], port: 443 })).toBeNull();
+    expect(cloudAddress({ hosts: ['evil.com/x.c.labib.bot'], port: 443 })).toBeNull();
+    expect(cloudAddress({ hosts: ['x@evil.com#.c.labib.bot'], port: 443 })).toBeNull();
+    expect(cloudAddress({ hosts: ['abc123.c.labib.bot'], port: 8443 })).toBe('https://abc123.c.labib.bot:8443');
+  });
+
+  test('is reached straight over its encrypted channel with the key pinned, never by probing addresses or the relay', async () => {
+    const { d, probed } = deps({ probe: '10.0.0.5' });
+    const r = await findRoute(CLOUD, { deps: d });
+    expect(r.kind).toBe('cloud');
+    expect(r.baseUrl).toBe('https://abc123.c.labib.bot');
+    expect(r.host).toBe('abc123.c.labib.bot');
+    r.openSocket!('https://abc123.c.labib.bot/ws');
+    expect(d.cloud).toHaveBeenCalledWith('https://abc123.c.labib.bot', expect.any(Uint8Array));
+    expect(probed).toHaveLength(0);
+    expect(d.relay).not.toHaveBeenCalled();
+    expect(d.direct).not.toHaveBeenCalled();
+  });
+
+  test('without its key there is no channel to open: it is not taken for a plain address', async () => {
+    const { d } = deps({ probe: null });
+    await expect(findRoute({ hosts: ['abc123.c.labib.bot'], port: 443 }, { deps: d })).rejects.toMatchObject({ code: 'unreachable' });
+    expect(d.cloud).not.toHaveBeenCalled();
   });
 });

@@ -912,6 +912,17 @@ export const CloudConnectionSchema = z.object({
 });
 export type CloudConnection = z.infer<typeof CloudConnectionSchema>;
 
+/** What `cloudAccount.pairPhone` answers: the link for the phone's QR and what the window shows beside it. */
+export const CloudPhonePairingSchema = z.object({
+  /** `labib://pair?h=<host>&p=<port>&c=<code>&n=<name>&k=<key>&d=<id>`: one-time, short-lived, the same shape as a pairing on the Wi-Fi */
+  url: z.string(), code: z.string(), expiresAt: Ms, hostName: z.string(),
+  /** the id the phone pairs as (`d` in the link): asked again for a new code of the same pairing */
+  deviceId: z.string(),
+  /** devices the backend removed from a full computer to make room (the ones unused longest) */
+  replaced: z.array(CloudPairedDeviceSchema).optional(),
+});
+export type CloudPhonePairing = z.infer<typeof CloudPhonePairingSchema>;
+
 /** which cloud computer a method is about: absent = the person's own, else a team's id (`CloudTeamSummary.id`) */
 const Target = { team: z.string().min(1).max(80).optional() };
 /** the most a window's saved copy of a cloud computer may hold (`cloudAccount.cacheSet`) */
@@ -946,6 +957,13 @@ export const CloudGatewayMethods = {
   'cloudAccount.cancelPlanChange': { params: z.object(Target), result: ok },
   /** pair this Mac to a cloud computer through the backend, then over `/secure` (a team's: as this person) */
   'cloudAccount.pair': { params: z.object(Target), result: z.object({ paired: z.literal(true), deviceId: z.string(), replaced: z.array(CloudPairedDeviceSchema).optional() }) },
+  /**
+   * LABIB: a pairing for the person's PHONE with this cloud computer (`CloudPhonePairingSchema`): the backend asks the
+   * computer for a pairing as `cloudAccount.pair` does, and the answer is the `labib://pair?…` link the phone scans
+   * (the cloud computer's public address, its pinned key, a one-time code, and the id the phone pairs as). `deviceId`:
+   * the id of an earlier, unused pairing for the same phone (a new code in place of the old one, not one more device).
+   */
+  'cloudAccount.pairPhone': { params: z.object({ ...Target, deviceId: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/).optional() }), result: CloudPhonePairingSchema },
   /**
    * The cloud computer's paired devices, read and removed through the account (`CloudPairedDevicesSchema`): what the
    * window shows when `cloudAccount.pair` fails with `device_limit` (the computer already keeps the most it allows).

@@ -5,6 +5,7 @@ import { Button, Card, Icon, Spinner, cn } from '../../components/ui';
 import { PhoneAppCodes } from '../settings/PhoneApps';
 import { MACHINE } from '../../lib/platform';
 import { useStore } from '../../lib/store';
+import { useT } from '../../lib/i18n'; // LABIB
 import { countdown, usePairingSession } from '../settings/PairingView';
 import { PairSignIn } from '../settings/PairSignIn';
 import { loadSystemInfo } from '../settings/TailscaleSettingRow';
@@ -15,13 +16,15 @@ import { StepShell } from './StepShell';
  * goes on without; Settings › Devices pairs any time. Once a phone pairs, the code turns into a check.
  */
 export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
-  const { pairing, qr, loading, regenerate, remaining, expired, connected, needsSignIn } = usePairingSession();
+  const { pairing, qr, loading, regenerate, remaining, expired, connected, needsSignIn, remote } = usePairingSession();
+  const t = useT(); // LABIB
   const tailscale = useStore((s) => s.system?.tailscale);
   const systemLoaded = useStore((s) => !!s.system);
   useEffect(() => { if (!systemLoaded) void loadSystemInfo(); }, [systemLoaded]);
   const code = pairing?.code ?? '';
 
-  const reach = pairing?.connectId ? 'Encrypted end to end. Works at home and away.'
+  const reach = remote ? t('labib.pair.cloud.reach') // LABIB: a cloud computer
+    : pairing?.connectId ? 'Encrypted end to end. Works at home and away.'
     : tailscale?.running ? 'Works on the same Wi-Fi, and away through Tailscale.'
       : `Works while your phone is on the same Wi-Fi as this ${MACHINE}.`;
 
@@ -69,8 +72,8 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             {connected ? <span>Your phone can reach your bots now.</span>
               : pairing && !expired ? (
                 <>
-                  <span className="selectable font-mono text-copy font-medium tracking-[.12em] text-fg" aria-label={`Pairing code ${code}`}>{code.slice(0, 3)} {code.slice(3)}</span>
-                  <span aria-hidden>·</span>
+                  {remote ? null : <><span className="selectable font-mono text-copy font-medium tracking-[.12em] text-fg" aria-label={`Pairing code ${code}`}>{code.slice(0, 3)} {code.slice(3)}</span>
+                  <span aria-hidden>·</span></>}
                   <span className="tabular-nums">{countdown(remaining)}</span>
                 </>
               ) : !pairing && !loading ? (
@@ -88,7 +91,7 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             </Step>
             <Step n={2} done={!!connected} title={<>Open it and tap <b className="font-semibold">Pair</b></>} />
             <Step n={3} done={!!connected} title="Scan this code">
-              <div className="mt-0.5 text-ui text-muted">or type the six digits under it</div>
+              {remote ? null : <div className="mt-0.5 text-ui text-muted">or type the six digits under it</div>}
             </Step>
           </ol>
           <div className="mt-7 flex items-start gap-2 text-note leading-snug text-muted">

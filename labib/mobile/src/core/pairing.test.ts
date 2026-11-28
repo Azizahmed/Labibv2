@@ -38,6 +38,26 @@ describe('parsePairingText', () => {
   });
 });
 
+describe('a cloud computer’s link', () => {
+  const cloud = `${buildPairUrl({ hosts: ['abc123.c.labib.bot'], port: 443, code: '654321', hostName: 'Aziz’s Labib computer', connectKey: key })}&d=ph_laptop01`;
+
+  test('carries the id the phone pairs as, next to the address and key', () => {
+    expect(parsePairingText(cloud)).toEqual({ ok: true, info: { hosts: ['abc123.c.labib.bot'], port: 443, code: '654321', hostName: 'Aziz’s Labib computer', connectKey: key, deviceId: 'ph_laptop01' } });
+  });
+
+  test('a link that arrives as route parameters (opened by the system) keeps it', () => {
+    const q = Object.fromEntries(new URL(cloud.replace('labib://', 'https://x/')).searchParams);
+    const r = parsePairingText(pairLinkFromParams(q));
+    expect(r.ok && r.info.deviceId).toBe('ph_laptop01');
+    expect(r.ok && r.info.hosts).toEqual(['abc123.c.labib.bot']);
+  });
+
+  test('a link of the Wi-Fi kind has no such id', () => {
+    const r = parsePairingText(link);
+    expect(r.ok && 'deviceId' in r.info).toBe(false);
+  });
+});
+
 describe('pairLinkFromParams', () => {
   test('the route parameters become the link again', () => {
     const q = Object.fromEntries(new URL(link.replace('labib://', 'https://x/')).searchParams);

@@ -9,7 +9,7 @@
  * Without a key (paired by typing an address) there is no channel: plain requests to an address that answers them.
  */
 import {
-  GatewayError, RelaySession, directSession, pathOfUrl, probeHosts, relayFetch, relaySession, type ProbeOptions, type WebSocketLike,
+  GatewayError, RelaySession, cloudDirectUrl, directSession, isCloudUrl, pathOfUrl, probeHosts, relayFetch, relaySession, type ProbeOptions, type WebSocketLike,
 } from '@appubot/client';
 import { connectUrl, fromBase64Url, hostRoute, hostUrl, type NetRoute } from '@appubot/protocol';
 
@@ -23,8 +23,12 @@ export interface RouteInfo {
 }
 
 export interface Route {
-  /** `wifi` / `tailscale` / `local`: straight to the computer; `relay`: through Labib Connect; `plain`: no channel (no key) */
-  kind: 'wifi' | 'tailscale' | 'local' | 'relay' | 'plain';
+  /**
+   * `wifi` / `tailscale` / `local`: straight to the computer; `relay`: through Labib Connect; `cloud`: straight to a
+   * Labib cloud computer's public address (`https://<id>.c.labib.bot`), over the same end-to-end channel; `plain`: no
+   * channel (no key)
+   */
+  kind: 'wifi' | 'tailscale' | 'local' | 'relay' | 'cloud' | 'plain';
   /** the gateway's base URL for this route (`http://host:port`, or `connect://room`) */
   baseUrl: string;
   /** the address that answered (not for the relay) */
@@ -39,6 +43,8 @@ export interface Route {
 export interface RouteDeps {
   direct(host: string, port: number, macKey: Uint8Array): RelaySession;
   relay(connectId: string, macKey: Uint8Array): RelaySession;
+  /** a cloud computer's channel from its public address (`https://<id>.c.labib.bot`) */
+  cloud(publicUrl: string, macKey: Uint8Array): RelaySession;
   probe(hosts: readonly string[], port: number, o: ProbeOptions): Promise<{ host: string; baseUrl: string } | null>;
   plainFetch: typeof fetch;
 }
@@ -46,17 +52,32 @@ export interface RouteDeps {
 export const realRouteDeps: RouteDeps = {
   direct: (host, port, macKey) => directSession({ host, port, macKey }),
   relay: (connectId, macKey) => relaySession({ connectId, macKey }),
+  // `cloud: true`: a sleeping computer is woken by the connection itself, so its first answer may take minutes
+  cloud: (publicUrl, macKey) => directSession({ url: cloudDirectUrl(publicUrl), macKey, cloud: true }),
   probe: probeHosts,
   plainFetch: (...a) => fetch(...a),
 };
 
-const KIND: Record<NetRoute, Route['kind']> = { lan: 'wifi', tailscale: 'tailscale', local: 'local', connect: 'relay', cloud: 'relay' };
+const KIND: Record<NetRoute, Route['kind']> = { lan: 'wifi', tailscale: 'tailscale', local: 'local', connect: 'relay', cloud: 'cloud' };
 
 /** The computer's key as bytes: 32 of them, or none (a key that is not one is not trusted to pin). */
 export function keyBytes(connectKey: string | undefined): Uint8Array | null {
   if (!connectKey) return null;
   const k = fromBase64Url(connectKey);
   return k && k.length === 32 ? k : null;
+}
+
+/**
+ * The public address of a Labib cloud computer (`https://<id>.c.labib.bot`) when this computer is one: its pairing link
+ * named it as its host. Nothing else is taken for one (`isCloudUrl` knows the hosts Labib runs computers on).
+ */
+export function cloudAddress(info: Pick<RouteInfo, 'hosts' | 'port'>): string | null {
+  for (const host of info.hosts) {
+    if (!/^[A-Za-z0-9.-]+$/.test(host)) continue;
+    const url = info.port === 443 ? `https://${host}` : `https://${host}:${info.port}`;
+    if (isCloudUrl(url)) return url;
+  }
+  return null;
 }
 
 /** Whether a route is straight to the computer (not through the relay). */
@@ -74,6 +95,14 @@ export async function findRoute(info: RouteInfo, o: { prefer?: string; direct?: 
   const deps = o.deps ?? realRouteDeps;
   const key = keyBytes(info.connectKey);
   let relayError: GatewayError | null = null;
+
+  // a cloud computer (its pairing link named its public address): straight to it over the end-to-end channel, the key
+  // pinned from the link; there is no Wi-Fi or Tailscale address to look for, and a sleeping one wakes on the connection
+  const cloud = cloudAddress(info);
+  if (key && cloud) {
+    const session = () => deps.cloud(cloud, key);
+    return { kind: 'cloud', baseUrl: cloud, host: new URL(cloud).hostname, fetch: relayFetch(session), openSocket: (url) => session().openSocket(pathOfUrl(url)) };
+  }
 
   if (o.direct !== false && info.hosts.length) {
     const probe: ProbeOptions = { prefer: o.prefer, fetchImpl: deps.plainFetch, ...o.probe };

@@ -7,8 +7,8 @@
  * the relay), `pairWithCode` posts the 6-digit code through that route (inside the encrypted channel when the computer's
  * key came with the QR), and the token the computer answers with is kept in the secure store.
  */
-import { GatewayError, pairWithCode } from '@appubot/client';
-import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type PairUrlInfo, type Thread } from '@appubot/protocol';
+import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
+import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type Thread } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
@@ -18,7 +18,8 @@ import {
 import { isConnected, isTransient, type Conn } from '../core/conn';
 import { applyLanguage, isRtl, resolveLang, type Lang, type LangSetting } from '../core/i18n';
 import { pushRegistration, supportsPush } from '../core/push';
-import { findRoute } from '../core/route';
+import { pairingDevice, type PairInfo } from '../core/pairing';
+import { cloudAddress, findRoute } from '../core/route';
 import { DEFAULT_SETTINGS, type PhoneSettings } from '../core/settings';
 import {
   applyEvent, dropGroupMessage, emptyData, finishesReply, markLoading, markGroupLoading, markRead, markUnread, mergeGroupHistory, mergeHistory,
@@ -115,7 +116,8 @@ function learnAddresses(): void {
   const m = model.get();
   const c = activeComputer(m.computers);
   const fresh = m.data.system?.gateway.candidates;
-  if (!c || !fresh?.length) return;
+  // a cloud computer is reached by its one public address: the addresses it knows itself are inside its container
+  if (!c || !fresh?.length || cloudAddress(c)) return;
   const hosts = mergeHosts(c.hosts, fresh);
   if (hosts.length === c.hosts.length && hosts.every((h, i) => h === c.hosts[i])) return;
   void persistComputers(noteRoute(m.computers, c.id, { fresh }));
@@ -163,7 +165,7 @@ export type PairStep = 'finding' | 'pairing';
  * (`bad_code`, `no_host`, `unreachable`, `limit`, ...). On success the computer is saved, its token kept safe and it
  * becomes the active one.
  */
-export async function pairWith(info: PairUrlInfo, onStep?: (s: PairStep) => void): Promise<Computer> {
+export async function pairWith(info: PairInfo, onStep?: (s: PairStep) => void): Promise<Computer> {
   const m = model.get();
   const probe = { hosts: info.hosts, port: info.port, ...(info.connectId ? { connectId: info.connectId } : {}), ...(info.connectKey ? { connectKey: info.connectKey } : {}) };
   if (!canAdd(m.computers, probe)) throw new GatewayError('limit', 'Too many computers');
@@ -172,7 +174,10 @@ export async function pairWith(info: PairUrlInfo, onStep?: (s: PairStep) => void
   const route = await findRoute(info);
   onStep?.('pairing');
   // the relay may need a moment to wake a computer: give pairing longer than a plain request gets
-  const res = await pairWithCode(route.baseUrl, { code: info.code, device }, route.fetch, 20_000);
+  // a cloud computer's link names the id its account recorded for this phone (it knows a device by that); a computer
+  // asleep is woken by the connection itself, which can take minutes
+  const cloud = route.kind === 'cloud';
+  const res = await pairWithCode(route.baseUrl, { code: info.code, device: pairingDevice(device, info, cloud) }, route.fetch, cloud ? CLOUD_READY_TIMEOUT_MS + 20_000 : 20_000);
   const computer: Computer = { ...computerFrom(info, res, newId('pc')), ...(route.host ? { lastHost: route.host } : {}) };
   await storage.setToken(computer.id, res.token);
   const { file, replacedId } = addComputer(model.get().computers, computer);

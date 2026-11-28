@@ -45,6 +45,7 @@ export function routeLabel(kind: Route['kind']): MessageKey {
     case 'tailscale': return 'route.tailscale';
     case 'local': return 'route.local';
     case 'relay': return 'route.relay';
+    case 'cloud': return 'route.cloud';
     case 'plain': return 'route.plain';
   }
 }

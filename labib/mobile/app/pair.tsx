@@ -4,14 +4,14 @@
  * code), so scanning is the way. The same text can be pasted as a link, and where the computer answers plain requests
  * (itself, over Tailscale) an address and the code do. Opened by a `labib://pair?...` link, it asks before pairing.
  */
-import type { PairUrlInfo } from '@appubot/protocol';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { errorCode, errorKey } from '../src/core/conn';
 import type { MessageKey } from '../src/core/i18n';
-import { manualPairing, pairLinkFromParams, parsePairingText, type PairParse } from '../src/core/pairing';
+import { manualPairing, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
+import { cloudAddress } from '../src/core/route';
 import { pairWith, hasComputer, type PairStep } from '../src/platform/app';
 import { useApp, useWords } from '../src/ui/hooks';
 import { AppText, Button, Card, Header, Screen } from '../src/ui/kit';
@@ -20,8 +20,8 @@ import { color, font, radius, space } from '../src/ui/theme';
 type Mode = 'home' | 'scan' | 'paste' | 'manual';
 type Phase =
   | { kind: 'idle' }
-  | { kind: 'confirm'; info: PairUrlInfo }
-  | { kind: 'working'; step: PairStep; name: string }
+  | { kind: 'confirm'; info: PairInfo }
+  | { kind: 'working'; step: PairStep; name: string; cloud: boolean }
   | { kind: 'error'; key: MessageKey };
 
 const PARSE_ERRORS: Record<Exclude<PairParse, { ok: true }>['reason'], MessageKey> = {
@@ -41,10 +41,11 @@ export default function Pair() {
   const [permission, requestPermission] = useCameraPermissions();
   const scanned = useRef(false);
 
-  const run = async (info: PairUrlInfo) => {
-    setPhase({ kind: 'working', step: 'finding', name: info.hostName });
+  const run = async (info: PairInfo) => {
+    const cloud = !!info.connectKey && !!cloudAddress(info);
+    setPhase({ kind: 'working', step: 'finding', name: info.hostName, cloud });
     try {
-      await pairWith(info, (step) => setPhase({ kind: 'working', step, name: info.hostName }));
+      await pairWith(info, (step) => setPhase({ kind: 'working', step, name: info.hostName, cloud }));
       router.replace('/');
     } catch (e) {
       scanned.current = false;
@@ -68,6 +69,7 @@ export default function Pair() {
   }, [link]);
 
   const working = phase.kind === 'working';
+  const confirmCloud = phase.kind === 'confirm' && !!phase.info.connectKey && !!cloudAddress(phase.info);
 
   if (working) {
     return (
@@ -75,7 +77,7 @@ export default function Pair() {
         <View style={styles.center}>
           <Image source={require('@labib/brand/assets/labib-logo-transparent.png')} style={styles.logo} resizeMode="contain" />
           <AppText weight="semibold" size="heading">{t(phase.step === 'finding' ? 'pair.step.finding' : 'pair.step.pairing', { name: phase.name })}</AppText>
-          <AppText tone="dim" style={{ textAlign: 'center' }}>{t('pair.step.hint')}</AppText>
+          <AppText tone="dim" style={{ textAlign: 'center' }}>{t(phase.cloud ? 'pair.step.hint.cloud' : 'pair.step.hint')}</AppText>
         </View>
       </Screen>
     );
@@ -126,8 +128,9 @@ export default function Pair() {
 
           {phase.kind === 'confirm' ? (
             <Card>
-              <AppText weight="semibold" auto>{t('pair.confirm', { name: phase.info.hostName })}</AppText>
-              <AppText size="small" tone="dim">{t('pair.confirm.hint')}</AppText>
+              {/* a cloud computer's link says so: the phone reaches it at its public address, end to end encrypted */}
+              <AppText weight="semibold" auto>{t(confirmCloud ? 'pair.confirm.cloud' : 'pair.confirm', { name: phase.info.hostName })}</AppText>
+              <AppText size="small" tone="dim">{t(confirmCloud ? 'pair.confirm.cloud.hint' : 'pair.confirm.hint')}</AppText>
               <Button label={t('pair.confirm.go')} onPress={() => void run(phase.info)} />
               <Button variant="ghost" label={t('common.cancel')} onPress={() => setPhase({ kind: 'idle' })} />
             </Card>
@@ -145,6 +148,7 @@ export default function Pair() {
               <Button variant="secondary" label={t('pair.paste')} icon="link" onPress={() => { setPhase({ kind: 'idle' }); setMode('paste'); }} />
               <Button variant="ghost" label={t('pair.manual')} onPress={() => { setPhase({ kind: 'idle' }); setMode('manual'); }} />
               <AppText size="small" tone="faint" style={{ textAlign: 'center' }}>{t('pair.where')}</AppText>
+              <AppText size="small" tone="faint" style={{ textAlign: 'center' }}>{t('pair.cloud')}</AppText>
             </View>
           ) : null}
 

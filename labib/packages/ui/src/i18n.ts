@@ -122,6 +122,16 @@ export const EN: Table = {
   'labib.signIn.action': 'Sign in',
   'labib.signIn.retry': 'Try again',
   'labib.signIn.thisAgent': 'its agent',
+  // pairing a phone with a cloud computer (Settings › Devices, onboarding): the QR carries the computer's own address and key
+  'labib.pair.cloud.description': 'Pair your phone with this cloud computer.',
+  'labib.pair.cloud.steps': 'Open Labib on your phone, tap Pair, and scan this code.',
+  'labib.pair.cloud.reach': 'Your phone reaches this cloud computer from anywhere, encrypted end to end.',
+  'labib.pair.cloud.once': 'The code works once and expires in a few minutes. Anyone who scans it can reach this cloud computer, so don’t share it.',
+  'labib.pair.cloud.copy': 'Copy pairing link',
+  'labib.pair.cloud.copied': 'Link copied',
+  'labib.pair.cloud.copyHint': 'No camera? Send the link to your phone and open it there.',
+  'labib.pair.cloud.devices': 'Phones and computers paired with this cloud computer.',
+  'labib.pair.cloud.none': 'Pair your phone with this cloud computer to chat with your bots, approve actions and watch live from anywhere.',
 };
 
 /** Arabic. */
@@ -202,6 +212,15 @@ export const AR: Table = {
   'labib.signIn.action': 'تسجيل الدخول',
   'labib.signIn.retry': 'حاول مرة أخرى',
   'labib.signIn.thisAgent': 'وكيله',
+  'labib.pair.cloud.description': 'اقرن هاتفك بهذا الكمبيوتر السحابي.',
+  'labib.pair.cloud.steps': 'افتح لبيب على هاتفك، واضغط اقتران، ثم امسح هذا الرمز.',
+  'labib.pair.cloud.reach': 'يصل هاتفك إلى هذا الكمبيوتر السحابي من أي مكان، بتشفير من طرف إلى طرف.',
+  'labib.pair.cloud.once': 'يعمل الرمز مرة واحدة وتنتهي صلاحيته بعد دقائق. كل من يمسحه يصل إلى هذا الكمبيوتر السحابي، فلا تشاركه.',
+  'labib.pair.cloud.copy': 'انسخ رابط الاقتران',
+  'labib.pair.cloud.copied': 'نُسخ الرابط',
+  'labib.pair.cloud.copyHint': 'لا توجد كاميرا؟ أرسل الرابط إلى هاتفك وافتحه هناك.',
+  'labib.pair.cloud.devices': 'الهواتف والكمبيوترات المقترنة بهذا الكمبيوتر السحابي.',
+  'labib.pair.cloud.none': 'اقرن هاتفك بهذا الكمبيوتر السحابي لتتحدث مع وكلائك وتوافق على الإجراءات وتتابع العمل مباشرة من أي مكان.',
 };
 
 let installed = false;
