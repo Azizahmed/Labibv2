@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/config';
-import { SETPRIV, asUser, forkAsUser, setprivArgs, shellAsUser, userIds } from '../src/agentUser';
+import { constants, type Stats } from 'node:fs';
+import { SETPRIV, accessWithOverride, asUser, forkAsUser, hasDacOverride, setprivArgs, shellAsUser, userIds } from '../src/agentUser';
 
 const PRE = setprivArgs('labib');
 
@@ -40,5 +41,16 @@ describe('running every child as the agents\' user', () => {
     expect(parseConfig(args, env, '/x').agentUser).toBeUndefined();
     expect(parseConfig([...args, '--agents', '/data/home/.labib'], { ...env, LABIB_AGENT_USER: 'labib' }, '/x')).toMatchObject({ agentDir: '/data/home/.labib', agentUser: 'labib' });
     expect(() => parseConfig(args, { ...env, LABIB_AGENT_USER: 'x y' }, '/x')).toThrow(/user name/);
+  });
+
+  it('answers access the way dac_override does: read and write always, run with an execute bit or a folder', () => {
+    const st = (mode: number, dir = false) => () => ({ mode, isDirectory: () => dir }) as unknown as Stats;
+    expect(() => accessWithOverride(st(0o600), '/f', constants.R_OK | constants.W_OK)).not.toThrow();
+    expect(() => accessWithOverride(st(0o700), '/f', constants.X_OK)).not.toThrow();
+    expect(() => accessWithOverride(st(0o700, true), '/d', constants.X_OK)).not.toThrow();
+    expect(() => accessWithOverride(st(0o600), '/f', constants.X_OK)).toThrow(/EACCES/);
+    expect(() => accessWithOverride(() => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); }, '/none')).toThrow(/ENOENT/);
+    expect(hasDacOverride('CapEff:\t00000000000000eb\n')).toBe(true);
+    expect(hasDacOverride('CapEff:\t0000000000000000\n')).toBe(false);
   });
 });

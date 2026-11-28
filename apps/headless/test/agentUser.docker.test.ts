@@ -19,7 +19,9 @@ const PROBE = `
 import { execFile, execFileSync, exec, execSync, fork, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
-import { runChildrenAs, giveToAgentUser } from './agentUser.mjs';
+import { runChildrenAs, giveToAgentUser, honourDacOverride } from './agentUser.mjs';
+import { access, accessSync, constants, existsSync } from 'node:fs';
+import { access as paccess } from 'node:fs/promises';
 const out = {};
 const caps = (pid) => readFileSync('/proc/' + pid + '/status', 'utf8').match(/^CapEff:\\s*(\\w+)/m)[1];
 out.coreUid = process.getuid();
@@ -36,6 +38,16 @@ out.spawnShell = await new Promise((r) => { const c = spawn('id', ['-un'], { she
 out.regain = spawnSync('setpriv', ['--reuid=0', 'id', '-u']).status;
 execFileSync('sh', ['-c', 'umask 077; echo signed-in > /data/home/cred.json']);
 out.coreReadsAgent = readFileSync('/data/home/cred.json', 'utf8').trim();
+execFileSync('sh', ['-c', 'mkdir -m 700 /data/home/locked && cp /bin/true /data/home/locked/tool && echo x > /data/home/locked/f && chmod 600 /data/home/locked/f']);
+out.existsBefore = existsSync('/data/home/locked/tool');
+honourDacOverride();
+out.existsAfter = existsSync('/data/home/locked/tool');
+out.missing = existsSync('/data/home/locked/none');
+try { accessSync('/data/home/locked/tool', constants.X_OK); out.runnable = true; } catch { out.runnable = false; }
+try { accessSync('/data/home/locked/f', constants.X_OK); out.plainRunnable = true; } catch (e) { out.plainRunnable = e.code; }
+out.promiseAccess = await paccess('/data/home/locked/f', constants.R_OK).then(() => true, (e) => e.code);
+out.cbAccess = await new Promise((r) => access('/data/home/locked/tool', constants.X_OK, (e) => r(e ? e.code : true)));
+out.cbMissing = await new Promise((r) => access('/data/home/locked/none', (e) => r(e ? e.code : true)));
 writeFileSync('/data/workspace/from-core.md', 'core\\n');
 out.agentAppends = spawnSync('sh', ['-c', 'echo agent >> /data/workspace/from-core.md']).status;
 mkdirSync('/data/home/.labib/profile', { recursive: true, mode: 0o700 });
@@ -79,7 +91,7 @@ describe.skipIf(!ON)('the core and the agents as two users, in Docker', () => {
     expect(BigInt(`0x${out.coreCaps}`)).toBe((1n << 7n) | (1n << 6n) | (1n << 5n) | (1n << 1n) | (1n << 0n) | (1n << 3n));
     expect(out).toMatchObject({
       childUid: labib, childCaps: 'CapEff:\t0000000000000000', shellLine: 'labib', promisified: labib, execCallback: labib, spawnShell: 'labib',
-      coreReadsAgent: 'signed-in', agentAppends: 0, afterGive: 0, sleeperUid: labib, killed: 'SIGKILL', forked: labib,
+      coreReadsAgent: 'signed-in', existsBefore: false, existsAfter: true, missing: false, runnable: true, plainRunnable: 'EACCES', promiseAccess: true, cbAccess: true, cbMissing: 'ENOENT', agentAppends: 0, afterGive: 0, sleeperUid: labib, killed: 'SIGKILL', forked: labib,
     });
     expect(out.childReadsCore).not.toBe(0);
     expect(out.childListsCore).not.toBe(0);

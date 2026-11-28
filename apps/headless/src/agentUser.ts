@@ -13,7 +13,7 @@
  * `agentGuard.ts` installs it before any other module loads.
  */
 import cp from 'node:child_process';
-import { lchownSync, readFileSync } from 'node:fs';
+import fs, { lchownSync, readFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { promisify } from 'node:util';
 
@@ -75,6 +75,56 @@ export function userIds(user: string, passwd = readFileSync('/etc/passwd', 'utf8
 export function giveToAgentUser(path: string, user: string): void {
   const { uid, gid } = userIds(user);
   lchownSync(path, uid, gid);
+}
+
+/** dac_override (bit 1) among this process's effective capabilities */
+export function hasDacOverride(status = readFileSync('/proc/self/status', 'utf8')): boolean {
+  const hex = /^CapEff:\s*([0-9a-f]+)/m.exec(status)?.[1];
+  return !!hex && (BigInt(`0x${hex}`) & 2n) === 2n;
+}
+
+/**
+ * What `access(path, mode)` answers for a process holding dac_override, from the file's `stat`: reading and writing
+ * always, running when any execute bit is set (or it is a folder). Throws as access does.
+ */
+export function accessWithOverride(stat: (p: fs.PathLike) => fs.Stats, path: fs.PathLike, mode = fs.constants.F_OK): void {
+  const s = stat(path);
+  if (mode & fs.constants.X_OK && !s.isDirectory() && !(s.mode & 0o111)) throw Object.assign(new Error(`EACCES: permission denied, access '${String(path)}'`), { code: 'EACCES', errno: -13, syscall: 'access', path: String(path) });
+}
+
+let honoured = false;
+
+/**
+ * Linux's access() (what `fs.access`, `accessSync`, `existsSync` and `fs.promises.access` call) checks with the real
+ * user's rights and leaves capabilities out for a user other than root, so the core, which opens the agents' files with
+ * dac_override, would be told it can't see them (an agent's ~/.local/share is 0700: its programs, its sign-in). Where access
+ * says EACCES these answer as the kernel does for an open: from the file's stat. Only when this process has dac_override.
+ */
+export function honourDacOverride(): void {
+  if (honoured || !hasDacOverride()) return;
+  const f = fs as unknown as Record<string, unknown>;
+  const orig = { access: fs.access, accessSync: fs.accessSync, existsSync: fs.existsSync, paccess: fs.promises.access, stat: fs.statSync };
+  const denied = (e: unknown) => (e as NodeJS.ErrnoException)?.code === 'EACCES';
+  f.accessSync = function accessSync(path: fs.PathLike, mode?: number) {
+    try { orig.accessSync(path, mode); } catch (e) { if (!denied(e)) throw e; accessWithOverride(orig.stat, path, mode); }
+  };
+  f.access = function access(path: fs.PathLike, ...rest: unknown[]) {
+    const cb = rest.pop() as (e: NodeJS.ErrnoException | null) => void;
+    const mode = rest[0] as number | undefined;
+    orig.access(path, mode, (e) => {
+      if (!e || !denied(e)) { cb(e); return; }
+      try { accessWithOverride(orig.stat, path, mode); cb(null); } catch (e2) { cb(e2 as NodeJS.ErrnoException); }
+    });
+  };
+  f.existsSync = function existsSync(path: fs.PathLike) {
+    if (orig.existsSync(path)) return true;
+    try { orig.stat(path); return true; } catch { return false; }
+  };
+  (fs.promises as unknown as Record<string, unknown>).access = async function access(path: fs.PathLike, mode?: number) {
+    try { await orig.paccess(path, mode); } catch (e) { if (!denied(e)) throw e; accessWithOverride(orig.stat, path, mode); }
+  };
+  syncBuiltinESMExports();
+  honoured = true;
 }
 
 let installed: string | undefined;
