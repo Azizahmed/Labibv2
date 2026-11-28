@@ -84,6 +84,8 @@
 | `apps/desktop/src/main/core/services/phonePairing.ts` | ملف جديد: بناء رابط `labib://pair` للهاتف مع السحابة | #14 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/connect.ts` | PING كل 10 ثوانٍ، وتجاهل التأخر الناتج عن انشغال التطبيق، وتسجيل سبب الإغلاق | #15: انقطاع الاتصال عبر الوسيط كل 30 إلى 60 ثانية (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/connect.test.ts` | اختباران للسلوك السابق | #15 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/connectPhone.ts` | سطر «dropping a phone (did not sign in)» يذكر ما فعله الهاتف: لا شيء بعد READY، أو آخر طلب وجوابه، أو إغلاق البوابة لمقبسه (بلا استعلام الرابط) | #19: هاتف لا يتصل بالكمبيوتر السحابي والسجل لا يفرّق بين رفض الاقتران ورمز مرفوض وهاتف صامت (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/connect.drop.test.ts` | ملف اختبار جديد | #19 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/nativeInstall.ts` | `muslLinux()` يسأل تقرير Node مرة واحدة وبلا جزئه الشبكي (`excludeReportNetwork`) | #16: تجمّد التطبيق دقائق بعد كل تشغيل: التقرير يبحث عكسيًا في DNS عن عنوان كل اتصال مفتوح على الخيط الرئيسي (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/nativeInstall.musl.test.ts` | ملف جديد: اختبار السلوك السابق | #16 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/renderer/src/dev/mockCloud.ts` | معالج وهمي لـ`cloudAccount.pairPhone` | قائمة المعالجات المكتوبة تتطلبه (#14) (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |

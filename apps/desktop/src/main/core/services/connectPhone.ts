@@ -204,6 +204,11 @@ export class PhoneStream {
   readonly since = Date.now();
   readonly key: string;
   private signInTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * LABIB: what it asked for and how that was answered, so the line that says why it was let go can say what it did
+   * (a path without its query: that may hold a token)
+   */
+  private asked = { requests: 0, sockets: 0, last: '' };
   /** the idle and stalled-body check, from READY on */
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   /** the last message either way */
@@ -239,9 +244,16 @@ export class PhoneStream {
     if (!this.closed) this.drop('made room for a new phone');
   }
 
+  /** LABIB: "did not sign in", and what it did meanwhile (nothing at all, or the last thing it asked and the answer). */
+  private whyNotSignedIn(): string {
+    const { requests, sockets, last } = this.asked;
+    if (!requests && !sockets) return 'did not sign in: it sent nothing after READY';
+    return `did not sign in: ${requests} request(s) and ${sockets} socket(s) opened, last ${last || 'not answered yet'}`;
+  }
+
   /** From READY: prove itself in time, and be let go when idle or when a request's body stalls. */
   private armDeadlines(): void {
-    this.signInTimer = setTimeout(() => { this.signInTimer = null; if (!this.signedIn) this.drop('did not sign in'); }, this.times.signInMs);
+    this.signInTimer = setTimeout(() => { this.signInTimer = null; if (!this.signedIn) this.drop(this.whyNotSignedIn()); }, this.times.signInMs);
     this.signInTimer.unref?.();
     const every = Math.max(10, Math.min(5_000, Math.min(this.times.idleMs, this.times.bodyMs) / 4));
     this.sweepTimer = setInterval(() => this.sweep(), every);
@@ -368,6 +380,7 @@ export class PhoneStream {
       return;
     }
     const ws = new WebSocket(`ws://${this.base}${head.path}`, { headers: { [this.peerHeader]: this.ip, [STREAM_TAG_HEADER]: this.tag } });
+    this.asked.sockets += 1;
     const s: PhoneSocket = { ws, parts: null, size: 0, greeted: false, paused: false };
     this.sockets.set(id, s);
     // read from the start, backlog or not: the answer to its sign-in must reach the phone (paused only after it)
@@ -375,6 +388,7 @@ export class PhoneStream {
     ws.on('message', (data: RawData) => this.guard(() => this.gatewayText(id, s, toU8(data))));
     ws.on('error', () => undefined);
     ws.on('close', (code: number, reason: Buffer) => this.guard(() => {
+      if (!this.signedIn) this.asked.last = `socket closed ${code}${reason.length ? ` (${reason.toString('utf8').slice(0, 40)})` : ''}`;
       if (this.sockets.get(id) !== s) return;
       this.sockets.delete(id);
       this.forgetParts(s);
@@ -469,6 +483,7 @@ export class PhoneStream {
       this.send(Msg.HTTP_ERR, id, jsonBytes({ message: 'too many requests at once' }));
       return;
     }
+    this.asked.requests += 1;
     this.requests.set(id, {
       head: { ...head, method }, abort: new AbortController(), started: false, ended: false, done: false,
       size: 0, taken: 0, acked: 0, queue: [], first: 0, held: 0, wake: null, sent: 0, peerTaken: 0, roomWake: null, bodyAt: Date.now(),
@@ -548,6 +563,7 @@ export class PhoneStream {
       if (withBody) { init.body = this.bodyStream(id, r); init.duplex = 'half'; }
       const res = await fetch(`http://${this.base}${r.head.path}`, init);
       if (r.done) { await res.body?.cancel().catch(() => undefined); return; }
+      this.asked.last = `${r.head.method} ${r.head.path.split('?')[0]} -> ${res.status}`;
       // fetch hands over a decoded body: with a content-encoding neither it nor the length describes what we send on
       const decoded = res.headers.has('content-encoding');
       const out: Record<string, string> = {};
