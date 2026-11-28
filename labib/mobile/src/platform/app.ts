@@ -18,7 +18,7 @@ import {
 import { isConnected, isTransient, type Conn } from '../core/conn';
 import { applyLanguage, isRtl, resolveLang, type Lang, type LangSetting } from '../core/i18n';
 import { pushRegistration, supportsPush } from '../core/push';
-import { pairingDevice, type PairInfo } from '../core/pairing';
+import { fetchWithSignal, pairingDevice, type PairInfo } from '../core/pairing';
 import { cloudAddress, findRoute } from '../core/route';
 import { DEFAULT_SETTINGS, type PhoneSettings } from '../core/settings';
 import {
@@ -163,9 +163,9 @@ export type PairStep = 'finding' | 'pairing';
 /**
  * Pair with a computer from what its QR (or the typed address and code) holds. Throws a `GatewayError` the screen words
  * (`bad_code`, `no_host`, `unreachable`, `limit`, ...). On success the computer is saved, its token kept safe and it
- * becomes the active one.
+ * becomes the active one. `signal`: the person gave up (nothing is kept then; an `AbortError` is thrown).
  */
-export async function pairWith(info: PairInfo, onStep?: (s: PairStep) => void): Promise<Computer> {
+export async function pairWith(info: PairInfo, onStep?: (s: PairStep) => void, signal?: AbortSignal): Promise<Computer> {
   const m = model.get();
   const probe = { hosts: info.hosts, port: info.port, ...(info.connectId ? { connectId: info.connectId } : {}), ...(info.connectKey ? { connectKey: info.connectKey } : {}) };
   if (!canAdd(m.computers, probe)) throw new GatewayError('limit', 'Too many computers');
@@ -177,7 +177,7 @@ export async function pairWith(info: PairInfo, onStep?: (s: PairStep) => void): 
   // a cloud computer's link names the id its account recorded for this phone (it knows a device by that); a computer
   // asleep is woken by the connection itself, which can take minutes
   const cloud = route.kind === 'cloud';
-  const res = await pairWithCode(route.baseUrl, { code: info.code, device: pairingDevice(device, info, cloud) }, route.fetch, cloud ? CLOUD_READY_TIMEOUT_MS + 20_000 : 20_000);
+  const res = await pairWithCode(route.baseUrl, { code: info.code, device: pairingDevice(device, info, cloud) }, signal ? fetchWithSignal(route.fetch, signal) : route.fetch, cloud ? CLOUD_READY_TIMEOUT_MS + 20_000 : 20_000);
   const computer: Computer = { ...computerFrom(info, res, newId('pc')), ...(route.host ? { lastHost: route.host } : {}) };
   await storage.setToken(computer.id, res.token);
   const { file, replacedId } = addComputer(model.get().computers, computer);

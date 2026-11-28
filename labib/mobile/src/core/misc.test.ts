@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { GatewayError } from '@appubot/client';
-import { connLabel, errorKey, isConnected, isTransient, routeLabel } from './conn';
+import { connLabel, errorKey, isConnected, isTransient, pairingDetail, routeLabel } from './conn';
 import { createStore } from './observable';
 import { DEFAULT_SETTINGS, parseSettings, serializeSettings } from './settings';
 import { missingKeys } from './i18n';
@@ -27,6 +27,14 @@ describe('conn', () => {
     for (const c of ['no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit']) {
       expect(en, c).toHaveProperty([errorKey(new GatewayError(c, ''))]);
     }
+  });
+  test('a refused pairing shows the computer’s own reason; the client’s bare status and other errors show none', () => {
+    expect(pairingDetail(new GatewayError('bad_code', 'The pairing code expired. Start pairing again on your computer.'))).toBe('The pairing code expired. Start pairing again on your computer.');
+    expect(pairingDetail(new GatewayError('pair_failed', 'Your Labib computer already has 3 devices paired, the most it allows.'))).toContain('already has 3 devices');
+    expect(pairingDetail(new GatewayError('pair_failed', 'Pairing failed (502)'))).toBeUndefined();
+    expect(pairingDetail(new GatewayError('connect_failed', 'Couldn’t reach your computer'))).toBeUndefined();
+    expect(pairingDetail(new Error('plain'))).toBeUndefined();
+    expect(pairingDetail(new GatewayError('pair_failed', 'x'.repeat(500)))).toHaveLength(200);
   });
   test('a failed call that may be sent again is the line’s fault, not the computer’s', () => {
     expect(isTransient(new GatewayError('disconnected', ''))).toBe(true);

@@ -58,6 +58,17 @@ export function errorKey(e: unknown): MessageKey {
   return KNOWN.has(code) ? (`err.${code}` as MessageKey) : 'err.generic';
 }
 
+/**
+ * The computer's own words for a refused pairing ("The pairing code expired…", "…already has 3 devices paired…"), shown
+ * under the app's general line, so a refusal says which of its several reasons it was. Only for pairing; the client's own
+ * `Pairing failed (409)` says nothing the app's line does not, so it is left out.
+ */
+export function pairingDetail(e: unknown): string | undefined {
+  if (!(e instanceof GatewayError) || (e.code !== 'pair_failed' && e.code !== 'bad_code')) return undefined;
+  const words = e.message.trim();
+  return words && !/^Pairing failed \(\d+\)$/.test(words) ? words.slice(0, 200) : undefined;
+}
+
 export const errorCode = (e: unknown): string => (e instanceof GatewayError ? e.code : '');
 
 /** Whether a failed call may be sent again as it is (the line failed, not the computer's answer). */
