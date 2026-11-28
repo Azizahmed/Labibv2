@@ -26,6 +26,7 @@ import { join } from 'node:path';
 import { FREE_AGENT_ID, isFreeAgent, type Provider } from '@appubot/protocol';
 import { providerLogin } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { agentDirOf } from '../context';
 import { errMsg } from '../util';
 
 /** waits between tries within one start (three tries in all), then a later one */
@@ -70,7 +71,7 @@ export class FreeAgentService {
 
   /** where its files go, and whose `.local/bin` gets the link */
   installPaths(): { dir: string; home: string } {
-    return { dir: join(this.ctx.paths.dataDir, 'free-agent'), home: this.ctx.deps.homeDir ?? homedir() };
+    return { dir: join(agentDirOf(this.ctx.paths), 'free-agent'), home: this.ctx.deps.homeDir ?? homedir() };
   }
 
   start(): void {

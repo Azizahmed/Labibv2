@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { machineName, type Provider, type RegistryAgent } from '@appubot/protocol';
 import { getPathString, killTree, resolveExecutable, spawnCommand, withPath, type ProviderSpec } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
+import { agentDirOf } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
 
 export const REGISTRY_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
@@ -339,7 +340,7 @@ export class AcpRegistryService {
 
   /** Download, check and unpack an agent's build; returns its command's absolute path. Older versions are removed. */
   private async installBinary(entry: Entry, b: z.infer<typeof Binary>): Promise<string> {
-    const root = join(this.ctx.paths.dataDir, 'agents', entry.id);
+    const root = join(agentDirOf(this.ctx.paths), 'agents', entry.id);
     const dir = join(root, entry.version);
     const inside = (base: string) => {
       const p = resolve(base, b.cmd);
@@ -384,7 +385,7 @@ export class AcpRegistryService {
    */
   private async installPackage(entry: Entry, kind: 'npx' | 'uvx', spec: string): Promise<string> {
     const tool = kind === 'npx' ? 'npm' : 'uv';
-    const dir = join(this.ctx.paths.dataDir, 'agents', entry.id, entry.version);
+    const dir = join(agentDirOf(this.ctx.paths), 'agents', entry.id, entry.version);
     const name = packageName(spec);
     const find = () => (kind === 'npx' ? npmBin(join(dir, 'npm'), name, entry.id) : uvBin(join(dir, 'uv', 'bin'), name, entry.id));
     const ready = existsSync(join(dir, INSTALLED_MARK)) ? find() : undefined;
@@ -418,7 +419,7 @@ export class AcpRegistryService {
 
   /** Remove the agent's other versions (best effort: a running one may hold its files on Windows). */
   private dropOldVersions(entry: Entry): void {
-    const root = join(this.ctx.paths.dataDir, 'agents', entry.id);
+    const root = join(agentDirOf(this.ctx.paths), 'agents', entry.id);
     let versions: string[] = [];
     try { versions = readdirSync(root); } catch { return; }
     for (const v of versions) {

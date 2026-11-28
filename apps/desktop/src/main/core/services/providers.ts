@@ -9,6 +9,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, DEFAULT_EFFORTS, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
 import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, type SessionInfo, withBuiltinLogins } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
+import { agentDirOf } from '../context';
 import { findProfiles, profileSlug } from './providerProfiles';
 import { quietInstall } from './cloudInstall';
 import { installFreeAgent } from './freeAgentInstall';
@@ -304,7 +305,7 @@ export class ProvidersService {
   }
 
   private async readChoices(id: string): Promise<MethodResult<'providers.choices'>> {
-    const cwd = join(this.ctx.paths.dataDir, 'agent-probe');
+    const cwd = join(agentDirOf(this.ctx.paths), 'agent-probe');
     mkdirSync(cwd, { recursive: true });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const info = await Promise.race([
@@ -591,8 +592,8 @@ export class ProvidersService {
       this.writeJson('agent-auth.json', seen);
     }
     // a registry agent's own download goes with it
-    if (custom.registry && custom.command.startsWith(join(this.ctx.paths.dataDir, 'agents', custom.registry.id))) {
-      rmSync(join(this.ctx.paths.dataDir, 'agents', custom.registry.id), { recursive: true, force: true });
+    if (custom.registry && custom.command.startsWith(join(agentDirOf(this.ctx.paths), 'agents', custom.registry.id))) {
+      rmSync(join(agentDirOf(this.ctx.paths), 'agents', custom.registry.id), { recursive: true, force: true });
     }
     this.stopWatch(id);
     // a profile's bots and chats go back to its agent's default account; its folder (and login) stays on the Mac
@@ -641,8 +642,9 @@ export class ProvidersService {
       if (dupe) throw new RpcError('invalid_params', `That folder is already the profile “${dupe.profile!.name}”`);
       source = findProfiles(this.homeDir()).find((f) => real(f.home) === real(home))?.source ?? 'folder';
     } else {
-      home = join(this.ctx.paths.dataDir, 'profiles', p.of, slug);
+      home = join(agentDirOf(this.ctx.paths), 'profiles', p.of, slug);
       mkdirSync(home, { recursive: true, mode: 0o700 });
+      this.ctx.deps.agentOwn?.(home);
       source = 'appubot';
     }
     const name = p.name.trim();
@@ -812,7 +814,7 @@ export class ProvidersService {
 
   /** where AppuBot keeps the programs it downloads for an agent (OpenCode's: `FreeAgentService.installPaths`) */
   nativeDir(agent: string): string {
-    return join(this.ctx.paths.dataDir, 'agents', agent);
+    return join(agentDirOf(this.ctx.paths), 'agents', agent);
   }
 
   /**

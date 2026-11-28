@@ -37,15 +37,18 @@ export class LoginsService {
   /** the scope's folder under the data folder (`''`: the data folder itself), made 0700 */
   dirOf(scope: LoginScope): string {
     if (!scope) return this.ctx.paths.dataDir;
-    const dir = join(this.ctx.paths.dataDir, 'members', scope.replace(/^member:/, '').replace(/[^A-Za-z0-9_-]/g, '_'));
+    const dir = join(this.ctx.paths.dataDir, 'members', this.slug(scope));
     this.ensureDir(dir);
     return dir;
   }
   /** the home folder the scope's agents run with (`LoginEnv.loginHome`); none for the computer's own */
   homeOf(scope: LoginScope): string | undefined {
     if (!scope) return undefined;
-    const home = join(this.dirOf(scope), 'home');
+    // Labib: with a folder of the agents' own (`CorePaths.agentDir`) the home goes there, apart from the scope's keys
+    const agents = this.ctx.paths.agentDir;
+    const home = agents ? join(agents, 'members', this.slug(scope), 'home') : join(this.dirOf(scope), 'home');
     this.ensureDir(home);
+    if (agents) this.ctx.deps.agentOwn?.(home);
     return home;
   }
   /** a per-scope file (`agent-keys.json`, `vault.json`, `apps.json`) */
@@ -65,6 +68,8 @@ export class LoginsService {
     const email = bot.memberId ? this.members().find((m) => m.id === bot.memberId)?.email : undefined;
     return botLoginsText(mode, bot.memberId ? { email: email || bot.memberId } : undefined);
   }
+
+  private slug(scope: LoginScope): string { return scope.replace(/^member:/, '').replace(/[^A-Za-z0-9_-]/g, '_'); }
 
   private ensureDir(dir: string): void {
     try { mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700); } catch { /* exists, or a read-only disk: the next write says */ }

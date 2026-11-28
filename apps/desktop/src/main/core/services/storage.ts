@@ -10,6 +10,7 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Settings, StorageItem, StorageSummary } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { agentDirOf } from '../context';
 import { errMsg } from '../util';
 import { CLOUD_FILES_DIR, cloudFilesSize, copyBytes, sweepCloudFiles } from './cloudFiles';
 
@@ -74,8 +75,8 @@ export class StorageService {
     const items = [
       await measure('files', filesDir, true),
       await measure('logs', logsDir, true),
-      await measure('voice', join(dataDir, 'voice-models')),
-      await measure('agents', join(dataDir, 'agents')),
+      await measure('voice', join(agentDirOf(this.ctx.paths), 'voice-models')),
+      await measure('agents', join(agentDirOf(this.ctx.paths), 'agents')),
     ];
     // the files item counts what chats show, not the files inside their folders
     items[0] = { ...items[0]!, count: this.ctx.store.files.get().length };

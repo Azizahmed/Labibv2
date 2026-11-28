@@ -94,6 +94,12 @@ export interface CorePaths {
    * computer's gateway). Default `dataDir`.
    */
   systemDir?: string;
+  /**
+   * Labib: the agents' own folders (their programs, sign-in homes, profiles, scratch, the login link catcher, the speech
+   * models), apart from `dataDir` on a computer whose agents run as a user of their own that cannot read the core's
+   * data (labib/images/computer). Default `dataDir`.
+   */
+  agentDir?: string;
   /** ~/AppuBot - bot workspaces live here */
   botsRoot: string;
   /** copies of files delivered to devices */
@@ -204,6 +210,11 @@ export interface CoreDeps {
   packageRunner?: Partial<PackageRunner>;
   /** override the home folder searched for agent profiles (`~/.claude-*`, Synara's) and for the agents' logs Usage reads (tests) */
   homeDir?: string;
+  /**
+   * Labib: on a computer whose agents run as a user of their own, hands a file or folder the core made for them (with a
+   * mode that leaves others out) to that user. Absent elsewhere.
+   */
+  agentOwn?: (path: string) => void;
   /** override Composio's MCP and sign-in (tests) */
   composioConnect?: () => ComposioConnect;
   /** override the client for apps on their own servers (tests) */
@@ -420,3 +431,5 @@ export interface CoreCtx {
 export const SYSTEM_FILES = ['devices.json', 'connect.json', 'sent-ids.json', 'cloud-state.json', 'cloud-credit.json', 'version-policy.json'] as const;
 /** where the computer's own state goes: `paths.systemDir`, else the data folder */
 export function systemDirOf(paths: CorePaths): string { return paths.systemDir ?? paths.dataDir; }
+/** Labib: where the agents' own folders go (`CorePaths.agentDir`) */
+export function agentDirOf(paths: CorePaths): string { return paths.agentDir ?? paths.dataDir; }

@@ -20,6 +20,7 @@ import {
 } from '@appubot/protocol';
 import { speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { agentDirOf } from '../context';
 import { RpcError, errMsg } from '../util';
 import { durationMs, pcmToWav, resample, wavDecode } from '../audio/pcm';
 import { decodeOggOpus, encodeOggOpus } from '../audio/opus';
@@ -101,7 +102,7 @@ export class VoiceService {
 
   constructor(private ctx: CoreCtx) {
     this.store = new VoiceModelsStore({
-      root: join(ctx.paths.dataDir, 'voice-models'),
+      root: join(agentDirOf(ctx.paths), 'voice-models'),
       fetch: () => ctx.deps.fetch ?? fetch,
       log: ctx.log,
       onChange: () => this.changed(),

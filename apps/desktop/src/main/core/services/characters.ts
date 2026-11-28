@@ -19,6 +19,7 @@ import {
   CHARACTER_CANDIDATES, CHARACTER_STORED_LIMITS, characterPrompt, characterRetryPrompt, cleanCharacterName, normalizeCharacter, parseCharacterReply,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { agentDirOf } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
 import { writeFileAtomic } from '../store';
 
@@ -158,7 +159,7 @@ export class CharactersService {
   }
 
   private async draw(providerId: string, description: string, gen: Generation, stopped: Promise<never>, modelId?: string): Promise<MethodResult<'characters.generate'>['candidates']> {
-    const cwd = join(this.ctx.paths.dataDir, 'character-studio');
+    const cwd = join(agentDirOf(this.ctx.paths), 'character-studio');
     mkdirSync(cwd, { recursive: true });
     const race = <T>(p: Promise<T>) => Promise.race([p, stopped]);
     const opening = this.ctx.runtime.createSession({ providerId, cwd, effortId: 'low', ...(modelId ? { modelId } : {}) });
