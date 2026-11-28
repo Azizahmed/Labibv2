@@ -189,7 +189,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     r.post(`${base}/computer/start`, async (c) => c.json(await s.computers.start((await target(c)).owner)));
     r.post(`${base}/computer/pair`, async (c) => {
       const b = await body(c, CloudPairRequestSchema);
-      return c.json(await s.computers.pair(A(c).account, await target(c), { device: b.device, ...(b.role ? { role: b.role } : {}), ...(b.identity ? { identity: b.identity } : {}) }));
+      return c.json(await s.computers.pair(A(c).account, await target(c), { device: b.device, ...(b.role ? { role: b.role } : {}), ...(b.identity ? { identity: b.identity } : {}), ...(b.keep ? { keep: b.keep } : {}) }));
     });
     r.get(`${base}/computer/devices`, async (c) => c.json(await s.computers.devices(A(c).account, (await target(c)).owner)));
     r.post(`${base}/computer/devices/remove`, async (c) => c.json(await s.computers.removeDevice(A(c).account, (await target(c)).owner, (await body(c, CloudDeviceRemoveRequestSchema)).id)));

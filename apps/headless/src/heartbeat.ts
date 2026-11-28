@@ -96,6 +96,8 @@ export class Heartbeat {
       ...(p.busyWhy.length ? { busyWhy: p.busyWhy } : {}),
       state: s.system.cloudState(), ...(info?.resetsAt !== undefined ? { resetsAt: info.resetsAt } : {}),
       ...(info?.logins ? { logins: info.logins } : {}), creditKey: s.credit.key(),
+      // the devices really paired here, by identity (no tokens): the backend keeps its pairing rows by this
+      devices: s.devices.reportedToBackend(this.now()),
     };
   }
 

@@ -80,6 +80,21 @@ describe('the heartbeat', () => {
     expect(h.core.ctx.s.system.cloudState()).toBe('ok');
   });
 
+  it('reports the devices paired here by the identity the backend knows them by, and never a token', async () => {
+    const b = backend();
+    const h = await makeHeadless({ env: ENV, fetch: b.f });
+    const info = await h.core.ctx.s.devices.startPairing(120, { role: 'owner' });
+    const r = await fetch(`${h.url}/api/pair`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: info.code, device: { id: 'dev_mac_identity', name: 'Mac', platform: 'desktop' } }) });
+    expect(r.status).toBe(200);
+    const { token } = (await r.json()) as { token: string };
+    await h.heartbeat.tick();
+    const raw = JSON.stringify(b.calls.at(-1)!.body);
+    const hb = CloudHeartbeatSchema.parse(b.calls.at(-1)!.body);
+    expect(hb.devices).toEqual([{ id: 'dev_mac_identity', lastSeenAt: expect.any(Number) }]);
+    expect(raw).not.toContain(token);
+    expect(raw).not.toContain('tokenHash');
+  });
+
   it('sends the notices bots raised, numbered after the last one the backend holds, once each, and keeps counting across a restart', async () => {
     let held = 7;
     const b = backend(() => ({ state: 'ok', idleSleepSeconds: 900, noticeSeq: held }));

@@ -182,6 +182,61 @@ describe('pairing and devices', () => {
     expect(CloudPairedDevicesSchema.parse(after.json).devices.map((d) => d.id).sort()).toEqual(['dev_c', 'dev_d']);
   });
 
+  it('never makes room by removing the device that is asking, and removes a pairing nobody completed before a real device', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const bk = backendTokenFor(h.ctx, (await computerRow(h)).id);
+    const pairAs = (id: string, extra: Record<string, unknown> = {}) => h.call('POST', '/v1/computer/pair', { token, body: { device: { name: id, platform: 'ios' }, identity: id, ...extra } });
+    const ids = async () => CloudPairedDevicesSchema.parse((await h.call('GET', '/v1/computer/devices', { token })).json).devices.map((d) => d.id).sort();
+    // the desktop paired first (so its row is the oldest), then two phones; the desktop is in daily use, the phones are not yet
+    for (const id of ['dev_desktop', 'dev_phone1', 'dev_phone2']) { h.advance(1000); await pairAs(id); }
+    // only the desktop is reported by the computer, and it was seen just now
+    await h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: false, clients: 1, takeover: false, noticeSeq: 0, devices: [{ id: 'dev_desktop', lastSeenAt: h.ctx.clock() }, { id: 'dev_phone1', lastSeenAt: h.ctx.clock() - 10 }] } });
+    // the desktop asks for a code for another phone: the one pending row goes (never seen), not the desktop
+    h.advance(1000);
+    const r = await pairAs('dev_phone3', { keep: 'dev_desktop' });
+    expect(CloudPairResponseSchema.parse(r.json).replaced).toEqual([expect.objectContaining({ id: 'dev_phone2' })]);
+    expect(await ids()).toEqual(['dev_desktop', 'dev_phone1', 'dev_phone3']);
+    // all pending, the desktop the oldest: asking, it is still kept
+    const h2 = await harness();
+    const { token: t2 } = await subscribe(h2);
+    for (const id of ['dev_desktop', 'dev_a', 'dev_b']) { h2.advance(1000); await h2.call('POST', '/v1/computer/pair', { token: t2, body: { device: { name: id, platform: 'ios' }, identity: id } }); }
+    h2.advance(1000);
+    const r2 = await h2.call('POST', '/v1/computer/pair', { token: t2, body: { device: { name: 'p', platform: 'ios' }, identity: 'dev_c', keep: 'dev_desktop' } });
+    expect(CloudPairResponseSchema.parse(r2.json).replaced).toEqual([expect.objectContaining({ id: 'dev_a' })]);
+    expect(CloudPairedDevicesSchema.parse((await h2.call('GET', '/v1/computer/devices', { token: t2 })).json).devices.map((d) => d.id).sort()).toEqual(['dev_b', 'dev_c', 'dev_desktop']);
+  });
+
+  it('keeps its pairing rows by what the computer reports: last-seen times follow, a pairing nobody completed goes after a while, and an older computer changes nothing', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const bk = backendTokenFor(h.ctx, (await computerRow(h)).id);
+    const hb = (extra: Record<string, unknown>) => h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: false, clients: 0, takeover: false, noticeSeq: 0, ...extra } });
+    const list = async () => CloudPairedDevicesSchema.parse((await h.call('GET', '/v1/computer/devices', { token })).json).devices;
+    for (const id of ['dev_real', 'dev_phantom']) { h.advance(1000); await h.call('POST', '/v1/computer/pair', { token, body: { device: { name: id, platform: 'ios' }, identity: id } }); }
+    // a heartbeat without `devices` (an older computer) touches nothing, however old the rows are
+    h.advance(60 * MINUTE);
+    await hb({});
+    expect((await list()).map((d) => d.id).sort()).toEqual(['dev_phantom', 'dev_real']);
+    // the real device is reported with a later time: its row takes it; the phantom is not reported and is older than the grace
+    const seen = h.ctx.clock() - 5000;
+    await hb({ devices: [{ id: 'dev_real', lastSeenAt: seen }] });
+    const after = await list();
+    expect(after.map((d) => d.id)).toEqual(['dev_real']);
+    expect(after[0]!.lastSeenAt).toBe(seen);
+    // a lower time later never moves it back
+    await hb({ devices: [{ id: 'dev_real', lastSeenAt: seen - 1000 }] });
+    expect((await list())[0]!.lastSeenAt).toBe(seen);
+    // no revoke was queued for the phantom: the computer never had it
+    await h.work();
+    expect(h.control.calls.some((x) => x.call === 'revokeDevice')).toBe(false);
+    // a pairing made a moment ago is not dropped yet, though the computer does not report it
+    h.advance(1000);
+    await h.call('POST', '/v1/computer/pair', { token, body: { device: { name: 'new', platform: 'ios' }, identity: 'dev_new' } });
+    await hb({ devices: [{ id: 'dev_real', lastSeenAt: seen }] });
+    expect((await list()).map((d) => d.id).sort()).toEqual(['dev_new', 'dev_real']);
+  });
+
   it('hands out a 60 second desktop link and logs it in the access log', async () => {
     const h = await harness();
     const { token } = await subscribe(h);

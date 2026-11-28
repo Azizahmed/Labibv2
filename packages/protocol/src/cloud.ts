@@ -549,7 +549,14 @@ export type ConnectTicketResponse = z.infer<typeof ConnectTicketResponseSchema>;
  * by itself: the one unused longest is removed (`replaced` in the answer), so nobody is locked out of their own
  * computer by devices they no longer have.
  */
-export const CloudPairRequestSchema = z.object({ device: CloudDeviceSchema, role: z.enum(['owner', 'full']).optional(), identity: z.string().min(1).max(120).optional() });
+export const CloudPairRequestSchema = z.object({
+  device: CloudDeviceSchema, role: z.enum(['owner', 'full']).optional(), identity: z.string().min(1).max(120).optional(),
+  /**
+   * The identity of the device that is asking (the desktop's own, when it makes a code for a phone): a computer that is
+   * full and has to make room never removes this one, whatever else it removes.
+   */
+  keep: z.string().min(1).max(120).optional(),
+});
 export const CloudPairResponseSchema = z.object({
   /** the pairing code the client sends to `POST /api/pair` over `/secure` */
   code: z.string(), hosts: z.array(z.string()), port: z.number().int(), hostName: z.string(),
@@ -772,6 +779,12 @@ export const CloudHeartbeatSchema = z.object({
   logins: CloudTeamLogins.optional(),
   /** the fingerprint of the credit token it holds (`CloudCreditSettings.key`; '' for none): the answer carries the token when it differs */
   creditKey: z.string().max(64).optional(),
+  /**
+   * The devices actually paired on the computer, by the identity the backend knows them by (the `identity` a pairing was
+   * made for) and when each was last seen: never a token. The backend keeps its pairing rows by this (when each was last
+   * used, and which pairings never completed). Absent from an older computer: the backend then leaves its rows alone.
+   */
+  devices: z.array(z.object({ id: z.string().min(1).max(120), lastSeenAt: Ms })).max(50).optional(),
 });
 export type CloudHeartbeat = z.infer<typeof CloudHeartbeatSchema>;
 /** what the backend answers: the state to show, so the gateway needs no second call */

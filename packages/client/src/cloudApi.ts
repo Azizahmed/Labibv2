@@ -143,7 +143,8 @@ export class CloudApi {
   /** a pairing on the cloud computer (wakes it); the client then pairs over `/secure` with the pinned key */
   /** a pairing wakes a sleeping computer and waits for it (the backend polls its health for up to `CLOUD_PAIR_WAIT_MS`), so the call waits longer than the rest */
   /** `identity`: the id this device pairs as, so a computer that is full knows it from a new device (which takes the place of the one unused longest) */
-  pair(device: CloudDevice, role?: 'owner' | 'full', team?: string, identity?: string): Promise<CloudPairResponse> { return this.call('POST', `${scope(team)}/computer/pair`, CloudPairResponseSchema, { device, ...(role ? { role } : {}), ...(identity ? { identity } : {}) }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
+  /** `keep`: the asking device's own identity (a phone's code is made by the desktop), which a computer that is full never removes to make room */
+  pair(device: CloudDevice, role?: 'owner' | 'full', team?: string, identity?: string, keep?: string): Promise<CloudPairResponse> { return this.call('POST', `${scope(team)}/computer/pair`, CloudPairResponseSchema, { device, ...(role ? { role } : {}), ...(identity ? { identity } : {}), ...(keep ? { keep } : {}) }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /**
    * The devices paired with the cloud computer, and one of them removed: for a device the computer refused as one too
    * many, which can't reach its Settings › Devices. Both wake the computer and wait for it like a pairing. A backend

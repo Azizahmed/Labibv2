@@ -23,6 +23,15 @@ const MAX_NOTICES = CLOUD_NOTICES_KEPT;
 /** who is asking, and as what, about which computer */
 export interface Target { owner: Owner; role: 'owner' | 'admin' | 'member'; team?: TeamRow }
 
+/**
+ * How long a pairing row may go unreported by the computer before it is dropped as one that never completed. A pairing
+ * code lives 5 minutes (the core's default for `startPairing`); the rest is room for the phone to finish pairing and for
+ * the next heartbeat (every minute) to carry it.
+ */
+export const PENDING_PAIRING_GRACE_MS = 15 * MINUTE;
+/** a pairing nobody has completed: never seen since it was made (`pair` stores both times alike) */
+const isPending = (d: PairingRow): boolean => d.lastSeenAt <= d.pairedAt;
+
 export class ComputerService {
   constructor(private ctx: Ctx) {}
 
@@ -130,10 +139,12 @@ export class ComputerService {
 
   /**
    * `POST /v1/computer/pair`: wake the computer and wait for it, ask its control API for a pairing, and answer with the
-   * code and the key to pin. A computer that already keeps the most devices makes room for a new one: the one unused
-   * longest goes (`replaced`), unless this is a device coming back (same `identity`).
+   * code and the key to pin. A computer that already keeps the most devices makes room for a new one (`replaced`),
+   * unless this is a device coming back (same `identity`). Who goes: first a pairing nobody has completed (never seen
+   * since it was made), then the one unused longest; never `keep`, the device that is asking (the desktop making a code
+   * for a phone must not cut its own link to make room for the phone).
    */
-  async pair(account: AccountRow, t: Target, req: { device: { name: string; platform: string }; role?: 'owner' | 'full'; identity?: string }): Promise<CloudPairResponse> {
+  async pair(account: AccountRow, t: Target, req: { device: { name: string; platform: string }; role?: 'owner' | 'full'; identity?: string; keep?: string }): Promise<CloudPairResponse> {
     const c = await this.awake(t.owner, 'client');
     const isTeam = t.owner.kind === 'team';
     const role: 'owner' | 'full' = isTeam ? (t.role === 'admin' ? 'owner' : 'full') : (req.role ?? 'owner');
@@ -142,7 +153,9 @@ export class ComputerService {
     const mine = await this.deviceList(c, isTeam ? account.id : null);
     const replaced: CloudPairedDevice[] = [];
     if (!mine.some((d) => d.deviceId === deviceId)) {
-      for (const d of mine.slice(0, Math.max(0, mine.length - (PAIRED_DEVICES_MAX - 1)))) {
+      // `mine` is oldest `lastSeenAt` first; a stable sort then puts the never-seen pairings in front of the real ones
+      const order = mine.filter((d) => d.deviceId !== req.keep).sort((a, b) => Number(isPending(b)) - Number(isPending(a)));
+      for (const d of order.slice(0, Math.max(0, mine.length - (PAIRED_DEVICES_MAX - 1)))) {
         await this.ctx.repo.pairings.delete(d.id);
         await this.revokeDevice(c, d.deviceId);
         replaced.push(this.deviceView(d));
@@ -294,6 +307,7 @@ export class ComputerService {
       lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse ? { lastActiveAt: now } : {}),
       ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq),
     });
+    if (hb.devices) await this.syncDevices(c, hb.devices, now);
     for (const n of hb.notices ?? []) {
       const rowId = `${c.id}:${n.seq}`;
       if (!(await this.ctx.repo.notices.get(rowId))) await this.ctx.repo.notices.insert({ id: rowId, computerId: c.id, seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
@@ -301,6 +315,27 @@ export class ComputerService {
     await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: Math.max(c.noticeSeq, hb.noticeSeq) - MAX_NOTICES } });
     const gateway = c.state === 'on-hold' ? 'on-hold' : c.state === 'export-only' ? 'export-only' : 'ok';
     return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq) };
+  }
+
+  /**
+   * The computer says which devices it really has paired (by identity) and when each was last seen. A row the computer
+   * reports takes that time as its `lastSeenAt` (so "unused longest" means unused, not "paired longest ago", and the
+   * desktop in daily use is never the one made room from). A row it does not report, made longer ago than a pairing code
+   * lives, is a pairing that never completed (a code nobody used) or a device the computer no longer has: it goes, with
+   * no revoke queued, since the computer has nothing to revoke.
+   */
+  private async syncDevices(c: ComputerRow, reported: { id: string; lastSeenAt: number }[], now: number): Promise<void> {
+    const seen = new Map(reported.map((d) => [d.id, d.lastSeenAt]));
+    for (const row of await this.ctx.repo.pairings.find({ computerId: c.id })) {
+      const at = seen.get(row.deviceId);
+      if (at !== undefined) {
+        // at least one ms after `pairedAt`: the computer's clock is not ours, and a reported device is never "pending"
+        const lastSeenAt = Math.max(row.lastSeenAt, at, row.pairedAt + 1);
+        if (lastSeenAt !== row.lastSeenAt) await this.ctx.repo.pairings.update(row.id, { lastSeenAt });
+      } else if (row.pairedAt < now - PENDING_PAIRING_GRACE_MS) {
+        await this.ctx.repo.pairings.delete(row.id);
+      }
+    }
   }
 
   /**

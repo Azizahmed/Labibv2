@@ -36,6 +36,19 @@ export class DevicesService {
     return this.ctx.store.devices.get().devices.map((d) => publicDevice(d, (this.online.get(d.id) ?? 0) > 0));
   }
 
+  /**
+   * LABIB: what the cloud backend is told in each heartbeat about the devices paired here: the identity it knows each by
+   * (the `identity` the pairing was made for; a device without one was not paired through the backend) and when it was
+   * last seen (now, while it is connected). Never a token or a token hash. The backend keeps its pairing rows by this.
+   */
+  reportedToBackend(now = Date.now()): { id: string; lastSeenAt: number }[] {
+    const out: { id: string; lastSeenAt: number }[] = [];
+    for (const d of this.ctx.store.devices.get().devices) {
+      if (d.identity) out.push({ id: d.identity.slice(0, 120), lastSeenAt: (this.online.get(d.id) ?? 0) > 0 ? now : (d.lastSeenAt ?? d.pairedAt) });
+    }
+    return out.slice(0, 50);
+  }
+
   get(id: string): Device | undefined { return this.list().find((d) => d.id === id); }
   /** a team's cloud computer: the member a device was paired for (never on the wire) */
   memberOf(id: string): string | undefined { return this.ctx.store.devices.get().devices.find((d) => d.id === id)?.memberId; }
