@@ -58,6 +58,8 @@ export interface ConnectDeps {
   /** heartbeat timings (default PING_MS, PING_TIMEOUT_MS, PROBE_MS) */
   pingMs?: number;
   pingTimeoutMs?: number;
+  /** a heartbeat look this much later than due counts as the app having been busy (default STALL_MS) */
+  stallMs?: number;
   probeMs?: number;
   /** byte limits (default MAX_REQUEST_BODY, STREAM_HOLD_MAX, TOTAL_HOLD_MAX) */
   limits?: { requestBody?: number; streamHold?: number; totalHold?: number };
@@ -69,8 +71,12 @@ export interface ConnectDeps {
   stream?: { helloMs?: number; signInMs?: number; idleMs?: number; bodyMs?: number };
 }
 
-/** a PING to the relay this often; it echoes each one */
-const PING_MS = 20_000;
+/**
+ * a PING to the relay this often; it echoes each one. Well inside the relay's own beat (20 s: a socket that says
+ * nothing through several of them is ended), and each one is a data frame, which an edge proxy in front of the relay
+ * counts as traffic where a protocol-level pong may not be
+ */
+const PING_MS = 10_000;
 /** no word from the relay this long after a ping: the socket is dead */
 const PING_TIMEOUT_MS = 45_000;
 /**
@@ -81,6 +87,12 @@ const PROBE_MS = 12_000;
 /** how often the heartbeat looks; a look this much later than due means timers stood still (the computer slept) */
 const TICK_MS = 5_000;
 const SLEPT_MS = 30_000;
+/**
+ * a look this much later than due, but short of a sleep: this app's main process was busy (or the machine stalled)
+ * and could not answer the relay meanwhile. That says nothing about the relay, so the ping that went unanswered
+ * through it is forgotten and a fresh one goes at once
+ */
+const STALL_MS = 2_000;
 const MAX_BACKOFF_MS = 60_000;
 /**
  * after a relay socket that was up drops, the first dial waits up to this much longer, at random: when the relay
@@ -162,6 +174,9 @@ export class ConnectService {
   private probe: ReturnType<typeof setTimeout> | null = null;
   /** when the oldest ping the relay hasn't answered went (0: it has answered everything; any message counts) */
   private awaiting = 0;
+  /** when the relay socket became ready (0: it isn't), and when it last said anything: what a drop is logged with */
+  private upAt = 0;
+  private lastRxAt = 0;
   /** the time in the last ping sent: each one's is later than the one before, so an echo says which ping it answers */
   private pingStamp = 0;
   /** the ping whose echo a probe (`check`) waits for (0: none) */
@@ -428,6 +443,7 @@ export class ConnectService {
     ws.on('message', (data: RawData, isBinary: boolean) => {
       if (this.sock !== ws) return;
       this.awaiting = 0; // the relay is there
+      this.lastRxAt = Date.now();
       try {
         if (isBinary) this.onFrame(toU8(data));
         else this.onControl(ws, toU8(data).toString());
@@ -454,6 +470,7 @@ export class ConnectService {
     } else if (msg.t === 'ready') {
       this.attempt = 0;
       this.lastError = undefined;
+      this.upAt = this.lastRxAt = Date.now();
       this.startHeartbeat(ws);
       this.ctx.log.info(`connect: up, room ${msg.room ?? '?'}`);
       this.setState('up');
@@ -523,7 +540,12 @@ export class ConnectService {
     }
     const held = Date.now() < this.heldUntil;
     const wasUp = this.st.state === 'up';
-    if (wasUp) this.ctx.log.warn(held ? 'connect: the relay refused this computer for now' : 'connect: lost the relay, reconnecting');
+    // what the close says, and for how long the socket had been up and quiet: tells the relay ending it (a code and a
+    // reason), the edge or the network (1006, nothing), and this app (nothing heard for as long as it was busy) apart
+    const now = Date.now();
+    const how = `code ${code || 'none'}${reason ? ` "${reason.slice(0, 60)}"` : ''}, up ${this.upAt ? Math.round((now - this.upAt) / 1000) : '?'} s, last word ${this.lastRxAt ? Math.round((now - this.lastRxAt) / 1000) : '?'} s ago`;
+    this.upAt = 0;
+    if (wasUp) this.ctx.log.warn(held ? `connect: the relay refused this computer for now (${how})` : `connect: lost the relay, reconnecting (${how})`);
     if (held) this.setState('error', this.lastError);
     else this.setState(wasUp ? 'down' : this.lastError && this.attempt >= 2 ? 'error' : this.st.state === 'down' ? 'down' : 'starting', this.attempt >= 2 ? this.lastError : undefined);
     const restart = code === CLOSE_RESTART ? /^restart (\d{1,4})$/.exec(reason) : null;
@@ -552,24 +574,36 @@ export class ConnectService {
     this.echoes = false;
     const pingMs = this.ctx.deps.connect?.pingMs ?? PING_MS;
     const timeoutMs = this.ctx.deps.connect?.pingTimeoutMs ?? PING_TIMEOUT_MS;
+    const tickMs = Math.min(TICK_MS, Math.max(10, pingMs / 4));
+    const stallMs = this.ctx.deps.connect?.stallMs ?? STALL_MS;
     let last = Date.now();
     let pinged = last;
     this.ping(); // at once, so we soon know whether this relay echoes
     this.heartbeat = setInterval(() => {
       if (this.sock !== ws) return;
       const now = Date.now();
-      const slept = now - last > SLEPT_MS;
+      const gap = now - last;
+      const slept = gap > SLEPT_MS;
+      const stalled = !slept && gap - tickMs > stallMs;
       last = now;
       if (slept) {
         this.awaiting = 0; // a ping from before the sleep says nothing
         this.check(ws, 'woke from sleep');
+      } else if (stalled) {
+        // this app did not run for a while: its own pings went out late and the relay's echoes were read late. Start
+        // the count again with a ping now, rather than blame the relay for the time this app lost
+        this.ctx.log.warn(`connect: this app was busy for ${Math.round((gap - tickMs) / 100) / 10} s and could not answer the relay`);
+        this.awaiting = 0;
+        pinged = now;
+        this.ping();
       } else if (this.echoes && this.awaiting && now - this.awaiting > timeoutMs) {
         this.lost(ws, 'the relay stopped answering');
-      } else if (now - pinged >= pingMs) {
+      } else if (now - pinged >= pingMs - tickMs / 2) {
+        // a little early is fine: a tick that comes a few ms short of the period must not push the ping a whole tick on
         pinged = now;
         this.ping();
       }
-    }, Math.min(TICK_MS, Math.max(10, pingMs / 4)));
+    }, tickMs);
     this.heartbeat.unref?.();
   }
 

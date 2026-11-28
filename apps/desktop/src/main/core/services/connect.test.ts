@@ -424,6 +424,41 @@ describe('Labib Connect', () => {
     expect(core2.services.connect.info().state).toBe('up');
   });
 
+  it('time this app lost to being busy is not held against the relay: no drop, a fresh ping, and a line in the log', async () => {
+    const relay = await newRelay();
+    const lines: string[] = [];
+    const log = { debug() {}, info() {}, warn: (m: string) => { lines.push(m); }, error() {} };
+    const core = makeCore(newRoot(), relay, { log, connect: { relayUrl: relay.url, spreadMs: 0, pingMs: 40, pingTimeoutMs: 200, probeMs: 100, stallMs: 100 } });
+    await core.start();
+    await core.services.devices.startPairing(120);
+    await until(() => core.services.connect.info().state === 'up');
+    await new Promise((r) => setTimeout(r, 150)); // the relay has echoed: it is known to
+    // pings now go unanswered, past the ping timeout the main process then spends busy (a long synchronous job)
+    relay.echo = false;
+    await new Promise((r) => setTimeout(r, 100));
+    relay.echo = true;
+    const until_ = Date.now() + 450;
+    while (Date.now() < until_) { /* the main process is blocked */ }
+    await new Promise((r) => setTimeout(r, 300));
+    expect(relay.claims).toBe(1);
+    expect(core.services.connect.info().state).toBe('up');
+    expect(lines.some((l) => /this app was busy for/.test(l))).toBe(true);
+    expect(lines.some((l) => /lost the relay|stopped answering/.test(l))).toBe(false);
+  });
+
+  it('a lost relay is logged with the close code, how long the socket was up and when it last spoke', async () => {
+    const relay = await newRelay();
+    const lines: string[] = [];
+    const log = { debug() {}, info() {}, warn: (m: string) => { lines.push(m); }, error() {} };
+    const core = makeCore(newRoot(), relay, { log });
+    await core.start();
+    await core.services.devices.startPairing(120);
+    await until(() => core.services.connect.info().state === 'up');
+    relay.restartHosts(1);
+    await until(() => lines.some((l) => /lost the relay/.test(l)));
+    expect(lines.find((l) => /lost the relay/.test(l))).toMatch(/\(code 1012 "restart 1", up \d+ s, last word \d+ s ago\)/);
+  });
+
   it('a nudge (wake, network change) checks the relay at once, and dials again only if it doesn’t answer', async () => {
     const relay = await newRelay();
     const core = makeCore(newRoot(), relay, { connect: { relayUrl: relay.url, spreadMs: 0, pingMs: 40, pingTimeoutMs: 60_000, probeMs: 100 } });
