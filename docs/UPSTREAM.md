@@ -75,6 +75,9 @@
 | `apps/desktop/src/main/core/services/credit.ts` | بيت ملف AppuBot AI تحت `agentDirOf(paths)`، و`agentOwn` له | ب.4: مجلدات الوكلاء خارج بيانات النواة، وما تنشئه النواة لهم بصلاحية 0700/0600 يملكه مستخدمهم وإلا لم يفتحوه | ب |
 | `apps/desktop/src/main/core/services/deviceLogin.ts` | ملتقط روابط الدخول `login-links` تحت `agentDirOf(paths)`، و`agentOwn` للمجلد والسكربت وملف الروابط | ب.4: مجلدات الوكلاء خارج بيانات النواة، وما تنشئه النواة لهم بصلاحية 0700/0600 يملكه مستخدمهم وإلا لم يفتحوه | ب |
 | `apps/desktop/src/main/core/services/logins.ts` | بيوت أعضاء الفريق تحت `agentDir` عند ضبطه (مفاتيحهم تبقى عند النواة)، و`agentOwn` للبيت | ب.4: مجلدات الوكلاء خارج بيانات النواة، وما تنشئه النواة لهم بصلاحية 0700/0600 يملكه مستخدمهم وإلا لم يفتحوه | ب |
+| `apps/desktop/src/renderer/index.html` | `connect-src` يضيف `wss://*.c.labib.bot` و`wss://*.sandbox.cranl.net` | كمبيوترات لبيب السحابية على هذين النطاقين؛ بدونهما يحجب المتصفح الاتصال فلا ينتقل بوت ولا تفتح محادثة | ب |
+| `apps/desktop/src/renderer/src/features/cloud/cloudClient.ts` | `connected()` يذكر آخر خطأ اتصال بدل "didn’t wake up" حين يتكرر الفشل | رسالة صادقة: الاتصال المحجوب ليس جهازًا نائمًا | ب |
+| `apps/desktop/src/renderer/src/features/settings/sections/Billing.tsx` | جملة الدفع: صفحة لبيب للفوترة بدل "Dodo Payments" | الدفع في لبيب عبر صفحته على خادمه | ب |
 
 ## سجل الدمج
 
