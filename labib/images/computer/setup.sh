@@ -71,6 +71,31 @@ A11Y=/usr/share/defaults/at-spi2/accessibility.conf
 grep -q 'allow user="labib-core"' "$A11Y" || sed -i 's|<allow user="root"/>|<allow user="root"/>\n    <allow user="labib-core"/>|' "$A11Y"
 grep -q 'allow user="labib-core"' "$A11Y"
 
+step "browser: container-safe Chromium flags, low-RAM policies, AT-SPI accessibility, default browser"
+# Containers run with no-new-privileges and dropped caps (labib-computer, labib-hostd), so Chromium needs --no-sandbox
+# and --disable-dev-shm-usage to start at all. The rest trims RAM on Xvnc (no hardware GPU, capped renderers, Memory
+# Saver, no background persistence or keyring prompts) and exposes web content over AT-SPI for Cua.
+mkdir -p /etc/chromium.d /etc/chromium/policies/managed /etc/xdg/xfce4
+cat > /etc/chromium.d/labib <<'CONF'
+export CHROMIUM_FLAGS="${CHROMIUM_FLAGS:-} --no-sandbox --disable-dev-shm-usage --disable-gpu --no-first-run --no-default-browser-check --password-store=basic --disable-background-networking --disable-component-extensions-with-background-pages --disable-sync --renderer-process-limit=2 --force-renderer-accessibility"
+CONF
+chmod 0644 /etc/chromium.d/labib
+cat > /etc/chromium/policies/managed/labib.json <<'CONF'
+{
+  "BackgroundModeEnabled": false,
+  "HighEfficiencyModeEnabled": true,
+  "MemorySaverModeSavings": 2,
+  "MetricsReportingEnabled": false
+}
+CONF
+chmod 0644 /etc/chromium/policies/managed/labib.json
+if grep -q '^WebBrowser=' /etc/xdg/xfce4/helpers.rc 2>/dev/null; then
+  sed -i 's|^WebBrowser=.*|WebBrowser=chromium|' /etc/xdg/xfce4/helpers.rc
+else
+  printf 'WebBrowser=chromium\n' >> /etc/xdg/xfce4/helpers.rc
+fi
+update-alternatives --set x-www-browser /usr/bin/chromium >/dev/null 2>&1 || true
+
 step "the start script"
 install -m 0755 "$(dirname "$0")/labib-computer" "$LABIB_HOME/bin/labib-computer"
 ln -sf "$LABIB_HOME/bin/labib-computer" /usr/local/bin/labib-computer
