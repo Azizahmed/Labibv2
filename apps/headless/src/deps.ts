@@ -8,6 +8,7 @@ import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/co
 import desktopPackage from '../../desktop/package.json';
 import type { Logger } from '../../desktop/src/main/core/util';
 import type { HeadlessConfig } from './config';
+import { giveToAgentUser } from './agentUser';
 import { SECRET_ENV, agentBin } from './env';
 import type { LocaleState } from './locale';
 import { xvncScreen } from './rfb';
@@ -40,9 +41,11 @@ function openOnDisplay(cfg: HeadlessConfig, url: string): void {
 
 export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
   return {
-    paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath },
-    runtime: (hooks) => createAgentRuntime({ hooks, dataDir: cfg.dataDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] }),
+    paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, agentDir: cfg.agentDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath },
+    // the runtime's folder holds only the agents' own (their sign-in homes, scratch, the browser catcher)
+    runtime: (hooks) => createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] }),
     homeDir: cfg.home,
+    ...(cfg.agentUser ? { agentOwn: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}),
     openExternal: (url) => openOnDisplay(cfg, url),
     openTerminal: () => { throw new Error('A cloud computer has no terminal window: Labib runs the install command itself.'); },
     nativeNotify: async () => ({ shown: false, error: 'headless' }),

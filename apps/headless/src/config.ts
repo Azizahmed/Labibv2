@@ -20,6 +20,10 @@ export interface HeadlessConfig {
   logsDir: string;
   /** the home folder agents install into (`~/.local`, `cloudInstall.ts`) */
   home: string;
+  /** the agents' own folders (`CorePaths.agentDir`): their programs, sign-in homes, profiles, scratch. Default `dataDir` */
+  agentDir: string;
+  /** the user every program this core starts runs as (`agentUser.ts`); none: the core's own */
+  agentUser?: string;
   /** where the gateway listens: the one port published to the internet */
   port: number;
   host?: string;
@@ -50,7 +54,7 @@ export interface HeadlessConfig {
 
 const HELP = `labib-headless: Labib's core on a cloud computer, without a window.
 
-  labib-headless --data <dir> --bots <dir> [--system <dir>] [--port <n>] [--bridge <file>] [--quiet]
+  labib-headless --data <dir> --bots <dir> [--system <dir>] [--agents <dir>] [--port <n>] [--bridge <file>] [--quiet]
 
 Environment (set by the backend when it creates the computer; LABIB_ENV_FILE names a file of KEY=VALUE lines read once and
 deleted, how the image's start script hands them over without leaving them in the process's environment):
@@ -68,6 +72,8 @@ deleted, how the image's start script hands them over without leaving them in th
   LABIB_HEARTBEAT_MS         milliseconds between heartbeats (default 60000)
   LABIB_QUIET=1              start no background work (agent installs, Telegram, update checks): tests
   LABIB_DEBUG=1              log the screen source's own notes too
+  LABIB_AGENT_DIR            the agents' own folders (default: the data folder); --agents <dir> too
+  LABIB_AGENT_USER           run every program this core starts as this user, through setpriv (the image sets it)
 `;
 
 export const usage = (): string => HELP;
@@ -105,6 +111,8 @@ export function parseConfig(argv: string[], env: Record<string, string | undefin
   const display = env.LABIB_DISPLAY ?? ':1';
   const displayNum = Number(/^:(\d+)/.exec(display)?.[1] ?? 1);
   const home = env.HOME || homedir();
+  const agentUser = env.LABIB_AGENT_USER || undefined;
+  if (agentUser && !/^[a-z_][a-z0-9_-]{0,31}$/.test(agentUser)) throw new ConfigError('LABIB_AGENT_USER must be a user name');
   const backendUrl = (env.LABIB_CLOUD_BACKEND_URL ?? '').replace(/\/+$/, '');
   if (backendUrl && !/^https?:\/\//.test(backendUrl)) throw new ConfigError('LABIB_CLOUD_BACKEND_URL must be an http(s) address');
   return {
@@ -114,6 +122,8 @@ export function parseConfig(argv: string[], env: Record<string, string | undefin
     filesDir: join(dataDir, 'files'),
     logsDir: join(dataDir, 'logs'),
     home,
+    agentDir: resolve(flag(argv, '--agents') ?? env.LABIB_AGENT_DIR ?? dataDir),
+    ...(agentUser ? { agentUser } : {}),
     port: int(flag(argv, '--port') ?? env.LABIB_CLOUD_PORT, 'LABIB_CLOUD_PORT', 7890, 1),
     ...(env.LABIB_HOST ? { host: env.LABIB_HOST } : {}),
     controlToken,

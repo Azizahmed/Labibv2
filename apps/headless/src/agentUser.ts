@@ -1,0 +1,158 @@
+/**
+ * On a Labib computer the core and the agents are different users (docs/DEV-PLAN.md, B.4). The core runs as `labib-core`,
+ * its data in /data/core (0700), with six capabilities the image's start script gives it and nothing more (setuid, setgid,
+ * kill, dac_override, chown, fowner: labib/images/computer/labib-computer). Every program it starts runs as the agents'
+ * user (`LABIB_AGENT_USER`, `labib`): the agents, the person's terminals, sign-ins, installs, version checks, git, the
+ * speech host. Each one goes through `setpriv`, which takes that user and drops every capability before the program runs,
+ * with no-new-privileges so nothing gets one back.
+ *
+ * It is done here, under `node:child_process` itself, so it holds for every caller, those not written yet included: nothing
+ * is exempt, and nothing an agent can write (its programs, ~/.bashrc, a repository's git hooks) ever runs with the core's
+ * rights. A call this cannot carry over (a `uid` or `gid` of its own) is refused.
+ *
+ * `agentGuard.ts` installs it before any other module loads.
+ */
+import cp from 'node:child_process';
+import { lchownSync, readFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { promisify } from 'node:util';
+
+export const SETPRIV = '/usr/bin/setpriv';
+
+type Opts = Record<string, unknown> & { shell?: boolean | string; execPath?: string; execArgv?: string[]; uid?: number; gid?: number };
+
+/** setpriv's arguments up to the program: the user, its groups, no capabilities, no new privileges */
+export function setprivArgs(user: string): string[] {
+  return [`--reuid=${user}`, `--regid=${user}`, '--init-groups', '--inh-caps=-all', '--ambient-caps=-all', '--no-new-privs', '--'];
+}
+
+function refuseIds(o: Opts | undefined): void {
+  if (o && (o.uid !== undefined || o.gid !== undefined)) throw new Error('labib: a child process may not choose its own uid or gid here: it runs as the agents\' user');
+}
+
+/** `file args…` (with `options.shell`, the line a shell runs) as `user`: what `spawn` / `execFile` are called with instead */
+export function asUser(user: string, file: string, args: readonly string[], options?: Opts): { file: string; args: string[]; options: Opts | undefined } {
+  refuseIds(options);
+  if (options?.shell) {
+    const shell = typeof options.shell === 'string' ? options.shell : '/bin/sh';
+    return { file: SETPRIV, args: [...setprivArgs(user), shell, '-c', [file, ...args].join(' ')], options: { ...options, shell: false } };
+  }
+  return { file: SETPRIV, args: [...setprivArgs(user), file, ...args], options };
+}
+
+/** `exec`'s command line as `user`, through the shell `exec` would use */
+export function shellAsUser(user: string, command: string, options?: Opts): { file: string; args: string[]; options: Opts } {
+  refuseIds(options);
+  const shell = typeof options?.shell === 'string' ? options.shell : '/bin/sh';
+  const { shell: _drop, ...rest } = options ?? {};
+  return { file: SETPRIV, args: [...setprivArgs(user), shell, '-c', command], options: rest };
+}
+
+/** `fork`'s options as `user`: setpriv runs node (`execPath`), which runs the module; the IPC channel passes through */
+export function forkAsUser(user: string, options: Opts | undefined, nodePath: string, execArgv: string[]): Opts {
+  refuseIds(options);
+  return { ...options, execPath: SETPRIV, execArgv: [...setprivArgs(user), options?.execPath ?? nodePath, ...(options?.execArgv ?? execArgv)] };
+}
+
+/** `[args, options, callback]` from a call to execFile / spawn, whose args and options may each be left out */
+function split(rest: unknown[]): { args: string[]; options: Opts | undefined; callback: unknown } {
+  const r = [...rest];
+  const args = Array.isArray(r[0]) ? (r.shift() as string[]) : [];
+  const options = r[0] === undefined || r[0] === null || (typeof r[0] === 'object' && !Array.isArray(r[0])) ? ((r.shift() ?? undefined) as Opts | undefined) : undefined;
+  return { args, options, callback: r[0] };
+}
+
+/** uid and gid of `user` from /etc/passwd */
+export function userIds(user: string, passwd = readFileSync('/etc/passwd', 'utf8')): { uid: number; gid: number } {
+  for (const line of passwd.split('\n')) {
+    const f = line.split(':');
+    if (f[0] === user && f.length >= 4) return { uid: Number(f[2]), gid: Number(f[3]) };
+  }
+  throw new Error(`labib: no user ${user}`);
+}
+
+/** hand a file or folder the core made for the agents to their user (`CoreDeps.agentOwn`); its mode stays */
+export function giveToAgentUser(path: string, user: string): void {
+  const { uid, gid } = userIds(user);
+  lchownSync(path, uid, gid);
+}
+
+let installed: string | undefined;
+
+/**
+ * Put every child process of this one under `user`. Checks first that setpriv really does it (fails closed: the core does
+ * not start when it can't). `USER` and `LOGNAME` become the agents' user, so the programs see who they run as.
+ */
+export function runChildrenAs(user: string): void {
+  if (installed) {
+    if (installed !== user) throw new Error(`labib: children already run as ${installed}`);
+    return;
+  }
+  const orig = { spawn: cp.spawn, spawnSync: cp.spawnSync, execFile: cp.execFile, execFileSync: cp.execFileSync, exec: cp.exec, execSync: cp.execSync, fork: cp.fork };
+  const { uid } = userIds(user);
+  let seen: string;
+  try {
+    seen = orig.execFileSync(SETPRIV, [...setprivArgs(user), '/bin/sh', '-c', 'id -u; grep ^CapEff /proc/self/status'], { encoding: 'utf8', timeout: 10_000 });
+  } catch (e) {
+    throw new Error(`labib: cannot start programs as ${user} (${SETPRIV}): ${e instanceof Error ? e.message : String(e)}`);
+  }
+  const [id, caps] = seen.trim().split('\n');
+  if (Number(id) !== uid || !/^CapEff:\s*0+$/.test(caps ?? '')) throw new Error(`labib: setpriv did not run as ${user} without capabilities (${seen.trim()})`);
+
+  const c = cp as unknown as Record<string, unknown>;
+  c.spawn = function spawn(file: string, ...rest: unknown[]) {
+    const { args, options } = split(rest);
+    const r = asUser(user, file, args, options);
+    return orig.spawn(r.file, r.args, (r.options ?? {}) as cp.SpawnOptions);
+  };
+  c.spawnSync = function spawnSync(file: string, ...rest: unknown[]) {
+    const { args, options } = split(rest);
+    const r = asUser(user, file, args, options);
+    return orig.spawnSync(r.file, r.args, (r.options ?? {}) as cp.SpawnSyncOptions);
+  };
+  const execFile = function execFile(file: string, ...rest: unknown[]) {
+    const { args, options, callback } = split(rest);
+    const r = asUser(user, file, args, options);
+    return (orig.execFile as (...a: unknown[]) => cp.ChildProcess)(r.file, r.args, r.options ?? {}, ...(callback ? [callback] : []));
+  };
+  c.execFile = execFile;
+  c.execFileSync = function execFileSync(file: string, ...rest: unknown[]) {
+    const { args, options } = split(rest);
+    const r = asUser(user, file, args, options);
+    return (orig.execFileSync as (...a: unknown[]) => unknown)(r.file, r.args, r.options ?? {});
+  };
+  const exec = function exec(command: string, ...rest: unknown[]) {
+    const options = typeof rest[0] === 'function' ? undefined : (rest[0] as Opts | undefined);
+    const callback = typeof rest[0] === 'function' ? rest[0] : rest[1];
+    const r = shellAsUser(user, command, options ?? undefined);
+    return (orig.execFile as (...a: unknown[]) => cp.ChildProcess)(r.file, r.args, r.options, ...(callback ? [callback] : []));
+  };
+  c.exec = exec;
+  c.execSync = function execSync(command: string, options?: Opts) {
+    const r = shellAsUser(user, command, options);
+    return (orig.execFileSync as (...a: unknown[]) => unknown)(r.file, r.args, r.options);
+  };
+  c.fork = function fork(modulePath: string, ...rest: unknown[]) {
+    const { args, options } = split(rest);
+    return orig.fork(modulePath, args, forkAsUser(user, options, process.execPath, process.execArgv) as cp.ForkOptions);
+  };
+  // util.promisify(execFile / exec) resolves to { stdout, stderr } through these; the originals' own would skip the wrap
+  for (const fn of [execFile, exec]) {
+    Object.defineProperty(fn, promisify.custom, {
+      value: (...a: unknown[]) => {
+        let child: cp.ChildProcess | undefined;
+        const p = new Promise((resolve, reject) => {
+          child = (fn as (...x: unknown[]) => cp.ChildProcess)(...a, (err: (Error & { stdout?: unknown; stderr?: unknown }) | null, stdout: unknown, stderr: unknown) => {
+            if (err) { err.stdout = stdout; err.stderr = stderr; reject(err); } else resolve({ stdout, stderr });
+          });
+        }) as Promise<unknown> & { child?: cp.ChildProcess };
+        p.child = child;
+        return p;
+      },
+    });
+  }
+  syncBuiltinESMExports();
+  process.env.USER = user;
+  process.env.LOGNAME = user;
+  installed = user;
+}
