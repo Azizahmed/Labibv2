@@ -15,8 +15,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, withoutNoReply } from '@appubot/chat-core';
-import { elicitationContent } from '@appubot/agent-runtime';
+import { AGENT_IMAGE_TYPES, agentDisplayName, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, withoutNoReply } from '@appubot/chat-core';
+import { AgentAuthError, elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import type { Role } from '../auth';
@@ -135,6 +135,8 @@ const TERMINAL_MAX = 64 * 1024;
 const TERMINAL_INTERVAL_MS = 100;
 
 /** an attachment with sound in it (audio, or a video's track): `transcribe_audio` hears it */
+/** An agent's own words for "you are not signed in" (a turn that failed with them is shown as a missing sign-in) */
+const SIGNED_OUT = /authentication (is )?required|not (logged|signed) in|please (log|sign) ?in|\/login\b|\bunauthori[sz]ed\b|\b401\b|invalid (api )?key|(oauth )?token (has )?(expired|is invalid)|invalid authentication credentials/i;
 const SOUND_EXT = /\.(ogg|oga|opus|m4a|mp3|wav|webm|aac|flac|mp4|mov)$/i;
 const hasTerminal = (m: Message, terminalId: string): boolean =>
   m.parts.some((p) => p.type === 'tool_call' && p.content.some((c) => c.type === 'terminal' && c.terminalId === terminalId));
@@ -693,7 +695,7 @@ export class ChatService {
     } catch (e) {
       this.ctx.log.warn(`turn failed in thread ${run.threadId}`, errMsg(e));
       if (run.cancelled) this.finish(run, 'cancelled', 'cancelled');
-      else this.finish(run, 'error', undefined, errMsg(e));
+      else this.finish(run, 'error', undefined, errMsg(e), this.signInProvider(run.threadId, e));
     } finally {
       run.inflight = false;
       run.agentMsg = undefined;
@@ -797,12 +799,30 @@ export class ChatService {
     return null;
   }
 
-  private finish(run: ThreadRun, status: 'complete' | 'cancelled' | 'error', stopReason?: string, error?: string): void {
+  /**
+   * The agent a failed turn needs signed in, when that is what stopped it (the agent refusing to start a session or a
+   * prompt for want of a login, or its own words saying so, as chat-core `failureKind` reads them); else undefined.
+   */
+  private signInProvider(threadId: string, e: unknown): string | undefined {
+    if (e instanceof AgentAuthError) return e.providerId;
+    return SIGNED_OUT.test(errMsg(e)) ? this.ctx.s.threads.get(threadId)?.providerId : undefined;
+  }
+
+  private finish(run: ThreadRun, status: 'complete' | 'cancelled' | 'error', stopReason?: string, error?: string, signInProviderId?: string): void {
     const msg = run.agentMsg;
     if (!msg) return;
     this.flushTerminals(run);
+    // a turn that stopped on a missing sign-in says so plainly, to every client (the thread, a notification, a phone's
+    // push) instead of the agent's own "Authentication required"; the part's `signIn` is the structured form, which a
+    // client turns into its Sign in button, in the person's language
+    if (error && signInProviderId) {
+      const providers = this.ctx.s.providers.list();
+      const provider = providers.find((p) => p.id === signInProviderId);
+      this.ctx.log.info(`thread ${run.threadId}: ${provider?.name ?? signInProviderId} is not signed in (${error})`);
+      error = `${provider ? agentDisplayName(provider, providers) : 'This agent'} needs you to sign in on this computer to continue.`;
+    }
     if (error) {
-      msg.parts.push({ type: 'system', text: error, level: 'error' });
+      msg.parts.push({ type: 'system', text: error, level: 'error', ...(signInProviderId ? { signIn: { providerId: signInProviderId } } : {}) });
       this.ctx.bus.emit('message.part', { threadId: msg.threadId, messageId: msg.id, partIndex: msg.parts.length - 1, part: msg.parts[msg.parts.length - 1]! });
       msg.error = error;
     }

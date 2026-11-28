@@ -16,6 +16,7 @@ export * from './workTrail';
 export * from './messageInfo';
 export * from './streaming';
 export * from './markdownTableRepair';
+export * from './textDirection';
 export * from './approval';
 export * from './message';
 export * from './roster';

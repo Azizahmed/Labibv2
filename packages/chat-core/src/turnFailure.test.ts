@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureKind, turnFailure } from './turnFailure';
+import { failureKind, signInNeeded, turnFailure } from './turnFailure';
 
 describe('a failed turn, as something to act on', () => {
   it('reads the agent’s words into what went wrong', () => {
@@ -35,5 +35,21 @@ describe('a failed turn, as something to act on', () => {
   it('keeps the agent’s own words short, and says something when it said nothing', () => {
     expect(turnFailure(`boom\n\n  ${'x'.repeat(600)}`, { botName: 'Olive' }).detail.length).toBe(400);
     expect(turnFailure('', { botName: 'Olive', asked: true })).toMatchObject({ kind: 'other', title: 'Olive couldn’t finish', body: 'Something went wrong on the way.', detail: '', fixes: ['retry', 'model'] });
+  });
+});
+
+describe('a turn that stopped on a missing sign-in', () => {
+  it("is the computer's marked note, for the agent it names", () => {
+    const parts = [{ type: 'text' }, { type: 'system', signIn: { providerId: 'claude-code' } }];
+    expect(signInNeeded(parts, 'Claude Code needs you to sign in on this computer to continue.')).toEqual({ providerId: 'claude-code' });
+  });
+
+  it('is read from the error text when a computer from before the mark said it', () => {
+    expect(signInNeeded([{ type: 'system' }], 'Claude Code: Authentication required')).toEqual({});
+  });
+
+  it('is nothing for any other failure', () => {
+    expect(signInNeeded([{ type: 'system' }], 'Agent crashed')).toBeNull();
+    expect(signInNeeded([], undefined)).toBeNull();
   });
 });
