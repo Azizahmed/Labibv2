@@ -6,7 +6,7 @@
  * the app comes back to the front it reconnects at once and says it is in front (`devices.presence`) so the computer
  * sends no notifications for what the phone is showing.
  */
-import { GatewayClient, type ConnectionState } from '@appubot/client';
+import { CLOUD_READY_TIMEOUT_MS, GatewayClient, type ConnectionState } from '@appubot/client';
 import { PRESENCE_EVERY_MS, type DeviceIdentity, type EventName, type MethodName, type MethodParams, type MethodResult } from '@appubot/protocol';
 import type { Computer } from '../core/computers';
 import type { Conn } from '../core/conn';
@@ -80,6 +80,8 @@ export class ComputerLink {
       baseUrl: route.baseUrl,
       token: this.token,
       device: this.device,
+      // a cloud computer asleep is woken by the connection itself: its first answer may take minutes
+      ...(route.kind === 'cloud' ? { connectTimeoutMs: CLOUD_READY_TIMEOUT_MS + 10_000 } : {}),
       // the channel's socket (always the live route's, which may change under the client), else the platform's own
       openSocket: (url) => (this.route?.openSocket ? this.route.openSocket(url) : new (globalThis as unknown as { WebSocket: new (u: string) => never }).WebSocket(url)),
     });

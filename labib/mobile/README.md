@@ -93,6 +93,19 @@ src/ui/             components
 
 A link opened by the system (`labib://pair?...`) opens the pairing screen and asks before pairing (anyone can send a link).
 
+#### A Labib cloud computer
+
+The phone has no account sign-in; a cloud computer is paired the same way, from a QR. In Labib on the desktop, with the cloud computer
+on screen, Settings > Devices > Pair a phone shows a QR (and a link to copy) for **that** computer: the desktop asks the account's
+backend for a pairing (`cloudAccount.pairPhone`, which uses the same control API as the desktop's own pairing) and the link is
+`labib://pair?h=<id>.c.labib.bot&p=443&c=<code>&n=<name>&k=<key>&d=<phone id>`: the computer's public address, its pinned public key
+(`k`), a one-time code that expires in minutes, and `d`, the id the phone pairs as (the backend knows a device by it). No token is in it.
+
+`findRoute` takes an address of Labib's own cloud hosts (`cloudAddress`, `isCloudUrl`) with a key as a **cloud** route: straight to
+`wss://<id>.c.labib.bot/secure` over the same end-to-end channel (`directSession` with `cloud: true`), no probing and no relay. A
+sleeping cloud computer wakes on the connection, so pairing and the connection wait up to `CLOUD_READY_TIMEOUT_MS`. Typing an address
+cannot pair a cloud computer (the key is only in the QR or link).
+
 ## Push notifications
 
 Contract: the computer asks the relay to send through Firebase Cloud Messaging; the phone gives each computer its FCM token

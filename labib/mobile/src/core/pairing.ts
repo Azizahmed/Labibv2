@@ -4,13 +4,19 @@
  * Labib Connect room). Parsing is the protocol's `parsePairUrl`; this adds what a person does around it (spaces, text
  * around the link, the link opened by the system and arriving as route parameters).
  */
-import { PAIR_URL_SCHEME, buildPairUrl, hostKind, parsePairUrl, plainIp, type PairUrlInfo } from '@appubot/protocol';
+import { PAIR_URL_SCHEME, buildPairUrl, hostKind, parsePairUrl, plainIp, type DeviceIdentity, type PairUrlInfo } from '@appubot/protocol';
 
 /** The port a computer's gateway listens on unless its settings say otherwise (Settings > gateway.port on the computer). */
 export const DEFAULT_GATEWAY_PORT = 7890;
 
+/**
+ * What a pairing link holds: the protocol's `PairUrlInfo`, and, on a link a cloud computer's pairing made, `deviceId`
+ * (`d`): the id the phone pairs as, which the account's backend recorded for it (it knows a device by that id).
+ */
+export type PairInfo = PairUrlInfo & { deviceId?: string };
+
 export type PairParse =
-  | { ok: true; info: PairUrlInfo }
+  | { ok: true; info: PairInfo }
   | {
       ok: false;
       /**
@@ -25,6 +31,24 @@ const isCode = (s: string): boolean => /^\d{6}$/.test(s);
 /** "123 456" and "123-456" are how a code gets typed */
 export const cleanCode = (s: string): string => s.replace(/[\s-]/g, '');
 
+/** The id a link asks the phone to pair as (`d`): letters, digits, `_` and `-`, 8 to 80 of them, else none. */
+export const PHONE_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
+export function deviceIdOf(link: string): string | undefined {
+  try {
+    const d = new URL(link.replace('labib://', 'https://x/')).searchParams.get('d') ?? '';
+    return PHONE_ID_RE.test(d) ? d : undefined;
+  } catch { return undefined; }
+}
+
+/**
+ * This phone as it pairs. A pairing with a cloud computer pairs as the id the link names (`d`): the account's backend
+ * recorded that id for this phone when it made the code, and knows a device by it (its list, the most devices a computer
+ * keeps). Any other pairing, and a link whose route is not a cloud computer's, pairs as the phone's own id.
+ */
+export function pairingDevice(device: DeviceIdentity, info: PairInfo, cloud: boolean): DeviceIdentity {
+  return cloud && info.deviceId ? { ...device, id: info.deviceId } : device;
+}
+
 /** The text from a QR or a paste: the link inside it, whatever surrounds it. */
 export function parsePairingText(raw: string): PairParse {
   const text = raw.trim();
@@ -35,7 +59,9 @@ export function parsePairingText(raw: string): PairParse {
     const link = text.slice(at).split(/\s/)[0]!.replace(/[.,;)\]>]+$/, '');
     let info: PairUrlInfo | null = null;
     try { info = parsePairUrl(link); } catch { info = null; }
-    return info ? { ok: true, info } : { ok: false, reason: 'bad_link' };
+    if (!info) return { ok: false, reason: 'bad_link' };
+    const deviceId = deviceIdOf(link);
+    return { ok: true, info: deviceId ? { ...info, deviceId } : info };
   }
   if (isCode(cleanCode(text))) return { ok: false, reason: 'code_only' };
   return { ok: false, reason: 'not_a_link' };
@@ -98,4 +124,4 @@ export function canPairPlain(host: string): boolean {
 }
 
 /** The link again (what the QR holds), e.g. to show or log a parsed pairing without its key. */
-export const pairLink = (info: PairUrlInfo): string => buildPairUrl(info);
+export const pairLink = (info: PairInfo): string => buildPairUrl(info) + (info.deviceId ? `&d=${info.deviceId}` : '');
