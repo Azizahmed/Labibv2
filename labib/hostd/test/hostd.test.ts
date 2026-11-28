@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { Docker } from '../src/docker';
-import { Hostd, HostdError } from '../src/hostd';
+import { BACKUP_EXCLUDES, Hostd, HostdError, backupScript } from '../src/hostd';
 import { createApp } from '../src/http';
 import { FakeDocker } from './fakeDocker';
 
@@ -221,5 +222,117 @@ describe('config', () => {
   it('refuses a short token and accepts the defaults', () => {
     expect(() => loadConfig({ HOSTD_TOKEN: 'short' })).toThrow(/HOSTD_TOKEN/);
     expect(loadConfig({ HOSTD_TOKEN: TOKEN })).toMatchObject({ PORT: 8787, IMAGE: 'labib-computer:latest', MAX_COMPUTERS: 1, MIN_AVAILABLE_MB: 800, COMPUTER_DOMAIN: 'c.labib.bot' });
+  });
+});
+
+describe('labib-hostd backups: what is left out, single flight, unfinished archives', () => {
+  let s: S;
+  beforeEach(() => { s = setup(); });
+
+  it('leaves the agents\' programs and caches out of a backup and keeps every sign-in and the people\'s data', async () => {
+    const v = await create(s);
+    let seen = '';
+    const prev = s.fd.onJob;
+    s.fd.onJob = async (c) => { seen = c.spec.Cmd?.[0] ?? ''; return prev(c); };
+    await s.hostd.createBackup(v.id, 'nightly');
+    for (const p of ['./home/.local/share/claude', './home/.labib/free-agent', './home/.local/share/opencode/bin', './home/.labib/agents', './home/.labib/agent-tmp',
+      './home/.labib/agent-probe', './home/.labib/login-links', './home/.labib/voice-models', './home/.cache', './home/.npm']) {
+      expect(seen, p).toContain(`--exclude=${p} `);
+    }
+    // nothing that is a sign-in or the person's work is excluded, whole or by a parent
+    for (const keep of ['./home/.claude', './home/.claude.json', './home/.codex', './home/.config', './home/.labib/profiles', './home/.labib/members',
+      './home/.local/share/opencode/auth.json', './home/.local/share/opencode/opencode.db', './workspace', './core']) {
+      expect(BACKUP_EXCLUDES.some((e) => keep === e || keep.startsWith(`${e}/`)), keep).toBe(false);
+    }
+  });
+
+  /** run the job's script with /data and /backups moved into a temp folder; `tarDir` puts a stand-in tar first on PATH */
+  function runScript(root: string, bid: string, tarDir?: string): { code: number; out: string[] } {
+    const sh = backupScript(bid).replaceAll('/backups/', `${root}/backups/`).replaceAll('-C /data', `-C ${root}/data`);
+    const env = { ...process.env, ...(tarDir ? { PATH: `${tarDir}:${process.env.PATH}` } : {}) };
+    let code = 0;
+    try { execFileSync('sh', ['-c', sh], { env, stdio: 'pipe' }); } catch (e) { code = (e as { status: number }).status; }
+    return { code, out: readdirSync(join(root, 'backups')).sort() };
+  }
+
+  it('the archive the script writes holds the sign-ins and not the programs (real tar)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'hostd-tar-'));
+    const files: Record<string, string> = {
+      'home/.local/share/claude/versions/1': 'bin', 'home/.labib/free-agent/9/bin/opencode': 'bin', 'home/.cache/x': 'c', 'home/.npm/y': 'n',
+      'home/.local/share/opencode/bin/rg': 'b', 'home/.local/share/opencode/auth.json': 'key', 'home/.claude/.credentials.json': 'cred', 'home/.claude.json': 'j',
+      'home/.codex/auth.json': 'cx', 'home/.labib/profiles/claude-code/ai/token': 't', 'workspace/bot/file.txt': 'work', 'core/.labib/chats.json': '[]',
+    };
+    for (const [f, c] of Object.entries(files)) { mkdirSync(dirname(join(root, 'data', f)), { recursive: true }); writeFileSync(join(root, 'data', f), c); }
+    mkdirSync(join(root, 'backups'));
+    expect(runScript(root, 'nightly-20261128T020000000')).toEqual({ code: 0, out: ['nightly-20261128T020000000.tar.gz'] });
+    const listed = execFileSync('tar', ['-tzf', join(root, 'backups', 'nightly-20261128T020000000.tar.gz')]).toString().split('\n');
+    for (const keep of ['home/.local/share/opencode/auth.json', 'home/.claude/.credentials.json', 'home/.claude.json', 'home/.codex/auth.json', 'home/.labib/profiles/claude-code/ai/token', 'workspace/bot/file.txt', 'core/.labib/chats.json']) {
+      expect(listed, keep).toContain(`./${keep}`);
+    }
+    for (const gone of ['home/.local/share/claude/versions/1', 'home/.labib/free-agent/9/bin/opencode', 'home/.cache/x', 'home/.npm/y', 'home/.local/share/opencode/bin/rg']) {
+      expect(listed, gone).not.toContain(`./${gone}`);
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('takes a file that changed while it was read (tar exit 1) as a good archive, and removes the .part when tar fails for real', () => {
+    const root = mkdtempSync(join(tmpdir(), 'hostd-tar-'));
+    mkdirSync(join(root, 'backups'));
+    mkdirSync(join(root, 'bin'));
+    const stub = (code: number) => { writeFileSync(join(root, 'bin', 'tar'), `#!/bin/sh\nprintf x > "$2"\nexit ${code}\n`, { mode: 0o755 }); };
+    stub(1);
+    expect(runScript(root, 'nightly-20261128T020000000', join(root, 'bin'))).toEqual({ code: 0, out: ['nightly-20261128T020000000.tar.gz'] });
+    rmSync(join(root, 'backups', 'nightly-20261128T020000000.tar.gz'));
+    stub(2);
+    expect(runScript(root, 'nightly-20261128T020100000', join(root, 'bin'))).toEqual({ code: 2, out: [] });
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('a second backup request while one runs joins it: one job, one archive, the same answer', async () => {
+    const v = await create(s);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const prev = s.fd.onJob;
+    s.fd.onJob = async (c) => { await gate; return prev(c); };
+    const first = s.hostd.createBackup(v.id, 'nightly');
+    await new Promise((r) => setTimeout(r, 20));
+    const retry = s.hostd.createBackup(v.id, 'nightly');
+    const manual = s.hostd.createBackup(v.id, 'manual');
+    s.advance(90_000); // the retry comes a minute later: it must not make a second archive
+    release();
+    const [a, b, c] = await Promise.all([first, retry, manual]);
+    expect(b).toEqual(a);
+    expect(c).toEqual(a);
+    expect(s.fd.calls.filter((x) => x.startsWith('POST /containers/create'))).toHaveLength(2); // the computer's own and one job
+    expect(await s.hostd.listBackups(v.id)).toHaveLength(1);
+    // once it is over, the next request is a new backup
+    s.advance(1000);
+    expect((await s.hostd.createBackup(v.id, 'nightly')).id).not.toBe(a.id);
+    expect(await s.hostd.listBackups(v.id)).toHaveLength(2);
+  });
+
+  it('a failed backup leaves no .part, and the next one works', async () => {
+    const v = await create(s);
+    const dir = join(s.config.BACKUP_DIR, v.id);
+    const prev = s.fd.onJob;
+    s.fd.onJob = async () => { writeFileSync(join(dir, 'nightly-20261127T100000000.tar.gz.part'), 'half'); return 137; };
+    await expect(s.hostd.createBackup(v.id, 'nightly')).rejects.toMatchObject({ code: 'job_failed' });
+    expect(readdirSync(dir).filter((n) => n.endsWith('.part'))).toEqual([]);
+    s.fd.onJob = prev;
+    s.advance(1000);
+    await s.hostd.createBackup(v.id, 'nightly');
+    expect(await s.hostd.listBackups(v.id)).toHaveLength(1);
+  });
+
+  it('at start it removes unfinished archives and leftover job containers, and keeps real backups', async () => {
+    const v = await create(s);
+    const m = await s.hostd.createBackup(v.id, 'manual');
+    const dir = join(s.config.BACKUP_DIR, v.id);
+    writeFileSync(join(dir, 'nightly-20261128T091704827.tar.gz.part'), 'half');
+    await s.fd.fetch(`http://x/containers/create?name=lc-${v.id}-job-abc`, { method: 'POST', body: JSON.stringify({ Image: 'labib-computer:latest', Labels: { 'labib.job': v.id }, HostConfig: {} }) });
+    expect(await s.hostd.cleanupAtStart()).toEqual({ jobs: 1, partials: 1 });
+    expect(readdirSync(dir)).toEqual([`${m.id}.tar.gz`]);
+    expect([...s.fd.containers.keys()]).toEqual([`lc-${v.id}`]);
+    expect(await s.hostd.cleanupAtStart()).toEqual({ jobs: 0, partials: 0 });
   });
 });

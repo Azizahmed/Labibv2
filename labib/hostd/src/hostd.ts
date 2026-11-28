@@ -24,6 +24,47 @@ const ID_RE = /^[a-z][a-z0-9]{11}$/;
 const BACKUP_RE = /^(nightly|manual)-(\d{8}T\d{6})(\d{3})?$/;
 const ENV_KEY_RE = /^LABIB_[A-Z0-9_]{1,60}$/;
 
+/**
+ * What a backup leaves out: the agents' programs and caches, which the computer downloads again by itself (paths below
+ * /data, as tar sees them with `-C /data .`). Sign-ins and the people's data are never in this list: /data/home/.claude,
+ * .claude.json, .codex, .config, .labib/profiles, .labib/members, /data/workspace and /data/core stay in.
+ *  - home/.local/share/claude: Claude Code's programs; the core installs it again at its start (`agentSetup.start()`,
+ *    apps/desktop/src/main/core/services/agentSetup.ts, called from core/app.ts);
+ *  - home/.labib/free-agent: OpenCode's programs; `freeAgent.start()` (services/freeAgent.ts) installs it again;
+ *  - home/.local/share/opencode/{bin,log,snapshot,tool-output,node_modules,cache}: its downloaded tools and logs (its
+ *    auth.json and opencode.db stay: sign-in and history);
+ *  - home/.labib/agents: Codex, Copilot and the registry agents' programs (installed again from Settings > Agents);
+ *  - home/.labib/{agent-tmp,agent-probe,login-links,voice-models}: scratch, probes, one-time links, downloaded voice models;
+ *  - home/.cache, home/.npm: caches.
+ */
+export const BACKUP_EXCLUDES: readonly string[] = [
+  './home/.local/share/claude',
+  './home/.labib/free-agent',
+  './home/.local/share/opencode/bin',
+  './home/.local/share/opencode/log',
+  './home/.local/share/opencode/snapshot',
+  './home/.local/share/opencode/tool-output',
+  './home/.local/share/opencode/node_modules',
+  './home/.local/share/opencode/cache',
+  './home/.labib/agents',
+  './home/.labib/agent-tmp',
+  './home/.labib/agent-probe',
+  './home/.labib/login-links',
+  './home/.labib/voice-models',
+  './home/.cache',
+  './home/.npm',
+];
+
+/**
+ * The script a backup job runs. tar's exit code 1 means "some file changed while it was read": normal on a computer that is
+ * running, so the archive counts; anything higher (killed, disk full) removes the half-written `.part` and fails.
+ */
+export function backupScript(bid: string): string {
+  const part = `/backups/${bid}.tar.gz.part`;
+  const excludes = BACKUP_EXCLUDES.map((e) => `--exclude=${e}`).join(' ');
+  return `tar -czf ${part} --anchored ${excludes} -C /data . ; rc=$?; if [ "$rc" -le 1 ]; then mv ${part} /backups/${bid}.tar.gz; else rm -f ${part}; exit "$rc"; fi`;
+}
+
 export interface HostdDeps {
   docker: Docker;
   /** does the computer's gateway answer (inside the Docker network)? */
@@ -47,6 +88,8 @@ export class Hostd {
   private log: (line: string) => void;
   /** one operation at a time per computer, and one create at a time (ports and the count) */
   private locks = new Map<string, Promise<unknown>>();
+  /** the backup running now, per computer (a second request joins it) */
+  private flights = new Map<string, Promise<Backup>>();
 
   constructor(private c: HostdConfig, private d: HostdDeps) {
     this.docker = d.docker;
@@ -325,19 +368,62 @@ export class Hostd {
     return out.sort((a, b) => b.createdAt - a.createdAt);
   }
 
+  /**
+   * One backup at a time per computer: a request that arrives while one runs (a retried job whose first call failed or timed
+   * out, a manual one during the nightly) joins it and gets its result, so no second archive is made behind the first.
+   */
   createBackup(id: string, kind: 'nightly' | 'manual'): Promise<Backup> {
-    return this.serial(id, async () => {
-      await this.must(id);
-      const iso = new Date(this.now()).toISOString(); // 2026-11-27T10:15:00.123Z
-      const bid = `${kind}-${iso.slice(0, 10).replace(/-/g, '')}T${iso.slice(11, 19).replace(/:/g, '')}${iso.slice(20, 23)}`;
-      await this.job(id, `tar -czf /backups/${bid}.tar.gz.part -C /data . && mv /backups/${bid}.tar.gz.part /backups/${bid}.tar.gz`, true);
-      const list = await this.listBackups(id);
-      for (const old of list.filter((b) => b.kind === kind).slice(this.c.BACKUPS_KEPT)) await rm(join(this.backupDir(id), `${old.id}.tar.gz`), { force: true });
-      const made = list.find((b) => b.id === bid);
-      if (!made) throw new HostdError(500, 'job_failed', 'The backup was not written.');
-      this.log(`backup ${id}/${bid} (${made.sizeBytes} bytes)`);
-      return made;
-    });
+    const running = this.flights.get(id);
+    if (running) { this.log(`backup ${id}: one is already running; this ${kind} request joins it`); return running; }
+    const p = this.serial(id, () => this.runBackup(id, kind)).finally(() => { if (this.flights.get(id) === p) this.flights.delete(id); });
+    this.flights.set(id, p);
+    return p;
+  }
+
+  private async runBackup(id: string, kind: 'nightly' | 'manual'): Promise<Backup> {
+    await this.must(id);
+    const iso = new Date(this.now()).toISOString(); // 2026-11-27T10:15:00.123Z
+    const bid = `${kind}-${iso.slice(0, 10).replace(/-/g, '')}T${iso.slice(11, 19).replace(/:/g, '')}${iso.slice(20, 23)}`;
+    await this.removePartials(id); // nothing else runs for this computer now: any `.part` is a dead one
+    try {
+      await this.job(id, backupScript(bid), true);
+    } catch (e) {
+      this.log(`backup ${id}/${bid} failed: ${(e as Error).message}`);
+      await this.removePartials(id);
+      throw e;
+    }
+    const list = await this.listBackups(id);
+    for (const old of list.filter((b) => b.kind === kind).slice(this.c.BACKUPS_KEPT)) await rm(join(this.backupDir(id), `${old.id}.tar.gz`), { force: true });
+    const made = list.find((b) => b.id === bid);
+    if (!made) throw new HostdError(500, 'job_failed', 'The backup was not written.');
+    this.log(`backup ${id}/${bid} (${made.sizeBytes} bytes)`);
+    return made;
+  }
+
+  /** delete this computer's unfinished archives (`*.part`) */
+  private async removePartials(id: string): Promise<number> {
+    let names: string[] = [];
+    try { names = await readdir(this.backupDir(id)); } catch { return 0; }
+    let n = 0;
+    for (const f of names) if (f.endsWith('.part')) { await rm(join(this.backupDir(id), f), { force: true }); n++; }
+    return n;
+  }
+
+  /**
+   * At start, before any request: nothing of ours is running, so a job container left by a hostd that died is removed, and
+   * so is every unfinished archive in the backup folder.
+   */
+  async cleanupAtStart(): Promise<{ jobs: number; partials: number }> {
+    let jobs = 0, partials = 0;
+    for (const x of await this.docker.listContainers(LABEL.job)) {
+      const name = x.Names[0]?.replace(/^\//, '');
+      if (name) { await this.docker.remove(name).catch(() => undefined); jobs++; }
+    }
+    let ids: string[] = [];
+    try { ids = await readdir(this.c.BACKUP_DIR); } catch { /* no backups yet */ }
+    for (const id of ids) if (ID_RE.test(id)) partials += await this.removePartials(id);
+    if (jobs || partials) this.log(`start: removed ${jobs} leftover backup job container(s) and ${partials} unfinished archive(s)`);
+    return { jobs, partials };
   }
 
   deleteBackup(id: string, backupId: string): Promise<void> {
