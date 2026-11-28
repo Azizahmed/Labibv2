@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { Docker } from '../src/docker';
-import { BACKUP_EXCLUDES, Hostd, HostdError, backupScript } from '../src/hostd';
+import { BACKUP_EXCLUDES, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, wakesFor } from '../src/hostd';
 import { createApp } from '../src/http';
 import { FakeDocker } from './fakeDocker';
 
@@ -215,6 +215,92 @@ describe('labib-hostd HTTP', () => {
     expect((await s.req('GET', '/v1/info')).status).toBe(429);
     s.advance(61_000);
     expect((await s.req('GET', '/v1/info')).status).toBe(200);
+  });
+});
+
+describe('labib-hostd: a knock on a sleeping computer\'s address wakes it', () => {
+  let s: S;
+  beforeEach(() => { s = setup(); });
+  const knock = (id: string, path = '/secure') => s.app.request(`/knock/${id}`, { method: 'POST', headers: { 'x-labib-path': path } });
+  const state = (id: string) => s.fd.containers.get(`lc-${id}`)!.status;
+
+  it('wakes one in idle sleep when the apps open their channel; answers 503 waking at once', async () => {
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    expect(await s.hostd.isAsleep(v.id)).toBe(true);
+    const r = await knock(v.id);
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBe('5');
+    expect(await r.json()).toMatchObject({ error: { code: 'waking' } });
+    // a second knock while it starts joins the wake
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'waking' } });
+    await s.hostd.wakeUnderWay(v.id);
+    expect(state(v.id)).toBe('running');
+    expect(await s.hostd.isAsleep(v.id)).toBe(false);
+    // up: nginx would not ask; if it does (the gateway still coming up), nothing is started again
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'not_ready' } });
+  });
+
+  it('Telegram\'s deliveries wake it too; a scanner asking for / or /favicon.ico does not', async () => {
+    expect(['/secure', '/telegram/abc'].map(wakesFor)).toEqual([true, true]);
+    expect(['/', '/favicon.ico', '/secure/x', '/api/health', ''].map(wakesFor)).toEqual([false, false, false, false, false]);
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    expect(await (await knock(v.id, '/favicon.ico')).json()).toMatchObject({ error: { code: 'asleep' } });
+    expect(state(v.id)).toBe('exited');
+    expect(await (await knock(v.id, '/telegram/bot1')).json()).toMatchObject({ error: { code: 'waking' } });
+    await s.hostd.wakeUnderWay(v.id);
+    expect(state(v.id)).toBe('running');
+  });
+
+  it('never wakes one stopped for its plan (on hold, plan ended), nor an id it does not have', async () => {
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    await s.hostd.stop(v.id);
+    expect(await s.hostd.isAsleep(v.id)).toBe(false);
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'stopped' } });
+    expect(state(v.id)).toBe('exited');
+    expect((await knock('cnotacomputer')).status).toBe(404);
+    expect((await knock('..')).status).toBe(404);
+  });
+
+  it('a wake the host has no memory for fails, and knocks wait before trying again', async () => {
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    s.setMem(3000);
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'waking' } });
+    await s.hostd.wakeUnderWay(v.id);
+    expect(state(v.id)).toBe('exited');
+    s.setMem(4000);
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'asleep' } });
+    s.advance(KNOCK_RETRY_MS);
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'waking' } });
+    await s.hostd.wakeUnderWay(v.id);
+    expect(state(v.id)).toBe('running');
+  });
+
+  it('a computer the watchdog stopped wakes on a knock (the backend still has it running); the backend\'s start clears the mark', async () => {
+    const v = await create(s);
+    s.setMem(700);
+    await s.hostd.watchdogTick();
+    expect(await s.hostd.isAsleep(v.id)).toBe(true);
+    s.setMem(4000);
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'waking' } });
+    await s.hostd.wakeUnderWay(v.id);
+    expect(state(v.id)).toBe('running');
+    await s.hostd.pause(v.id);
+    await s.hostd.start(v.id);
+    expect(await s.hostd.isAsleep(v.id)).toBe(false);
+  });
+
+  it('the mark is a file, so it outlives a restart of hostd, and goes with the computer', async () => {
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    expect(existsSync(join(s.config.BACKUP_DIR, '.asleep', v.id))).toBe(true);
+    await s.hostd.cleanupAtStart();
+    expect(await s.hostd.isAsleep(v.id)).toBe(true);
+    await s.hostd.delete(v.id);
+    expect(existsSync(join(s.config.BACKUP_DIR, '.asleep', v.id))).toBe(false);
   });
 });
 

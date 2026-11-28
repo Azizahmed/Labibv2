@@ -24,6 +24,20 @@ const ID_RE = /^[a-z][a-z0-9]{11}$/;
 const BACKUP_RE = /^(nightly|manual)-(\d{8}T\d{6})(\d{3})?$/;
 const ENV_KEY_RE = /^LABIB_[A-Z0-9_]{1,60}$/;
 
+/** after a wake on a knock fails (the host short of memory, the computer not answering), knocks wait this long before another try */
+export const KNOCK_RETRY_MS = 30_000;
+
+/**
+ * The requests that wake a sleeping computer when they knock on its address: the apps' end-to-end channel (`/secure`, which
+ * the desktop and the phone open straight to `https://<id>.c.labib.bot`) and Telegram's webhook deliveries (`/telegram/…`,
+ * apps/desktop/src/main/core/services/telegramRunner.ts). AppuBot's clients take it that opening these wakes the computer,
+ * as Agent37's and CranL's public addresses do; anything else (a scanner asking for `/` or `/favicon.ico`) leaves it asleep.
+ */
+export function wakesFor(path: string): boolean { return path === '/secure' || path.startsWith('/telegram/'); }
+
+/** what a knock on a computer's address found: `waking` (a start is under way), or why it does not wake */
+export type Knock = 'waking' | 'asleep' | 'stopped' | 'not_ready' | 'unknown';
+
 /**
  * What a backup leaves out: the agents' programs and caches, which the computer downloads again by itself (paths below
  * /data, as tar sees them with `-C /data .`). Sign-ins and the people's data are never in this list: /data/home/.claude,
@@ -90,6 +104,9 @@ export class Hostd {
   private locks = new Map<string, Promise<unknown>>();
   /** the backup running now, per computer (a second request joins it) */
   private flights = new Map<string, Promise<Backup>>();
+  /** the wake a knock started, per computer (later knocks join it), and when the last one failed */
+  private wakes = new Map<string, Promise<void>>();
+  private wakeFailedAt = new Map<string, number>();
 
   constructor(private c: HostdConfig, private d: HostdDeps) {
     this.docker = d.docker;
@@ -113,6 +130,22 @@ export class Hostd {
   private name(id: string): string { return `lc-${id}`; }
   private volume(id: string): string { return `labib-c-${id}`; }
   publicUrl(id: string): string { return `https://${id}.${this.c.COMPUTER_DOMAIN}`; }
+
+  /**
+   * A computer in idle sleep (`pause`, or stopped by the watchdog) has a marker file `BACKUP_DIR/.asleep/<id>`: a knock on
+   * its address may wake it. One stopped for its plan (`stop`: on hold, plan ended) has none and stays stopped until the
+   * backend starts it. The marker outlives a restart of hostd; `start`, `stop`, `rebuild` and `delete` remove it.
+   */
+  private asleepFile(id: string): string { return join(this.c.BACKUP_DIR, '.asleep', id); }
+  private async markAsleep(id: string, asleep: boolean): Promise<void> {
+    if (!asleep) { await rm(this.asleepFile(id), { force: true }); return; }
+    await mkdir(join(this.c.BACKUP_DIR, '.asleep'), { recursive: true });
+    await writeFile(this.asleepFile(id), `${new Date(this.now()).toISOString()}\n`);
+  }
+  async isAsleep(id: string): Promise<boolean> {
+    if (!ID_RE.test(id)) return false;
+    try { await stat(this.asleepFile(id)); return true; } catch { return false; }
+  }
 
   private check(id: string): void { if (!ID_RE.test(id)) throw new HostdError(404, 'not_found', 'No such computer.'); }
 
@@ -274,18 +307,62 @@ export class Hostd {
         await this.docker.start(this.name(id));
       }
       await this.waitReady(id, Number(i.Config.Labels?.[LABEL.gateway]));
+      await this.markAsleep(id, false);
       return this.view(id, await this.must(id));
     });
   }
 
-  /** the idle sleep: the container stops (a computer boots in a few seconds, so its memory is not held while it sleeps) */
+  /**
+   * The idle sleep: the container stops (a computer boots in a few seconds, so its memory is not held while it sleeps) and
+   * is marked asleep, so the next knock of the apps or Telegram on its address wakes it (`knock`).
+   */
   pause(id: string): Promise<ComputerView> {
-    return this.serial(id, async () => { await this.must(id); await this.docker.stop(this.name(id)); return this.view(id, await this.must(id), 'paused'); });
+    return this.serial(id, async () => {
+      await this.must(id);
+      await this.docker.stop(this.name(id));
+      await this.markAsleep(id, true);
+      return this.view(id, await this.must(id), 'paused');
+    });
   }
 
+  /** on hold or the plan ended: stopped, and not woken by a knock (only the backend starts it again) */
   stop(id: string): Promise<ComputerView> {
-    return this.serial(id, async () => { await this.must(id); await this.docker.stop(this.name(id)); return this.view(id, await this.must(id)); });
+    return this.serial(id, async () => {
+      await this.must(id);
+      await this.docker.stop(this.name(id));
+      await this.markAsleep(id, false);
+      return this.view(id, await this.must(id));
+    });
   }
+
+  /**
+   * Someone opened the address of a computer whose gateway does not answer (nginx's 502 on `<id>.c.labib.bot` comes here,
+   * `deploy/nginx/labib-computers.conf`). A computer in idle sleep is started when the request is one the apps or Telegram
+   * make (`wakesFor`); the answer does not wait for it: the client tries again (the apps' backoff is at most 15 s, Telegram
+   * redelivers) and finds it up, and its first heartbeat tells the backend it is awake. One wake at a time per computer;
+   * after a failed one (no memory for it), knocks wait `KNOCK_RETRY_MS` before the next try.
+   */
+  async knock(id: string, path: string): Promise<Knock> {
+    if (!ID_RE.test(id)) return 'unknown';
+    if (this.wakes.has(id)) return 'waking';
+    const i = await this.docker.inspect(this.name(id));
+    if (!i || i.Config.Labels?.[LABEL.computer] !== id) return 'unknown';
+    if (i.State.Running || i.State.Status === 'restarting') return 'not_ready';
+    if (!(await this.isAsleep(id))) return 'stopped';
+    if (!wakesFor(path)) return 'asleep';
+    const failed = this.wakeFailedAt.get(id);
+    if (failed !== undefined && this.now() - failed < KNOCK_RETRY_MS) return 'asleep';
+    if (this.wakes.has(id)) return 'waking';
+    const w = this.start(id).then(
+      () => { this.wakeFailedAt.delete(id); this.log(`woke ${id} (a knock on ${path.slice(0, 40)})`); },
+      (e) => { this.wakeFailedAt.set(id, this.now()); this.log(`waking ${id} on a knock failed: ${(e as Error).message}`); },
+    ).finally(() => { if (this.wakes.get(id) === w) this.wakes.delete(id); });
+    this.wakes.set(id, w);
+    return 'waking';
+  }
+
+  /** the wake a knock started for this computer, if one is under way (tests) */
+  wakeUnderWay(id: string): Promise<void> | undefined { return this.wakes.get(id); }
 
   delete(id: string): Promise<void> {
     return this.serial(id, async () => {
@@ -293,6 +370,7 @@ export class Hostd {
       await this.docker.remove(this.name(id));
       await this.docker.removeVolume(this.volume(id));
       await rm(join(this.c.BACKUP_DIR, id), { recursive: true, force: true });
+      await this.markAsleep(id, false);
       await this.writeMap();
       this.log(`deleted ${id}`);
     });
@@ -322,6 +400,7 @@ export class Hostd {
       await this.docker.create(this.name(id), this.spec(id, port, gateway, env, labels[LABEL.idem] ?? '', cpu, memoryMb));
       await this.docker.start(this.name(id));
       await this.waitReady(id, gateway);
+      await this.markAsleep(id, false);
       this.log(`rebuilt ${id} from ${this.c.IMAGE}`);
       return this.view(id, await this.must(id));
     });
@@ -444,6 +523,7 @@ export class Hostd {
       if (wasRunning) {
         await this.docker.start(this.name(id));
         await this.waitReady(id, Number(i.Config.Labels?.[LABEL.gateway]));
+        await this.markAsleep(id, false);
       }
       this.log(`restored ${id} from ${backupId}`);
     });
@@ -451,14 +531,18 @@ export class Hostd {
 
   /* ------------------------------------------------------------- watchdog */
 
-  /** one check: if the host is short of memory, stop every running computer (the host's other services come first) */
+  /**
+   * One check: if the host is short of memory, stop every running computer (the host's other services come first). They are
+   * marked asleep: the backend still has them as running, so only a knock on their address (when the memory is back:
+   * `start` checks it) brings them up again.
+   */
   async watchdogTick(): Promise<number> {
     if (this.c.MIN_AVAILABLE_MB <= 0) return 0;
     const avail = await this.d.memAvailableMb?.();
     if (avail == null || avail >= this.c.MIN_AVAILABLE_MB) return 0;
     const running = (await this.computers()).filter((x) => x.State === 'running');
     for (const x of running) {
-      try { await this.docker.stop(`lc-${x.Labels[LABEL.computer]}`, 5); } catch (e) { this.log(`watchdog: could not stop ${x.Labels[LABEL.computer]}: ${(e as Error).message}`); }
+      try { await this.docker.stop(`lc-${x.Labels[LABEL.computer]}`, 5); await this.markAsleep(x.Labels[LABEL.computer]!, true); } catch (e) { this.log(`watchdog: could not stop ${x.Labels[LABEL.computer]}: ${(e as Error).message}`); }
     }
     if (running.length) this.log(`ALERT watchdog: host MemAvailable ${avail} MB < ${this.c.MIN_AVAILABLE_MB} MB; stopped ${running.length} computer(s)`);
     return running.length;

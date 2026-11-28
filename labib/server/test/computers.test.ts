@@ -98,6 +98,28 @@ describe('sleeping and waking', () => {
     expect((await h.ctx.repo.accessLog.find({ action: 'instance.start' })).length).toBe(1);
   });
 
+  it('a computer woken by a knock on its address (not by us) is running from its first heartbeat, with a whole idle window', async () => {
+    const h = await harness({ IDLE_MINUTES: '15' });
+    const { token } = await subscribe(h);
+    const run = async () => { await h.worker.schedule(); await h.work(); };
+    h.advance(20 * MINUTE);
+    await run();
+    expect((await view(h, token)).state).toBe('asleep');
+    // hours later the desktop opens its address and the host wakes it: its first heartbeat comes before the app connects
+    h.advance(3 * 60 * MINUTE);
+    const bk = backendTokenFor(h.ctx, (await computerRow(h)).id);
+    await h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: false, clients: 0, takeover: false, noticeSeq: 0 } });
+    expect((await view(h, token)).state).toBe('running');
+    // the next sweep leaves it up (its lastActiveAt was hours old): the app gets to connect
+    h.advance(MINUTE);
+    await run();
+    expect((await view(h, token)).state).toBe('running');
+    // nobody came: it sleeps again after the idle time
+    h.advance(16 * MINUTE);
+    await run();
+    expect((await view(h, token)).state).toBe('asleep');
+  });
+
   it('wakes a sleeping computer when its routine is due (the heartbeat said when)', async () => {
     const h = await harness({ IDLE_MINUTES: '15' });
     const { token } = await subscribe(h);

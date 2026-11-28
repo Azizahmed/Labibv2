@@ -301,10 +301,13 @@ export class ComputerService {
     if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
     const now = this.ctx.clock();
     const inUse = hb.busy || hb.clients > 0 || hb.takeover || (hb.viewers ?? 0) > 0;
-    // the computer says it is awake, so a "waking"/"asleep" row is brought right (it was woken by something other than us)
-    const state = c.state === 'asleep' || c.state === 'waking' ? 'running' : c.state;
+    // the computer says it is awake, so a "waking"/"asleep" row is brought right (it was woken by something other than us:
+    // a knock of the apps or Telegram on its address). Woken, it gets a whole idle window: its first heartbeat can come
+    // before the app that knocked has connected, and the old lastActiveAt would have the next sweep pause it again at once.
+    const woke = c.state === 'asleep' || c.state === 'waking';
+    const state = woke ? 'running' : c.state;
     await this.ctx.repo.computers.update(c.id, {
-      lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse ? { lastActiveAt: now } : {}),
+      lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse || woke ? { lastActiveAt: now } : {}),
       ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq),
     });
     if (hb.devices) await this.syncDevices(c, hb.devices, now);

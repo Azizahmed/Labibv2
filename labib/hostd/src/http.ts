@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { HostdConfig } from './config';
 import { DockerError } from './docker';
-import { HostdError, type Hostd } from './hostd';
+import { HostdError, type Hostd, type Knock } from './hostd';
 
 /** fixed-window rate limit per key (the backend makes few calls; anything else is noise) */
 export class RateLimit {
@@ -38,9 +38,20 @@ const CreateSchema = z.object({
 const ResizeSchema = z.object({ cpu: z.number().positive().max(64), memoryMb: z.number().int().positive().max(1_048_576) });
 const BackupSchema = z.object({ kind: z.enum(['nightly', 'manual']) });
 
+const KNOCK_ANSWER: Record<Knock, { status: 404 | 503; message: string }> = {
+  waking: { status: 503, message: 'Your Labib computer is waking up. Try again in a few seconds.' },
+  asleep: { status: 503, message: 'Your Labib computer is asleep. Open Labib to wake it.' },
+  stopped: { status: 503, message: 'Your Labib computer is stopped.' },
+  not_ready: { status: 503, message: 'Your Labib computer is starting. Try again in a few seconds.' },
+  unknown: { status: 404, message: 'No such computer.' },
+};
+
 /**
- * The API the backend calls (labib/server/src/adapters/compute/host.ts). Every route but `/health` needs
+ * The API the backend calls (labib/server/src/adapters/compute/host.ts). Every `/v1` route needs
  * `Authorization: Bearer <HOSTD_TOKEN>`. Errors are `{ error: { code, message } }`.
+ *
+ * `/knock/:id` has no token: nginx calls it (127.0.0.1) when a computer's address gets no answer from it, with the path that
+ * was asked in `X-Labib-Path` (`Hostd.knock`). host1.labib.bot does not pass it on, so it is reachable from this host only.
  */
 export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; clientIp?: (ctx: Context) => string } = {}): Hono {
   const app = new Hono();
@@ -57,6 +68,17 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
   });
 
   app.get('/health', (ctx) => ctx.json({ ok: true }));
+
+  const knocks = new RateLimit(60, o.now);
+  app.post('/knock/:id', async (ctx) => {
+    const id = ctx.req.param('id');
+    if (!knocks.hit(id)) return ctx.json({ error: { code: 'rate_limited', message: 'Too many requests.' } }, 429);
+    const k = await h.knock(id, ctx.req.header('x-labib-path') ?? '');
+    const a = KNOCK_ANSWER[k];
+    if (k === 'waking' || k === 'not_ready') ctx.header('retry-after', '5');
+    ctx.header('cache-control', 'no-store');
+    return ctx.json({ error: { code: k, message: a.message } }, a.status);
+  });
 
   app.use('/v1/*', async (ctx, next) => {
     if (!limit.hit(ip(ctx))) return ctx.json({ error: { code: 'rate_limited', message: 'Too many requests.' } }, 429);

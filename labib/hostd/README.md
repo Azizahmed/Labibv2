@@ -28,6 +28,7 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | `POST /v1/computers/lookup` `{idempotencyKey}` | the computer made with that key (a retried create) |
 | `GET /v1/computers/:id` | `{id, status, publicUrl, cpu, memoryMb}` |
 | `POST /v1/computers/:id/start` \| `pause` \| `stop` \| `rebuild` | as named |
+| `POST /knock/:id` (no token; nginx only, `X-Labib-Path`) | the computer's address got no answer: one in idle sleep (`pause`, or stopped by the watchdog) is started when the path is the apps' channel `/secure` or a Telegram delivery `/telegram/…`; always `503` (`waking`, `asleep`, `stopped`, `not_ready`) so the client tries again. One stopped by `stop` (on hold, plan ended) never wakes this way. host1.labib.bot answers it `404` |
 | `POST /v1/computers/:id/resize` `{cpu, memoryMb}` | new limits |
 | `DELETE /v1/computers/:id` | the container, its volume, its backups |
 | `GET/POST /v1/computers/:id/backups`, `DELETE …/backups/:bid`, `POST …/backups/:bid/restore` | backups |
