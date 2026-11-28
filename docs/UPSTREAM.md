@@ -86,6 +86,10 @@
 | `apps/desktop/src/main/core/services/connect.test.ts` | اختباران للسلوك السابق | #15 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/nativeInstall.ts` | `muslLinux()` يسأل تقرير Node مرة واحدة وبلا جزئه الشبكي (`excludeReportNetwork`) | #16: تجمّد التطبيق دقائق بعد كل تشغيل: التقرير يبحث عكسيًا في DNS عن عنوان كل اتصال مفتوح على الخيط الرئيسي (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/main/core/services/nativeInstall.musl.test.ts` | ملف جديد: اختبار السلوك السابق | #16 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/cuaBackend.ts` | `list_apps` يُكتب من النتيجة المنظَّمة لـ Cua (`formatAppList`) ويحترم `running_only` | #21: نص Cua يذكر البرامج المشغَّلة فقط، فالبوت لا يرى المتصفح المثبَّت (Chromium على الكمبيوتر السحابي) ويستسلم (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/computerHelpers.ts` | `formatAppList`: المشغَّلة ثم المثبَّتة مع مسار تشغيلها | #21 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `apps/desktop/src/main/core/services/computer.cua.test.ts` | اختبار السلوك السابق | #21 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
+| `packages/mcp-bridge/src/tools.ts` | `computer_list_apps`: `running_only` افتراضيًا false، ووصف يقول ما يُمرَّر لـ open_app | #21 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/renderer/src/dev/mockCloud.ts` | معالج وهمي لـ`cloudAccount.pairPhone` | قائمة المعالجات المكتوبة تتطلبه (#14) (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/renderer/src/features/chat/Composer.tsx` | `dir` لمربع الكتابة من نصه | #8: اتجاه العربي (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |
 | `apps/desktop/src/renderer/src/features/chat/FailureCard.tsx` | "Sign in to <agent> on <computer>" مع زر تسجيل الدخول، بالعربية والإنجليزية | #9 (اختبار 2026-11-28، جدول مشاكل جداول 1171) | ب |

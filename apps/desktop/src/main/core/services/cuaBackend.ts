@@ -3,7 +3,7 @@ import type { ComputerAction, ComputerTarget } from '@appubot/protocol';
 import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowSnapshot } from './computerBackend';
-import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
+import { NEEDS_WINDOW_HINT, clampText, cuaModifier, formatAppList, type CuaApp, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
 
 /* =================================================================== Cua backend */
 
@@ -732,7 +732,11 @@ export class CuaBackend implements ComputerBackend {
         return { text: clampText(s?.text ?? r.text) };
       }
       case 'other': {
-        if (d.cmd === 'list_apps') return out(await this.call('list_apps'));
+        if (d.cmd === 'list_apps') {
+          const r = await this.call('list_apps');
+          const apps = this.structured<{ apps?: CuaApp[] }>(r)?.apps;
+          return apps ? { text: clampText(formatAppList(apps, d.running_only === true)) } : out(r);
+        }
         if (d.cmd === 'list_windows') return out(await this.call('list_windows', { pid: d.pid, on_screen_only: true }));
         throw new Error(`Unsupported computer command: ${String(d.cmd)}`);
       }

@@ -97,6 +97,22 @@ describe('Cua backend', () => {
     ]);
   });
 
+  it('lists the installed apps too (Cua\'s text names only the running ones), with what open_app takes', async () => {
+    const apps = [
+      { name: 'Thunar File Manager', pid: 209, running: true, bundle_id: 'thunar' },
+      { name: 'Chromium Web Browser', pid: 0, running: false, bundle_id: 'chromium', launch_path: '/usr/bin/chromium' },
+    ];
+    const { backend } = fakeCua({ list_apps: () => ok({ apps }, '✅ Found 2 app(s): 1 running, 1 installed-not-running.\n- Thunar File Manager (pid 209)') });
+    await backend.init();
+    const all = (await backend.act({ type: 'other', detail: JSON.stringify({ cmd: 'list_apps', running_only: false }) })).text ?? '';
+    expect(all).toContain('- Thunar File Manager (pid 209)');
+    expect(all).toContain('- Chromium Web Browser (launch path: /usr/bin/chromium)');
+    const running = (await backend.act({ type: 'other', detail: JSON.stringify({ cmd: 'list_apps', running_only: true }) })).text ?? '';
+    expect(running).toContain('- Thunar File Manager (pid 209)');
+    expect(running).not.toContain('Chromium');
+    expect(running).toContain('1 installed app(s) not running are not listed');
+  });
+
   it('opens and fronts apps through the quick path, and finds the window to work in', async () => {
     const launched: unknown[] = [];
     const raised: string[] = [];

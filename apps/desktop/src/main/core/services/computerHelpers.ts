@@ -192,4 +192,25 @@ export function findRunningApp<T extends { name?: string; pid?: number; running?
 }
 
 const MAX_TEXT = 60_000;
+/** One app as Cua's `list_apps` describes it (its structured result). */
+export interface CuaApp { name?: string; pid?: number; running?: boolean; bundle_id?: string; launch_path?: string }
+
+/**
+ * `list_apps` for the bot, from Cua's structured result: Cua's own text names only the running apps, so a bot asked to
+ * open a browser that was not running saw none and gave up (a cloud computer has Chromium installed, not running). The
+ * installed ones are listed with what to pass to open_app; with `runningOnly`, they are counted and how to see them said.
+ */
+export function formatAppList(apps: CuaApp[], runningOnly: boolean): string {
+  const running = apps.filter((a) => a.running && a.pid);
+  const installed = apps.filter((a) => !(a.running && a.pid) && (a.launch_path || a.bundle_id || a.name));
+  const lines = [`Running (${running.length}):`, ...running.map((a) => `- ${a.name ?? a.bundle_id ?? 'app'} (pid ${a.pid})`)];
+  if (runningOnly) {
+    if (installed.length) lines.push(`${installed.length} installed app(s) not running are not listed: call list_apps with running_only false to see them.`);
+  } else {
+    lines.push('', `Installed, not running (${installed.length}): open one with open_app, app set to its name or its launch path.`);
+    for (const a of installed) lines.push(`- ${a.name ?? a.bundle_id}${a.launch_path ? ` (launch path: ${a.launch_path})` : ''}`);
+  }
+  return lines.join('\n');
+}
+
 export const clampText = (s: string): string => (s.length > MAX_TEXT ? s.slice(0, MAX_TEXT) + '\n…(truncated)' : s);
