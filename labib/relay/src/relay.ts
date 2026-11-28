@@ -68,6 +68,8 @@ export interface RelayStats {
   framesForwarded: number;
   bytesForwarded: number;
   refused: Record<string, number>;
+  /** sockets ended for staying silent through every beat they were allowed */
+  silentEnds: number;
 }
 
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
@@ -96,7 +98,10 @@ export class Relay {
   private hostDials: WindowCounter;
   private joins: WindowCounter;
   private authFails: WindowCounter;
-  private alive = new WeakMap<WebSocket, boolean>();
+  /** per socket: the beats in a row it has been silent for (any message, pong or byte read starts it at 0 again) */
+  private silent = new WeakMap<WebSocket, number>();
+  /** per socket: bytes read at the last beat (a frame still arriving is a socket that is there) */
+  private readAt = new WeakMap<WebSocket, number>();
   private beat: ReturnType<typeof setInterval> | null = null;
   private draining = false;
   private drained: Promise<void> | null = null;
@@ -104,6 +109,8 @@ export class Relay {
   private now: () => number;
   private counters = { hostsClaimed: 0, joins: 0, noHost: 0, wakes: 0, framesForwarded: 0, bytesForwarded: 0 };
   private refused: Record<string, number> = {};
+  /** sockets ended for staying silent through `missedBeats` beats, since start */
+  private silentEnds = 0;
 
   constructor(readonly config: RelayConfig, private deps: RelayDeps = {}) {
     this.log = deps.log ?? (() => undefined);
@@ -135,7 +142,7 @@ export class Relay {
   get port(): number { return (this.server.address() as AddressInfo | null)?.port ?? 0; }
 
   stats(): RelayStats {
-    return { hosts: this.rooms.size, phones: this.phoneCount, draining: this.draining, ...this.counters, refused: { ...this.refused } };
+    return { hosts: this.rooms.size, phones: this.phoneCount, draining: this.draining, ...this.counters, refused: { ...this.refused }, silentEnds: this.silentEnds };
   }
 
   /** Whether a computer is in `room` right now. */
@@ -239,21 +246,50 @@ export class Relay {
   /* ------------------------------------------------------------ sockets */
 
   private track(ws: WebSocket): void {
-    this.alive.set(ws, true);
-    ws.on('pong', () => this.alive.set(ws, true));
+    this.silent.set(ws, 0);
+    ws.on('pong', () => this.silent.set(ws, 0));
     ws.on('error', () => undefined);
   }
 
+  /** a message from `ws`: it is there */
+  private heard(ws: WebSocket): void { this.silent.set(ws, 0); }
+
+  /** the bytes this socket has delivered so far (undefined where the transport doesn't say) */
+  private bytesRead(ws: WebSocket): number | undefined {
+    const n = (ws as unknown as { _socket?: { bytesRead?: unknown } })._socket?.bytesRead;
+    return typeof n === 'number' ? n : undefined;
+  }
+
+  /**
+   * Every `heartbeatMs` each socket is pinged. A socket is ended only after `missedBeats` beats in a row in which it
+   * said nothing at all: no message, no pong, not one byte read. The edge proxy in front of the relay, or a computer
+   * whose app is busy for a few seconds, can hold an answer back for a beat or two without the socket being dead, and
+   * ending it then closes every phone in its room (they all come back, but the person sees "connection lost").
+   */
   private startBeat(): void {
     if (this.beat) return;
+    const misses = Math.max(1, this.config.timers.missedBeats);
     this.beat = setInterval(() => {
       for (const ws of this.wss.clients) {
-        if (this.alive.get(ws) === false) { ws.terminate(); continue; }
-        this.alive.set(ws, false);
+        const read = this.bytesRead(ws);
+        if (read !== undefined && read !== this.readAt.get(ws)) { this.readAt.set(ws, read); this.silent.set(ws, 0); }
+        const quiet = this.silent.get(ws) ?? 0;
+        if (quiet >= misses) {
+          this.log(`ending a ${this.roleOf(ws)} socket that was silent for ${quiet} beats of ${this.config.timers.heartbeatMs} ms`);
+          this.silentEnds += 1;
+          ws.terminate();
+          continue;
+        }
+        this.silent.set(ws, quiet + 1);
         try { ws.ping(); } catch { /* the socket is closing */ }
       }
     }, this.config.timers.heartbeatMs);
     this.beat.unref?.();
+  }
+
+  private roleOf(ws: WebSocket): string {
+    for (const h of this.rooms.values()) if (h.ws === ws) return `computer (room ${h.room.slice(0, 6)})`;
+    return 'phone or unadmitted';
   }
 
   private send(ws: WebSocket, data: string | Uint8Array): void {
@@ -293,7 +329,7 @@ export class Relay {
     this.send(ws, JSON.stringify({ t: 'challenge', nonce: nonce.toString('base64') }));
 
     ws.on('message', (data, isBinary) => {
-      this.alive.set(ws, true);
+      this.heard(ws);
       if (host) {
         if (!host.bucket.take()) { this.shut(ws, 4029, 'rate_limited'); return; }
         if (isBinary) this.onHostFrame(host, toU8(data));
@@ -439,7 +475,7 @@ export class Relay {
     this.send(ws, JSON.stringify({ t: 'ready' }));
 
     ws.on('message', (data, isBinary) => {
-      this.alive.set(ws, true);
+      this.heard(ws);
       if (phone.gone || !isBinary) return;
       const bytes = toU8(data);
       if (!phone.bucket.take()) { this.endPhone(phone, 1008, 'rate_limited'); return; }

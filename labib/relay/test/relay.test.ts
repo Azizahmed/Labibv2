@@ -410,6 +410,38 @@ describe('heartbeats', () => {
   });
 });
 
+describe('heartbeats on a link that is slow but alive', () => {
+  it('keeps a computer that is silent for a beat or two (a busy app, an edge holding an answer back) and then speaks', async () => {
+    const lines: string[] = [];
+    const { relay, url } = await startRelay({ timers: { heartbeatMs: 100 } }, { log: (l) => lines.push(l) });
+    // its side answers no ping at all (no automatic pong): only a message of its own shows it is there
+    const host = await RawHost.ready(url, undefined, undefined, { autoPong: false });
+    const phone = await RawPhone.join(url, host.room);
+    await sleep(260);
+    expect(host.closed).toBeNull();
+    expect(phone.closed).toBeNull();
+    host.sendFrame(RelayFrame.PING, 0, new Uint8Array(8));
+    await sleep(260);
+    expect(host.closed).toBeNull();
+    expect(relay.hasHost(host.room)).toBe(true);
+    expect(lines.filter((l) => /silent/.test(l))).toEqual([]);
+    host.close();
+    phone.close();
+  });
+
+  it('ends a socket that says nothing through every beat it is allowed, and says so in the log and the stats', async () => {
+    const lines: string[] = [];
+    const { relay, url } = await startRelay({ timers: { heartbeatMs: 40, missedBeats: 2 } }, { log: (l) => lines.push(l) });
+    const host = await RawHost.ready(url, undefined, undefined, { autoPong: false });
+    await closedWith(host);
+    await until(() => !relay.hasHost(host.room), 1000, 'the room to empty');
+    expect(relay.stats().silentEnds).toBe(1);
+    expect(lines.some((l) => /computer \(room [a-z2-7]{6}\) socket that was silent for 2 beats of 40 ms/.test(l))).toBe(true);
+    // the log names the room's first six characters only, never a key or a pass
+    expect(lines.join('\n')).not.toContain(host.room);
+  });
+});
+
 describe('what the relay doesn’t do', () => {
   it('never opens a message: nothing in its source touches the channel’s keys or ciphers', () => {
     const src = join(__dirname, '..', 'src');
