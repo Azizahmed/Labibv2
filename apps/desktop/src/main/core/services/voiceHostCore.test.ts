@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LONG_PART_SEC, STREAMING_TAIL_SEC, STT_RATE, TTS_LIVE_STEPS, VoiceHostCore, WHISPER_MAX_SEC, WHISPER_PART_SEC, cleanText, quietCuts, unshout, whisperPad, type HostRequest, type SherpaAddon } from './voiceHostCore';
+import { COHERE_MAX_SEC, LONG_PART_SEC, STREAMING_TAIL_SEC, STT_RATE, TTS_LIVE_STEPS, VoiceHostCore, WHISPER_MAX_SEC, WHISPER_PART_SEC, cleanText, quietCuts, unshout, coherePad, whisperPad, type HostRequest, type SherpaAddon } from './voiceHostCore';
 
 /** a fake addon: counts calls, hears each part's length, speaks a ramp */
 function fakeAddon(o: { failCreate?: boolean; failDecode?: boolean } = {}) {
@@ -74,6 +74,15 @@ describe('whisperPad', () => {
     const n = WHISPER_PART_SEC * STT_RATE;
     expect(n + whisperPad(n)).toBeLessThanOrEqual(WHISPER_MAX_SEC * STT_RATE);
     expect(whisperPad(30 * STT_RATE)).toBe(0);
+  });
+});
+
+describe('coherePad', () => {
+  it('gives each part half its length in silence, at least half a second, within one pass', () => {
+    expect(coherePad(4 * STT_RATE)).toBe(2 * STT_RATE);
+    expect(coherePad(STT_RATE / 10)).toBe(STT_RATE / 2);
+    expect(coherePad(25 * STT_RATE)).toBe((COHERE_MAX_SEC - 25) * STT_RATE);
+    expect(coherePad(COHERE_MAX_SEC * STT_RATE)).toBe(0);
   });
 });
 
@@ -166,10 +175,11 @@ describe('VoiceHostCore', () => {
     const at = { addonPath: base.addonPath };
     await core.handle({ id: 1, type: 'transcribe', engine: 'cohere', language: 'de', pcm16, ...at, modelDir: '/m/cohere' });
     expect(f.configs[0]).toMatchObject({ modelConfig: { cohereTranscribe: { encoder: join('/m', 'cohere', 'encoder.int8.onnx'), decoder: join('/m', 'cohere', 'decoder.int8.onnx'), language: 'de', usePunct: 1, useItn: 1 }, tokens: join('/m', 'cohere', 'tokens.txt') } });
-    // no piece longer than one pass, nothing padded
+    // no piece longer than one pass, each with silence after it (Cohere stops early without), still within one pass
+    const ends = [...quietCuts(pcm16, STT_RATE, LONG_PART_SEC), pcm16.length];
+    expect(f.heard).toEqual(ends.map((end, k) => end - (ends[k - 1] ?? 0)).map((n) => n + coherePad(n)));
     expect(f.heard.length).toBe(3);
-    expect(f.heard.reduce((a, b) => a + b, 0)).toBe(pcm16.length);
-    for (const h of f.heard) expect(h).toBeLessThanOrEqual(LONG_PART_SEC * STT_RATE);
+    for (const h of f.heard) expect(h).toBeLessThanOrEqual(COHERE_MAX_SEC * STT_RATE);
     // Cohere always needs a language
     await core.handle({ id: 2, type: 'transcribe', engine: 'cohere', language: '', pcm16: new Int16Array(10), ...at, modelDir: '/m/cohere' });
     expect((f.configs[1] as { modelConfig: { cohereTranscribe: { language: string } } }).modelConfig.cohereTranscribe.language).toBe('en');

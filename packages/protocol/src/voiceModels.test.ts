@@ -52,6 +52,10 @@ describe('sttLanguageFor', () => {
     expect(sttLanguageFor('cohere-transcribe', 'auto')).toBe('en');
     expect(sttLanguageFor('cohere-transcribe', 'de')).toBe('de');
     expect(sttLanguageFor('cohere-transcribe', 'hi')).toBe('en');
+    // Cohere Transcribe Arabic can't find the language itself: Arabic unless told English
+    expect(sttLanguageFor('cohere-transcribe-arabic', 'auto')).toBe('ar');
+    expect(sttLanguageFor('cohere-transcribe-arabic', 'en-US')).toBe('en');
+    expect(sttLanguageFor('cohere-transcribe-arabic', 'fr')).toBe('ar');
     // SenseVoice finds it, or takes one of its five
     expect(sttLanguageFor('sensevoice-small', 'yue')).toBe('yue');
     expect(sttLanguageFor('sensevoice-small', 'fr')).toBe('auto');

@@ -88,6 +88,19 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
       { name: 'tokens.txt', bytes: 207_437, sha256: '013ede043ae2480e3a9205cc34550d9686100cc682bacc90f702facdfbb93035' },
     ],
   },
+  // Cohere Transcribe Arabic 07-2026 (Apache 2.0), fine-tuned from the above for Arabic and its dialects; int8 in the
+  // same layout as the official export, by a third party (its tokens.txt is the official one, byte for byte)
+  'cohere-transcribe-arabic': {
+    id: 'cohere-transcribe-arabic',
+    dir: 'cohere-transcribe-arabic-int8',
+    base: 'https://huggingface.co/alkaoudabdullah/sherpa-onnx-cohere-transcribe-arabic-int8/resolve/20730128a5d6d7858a9392e0e5dc5d84c10d7057/',
+    files: [
+      { name: 'encoder.int8.onnx', bytes: 104_834_671, sha256: '995cb6f19542cd20dc98937223800aa9e6adb8b9fc981c7fe7e8cd03863c5c5f' },
+      { name: 'encoder.int8.onnx.data', bytes: 2_628_772_864, sha256: '4fba909662042ee39e995f31eedf04b3fb268f89d6a77c2942590cd71fc43db7' },
+      { name: 'decoder.int8.onnx', bytes: 153_002_805, sha256: '15eb8f0c753fef8047182d0e45def0223ccb63800bc7dabb48ca2606eed42484' },
+      { name: 'tokens.txt', bytes: 207_437, sha256: '013ede043ae2480e3a9205cc34550d9686100cc682bacc90f702facdfbb93035' },
+    ],
+  },
   // NVIDIA's Parakeet TDT 0.6B v2 (CC BY 4.0), English, int8
   'parakeet-tdt-0.6b-v2': {
     id: 'parakeet-tdt-0.6b-v2',

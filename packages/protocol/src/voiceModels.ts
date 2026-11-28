@@ -8,7 +8,7 @@ import { z } from 'zod';
  */
 
 export const VOICE_STT_MODEL_IDS = [
-  'parakeet-unified-en', 'cohere-transcribe', 'whisper-turbo', 'parakeet-tdt-0.6b-v2', 'parakeet-tdt-0.6b-v3',
+  'parakeet-unified-en', 'cohere-transcribe', 'cohere-transcribe-arabic', 'whisper-turbo', 'parakeet-tdt-0.6b-v2', 'parakeet-tdt-0.6b-v3',
   'qwen3-asr-0.6b', 'sensevoice-small', 'bark-3.0-plus', 'bark-3.0-clean', 'nemotron-3.5-asr', 'indicconformer-hi',
 ] as const;
 export const VOICE_TTS_MODEL_IDS = ['supertonic-3', 'kokoro-en'] as const;
@@ -113,6 +113,8 @@ export const KOKORO_VOICES: readonly (readonly [number, string, string])[] = [
 const kokoroVoices: SpeechVoiceInfo[] = KOKORO_VOICES.map(([, id, about]) => ({ id, name: id.slice(3, 4).toUpperCase() + id.slice(4), about }));
 
 const COHERE_LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'vi', 'zh'] as const;
+/** Cohere Transcribe Arabic: Arabic (MSA and the dialects) and English, told which (it can't find the language itself) */
+const COHERE_ARABIC_LANGUAGES = ['ar', 'en'] as const;
 const SENSEVOICE_LANGUAGES = ['zh', 'yue', 'en', 'ja', 'ko'] as const;
 /** Nemotron 3.5 ASR's transcription-ready and broad-coverage languages (its model card) */
 const NEMOTRON_LANGUAGES = ['en', 'ar', 'bg', 'cs', 'da', 'de', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'it', 'ja', 'ko', 'nb', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sv', 'tr', 'uk', 'vi', 'zh'] as const;
@@ -123,6 +125,7 @@ const NVIDIA_OPEN = 'NVIDIA Open Model License';
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
   { id: 'parakeet-unified-en', kind: 'stt', name: 'Parakeet Unified English', tag: 'Recommended', bytes: 663_043_117, about: 'NVIDIA’s newest English model: fast and accurate, with punctuation.', speaks: 'English', english: true, wait: 'Under 1 s', credit: { by: 'NVIDIA', license: NVIDIA_OPEN, url: 'https://huggingface.co/nvidia/parakeet-unified-en-0.6b' } },
   { id: 'cohere-transcribe', kind: 'stt', name: 'Cohere Transcribe', tag: 'Fewest wrong words', bytes: 2_888_052_036, about: 'The fewest wrong words of these, in 14 languages. A big download.', speaks: '14 languages', english: true, languages: COHERE_LANGUAGES, wait: '2 s', wer: 6.72, credit: { by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-03-2026' } },
+  { id: 'cohere-transcribe-arabic', kind: 'stt', name: 'Cohere Transcribe Arabic', tag: 'Best for Arabic', bytes: 2_886_817_777, about: 'Arabic, Gulf, Najdi, Hijazi and Egyptian among its dialects, and Arabic mixed with English. A big download.', speaks: 'Arabic and English', english: true, languages: COHERE_ARABIC_LANGUAGES, wait: '2 s', credit: { by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026', note: 'Converted for sherpa-onnx by alkaoudabdullah (int8)' } },
   { id: 'whisper-turbo', kind: 'stt', name: 'Whisper large-v3 turbo', bytes: 1_036_613_791, about: 'About 100 languages, Bengali, Tamil and Urdu among them. Slower than the others.', speaks: 'About 100 languages', english: true, languages: WHISPER_PICKS, autoLanguage: true, anyLanguage: true, wait: '2 s', wer: 8.68, hearsWhole: true, slow: true, credit: { by: 'OpenAI', license: 'MIT', url: 'https://huggingface.co/openai/whisper-large-v3-turbo' } },
   { id: 'parakeet-tdt-0.6b-v2', kind: 'stt', name: 'Parakeet v2', bytes: 661_190_513, about: 'The English model before Parakeet Unified.', speaks: 'English', english: true, wait: 'Under 1 s', wer: 6.91, credit: { by: 'NVIDIA', license: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2' } },
   { id: 'parakeet-tdt-0.6b-v3', kind: 'stt', name: 'Parakeet v3', bytes: 670_478_772, about: '25 European languages. It finds which one you speak by itself.', speaks: '25 languages', english: true, wait: 'Under 1 s', wer: 7.03, credit: { by: 'NVIDIA', license: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3' } },

@@ -10,6 +10,9 @@ describe('endpoint', () => {
     expect(endsSentence('मुझे बताओ।')).toBe(true);
     expect(endsSentence('He said “go.”')).toBe(true);
     expect(endsSentence('Well…')).toBe(true);
+    expect(endsSentence('كيف حالك؟')).toBe(true);
+    expect(endsSentence('رتب لي الاجتماع.')).toBe(true);
+    expect(endsSentence('خلني أفكر')).toBe(false);
     expect(endsSentence('अच्छा मुझे पताओ इंडिया की क')).toBe(false);
     expect(endsSentence('I want to')).toBe(false);
   });

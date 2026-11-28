@@ -149,6 +149,7 @@ export class HostConnection {
 export const STT_ENGINES: Record<VoiceSttModelId, { engine: SttEngine; leadMs?: number }> = {
   'parakeet-unified-en': { engine: 'nemo-transducer' },
   'cohere-transcribe': { engine: 'cohere' },
+  'cohere-transcribe-arabic': { engine: 'cohere' },
   'whisper-turbo': { engine: 'whisper' },
   'parakeet-tdt-0.6b-v2': { engine: 'nemo-transducer' },
   'parakeet-tdt-0.6b-v3': { engine: 'nemo-transducer' },

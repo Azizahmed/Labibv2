@@ -73,6 +73,13 @@ export const WHISPER_MAX_SEC = 29.5;
 
 /** the longest piece the other attention models (Cohere, Qwen3-ASR, SenseVoice) read in one pass */
 export const LONG_PART_SEC = 25;
+/**
+ * Cohere Transcribe stops early on its own too: Arabic came back without its last word or two in half of FLEURS'
+ * sentences (2026-11-29, Cohere Transcribe Arabic: 10.3% words wrong, 3.3% with this). Each part gets silence after
+ * it, `COHERE_PAD_RATIO` times its length (at least `WHISPER_PAD_SEC`), a part and its silence at most `COHERE_MAX_SEC`.
+ */
+export const COHERE_PAD_RATIO = 0.5;
+export const COHERE_MAX_SEC = 35;
 /** silence after the end of a recording fed to a streaming model, so its last chunk is decoded (its 1.12 s chunk) */
 export const STREAMING_TAIL_SEC = 1.5;
 /** the engines that read a language: Whisper, Cohere, SenseVoice, Nemotron (a stream option) */
@@ -82,6 +89,11 @@ export const takesLanguage = (engine: SttEngine): boolean => engine === 'whisper
 export function whisperPad(n: number, rate = STT_RATE): number {
   const max = Math.max(0, Math.floor(WHISPER_MAX_SEC * rate) - n);
   return Math.min(max, Math.max(Math.round(WHISPER_PAD_SEC * rate), Math.round(n * WHISPER_PAD_RATIO)));
+}
+/** the silence after a Cohere part of `n` samples */
+export function coherePad(n: number, rate = STT_RATE): number {
+  const max = Math.max(0, Math.floor(COHERE_MAX_SEC * rate) - n);
+  return Math.min(max, Math.max(Math.round(WHISPER_PAD_SEC * rate), Math.round(n * COHERE_PAD_RATIO)));
 }
 /**
  * Supertonic's denoising passes: 8 for a reading that is kept (a reply's voice note), 5 for a live conversation's,
@@ -308,7 +320,16 @@ export class VoiceHostCore {
       }
     } else if (req.engine === 'cohere' || req.engine === 'qwen3' || req.engine === 'sense-voice') {
       let start = 0;
-      for (const cut of [...quietCuts(samples, STT_RATE, LONG_PART_SEC), samples.length]) { parts.push(samples.subarray(start, cut)); start = cut; }
+      for (const cut of [...quietCuts(samples, STT_RATE, LONG_PART_SEC), samples.length]) {
+        if (req.engine === 'cohere') {
+          const part = new Float32Array(cut - start + coherePad(cut - start));
+          part.set(samples.subarray(start, cut));
+          parts.push(part);
+        } else {
+          parts.push(samples.subarray(start, cut));
+        }
+        start = cut;
+      }
     } else {
       parts.push(samples);
     }

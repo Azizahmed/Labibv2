@@ -59,6 +59,7 @@ const CREDITS = JSON.parse(readFileSync(join(DESKTOP, '..', '..', 'packages', 'c
 const MODELS = [
   { name: 'Parakeet Unified English 0.6B', by: 'NVIDIA', license: 'NVIDIA Open Model License', url: 'https://huggingface.co/nvidia/parakeet-unified-en-0.6b', note: 'Converted for sherpa-onnx by csukuangfj (int8). License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/' },
   { name: 'Cohere Transcribe 03-2026', by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-03-2026', note: 'Converted for sherpa-onnx by csukuangfj (int8).' },
+  { name: 'Cohere Transcribe Arabic 07-2026', by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026', note: 'Converted for sherpa-onnx by alkaoudabdullah (int8).' },
   { name: 'Whisper large-v3 turbo', by: 'OpenAI', license: 'MIT', url: 'https://huggingface.co/openai/whisper-large-v3-turbo', note: 'Converted for sherpa-onnx by csukuangfj (int8).' },
   { name: 'Parakeet TDT 0.6B v2', by: 'NVIDIA', license: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2', note: 'Converted for sherpa-onnx by csukuangfj (int8).' },
   { name: 'Parakeet TDT 0.6B v3', by: 'NVIDIA', license: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3', note: 'Converted for sherpa-onnx by csukuangfj (int8).' },
