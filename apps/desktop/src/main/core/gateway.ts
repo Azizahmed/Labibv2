@@ -860,7 +860,9 @@ export class Gateway {
     // never reach the device before the events of the changes it already holds, or they'd be applied twice
     this.ctx.bus.flush();
     const { id, method } = p.data;
-    const fail = (code: string, message: string, data?: unknown) => this.send(conn, { type: 'res', id, ok: false, error: { code, message, ...(data !== undefined ? { data } : {}) } });
+    // LABIB: a bot's call, for the developer Inspector (`InspectorHost.call`: nothing while it is off)
+    const seen = conn.role === 'agent' ? this.ctx.s.inspector?.call(conn.agent, method, p.data.params) : undefined;
+    const fail = (code: string, message: string, data?: unknown) => { seen?.(undefined, { code, message }); this.send(conn, { type: 'res', id, ok: false, error: { code, message, ...(data !== undefined ? { data } : {}) } }); };
     if (!Object.prototype.hasOwnProperty.call(Methods, method)) return fail('unknown_method', `Unknown method ${method}`);
     const m = method as MethodName;
     const cx: CallCtx = {
@@ -888,6 +890,7 @@ export class Gateway {
       }
       // thread lists to a paired device leave each thread's slash commands out (`threads.commands`)
       if (m === 'threads.list' && conn.isPairedDevice && Array.isArray(result)) result = (result as Thread[]).map(leanThread);
+      seen?.(result); // LABIB: see `seen`
       this.send(conn, { type: 'res', id, ok: true, result });
     } catch (e) {
       if (e instanceof RpcError) return fail(e.code, e.message, e.data);

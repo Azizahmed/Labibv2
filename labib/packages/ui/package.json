@@ -14,12 +14,14 @@
     "./hire": "./src/hireStore.ts",
     "./mount": "./src/HireHost.tsx",
     "./i18n": "./src/i18n.ts",
+    "./inspector": "./src/inspector/index.ts",
     "./learning": "./src/Learning.tsx",
     "./genui": "./src/genui/ComponentCard.tsx"
   },
   "sideEffects": [
     "*.css",
-    "./src/i18n.ts"
+    "./src/i18n.ts",
+    "./src/inspector/InspectorHost.tsx"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

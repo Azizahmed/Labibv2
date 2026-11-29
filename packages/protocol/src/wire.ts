@@ -258,6 +258,31 @@ export const LearningStateSchema = z.object({
   items: z.array(LearnedItemSchema).default([]),
 });
 export type LearningState = z.infer<typeof LearningStateSchema>;
+// LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
+// Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
+// its answer `recv`) or a moment of the session's life (`life`). `data` is the message as it passed, secrets redacted.
+// `id` stays while a run of message or thought chunks grows into one entry; `seq` is bumped each time it grows.
+export const InspectorEventSchema = z.object({
+  id: z.number().int(),
+  seq: z.number().int(),
+  ts: Timestamp,
+  threadId: z.string(),
+  botId: z.string().optional(),
+  source: z.enum(['acp', 'gateway', 'life']),
+  dir: z.enum(['send', 'recv']).optional(),
+  /** prompt, message, thought, tool, plan, update, permission, result, error, rpc, gateway, life */
+  kind: z.string(),
+  method: z.string().optional(),
+  label: z.string(),
+  rpcId: z.union([z.string(), z.number()]).optional(),
+  durationMs: z.number().optional(),
+  error: z.string().optional(),
+  /** chunks merged into this entry */
+  count: z.number().int().optional(),
+  data: z.unknown(),
+});
+export type InspectorEvent = z.infer<typeof InspectorEventSchema>;
+const InspectorStatusSchema = z.object({ enabled: z.boolean(), events: z.number().int(), threads: z.number().int() });
 
 export const Methods = {
   /* bots */
@@ -1004,6 +1029,15 @@ export const Methods = {
   'learning.get': { params: z.object({ botId: Id.optional() }).default({}), result: LearningStateSchema },
   'learning.update': { params: z.object({ enabled: z.boolean().optional(), botId: Id.optional(), learn: z.boolean().optional() }), result: LearningStateSchema },
   'learning.undo': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema, removed: z.boolean() }) },
+
+  // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
+  // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come
+  // (the panel's live view). `set`: switch it on or off (off drops what it kept), or clear a chat's entries (or all).
+  'inspector.read': {
+    params: z.object({ threadId: Id.optional(), after: z.number().int().min(0).default(0), waitMs: z.number().int().min(0).max(25_000).default(0), limit: z.number().int().min(1).max(5000).default(1000) }),
+    result: z.object({ enabled: z.boolean(), seq: z.number().int(), events: z.array(InspectorEventSchema), more: z.boolean() }),
+  },
+  'inspector.set': { params: z.object({ enabled: z.boolean().optional(), clear: z.boolean().optional(), threadId: Id.optional() }), result: InspectorStatusSchema },
 
   /*
    * voice: speech on this computer, for every client. Models (`VOICE_MODELS`) download once on first use into

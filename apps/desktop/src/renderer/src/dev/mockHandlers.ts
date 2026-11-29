@@ -784,6 +784,9 @@ export function createHandlers(g: MockGateway): Handlers {
     'learning.get': (p) => ({ enabled: true, ...(p?.botId ? { bot: { id: p.botId, learn: true } } : {}), items: [] }),
     'learning.update': (p) => ({ enabled: p.enabled ?? true, ...(p.botId ? { bot: { id: p.botId, learn: p.learn ?? true } } : {}), items: [] }),
     'learning.undo': (p) => ({ ok: true as const, item: { id: p.id, botId: 'mock', kind: 'memory' as const, text: '', signals: [], createdAt: Date.now(), undoneAt: Date.now() }, removed: false }),
+    // LABIB: the developer Inspector keeps nothing in the preview
+    'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
+    'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
     'agent.say': () => ({ ok: true as const }),
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),

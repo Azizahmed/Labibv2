@@ -7,6 +7,10 @@ import '@fontsource-variable/jetbrains-mono';
 import App from './App';
 import './index.css';
 import '@labib/wiring/renderer'; // LABIB: Labib's look and pages, after AppuBot's CSS (docs/UPSTREAM.md)
+import { connectInspector } from '@labib/ui/inspector'; // LABIB: the developer Inspector (labib/packages/ui/src/inspector)
+import { activeComputer, localGateway, onActiveComputer } from './lib/gateway';
+import { getState, useStore } from './lib/store';
+import { IS_MAC } from './lib/platform';
 import { markOnce } from './lib/perfMarks';
 import { applyLanguage, i18nReady } from './lib/i18n';
 
@@ -18,6 +22,17 @@ const VoiceBarApp = lazy(() => import('./features/voice/bar/VoiceBarApp').then((
 // the menu bar's voice call opens this page in a window of its own: `?view=voicebar&bot=<id>`
 const view = new URLSearchParams(window.location.search);
 const bar = view.get('view') === 'voicebar' ? view.get('bot') : null;
+
+// LABIB: the developer Inspector's bridge (not in the voice bar's window): this computer's own gateway, and the chat on
+// screen when this computer is the one on screen
+if (!bar) connectInspector({
+  mac: IS_MAC,
+  call: (method, params, opts) => localGateway().call(method, params, opts),
+  local: () => activeComputer() === 'local',
+  openThread: () => { const s = getState(); return activeComputer() === 'local' && s.selectedGroupId === null ? s.selectedThreadId : null; },
+  subscribe: (fn) => { const a = useStore.subscribe(fn); const b = onActiveComputer(fn); return () => { a(); b(); }; },
+  describe: (id) => { const s = getState(); const th = s.threads.find((x) => x.id === id); const bot = th ? s.bots.find((b) => b.id === th.botId) : undefined; return [bot?.name, th?.title].filter(Boolean).join(' · ') || undefined; },
+});
 
 const render = () => createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

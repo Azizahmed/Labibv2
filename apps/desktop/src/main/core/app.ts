@@ -151,6 +151,7 @@ export function createCore(deps: CoreDeps): Core {
   s.cloudAccount = new CloudAccountService(ctx);
   s.deviceLogin = new DeviceLoginService(ctx);
 
+  s.inspector = deps.inspector?.(ctx); // LABIB: the developer Inspector (labib/packages/inspector)
   ctx.runtime = deps.runtime(s.chat.hooks);
   const gateway = new Gateway(ctx);
   ctx.gateway = { get port() { return gateway.port; }, disconnectDevice: (id) => gateway.disconnectDevice(id), reconnectDevice: (id, reason) => gateway.reconnectDevice(id, reason), onlineDevices: () => gateway.onlineDevices(), inFront: (id) => gateway.inFront(id), atDesk: (member) => gateway.atDesk(member) };

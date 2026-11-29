@@ -83,6 +83,8 @@ function carriesSecret(params: unknown, key: string): boolean {
 export function checkRole(method: MethodName, params: unknown, cx: CallCtx): void {
   const deny = () => { throw new RpcError('forbidden', `Your device is not allowed to call ${method}`); };
   const isAgentMethod = method.startsWith('agent.');
+  // LABIB: the developer Inspector is the computer's own window's alone: no bot, no phone (not even a cloud computer's owner)
+  if (method.startsWith('inspector.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
   switch (cx.role) {
     case 'owner':
       if (isAgentMethod) deny();
@@ -161,6 +163,12 @@ function extForMime(mime: string | undefined): string {
   if (m.includes('wav')) return 'wav';
   if (m.includes('ogg') || m.includes('opus')) return 'ogg';
   return 'audio';
+}
+
+// LABIB: the Inspector, where the app has one
+function inspectorOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['inspector']> {
+  if (!s.inspector) throw new RpcError('unavailable', 'This app has no Inspector.');
+  return s.inspector;
 }
 
 function agentCtx(cx: CallCtx): AgentContext {
@@ -520,6 +528,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'learning.get': (p) => learningOf(s).get(p),
     'learning.update': (p) => learningOf(s).update(p),
     'learning.undo': (p) => learningOf(s).undo(p.id),
+
+    // LABIB: the developer Inspector (`CoreDeps.inspector`); only the computer's own window gets here (`checkRole`)
+    'inspector.read': (p) => inspectorOf(s).read(p),
+    'inspector.set': (p) => inspectorOf(s).set(p),
 
     'settings.get': () => s.settings.get(),
     'settings.update': (p) => s.settings.update(p),

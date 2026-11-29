@@ -11,6 +11,10 @@ import { native } from '../../../lib/native';
 import { CREDITS_TITLE, LINKS_TITLE, settingAnchorId } from '../nav';
 import { CreditsDialog } from '../CreditsDialog';
 import { SETTINGS_ROW, SettingRow, SettingsCard, SettingsGroup } from './shared';
+// LABIB: the developer Inspector's switch (labib/packages/ui/src/inspector)
+import { t } from '@appubot/chat-core';
+import { useInspectorSetting } from '@labib/ui/inspector';
+import { Switch } from '../../../components/ui/Switch';
 
 /** Where AppuBot lives outside the app (the same as the website's); a row may carry more than one link. */
 const LINKS: { title: string; description: string; links: { label: string; url: string }[] }[] = [
@@ -65,6 +69,7 @@ export function AboutSection() {
   useEffect(() => { void refreshMacSystem(); }, []);
 
   const version = useMacSystem((s) => s.version, native().version);
+  const inspector = useInspectorSetting(); // LABIB: the developer Inspector
   const line = updateLine(update);
 
   return (
@@ -96,6 +101,16 @@ export function AboutSection() {
             </div>
           </SettingRow>
         ))}
+      </SettingsGroup>
+
+      {/* LABIB: the developer Inspector: off unless switched on here; its panel opens with the button or the shortcut */}
+      <SettingsGroup title={t('labib.inspector.group')}>
+        <SettingRow title={t('labib.inspector.setting')} description={t('labib.inspector.settingHint', { keys: inspector.keys })}>
+          <div className="flex items-center gap-2">
+            {inspector.enabled ? <Button size="sm" variant="outline" onClick={inspector.open}>{t('labib.inspector.open')}</Button> : null}
+            <Switch checked={!!inspector.enabled} disabled={inspector.enabled === null} label={t('labib.inspector.setting')} onChange={inspector.setEnabled} />
+          </div>
+        </SettingRow>
       </SettingsGroup>
 
       {/* Whose work AppuBot is made with, out of the way: one quiet button at the foot of the page that opens the list

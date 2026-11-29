@@ -1004,6 +1004,8 @@ export class ChatService {
       const info = rt.getSession(sid);
       const alive = !!info && info.state !== 'closed' && info.state !== 'error';
       if (alive && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && info.providerId === thread.providerId) return sid;
+      // LABIB: why the agent starts again, for the developer Inspector
+      this.ctx.s.inspector?.lifecycle(thread.id, 'restart', { sessionId: sid, running: alive, picked: !!run.restart, apps: run.appsKey !== appsKey, profile: run.profileKey !== profileKey, provider: info?.providerId !== thread.providerId });
       run.restart = false;
       this.dropSession(run);
       // the bot got its first app or lost its last one since the agent started (the apps tools come or go), or its
@@ -1043,6 +1045,8 @@ export class ChatService {
       // a member answering a group that picks an effort for everyone starts on that one
       effortId: this.ctx.s.groups?.effortFor(thread) ?? bot.effort,
       fast: bot.fast,
+      // LABIB: the developer Inspector's tap on the session's raw ACP traffic (`InspectorHost.session`)
+      ...this.ctx.s.inspector?.session({ threadId: thread.id, botId: bot.id, providerId: thread.providerId, token }),
     };
     let info: SessionInfo | undefined;
     const resumeId = thread.acpSessionId;
@@ -1090,6 +1094,8 @@ export class ChatService {
     this.ctx.s.providers.sessionStarted(thread.providerId);
     if (run.needsPreface && resumeId) this.ctx.log.info(`thread ${thread.id}: session ${resumeId} could not be resumed; priming ${info.id} with its recent turns`);
     this.sessionToThread.set(info.id, thread.id);
+    // LABIB: the session as it started, for the developer Inspector (it redacts the MCP servers' tokens)
+    this.ctx.s.inspector?.lifecycle(thread.id, 'started', { sessionId: info.id, providerId: info.providerId, resumed: !fresh, pid: info.pid, modelId: info.currentModelId, modeId: info.currentModeId, effortId: info.currentEffortId, mcpServers: opts.mcpServers });
     // what the agent reported while starting (a loaded session replays its old settings) comes first: the session's
     // state as it stands now (the model and effort it was started with included) is written after, and wins
     // (a model, effort or mode picked while the agent was starting is read before that replay, and still applies)
@@ -1278,12 +1284,14 @@ export class ChatService {
     }
     const sid = run.sessionId;
     this.ctx.log.info(`idle: closing ${run.threadId}'s agent after inactivity`);
+    this.ctx.s.inspector?.lifecycle(run.threadId, 'idle', { sessionId: sid }); // LABIB: for the developer Inspector
     this.dropSession(run);
     await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
   }
 
   private dropSession(run: ThreadRun): void {
     this.clearIdleTimer(run);
+    if (run.sessionId) this.ctx.s.inspector?.lifecycle(run.threadId, 'closed', { sessionId: run.sessionId }); // LABIB: for the developer Inspector
     if (run.sessionId) this.sessionToThread.delete(run.sessionId);
     if (run.agentToken) this.ctx.auth.revokeAgentToken(run.agentToken);
     run.sessionId = undefined;
@@ -1294,6 +1302,7 @@ export class ChatService {
     if (info.state !== 'closed' && info.state !== 'error') return;
     const threadId = this.sessionToThread.get(info.id);
     if (!threadId) return;
+    if (info.state === 'error') this.ctx.s.inspector?.lifecycle(threadId, 'error', { sessionId: info.id, error: info.error }); // LABIB: for the developer Inspector
     const run = this.runs.get(threadId);
     if (run && run.sessionId === info.id && !run.inflight) this.dropSession(run);
   }
