@@ -139,6 +139,9 @@
 | `apps/desktop/src/renderer/src/features/voice/silero.ts` | تحرير جلسة ONNX/WASM لـ Silero VAD (`releaseVad` / `scheduleReleaseVad`) وإفراغ مخزن WASM بعد التهيئة | تحرير ذاكرة VAD بعد انتهاء المكالمة الصوتية | أداء |
 | `apps/desktop/src/renderer/src/features/voice/silero.test.ts` | ملف اختبار جديد لدورة حياة وتحرير Silero VAD | تغطية التعديل | أداء |
 | `apps/desktop/src/renderer/src/features/voice/useVoiceConversation.ts` | جدولة تحرير Silero VAD عند إنهاء المحادثة الصوتية | تحرير ذاكرة الواجهة بعد الصوت | أداء |
+| `packages/agent-runtime/src/types.ts` | حقل اختياري `trace` في `CreateSessionOptions` ونوع `AcpTrace` | المفتش (Inspector) للمطوّرين يرى رسائل ACP الخام لجلسة الوكيل كما تمر | ميزات |
+| `packages/agent-runtime/src/process.ts` | `tapStream`: حين يُعطى `trace` تُعرض عليه كل رسالة JSON-RPC في الاتجاهين كما هي، وخطؤه لا يوقف الجلسة | السبب نفسه | ميزات |
+| `packages/agent-runtime/src/trace.test.ts` | ملف اختبار جديد: النقرة ترى المصافحة والطلب وتحديثات الجلسة وطلب الإذن وجوابه وسبب التوقف | تغطية نقرة المفتش | ميزات |
 
 ## سجل الدمج
 

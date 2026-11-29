@@ -80,7 +80,14 @@ export interface CreateSessionOptions extends LoginEnv {
   effortId?: string;
   /** fast mode (Claude Code's `fast` option), applied after the model when that model offers it */
   fast?: boolean;
+  // LABIB: the developer Inspector (labib/packages/inspector) sees the session's raw ACP traffic
+  /** every JSON-RPC message of this session as it passes (`send`: to the agent); it must not change them, and a throw is ignored */
+  trace?: AcpTrace;
 }
+
+// LABIB: see `CreateSessionOptions.trace`
+/** One JSON-RPC message between the client and an agent, as it passes: `send` to the agent, `recv` from it. */
+export type AcpTrace = (dir: 'send' | 'recv', msg: unknown) => void;
 
 export interface SessionInfo {
   id: string;                        // runtime session id (== ACP sessionId when known)

@@ -37,6 +37,8 @@ import {
   type WaitForTerminalExitResponse,
   type WriteTextFileRequest,
   type WriteTextFileResponse,
+  type AnyMessage, // LABIB: the Inspector's tap (`tapStream`)
+  type Stream,
 } from '@agentclientprotocol/sdk';
 import {
   AUTH_REQUIRED_CODE,
@@ -56,6 +58,7 @@ import { killGroup, killTree, processGroup, spawnCommand } from './spawn';
 import { capturedUrl, quirksFor } from './quirks';
 import { elicitationFields } from './elicitation';
 import type {
+  AcpTrace, // LABIB: the Inspector's tap
   CreateSessionOptions,
   McpServer,
   PermissionAsk,
@@ -301,10 +304,12 @@ export class AgentSession {
       });
     }
 
-    const stream = ndJsonStream(
+    const raw = ndJsonStream(
       Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>,
       Readable.toWeb(child.stdout!.pipe(this.jsonLinesOnly())) as unknown as ReadableStream<Uint8Array>,
     );
+    // LABIB: the developer Inspector's tap (`CreateSessionOptions.trace`), only when one is given
+    const stream = this.opts.trace ? tapStream(raw, this.opts.trace) : raw;
     this.conn = new ClientSideConnection(() => this.makeClient(), stream);
 
     const exitedEarly = this.exitPromise.then(({ code, signal }) => {
@@ -1013,6 +1018,19 @@ export class AgentSession {
     }
     this.events.onExit(this);
   }
+}
+
+// LABIB: the developer Inspector's tap: each message is shown to `trace` as it passes, unchanged; a throw is ignored
+function tapStream(s: Stream, trace: AcpTrace): Stream {
+  const see = (dir: 'send' | 'recv', msg: AnyMessage): void => { try { trace(dir, msg); } catch { /* the tap never breaks the session */ } };
+  const out = s.writable.getWriter();
+  const writable = new WritableStream<AnyMessage>({
+    write: (msg) => { see('send', msg); return out.write(msg); },
+    close: () => out.close(),
+    abort: (reason) => out.abort(reason),
+  });
+  const readable = s.readable.pipeThrough(new TransformStream<AnyMessage, AnyMessage>({ transform: (msg, c) => { see('recv', msg); c.enqueue(msg); } }));
+  return { readable, writable };
 }
 
 /** An OAuth sign-in link in a line of an agent's output (https, with a `redirect_uri`), else undefined. */
