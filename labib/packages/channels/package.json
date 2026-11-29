@@ -1,0 +1,26 @@
+{
+  "name": "@labib/channels",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Labib's chat channels beside Telegram: Slack (Socket Mode), Discord (Gateway), WhatsApp (Business Cloud API) and Microsoft Teams (Bot Framework), each wired to one bot.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/protocol": "workspace:*",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7"
+  }
+}

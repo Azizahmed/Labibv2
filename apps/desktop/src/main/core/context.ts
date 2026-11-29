@@ -2,7 +2,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime'; // LABIB: AcpTrace (InspectorHost)
-import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost)
+import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost, ChatChannelsHost)
+import type { FileAttachment } from '@appubot/protocol'; // LABIB: the chat channels' host (`ChatChannelsHost`)
 import type { Store } from './store';
 import type { EventBus } from './events';
 import type { AgentContext, Auth } from './auth';
@@ -220,6 +221,24 @@ export interface WebHost {
   call(a: AgentContext, tool: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
 }
 
+// LABIB: Labib's other chat channels (labib/packages/channels: Slack, Discord, WhatsApp, Microsoft Teams), given by the
+// app (`CoreDeps.chatChannels`). The core hands it what it hands Telegram's channels (`ChannelsService` forwards its
+// start, stop, wake, and what a bot sends mid-turn), its three settings methods, and the gateway's `/hooks/:platform/:id`
+// on a cloud computer. Absent (tests, an app that gives none): those methods answer `unavailable`.
+export interface ChatChannelsHost {
+  list(): MethodResult<'chatChannels.list'>;
+  configure(p: MethodParams<'chatChannels.configure'>): Promise<MethodResult<'chatChannels.configure'>>;
+  remove(id: string): Promise<{ ok: true }>;
+  start(): Promise<void>;
+  stop(markStopped?: boolean): Promise<void>;
+  afterWake(why: string): Promise<void>;
+  said(agentMessageId: string, text: string): void;
+  fileSent(agentMessageId: string, file: FileAttachment): void;
+  /** a platform's delivery to this computer's public port; null: no channel takes it (404) */
+  webhook(platform: string, id: string, req: Request): Promise<Response | null>;
+  listening(): string[];
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -242,6 +261,8 @@ export interface CoreDeps {
   mcpApps?: (ctx: CoreCtx) => McpAppsHost;
   // LABIB: WebMCP's host (`WebHost`), with the app's browser windows in it
   web?: (ctx: CoreCtx) => WebHost;
+  // LABIB: the chat channels' host (`ChatChannelsHost`), made once the core's services stand
+  chatChannels?: (ctx: CoreCtx) => ChatChannelsHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -499,6 +520,8 @@ export interface Services {
   inspector?: InspectorHost;
   // LABIB: MCP Apps (`CoreDeps.mcpApps`); absent where the app gave none
   mcpApps?: McpAppsHost;
+  // LABIB: the chat channels (`CoreDeps.chatChannels`); absent where the app gave none
+  chatChannels?: ChatChannelsHost;
 }
 
 export interface CoreCtx {

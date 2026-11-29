@@ -10,6 +10,18 @@ import { optimisticCall } from '../../../lib/optimistic';
 import { TelegramMark } from '../brandLogos';
 import { settingAnchorId } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsGroup } from './shared';
+// LABIB: Slack, Discord, WhatsApp and Teams below Telegram (labib/packages/ui), drawn with these same settings parts
+import { ChatChannelsSettings, type ChatChannelsBridge, type ChatChannelsKit } from '@labib/ui/ChatChannels';
+import { Copy } from '../../../components/ui/icons';
+import { rpc } from '../../../lib/gateway';
+
+// LABIB: what Labib's chat channels' sections draw with, and how they reach the computer
+const LABIB_KIT: ChatChannelsKit = {
+  SettingsGroup, SettingsCard, Button, Input, Switch, Badge, Icon,
+  icons: { plus: Plus, trash: Trash2, key: KeyRound, copy: Copy, chevron: ChevronDown, x: X },
+  row: SETTINGS_ROW, rowTitle: SETTINGS_ROW_TITLE, rowDescription: SETTINGS_ROW_DESCRIPTION,
+};
+const LABIB_BRIDGE: ChatChannelsBridge = { call, confirm, list: () => rpc('chatChannels.list', {}).catch(() => undefined) };
 
 /** Change a Telegram bot's setup: its switch and allowed users show at once (the token never shows, so it waits). */
 async function configure(params: MethodParams<'channels.configure'>, success?: string): Promise<Channel | undefined> {
@@ -222,6 +234,7 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
 }
 
 export function ChannelsSection() {
+  const computer = useThisComputer(); // LABIB: its name, for the chat channels' sections
   const channels = useStore((s) => s.channels);
   const bots = useStore((s) => s.bots);
   // folded by default
@@ -254,6 +267,7 @@ export function ChannelsSection() {
           </SettingsCard>
         )}
       </SettingsGroup>
+      <ChatChannelsSettings kit={LABIB_KIT} bridge={LABIB_BRIDGE} bots={bots} computerName={computer.name} /* LABIB */ />
     </div>
   );
 }

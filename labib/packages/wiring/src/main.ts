@@ -5,8 +5,9 @@
  * here instead of editing AppuBot's files: the Office manager (`office`, phase 4), learning from conversations
  * (`learning`, @labib/learning), the VM computer (`computerBackends`, `liveScreen`, phase 7), the backend address
  * (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), MCP Apps (`mcpApps`: a connector tool's own interface
- * in the chat, its frames served on the gateway's port by `edge`), and WebMCP's browser windows (`web`: a bot opens a
- * web page and uses the tools it offers; made on a bot's first `web_*` call).
+ * in the chat, its frames served on the gateway's port by `edge`), WebMCP's browser windows (`web`: a bot opens a
+ * web page and uses the tools it offers; made on a bot's first `web_*` call), and the chat channels beside Telegram
+ * (`chatChannels`: Slack, Discord, WhatsApp, Teams).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -32,6 +33,7 @@ import { RpcError } from '../../../../apps/desktop/src/main/core/util';
 import { createInspectorHost, isSecretName } from '@labib/inspector';
 import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@labib/webmcp';
 import { createElectronBrowser } from '@labib/webmcp/electron';
+import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -54,6 +56,8 @@ export interface LabibMainOverrides {
   edge?: GatewayEdge;
   /** WebMCP (`CoreDeps.web`): the bots' web pages, in Electron windows of Labib's own browser session */
   web?: (ctx: WebCore & { paths: { dataDir: string } }) => WebMcpHostApi;
+  /** Slack, Discord, WhatsApp and Teams beside Telegram (`CoreDeps.chatChannels`, @labib/channels) */
+  chatChannels?: (ctx: ChannelsCore) => ChatChannelsService;
 }
 
 export interface LabibVmOptions {
@@ -112,6 +116,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
       lang: () => langOf(ctx.deps.systemLanguage?.()),
       log: (level, msg) => ctx.log[level](msg),
     })),
+    chatChannels: (ctx) => createChatChannels(ctx),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

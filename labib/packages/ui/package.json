@@ -17,7 +17,8 @@
     "./inspector": "./src/inspector/index.ts",
     "./learning": "./src/Learning.tsx",
     "./genui": "./src/genui/ComponentCard.tsx",
-    "./McpAppCard": "./src/McpAppCard.tsx"
+    "./McpAppCard": "./src/McpAppCard.tsx",
+    "./ChatChannels": "./src/ChatChannels.tsx"
   },
   "sideEffects": [
     "*.css",

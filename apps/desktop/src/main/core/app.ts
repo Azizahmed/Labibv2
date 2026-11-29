@@ -174,6 +174,8 @@ export function createCore(deps: CoreDeps): Core {
       // LABIB: learning from conversations (labib/packages/learning) watches the chats once they stand
       s.learning = deps.learning?.(ctx);
       s.mcpApps = deps.mcpApps?.(ctx); // LABIB: MCP Apps' host (`CoreDeps.mcpApps`), before the gateway serves its frames
+      // LABIB: the chat channels (Slack, Discord, WhatsApp, Teams) beside Telegram's; `s.channels` starts them
+      s.chatChannels = deps.chatChannels?.(ctx);
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });

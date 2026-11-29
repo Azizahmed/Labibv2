@@ -13,6 +13,7 @@ import { SECRET_ENV, agentBin } from './env';
 import type { LocaleState } from './locale';
 import { xvncScreen } from './rfb';
 import { genuiFromCore } from '@labib/genui/host';
+import { createChatChannels } from '@labib/channels';
 
 export interface BuildOptions {
   cloud: CloudDeps;
@@ -67,6 +68,8 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     // the screen for live view comes from Xvnc on this machine; input and computer use go through Cua on X11
     liveScreen: xvncScreen({ port: cfg.vncPort, log: (m) => o.log.debug(m) }),
     importCua,
+    // Slack, Discord, WhatsApp and Teams beside Telegram: the cloud computer has the public address WhatsApp and Teams need
+    chatChannels: (ctx) => createChatChannels(ctx),
     ...o.override,
   };
 }

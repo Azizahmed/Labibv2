@@ -190,6 +190,14 @@
 | `packages/mcp-bridge/src/bridge.ts` | سطر استيراد `addWebTools` من `@labib/webmcp/bridge`، وسطر يسجّل `web_open` و`web_tools` و`web_call` و`web_close` (إلا على كمبيوتر AppuBot Cloud، `APPUBOT_CLOUD=1`، إذ لا نافذة هناك) | أدوات البوت لصفحات الويب التي تقدّم أدوات (WebMCP)؛ تعريفها في حزمة لبيب، والجسر يرسل كل نداء إلى `agent.web` | ميزات |
 | `packages/mcp-bridge/package.json` | الاعتماد `@labib/webmcp` | يُضمَّن تعريف أدوات WebMCP في `bridge.mjs` عند البناء | ميزات |
 | `pnpm-lock.yaml` | مُولَّد: مدخلات `labib/packages/webmcp` واعتماده في `packages/mcp-bridge` و`labib/packages/wiring`؛ وأعاد pnpm معه ترتيب نسخ `@babel/*` (حذف نسخ مكررة) | يتغير كلما أضفنا حزمة. **عند التعارض:** خذ نسخة AppuBot ثم شغّل `pnpm install` | ميزات |
+| `packages/protocol/src/wire.ts` | `ChatPlatformSchema` و`ChatChannelSchema`، والطرق `chatChannels.list` و`chatChannels.configure` و`chatChannels.remove` | قنوات المحادثة الأخرى (Slack وDiscord وWhatsApp وTeams، الحزمة `labib/packages/channels`): إعدادها من الواجهة، وبيانات الدخول لا تُقرأ أبدًا | ميزات |
+| `apps/desktop/src/main/core/context.ts` | الواجهة `ChatChannelsHost`، و`CoreDeps.chatChannels` و`Services.chatChannels` | نقطة ربط قنوات المحادثة الأخرى، كما `office` | ميزات |
+| `apps/desktop/src/main/core/app.ts` | سطر ينشئ `s.chatChannels` من `deps.chatChannels` بعد مدير المكتب | تقوم القنوات بعد خدمات النواة | ميزات |
+| `apps/desktop/src/main/core/services/channels.ts` | تمرير `said` و`fileSent` و`voiceSent` و`start` و`stop` و`afterWake` و`listening` إلى `s.chatChannels` | القنوات الأخرى تبدأ وتتوقف مع Telegram (وتتوقف معه في "السحابة فقط")، وما يرسله البوت أثناء الدور يصلها فورًا | ميزات |
+| `apps/desktop/src/main/core/gateway.ts` | المسار `/hooks/:platform/:id` (GET وPOST) على الكمبيوتر السحابي، و`CHAT_HOOKS_PATH` ضمن ما يصله الزائر العام | WhatsApp وTeams يسلّمان الرسائل إلى عنوان عام، وكل منصة تتحقق من توقيعها في حزمة لبيب | ميزات |
+| `apps/desktop/src/main/core/handlers.ts` | معالجات `chatChannels.*` (أو `unavailable` بلا مضيف)، ومنع هاتف `full` من إرسال بيانات دخول قناة | بيانات الدخول تُكتب على الكمبيوتر نفسه فقط، كمفاتيح الوكلاء | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود `chatChannels.*` في المعاينة (في الذاكرة) | نوع `Handlers` يطلب كل الطرق | ميزات |
+| `apps/desktop/src/renderer/src/features/settings/sections/Channels.tsx` | أقسام Slack وDiscord وWhatsApp وTeams تحت Telegram (`ChatChannelsSettings` من `@labib/ui`)، تُرسم بأجزاء الإعدادات نفسها (`LABIB_KIT`) | ربطها وفصلها من الإعدادات بجانب Telegram، والواجهة نفسها في حزمة لبيب | ميزات |
 
 ## سجل الدمج
 

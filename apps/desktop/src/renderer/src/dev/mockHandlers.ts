@@ -8,7 +8,7 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { cardAfterEvent, type ComponentPart } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import type { MockGateway } from './MockGateway';
@@ -25,7 +25,8 @@ import { mockLimits } from './mockLimits';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
-let mockConnect: ConnectStatus = { state: 'up', connectId: 'yj5mla3axvehyrfiphyv447zuu', connectKey: 'mock-key-not-real-0000000000000000000000000', since: Date.now() - 3600_000 };
+let mockChatChannels: ChatChannel[] = []; // LABIB: the preview's other chat channels
+let mockConnect: ConnectStatus ={ state: 'up', connectId: 'yj5mla3axvehyrfiphyv447zuu', connectKey: 'mock-key-not-real-0000000000000000000000000', since: Date.now() - 3600_000 };
 
 export type Handlers = { [M in MethodName]: (p: MethodParams<M>) => MethodResult<M> | Promise<MethodResult<M>> };
 
@@ -701,6 +702,15 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('channel.removed', { id: p.id });
       return { ok: true as const };
     },
+    // LABIB: the other chat channels in the preview: kept in memory, never connected (no public address, like a Mac)
+    'chatChannels.list': () => ({ channels: mockChatChannels, publicUrl: null }),
+    'chatChannels.configure': (p) => {
+      const prev = mockChatChannels.find((c) => c.id === p.id) ?? { id: `${p.platform ?? 'slack'}-${Date.now().toString(36)}`, platform: p.platform ?? 'slack', enabled: false, status: 'stopped' as const, allowedUsers: [], saved: [], botId: p.botId ?? g.db.bots[0]?.id };
+      const next = { ...prev, enabled: p.enabled ?? prev.enabled, allowedUsers: p.allowedUsers ?? prev.allowedUsers, saved: [...new Set([...prev.saved, ...Object.keys(p.credentials ?? {})])], status: (p.enabled ?? prev.enabled) ? 'running' as const : 'stopped' as const, pairingCode: '424242' };
+      mockChatChannels = [...mockChatChannels.filter((c) => c.id !== next.id), next];
+      return next;
+    },
+    'chatChannels.remove': (p) => { mockChatChannels = mockChatChannels.filter((c) => c.id !== p.id); return { ok: true as const }; },
 
     /* ---------- apps (Composio) ---------- */
     ...createAppsHandlers(g),

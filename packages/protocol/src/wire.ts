@@ -283,6 +283,25 @@ export const InspectorEventSchema = z.object({
 });
 export type InspectorEvent = z.infer<typeof InspectorEventSchema>;
 const InspectorStatusSchema = z.object({ enabled: z.boolean(), events: z.number().int(), threads: z.number().int() });
+// LABIB: Labib's other chat channels (labib/packages/channels): Slack, Discord, WhatsApp and Microsoft Teams. Each is
+// one app or bot of the person's own on that platform, wired to one of their bots. Its credentials stay on the computer:
+// this shape only says which are saved (`saved`), never what they are.
+export const ChatPlatformSchema = z.enum(['slack', 'discord', 'whatsapp', 'teams']);
+export type ChatPlatform = z.infer<typeof ChatPlatformSchema>;
+export const ChatChannelSchema = z.object({
+  id: z.string().min(1), platform: ChatPlatformSchema, botId: Id.optional(), enabled: z.boolean().default(false),
+  status: z.enum(['stopped', 'running', 'error']).default('stopped'), error: z.string().optional(),
+  /** the platform's user ids that may talk to the bot (pairing adds one) */
+  allowedUsers: z.array(z.string()).default([]), pairingCode: z.string().optional(),
+  /** what the platform calls the bot (@name, a phone number) once connected */
+  handle: z.string().optional(),
+  saved: z.array(z.string()).default([]),
+  /** WhatsApp, Teams: where the platform must deliver (this computer's public address); absent without one */
+  webhookUrl: z.string().optional(),
+  /** WhatsApp: the verify token to type into Meta's webhook settings */
+  verifyToken: z.string().optional(),
+});
+export type ChatChannel = z.infer<typeof ChatChannelSchema>;
 
 export const Methods = {
   /* bots */
@@ -746,6 +765,18 @@ export const Methods = {
   'channels.add': { params: z.object({ botId: Id.optional() }), result: ChannelSchema },
   /** stops it and forgets its token; its chats stay as threads */
   'channels.remove': { params: z.object({ id: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
+  // LABIB: Labib's other chat channels (`ChatChannelSchema`): all of them, and this computer's public address (null on a
+  // computer without one: WhatsApp and Teams can't deliver there); a configure without `id` makes one of `platform`;
+  // `credentials` set what they name ('' clears one) and are never read back
+  'chatChannels.list': { params: Empty, result: z.object({ channels: z.array(ChatChannelSchema), publicUrl: z.string().nullable() }) },
+  'chatChannels.configure': {
+    params: z.object({
+      id: z.string().min(1).optional(), platform: ChatPlatformSchema.optional(), botId: Id.optional(), enabled: z.boolean().optional(),
+      credentials: z.record(z.string().max(64), z.string().max(4096)).optional(), allowedUsers: z.array(z.string().min(1).max(200)).max(100).optional(),
+    }),
+    result: ChatChannelSchema,
+  },
+  'chatChannels.remove': { params: z.object({ id: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
 
   /*
    * apps (the user's own Composio account, signed in with OAuth): connected once for the whole computer; each bot gets
