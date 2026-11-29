@@ -15,6 +15,7 @@ import { GatewayClient } from '@appubot/client';
 import { MEMORY_LOAD_MAX, type ComputerAction, type MethodResult } from '@appubot/protocol';
 import { appsTools, botTools, computerTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
+import { addWebTools } from '@labib/webmcp/bridge'; // LABIB: WebMCP's tools (labib/packages/webmcp)
 
 const url = process.env.APPUBOT_GATEWAY_URL ?? 'http://127.0.0.1:7890';
 const token = process.env.APPUBOT_TOKEN ?? '';
@@ -328,6 +329,10 @@ if (apps) {
     } catch (e) { return err(e); }
   });
 }
+
+// LABIB: WebMCP: web pages in a Labib window and the tools they offer; the gateway checks each call (`agent.web`). An
+// AppuBot Cloud computer has no window to open them in, so its bots don't get the tools.
+if (process.env.APPUBOT_CLOUD !== '1') addWebTools(server, async (tool, args) => { await waitConnected(); return client.call('agent.web', { tool, args }); });
 
 const B = botTools;
 const json = (v: unknown) => JSON.stringify(v, null, 2);
