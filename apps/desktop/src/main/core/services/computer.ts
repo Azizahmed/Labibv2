@@ -156,12 +156,27 @@ export class ComputerService {
 
   /** the backend starting (`init`), until it is up or has failed */
   private starting: Promise<void> | null = null;
+  /** Windows/Linux: Cua's native driver is deferred at launch and loaded on first actual computer-use call */
+  private deferred = false;
+
+  private shouldDefer(): boolean {
+    return !this.own && !this.ctx.deps.computerBackends && computerUseSupported(process.platform) && process.platform !== 'darwin';
+  }
 
   /**
    * Starts the backend (Cua, the native helper): at launch without holding up the window (core.start doesn't await
-   * it), and again from `requestPermissions` when none started. Calls while one is starting share it.
+   * it), and again from `requestPermissions` when none started. Calls while one is starting share it. On Windows and
+   * Linux, loading Cua's native driver is deferred until the first computer-use call unless `eager` is set.
    */
-  init(o: { after?: Promise<unknown> } = {}): Promise<void> {
+  init(o: { after?: Promise<unknown>; eager?: boolean } = {}): Promise<void> {
+    if (!o.eager && !this.backend && !this.starting && this.shouldDefer()) {
+      this.deferred = true;
+      this.perms = { accessibility: true, screenRecording: true };
+      this.wireListeners();
+      this.emitStatus();
+      return Promise.resolve();
+    }
+    this.deferred = false;
     // `after` (launch): starting at once (Cua's driver takes ~70ms of this thread) would hold up the window; it counts
     // as starting from now, so a hello meanwhile still waits for it
     this.starting ??= (o.after ? o.after.then(() => undefined, () => undefined) : Promise.resolve())
@@ -179,10 +194,20 @@ export class ComputerService {
     return Promise.race([this.starting.catch(() => undefined), new Promise<void>((r) => { timer = setTimeout(r, maxMs); })]).finally(() => clearTimeout(timer));
   }
 
+  /** Materializes a deferred backend (Windows/Linux) or waits for an in-flight startup to finish. */
+  private async ensureStarted(): Promise<void> {
+    if (this.deferred) {
+      await this.init({ eager: true });
+      return;
+    }
+    await this.whenReady();
+  }
+
   private async startBackend(): Promise<void> {
     // macOS, Windows and Linux (computerUseSupported): elsewhere no backend starts and bots run without computer use.
     // Only macOS has the native helper, which makes focusing, launching and looking at windows quicker: elsewhere Cua
     // does all of it.
+    this.perms = { accessibility: false, screenRecording: false };
     const mac = process.platform === 'darwin';
     const importCua = this.importCua;
     const candidates = this.ctx.deps.computerBackends?.(this.own?.botId) ?? (!computerUseSupported(process.platform) ? [] : !mac ? [
@@ -245,31 +270,34 @@ export class ComputerService {
     // the Input Monitoring grant (teach mode) is the native helper's to tell, and starting the helper takes ~0.15s:
     // nothing waits for it (the hello at launch, a bot's first step), its answer follows as a status of its own
     void this.refreshInputMonitoring().then(() => { if (this.perms.inputMonitoring !== undefined) this.emitStatus(); });
-    if (!this.cursorWired) {
-      this.cursorWired = true;
-      // The cursor leaves with the turn that brought it (also when the user stops the run). Once the whole task is
-      // done (the turn ended with its final message, not between its steps), the screen stops being recorded: the
-      // window streams that made its pictures quick end (macOS's indicator goes off), and AppuBot comes back to the
-      // front with the bot's answer, unless the bot worked in the background.
-      this.ctx.s.chat.onTurnCompleted((e) => {
-        this.cursor.turnEnded(e.threadId);
-        this.told.delete(e.threadId);
-        if (this.stopWaiting?.threadId === e.threadId) this.stopWaiting.stop();
-        this.gateStops.get(e.threadId)?.();
-        // its turn on the screen is over: the next bot may have it
-        if (this.lease?.threadId === e.threadId) { this.lease = null; this.emitStatus(); }
-        if (this.activeThreadId !== e.threadId) return;
-        this.activeThreadId = undefined;
-        this.emitStatus();
-        void this.helper()?.request('window_stream_stop', {}, 2000).catch(() => undefined);
-        if (!this.background) this.ctx.deps.showApp?.(e.threadId);
-      });
-      let background = this.background;
-      this.ctx.s.settings.onChange((next) => {
-        if (!next.computer.agentCursor) this.cursor.hide();
-        if (this.background !== background) { background = this.background; this.emitStatus(); }
-      });
-    }
+    this.wireListeners();
+  }
+
+  private wireListeners(): void {
+    if (this.cursorWired) return;
+    this.cursorWired = true;
+    // The cursor leaves with the turn that brought it (also when the user stops the run). Once the whole task is
+    // done (the turn ended with its final message, not between its steps), the screen stops being recorded: the
+    // window streams that made its pictures quick end (macOS's indicator goes off), and AppuBot comes back to the
+    // front with the bot's answer, unless the bot worked in the background.
+    this.ctx.s.chat.onTurnCompleted((e) => {
+      this.cursor.turnEnded(e.threadId);
+      this.told.delete(e.threadId);
+      if (this.stopWaiting?.threadId === e.threadId) this.stopWaiting.stop();
+      this.gateStops.get(e.threadId)?.();
+      // its turn on the screen is over: the next bot may have it
+      if (this.lease?.threadId === e.threadId) { this.lease = null; this.emitStatus(); }
+      if (this.activeThreadId !== e.threadId) return;
+      this.activeThreadId = undefined;
+      this.emitStatus();
+      void this.helper()?.request('window_stream_stop', {}, 2000).catch(() => undefined);
+      if (!this.background) this.ctx.deps.showApp?.(e.threadId);
+    });
+    let background = this.background;
+    this.ctx.s.settings.onChange((next) => {
+      if (!next.computer.agentCursor) this.cursor.hide();
+      if (this.background !== background) { background = this.background; this.emitStatus(); }
+    });
   }
 
   private async refreshInputMonitoring(): Promise<void> {
@@ -284,8 +312,8 @@ export class ComputerService {
 
   status(): ComputerStatus {
     return {
-      backend: this.backend?.name ?? 'none',
-      available: !!this.backend,
+      backend: this.backend?.name ?? (this.deferred ? 'cua-driver' : 'none'),
+      available: !!this.backend || this.deferred,
       permissions: { ...this.perms },
       screen: this.screen,
       busy: this.busy,
@@ -387,7 +415,7 @@ export class ComputerService {
   }
 
   async refreshPermissions(): Promise<ComputerStatus> {
-    await this.whenReady();
+    await this.ensureStarted();
     if (this.backend) {
       try { this.perms = await this.backend.permissions(); }
       catch (e) { this.ctx.log.warn('permission check failed', errMsg(e)); }
@@ -398,13 +426,13 @@ export class ComputerService {
   }
 
   async requestPermissions(): Promise<ComputerStatus> {
-    await this.whenReady();
+    await this.ensureStarted();
     try {
       // macOS's grants (Windows and Linux have none to ask for: CuaBackend's own check says what is missing there)
       if (process.platform === 'darwin' && this.backend?.name === 'cua-driver' && this.ctx.deps.requestCuaPermissions) await this.ctx.deps.requestCuaPermissions();
       else if (this.backend) await this.backend.requestPermissions();
     } catch (e) { this.ctx.log.warn('requesting permissions failed', errMsg(e)); }
-    if (!this.backend) await this.init();
+    if (!this.backend) await this.init({ eager: true });
     return this.refreshPermissions();
   }
 
@@ -634,7 +662,7 @@ export class ComputerService {
 
   /** A device's own screenshot (`computer.screenshot`): the screen, re-encoded smaller for the trip (the bot's go through act). */
   async screenshot(maxWidth?: number, quality?: number): Promise<ComputerFrame> {
-    await this.whenReady();
+    await this.ensureStarted();
     if (!this.backend) throw new RpcError('unavailable', unavailableMsg());
     const frame = await this.mutex.run(() => this.capture(undefined, undefined, undefined)).catch((e) => {
       if (e instanceof RpcError) throw e;
@@ -652,7 +680,7 @@ export class ComputerService {
   }
 
   async act(action: ComputerAction, threadId?: string): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
-    await this.whenReady();
+    await this.ensureStarted();
     this.ensureUsable();
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
@@ -674,7 +702,7 @@ export class ComputerService {
    * about bots using the computer. No action event, no picture, no agent cursor: it is the user, not a bot.
    */
   async userAct(action: ComputerAction): Promise<{ text?: string }> {
-    await this.whenReady();
+    await this.ensureStarted();
     const backend = this.backend;
     if (!backend) throw new RpcError('unavailable', unavailableMsg());
     return this.mutex.run(() => backend.act(action, { desktop: true }));
@@ -682,7 +710,7 @@ export class ComputerService {
 
   /** The window under a global screen point, named (teach mode's "in Chromium (“Gmail”)"); nothing where it can't tell. */
   async windowAtPoint(pt: { x: number; y: number }): Promise<{ app?: string; title?: string } | undefined> {
-    await this.whenReady();
+    await this.ensureStarted();
     return this.backend?.windowAtPoint?.(pt).catch(() => undefined);
   }
 
@@ -698,7 +726,7 @@ export class ComputerService {
    * masked wherever the step is reported, and a failure's message kept free of it.
    */
   async typeSecret(action: ComputerAction, threadId: string): Promise<{ ok: boolean; text?: string }> {
-    await this.whenReady();
+    await this.ensureStarted();
     this.ensureUsable();
     await this.gate(threadId);
     return this.mutex.run(async () => {
@@ -721,7 +749,7 @@ export class ComputerService {
    * stays this bot's for the whole batch, so another bot's actions can't land in between.
    */
   async batch(steps: ComputerAction[], look: 'window' | 'picture' | 'none', threadId?: string): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
-    await this.whenReady();
+    await this.ensureStarted();
     this.ensureUsable();
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
@@ -913,6 +941,7 @@ export class ComputerService {
 
   /** A bot's own screen going to sleep (its display stops): its backend ends, and `init` starts it again on the next use. */
   async sleep(): Promise<void> {
+    this.deferred = false;
     await this.whenReady(5000);
     for (const stop of this.gateStops.values()) stop();
     this.cursor.hide();
@@ -924,6 +953,7 @@ export class ComputerService {
 
   async shutdown(): Promise<void> {
     // a backend still starting is stopped once it is up, not left running
+    this.deferred = false;
     await this.whenReady(5000);
     this.control.shutdown();
     for (const stop of this.gateStops.values()) stop();

@@ -31,7 +31,7 @@ import { readiness } from './models';
 import { askedForVoice } from './DownloadNotice';
 import { activeVoiceRoute, currentVoiceRoute, followMacDownload, hearingGateway, readMacVoice, setActiveVoiceRoute, useMacVoice } from './macVoice';
 import { HERE, macReadiness, readsFromAfar, type VoiceRoute } from './voiceRoute';
-import { loadVad, preloadVad } from './silero';
+import { loadVad, preloadVad, scheduleReleaseVad } from './silero';
 import { firstClauseMin, speakableEnd, speakablePiece } from './speakable';
 import { readingLanguage, speaker, useReading } from './speech';
 import { TurnClock } from './timing';
@@ -314,6 +314,7 @@ class Session {
         voiceLog('vad ready', { ms: Math.round(performance.now() - t0) });
       },
       (e: unknown) => {
+        if (this.vadFeed !== feed) return;
         voiceLog('vad unavailable', { message: errorMessage(e), fallback: 'loudness' });
         console.warn('[voice] the VAD couldn’t load; loudness decides what is speech', e);
       },
@@ -773,6 +774,7 @@ class Session {
     this.reply = null;
     if (r) { r.clock?.close('ended'); voiceLog('reading stopped', { why: 'voice mode ended' }); speaker.stop(r.id); }
     this.closeMic();
+    scheduleReleaseVad();
     setActiveVoiceRoute(null);
     voiceLog('voice mode ended');
   }

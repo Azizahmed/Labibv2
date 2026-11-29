@@ -79,6 +79,60 @@ describe('computer use at launch', () => {
     win.close();
     phone.close();
   });
+
+  it('defers loading Cua on Linux/Windows until first use, and skips loading on shutdown if unused', async () => {
+    const origPlatform = process.platform;
+    const tmp = mkdtempSync(join(tmpdir(), 'appubot-computer-lazy-'));
+    let loads = 0;
+    const calls: string[] = [];
+    const fakeDriver = {
+      callTool: async (name: string) => {
+        calls.push(name);
+        if (name === 'health_report') return { text: 'ok', images: [], isError: false, structuredJson: JSON.stringify({ checks: [{ name: 'ax_capability', status: 'pass' }, { name: 'screen_capture_capability', status: 'pass' }] }) };
+        if (name === 'get_screen_size') return { text: 'ok', images: [], isError: false, structuredJson: JSON.stringify({ width: 1920, height: 1080, scale_factor: 1 }) };
+        return { text: 'ok', images: [], isError: false, structuredJson: JSON.stringify({}) };
+      },
+      shutdown: async () => undefined,
+    };
+    const makeCore = (sub: string) => createCore({
+      paths: { dataDir: join(tmp, sub, 'data'), botsRoot: join(tmp, sub, 'bots'), filesDir: join(tmp, sub, 'files'), logsDir: join(tmp, sub, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => new FakeRuntime(hooks),
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+      version: '0.0.0-test', hostName: 'test-linux', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
+      helperTransport: () => null,
+      importCua: async () => { loads++; return { CuaDriver: { create: () => fakeDriver } }; },
+    });
+    Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+    let idleCore: Core | null = null;
+    let activeCore: Core | null = null;
+    try {
+      // Unused instance: init + shutdown never loads Cua
+      idleCore = makeCore('idle');
+      await idleCore.start();
+      expect(loads).toBe(0);
+      expect(idleCore.services.computer.whenReady()).toBeNull();
+      expect(idleCore.services.computer.status()).toMatchObject({ backend: 'cua-driver', available: true, permissions: { accessibility: true, screenRecording: true } });
+      await idleCore.stop();
+      idleCore = null;
+      expect(loads).toBe(0);
+
+      // Active instance: first computer-use call loads Cua lazily once
+      activeCore = makeCore('active');
+      await activeCore.start();
+      expect(loads).toBe(0);
+      await expect(activeCore.services.computer.userAct({ type: 'key', key: 'return' })).resolves.toEqual({ text: 'ok' });
+      expect(loads).toBe(1);
+      expect(calls).toContain('press_key');
+      expect(activeCore.services.computer.status()).toMatchObject({ backend: 'cua-driver', available: true, screen: { width: 1920, height: 1080, scale: 1 } });
+      await activeCore.stop();
+      activeCore = null;
+    } finally {
+      await idleCore?.stop().catch(() => undefined);
+      await activeCore?.stop().catch(() => undefined);
+      Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
 
 async function waitUntil(fn: () => boolean, ms = 5000): Promise<void> {

@@ -123,6 +123,8 @@ interface ThreadRun {
   openingNote?: { messageId: string; timer?: ReturnType<typeof setTimeout> };
   /** terminal output's throttled updates, by `<messageId>:<partIndex>` */
   termThrottle: Map<string, { last: number; timer: ReturnType<typeof setTimeout> | null; msg: Message; idx: number }>;
+  /** closes the agent session after inactivity so idle processes don't sit in RAM */
+  idleTimer?: ReturnType<typeof setTimeout>;
 }
 
 interface PendingPermission { req: PermissionRequest; resolve: (optionId: string | null) => void }
@@ -132,6 +134,10 @@ export interface TurnCompleted { threadId: string; message: Message; via: Via; s
 const CONFIG_OPS = new Set(['modes', 'models', 'efforts', 'fast', 'commands', 'mode_changed', 'title']);
 /** A bot's threads (Telegram chats aside) whose agents stay up: its current one and the one before; older ones are let go when idle. */
 export const LIVE_THREADS_PER_BOT = 2;
+/** How long an idle agent session stays up before being closed (the next message resumes it via `acpSessionId`). */
+export const SESSION_IDLE_MS = 5 * 60_000;
+/** On desktop (without cloud `maxLiveSessions`), evict least-recently-active idle sessions once this many are live across all bots. */
+export const DESKTOP_MAX_LIVE_SESSIONS = 2;
 /** How long a reaction waits before the bot hears of it (`answerReaction`). */
 const REACTION_WAIT_MS = 3000;
 /** how soon after a turn ends a reaction made during it is answered (the turn's own bookkeeping settles first) */
@@ -215,6 +221,8 @@ export class ChatService {
   readonly hooks: RuntimeHooks;
   /** `OPENING_NOTE_AFTER_MS`, shorter in tests */
   openingNoteAfterMs = OPENING_NOTE_AFTER_MS;
+  /** overrides `SESSION_IDLE_MS` (tests) */
+  sessionIdleMs: number | null = null;
   /** what devices sent lately, by their own ids (`clientId`) */
   private sentIds: SentIds;
   /** the free models this computer learnt are retired (`learnRetired`) */
@@ -423,6 +431,7 @@ export class ChatService {
 
   private start(threadId: string, job: Job): void {
     const run = this.run(threadId);
+    this.clearIdleTimer(run);
     if (this.closing) { run.queue.push(job); return; }
     if (!run.inflight) { void this.runTurn(run, job); return; }
     // a message sent while the bot works goes into its turn where the agent can take it (Claude Code, Codex, OpenCode),
@@ -585,6 +594,7 @@ export class ChatService {
       this.ctx.log.warn(`asking thread ${threadId} what to remember failed`, errMsg(e));
     }
     await this.trimSessions(botId);
+    if (run) this.armIdleTimer(run);
   }
 
   /**
@@ -597,6 +607,7 @@ export class ChatService {
     const sid = this.liveSession(run.threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
     if (!thread || !bot || !sid || run.inflight || run.queue.length || run.userTurns === 0 || this.ctx.s.appUpdate?.stopped) return;
+    this.clearIdleTimer(run);
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
     run.userTurns = 0;
@@ -618,6 +629,7 @@ export class ChatService {
       run.inflight = false;
       const next = this.closing ? undefined : run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+      else this.armIdleTimer(run);
     }
   }
 
@@ -678,6 +690,7 @@ export class ChatService {
   }
 
   private async runTurn(run: ThreadRun, job: Job): Promise<void> {
+    this.clearIdleTimer(run);
     run.inflight = true;
     run.cancelled = false;
     run.job = job;
@@ -744,6 +757,7 @@ export class ChatService {
       const thread = this.ctx.s.threads.get(run.threadId);
       if (next && thread) void this.runTurn(run, next);
       else if (run.leaving && thread) void this.wrapUp(thread.id, thread.botId);
+      else this.armIdleTimer(run);
     }
   }
 
@@ -934,14 +948,22 @@ export class ChatService {
 
   private warmThread(thread: Thread, bot: Bot): void {
     const run = this.run(thread.id);
-    if (run.inflight || run.opening || (run.sessionId && this.ctx.runtime.getSession(run.sessionId))) return;
+    if (run.inflight || run.opening) return;
+    if (run.sessionId && this.ctx.runtime.getSession(run.sessionId)) {
+      this.armIdleTimer(run);
+      return;
+    }
     void this.ensureSession(run, thread, bot).catch((e) => this.ctx.log.info(`warming ${bot.name}'s thread failed`, errMsg(e)));
   }
 
   /** One session start at a time per chat: concurrent callers (a warm-up, the first turn) get the same one. */
   private ensureSession(run: ThreadRun, thread: Thread, bot: Bot): Promise<string> {
     if (run.opening) return run.opening;
-    const p = this.openSession(run, thread, bot).finally(() => { if (run.opening === p) run.opening = undefined; });
+    this.clearIdleTimer(run);
+    const p = this.openSession(run, thread, bot).finally(() => {
+      if (run.opening === p) run.opening = undefined;
+      this.armIdleTimer(run);
+    });
     run.opening = p;
     return p;
   }
@@ -1103,8 +1125,10 @@ export class ChatService {
   }
 
   private async makeRoomForSession(forRun: ThreadRun): Promise<void> {
-    const cap = this.ctx.deps.cloud?.maxLiveSessions;
-    if (!cap || cap <= 0) return;
+    const cloudCap = this.ctx.deps.cloud?.maxLiveSessions;
+    const isCloud = cloudCap !== undefined;
+    const cap = isCloud ? cloudCap : DESKTOP_MAX_LIVE_SESSIONS;
+    if (cap <= 0) return;
     const live = [...this.runs.values()].filter((r) => r !== forRun && (r.opening || (r.sessionId && this.ctx.runtime.getSession(r.sessionId)?.state !== 'closed' && this.ctx.runtime.getSession(r.sessionId)?.state !== 'error')));
     if (live.length < cap) return;
     // idle ones first, least recently active first
@@ -1114,13 +1138,15 @@ export class ChatService {
       .sort((a, b) => a.at - b.at);
     for (const { r } of idle) {
       if (live.length - (cap - 1) <= 0) break;
-      const sid = r.sessionId!;
-      this.ctx.log.info(`cloud: closing ${r.threadId}'s idle agent to stay within ${cap} sessions`);
+      if (r.inflight || r.queue.length || r.opening || r.leaving || !r.sessionId) continue;
+      const sid = r.sessionId;
+      this.ctx.log.info(`${isCloud ? 'cloud' : 'desktop'}: closing ${r.threadId}'s idle agent to stay within ${cap} sessions`);
       this.dropSession(r);
       await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
-      live.splice(live.indexOf(r), 1);
+      const idx = live.indexOf(r);
+      if (idx >= 0) live.splice(idx, 1);
     }
-    if (live.length >= cap) throw new RpcError('busy', `Your cloud computer is already running ${cap} bots at once. Wait for one to finish, or stop it, and try again.`);
+    if (isCloud && live.length >= cap) throw new RpcError('busy', `Your cloud computer is already running ${cap} bots at once. Wait for one to finish, or stop it, and try again.`);
   }
 
   /**
@@ -1144,9 +1170,10 @@ export class ChatService {
   resumeAfterDrain(): void {
     this.closing = false;
     for (const run of this.runs.values()) {
-      if (run.inflight || !run.queue.length) continue;
+      if (run.inflight) continue;
       const next = run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+      else this.armIdleTimer(run);
     }
   }
 
@@ -1221,7 +1248,39 @@ export class ChatService {
     }
   }
 
+  private clearIdleTimer(run: ThreadRun): void {
+    if (run.idleTimer) {
+      clearTimeout(run.idleTimer);
+      run.idleTimer = undefined;
+    }
+  }
+
+  private armIdleTimer(run: ThreadRun): void {
+    this.clearIdleTimer(run);
+    if (this.closing || !run.sessionId || run.inflight || run.queue.length || run.opening || run.leaving) return;
+    const ms = this.sessionIdleMs ?? SESSION_IDLE_MS;
+    if (ms <= 0 || !Number.isFinite(ms)) return;
+    run.idleTimer = setTimeout(() => {
+      run.idleTimer = undefined;
+      void this.reapIdle(run);
+    }, ms);
+    run.idleTimer.unref?.();
+  }
+
+  private async reapIdle(run: ThreadRun): Promise<void> {
+    if (this.closing || run.inflight || run.queue.length || run.opening || run.leaving || !run.sessionId) return;
+    if (this.ctx.deps.voiceCallOpen?.()) {
+      this.armIdleTimer(run);
+      return;
+    }
+    const sid = run.sessionId;
+    this.ctx.log.info(`idle: closing ${run.threadId}'s agent after inactivity`);
+    this.dropSession(run);
+    await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
+  }
+
   private dropSession(run: ThreadRun): void {
+    this.clearIdleTimer(run);
     if (run.sessionId) this.sessionToThread.delete(run.sessionId);
     if (run.agentToken) this.ctx.auth.revokeAgentToken(run.agentToken);
     run.sessionId = undefined;
@@ -1562,6 +1621,7 @@ export class ChatService {
     }
     const notes = this.reactionNotes.get(threadId);
     if (!notes?.length) return;
+    this.clearIdleTimer(run);
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
     this.reactionNotes.delete(threadId);
@@ -1592,6 +1652,7 @@ export class ChatService {
       if (keep) this.reactionNotes.set(threadId, [...notes, ...(this.reactionNotes.get(threadId) ?? [])].slice(-5));
       const next = this.closing ? undefined : run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+      else this.armIdleTimer(run);
     }
   }
 
@@ -1977,6 +2038,9 @@ export class ChatService {
     // AppuBot is quitting: nothing queued starts now (an update restart picks it up afterwards)
     this.closing = true;
     for (const id of [...this.pending.keys()]) this.resolvePermission(id, null, 'shutdown');
-    for (const r of this.runs.values()) this.dropSession(r);
+    for (const r of this.runs.values()) {
+      this.clearIdleTimer(r);
+      this.dropSession(r);
+    }
   }
 }

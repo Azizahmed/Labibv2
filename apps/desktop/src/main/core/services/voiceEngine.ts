@@ -15,7 +15,7 @@ import type { VoiceEngine } from './voice';
 import type { HostErrorCode, HostRequest, HostResponse, SttEngine, TtsEngine } from './voiceHostCore';
 
 /** a host with nothing to do for this long exits */
-export const IDLE_MS = 60_000;
+export const IDLE_MS = 30_000;
 /** Whisper hears Hindi at about 1.4x real time on Apple silicon: 3 min of it (`VOICE_MAX_SECONDS`) takes ~4 */
 export const STT_TIMEOUT_MS = 360_000;
 export const TTS_TIMEOUT_MS = 120_000;

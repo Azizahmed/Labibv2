@@ -25,7 +25,7 @@ const NO_CAPS = { loadSession: false, image: false, audio: false, embeddedContex
 const LOGIN_POLL_MS = 3000;
 const LOGIN_WATCH_MS = 5 * 60_000;
 /** how long models read from a session of the agent's own are reused */
-const CHOICES_TTL_MS = 6 * 60 * 60_000;
+export const CHOICES_TTL_MS = 7 * 24 * 60 * 60_000;
 /** what a kept list was read with: lists from before (Claude Code without the older versions) are read again */
 const CHOICES_VERSION = 3;
 const CHOICES_TIMEOUT_MS = 45_000;
@@ -51,6 +51,7 @@ export class ProvidersService {
   /** the last lists read per agent, kept on disk (`provider-choices.json`) so the pickers have them at once, even after a restart */
   private saved: Record<string, { at: number; v?: number } & MethodResult<'providers.choices'>> | null = null;
   private warmTimer: ReturnType<typeof setTimeout> | null = null;
+  private warmStopped = false;
   /** keys saved for agents' logins (API keys), by login scope (`LoginsService`: `''` the computer's own `agent-keys.json`, a team member's their own), provider id and variable */
   private keys = new Map<string, Record<string, Record<string, string>>>();
   /** the CLI's own login as seen with a team member's logins (`own` mode), by scope and provider id; the computer's own is the runtime's status */
@@ -279,16 +280,20 @@ export class ProvidersService {
   }
 
   /**
-   * A little after launch, read the lists of every installed agent that has none yet (or only old ones), one at a
-   * time, so the pickers show them at once rather than "Loading models…".
+   * A little after launch, read the lists of installed agents currently used by at least one bot that have none yet
+   * (or only old ones), one at a time, so pickers show them at once without spawning unused CLIs at startup.
    */
   warmChoices(delayMs = 20_000): void {
     if (this.warmTimer) return;
+    this.warmStopped = false;
     this.warmTimer = setTimeout(() => {
       this.warmTimer = null;
       void (async () => {
+        const used = new Set(this.ctx.s.bots.list().map((b) => b.providerId));
+        if (!used.size) return;
         const threads = this.ctx.s.threads.list({ limit: 10_000 });
-        for (const p of this.list().filter((x) => x.installed && x.enabled)) {
+        for (const p of this.list().filter((x) => x.installed && x.enabled && used.has(x.id))) {
+          if (this.warmStopped) break;
           if (agentChoices(threads, p.id).models.length) continue;
           const kept = this.savedChoices()[p.id];
           if (kept?.models.length && Date.now() - kept.at < CHOICES_TTL_MS) continue;
@@ -300,6 +305,7 @@ export class ProvidersService {
   }
 
   stopWarm(): void {
+    this.warmStopped = true;
     if (this.warmTimer) clearTimeout(this.warmTimer);
     this.warmTimer = null;
   }
@@ -865,6 +871,7 @@ export class ProvidersService {
   }
 
   shutdown(): void {
+    this.stopWarm();
     for (const stop of [...this.watches.values()]) stop();
   }
 }

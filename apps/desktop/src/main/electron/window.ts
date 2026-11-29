@@ -11,10 +11,65 @@ import { MIN_WINDOW_SIZE, openingBounds, parseWindowState, type WindowState } fr
 let win: BrowserWindow | null = null;
 let quitting = false;
 
+/** How long a hidden main window stays warm in RAM before its renderer is destroyed and recreated on next show. */
+export const HIDE_SUSPEND_MS = 2 * 60_000;
+
+let suspendTimer: ReturnType<typeof setTimeout> | null = null;
+let canSuspendCheck: (() => boolean) | null = null;
+let beforeSuspendHook: ((w: BrowserWindow) => void) | null = null;
+const windowCreatedListeners = new Set<(w: BrowserWindow) => void>();
+
+function cancelSuspend(): void {
+  if (suspendTimer) clearTimeout(suspendTimer);
+  suspendTimer = null;
+}
+
+function armSuspend(w: BrowserWindow): void {
+  cancelSuspend();
+  if (isHeadless() || isQuitting() || w.isDestroyed()) return;
+  suspendTimer = setTimeout(() => {
+    suspendTimer = null;
+    if (win !== w || w.isDestroyed() || w.isVisible() || isHeadless() || isQuitting()) return;
+    if (w.webContents.isCurrentlyAudible?.()) {
+      armSuspend(w);
+      return;
+    }
+    if (canSuspendCheck) {
+      let allowed = false;
+      try { allowed = canSuspendCheck(); } catch { allowed = false; }
+      if (!allowed) {
+        armSuspend(w);
+        return;
+      }
+    }
+    if (shownOnce.has(w)) saveWindowState(w);
+    beforeSuspendHook?.(w);
+    if (win !== w || w.isDestroyed() || w.isVisible() || isHeadless() || isQuitting()) return;
+    w.destroy();
+  }, HIDE_SUSPEND_MS);
+  suspendTimer.unref?.();
+}
+
+/** Gate on destroying a hidden window (e.g. active voice/dictation or open quit prompt): false defers and retries. */
+export function onCanSuspend(fn: (() => boolean) | null): void { canSuspendCheck = fn; }
+/** Runs right before a hidden window is destroyed to release its renderer process. */
+export function onBeforeSuspend(fn: ((w: BrowserWindow) => void) | null): void { beforeSuspendHook = fn; }
+/** Runs on every created main window (immediately if one already exists, and on each recreation after suspend). */
+export function onWindowCreated(fn: (w: BrowserWindow) => void): () => void {
+  windowCreatedListeners.add(fn);
+  const existing = mainWindow();
+  if (existing) fn(existing);
+  return () => { windowCreatedListeners.delete(fn); };
+}
+
 /** Permanent: only once a quit is confirmed (or the system is logging out); until then close just hides. */
-export function markQuitting(): void { quitting = true; }
+export function markQuitting(): void { quitting = true; cancelSuspend(); }
 /** An update's install that didn't quit AppuBot after all (appUpdater.ts): closing the window hides it again, quitting asks. */
-export function unmarkQuitting(): void { quitting = false; }
+export function unmarkQuitting(): void {
+  quitting = false;
+  const w = mainWindow();
+  if (w && !w.isVisible() && !isHeadless()) armSuspend(w);
+}
 export function isQuitting(): boolean { return quitting; }
 /** Dev harness (APPUBOT_DEV_CAPTURE): the window stays invisible and click-through. */
 export const isHeadless = (): boolean => !app.isPackaged && !!process.env.APPUBOT_DEV_CAPTURE;
@@ -80,6 +135,7 @@ function readWindowState(): WindowState | null {
 }
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function saveWindowState(w: BrowserWindow): void {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   if (isHeadless() || w.isDestroyed() || w.isMinimized() || w.isFullScreen()) return;
   try { writeFileSync(windowStateFile(), JSON.stringify({ bounds: w.getNormalBounds(), maximized: w.isMaximized() })); } catch { /* kept at the next change */ }
 }
@@ -96,7 +152,7 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
   const here = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const opening = openingBounds(readWindowState(), screen.getAllDisplays().map((d) => d.workArea), here);
   startMaximized = opening.maximized;
-  win = new BrowserWindow({
+  const w = new BrowserWindow({
     ...opening.bounds,
     minWidth: MIN_WINDOW_SIZE.width,
     minHeight: MIN_WINDOW_SIZE.height,
@@ -126,42 +182,53 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
       spellcheck: true,
     },
   });
+  win = w;
   // Dev harness (APPUBOT_DEV_CAPTURE): keep test instances invisible and click-through so nobody types into them
   // by mistake; capturePage still renders the page.
   const headless = isHeadless();
-  win.once('ready-to-show', () => {
-    if (!win) return;
-    if (headless) { win.setOpacity(0); win.setIgnoreMouseEvents(true); win.showInactive(); }
-    else if (!opts.hidden) { shownOnce.add(win); if (startMaximized) win.maximize(); win.show(); }
+  w.once('ready-to-show', () => {
+    if (win !== w || w.isDestroyed()) return;
+    if (headless) { w.setOpacity(0); w.setIgnoreMouseEvents(true); w.showInactive(); }
+    else if (!opts.hidden && !shownOnce.has(w)) { shownOnce.add(w); if (startMaximized) w.maximize(); w.show(); }
   });
   for (const change of ['resize', 'move', 'maximize', 'unmaximize'] as const) {
-    win.on(change as 'resize', () => { if (win && shownOnce.has(win)) saveWindowStateSoon(win); });
+    w.on(change as 'resize', () => { if (win === w && shownOnce.has(w)) saveWindowStateSoon(w); });
   }
-  win.on('close', (e) => {
-    if (win && shownOnce.has(win)) saveWindowState(win);
+  w.on('hide', () => { if (win === w) armSuspend(w); });
+  w.on('show', () => { if (win === w) cancelSuspend(); });
+  w.on('close', (e) => {
+    if (win === w && shownOnce.has(w)) saveWindowState(w);
     if (quitting) return;
     e.preventDefault();
-    win?.hide();
+    w.hide();
     if (process.platform !== 'darwin' && onHidden) { const fn = onHidden; onHidden = null; fn(); }
   });
-  win.on('closed', () => { win = null; });
+  w.on('closed', () => {
+    if (win === w) {
+      cancelSuspend();
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+      win = null;
+    }
+  });
   // Chromium keeps a zoom across launches (per origin): one left on the old ~110% default goes to 100%, once
-  win.webContents.once('did-finish-load', () => { if (win) settleZoom(win); });
+  w.webContents.once('did-finish-load', () => { if (win === w && !w.isDestroyed()) settleZoom(w); });
   // external links open in the browser, never in-app
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  w.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:|^mailto:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => {
-    if (url !== win?.webContents.getURL()) {
+  w.webContents.on('will-navigate', (e, url) => {
+    if (url !== w.webContents.getURL()) {
       e.preventDefault();
       if (/^https?:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
     }
   });
+  for (const fn of windowCreatedListeners) fn(w);
   const devUrl = process.env.ELECTRON_RENDERER_URL;
-  if (devUrl) void win.loadURL(devUrl);
-  else void win.loadFile(join(__dirname, '../renderer/index.html'));
-  return win;
+  if (devUrl) void w.loadURL(devUrl);
+  else void w.loadFile(join(__dirname, '../renderer/index.html'));
+  if (opts.hidden && !headless) armSuspend(w);
+  return w;
 }
 
 const shownOnce = new WeakSet<BrowserWindow>();
@@ -169,6 +236,7 @@ const shownOnce = new WeakSet<BrowserWindow>();
 export function showMainWindow(): BrowserWindow {
   const w = createMainWindow();
   if (isHeadless()) return w;
+  cancelSuspend();
   if (w.isMinimized()) w.restore();
   // a window started hidden (at login) that was left maximized is maximized the first time it shows, like one opened by hand
   if (!w.isVisible() && !shownOnce.has(w) && startMaximized) w.maximize();

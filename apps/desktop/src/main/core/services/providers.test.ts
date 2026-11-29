@@ -7,6 +7,7 @@ import { createCore, type Core } from '../app';
 import { buildHandlers, checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
+import { CHOICES_TTL_MS } from './providers';
 
 let core: Core;
 let runtime: FakeRuntime;
@@ -134,5 +135,64 @@ describe('login status', () => {
     expect(off.name).toBe('My Qwen');
     await expect(h['providers.upsert']({ id: 'brand-new', name: 'New', command: '/bin/x' }, phone)).rejects.toThrow(/computer/);
     await h['providers.upsert']({ id: 'qwen', name: 'My Qwen', command: '/opt/qwen/bin/qwen', enabled: true }, phone);
+  });
+});
+
+describe('warmChoices', () => {
+  it('only warms installed enabled providers used by at least one bot, and respects the longer TTL', async () => {
+    expect(CHOICES_TTL_MS).toBeGreaterThanOrEqual(7 * 24 * 60 * 60_000);
+    // Bots in this core use 'claude-code' and 'qwen', NOT 'codex' (even though 'codex' is installed & enabled)
+    await core.services.providers.refresh();
+    // Seed a 2-day-old cached entry for 'qwen' (would have been stale at 6h, fresh under 7-day TTL)
+    const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60_000;
+    writeFileSync(
+      join(root, 'data', 'provider-choices.json'),
+      JSON.stringify({ qwen: { at: twoDaysAgo, v: 3, models: [{ id: 'qwen-cached', name: 'Qwen Cached' }], efforts: [], modes: [] } }),
+    );
+    // Reset in-memory saved cache via a fresh read by calling forgetChoices on an unrelated id
+    const before = runtime.created.length;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      // Force reload from disk on next savedChoices() read by instantiating a clean probe test core
+      core.services.providers.warmChoices(100);
+      core.services.providers.stopWarm();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(runtime.created.length).toBe(before); // cancelled before firing
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Fresh core where 'claude-code' has no cache, 'qwen' has a 2-day-old cache, and 'codex' has no bot using it
+    const tmp = mkdtempSync(join(tmpdir(), 'appubot-warm-'));
+    const data = join(tmp, 'data');
+    mkdirSync(data, { recursive: true });
+    writeFileSync(join(data, 'providers.json'), JSON.stringify([
+      { id: 'qwen', name: 'My Qwen', command: '/opt/qwen/bin/qwen', args: ['--acp'], env: {}, builtin: false, enabled: true },
+    ]));
+    writeFileSync(join(data, 'bots.json'), JSON.stringify([bot('b_claude', 'claude-code'), bot('b_qwen', 'qwen')]));
+    writeFileSync(join(data, 'provider-choices.json'), JSON.stringify({
+      qwen: { at: twoDaysAgo, v: 3, models: [{ id: 'qwen-cached', name: 'Qwen Cached' }], efforts: [], modes: [] },
+    }));
+    let rt!: FakeRuntime;
+    const warmCore = createCore({
+      paths: { dataDir: data, botsRoot: join(tmp, 'bots'), filesDir: join(data, 'files'), logsDir: join(tmp, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => (rt = new FakeRuntime(hooks)),
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+      version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
+      computerBackends: () => [], helperTransport: () => null,
+    });
+    try {
+      await warmCore.start();
+      await warmCore.services.providers.refresh();
+      warmCore.services.providers.warmChoices(10);
+      await vi.waitFor(() => expect(rt.created.map((c) => c.providerId)).toContain('claude-code'));
+      // Give the loop time to finish any remaining iterations
+      await new Promise((r) => setTimeout(r, 100));
+      // Only 'claude-code' was probed: 'codex' has no bot using it, 'qwen' has a fresh 2-day-old cache
+      expect(rt.created.map((c) => c.providerId)).toEqual(['claude-code']);
+    } finally {
+      await warmCore.stop();
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

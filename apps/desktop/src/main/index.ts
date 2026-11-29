@@ -38,7 +38,7 @@ import { voiceBarBot } from './electron/voiceBar';
 import { loginItem, notificationAccess, openedAtLogin, requestNotifications } from './electron/systemAccess';
 import { createTray } from './electron/tray';
 import { computerName, onComputerName } from './electron/computerName';
-import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, showMainWindow } from './electron/window';
+import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, onWindowCreated, showMainWindow } from './electron/window';
 import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
@@ -169,9 +169,9 @@ const jpegCodec: ImageCodec = {
 };
 
 async function main(): Promise<void> {
-  // Cua's driver (computer use) takes ~0.1s to load: it loads while Electron gets ready (a failure surfaces, and is
-  // logged, where ComputerService starts it)
-  if (computerUseSupported(process.platform)) importCua('').catch(() => undefined);
+  // On macOS, Cua starts at launch to check system permissions (~0.1s to load), so preload it while Electron gets
+  // ready. On Windows and Linux, ComputerService defers loading Cua's native driver until first computer-use call.
+  if (process.platform === 'darwin') importCua('').catch(() => undefined);
   let core: Core | null = null;
   let stopping = false;
 
@@ -360,9 +360,11 @@ async function main(): Promise<void> {
   // Windows logoff or shutdown: Electron sends no before-quit and Windows ends the process shortly, so the window may
   // close for real and what is waiting to be saved is written now
   if (process.platform === 'win32') {
-    win.on('session-end', () => {
-      markQuitting();
-      try { core?.ctx.store.flush(); } catch (e) { log.warn('saving at session end failed', errMsg(e)); }
+    onWindowCreated((w) => {
+      w.on('session-end', () => {
+        markQuitting();
+        try { core?.ctx.store.flush(); } catch (e) { log.warn('saving at session end failed', errMsg(e)); }
+      });
     });
   }
 

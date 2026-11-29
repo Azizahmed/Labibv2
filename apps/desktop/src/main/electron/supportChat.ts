@@ -18,6 +18,8 @@ const PARTITION = 'persist:support-chat';
 const ALLOWED_PERMISSIONS = new Set(['notifications', 'clipboard-sanitized-write']);
 /** how often a collapsed chat's unread count is read */
 const UNREAD_POLL_MS = 5_000;
+/** destroy the hidden Crisp renderer process after this long collapsed to reclaim ~100-150 MB RAM */
+export const SUPPORT_IDLE_MS = 5 * 60_000;
 
 interface PanelState {
   open: boolean;
@@ -31,7 +33,9 @@ let view: WebContentsView | null = null;
 let host: BrowserWindow | null = null;
 let sessionReady = false;
 let unreadTimer: NodeJS.Timeout | null = null;
+let idleTimer: NodeJS.Timeout | null = null;
 let lastUnread = 0;
+let lastUser: SupportUser = {};
 
 function supportSession(): Electron.Session {
   const s = session.fromPartition(PARTITION);
@@ -98,6 +102,7 @@ function makeView(win: BrowserWindow, user: SupportUser): WebContentsView {
 
 function dropView(): void {
   stopUnreadPoll();
+  stopIdleTimer();
   if (view) {
     try { host?.contentView.removeChildView(view); } catch { /* window gone */ }
     if (!view.webContents.isDestroyed()) view.webContents.close();
@@ -116,26 +121,45 @@ function readUnread(): void {
     .catch(() => undefined);
 }
 function startUnreadPoll(): void {
-  if (!unreadTimer) unreadTimer = setInterval(readUnread, UNREAD_POLL_MS);
+  if (!unreadTimer) {
+    unreadTimer = setInterval(readUnread, UNREAD_POLL_MS);
+    unreadTimer.unref?.();
+  }
 }
 function stopUnreadPoll(): void {
   if (unreadTimer) clearInterval(unreadTimer);
   unreadTimer = null;
 }
 
+function startIdleTimer(): void {
+  if (idleTimer) return;
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    dropView();
+  }, SUPPORT_IDLE_MS);
+  idleTimer.unref?.();
+}
+function stopIdleTimer(): void {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
+}
+
 function applyPanel(win: BrowserWindow, state: PanelState): void {
+  if (state.user && (state.user.email || state.user.name)) lastUser = state.user;
   if (!state.open) {
     if (view) {
       const hadFocus = view.webContents.isFocused();
       view.setVisible(false);
       if (hadFocus && !win.isDestroyed()) win.webContents.focus();
       startUnreadPoll();
+      startIdleTimer();
     }
     return;
   }
+  stopIdleTimer();
   if (!view || host !== win) {
     if (view) dropView();
-    view = makeView(win, state.user ?? {});
+    view = makeView(win, state.user && (state.user.email || state.user.name) ? state.user : lastUser);
     host = win;
   }
   if (state.bounds) {

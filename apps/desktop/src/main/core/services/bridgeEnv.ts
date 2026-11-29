@@ -1,5 +1,15 @@
 /** Builds the stdio MCP server spec the ACP agent launches: the AppuBot MCP bridge (bridge.mjs). */
-import type { McpServerStdio } from '@appubot/agent-runtime';
+import { execFileSync } from 'node:child_process';
+import { posix, win32 } from 'node:path';
+import { pathKey, whichSync, type McpServerStdio } from '@appubot/agent-runtime';
+
+const MIN_NODE_MAJOR = 20;
+const NODE_PROBE_TIMEOUT_MS = 2000;
+
+export interface BridgeLauncher {
+  command: string;
+  env: Record<string, string>;
+}
 
 export interface BridgeOptions {
   bridgePath: string;
@@ -17,11 +27,135 @@ export interface BridgeOptions {
   macFiles?: string;
   /** an AppuBot Cloud computer: the computer tools name the apps its image has (`APPUBOT_CLOUD=1`) */
   cloud?: boolean;
-  launcher?: { command: string; env: Record<string, string> };
+  launcher?: BridgeLauncher;
 }
 
-export function defaultBridgeLauncher(): { command: string; env: Record<string, string> } {
-  return { command: process.execPath, env: process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {} };
+export interface SystemNodeProbeDeps {
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+  execPath?: string;
+  extraDirs?: string[];
+  which?: (name: string, pathValue: string, platform: NodeJS.Platform, env: NodeJS.ProcessEnv) => string | undefined;
+  readVersion?: (nodePath: string) => string | undefined;
+}
+
+export interface BridgeLauncherProbe {
+  isElectron?: () => boolean;
+  execPath?: () => string;
+  env?: () => NodeJS.ProcessEnv;
+  findNode?: () => string | undefined;
+}
+
+/** Parses the major version number from `node -v` output (e.g. `v22.22.1` -> `22`). */
+export function parseNodeMajor(versionOutput: string): number | undefined {
+  const m = /^v?(\d+)\./.exec(versionOutput.trim());
+  return m ? Number(m[1]) : undefined;
+}
+
+function commonNodeDirs(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
+  if (platform === 'win32') {
+    const pf = env.ProgramFiles ?? env.PROGRAMFILES;
+    return pf ? [win32.join(pf, 'nodejs')] : [];
+  }
+  if (platform === 'darwin') {
+    return ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
+  }
+  return ['/usr/local/bin', '/usr/bin', '/home/linuxbrew/.linuxbrew/bin'];
+}
+
+function readNodeVersion(nodePath: string): string | undefined {
+  try {
+    return execFileSync(nodePath, ['-v'], {
+      encoding: 'utf8',
+      timeout: NODE_PROBE_TIMEOUT_MS,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/** Synchronously finds a system `node` binary >= v20 on PATH (plus common install dirs), or undefined. Never throws. */
+export function findSystemNode(deps: SystemNodeProbeDeps = {}): string | undefined {
+  const platform = deps.platform ?? process.platform;
+  const env = deps.env ?? process.env;
+  const execPath = deps.execPath ?? process.execPath;
+  const which = deps.which ?? whichSync;
+  const readVersion = deps.readVersion ?? readNodeVersion;
+  const pathMod = platform === 'win32' ? win32 : posix;
+  const envPath = env[pathKey(env, platform)] ?? '';
+  const extra = deps.extraDirs ?? commonNodeDirs(platform, env);
+
+  const seenDirs = new Set<string>();
+  const dirs: string[] = [];
+  for (const dir of [...envPath.split(pathMod.delimiter), ...extra]) {
+    if (!dir) continue;
+    const key = platform === 'win32' ? dir.toLowerCase() : dir;
+    if (seenDirs.has(key)) continue;
+    seenDirs.add(key);
+    dirs.push(dir);
+  }
+
+  const seenBins = new Set<string>();
+  for (const dir of dirs) {
+    let candidate: string | undefined;
+    try {
+      candidate = which('node', dir, platform, env);
+    } catch {
+      continue;
+    }
+    if (!candidate || candidate === execPath) continue;
+    const key = platform === 'win32' ? candidate.toLowerCase() : candidate;
+    if (seenBins.has(key)) continue;
+    seenBins.add(key);
+    let out: string | undefined;
+    try {
+      out = readVersion(candidate);
+    } catch {
+      continue;
+    }
+    const major = out ? parseNodeMajor(out) : undefined;
+    if (major !== undefined && major >= MIN_NODE_MAJOR) return candidate;
+  }
+  return undefined;
+}
+
+let cachedSystemNode: string | null | undefined;
+let probeOverride: BridgeLauncherProbe | undefined;
+
+/** Test helper: resets the cached system `node` lookup and optionally overrides the probe hooks. */
+export function resetBridgeLauncherForTest(probe?: BridgeLauncherProbe): void {
+  cachedSystemNode = undefined;
+  probeOverride = probe;
+}
+
+/**
+ * Picks the Node binary to launch the MCP bridge. Under Electron, prefers a system `node` >= v20
+ * (cached lazily) so stdio bridge children avoid mapping the full Electron binary; falls back to
+ * `process.execPath` with `ELECTRON_RUN_AS_NODE=1` when unavailable or when `APPUBOT_BRIDGE_USE_ELECTRON=1`.
+ */
+export function defaultBridgeLauncher(): BridgeLauncher {
+  const isElectron = probeOverride?.isElectron ? probeOverride.isElectron() : Boolean(process.versions.electron);
+  const execPath = probeOverride?.execPath ? probeOverride.execPath() : process.execPath;
+  if (!isElectron) return { command: execPath, env: {} };
+
+  const env = probeOverride?.env ? probeOverride.env() : process.env;
+  if (env.APPUBOT_BRIDGE_USE_ELECTRON === '1') {
+    return { command: execPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
+  }
+
+  if (cachedSystemNode === undefined) {
+    const findNode = probeOverride?.findNode ?? (() => findSystemNode({ env, execPath }));
+    try {
+      cachedSystemNode = findNode() ?? null;
+    } catch {
+      cachedSystemNode = null;
+    }
+  }
+
+  if (cachedSystemNode) return { command: cachedSystemNode, env: {} };
+  return { command: execPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
 }
 
 export function buildBridgeServer(o: BridgeOptions): McpServerStdio {

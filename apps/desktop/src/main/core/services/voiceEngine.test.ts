@@ -2,7 +2,7 @@ import { VOICE_STT_MODEL_IDS } from '@appubot/protocol';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HostRequest } from './voiceHostCore';
-import { HostVoiceEngine, STT_ENGINES, STT_TIMEOUT_MS, VoiceEngineError, ttsVoice, type HostChild } from './voiceEngine';
+import { HostVoiceEngine, IDLE_MS, STT_ENGINES, STT_TIMEOUT_MS, VoiceEngineError, ttsVoice, type HostChild } from './voiceEngine';
 
 class FakeChild extends EventEmitter implements HostChild {
   sent: HostRequest[] = [];
@@ -85,6 +85,17 @@ describe('HostVoiceEngine', () => {
     expect(idle.children[0]!.killed).toBe(false);
     vi.advanceTimersByTime(2);
     expect(idle.children[0]!.killed).toBe(true);
+
+    // default idle timeout releases the voice host after 30s
+    expect(IDLE_MS).toBe(30_000);
+    const defaultIdle = engine(echo);
+    const d = defaultIdle.e.speak({ text: 'x', language: 'en', model: 'supertonic-3', voice: 'F1', modelDir: '/m' });
+    await vi.advanceTimersByTimeAsync(0);
+    await d;
+    vi.advanceTimersByTime(IDLE_MS - 1);
+    expect(defaultIdle.children[0]!.killed).toBe(false);
+    vi.advanceTimersByTime(2);
+    expect(defaultIdle.children[0]!.killed).toBe(true);
   });
 
   it('keeps a host up while a lease runs, then lets it go once idle', async () => {

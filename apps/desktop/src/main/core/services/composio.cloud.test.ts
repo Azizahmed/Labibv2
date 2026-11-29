@@ -87,7 +87,7 @@ describe('apps on an Labib Cloud computer', () => {
   it('offers no apps on their own servers: their sign-in has no browser of the person’s to come back to', async () => {
     const composio = core.services.composio;
     expect(composio.status().direct).toBeUndefined();
-    expect(composio.catalog({ search: 'paypal', limit: 60 }).toolkits.map((t) => t.slug)).not.toContain('paypal_direct');
+    expect((await composio.catalog({ search: 'paypal', limit: 60 })).toolkits.map((t) => t.slug)).not.toContain('paypal_direct');
     expect((await refusal(composio.connections())).code).toBe('apps_not_configured');
     expect((await refusal(composio.connect('paypal_direct'))).message).not.toMatch(/sign-in page/);
   });

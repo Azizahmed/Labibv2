@@ -3,9 +3,10 @@
  * context.ts). The core decides who may call (`agent.office` is answered only when the session's bot is `isManager`),
  * this runs the tool and writes the audit. Nothing an agent writes reaches `isManager`: it reads a file of Labib's own.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import type { McpServerStdio } from '@appubot/agent-runtime';
+import { dirname, join, posix, resolve, win32 } from 'node:path';
+import { pathKey, whichSync, type McpServerStdio } from '@appubot/agent-runtime';
 import { loadCatalogueFromDir } from '@labib/catalogue/node';
 import { auditLine, writeAudit } from './audit';
 import * as act from './act';
@@ -39,7 +40,101 @@ export function defaultServerPath(bridgePath: string): string {
   return resolve(dirname(bridgePath), '..', '..', '..', 'labib', 'packages', 'office-mcp', 'dist', 'office-mcp.mjs');
 }
 
-const defaultLauncher = (): { command: string; env: Record<string, string> } => ({ command: process.execPath, env: process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {} });
+const MIN_NODE_MAJOR = 20;
+const NODE_PROBE_TIMEOUT_MS = 2000;
+
+export interface OfficeLauncherProbe {
+  isElectron?: () => boolean;
+  execPath?: () => string;
+  env?: () => NodeJS.ProcessEnv;
+  findNode?: () => string | undefined;
+}
+
+function commonNodeDirs(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
+  if (platform === 'win32') {
+    const pf = env.ProgramFiles ?? env.PROGRAMFILES;
+    return pf ? [win32.join(pf, 'nodejs')] : [];
+  }
+  if (platform === 'darwin') return ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
+  return ['/usr/local/bin', '/usr/bin', '/home/linuxbrew/.linuxbrew/bin'];
+}
+
+function findSystemNode(env: NodeJS.ProcessEnv, execPath: string, platform: NodeJS.Platform = process.platform): string | undefined {
+  const pathMod = platform === 'win32' ? win32 : posix;
+  const envPath = env[pathKey(env, platform)] ?? '';
+  const seenDirs = new Set<string>();
+  const dirs: string[] = [];
+  for (const dir of [...envPath.split(pathMod.delimiter), ...commonNodeDirs(platform, env)]) {
+    if (!dir) continue;
+    const key = platform === 'win32' ? dir.toLowerCase() : dir;
+    if (seenDirs.has(key)) continue;
+    seenDirs.add(key);
+    dirs.push(dir);
+  }
+  const seenBins = new Set<string>();
+  for (const dir of dirs) {
+    let candidate: string | undefined;
+    try {
+      candidate = whichSync('node', dir, platform, env);
+    } catch {
+      continue;
+    }
+    if (!candidate || candidate === execPath) continue;
+    const key = platform === 'win32' ? candidate.toLowerCase() : candidate;
+    if (seenBins.has(key)) continue;
+    seenBins.add(key);
+    try {
+      const out = execFileSync(candidate, ['-v'], {
+        encoding: 'utf8',
+        timeout: NODE_PROBE_TIMEOUT_MS,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      const m = /^v?(\d+)\./.exec(out.trim());
+      if (m && Number(m[1]) >= MIN_NODE_MAJOR) return candidate;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+let cachedSystemNode: string | null | undefined;
+let launcherProbeOverride: OfficeLauncherProbe | undefined;
+
+/** Test helper: resets the cached system `node` lookup and optionally overrides the probe hooks. */
+export function resetOfficeLauncherForTest(probe?: OfficeLauncherProbe): void {
+  cachedSystemNode = undefined;
+  launcherProbeOverride = probe;
+}
+
+/**
+ * Picks the Node binary to launch `office-mcp.mjs`. Under Electron, prefers a system `node` >= v20
+ * (cached lazily) so the second MCP bridge avoids mapping the full Electron binary; falls back to
+ * `process.execPath` with `ELECTRON_RUN_AS_NODE=1` when unavailable or when `APPUBOT_BRIDGE_USE_ELECTRON=1`.
+ */
+export function defaultOfficeLauncher(): { command: string; env: Record<string, string> } {
+  const isElectron = launcherProbeOverride?.isElectron ? launcherProbeOverride.isElectron() : Boolean(process.versions.electron);
+  const execPath = launcherProbeOverride?.execPath ? launcherProbeOverride.execPath() : process.execPath;
+  if (!isElectron) return { command: execPath, env: {} };
+
+  const env = launcherProbeOverride?.env ? launcherProbeOverride.env() : process.env;
+  if (env.APPUBOT_BRIDGE_USE_ELECTRON === '1') {
+    return { command: execPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
+  }
+
+  if (cachedSystemNode === undefined) {
+    const findNode = launcherProbeOverride?.findNode ?? (() => findSystemNode(env, execPath));
+    try {
+      cachedSystemNode = findNode() ?? null;
+    } catch {
+      cachedSystemNode = null;
+    }
+  }
+
+  if (cachedSystemNode) return { command: cachedSystemNode, env: {} };
+  return { command: execPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
+}
 
 export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): OfficeHostApi {
   const managerId = ensureManager(core);
@@ -109,7 +204,7 @@ export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): O
         core.log.warn(`the Office manager's tools are not built (${file}): run pnpm -C labib/packages/office-mcp build`);
         return [];
       }
-      const l = launcher ?? defaultLauncher();
+      const l = launcher ?? defaultOfficeLauncher();
       return [{
         name: OFFICE_SERVER_NAME,
         command: l.command,

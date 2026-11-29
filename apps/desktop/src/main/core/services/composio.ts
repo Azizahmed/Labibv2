@@ -16,7 +16,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appOn, appsOn, type AppConnection, type AppsStatus, type Bot, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
+import { appOn, appsOn, type AppConnection, type AppsStatus, type AppToolkit, type Bot, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
 import { appCardState, searchApps } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -25,14 +25,41 @@ import type { StoredComposioAuth } from '../store';
 import { errMsg, notFound, RpcError, sleep } from '../util';
 import { NEEDS_ACCOUNT, accountLabel, accountNames, accountsText, defaultAccount, pickAccount, workingAccounts } from './composioAccounts';
 import { ComposioHttpError, composioConnect, pkce, type ComposioConnect } from './composioConnect';
-import { listedDirectory, unavailableReason, type AppsDirectory, type UnavailableReason } from './composioDirectory';
+import { listedDirectory, unavailableReason, type AppsDirectory, type ListedDirectory, type UnavailableReason } from './composioDirectory';
 import { DirectApps } from './directApps';
-import directoryJson from './composioDirectory.json';
 import unavailableJson from './composioUnavailable.json';
 
 export const NEEDS_SIGN_IN = 'Sign in once in Apps to connect apps';
 const SIGNED_OUT = 'Your apps sign-in ended. Sign in again in Apps.';
-const DIRECTORY = listedDirectory(directoryJson as AppsDirectory, (unavailableJson as { unavailable: Record<string, UnavailableReason> }).unavailable);
+const SHIPPED_UNAVAILABLE = (unavailableJson as { unavailable: Record<string, UnavailableReason> }).unavailable;
+
+interface DirectoryIndex {
+  dir: ListedDirectory;
+  bySlug: Map<string, AppToolkit>;
+  noSignIn: string[];
+}
+let directoryCache: DirectoryIndex | null = null;
+let directoryLoading: Promise<DirectoryIndex> | null = null;
+/**
+ * Lazily loads and indexes composioDirectory.json on first use via dynamic import so electron-vite splits the
+ * 665 KB JSON into its own chunk and V8 never parses or retains the 2,046 toolkit objects (~5.5 MB RSS) until needed.
+ */
+function loadDirectory(): Promise<DirectoryIndex> {
+  if (directoryCache) return Promise.resolve(directoryCache);
+  directoryLoading ??= import('./composioDirectory.json').then((mod) => {
+    const raw = (mod.default ?? mod) as AppsDirectory;
+    const dir = listedDirectory(raw, SHIPPED_UNAVAILABLE);
+    directoryCache = {
+      dir,
+      bySlug: new Map([...dir.toolkits, ...dir.unlisted].map((t) => [t.slug, t])),
+      noSignIn: dir.toolkits.filter((t) => t.authKind === 'none').map((t) => t.slug),
+    };
+    return directoryCache;
+  }).finally(() => { directoryLoading = null; });
+  return directoryLoading;
+}
+/** Whether the shipped Composio directory has been loaded into memory yet (for tests). */
+export function isDirectoryLoaded(): boolean { return directoryCache !== null; }
 /** a browser sign-in may sit open while the user finds their password */
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 /** renew the access token this long before it runs out */
@@ -168,10 +195,8 @@ export class ComposioService {
   private sweepJob: Promise<void> | null = null;
   /** tool slug → toolkit, from what search and schemas said */
   private toolkits = new Map<string, string>();
-  /** every app the directory names, listed or not (names and logos) */
-  private bySlug = new Map([...DIRECTORY.toolkits, ...DIRECTORY.unlisted].map((t) => [t.slug, t]));
-  /** apps that need no sign-in */
-  private readonly noSignIn = DIRECTORY.toolkits.filter((t) => t.authKind === 'none').map((t) => t.slug);
+  /** direct apps (on their own servers), kept separate so lookups don't load the 2,046-item Composio directory */
+  private directBySlug = new Map<string, AppToolkit>();
   private pending = new Map<string, Pending>();
   private error: string | undefined;
   /** the apps that connect on their own servers */
@@ -184,7 +209,7 @@ export class ComposioService {
     this.file = file ?? ctx.store.apps;
     this.api = ctx.deps.composioConnect?.() ?? composioConnect();
     this.direct = new DirectApps(ctx, this.file, () => this.signedInOrOut());
-    for (const t of this.direct.toolkits()) this.bySlug.set(t.slug, t);
+    for (const t of this.direct.toolkits()) this.directBySlug.set(t.slug, t);
     // what the API-key version kept (the key, its user id and sessions) has no use any more
     const f = this.file.get() as Record<string, unknown>;
     if ('apiKey' in f || 'userId' in f || 'session' in f || 'bots' in f) {
@@ -219,9 +244,13 @@ export class ComposioService {
     return this.ctx.deps.cloud ? 'Labib → Apps (on their phone or computer)' : 'Labib → Apps';
   }
 
+  private toolkitBySlug(slug: string): AppToolkit | undefined {
+    return this.directBySlug.get(slug) ?? directoryCache?.bySlug.get(slug);
+  }
+
   /** An app's name as the directory has it. */
   appName(slug: string): string {
-    return this.bySlug.get(slug)?.name ?? slug.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    return this.toolkitBySlug(slug)?.name ?? slug.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
   /* -------------------------------------------------------------- sign-in */
@@ -298,6 +327,7 @@ export class ComposioService {
     this.forgetConnections();
     this.file.update((f) => ({ ...f, auth, connected: [], watched: [], sweptAt: undefined }));
     this.error = undefined;
+    await loadDirectory();
     this.signedInOrOut();
     this.ctx.s.notifications.notify({ title: 'Apps are ready', body: 'Connect apps for your bots in Apps.', level: 'success', native: false });
     // apps connected before (here or in Claude.ai, Codex…) show up and reach the bots
@@ -383,14 +413,15 @@ export class ComposioService {
 
   /* -------------------------------------------------------------- catalog */
 
-  catalog(p: NonNullable<MethodParams<'apps.catalog'>>): MethodResult<'apps.catalog'> {
-    const { categories } = DIRECTORY;
+  async catalog(p: NonNullable<MethodParams<'apps.catalog'>>): Promise<MethodResult<'apps.catalog'>> {
+    const { dir } = await loadDirectory();
+    const { categories } = dir;
     // an app that refused to connect here since the list was made is left out too
     const refused = this.file.get().unavailable;
-    const toolkits = [...(refused ? DIRECTORY.toolkits.filter((t) => !(t.slug in refused)) : DIRECTORY.toolkits), ...this.direct.toolkits()];
+    const toolkits = [...(refused ? dir.toolkits.filter((t) => !(t.slug in refused)) : dir.toolkits), ...this.direct.toolkits()];
     const limit = p.limit ?? 60;
     // by slug: the connected apps, which may be ones the page doesn't list (connected at Composio with the user's own setup)
-    if (p.slugs?.length) return { categories, toolkits: p.slugs.flatMap((s) => this.bySlug.get(s) ?? []) };
+    if (p.slugs?.length) return { categories, toolkits: p.slugs.flatMap((s) => this.toolkitBySlug(s) ?? []) };
     const q = p.search?.trim() ?? '';
     let list = p.category ? toolkits.filter((t) => t.categories.includes(p.category!)) : toolkits;
     if (q) list = searchApps(list, q, categories);
@@ -467,7 +498,8 @@ export class ComposioService {
   private sweep(): Promise<void> {
     this.sweepJob ??= (async () => {
       // the unlisted ones too: someone may have connected one at Composio with a setup of their own
-      const slugs = [...this.bySlug.keys()];
+      const { bySlug } = await loadDirectory();
+      const slugs = [...new Set([...bySlug.keys(), ...this.directBySlug.keys()])];
       for (let i = 0; i < slugs.length; i += LIST_BATCH * LIST_PARALLEL) {
         if (!this.auth()) return;
         this.note(await this.list(slugs.slice(i, i + LIST_BATCH * LIST_PARALLEL)));
@@ -525,11 +557,12 @@ export class ComposioService {
    */
   async connect(slug: string, onCaller = false): Promise<MethodResult<'apps.connect'>> {
     if (this.direct.has(slug)) return this.direct.connect(slug, onCaller);
+    await loadDirectory();
     // an AppuBot Cloud computer's browser is on a desktop the user isn't looking at: the device that asked opens the
     // page, always
     if (this.ctx.deps.cloud) onCaller = true;
     const name = this.appName(slug);
-    if (this.bySlug.get(slug)?.authKind === 'none') return {};
+    if (this.toolkitBySlug(slug)?.authKind === 'none') return {};
     const known = this.unavailable(slug);
     if (known) throw new RpcError('unsupported', cantConnectText(name, known));
     // a second click starts the sign-in over
@@ -646,6 +679,7 @@ export class ComposioService {
 
   async disconnect(connectedAccountId: string, slug: string): Promise<{ ok: true }> {
     if (this.direct.has(slug)) { this.direct.disconnect(slug); return { ok: true }; }
+    await loadDirectory();
     const listed = await this.list([slug]);
     if (!listed.get(slug)?.some((a) => a.connectedAccountId === connectedAccountId)) throw notFound('Connection', connectedAccountId);
     const r = await this.remove(slug, connectedAccountId);
@@ -668,7 +702,8 @@ export class ComposioService {
     let slug = p.slug.trim().toLowerCase();
     // one Composio can't connect whose maker runs a server of its own: that one, which can
     if (!this.direct.has(slug) && this.unavailable(slug) && !this.connectedSlugs().includes(slug)) slug = this.direct.insteadOf(slug) ?? slug;
-    const toolkit = this.bySlug.get(slug);
+    if (!this.directBySlug.has(slug)) await loadDirectory();
+    const toolkit = this.toolkitBySlug(slug);
     if (!toolkit && !this.connectedSlugs().includes(slug)) throw new RpcError('not_found', `No app called “${p.slug}”. Use the slug apps_search names (gmail, slack, googlecalendar…).`);
     const name = this.appName(slug);
     // one that can't be connected here: no card that could never be finished
@@ -719,14 +754,18 @@ export class ComposioService {
 
   /** Why an app can't be connected here, if it can't: the shipped list, or Composio's refusal on this computer. */
   private unavailable(slug: string): UnavailableReason | undefined {
-    return DIRECTORY.unavailable[slug] ?? this.file.get().unavailable?.[slug];
+    return SHIPPED_UNAVAILABLE[slug] ?? this.file.get().unavailable?.[slug];
   }
 
   /** Apps that need no sign-in: usable as they are once Composio is signed in. */
   readySlugs(): string[] {
     if (!this.auth()) return [];
+    if (!directoryCache) {
+      void loadDirectory().catch(() => undefined);
+      return [];
+    }
     const refused = this.file.get().unavailable;
-    return refused ? this.noSignIn.filter((s) => !(s in refused)) : this.noSignIn;
+    return refused ? directoryCache.noSignIn.filter((s) => !(s in refused)) : directoryCache.noSignIn;
   }
 
   /** Every app a bot could use: the connected ones and the ones that need no sign-in. */
@@ -747,7 +786,7 @@ export class ComposioService {
   }
 
   private toolkitOf(tool: string): string | undefined {
-    return this.direct.appOfTool(tool) ?? this.toolkits.get(tool.toUpperCase()) ?? toolkitOfTool(tool, [...this.bySlug.keys(), ...this.connectedSlugs()]);
+    return this.direct.appOfTool(tool) ?? this.toolkits.get(tool.toUpperCase()) ?? toolkitOfTool(tool, [...(directoryCache?.bySlug.keys() ?? []), ...this.directBySlug.keys(), ...this.connectedSlugs()]);
   }
 
   private refused(slug: string | undefined, tool: string): string {
@@ -758,6 +797,7 @@ export class ComposioService {
 
   /** Find tools for tasks, only among this bot's apps. */
   async search(botId: string, queries: MethodParams<'agent.apps.search'>['queries']): Promise<{ text: string }> {
+    if (this.auth()) await loadDirectory();
     const apps = this.allowedFor(botId);
     if (queries.length > SEARCH_QUERIES_MAX) throw new RpcError('invalid_params', `At most ${SEARCH_QUERIES_MAX} tasks in one search: split them over two calls.`);
     const own = apps.filter((s) => this.direct.has(s));
@@ -881,6 +921,7 @@ export class ComposioService {
 
   /** Input schemas of tools, only this bot's apps' ones. */
   async schemas(botId: string, toolSlugs: string[]): Promise<{ text: string }> {
+    if (this.auth()) await loadDirectory();
     const apps = new Set(this.allowedFor(botId));
     const mine = toolSlugs.filter((t) => apps.has(this.toolkitOf(t) ?? ''));
     const notes = toolSlugs.filter((t) => !mine.includes(t)).map((t) => this.refused(this.toolkitOf(t), t));
@@ -895,6 +936,7 @@ export class ComposioService {
 
   /** Run tools (up to 50, in parallel), each of one of this bot's apps. */
   async execute(botId: string, p: MethodParams<'agent.apps.execute'>): Promise<{ text: string; isError: boolean }> {
+    if (this.auth()) await loadDirectory();
     const apps = new Set(this.allowedFor(botId));
     const bad = p.tools.find((t) => !apps.has(this.toolkitOf(t.tool_slug) ?? ''));
     if (bad) throw new RpcError('forbidden', this.refused(this.toolkitOf(bad.tool_slug), bad.tool_slug));
@@ -987,10 +1029,11 @@ export class ComposioService {
   /* ------------------------------------------------------------ lifecycle */
 
   /** At launch: the connections seen before, and a look through the directory once a day. */
-  warm(): Promise<void> {
-    if (!this.auth()) return Promise.resolve();
+  async warm(): Promise<void> {
+    if (!this.auth()) return;
+    await loadDirectory().catch(() => undefined);
     this.sweepIfDue();
-    return this.refresh().catch((e: unknown) => this.ctx.log.warn('apps: could not check the connections', errMsg(e)));
+    await this.refresh().catch((e: unknown) => this.ctx.log.warn('apps: could not check the connections', errMsg(e)));
   }
 
   shutdown(): void {
