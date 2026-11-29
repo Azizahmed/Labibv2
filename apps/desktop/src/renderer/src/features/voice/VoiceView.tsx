@@ -15,6 +15,7 @@ import { percent, readiness } from './models';
 import { activeVoiceRoute, useMacVoice } from './macVoice';
 import { macReadiness } from './voiceRoute';
 import { VoiceOrb } from './VoiceOrb';
+import { VoiceCards, useOpenCards } from './VoiceCards'; // LABIB: the bot's open cards in the call
 import { useVoiceConversation, type VoicePhase } from './useVoiceConversation';
 
 const STATUS: Record<VoicePhase, string> = {
@@ -49,7 +50,7 @@ function Round({ label, onClick, disabled, className, children }: {
 }
 
 
-export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionRequest[] }) {
+export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: PermissionRequest[]; threadId?: string /* LABIB: its open cards */ }) {
   const v = useVoiceConversation();
   const reduce = useReducedMotion();
   const screenModels = useStore(useShallow((s) => readiness(s.voice, s.settings)));
@@ -60,7 +61,9 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
   const downloading = v.phase === 'starting' && models.state === 'downloading' ? models.progress : null;
 
   // Escape ends voice mode, unless an approval waits (its Escape rejects it) or a dialog is open
-  useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => v.end(), !approvals.length);
+  // LABIB: nor while a card of the bot's is open (its fields take Escape)
+  const cardsOpen = useOpenCards(threadId).length > 0;
+  useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => v.end(), !approvals.length && !cardsOpen);
 
   const caption = speaking ? v.said
     : v.phase === 'listening' || v.phase === 'transcribing' || v.phase === 'thinking' ? v.heard : '';
@@ -119,6 +122,8 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
 
       {/* what waits on you, then the controls */}
       <div className="relative flex w-full max-w-[46rem] shrink-0 flex-col items-center gap-3">
+        {/* LABIB: the bot's questions, forms and Allow cards, answered here without ending the call */}
+        <VoiceCards bot={bot} threadId={threadId} />
         {approvals.length ? (
           <div className="w-full [&>section]:mb-0 [&>section]:rounded-b-[1.2rem] [&>section]:border-b-[color:var(--ab-surface-border)]">
             <ApprovalBar requests={approvals} botName={bot.name} />

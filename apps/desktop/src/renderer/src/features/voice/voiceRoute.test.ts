@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
-import { HERE, macNeeds, macReadiness, readsFromAfar, voiceRouteFor } from './voiceRoute';
+import { HERE, macNeeds, macReadiness, readingVoice, readsFromAfar, voiceRouteFor } from './voiceRoute';
 
 const model = (id: string, kind: 'stt' | 'tts', phase: VoiceModelStatus['phase']): VoiceModelStatus =>
   ({ id, kind, name: id, bytes: 100, phase }) as VoiceModelStatus;
@@ -49,5 +49,18 @@ describe('where voice runs', () => {
     expect(macReadiness({ hear: 'mac', speak: 'screen' }, mac('ready', 'missing'), null)).toEqual({ state: 'ready' });
     expect(macReadiness({ hear: 'mac', speak: 'mac' }, mac('ready', 'missing'), null)).toEqual({ state: 'missing' });
     expect(macReadiness({ hear: 'mac', speak: 'screen' }, mac('missing'), null)).toEqual({ state: 'missing' });
+  });
+});
+
+describe('the voice a reply is read in', () => {
+  const set = (ttsModel: string, voice: string) => ({ voice: { sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel, voice, telegramVoiceReplies: true } }) as never;
+  it('the pick on screen, where that computer reads (or it is this Mac)', () => {
+    expect(readingVoice(HERE, set('nabra-saudi', 'michael'), null)).toBe('michael');
+    expect(readingVoice({ hear: 'mac', speak: 'screen' }, set('nabra-saudi', 'george'), set('supertonic-3', 'F1'))).toBe('george');
+  });
+  it('this Mac reading for another computer: that pick when it is the same model, else this Mac’s own', () => {
+    expect(readingVoice({ hear: 'mac', speak: 'mac' }, set('nabra-saudi', 'george'), set('nabra-saudi', 'af_msa'))).toBe('george');
+    expect(readingVoice({ hear: 'mac', speak: 'mac' }, set('nabra-saudi', 'george'), set('supertonic-3', 'M2'))).toBe('M2');
+    expect(readingVoice({ hear: 'mac', speak: 'mac' }, set('nabra-saudi', 'george'), null)).toBeUndefined();
   });
 });

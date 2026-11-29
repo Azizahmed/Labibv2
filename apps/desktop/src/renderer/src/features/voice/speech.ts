@@ -74,7 +74,12 @@ const isLanguage = (x: string): x is SpeechLanguage => (SPEECH_LANGUAGES as read
  * voice isn't there yet: macVoice.ts).
  */
 let speakCall: typeof rpc = rpc;
-export function readThrough(call: typeof rpc | null): void { speakCall = call ?? rpc; }
+/** the voice picked for the computer that reads (`readingVoice`); unset: the one on screen's */
+let pickedVoice: () => SpeechVoice | undefined = () => getState().settings?.voice.voice;
+export function readThrough(call: typeof rpc | null, voice?: () => SpeechVoice | undefined): void {
+  speakCall = call ?? rpc;
+  pickedVoice = voice ?? (() => getState().settings?.voice.voice);
+}
 
 export function readingLanguage(text: string): SpeechLanguage {
   const set = getState().settings?.voice.language ?? 'auto';
@@ -102,7 +107,7 @@ export class Speaker {
   enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: SpeechVoice } = {}): void {
     const t = text.trim();
     if (!t) return;
-    const voice = o.voice ?? getState().settings?.voice.voice;
+    const voice = o.voice ?? pickedVoice();
     // more of a reading under way follows on from its last part; only a reading's first words are cut short
     const last = this.queue[this.queue.length - 1];
     for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) this.queue.push({ owner, text: part, language, voice, ...(o.live ? { live: true } : {}) });

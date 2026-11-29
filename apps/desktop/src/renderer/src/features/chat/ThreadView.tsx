@@ -227,7 +227,7 @@ export function ThreadView() {
             initial={{ opacity: 0, scale: reduce ? 1 : 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: reduce ? 1 : 0.97 }}
             transition={{ duration: reduce ? 0 : 0.2, ease: 'easeOut' }}
           >
-            <VoiceView bot={bot} approvals={docked} />
+            <VoiceView bot={bot} approvals={docked.length ? [...docked, ...elsewhere] : elsewhere} threadId={thread?.id} /> {/* LABIB: every approval of this bot and its open cards, in the call */}
           </motion.div>
         ) : (
           <motion.div

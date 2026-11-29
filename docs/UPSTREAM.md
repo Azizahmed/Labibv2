@@ -198,6 +198,15 @@
 | `apps/desktop/src/main/core/handlers.ts` | معالجات `chatChannels.*` (أو `unavailable` بلا مضيف)، ومنع هاتف `full` من إرسال بيانات دخول قناة | بيانات الدخول تُكتب على الكمبيوتر نفسه فقط، كمفاتيح الوكلاء | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود `chatChannels.*` في المعاينة (في الذاكرة) | نوع `Handlers` يطلب كل الطرق | ميزات |
 | `apps/desktop/src/renderer/src/features/settings/sections/Channels.tsx` | أقسام Slack وDiscord وWhatsApp وTeams تحت Telegram (`ChatChannelsSettings` من `@labib/ui`)، تُرسم بأجزاء الإعدادات نفسها (`LABIB_KIT`) | ربطها وفصلها من الإعدادات بجانب Telegram، والواجهة نفسها في حزمة لبيب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/VoiceCards.tsx` | ملف جديد: أسئلة البوت ونماذجه وبطاقات «اسمح» المفتوحة في المكالمة الصوتية، بمكوّني `FormCard` و`QuestionCard` | لا يلزم إنهاء المكالمة للإجابة عن نموذج أو بطاقة | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/voiceCards.ts` | ملف جديد: `openCards` (البطاقات غير المجاب عنها في الأدوار الجارية) | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/voiceCards.test.ts` | ملف اختبار جديد | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/VoiceView.tsx` | `VoiceCards` فوق أزرار المكالمة، و`threadId`، وEscape لا يُنهي المكالمة ما دامت بطاقة مفتوحة | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/chat/ThreadView.tsx` | `VoiceView` يأخذ كل طلبات أذونات البوت (هذه المحادثة وغيرها) و`threadId` | الأذونات كلها في المكالمة | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/voiceRoute.ts` | `readingVoice`: الصوت المختار للحاسوب الذي يقرأ | المكالمة تقرأ بالصوت المختار: حين يقرأ هذا الجهاز عن حاسوب آخر كان يُرسل اسم صوت ذلك الحاسوب فيرجع إلى أول صوت | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/voiceRoute.test.ts` | اختبار `readingVoice` | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/macVoice.ts` | `readThrough` يأخذ الصوت من `readingVoice` | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/speech.ts` | `readThrough` يأخذ دالة الصوت المختار، و`enqueue` يقرأ بها | نفس السبب | ميزات |
 
 ## سجل الدمج
 

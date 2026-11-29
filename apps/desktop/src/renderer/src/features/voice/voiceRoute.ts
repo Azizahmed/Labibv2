@@ -36,6 +36,17 @@ export function voiceRouteFor(o: {
   return { hear: 'mac', speak: reads ? 'screen' : 'mac' };
 }
 
+/**
+ * The voice a reply is read in: the one picked in Settings › Voice. When this Mac reads for another computer on screen,
+ * that pick holds where this Mac reads with the same voice model; otherwise this Mac's own pick (its model has other
+ * voices: sending the other computer's would fall back to that model's first, a voice nobody picked).
+ */
+export function readingVoice(route: VoiceRoute, screen: Pick<Settings, 'voice'> | null | undefined, mac: Pick<Settings, 'voice'> | null | undefined): string | undefined {
+  if (route.speak !== 'mac' || route.hear !== 'mac') return screen?.voice.voice;
+  if (!mac) return undefined;
+  return screen && screen.voice.ttsModel === mac.voice.ttsModel ? screen.voice.voice : mac.voice.voice;
+}
+
 /** The reply is read by another computer than this Mac (every part crosses the network, and it is a smaller machine). */
 export const readsFromAfar = (route: VoiceRoute): boolean => route.hear === 'mac' && route.speak === 'screen';
 
