@@ -411,6 +411,9 @@ export const Methods = {
   },
   /** the user's reaction on a message (a bot's reply), `null` takes it back; the bot hears about it on its next turn */
   'chat.react': { params: z.object({ threadId: Id, messageId: Id, emoji: z.string().min(1).max(16).nullable() }), result: z.object({ ok: z.literal(true) }) },
+  // LABIB: what the user did on a bot's card (a `component` part, labib/packages/genui): ticked, added, pressed, typed;
+  // the event's shape is @labib/genui's to check
+  'chat.ui': { params: z.object({ threadId: Id, messageId: Id, componentId: Id, event: z.record(z.string(), z.unknown()) }), result: z.object({ ok: z.literal(true), rev: z.number() }) },
 
   /* permissions */
   'permissions.list': { params: Empty, result: z.array(PermissionRequestSchema) },
@@ -973,6 +976,12 @@ export const Methods = {
   // when the calling session's bot is the Office manager (handlers.ts), and what each tool is lives in Labib's package.
   'agent.office': {
     params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
+    result: z.object({ text: z.string(), isError: z.boolean().optional() }),
+  },
+  // LABIB: a bot's cards (`show_component`, `update_component`, `read_component`: labib/packages/genui); its args are
+  // @labib/genui's to check
+  'agent.ui': {
+    params: z.object({ op: z.enum(['show', 'update', 'read']), args: z.record(z.string(), z.unknown()).default({}) }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
 

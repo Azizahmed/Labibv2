@@ -13,6 +13,7 @@ import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
 import { PagePart } from './PagePart';
+import { CardPart } from './CardPart'; // LABIB: a bot's cards (show_component)
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
@@ -62,6 +63,9 @@ interface Ctx {
   stampAt?: number;
   /** the bots an @Name in its text may be (drawn as the bot's chip, as in a group: MentionChip) */
   mentions?: readonly Bot[];
+  // LABIB: where a card's clicks go (`chat.ui`)
+  threadId?: string;
+  messageId?: string;
 }
 
 /** A text message's corners (16px): bubbles of one run join like a messaging app's, the corners between them on the bot's side tightened to 4px. */
@@ -122,6 +126,8 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
     case 'file': return <FileTile file={part.file} />;
     case 'page': return <PagePart part={part} />;
+    // LABIB: a bot's card (show_component), the reply's width
+    case 'component': return ctx.threadId && ctx.messageId ? <CardPart part={part} threadId={ctx.threadId} messageId={ctx.messageId} /> : null;
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
     case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
@@ -439,6 +445,7 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
     botColor: useStore.getState().bots.find((b) => b.id === botId)?.color,
     bubble: answers,
     mentions: bots,
+    threadId: msg.threadId, messageId: msg.id, // LABIB: a card's clicks
   };
   // `data-quotable`: text selected in a reply can be quoted into the next message (QuoteSelection);
   // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)

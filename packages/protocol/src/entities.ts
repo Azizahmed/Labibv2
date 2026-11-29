@@ -568,6 +568,17 @@ export const PartSchema = z.discriminatedUnion('type', [
    * collage) kept as a file and drawn in the chat in a sandbox that can't reach the network or the app.
    */
   z.object({ type: z.literal('page'), title: z.string(), file: FileAttachmentSchema }),
+  // LABIB: a card the bot showed (`show_component`, labib/packages/genui): a kind Labib draws from `props` (checked by
+  // @labib/genui on the computer, not here), its state (`loading` while the bot gets the data, `ready`, `error`), `rev`
+  // one more with every change by the bot or the user, the buttons pressed on it (`picks`), and `text`, the card in
+  // words for a place that doesn't draw it
+  z.object({
+    type: z.literal('component'), id: Id, kind: z.string(), title: z.string().optional(),
+    status: z.enum(['loading', 'ready', 'error']).default('ready'), message: z.string().optional(),
+    props: z.record(z.string(), z.unknown()).default({}), rev: z.number().int().nonnegative().default(0),
+    picks: z.array(z.object({ action: z.string(), item: z.string().optional(), at: Timestamp })).optional(),
+    text: z.string().default(''),
+  }),
 ]);
 export type Part = z.infer<typeof PartSchema>;
 

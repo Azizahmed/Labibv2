@@ -6,6 +6,7 @@
 import type { ComputerAction, Message, Part } from '@appubot/protocol';
 import { suggestionCount } from '@appubot/chat-core';
 import type { MockOptions } from './mockData';
+import { sampleCards } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import { APPU_WS, DAY, FILM_IDS, FILM_PIXEL_CHAT, HOUR, IDS, MIN, ago } from './mockIds';
 import { frameImage } from './mockFrame';
 
@@ -625,6 +626,13 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
     ...(opts.thread === 'work' ? { [IDS.appuWork]: workThread(IDS.appuWork) } : {}),
     ...(opts.thread === 'handoff' ? { [IDS.appuHandoff]: handoffThread(IDS.appuHandoff) } : {}),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? { [IDS.appuMidJob]: midJobThread(IDS.appuMidJob, opts.thread) } : {}),
+    // LABIB: one card of each kind a bot can show, from @labib/genui's samples
+    ...(opts.thread === 'cards' ? {
+      [IDS.appuCards]: [
+        msg('m_cards_1', IDS.appuCards, 'user', ago(3 * MIN), [text('Show me what cards you can make.')]),
+        msg('m_cards_2', IDS.appuCards, 'agent', ago(3 * MIN) + 2_000, [text('Here they are:'), ...(sampleCards() as unknown as Message['parts'])]),
+      ],
+    } : {}),
     ...(opts.thread === 'failed' ? {
       [IDS.appuFailed]: [
         msg('m_failed_1', IDS.appuFailed, 'user', ago(2 * MIN), [text('Plan a two-day offsite for 40 people near Goa in early December.')]),

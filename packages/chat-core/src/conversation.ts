@@ -149,6 +149,11 @@ export function transcriptText(m: Pick<Message, 'role' | 'parts' | 'status' | 'e
         flushMore();
         out.push(`[showed a page: ${truncate(p.title, 120)}]`);
         break;
+      // LABIB: a bot's card (show_component): its heading, and what it holds in words
+      case 'component':
+        flushMore();
+        out.push(`[showed a ${p.kind} card${p.title ? `: ${truncate(p.title, 120)}` : ''}]${p.text ? `\n${truncate(p.text, 1200)}` : ''}`);
+        break;
       case 'question':
         flushMore();
         out.push(`[asked: ${truncate(p.question, 300)}${p.declined ? ' → the user declined' : p.answer ? ` → the user answered: ${truncate(p.answer, 300)}` : ''}]`);

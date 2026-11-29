@@ -158,6 +158,15 @@ export interface OfficeHost {
   mcpServers(o: { botId: string; threadId: string; token: string; port: number; bridgePath: string; launcher?: { command: string; env: Record<string, string> } }): McpServerStdio[];
 }
 
+// LABIB: the host of a bot's cards (labib/packages/genui, `CoreDeps.genui` from `@labib/wiring/main`): what `agent.ui`
+// and `chat.ui` do, and the line about the user's changes to them that opens the bot's next prompt. Absent (tests, an
+// app that gave none): the card tools answer that cards aren't available.
+export interface GenuiHost {
+  call(a: AgentContext, op: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
+  event(p: { threadId: string; messageId: string; componentId: string; event: unknown }, via: 'desktop' | 'mobile', device?: string): Promise<{ ok: true; rev: number }>;
+  takeNote(threadId: string): string | undefined;
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -170,6 +179,8 @@ export interface CoreDeps {
   paths: CorePaths;
   // LABIB: the Office manager's host, made once the core's services stand (`OfficeHost`)
   office?: (ctx: CoreCtx) => OfficeHost;
+  // LABIB: the host of a bot's cards, made once the core's services stand (`GenuiHost`)
+  genui?: (ctx: CoreCtx) => GenuiHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -419,6 +430,8 @@ export interface Services {
   deviceLogin: DeviceLoginService;
   // LABIB: the Office manager (`CoreDeps.office`); absent where the app gave none
   office?: OfficeHost;
+  // LABIB: the host of a bot's cards (`CoreDeps.genui`); absent where the app gave none
+  genui?: GenuiHost;
 }
 
 export interface CoreCtx {

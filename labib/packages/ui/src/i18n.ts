@@ -11,6 +11,7 @@
  *    is called once more so the components draw again.
  * `installTranslations()` is called once, from the window seam (`@labib/wiring/renderer`).
  */
+import { GENUI_AR, GENUI_EN } from './genui/strings';
 import { addTranslations, en, getLocale, hasTranslations, onLocaleChange, type Messages } from '@appubot/chat-core';
 
 type Table = Record<string, string>;
@@ -50,6 +51,7 @@ export const EN: Table = {
   'labib.screen.hdHint': 'Watch and use this computer in high definition (voxl), in your browser',
   ...SHAPES_EN,
   ...EXPR_EN,
+  ...GENUI_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -140,6 +142,7 @@ export const AR: Table = {
   'labib.screen.hdHint': 'شاهد هذا الكمبيوتر واستخدمه بدقة عالية (voxl) في متصفحك',
   ...SHAPES_AR,
   ...EXPR_AR,
+  ...GENUI_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

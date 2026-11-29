@@ -15,6 +15,8 @@ import { GatewayClient } from '@appubot/client';
 import { MEMORY_LOAD_MAX, type ComputerAction, type MethodResult } from '@appubot/protocol';
 import { appsTools, botTools, computerTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
+// LABIB: a bot's cards in the chat (show_component, update_component, read_component: labib/packages/genui)
+import { registerGenuiTools } from '@labib/genui/bridge';
 
 const url = process.env.APPUBOT_GATEWAY_URL ?? 'http://127.0.0.1:7890';
 const token = process.env.APPUBOT_TOKEN ?? '';
@@ -117,6 +119,11 @@ server.registerTool('send_file', { description: U.send_file.description, inputSc
 server.registerTool('show_page', { description: U.show_page.description, inputSchema: U.show_page.input.shape }, async (a) => {
   try { await waitConnected(); const r = await client.call('agent.showPage', a); return text(`Shown in the chat (${r.bytes} bytes).`); } catch (e) { return err(e); }
 });
+// LABIB: the card tools, each one call into the gateway (`agent.ui`)
+registerGenuiTools(
+  (name, def, run) => { server.registerTool(name, def, run); },
+  async (op, args) => { await waitConnected(); return client.call('agent.ui', { op, args }); },
+);
 server.registerTool('start_goal', { description: U.start_goal.description, inputSchema: U.start_goal.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async ({ objective, max_turns, hours }) => {
   try {
     await waitConnected();

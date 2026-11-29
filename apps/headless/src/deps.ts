@@ -12,6 +12,7 @@ import { giveToAgentUser } from './agentUser';
 import { SECRET_ENV, agentBin } from './env';
 import type { LocaleState } from './locale';
 import { xvncScreen } from './rfb';
+import { genuiFromCore } from '@labib/genui/host';
 
 export interface BuildOptions {
   cloud: CloudDeps;
@@ -61,6 +62,8 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     quiet: cfg.quiet,
     cloud: o.cloud,
     edge: o.edge,
+    // a bot's cards in the chat (show_component), as on the desktop
+    genui: (ctx) => genuiFromCore(ctx),
     // the screen for live view comes from Xvnc on this machine; input and computer use go through Cua on X11
     liveScreen: xvncScreen({ port: cfg.vncPort, log: (m) => o.log.debug(m) }),
     importCua,

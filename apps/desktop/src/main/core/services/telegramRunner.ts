@@ -670,7 +670,8 @@ export class TelegramRunner {
     // a voice note the bot sent itself lands first
     await t.sending;
     // what it sent along the way (`said`, files, voice notes) went out already
-    const text = e.message.parts.filter((p): p is Extract<Part, { type: 'text' }> => p.type === 'text' && !p.said).map((p) => p.text).join('\n\n').trim();
+    // LABIB: a bot's cards (show_component) go in words, after the reply's own (`text`, the card as markdown)
+    const text = [...e.message.parts.filter((p): p is Extract<Part, { type: 'text' }> => p.type === 'text' && !p.said).map((p) => p.text), ...e.message.parts.flatMap((p) => (p.type === 'component' && p.text ? [p.text] : []))].join('\n\n').trim();
     // asked by voice: the answer as a voice note first (quoting the question), the text under it; not when the bot spoke already
     const spoke = !!text && !!t.voice && !t.spoken && await this.sendSpoken(t, e.message.id, text);
     if (text) await this.sendText(t.chatId, text, spoke ? undefined : t.replyTo);

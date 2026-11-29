@@ -7,7 +7,7 @@
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
- * The Office manager is always on. The computer is added when its parts are passed in: `createLabibVm` makes them, and
+ * The Office manager and the cards (`genui`) are always on. The computer is added when its parts are passed in: `createLabibVm` makes them, and
  * `labibMainOverrides({ vm })` gives them to the core:
  *
  *   const vm = createLabibVm({ dataDir, onDoorRequest: (req) => askThePerson(req) });
@@ -18,6 +18,7 @@ import type { ComputerBackend } from '../../../../apps/desktop/src/main/core/ser
 import type { ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
 import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
+import { genuiFromCore, type GenuiHostApi } from '@labib/genui/host';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -28,6 +29,8 @@ export interface LabibMainOverrides {
   liveScreen?: () => ScreenSource | null;
   /** the Office manager's host (`CoreDeps.office`): its built-in bot, its tools, its audit */
   office?: (ctx: OfficeCore) => OfficeHostApi;
+  /** the host of a bot's cards (`CoreDeps.genui`): show_component and the user's clicks and edits on them */
+  genui?: (ctx: Parameters<typeof genuiFromCore>[0]) => GenuiHostApi;
 }
 
 export interface LabibVmOptions {
@@ -74,6 +77,7 @@ export function createLabibVm(o: LabibVmOptions): LabibVm {
 export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides {
   return {
     office: (ctx) => createOfficeHost(ctx),
+    genui: (ctx) => genuiFromCore(ctx),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

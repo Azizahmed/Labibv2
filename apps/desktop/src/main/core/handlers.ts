@@ -45,7 +45,7 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
   'threads.start', 'threads.warm', 'threads.goal',
-  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.choices', 'providers.limits',
+  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', /* LABIB: the user's clicks on a bot's card */ 'chat.ui', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
@@ -67,6 +67,8 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
   // LABIB: any agent session may knock; the handler below answers the Office manager's alone
   'agent.office',
+  // LABIB: a bot's cards (labib/packages/genui); the host only finds cards in the calling bot's own chat
+  'agent.ui',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -242,6 +244,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId),
     'chat.answerForm': (p, cx) => s.chat.answerForm(p, cx.role, cx.deviceId),
     'chat.react': (p) => { s.chat.react(p.threadId, p.messageId, 'user', p.emoji); return { ok: true as const }; },
+    // LABIB: the user's click or edit on a bot's card (labib/packages/genui); a button press sends their message as chat.send does
+    'chat.ui': async (p, cx) => {
+      if (!s.genui) throw new RpcError('unavailable', 'Cards are not available on this computer');
+      try { return await s.genui.event(p, cx.role === 'owner' ? 'desktop' : 'mobile', cx.deviceId); } catch (e) {
+        if (e instanceof RpcError) throw e;
+        throw new RpcError('invalid_params', e instanceof Error ? e.message : String(e));
+      }
+    },
 
     'permissions.list': () => s.chat.listPermissions(),
     'permissions.respond': (p, cx) => s.chat.respondPermission(p.id, p.optionId, cx.deviceId),
@@ -498,6 +508,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       }
       return office.call(a, p.tool, p.args);
     },
+    // LABIB: a bot's cards (labib/packages/genui), always in the calling session's own chat
+    'agent.ui': (p, cx) => s.genui ? s.genui.call(agentCtx(cx), p.op, p.args) : { text: 'Cards are not available on this computer; answer in words (or show_page).', isError: true },
 
     'settings.get': () => s.settings.get(),
     'settings.update': (p) => s.settings.update(p),

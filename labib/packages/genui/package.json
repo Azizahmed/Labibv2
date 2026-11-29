@@ -1,0 +1,30 @@
+{
+  "name": "@labib/genui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Generative UI for Labib's chat: the cards a bot shows in an answer (tasks, tables, charts, stats, item cards, timelines, invoices and declarative A2UI layouts), their states, the user's clicks and edits, and the bot tools that drive them.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./bridge": "./src/bridge.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/protocol": "workspace:*",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7",
+    "@appubot/client": "workspace:*",
+    "@types/ws": "^8.18.2",
+    "ws": "^8.22.0"
+  }
+}

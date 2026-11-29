@@ -10,6 +10,7 @@ import {
 } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
+import { cardAfterEvent, type ComponentPart } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import type { MockGateway } from './MockGateway';
 import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
 import { HOST_NAME, IDS, LAN_IP, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
@@ -778,6 +779,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.ask': (p) => ({ answer: p.options?.[0] ?? null }),
     'agent.askForm': () => ({ values: null }),
     'agent.office': () => ({ text: 'The Office manager is not part of the preview.', isError: true }), // LABIB: the method's reply in the preview
+    'agent.ui': () => ({ text: 'Cards are shown from the mock chat in the preview.', isError: true }), // LABIB: the method's reply in the preview
     'agent.say': () => ({ ok: true as const }),
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),
@@ -881,6 +883,17 @@ export function createHandlers(g: MockGateway): Handlers {
       m.reactions = [...(m.reactions ?? []).filter((r) => r.by !== 'user'), ...(p.emoji ? [{ emoji: p.emoji, by: 'user' as const, at: Date.now() }] : [])];
       g.emit('message.reactions', { threadId: p.threadId, messageId: p.messageId, reactions: m.reactions });
       return OK;
+    },
+    // LABIB: the user's clicks and edits on a bot's card (labib/packages/genui), done as the computer does them
+    'chat.ui': (p) => {
+      const m = (g.messages[p.threadId] ?? []).find((x) => x.id === p.messageId);
+      const partIndex = m ? m.parts.findIndex((q) => q.type === 'component' && q.id === p.componentId) : -1;
+      if (!m || partIndex < 0) throw notFound('Card');
+      let out: ReturnType<typeof cardAfterEvent>;
+      try { out = cardAfterEvent(m.parts[partIndex] as unknown as ComponentPart, p.event); } catch (e) { throw new GatewayError('invalid_params', e instanceof Error ? e.message : String(e)); }
+      m.parts[partIndex] = out.part as unknown as (typeof m.parts)[number];
+      g.emit('message.part', { threadId: p.threadId, messageId: m.id, partIndex, part: m.parts[partIndex]! });
+      return { ok: true as const, rev: out.part.rev };
     },
     'agent.bots.history': () => ({ messages: [], hasMore: false }),
 

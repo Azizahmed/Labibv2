@@ -819,6 +819,9 @@ export class ChatService {
     // the user's reactions to earlier replies ride along with their next message (not with AppuBot's own turns)
     const note = job.userMsg ? this.takeReactionNote(job.userMsg.threadId) : undefined;
     if (note) blocks.unshift({ type: 'text', text: note });
+    // LABIB: what the user changed on the bot's cards since its last reply (labib/packages/genui) rides along the same way
+    const cardNote = job.userMsg ? this.ctx.s.genui?.takeNote(job.userMsg.threadId) : undefined;
+    if (cardNote) blocks.unshift({ type: 'text', text: cardNote });
     for (const img of job.images) blocks.push({ type: 'image', mimeType: img.mimeType, data: img.data });
     for (const a of job.attachments) {
       const p = a.path ?? a.storedPath;

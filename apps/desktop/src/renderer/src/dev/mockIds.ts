@@ -19,6 +19,7 @@ export const IDS = {
   appuScreens: 'th_appu_screens',
   /** `?thread=media`: images, a page, voice notes, a diagram, reactions, a failed turn and very long text */
   appuMedia: 'th_appu_media',
+  appuCards: 'th_appu_cards', // LABIB: a bot's cards in the preview (?thread=cards)
   /** `?thread=routines`: an Asana check every 10 minutes, mostly "✓" (folded), a run with news, one that failed, one running */
   appuRoutines: 'th_appu_routines',
   routineAsana: 'rt_asana',

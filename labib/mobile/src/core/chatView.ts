@@ -60,7 +60,8 @@ function stepOf(part: ToolCallPart, live: boolean): Step {
 
 /** The text a reply shows: its text parts in order (a thought is not shown; the "working" line stands for it). */
 function visibleText(parts: readonly Part[]): string {
-  return parts.map((p) => (p.type === 'text' ? p.text : '')).filter(Boolean).join('\n\n').trim();
+  // a bot's card (show_component) reads as its words here (`text`, markdown the bubble draws)
+  return parts.map((p) => (p.type === 'text' ? p.text : p.type === 'component' ? p.text : '')).filter(Boolean).join('\n\n').trim();
 }
 
 /** A message as a row, or null when there is nothing to draw (a reply's empty shell that isn't working). `failed`: ids of sends that did not go. */
