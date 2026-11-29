@@ -1,9 +1,9 @@
 /** A bot's chat: say something, watch the reply arrive, see what the bot did as a compact line, answer its requests. */
 import { currentChat } from '@appubot/protocol';
 import { openQuestion } from '@appubot/chat-core';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { cards } from '../../src/core/approvals';
 import { isBusy, rowsOf } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
@@ -15,13 +15,16 @@ import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Empty, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
-import { space } from '../../src/ui/theme';
+import { color, space } from '../../src/ui/theme';
+import { DictateButton } from '../../src/ui/voice/DictateButton';
+import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
 
 const NONE: never[] = [];
 
 export default function BotChat() {
   const { id, thread: wanted } = useLocalSearchParams<{ id: string; thread?: string }>();
   const { t } = useWords();
+  const router = useRouter();
   const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
   const threads = useApp((m) => m.data.threads);
   const pending = useApp((m) => m.data.pending);
@@ -55,7 +58,15 @@ export default function BotChat() {
         back
         title={bot?.name ?? ''}
         subtitle={busy ? t('chat.working') : undefined}
-        trailing={bot ? <BotFace bot={bot} size={40} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : undefined}
+        trailing={bot ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            {/* a voice call with the bot (app/voice/[id].tsx) */}
+            <Pressable accessibilityRole="button" accessibilityLabel={t('voice.call')} hitSlop={8} onPress={() => router.push(`/voice/${bot.id}`)} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised }}>
+              <VoiceIcon name="phone" size={20} color={color.text} />
+            </Pressable>
+            <BotFace bot={bot} size={40} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} />
+          </View>
+        ) : undefined}
       />
       <StatusStrip />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -77,6 +88,7 @@ export default function BotChat() {
           busy={busy}
           onStop={threadId ? () => { void stopTurn(threadId); } : undefined}
           onSend={(text) => { if (id) void sendToBot(id, text); }}
+          accessory={(draft) => <DictateButton {...draft} />}
         />
       </KeyboardAvoidingView>
     </Screen>

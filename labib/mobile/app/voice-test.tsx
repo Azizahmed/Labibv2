@@ -3,9 +3,10 @@
  * `adb shell am start -d labib://voice-test` (`?run=1` runs it at once). It hears the test WAVs in
  * `<files>/voice-test/` (en.wav, ar.wav: `run-as sa.labib.app` copies them there; scripts/voice-test.sh) with the speech
  * model picked, reads an Arabic sentence with the voice picked, saves that reading next to them and plays it, and
- * prints every result and its time to the screen and to logcat (`[voice-test]`).
+ * prints every result and its time to the screen and to logcat (`[voice-test]`). `?mic=<name>` makes
+ * `<files>/voice-test/<name>.wav` the microphone (`real`: the microphone again); `&call=<bot id>` then opens a call.
  */
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { VOICE_STT_ENGINES, voiceTtsVoice } from '@appubot/protocol';
@@ -18,7 +19,8 @@ import { space } from '../src/ui/theme';
 const TEST_SENTENCE = 'مرحبا! كيف حالك اليوم؟ أنا لبيب، وأقدر أساعدك في شغلك.';
 
 export default function VoiceTest() {
-  const { run } = useLocalSearchParams<{ run?: string }>();
+  const { run, mic, call } = useLocalSearchParams<{ run?: string; mic?: string; call?: string }>();
+  const router = useRouter();
   const [lines, setLines] = useState<string[]>([]);
   const say = (s: string) => { console.log(`[voice-test] ${s}`); setLines((l) => [...l, s]); };
 
@@ -60,6 +62,13 @@ export default function VoiceTest() {
   };
 
   useEffect(() => { if (run) void go(); }, [run]);
+  useEffect(() => {
+    if (!mic) return;
+    setDebugWav(mic === 'real' ? null : `${engineInfo?.modelsRoot}/../voice-test/${mic}.wav`);
+    say(`mic: ${mic}`);
+    if (call) router.replace(`/voice/${call}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mic, call]);
 
   return (
     <Screen edges={['top', 'bottom']}>

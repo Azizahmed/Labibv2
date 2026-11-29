@@ -1,0 +1,204 @@
+/**
+ * Settings > Voice on the phone. The phone uses the same voice as its computer: "Same as <computer>" reads that
+ * computer's `settings.voice` and puts the same two models on the phone (the same files from the same pinned URLs,
+ * checked by sha256, in the same folders), and offers to follow when the computer's picks change. Each model shows
+ * its size, its download (progress, cancel, resume), and can be downloaded again or deleted. Where speech runs, and a
+ * sample of the voice.
+ */
+import { useRouter } from 'expo-router';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { findVoiceModel, type VoiceModelId } from '@appubot/protocol';
+import type { ModelState } from '../src/core/voice/modelStore';
+import { downloadCheck, followState, modelSize, phoneModel, planFromComputer, type PhoneVoice } from '../src/core/voice/phoneModels';
+import {
+  cancelModel, currentRoute, downloadModel, engineInfo, loadVoice, models, networkNow, phoneEngine, playSample,
+  refreshComputerSetup, refreshSpace, removeModel, setPhoneVoice, useComputerVoice, usedBytes, voiceStore,
+} from '../src/platform/voice';
+import { translate } from '../src/core/i18n';
+import { Icon } from '../src/ui/Icon';
+import { useWords } from '../src/ui/hooks';
+import { AppText, Button, Card, Header, Pill, Screen } from '../src/ui/kit';
+import { VoiceIcon } from '../src/ui/voice/VoiceIcon';
+import { color, radius, space } from '../src/ui/theme';
+
+const useVoice = () => useSyncExternalStore(voiceStore.subscribe, voiceStore.get, voiceStore.get);
+const pct = (x: number) => `${Math.floor(x * 100)}%`;
+
+/** "Arabic" / "العربية" for 'ar' where the phone's Intl knows it, else the code */
+function languageName(code: string, lang: string): string {
+  try { return new Intl.DisplayNames([lang], { type: 'language' }).of(code) ?? code; } catch { return code; }
+}
+
+/** Downloads a model after the checks: room on the phone, and a word first on mobile data. */
+async function startDownload(id: VoiceModelId, t: ReturnType<typeof useWords>['t']): Promise<void> {
+  const name = findVoiceModel(id)?.name ?? id;
+  await models.refresh(id);
+  const left = models.left(id);
+  const [net] = await Promise.all([networkNow(), refreshSpace()]);
+  const free = voiceStore.get().space?.free ?? Infinity;
+  const check = downloadCheck({ bytesLeft: left, free, metered: !!net?.metered, cellular: !!net?.cellular });
+  if (!check.fits) {
+    Alert.alert(t('vs.space.title'), t('vs.space.body', { name, size: modelSize(left), free: modelSize(free) }));
+    return;
+  }
+  if (check.askFirst) {
+    const go = await new Promise<boolean>((resolve) => Alert.alert(t('vs.mobile.title'), t('vs.mobile.body', { name, size: modelSize(left) }), [
+      { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+      { text: t('vs.mobile.go'), onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }));
+    if (!go) return;
+  }
+  await downloadModel(id).catch(() => undefined);
+}
+
+function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; state: ModelState | undefined }) {
+  const { t } = useWords();
+  const m = phoneModel(id, phoneEngine);
+  const s = state ?? models.state(id);
+  const errorKey = s.error === 'nospace' || s.error === 'network' || s.error === 'checksum' ? `vs.err.${s.error}` : 'vs.err.generic';
+  const confirmDelete = () => Alert.alert(t('vs.delete.title', { name: m.info.name }), t('vs.delete.body', { size: modelSize(s.used || m.bytes) }), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('vs.delete'), style: 'destructive', onPress: () => { void removeModel(id).catch(() => undefined); } },
+  ]);
+  return (
+    <Card style={{ gap: space.sm }}>
+      <AppText size="tiny" tone="dim">{t(kind === 'stt' ? 'vs.hearing' : 'vs.reading')}</AppText>
+      <View style={styles.titleRow}>
+        <AppText weight="semibold" style={{ flex: 1 }}>{m.info.name}</AppText>
+        <AppText size="small" tone="dim">{modelSize(m.bytes)}</AppText>
+      </View>
+      <AppText size="small" tone="dim">{m.info.speaks} · {t('vs.credit', { by: m.info.credit.by, license: m.info.credit.license })}</AppText>
+      {m.unavailable ? <Pill tone="danger" label={t(`vs.unavailable.${m.unavailable}` as never)} /> : s.phase === 'ready' ? (
+        <View style={{ gap: space.sm }}>
+          <View style={styles.titleRow}><Icon name="check" size={16} color={color.ok} /><AppText size="small" style={{ color: color.ok }}>{t('vs.ready')} · {modelSize(s.used || m.bytes)}</AppText></View>
+          <View style={styles.buttons}>
+            <Button style={{ flex: 1 }} variant="secondary" label={t('vs.redownload')} onPress={() => {
+              void (async () => { await removeModel(id).catch(() => undefined); await startDownload(id, t); })();
+            }} />
+            <Button style={{ flex: 1 }} variant="ghost" label={t('vs.delete')} onPress={confirmDelete} />
+          </View>
+        </View>
+      ) : s.phase === 'downloading' ? (
+        <View style={{ gap: space.sm }}>
+          <AppText size="small">{t('vs.downloading', { percent: pct(s.total ? s.have / s.total : 0) })} · {modelSize(s.have)} / {modelSize(s.total)}</AppText>
+          <View style={styles.bar}><View style={[styles.fill, { width: `${Math.min(100, (s.have / (s.total || 1)) * 100)}%` }]} /></View>
+          <Button variant="ghost" label={t('vs.cancel')} onPress={() => cancelModel(id)} />
+        </View>
+      ) : (
+        <View style={{ gap: space.sm }}>
+          {s.phase === 'error' ? <AppText size="small" tone="danger">{t(errorKey as never)}</AppText> : null}
+          {s.partial && s.have > 0 ? <View style={styles.bar}><View style={[styles.fill, { width: `${(s.have / (s.total || 1)) * 100}%`, backgroundColor: color.faint }]} /></View> : null}
+          <Button label={s.partial && s.have > 0 ? t('vs.resume', { size: modelSize(s.total - s.have) }) : t('vs.download', { size: modelSize(m.bytes) })} onPress={() => { void startDownload(id, t); }} />
+        </View>
+      )}
+    </Card>
+  );
+}
+
+const WHERE: PhoneVoice['where'][] = ['auto', 'phone', 'computer'];
+
+export default function VoiceSettings() {
+  const router = useRouter();
+  const { t, lang } = useWords();
+  const v = useVoice();
+  const [asking, setAsking] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      await loadVoice(true);
+      const setup = await refreshComputerSetup();
+      setFailed(!setup);
+      setAsking(false);
+    })();
+  }, []);
+
+  const setup = v.setup;
+  const follow = followState(v.voice, setup);
+  const plan = setup ? planFromComputer(setup, v.voice, phoneEngine) : null;
+  const installing = v.installing.length > 0;
+  const planBytes = plan ? plan.install.reduce((n, id) => n + models.left(id), 0) : 0;
+  const installDone = plan ? plan.install.reduce((n, id) => n + (v.models[id]?.have ?? 0), 0) : 0;
+  const installTotal = plan ? plan.install.reduce((n, id) => n + (v.models[id]?.total ?? 0), 0) : 0;
+  const route = currentRoute();
+  const ttsInfo = findVoiceModel(v.voice.ttsModel);
+  const voiceName = ttsInfo?.voices?.find((x) => x.id === v.voice.voice)?.name ?? v.voice.voice;
+  const useSame = () => {
+    void (async () => {
+      // each download asks first where it must (space, mobile data); then the phone takes the computer's picks
+      voiceStore.set((x) => ({ ...x, installing: plan ? plan.install.filter((id) => !models.ready(id)) : [] }));
+      try {
+        if (plan) for (const id of plan.install) {
+          if (models.ready(id)) continue;
+          await startDownload(id, t);
+          if (!models.ready(id)) return;
+        }
+      } finally {
+        voiceStore.set((x) => ({ ...x, installing: [] }));
+      }
+      await useComputerVoice().catch(() => undefined);
+    })();
+  };
+
+  return (
+    <Screen edges={['top', 'bottom']}>
+      <Header back title={t('vs.title')} />
+      <ScrollView contentContainerStyle={styles.body}>
+        <Card style={{ gap: space.sm, borderWidth: 1, borderColor: follow === 'same' ? color.ok : color.accent }}>
+          <AppText weight="semibold">{t('vs.same.title', { name: setup?.name ?? '…' })}</AppText>
+          {setup && plan ? (
+            <>
+              <AppText size="small" tone="dim" auto>{t('vs.same.body', { name: setup.name, stt: findVoiceModel(setup.voice.sttModel)?.name ?? setup.voice.sttModel, tts: findVoiceModel(setup.voice.ttsModel)?.name ?? setup.voice.ttsModel, size: modelSize(planBytes || plan.install.reduce((n, id) => n + phoneModel(id, phoneEngine).bytes, 0)) })}</AppText>
+              {plan.unsupported.map((id) => <AppText key={id} size="small" tone="danger" auto>{t('vs.same.unsupported', { model: findVoiceModel(id)?.name ?? id, name: setup.name })}</AppText>)}
+              {installing ? <AppText size="small">{t('vs.same.installing', { percent: pct(installTotal ? installDone / installTotal : 0) })}</AppText>
+                : follow === 'same' && planBytes === 0 ? <View style={styles.titleRow}><Icon name="check" size={16} color={color.ok} /><AppText size="small" style={{ color: color.ok }}>{t('vs.same.done', { name: setup.name })}</AppText></View>
+                  : follow === 'changed' ? (<><AppText size="small" auto>{t('vs.same.changed', { name: setup.name })}</AppText><Button label={t('vs.same.update')} onPress={useSame} /></>)
+                    : <Button label={planBytes ? `${t('vs.same.go')} · ${modelSize(planBytes)}` : t('vs.same.go')} onPress={useSame} />}
+            </>
+          ) : asking ? <AppText size="small" tone="dim">…</AppText> : failed ? <AppText size="small" tone="dim">{t('vs.same.unknown', { name: '' })}</AppText> : null}
+        </Card>
+
+        <ModelRow id={v.voice.sttModel} kind="stt" state={v.models[v.voice.sttModel]} />
+        <ModelRow id={v.voice.ttsModel} kind="tts" state={v.models[v.voice.ttsModel]} />
+
+        <Card style={{ gap: space.sm }}>
+          <AppText size="small">{t('vs.language.is', { language: v.voice.language === 'auto' ? t('vs.language.auto') : languageName(v.voice.language, lang) })}</AppText>
+          <AppText size="small">{t('vs.voice.is', { voice: voiceName })}</AppText>
+          <Button variant="secondary" label={t('vs.sample.play')} disabled={!route.speak} onPress={() => playSample(ttsInfo?.reads?.length === 1 && ttsInfo.reads[0] === 'ar' ? translate('ar', 'vs.sample.text') : t('vs.sample.text'))} />
+        </Card>
+
+        <AppText size="small" weight="semibold" tone="dim">{t('vs.where')}</AppText>
+        <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+          {WHERE.map((w, i) => (
+            <Pressable key={w} accessibilityRole="radio" accessibilityState={{ checked: v.voice.where === w }} onPress={() => { void setPhoneVoice({ where: w }); }} style={[styles.option, i < WHERE.length - 1 && styles.line]}>
+              <AppText style={{ flex: 1 }} auto>{t(`vs.where.${w}` as never)}</AppText>
+              {v.voice.where === w ? <Icon name="check" size={18} color={color.accentHi} /> : null}
+            </Pressable>
+          ))}
+        </Card>
+        <AppText size="tiny" tone="faint" auto>{t('vs.now', { what: route.hear === 'phone' && route.speak === 'phone' ? t('voice.where.phone') : route.hear || route.speak ? t('voice.where.computer') : t('vs.computer.none') })}</AppText>
+
+        {v.space ? <AppText size="tiny" tone="faint" auto>{t('vs.space', { free: modelSize(v.space.free), used: modelSize(usedBytes()) })}</AppText> : null}
+
+        {engineInfo?.debug ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/voice-test')} style={styles.debug}>
+            <VoiceIcon name="play" size={16} color={color.dim} />
+            <AppText size="small" tone="dim">{t('vs.debug')} · {t('vs.debug.open')}</AppText>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.md },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  buttons: { flexDirection: 'row', gap: space.sm },
+  bar: { height: 6, borderRadius: radius.pill, backgroundColor: color.sunken, overflow: 'hidden' },
+  fill: { height: 6, backgroundColor: color.accent },
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 52 },
+  line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
+  debug: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
+});
