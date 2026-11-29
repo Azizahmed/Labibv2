@@ -205,6 +205,20 @@ export class ComputerLink {
     try { return this.client?.fileUrl(file) ?? null; } catch { return null; }
   }
 
+  /**
+   * A file the computer holds (a picture or a file the bot sent), read through the live route: inside the encrypted
+   * channel when there is one (the computer answers nothing else from the network), else straight. Throws when the
+   * line is down or the computer refuses.
+   */
+  async fetchBytes(file: Parameters<GatewayClient['fileUrl']>[0]): Promise<{ bytes: Uint8Array; type: string }> {
+    const client = this.client;
+    const route = this.route;
+    if (!client || !route) throw Object.assign(new Error('Not connected'), { code: 'not_connected' });
+    const res = await route.fetch(client.fileUrl(file), { headers: { Authorization: `Bearer ${this.token}` } });
+    if (!res.ok) throw Object.assign(new Error(`The computer answered ${res.status}`), { code: 'file_failed' });
+    return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get('content-type') ?? '' };
+  }
+
   /** Try the connection again now (the person asked). */
   retryNow(): void {
     if (!this.client) { void this.start(); return; }

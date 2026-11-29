@@ -20,7 +20,7 @@ import { Icon } from '../src/ui/Icon';
 import { useWords } from '../src/ui/hooks';
 import { AppText, Button, Card, Header, Pill, Screen } from '../src/ui/kit';
 import { VoiceIcon } from '../src/ui/voice/VoiceIcon';
-import { color, radius, space } from '../src/ui/theme';
+import { makeStyles, radius, space, useTheme } from '../src/ui/theme';
 
 const useVoice = () => useSyncExternalStore(voiceStore.subscribe, voiceStore.get, voiceStore.get);
 const pct = (x: number) => `${Math.floor(x * 100)}%`;
@@ -55,6 +55,8 @@ async function startDownload(id: VoiceModelId, t: ReturnType<typeof useWords>['t
 }
 
 function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; state: ModelState | undefined }) {
+  const { c } = useTheme();
+  const styles = useStyles();
   const { t } = useWords();
   const m = phoneModel(id, phoneEngine);
   const s = state ?? models.state(id);
@@ -65,15 +67,15 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
   ]);
   return (
     <Card style={{ gap: space.sm }}>
-      <AppText size="tiny" tone="dim">{t(kind === 'stt' ? 'vs.hearing' : 'vs.reading')}</AppText>
+      <AppText size="note" tone="muted">{t(kind === 'stt' ? 'vs.hearing' : 'vs.reading')}</AppText>
       <View style={styles.titleRow}>
         <AppText weight="semibold" style={{ flex: 1 }}>{m.info.name}</AppText>
-        <AppText size="small" tone="dim">{size(m.bytes)}</AppText>
+        <AppText size="small" tone="muted">{size(m.bytes)}</AppText>
       </View>
-      <AppText size="small" tone="dim">{m.info.speaks} · {t('vs.credit', { by: m.info.credit.by, license: m.info.credit.license })}</AppText>
+      <AppText size="small" tone="muted">{m.info.speaks} · {t('vs.credit', { by: m.info.credit.by, license: m.info.credit.license })}</AppText>
       {m.unavailable ? <Pill tone="danger" label={t(`vs.unavailable.${m.unavailable}` as never)} /> : s.phase === 'ready' ? (
         <View style={{ gap: space.sm }}>
-          <View style={styles.titleRow}><Icon name="check" size={16} color={color.ok} /><AppText size="small" style={{ color: color.ok }}>{t('vs.ready')} · {size(s.used || m.bytes)}</AppText></View>
+          <View style={styles.titleRow}><Icon name="check" size={16} color={c.success} /><AppText size="small" style={{ color: c.success }}>{t('vs.ready')} · {size(s.used || m.bytes)}</AppText></View>
           <View style={styles.buttons}>
             <Button style={{ flex: 1 }} variant="secondary" label={t('vs.redownload')} onPress={() => {
               void (async () => { await removeModel(id).catch(() => undefined); await startDownload(id, t); })();
@@ -90,7 +92,7 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
       ) : (
         <View style={{ gap: space.sm }}>
           {s.phase === 'error' ? <AppText size="small" tone="danger">{t(errorKey as never)}</AppText> : null}
-          {s.partial && s.have > 0 ? <View style={styles.bar}><View style={[styles.fill, { width: `${(s.have / (s.total || 1)) * 100}%`, backgroundColor: color.faint }]} /></View> : null}
+          {s.partial && s.have > 0 ? <View style={styles.bar}><View style={[styles.fill, { width: `${(s.have / (s.total || 1)) * 100}%`, backgroundColor: c.faint }]} /></View> : null}
           <Button label={s.partial && s.have > 0 ? t('vs.resume', { size: size(s.total - s.have) }) : t('vs.download', { size: size(m.bytes) })} onPress={() => { void startDownload(id, t); }} />
         </View>
       )}
@@ -101,6 +103,8 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
 const WHERE: PhoneVoice['where'][] = ['auto', 'phone', 'computer'];
 
 export default function VoiceSettings() {
+  const { c } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { t, lang } = useWords();
   const v = useVoice();
@@ -147,18 +151,18 @@ export default function VoiceSettings() {
     <Screen edges={['top', 'bottom']}>
       <Header back title={t('vs.title')} />
       <ScrollView contentContainerStyle={styles.body}>
-        <Card style={{ gap: space.sm, borderWidth: 1, borderColor: follow === 'same' ? color.ok : color.accent }}>
+        <Card style={{ gap: space.sm, borderWidth: 1, borderColor: follow === 'same' ? c.success : c.accent }}>
           <AppText weight="semibold">{t('vs.same.title', { name: setup?.name ?? '…' })}</AppText>
           {setup && plan ? (
             <>
-              <AppText size="small" tone="dim" auto>{t('vs.same.body', { name: setup.name, stt: findVoiceModel(setup.voice.sttModel)?.name ?? setup.voice.sttModel, tts: findVoiceModel(setup.voice.ttsModel)?.name ?? setup.voice.ttsModel, size: size(planBytes || plan.install.reduce((n, id) => n + phoneModel(id, phoneEngine).bytes, 0)) })}</AppText>
+              <AppText size="small" tone="muted" auto>{t('vs.same.body', { name: setup.name, stt: findVoiceModel(setup.voice.sttModel)?.name ?? setup.voice.sttModel, tts: findVoiceModel(setup.voice.ttsModel)?.name ?? setup.voice.ttsModel, size: size(planBytes || plan.install.reduce((n, id) => n + phoneModel(id, phoneEngine).bytes, 0)) })}</AppText>
               {plan.unsupported.map((id) => <AppText key={id} size="small" tone="danger" auto>{t('vs.same.unsupported', { model: findVoiceModel(id)?.name ?? id, name: setup.name })}</AppText>)}
               {installing ? <AppText size="small">{t('vs.same.installing', { percent: pct(installTotal ? installDone / installTotal : 0) })}</AppText>
-                : follow === 'same' && planBytes === 0 ? <View style={styles.titleRow}><Icon name="check" size={16} color={color.ok} /><AppText size="small" style={{ color: color.ok }}>{t('vs.same.done', { name: setup.name })}</AppText></View>
+                : follow === 'same' && planBytes === 0 ? <View style={styles.titleRow}><Icon name="check" size={16} color={c.success} /><AppText size="small" style={{ color: c.success }}>{t('vs.same.done', { name: setup.name })}</AppText></View>
                   : follow === 'changed' ? (<><AppText size="small" auto>{t('vs.same.changed', { name: setup.name })}</AppText><Button label={t('vs.same.update')} onPress={useSame} /></>)
                     : <Button label={planBytes ? `${t('vs.same.go')} · ${size(planBytes)}` : t('vs.same.go')} onPress={useSame} />}
             </>
-          ) : asking ? <AppText size="small" tone="dim">…</AppText> : failed ? <AppText size="small" tone="dim">{t('vs.same.unknown', { name: '' })}</AppText> : null}
+          ) : asking ? <AppText size="small" tone="muted">…</AppText> : failed ? <AppText size="small" tone="muted">{t('vs.same.unknown', { name: '' })}</AppText> : null}
         </Card>
 
         <ModelRow id={v.voice.sttModel} kind="stt" state={v.models[v.voice.sttModel]} />
@@ -170,23 +174,23 @@ export default function VoiceSettings() {
           <Button variant="secondary" label={t('vs.sample.play')} disabled={!route.speak} onPress={() => playSample(ttsInfo?.reads?.length === 1 && ttsInfo.reads[0] === 'ar' ? translate('ar', 'vs.sample.text') : t('vs.sample.text'))} />
         </Card>
 
-        <AppText size="small" weight="semibold" tone="dim">{t('vs.where')}</AppText>
+        <AppText size="small" weight="semibold" tone="muted">{t('vs.where')}</AppText>
         <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
           {WHERE.map((w, i) => (
             <Pressable key={w} accessibilityRole="radio" accessibilityState={{ checked: v.voice.where === w }} onPress={() => { void setPhoneVoice({ where: w }); }} style={[styles.option, i < WHERE.length - 1 && styles.line]}>
               <AppText style={{ flex: 1 }} auto>{t(`vs.where.${w}` as never)}</AppText>
-              {v.voice.where === w ? <Icon name="check" size={18} color={color.accentHi} /> : null}
+              {v.voice.where === w ? <Icon name="check" size={18} color={c.accentStrong} /> : null}
             </Pressable>
           ))}
         </Card>
-        <AppText size="tiny" tone="faint" auto>{t('vs.now', { what: route.hear === 'phone' && route.speak === 'phone' ? t('voice.where.phone') : route.hear || route.speak ? t('voice.where.computer') : t('vs.computer.none') })}</AppText>
+        <AppText size="note" tone="faint" auto>{t('vs.now', { what: route.hear === 'phone' && route.speak === 'phone' ? t('voice.where.phone') : route.hear || route.speak ? t('voice.where.computer') : t('vs.computer.none') })}</AppText>
 
-        {v.space ? <AppText size="tiny" tone="faint" auto>{t('vs.space', { free: size(v.space.free), used: size(usedBytes()) })}</AppText> : null}
+        {v.space ? <AppText size="note" tone="faint" auto>{t('vs.space', { free: size(v.space.free), used: size(usedBytes()) })}</AppText> : null}
 
         {engineInfo?.debug ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/voice-test')} style={styles.debug}>
-            <VoiceIcon name="play" size={16} color={color.dim} />
-            <AppText size="small" tone="dim">{t('vs.debug')} · {t('vs.debug.open')}</AppText>
+            <VoiceIcon name="play" size={16} color={c.muted} />
+            <AppText size="small" tone="muted">{t('vs.debug')} · {t('vs.debug.open')}</AppText>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -194,13 +198,13 @@ export default function VoiceSettings() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ c }) => ({
   body: { paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   buttons: { flexDirection: 'row', gap: space.sm },
-  bar: { height: 6, borderRadius: radius.pill, backgroundColor: color.sunken, overflow: 'hidden' },
-  fill: { height: 6, backgroundColor: color.accent },
+  bar: { height: 6, borderRadius: radius.pill, backgroundColor: c.surface2, overflow: 'hidden' },
+  fill: { height: 6, backgroundColor: c.accent },
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 52 },
-  line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
+  line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
   debug: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
-});
+}));

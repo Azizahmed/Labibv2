@@ -1,4 +1,8 @@
-/** A bot's chat: say something, watch the reply arrive, see what the bot did as a compact line, answer its requests. */
+/**
+ * A bot's chat, as the desktop's answers view: its face and name in a pill at the top, your messages in its colour,
+ * its replies in bubbles with its cards, pictures, files and forms in order, its work folded to one line; requests
+ * waiting for you sit above the composer.
+ */
 import { currentChat } from '@appubot/protocol';
 import { openQuestion } from '@appubot/chat-core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -13,9 +17,9 @@ import { RowView } from '../../src/ui/Bubbles';
 import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
-import { Empty, Header, Screen } from '../../src/ui/kit';
+import { AppText, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
-import { color, space } from '../../src/ui/theme';
+import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 import { DictateButton } from '../../src/ui/voice/DictateButton';
 import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
 
@@ -24,6 +28,8 @@ const NONE: never[] = [];
 export default function BotChat() {
   const { id, thread: wanted } = useLocalSearchParams<{ id: string; thread?: string }>();
   const { t } = useWords();
+  const { c } = useTheme();
+  const s = useStyles();
   const router = useRouter();
   const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
   const threads = useApp((m) => m.data.threads);
@@ -52,36 +58,54 @@ export default function BotChat() {
   const asking = useMemo(() => !!openQuestion(messages), [messages]);
   const waiting = useMemo(() => cards(pending.filter((p) => p.threadId === threadId), bots), [pending, threadId, bots]);
 
+  const head = (
+    <View style={s.pill} accessibilityRole="header">
+      {bot ? <BotFace bot={bot} size={24} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
+      <View style={{ flexShrink: 1 }}>
+        <AppText weight="semibold" size="small" numberOfLines={1} auto>{bot?.name ?? ''}</AppText>
+      </View>
+      {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }], marginStart: -4 }} /> : null}
+    </View>
+  );
+
   return (
     <Screen edges={['top', 'bottom']}>
       <Header
         back
         title={bot?.name ?? ''}
-        subtitle={busy ? t('chat.working') : undefined}
+        center={head}
         trailing={bot ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-            {/* a voice call with the bot (app/voice/[id].tsx) */}
-            <Pressable accessibilityRole="button" accessibilityLabel={t('voice.call')} hitSlop={8} onPress={() => router.push(`/voice/${bot.id}`)} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised }}>
-              <VoiceIcon name="phone" size={20} color={color.text} />
-            </Pressable>
-            <BotFace bot={bot} size={40} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} />
-          </View>
+          // a voice call with the bot (app/voice/[id].tsx)
+          <Pressable accessibilityRole="button" accessibilityLabel={t('voice.call')} hitSlop={8} onPress={() => router.push(`/voice/${bot.id}`)} style={s.call}>
+            <VoiceIcon name="phone" size={20} color={c.fg} />
+          </Pressable>
         ) : undefined}
       />
       <StatusStrip />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* nothing said yet: drawn beside the list, not in it (an inverted list turns what it holds upside down) */}
+        {!rows.length && (chat?.loaded || !threadId) ? (
+          <View style={s.empty}>
+            {bot ? <BotFace bot={bot} size={88} /> : null}
+            <AppText weight="semibold" size="heading" auto style={{ textAlign: 'center' }}>{t('chat.empty.title', { name: bot?.name ?? '' })}</AppText>
+            <AppText tone="muted" auto style={{ textAlign: 'center' }}>{bot?.job || t('chat.empty')}</AppText>
+          </View>
+        ) : null}
         <FlatList
+          style={!rows.length && (chat?.loaded || !threadId) ? { flexGrow: 0 } : undefined}
           inverted
+          // a new message at the bottom doesn't move what is being read further up; near the bottom, it follows
+          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 120 }}
           data={rows}
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.lg, flexGrow: 1 }}
-          ListHeaderComponent={waiting.length ? <View style={{ gap: space.md }}>{waiting.map((c) => <ApprovalCard key={c.id} card={c} />)}</View> : undefined}
-          ListFooterComponent={chat?.loading ? <ActivityIndicator style={{ padding: space.lg }} /> : undefined}
-          ListEmptyComponent={chat?.loaded || !threadId ? <View style={{ transform: [{ scaleY: -1 }] }}><Empty icon="bots" title={bot?.name ?? ''} body={bot?.job || t('chat.empty')} /></View> : undefined}
+          ListHeaderComponent={waiting.length ? <View style={{ gap: space.md }}>{waiting.map((w) => <ApprovalCard key={w.id} card={w} bot={bot} />)}</View> : undefined}
+          ListFooterComponent={chat?.loading ? <ActivityIndicator style={{ padding: space.lg }} color={c.muted} /> : undefined}
           onEndReachedThreshold={0.4}
           onEndReached={() => { if (threadId && chat?.loaded && chat.hasMore) void loadHistory(threadId); }}
-          renderItem={({ item }) => <RowView row={item} />}
+          renderItem={({ item }) => <RowView row={item} bot={bot} threadId={threadId} />}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         />
         <Composer
           placeholder={asking ? t('chat.placeholder.answer') : t('chat.placeholder')}
@@ -94,3 +118,9 @@ export default function BotChat() {
     </Screen>
   );
 }
+
+const useStyles = makeStyles((t) => ({
+  pill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingStart: 6, paddingEnd: space.md, minHeight: 36, borderRadius: radius.pill, backgroundColor: t.c.surface2, maxWidth: '100%' },
+  call: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surface2 },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, paddingHorizontal: space.xxl, paddingVertical: space.xxl },
+}));

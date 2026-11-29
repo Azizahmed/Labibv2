@@ -8,10 +8,14 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { withAndroidManifest } = require('expo/config-plugins');
 
 const NAVY = '#192732';
 const GOLD = '#E8B868';
 const AMBER = '#C88840';
+/** the desktop's page tones (packages/theme tokens.css `--ab-tone-page`), light and dark: the splash and the window behind the app */
+const PAGE_LIGHT = '#FDFDFD';
+const PAGE_DARK = '#121212';
 
 const fileFor = (envName, fallback) => {
   const fromEnv = process.env[envName];
@@ -21,6 +25,18 @@ const fileFor = (envName, fallback) => {
 const googleServicesFile = fileFor('GOOGLE_SERVICES_JSON', './google-services.json');
 const iosServicesFile = fileFor('GOOGLE_SERVICE_INFO_PLIST', './GoogleService-Info.plist');
 
+/**
+ * The phone reaches a computer on the same Wi-Fi (or over Tailscale) at its own address, with plain `http://` and
+ * `ws://`: what goes over them is the end-to-end encrypted channel (X25519 and AES-256-GCM, the computer's key pinned
+ * from the QR), so the transport needn't be TLS, and a computer's address has no certificate to give. Android blocks
+ * plain traffic in release builds unless the app says so (debug builds always allow it, which hid this).
+ */
+const withLocalNetwork = (config) => withAndroidManifest(config, (c) => {
+  const app = c.modResults.manifest.application?.[0];
+  if (app) app.$['android:usesCleartextTraffic'] = 'true';
+  return c;
+});
+
 /** @type {import('expo/config').ExpoConfig} */
 module.exports = {
   name: 'Labib',
@@ -29,8 +45,9 @@ module.exports = {
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'dark',
-  backgroundColor: NAVY,
+  // light and dark like the desktop, following the phone (Settings > Appearance overrides it inside the app)
+  userInterfaceStyle: 'automatic',
+  backgroundColor: PAGE_LIGHT,
   // Arabic and English only (docs/PLAN.md, decision 12); the OS shows the app's name and the permission texts in either
   locales: { ar: './locales/ar.json', en: './locales/en.json' },
   ios: {
@@ -59,6 +76,7 @@ module.exports = {
     blockedPermissions: ['android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.SYSTEM_ALERT_WINDOW'],
   },
   plugins: [
+    withLocalNetwork,
     'expo-router',
     'expo-secure-store',
     'expo-localization',
@@ -73,11 +91,13 @@ module.exports = {
     [
       'expo-splash-screen',
       {
-        // the brand's own wordmark (light on transparent) on navy
-        image: '../packages/brand/assets/labib-logo-transparent.png',
+        // the brand's wordmark on the desktop's page tone: dark letters on light (assets/brand/logo-on-light.png, the
+        // same art with its letters inked), the brand's own light letters on dark
+        image: './assets/brand/logo-on-light.png',
         imageWidth: 240,
         resizeMode: 'contain',
-        backgroundColor: NAVY,
+        backgroundColor: PAGE_LIGHT,
+        dark: { image: '../packages/brand/assets/labib-logo-transparent.png', backgroundColor: PAGE_DARK },
       },
     ],
     // a debug APK that carries its JS (LABIB_BUNDLE_DEBUG=1, scripts/build-android.sh)
@@ -88,5 +108,6 @@ module.exports = {
     // the EAS project is created by the owner (`eas init`); until then builds are local
     eas: { projectId: process.env.EAS_PROJECT_ID },
     accent: GOLD,
+    accentLight: AMBER,
   },
 };

@@ -14,7 +14,7 @@ import { micPermission, speaker } from '../../src/platform/voice';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Button, Header, Screen } from '../../src/ui/kit';
-import { color, radius, space } from '../../src/ui/theme';
+import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
 const ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked', 'speak'] as const;
 
@@ -33,6 +33,8 @@ async function explainMic(t: (k: never) => string): Promise<boolean> {
 }
 
 export default function VoiceCall() {
+  const { c } = useTheme();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t, rtl } = useWords();
@@ -77,23 +79,23 @@ export default function VoiceCall() {
           onPress={() => { if (s.phase === 'speaking' || s.phase === 'thinking') interruptCall(); }}
           style={styles.orbWrap}
         >
-          <Animated.View style={[styles.ring, { transform: [{ scale }], borderColor: s.phase === 'speaking' ? color.accentHi : color.accent, opacity: s.muted ? 0.3 : 0.9 }]} />
+          <Animated.View style={[styles.ring, { transform: [{ scale }], borderColor: s.phase === 'speaking' ? c.accentStrong : c.accent, opacity: s.muted ? 0.3 : 0.9 }]} />
           {bot ? <BotFace bot={bot} size={150} activity={{ turn: s.phase === 'thinking' ? 'thinking' : s.phase === 'speaking' ? 'writing' : null, waiting: false }} /> : null}
         </Pressable>
         <AppText weight="semibold" size="heading" style={{ textAlign: 'center' }}>{phase}</AppText>
-        {s.phase === 'speaking' ? <AppText size="small" tone="dim" style={{ textAlign: 'center' }}>{t('voice.interrupt')}</AppText> : null}
-        {where ? <AppText size="tiny" tone="faint" style={{ textAlign: 'center' }}>{where}</AppText> : null}
+        {s.phase === 'speaking' ? <AppText size="small" tone="muted" style={{ textAlign: 'center' }}>{t('voice.interrupt')}</AppText> : null}
+        {where ? <AppText size="note" tone="faint" style={{ textAlign: 'center' }}>{where}</AppText> : null}
 
         <View style={styles.captions}>
           {s.heard ? (
             <View style={{ gap: 2 }}>
-              <AppText size="tiny" tone="faint">{t('voice.you')}</AppText>
+              <AppText size="note" tone="faint">{t('voice.you')}</AppText>
               <AppText auto>{s.heard}</AppText>
             </View>
           ) : null}
           {s.said ? (
             <View style={{ gap: 2 }}>
-              <AppText size="tiny" tone="faint">{name}</AppText>
+              <AppText size="note" tone="faint">{name}</AppText>
               <AppText auto tone="accent">{s.said}</AppText>
             </View>
           ) : null}
@@ -101,7 +103,7 @@ export default function VoiceCall() {
 
         {away ? (
           <View style={styles.notice}>
-            <AppText size="small" tone="dim" auto>{t('voice.fallback')}</AppText>
+            <AppText size="small" tone="muted" auto>{t('voice.fallback')}</AppText>
             <Button variant="ghost" label={t('voice.fallback.download')} onPress={() => router.push('/voice-settings')} />
           </View>
         ) : null}
@@ -119,10 +121,10 @@ export default function VoiceCall() {
       </ScrollView>
 
       <View style={[styles.controls, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={s.muted ? t('voice.unmute') : t('voice.mute')} accessibilityState={{ selected: s.muted }} onPress={() => muteCall(!s.muted)} style={[styles.round, { backgroundColor: s.muted ? color.text : color.raised }]}>
-          <VoiceIcon name={s.muted ? 'mic-off' : 'mic'} size={26} color={s.muted ? color.bg : color.text} />
+        <Pressable accessibilityRole="button" accessibilityLabel={s.muted ? t('voice.unmute') : t('voice.mute')} accessibilityState={{ selected: s.muted }} onPress={() => muteCall(!s.muted)} style={[styles.round, { backgroundColor: s.muted ? c.fg : c.raised }]}>
+          <VoiceIcon name={s.muted ? 'mic-off' : 'mic'} size={26} color={s.muted ? c.bg : c.fg} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('voice.end')} onPress={() => { endCall(); router.back(); }} style={[styles.round, { backgroundColor: color.danger }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('voice.end')} onPress={() => { endCall(); router.back(); }} style={[styles.round, { backgroundColor: c.danger }]}>
           <VoiceIcon name="phone-off" size={26} color="#fff" />
         </Pressable>
       </View>
@@ -130,12 +132,12 @@ export default function VoiceCall() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ c }) => ({
   body: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md },
   orbWrap: { alignSelf: 'center', width: 230, height: 230, alignItems: 'center', justifyContent: 'center', marginTop: space.lg },
   ring: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 3 },
   captions: { gap: space.md, minHeight: 60, paddingVertical: space.md },
-  notice: { backgroundColor: color.raised, borderRadius: radius.lg, padding: space.md, gap: space.sm },
-  controls: { justifyContent: 'center', gap: space.xxl, paddingVertical: space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  notice: { backgroundColor: c.raised, borderRadius: radius.card, padding: space.md, gap: space.sm },
+  controls: { justifyContent: 'center', gap: space.xxl, paddingVertical: space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
   round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-});
+}));

@@ -71,11 +71,11 @@ describe('createStore', () => {
 
 describe('settings', () => {
   test('round trip, and defaults for anything missing or wrong', () => {
-    const s = { lang: 'ar' as const, push: { on: false, previews: false, kinds: ['done' as const] } };
+    const s = { lang: 'ar' as const, theme: 'dark' as const, push: { on: false, previews: false, kinds: ['done' as const] } };
     expect(parseSettings(serializeSettings(s))).toEqual(s);
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('{{')).toEqual(DEFAULT_SETTINGS);
-    expect(parseSettings('{"lang":"fr","push":{"on":"yes","kinds":["done","bogus"]}}')).toEqual({ lang: 'auto', push: { on: true, previews: true, kinds: ['done'] } });
+    expect(parseSettings('{"lang":"fr","push":{"on":"yes","kinds":["done","bogus"]}}')).toEqual({ lang: 'auto', theme: 'auto', push: { on: true, previews: true, kinds: ['done'] } });
   });
   test('the strings are complete (also checked in i18n.test.ts)', () => {
     expect(missingKeys('ar')).toEqual([]);

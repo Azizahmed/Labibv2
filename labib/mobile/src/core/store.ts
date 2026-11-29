@@ -281,6 +281,41 @@ export function dropGroupMessage(d: Data, chatKey: string, id: string): Data {
   return { ...d, groupMessages: { ...d.groupMessages, [chatKey]: (d.groupMessages[chatKey] ?? []).filter((m) => m.id !== id) } };
 }
 
+/* ---------- a bot's cards and forms ---------- */
+
+/**
+ * A card (`component` part) of a message put in place of the one with its id: what the phone shows the moment the
+ * person ticks or types, before the computer's own copy comes back (`message.part`), or the copy it had before when
+ * the computer refused. A card that isn't there changes nothing.
+ */
+export function putCardPart(d: Data, threadId: string, messageId: string, part: Extract<Message['parts'][number], { type: 'component' }>): Data {
+  const list = d.messages[threadId];
+  const at = list?.findIndex((m) => m.id === messageId) ?? -1;
+  if (!list || at < 0) return d;
+  const msg = list[at]!;
+  const i = msg.parts.findIndex((p) => p.type === 'component' && p.id === part.id);
+  if (i < 0) return d;
+  const parts = msg.parts.slice();
+  parts[i] = part;
+  const out = list.slice();
+  out[at] = { ...msg, parts };
+  return { ...d, messages: { ...d.messages, [threadId]: out } };
+}
+
+/** A note of what the bot learned, marked undone (the computer's own copy of the message says so too, when it sends one). */
+export function markLearnedUndone(d: Data, learnedId: string): Data {
+  let changed = false;
+  const messages: Data['messages'] = {};
+  for (const [threadId, list] of Object.entries(d.messages)) {
+    messages[threadId] = list.map((m) => {
+      if (!m.parts.some((p) => p.type === 'system' && p.learned?.id === learnedId && !p.learned.undone)) return m;
+      changed = true;
+      return { ...m, parts: m.parts.map((p) => (p.type === 'system' && p.learned?.id === learnedId ? { ...p, learned: { ...p.learned, undone: true } } : p)) };
+    });
+  }
+  return changed ? { ...d, messages } : d;
+}
+
 /* ---------- unread ---------- */
 
 export function markRead(d: Data, threadId: string): Data {

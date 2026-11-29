@@ -6,15 +6,17 @@ import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
-import { AppState, I18nManager, View } from 'react-native';
+import { Appearance, AppState, I18nManager, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { pushTarget } from '../src/core/push';
 import { boot, model, setForeground, switchComputer } from '../src/platform/app';
 import { installCipher } from '../src/platform/cipher';
 import { setupNotifications } from '../src/platform/push';
+import { appearanceOverride } from '../src/core/theme';
 import { useApp, useWords } from '../src/ui/hooks';
-import { color } from '../src/ui/theme';
+import { useTheme } from '../src/ui/theme';
 
 installCipher();
 setupNotifications();
@@ -25,6 +27,11 @@ const FONTS = {
   'PlexArabic-Medium': require('@labib/brand/assets/fonts/IBMPlexSansArabic-Medium.ttf'),
   'PlexArabic-SemiBold': require('@labib/brand/assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
   'PlexArabic-Bold': require('@labib/brand/assets/fonts/IBMPlexSansArabic-Bold.ttf'),
+  // the desktop's Latin face (Geist, SIL OFL 1.1: assets/fonts/Geist-OFL.txt), static weights cut from its variable font
+  'Geist-Regular': require('../assets/fonts/Geist-Regular.ttf'),
+  'Geist-Medium': require('../assets/fonts/Geist-Medium.ttf'),
+  'Geist-SemiBold': require('../assets/fonts/Geist-SemiBold.ttf'),
+  'Geist-Bold': require('../assets/fonts/Geist-Bold.ttf'),
 };
 
 export default function RootLayout() {
@@ -32,6 +39,8 @@ export default function RootLayout() {
   const booted = useApp((m) => m.booted);
   const { rtl } = useWords();
   const router = useRouter();
+  const theme = useTheme();
+  const themeSetting = useApp((m) => m.settings.theme);
 
   useEffect(() => {
     void boot(Localization.getLocales().map((l) => l.languageTag));
@@ -41,12 +50,21 @@ export default function RootLayout() {
 
   // Arabic mirrors the system's own parts too (tab order, the back swipe) from the next launch on; the app's screens
   // follow the language at once (ui/kit.tsx `Screen`)
+  // (only once the saved language is read: before that the model says English, which would undo Arabic at every start)
   useEffect(() => {
-    if (I18nManager.isRTL !== rtl) {
+    if (booted && I18nManager.isRTL !== rtl) {
       I18nManager.allowRTL(rtl);
       I18nManager.forceRTL(rtl);
     }
-  }, [rtl]);
+  }, [booted, rtl]);
+
+  // light or dark: the system's own parts (alerts, the keyboard) follow the person's choice, and the window behind the
+  // app takes the page's tone so nothing flashes the other colour between screens
+  useEffect(() => {
+    if (!booted) return;
+    try { Appearance.setColorScheme(appearanceOverride(themeSetting)); } catch { /* an older React Native */ }
+  }, [booted, themeSetting]);
+  useEffect(() => { void SystemUI.setBackgroundColorAsync(theme.c.bg).catch(() => undefined); }, [theme.c.bg]);
 
   // a tap on a notification opens that computer's chat or the approvals
   useEffect(() => {
@@ -68,9 +86,9 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <View style={{ flex: 1, backgroundColor: color.bg }}>
-        <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg }, animation: 'slide_from_right' }} />
+      <View style={{ flex: 1, backgroundColor: theme.c.bg }}>
+        <StatusBar style={theme.c.statusBar} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.c.bg }, animation: 'slide_from_right' }} />
       </View>
     </SafeAreaProvider>
   );

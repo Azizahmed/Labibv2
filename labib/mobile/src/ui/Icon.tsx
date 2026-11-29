@@ -1,12 +1,13 @@
 /** The few icons the app uses, drawn as SVG (Feather's outlines, MIT) so no icon font has to load. */
 import type { ColorValue } from 'react-native';
-import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Polygon, Polyline, Rect } from 'react-native-svg';
 
 export type IconName =
   | 'bots' | 'groups' | 'approvals' | 'settings' | 'chevron-left' | 'chevron-right' | 'send' | 'stop' | 'plus' | 'monitor' | 'check' | 'x'
-  | 'camera' | 'wifi' | 'link' | 'tool';
+  | 'camera' | 'wifi' | 'link' | 'tool' | 'file' | 'image' | 'refresh' | 'shield' | 'sun' | 'moon' | 'globe' | 'bell' | 'info' | 'calendar'
+  | 'clock' | 'star' | 'lock' | 'external' | 'chevron-down' | 'chevron-up' | 'alert' | 'sparkle' | 'qr' | 'keyboard' | 'help' | 'minus' | 'phone';
 
-export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8 }: { name: IconName; size?: number; color?: ColorValue; strokeWidth?: number }) {
+export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: ColorValue; strokeWidth?: number; /** drawn filled in its colour (a lit star) */ filled?: boolean }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -38,6 +39,29 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8 }: { n
       {name === 'camera' && (<><Path {...p} d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><Circle {...p} cx={12} cy={13} r={4} /></>)}
       {name === 'wifi' && (<><Path {...p} d="M5 12.55a11 11 0 0 1 14.08 0" /><Path {...p} d="M1.42 9a16 16 0 0 1 21.16 0" /><Path {...p} d="M8.53 16.11a6 6 0 0 1 6.95 0" /><Line {...p} x1={12} y1={20} x2={12.01} y2={20} /></>)}
       {name === 'link' && (<><Path {...p} d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><Path {...p} d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>)}
+      {name === 'file' && (<><Path {...p} d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><Polyline {...p} points="14 2 14 8 20 8" /></>)}
+      {name === 'image' && (<><Rect {...p} x={3} y={3} width={18} height={18} rx={2} /><Circle {...p} cx={8.5} cy={8.5} r={1.5} /><Polyline {...p} points="21 15 16 10 5 21" /></>)}
+      {name === 'refresh' && (<><Polyline {...p} points="23 4 23 10 17 10" /><Path {...p} d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></>)}
+      {name === 'shield' && <Path {...p} d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />}
+      {name === 'sun' && (<><Circle {...p} cx={12} cy={12} r={5} /><Line {...p} x1={12} y1={1} x2={12} y2={3} /><Line {...p} x1={12} y1={21} x2={12} y2={23} /><Line {...p} x1={4.22} y1={4.22} x2={5.64} y2={5.64} /><Line {...p} x1={18.36} y1={18.36} x2={19.78} y2={19.78} /><Line {...p} x1={1} y1={12} x2={3} y2={12} /><Line {...p} x1={21} y1={12} x2={23} y2={12} /><Line {...p} x1={4.22} y1={19.78} x2={5.64} y2={18.36} /><Line {...p} x1={18.36} y1={5.64} x2={19.78} y2={4.22} /></>)}
+      {name === 'moon' && <Path {...p} d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />}
+      {name === 'globe' && (<><Circle {...p} cx={12} cy={12} r={10} /><Line {...p} x1={2} y1={12} x2={22} y2={12} /><Path {...p} d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></>)}
+      {name === 'bell' && (<><Path {...p} d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><Path {...p} d="M13.73 21a2 2 0 0 1-3.46 0" /></>)}
+      {name === 'info' && (<><Circle {...p} cx={12} cy={12} r={10} /><Line {...p} x1={12} y1={16} x2={12} y2={12} /><Line {...p} x1={12} y1={8} x2={12.01} y2={8} /></>)}
+      {name === 'calendar' && (<><Rect {...p} x={3} y={4} width={18} height={18} rx={2} /><Line {...p} x1={16} y1={2} x2={16} y2={6} /><Line {...p} x1={8} y1={2} x2={8} y2={6} /><Line {...p} x1={3} y1={10} x2={21} y2={10} /></>)}
+      {name === 'clock' && (<><Circle {...p} cx={12} cy={12} r={10} /><Polyline {...p} points="12 6 12 12 16 14" /></>)}
+      {name === 'star' && <Polygon {...p} fill={filled ? color : 'none'} points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />}
+      {name === 'lock' && (<><Rect {...p} x={3} y={11} width={18} height={11} rx={2} /><Path {...p} d="M7 11V7a5 5 0 0 1 10 0v4" /></>)}
+      {name === 'external' && (<><Path {...p} d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><Polyline {...p} points="15 3 21 3 21 9" /><Line {...p} x1={10} y1={14} x2={21} y2={3} /></>)}
+      {name === 'chevron-down' && <Polyline {...p} points="6 9 12 15 18 9" />}
+      {name === 'chevron-up' && <Polyline {...p} points="18 15 12 9 6 15" />}
+      {name === 'alert' && (<><Path {...p} d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><Line {...p} x1={12} y1={9} x2={12} y2={13} /><Line {...p} x1={12} y1={17} x2={12.01} y2={17} /></>)}
+      {name === 'sparkle' && <Path {...p} d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z" />}
+      {name === 'qr' && (<><Rect {...p} x={3} y={3} width={7} height={7} rx={1} /><Rect {...p} x={14} y={3} width={7} height={7} rx={1} /><Rect {...p} x={3} y={14} width={7} height={7} rx={1} /><Line {...p} x1={14} y1={14} x2={14} y2={17} /><Line {...p} x1={17} y1={17} x2={21} y2={17} /><Line {...p} x1={21} y1={14} x2={21} y2={21} /><Line {...p} x1={14} y1={21} x2={17} y2={21} /></>)}
+      {name === 'keyboard' && (<><Rect {...p} x={2} y={6} width={20} height={12} rx={2} /><Line {...p} x1={6} y1={10} x2={6.01} y2={10} /><Line {...p} x1={10} y1={10} x2={10.01} y2={10} /><Line {...p} x1={14} y1={10} x2={14.01} y2={10} /><Line {...p} x1={18} y1={10} x2={18.01} y2={10} /><Line {...p} x1={8} y1={14} x2={16} y2={14} /></>)}
+      {name === 'help' && (<><Circle {...p} cx={12} cy={12} r={10} /><Path {...p} d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><Line {...p} x1={12} y1={17} x2={12.01} y2={17} /></>)}
+      {name === 'minus' && <Line {...p} x1={5} y1={12} x2={19} y2={12} />}
+      {name === 'phone' && (<><Rect {...p} x={5} y={2} width={14} height={20} rx={2} /><Line {...p} x1={12} y1={18} x2={12.01} y2={18} /></>)}
       {name === 'tool' && <Path {...p} d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />}
     </Svg>
   );

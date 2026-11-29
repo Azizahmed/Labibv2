@@ -1,0 +1,154 @@
+/**
+ * A demo computer for the phone: a real Labib core (AppuBot's gateway, chats, threads and the cards' host, as the app
+ * runs them) with a fake agent runtime whose bot answers from a script, so the phone can be tried against real data
+ * without an AI agent or the desktop app.
+ *
+ *   pnpm -C labib/mobile demo                  # port 7895; the emulator reaches this machine at 10.0.2.2
+ *   pnpm -C labib/mobile demo -- --host 192.168.1.20 --port 7900 --data ~/labib-demo
+ *
+ * It prints a `labib://pair?...` link (and writes it to <data>/pair-url.txt); open it on the phone
+ * (`adb shell am start -d '<link>'`), or paste it on the pairing screen. The bot ("Labib") answers what you send:
+ * - "cards" (and the first message the demo sends itself): every kind of card, a loading one and a failed one
+ * - "form": a form with every field type the phone draws (the turn waits until it is answered)
+ * - "question": a multiple-choice question
+ * - "routine": an Allow card for a routine
+ * - "files": a picture and a file
+ * - "approve": a command that needs your permission (the Approvals tab)
+ * - anything else: a short Markdown reply
+ * A second bot ("Ledger") and a group are there for the lists. Ctrl+C stops it; its data is in a temporary folder.
+ */
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { GatewayClient } from '@appubot/client';
+import { buildPairUrl } from '@appubot/protocol';
+import { sampleCards } from '@labib/genui';
+import { genuiFromCore } from '@labib/genui/host';
+import { createCore } from '../../../apps/desktop/src/main/core/app';
+import { FakeRuntime } from '../../../apps/desktop/src/main/core/testing/fakeRuntime';
+import { silentLogger } from '../../../apps/desktop/src/main/core/util';
+
+const arg = (name: string, fallback: string): string => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 && process.argv[i + 1] ? process.argv[i + 1]! : fallback;
+};
+const PORT = Number(arg('port', '7895'));
+const HOST = arg('host', '10.0.2.2');
+
+// `--data <folder>` keeps the computer (its bots, chats and the paired phone) from one run to the next
+const kept = arg('data', '');
+if (kept && !existsSync(kept)) mkdirSync(kept, { recursive: true });
+const root = kept || mkdtempSync(join(tmpdir(), 'labib-demo-'));
+const fresh = !existsSync(join(root, 'data', 'bots.json'));
+const dataDir = join(root, 'data');
+let runtime!: FakeRuntime;
+const core = createCore({
+  paths: { dataDir, botsRoot: join(root, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+  runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
+  openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+  version: '0.0.0-demo', hostName: 'Demo computer', log: silentLogger, validate: true, port: PORT, quiet: true,
+  computerBackends: () => [], helperTransport: () => null,
+  genui: (ctx) => genuiFromCore(ctx),
+});
+
+async function connect(token: string, id: string): Promise<GatewayClient> {
+  const c = new GatewayClient({ baseUrl: `http://127.0.0.1:${core.gateway.port}`, token, device: { id, name: id, platform: 'cli' }, WebSocketImpl: globalThis.WebSocket, callTimeoutMs: 30 * 60_000 });
+  await new Promise<void>((resolve, reject) => {
+    const off = c.onState((s, err) => { if (s === 'connected') { off(); resolve(); } if (s === 'unauthorized') { off(); reject(new Error(`unauthorized: ${err}`)); } });
+    c.connect();
+  });
+  return c;
+}
+
+/** Files the bot sends: a picture (the brand's icon) and a small spreadsheet, in its temp folder. */
+function demoFiles(): { picture: string; sheet: string } {
+  const picture = join(root, 'owl.png');
+  copyFileSync(join(__dirname, '../../packages/brand/assets/icons/icon-512.png'), picture);
+  const sheet = join(root, 'november-spending.csv');
+  writeFileSync(sheet, 'Category,Amount (SAR)\nRent,4500\nFood,1900\nTransport,700\nFun,650\n');
+  return { picture, sheet };
+}
+
+async function main(): Promise<void> {
+  await core.start();
+  await core.services.providers.refresh();
+  const bot = core.services.bots.list()[0]!;
+  if (fresh) {
+    core.services.bots.update(bot.id, { name: 'Labib', job: 'Your helper on this computer' });
+    const ledger = core.services.bots.create({ name: 'Ledger', providerId: bot.providerId, job: 'Invoices and VAT' } as never);
+    core.services.groups.create({ name: 'Trip planning', botIds: [bot.id, ledger.id] });
+  }
+  const threadId = core.services.threads.chatFor(bot.id).id;
+  const owner = await connect(core.ownerToken, 'demo-owner');
+  const agent = await connect(core.ctx.auth.issueAgentToken({ botId: bot.id, threadId }), 'demo-agent');
+  const files = demoFiles();
+
+  runtime.reply = async (text) => {
+    // a button pressed on a card comes with the core's note of what was pressed: answer that
+    const pressed = /the user pressed “([^”]+)”[^\]]*?(?:on “([^”]+)”)?/.exec(text);
+    if (pressed) return `On it: **${pressed[1]}**${pressed[2] ? ` for ${pressed[2]}` : ''}. I’ll confirm here when it’s done.`;
+    const said = text.toLowerCase();
+    if (said.includes('form')) {
+      await agent.call('agent.ui', { op: 'show', args: { component: 'cards', status: 'loading', message: 'Searching flights for you…', props: { title: 'Flights to Lisbon' } } });
+      const r = await agent.call('agent.askForm', {
+        question: 'Passenger details for the Lisbon flight',
+        submit: 'Send',
+        fields: [
+          { id: 'name', label: 'Full name (as in the passport)', type: 'text', required: true, options: [] },
+          { id: 'email', label: 'Email', type: 'email', required: true, options: [], placeholder: 'you@example.com' },
+          { id: 'bags', label: 'Checked bags', type: 'number', required: false, options: [], value: '1' },
+          { id: 'seat', label: 'Seat', type: 'choice', required: false, options: ['Window', 'Aisle', 'No preference'] },
+          { id: 'meals', label: 'Meals', type: 'multichoice', required: false, options: ['Vegetarian', 'Halal', 'No nuts'] },
+          { id: 'date', label: 'Travel date', type: 'date', required: true, options: [] },
+          { id: 'time', label: 'Earliest departure', type: 'time', required: false, options: [] },
+          { id: 'insurance', label: 'Add travel insurance', type: 'toggle', required: false, options: [] },
+          { id: 'rating', label: 'How was booking last time?', type: 'rating', required: false, options: [] },
+          { id: 'notes', label: 'Anything else', type: 'longtext', required: false, options: [], hint: 'Wheelchair, a connecting flight…' },
+        ],
+      });
+      return r.declined ? 'No problem, I won’t book it.' : `Thanks! Got it: ${JSON.stringify(r.values)}`;
+    }
+    if (said.includes('question')) {
+      const r = await agent.call('agent.ask', { question: 'Which hotel area do you prefer in Lisbon?', options: ['Baixa', 'Alfama', 'Belém'] });
+      return `**${r.answer ?? 'No answer'}** it is. I’ll look there.`;
+    }
+    if (said.includes('routine')) {
+      await agent.call('agent.routines.create', { name: 'Weekly spending summary', prompt: 'Summarise my spending this week as a chart and a table.', schedule: '0 17 * * 4' });
+      return 'Done.';
+    }
+    if (said.includes('file')) {
+      await agent.call('agent.sendFile', { path: files.picture, caption: 'The owl' });
+      await agent.call('agent.sendFile', { path: files.sheet });
+      return 'Here’s the picture and the spreadsheet.';
+    }
+    if (said.includes('approve')) return undefined; // the fake runtime's own turn: a command that asks for permission
+    if (said.includes('card') || said.includes('show')) {
+      await agent.call('agent.say', { text: 'Here they are:' });
+      for (const p of sampleCards()) {
+        if (p.status === 'loading') continue; // a card loading at the end of a turn turns into a failed one
+        await agent.call('agent.ui', { op: 'show', args: { component: p.kind, status: p.status, ...(p.message ? { message: p.message } : {}), props: p.props } });
+      }
+      return 'Tick, add or press anything: I’ll hear about it.';
+    }
+    return `You said: _${text.slice(0, 200)}_\n\nTry **cards**, **form**, **question**, **routine**, **files** or **approve**.`;
+  };
+
+  // a first turn, so the chat has the cards in it before the phone pairs
+  if (fresh) {
+    const done = new Promise<void>((resolve) => {
+      const off = core.ctx.bus.on((e) => { if (e.event === 'message.completed' && (e.payload as { threadId: string }).threadId === threadId) { off(); resolve(); } });
+    });
+    await owner.call('chat.send', { threadId, text: 'Show me what cards you can make.' });
+    await done;
+  }
+
+  const pairing = await owner.call('pairing.start', { ttlSec: 3600 });
+  const url = buildPairUrl({ hosts: [HOST], port: core.gateway.port, code: pairing.code, hostName: 'Demo computer', ...(pairing.connectKey ? { connectKey: pairing.connectKey } : {}) });
+  writeFileSync(join(dataDir, 'pair-url.txt'), url);
+  console.log(`Demo computer on port ${core.gateway.port}, data in ${root}`);
+  console.log(`Pairing code ${pairing.code} (an hour). Link:\n${url}`);
+  console.log(`On the emulator: adb shell am start -d '${url}'`);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
+process.on('SIGINT', () => { void core.stop().finally(() => process.exit(0)); });

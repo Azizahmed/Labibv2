@@ -12,3 +12,10 @@ const g = globalThis as unknown as { crypto?: Record<string, unknown> };
 if (typeof g.crypto?.getRandomValues !== 'function') {
   g.crypto = { ...(g.crypto ?? {}), getRandomValues };
 }
+
+// `structuredClone`: the cards' logic (@labib/genui `setAt`, `applyOps`) copies a card's props with it, and Hermes may
+// not have it. A card's props are JSON (they crossed the wire as JSON), so a JSON copy is the same thing.
+const sc = globalThis as unknown as { structuredClone?: <T>(v: T) => T };
+if (typeof sc.structuredClone !== 'function') {
+  sc.structuredClone = <T,>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
+}

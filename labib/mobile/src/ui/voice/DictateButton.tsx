@@ -4,15 +4,17 @@
  * leaves them there to edit or send.
  */
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, Pressable } from 'react-native';
 import { currentRoute, loadVoice, micPermission, refreshComputerVoice, startDictation } from '../../platform/voice';
 import { useWords } from '../hooks';
-import { color } from '../theme';
+import { makeStyles, useTheme } from '../theme';
 import { VoiceIcon } from './VoiceIcon';
 
 type Stop = Awaited<ReturnType<typeof startDictation>>;
 
 export function DictateButton({ text, setText }: { text: string; setText: (t: string) => void }) {
+  const { c } = useTheme();
+  const styles = useStyles();
   const { t } = useWords();
   const [state, setState] = useState<'idle' | 'listening' | 'finishing'>('idle');
   const [level, setLevel] = useState(0);
@@ -68,13 +70,13 @@ export function DictateButton({ text, setText }: { text: string; setText: (t: st
       accessibilityLabel={listening ? t('dictation.stop') : t('dictation.start')}
       accessibilityHint={listening ? t('dictation.listening') : undefined}
       onPress={() => { if (state === 'idle') void start(); else if (listening) void stop(); }}
-      style={[styles.mic, { backgroundColor: listening ? color.accent : color.raised, transform: [{ scale: listening ? 1 + level * 0.25 : 1 }] }]}
+      style={[styles.mic, { backgroundColor: listening ? c.accent : c.raised, transform: [{ scale: listening ? 1 + level * 0.25 : 1 }] }]}
     >
-      {state === 'finishing' ? <ActivityIndicator color={color.text} /> : <VoiceIcon name="mic" size={20} color={listening ? color.onAccent : color.text} />}
+      {state === 'finishing' ? <ActivityIndicator color={c.fg} /> : <VoiceIcon name="mic" size={20} color={listening ? c.onAccent : c.fg} />}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ c }) => ({
   mic: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-});
+}));

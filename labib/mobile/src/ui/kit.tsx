@@ -1,114 +1,290 @@
 /**
- * The app's small building blocks. Layout is logical throughout (start/end, never left/right), and every screen sits
- * in a `Screen`, which sets the layout direction itself: a native screen is its own layout root, so Arabic's right to
- * left has to be said on each (and it takes effect at once when the language changes, with no restart).
+ * The app's small building blocks, in the desktop's manner (Rare UI's at a phone's size: filled squircle controls with
+ * no border, cards whose edge is a hairline, semibold labels). Layout is logical throughout (start/end, never
+ * left/right), and every screen sits in a `Screen`, which sets the layout direction itself: a native screen is its own
+ * layout root, so Arabic's right to left has to be said on each (and it takes effect at once when the language changes).
  */
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Children, isValidElement, type ReactNode } from 'react';
+import {
+  ActivityIndicator, I18nManager, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
+  type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+} from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { FONT_NAMES, familyFor, lineFor, startsArabic, TYPE, type TypeRole, type Weight } from '../core/theme';
+import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
 import { Icon, type IconName } from './Icon';
-import { color, font, radius, space } from './theme';
+import { makeStyles, radius, space, tap, useTheme } from './theme';
 
-export function Screen({ children, style, edges = ['top'] }: { children: ReactNode; style?: StyleProp<ViewStyle>; edges?: Edge[] }) {
+export function Screen({ children, style, edges = ['top'], tone = 'bg' }: { children: ReactNode; style?: StyleProp<ViewStyle>; edges?: Edge[]; tone?: 'bg' | 'side' }) {
   const { rtl } = useWords();
-  return <SafeAreaView edges={edges} style={[{ flex: 1, backgroundColor: color.bg, direction: rtl ? 'rtl' : 'ltr' }, style]}>{children}</SafeAreaView>;
+  const { c } = useTheme();
+  return <SafeAreaView edges={edges} style={[{ flex: 1, backgroundColor: tone === 'side' ? c.side : c.bg, direction: rtl ? 'rtl' : 'ltr' }, style]}>{children}</SafeAreaView>;
 }
 
-type Weight = keyof typeof font;
-const SIZES = { title: 26, heading: 19, body: 16, small: 14, tiny: 12 } as const;
+export type Tone = 'fg' | 'fg2' | 'muted' | 'faint' | 'accent' | 'accentStrong' | 'danger' | 'success' | 'warning' | 'onAccent' | 'link' | 'primaryFg';
+
+/** The plain text of children, when they are words (to choose a font by their letters). */
+function wordsOf(children: ReactNode): string | undefined {
+  let out = '';
+  let words = true;
+  Children.forEach(children, (ch) => {
+    if (typeof ch === 'string' || typeof ch === 'number') out += String(ch);
+    else if (isValidElement(ch)) {
+      const inner = wordsOf((ch.props as { children?: ReactNode }).children);
+      if (inner === undefined) words = false; else out += inner;
+    }
+  });
+  return words ? out : undefined;
+}
+
+/**
+ * The text alignment that puts a paragraph at its own side: React Native swaps left and right when the app runs right to
+ * left (I18nManager), so the physical side is asked for through that.
+ */
+function alignFor(dir: 'rtl' | 'ltr'): 'left' | 'right' {
+  const physical = dir === 'rtl' ? 'right' : 'left';
+  return I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL ? (physical === 'left' ? 'right' : 'left') : physical;
+}
 
 export interface AppTextProps extends TextProps {
-  size?: keyof typeof SIZES;
+  size?: TypeRole;
   weight?: Weight;
-  tone?: 'text' | 'dim' | 'faint' | 'accent' | 'danger' | 'ok' | 'onAccent';
-  /** user or bot text of any language: each paragraph aligns by its own first letters */
+  tone?: Tone;
+  /** someone's words (a bot's, the person's) in any language: its font by its own letters, each paragraph aligned by its first */
   auto?: boolean;
+  /** the words to choose the font by, when the children are not plain words */
+  fontText?: string;
+  /** a message's words: each paragraph sits at its own side (English starts on the left in the Arabic app) */
+  own?: boolean;
+  children?: ReactNode;
 }
 
-export function AppText({ size = 'body', weight = 'regular', tone = 'text', auto, style, ...rest }: AppTextProps) {
+export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, fontText, own: ownSide, style, children, ...rest }: AppTextProps) {
+  const t = useTheme();
+  const words = auto || fontText !== undefined ? fontText ?? wordsOf(children) ?? '' : undefined;
+  const family = words !== undefined ? familyFor(t.lang, words) : t.family;
+  // someone's words align by their own first letter: English in the Arabic app starts on the left, and the other way round
+  const own = auto && ownSide && words ? (/\p{L}/u.test(words) ? (startsArabic(words) ? 'rtl' : 'ltr') : undefined) : undefined;
   const base: TextStyle = {
-    fontFamily: font[weight], fontSize: SIZES[size], lineHeight: Math.round(SIZES[size] * 1.45),
-    color: tone === 'accent' ? color.accentHi : tone === 'onAccent' ? color.onAccent : color[tone],
-    ...(auto ? { textAlign: 'auto', writingDirection: 'auto' } : {}),
+    fontFamily: FONT_NAMES[family][weight], fontSize: TYPE[size].size, lineHeight: lineFor(size, family),
+    color: t.c[tone === 'onAccent' ? 'onAccent' : tone],
+    ...(auto ? { textAlign: own ? alignFor(own) : 'auto', writingDirection: own ?? 'auto' } : {}),
   };
-  return <Text {...rest} style={[base, style]} />;
+  return <Text {...rest} style={[base, style]}>{children}</Text>;
 }
 
-export function Button({ label, onPress, variant = 'primary', icon, busy, disabled, style }: {
-  label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; icon?: IconName; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
+export type ButtonVariant = 'primary' | 'strong' | 'secondary' | 'ghost' | 'danger' | 'soft';
+
+export function Button({ label, onPress, variant = 'primary', size = 'md', icon, busy, disabled, style, haptic = true, accessibilityLabel }: {
+  label: string; onPress: () => void; variant?: ButtonVariant; size?: 'md' | 'sm'; icon?: IconName; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
+  /** a light tap under the finger (on by default) */
+  haptic?: boolean; accessibilityLabel?: string;
 }) {
-  const bg = variant === 'primary' ? color.accent : variant === 'danger' ? color.danger : variant === 'secondary' ? color.raised : 'transparent';
-  const ink = variant === 'primary' ? color.onAccent : variant === 'danger' ? '#fff' : color.text;
+  const { c } = useTheme();
+  const s = useKit();
+  const bg = { primary: c.accent, strong: c.primary, secondary: c.surface2, ghost: 'transparent', danger: c.dangerSoft, soft: c.accentSoft }[variant];
+  const ink = { primary: c.onAccent, strong: c.primaryFg, secondary: c.fg, ghost: c.fg, danger: c.danger, soft: c.accentStrong }[variant];
   const off = disabled || busy;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!off, busy: !!busy }}
-      onPress={off ? undefined : onPress}
-      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: off ? 0.5 : pressed ? 0.8 : 1, borderColor: variant === 'ghost' ? color.line : 'transparent' }, style]}
+      onPress={off ? undefined : () => { if (haptic) haptics.press(); onPress(); }}
+      hitSlop={size === 'sm' ? 6 : 0}
+      style={({ pressed }) => [size === 'sm' ? s.buttonSm : s.button, { backgroundColor: bg, opacity: off ? 0.45 : pressed ? 0.75 : 1 }, style]}
     >
-      {busy ? <ActivityIndicator color={ink} /> : icon ? <Icon name={icon} size={18} color={ink} /> : null}
-      <AppText weight="semibold" size="body" style={{ color: ink }}>{label}</AppText>
+      {busy ? <ActivityIndicator color={ink} size="small" /> : icon ? <Icon name={icon} size={size === 'sm' ? 15 : 18} color={ink} /> : null}
+      <AppText weight="semibold" size={size === 'sm' ? 'small' : 'body'} style={{ color: ink }} numberOfLines={1}>{label}</AppText>
     </Pressable>
   );
 }
 
-export function Header({ title, back, trailing, subtitle }: { title: string; subtitle?: string; back?: boolean; trailing?: ReactNode }) {
+/** A round button with an icon (a header's, the composer's). */
+export function IconButton({ icon, label, onPress, tone = 'quiet', size = 40, disabled }: { icon: IconName; label: string; onPress: () => void; tone?: 'quiet' | 'accent' | 'plain'; size?: number; disabled?: boolean }) {
+  const { c } = useTheme();
+  const bg = tone === 'accent' ? c.accent : tone === 'quiet' ? c.surface2 : 'transparent';
+  const ink = tone === 'accent' ? c.onAccent : c.fg;
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }}
+      onPress={disabled ? undefined : onPress} hitSlop={Math.max(0, (tap - size) / 2)}
+      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 })}
+    >
+      <Icon name={icon} size={Math.round(size * 0.48)} color={ink} />
+    </Pressable>
+  );
+}
+
+/**
+ * A screen's head: a big title (a tab), or a back button and a title (a screen opened from one). `center`: a chat's
+ * head, the bot's face and name in a pill in the middle, as the desktop's chat has it.
+ */
+export function Header({ title, back, trailing, subtitle, center, leading }: { title: string; subtitle?: string; back?: boolean; trailing?: ReactNode; center?: ReactNode; leading?: ReactNode }) {
   const router = useRouter();
   const { rtl, t } = useWords();
+  const s = useKit();
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  if (center) {
+    return (
+      <View style={s.headerCenter}>
+        <View style={s.headerSide}>{back ? <IconButton icon={rtl ? 'chevron-right' : 'chevron-left'} label={t('common.back')} onPress={goBack} tone="plain" /> : leading}</View>
+        <View style={{ flex: 1, alignItems: 'center' }}>{center}</View>
+        <View style={[s.headerSide, { alignItems: 'flex-end' }]}>{trailing}</View>
+      </View>
+    );
+  }
   return (
-    <View style={styles.header}>
-      {back ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={styles.iconButton}>
-          <Icon name={rtl ? 'chevron-right' : 'chevron-left'} color={color.text} />
-        </Pressable>
-      ) : null}
+    <View style={back ? s.headerSmall : s.header}>
+      {back ? <IconButton icon={rtl ? 'chevron-right' : 'chevron-left'} label={t('common.back')} onPress={goBack} tone="plain" /> : leading}
       <View style={{ flex: 1 }}>
         <AppText weight="bold" size={back ? 'heading' : 'title'} numberOfLines={1}>{title}</AppText>
-        {subtitle ? <AppText size="small" tone="dim" numberOfLines={1}>{subtitle}</AppText> : null}
+        {subtitle ? <AppText size="small" tone="muted" numberOfLines={1}>{subtitle}</AppText> : null}
       </View>
       {trailing}
     </View>
   );
 }
 
+/** A raised card: the desktop's `glass-raised` (its edge a hairline, a soft shadow on light). */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+  const s = useKit();
+  return <View style={[s.card, style]}>{children}</View>;
 }
 
-export function Pill({ label, tone = 'dim' }: { label: string; tone?: 'dim' | 'accent' | 'ok' | 'danger' }) {
-  const ink = tone === 'accent' ? color.accentHi : tone === 'ok' ? color.ok : tone === 'danger' ? color.danger : color.dim;
+export type PillTone = 'accent' | 'success' | 'danger' | 'warning' | 'muted';
+
+/** A small rounded label (the cards' `lb-gu-badge`). */
+export function Pill({ label, tone = 'accent' }: { label: string; tone?: PillTone }) {
+  const { c } = useTheme();
+  const [bg, ink] = { accent: [c.accentSoft, c.accentStrong], success: [c.successSoft, c.success], danger: [c.dangerSoft, c.danger], warning: [c.warningSoft, c.warning], muted: [c.surface2, c.muted] }[tone];
   return (
-    <View style={[styles.pill, { borderColor: ink }]}>
-      <AppText size="tiny" weight="medium" style={{ color: ink }}>{label}</AppText>
+    <View style={{ backgroundColor: bg, borderRadius: radius.pill, paddingHorizontal: space.sm, minHeight: 20, justifyContent: 'center' }}>
+      <AppText size="note" weight="semibold" style={{ color: ink }} numberOfLines={1}>{label}</AppText>
     </View>
   );
 }
 
+/** What a list says when it has nothing: an icon, what this place is for, and what to do (`children`: the action). */
 export function Empty({ icon, title, body, children }: { icon: IconName; title: string; body?: string; children?: ReactNode }) {
+  const s = useKit();
+  const { c } = useTheme();
   return (
-    <View style={styles.empty}>
-      <View style={styles.emptyIcon}><Icon name={icon} size={28} color={color.accentHi} /></View>
+    <View style={s.empty}>
+      <View style={s.emptyIcon}><Icon name={icon} size={28} color={c.accentStrong} /></View>
       <AppText weight="semibold" size="heading" style={{ textAlign: 'center' }}>{title}</AppText>
-      {body ? <AppText tone="dim" style={{ textAlign: 'center' }}>{body}</AppText> : null}
+      {body ? <AppText tone="muted" style={{ textAlign: 'center' }}>{body}</AppText> : null}
       {children}
     </View>
   );
 }
 
-export function Dot({ tone }: { tone: 'accent' | 'ok' | 'danger' | 'faint' }) {
-  const bg = tone === 'accent' ? color.accentHi : tone === 'ok' ? color.ok : tone === 'danger' ? color.danger : color.faint;
-  return <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: bg }} />;
+export type DotTone = 'accent' | 'success' | 'danger' | 'attention' | 'unread' | 'faint';
+
+export function Dot({ tone, size = 9 }: { tone: DotTone; size?: number }) {
+  const { c } = useTheme();
+  const bg = { accent: c.accent, success: c.success, danger: c.danger, attention: c.attention, unread: c.unread, faint: c.faint }[tone];
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg }} />;
 }
 
-export const styles = StyleSheet.create({
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 48, paddingHorizontal: space.xl, borderRadius: radius.md, borderWidth: 1 },
+/** A field to type in (the desktop's `lb-field`): a filled, borderless box that rings in the accent while typing. */
+export function Field({ style, multiline, invalid, ...rest }: TextInputProps & { invalid?: boolean }) {
+  const t = useTheme();
+  const s = useKit();
+  const text = typeof rest.value === 'string' ? rest.value : '';
+  const family = familyFor(t.lang, text || (rest.placeholder ?? ''));
+  return (
+    <TextInput
+      placeholderTextColor={t.c.faint}
+      selectionColor={t.c.accent}
+      multiline={multiline}
+      {...rest}
+      style={[s.field, { fontFamily: FONT_NAMES[family].regular, textAlign: text ? 'auto' : t.rtl ? 'right' : 'left', writingDirection: 'auto' } as TextStyle, multiline && { minHeight: 88, textAlignVertical: 'top', paddingTop: 12 }, invalid && { borderColor: t.c.danger }, style]}
+    />
+  );
+}
+
+/** A choice to tap (a form's option, a declarative card's chip): filled, the picked one in the accent. */
+export function Chip({ label, on, onPress, disabled, check }: { label: string; on: boolean; onPress: () => void; disabled?: boolean; check?: boolean }) {
+  const { c } = useTheme();
+  const s = useKit();
+  return (
+    <Pressable
+      accessibilityRole={check ? 'checkbox' : 'radio'} accessibilityState={{ checked: on, disabled: !!disabled }}
+      onPress={disabled ? undefined : () => { haptics.tick(); onPress(); }}
+      style={({ pressed }) => [s.chip, { backgroundColor: on ? c.accent : c.surface2, opacity: disabled ? 0.5 : pressed ? 0.75 : 1 }]}
+    >
+      {check && on ? <Icon name="check" size={13} color={c.onAccent} strokeWidth={2.6} /> : null}
+      <AppText size="small" weight="semibold" auto style={{ color: on ? c.onAccent : c.fg }}>{label}</AppText>
+    </Pressable>
+  );
+}
+
+export function Switch({ value, onValueChange, disabled, label }: { value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean; label?: string }) {
+  const { c } = useTheme();
+  return (
+    <RNSwitch
+      value={value} disabled={disabled} accessibilityLabel={label}
+      onValueChange={(v) => { haptics.tick(); onValueChange(v); }}
+      trackColor={{ true: c.accent, false: c.surface3 }} thumbColor="#ffffff" ios_backgroundColor={c.surface3}
+    />
+  );
+}
+
+/** A group of rows under a small heading (Settings), the desktop's settings sections. */
+export function Section({ title, children, footer }: { title?: string; children: ReactNode; footer?: string }) {
+  const s = useKit();
+  return (
+    <View style={{ gap: space.sm }}>
+      {title ? <AppText size="small" weight="semibold" tone="muted" style={{ paddingHorizontal: space.xs }}>{title}</AppText> : null}
+      <View style={s.group}>{children}</View>
+      {footer ? <AppText size="note" tone="muted" style={{ paddingHorizontal: space.xs }}>{footer}</AppText> : null}
+    </View>
+  );
+}
+
+/** One row of a section: a label (and a line under it), what it shows on the end, and a tap. */
+export function Row({ label, value, onPress, trailing, last, icon, danger }: { label: string; value?: string; onPress?: () => void; trailing?: ReactNode; last?: boolean; icon?: IconName; danger?: boolean }) {
+  const s = useKit();
+  const { c } = useTheme();
+  const body = (pressed: boolean) => (
+    <View style={[s.row, !last && s.rowLine, pressed && { backgroundColor: c.surface2 }]}>
+      {icon ? <View style={s.rowIcon}><Icon name={icon} size={18} color={danger ? c.danger : c.fg2} /></View> : null}
+      <View style={{ flex: 1, gap: 1 }}>
+        <AppText auto tone={danger ? 'danger' : 'fg'} weight="medium">{label}</AppText>
+        {value ? <AppText size="small" tone="muted" auto>{value}</AppText> : null}
+      </View>
+      {trailing}
+    </View>
+  );
+  return onPress
+    ? <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { haptics.tick(); onPress(); }}>{({ pressed }) => body(pressed)}</Pressable>
+    : body(false);
+}
+
+export const useKit = makeStyles((t) => ({
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: tap, paddingHorizontal: space.xl, borderRadius: radius.controlLg },
+  buttonSm: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: radius.control },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
-  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.raised },
-  card: { backgroundColor: color.raised, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-  pill: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2 },
-  empty: { alignItems: 'center', gap: space.md, paddingHorizontal: space.xxl, paddingVertical: space.xxl },
-  emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: color.raised, alignItems: 'center', justifyContent: 'center' },
-});
+  headerSmall: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.sm, paddingBottom: space.sm, minHeight: 56 },
+  headerCenter: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.sm, minHeight: 60 },
+  headerSide: { width: 56, alignItems: 'flex-start' },
+  card: {
+    backgroundColor: t.c.raised, borderRadius: radius.card, padding: space.lg, gap: space.sm,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline,
+    ...(t.scheme === 'light' ? { shadowColor: t.c.shadow, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 } : {}),
+  },
+  empty: { alignItems: 'center', gap: space.md, paddingHorizontal: space.xxl, paddingVertical: space.xxl, marginTop: space.xl },
+  emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: t.c.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  field: {
+    minHeight: tap, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.controlLg, fontSize: 16, color: t.c.fg,
+    backgroundColor: t.c.surface2, borderWidth: 1, borderColor: 'transparent',
+  },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill },
+  group: { backgroundColor: t.c.raised, borderRadius: radius.card, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 56 },
+  rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.c.border },
+  rowIcon: { width: 32, height: 32, borderRadius: radius.control, backgroundColor: t.c.surface2, alignItems: 'center', justifyContent: 'center' },
+}));

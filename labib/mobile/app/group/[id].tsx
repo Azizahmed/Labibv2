@@ -1,4 +1,4 @@
-/** A group's room: the person and the member bots talking together. */
+/** A group's room: the person and the member bots talking together, in the bubbles of a chat with one bot. */
 import { currentGroupChat } from '@appubot/protocol';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
@@ -7,18 +7,22 @@ import { roomRows } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
 import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app';
 import { RoomView } from '../../src/ui/Bubbles';
+import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
-import { Empty, Header, Screen } from '../../src/ui/kit';
+import { AppText, Empty, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
-import { space } from '../../src/ui/theme';
+import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
 const NONE: never[] = [];
 
 export default function GroupRoom() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, tn } = useWords();
+  const { c } = useTheme();
+  const s = useStyles();
   const group = useApp((m) => m.data.groups.find((g) => g.id === id));
+  const bots = useApp((m) => m.data.bots);
   const connected = useApp((m) => isConnected(m.conn));
   // the room's thread on screen: its own id when the group has only its first thread
   const chat = group ? currentGroupChat(group) : undefined;
@@ -33,22 +37,41 @@ export default function GroupRoom() {
 
   const rows = useMemo(() => roomRows(messages, t('chat.you')).reverse(), [messages, t]);
   const busy = (group?.working.length ?? 0) > 0;
+  const members = useMemo(() => (group?.botIds ?? []).slice(0, 3).flatMap((b) => bots.find((x) => x.id === b) ?? []), [group, bots]);
+
+  const head = (
+    <View style={s.pill} accessibilityRole="header">
+      <View style={{ flexDirection: 'row' }}>{members.map((b, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={22} /></View>)}</View>
+      <View style={{ flexShrink: 1 }}>
+        <AppText weight="semibold" size="small" numberOfLines={1} auto>{group?.name ?? ''}</AppText>
+      </View>
+      {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
+    </View>
+  );
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <Header back title={group?.name ?? ''} subtitle={group ? (busy ? t('groups.working') : tn('groups.members', group.botIds.length)) : undefined} />
+      <Header back title={group?.name ?? ''} center={head} />
       <StatusStrip />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* nothing said yet: drawn beside the list, not in it (an inverted list turns what it holds upside down) */}
+        {!rows.length && state?.loaded ? (
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Empty icon="groups" title={group?.name ?? ''} body={`${t('groups.room.empty')} ${group ? tn('groups.members', group.botIds.length) : ''}`} />
+          </View>
+        ) : null}
         <FlatList
+          style={!rows.length && state?.loaded ? { flexGrow: 0 } : undefined}
           inverted
+          // a new message at the bottom doesn't move what is being read further up; near the bottom, it follows
+          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 120 }}
           data={rows}
           keyExtractor={(r) => r.id}
-          contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.lg, flexGrow: 1 }}
-          ListFooterComponent={state?.loading ? <ActivityIndicator style={{ padding: space.lg }} /> : undefined}
-          ListEmptyComponent={state?.loaded ? <View style={{ transform: [{ scaleY: -1 }] }}><Empty icon="groups" title={group?.name ?? ''} body={t('groups.room.empty')} /></View> : undefined}
+          contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md, flexGrow: 1 }}
+          ListFooterComponent={state?.loading ? <ActivityIndicator style={{ padding: space.lg }} color={c.muted} /> : undefined}
           onEndReachedThreshold={0.4}
           onEndReached={() => { if (id && state?.loaded && state.hasMore) void loadGroupHistory(id, chatId); }}
-          renderItem={({ item }) => <RoomView row={item} />}
+          renderItem={({ item }) => <RoomView row={item} bots={bots} />}
           keyboardShouldPersistTaps="handled"
         />
         <Composer
@@ -61,3 +84,7 @@ export default function GroupRoom() {
     </Screen>
   );
 }
+
+const useStyles = makeStyles((t) => ({
+  pill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingStart: 6, paddingEnd: space.md, minHeight: 36, borderRadius: radius.pill, backgroundColor: t.c.surface2, maxWidth: '100%' },
+}));

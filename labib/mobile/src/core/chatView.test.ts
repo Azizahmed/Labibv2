@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { GroupMessage, Message, Part } from '@appubot/protocol';
-import { isBusy, roomRows, rowOf, rowsOf, stepsTally } from './chatView';
+import { blocksOf, durationText, isBusy, isPictureFile, liveStep, roomRows, rowOf, rowsOf, spotIn, stepsTally, workedFor } from './chatView';
 
 const msg = (id: string, role: Message['role'], parts: Part[], over: Partial<Message> = {}): Message => ({ id, threadId: 't1', role, parts, status: 'complete', via: 'desktop', createdAt: 1, updatedAt: 1, ...over });
 const text = (t: string): Part => ({ type: 'text', text: t });
@@ -73,10 +73,11 @@ describe('the bot’s reply', () => {
     expect(rowOf(msg('a1', 'agent', [{ ...q, answer: 'A' } as Part]))).toMatchObject({ question: { answered: true } });
   });
 
-  test('a form card is the computer’s to fill in, not an option list', () => {
+  test('a form card is a block of its own, not an option list', () => {
     const q: Part = { type: 'question', questionId: 'q1', question: 'Details?', options: [], form: { kind: 'form', fields: [] } };
     const r = rowOf(msg('a1', 'agent', [q, text('See the card.')]));
     expect(r && r.kind === 'agent' && r.question).toBeUndefined();
+    expect(r && r.kind === 'agent' && r.blocks.map((b) => b.kind)).toEqual(['form', 'text']);
   });
 
   test('a hand-off names the other bot', () => {
@@ -109,5 +110,72 @@ describe('a room', () => {
     expect(rows.map((r) => [r.author, r.name, r.text])).toEqual([
       ['you', 'You', 'hello team'], ['bot', 'Scout', 'On it.'], ['system', expect.any(String), 'Paused after 8 messages'],
     ]);
+  });
+});
+
+describe('a reply’s parts, in order', () => {
+  const file = (id: string, name: string, mimeType: string) => ({ id, name, mimeType, size: 10, url: `/files/${id}` });
+  const card: Part = { type: 'component', id: 'cmp_1', kind: 'tasks', status: 'ready', props: { items: [] }, rev: 1, text: '**List**' };
+  test('words, a card, pictures side by side, a file tile, a page, a form, an app’s line and a lesson', () => {
+    const parts: Part[] = [
+      text('Here they are:'), card,
+      { type: 'image', mimeType: 'image/png', data: 'AAAA' }, { type: 'file', file: file('f1', 'owl.png', 'image/png') },
+      { type: 'file', file: file('f2', 'sheet.csv', 'text/csv') },
+      { type: 'page', title: 'Report', file: file('f3', 'r.html', 'text/html') },
+      { type: 'question', questionId: 'q1', question: 'Details?', options: [], form: { kind: 'form', fields: [] } },
+      { type: 'app', appId: 'a', connector: 'Weather', tool: 'show', uri: 'ui://x', input: {}, result: { content: [] }, text: 'Sunny' },
+      { type: 'system', text: 'Learned: answer in Arabic', level: 'info', learned: { id: 'l1' } },
+      text('Done.'),
+    ];
+    const b = blocksOf(parts);
+    expect(b.map((x) => x.kind)).toEqual(['text', 'card', 'pictures', 'file', 'page', 'form', 'app', 'note', 'text']);
+    expect(b[2]).toMatchObject({ pictures: [{ kind: 'data', data: 'AAAA' }, { kind: 'file', file: { name: 'owl.png' } }] });
+    expect(b[7]).toMatchObject({ learned: { id: 'l1', undone: false } });
+    const r = rowOf(msg('a1', 'agent', parts));
+    // the words, for previews and copying: the cards are drawn, not read out
+    expect(r).toMatchObject({ kind: 'agent', text: 'Here they are:\n\n[Weather · show] Sunny\n\nDone.' });
+  });
+  test('a question sits where it was asked', () => {
+    const q: Part = { type: 'question', questionId: 'q2', question: 'Which?', options: ['A', 'B'], answer: 'A' };
+    expect(blocksOf([q, text('A it is.')]).map((x) => x.kind)).toEqual(['question', 'text']);
+    expect(blocksOf([q])[0]).toMatchObject({ question: { answered: true, answer: 'A' } });
+  });
+  test('a reply that only shows a card isn’t "working", nor one that asks', () => {
+    expect(rowOf(msg('a1', 'agent', [card], { status: 'streaming' }))).toMatchObject({ working: false });
+    expect(rowOf(msg('a2', 'agent', [{ type: 'question', questionId: 'q', question: 'Q?', options: ['x'] }], { status: 'streaming' }))).toMatchObject({ working: false });
+  });
+  test('the person’s pictures show as themselves, other files as names', () => {
+    const r = rowOf(msg('u1', 'user', [text('look'), { type: 'file', file: file('f1', 'a.jpg', 'image/jpeg') }, { type: 'file', file: file('f2', 'b.pdf', 'application/pdf') }]));
+    expect(r).toMatchObject({ kind: 'user', files: ['b.pdf'], pictures: [{ kind: 'file' }] });
+    expect(isPictureFile({ name: 'x.svg', mimeType: 'image/svg+xml' })).toBe(false);
+    expect(isPictureFile({ name: 'x.webp', mimeType: '' })).toBe(true);
+  });
+  test('a learned line in a system message has Undo', () => {
+    const r = rowOf(msg('s1', 'agent', [{ type: 'system', text: 'Learned: x', level: 'info', learned: { id: 'l9', undone: true } }], { via: 'system' }));
+    expect(r).toMatchObject({ kind: 'notice', learned: { id: 'l9', undone: true } });
+  });
+});
+
+describe('the work, folded', () => {
+  test('how long it worked: its tools’ first start to their last end', () => {
+    const t = { ...(tool('c1', 'Run ls', 'completed') as object), startedAt: 1000, endedAt: 9000 } as Part;
+    expect(workedFor({ parts: [t], createdAt: 500, updatedAt: 21_000 })).toBe(20_500);
+    expect(workedFor({ parts: [text('hi')], createdAt: 0, updatedAt: 5 })).toBeUndefined();
+    expect(rowOf(msg('a1', 'agent', [t, text('ok')], { createdAt: 500, updatedAt: 21_000 }))).toMatchObject({ workedMs: 20_500 });
+  });
+  test('as the line says it, in either language', () => {
+    expect(durationText(20_000, 'en')).toBe('20s');
+    expect(durationText(62_000, 'en')).toBe('1m 2s');
+    expect(durationText(3_720_000, 'en')).toBe('1h 2m');
+    expect(durationText(20_000, 'ar')).toBe('20 ث');
+    expect(durationText(200, 'en')).toBe('1s');
+  });
+  test('the step that runs now', () => {
+    expect(liveStep([{ id: 'a', text: 'A', status: 'done' }, { id: 'b', text: 'B', status: 'running' }])?.id).toBe('b');
+    expect(liveStep([{ id: 'a', text: 'A', status: 'done' }])).toBeUndefined();
+  });
+  test('a run of bubbles joins at its corners', () => {
+    expect([0, 1, 2].map((i) => spotIn(i, 3))).toEqual(['first', 'middle', 'last']);
+    expect(spotIn(0, 1)).toBe('only');
   });
 });

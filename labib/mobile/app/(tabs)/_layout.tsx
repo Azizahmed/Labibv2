@@ -1,31 +1,37 @@
 import { Redirect, Tabs } from 'expo-router';
+import { StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasComputer } from '../../src/platform/app';
+import { haptics } from '../../src/platform/haptics';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
-import { color, font } from '../../src/ui/theme';
+import { useTheme } from '../../src/ui/theme';
 
 export default function TabsLayout() {
   const paired = useApp(hasComputer);
   const waiting = useApp((m) => m.data.pending.length);
   const { t } = useWords();
-  // nothing paired (or the last computer was just removed): the pairing screen
-  if (!paired) return <Redirect href="/pair" />;
+  const { c, font } = useTheme();
+  const insets = useSafeAreaInsets();
+  // nothing paired (or the last computer was just removed): the first run's welcome, then pairing
+  if (!paired) return <Redirect href="/welcome" />;
   return (
     <Tabs
+      screenListeners={{ tabPress: () => haptics.tick() }}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: color.bg },
-        tabBarStyle: { backgroundColor: color.bg, borderTopColor: color.line },
-        tabBarActiveTintColor: color.accentHi,
-        tabBarInactiveTintColor: color.faint,
+        sceneStyle: { backgroundColor: c.bg },
+        tabBarStyle: { backgroundColor: c.side, borderTopColor: c.hairline, borderTopWidth: StyleSheet.hairlineWidth, height: 58 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 },
+        tabBarActiveTintColor: c.fg,
+        tabBarInactiveTintColor: c.muted,
         tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11 },
-        tabBarBadgeStyle: { backgroundColor: color.accent, color: color.onAccent, fontFamily: font.bold },
+        tabBarBadgeStyle: { backgroundColor: c.accent, color: c.onAccent, fontFamily: font.bold, fontSize: 11 },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: t('tabs.bots'), tabBarIcon: ({ color: c }) => <Icon name="bots" color={c} /> }} />
-      <Tabs.Screen name="groups" options={{ title: t('tabs.groups'), tabBarIcon: ({ color: c }) => <Icon name="groups" color={c} /> }} />
-      <Tabs.Screen name="approvals" options={{ title: t('tabs.approvals'), tabBarBadge: waiting > 0 ? waiting : undefined, tabBarIcon: ({ color: c }) => <Icon name="approvals" color={c} /> }} />
-      <Tabs.Screen name="settings" options={{ title: t('tabs.settings'), tabBarIcon: ({ color: c }) => <Icon name="settings" color={c} /> }} />
+      <Tabs.Screen name="index" options={{ title: t('tabs.bots'), tabBarIcon: ({ color: ink, focused }) => <Icon name="bots" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
+      <Tabs.Screen name="groups" options={{ title: t('tabs.groups'), tabBarIcon: ({ color: ink, focused }) => <Icon name="groups" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
+      <Tabs.Screen name="approvals" options={{ title: t('tabs.approvals'), tabBarBadge: waiting > 0 ? waiting : undefined, tabBarIcon: ({ color: ink, focused }) => <Icon name="approvals" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
+      <Tabs.Screen name="settings" options={{ title: t('tabs.settings'), tabBarIcon: ({ color: ink, focused }) => <Icon name="settings" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
     </Tabs>
   );
 }

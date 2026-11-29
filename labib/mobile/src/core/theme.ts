@@ -1,0 +1,211 @@
+/**
+ * The phone's look, the desktop's own: the same colour tokens (packages/theme/src/tokens.css `--ab-*`, light by
+ * default and `.dark`) with Labib's brand over them (labib/packages/brand/src/theme.css: the owl's amber as the accent),
+ * the same type roles and radii, and the cards' chart colours (labib/packages/ui/src/genui/genui.css `--lb-c*`).
+ * Light or dark follows the phone unless the person picks one in Settings. Pure: the screens read it through ui/theme.ts.
+ */
+
+export type Scheme = 'light' | 'dark';
+/** What the person chose: follow the phone, or one of the two. */
+export type ThemeSetting = 'auto' | Scheme;
+export const THEME_SETTINGS: readonly ThemeSetting[] = ['auto', 'light', 'dark'];
+
+export const isThemeSetting = (s: unknown): s is ThemeSetting => s === 'auto' || s === 'light' || s === 'dark';
+
+/**
+ * The scheme to draw: a chosen one is itself; `auto` is the phone's (React Native's `useColorScheme()`, which may be
+ * null or 'unspecified' before the OS says), light when the phone doesn't say.
+ */
+export function resolveScheme(setting: string | null | undefined, system: string | null | undefined): Scheme {
+  if (setting === 'light' || setting === 'dark') return setting;
+  return system === 'dark' ? 'dark' : 'light';
+}
+
+/**
+ * What React Native's `Appearance.setColorScheme` should be told, so the system's own parts (alerts, the keyboard,
+ * the date picker) match the app: the choice, or 'unspecified' to follow the phone again.
+ */
+export const appearanceOverride = (setting: ThemeSetting): 'light' | 'dark' | 'unspecified' => (setting === 'auto' ? 'unspecified' : setting);
+
+export interface Palette {
+  /** the page: chats, lists, settings (`--ab-tone-page`) */
+  bg: string;
+  /** a step below the page: the tab bar, grouped settings' ground (`--ab-tone-side`) */
+  side: string;
+  /** what is raised on the page: cards, the composer, sheets (`--ab-surface`) */
+  raised: string;
+  /** a fill on the page or a card: chips, fields, quiet buttons (`--ab-surface-2`) */
+  surface2: string;
+  /** the fill above that: a pressed chip, a skeleton's light (`--ab-surface-3`) */
+  surface3: string;
+  fg: string;
+  fg2: string;
+  muted: string;
+  /** quieter than muted: placeholders, a disabled control's words */
+  faint: string;
+  border: string;
+  borderSubtle: string;
+  /** a raised thing's edge (cards, the composer) */
+  hairline: string;
+  /** the strong button (black on light, white on dark) */
+  primary: string;
+  primaryFg: string;
+  accent: string;
+  accentStrong: string;
+  accentSoft: string;
+  /** words on the accent */
+  onAccent: string;
+  link: string;
+  success: string;
+  successSoft: string;
+  warning: string;
+  warningSoft: string;
+  /** a dot that needs you: a bot waiting, reconnecting */
+  attention: string;
+  danger: string;
+  dangerSoft: string;
+  codeBg: string;
+  /** the bot's reply bubble (the answers chat view) */
+  agentBubble: string;
+  /** a reply that isn't read yet */
+  unread: string;
+  /** the cards' series colours */
+  chart: readonly string[];
+  /** the shadow under a raised thing */
+  shadow: string;
+  /** the status bar's text over the page */
+  statusBar: 'dark' | 'light';
+}
+
+// packages/theme/src/tokens.css `:root` with labib/packages/brand/src/theme.css `:root`
+export const LIGHT: Palette = {
+  bg: '#fdfdfd',
+  side: '#f7f7f7',
+  raised: '#ffffff',
+  surface2: 'rgba(28,28,28,0.05)',
+  surface3: 'rgba(28,28,28,0.09)',
+  fg: '#1c1c1c',
+  fg2: 'rgba(28,28,28,0.76)',
+  muted: 'rgba(28,28,28,0.6)',
+  faint: 'rgba(28,28,28,0.38)',
+  border: 'rgba(28,28,28,0.1)',
+  borderSubtle: 'rgba(28,28,28,0.06)',
+  hairline: 'rgba(28,28,28,0.12)',
+  primary: '#1c1c1c',
+  primaryFg: '#ffffff',
+  accent: '#c88840',
+  accentStrong: '#b06030',
+  accentSoft: 'rgba(200,136,64,0.14)',
+  onAccent: '#ffffff',
+  link: '#b06030',
+  success: '#3f7f1f',
+  successSoft: 'rgba(110,163,53,0.14)',
+  warning: '#8a5f1a',
+  warningSoft: 'rgba(254,177,43,0.18)',
+  attention: '#e8a21f',
+  danger: '#b81514',
+  dangerSoft: 'rgba(184,21,20,0.09)',
+  codeBg: 'rgba(28,28,28,0.04)',
+  agentBubble: 'rgba(28,28,28,0.06)',
+  unread: '#2e8eff',
+  chart: ['#ee7944', '#2e8eff', '#3f9f1f', '#d99a1a', '#8a5cf6', '#e0457b'],
+  shadow: '#000000',
+  statusBar: 'dark',
+};
+
+// tokens.css `.dark` with brand theme.css `.dark`
+export const DARK: Palette = {
+  bg: '#121212',
+  side: '#0e0e0e',
+  raised: '#1f1f1f',
+  surface2: 'rgba(252,252,252,0.056)',
+  surface3: 'rgba(252,252,252,0.1)',
+  fg: '#fcfcfc',
+  fg2: 'rgba(252,252,252,0.78)',
+  muted: 'rgba(252,252,252,0.58)',
+  faint: 'rgba(252,252,252,0.36)',
+  border: 'rgba(252,252,252,0.072)',
+  borderSubtle: 'rgba(252,252,252,0.046)',
+  hairline: 'rgba(255,255,255,0.09)',
+  primary: '#fcfcfc',
+  primaryFg: '#0d0d0d',
+  accent: '#e8b868',
+  accentStrong: '#e8b868',
+  accentSoft: 'rgba(232,184,104,0.16)',
+  // the gold is light: dark words on it read, white ones don't
+  onAccent: '#1c1407',
+  link: '#e8b868',
+  success: '#90c85b',
+  successSoft: 'rgba(144,200,91,0.16)',
+  warning: '#ffb94a',
+  warningSoft: 'rgba(255,185,74,0.16)',
+  attention: '#ffb94a',
+  danger: '#e02e2a',
+  dangerSoft: 'rgba(224,46,42,0.16)',
+  codeBg: 'rgba(252,252,252,0.026)',
+  agentBubble: 'rgba(252,252,252,0.055)',
+  unread: '#4c9dff',
+  chart: ['#f58056', '#4c9dff', '#90c85b', '#ffb94a', '#b48cff', '#ff6f91'],
+  shadow: '#000000',
+  statusBar: 'light',
+};
+
+export const paletteOf = (scheme: Scheme): Palette => (scheme === 'dark' ? DARK : LIGHT);
+
+/** A series' colour on a chart: the six of the scheme, round again past six. */
+export const chartColor = (p: Pick<Palette, 'chart'>, i: number): string => p.chart[((i % p.chart.length) + p.chart.length) % p.chart.length]!;
+
+/* ---------- type ---------- */
+
+/**
+ * The desktop's type: Geist for Latin, IBM Plex Sans Arabic for Arabic (brand theme.css). A phone's font can't fall
+ * back to Plex for Arabic letters inside a Geist line, so each piece of text takes one: the app's own words by the
+ * app's language, a bot's or a person's words by their own letters.
+ */
+export type FontFamily = 'geist' | 'plex';
+export type Weight = 'regular' | 'medium' | 'semibold' | 'bold';
+
+/** Names as `useFonts` registers them (app/_layout.tsx). */
+export const FONT_NAMES: Record<FontFamily, Record<Weight, string>> = {
+  geist: { regular: 'Geist-Regular', medium: 'Geist-Medium', semibold: 'Geist-SemiBold', bold: 'Geist-Bold' },
+  plex: { regular: 'PlexArabic-Regular', medium: 'PlexArabic-Medium', semibold: 'PlexArabic-SemiBold', bold: 'PlexArabic-Bold' },
+};
+
+const ARABIC = /[؀-ۿݐ-ݿࡰ-ࣿﭐ-﷿ﹰ-﻿]/;
+const STRONG = /\p{L}/u;
+
+/** Whether a text's first letter is Arabic (its reading direction and its font). */
+export function startsArabic(text: string): boolean {
+  const m = STRONG.exec(text);
+  return !!m && ARABIC.test(m[0]);
+}
+
+/** Whether a text has any Arabic letter. */
+export const hasArabic = (text: string): boolean => ARABIC.test(text);
+
+/** The family for a piece of text: its own letters when it is someone's words, else the app's language. */
+export function familyFor(lang: 'ar' | 'en', text?: string): FontFamily {
+  if (text !== undefined && text !== '') return hasArabic(text) ? 'plex' : 'geist';
+  return lang === 'ar' ? 'plex' : 'geist';
+}
+
+/** The type roles (tokens.css: note 12, ui 13, copy 14, lead 15, title 16, heading 22, h2 28), a touch larger for a phone. */
+export const TYPE = {
+  hero: { size: 30, line: 38 },
+  title: { size: 26, line: 32 },
+  heading: { size: 20, line: 26 },
+  body: { size: 16, line: 23 },
+  lead: { size: 15, line: 22 },
+  small: { size: 14, line: 20 },
+  note: { size: 12, line: 16 },
+} as const;
+export type TypeRole = keyof typeof TYPE;
+
+/** Arabic letters sit taller than Latin ones: Plex needs more line height for the same size. */
+export const lineFor = (role: TypeRole, family: FontFamily): number => Math.round(TYPE[role].line * (family === 'plex' ? 1.12 : 1));
+
+/** tokens.css radii: controls 10/12, a card 16, a sheet 22; the chat's bubbles 18 (yours) and 16 (the bot's). */
+export const RADIUS = { sm: 8, control: 10, controlLg: 12, card: 16, sent: 18, reply: 16, sheet: 22, pill: 999 } as const;
+export const SPACE = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
+/** a tap target's least size (Android's 48dp) */
+export const TAP = 48;

@@ -1,28 +1,32 @@
-/** Requests waiting for the person: allow once, always allow, or reject. */
-import { useMemo } from 'react';
-import { FlatList } from 'react-native';
+/** Requests waiting for the person: allow once, always allow, or reject. Pull down to refresh. */
+import { useMemo, useState } from 'react';
+import { FlatList, RefreshControl } from 'react-native';
 import { cards } from '../../src/core/approvals';
+import { refresh } from '../../src/platform/app';
 import { ApprovalCard } from '../../src/ui/ApprovalCard';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Empty, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
-import { space } from '../../src/ui/theme';
+import { space, useTheme } from '../../src/ui/theme';
 
 export default function Approvals() {
   const { t, tn } = useWords();
+  const { c } = useTheme();
   const pending = useApp((m) => m.data.pending);
   const bots = useApp((m) => m.data.bots);
   const list = useMemo(() => cards(pending, bots), [pending, bots]);
+  const [pulling, setPulling] = useState(false);
   return (
     <Screen>
       <Header title={t('tabs.approvals')} subtitle={list.length ? tn('approvals.waiting', list.length) : undefined} />
       <StatusStrip />
       <FlatList
         data={list}
-        keyExtractor={(c) => c.id}
+        keyExtractor={(x) => x.id}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md, flexGrow: 1 }}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); void refresh().finally(() => setPulling(false)); }} colors={[c.accent]} tintColor={c.accent} progressBackgroundColor={c.raised} />}
         ListEmptyComponent={<Empty icon="approvals" title={t('approvals.empty.title')} body={t('approvals.empty.body')} />}
-        renderItem={({ item }) => <ApprovalCard card={item} />}
+        renderItem={({ item }) => <ApprovalCard card={item} bot={bots.find((b) => b.id === item.botId)} />}
       />
     </Screen>
   );

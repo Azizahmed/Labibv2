@@ -1,10 +1,12 @@
 /**
  * A thread's messages as the rows the chat draws (and a room's messages likewise): what the person said, what the bot
- * said (its words, as they stream in), and what the bot did meanwhile, compactly: the tool calls of a reply fold into
- * one "steps" line that opens to a list (chat-core's `toolSentence` words each). Pure: the screen only draws rows.
+ * said, and what the bot did meanwhile, compactly. A reply is drawn as the desktop's answers view draws it: its parts
+ * in order (`blocks`: words in bubbles, the bot's cards, pictures inline, files as tiles, forms, what it learned), with
+ * its tool calls folded into one "Worked for …" line that opens to a list (chat-core's `toolSentence` words each).
+ * Pure: the screen only draws rows.
  */
 import { isLocalId, messageRawText, sentenceText, splitFileLines, toolSentence, withoutNoReply, groupAuthorName, type ToolCallPart } from '@appubot/chat-core';
-import type { GroupMessage, Message, Part } from '@appubot/protocol';
+import type { FileAttachment, GroupMessage, Message, Part } from '@appubot/protocol';
 
 export interface Step {
   id: string;
@@ -13,15 +15,42 @@ export interface Step {
   status: 'running' | 'done' | 'failed';
 }
 
-export interface Question { id: string; text: string; options: string[]; answered: boolean }
+export interface Question { id: string; text: string; options: string[]; answered: boolean; answer?: string }
+
+export type QuestionPart = Extract<Part, { type: 'question' }>;
+export type CardPart = Extract<Part, { type: 'component' }>;
+
+/** A picture to show as itself: bytes the message carries, or a file on the computer (fetched through the channel). */
+export type Picture =
+  | { kind: 'data'; mimeType: string; data: string }
+  | { kind: 'file'; file: Pick<FileAttachment, 'id' | 'name' | 'mimeType' | 'url' | 'size'> }
+  | { kind: 'url'; url: string; mimeType: string };
+
+/** One piece of a reply, in the order the bot gave them. */
+export type Block =
+  | { kind: 'text'; key: string; text: string }
+  | { kind: 'card'; key: string; part: CardPart }
+  /** pictures side by side (consecutive ones share one box, as the desktop's `ImageBox`) */
+  | { kind: 'pictures'; key: string; pictures: Picture[] }
+  | { kind: 'file'; key: string; file: FileAttachment }
+  /** a visual reply (`show_page`): an HTML page kept as a file */
+  | { kind: 'page'; key: string; title: string; file: FileAttachment }
+  | { kind: 'form'; key: string; part: QuestionPart }
+  /** a multiple-choice question (`ask_user`), where it was asked */
+  | { kind: 'question'; key: string; question: Question }
+  /** a connector's app (MCP Apps), as one plain line */
+  | { kind: 'app'; key: string; text: string }
+  /** a note in the reply; `learned`: what the bot learned from the chat on its own, with Undo */
+  | { kind: 'note'; key: string; text: string; level: 'info' | 'warning' | 'error'; learned?: { id: string; undone: boolean } };
 
 export type Row =
   | {
       kind: 'user';
       id: string;
       text: string;
-      /** files named by "Files: /path" lines or attached */
+      /** files named by "Files: /path" lines or attached (not pictures: those are in `pictures`) */
       files: string[];
+      pictures: Picture[];
       /** `sent`, or while it is on its way / failed to go (a local copy that the computer has not confirmed yet) */
       state: 'sent' | 'sending' | 'failed';
       createdAt: number;
@@ -29,25 +58,33 @@ export type Row =
   | {
       kind: 'agent';
       id: string;
+      /** its words (text parts and apps' lines), joined: for previews and copying */
       text: string;
+      blocks: Block[];
       steps: Step[];
       /** the reply is still being written */
       streaming: boolean;
       /** it is thinking or working but has said nothing yet */
       working: boolean;
+      /** how long it worked, once settled (ms), when it did any work */
+      workedMs?: number;
       error?: string;
       stopped: boolean;
+      /** the latest multiple-choice question (`ask_user`); it is drawn as a block where it was asked */
       question?: Question;
-      /** files and pages the bot sent (names only; opening them is the computer's page) */
-      files: string[];
       /** the bot that wrote it when it is another bot's answer (a hand-off) */
       from?: string;
       createdAt: number;
     }
-  | { kind: 'notice'; id: string; text: string; level: 'info' | 'warning' | 'error'; createdAt: number };
+  | { kind: 'notice'; id: string; text: string; level: 'info' | 'warning' | 'error'; learned?: { id: string; undone: boolean }; createdAt: number };
 
 const NONE: ReadonlySet<string> = new Set();
 const running = (m: Pick<Message, 'status'>) => m.status === 'streaming';
+
+const PICTURE_EXT = /\.(png|jpe?g|gif|webp|heic|heif|bmp)$/i;
+/** A file that is a picture (shown as itself, not as a tile). SVG isn't: the phone's image view can't draw it. */
+export const isPictureFile = (f: Pick<FileAttachment, 'mimeType' | 'name'>): boolean =>
+  (/^image\//.test(f.mimeType) && !/svg/.test(f.mimeType)) || (!f.mimeType && PICTURE_EXT.test(f.name));
 
 function stepOf(part: ToolCallPart, live: boolean): Step {
   const isRunning = live && (part.status === 'pending' || part.status === 'in_progress');
@@ -68,9 +105,62 @@ export function appLine(p: Extract<Part, { type: 'app' }>): string {
   return words ? `${head} ${words.length > 600 ? `${words.slice(0, 599)}…` : words}` : head;
 }
 
+function pictureOf(p: Part): Picture | null {
+  if (p.type === 'image') {
+    if (p.data) return { kind: 'data', mimeType: p.mimeType, data: p.data };
+    if (p.url) return { kind: 'url', url: p.url, mimeType: p.mimeType };
+    return null;
+  }
+  if (p.type === 'file' && isPictureFile(p.file)) return { kind: 'file', file: p.file };
+  return null;
+}
+
+/** A reply's parts as blocks, in order; consecutive pictures share one block. */
+export function blocksOf(parts: readonly Part[]): Block[] {
+  const out: Block[] = [];
+  parts.forEach((p, i) => {
+    const key = String(i);
+    const pic = pictureOf(p);
+    if (pic) {
+      const last = out[out.length - 1];
+      if (last?.kind === 'pictures') last.pictures.push(pic);
+      else out.push({ kind: 'pictures', key, pictures: [pic] });
+      return;
+    }
+    switch (p.type) {
+      case 'text': if (p.text.trim()) out.push({ kind: 'text', key, text: p.text.trim() }); return;
+      case 'component': out.push({ kind: 'card', key: `c-${p.id}`, part: p }); return;
+      case 'file': out.push({ kind: 'file', key, file: p.file }); return;
+      case 'page': out.push({ kind: 'page', key, title: p.title, file: p.file }); return;
+      case 'question':
+        out.push(p.form
+          ? { kind: 'form', key: `q-${p.questionId}`, part: p }
+          : { kind: 'question', key: `q-${p.questionId}`, question: { id: p.questionId, text: p.question, options: p.options, answered: p.answer !== undefined, ...(p.answer !== undefined ? { answer: p.answer } : {}) } });
+        return;
+      case 'app': out.push({ kind: 'app', key, text: appLine(p) }); return;
+      case 'system':
+        out.push({ kind: 'note', key, text: p.text, level: p.level, ...(p.learned ? { learned: { id: p.learned.id, undone: !!p.learned.undone } } : {}) });
+        return;
+      default: return;
+    }
+  });
+  return out;
+}
+
 /** The text a reply shows: its text parts in order (a thought is not shown; the "working" line stands for it), and its apps' lines. */
 function visibleText(parts: readonly Part[]): string {
-  return parts.map((p) => (p.type === 'text' ? p.text : p.type === 'app' ? appLine(p) : p.type === 'component' ? p.text /* a bot's card (show_component), in its words */ : '')).filter(Boolean).join('\n\n').trim();
+  return parts.map((p) => (p.type === 'text' ? p.text : p.type === 'app' ? appLine(p) : '')).filter(Boolean).join('\n\n').trim();
+}
+
+/** How long a settled reply worked: its tools' first start to their last end, else the message's own life. */
+export function workedFor(m: Pick<Message, 'parts' | 'createdAt' | 'updatedAt'>): number | undefined {
+  const tools = m.parts.filter((p): p is ToolCallPart => p.type === 'tool_call');
+  if (!tools.length) return undefined;
+  const starts = tools.map((t) => t.startedAt).filter((x): x is number => typeof x === 'number');
+  const ends = tools.map((t) => t.endedAt).filter((x): x is number => typeof x === 'number');
+  const from = starts.length ? Math.min(...starts, m.createdAt) : m.createdAt;
+  const to = Math.max(m.updatedAt, ...ends);
+  return to > from ? to - from : undefined;
 }
 
 /** A message as a row, or null when there is nothing to draw (a reply's empty shell that isn't working). `failed`: ids of sends that did not go. */
@@ -78,28 +168,42 @@ export function rowOf(m: Message, failed: ReadonlySet<string> = NONE): Row | nul
   if (m.role === 'user') {
     const raw = messageRawText(m);
     const { body, paths } = splitFileLines(raw);
-    const files = [...paths.map((p) => p.split(/[\\/]/).pop() ?? p), ...m.parts.flatMap((p) => (p.type === 'file' ? [p.file.name] : []))];
+    const pictures = m.parts.flatMap((p) => { const pic = pictureOf(p); return pic ? [pic] : []; });
+    const files = [
+      ...paths.map((p) => p.split(/[\\/]/).pop() ?? p),
+      ...m.parts.flatMap((p) => (p.type === 'file' && !isPictureFile(p.file) ? [p.file.name] : [])),
+    ];
     const voice = m.parts.find((p) => p.type === 'voice');
     const text = body || (voice && voice.type === 'voice' ? voice.transcript ?? '' : '');
-    if (!text && !files.length) return null;
-    return { kind: 'user', id: m.id, text, files, state: failed.has(m.id) ? 'failed' : isLocalId(m.id) ? 'sending' : 'sent', createdAt: m.createdAt };
+    if (!text && !files.length && !pictures.length) return null;
+    return { kind: 'user', id: m.id, text, files, pictures, state: failed.has(m.id) ? 'failed' : isLocalId(m.id) ? 'sending' : 'sent', createdAt: m.createdAt };
   }
   const live = running(m);
   const steps = m.parts.flatMap((p) => (p.type === 'tool_call' ? [stepOf(p, live)] : []));
   const text = visibleText(m.parts);
-  const files = m.parts.flatMap((p) => (p.type === 'file' ? [p.file.name] : p.type === 'page' ? [p.title] : []));
-  const asked = m.parts.flatMap((p) => (p.type === 'question' ? [p] : [])).at(-1);
+  const blocks = blocksOf(m.parts);
+  const asked = m.parts.flatMap((p) => (p.type === 'question' && !p.form ? [p] : [])).at(-1);
   const system = m.parts.flatMap((p) => (p.type === 'system' ? [p] : []));
-  if (m.via === 'system' && !text && system.length) return { kind: 'notice', id: m.id, text: system.map((s) => s.text).join('\n'), level: system.some((s) => s.level === 'error') ? 'error' : system.some((s) => s.level === 'warning') ? 'warning' : 'info', createdAt: m.createdAt };
-  const question: Question | undefined = asked && !asked.form ? { id: asked.questionId, text: asked.question, options: asked.options, answered: asked.answer !== undefined } : undefined;
-  const working = live && !text;
-  if (!text && !steps.length && !files.length && !working && !question && !m.error) return null;
+  if (m.via === 'system' && !text && system.length) {
+    const learned = system.find((s) => s.learned)?.learned;
+    return {
+      kind: 'notice', id: m.id, text: system.map((s) => s.text).join('\n'),
+      level: system.some((s) => s.level === 'error') ? 'error' : system.some((s) => s.level === 'warning') ? 'warning' : 'info',
+      ...(learned ? { learned: { id: learned.id, undone: !!learned.undone } } : {}),
+      createdAt: m.createdAt,
+    };
+  }
+  const question: Question | undefined = asked ? { id: asked.questionId, text: asked.question, options: asked.options, answered: asked.answer !== undefined, ...(asked.answer !== undefined ? { answer: asked.answer } : {}) } : undefined;
+  // asking the person (a question, a form) isn't working: the card says what it waits for
+  const working = live && !text && !blocks.length && !question;
+  if (!blocks.length && !steps.length && !working && !question && !m.error) return null;
+  const worked = live ? undefined : workedFor(m);
   return {
-    kind: 'agent', id: m.id, text, steps, streaming: live, working,
+    kind: 'agent', id: m.id, text, blocks, steps, streaming: live, working,
+    ...(worked !== undefined ? { workedMs: worked } : {}),
     ...(m.status === 'error' ? { error: m.error ?? '' } : {}),
     stopped: m.status === 'cancelled',
     ...(question ? { question } : {}),
-    files,
     ...(m.from ? { from: m.from.name } : {}),
     createdAt: m.createdAt,
   };
@@ -120,6 +224,33 @@ export function stepsTally(steps: readonly Step[]): { count: number; running: nu
   return { count: steps.length, running: steps.filter((s) => s.status === 'running').length, failed: steps.filter((s) => s.status === 'failed').length };
 }
 
+/** The step that runs now (the newest one), for the live line ("Running npm test…"). */
+export const liveStep = (steps: readonly Step[]): Step | undefined => [...steps].reverse().find((s) => s.status === 'running');
+
+/**
+ * A duration as the "Worked for" line says it: seconds under a minute, minutes and seconds under an hour, then hours
+ * and minutes; Latin digits in both languages (the app's habit), the units in the language.
+ */
+export function durationText(ms: number, lang: 'ar' | 'en'): string {
+  const s = Math.max(1, Math.round(ms / 1000));
+  const u = lang === 'ar' ? { h: 'س', m: 'د', s: 'ث' } : { h: 'h', m: 'm', s: 's' };
+  const sep = lang === 'ar' ? ' ' : '';
+  if (s < 60) return `${s}${sep}${u.s}`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 ? `${m}${sep}${u.m} ${s % 60}${sep}${u.s}` : `${m}${sep}${u.m}`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h}${sep}${u.h} ${m % 60}${sep}${u.m}` : `${h}${sep}${u.h}`;
+}
+
+/**
+ * Where a bubble sits in its run (the desktop's `BUBBLE_CORNERS`): bubbles of one run join like a messaging app's,
+ * the corners between them on the sender's side tightened.
+ */
+export type BubbleSpot = 'only' | 'first' | 'middle' | 'last';
+export function spotIn(i: number, n: number): BubbleSpot {
+  return n <= 1 ? 'only' : i === 0 ? 'first' : i === n - 1 ? 'last' : 'middle';
+}
+
 /* ---------- rooms ---------- */
 
 export interface RoomRow {
@@ -127,6 +258,8 @@ export interface RoomRow {
   author: 'you' | 'bot' | 'system';
   /** the bot's name (the name it had when it wrote, as the message kept it) */
   name: string;
+  /** the bot that wrote it (its face) */
+  botId?: string;
   text: string;
   createdAt: number;
   sending: boolean;
@@ -139,6 +272,7 @@ export function roomRows(messages: readonly GroupMessage[], you = 'You'): RoomRo
     if (!text.trim()) return [];
     return [{
       id: m.id, author: m.from.kind === 'user' ? 'you' : m.from.kind, name: groupAuthorName(m.from, you), text, createdAt: m.createdAt,
+      ...(m.from.kind === 'bot' ? { botId: m.from.botId } : {}),
       sending: m.id.startsWith('local:'),
     }];
   });

@@ -17,13 +17,17 @@ import {
 } from '../core/computers';
 import { isConnected, isTransient, type Conn } from '../core/conn';
 import { applyLanguage, isRtl, resolveLang, type Lang, type LangSetting } from '../core/i18n';
+import { cardAhead, cardCall, type CardPart } from '../core/cards';
+import type { FormValues } from '../core/forms';
+import type { ThemeSetting } from '../core/theme';
+import type { UiEvent } from '@labib/genui';
 import { pushRegistration, supportsPush } from '../core/push';
 import { fetchWithSignal, pairingDevice, type PairInfo } from '../core/pairing';
 import { cloudAddress, findRoute } from '../core/route';
 import { DEFAULT_SETTINGS, type PhoneSettings } from '../core/settings';
 import {
-  applyEvent, dropGroupMessage, emptyData, finishesReply, markLoading, markGroupLoading, markRead, markUnread, mergeGroupHistory, mergeHistory,
-  putLocalGroupMessage, putMessages, settleSend, upsert, type Data,
+  applyEvent, dropGroupMessage, emptyData, finishesReply, markLearnedUndone, markLoading, markGroupLoading, markRead, markUnread, mergeGroupHistory, mergeHistory,
+  putCardPart, putLocalGroupMessage, putMessages, settleSend, upsert, type Data,
 } from '../core/store';
 import { ComputerLink } from './link';
 import { ensurePush, type PushAvailability } from './push';
@@ -232,6 +236,13 @@ export async function setLanguage(setting: LangSetting): Promise<{ lang: Lang; r
   return out;
 }
 
+/** Light, dark, or like the phone (the screens follow at once: ui/theme.ts). */
+export async function setTheme(theme: ThemeSetting): Promise<void> {
+  const settings = { ...model.get().settings, theme };
+  patch(() => ({ settings }));
+  await storage.saveSettings(settings);
+}
+
 export async function setPushPrefs(next: Partial<PhoneSettings['push']>): Promise<void> {
   const settings = { ...model.get().settings, push: { ...model.get().settings.push, ...next } };
   patch(() => ({ settings }));
@@ -422,5 +433,81 @@ export async function stopGroup(groupId: string): Promise<void> {
 
 /** URL of a file the computer holds (an image the bot sent), token included. */
 export const fileUrl = (file: Parameters<ComputerLink['fileUrl']>[0]): string | null => link?.fileUrl(file) ?? null;
+
+/** A file the computer holds, read through the connection (platform/files.ts keeps it on the phone). */
+export function fetchFileBytes(file: Parameters<ComputerLink['fetchBytes']>[0]): Promise<{ bytes: Uint8Array; type: string }> {
+  if (!link) return Promise.reject(Object.assign(new Error('Not connected'), { code: 'not_connected' }));
+  return link.fetchBytes(file);
+}
+
+/* ---------- pulling to refresh ---------- */
+
+/**
+ * The person pulled a list down: when the line is up, the computer's lists again (and the chat on screen); when it
+ * isn't, a connection attempt now instead of waiting out the backoff.
+ */
+export async function refresh(): Promise<void> {
+  const l = link;
+  if (!l) return;
+  if (!isConnected(model.get().conn)) { l.retryNow(); return; }
+  try {
+    const [bots, threads, pending] = await Promise.all([l.call('bots.list'), l.call('threads.list'), l.call('permissions.list')]);
+    if (link !== l) return;
+    patchData((d) => ({ ...d, bots, threads, pending }));
+  } catch { /* what is on screen stays */ }
+  const open = model.get().openThreadId;
+  if (open) await loadHistory(open, { fresh: true });
+}
+
+/* ---------- a bot's cards, forms and what it learned ---------- */
+
+/**
+ * What the person did on a bot's card (`chat.ui`): a tick, an added or removed item and a typed value show at once
+ * (the card as the computer will make it, @labib/genui's `cardAfterEvent`); the computer's own copy replaces it when
+ * it comes, and a refusal puts the card back. A button press starts a turn: nothing shows ahead of it. Throws the
+ * computer's words when it refuses.
+ */
+export async function sendCardEvent(threadId: string, messageId: string, part: CardPart, ev: UiEvent): Promise<void> {
+  const l = link;
+  if (!l) throw new Error('Not connected to your computer');
+  const ahead = cardAhead(part, ev);
+  if (ahead) patchData((d) => putCardPart(d, threadId, messageId, ahead));
+  try {
+    await l.call('chat.ui', cardCall(threadId, messageId, part, ev));
+  } catch (e) {
+    if (ahead) patchData((d) => putCardPart(d, threadId, messageId, part));
+    throw e instanceof Error ? e : new Error(String(e));
+  }
+}
+
+export type FormAnswer = { ok: true } | { ok: false; message: string };
+
+/**
+ * Answer a form card (`chat.answerForm`): its values, a Vault item already saved (`savedId`), or `decline`. The
+ * computer's copy of the question comes back with the answer; the card shows it was sent meanwhile.
+ */
+export async function answerForm(questionId: string, values: FormValues, o: { decline?: boolean; savedId?: string } = {}): Promise<FormAnswer> {
+  const l = link;
+  if (!l) return { ok: false, message: 'Not connected to your computer' };
+  try {
+    await l.call('chat.answerForm', { questionId, values: o.decline ? {} : values, ...(o.decline ? { decline: true } : {}), ...(o.savedId ? { savedId: o.savedId } : {}), clientId: newLocalId() });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Take back what a bot learned from the chat on its own (`learning.undo`). Resolves false when the computer didn't. */
+export async function undoLearned(id: string): Promise<boolean> {
+  const l = link;
+  if (!l) return false;
+  try {
+    await l.call('learning.undo', { id });
+    patchData((d) => markLearnedUndone(d, id));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export type { Message };
