@@ -129,6 +129,7 @@ describe('the app’s frame', () => {
     expect(request(host, `/mcp-apps/${appId}?v=nope`)).toMatchObject({ handled: true, status: 404 });
     expect(request(host, `/mcp-apps/${appId}`)).toMatchObject({ handled: true, status: 404 });
     expect(request(host, view.path, 'POST')).toMatchObject({ handled: true, status: 404 });
+    expect(request(host, '/mcp-apps/%E0%A4%A?v=x')).toMatchObject({ handled: true, status: 404 });
     expect(request(host, '/api/files').handled).toBe(false);
     // another run's key opens nothing
     expect(request(createMcpAppsHost(f.core), view.path)).toMatchObject({ status: 404 });

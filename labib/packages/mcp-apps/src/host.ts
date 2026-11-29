@@ -225,7 +225,8 @@ export function createMcpAppsHost(core: McpAppsCore): McpAppsHostApi {
       const notFound = () => { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); res.end('Not found'); };
       if (req.method !== 'GET' && req.method !== 'HEAD') { notFound(); return true; }
       const u = new URL(url, 'http://gateway');
-      const appId = decodeURIComponent(u.pathname.slice(PATH_PREFIX.length));
+      let appId: string;
+      try { appId = decodeURIComponent(u.pathname.slice(PATH_PREFIX.length)); } catch { notFound(); return true; }
       const want = Buffer.from(keyOf(appId));
       const got = Buffer.from(u.searchParams.get('v') ?? '');
       const r = got.length === want.length && timingSafeEqual(got, want) ? store.get(appId) : undefined;
