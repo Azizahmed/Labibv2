@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Bot, Group, GroupMessage, Message, PermissionRequest, Snapshot, Thread } from '@appubot/protocol';
 import { localMessages, localTime } from '@appubot/chat-core';
 import {
-  applyEvent, emptyData, finishesReply, hydrate, markRead, markUnread, mergeGroupHistory, mergeHistory, putMessages, settleSend, type Data,
+  applyEvent, emptyData, finishesReply, hydrate, markLearnedUndone, markRead, markUnread, mergeGroupHistory, mergeHistory, putCardPart, putMessages, settleSend, type Data,
 } from './store';
 
 const bot = (id: string): Bot => ({ id, slug: id, name: id, emoji: '🤖', color: '#2E8EFF', shape: 'circle', job: '', instructions: '', providerId: 'p', effort: 'medium', fast: false, workspace: '/w', computerUse: true, autoApprove: 'safe', appsOff: [], pinned: false, chief: false, createdAt: 1, updatedAt: 1 });
@@ -180,5 +180,28 @@ describe('unread', () => {
   test('unread marks survive a new hello', () => {
     const d = hydrate(markUnread(hello(), 't1'), snapshot());
     expect(d.unread).toEqual({ t1: true });
+  });
+});
+
+describe('a bot’s cards and what it learned', () => {
+  const card = (rev: number, done: boolean) => ({ type: 'component' as const, id: 'cmp_1', kind: 'tasks', status: 'ready' as const, props: { items: [{ id: 'a', text: 'A', done }] }, rev, text: '' });
+  const withCard = () => applyEvent(hello(), 'message.created', msg('m1', 't1', 'agent', 'Here', 5, { parts: [{ type: 'text', text: 'Here' }, card(1, false)] }));
+  test('a card is put in place of the one with its id (shown at once, or put back)', () => {
+    const d = putCardPart(withCard(), 't1', 'm1', card(2, true));
+    const part = d.messages.t1![0]!.parts[1]!;
+    expect(part).toMatchObject({ rev: 2, props: { items: [{ done: true }] } });
+    expect(d.messages.t1![0]!.parts[0]).toEqual({ type: 'text', text: 'Here' });
+  });
+  test('a card or a message that isn’t there changes nothing', () => {
+    const d = withCard();
+    expect(putCardPart(d, 't1', 'nope', card(2, true))).toBe(d);
+    expect(putCardPart(d, 't1', 'm1', { ...card(2, true), id: 'cmp_other' })).toBe(d);
+  });
+  test('a lesson taken back is marked undone wherever it is', () => {
+    const learned = { type: 'system' as const, text: 'Learned: answer in Arabic', level: 'info' as const, learned: { id: 'l1' } };
+    const d = applyEvent(hello(), 'message.created', msg('s1', 't1', 'agent', '', 5, { via: 'system', parts: [learned] }));
+    const after = markLearnedUndone(d, 'l1');
+    expect(after.messages.t1![0]!.parts[0]).toMatchObject({ learned: { id: 'l1', undone: true } });
+    expect(markLearnedUndone(after, 'l1')).toBe(after);
   });
 });
