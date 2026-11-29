@@ -139,6 +139,12 @@
 | `apps/desktop/src/renderer/src/features/voice/silero.ts` | تحرير جلسة ONNX/WASM لـ Silero VAD (`releaseVad` / `scheduleReleaseVad`) وإفراغ مخزن WASM بعد التهيئة | تحرير ذاكرة VAD بعد انتهاء المكالمة الصوتية | أداء |
 | `apps/desktop/src/renderer/src/features/voice/silero.test.ts` | ملف اختبار جديد لدورة حياة وتحرير Silero VAD | تغطية التعديل | أداء |
 | `apps/desktop/src/renderer/src/features/voice/useVoiceConversation.ts` | جدولة تحرير Silero VAD عند إنهاء المحادثة الصوتية | تحرير ذاكرة الواجهة بعد الصوت | أداء |
+| `packages/protocol/src/entities.ts` | حقل اختياري `learned` (`{ id, undone? }`) في جزء `system` | سطر «تعلّمتُ: …» الذي يكتبه التعلّم من المحادثات في المحادثة يعرف بنده، فتعرض الواجهة زر التراجع، ويقول بعد التراجع إنه أُلغي | ميزات |
+| `packages/protocol/src/wire.ts` | `LearnedItemSchema` و`LearningStateSchema`، وثلاث طرق: `learning.get` و`learning.update` و`learning.undo` | المفتاح العام ومفتاح كل بوت للتعلّم من المحادثات، وقائمة ما تعلّمه البوت، والتراجع عن بند منها (`labib/packages/learning`) | ميزات |
+| `apps/desktop/src/main/core/context.ts` | واجهة `LearningHost`، و`CoreDeps.learning`، و`Services.learning` (كلها اختيارية)، واستيراد `MethodParams` و`MethodResult` لها | نقطة الربط: النواة تسأل مضيف التعلّم (`@labib/learning` عبر `@labib/wiring/main`) ولا تستورد كوده؛ بدونه (الاختبارات، الكمبيوتر بلا واجهة) لا يتغير شيء | ميزات |
+| `apps/desktop/src/main/core/app.ts` | سطر في `start()` بعد مدير المكتب: `s.learning = deps.learning?.(ctx)`، وسطر في `stop()`: `s.learning?.stop()` | المضيف يراقب المحادثات بعد أن تقوم الخدمات، ويوقف مؤقتاته عند الإغلاق | ميزات |
+| `apps/desktop/src/main/core/handlers.ts` | معالجات `learning.get` و`learning.update` و`learning.undo`، ودالة `learningOf` التي ترفض بـ `unavailable` حين لا يوجد مضيف | الواجهة تقرأ المفاتيح وما تعلّمه البوت وتتراجع عنه؛ الأجهزة المحدودة لا تصل إليها | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود `learning.*` في المعاينة | جدول `Handlers` شامل لكل طريقة في البروتوكول | ميزات |
 
 ## سجل الدمج
 

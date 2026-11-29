@@ -166,6 +166,12 @@ function agentCtx(cx: CallCtx): AgentContext {
   return cx.agent;
 }
 
+// LABIB: learning from conversations is Labib's (`CoreDeps.learning`); a core without it says so
+function learningOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['learning']> {
+  if (!s.learning) throw new RpcError('unavailable', 'Learning from conversations isn’t on this computer.');
+  return s.learning;
+}
+
 export function buildHandlers(ctx: CoreCtx): Handlers {
   const s = ctx.s;
   /** whose logins a device's call works with (a team member's own on a team's computer set so, §6.11; else the computer's) */
@@ -498,6 +504,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       }
       return office.call(a, p.tool, p.args);
     },
+    // LABIB: learning from conversations (labib/packages/learning); not a limited device's, like the bots' settings
+    'learning.get': (p) => learningOf(s).get(p),
+    'learning.update': (p) => learningOf(s).update(p),
+    'learning.undo': (p) => learningOf(s).undo(p.id),
 
     'settings.get': () => s.settings.get(),
     'settings.update': (p) => s.settings.update(p),

@@ -168,6 +168,8 @@ export function createCore(deps: CoreDeps): Core {
       s.bots.ensureDefault();
       // LABIB: the Office manager (a built-in bot, made once) stands after the default bot, which it must not replace
       s.office = deps.office?.(ctx);
+      // LABIB: learning from conversations (labib/packages/learning) watches the chats once they stand
+      s.learning = deps.learning?.(ctx);
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
@@ -234,6 +236,7 @@ export function createCore(deps: CoreDeps): Core {
       s.push.stop();
       s.cloudAccount.shutdown();
       s.deviceLogin.stopAll();
+      s.learning?.stop(); // LABIB: learning's timers and any reflection running
       s.system.stopWatching();
       s.providers.shutdown();
       s.providerUpdates.stop();

@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime';
-import type { NotificationAccess } from '@appubot/protocol';
+import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost)
 import type { Store } from './store';
 import type { EventBus } from './events';
 import type { AgentContext, Auth } from './auth';
@@ -158,6 +158,17 @@ export interface OfficeHost {
   mcpServers(o: { botId: string; threadId: string; token: string; port: number; bridgePath: string; launcher?: { command: string; env: Record<string, string> } }): McpServerStdio[];
 }
 
+// LABIB: learning from conversations (labib/packages/learning), given by the app (`CoreDeps.learning`, from
+// `@labib/wiring/main`): it watches the chats through the services, reflects in sessions of its own and answers
+// `learning.*`. Absent (tests, the headless computer for now): bots learn only what they choose to remember.
+export interface LearningHost {
+  get(p: MethodParams<'learning.get'>): MethodResult<'learning.get'>;
+  update(p: MethodParams<'learning.update'>): MethodResult<'learning.update'>;
+  undo(id: string): MethodResult<'learning.undo'>;
+  /** stops its timers and any reflection running (the core is stopping) */
+  stop(): void;
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -170,6 +181,8 @@ export interface CoreDeps {
   paths: CorePaths;
   // LABIB: the Office manager's host, made once the core's services stand (`OfficeHost`)
   office?: (ctx: CoreCtx) => OfficeHost;
+  // LABIB: learning from conversations, made once the core's services stand (`LearningHost`)
+  learning?: (ctx: CoreCtx) => LearningHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -419,6 +432,8 @@ export interface Services {
   deviceLogin: DeviceLoginService;
   // LABIB: the Office manager (`CoreDeps.office`); absent where the app gave none
   office?: OfficeHost;
+  // LABIB: learning from conversations (`CoreDeps.learning`); absent where the app gave none
+  learning?: LearningHost;
 }
 
 export interface CoreCtx {

@@ -243,6 +243,22 @@ const VaultSaveSchema = VaultItemFieldsSchema.extend({
   secrets: z.object({ password: z.string().max(1000), number: z.string().max(40), cvc: z.string().max(8), key: z.string().max(8192) }).partial().optional(),
 });
 
+// LABIB: what a bot learned from a conversation on its own (labib/packages/learning), and the switches (`learning.*`)
+export const LearnedItemSchema = z.object({
+  id: Id, botId: Id, threadId: Id.optional(), kind: z.enum(['memory', 'skill']), text: z.string(), skill: z.string().optional(),
+  signals: z.array(z.string()).default([]), createdAt: Timestamp, undoneAt: Timestamp.optional(),
+});
+export type LearnedItem = z.infer<typeof LearnedItemSchema>;
+export const LearningStateSchema = z.object({
+  /** the global switch (off: no bot learns on its own) */
+  enabled: z.boolean(),
+  /** the bot asked about: whether it learns from its conversations */
+  bot: z.object({ id: Id, learn: z.boolean() }).optional(),
+  /** what it learned, newest first (kept and undone) */
+  items: z.array(LearnedItemSchema).default([]),
+});
+export type LearningState = z.infer<typeof LearningStateSchema>;
+
 export const Methods = {
   /* bots */
   'bots.list': { params: Empty, result: z.array(BotSchema) },
@@ -975,6 +991,10 @@ export const Methods = {
     params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
+  // LABIB: learning from conversations (labib/packages/learning): the global switch, a bot's own, what it learned, Undo
+  'learning.get': { params: z.object({ botId: Id.optional() }).default({}), result: LearningStateSchema },
+  'learning.update': { params: z.object({ enabled: z.boolean().optional(), botId: Id.optional(), learn: z.boolean().optional() }), result: LearningStateSchema },
+  'learning.undo': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema, removed: z.boolean() }) },
 
   /*
    * voice: speech on this computer, for every client. Models (`VOICE_MODELS`) download once on first use into
