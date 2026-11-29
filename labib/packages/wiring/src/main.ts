@@ -3,7 +3,8 @@
  *
  * AppuBot's core takes its parts from outside (`CoreDeps`, apps/desktop/src/main/core/context.ts). Labib adds its own
  * here instead of editing AppuBot's files: the Office manager (`office`, phase 4), the VM computer (`computerBackends`,
- * `liveScreen`, phase 7), the backend address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5).
+ * `liveScreen`, phase 7), the backend address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), and the chat
+ * channels beside Telegram (`chatChannels`: Slack, Discord, WhatsApp, Teams).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -18,6 +19,7 @@ import type { ComputerBackend } from '../../../../apps/desktop/src/main/core/ser
 import type { ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
 import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
+import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -28,6 +30,8 @@ export interface LabibMainOverrides {
   liveScreen?: () => ScreenSource | null;
   /** the Office manager's host (`CoreDeps.office`): its built-in bot, its tools, its audit */
   office?: (ctx: OfficeCore) => OfficeHostApi;
+  /** Slack, Discord, WhatsApp and Teams beside Telegram (`CoreDeps.chatChannels`, @labib/channels) */
+  chatChannels?: (ctx: ChannelsCore) => ChatChannelsService;
 }
 
 export interface LabibVmOptions {
@@ -74,6 +78,7 @@ export function createLabibVm(o: LabibVmOptions): LabibVm {
 export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides {
   return {
     office: (ctx) => createOfficeHost(ctx),
+    chatChannels: (ctx) => createChatChannels(ctx),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }
