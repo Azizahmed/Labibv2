@@ -52,6 +52,8 @@ describe('voice model specs', () => {
       expect(s.base).toMatch(/^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/$/);
       expect(new Set(s.files.map((f) => f.name)).size).toBe(s.files.length);
       for (const f of s.files) {
+        // a file from outside the model's repo: a pinned npm version
+        if (f.url) expect(f.url).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/npm\/[a-z0-9-]+@\d+\.\d+\.\d+\//);
         expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
         expect(f.bytes).toBeGreaterThan(0);
       }
@@ -64,6 +66,7 @@ describe('voice model specs', () => {
     const s: VoiceModelSpec = { id: 'qwen3-asr-0.6b', dir: 'q', base: 'https://h.test/r/resolve/abc/', files: [] };
     expect(fileUrl(s, { name: 'tokenizer/vocab.json', bytes: 1, sha256: '' })).toBe('https://h.test/r/resolve/abc/tokenizer/vocab.json');
     expect(fileUrl(s, { name: 'x', from: 'voices/!v/Mr serious', bytes: 1, sha256: '' })).toBe('https://h.test/r/resolve/abc/voices/!v/Mr%20serious');
+    expect(fileUrl(s, { name: 'pp/index.js', url: 'https://cdn.jsdelivr.net/npm/pp@1.0.0/index.js', bytes: 1, sha256: '' })).toBe('https://cdn.jsdelivr.net/npm/pp@1.0.0/index.js');
   });
 });
 

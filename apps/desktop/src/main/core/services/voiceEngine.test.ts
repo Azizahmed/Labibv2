@@ -127,6 +127,7 @@ describe('HostVoiceEngine', () => {
   it('reads Kokoro’s voices with their own speaker ids, the British ones with the British lexicon', async () => {
     expect(ttsVoice('kokoro-en', 'af_heart')).toEqual({ engine: 'kokoro', variant: 'us', speakerId: 3 });
     expect(ttsVoice('kokoro-en', 'bm_george')).toEqual({ engine: 'kokoro', variant: 'gb', speakerId: 26 });
+    expect(ttsVoice('nabra-saudi', 'F4')).toEqual({ engine: 'nabra', speakerId: 0 });
     // a Supertonic voice on Kokoro reads in its first voice
     expect(ttsVoice('kokoro-en', 'F1')).toEqual({ engine: 'kokoro', variant: 'us', speakerId: 3 });
     expect(ttsVoice('supertonic-3', 'af_heart')).toEqual({ engine: 'supertonic', speakerId: 0 });

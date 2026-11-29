@@ -7,9 +7,11 @@
  * app code but this, so nothing here imports beyond node:*.
  */
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { kokoroText } from './kokoroText';
+import { nabraInput, nabraPhonemes, phonemePieces } from './nabraText';
 
 /**
  * How a speech model runs: NeMo transducers (Parakeet, Underdog Bark), NeMo CTC (IndicConformer), Whisper, Cohere
@@ -17,8 +19,11 @@ import { kokoroText } from './kokoroText';
  * online recognizer, each recording fed whole.
  */
 export type SttEngine = 'nemo-transducer' | 'nemo-ctc' | 'whisper' | 'cohere' | 'qwen3' | 'sense-voice' | 'nemo-streaming';
-/** How a voice model runs; `variant` picks a part of it (Kokoro's British lexicon) */
-export type TtsEngine = 'supertonic' | 'kokoro';
+/**
+ * How a voice model runs; `variant` picks a part of it (Kokoro's British lexicon). Nabra-Saudi is a Kokoro model read
+ * from espeak-ng's phonemes (`nabraText.ts`), not from a lexicon.
+ */
+export type TtsEngine = 'supertonic' | 'kokoro' | 'nabra';
 
 export type HostRequest =
   | { id: number; type: 'transcribe'; addonPath: string; engine: SttEngine; modelDir: string; language: string; pcm16: Int16Array; leadMs?: number }
@@ -142,11 +147,25 @@ export function quietCuts(samples: ArrayLike<number>, rate: number, maxSec = WHI
   return cuts;
 }
 
-interface Loaded { key: string; kind: 'stt' | 'tts'; handle: unknown; engine?: SttEngine; language?: string; sampleRate?: number; known?: Set<string> }
+/** espeak-ng's phonemes, one string per sentence (piper-phonemize's `phonemizeToString`) */
+export type Phonemizer = (text: string, voice: string) => string[] | null;
+
+/** where a Nabra model keeps piper-phonemize (espeak-ng in WebAssembly, GPL-3.0: downloaded with the model, never shipped) */
+export const PHONEMIZER_DIR = 'piper-phonemize';
+
+/** piper-phonemize from a model's folder: its index.js reads espeak-ng-data beside it */
+export function loadPhonemizer(dir: string): Phonemizer {
+  const pp = createRequire(join(dir, 'index.js'))(join(dir, 'index.js')) as { phonemizeToString: Phonemizer };
+  return (text, voice) => pp.phonemizeToString(text, voice);
+}
+
+interface Loaded { key: string; kind: 'stt' | 'tts'; handle: unknown; engine?: SttEngine; language?: string; sampleRate?: number; known?: Set<string>; phonemize?: Phonemizer }
 
 export interface VoiceHostCoreOptions {
   /** default: `process.dlopen` */
   loadAddon?: (path: string) => SherpaAddon;
+  /** default: `loadPhonemizer` (tests: a fake) */
+  loadPhonemizer?: (dir: string) => Phonemizer;
   numThreads?: number;
 }
 
@@ -155,10 +174,12 @@ export class VoiceHostCore {
   private loaded: Loaded | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private loadAddon: (path: string) => SherpaAddon;
+  private loadPhonemizer: (dir: string) => Phonemizer;
   private threads: number;
 
   constructor(o: VoiceHostCoreOptions = {}) {
     this.loadAddon = o.loadAddon ?? dlopenAddon;
+    this.loadPhonemizer = o.loadPhonemizer ?? loadPhonemizer;
     this.threads = o.numThreads ?? Math.max(1, Math.min(4, availableParallelism()));
   }
 
@@ -270,6 +291,9 @@ export class VoiceHostCore {
       case 'kokoro':
         // sherpa-onnx 2 reads Kokoro through its lexicon only (no espeak-ng): American or British pronunciations
         return { kokoro: { model: join(dir, 'model.int8.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt'), lexicon: join(dir, variant === 'gb' ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt') } };
+      case 'nabra':
+        // no lexicon: every reading comes as phonemes (`speak`)
+        return { kokoro: { model: join(dir, 'model.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt') } };
       default:
         return {
           supertonic: {
@@ -294,7 +318,8 @@ export class VoiceHostCore {
     const sampleRate = await as('model-load-failed', () => addon.getOfflineTtsSampleRate(handle));
     // Kokoro skips the words its lexicon lacks: the host rewrites text with the words it has (kokoroText)
     const known = engine === 'kokoro' ? await as('model-load-failed', () => lexiconWords(join(dir, variant === 'gb' ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt'))) : undefined;
-    this.loaded = { key, kind: 'tts', handle, sampleRate, ...(known ? { known } : {}) };
+    const phonemize = engine === 'nabra' ? await as('model-load-failed', () => this.loadPhonemizer(join(dir, PHONEMIZER_DIR))) : undefined;
+    this.loaded = { key, kind: 'tts', handle, sampleRate, ...(known ? { known } : {}), ...(phonemize ? { phonemize } : {}) };
     return this.loaded;
   }
 
@@ -370,6 +395,7 @@ export class VoiceHostCore {
     const generationConfig = engine === 'supertonic'
       ? { sid: req.speakerId, speed: 1, numSteps: req.numSteps ?? TTS_STEPS, extra: { lang: req.language } }
       : { sid: req.speakerId, speed: 1 };
+    if (tts.phonemize) return this.speakPhonemes(addon, tts, tts.phonemize, req);
     return as('inference-failed', async () => {
       const known = tts.known;
       const out = await addon.offlineTtsGenerateAsyncWithConfig(tts.handle, {
@@ -379,6 +405,28 @@ export class VoiceHostCore {
         enableExternalBuffer: false,
       });
       return { pcm16: toInt16(out.samples), sampleRate: out.sampleRate || tts.sampleRate || 44_100 };
+    });
+  }
+
+  /** Nabra: the text as espeak-ng's Arabic phonemes (it reads English words in it as English), read piece by piece */
+  private speakPhonemes(addon: SherpaAddon, tts: Loaded, phonemize: Phonemizer, req: Extract<HostRequest, { type: 'speak' }>): Promise<{ pcm16: Int16Array; sampleRate: number }> {
+    return as('inference-failed', async () => {
+      const phonemes = nabraPhonemes(phonemize(nabraInput(req.text), 'ar') ?? []);
+      const parts: Float32Array[] = [];
+      let rate = tts.sampleRate || 24_000;
+      for (const piece of phonemePieces(phonemes)) {
+        const out = await addon.offlineTtsGenerateAsyncWithConfig(tts.handle, {
+          text: '',
+          generationConfig: { sid: req.speakerId, speed: 1, phonemeCodepoints: [Array.from(piece, (c) => c.codePointAt(0)!)] },
+          enableExternalBuffer: false,
+        });
+        rate = out.sampleRate || rate;
+        parts.push(out.samples);
+      }
+      const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+      let at = 0;
+      for (const p of parts) { all.set(p, at); at += p.length; }
+      return { pcm16: toInt16(all), sampleRate: rate };
     });
   }
 }

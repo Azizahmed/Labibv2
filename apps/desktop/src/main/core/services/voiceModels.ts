@@ -21,6 +21,8 @@ export interface VoiceModelFile {
   sha256: string;
   /** its path under `base` when that isn't `name` (a file in a subfolder of the repo) */
   from?: string;
+  /** where it comes from when that isn't under `base` at all: a pinned npm version on jsDelivr (Nabra's phonemizer) */
+  url?: string;
 }
 export interface VoiceModelSpec {
   id: VoiceModelId;
@@ -30,6 +32,11 @@ export interface VoiceModelSpec {
   base: string;
   files: VoiceModelFile[];
 }
+
+/** piper-phonemize 1.6.1 (espeak-ng 1.52 in WebAssembly, GPL-3.0-or-later), as npm published it: Nabra's phonemes */
+const PIPER_PHONEMIZE = 'https://cdn.jsdelivr.net/npm/piper-phonemize@1.6.1/';
+/** where the exported Nabra-Saudi model is published (a pinned Hugging Face revision) */
+const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/1f321ccc6e4e50b7332d73a77ce78407874a9048/';
 
 export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
   'parakeet-tdt-0.6b-v3': {
@@ -99,6 +106,32 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
       { name: 'encoder.int8.onnx.data', bytes: 2_628_772_864, sha256: '4fba909662042ee39e995f31eedf04b3fb268f89d6a77c2942590cd71fc43db7' },
       { name: 'decoder.int8.onnx', bytes: 153_002_805, sha256: '15eb8f0c753fef8047182d0e45def0223ccb63800bc7dabb48ca2606eed42484' },
       { name: 'tokens.txt', bytes: 207_437, sha256: '013ede043ae2480e3a9205cc34550d9686100cc682bacc90f702facdfbb93035' },
+    ],
+  },
+  // Nabra-Saudi-82M (oddadmix, Apache 2.0), nabra_saudi_82m.pth exported for sherpa-onnx's Kokoro runtime (fp32: int8
+  // weights read slower here). Its voice pack and symbols are Nabra-82M's, byte for byte. It reads espeak-ng's
+  // phonemes: piper-phonemize and the Arabic and English parts of espeak-ng-data come with it, from npm.
+  'nabra-saudi': {
+    id: 'nabra-saudi',
+    dir: 'nabra-saudi-82m',
+    base: NABRA_SAUDI_BASE,
+    files: [
+      { name: 'model.onnx', bytes: 325_834_461, sha256: '9e9c46fc7e312dc55cc9650354d1bf9a9d5f6388609f0cb1f73fe0b9a7bbbd0f' },
+      { name: 'voices.bin', bytes: 522_240, sha256: '129d447a7c9bdce1d5b6cb5ecb789bbfd9f427b7775131a97dfa5638583b3b92' },
+      { name: 'tokens.txt', bytes: 697, sha256: 'edfe98c9dd03d52ed8bd8d3cd906e32983cccd4e53b3ebc38f0bd4911276549d' },
+      { name: 'piper-phonemize/index.js', bytes: 2_720, sha256: 'f367468350d23b3843e81516ab4fdfcad84c852dda4c1748ae96b0e43d44fb1f', url: `${PIPER_PHONEMIZE}index.js` },
+      { name: 'piper-phonemize/piper-phonemize-wasm-nodejs.js', bytes: 81_681, sha256: 'f660fce46fd47fc5f4cc91142c3dfb29a4243a2e16a608f248a4bef62ad7026f', url: `${PIPER_PHONEMIZE}piper-phonemize-wasm-nodejs.js` },
+      { name: 'piper-phonemize/piper-phonemize-wasm-nodejs.wasm', bytes: 383_697, sha256: '0ae63ca8f7a8aec18459189a451b282bab060d9b35435d67c423902cd2eeda42', url: `${PIPER_PHONEMIZE}piper-phonemize-wasm-nodejs.wasm` },
+      { name: 'piper-phonemize/piper-phonemize.node.js', bytes: 4_704, sha256: 'f3b23929d7fbdb6c898fa821b28920f99b3164d1ed7ccde711bc257c1b7684f5', url: `${PIPER_PHONEMIZE}piper-phonemize.node.js` },
+      { name: 'piper-phonemize/package.json', bytes: 916, sha256: '4a1ec1d95b5e54045ef29d856ea4a5c74f4caa0b0850e335351b31a2063e898f', url: `${PIPER_PHONEMIZE}package.json` },
+      { name: 'piper-phonemize/espeak-ng-data/phontab', bytes: 55_796, sha256: '886f3fa402cb0ba73d483aa8ad000af47a6b7cc06293c75a97913fba68a530f6', url: `${PIPER_PHONEMIZE}espeak-ng-data/phontab` },
+      { name: 'piper-phonemize/espeak-ng-data/phonindex', bytes: 39_074, sha256: '3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4', url: `${PIPER_PHONEMIZE}espeak-ng-data/phonindex` },
+      { name: 'piper-phonemize/espeak-ng-data/phondata', bytes: 550_424, sha256: '4e0288957874029a8c3c9f41a8f517ad4bf18127046decbdd4b9d1d6807ce3a3', url: `${PIPER_PHONEMIZE}espeak-ng-data/phondata` },
+      { name: 'piper-phonemize/espeak-ng-data/intonations', bytes: 2_040, sha256: '3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc', url: `${PIPER_PHONEMIZE}espeak-ng-data/intonations` },
+      { name: 'piper-phonemize/espeak-ng-data/ar_dict', bytes: 478_165, sha256: '72316426e797777fe4df9420935a3b6a79b37d7e3f3948537ba71cd7b21b2541', url: `${PIPER_PHONEMIZE}espeak-ng-data/ar_dict` },
+      { name: 'piper-phonemize/espeak-ng-data/en_dict', bytes: 166_944, sha256: '71bd330ba8a2e3e8076e631508208ef49449d6147c17b7bd2b4b1e1468292e35', url: `${PIPER_PHONEMIZE}espeak-ng-data/en_dict` },
+      { name: 'piper-phonemize/espeak-ng-data/lang/sem/ar', bytes: 50, sha256: '43f418f8140e5a7bd7096963da20ccba9247f6be1fcdb08cb53dd7967dd72eee', url: `${PIPER_PHONEMIZE}espeak-ng-data/lang/sem/ar` },
+      { name: 'piper-phonemize/espeak-ng-data/lang/gmw/en-US', bytes: 257, sha256: '41534c2a22df5dd4f1052ff9e1a33a3ea7bff5a26b5c02bdad5ba8ddb7524704', url: `${PIPER_PHONEMIZE}espeak-ng-data/lang/gmw/en-US` },
     ],
   },
   // NVIDIA's Parakeet TDT 0.6B v2 (CC BY 4.0), English, int8
@@ -399,7 +432,7 @@ export class VoiceModelsStore {
 }
 
 /** where a file is fetched: the pinned revision's URL of its path, each segment encoded */
-export const fileUrl = (spec: VoiceModelSpec, f: VoiceModelFile): string => spec.base + (f.from ?? f.name).split('/').map(encodeURIComponent).join('/');
+export const fileUrl = (spec: VoiceModelSpec, f: VoiceModelFile): string => f.url ?? spec.base + (f.from ?? f.name).split('/').map(encodeURIComponent).join('/');
 
 class ChecksumError extends Error {
   constructor(name: string) { super(`${name} doesn't match its checksum`); this.name = 'ChecksumError'; }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { NABRA_MAX_PHONEMES } from './nabraText';
 import { COHERE_MAX_SEC, LONG_PART_SEC, STREAMING_TAIL_SEC, STT_RATE, TTS_LIVE_STEPS, VoiceHostCore, WHISPER_MAX_SEC, WHISPER_PART_SEC, cleanText, quietCuts, unshout, coherePad, whisperPad, type HostRequest, type SherpaAddon } from './voiceHostCore';
 
 /** a fake addon: counts calls, hears each part's length, speaks a ramp */
@@ -238,6 +239,40 @@ describe('VoiceHostCore', () => {
       await core.handle({ id: 3, type: 'speak', text: 'At 9:05', language: 'en', speakerId: 0, addonPath: base.addonPath, modelDir: '/m/tts' });
       expect(texts.at(-1)).toBe('At 9:05');
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('Nabra', () => {
+  it('reads espeak-ng’s phonemes, cleaned as it was trained on, through Kokoro without a lexicon, long text in pieces', async () => {
+    const f = fakeAddon();
+    const sent: number[][][] = [];
+    const gen = f.addon.offlineTtsGenerateAsyncWithConfig;
+    f.addon.offlineTtsGenerateAsyncWithConfig = (t, g) => { sent.push((g as { generationConfig: { phonemeCodepoints: number[][] } }).generationConfig.phonemeCodepoints); return gen(t, g); };
+    const asked: [string, string][] = [];
+    const dirs: string[] = [];
+    const core = new VoiceHostCore({
+      loadAddon: () => f.addon,
+      numThreads: 2,
+      loadPhonemizer: (dir) => { dirs.push(dir); return (text, voice) => { asked.push([text, voice]); return text.length > 100 ? Array(4).fill('ʔa '.repeat(30)) : ['ʔat̪ˈa.qs ʔalʤ', 'dʒˈaw-wˤ?']; }; },
+    });
+    const r = await core.handle({ id: 1, type: 'speak', engine: 'nabra', text: 'الطقس، كيف الجو؟', language: 'ar', speakerId: 0, addonPath: base.addonPath, modelDir: '/m/nabra' });
+    expect(f.configs[0]).toEqual({ model: { kokoro: { model: join('/m/nabra', 'model.onnx'), voices: join('/m/nabra', 'voices.bin'), tokens: join('/m/nabra', 'tokens.txt') }, numThreads: 2, provider: 'cpu', debug: 0 }, maxNumSentences: 1 });
+    expect(dirs).toEqual([join('/m/nabra', 'piper-phonemize')]);
+    // Arabic punctuation as Latin (espeak keeps those), Arabic's voice
+    expect(asked[0]).toEqual(['الطقس, كيف الجو?', 'ar']);
+    expect(String.fromCodePoint(...sent[0]![0]!)).toBe('ʔatˈaqs ʔalʤ ʤˈaww?');
+    expect('pcm16' in r && r.pcm16.length).toBe(5);
+    // past a pass's length: several pieces, one recording
+    const long = await core.handle({ id: 2, type: 'speak', engine: 'nabra', text: 'ا'.repeat(120), language: 'ar', speakerId: 0, addonPath: base.addonPath, modelDir: '/m/nabra' });
+    expect(sent.length).toBe(3);
+    for (const p of sent.slice(1)) expect(p[0]!.length).toBeLessThanOrEqual(NABRA_MAX_PHONEMES);
+    expect('pcm16' in long && long.pcm16.length).toBe(10);
+  });
+
+  it('fails as a model that won’t load when its phonemizer is missing', async () => {
+    const core = new VoiceHostCore({ loadAddon: () => fakeAddon().addon, loadPhonemizer: () => { throw new Error('Cannot find module'); } });
+    const r = await core.handle({ id: 1, type: 'speak', engine: 'nabra', text: 'هلا', language: 'ar', speakerId: 0, addonPath: base.addonPath, modelDir: '/m/nabra' });
+    expect(r).toMatchObject({ error: 'model-load-failed' });
   });
 });
 
