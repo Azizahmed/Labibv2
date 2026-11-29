@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime'; // LABIB: AcpTrace (InspectorHost)
-import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost)
+import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost)
 import type { Store } from './store';
 import type { EventBus } from './events';
 import type { AgentContext, Auth } from './auth';
@@ -192,6 +192,27 @@ export interface InspectorHost {
   set(p: { enabled?: boolean; clear?: boolean; threadId?: string }): MethodResult<'inspector.set'>;
 }
 
+// LABIB: MCP Apps (labib/packages/mcp-apps), given by the app (`CoreDeps.mcpApps`, from `@labib/wiring/main`): a
+// connector tool's own interface shown in the chat. The core tells it of a connector tool a bot calls (`toolCall`, the
+// tool's result then goes to what it returns) and passes on the window's `mcpApps.*` methods. Absent: no app is shown.
+export interface McpAppsHost {
+  /** what Labib's MCP client says of itself to a connector's server (`capabilities.extensions`) */
+  capabilities(): { extensions?: Record<string, object> };
+  /** a tool's interface and visibility, from its `_meta` (undefined: it has none) */
+  toolUi(meta: unknown): { resourceUri?: string; visibility?: ('model' | 'app')[] } | undefined;
+  toolCall(o: {
+    threadId: string; botId: string; connectorId: string; connector: string;
+    tool: { name: string; title?: string; description?: string; inputSchema: Record<string, unknown>; ui?: { resourceUri?: string; visibility?: ('model' | 'app')[] } };
+    args: Record<string, unknown>;
+  }): ((result: unknown) => Promise<void>) | undefined;
+  view(appId: string): MethodResult<'mcpApps.view'>;
+  call(appId: string, name: string, args: Record<string, unknown>): Promise<MethodResult<'mcpApps.call'>>;
+  message(appId: string, content: unknown[]): Promise<{ ok: true }>;
+  permission(appId: string, grant?: boolean): { allowed: boolean };
+  /** a connector changed or went: its interfaces are read afresh */
+  forget(connectorId: string): void;
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -210,6 +231,8 @@ export interface CoreDeps {
   learning?: (ctx: CoreCtx) => LearningHost;
   // LABIB: the developer Inspector (`InspectorHost`), made before the agent runtime
   inspector?: (ctx: CoreCtx) => InspectorHost;
+  // LABIB: MCP Apps' host, made once the core's services stand (`McpAppsHost`)
+  mcpApps?: (ctx: CoreCtx) => McpAppsHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -465,6 +488,8 @@ export interface Services {
   learning?: LearningHost;
   // LABIB: the developer Inspector (`CoreDeps.inspector`); absent where the app gave none
   inspector?: InspectorHost;
+  // LABIB: MCP Apps (`CoreDeps.mcpApps`); absent where the app gave none
+  mcpApps?: McpAppsHost;
 }
 
 export interface CoreCtx {

@@ -42,6 +42,13 @@ describe('the bot’s reply', () => {
     expect(stepsTally(r.steps)).toEqual({ count: 2, running: 0, failed: 1 });
   });
 
+  test('a connector’s app (MCP Apps) reads as one plain line: the app, then the tool’s words', () => {
+    const app: Part = { type: 'app', appId: 'app_1', connector: 'Weather', tool: 'show_weather', title: 'Show weather', uri: 'ui://weather/view', input: { city: 'Riyadh' }, result: { content: [{ type: 'text', text: 'Sunny' }] }, text: 'Sunny in\nRiyadh, 31°C' };
+    const r = rowOf(msg('a9', 'agent', [app, text('Here it is.')]));
+    expect(r).toMatchObject({ kind: 'agent', text: '[Weather · Show weather] Sunny in Riyadh, 31°C\n\nHere it is.' });
+    expect(rowOf(msg('a10', 'agent', [{ ...app, title: undefined, text: '' }]))).toMatchObject({ text: '[Weather · show_weather]' });
+  });
+
   test('while it streams: a running step, and "working" until it says something', () => {
     const r = rowOf(msg('a1', 'agent', [tool('c1', 'Run ls', 'in_progress')], { status: 'streaming' }));
     expect(r).toMatchObject({ kind: 'agent', streaming: true, working: true });

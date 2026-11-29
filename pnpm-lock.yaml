@@ -549,6 +549,22 @@ importers:
         specifier: ^8.22.0
         version: 8.22.0
 
+  labib/packages/mcp-apps:
+    dependencies:
+      '@appubot/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
   labib/packages/office-mcp:
     dependencies:
       '@appubot/agent-runtime':
@@ -603,6 +619,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../genui
+      '@labib/mcp-apps':
+        specifier: workspace:*
+        version: link:../mcp-apps
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -653,6 +672,9 @@ importers:
       '@labib/learning':
         specifier: workspace:*
         version: link:../learning
+      '@labib/mcp-apps':
+        specifier: workspace:*
+        version: link:../mcp-apps
       '@labib/office-mcp':
         specifier: workspace:*
         version: link:../office-mcp

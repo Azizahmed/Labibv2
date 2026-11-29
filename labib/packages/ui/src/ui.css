@@ -154,3 +154,22 @@ button.lb-card[aria-pressed='true'], button.lb-card[aria-checked='true'] { box-s
 }
 .lb-switch[aria-checked='true'] .lb-switch-knob { inset-inline-start: 16px; }
 .lb-learning-switch { margin-block-start: 16px; }
+/* ------------------------------------------------------------------ a connector's app in the chat (McpAppCard) */
+.lb-app { margin-block: 6px; inline-size: 100%; overflow: hidden; border-radius: 18px; }
+.lb-app[data-border='true'] { background: var(--ab-agent-bubble); box-shadow: inset 0 0 0 1px var(--ab-border-subtle); }
+.lb-app-head {
+  display: flex; align-items: center; gap: 6px; min-inline-size: 0; padding-block: 8px 4px; padding-inline: 12px;
+  font-size: 12px; line-height: 16px; color: var(--ab-muted);
+}
+.lb-app-head > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-app-head > span:first-child { flex-shrink: 0; font-weight: 500; color: var(--ab-fg-2, var(--ab-fg)); }
+.lb-app-box { position: relative; inline-size: 100%; }
+.lb-app-frame { display: block; inline-size: 100%; block-size: 100%; border: 0; background: transparent; color-scheme: normal; }
+.lb-app-wait { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--ab-muted); }
+.lb-app-note { margin: 0; padding-block: 8px; padding-inline: 12px; font-size: 13px; color: var(--ab-muted); }
+.lb-app-text { margin: 0; padding-block: 0 12px; padding-inline: 12px; font-size: 14px; color: var(--ab-fg); white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
+.lb-app-ask {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 10px; padding-inline: 12px;
+  border-block-start: 1px solid var(--ab-border-subtle); font-size: 13px; color: var(--ab-fg);
+}
+.lb-app-ask > p { flex: 1 1 240px; margin: 0; text-align: start; }

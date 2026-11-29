@@ -171,6 +171,18 @@
 | `pnpm-lock.yaml` | مُولَّد: حزمة `labib/packages/inspector` | حزمة لبيب جديدة | ميزات |
 | `apps/desktop/src/renderer/src/main.tsx` | استدعاء `connectInspector` من `@labib/ui/inspector` (عدا نافذة شريط الصوت): بوابة هذا الكمبيوتر نفسه، والمحادثة المعروضة | جسر لوحة المفتش، فلا يستورد كود لبيب ملفات واجهة AppuBot | ميزات |
 | `apps/desktop/src/renderer/src/features/settings/sections/About.tsx` | مجموعة "للمطوّرين": مفتاح المفتش وزر فتحه (`useInspectorSetting`) | المفتش متوقف ما لم يُشغَّل من الإعدادات | ميزات |
+| `packages/protocol/src/entities.ts` | جزء رسالة جديد `app` في آخر `PartSchema` (المعرّف `appId`، والموصل، والأداة، وعنوان `ui://`، ومدخل الأداة ونتيجتها، ونصها، و`prefersBorder`) | تطبيقات MCP (امتداد `io.modelcontextprotocol/ui`): واجهة أداة الموصل نفسها في المحادثة (`labib/packages/mcp-apps`) | ميزات |
+| `packages/protocol/src/wire.ts` | أربع طرق جديدة في كتلة واحدة بعد `files.sendToDevices`: `mcpApps.view` و`mcpApps.call` و`mcpApps.message` و`mcpApps.permission` | ما يطلبه إطار التطبيق في النافذة من النواة: مكان تحميله، واستدعاء أدوات خادمه، والكتابة في المحادثة، وإذن الشخص | ميزات |
+| `apps/desktop/src/main/core/context.ts` | واجهة `McpAppsHost`، و`CoreDeps.mcpApps`، و`Services.mcpApps` (اختيارية)، واستيراد النوع `MethodResult` | نقطة ربط تطبيقات MCP، كما `office` | ميزات |
+| `apps/desktop/src/main/core/app.ts` | سطر واحد في `start()` بعد سطر المدير: `s.mcpApps = deps.mcpApps?.(ctx)` | إنشاء مضيف تطبيقات MCP قبل أن تخدم البوابة إطاراته | ميزات |
+| `apps/desktop/src/main/core/handlers.ts` | معالجات الطرق الأربع `mcpApps.*` (ودالة `mcpApps()`)، ورفض `mcpApps.` للهاتف (`full`)، وتمرير `threadId` إلى `connectors.call` | تطبيقات MCP: إطار التطبيق في نافذة الكمبيوتر وحدها، وظهوره في محادثة البوت | ميزات |
+| `apps/desktop/src/main/core/services/connectors.ts` | يعلن عميل MCP قدرة الامتداد (`capabilities.extensions`)، ويحفظ `_meta.ui` لكل أداة، ويُخفي عن الوكيل أداة لا يراها إلا التطبيق (`visibility: ["app"]`)، ويُظهر واجهة الأداة مع نتيجتها (`toolCall`)، وطريقتان جديدتان `readResource` و`appCall` (أدوات الخادم نفسه المرئية للتطبيق فقط) | تطبيقات MCP من الموصلات المخصصة | ميزات |
+| `apps/desktop/src/main/core/services/connectors.apps.test.ts` | ملف اختبار جديد: إعلان القدرة، وإخفاء أدوات التطبيق، وجزء `app`، وسياسة CSP للإطار، وبوابة الإذن | تغطية تطبيقات MCP من طرف إلى طرف | ميزات |
+| `packages/chat-core/src/conversation.ts` | حالة `app` في `transcriptText`: سطر واحد باسم التطبيق ونص الأداة | البوتات الأخرى ونصوص المحادثة تقرأ التطبيق سطرًا عاديًا | ميزات |
+| `apps/desktop/src/renderer/src/features/chat/AgentTurn.tsx` | استيرادان وحالة واحدة `case 'app'` في `Block` ترسم `McpAppCard` من `@labib/ui` | واجهة تطبيق الموصل في المحادثة، في إطار معزول | ميزات |
+| `apps/desktop/src/renderer/src/features/chat/mcpAppsBridge.ts` | ملف جديد: `mcpAppsBridge` يعطي بطاقة التطبيق طرق `mcpApps.*` وعنوان البوابة والمتصفح وسمة المحادثة | بطاقة لبيب لا تستورد أجزاء النافذة، كما `HireBridge` | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | معالجات وهمية للطرق الأربع `mcpApps.*` | المعاينة بلا موصلات: بطاقة التطبيق تعرض نص الأداة | ميزات |
+| `packages/chat-core/src/suggestions.ts` | `'app'` في `SHOWS` | رد فيه تطبيق موصل ليس ردًا قصيرًا، كما الصفحة | ميزات |
 
 ## سجل الدمج
 

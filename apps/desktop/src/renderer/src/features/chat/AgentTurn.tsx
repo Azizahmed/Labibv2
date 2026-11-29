@@ -14,6 +14,8 @@ import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync'
 import { ChangesCard } from './ChangesCard';
 import { PagePart } from './PagePart';
 import { CardPart } from './CardPart'; // LABIB: a bot's cards (show_component)
+import { McpAppCard } from '@labib/ui/McpAppCard'; // LABIB: MCP Apps (a connector's own interface)
+import { mcpAppsBridge } from './mcpAppsBridge'; // LABIB: MCP Apps
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
@@ -128,6 +130,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     case 'page': return <PagePart part={part} />;
     // LABIB: a bot's card (show_component), the reply's width
     case 'component': return ctx.threadId && ctx.messageId ? <CardPart part={part} threadId={ctx.threadId} messageId={ctx.messageId} /> : null;
+    case 'app': return <McpAppCard part={part} bridge={mcpAppsBridge} />; // LABIB: MCP Apps
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
     case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;

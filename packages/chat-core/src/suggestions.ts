@@ -193,7 +193,7 @@ export function pickPills(o: {
 /** a reply this long or longer, in its words, can carry suggestions under it */
 export const SHORT_REPLY_CHARS = 80;
 /** what a reply shows besides words: with one of these it isn't a short reply */
-const SHOWS: ReadonlySet<string> = new Set(['image', 'file', 'page', 'voice', 'plan', 'question', /* LABIB: a bot's card */ 'component']);
+const SHOWS: ReadonlySet<string> = new Set(['image', 'file', 'page', 'voice', 'plan', 'question', /* LABIB: a connector's app (MCP Apps) */ 'app', /* LABIB: a bot's card */ 'component']);
 
 /**
  * A short reply ("Sent!", "Done.", "On it"), which gets no suggestions under it (2026-11-27, the owner's "in small
