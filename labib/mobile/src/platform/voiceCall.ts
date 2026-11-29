@@ -1,0 +1,135 @@
+/**
+ * The call screen's voice call (core/voice/call.ts) wired to the phone: the microphone and the speaker of
+ * platform/voice.ts, hearing on the phone or the computer, `chat.send` / `chat.answer` through the app's model, and the
+ * chat as the phone holds it. One call at a time.
+ */
+import { currentChat, findVoiceModel, type Message } from '@appubot/protocol';
+import { newLocalId } from '@appubot/chat-core';
+import { Call, CALL_IDLE, type CallState } from '../core/voice/call';
+import { isConnected } from '../core/conn';
+import { createStore } from '../core/observable';
+import { carefulHearing } from '../core/voice/shared';
+import { callComputer, model, sendToBot } from './app';
+import {
+  currentRoute, endAudioSession, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
+  speaker, voiceStore, warm,
+} from './voice';
+
+/** how often the computer's models are kept loaded while a call runs through it (`VOICE_WARM_MS` is 45 s) */
+const WARM_EVERY_MS = 20_000;
+
+export const callStore = createStore<CallState & { botId: string | null; threadId: string | null; where: { hear: string | null; speak: string | null } }>({
+  ...CALL_IDLE, botId: null, threadId: null, where: { hear: null, speak: null },
+});
+
+/** what happened, for the screen's debug line and logcat */
+const voiceLog: string[] = [];
+export const callLog = (): readonly string[] => voiceLog;
+function log(what: string, data?: Record<string, unknown>): void {
+  const line = `${new Date().toISOString().slice(11, 23)} ${what}${data ? ` ${JSON.stringify(data)}` : ''}`;
+  voiceLog.push(line);
+  if (voiceLog.length > 200) voiceLog.shift();
+  console.log(`[voice] ${line}`);
+}
+
+let call: Call | null = null;
+let unwatch: (() => void) | null = null;
+let warmTimer: ReturnType<typeof setInterval> | null = null;
+let closeMicFn: (() => void) | null = null;
+
+function messageOf(threadId: string, id: string): Message | undefined {
+  return model.get().data.messages[threadId]?.find((m) => m.id === id);
+}
+
+function openQuestionIn(threadId: string): { questionId: string; messageId: string } | null {
+  const list = model.get().data.messages[threadId] ?? [];
+  for (let k = list.length - 1; k >= 0; k--) {
+    const m = list[k]!;
+    if (m.role !== 'agent') continue;
+    const q = m.status === 'streaming' ? [...m.parts].reverse().find((p) => p.type === 'question' && p.answer === undefined && !p.form) : undefined;
+    return q && q.type === 'question' ? { questionId: q.questionId, messageId: m.id } : null;
+  }
+  return null;
+}
+
+export async function startCall(botId: string, threadId: string | null): Promise<void> {
+  endCall();
+  await loadVoice();
+  callStore.set(() => ({ ...CALL_IDLE, botId, threadId, where: { hear: null, speak: null } }));
+  const c: Call = new Call({
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    openMic: async (onChunk) => {
+      closeMicFn = await openMic('call', onChunk);
+    },
+    closeMic: () => { closeMicFn?.(); closeMicFn = null; },
+    hear: (pcm, timeoutMs) => hear(pcm, timeoutMs),
+    speaker,
+    connected: () => isConnected(model.get().conn),
+    send: async (text, thread) => {
+      const res = await sendToBot(botId, text);
+      if (!res?.replyId) throw new Error('send');
+      return { threadId: res.threadId, replyId: res.replyId };
+    },
+    answer: async (questionId, text) => { await callComputer('chat.answer', { questionId, answer: text, clientId: newLocalId() }); },
+    cancel: async (thread) => { await callComputer('chat.cancel', { threadId: thread }); },
+    message: messageOf,
+    openQuestion: openQuestionIn,
+    prepare: async () => {
+      // the bot's agent starts now, so the first turn doesn't wait for it
+      void callComputer('threads.warm', { botId, ...(threadId ? { threadId } : {}), session: true }, { background: true }).catch(() => undefined);
+      if (currentRoute().hear !== 'phone' || currentRoute().speak !== 'phone') await refreshComputerVoice();
+      const route = currentRoute();
+      callStore.set((s) => ({ ...s, where: { hear: route.hear, speak: route.speak } }));
+      if (!route.hear) throw new Error(route.why === 'no-engine' ? 'no-engine' : 'not-ready');
+      const perm = await micPermission(true);
+      if (perm !== 'granted') throw new Error(perm === 'blocked' ? 'mic-blocked' : 'mic-denied');
+      await warm({ hear: true, speak: true });
+      if (route.hear === 'computer' || route.speak === 'computer') {
+        if (warmTimer) clearInterval(warmTimer);
+        warmTimer = setInterval(() => { void warm({ hear: route.hear === 'computer', speak: route.speak === 'computer' }); }, WARM_EVERY_MS);
+      }
+      log('ready', { hear: route.hear, speak: route.speak, stt: voiceStore.get().voice.sttModel, tts: voiceStore.get().voice.ttsModel });
+    },
+    readingLanguage,
+    careful: () => carefulHearing(voiceStore.get().voice),
+    hearsWhole: () => !!findVoiceModel(voiceStore.get().voice.sttModel)?.hearsWhole,
+    readsFar: () => currentRoute().speak === 'computer',
+    onState: (s) => { if (call === c) callStore.set((cur) => ({ ...cur, ...s, threadId: c.threadId })); },
+    log,
+  }, botId, threadId);
+  call = c;
+  let conn = isConnected(model.get().conn);
+  let messages = model.get().data.messages;
+  unwatch = model.subscribe(() => {
+    const m = model.get();
+    const now = isConnected(m.conn);
+    if (now !== conn) { conn = now; c.onConn(now); }
+    if (m.data.messages !== messages) { messages = m.data.messages; c.onConvo(); }
+  });
+  await c.start();
+}
+
+export function endCall(): void {
+  const c = call;
+  call = null;
+  unwatch?.();
+  unwatch = null;
+  if (warmTimer) clearInterval(warmTimer);
+  warmTimer = null;
+  if (c) {
+    c.end();
+    endAudioSession();
+    log('call ended');
+  }
+  callStore.set((s) => ({ ...s, ...CALL_IDLE, botId: null }));
+}
+
+export const interruptCall = (): void => call?.interrupt(false);
+export const muteCall = (muted: boolean): void => call?.setMuted(muted);
+export const retryCall = (): void => { if (call) void call.start(); };
+
+/** The chat a call for this bot talks in (its current one, made by its first message when it has none). */
+export const callThread = (botId: string): string | null => currentChat(model.get().data.threads, botId)?.id ?? null;
+
+export { models as voiceModels };

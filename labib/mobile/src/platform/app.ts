@@ -8,7 +8,7 @@
  * key came with the QR), and the token the computer answers with is kept in the secure store.
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
-import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type Thread } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type MethodParams, type MethodResult, type Thread } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
@@ -324,7 +324,7 @@ async function chatFor(botId: string): Promise<Thread> {
  * `clientId` (a send repeated after a dropped line is taken once), and the computer's own messages take the copy's
  * place. `retryId`: send a failed one again. While the bot waits on a question, the words answer it instead.
  */
-export async function sendToBot(botId: string, text: string, retryId?: string): Promise<void> {
+export async function sendToBot(botId: string, text: string, retryId?: string): Promise<Sent | undefined> {
   const l = link;
   const body = text.trim();
   if (!l || !body) return;
@@ -335,7 +335,7 @@ export async function sendToBot(botId: string, text: string, retryId?: string): 
   const question = retryId ? undefined : openQuestion(list);
   if (question) {
     await l.call('chat.answer', { questionId: question, answer: body, clientId: newLocalId() }).catch(() => undefined);
-    return;
+    return { threadId };
   }
   const localId = retryId ?? newLocalId();
   if (!retryId) {
@@ -349,7 +349,7 @@ export async function sendToBot(botId: string, text: string, retryId?: string): 
     try {
       const res = await link!.call('chat.send', { threadId, text: body, clientId: localId });
       patchData((d) => settleSend(d, threadId, localId, res.userMessage, res.agentMessageId));
-      return;
+      return { threadId, replyId: res.agentMessageId };
     } catch (e) {
       // the line failed, not the computer: it may or may not have the message, so it is sent again with the same id
       if (isTransient(e) && attempt < 2 && (await whenConnected(20_000))) continue;
@@ -361,10 +361,19 @@ export async function sendToBot(botId: string, text: string, retryId?: string): 
 }
 
 /** Send a failed message again. */
-export function retrySend(localId: string): Promise<void> {
+export async function retrySend(localId: string): Promise<void> {
   const f = model.get().failedSends[localId];
   const botId = f ? model.get().data.threads.find((t) => t.id === f.threadId)?.botId : undefined;
-  return f && botId ? sendToBot(botId, f.text, localId) : Promise.resolve();
+  if (f && botId) await sendToBot(botId, f.text, localId);
+}
+
+/** Where a message went: its chat, and the bot's reply to it (none when it answered a question). */
+export interface Sent { threadId: string; replyId?: string }
+
+/** A call to the active computer (voice mode's `voice.*`, a form's `chat.answerForm`); fails when there is no line. */
+export function callComputer<M extends MethodName>(method: M, params?: MethodParams<M>, opts?: { timeoutMs?: number; background?: boolean }): Promise<MethodResult<M>> {
+  if (!link) return Promise.reject(Object.assign(new Error('Not connected'), { code: 'not_connected' }));
+  return link.call(method, params, opts);
 }
 
 /** Stop the bot's running turn. */

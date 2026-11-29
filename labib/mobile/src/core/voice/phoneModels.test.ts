@@ -1,0 +1,103 @@
+import { describe, expect, test } from 'vitest';
+import { VOICE_MODEL_SPECS, voiceFileUrl, voiceModelMarker } from '@appubot/protocol';
+import { VOICE_MODEL_SPECS as DESKTOP_SPECS, fileUrl as desktopFileUrl, markerOf as desktopMarker } from '../../../../../apps/desktop/src/main/core/services/voiceModels';
+import {
+  PHONE_MODELS, defaultPhoneVoice, downloadCheck, followState, modelSize, parsePhoneVoice, phoneModel, planFromComputer, type ComputerVoice, type PhoneEngine,
+} from './phoneModels';
+
+const ENGINE: PhoneEngine = { available: true, phonemizer: true, memoryBytes: 6e9 };
+/** this computer's voice as the user set it up (~/.config/Labib/settings.json, 2026-11-29) */
+const COMPUTER: ComputerVoice = {
+  computerId: 'pc_1', name: 'Aziz’s Mac',
+  voice: { sttModel: 'nemotron-3.5-asr', language: 'auto', ttsModel: 'nabra-saudi', voice: 'af_msa' },
+  ready: ['nemotron-3.5-asr', 'nabra-saudi', 'supertonic-3', 'kokoro-en'],
+};
+
+describe('the manifest is shared, not copied', () => {
+  test('the desktop and the phone read the same files, URLs, sha256 and folders', () => {
+    expect(DESKTOP_SPECS).toBe(VOICE_MODEL_SPECS);
+    const spec = VOICE_MODEL_SPECS['nemotron-3.5-asr'];
+    expect(spec.dir).toBe('nemotron-3.5-asr-1120ms-int8');
+    expect(spec.files.map((f) => desktopFileUrl(spec, f))).toEqual(spec.files.map((f) => voiceFileUrl(spec, f)));
+    expect(desktopMarker(spec)).toBe(voiceModelMarker(spec));
+  });
+
+  test('Nabra brings its espeak-ng data in its own folder', () => {
+    const nabra = VOICE_MODEL_SPECS['nabra-saudi'];
+    expect(nabra.dir).toBe('nabra-saudi-82m');
+    const names = nabra.files.map((f) => f.name);
+    for (const n of ['phontab', 'phonindex', 'phondata', 'intonations', 'ar_dict', 'en_dict', 'lang/sem/ar']) expect(names).toContain(`piper-phonemize/espeak-ng-data/${n}`);
+    for (const f of nabra.files) expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('the phone runs the computer’s pair', () => {
+  test('Nemotron and Nabra run; the rest is not on phones yet', () => {
+    expect(PHONE_MODELS).toEqual(['nemotron-3.5-asr', 'nabra-saudi']);
+    expect(phoneModel('nemotron-3.5-asr', ENGINE).unavailable).toBeUndefined();
+    expect(phoneModel('nabra-saudi', ENGINE).unavailable).toBeUndefined();
+    expect(phoneModel('supertonic-3', ENGINE).unavailable).toBe('not-on-phones');
+    expect(phoneModel('cohere-transcribe', ENGINE).unavailable).toBe('not-on-phones');
+  });
+
+  test('without the native engine nothing runs here; without espeak-ng Nabra doesn’t', () => {
+    expect(phoneModel('nemotron-3.5-asr', null).unavailable).toBe('no-engine');
+    expect(phoneModel('nabra-saudi', { ...ENGINE, phonemizer: false }).unavailable).toBe('no-phonemizer');
+  });
+
+  test('sizes are the manifest’s', () => {
+    expect(phoneModel('nemotron-3.5-asr', ENGINE).bytes).toBe(682_215_474);
+    expect(modelSize(682_215_474)).toBe('682 MB');
+    expect(modelSize(2_888_052_036)).toBe('2.9 GB');
+  });
+});
+
+describe('same as my computer', () => {
+  test('the phone takes the computer’s models, language and voice, and installs only its pair', () => {
+    const plan = planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE);
+    expect(plan.voice).toMatchObject({ sttModel: 'nemotron-3.5-asr', language: 'auto', ttsModel: 'nabra-saudi', voice: 'af_msa', follows: { computerId: 'pc_1' } });
+    expect(plan.install).toEqual(['nemotron-3.5-asr', 'nabra-saudi']);
+    expect(plan.unsupported).toEqual([]);
+  });
+
+  test('a pair picked later on the computer is followed, and one the phone can’t run is named', () => {
+    const plan = planFromComputer({ ...COMPUTER, voice: { sttModel: 'parakeet-unified-en', language: 'en', ttsModel: 'nabra-saudi', voice: 'af_msa' } }, defaultPhoneVoice(), ENGINE);
+    expect(plan.voice.sttModel).toBe('parakeet-unified-en');
+    expect(plan.install).toEqual(['nabra-saudi']);
+    expect(plan.unsupported).toEqual(['parakeet-unified-en']);
+  });
+
+  test('a model this build doesn’t know keeps the phone’s', () => {
+    const plan = planFromComputer({ ...COMPUTER, voice: { ...COMPUTER.voice, sttModel: 'future-asr' } }, defaultPhoneVoice(), ENGINE);
+    expect(plan.voice.sttModel).toBe('nemotron-3.5-asr');
+  });
+
+  test('the phone notices when the computer’s picks change', () => {
+    const phone = planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE).voice;
+    expect(followState(phone, COMPUTER)).toBe('same');
+    expect(followState(phone, { ...COMPUTER, voice: { ...COMPUTER.voice, language: 'ar' } })).toBe('changed');
+    expect(followState(defaultPhoneVoice(), COMPUTER)).toBe('unfollowed');
+    expect(followState(phone, { ...COMPUTER, computerId: 'pc_2' })).toBe('unfollowed');
+    expect(followState(phone, null)).toBe('none');
+  });
+
+  test('what was saved comes back whole', () => {
+    const phone = planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE).voice;
+    expect(parsePhoneVoice(JSON.stringify(phone), defaultPhoneVoice())).toEqual(phone);
+    expect(parsePhoneVoice('{"sttModel":"nope","voice":"zz"}', defaultPhoneVoice())).toEqual(defaultPhoneVoice());
+    expect(parsePhoneVoice('not json', defaultPhoneVoice())).toEqual(defaultPhoneVoice());
+  });
+});
+
+describe('before a download', () => {
+  test('it has to fit, with room to spare', () => {
+    expect(downloadCheck({ bytesLeft: 682e6, free: 1e9, metered: false, cellular: false }).fits).toBe(false);
+    expect(downloadCheck({ bytesLeft: 682e6, free: 2e9, metered: false, cellular: false }).fits).toBe(true);
+  });
+
+  test('a big one on mobile data asks first; a small one doesn’t', () => {
+    expect(downloadCheck({ bytesLeft: 682e6, free: 9e9, metered: true, cellular: true }).askFirst).toBe(true);
+    expect(downloadCheck({ bytesLeft: 5e6, free: 9e9, metered: true, cellular: true }).askFirst).toBe(false);
+    expect(downloadCheck({ bytesLeft: 682e6, free: 9e9, metered: false, cellular: false }).askFirst).toBe(false);
+  });
+});

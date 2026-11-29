@@ -1,0 +1,134 @@
+import { describe, expect, test } from 'vitest';
+import type { Message } from '@appubot/protocol';
+import { Call, type CallDeps, type CallState, type MicChunk } from './call';
+import { Speaker, type Part, type SpeakerVoice } from './speaker';
+
+const CHUNK = 1024;
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/** a voice that makes a clip at once and plays it in an instant, noting what it read */
+function fakeVoice() {
+  const made: Part[] = [];
+  let listener: ((e: { clip: number; state: 'start' | 'level' | 'end' | 'error'; db: number }) => void) | null = null;
+  let next = 1;
+  const voice: SpeakerVoice = {
+    make: async (p) => { made.push(p); return { clip: next++, durationMs: 500 }; },
+    play: (clip) => { setTimeout(() => { listener?.({ clip, state: 'start', db: -20 }); listener?.({ clip, state: 'end', db: -100 }); }, 1); },
+    drop: () => undefined,
+    stop: () => undefined,
+    duck: () => undefined,
+    onPlayback: (fn) => { listener = fn; return () => { listener = null; }; },
+  };
+  return { voice, made };
+}
+
+/** speech: a loud tone the VAD calls speech; quiet: near silence it doesn't */
+function chunk(speech: boolean, i: number): MicChunk {
+  const pcm = new Int16Array(CHUNK);
+  for (let k = 0; k < CHUNK; k++) pcm[k] = speech ? Math.round(3000 * Math.sin((i * CHUNK + k) / 7)) : (k % 2 ? 2 : -2);
+  const db = speech ? -20.5 : -84;
+  return { pcm, probs: [speech ? 0.95 : 0.02, speech ? 0.95 : 0.02], db };
+}
+
+function setup(hearText = 'What is two plus two?') {
+  let clock = 1_000_000;
+  let onChunk: ((c: MicChunk) => void) | null = null;
+  const states: CallState[] = [];
+  const heard: number[] = [];
+  const sent: string[] = [];
+  const messages = new Map<string, Message>();
+  const { voice, made } = fakeVoice();
+  const speaker = new Speaker(voice);
+  const deps: CallDeps = {
+    now: () => clock,
+    sleep: async () => undefined,
+    openMic: async (fn) => { onChunk = fn; },
+    closeMic: () => { onChunk = null; },
+    hear: async (pcm) => { heard.push(pcm.length); return hearText; },
+    speaker,
+    connected: () => true,
+    send: async (text, threadId) => { sent.push(text); return { threadId: threadId ?? 't1', replyId: 'r1' }; },
+    answer: async () => undefined,
+    cancel: async () => undefined,
+    message: (_t, id) => messages.get(id),
+    openQuestion: () => null,
+    prepare: async () => undefined,
+    readingLanguage: () => 'en',
+    careful: () => false,
+    hearsWhole: () => false,
+    readsFar: () => false,
+    onState: (s) => states.push(s),
+  };
+  const call = new Call(deps, 'b1', 't1');
+  const feed = async (speech: boolean, ms: number) => {
+    const n = Math.round(ms / 64);
+    for (let i = 0; i < n; i++) {
+      clock += 64;
+      onChunk?.(chunk(speech, i));
+      await tick();
+    }
+  };
+  const feedWith = async (make: (i: number) => MicChunk, ms: number) => {
+    for (let i = 0; i < Math.round(ms / 64); i++) { clock += 64; onChunk?.(make(i)); await tick(); }
+  };
+  return { call, feed, feedWith, states, heard, sent, messages, made, phase: () => call.state.phase };
+}
+
+describe('a call on the phone (the desktop’s voice mode loop)', () => {
+  test('silence is not a turn: nothing is heard or sent', async () => {
+    const t = setup();
+    await t.call.start();
+    expect(t.phase()).toBe('listening');
+    await t.feed(false, 3000);
+    expect(t.sent).toEqual([]);
+    t.call.end();
+  });
+
+  test('you speak, pause; your words go to the bot; its reply is read as it streams', async () => {
+    const t = setup();
+    await t.call.start();
+    await t.feed(false, 500);
+    await t.feed(true, 1800);
+    expect(t.call.state.heard === '' || t.call.state.heard === 'What is two plus two?').toBe(true);
+    await t.feed(false, 2500);
+    expect(t.heard.length).toBeGreaterThan(0);
+    expect(t.sent).toEqual(['What is two plus two?']);
+    expect(t.phase()).toBe('thinking');
+
+    // the reply streams in: its first sentence is read before the rest comes
+    t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'streaming', parts: [{ type: 'text', text: 'Two plus two is four. And' }], createdAt: 2 } as Message);
+    t.call.onConvo();
+    await t.feed(false, 200);
+    expect(t.made.map((p) => p.text)).toEqual(['Two plus two is four.']);
+    t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'complete', parts: [{ type: 'text', text: 'Two plus two is four. And four plus four is eight.' }], createdAt: 2 } as Message);
+    t.call.onConvo();
+    await t.feed(false, 300);
+    expect(t.made.map((p) => p.text).join(' ')).toBe('Two plus two is four. And four plus four is eight.');
+    expect(t.made.every((p) => p.live && p.owner === 'r1')).toBe(true);
+    // all read: it listens again
+    expect(t.phase()).toBe('listening');
+    t.call.end();
+  });
+
+  test('audio far fainter than a voice is never sent (the VAD heard speech, the samples are a hum)', async () => {
+    const t = setup();
+    await t.call.start();
+    await t.feed(false, 500);
+    await t.feedWith((i) => ({ ...chunk(true, i), pcm: new Int16Array(CHUNK).fill(3), db: -80 }), 1800);
+    await t.feed(false, 2500);
+    expect(t.sent).toEqual([]);
+    t.call.end();
+  });
+
+  test('muting closes the microphone; ending stops everything', async () => {
+    const t = setup();
+    await t.call.start();
+    t.call.setMuted(true);
+    expect(t.call.state.muted).toBe(true);
+    await t.feed(true, 1500);
+    await t.feed(false, 2000);
+    expect(t.sent).toEqual([]);
+    t.call.end();
+    expect(t.call.alive).toBe(false);
+  });
+});
