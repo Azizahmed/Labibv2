@@ -36,7 +36,7 @@ export interface VoiceModelSpec {
 /** piper-phonemize 1.6.1 (espeak-ng 1.52 in WebAssembly, GPL-3.0-or-later), as npm published it: Nabra's phonemes */
 const PIPER_PHONEMIZE = 'https://cdn.jsdelivr.net/npm/piper-phonemize@1.6.1/';
 /** where the exported Nabra-Saudi model is published (a pinned Hugging Face revision) */
-const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/ab76644d059eb6d401f8e67642114f989a0ac50f/';
+const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/3a50a9c362f77e6905cf9dcafd9dea4d7176cd54/';
 
 export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
   'parakeet-tdt-0.6b-v3': {
@@ -120,8 +120,7 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
       { name: 'voices.bin', bytes: 522_240, sha256: '129d447a7c9bdce1d5b6cb5ecb789bbfd9f427b7775131a97dfa5638583b3b92' },
       // Kokoro-82M's voices on it (Apache 2.0, hexgrad), blended with its own (`NABRA_VOICES`)
       { name: 'voices-michael.bin', bytes: 522_240, sha256: 'a33692078fa1ece5a827b8e946c87a8841443be1a801a200043871e656e3acba' },
-      { name: 'voices-george.bin', bytes: 522_240, sha256: '2fb70b1306dd47a2fcc7c6fba386bfec773f7a27b0bde5071698a01add0e01be' },
-      { name: 'voices-daniel.bin', bytes: 522_240, sha256: 'fc8db3e7d1d860bac6e2b5fc3e6611ac2dfdb9a4e27cb246ef2f0cb42b6670dc' },
+      { name: 'voices-george.bin', bytes: 522_240, sha256: '1bd24ecc0ce5cc801a15767b95f1f7e69618e1e28e8735dafcff304a30006f2c' },
       { name: 'tokens.txt', bytes: 697, sha256: 'edfe98c9dd03d52ed8bd8d3cd906e32983cccd4e53b3ebc38f0bd4911276549d' },
       { name: 'piper-phonemize/index.js', bytes: 2_720, sha256: 'f367468350d23b3843e81516ab4fdfcad84c852dda4c1748ae96b0e43d44fb1f', url: `${PIPER_PHONEMIZE}index.js` },
       { name: 'piper-phonemize/piper-phonemize-wasm-nodejs.js', bytes: 81_681, sha256: 'f660fce46fd47fc5f4cc91142c3dfb29a4243a2e16a608f248a4bef62ad7026f', url: `${PIPER_PHONEMIZE}piper-phonemize-wasm-nodejs.js` },

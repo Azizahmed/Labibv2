@@ -112,13 +112,13 @@ export const KOKORO_VOICES: readonly (readonly [number, string, string])[] = [
 ];
 /**
  * Nabra-Saudi's voices: its own (`af_msa`), then Kokoro voices on it, each a style pack of its own (`voices-<name>.bin`):
- * half Kokoro, half `af_msa`, which keeps the Saudi pronunciation.
+ * mixed with `af_msa`, which keeps the Saudi pronunciation. More Kokoro sounds more different and reads worse (five
+ * test sentences, 2026-11-29): George holds up at 80%, Michael at 50%; Daniel sounded like George and Onyx misread.
  */
 export const NABRA_VOICES: readonly SpeechVoiceInfo[] = [
   { id: 'af_msa', name: 'Saudi', about: 'Female, its own voice' },
-  { id: 'michael', name: 'Michael', about: 'Male' },
-  { id: 'george', name: 'George', about: 'Male' },
-  { id: 'daniel', name: 'Daniel', about: 'Male' },
+  { id: 'michael', name: 'Michael', about: 'Male, deep' },
+  { id: 'george', name: 'George', about: 'Male, deep' },
 ];
 const kokoroVoices: SpeechVoiceInfo[] = KOKORO_VOICES.map(([, id, about]) => ({ id, name: id.slice(3, 4).toUpperCase() + id.slice(4), about }));
 
@@ -132,7 +132,7 @@ const NEMOTRON_LANGUAGES = ['en', 'ar', 'bg', 'cs', 'da', 'de', 'es', 'et', 'fi'
 const NVIDIA_OPEN = 'NVIDIA Open Model License';
 
 /** the download size of Nabra-Saudi's files (`VOICE_MODEL_SPECS['nabra-saudi']`) */
-const NABRA_SAUDI_BYTES = 329_690_586;
+const NABRA_SAUDI_BYTES = 329_168_346;
 
 /** Hearing first, then the voices; each kind in the order Settings › Voice lists it. */
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
