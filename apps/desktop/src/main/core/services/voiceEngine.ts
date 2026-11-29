@@ -9,10 +9,10 @@ import { fork } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
-import { KOKORO_VOICES, SPEECH_VOICES, voiceFor, type SpeechLanguage, type SpeechVoice, type VoiceSttModelId, type VoiceTtsModelId } from '@appubot/protocol';
+import { VOICE_STT_ENGINES as STT_ENGINES, voiceTtsVoice as ttsVoice, type SpeechLanguage, type SpeechVoice, type VoiceSttModelId, type VoiceTtsModelId } from '@appubot/protocol';
 import { errMsg, silentLogger, type Logger } from '../util';
 import type { VoiceEngine } from './voice';
-import type { HostErrorCode, HostRequest, HostResponse, SttEngine, TtsEngine } from './voiceHostCore';
+import type { HostErrorCode, HostRequest, HostResponse } from './voiceHostCore';
 
 /** a host with nothing to do for this long exits */
 export const IDLE_MS = 30_000;
@@ -145,33 +145,8 @@ export class HostConnection {
   }
 }
 
-/** how each speech model runs, and the silence some want before the words (Underdog Bark was scored with 0.25 s) */
-export const STT_ENGINES: Record<VoiceSttModelId, { engine: SttEngine; leadMs?: number }> = {
-  'parakeet-unified-en': { engine: 'nemo-transducer' },
-  'cohere-transcribe': { engine: 'cohere' },
-  'cohere-transcribe-arabic': { engine: 'cohere' },
-  'whisper-turbo': { engine: 'whisper' },
-  'parakeet-tdt-0.6b-v2': { engine: 'nemo-transducer' },
-  'parakeet-tdt-0.6b-v3': { engine: 'nemo-transducer' },
-  'qwen3-asr-0.6b': { engine: 'qwen3' },
-  'sensevoice-small': { engine: 'sense-voice' },
-  'bark-3.0-plus': { engine: 'nemo-transducer', leadMs: 250 },
-  'bark-3.0-clean': { engine: 'nemo-transducer', leadMs: 250 },
-  'nemotron-3.5-asr': { engine: 'nemo-streaming' },
-  'indicconformer-hi': { engine: 'nemo-ctc' },
-};
-
-/** how a voice of a voice model is asked for: its engine, the part of the model it needs, and its speaker id */
-export function ttsVoice(model: VoiceTtsModelId, voice: SpeechVoice): { engine: TtsEngine; variant?: string; speakerId: number } {
-  const id = voiceFor(model, voice);
-  // one speaker per style pack: a voice other than its own is a file of its own (`voices-<id>.bin`)
-  if (model === 'nabra-saudi') return { engine: 'nabra', ...(id === 'af_msa' ? {} : { variant: id }), speakerId: 0 };
-  if (model === 'kokoro-en') {
-    const k = KOKORO_VOICES.find(([, v]) => v === id) ?? KOKORO_VOICES[0]!;
-    return { engine: 'kokoro', variant: k[1].startsWith('b') ? 'gb' : 'us', speakerId: k[0] };
-  }
-  return { engine: 'supertonic', speakerId: Math.max(0, (SPEECH_VOICES as readonly string[]).indexOf(id)) };
-}
+// LABIB: `STT_ENGINES` and `ttsVoice` moved to @appubot/protocol (`voiceModelFiles.ts`): the phone runs each model the same way
+export { VOICE_STT_ENGINES as STT_ENGINES, voiceTtsVoice as ttsVoice } from '@appubot/protocol';
 
 export interface HostVoiceEngineOptions {
   hostPath: string;

@@ -139,6 +139,10 @@
 | `apps/desktop/src/renderer/src/features/voice/silero.ts` | تحرير جلسة ONNX/WASM لـ Silero VAD (`releaseVad` / `scheduleReleaseVad`) وإفراغ مخزن WASM بعد التهيئة | تحرير ذاكرة VAD بعد انتهاء المكالمة الصوتية | أداء |
 | `apps/desktop/src/renderer/src/features/voice/silero.test.ts` | ملف اختبار جديد لدورة حياة وتحرير Silero VAD | تغطية التعديل | أداء |
 | `apps/desktop/src/renderer/src/features/voice/useVoiceConversation.ts` | جدولة تحرير Silero VAD عند إنهاء المحادثة الصوتية | تحرير ذاكرة الواجهة بعد الصوت | أداء |
+| `packages/protocol/src/voiceModelFiles.ts` | ملف جديد: ملفات نماذج الصوت (روابطها المثبّتة وsha256 لكل ملف ومجلد كل نموذج) و`VOICE_STT_ENGINES` و`voiceTtsVoice`، منقولة كما هي من `voiceModels.ts` و`voiceEngine.ts` في سطح المكتب | ليحمّل الهاتف النماذج نفسها من الروابط نفسها إلى المجلدات نفسها ويشغّلها بالطريقة نفسها، دون نسخ القائمة | ميزات |
+| `packages/protocol/src/index.ts` | تصدير `voiceModelFiles` | مشاركة قائمة ملفات النماذج بين سطح المكتب والهاتف | ميزات |
+| `apps/desktop/src/main/core/services/voiceModels.ts` | `VOICE_MODEL_SPECS` و`specBytes` و`fileUrl` و`markerOf` تُستورد من البروتوكول وتُعاد تصديرها بالأسماء نفسها (التنزيل نفسه لم يتغيّر) | مشاركة قائمة ملفات النماذج مع الهاتف | ميزات |
+| `apps/desktop/src/main/core/services/voiceEngine.ts` | `STT_ENGINES` و`ttsVoice` تُستوردان من البروتوكول وتُعاد تصديرهما بالأسماء نفسها | يشغّل الهاتف كل نموذج بالمحرّك والمتحدّث نفسيهما | ميزات |
 
 ## سجل الدمج
 
