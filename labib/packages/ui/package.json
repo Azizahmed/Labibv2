@@ -14,6 +14,7 @@
     "./hire": "./src/hireStore.ts",
     "./mount": "./src/HireHost.tsx",
     "./i18n": "./src/i18n.ts",
+    "./learning": "./src/Learning.tsx",
     "./genui": "./src/genui/ComponentCard.tsx"
   },
   "sideEffects": [

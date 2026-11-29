@@ -149,6 +149,15 @@
 | `apps/desktop/src/renderer/src/dev/mockData.ts` | `cards` في خيارات المعاينة ومحادثتها | نفس السبب | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockIds.ts` | المعرّف `appuCards` | نفس السبب | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockMessages.ts` | رسائل محادثة البطاقات من `sampleCards()` | نفس السبب | ميزات |
+| `packages/protocol/src/entities.ts` | حقل اختياري `learned` (`{ id, undone? }`) في جزء `system` | سطر «تعلّمتُ: …» الذي يكتبه التعلّم من المحادثات في المحادثة يعرف بنده، فتعرض الواجهة زر التراجع، ويقول بعد التراجع إنه أُلغي | ميزات |
+| `packages/protocol/src/wire.ts` | `LearnedItemSchema` و`LearningStateSchema`، وثلاث طرق: `learning.get` و`learning.update` و`learning.undo` | المفتاح العام ومفتاح كل بوت للتعلّم من المحادثات، وقائمة ما تعلّمه البوت، والتراجع عن بند منها (`labib/packages/learning`) | ميزات |
+| `apps/desktop/src/main/core/context.ts` | واجهة `LearningHost`، و`CoreDeps.learning`، و`Services.learning` (كلها اختيارية)، واستيراد `MethodParams` و`MethodResult` لها | نقطة الربط: النواة تسأل مضيف التعلّم (`@labib/learning` عبر `@labib/wiring/main`) ولا تستورد كوده؛ بدونه (الاختبارات، الكمبيوتر بلا واجهة) لا يتغير شيء | ميزات |
+| `apps/desktop/src/main/core/app.ts` | سطر في `start()` بعد مدير المكتب: `s.learning = deps.learning?.(ctx)`، وسطر في `stop()`: `s.learning?.stop()` | المضيف يراقب المحادثات بعد أن تقوم الخدمات، ويوقف مؤقتاته عند الإغلاق | ميزات |
+| `apps/desktop/src/main/core/handlers.ts` | معالجات `learning.get` و`learning.update` و`learning.undo`، ودالة `learningOf` التي ترفض بـ `unavailable` حين لا يوجد مضيف | الواجهة تقرأ المفاتيح وما تعلّمه البوت وتتراجع عنه؛ الأجهزة المحدودة لا تصل إليها | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود `learning.*` في المعاينة | جدول `Handlers` شامل لكل طريقة في البروتوكول | ميزات |
+| `apps/desktop/src/renderer/src/features/chat/Notices.tsx` | ثلاثة أسطر استيراد وسطر في `Notice`: جزء `system` فيه `learned` يُرسم بـ `LearnedNotice` من `@labib/ui/learning` | سطر «تعلّمتُ: …» في المحادثة مع زر التراجع (التعلّم من المحادثات) | ميزات |
+| `apps/desktop/src/renderer/src/features/memory/MemoryPanel.tsx` | سطر استيراد وسطر تحت محرّر الذاكرة: `LearnedList` من `@labib/ui/learning` (على هذا الكمبيوتر وحده) | ما تعلّمه البوت بنفسه، وكل بند منه قابل للإزالة، ومفتاح «التعلّم من المحادثات» للبوت، حيث تُعرض ذاكرته؛ وتُقرأ الذاكرة من جديد بعد درس أو تراجع | ميزات |
+| `apps/desktop/src/renderer/src/features/settings/sections/Instructions.tsx` | ثلاثة أسطر استيراد وسطر بعد تعليمات كل البوتات: `LearningSwitch` من `@labib/ui/learning` | المفتاح العام للتعلّم من المحادثات لكل البوتات | ميزات |
 
 ## سجل الدمج
 

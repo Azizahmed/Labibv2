@@ -556,7 +556,11 @@ export const PartSchema = z.discriminatedUnion('type', [
    * A note from the app in the thread. `signIn`: the turn stopped because this agent isn't signed in on the computer
    * the bot runs on (`text` then says so in plain words); every client offers the sign-in for it, in its own language.
    */
-  z.object({ type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'), signIn: z.object({ providerId: Id }).optional() }),
+  z.object({
+    type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'), signIn: z.object({ providerId: Id }).optional(),
+    // LABIB: what the bot learned from the chat on its own (labib/packages/learning): the window offers Undo (`learning.undo`)
+    learned: z.object({ id: Id, undone: z.boolean().optional() }).optional(),
+  }),
   /**
    * Speech: the user's recording behind a spoken message (`kind: 'recording'`; the bot only ever got its text) or the
    * reading of a bot's reply (`kind: 'reply'`), an OGG/Opus or WebM/Opus file any client plays. `transcript`: what was

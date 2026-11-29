@@ -2,7 +2,8 @@
  * Labib's one seam in the desktop app's main process (docs/PLAN.md, section 8.4).
  *
  * AppuBot's core takes its parts from outside (`CoreDeps`, apps/desktop/src/main/core/context.ts). Labib adds its own
- * here instead of editing AppuBot's files: the Office manager (`office`, phase 4), the VM computer (`computerBackends`,
+ * here instead of editing AppuBot's files: the Office manager (`office`, phase 4), learning from conversations
+ * (`learning`, @labib/learning), the VM computer (`computerBackends`,
  * `liveScreen`, phase 7), the backend address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
@@ -19,6 +20,8 @@ import type { ScreenSource } from '../../../../apps/desktop/src/main/core/contex
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
 import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
 import { genuiFromCore, type GenuiHostApi } from '@labib/genui/host';
+import { createLearningHost, type LearningCore, type LearningHostApi } from '@labib/learning';
+import { RpcError } from '../../../../apps/desktop/src/main/core/util';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -31,6 +34,8 @@ export interface LabibMainOverrides {
   office?: (ctx: OfficeCore) => OfficeHostApi;
   /** the host of a bot's cards (`CoreDeps.genui`): show_component and the user's clicks and edits on them */
   genui?: (ctx: Parameters<typeof genuiFromCore>[0]) => GenuiHostApi;
+  /** learning from conversations (`CoreDeps.learning`): signals, the reflection, the learned items, `learning.*` */
+  learning?: (ctx: LearningCore) => LearningHostApi;
 }
 
 export interface LabibVmOptions {
@@ -78,6 +83,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
   return {
     office: (ctx) => createOfficeHost(ctx),
     genui: (ctx) => genuiFromCore(ctx),
+    learning: (ctx) => createLearningHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

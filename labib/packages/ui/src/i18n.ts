@@ -134,6 +134,20 @@ export const EN: Table = {
   'labib.pair.cloud.copyHint': 'No camera? Send the link to your phone and open it there.',
   'labib.pair.cloud.devices': 'Phones and computers paired with this cloud computer.',
   'labib.pair.cloud.none': 'Pair your phone with this cloud computer to chat with your bots, approve actions and watch live from anywhere.',
+  // learning from conversations (Learning.tsx): the chat's line, the list under the memory, the switches
+  'labib.learn.line': 'Learned: {lesson}',
+  'labib.learn.skillLine': 'Learned a skill: {lesson}',
+  'labib.learn.undo': 'Undo',
+  'labib.learn.undone': 'Undone',
+  'labib.learn.botSwitch': 'Learn from conversations',
+  'labib.learn.botHint': 'When you correct {name} or say how you like things, it keeps the lesson in its memory and tells you in the chat. Each time is one short request to its agent.',
+  'labib.learn.offEverywhere': 'Off for every agent (Settings › Instructions).',
+  'labib.learn.listTitle': 'Learned on its own',
+  'labib.learn.skillItem': 'Skill: {lesson}',
+  'labib.learn.remove': 'Remove',
+  'labib.learn.removeItem': 'Remove “{lesson}”',
+  'labib.learn.globalSwitch': 'Agents learn from conversations',
+  'labib.learn.globalHint': 'When a chat goes quiet after you correct an agent or say how you like things, it saves the lesson to its memory and says so in the chat, with Undo. Never passwords, codes or card numbers. Off: agents keep only what they choose to remember.',
 };
 
 /** Arabic. */
@@ -224,6 +238,19 @@ export const AR: Table = {
   'labib.pair.cloud.copyHint': 'لا توجد كاميرا؟ أرسل الرابط إلى هاتفك وافتحه هناك.',
   'labib.pair.cloud.devices': 'الهواتف والكمبيوترات المقترنة بهذا الكمبيوتر السحابي.',
   'labib.pair.cloud.none': 'اقرن هاتفك بهذا الكمبيوتر السحابي لتتحدث مع وكلائك وتوافق على الإجراءات وتتابع العمل مباشرة من أي مكان.',
+  'labib.learn.line': 'تعلّمتُ: {lesson}',
+  'labib.learn.skillLine': 'تعلّمتُ مهارة: {lesson}',
+  'labib.learn.undo': 'تراجع',
+  'labib.learn.undone': 'أُلغي',
+  'labib.learn.botSwitch': 'التعلّم من المحادثات',
+  'labib.learn.botHint': 'حين تصحّح {name} أو تقول كيف تحب أن تُنجز الأمور، يحفظ الدرس في ذاكرته ويخبرك في المحادثة. كل مرة طلبٌ قصير واحد إلى وكيله.',
+  'labib.learn.offEverywhere': 'متوقف لكل الوكلاء (الإعدادات › التعليمات).',
+  'labib.learn.listTitle': 'ما تعلّمه بنفسه',
+  'labib.learn.skillItem': 'مهارة: {lesson}',
+  'labib.learn.remove': 'أزل',
+  'labib.learn.removeItem': 'أزل «{lesson}»',
+  'labib.learn.globalSwitch': 'يتعلّم الوكلاء من المحادثات',
+  'labib.learn.globalHint': 'حين تهدأ محادثة بعد أن تصحّح وكيلًا أو تقول كيف تحب أن تُنجز الأمور، يحفظ الدرس في ذاكرته ويذكر ذلك في المحادثة مع زر للتراجع. لا يحفظ أبدًا كلمات المرور أو الرموز أو أرقام البطاقات. عند الإيقاف: لا يحفظ الوكلاء إلا ما يختارون تذكّره.',
 };
 
 let installed = false;
