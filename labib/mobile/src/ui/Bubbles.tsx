@@ -1,110 +1,221 @@
-/** What a chat draws: the person's bubble, the bot's reply (its words, its steps folded to one line, a question), a notice. */
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { stepsTally, type Row, type RoomRow, type Step } from '../core/chatView';
-import { answerQuestion, retrySend } from '../platform/app';
+/**
+ * What a chat draws, as the desktop's answers view (apps/desktop/.../chat/AgentTurn.tsx `REPLY_BUBBLE`,
+ * UserMessage.tsx `SENT_BUBBLE`): the person's message in a bubble of the bot's colour at the end; the bot's reply as
+ * text bubbles on its own grey wash at the start, its cards, pictures, files and forms between them in order, its work
+ * folded to one "Worked for …" line above; notes and what it learned as quiet lines.
+ */
+import { memo, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { sentBubble } from '@appubot/chat-core';
+import type { Bot } from '@appubot/protocol';
+import { durationText, liveStep, spotIn, stepsTally, type Block, type BubbleSpot, type Row, type RoomRow, type Step } from '../core/chatView';
+import { retrySend, undoLearned } from '../platform/app';
+import { haptics } from '../platform/haptics';
+import { BotFace } from './BotFace';
+import { BotCard } from './cards/BotCard';
+import { FormCard, QuestionCard } from './forms';
 import { useWords } from './hooks';
 import { Icon } from './Icon';
-import { AppText, Button, Dot } from './kit';
+import { AppText, Dot } from './kit';
 import { Markdown } from './Markdown';
-import { color, radius, space } from './theme';
+import { FileTile, Pictures } from './Media';
+import { makeStyles, radius, space, useTheme } from './theme';
+
+const GREY = '#8e8e93';
+
+/** A bubble's corners: a run's bubbles join like a messaging app's, the corners between them on the sender's side tightened. */
+function corners(spot: BubbleSpot, side: 'start' | 'end', r: number) {
+  const tight = 6;
+  const top = spot === 'middle' || spot === 'last';
+  const bottom = spot === 'middle' || spot === 'first';
+  return side === 'start'
+    ? { borderRadius: r, borderTopStartRadius: top ? tight : r, borderBottomStartRadius: bottom ? tight : r }
+    : { borderRadius: r, borderTopEndRadius: top ? tight : r, borderBottomEndRadius: bottom ? tight : r };
+}
 
 function Files({ names }: { names: string[] }) {
+  const s = useStyles();
   if (!names.length) return null;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, justifyContent: 'flex-end' }}>
       {names.map((n, i) => (
-        <View key={i} style={styles.file}><AppText size="tiny" tone="dim" numberOfLines={1}>📎 {n}</AppText></View>
+        <View key={i} style={s.fileChip}><Icon name="file" size={12} color="#ffffff" /><AppText size="note" numberOfLines={1} style={{ color: '#ffffff', flexShrink: 1 }}>{n}</AppText></View>
       ))}
     </View>
   );
 }
 
-function StepsLine({ steps }: { steps: Step[] }) {
+/** The work of a reply folded to one line ("Worked for 20s ˅"); live, the step it is on. Opens to the steps. */
+function WorkLine({ steps, live, workedMs }: { steps: Step[]; live: boolean; workedMs?: number }) {
   const [open, setOpen] = useState(false);
-  const { t, tn } = useWords();
+  const { t, tn, lang } = useWords();
+  const { c } = useTheme();
+  const s = useStyles();
   const tally = stepsTally(steps);
-  const label = tally.running ? t('chat.steps.working') : tn('chat.steps', tally.count);
+  const now = liveStep(steps);
+  const label = live
+    ? (now ? now.text : t('chat.steps.working'))
+    : workedMs !== undefined ? `${t('chat.worked', { time: durationText(workedMs, lang) })} · ${tn('chat.steps', tally.count)}` : tn('chat.steps', tally.count);
   return (
-    <View style={styles.steps}>
-      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.stepsHead} hitSlop={6}>
-        {tally.running ? <ActivityIndicator size="small" color={color.accentHi} /> : <Icon name="tool" size={14} color={color.faint} />}
-        <AppText size="small" tone="dim" style={{ flex: 1 }}>{label}{tally.failed ? ` · ${tn('chat.steps.failed', tally.failed)}` : ''}</AppText>
-        <Icon name={open ? 'chevron-left' : 'chevron-right'} size={14} color={color.faint} />
+    <View style={{ gap: space.xs }}>
+      <Pressable
+        onPress={() => { haptics.tick(); setOpen(!open); }} accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={8}
+        style={({ pressed }) => [s.work, pressed && { opacity: 0.7 }]}
+      >
+        {live ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.8 }] }} /> : null}
+        <AppText size="small" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {label}{tally.failed ? ` · ${tn('chat.steps.failed', tally.failed)}` : ''}
+        </AppText>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} color={c.muted} />
       </Pressable>
-      {open ? steps.map((s) => (
-        <View key={s.id} style={styles.step}>
-          <Dot tone={s.status === 'failed' ? 'danger' : s.status === 'running' ? 'accent' : 'ok'} />
-          {/* a tool's own sentence: the agent's words and paths, which read left to right */}
-          <AppText size="small" tone="dim" numberOfLines={2} style={{ flex: 1, textAlign: 'left', writingDirection: 'ltr' }}>{s.text}</AppText>
+      {open ? (
+        <View style={s.steps}>
+          {steps.map((st) => (
+            <View key={st.id} style={s.step}>
+              <Dot tone={st.status === 'failed' ? 'danger' : st.status === 'running' ? 'attention' : 'success'} size={7} />
+              {/* a tool's own sentence: the agent's words and paths, which read left to right */}
+              <AppText size="small" tone="fg2" numberOfLines={2} style={{ flex: 1, writingDirection: 'ltr' }} fontText={st.text}>{st.text}</AppText>
+            </View>
+          ))}
         </View>
-      )) : null}
+      ) : null}
     </View>
   );
 }
 
-export function RowView({ row }: { row: Row }) {
+/** A note in a reply or the thread; what the bot learned on its own comes with Undo (`learning.undo`). */
+function NoteLine({ text, level, learned }: { text: string; level: 'info' | 'warning' | 'error'; learned?: { id: string; undone: boolean } }) {
   const { t } = useWords();
+  const { c } = useTheme();
+  const s = useStyles();
+  const [undone, setUndone] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (learned) {
+    const off = learned.undone || undone;
+    return (
+      <View style={s.learned}>
+        <Icon name="sparkle" size={14} color={c.accentStrong} />
+        <AppText size="small" tone={off ? 'muted' : 'fg2'} auto style={[{ flex: 1 }, off && { textDecorationLine: 'line-through' }]} numberOfLines={4}>
+          <AppText size="small" weight="semibold" tone={off ? 'muted' : 'fg'}>{t('chat.learned')}: </AppText>{text.replace(/^Learned:\s*/i, '')}
+        </AppText>
+        {off ? <AppText size="note" tone="muted">{t('chat.learned.undone')}</AppText> : (
+          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { haptics.tick(); void undoLearned(learned.id).then((ok) => { if (ok) setUndone(true); else setFailed(true); }); }}>
+            <AppText size="small" weight="semibold" tone="link">{t('common.undo')}</AppText>
+          </Pressable>
+        )}
+        {failed ? <AppText size="note" tone="danger">{t('chat.learned.failed')}</AppText> : null}
+      </View>
+    );
+  }
+  return (
+    <View style={[s.note, level === 'error' && { backgroundColor: c.dangerSoft }, level === 'warning' && { backgroundColor: c.warningSoft }]}>
+      {level !== 'info' ? <Icon name="alert" size={14} color={level === 'error' ? c.danger : c.warning} /> : null}
+      <AppText size="small" tone={level === 'error' ? 'danger' : level === 'warning' ? 'warning' : 'muted'} auto style={{ flexShrink: 1 }}>{text}</AppText>
+    </View>
+  );
+}
+
+/** The bot's words in its bubble (a run of them shares corners). */
+function ReplyBubble({ text, spot }: { text: string; spot: BubbleSpot }) {
+  const s = useStyles();
+  return <View style={[s.reply, corners(spot, 'start', radius.reply)]}><Markdown text={text} /></View>;
+}
+
+function BlockView({ b, bot, threadId, messageId, live, spot }: { b: Block; bot?: Pick<Bot, 'name'>; threadId: string; messageId: string; live: boolean; spot: BubbleSpot }) {
+  const { t } = useWords();
+  switch (b.kind) {
+    case 'text': return <ReplyBubble text={b.text} spot={spot} />;
+    case 'card': return <BotCard part={b.part} threadId={threadId} messageId={messageId} />;
+    case 'pictures': return <Pictures pictures={b.pictures} />;
+    case 'file': return <FileTile file={b.file} />;
+    case 'page': return <FileTile file={b.file} title={b.title || t('chat.page', { name: bot?.name ?? '' })} />;
+    case 'question': return <QuestionCard question={b.question} botName={bot?.name ?? ''} expired={!live && !b.question.answered} />;
+    case 'form': return <FormCard part={b.part} botName={bot?.name ?? ''} expired={!live && b.part.answer === undefined && !b.part.declined} />;
+    case 'app': return <NoteLine text={b.text} level="info" />;
+    case 'note': return <NoteLine text={b.text} level={b.level} {...(b.learned ? { learned: b.learned } : {})} />;
+  }
+}
+
+export const RowView = memo(function RowView({ row, bot, threadId }: { row: Row; bot?: Pick<Bot, 'id' | 'name' | 'color'>; threadId?: string }) {
+  const { t } = useWords();
+  const s = useStyles();
   if (row.kind === 'notice') {
-    return <AppText size="small" tone={row.level === 'error' ? 'danger' : 'dim'} style={{ textAlign: 'center', paddingHorizontal: space.xl }}>{row.text}</AppText>;
+    return <View style={{ alignItems: 'center' }}><NoteLine text={row.text} level={row.level} {...(row.learned ? { learned: row.learned } : {})} /></View>;
   }
   if (row.kind === 'user') {
+    const look = sentBubble(bot?.color ?? GREY);
     return (
-      <View style={styles.mineWrap}>
-        <View style={[styles.mine, row.state === 'sending' && { opacity: 0.7 }]}>
-          {row.text ? <AppText auto selectable>{row.text}</AppText> : null}
-          <Files names={row.files} />
-        </View>
+      <View style={s.mineWrap}>
+        {row.pictures.length ? <Pictures pictures={row.pictures} /> : null}
+        {row.text || row.files.length ? (
+          <View style={[s.mine, { backgroundColor: look.fill }, row.state === 'sending' && { opacity: 0.7 }]}>
+            {row.text ? <Markdown text={row.text} color={look.ink} /> : null}
+            <Files names={row.files} />
+          </View>
+        ) : null}
         {row.state === 'failed' ? (
-          <Pressable accessibilityRole="button" onPress={() => void retrySend(row.id)} hitSlop={8}>
-            <AppText size="tiny" tone="danger">{t('chat.notSent')} · <AppText size="tiny" weight="semibold" tone="danger">{t('chat.tryAgain')}</AppText></AppText>
+          <Pressable accessibilityRole="button" onPress={() => { haptics.press(); void retrySend(row.id); }} hitSlop={10}>
+            <AppText size="note" tone="danger">{t('chat.notSent')} · <AppText size="note" weight="semibold" tone="danger">{t('chat.tryAgain')}</AppText></AppText>
           </Pressable>
         ) : null}
       </View>
     );
   }
+  const texts = row.blocks.filter((b) => b.kind === 'text');
+  const live = row.streaming;
   return (
-    <View style={styles.bot}>
-      {row.from ? <AppText size="tiny" tone="faint">{row.from}</AppText> : null}
-      {row.steps.length ? <StepsLine steps={row.steps} /> : null}
-      {row.text ? <Markdown text={row.text} /> : null}
-      {row.working && !row.steps.length ? <AppText tone="dim" size="small">{t('chat.working')}</AppText> : null}
-      <Files names={row.files} />
-      {row.question && !row.question.answered ? (
-        <View style={{ gap: space.sm }}>
-          <AppText weight="semibold" auto>{row.question.text}</AppText>
-          {row.question.options.map((o) => <Button key={o} variant="secondary" label={o} onPress={() => void answerQuestion(row.question!.id, o)} />)}
+    <View style={s.bot}>
+      {row.from ? <AppText size="note" tone="muted">{row.from}</AppText> : null}
+      {row.steps.length ? <WorkLine steps={row.steps} live={live} {...(row.workedMs !== undefined ? { workedMs: row.workedMs } : {})} /> : null}
+      {row.blocks.map((b) => (
+        <BlockView key={b.key} b={b} bot={bot} threadId={threadId ?? ''} messageId={row.id} live={live} spot={b.kind === 'text' ? spotIn(texts.indexOf(b), texts.length) : 'only'} />
+      ))}
+      {row.working && !row.steps.length ? (
+        <View style={s.typing}>
+          {bot ? <BotFace bot={bot} size={22} activity={{ turn: 'thinking' }} /> : null}
+          <AppText size="small" tone="muted">{t('chat.working')}</AppText>
         </View>
       ) : null}
-      {row.error !== undefined ? <AppText size="small" tone="danger" auto>{row.error ? `${t('chat.failed')}: ${row.error}` : t('chat.failed')}</AppText> : null}
-      {row.stopped ? <AppText size="tiny" tone="faint">{t('chat.stopped')}</AppText> : null}
+      {row.error !== undefined ? <NoteLine text={row.error ? `${t('chat.failed')}: ${row.error}` : t('chat.failed')} level="error" /> : null}
+      {row.stopped ? <AppText size="note" tone="muted">{t('chat.stopped')}</AppText> : null}
     </View>
   );
-}
+});
 
-export function RoomView({ row }: { row: RoomRow }) {
-  if (row.author === 'system') return <AppText size="small" tone="dim" style={{ textAlign: 'center' }}>{row.text}</AppText>;
+/** A room's message: yours at the end; a bot's in the reply bubble with its face and name; the room's own notes centred. */
+export const RoomView = memo(function RoomView({ row, bots }: { row: RoomRow; bots: readonly Pick<Bot, 'id' | 'name' | 'color'>[] }) {
+  const s = useStyles();
+  if (row.author === 'system') return <View style={{ alignItems: 'center' }}><NoteLine text={row.text} level="info" /></View>;
   if (row.author === 'you') {
+    const look = sentBubble(GREY);
     return (
-      <View style={styles.mineWrap}>
-        <View style={[styles.mine, row.sending && { opacity: 0.7 }]}><AppText auto selectable>{row.text}</AppText></View>
+      <View style={s.mineWrap}>
+        <View style={[s.mine, { backgroundColor: look.fill }, row.sending && { opacity: 0.7 }]}><Markdown text={row.text} color={look.ink} /></View>
       </View>
     );
   }
+  const bot = bots.find((b) => b.id === row.botId);
   return (
-    <View style={styles.bot}>
-      <AppText size="tiny" weight="semibold" tone="accent">{row.name}</AppText>
-      <Markdown text={row.text} />
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
+      {bot ? <BotFace bot={bot} size={28} /> : <View style={{ width: 28 }} />}
+      <View style={[s.bot, { flex: 1 }]}>
+        <AppText size="note" weight="semibold" tone="muted">{row.name}</AppText>
+        <ReplyBubble text={row.text} spot="only" />
+      </View>
     </View>
   );
-}
-
-const styles = StyleSheet.create({
-  mineWrap: { alignItems: 'flex-end', gap: 2 },
-  mine: { maxWidth: '86%', backgroundColor: color.mine, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
-  bot: { maxWidth: '96%', gap: space.sm },
-  steps: { backgroundColor: color.raised, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm, gap: space.sm },
-  stepsHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  step: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  file: { backgroundColor: color.sunken, borderRadius: radius.sm, paddingHorizontal: space.sm, paddingVertical: 2, maxWidth: 220 },
 });
+
+const useStyles = makeStyles((t) => ({
+  mineWrap: { alignItems: 'flex-end', gap: space.xs },
+  mine: { maxWidth: '84%', borderRadius: radius.sent, paddingHorizontal: space.md, paddingVertical: 8, gap: space.sm },
+  bot: { alignItems: 'flex-start', gap: space.sm, alignSelf: 'stretch' },
+  reply: { maxWidth: '88%', backgroundColor: t.c.agentBubble, paddingHorizontal: space.md, paddingVertical: 8 },
+  work: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  steps: { backgroundColor: t.c.surface2, borderRadius: radius.controlLg, padding: space.md, gap: space.sm, alignSelf: 'stretch' },
+  step: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  typing: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 28 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: t.c.surface2, maxWidth: '92%' },
+  learned: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.controlLg, backgroundColor: t.c.accentSoft, alignSelf: 'stretch' },
+  fileChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: radius.sm, paddingHorizontal: space.sm, paddingVertical: 2, maxWidth: 220 },
+}));
