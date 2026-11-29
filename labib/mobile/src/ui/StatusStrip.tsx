@@ -1,30 +1,68 @@
-/** A line under the header while the phone is not connected to its computer: what is happening, and Try again when it can help. */
-import { Pressable, StyleSheet, View } from 'react-native';
-import { connLabel } from '../core/conn';
+/**
+ * The connection, said calmly under a screen's head while the phone isn't connected to its computer: "Connecting to
+ * Sara's Mac…" with a small spinner; "Can't reach Sara's Mac" with Why? (what to check) and Try again; a phone that
+ * was removed there is offered to pair again. Nothing at all while connected (calmConn keeps a blip quiet too).
+ */
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { activeComputer } from '../core/computers';
+import type { MessageKey } from '../core/i18n';
 import { retryConnection } from '../platform/app';
+import { haptics } from '../platform/haptics';
 import { useApp, useWords } from './hooks';
-import { AppText, Dot } from './kit';
-import { color, space } from './theme';
+import { Icon } from './Icon';
+import { AppText, Button } from './kit';
+import { makeStyles, radius, space, useTheme } from './theme';
 
 export function StatusStrip() {
   const conn = useApp((m) => m.conn);
+  const name = useApp((m) => activeComputer(m.computers)?.name ?? '');
+  const router = useRouter();
   const { t } = useWords();
+  const { c } = useTheme();
+  const s = useStyles();
+  const [why, setWhy] = useState(false);
   if (conn.phase === 'connected' || conn.phase === 'none') return null;
-  const tone = conn.phase === 'offline' || conn.phase === 'unauthorized' || conn.phase === 'incompatible' ? 'danger' : 'accent';
-  const canRetry = conn.phase === 'offline' || conn.phase === 'reconnecting';
+
+  const trouble = conn.phase === 'offline' || conn.phase === 'unauthorized' || conn.phase === 'incompatible';
+  const line: string =
+    conn.phase === 'finding' ? t('conn.findingName', { name })
+    : conn.phase === 'connecting' ? t('conn.connectingTo', { name })
+    : conn.phase === 'reconnecting' ? t('conn.reconnectingTo', { name })
+    : conn.phase === 'offline' ? t('conn.cantReach', { name })
+    : conn.phase === 'unauthorized' ? t('conn.unauthorized')
+    : t((conn.update === 'client' ? 'conn.incompatible.client' : conn.update === 'server' ? 'conn.incompatible.server' : 'conn.incompatible') as MessageKey);
+
   return (
-    <View style={styles.strip} accessibilityRole="alert">
-      <Dot tone={tone} />
-      <AppText size="small" tone="dim" style={{ flex: 1 }}>{t(connLabel(conn))}</AppText>
-      {canRetry ? (
-        <Pressable onPress={retryConnection} hitSlop={10} accessibilityRole="button">
-          <AppText size="small" weight="semibold" tone="accent">{t('common.retry')}</AppText>
-        </Pressable>
+    <View style={[s.strip, trouble && { backgroundColor: c.surface2 }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <View style={s.head}>
+        {trouble ? <Icon name="alert" size={16} color={conn.phase === 'offline' ? c.attention : c.danger} /> : <ActivityIndicator size="small" color={c.muted} />}
+        <AppText size="small" tone={trouble ? 'fg' : 'muted'} weight={trouble ? 'medium' : 'regular'} style={{ flex: 1 }} numberOfLines={2}>{line}</AppText>
+        {conn.phase === 'offline' ? (
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: why }} onPress={() => { haptics.tick(); setWhy((x) => !x); }} hitSlop={12}>
+            <AppText size="small" weight="semibold" tone="link">{t('conn.why')}</AppText>
+          </Pressable>
+        ) : null}
+      </View>
+      {conn.phase === 'offline' && why ? (
+        <View style={{ gap: space.sm, paddingTop: space.xs }}>
+          <AppText size="note" weight="semibold" tone="muted">{t('conn.why.title')}</AppText>
+          {(['conn.why.on', 'conn.why.network', 'conn.why.removed'] as const).map((k) => (
+            <View key={k} style={{ flexDirection: 'row', gap: space.sm }}>
+              <AppText size="small" tone="muted">•</AppText>
+              <AppText size="small" tone="fg2" style={{ flex: 1 }}>{t(k, { name })}</AppText>
+            </View>
+          ))}
+        </View>
       ) : null}
+      {conn.phase === 'offline' ? <Button size="sm" variant="secondary" icon="refresh" label={t('common.retry')} onPress={retryConnection} style={{ alignSelf: 'flex-start' }} /> : null}
+      {conn.phase === 'unauthorized' ? <Button size="sm" variant="primary" label={t('conn.pairAgain')} onPress={() => router.push('/pair')} style={{ alignSelf: 'flex-start' }} /> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  strip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, backgroundColor: color.raised, borderRadius: 10 },
-});
+const useStyles = makeStyles(() => ({
+  strip: { marginHorizontal: space.lg, marginBottom: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.controlLg, gap: space.sm, backgroundColor: 'transparent' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 28 },
+}));

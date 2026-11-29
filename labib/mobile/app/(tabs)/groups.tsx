@@ -1,19 +1,24 @@
-/** The groups: rooms where several bots work and talk together. */
+/** The groups: rooms where several bots work and talk together, their faces stacked as the desktop shows them. */
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import type { Group } from '@appubot/protocol';
-import { useApp, useWords } from '../../src/ui/hooks';
+import { refresh } from '../../src/platform/app';
+import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
+import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Empty, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
-import { color, radius, space } from '../../src/ui/theme';
+import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
 export default function Groups() {
   const router = useRouter();
   const { t, tn } = useWords();
+  const { c } = useTheme();
+  const s = useStyles();
   const groups = useApp((m) => m.data.groups);
   const bots = useApp((m) => m.data.bots);
+  const [pulling, setPulling] = useState(false);
   // the latest room first
   const list = useMemo(() => [...groups].sort((a, b) => (b.lastActiveAt ?? b.createdAt) - (a.lastActiveAt ?? a.createdAt)), [groups]);
 
@@ -26,30 +31,41 @@ export default function Groups() {
       <FlatList
         data={list}
         keyExtractor={(g) => g.id}
-        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.sm, flexGrow: 1 }}
+        contentContainerStyle={{ paddingHorizontal: space.sm, paddingBottom: space.xl, flexGrow: 1 }}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); void refresh().finally(() => setPulling(false)); }} colors={[c.accent]} tintColor={c.accent} progressBackgroundColor={c.raised} />}
         ListEmptyComponent={<Empty icon="groups" title={t('groups.empty.title')} body={t('groups.empty.body')} />}
-        renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/group/[id]', params: { id: item.id } })} style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}>
-            <View style={styles.faces}>
-              {faces(item).map((b, i) => (
-                <View key={b.id} style={[styles.face, i > 0 && { marginStart: -16 }]}><BotFace bot={b} size={36} /></View>
-              ))}
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText weight="semibold" numberOfLines={1} auto>{item.name}</AppText>
-              <AppText size="small" tone={item.working.length ? 'accent' : 'dim'} numberOfLines={1} auto>
-                {item.working.length ? t('groups.working') : item.lastMessagePreview || tn('groups.members', item.botIds.length)}
-              </AppText>
-            </View>
-          </Pressable>
-        )}
+        renderItem={({ item }) => {
+          const working = item.working.length > 0;
+          return (
+            <Pressable
+              accessibilityRole="button" accessibilityLabel={item.name}
+              onPress={() => { haptics.tick(); router.push({ pathname: '/group/[id]', params: { id: item.id } }); }}
+              style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surface2 }]}
+            >
+              <View style={s.faces}>
+                {faces(item).map((b, i) => (
+                  <View key={b.id} style={[s.face, i > 0 && { marginStart: -18 }]}><BotFace bot={b} size={36} /></View>
+                ))}
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                  <AppText weight="semibold" numberOfLines={1} auto style={{ flexShrink: 1 }}>{item.name}</AppText>
+                  {working ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.75 }] }} /> : null}
+                </View>
+                <AppText size="small" tone="muted" numberOfLines={1} auto>
+                  {working ? t('groups.working') : item.lastMessagePreview || tn('groups.members', item.botIds.length)}
+                </AppText>
+              </View>
+            </Pressable>
+          );
+        }}
       />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.raised, borderRadius: radius.lg, padding: space.md },
-  faces: { flexDirection: 'row', alignItems: 'center', minWidth: 52 },
-  face: { borderRadius: 20, borderWidth: 2, borderColor: color.raised },
-});
+const useStyles = makeStyles((t) => ({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.card, minHeight: 72 },
+  faces: { flexDirection: 'row', alignItems: 'center', minWidth: 72 },
+  face: { borderRadius: 20, borderWidth: 2, borderColor: t.c.bg },
+}));
