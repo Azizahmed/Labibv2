@@ -150,6 +150,8 @@
 | `apps/desktop/src/main/core/services/chat.ts` | خمسة أسطر: نقرة ACP في خيارات الجلسة، وبدء الجلسة (المزوّد والنموذج والوضع وخوادم MCP)، وسبب إعادة التشغيل، والإغلاق للخمول، والإغلاق، والفشل | دورة حياة جلسة الوكيل في المفتش | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردّا `inspector.read` و`inspector.set` في المعاينة | النوع يطلب كل الطرق | ميزات |
 | `pnpm-lock.yaml` | مُولَّد: حزمة `labib/packages/inspector` | حزمة لبيب جديدة | ميزات |
+| `apps/desktop/src/renderer/src/main.tsx` | استدعاء `connectInspector` من `@labib/ui/inspector` (عدا نافذة شريط الصوت): بوابة هذا الكمبيوتر نفسه، والمحادثة المعروضة | جسر لوحة المفتش، فلا يستورد كود لبيب ملفات واجهة AppuBot | ميزات |
+| `apps/desktop/src/renderer/src/features/settings/sections/About.tsx` | مجموعة "للمطوّرين": مفتاح المفتش وزر فتحه (`useInspectorSetting`) | المفتش متوقف ما لم يُشغَّل من الإعدادات | ميزات |
 
 ## سجل الدمج
 
