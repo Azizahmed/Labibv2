@@ -16,12 +16,13 @@ English only; Arabic is right to left. Brand colours, logo and fonts come from `
 | Pair with a computer: scan the QR, paste the `labib://pair?...` link, or type an address and the 6-digit code | works (typing an address only where the computer answers plain requests: Tailscale, itself; on the same Wi-Fi the QR or link is needed for the key) |
 | List of computers (up to 3), switch, unpair | works |
 | Bots list with faces, working / needs-you / unread | works |
-| A bot's chat: send text, streaming replies, tool steps folded to one line, a bot's questions, Try again for a failed send | works. Not yet: attachments, voice, images the bot sends (shown as file names), the live screen |
+| A bot's chat: send text, streaming replies, tool steps folded to one line, a bot's questions, Try again for a failed send | works. Not yet: attachments, images the bot sends (shown as file names), the live screen |
+| Voice: a call with a bot, dictation in the composer, Settings > Voice (same voice as the computer) | works on **Android** (on-device models; see "Voice" below). iPhone: hears and reads through the paired computer |
 | Approvals: allow once / always allow / reject (the tab, and inline in the chat) | works |
 | Groups list and a group's room (send, @mentions, stop) | works. Not yet: creating or editing groups |
 | Settings: language (Arabic / English / like the phone), notifications, unpair | works |
 | Push notifications | the phone side is done for **Android**; **stubbed** until `labib/server` exists, and on **iPhone** until the Firebase iOS token is added (see below) |
-| Hire a team (catalogue), live screen, voice | not in this MVP |
+| Hire a team (catalogue), live screen | not in this MVP |
 
 ## Run it
 
@@ -106,6 +107,64 @@ backend for a pairing (`cloudAccount.pairPhone`, which uses the same control API
 sleeping cloud computer wakes on the connection, so pairing and the connection wait up to `CLOUD_READY_TIMEOUT_MS`. Typing an address
 cannot pair a cloud computer (the key is only in the QR or link).
 
+## Voice
+
+The phone does voice as the desktop does (apps/desktop/src/renderer/src/features/voice, main/core/services/voice*), with
+**the same voice as its computer**: Settings > Voice > "Same voice as <computer>" reads the computer's `settings.voice`
+(`settings.get`) and installs that pair on the phone, the same files from the same pinned URLs, checked by the same
+sha256, in the same folders (`<files>/voice-models/<dir>`, and the same `.ok` marker), then uses the same model ids,
+language and voice. When the computer's picks change the screen offers to follow. Until the phone's models are there
+it hears and reads through the computer (`voice.transcribe` / `voice.speak`) and says so.
+
+Today the phone runs the user's pair: **Nemotron 3.5 ASR** (speech to text, the "nemo-streaming" engine) and **Nabra
+Saudi** (voice `af_msa`, read from espeak-ng's phonemes). Another model picked on the computer is shown as "not supported
+on phones yet" (`PHONE_MODELS`, src/core/voice/phoneModels.ts); the native module already has the desktop's other engines,
+untested on phones.
+
+| Part | Where |
+|---|---|
+| The manifest (files, URLs, sha256, folders), `VOICE_STT_ENGINES`, `voiceTtsVoice` | `@appubot/protocol` `voiceModelFiles.ts`, shared with the desktop (not copied) |
+| sherpa-onnx 2.0.0 (the desktop's version) and piper-phonemize 1.6.1 (the desktop's espeak-ng) for Android | `modules/labib-voice` (Expo Modules, Kotlin): recognizers, voices, Silero VAD v5 (the desktop's own file), 16 kHz capture with echo cancelling, playback with levels and ducking, audio focus, downloads that resume and check sha256 |
+| VAD, segmenter, hearing, turn detector, end of turn, barge-in, speakable pieces, Nabra's text | the desktop's own files, imported by path (src/core/voice/shared.ts) |
+| The call loop and the speaker queue | ported from the desktop (src/core/voice/call.ts, speaker.ts) |
+| The open cards rule (questions, forms, approvals on the call screen) | src/core/voice/voiceCards.ts (the desktop's `openCards`) |
+| Screens | app/voice/[id].tsx (call), app/voice-settings.tsx, ui/voice/DictateButton.tsx (the composer's mic), app/voice-test.tsx (debug) |
+
+**espeak-ng is GPL-3.0.** The desktop downloads it with the Nabra model (piper-phonemize in WebAssembly); on Android the
+phonemizer is a native library, so piper-phonemize's JNI library ships in the APK (its espeak-ng data still comes with
+the model download). Decide whether that fits the app's licence before a store release. `PHONEMIZER=0` builds without it
+(Nabra then shows as not available).
+
+### Build the Android APK
+
+```sh
+pnpm install                                   # at the repository root
+labib/mobile/scripts/build-android.sh          # all ABIs; ABIS=x86_64 for an emulator only (faster, smaller)
+# -> labib/mobile/android/app/build/outputs/apk/debug/app-debug.apk  (a debug build with its JS inside: no Metro needed)
+adb install -r labib/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+`android/` is generated by `expo prebuild` and not committed (Expo's CNG; app.config.js and plugins/ are the source).
+The first build fetches sherpa-onnx's and piper-phonemize's Android releases (pinned by sha256) into
+`modules/labib-voice/android/libs/`. `METRO=1` builds a debug APK that loads its JS from Metro instead.
+
+### Trying voice on an emulator
+
+An emulator has no voice to hear, so a debug build can take a WAV file as its microphone:
+
+```sh
+adb push en.wav /data/local/tmp/ && adb shell "run-as sa.labib.app sh -c 'mkdir -p files/voice-test && cp /data/local/tmp/en.wav files/voice-test/'"
+adb shell am start -d 'labib://voice-test?run=1'                       # hears en.wav/ar.wav, reads Arabic, prints timings
+adb shell am start -d 'labib://voice-test?mic=en&call=<bot id>'        # a call in which en.wav is what you say
+```
+
+Measured on the x86_64 emulator (4 cores, 6 GB, 2026-11-29): Nemotron loads in 1.4 s and hears 7.2 s of English in
+1.5 s (4.8x real time) and 6.5 s of Arabic in 1.3 s (5.2x); Nabra loads in 0.9 s, phonemizes a sentence in 4 ms and reads
+3.6 s of Arabic in 0.8 s (4.6x). Both transcripts are the desktop's word for word (one Arabic word differs) and Nabra's
+reading is the desktop's length to the sample. Downloads: Nabra (328 MB) in about 30 s, Nemotron (682 MB) in about 55 s.
+In a call the turn goes to the computer 30 to 60 ms after it is heard, and the first words are read about 1.1 to 1.5 s
+after that (with a fake agent that answers at once).
+
 ## Push notifications
 
 Contract: the computer asks the relay to send through Firebase Cloud Messaging; the phone gives each computer its FCM token
@@ -163,8 +222,8 @@ in the profile's `env` so the install does not fetch Electron.
 
 - `expo-doctor` expects TypeScript ~6.0; this repository is on 5.9 and `expo.install.exclude` in package.json keeps it that way.
 - Metro warns that `@noble/hashes/crypto.js` is not in the package's `exports`; it falls back to the file, which is what the protocol package needs.
-- Not run on a simulator or a phone (none here): the screens are checked by the typecheck, the logic by the tests, and the bundle by `expo export`. Expect
-  visual polish to need a pass on real devices, especially Arabic layout details, the faces' filters in react-native-svg, and the keyboard on Android.
+- Voice was run on an Android emulator (above); the rest of the app's screens are checked by the typecheck, the logic by the tests, and the bundle by
+  `expo export`. Expect visual polish to need a pass on real devices, especially Arabic layout details, the faces' filters in react-native-svg, and the keyboard on Android.
 - Arabic layout: each screen sets its own `direction` (so changing language in Settings takes effect at once), and `I18nManager.forceRTL` is set too so the
   system's own parts (tab order, back swipe) mirror from the next launch.
 - A tool's own sentence in a chat ("Ran npm test") is chat-core's English: it comes from the agent's tool titles. The app's own words are Arabic or English.

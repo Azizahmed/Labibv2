@@ -41,6 +41,8 @@ module.exports = {
       CFBundleAllowMixedLocalizations: true,
       // the computer's own address is on the same Wi-Fi: iOS asks once before an app talks to the local network
       NSLocalNetworkUsageDescription: 'Labib connects to your computer on the same Wi-Fi.',
+      // voice calls and dictation (on an iPhone they hear through the paired computer)
+      NSMicrophoneUsageDescription: 'Labib hears you through the microphone during a voice call or dictation, only while it is on.',
     },
   },
   android: {
@@ -51,7 +53,8 @@ module.exports = {
       monochromeImage: './assets/adaptive-icon-mono.png',
       backgroundColor: NAVY,
     },
-    permissions: ['android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS'],
+    // RECORD_AUDIO: voice calls and dictation (modules/labib-voice); the app says why before Android asks
+    permissions: ['android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS', 'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'],
     // what libraries ask for and the app never needs
     blockedPermissions: ['android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.SYSTEM_ALERT_WINDOW'],
   },
@@ -77,6 +80,8 @@ module.exports = {
         backgroundColor: NAVY,
       },
     ],
+    // a debug APK that carries its JS (LABIB_BUNDLE_DEBUG=1, scripts/build-android.sh)
+    './plugins/withBundledDebug',
   ],
   experiments: { typedRoutes: false },
   extra: {

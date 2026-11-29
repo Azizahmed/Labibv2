@@ -207,6 +207,10 @@
 | `apps/desktop/src/renderer/src/features/voice/voiceRoute.test.ts` | اختبار `readingVoice` | نفس السبب | ميزات |
 | `apps/desktop/src/renderer/src/features/voice/macVoice.ts` | `readThrough` يأخذ الصوت من `readingVoice` | نفس السبب | ميزات |
 | `apps/desktop/src/renderer/src/features/voice/speech.ts` | `readThrough` يأخذ دالة الصوت المختار، و`enqueue` يقرأ بها | نفس السبب | ميزات |
+| `packages/protocol/src/voiceModelFiles.ts` | ملف جديد: ملفات نماذج الصوت (روابطها المثبّتة وsha256 لكل ملف ومجلد كل نموذج) و`VOICE_STT_ENGINES` و`voiceTtsVoice`، منقولة كما هي من `voiceModels.ts` و`voiceEngine.ts` في سطح المكتب | ليحمّل الهاتف النماذج نفسها من الروابط نفسها إلى المجلدات نفسها ويشغّلها بالطريقة نفسها، دون نسخ القائمة | ميزات |
+| `packages/protocol/src/index.ts` | تصدير `voiceModelFiles` | مشاركة قائمة ملفات النماذج بين سطح المكتب والهاتف | ميزات |
+| `apps/desktop/src/main/core/services/voiceModels.ts` | `VOICE_MODEL_SPECS` و`specBytes` و`fileUrl` و`markerOf` تُستورد من البروتوكول وتُعاد تصديرها بالأسماء نفسها (التنزيل نفسه لم يتغيّر) | مشاركة قائمة ملفات النماذج مع الهاتف | ميزات |
+| `apps/desktop/src/main/core/services/voiceEngine.ts` | `STT_ENGINES` و`ttsVoice` تُستوردان من البروتوكول وتُعاد تصديرهما بالأسماء نفسها | يشغّل الهاتف كل نموذج بالمحرّك والمتحدّث نفسيهما | ميزات |
 
 ## سجل الدمج
 

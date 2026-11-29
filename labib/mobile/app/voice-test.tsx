@@ -1,0 +1,85 @@
+/**
+ * Debug builds only: the phone's speech checked on a phone (or an emulator, which has no voice to hear). Opened with
+ * `adb shell am start -d labib://voice-test` (`?run=1` runs it at once). It hears the test WAVs in
+ * `<files>/voice-test/` (en.wav, ar.wav: `run-as sa.labib.app` copies them there; scripts/voice-test.sh) with the speech
+ * model picked, reads an Arabic sentence with the voice picked, saves that reading next to them and plays it, and
+ * prints every result and its time to the screen and to logcat (`[voice-test]`). `?mic=<name>` makes
+ * `<files>/voice-test/<name>.wav` the microphone (`real`: the microphone again); `&call=<bot id>` then opens a call.
+ */
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView } from 'react-native';
+import { VOICE_STT_ENGINES, voiceTtsVoice } from '@appubot/protocol';
+import { nabraInput, nabraPhonemes, phonemePieces } from '../src/core/voice/shared';
+import { hearingLanguage } from '../src/core/voice/phoneModels';
+import { engineInfo, loadVoice, models, native, setDebugWav, voiceStore } from '../src/platform/voice';
+import { AppText, Button, Header, Screen } from '../src/ui/kit';
+import { space } from '../src/ui/theme';
+
+const TEST_SENTENCE = 'مرحبا! كيف حالك اليوم؟ أنا لبيب، وأقدر أساعدك في شغلك.';
+
+export default function VoiceTest() {
+  const { run, mic, call } = useLocalSearchParams<{ run?: string; mic?: string; call?: string }>();
+  const router = useRouter();
+  const [lines, setLines] = useState<string[]>([]);
+  const say = (s: string) => { console.log(`[voice-test] ${s}`); setLines((l) => [...l, s]); };
+
+  const go = async () => {
+    if (!native || !engineInfo?.debug) { say('not a debug build with the voice module'); return; }
+    await loadVoice(true);
+    const v = voiceStore.get().voice;
+    say(`info ${JSON.stringify(engineInfo)}`);
+    say(`voice ${JSON.stringify(v)} stt=${models.state(v.sttModel).phase} tts=${models.state(v.ttsModel).phase}`);
+    const dir = `${engineInfo.modelsRoot}/../voice-test`;
+    const { engine, leadMs } = VOICE_STT_ENGINES[v.sttModel];
+    try {
+      const t0 = Date.now();
+      const w = await native.warmStt({ engine, dir: models.dir(v.sttModel), language: hearingLanguage(v) });
+      say(`stt load ${w.ms} ms (${Date.now() - t0} ms round trip)`);
+    } catch (e) { say(`stt load failed: ${String(e)}`); }
+    for (const l of ['en', 'ar']) {
+      try {
+        const r = await native.transcribeWav({ engine, dir: models.dir(v.sttModel), language: hearingLanguage(v), path: `${dir}/${l}.wav`, ...(leadMs ? { leadMs } : {}) });
+        say(`stt ${l} ${Math.round(r.ms)} ms for ${Math.round(r.audioMs)} ms of audio (x${(r.audioMs / r.ms).toFixed(1)} real time): ${r.text}`);
+      } catch (e) { say(`stt ${l} failed: ${String(e)}`); }
+    }
+    const t = voiceTtsVoice(v.ttsModel, v.voice);
+    try {
+      const t0 = Date.now();
+      const w = await native.warmTts({ engine: t.engine, dir: models.dir(v.ttsModel), ...(t.variant ? { variant: t.variant } : {}) });
+      say(`tts load ${w.ms} ms (${Date.now() - t0} ms), ${w.sampleRate} Hz`);
+      const p0 = Date.now();
+      const sentences = await native.phonemize({ dataDir: `${models.dir(v.ttsModel)}/piper-phonemize`, text: nabraInput(TEST_SENTENCE), voice: 'ar' });
+      const pieces = phonemePieces(nabraPhonemes(sentences));
+      say(`phonemes ${Date.now() - p0} ms: ${pieces.join(' | ')}`);
+      const clip = await native.synthesize({ engine: t.engine, dir: models.dir(v.ttsModel), ...(t.variant ? { variant: t.variant } : {}), speakerId: t.speakerId, phonemes: pieces });
+      say(`tts ${Math.round(clip.ms ?? 0)} ms for ${clip.durationMs} ms of speech (x${(clip.durationMs / (clip.ms || 1)).toFixed(1)} real time)`);
+      await native.saveClip(clip.clip, `${dir}/nabra-phone.wav`);
+      say(`saved ${dir}/nabra-phone.wav`);
+      native.play(clip.clip);
+    } catch (e) { say(`tts failed: ${String(e)}`); }
+    say('done');
+  };
+
+  useEffect(() => { if (run) void go(); }, [run]);
+  useEffect(() => {
+    if (!mic) return;
+    setDebugWav(mic === 'real' ? null : `${engineInfo?.modelsRoot}/../voice-test/${mic}.wav`);
+    say(`mic: ${mic}`);
+    if (call) router.replace(`/voice/${call}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mic, call]);
+
+  return (
+    <Screen edges={['top', 'bottom']}>
+      <Header back title="Voice test" />
+      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
+        <Button label="Run" onPress={() => { setLines([]); void go(); }} />
+        <Button variant="secondary" label="Use voice-test/en.wav as the microphone" onPress={() => { setDebugWav(`${engineInfo?.modelsRoot}/../voice-test/en.wav`); say('mic: en.wav'); }} />
+        <Button variant="secondary" label="Use voice-test/ar.wav as the microphone" onPress={() => { setDebugWav(`${engineInfo?.modelsRoot}/../voice-test/ar.wav`); say('mic: ar.wav'); }} />
+        <Button variant="secondary" label="Use the real microphone" onPress={() => { setDebugWav(null); say('mic: real'); }} />
+        {lines.map((l, i) => <AppText key={i} size="small" auto selectable>{l}</AppText>)}
+      </ScrollView>
+    </Screen>
+  );
+}

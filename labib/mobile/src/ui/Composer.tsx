@@ -1,12 +1,14 @@
 /** The box a person writes in, with Send (and Stop while the bot is working). */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useWords } from './hooks';
 import { Icon } from './Icon';
 import { color, font, radius, space } from './theme';
 
-export function Composer({ onSend, onStop, busy, placeholder, disabled }: {
+export function Composer({ onSend, onStop, busy, placeholder, disabled, accessory }: {
   onSend: (text: string) => void; onStop?: () => void; busy?: boolean; placeholder: string; disabled?: boolean;
+  /** a button beside Send that may fill the draft (dictation: ui/voice/DictateButton.tsx) */
+  accessory?: (draft: { text: string; setText: (text: string) => void }) => ReactNode;
 }) {
   const [text, setText] = useState('');
   const { t } = useWords();
@@ -27,6 +29,7 @@ export function Composer({ onSend, onStop, busy, placeholder, disabled }: {
         style={styles.input}
         accessibilityLabel={placeholder}
       />
+      {accessory?.({ text, setText })}
       {busy && !text.trim() && onStop ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t('chat.stop')} onPress={onStop} style={[styles.send, { backgroundColor: color.raised }]}>
           <Icon name="stop" size={18} color={color.text} />

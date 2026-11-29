@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- voice mode and dictation hear through the microphone; the app asks first, with its reason (src/platform/voice.ts) -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <!-- a call talks through the loudspeaker with the phone's echo cancelling (MODE_IN_COMMUNICATION) -->
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <!-- the speech models download from Hugging Face; a big one on mobile data asks first -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+</manifest>

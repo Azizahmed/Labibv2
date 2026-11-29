@@ -1,0 +1,116 @@
+// Labib's on-device voice (labib/mobile/modules/labib-voice): sherpa-onnx 2.0.0 (the desktop's version) runs the speech
+// models, piper-phonemize 1.6.1 (the desktop's version, the same espeak-ng) gives Nabra Saudi its phonemes.
+//
+// Both come from their official GitHub releases, pinned by sha256, fetched once into `libs/` (gitignored) when Gradle
+// first configures this project. Only their classes and JNI libraries are taken: sherpa-onnx's C and C++ API
+// libraries aren't used, and piper-phonemize's bundled espeak-ng-data (19 MB) isn't shipped: the phone reads the copy
+// that downloads with the Nabra model, as the desktop does.
+//
+// `-PlabibVoicePhonemizer=false` (or LABIB_VOICE_PHONEMIZER=0) leaves piper-phonemize (GPL-3.0, espeak-ng) out of the
+// APK; Nabra Saudi then shows as not available on the phone.
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
+
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'sa.labib'
+version = '0.1.0'
+
+def SHERPA = [
+  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.0/sherpa-onnx-2.0.0.aar',
+  sha256: 'f0f8716982d27cb4ce695e3934018b1342d9d3d6fdb6ef1f1658fe8bad50b4fc',
+  name: 'sherpa-onnx-2.0.0',
+  libs: ['libsherpa-onnx-jni.so', 'libonnxruntime.so'],
+]
+def PIPER = [
+  url: 'https://github.com/csukuangfj/piper-phonemize/releases/download/v1.6.1/piper-phonemize-1.6.1.aar',
+  sha256: 'e8cf1b31c85a199f3258144bc5c4c23b1ce942c3e5ed7fea7dd0d4227980e285',
+  name: 'piper-phonemize-1.6.1',
+  libs: ['libpiper-phonemize-jni.so'],
+]
+
+def phonemizerOn = {
+  def p = project.findProperty('labibVoicePhonemizer')
+  def e = System.getenv('LABIB_VOICE_PHONEMIZER')
+  return !(p == 'false' || e == '0' || e == 'false')
+}()
+
+def libsDir = new File(projectDir, 'libs')
+def jniOut = new File(libsDir, 'jniLibs')
+
+/** the AAR downloaded (once) and checked; its classes.jar and the JNI libraries we use unpacked under libs/ */
+def unpack = { Map lib ->
+  def jar = new File(libsDir, "${lib.name}.jar")
+  def stamp = new File(libsDir, "${lib.name}.ok")
+  if (jar.exists() && stamp.exists() && stamp.text == lib.sha256) return jar
+  libsDir.mkdirs()
+  def aar = new File(libsDir, "${lib.name}.aar")
+  def hex = { File f ->
+    def md = MessageDigest.getInstance('SHA-256')
+    f.withInputStream { s -> byte[] b = new byte[1 << 16]; int n; while ((n = s.read(b)) > 0) md.update(b, 0, n) }
+    md.digest().encodeHex().toString()
+  }
+  if (!aar.exists() || hex(aar) != lib.sha256) {
+    logger.lifecycle("labib-voice: downloading ${lib.url}")
+    def part = new File(libsDir, "${lib.name}.aar.part")
+    def conn = new URL(lib.url).openConnection()
+    conn.instanceFollowRedirects = true
+    conn.inputStream.withStream { i -> part.withOutputStream { o -> o << i } }
+    if (hex(part) != lib.sha256) { part.delete(); throw new GradleException("labib-voice: ${lib.name}.aar doesn't match its sha256") }
+    aar.delete()
+    part.renameTo(aar)
+  }
+  new ZipInputStream(aar.newInputStream()).withStream { zip ->
+    def e
+    while ((e = zip.nextEntry) != null) {
+      def parts = e.name.split('/')
+      File out = null
+      if (e.name == 'classes.jar') out = jar
+      else if (parts.length == 3 && parts[0] == 'jni' && lib.libs.contains(parts[2])) out = new File(jniOut, "${parts[1]}/${parts[2]}")
+      if (out == null) continue
+      out.parentFile.mkdirs()
+      out.withOutputStream { o -> o << zip }
+    }
+  }
+  stamp.text = lib.sha256
+  return jar
+}
+
+def sherpaJar = unpack(SHERPA)
+def piperJar = phonemizerOn ? unpack(PIPER) : null
+if (!phonemizerOn) PIPER.libs.each { n -> fileTree(jniOut).matching { include "**/${n}" }.each { it.delete() } }
+
+android {
+  namespace 'sa.labib.voice'
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+    consumerProguardFiles 'proguard-rules.pro'
+    buildConfigField 'boolean', 'PHONEMIZER', phonemizerOn ? 'true' : 'false'
+  }
+  buildFeatures { buildConfig true }
+  sourceSets {
+    main {
+      jniLibs.srcDirs += [jniOut]
+      // the Silero VAD the desktop's voice mode runs (the same file, not a copy kept here)
+      assets.srcDirs += ['build/generated/labib-voice-assets']
+      if (!phonemizerOn) java.excludes += ['**/Phonemizer.kt']
+      if (phonemizerOn) java.srcDirs += ['src/phonemizer/java']
+    }
+  }
+}
+
+def sileroSrc = new File(projectDir, '../../../../../apps/desktop/src/renderer/src/features/voice/silero_vad_v5.onnx')
+tasks.register('labibVoiceAssets', Copy) {
+  from sileroSrc
+  into 'build/generated/labib-voice-assets'
+}
+preBuild.dependsOn 'labibVoiceAssets'
+
+dependencies {
+  implementation files(sherpaJar)
+  if (piperJar != null) implementation files(piperJar)
+}

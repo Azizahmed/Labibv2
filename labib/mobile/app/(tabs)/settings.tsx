@@ -72,6 +72,10 @@ export default function Settings() {
           <Row label={t('computers.title')} onPress={() => router.push('/computers')} last trailing={<Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={18} color={color.faint} />} />
         </Section>
 
+        <Section title={t('vs.title')}>
+          <Row label={t('vs.title')} value={t('vs.row.hint')} onPress={() => router.push('/voice-settings')} last trailing={<Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={18} color={color.faint} />} />
+        </Section>
+
         <Section title={t('settings.language')}>
           {LANG_OPTIONS.map((o, i) => (
             <Row

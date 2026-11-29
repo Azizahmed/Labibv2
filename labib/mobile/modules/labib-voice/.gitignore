@@ -1,0 +1,4 @@
+# the sherpa-onnx and piper-phonemize libraries android/build.gradle fetches (pinned, checked by sha256)
+android/libs/
+android/build/
+android/.cxx/

@@ -15,6 +15,8 @@ export * from './endpoints';
 export * from './vault';
 export * from './connectors';
 export * from './voiceModels';
+// LABIB: the speech models' files, shared by the desktop and the phone
+export * from './voiceModelFiles';
 export * from './cloud';
 export * from './viewerControl';
 export * from './transfer';

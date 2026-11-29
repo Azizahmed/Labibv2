@@ -1,0 +1,80 @@
+/**
+ * Dictation in the chat's composer: the mic beside Send. A tap listens (on this phone, or through the computer while
+ * the phone's speech model isn't downloaded), the words fill the draft as they are heard, a second tap stops and
+ * leaves them there to edit or send.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet } from 'react-native';
+import { currentRoute, loadVoice, micPermission, refreshComputerVoice, startDictation } from '../../platform/voice';
+import { useWords } from '../hooks';
+import { color } from '../theme';
+import { VoiceIcon } from './VoiceIcon';
+
+type Stop = Awaited<ReturnType<typeof startDictation>>;
+
+export function DictateButton({ text, setText }: { text: string; setText: (t: string) => void }) {
+  const { t } = useWords();
+  const [state, setState] = useState<'idle' | 'listening' | 'finishing'>('idle');
+  const [level, setLevel] = useState(0);
+  const session = useRef<Stop | null>(null);
+  const base = useRef('');
+
+  useEffect(() => () => session.current?.cancel(), []);
+
+  const join = (words: string) => [base.current.trim(), words.trim()].filter(Boolean).join(' ');
+
+  const start = async () => {
+    await loadVoice();
+    if (!currentRoute().hear) await refreshComputerVoice();
+    if (!currentRoute().hear) { Alert.alert(t('dictation.start'), t('voice.err.not-ready')); return; }
+    let perm = await micPermission(false);
+    if (perm !== 'granted') {
+      const go = await new Promise<boolean>((resolve) => Alert.alert(t('voice.mic.title'), t('voice.mic.body'), [
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: t('voice.mic.go'), onPress: () => resolve(true) },
+      ], { cancelable: true, onDismiss: () => resolve(false) }));
+      if (!go) return;
+      perm = await micPermission(true);
+    }
+    if (perm !== 'granted') { Alert.alert(t('dictation.start'), t(perm === 'blocked' ? 'voice.err.mic-blocked' : 'voice.err.mic-denied')); return; }
+    base.current = text;
+    try {
+      session.current = await startDictation((d) => { setText(join(d.text)); setLevel(d.level); });
+      setState('listening');
+    } catch {
+      Alert.alert(t('dictation.start'), t('dictation.failed'));
+    }
+  };
+
+  const stop = async () => {
+    const s = session.current;
+    session.current = null;
+    if (!s) return;
+    setState('finishing');
+    try {
+      const words = await s.stop();
+      setText(join(words));
+    } catch {
+      Alert.alert(t('dictation.start'), t('dictation.failed'));
+    }
+    setState('idle');
+    setLevel(0);
+  };
+
+  const listening = state === 'listening';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={listening ? t('dictation.stop') : t('dictation.start')}
+      accessibilityHint={listening ? t('dictation.listening') : undefined}
+      onPress={() => { if (state === 'idle') void start(); else if (listening) void stop(); }}
+      style={[styles.mic, { backgroundColor: listening ? color.accent : color.raised, transform: [{ scale: listening ? 1 + level * 0.25 : 1 }] }]}
+    >
+      {state === 'finishing' ? <ActivityIndicator color={color.text} /> : <VoiceIcon name="mic" size={20} color={listening ? color.onAccent : color.text} />}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  mic: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+});
