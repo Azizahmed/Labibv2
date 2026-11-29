@@ -1,0 +1,128 @@
+/**
+ * A fake page and a fake browser for the tests: a window-like object with a document, a navigator and timers, on which
+ * the real page script (`installWebMcp`) runs, and a `WebBrowser` that opens such pages, as the Electron one does
+ * (the page's tools come through `PageApi.tools`, calls go through `PageApi.listen`). The script runs from its own
+ * text (`new Function`), as Electron runs it in the main world, so a reference outside it would fail here too.
+ */
+import { installWebMcp, type PageApi } from '../src/page';
+import { readTools, type PageTool } from '../src/registry';
+import type { CallOutcome, TabInfo, WebBrowser } from '../src/host';
+import { siteOf } from '../src/permissions';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type FakeWindow = any;
+
+/** Chromium 152's document.modelContext as probed in Electron 44: schemas and inputs as JSON text, no input check */
+export function nativeModelContext(): any {
+  const tools = new Map<string, any>();
+  const target = new EventTarget();
+  return {
+    calls: [] as unknown[],
+    async registerTool(tool: any, o: any = {}) {
+      if (tools.has(tool.name)) throw new DOMException('dup', 'InvalidStateError');
+      tools.set(tool.name, tool);
+      o.signal?.addEventListener('abort', () => { tools.delete(tool.name); target.dispatchEvent(new Event('toolchange')); });
+      target.dispatchEvent(new Event('toolchange'));
+    },
+    async getTools() {
+      return [...tools.values()].map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema ? JSON.stringify(t.inputSchema) : null, annotations: t.annotations ?? null }));
+    },
+    async executeTool(t: any, input: unknown) {
+      this.calls.push(input);
+      if (typeof input !== 'string') throw new DOMException('Failed to parse input arguments', 'UnknownError');
+      const tool = tools.get(t.name);
+      return JSON.stringify(await tool.execute(JSON.parse(input), { signal: new AbortController().signal }));
+    },
+    addEventListener: (type: string, fn: any) => target.addEventListener(type, fn),
+    removeEventListener: (type: string, fn: any) => target.removeEventListener(type, fn),
+  };
+}
+
+export function fakeWindow(o: { native?: boolean; origin?: string } = {}): FakeWindow {
+  const win: any = new EventTarget();
+  const document: any = new EventTarget();
+  if (o.native) document.modelContext = nativeModelContext();
+  Object.assign(win, {
+    document, navigator: {}, EventTarget, Event, AbortController, DOMException, console,
+    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+    location: { origin: o.origin ?? 'https://shop.example' },
+  });
+  win.window = win;
+  return win;
+}
+
+/** the page script as Electron runs it: from its text, in the page's world */
+export function runPageScript(api: PageApi, win: FakeWindow): string {
+  const fn = new Function(`return (${installWebMcp.toString()})`)() as typeof installWebMcp;
+  return fn(api, win);
+}
+
+export const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+interface FakeTab { id: string; url: string; title: string; win: FakeWindow; tools: PageTool[]; listener?: (id: string, name: string, input: string) => void; pending: Map<string, (o: CallOutcome) => void>; waited: boolean; closed: boolean }
+
+/** `pages[url]` builds the page: its title, and what its own scripts do (register tools) on the window */
+export type FakeSite = (win: FakeWindow) => { title: string };
+
+export class FakeBrowser implements WebBrowser {
+  tabs = new Map<string, FakeTab>();
+  interactions = 0;
+  private next = 1;
+  constructor(public pages: Record<string, FakeSite>, private o: { native?: boolean } = {}) {}
+
+  async open(url: string, { tabId }: { tabId?: string; label?: string }): Promise<TabInfo> {
+    const site = this.pages[url];
+    if (!site) throw new Error('The page did not load: ERR_NAME_NOT_RESOLVED');
+    const old = tabId ? this.tabs.get(tabId) : undefined;
+    if (tabId && !old) throw new Error(`Tab ${tabId} is closed.`);
+    const win = fakeWindow({ native: this.o.native, origin: siteOf(url) });
+    const tab: FakeTab = old ?? { id: String(this.next++), url, title: '', win, tools: [], pending: new Map(), waited: false, closed: false };
+    Object.assign(tab, { url, win, tools: [], waited: false });
+    this.tabs.set(tab.id, tab);
+    const api: PageApi = {
+      tools: (json) => { tab.tools = readTools(json); },
+      listen: (fn) => { tab.listener = fn; },
+      done: (id, ok, text) => { const r = tab.pending.get(id); tab.pending.delete(id); r?.({ ok, text, waitedForUser: tab.waited }); },
+      interact: async () => { this.interactions += 1; tab.waited = true; },
+      interactDone: () => undefined,
+    };
+    runPageScript(api, win);
+    tab.title = site(win).title;
+    win.document.dispatchEvent(new Event('DOMContentLoaded'));
+    await tick(5);
+    return this.info(tab.id)!;
+  }
+
+  info(tabId: string): TabInfo | undefined {
+    const t = this.tabs.get(tabId);
+    return t && !t.closed ? { id: t.id, url: t.url, title: t.title, tools: t.tools, native: !!this.o.native } : undefined;
+  }
+
+  call(tabId: string, tool: string, input: Record<string, unknown>, o: { site: string }): Promise<CallOutcome> {
+    const t = this.tabs.get(tabId);
+    if (!t || t.closed) return Promise.reject(new Error(`Tab ${tabId} is closed.`));
+    if (siteOf(t.url) !== o.site) return Promise.reject(new Error('The page moved to another site before the tool ran, so nothing ran.'));
+    const id = String(Math.random());
+    t.waited = false;
+    return new Promise((resolve) => { t.pending.set(id, resolve); t.listener!(id, tool, JSON.stringify(input)); });
+  }
+
+  /** the user closes the window */
+  userCloses(tabId: string): void {
+    const t = this.tabs.get(tabId);
+    if (t) t.closed = true;
+  }
+
+  /** the page goes elsewhere by itself (a link the user clicked) */
+  moveTo(tabId: string, url: string): void {
+    const t = this.tabs.get(tabId)!;
+    t.url = url;
+  }
+
+  close(tabId: string): boolean {
+    const t = this.tabs.get(tabId);
+    if (t) t.closed = true;
+    return true;
+  }
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
