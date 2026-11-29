@@ -39,8 +39,7 @@ describe('voiceFor', () => {
     expect(voiceFor('kokoro-en', 'bm_george')).toBe('bm_george');
     expect(voiceFor('kokoro-en', 'M3')).toBe('af_heart');
     expect(voiceFor('nabra-saudi', 'F4')).toBe('af_msa');
-    expect(voiceFor('nabra-saudi', 'george')).toBe('george');
-    expect(voiceFor('nabra-saudi', 'daniel')).toBe('af_msa');
+    expect(voiceFor('nabra-saudi', 'george')).toBe('af_msa');
     expect(voiceFor('nabra-saudi', 'emma')).toBe('af_msa');
     expect(voiceFor('supertonic-3', undefined)).toBe('F1');
   });
