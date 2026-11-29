@@ -658,6 +658,37 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
+  labib/packages/webmcp:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.0
+        version: 1.32.1(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.6)
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.6
+    devDependencies:
+      '@appubot/client':
+        specifier: workspace:*
+        version: link:../../../packages/client
+      '@appubot/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      electron:
+        specifier: ^44.7.0
+        version: 44.7.0(supports-color@10.2.2)
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      ws:
+        specifier: ^8.22.0
+        version: 8.22.0
+
   labib/packages/wiring:
     dependencies:
       '@labib/brand':
@@ -684,6 +715,9 @@ importers:
       '@labib/vm-client':
         specifier: workspace:*
         version: link:../vm-client
+      '@labib/webmcp':
+        specifier: workspace:*
+        version: link:../webmcp
     devDependencies:
       typescript:
         specifier: ^5.9.0
@@ -819,6 +853,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../../labib/packages/genui
+      '@labib/webmcp':
+        specifier: workspace:*
+        version: link:../../labib/packages/webmcp
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.0
         version: 1.32.1(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.6)

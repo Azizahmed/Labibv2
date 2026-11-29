@@ -2,7 +2,7 @@
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
-import type { CoreCtx } from './context';
+import type { CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP)
 import { agentKind } from './services/analytics';
 import { RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
@@ -69,6 +69,8 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.office',
   // LABIB: a bot's cards (labib/packages/genui); the host only finds cards in the calling bot's own chat
   'agent.ui',
+  // LABIB: WebMCP: a bot's web pages and their tools (`CoreDeps.web`); the host checks the tab's chat and the user's Allow
+  'agent.web',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -194,6 +196,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   const botApps = (cx: CallCtx) => s.composioFor(s.logins.scopeOfBotId(agentCtx(cx).botId));
   // LABIB: MCP Apps' host, where the app gave one
   const mcpApps = () => { if (!s.mcpApps) throw new RpcError('unsupported', 'Apps from connectors aren’t shown on this computer.'); return s.mcpApps; };
+  // LABIB: WebMCP's host, once made (`agent.web`); null: this app gives none
+  let web: WebHost | null | undefined;
   return {
     'bots.list': () => s.bots.list(),
     'bots.create': (p, cx) => {
@@ -542,6 +546,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // LABIB: the developer Inspector (`CoreDeps.inspector`); only the computer's own window gets here (`checkRole`)
     'inspector.read': (p) => inspectorOf(s).read(p),
     'inspector.set': (p) => inspectorOf(s).set(p),
+    // LABIB: WebMCP's host (`CoreDeps.web`), made on the first call; absent (the headless computer, tests): says so
+    'agent.web': (p, cx) => {
+      web ??= ctx.deps.web?.(ctx) ?? null;
+      if (!web) return { text: 'Web pages with tools (WebMCP) open only in the Labib app on a computer with a screen, not here.', isError: true };
+      return web.call(agentCtx(cx), p.tool, p.args);
+    },
 
     'settings.get': () => s.settings.get(),
     'settings.update': (p) => s.settings.update(p),

@@ -16,6 +16,7 @@
     "@appubot/client": "workspace:*",
     "@appubot/protocol": "workspace:*",
     "@labib/genui": "workspace:*",
+    "@labib/webmcp": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "ws": "^8.22.0",
     "zod": "^4.1.0"

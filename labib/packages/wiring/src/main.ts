@@ -4,7 +4,9 @@
  * AppuBot's core takes its parts from outside (`CoreDeps`, apps/desktop/src/main/core/context.ts). Labib adds its own
  * here instead of editing AppuBot's files: the Office manager (`office`, phase 4), learning from conversations
  * (`learning`, @labib/learning), the VM computer (`computerBackends`, `liveScreen`, phase 7), the backend address
- * (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), and MCP Apps (`mcpApps`: a connector tool's own interface in the chat, its frames served on the gateway's port by `edge`).
+ * (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), MCP Apps (`mcpApps`: a connector tool's own interface
+ * in the chat, its frames served on the gateway's port by `edge`), and WebMCP's browser windows (`web`: a bot opens a
+ * web page and uses the tools it offers; made on a bot's first `web_*` call).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -28,6 +30,8 @@ import { genuiFromCore, type GenuiHostApi } from '@labib/genui/host';
 import { createLearningHost, type LearningCore, type LearningHostApi } from '@labib/learning';
 import { RpcError } from '../../../../apps/desktop/src/main/core/util';
 import { createInspectorHost, isSecretName } from '@labib/inspector';
+import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@labib/webmcp';
+import { createElectronBrowser } from '@labib/webmcp/electron';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -48,6 +52,8 @@ export interface LabibMainOverrides {
   mcpApps?: (ctx: McpAppsCore) => McpAppsHostApi;
   /** the gateway's routes that are Labib's (`CoreDeps.edge`): MCP Apps' frames, `/mcp-apps/…` */
   edge?: GatewayEdge;
+  /** WebMCP (`CoreDeps.web`): the bots' web pages, in Electron windows of Labib's own browser session */
+  web?: (ctx: WebCore & { paths: { dataDir: string } }) => WebMcpHostApi;
 }
 
 export interface LabibVmOptions {
@@ -101,6 +107,11 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     inspector: (ctx) => createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) }),
     mcpApps: (ctx) => (apps = createMcpAppsHost(ctx)),
     edge: { request: (req, res) => apps?.serve(req, res) ?? false },
+    web: (ctx) => createWebMcpHost(ctx, createElectronBrowser({
+      dataDir: ctx.paths.dataDir,
+      lang: () => langOf(ctx.deps.systemLanguage?.()),
+      log: (level, msg) => ctx.log[level](msg),
+    })),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }
