@@ -773,6 +773,11 @@ export function createHandlers(g: MockGateway): Handlers {
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
     'files.list': (p) => g.files.slice(0, p?.limit ?? 50),
     'files.sendToDevices': (p) => addFile(p.path, p.caption),
+    // LABIB: MCP Apps: no connectors in the preview, so an app card shows the tool's words
+    'mcpApps.view': () => { throw new Error('Apps aren’t shown in the preview.'); },
+    'mcpApps.call': () => { throw new Error('Apps aren’t shown in the preview.'); },
+    'mcpApps.message': () => { throw new Error('Apps aren’t shown in the preview.'); },
+    'mcpApps.permission': () => ({ allowed: false }),
 
     /* ---------- agent bridge ---------- */
     'agent.ask': (p) => ({ answer: p.options?.[0] ?? null }),

@@ -13,6 +13,8 @@ import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
 import { PagePart } from './PagePart';
+import { McpAppCard } from '@labib/ui/McpAppCard'; // LABIB: MCP Apps (a connector's own interface)
+import { mcpAppsBridge } from './mcpAppsBridge'; // LABIB: MCP Apps
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
@@ -122,6 +124,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
     case 'file': return <FileTile file={part.file} />;
     case 'page': return <PagePart part={part} />;
+    case 'app': return <McpAppCard part={part} bridge={mcpAppsBridge} />; // LABIB: MCP Apps
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
     case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;

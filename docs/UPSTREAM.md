@@ -147,6 +147,9 @@
 | `apps/desktop/src/main/core/services/connectors.ts` | يعلن عميل MCP قدرة الامتداد (`capabilities.extensions`)، ويحفظ `_meta.ui` لكل أداة، ويُخفي عن الوكيل أداة لا يراها إلا التطبيق (`visibility: ["app"]`)، ويُظهر واجهة الأداة مع نتيجتها (`toolCall`)، وطريقتان جديدتان `readResource` و`appCall` (أدوات الخادم نفسه المرئية للتطبيق فقط) | تطبيقات MCP من الموصلات المخصصة | ميزات |
 | `apps/desktop/src/main/core/services/connectors.apps.test.ts` | ملف اختبار جديد: إعلان القدرة، وإخفاء أدوات التطبيق، وجزء `app`، وسياسة CSP للإطار، وبوابة الإذن | تغطية تطبيقات MCP من طرف إلى طرف | ميزات |
 | `packages/chat-core/src/conversation.ts` | حالة `app` في `transcriptText`: سطر واحد باسم التطبيق ونص الأداة | البوتات الأخرى ونصوص المحادثة تقرأ التطبيق سطرًا عاديًا | ميزات |
+| `apps/desktop/src/renderer/src/features/chat/AgentTurn.tsx` | استيرادان وحالة واحدة `case 'app'` في `Block` ترسم `McpAppCard` من `@labib/ui` | واجهة تطبيق الموصل في المحادثة، في إطار معزول | ميزات |
+| `apps/desktop/src/renderer/src/features/chat/mcpAppsBridge.ts` | ملف جديد: `mcpAppsBridge` يعطي بطاقة التطبيق طرق `mcpApps.*` وعنوان البوابة والمتصفح وسمة المحادثة | بطاقة لبيب لا تستورد أجزاء النافذة، كما `HireBridge` | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | معالجات وهمية للطرق الأربع `mcpApps.*` | المعاينة بلا موصلات: بطاقة التطبيق تعرض نص الأداة | ميزات |
 
 ## سجل الدمج
 

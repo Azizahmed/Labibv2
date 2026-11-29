@@ -132,6 +132,14 @@ export const EN: Table = {
   'labib.pair.cloud.copyHint': 'No camera? Send the link to your phone and open it there.',
   'labib.pair.cloud.devices': 'Phones and computers paired with this cloud computer.',
   'labib.pair.cloud.none': 'Pair your phone with this cloud computer to chat with your bots, approve actions and watch live from anywhere.',
+  // a connector's own interface in the chat (MCP Apps: McpAppCard)
+  'labib.mcpApps.label': '{name} app',
+  'labib.mcpApps.loading': 'Opening the {name} app…',
+  'labib.mcpApps.ask': 'The {name} app wants to act for you in this chat: use {name}’s tools and write here as you.',
+  'labib.mcpApps.allow': 'Allow in this chat',
+  'labib.mcpApps.deny': 'Don’t allow',
+  'labib.mcpApps.unavailable': 'This app can’t be shown here.',
+  'labib.mcpApps.left': 'The app tried to leave its page, so it was stopped.',
 };
 
 /** Arabic. */
@@ -221,6 +229,13 @@ export const AR: Table = {
   'labib.pair.cloud.copyHint': 'لا توجد كاميرا؟ أرسل الرابط إلى هاتفك وافتحه هناك.',
   'labib.pair.cloud.devices': 'الهواتف والكمبيوترات المقترنة بهذا الكمبيوتر السحابي.',
   'labib.pair.cloud.none': 'اقرن هاتفك بهذا الكمبيوتر السحابي لتتحدث مع وكلائك وتوافق على الإجراءات وتتابع العمل مباشرة من أي مكان.',
+  'labib.mcpApps.label': 'تطبيق {name}',
+  'labib.mcpApps.loading': 'يُفتح تطبيق {name}…',
+  'labib.mcpApps.ask': 'يريد تطبيق {name} أن يتصرّف عنك في هذه المحادثة: أن يستخدم أدوات {name} ويكتب هنا باسمك.',
+  'labib.mcpApps.allow': 'اسمح في هذه المحادثة',
+  'labib.mcpApps.deny': 'لا تسمح',
+  'labib.mcpApps.unavailable': 'لا يمكن عرض هذا التطبيق هنا.',
+  'labib.mcpApps.left': 'حاول التطبيق مغادرة صفحته، فأُوقف.',
 };
 
 let installed = false;
