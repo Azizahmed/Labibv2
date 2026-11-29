@@ -24,6 +24,8 @@ import { color, radius, space } from '../src/ui/theme';
 
 const useVoice = () => useSyncExternalStore(voiceStore.subscribe, voiceStore.get, voiceStore.get);
 const pct = (x: number) => `${Math.floor(x * 100)}%`;
+/** a size kept left to right inside Arabic text ("682 MB", not "MB 682") */
+const size = (bytes: number) => `\u2066${modelSize(bytes)}\u2069`;
 
 /** "Arabic" / "العربية" for 'ar' where the phone's Intl knows it, else the code */
 function languageName(code: string, lang: string): string {
@@ -39,11 +41,11 @@ async function startDownload(id: VoiceModelId, t: ReturnType<typeof useWords>['t
   const free = voiceStore.get().space?.free ?? Infinity;
   const check = downloadCheck({ bytesLeft: left, free, metered: !!net?.metered, cellular: !!net?.cellular });
   if (!check.fits) {
-    Alert.alert(t('vs.space.title'), t('vs.space.body', { name, size: modelSize(left), free: modelSize(free) }));
+    Alert.alert(t('vs.space.title'), t('vs.space.body', { name, size: size(left), free: size(free) }));
     return;
   }
   if (check.askFirst) {
-    const go = await new Promise<boolean>((resolve) => Alert.alert(t('vs.mobile.title'), t('vs.mobile.body', { name, size: modelSize(left) }), [
+    const go = await new Promise<boolean>((resolve) => Alert.alert(t('vs.mobile.title'), t('vs.mobile.body', { name, size: size(left) }), [
       { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
       { text: t('vs.mobile.go'), onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) }));
@@ -57,7 +59,7 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
   const m = phoneModel(id, phoneEngine);
   const s = state ?? models.state(id);
   const errorKey = s.error === 'nospace' || s.error === 'network' || s.error === 'checksum' ? `vs.err.${s.error}` : 'vs.err.generic';
-  const confirmDelete = () => Alert.alert(t('vs.delete.title', { name: m.info.name }), t('vs.delete.body', { size: modelSize(s.used || m.bytes) }), [
+  const confirmDelete = () => Alert.alert(t('vs.delete.title', { name: m.info.name }), t('vs.delete.body', { size: size(s.used || m.bytes) }), [
     { text: t('common.cancel'), style: 'cancel' },
     { text: t('vs.delete'), style: 'destructive', onPress: () => { void removeModel(id).catch(() => undefined); } },
   ]);
@@ -66,12 +68,12 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
       <AppText size="tiny" tone="dim">{t(kind === 'stt' ? 'vs.hearing' : 'vs.reading')}</AppText>
       <View style={styles.titleRow}>
         <AppText weight="semibold" style={{ flex: 1 }}>{m.info.name}</AppText>
-        <AppText size="small" tone="dim">{modelSize(m.bytes)}</AppText>
+        <AppText size="small" tone="dim">{size(m.bytes)}</AppText>
       </View>
       <AppText size="small" tone="dim">{m.info.speaks} · {t('vs.credit', { by: m.info.credit.by, license: m.info.credit.license })}</AppText>
       {m.unavailable ? <Pill tone="danger" label={t(`vs.unavailable.${m.unavailable}` as never)} /> : s.phase === 'ready' ? (
         <View style={{ gap: space.sm }}>
-          <View style={styles.titleRow}><Icon name="check" size={16} color={color.ok} /><AppText size="small" style={{ color: color.ok }}>{t('vs.ready')} · {modelSize(s.used || m.bytes)}</AppText></View>
+          <View style={styles.titleRow}><Icon name="check" size={16} color={color.ok} /><AppText size="small" style={{ color: color.ok }}>{t('vs.ready')} · {size(s.used || m.bytes)}</AppText></View>
           <View style={styles.buttons}>
             <Button style={{ flex: 1 }} variant="secondary" label={t('vs.redownload')} onPress={() => {
               void (async () => { await removeModel(id).catch(() => undefined); await startDownload(id, t); })();
@@ -81,7 +83,7 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
         </View>
       ) : s.phase === 'downloading' ? (
         <View style={{ gap: space.sm }}>
-          <AppText size="small">{t('vs.downloading', { percent: pct(s.total ? s.have / s.total : 0) })} · {modelSize(s.have)} / {modelSize(s.total)}</AppText>
+          <AppText size="small">{t('vs.downloading', { percent: pct(s.total ? s.have / s.total : 0) })} · {size(s.have)} / {size(s.total)}</AppText>
           <View style={styles.bar}><View style={[styles.fill, { width: `${Math.min(100, (s.have / (s.total || 1)) * 100)}%` }]} /></View>
           <Button variant="ghost" label={t('vs.cancel')} onPress={() => cancelModel(id)} />
         </View>
@@ -89,7 +91,7 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
         <View style={{ gap: space.sm }}>
           {s.phase === 'error' ? <AppText size="small" tone="danger">{t(errorKey as never)}</AppText> : null}
           {s.partial && s.have > 0 ? <View style={styles.bar}><View style={[styles.fill, { width: `${(s.have / (s.total || 1)) * 100}%`, backgroundColor: color.faint }]} /></View> : null}
-          <Button label={s.partial && s.have > 0 ? t('vs.resume', { size: modelSize(s.total - s.have) }) : t('vs.download', { size: modelSize(m.bytes) })} onPress={() => { void startDownload(id, t); }} />
+          <Button label={s.partial && s.have > 0 ? t('vs.resume', { size: size(s.total - s.have) }) : t('vs.download', { size: size(m.bytes) })} onPress={() => { void startDownload(id, t); }} />
         </View>
       )}
     </Card>
@@ -149,12 +151,12 @@ export default function VoiceSettings() {
           <AppText weight="semibold">{t('vs.same.title', { name: setup?.name ?? '…' })}</AppText>
           {setup && plan ? (
             <>
-              <AppText size="small" tone="dim" auto>{t('vs.same.body', { name: setup.name, stt: findVoiceModel(setup.voice.sttModel)?.name ?? setup.voice.sttModel, tts: findVoiceModel(setup.voice.ttsModel)?.name ?? setup.voice.ttsModel, size: modelSize(planBytes || plan.install.reduce((n, id) => n + phoneModel(id, phoneEngine).bytes, 0)) })}</AppText>
+              <AppText size="small" tone="dim" auto>{t('vs.same.body', { name: setup.name, stt: findVoiceModel(setup.voice.sttModel)?.name ?? setup.voice.sttModel, tts: findVoiceModel(setup.voice.ttsModel)?.name ?? setup.voice.ttsModel, size: size(planBytes || plan.install.reduce((n, id) => n + phoneModel(id, phoneEngine).bytes, 0)) })}</AppText>
               {plan.unsupported.map((id) => <AppText key={id} size="small" tone="danger" auto>{t('vs.same.unsupported', { model: findVoiceModel(id)?.name ?? id, name: setup.name })}</AppText>)}
               {installing ? <AppText size="small">{t('vs.same.installing', { percent: pct(installTotal ? installDone / installTotal : 0) })}</AppText>
                 : follow === 'same' && planBytes === 0 ? <View style={styles.titleRow}><Icon name="check" size={16} color={color.ok} /><AppText size="small" style={{ color: color.ok }}>{t('vs.same.done', { name: setup.name })}</AppText></View>
                   : follow === 'changed' ? (<><AppText size="small" auto>{t('vs.same.changed', { name: setup.name })}</AppText><Button label={t('vs.same.update')} onPress={useSame} /></>)
-                    : <Button label={planBytes ? `${t('vs.same.go')} · ${modelSize(planBytes)}` : t('vs.same.go')} onPress={useSame} />}
+                    : <Button label={planBytes ? `${t('vs.same.go')} · ${size(planBytes)}` : t('vs.same.go')} onPress={useSame} />}
             </>
           ) : asking ? <AppText size="small" tone="dim">…</AppText> : failed ? <AppText size="small" tone="dim">{t('vs.same.unknown', { name: '' })}</AppText> : null}
         </Card>
@@ -179,7 +181,7 @@ export default function VoiceSettings() {
         </Card>
         <AppText size="tiny" tone="faint" auto>{t('vs.now', { what: route.hear === 'phone' && route.speak === 'phone' ? t('voice.where.phone') : route.hear || route.speak ? t('voice.where.computer') : t('vs.computer.none') })}</AppText>
 
-        {v.space ? <AppText size="tiny" tone="faint" auto>{t('vs.space', { free: modelSize(v.space.free), used: modelSize(usedBytes()) })}</AppText> : null}
+        {v.space ? <AppText size="tiny" tone="faint" auto>{t('vs.space', { free: size(v.space.free), used: size(usedBytes()) })}</AppText> : null}
 
         {engineInfo?.debug ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/voice-test')} style={styles.debug}>

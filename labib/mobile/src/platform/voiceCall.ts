@@ -18,7 +18,7 @@ import {
 /** how often the computer's models are kept loaded while a call runs through it (`VOICE_WARM_MS` is 45 s) */
 const WARM_EVERY_MS = 20_000;
 
-export const callStore = createStore<CallState & { botId: string | null; threadId: string | null; where: { hear: string | null; speak: string | null } }>({
+export const callStore = createStore<CallState & { botId: string | null; threadId: string | null; where: { hear: string | null; speak: string | null; why?: string } }>({
   ...CALL_IDLE, botId: null, threadId: null, where: { hear: null, speak: null },
 });
 
@@ -80,7 +80,7 @@ export async function startCall(botId: string, threadId: string | null): Promise
       void callComputer('threads.warm', { botId, ...(threadId ? { threadId } : {}), session: true }, { background: true }).catch(() => undefined);
       if (currentRoute().hear !== 'phone' || currentRoute().speak !== 'phone') await refreshComputerVoice();
       const route = currentRoute();
-      callStore.set((s) => ({ ...s, where: { hear: route.hear, speak: route.speak } }));
+      callStore.set((s) => ({ ...s, where: { hear: route.hear, speak: route.speak, ...(route.why ? { why: route.why } : {}) } }));
       if (!route.hear) throw new Error(route.why === 'no-engine' ? 'no-engine' : 'not-ready');
       const perm = await micPermission(true);
       if (perm !== 'granted') throw new Error(perm === 'blocked' ? 'mic-blocked' : 'mic-denied');

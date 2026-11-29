@@ -63,7 +63,8 @@ export default function VoiceCall() {
     ? s.where.hear === s.where.speak ? t(s.where.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer')
       : t('voice.where.mixed', { hear: t(`voice.place.${s.where.hear}` as never), speak: t(`voice.place.${s.where.speak}` as never) })
     : '';
-  const away = s.where.hear === 'computer' || s.where.speak === 'computer';
+  // through the computer only because the phone's models aren't there yet (not when the person chose the computer)
+  const away = (s.where.hear === 'computer' || s.where.speak === 'computer') && s.where.why === 'not-downloaded';
   const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] });
 
   return (
