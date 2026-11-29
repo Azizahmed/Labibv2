@@ -36,7 +36,7 @@ export interface VoiceModelSpec {
 /** piper-phonemize 1.6.1 (espeak-ng 1.52 in WebAssembly, GPL-3.0-or-later), as npm published it: Nabra's phonemes */
 const PIPER_PHONEMIZE = 'https://cdn.jsdelivr.net/npm/piper-phonemize@1.6.1/';
 /** where the exported Nabra-Saudi model is published (a pinned Hugging Face revision) */
-const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/487ed71f384befe4772dfc2f128cd7bb21359880/';
+const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/ab76644d059eb6d401f8e67642114f989a0ac50f/';
 
 export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
   'parakeet-tdt-0.6b-v3': {
@@ -119,10 +119,9 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
       { name: 'model.onnx', bytes: 325_834_461, sha256: '9e9c46fc7e312dc55cc9650354d1bf9a9d5f6388609f0cb1f73fe0b9a7bbbd0f' },
       { name: 'voices.bin', bytes: 522_240, sha256: '129d447a7c9bdce1d5b6cb5ecb789bbfd9f427b7775131a97dfa5638583b3b92' },
       // Kokoro-82M's voices on it (Apache 2.0, hexgrad), blended with its own (`NABRA_VOICES`)
-      { name: 'voices-onyx.bin', bytes: 522_240, sha256: 'cb9efb0b9acaff0777c1123a15d3c7aa69e7eb19382ce2910fea76528f9a1c5a' },
-      { name: 'voices-michael.bin', bytes: 522_240, sha256: '1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1' },
-      { name: 'voices-heart.bin', bytes: 522_240, sha256: '0aea9a6793d6dbd79c751852a969abb0be3d6ca289290bb1615a74c4586ed50b' },
-      { name: 'voices-emma.bin', bytes: 522_240, sha256: '05010a7e55c82294cf23692cc0f2da6ffa20064e22127dc64d96fdd3850df341' },
+      { name: 'voices-michael.bin', bytes: 522_240, sha256: 'a33692078fa1ece5a827b8e946c87a8841443be1a801a200043871e656e3acba' },
+      { name: 'voices-george.bin', bytes: 522_240, sha256: '2fb70b1306dd47a2fcc7c6fba386bfec773f7a27b0bde5071698a01add0e01be' },
+      { name: 'voices-daniel.bin', bytes: 522_240, sha256: 'fc8db3e7d1d860bac6e2b5fc3e6611ac2dfdb9a4e27cb246ef2f0cb42b6670dc' },
       { name: 'tokens.txt', bytes: 697, sha256: 'edfe98c9dd03d52ed8bd8d3cd906e32983cccd4e53b3ebc38f0bd4911276549d' },
       { name: 'piper-phonemize/index.js', bytes: 2_720, sha256: 'f367468350d23b3843e81516ab4fdfcad84c852dda4c1748ae96b0e43d44fb1f', url: `${PIPER_PHONEMIZE}index.js` },
       { name: 'piper-phonemize/piper-phonemize-wasm-nodejs.js', bytes: 81_681, sha256: 'f660fce46fd47fc5f4cc91142c3dfb29a4243a2e16a608f248a4bef62ad7026f', url: `${PIPER_PHONEMIZE}piper-phonemize-wasm-nodejs.js` },

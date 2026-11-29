@@ -112,14 +112,13 @@ export const KOKORO_VOICES: readonly (readonly [number, string, string])[] = [
 ];
 /**
  * Nabra-Saudi's voices: its own (`af_msa`), then Kokoro voices on it, each a style pack of its own (`voices-<name>.bin`):
- * half Kokoro, half `af_msa`, which keeps the Saudi pronunciation; Michael alone (deeper, may cut a last word short).
+ * half Kokoro, half `af_msa`, which keeps the Saudi pronunciation.
  */
 export const NABRA_VOICES: readonly SpeechVoiceInfo[] = [
   { id: 'af_msa', name: 'Saudi', about: 'Female, its own voice' },
-  { id: 'onyx', name: 'Onyx', about: 'Male, deep' },
-  { id: 'michael', name: 'Michael', about: 'Male, deepest' },
-  { id: 'heart', name: 'Heart', about: 'Female' },
-  { id: 'emma', name: 'Emma', about: 'Female' },
+  { id: 'michael', name: 'Michael', about: 'Male' },
+  { id: 'george', name: 'George', about: 'Male' },
+  { id: 'daniel', name: 'Daniel', about: 'Male' },
 ];
 const kokoroVoices: SpeechVoiceInfo[] = KOKORO_VOICES.map(([, id, about]) => ({ id, name: id.slice(3, 4).toUpperCase() + id.slice(4), about }));
 
@@ -133,7 +132,7 @@ const NEMOTRON_LANGUAGES = ['en', 'ar', 'bg', 'cs', 'da', 'de', 'es', 'et', 'fi'
 const NVIDIA_OPEN = 'NVIDIA Open Model License';
 
 /** the download size of Nabra-Saudi's files (`VOICE_MODEL_SPECS['nabra-saudi']`) */
-const NABRA_SAUDI_BYTES = 330_212_826;
+const NABRA_SAUDI_BYTES = 329_690_586;
 
 /** Hearing first, then the voices; each kind in the order Settings › Voice lists it. */
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
