@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "export:android": "expo export --platform android --output-dir dist",
-    "doctor": "expo-doctor"
+    "doctor": "expo-doctor",
+    "demo": "tsx scripts/demo-computer.ts"
   },
   "dependencies": {
     "@appubot/chat-core": "workspace:*",

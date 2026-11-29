@@ -6,20 +6,25 @@ computer's bots, chats, approvals and groups over an end-to-end encrypted channe
 through the relay when the phone is elsewhere. No chat is stored anywhere but on the computer.
 
 App identity: **Labib / لبيب**, bundle id and package `sa.labib.app`, scheme `labib` (`app.config.js`). Arabic and
-English only; Arabic is right to left. Brand colours, logo and fonts come from `@labib/brand`, the bots' faces from
-`@labib/avatar` (drawn with react-native-svg).
+English only; Arabic is right to left. It looks like the desktop app, in light and dark: the desktop's colour tokens with
+Labib's amber from `@labib/brand`, Geist for Latin and IBM Plex Sans Arabic for Arabic, the bots' faces from `@labib/avatar`
+(drawn with react-native-svg), and the bots' cards drawn natively from `@labib/genui`'s data.
 
 ## What it does (and what it does not yet)
 
 | Screen | State |
 |---|---|
-| Pair with a computer: scan the QR, paste the `labib://pair?...` link, or type an address and the 6-digit code | works (typing an address only where the computer answers plain requests: Tailscale, itself; on the same Wi-Fi the QR or link is needed for the key) |
+| First run: what Labib is, then pairing | works |
+| Pair with a computer: scan the QR, paste the `labib://pair?...` link, or type an address and the 6-digit code; plain help when it fails | works (typing an address only where the computer answers plain requests: Tailscale, itself; on the same Wi-Fi the QR or link is needed for the key) |
 | List of computers (up to 3), switch, unpair | works |
 | Bots list with faces, working / needs-you / unread | works |
-| A bot's chat: send text, streaming replies, tool steps folded to one line, a bot's questions, Try again for a failed send | works. Not yet: attachments, voice, images the bot sends (shown as file names), the live screen |
+| A bot's chat as the desktop's answers view: bubbles, the work folded to "Worked for …", pictures inline, files as tiles that open, a bot's questions, what it learned (with Undo), Try again for a failed send | works. Not yet: sending attachments, voice, the live screen, MCP Apps (one plain line) |
+| A bot's cards (`show_component`): tasks, tables, stats, option cards, timelines, invoices, charts, the declarative `ui` card; ticks, adds, presses and inputs go back with `chat.ui` | works |
+| Form cards (`ask_form`) and the Allow cards for routines, bots and goals, answered with `chat.answerForm` | works. Secrets, files, apps to connect and Telegram tokens are answered on the computer (the phone can decline them) |
 | Approvals: allow once / always allow / reject (the tab, and inline in the chat) | works |
 | Groups list and a group's room (send, @mentions, stop) | works. Not yet: creating or editing groups |
-| Settings: language (Arabic / English / like the phone), notifications, unpair | works |
+| Settings: light or dark (or like the phone), language (Arabic / English / like the phone), notifications, unpair | works |
+| The connection, calmly: "Connecting to <computer>…", "Can't reach <computer>" with what to check | works |
 | Push notifications | the phone side is done for **Android**; **stubbed** until `labib/server` exists, and on **iPhone** until the Firebase iOS token is added (see below) |
 | Hire a team (catalogue), live screen, voice | not in this MVP |
 
@@ -35,6 +40,28 @@ npx expo start            # then press a (Android emulator), i (iOS simulator), 
 
 Expo Go is enough for the screens, the camera and the encrypted connection. Notifications need a real phone and a
 development build (`eas build --profile development`, below).
+
+### Against a real computer without the desktop app
+
+`pnpm -C labib/mobile demo` starts a real Labib core (AppuBot's gateway, chats and the cards' host) with a scripted fake
+agent, and prints a `labib://pair?...` link for an Android emulator (it reaches this machine at 10.0.2.2; `--host` for
+another address, `--data <folder>` to keep the computer between runs). Open the link on the phone
+(`adb shell am start -d '<link>'`). The bot shows every kind of card at once; send it `form`, `question`, `routine`,
+`files` or `approve` for the rest (scripts/demo-computer.ts).
+
+### A development build on an emulator
+
+```sh
+cd labib/mobile
+npx expo prebuild --platform android                       # android/ (not committed: made from app.config.js)
+(cd android && ./gradlew assembleDebug -PreactNativeArchitectures=x86_64)
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+npx expo start --port 8233                                 # Metro
+```
+
+On an emulator `adb reverse` may not reach Metro; point the app at the host instead: open its developer menu
+(`adb shell input keyevent 82`), Settings, "Debug server host & port for device": `10.0.2.2:8233`.
+`./gradlew assembleRelease` makes an APK with the JavaScript inside (signed with the debug key: for trying, not for the store).
 
 ```sh
 pnpm --filter @labib/mobile typecheck     # tsc
@@ -61,6 +88,9 @@ Layout:
 index.js            entry: polyfills first, then expo-router
 app/                screens (expo-router): (tabs)/{index,groups,approvals,settings}, pair, computers, bot/[id], group/[id]
 src/core/           pure logic, no React and no Expo: everything the tests cover
+  theme.ts          the desktop's tokens, light and dark; which scheme; fonts by language
+  cards.ts          a bot's cards: state, events (@labib/genui), charts' geometry, numbers
+  forms.ts          form cards: what the phone may answer, values, dates and times, open forms
   pairing.ts        the QR / link / typed address -> PairUrlInfo
   computers.ts      the paired computers (what is kept; the token is not, it is in the secure store)
   route.ts          which route reaches a computer now: an address that answers, else the relay
@@ -72,7 +102,8 @@ src/core/           pure logic, no React and no Expo: everything the tests cover
   i18n.ts strings.ts  Arabic and English
 src/platform/       the parts that touch the phone: storage (secure store), link (the connection), app (the model),
                     push (expo-notifications), cipher (expo-crypto), polyfills
-src/ui/             components
+src/ui/             components: kit.tsx (the building blocks), theme.ts (useTheme, makeStyles), Bubbles.tsx (the chat),
+                    cards/ (the bots' cards), forms/ (FormCard, QuestionCard: the voice call reuses them), Media.tsx
 ```
 
 ### Pairing and connecting
@@ -163,8 +194,8 @@ in the profile's `env` so the install does not fetch Electron.
 
 - `expo-doctor` expects TypeScript ~6.0; this repository is on 5.9 and `expo.install.exclude` in package.json keeps it that way.
 - Metro warns that `@noble/hashes/crypto.js` is not in the package's `exports`; it falls back to the file, which is what the protocol package needs.
-- Not run on a simulator or a phone (none here): the screens are checked by the typecheck, the logic by the tests, and the bundle by `expo export`. Expect
-  visual polish to need a pass on real devices, especially Arabic layout details, the faces' filters in react-native-svg, and the keyboard on Android.
+- Checked on an Android emulator (API 35) against the demo computer, in light and dark, Arabic and English. Not yet on an iPhone.
+- Arabic's mirroring of the system's own parts (the tab bar, the back swipe) takes effect from the next start; the screens turn at once.
 - Arabic layout: each screen sets its own `direction` (so changing language in Settings takes effect at once), and `I18nManager.forceRTL` is set too so the
   system's own parts (tab order, back swipe) mirror from the next launch.
 - A tool's own sentence in a chat ("Ran npm test") is chat-core's English: it comes from the agent's tool titles. The app's own words are Arabic or English.
