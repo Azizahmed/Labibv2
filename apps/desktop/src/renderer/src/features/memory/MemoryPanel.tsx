@@ -11,6 +11,7 @@ import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { MEMORY_CAP_LABEL, memoryStats } from '@appubot/chat-core';
 import { MarkdownEditor } from '../../components/ui/MarkdownEditor';
+import { LearnedList } from '@labib/ui/learning'; // LABIB: what the bot learned on its own, and its switch (labib/packages/ui)
 
 /** a bot's memory as last read on a cloud computer (`remembered`, kept in its sealed saved copy; this Mac's own is read
  * at once from disk, and its remembered answers in localStorage never hold what a bot remembers) */
@@ -133,6 +134,9 @@ export function MemoryPanel() {
           />
         )}
       </div>
+
+      {/* LABIB: learning from conversations (this computer's: an AppuBot Cloud computer has none); a lesson learned or undone reads the memory again */}
+      {ready && !remote ? <div className="px-4 pt-2"><LearnedList botId={bot.id} botName={bot.name} call={call} onChanged={() => { if (!editing.current) void load(bot.id, true); }} /></div> : null}
 
       <div className="flex h-11 shrink-0 items-center gap-2 px-4">
         <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted select-text" title={path}>

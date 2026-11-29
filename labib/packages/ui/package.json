@@ -13,7 +13,8 @@
     "./FaceRing": "./src/FaceRing.tsx",
     "./hire": "./src/hireStore.ts",
     "./mount": "./src/HireHost.tsx",
-    "./i18n": "./src/i18n.ts"
+    "./i18n": "./src/i18n.ts",
+    "./learning": "./src/Learning.tsx"
   },
   "sideEffects": ["*.css", "./src/i18n.ts"],
   "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run" },

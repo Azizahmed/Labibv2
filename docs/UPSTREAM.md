@@ -145,6 +145,9 @@
 | `apps/desktop/src/main/core/app.ts` | سطر في `start()` بعد مدير المكتب: `s.learning = deps.learning?.(ctx)`، وسطر في `stop()`: `s.learning?.stop()` | المضيف يراقب المحادثات بعد أن تقوم الخدمات، ويوقف مؤقتاته عند الإغلاق | ميزات |
 | `apps/desktop/src/main/core/handlers.ts` | معالجات `learning.get` و`learning.update` و`learning.undo`، ودالة `learningOf` التي ترفض بـ `unavailable` حين لا يوجد مضيف | الواجهة تقرأ المفاتيح وما تعلّمه البوت وتتراجع عنه؛ الأجهزة المحدودة لا تصل إليها | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود `learning.*` في المعاينة | جدول `Handlers` شامل لكل طريقة في البروتوكول | ميزات |
+| `apps/desktop/src/renderer/src/features/chat/Notices.tsx` | ثلاثة أسطر استيراد وسطر في `Notice`: جزء `system` فيه `learned` يُرسم بـ `LearnedNotice` من `@labib/ui/learning` | سطر «تعلّمتُ: …» في المحادثة مع زر التراجع (التعلّم من المحادثات) | ميزات |
+| `apps/desktop/src/renderer/src/features/memory/MemoryPanel.tsx` | سطر استيراد وسطر تحت محرّر الذاكرة: `LearnedList` من `@labib/ui/learning` (على هذا الكمبيوتر وحده) | ما تعلّمه البوت بنفسه، وكل بند منه قابل للإزالة، ومفتاح «التعلّم من المحادثات» للبوت، حيث تُعرض ذاكرته؛ وتُقرأ الذاكرة من جديد بعد درس أو تراجع | ميزات |
+| `apps/desktop/src/renderer/src/features/settings/sections/Instructions.tsx` | ثلاثة أسطر استيراد وسطر بعد تعليمات كل البوتات: `LearningSwitch` من `@labib/ui/learning` | المفتاح العام للتعلّم من المحادثات لكل البوتات | ميزات |
 
 ## سجل الدمج
 

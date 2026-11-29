@@ -9,6 +9,9 @@ import { Button, MarkdownEditor } from '../../../components/ui';
 import { useStore } from '../../../lib/store';
 import { useT } from '../../../lib/i18n';
 import { SectionLoading, SettingsGroup, updateSettings } from './shared';
+import { LearningSwitch } from '@labib/ui/learning'; // LABIB: the one switch for learning from conversations (labib/packages/ui)
+import { call } from '../../../lib/actions'; // LABIB: its call
+import { activeComputer } from '../../../lib/gateway'; // LABIB: only this computer learns (an AppuBot Cloud computer has no learning)
 
 export { GLOBAL_INSTRUCTIONS_MAX };
 
@@ -58,6 +61,8 @@ export function InstructionsSection() {
           )}
         />
       </SettingsGroup>
+      {/* LABIB: learning from conversations, for every bot */}
+      {activeComputer() === 'local' ? <LearningSwitch call={call} /> : null}
     </div>
   );
 }

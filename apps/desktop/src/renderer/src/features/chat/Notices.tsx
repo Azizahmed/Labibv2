@@ -2,6 +2,9 @@ import type { Part } from '@appubot/protocol';
 import { AlertCircle, AlertTriangle, Info } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { TaskCheck, TaskLabel } from '../../components/rare/TaskCheck';
+import { LearnedNotice, isLearnedPart } from '@labib/ui/learning'; // LABIB: the line about what the bot learned, with Undo (labib/packages/ui)
+import { call } from '../../lib/actions'; // LABIB: Undo's call
+import { Sparkles } from '../../components/ui/icons'; // LABIB: the learned line's mark
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
@@ -28,6 +31,8 @@ export function PlanChecklist({ part, live }: { part: P<'plan'>; live: boolean }
 
 /** A one-line system notice; warnings and errors carry a tinted icon. */
 export function Notice({ part }: { part: P<'system'> }) {
+  // LABIB: what the bot learned from the chat on its own (`learned`): Labib's line, with Undo
+  if (isLearnedPart(part)) return <LearnedNotice part={part} call={call} icon={<Icon icon={Sparkles} size={14} />} />;
   const tone = { info: { icon: Info, cls: 'text-muted' }, warning: { icon: AlertTriangle, cls: 'text-warning' }, error: { icon: AlertCircle, cls: 'text-danger' } }[part.level];
   return (
     <p className="flex items-start gap-2 text-ui leading-5 text-muted">
