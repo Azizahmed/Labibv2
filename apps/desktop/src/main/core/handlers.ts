@@ -111,6 +111,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'vault.reveal' || (method === 'vault.save' && carriesSecret(params, 'secrets'))) deny();
       // custom connectors start commands on the computer and keep its secrets: its own window only
       if (method.startsWith('connectors.')) deny();
+      // LABIB: and so do their apps (MCP Apps: drawn, and acting, in the computer's own window only)
+      if (method.startsWith('mcpApps.')) deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
       // through the computer's own window only, like the Vault's secrets
       if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
@@ -174,6 +176,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   const appsOf = (cx: CallCtx) => s.composioFor(scopeOf(cx));
   /** the connected apps of the calling bot's person */
   const botApps = (cx: CallCtx) => s.composioFor(s.logins.scopeOfBotId(agentCtx(cx).botId));
+  // LABIB: MCP Apps' host, where the app gave one
+  const mcpApps = () => { if (!s.mcpApps) throw new RpcError('unsupported', 'Apps from connectors aren’t shown on this computer.'); return s.mcpApps; };
   return {
     'bots.list': () => s.bots.list(),
     'bots.create': (p, cx) => {
@@ -437,6 +441,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'files.pageView': (p) => s.files.pageView(p.id),
     'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId),
 
+    // LABIB: MCP Apps (`CoreDeps.mcpApps`, labib/packages/mcp-apps): the window's frame of an `app` part
+    'mcpApps.view': (p) => mcpApps().view(p.appId),
+    'mcpApps.call': (p) => mcpApps().call(p.appId, p.name, p.arguments),
+    'mcpApps.message': (p) => mcpApps().message(p.appId, p.content),
+    'mcpApps.permission': (p) => mcpApps().permission(p.appId, p.grant),
+
     'agent.ask': (p, cx) => s.agentBridge.ask(agentCtx(cx), p.question, p.options, p.timeoutSec),
     'agent.askForm': (p, cx) => s.agentBridge.askForm(agentCtx(cx), p),
     'agent.say': (p, cx) => {
@@ -481,7 +491,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.vault.fill': (p, cx) => s.vault.fill(agentCtx(cx), p),
     'agent.vault.key': (p, cx) => s.vault.key(agentCtx(cx), p.id),
     'agent.connectors.tools': (_p, cx) => ({ tools: s.connectors.toolsFor(agentCtx(cx).botId) }),
-    'agent.connectors.call': (p, cx) => s.connectors.call(agentCtx(cx).botId, p.name, p.arguments),
+    'agent.connectors.call': (p, cx) => s.connectors.call(agentCtx(cx).botId, p.name, p.arguments, agentCtx(cx).threadId), // LABIB: its chat (MCP Apps)
     'agent.mac.list': (p, cx) => s.macFiles.agentList(agentCtx(cx), p.path),
     'agent.mac.find': (p, cx) => s.macFiles.agentFind(agentCtx(cx), p.query, p.path),
     'agent.mac.fetch': (p, cx) => s.macFiles.agentFetch(agentCtx(cx), p.path),

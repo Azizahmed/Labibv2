@@ -3,7 +3,8 @@
  *
  * AppuBot's core takes its parts from outside (`CoreDeps`, apps/desktop/src/main/core/context.ts). Labib adds its own
  * here instead of editing AppuBot's files: the Office manager (`office`, phase 4), the VM computer (`computerBackends`,
- * `liveScreen`, phase 7), the backend address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5).
+ * `liveScreen`, phase 7), the backend address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), and MCP
+ * Apps (`mcpApps`: a connector tool's own interface in the chat, its frames served on the gateway's port by `edge`).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -15,7 +16,8 @@
  *   app.on('before-quit', () => void vm.dispose());
  */
 import type { ComputerBackend } from '../../../../apps/desktop/src/main/core/services/computerBackend';
-import type { ScreenSource } from '../../../../apps/desktop/src/main/core/context';
+import type { GatewayEdge, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
+import { createMcpAppsHost, type McpAppsCore, type McpAppsHostApi } from '@labib/mcp-apps/host';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
 import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
 
@@ -28,6 +30,10 @@ export interface LabibMainOverrides {
   liveScreen?: () => ScreenSource | null;
   /** the Office manager's host (`CoreDeps.office`): its built-in bot, its tools, its audit */
   office?: (ctx: OfficeCore) => OfficeHostApi;
+  /** MCP Apps' host (`CoreDeps.mcpApps`) */
+  mcpApps?: (ctx: McpAppsCore) => McpAppsHostApi;
+  /** the gateway's routes that are Labib's (`CoreDeps.edge`): MCP Apps' frames, `/mcp-apps/…` */
+  edge?: GatewayEdge;
 }
 
 export interface LabibVmOptions {
@@ -72,8 +78,12 @@ export function createLabibVm(o: LabibVmOptions): LabibVm {
 }
 
 export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides {
+  // made with the core's services (`mcpApps`), asked by the gateway from its first request (`edge`)
+  let apps: McpAppsHostApi | undefined;
   return {
     office: (ctx) => createOfficeHost(ctx),
+    mcpApps: (ctx) => (apps = createMcpAppsHost(ctx)),
+    edge: { request: (req, res) => apps?.serve(req, res) ?? false },
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

@@ -149,6 +149,11 @@ export function transcriptText(m: Pick<Message, 'role' | 'parts' | 'status' | 'e
         flushMore();
         out.push(`[showed a page: ${truncate(p.title, 120)}]`);
         break;
+      // LABIB: MCP Apps: a connector's interface in the chat, as the app's name and the tool's words
+      case 'app':
+        flushMore();
+        out.push(`[${truncate(p.connector, 60)} app (${truncate(p.title ?? p.tool, 60)})]${p.text.trim() ? ` ${truncate(p.text.replace(/\s+/g, ' ').trim(), 600)}` : ''}`);
+        break;
       case 'question':
         flushMore();
         out.push(`[asked: ${truncate(p.question, 300)}${p.declined ? ' → the user declined' : p.answer ? ` → the user answered: ${truncate(p.answer, 300)}` : ''}]`);

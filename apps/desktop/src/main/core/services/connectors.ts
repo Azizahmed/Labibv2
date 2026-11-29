@@ -50,7 +50,11 @@ const ANSWER_MAX_CHARS = 200_000;
 /** A saved secret: sealed by the keychain (`enc`), else as typed (the file is this user's only). */
 interface Sealed { v: string; enc?: boolean }
 
-interface StoredTool { name: string; title?: string; description?: string; inputSchema?: Record<string, unknown> }
+interface StoredTool {
+  name: string; title?: string; description?: string; inputSchema?: Record<string, unknown>;
+  // LABIB: MCP Apps: the tool's own interface (`_meta.ui.resourceUri`) and who may call it (`_meta.ui.visibility`)
+  ui?: { resourceUri?: string; visibility?: ('model' | 'app')[] };
+}
 
 interface StoredConnector {
   id: string;
@@ -536,7 +540,8 @@ export class ConnectorsService {
     if (live.link) return live.link;
     const c = this.stored(id);
     const job = (async (): Promise<Link> => {
-      const client = new Client({ name: 'Labib', version: this.ctx.deps.version }, { capabilities: {} });
+      // LABIB: Labib says it draws MCP Apps (the `io.modelcontextprotocol/ui` extension), so servers send their interfaces
+      const client = new Client({ name: 'Labib', version: this.ctx.deps.version }, { capabilities: this.ctx.s.mcpApps?.capabilities() ?? {} });
       live.stderr = '';
       const transport = await this.transportFor(c, live);
       try { await withTimeout(client.connect(transport, { timeout: CONNECT_TIMEOUT_MS }), CONNECT_TIMEOUT_MS + 1_000, 'connecting'); }
@@ -573,15 +578,18 @@ export class ConnectorsService {
       for (let page = 0; page < TOOL_PAGES_MAX && tools.length < TOOLS_MAX; page++) {
         const res = await link.client.listTools(cursor ? { cursor } : {}, { timeout: LIST_TIMEOUT_MS });
         for (const t of res.tools) {
+          const ui = this.ctx.s.mcpApps?.toolUi(t._meta); // LABIB: MCP Apps
           tools.push({
             name: t.name, ...(t.title ? { title: t.title } : t.annotations?.title ? { title: t.annotations.title } : {}),
             ...(t.description ? { description: t.description.slice(0, 4_000) } : {}),
             inputSchema: (t.inputSchema ?? { type: 'object' }) as Record<string, unknown>,
+            ...(ui ? { ui } : {}),
           });
         }
         cursor = res.nextCursor;
         if (!cursor) break;
       }
+      this.ctx.s.mcpApps?.forget(id); // LABIB: MCP Apps: a server reached again has its interfaces read afresh
       const info = link.client.getServerVersion();
       this.patch(id, (now) => ({ ...now, tools, ...(info?.name ? { server: { name: info.name, ...(info.version ? { version: info.version } : {}) } } : {}) }));
       live.status = 'connected';
@@ -621,6 +629,8 @@ export class ConnectorsService {
       if (c.oauth && !c.oauth.tokens) continue;
       for (const t of c.tools) {
         if (c.off.includes(t.name)) continue;
+        // LABIB: MCP Apps: a tool only its app may call (`visibility: ["app"]`) is never offered to the agent
+        if (t.ui?.visibility && !t.ui.visibility.includes('model')) continue;
         const name = agentToolName(slugs.get(c.id)!, t.name);
         if (taken.has(name)) continue;
         taken.add(name);
@@ -638,18 +648,23 @@ export class ConnectorsService {
   }
 
   /** Runs one of a bot's connector tools on its server. */
-  async call(botId: string, name: string, args: Record<string, unknown>): Promise<MethodResult<'agent.connectors.call'>> {
+  // LABIB: `threadId` (the calling session's chat): a tool with its own interface shows it there (MCP Apps)
+  async call(botId: string, name: string, args: Record<string, unknown>, threadId?: string): Promise<MethodResult<'agent.connectors.call'>> {
     const slugs = this.slugs();
-    let found: { c: StoredConnector; tool: string } | undefined;
+    let found: { c: StoredConnector; tool: string; t: StoredTool } | undefined;
     for (const c of this.all()) {
-      const t = c.tools.find((x) => agentToolName(slugs.get(c.id)!, x.name) === name);
-      if (t) { found = { c, tool: t.name }; break; }
+      // LABIB: MCP Apps: an app-only tool (`visibility: ["app"]`) isn't the agent's to call
+      const t = c.tools.find((x) => agentToolName(slugs.get(c.id)!, x.name) === name && (!x.ui?.visibility || x.ui.visibility.includes('model')));
+      if (t) { found = { c, tool: t.name, t }; break; }
     }
     const fail = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true });
     if (!found) return fail(`There's no connector tool called ${name}. It may have been removed: the tools you have are the ones listed now.`);
     const { c, tool } = found;
     if (!botMayUse(c.bots, botId)) return fail(`This bot isn't allowed to use ${c.name}. The user can allow it in Labib → Settings → Apps.`);
     if (c.off.includes(tool)) return fail(`${tool} is switched off for ${c.name}. The user can switch it on in Labib → Settings → Apps.`);
+    // LABIB: MCP Apps: its interface is read beside the call, and shown in the chat with the result
+    const t = found.t;
+    const shown = threadId && t.ui?.resourceUri ? this.ctx.s.mcpApps?.toolCall({ threadId, botId, connectorId: c.id, connector: c.name, tool: { name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.description ? { description: t.description } : {}), inputSchema: t.inputSchema ?? { type: 'object' }, ui: t.ui }, args }) : undefined;
     for (let attempt = 0; ; attempt++) {
       let link: Link;
       try { link = await this.link(c.id); }
@@ -664,6 +679,7 @@ export class ConnectorsService {
       try {
         const res = await link.client.callTool({ name: tool, arguments: args }, undefined, { timeout: CALL_TIMEOUT_MS, resetTimeoutOnProgress: true });
         if (this.liveOf(c.id).status !== 'connected') { this.liveOf(c.id).status = 'connected'; this.liveOf(c.id).error = undefined; this.emit(); }
+        await shown?.(res); // LABIB: MCP Apps
         const content = answerContent(res as Parameters<typeof answerContent>[0]);
         return { content: content.length ? content : [{ type: 'text', text: res.isError ? 'The tool reported an error.' : 'Done (the tool returned nothing).' }], isError: !!res.isError };
       } catch (e) {
@@ -677,6 +693,43 @@ export class ConnectorsService {
         return fail(`${c.name}: ${plainReason(e, c, this.liveOf(c.id).stderr)}`);
       }
     }
+  }
+
+  /* ---------------------------------------------------- LABIB: MCP Apps */
+
+  /** One request on a connector's server, for MCP Apps (`resources/read`, a view's `tools/call`); a dropped session once more. */
+  private async rawRequest<T>(id: string, run: (client: Client) => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      const link = await this.link(id);
+      try { return await run(link.client); }
+      catch (e) {
+        if (attempt > 0 || !/401|404|Unauthorized|session|closed|Not connected/i.test(`${errMsg(e)} ${String((e as { code?: unknown }).code ?? '')}`)) throw e;
+        await this.drop(id);
+      }
+    }
+  }
+
+  /** `resources/read` on a connector's server (a tool's interface, `ui://…`): its result as the server sent it. */
+  async readResource(id: string, uri: string): Promise<unknown> {
+    const c = this.stored(id);
+    if (!c.tools.some((t) => t.ui?.resourceUri === uri)) throw new RpcError('forbidden', `${c.name} has no tool showing ${uri}.`);
+    return this.rawRequest(id, (client) => client.readResource({ uri }, { timeout: LIST_TIMEOUT_MS }));
+  }
+
+  /**
+   * `tools/call` for an app a connector showed: only a tool of that same server, switched on and visible to apps
+   * (`visibility` includes "app", the default), and only while the app's bot may still use the connector.
+   */
+  async appCall(id: string, botId: string, tool: string, args: Record<string, unknown>): Promise<unknown> {
+    const c = this.all().find((x) => x.id === id);
+    if (!c) throw new RpcError('not_found', 'That connector was removed.');
+    if (!botMayUse(c.bots, botId)) throw new RpcError('forbidden', `This bot isn't allowed to use ${c.name} any more.`);
+    if (c.oauth && !c.oauth.tokens) throw new RpcError('forbidden', `${c.name} needs a sign-in in Labib → Settings → Apps.`);
+    const t = c.tools.find((x) => x.name === tool);
+    if (!t) throw new RpcError('not_found', `${c.name} has no tool called ${tool}.`);
+    if (t.ui?.visibility && !t.ui.visibility.includes('app')) throw new RpcError('forbidden', `${tool} isn't one ${c.name}'s app may call.`);
+    if (c.off.includes(tool)) throw new RpcError('forbidden', `${tool} is switched off for ${c.name}.`);
+    return this.rawRequest(id, (client) => client.callTool({ name: tool, arguments: args }, undefined, { timeout: CALL_TIMEOUT_MS, resetTimeoutOnProgress: true }));
   }
 
   async shutdown(): Promise<void> {
