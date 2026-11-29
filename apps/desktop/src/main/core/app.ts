@@ -168,6 +168,8 @@ export function createCore(deps: CoreDeps): Core {
       s.bots.ensureDefault();
       // LABIB: the Office manager (a built-in bot, made once) stands after the default bot, which it must not replace
       s.office = deps.office?.(ctx);
+      // LABIB: the chat channels (Slack, Discord, WhatsApp, Teams) beside Telegram's; `s.channels` starts them
+      s.chatChannels = deps.chatChannels?.(ctx);
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });

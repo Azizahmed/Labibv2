@@ -122,6 +122,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'skills.getShared' || (method === 'bots.export' && Array.isArray((params as { sharedSkills?: unknown[] } | undefined)?.sharedSkills) && (params as { sharedSkills: unknown[] }).sharedSkills.length)) deny();
       // a phone can't switch off or replace the tunnel it may be talking through
       if (method === 'connect.set' || method === 'connect.reset') deny();
+      // LABIB: a chat channel's credentials are typed in on the computer only, like an agent's keys
+      if (method === 'chatChannels.configure' && carriesSecret(params, 'credentials')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
       return;
     }
@@ -168,6 +170,8 @@ function agentCtx(cx: CallCtx): AgentContext {
 
 export function buildHandlers(ctx: CoreCtx): Handlers {
   const s = ctx.s;
+  // LABIB: the chat channels' host (`CoreDeps.chatChannels`), or `unavailable` where the app gave none
+  const chatChannels = () => { if (!s.chatChannels) throw new RpcError('unavailable', 'Chat channels are not available on this computer.'); return s.chatChannels; };
   /** whose logins a device's call works with (a team member's own on a team's computer set so, §6.11; else the computer's) */
   const scopeOf = (cx: CallCtx): string => s.logins.scopeOfCall(cx);
   /** the connected apps of the caller's scope */
@@ -399,6 +403,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return channel;
     },
     'channels.remove': (p) => s.channels.remove(p.id),
+    // LABIB: Labib's other chat channels (Slack, Discord, WhatsApp, Teams), answered by their host
+    'chatChannels.list': () => chatChannels().list(),
+    'chatChannels.configure': (p) => chatChannels().configure(p),
+    'chatChannels.remove': (p) => chatChannels().remove(p.id),
 
     'apps.status': (_p, cx) => appsOf(cx).status(),
     'apps.signIn': (p, cx) => appsOf(cx).signIn(p.redirectUri),

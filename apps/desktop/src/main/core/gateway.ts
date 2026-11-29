@@ -175,8 +175,12 @@ const CLOUD_SECURE_REQUIRED = 'Labib Cloud only talks over its encrypted connect
 
 /** The paths a plain cloud peer may reach besides /api/health. */
 function cloudOpenPath(path: string): boolean {
-  return path === '/api/health' || path.startsWith(TELEGRAM_PATH);
+  return path === '/api/health' || path.startsWith(TELEGRAM_PATH) || path.startsWith(CHAT_HOOKS_PATH); // LABIB: and the other chat channels' webhooks
 }
+
+// LABIB: where WhatsApp and Microsoft Teams deliver to a cloud computer: `/hooks/<platform>/<channel id>` (each checks
+// its platform's own proof: Meta's signature, Bot Framework's token; labib/packages/channels)
+export const CHAT_HOOKS_PATH = '/hooks/';
 
 /**
  * The address a request really came from on an AppuBot Cloud computer: the platform's edge terminates TLS and forwards
@@ -424,6 +428,12 @@ export class Gateway {
       app.post(`${TELEGRAM_PATH}:id`, async (c) => {
         c.set('authed', true);
         return this.ctx.s.channels.webhook(c.req.param('id'), c);
+      });
+      // LABIB: Labib's other chat channels (WhatsApp's verification is a GET, its deliveries and Teams' are POSTs)
+      app.on(['GET', 'POST'], `${CHAT_HOOKS_PATH}:platform/:id`, async (c) => {
+        c.set('authed', true);
+        const res = await this.ctx.s.chatChannels?.webhook(c.req.param('platform'), c.req.param('id'), c.req.raw);
+        return res ?? c.json({ error: 'Not found' }, 404);
       });
     }
 

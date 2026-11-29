@@ -139,6 +139,13 @@
 | `apps/desktop/src/renderer/src/features/voice/silero.ts` | تحرير جلسة ONNX/WASM لـ Silero VAD (`releaseVad` / `scheduleReleaseVad`) وإفراغ مخزن WASM بعد التهيئة | تحرير ذاكرة VAD بعد انتهاء المكالمة الصوتية | أداء |
 | `apps/desktop/src/renderer/src/features/voice/silero.test.ts` | ملف اختبار جديد لدورة حياة وتحرير Silero VAD | تغطية التعديل | أداء |
 | `apps/desktop/src/renderer/src/features/voice/useVoiceConversation.ts` | جدولة تحرير Silero VAD عند إنهاء المحادثة الصوتية | تحرير ذاكرة الواجهة بعد الصوت | أداء |
+| `packages/protocol/src/wire.ts` | `ChatPlatformSchema` و`ChatChannelSchema`، والطرق `chatChannels.list` و`chatChannels.configure` و`chatChannels.remove` | قنوات المحادثة الأخرى (Slack وDiscord وWhatsApp وTeams، الحزمة `labib/packages/channels`): إعدادها من الواجهة، وبيانات الدخول لا تُقرأ أبدًا | ميزات |
+| `apps/desktop/src/main/core/context.ts` | الواجهة `ChatChannelsHost`، و`CoreDeps.chatChannels` و`Services.chatChannels` | نقطة ربط قنوات المحادثة الأخرى، كما `office` | ميزات |
+| `apps/desktop/src/main/core/app.ts` | سطر ينشئ `s.chatChannels` من `deps.chatChannels` بعد مدير المكتب | تقوم القنوات بعد خدمات النواة | ميزات |
+| `apps/desktop/src/main/core/services/channels.ts` | تمرير `said` و`fileSent` و`voiceSent` و`start` و`stop` و`afterWake` و`listening` إلى `s.chatChannels` | القنوات الأخرى تبدأ وتتوقف مع Telegram (وتتوقف معه في "السحابة فقط")، وما يرسله البوت أثناء الدور يصلها فورًا | ميزات |
+| `apps/desktop/src/main/core/gateway.ts` | المسار `/hooks/:platform/:id` (GET وPOST) على الكمبيوتر السحابي، و`CHAT_HOOKS_PATH` ضمن ما يصله الزائر العام | WhatsApp وTeams يسلّمان الرسائل إلى عنوان عام، وكل منصة تتحقق من توقيعها في حزمة لبيب | ميزات |
+| `apps/desktop/src/main/core/handlers.ts` | معالجات `chatChannels.*` (أو `unavailable` بلا مضيف)، ومنع هاتف `full` من إرسال بيانات دخول قناة | بيانات الدخول تُكتب على الكمبيوتر نفسه فقط، كمفاتيح الوكلاء | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود `chatChannels.*` في المعاينة (في الذاكرة) | نوع `Handlers` يطلب كل الطرق | ميزات |
 
 ## سجل الدمج
 
