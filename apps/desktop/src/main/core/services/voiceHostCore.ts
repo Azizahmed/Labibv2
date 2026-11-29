@@ -101,11 +101,11 @@ export function coherePad(n: number, rate = STT_RATE): number {
   return Math.min(max, Math.max(Math.round(WHISPER_PAD_SEC * rate), Math.round(n * COHERE_PAD_RATIO)));
 }
 /**
- * Supertonic's denoising passes: 8 for a reading that is kept (a reply's voice note), 5 for a live conversation's,
- * which comes about 35% sooner (Apple silicon, 4 threads: 606 → 392 ms a sentence) for a little less polish.
+ * Supertonic's denoising passes: 8, a live conversation's too. 5 came about 35% sooner (Apple silicon, 4 threads: 606 →
+ * 392 ms a sentence), but sounded rough in Arabic (2026-11-29, UTMOS on three replies: 2.8 at 5, 3.4 at 8, 3.4 at 12).
  */
 export const TTS_STEPS = 8;
-export const TTS_LIVE_STEPS = 5;
+export const TTS_LIVE_STEPS = 8;
 
 export function dlopenAddon(path: string): SherpaAddon {
   const m = { exports: {} as SherpaAddon };
@@ -298,10 +298,10 @@ export class VoiceHostCore {
       default:
         return {
           supertonic: {
-            durationPredictor: join(dir, 'duration_predictor.int8.onnx'),
-            textEncoder: join(dir, 'text_encoder.int8.onnx'),
-            vectorEstimator: join(dir, 'vector_estimator.int8.onnx'),
-            vocoder: join(dir, 'vocoder.int8.onnx'),
+            durationPredictor: join(dir, 'duration_predictor.onnx'),
+            textEncoder: join(dir, 'text_encoder.onnx'),
+            vectorEstimator: join(dir, 'vector_estimator.onnx'),
+            vocoder: join(dir, 'vocoder.onnx'),
             ttsJson: join(dir, 'tts.json'),
             unicodeIndexer: join(dir, 'unicode_indexer.bin'),
             voiceStyle: join(dir, 'voice.bin'),

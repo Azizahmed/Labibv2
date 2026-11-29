@@ -4,8 +4,8 @@
  * the CPU through sherpa-onnx in host processes of their own
  * (`voiceHost`), on models downloaded once into `<dataDir>/voice-models` (`VOICE_MODELS`, sha256-checked). Nothing is
  * sent anywhere. Audio comes in as 16 kHz PCM, OGG/Opus (a Telegram voice note) or anything the desktop decodes
- * (`deps.decodeAudio`); replies go out as OGG/Opus (`audio/opus.ts`), or as WAV for a live conversation, which also
- * reads with fewer model passes (`TTS_LIVE_STEPS`). `warm` loads both models ahead and keeps them loaded while a
+ * (`deps.decodeAudio`); replies go out as OGG/Opus (`audio/opus.ts`), or as WAV for a live conversation (read
+ * with `TTS_LIVE_STEPS` model passes). `warm` loads both models ahead and keeps them loaded while a
  * conversation goes on (a lease the engine honours).
  *
  * The models' files are `VoiceModelsStore`'s (`voiceModels.ts`), the processes `HostVoiceEngine`'s (`voiceEngine.ts`;
@@ -45,7 +45,7 @@ export interface SpeakInput {
   language?: SpeechLanguage;
   /** unsent: `settings.voice.voice` */
   voice?: SpeechVoice;
-  /** a live conversation's reading: fewer model passes (`TTS_LIVE_STEPS`), sooner */
+  /** a live conversation's reading (`TTS_LIVE_STEPS` model passes) */
   live?: boolean;
 }
 export interface Reading { pcm16: Int16Array; sampleRate: number; durationMs: number; language: SpeechLanguage }

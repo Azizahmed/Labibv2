@@ -269,14 +269,14 @@ describe('VoiceService', () => {
     const voice = await boot({ models: ['parakeet-tdt-0.6b-v3', 'supertonic-3'] });
     expect(await voice.warm()).toEqual({ stt: true, tts: true });
     expect(engine.held).toEqual([VOICE_WARM_MS]);
-    expect(engine.warmed.sort()).toEqual(['stt:parakeet-tdt-0.6b-v3-int8', 'tts:supertonic-3-int8']);
+    expect(engine.warmed.sort()).toEqual(['stt:parakeet-tdt-0.6b-v3-int8', 'tts:supertonic-3']);
   });
 
   it('warms one half alone for a client that does the other itself', async () => {
     const voice = await boot({ models: ['parakeet-tdt-0.6b-v3', 'supertonic-3'] });
     // a phone that hears on its own: the voice is loaded, the 2 GB speech model left alone
     expect(await voice.warm('voice')).toEqual({ stt: false, tts: true });
-    expect(engine.warmed).toEqual(['tts:supertonic-3-int8']);
+    expect(engine.warmed).toEqual(['tts:supertonic-3']);
     // this Mac hearing for another computer's chat, which reads there
     engine.warmed = [];
     expect(await voice.warm('speech')).toEqual({ stt: true, tts: false });

@@ -53,7 +53,7 @@ describe('voice model specs', () => {
       expect(new Set(s.files.map((f) => f.name)).size).toBe(s.files.length);
       for (const f of s.files) {
         // a file from outside the model's repo: a pinned npm version
-        if (f.url) expect(f.url).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/npm\/[a-z0-9-]+@\d+\.\d+\.\d+\//);
+        if (f.url) expect(f.url).toMatch(/^https:\/\/(cdn\.jsdelivr\.net\/npm\/[a-z0-9-]+@\d+\.\d+\.\d+|huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40})\//);
         expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
         expect(f.bytes).toBeGreaterThan(0);
       }

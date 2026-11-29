@@ -27,7 +27,7 @@ describe('voice models', () => {
   it('weighs progress by size, with what is ready counted as done', () => {
     const r = readiness(status((id) => (id === 'supertonic-3' ? { phase: 'ready' } : { phase: 'downloading', progress: 0.5 })), settings);
     expect(r.state).toBe('downloading');
-    const p = (670_478_772 * 0.5 + 145_296_838) / (670_478_772 + 145_296_838);
+    const p = (670_478_772 * 0.5 + 398_863_908) / (670_478_772 + 398_863_908);
     expect(r.state === 'downloading' && r.progress).toBeCloseTo(p, 6);
     expect(downloadProgress(status(() => ({})).models)).toBeNull();
   });

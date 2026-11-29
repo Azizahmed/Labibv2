@@ -35,6 +35,11 @@ export interface VoiceModelSpec {
 
 /** piper-phonemize 1.6.1 (espeak-ng 1.52 in WebAssembly, GPL-3.0-or-later), as npm published it: Nabra's phonemes */
 const PIPER_PHONEMIZE = 'https://cdn.jsdelivr.net/npm/piper-phonemize@1.6.1/';
+/**
+ * Supertone's own Supertonic 3 (OpenRAIL-M), a pinned revision: its fp32 vector estimator and vocoder. sherpa-onnx's
+ * package quantized those two to int8, and its Arabic sounded rough (UTMOS 2.8 at 5 passes, 3.4 fp32 at 8).
+ */
+const SUPERTONE = 'https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/';
 /** where the exported Nabra-Saudi model is published (a pinned Hugging Face revision) */
 const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/d47d2c9754c2496dbc7f0821decf39e3ba7db9fe/';
 
@@ -229,13 +234,15 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
   },
   'supertonic-3': {
     id: 'supertonic-3',
-    dir: 'supertonic-3-int8',
+    dir: 'supertonic-3',
     base: 'https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/',
     files: [
-      { name: 'duration_predictor.int8.onnx', bytes: 3_700_147, sha256: 'c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db' },
-      { name: 'text_encoder.int8.onnx', bytes: 36_416_150, sha256: 'c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff' },
-      { name: 'vector_estimator.int8.onnx', bytes: 78_400_833, sha256: '20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd' },
-      { name: 'vocoder.int8.onnx', bytes: 25_991_073, sha256: 'e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152' },
+      // these two are Supertone's own fp32 files in that package as well (the same bytes)
+      { name: 'duration_predictor.onnx', from: 'duration_predictor.int8.onnx', bytes: 3_700_147, sha256: 'c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db' },
+      { name: 'text_encoder.onnx', from: 'text_encoder.int8.onnx', bytes: 36_416_150, sha256: 'c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff' },
+      // these two it quantized: Supertone's fp32 ones instead
+      { name: 'vector_estimator.onnx', bytes: 256_534_781, sha256: '883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c', url: `${SUPERTONE}vector_estimator.onnx` },
+      { name: 'vocoder.onnx', bytes: 101_424_195, sha256: '085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba', url: `${SUPERTONE}vocoder.onnx` },
       { name: 'unicode_indexer.bin', bytes: 262_144, sha256: '8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30' },
       { name: 'voice.bin', bytes: 517_168, sha256: '67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8' },
       { name: 'tts.json', bytes: 8_253, sha256: '42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09' },

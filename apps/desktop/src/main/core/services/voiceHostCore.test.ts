@@ -150,7 +150,7 @@ describe('VoiceHostCore', () => {
     expect(f.calls.at(-1)).toBe('gen:{"sid":6,"speed":1,"numSteps":8,"extra":{"lang":"en"}}');
     // a live conversation's reading takes fewer passes
     await core.handle({ id: 8, type: 'speak', text: 'Hi', language: 'en', speakerId: 0, numSteps: TTS_LIVE_STEPS, addonPath: base.addonPath, modelDir: '/m/tts' });
-    expect(f.calls.at(-1)).toBe('gen:{"sid":0,"speed":1,"numSteps":5,"extra":{"lang":"en"}}');
+    expect(f.calls.at(-1)).toBe(`gen:{"sid":0,"speed":1,"numSteps":${TTS_LIVE_STEPS},"extra":{"lang":"en"}}`);
   });
 
   it('answers failures with their kind and runs requests one at a time', async () => {
