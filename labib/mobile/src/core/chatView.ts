@@ -58,9 +58,19 @@ function stepOf(part: ToolCallPart, live: boolean): Step {
   };
 }
 
-/** The text a reply shows: its text parts in order (a thought is not shown; the "working" line stands for it). */
+/**
+ * A connector's app (MCP Apps, an `app` part) where it can't be drawn: one plain line naming it (its connector and its
+ * tool, no words of either language), then the tool's own words.
+ */
+export function appLine(p: Extract<Part, { type: 'app' }>): string {
+  const words = p.text.replace(/\s+/g, ' ').trim();
+  const head = `[${p.connector} · ${p.title ?? p.tool}]`;
+  return words ? `${head} ${words.length > 600 ? `${words.slice(0, 599)}…` : words}` : head;
+}
+
+/** The text a reply shows: its text parts in order (a thought is not shown; the "working" line stands for it), and its apps' lines. */
 function visibleText(parts: readonly Part[]): string {
-  return parts.map((p) => (p.type === 'text' ? p.text : '')).filter(Boolean).join('\n\n').trim();
+  return parts.map((p) => (p.type === 'text' ? p.text : p.type === 'app' ? appLine(p) : '')).filter(Boolean).join('\n\n').trim();
 }
 
 /** A message as a row, or null when there is nothing to draw (a reply's empty shell that isn't working). `failed`: ids of sends that did not go. */
