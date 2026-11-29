@@ -568,6 +568,17 @@ export const PartSchema = z.discriminatedUnion('type', [
    * collage) kept as a file and drawn in the chat in a sandbox that can't reach the network or the app.
    */
   z.object({ type: z.literal('page'), title: z.string(), file: FileAttachmentSchema }),
+  // LABIB: MCP Apps (labib/packages/mcp-apps): a connector tool's own interface (`_meta.ui.resourceUri`), drawn in the
+  // chat in a sandboxed frame. `appId` is the core's record of it (the server, the resource, its HTML kept as a file
+  // by hash); `input` and `result` are the tool's (`CallToolResult`); `text` the tool's words, for every place that
+  // can't draw it (the phone, Telegram, a transcript): `[<connector> app (<tool>)] <text>`.
+  z.object({
+    type: z.literal('app'), appId: Id, connector: z.string(), tool: z.string(), title: z.string().optional(), uri: z.string(),
+    input: z.record(z.string(), z.unknown()).default({}),
+    result: z.object({ content: z.array(z.unknown()).default([]), structuredContent: z.unknown().optional(), isError: z.boolean().optional(), _meta: z.record(z.string(), z.unknown()).optional() }),
+    text: z.string().default(''),
+    prefersBorder: z.boolean().optional(),
+  }),
 ]);
 export type Part = z.infer<typeof PartSchema>;
 

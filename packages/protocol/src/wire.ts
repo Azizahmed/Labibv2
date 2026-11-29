@@ -777,6 +777,26 @@ export const Methods = {
   'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50) }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
   'files.sendToDevices': { params: z.object({ path: z.string(), caption: z.string().optional(), threadId: Id.optional() }), result: FileAttachmentSchema },
 
+  // LABIB: MCP Apps (labib/packages/mcp-apps): what the window's frame of an `app` part asks the core. The computer's
+  // own window only (handlers.ts). `call` and `message` act for the app, and are refused (`forbidden`) until the person
+  // has allowed that app in that chat (`permission` with `grant`).
+  /** where the app's frame loads from (this run's key for that app only), and what the view is told of its tool and sandbox */
+  'mcpApps.view': {
+    params: z.object({ appId: Id }),
+    result: z.object({
+      path: z.string(), tool: z.object({ name: z.string(), title: z.string().optional(), description: z.string().optional(), inputSchema: z.record(z.string(), z.unknown()) }),
+      csp: z.object({ connectDomains: z.array(z.string()).optional(), resourceDomains: z.array(z.string()).optional(), frameDomains: z.array(z.string()).optional(), baseUriDomains: z.array(z.string()).optional() }),
+      permissions: z.object({ camera: z.object({}).optional(), microphone: z.object({}).optional(), geolocation: z.object({}).optional(), clipboardWrite: z.object({}).optional() }),
+      allow: z.string(), prefersBorder: z.boolean().optional(),
+    }),
+  },
+  /** a tool of the app's own server, called for the app (`tools/call`): only one that is switched on and visible to apps */
+  'mcpApps.call': { params: z.object({ appId: Id, name: z.string().min(1).max(128), arguments: z.record(z.string(), z.unknown()).default({}) }), result: z.record(z.string(), z.unknown()) },
+  /** the app writes into its chat as the person (`ui/message`): text and pictures */
+  'mcpApps.message': { params: z.object({ appId: Id, content: z.array(z.unknown()).min(1).max(20) }), result: z.object({ ok: z.literal(true) }) },
+  /** whether the person has allowed the app to act in its chat; `grant: true` records their yes */
+  'mcpApps.permission': { params: z.object({ appId: Id, grant: z.boolean().optional() }), result: z.object({ allowed: z.boolean() }) },
+
   /* agent bridge (called by the MCP bridge process on behalf of the running agent; role 'agent') */
   'agent.ask': { params: z.object({ question: z.string(), options: z.array(z.string()).default([]), timeoutSec: z.number().default(600) }), result: z.object({ answer: z.string().nullable() }) },
   /**

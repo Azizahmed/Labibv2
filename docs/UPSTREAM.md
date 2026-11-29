@@ -139,6 +139,8 @@
 | `apps/desktop/src/renderer/src/features/voice/silero.ts` | تحرير جلسة ONNX/WASM لـ Silero VAD (`releaseVad` / `scheduleReleaseVad`) وإفراغ مخزن WASM بعد التهيئة | تحرير ذاكرة VAD بعد انتهاء المكالمة الصوتية | أداء |
 | `apps/desktop/src/renderer/src/features/voice/silero.test.ts` | ملف اختبار جديد لدورة حياة وتحرير Silero VAD | تغطية التعديل | أداء |
 | `apps/desktop/src/renderer/src/features/voice/useVoiceConversation.ts` | جدولة تحرير Silero VAD عند إنهاء المحادثة الصوتية | تحرير ذاكرة الواجهة بعد الصوت | أداء |
+| `packages/protocol/src/entities.ts` | جزء رسالة جديد `app` في آخر `PartSchema` (المعرّف `appId`، والموصل، والأداة، وعنوان `ui://`، ومدخل الأداة ونتيجتها، ونصها، و`prefersBorder`) | تطبيقات MCP (امتداد `io.modelcontextprotocol/ui`): واجهة أداة الموصل نفسها في المحادثة (`labib/packages/mcp-apps`) | ميزات |
+| `packages/protocol/src/wire.ts` | أربع طرق جديدة في كتلة واحدة بعد `files.sendToDevices`: `mcpApps.view` و`mcpApps.call` و`mcpApps.message` و`mcpApps.permission` | ما يطلبه إطار التطبيق في النافذة من النواة: مكان تحميله، واستدعاء أدوات خادمه، والكتابة في المحادثة، وإذن الشخص | ميزات |
 
 ## سجل الدمج
 

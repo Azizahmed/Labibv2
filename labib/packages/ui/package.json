@@ -21,7 +21,8 @@
     "@appubot/chat-core": "workspace:*",
     "@appubot/protocol": "workspace:*",
     "@labib/avatar": "workspace:*",
-    "@labib/catalogue": "workspace:*"
+    "@labib/catalogue": "workspace:*",
+    "@labib/mcp-apps": "workspace:*"
   },
   "peerDependencies": { "react": ">=18", "react-dom": ">=18" },
   "devDependencies": {
