@@ -7,11 +7,11 @@
 import { useRouter } from 'expo-router';
 import { Children, isValidElement, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
+  ActivityIndicator, I18nManager, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { FONT_NAMES, familyFor, lineFor, TYPE, type TypeRole, type Weight } from '../core/theme';
+import { FONT_NAMES, familyFor, lineFor, startsArabic, TYPE, type TypeRole, type Weight } from '../core/theme';
 import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
 import { Icon, type IconName } from './Icon';
@@ -39,6 +39,15 @@ function wordsOf(children: ReactNode): string | undefined {
   return words ? out : undefined;
 }
 
+/**
+ * The text alignment that puts a paragraph at its own side: React Native swaps left and right when the app runs right to
+ * left (I18nManager), so the physical side is asked for through that.
+ */
+function alignFor(dir: 'rtl' | 'ltr'): 'left' | 'right' {
+  const physical = dir === 'rtl' ? 'right' : 'left';
+  return I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL ? (physical === 'left' ? 'right' : 'left') : physical;
+}
+
 export interface AppTextProps extends TextProps {
   size?: TypeRole;
   weight?: Weight;
@@ -47,16 +56,21 @@ export interface AppTextProps extends TextProps {
   auto?: boolean;
   /** the words to choose the font by, when the children are not plain words */
   fontText?: string;
+  /** a message's words: each paragraph sits at its own side (English starts on the left in the Arabic app) */
+  own?: boolean;
   children?: ReactNode;
 }
 
-export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, fontText, style, children, ...rest }: AppTextProps) {
+export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, fontText, own: ownSide, style, children, ...rest }: AppTextProps) {
   const t = useTheme();
-  const family = auto || fontText !== undefined ? familyFor(t.lang, fontText ?? wordsOf(children) ?? '') : t.family;
+  const words = auto || fontText !== undefined ? fontText ?? wordsOf(children) ?? '' : undefined;
+  const family = words !== undefined ? familyFor(t.lang, words) : t.family;
+  // someone's words align by their own first letter: English in the Arabic app starts on the left, and the other way round
+  const own = auto && ownSide && words ? (/\p{L}/u.test(words) ? (startsArabic(words) ? 'rtl' : 'ltr') : undefined) : undefined;
   const base: TextStyle = {
     fontFamily: FONT_NAMES[family][weight], fontSize: TYPE[size].size, lineHeight: lineFor(size, family),
     color: t.c[tone === 'onAccent' ? 'onAccent' : tone],
-    ...(auto ? { textAlign: 'auto', writingDirection: 'auto' } : {}),
+    ...(auto ? { textAlign: own ? alignFor(own) : 'auto', writingDirection: own ?? 'auto' } : {}),
   };
   return <Text {...rest} style={[base, style]}>{children}</Text>;
 }

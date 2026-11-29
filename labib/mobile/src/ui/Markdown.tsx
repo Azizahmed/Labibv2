@@ -14,11 +14,11 @@ function Spans({ items, look }: { items: Inline[]; look: Look }) {
   return (
     <>
       {items.map((x, i) => {
-        if (x.kind === 'bold') return <AppText key={i} size={look.size} weight="semibold" auto style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
-        if (x.kind === 'italic') return <AppText key={i} size={look.size} auto style={[{ fontStyle: 'italic' }, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
-        if (x.kind === 'code') return <AppText key={i} size={look.size} auto style={[s.inlineCode, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
-        if (x.kind === 'link') return <AppText key={i} size={look.size} auto style={{ color: look.color ?? c.link, textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(x.url); }}>{x.text}</AppText>;
-        return <AppText key={i} size={look.size} auto style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
+        if (x.kind === 'bold') return <AppText key={i} size={look.size} weight="semibold" auto own style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
+        if (x.kind === 'italic') return <AppText key={i} size={look.size} auto own style={[{ fontStyle: 'italic' }, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
+        if (x.kind === 'code') return <AppText key={i} size={look.size} auto own style={[s.inlineCode, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
+        if (x.kind === 'link') return <AppText key={i} size={look.size} auto own style={{ color: look.color ?? c.link, textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(x.url); }}>{x.text}</AppText>;
+        return <AppText key={i} size={look.size} auto own style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
       })}
     </>
   );
@@ -31,10 +31,10 @@ function BlockView({ b, look }: { b: Block; look: Look }) {
   const { c } = useTheme();
   const ink = look.color ? { color: look.color } : undefined;
   switch (b.kind) {
-    case 'paragraph': return <AppText size={look.size} auto selectable fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
-    case 'heading': return <AppText auto selectable weight="semibold" size={b.level === 1 ? 'heading' : look.size} fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
-    case 'bullet': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>•</AppText><AppText size={look.size} auto selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
-    case 'number': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>{b.n}.</AppText><AppText size={look.size} auto selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+    case 'paragraph': return <AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
+    case 'heading': return <AppText auto own selectable weight="semibold" size={b.level === 1 ? 'heading' : look.size} fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
+    case 'bullet': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>•</AppText><AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+    case 'number': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>{b.n}.</AppText><AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
     case 'quote': return <View style={s.quote}><AppText size={look.size} auto selectable tone="fg2" fontText={plain(b.inline)}><Spans items={b.inline} look={look} /></AppText></View>;
     case 'rule': return <View style={{ height: 1, backgroundColor: c.border }} />;
     case 'code':
