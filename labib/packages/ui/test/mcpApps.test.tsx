@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { TRANSLATIONS, addTranslations, setLocale, transcriptText } from '@appubot/chat-core';
+import { TRANSLATIONS, addTranslations, setLocale, shortReply, transcriptText } from '@appubot/chat-core';
 import type { Part } from '@appubot/protocol';
 import { McpAppCard, type AppPart, type McpAppsBridge } from '../src/McpAppCard';
 import { installTranslations } from '../src/i18n';
@@ -56,5 +56,10 @@ describe('a connector’s app where it can’t be drawn', () => {
     const msg = { role: 'agent' as const, status: 'complete' as const, parts: [part as Part, { type: 'text', text: 'Here is the weather.' } as Part] };
     expect(transcriptText(msg)).toBe('[Weather app (Show weather)] Sunny in Riyadh, 31°C\nHere is the weather.');
     expect(transcriptText({ ...msg, parts: [{ ...part, title: undefined, text: '' }] })).toBe('[Weather app (show_weather)]');
+  });
+
+  it('makes a reply more than a short one (it gets suggestions under it, as a page does)', () => {
+    expect(shortReply([{ type: 'text', text: 'Done.' }])).toBe(true);
+    expect(shortReply([part, { type: 'text', text: 'Done.' }])).toBe(false);
   });
 });

@@ -150,6 +150,7 @@
 | `apps/desktop/src/renderer/src/features/chat/AgentTurn.tsx` | استيرادان وحالة واحدة `case 'app'` في `Block` ترسم `McpAppCard` من `@labib/ui` | واجهة تطبيق الموصل في المحادثة، في إطار معزول | ميزات |
 | `apps/desktop/src/renderer/src/features/chat/mcpAppsBridge.ts` | ملف جديد: `mcpAppsBridge` يعطي بطاقة التطبيق طرق `mcpApps.*` وعنوان البوابة والمتصفح وسمة المحادثة | بطاقة لبيب لا تستورد أجزاء النافذة، كما `HireBridge` | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | معالجات وهمية للطرق الأربع `mcpApps.*` | المعاينة بلا موصلات: بطاقة التطبيق تعرض نص الأداة | ميزات |
+| `packages/chat-core/src/suggestions.ts` | `'app'` في `SHOWS` | رد فيه تطبيق موصل ليس ردًا قصيرًا، كما الصفحة | ميزات |
 
 ## سجل الدمج
 
