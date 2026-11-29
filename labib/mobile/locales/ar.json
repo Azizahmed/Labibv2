@@ -2,7 +2,8 @@
   "ios": {
     "CFBundleDisplayName": "لبيب",
     "NSCameraUsageDescription": "يستخدم لبيب الكاميرا لمسح رمز الاقتران المعروض على حاسوبك.",
-    "NSLocalNetworkUsageDescription": "يتصل لبيب بحاسوبك على شبكة الواي فاي نفسها."
+    "NSLocalNetworkUsageDescription": "يتصل لبيب بحاسوبك على شبكة الواي فاي نفسها.",
+    "NSMicrophoneUsageDescription": "يسمعك لبيب عبر الميكروفون أثناء المكالمة الصوتية أو الإملاء فقط، ما دامت قيد التشغيل."
   },
   "android": {
     "app_name": "لبيب"

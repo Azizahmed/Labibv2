@@ -2,7 +2,8 @@
   "ios": {
     "CFBundleDisplayName": "Labib",
     "NSCameraUsageDescription": "Labib uses the camera to scan the pairing code on your computer.",
-    "NSLocalNetworkUsageDescription": "Labib connects to your computer on the same Wi-Fi."
+    "NSLocalNetworkUsageDescription": "Labib connects to your computer on the same Wi-Fi.",
+    "NSMicrophoneUsageDescription": "Labib hears you through the microphone during a voice call or dictation, only while it is on."
   },
   "android": {
     "app_name": "Labib"
