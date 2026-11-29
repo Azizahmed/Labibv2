@@ -12,6 +12,9 @@ const path = require('node:path');
 const NAVY = '#192732';
 const GOLD = '#E8B868';
 const AMBER = '#C88840';
+/** the desktop's page tones (packages/theme tokens.css `--ab-tone-page`), light and dark: the splash and the window behind the app */
+const PAGE_LIGHT = '#FDFDFD';
+const PAGE_DARK = '#121212';
 
 const fileFor = (envName, fallback) => {
   const fromEnv = process.env[envName];
@@ -29,8 +32,9 @@ module.exports = {
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'dark',
-  backgroundColor: NAVY,
+  // light and dark like the desktop, following the phone (Settings > Appearance overrides it inside the app)
+  userInterfaceStyle: 'automatic',
+  backgroundColor: PAGE_LIGHT,
   // Arabic and English only (docs/PLAN.md, decision 12); the OS shows the app's name and the permission texts in either
   locales: { ar: './locales/ar.json', en: './locales/en.json' },
   ios: {
@@ -70,11 +74,13 @@ module.exports = {
     [
       'expo-splash-screen',
       {
-        // the brand's own wordmark (light on transparent) on navy
-        image: '../packages/brand/assets/labib-logo-transparent.png',
+        // the brand's wordmark on the desktop's page tone: dark letters on light (assets/brand/logo-on-light.png, the
+        // same art with its letters inked), the brand's own light letters on dark
+        image: './assets/brand/logo-on-light.png',
         imageWidth: 240,
         resizeMode: 'contain',
-        backgroundColor: NAVY,
+        backgroundColor: PAGE_LIGHT,
+        dark: { image: '../packages/brand/assets/labib-logo-transparent.png', backgroundColor: PAGE_DARK },
       },
     ],
   ],
@@ -83,5 +89,6 @@ module.exports = {
     // the EAS project is created by the owner (`eas init`); until then builds are local
     eas: { projectId: process.env.EAS_PROJECT_ID },
     accent: GOLD,
+    accentLight: AMBER,
   },
 };

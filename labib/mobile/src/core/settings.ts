@@ -1,9 +1,12 @@
-/** The phone's own settings (not the computer's): the language, and what notifications this phone asks for. */
+/** The phone's own settings (not the computer's): the language, light or dark, and what notifications this phone asks for. */
 import { PUSH_KINDS, type PushKind } from '@appubot/protocol';
 import { isLangSetting, type LangSetting } from './i18n';
+import { isThemeSetting, type ThemeSetting } from './theme';
 
 export interface PhoneSettings {
   lang: LangSetting;
+  /** light, dark, or like the phone */
+  theme: ThemeSetting;
   push: {
     /** the person switched notifications on (the OS permission is separate) */
     on: boolean;
@@ -13,7 +16,7 @@ export interface PhoneSettings {
   };
 }
 
-export const DEFAULT_SETTINGS: PhoneSettings = { lang: 'auto', push: { on: true, previews: true, kinds: [...PUSH_KINDS] } };
+export const DEFAULT_SETTINGS: PhoneSettings = { lang: 'auto', theme: 'auto', push: { on: true, previews: true, kinds: [...PUSH_KINDS] } };
 
 export function parseSettings(raw: string | null): PhoneSettings {
   if (!raw) return DEFAULT_SETTINGS;
@@ -22,6 +25,7 @@ export function parseSettings(raw: string | null): PhoneSettings {
   const kinds = Array.isArray(data.push?.kinds) ? data.push!.kinds!.filter((k): k is PushKind => (PUSH_KINDS as readonly string[]).includes(k)) : DEFAULT_SETTINGS.push.kinds;
   return {
     lang: isLangSetting(data.lang) ? data.lang : DEFAULT_SETTINGS.lang,
+    theme: isThemeSetting(data.theme) ? data.theme : DEFAULT_SETTINGS.theme,
     push: {
       on: typeof data.push?.on === 'boolean' ? data.push.on : DEFAULT_SETTINGS.push.on,
       previews: typeof data.push?.previews === 'boolean' ? data.push.previews : DEFAULT_SETTINGS.push.previews,

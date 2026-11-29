@@ -1,50 +1,63 @@
 /** A bot's words (Markdown) drawn with the blocks core/markdownLite.ts reads: no HTML, links open in the browser. */
 import { useMemo } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { blocks, type Block, type Inline } from '../core/markdownLite';
+import type { TypeRole } from '../core/theme';
 import { AppText } from './kit';
-import { color, font, radius, space } from './theme';
+import { makeStyles, radius, space, useTheme } from './theme';
 
-function Spans({ items }: { items: Inline[] }) {
+interface Look { size: TypeRole; color?: string }
+
+function Spans({ items, look }: { items: Inline[]; look: Look }) {
+  const s = useStyles();
+  const { c } = useTheme();
   return (
     <>
-      {items.map((s, i) => {
-        if (s.kind === 'bold') return <AppText key={i} weight="bold" auto>{s.text}</AppText>;
-        if (s.kind === 'italic') return <AppText key={i} auto style={{ fontStyle: 'italic' }}>{s.text}</AppText>;
-        if (s.kind === 'code') return <AppText key={i} auto style={styles.inlineCode}>{s.text}</AppText>;
-        if (s.kind === 'link') return <AppText key={i} tone="accent" auto style={{ textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(s.url); }}>{s.text}</AppText>;
-        return <AppText key={i} auto>{s.text}</AppText>;
+      {items.map((x, i) => {
+        if (x.kind === 'bold') return <AppText key={i} size={look.size} weight="semibold" auto style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
+        if (x.kind === 'italic') return <AppText key={i} size={look.size} auto style={[{ fontStyle: 'italic' }, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
+        if (x.kind === 'code') return <AppText key={i} size={look.size} auto style={[s.inlineCode, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
+        if (x.kind === 'link') return <AppText key={i} size={look.size} auto style={{ color: look.color ?? c.link, textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(x.url); }}>{x.text}</AppText>;
+        return <AppText key={i} size={look.size} auto style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
       })}
     </>
   );
 }
 
-function BlockView({ b }: { b: Block }) {
+const plain = (items: Inline[]) => items.map((x) => x.text).join('');
+
+function BlockView({ b, look }: { b: Block; look: Look }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const ink = look.color ? { color: look.color } : undefined;
   switch (b.kind) {
-    case 'paragraph': return <AppText auto selectable><Spans items={b.inline} /></AppText>;
-    case 'heading': return <AppText auto selectable weight="bold" size={b.level === 1 ? 'heading' : 'body'}><Spans items={b.inline} /></AppText>;
-    case 'bullet': return <View style={styles.item}><AppText tone="dim">•</AppText><AppText auto selectable style={{ flex: 1 }}><Spans items={b.inline} /></AppText></View>;
-    case 'number': return <View style={styles.item}><AppText tone="dim">{b.n}.</AppText><AppText auto selectable style={{ flex: 1 }}><Spans items={b.inline} /></AppText></View>;
-    case 'quote': return <View style={styles.quote}><AppText auto selectable tone="dim"><Spans items={b.inline} /></AppText></View>;
-    case 'rule': return <View style={{ height: 1, backgroundColor: color.line }} />;
+    case 'paragraph': return <AppText size={look.size} auto selectable fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
+    case 'heading': return <AppText auto selectable weight="semibold" size={b.level === 1 ? 'heading' : look.size} fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
+    case 'bullet': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>•</AppText><AppText size={look.size} auto selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+    case 'number': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>{b.n}.</AppText><AppText size={look.size} auto selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+    case 'quote': return <View style={s.quote}><AppText size={look.size} auto selectable tone="fg2" fontText={plain(b.inline)}><Spans items={b.inline} look={look} /></AppText></View>;
+    case 'rule': return <View style={{ height: 1, backgroundColor: c.border }} />;
     case 'code':
       return (
         // code reads left to right in any language
-        <ScrollView horizontal style={styles.code} showsHorizontalScrollIndicator={false}>
-          <AppText selectable size="small" style={{ fontFamily: font.mono, writingDirection: 'ltr', textAlign: 'left' }}>{b.text}</AppText>
+        <ScrollView horizontal style={s.code} showsHorizontalScrollIndicator={false}>
+          <AppText selectable size="small" style={[s.mono, { writingDirection: 'ltr', textAlign: 'left' }]}>{b.text}</AppText>
         </ScrollView>
       );
   }
 }
 
-export function Markdown({ text }: { text: string }) {
+/** `size`: the text's role (the chat's bubbles read at body size); `color`: words on a coloured bubble (yours). */
+export function Markdown({ text, size = 'body', color }: { text: string; size?: TypeRole; color?: string }) {
   const list = useMemo(() => blocks(text), [text]);
-  return <View style={{ gap: space.sm }}>{list.map((b, i) => <BlockView key={i} b={b} />)}</View>;
+  const look = useMemo(() => ({ size, ...(color ? { color } : {}) }), [size, color]);
+  return <View style={{ gap: space.sm }}>{list.map((b, i) => <BlockView key={i} b={b} look={look} />)}</View>;
 }
 
-const styles = StyleSheet.create({
-  inlineCode: { fontFamily: font.mono, backgroundColor: color.sunken, fontSize: 14 },
+const useStyles = makeStyles((t) => ({
+  inlineCode: { fontFamily: t.font.mono, backgroundColor: t.c.codeBg, fontSize: 14 },
+  mono: { fontFamily: t.font.mono },
   item: { flexDirection: 'row', gap: space.sm },
-  quote: { borderStartWidth: 3, borderStartColor: color.line, paddingStart: space.md },
-  code: { backgroundColor: color.sunken, borderRadius: radius.sm, padding: space.md },
-});
+  quote: { borderStartWidth: 3, borderStartColor: t.c.border, paddingStart: space.md },
+  code: { backgroundColor: t.c.codeBg, borderRadius: radius.sm, padding: space.md },
+}));
