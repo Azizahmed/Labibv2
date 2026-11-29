@@ -8,6 +8,9 @@ describe('speakableEnd', () => {
     expect(upTo('Hello there. How are')).toBe('Hello there.');
     expect(upTo('Hello there. How are you? I', 12)).toBe(' How are you?');
     expect(upTo('Wait… what')).toBe('Wait…');
+    // Arabic's question mark ends a sentence, its comma a first piece's clause
+    expect(upTo('هل تبي أرسل الدعوة؟ أكيد')).toBe('هل تبي أرسل الدعوة؟');
+    expect(speakableEnd('تمام، رتبت لك الاجتماع يوم الأحد الساعة عشرة، وأرسلت', 0, false, FIRST_CLAUSE_MIN)).toBe('تمام، رتبت لك الاجتماع يوم الأحد الساعة عشرة،'.length);
   });
 
   it('reads a finished line whole, punctuation or not', () => {

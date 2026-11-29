@@ -290,7 +290,8 @@ export class VoiceHostCore {
     switch (engine) {
       case 'kokoro':
         // sherpa-onnx 2 reads Kokoro through its lexicon only (no espeak-ng): American or British pronunciations
-        return { kokoro: { model: join(dir, 'model.int8.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt'), lexicon: join(dir, variant === 'gb' ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt') } };
+        // its fp32 model: the int8 one sounded rougher (UTMOS 3.8 against 4.4, the original 4.5) and read 2.4x slower here
+        return { kokoro: { model: join(dir, 'model.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt'), lexicon: join(dir, variant === 'gb' ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt') } };
       case 'nabra':
         // no lexicon: every reading comes as phonemes (`speak`); a voice other than its own has its style pack apart
         return { kokoro: { model: join(dir, 'model.onnx'), voices: join(dir, variant ? `voices-${variant}.bin` : 'voices.bin'), tokens: join(dir, 'tokens.txt') } };

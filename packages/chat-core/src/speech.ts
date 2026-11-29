@@ -35,7 +35,7 @@ function speechLine(raw: string): string {
     .trim();
   // a bullet left alone on its line or a stray marker says nothing
   if (!/[\p{L}\p{N}]/u.test(s)) return '';
-  if (!/[.!?…。！？:;,]$/.test(s)) s += '.';
+  if (!/[.!?…。！？:;,؟،؛۔]$/.test(s)) s += '.';
   return s;
 }
 
@@ -64,12 +64,12 @@ function sentences(text: string, locale: string): string[] {
   try { segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(locale, { granularity: 'sentence' }) : undefined; } catch { segmenter = undefined; }
   const raw = segmenter
     ? Array.from(segmenter.segment(clean), (x) => x.segment)
-    : clean.match(/[^.!?…。！？]+(?:[.!?…。！？]+["')\]]*\s*|$)/gu) ?? [clean];
+    : clean.match(/[^.!?…。！？؟۔]+(?:[.!?…。！？؟۔]+["')\]]*\s*|$)/gu) ?? [clean];
   return raw.map((s) => s.trim()).filter(Boolean);
 }
 
-/** the end of a clause inside a sentence: a comma, semicolon or colon before a space (the mark stays with what came before) */
-const CLAUSE_END = /[,;:](?= )|[、，；：]/g;
+/** the end of a clause inside a sentence: a comma, semicolon or colon (Arabic's `،` and `؛` too) before a space (the mark stays with what came before) */
+const CLAUSE_END = /[,;:،؛](?= )|[、，；：]/g;
 /** a cut never leaves less than this after it: a few words read as a part of their own sound like an afterthought */
 const CUT_TAIL_MIN = 12;
 

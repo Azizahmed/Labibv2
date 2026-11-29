@@ -70,8 +70,8 @@ const MODELS = [
   { name: 'Nemotron 3.5 ASR streaming 0.6B', by: 'NVIDIA', license: 'OpenMDW 1.1', url: 'https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b', note: 'Converted for sherpa-onnx by csukuangfj (int8, 1.12 s chunks). License: https://openmdw.ai/license/1-1/' },
   { name: 'IndicConformer (Hindi)', by: 'AI4Bharat', license: 'MIT', url: 'https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual', note: 'Converted for sherpa-onnx by Parismita Global Solutions (Apache 2.0).' },
   { name: 'Supertonic 3', by: 'Supertone Inc.', license: 'OpenRAIL-M', url: 'https://huggingface.co/Supertone/supertonic-3', note: 'Its license limits how the model may be used: https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE' },
-  { name: 'Kokoro 82M v1.0', by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', note: 'Converted for sherpa-onnx by csukuangfj (int8), with its English lexicons.' },
-  { name: 'Nabra-Saudi-82M', by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'Exported for sherpa-onnx (fp32); its voice pack and symbols are Nabra-82M’s. Downloaded on first use, with piper-phonemize (espeak-ng 1.52, GPL-3.0-or-later, https://github.com/csukuangfj/piper-phonemize), which is not part of this app.' },
+  { name: 'Kokoro 82M v1.0', by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', note: 'Converted for sherpa-onnx by csukuangfj (fp32), with its English lexicons.' },
+  { name: 'Nabra-Saudi-82M', by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'nabra_saudi_82m_v0.pth exported for sherpa-onnx (fp32); its voice pack and symbols are Nabra-82M’s. Downloaded on first use, with piper-phonemize (espeak-ng 1.52, GPL-3.0-or-later, https://github.com/csukuangfj/piper-phonemize), which is not part of this app.' },
 ];
 
 /* ---------- collecting packages ---------- */

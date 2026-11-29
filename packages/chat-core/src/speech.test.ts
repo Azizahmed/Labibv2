@@ -47,6 +47,11 @@ describe('speechChunks', () => {
   it('keeps a short text whole', () => {
     expect(speechChunks('Hello there.')).toEqual(['Hello there.']);
   });
+  it('cuts a long Arabic sentence at its comma, and leaves its question mark alone', () => {
+    const s = 'تمام، رتبت لك الاجتماع يوم الأحد الساعة عشرة الصبح مع الفريق كله، وأرسلت الدعوة لكل واحد فيهم على الإيميل.';
+    expect(speechChunks(s, 'ar')).toEqual(['تمام، رتبت لك الاجتماع يوم الأحد الساعة عشرة الصبح مع الفريق كله،', 'وأرسلت الدعوة لكل واحد فيهم على الإيميل.']);
+    expect(speechText('وش رايك؟')).toBe('وش رايك؟');
+  });
   it('flushes the first part once it has 40 characters', () => {
     const s1 = 'This first sentence is a bit short.';
     const s2 = 'This second one adds enough to pass forty.';

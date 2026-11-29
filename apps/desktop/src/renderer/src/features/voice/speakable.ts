@@ -5,10 +5,10 @@
 import { speechText } from '@appubot/chat-core';
 
 const FENCE = /^\s*(```+|~~~+)/;
-/** a sentence's end followed by space; closing quotes, brackets and emphasis go with it */
-const SENTENCE_END = /[.!?…]+["'”’)\]*_`]*(?=\s)|[。！？]+/gu;
-/** a clause's end followed by space: a comma, semicolon, colon or a spaced dash */
-const CLAUSE_END = /[,;:]["'”’)\]*_`]*(?=\s)|[，；：、]|\s[—–](?=\s)/gu;
+/** a sentence's end followed by space (Arabic's `؟` and `۔` too); closing quotes, brackets and emphasis go with it */
+const SENTENCE_END = /[.!?…؟۔]+["'”’)\]*_`]*(?=\s)|[。！？]+/gu;
+/** a clause's end followed by space: a comma, semicolon or colon (Arabic's `،` and `؛` too), or a spaced dash */
+const CLAUSE_END = /[,;:،؛]["'”’)\]*_`]*(?=\s)|[，；：、]|\s[—–](?=\s)/gu;
 const LETTER = /\p{L}/u;
 /** how long a reply's first piece must be before it may end at a clause break (characters) */
 export const FIRST_CLAUSE_MIN = 30;

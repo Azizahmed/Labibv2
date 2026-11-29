@@ -36,7 +36,7 @@ export interface VoiceModelSpec {
 /** piper-phonemize 1.6.1 (espeak-ng 1.52 in WebAssembly, GPL-3.0-or-later), as npm published it: Nabra's phonemes */
 const PIPER_PHONEMIZE = 'https://cdn.jsdelivr.net/npm/piper-phonemize@1.6.1/';
 /** where the exported Nabra-Saudi model is published (a pinned Hugging Face revision) */
-const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/8274020ec7fe1824edc96064355dafdcfcdb8792/';
+const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/d47d2c9754c2496dbc7f0821decf39e3ba7db9fe/';
 
 export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
   'parakeet-tdt-0.6b-v3': {
@@ -108,15 +108,15 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
       { name: 'tokens.txt', bytes: 207_437, sha256: '013ede043ae2480e3a9205cc34550d9686100cc682bacc90f702facdfbb93035' },
     ],
   },
-  // Nabra-Saudi-82M (oddadmix, Apache 2.0), nabra_saudi_82m.pth exported for sherpa-onnx's Kokoro runtime (fp32: int8
-  // weights read slower here). Its voice pack and symbols are Nabra-82M's, byte for byte. It reads espeak-ng's
+  // Nabra-Saudi-82M (oddadmix, Apache 2.0), nabra_saudi_82m_v0.pth (the checkpoint its demo serves) exported for
+  // sherpa-onnx's Kokoro runtime (fp32: int8 weights read slower here). Its voice pack and symbols are Nabra-82M's, byte for byte. It reads espeak-ng's
   // phonemes: piper-phonemize and the Arabic and English parts of espeak-ng-data come with it, from npm.
   'nabra-saudi': {
     id: 'nabra-saudi',
     dir: 'nabra-saudi-82m',
     base: NABRA_SAUDI_BASE,
     files: [
-      { name: 'model.onnx', bytes: 325_834_461, sha256: '9e9c46fc7e312dc55cc9650354d1bf9a9d5f6388609f0cb1f73fe0b9a7bbbd0f' },
+      { name: 'model.onnx', bytes: 325_834_499, sha256: '7c15775a69877ca4a43562b21da954615ae4cb6fca8f02fedcd0b01c6ea68318' },
       { name: 'voices.bin', bytes: 522_240, sha256: '129d447a7c9bdce1d5b6cb5ecb789bbfd9f427b7775131a97dfa5638583b3b92' },
       { name: 'tokens.txt', bytes: 697, sha256: 'edfe98c9dd03d52ed8bd8d3cd906e32983cccd4e53b3ebc38f0bd4911276549d' },
       { name: 'piper-phonemize/index.js', bytes: 2_720, sha256: 'f367468350d23b3843e81516ab4fdfcad84c852dda4c1748ae96b0e43d44fb1f', url: `${PIPER_PHONEMIZE}index.js` },
@@ -211,14 +211,15 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
       { name: 'tokens.txt', bytes: 131_440, sha256: '729cc103155bafa785f9cd45746cd41cabe97eab7182fc04d594129587958f8a' },
     ],
   },
-  // hexgrad's Kokoro 82M v1.0 (Apache 2.0), int8: its English voices and lexicons (sherpa-onnx 2 reads Kokoro through
-  // a lexicon only, no espeak-ng)
+  // hexgrad's Kokoro 82M v1.0 (Apache 2.0), fp32: its English voices and lexicons (sherpa-onnx 2 reads Kokoro through
+  // a lexicon only, no espeak-ng). The int8 model before 2026-11-29 sounded rougher (UTMOS 3.8, fp32 4.4, the original
+  // 4.5) and read 2.4x slower on an x86 CPU; its own folder, so an int8 one on disk is never taken for it.
   'kokoro-en': {
     id: 'kokoro-en',
-    dir: 'kokoro-1.0-en-int8',
-    base: 'https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0/resolve/57adb37fc0e8d4bd430cfc1b8f8c2294945b9af2/',
+    dir: 'kokoro-1.0-en',
+    base: 'https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/resolve/f7b96bb6bef5c5da4d3aa4f4e0498fbbf62dc78b/',
     files: [
-      { name: 'model.int8.onnx', bytes: 114_202_993, sha256: '75635ea3b85a32d00094dcdd61a258aba87c160f7c264c304a7b3ae9d734195e' },
+      { name: 'model.onnx', bytes: 325_560_556, sha256: 'b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11' },
       { name: 'voices.bin', bytes: 28_200_960, sha256: '1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29' },
       { name: 'tokens.txt', bytes: 687, sha256: '6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425' },
       { name: 'lexicon-us-en.txt', bytes: 5_956_885, sha256: '7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14' },

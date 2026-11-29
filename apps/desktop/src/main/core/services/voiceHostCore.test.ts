@@ -227,7 +227,7 @@ describe('VoiceHostCore', () => {
       const core = new VoiceHostCore({ loadAddon: () => f.addon, numThreads: 2 });
       await core.handle({ id: 1, type: 'speak', engine: 'kokoro', variant: 'gb', text: 'On GitHub at 9:05', language: 'en', speakerId: 21, addonPath: base.addonPath, modelDir: dir });
       expect(f.configs[0]).toEqual({
-        model: { kokoro: { model: join(dir, 'model.int8.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt'), lexicon: join(dir, 'lexicon-gb-en.txt') }, numThreads: 2, provider: 'cpu', debug: 0 },
+        model: { kokoro: { model: join(dir, 'model.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt'), lexicon: join(dir, 'lexicon-gb-en.txt') }, numThreads: 2, provider: 'cpu', debug: 0 },
         maxNumSentences: 1,
       });
       expect(f.calls.at(-1)).toBe('gen:{"sid":21,"speed":1}');

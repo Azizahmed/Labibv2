@@ -127,7 +127,7 @@ const NEMOTRON_LANGUAGES = ['en', 'ar', 'bg', 'cs', 'da', 'de', 'es', 'et', 'fi'
 const NVIDIA_OPEN = 'NVIDIA Open Model License';
 
 /** the download size of Nabra-Saudi's files (`VOICE_MODEL_SPECS['nabra-saudi']`) */
-const NABRA_SAUDI_BYTES = 328_123_866;
+const NABRA_SAUDI_BYTES = 328_123_904;
 
 /** Hearing first, then the voices; each kind in the order Settings › Voice lists it. */
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
@@ -145,7 +145,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
   { id: 'indicconformer-hi', kind: 'stt', name: 'IndicConformer Hindi', bytes: 197_663_198, about: 'Hindi and Hinglish, fast and accurate (English words come out in Devanagari). Made for Indian speech by AI4Bharat.', speaks: 'Hindi', english: false, wait: 'Under 1 s', hearsWhole: true, credit: { by: 'AI4Bharat', license: 'MIT', url: 'https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual' } },
 
   { id: 'supertonic-3', kind: 'tts', name: 'Supertonic 3', tag: 'Recommended', bytes: 145_296_838, about: 'Reads replies in 31 languages, English and Hindi among them.', speaks: '31 languages', english: true, voices: supertonicVoices, reads: SPEECH_LANGUAGES, credit: { by: 'Supertone', license: 'OpenRAIL-M', url: 'https://huggingface.co/Supertone/supertonic-3' } },
-  { id: 'kokoro-en', kind: 'tts', name: 'Kokoro', bytes: 154_739_518, about: 'Natural English voices, American and British. It may skip a name it has never seen.', speaks: 'English', english: true, voices: kokoroVoices, reads: ['en'], credit: { by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M' } },
+  { id: 'kokoro-en', kind: 'tts', name: 'Kokoro', bytes: 366_097_081, about: 'Natural English voices, American and British. It may skip a name it has never seen.', speaks: 'English', english: true, voices: kokoroVoices, reads: ['en'], credit: { by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M' } },
   { id: 'nabra-saudi', kind: 'tts', name: 'Nabra Saudi', tag: 'Saudi Arabic', bytes: NABRA_SAUDI_BYTES, about: 'A natural Saudi voice for Arabic replies, made for the dialect as people write it. It reads English words in them too.', speaks: 'Arabic (Saudi)', english: false, voices: NABRA_VOICES, reads: ['ar'], credit: { by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'Exported for sherpa-onnx; reads through espeak-ng (GPL-3.0, piper-phonemize), downloaded with it' } },
 ];
 export const voiceModelInfo = (id: VoiceModelId): VoiceModelInfo => VOICE_MODELS.find((m) => m.id === id)!;

@@ -228,7 +228,7 @@ describe('VoiceService', () => {
     await voice.speak({ text: 'Hello there.', voice: 'M3' });
     expect(engine.said.at(-1)).toMatchObject({ model: 'kokoro-en', voice: 'af_heart' });
     expect((await voice.warm()).tts).toBe(true);
-    expect(engine.warmed).toContain('tts:kokoro-1.0-en-int8');
+    expect(engine.warmed).toContain('tts:kokoro-1.0-en');
   });
 
   it('reads with another voice model already here while the one picked is missing', async () => {
