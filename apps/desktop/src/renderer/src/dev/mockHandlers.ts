@@ -778,6 +778,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.ask': (p) => ({ answer: p.options?.[0] ?? null }),
     'agent.askForm': () => ({ values: null }),
     'agent.office': () => ({ text: 'The Office manager is not part of the preview.', isError: true }), // LABIB: the method's reply in the preview
+    'agent.web': () => ({ text: 'Web pages are not part of the preview.', isError: true }), // LABIB: WebMCP's method in the preview
     'agent.say': () => ({ ok: true as const }),
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),

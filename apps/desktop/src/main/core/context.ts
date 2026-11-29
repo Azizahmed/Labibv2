@@ -158,6 +158,13 @@ export interface OfficeHost {
   mcpServers(o: { botId: string; threadId: string; token: string; port: number; bridgePath: string; launcher?: { command: string; env: Record<string, string> } }): McpServerStdio[];
 }
 
+// LABIB: WebMCP (labib/packages/webmcp): a bot opens web pages in Labib browser windows and uses the tools the pages
+// offer. Given by the desktop app (`CoreDeps.web`, from `@labib/wiring/main`), made on the first `agent.web` call; the
+// core only hands it the calls. Absent (the headless computer, tests): `agent.web` says web pages are not available.
+export interface WebHost {
+  call(a: AgentContext, tool: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -170,6 +177,8 @@ export interface CoreDeps {
   paths: CorePaths;
   // LABIB: the Office manager's host, made once the core's services stand (`OfficeHost`)
   office?: (ctx: CoreCtx) => OfficeHost;
+  // LABIB: WebMCP's host (`WebHost`), with the app's browser windows in it
+  web?: (ctx: CoreCtx) => WebHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;

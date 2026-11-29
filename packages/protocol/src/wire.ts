@@ -975,6 +975,12 @@ export const Methods = {
     params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
+  // LABIB: WebMCP (labib/packages/webmcp): the web pages a bot opens in a Labib window and the tools they offer. One
+  // method for its four tools (`web_open`, `web_tools`, `web_call`, `web_close`), answered by `CoreDeps.web` (handlers.ts).
+  'agent.web': {
+    params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
+    result: z.object({ text: z.string(), isError: z.boolean().optional() }),
+  },
 
   /*
    * voice: speech on this computer, for every client. Models (`VOICE_MODELS`) download once on first use into

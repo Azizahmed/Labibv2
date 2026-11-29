@@ -2,7 +2,7 @@
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
-import type { CoreCtx } from './context';
+import type { CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP)
 import { agentKind } from './services/analytics';
 import { RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
@@ -67,6 +67,8 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
   // LABIB: any agent session may knock; the handler below answers the Office manager's alone
   'agent.office',
+  // LABIB: WebMCP: a bot's web pages and their tools (`CoreDeps.web`); the host checks the tab's chat and the user's Allow
+  'agent.web',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -174,6 +176,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   const appsOf = (cx: CallCtx) => s.composioFor(scopeOf(cx));
   /** the connected apps of the calling bot's person */
   const botApps = (cx: CallCtx) => s.composioFor(s.logins.scopeOfBotId(agentCtx(cx).botId));
+  // LABIB: WebMCP's host, once made (`agent.web`); null: this app gives none
+  let web: WebHost | null | undefined;
   return {
     'bots.list': () => s.bots.list(),
     'bots.create': (p, cx) => {
@@ -497,6 +501,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
         throw new RpcError('forbidden', 'Only the Office manager may use the office tools.');
       }
       return office.call(a, p.tool, p.args);
+    },
+    // LABIB: WebMCP's host (`CoreDeps.web`), made on the first call; absent (the headless computer, tests): says so
+    'agent.web': (p, cx) => {
+      web ??= ctx.deps.web?.(ctx) ?? null;
+      if (!web) return { text: 'Web pages with tools (WebMCP) open only in the Labib app on a computer with a screen, not here.', isError: true };
+      return web.call(agentCtx(cx), p.tool, p.args);
     },
 
     'settings.get': () => s.settings.get(),
