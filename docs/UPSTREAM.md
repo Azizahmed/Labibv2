@@ -146,6 +146,7 @@
 | `apps/desktop/src/main/core/gateway.ts` | المسار `/hooks/:platform/:id` (GET وPOST) على الكمبيوتر السحابي، و`CHAT_HOOKS_PATH` ضمن ما يصله الزائر العام | WhatsApp وTeams يسلّمان الرسائل إلى عنوان عام، وكل منصة تتحقق من توقيعها في حزمة لبيب | ميزات |
 | `apps/desktop/src/main/core/handlers.ts` | معالجات `chatChannels.*` (أو `unavailable` بلا مضيف)، ومنع هاتف `full` من إرسال بيانات دخول قناة | بيانات الدخول تُكتب على الكمبيوتر نفسه فقط، كمفاتيح الوكلاء | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود `chatChannels.*` في المعاينة (في الذاكرة) | نوع `Handlers` يطلب كل الطرق | ميزات |
+| `apps/desktop/src/renderer/src/features/settings/sections/Channels.tsx` | أقسام Slack وDiscord وWhatsApp وTeams تحت Telegram (`ChatChannelsSettings` من `@labib/ui`)، تُرسم بأجزاء الإعدادات نفسها (`LABIB_KIT`) | ربطها وفصلها من الإعدادات بجانب Telegram، والواجهة نفسها في حزمة لبيب | ميزات |
 
 ## سجل الدمج
 

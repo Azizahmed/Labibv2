@@ -5,6 +5,7 @@
  * - FacePicker: the look picker (studio operations and "Surprise me").
  * - Hire a team: the gallery, the new-agent page and their host (`openHire`, `mountHire`).
  * - i18n: Labib's English and Arabic strings for `t()`.
+ * - ChatChannels: Settings › Channels' Slack, Discord, WhatsApp and Teams sections (apps/desktop's Channels.tsx draws them).
  *
  * The sidebar's button imports `openHire` from `@labib/ui/hire` (the store alone), so the pages and the catalogue they
  * carry stay out of the window's first chunk.
@@ -16,3 +17,5 @@ export { failureText, hireAgent, hireTeam, NoEngine } from './hireActions';
 export { searchTeams, styleOfFace, teamCards, type MemberCard, type TeamCard } from './teams';
 export { AR, EN, installTranslations } from './i18n';
 export { mountHire } from './HireHost';
+export { ChatChannelsSettings, type ChatChannelsBridge, type ChatChannelsKit } from './ChatChannels';
+export { CHANNEL_PLATFORMS, answersAs, credentialsComplete, draftCredentials, platformUi, slackManifest, type ChannelField, type ChannelPlatformUi } from './chatChannelsModel';
