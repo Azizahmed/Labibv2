@@ -139,6 +139,13 @@
 | `apps/desktop/src/renderer/src/features/voice/silero.ts` | تحرير جلسة ONNX/WASM لـ Silero VAD (`releaseVad` / `scheduleReleaseVad`) وإفراغ مخزن WASM بعد التهيئة | تحرير ذاكرة VAD بعد انتهاء المكالمة الصوتية | أداء |
 | `apps/desktop/src/renderer/src/features/voice/silero.test.ts` | ملف اختبار جديد لدورة حياة وتحرير Silero VAD | تغطية التعديل | أداء |
 | `apps/desktop/src/renderer/src/features/voice/useVoiceConversation.ts` | جدولة تحرير Silero VAD عند إنهاء المحادثة الصوتية | تحرير ذاكرة الواجهة بعد الصوت | أداء |
+| `packages/protocol/src/wire.ts` | طريقة جديدة `agent.web` (أدوات WebMCP الأربع كلها تمر بها، مثل `agent.office`) | WebMCP: بدونها لا يصل نداء البوت لأدوات صفحة الويب من جسر MCP إلى النواة | ميزات |
+| `apps/desktop/src/main/core/context.ts` | واجهة `WebHost`، وحقل اختياري `CoreDeps.web` (مع `// LABIB:`) | نقطة الربط: النواة تسلّم النداء لمضيف لبيب (`labib/packages/webmcp`) ولا تستورد Electron ولا كود لبيب؛ و`apps/headless` لا يعطيه، فتقول الأداة إن صفحات الويب غير متاحة هناك | ميزات |
+| `apps/desktop/src/main/core/handlers.ts` | ثلاثة مواضع: `agent.web` في `AGENT_ALLOWED`، ومعالجه (يصنع المضيف عند أول نداء، أو يرد بأن الميزة غير متاحة)، واستيراد النوع `WebHost` | لا يناديها إلا جلسة وكيل؛ والمضيف يتحقق من أن التبويب لمحادثة المتصل، ومن مدخلات الأداة، ومن موافقة المستخدم على الموقع | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | سطر واحد: `'agent.web'` في معالجات المعاينة | جدول `Handlers` شامل لكل طريقة، فالطريقة الجديدة تفرض ردًا فيه | ميزات |
+| `packages/mcp-bridge/src/bridge.ts` | سطر استيراد `addWebTools` من `@labib/webmcp/bridge`، وسطر يسجّل `web_open` و`web_tools` و`web_call` و`web_close` (إلا على كمبيوتر AppuBot Cloud، `APPUBOT_CLOUD=1`، إذ لا نافذة هناك) | أدوات البوت لصفحات الويب التي تقدّم أدوات (WebMCP)؛ تعريفها في حزمة لبيب، والجسر يرسل كل نداء إلى `agent.web` | ميزات |
+| `packages/mcp-bridge/package.json` | الاعتماد `@labib/webmcp` | يُضمَّن تعريف أدوات WebMCP في `bridge.mjs` عند البناء | ميزات |
+| `pnpm-lock.yaml` | مُولَّد: مدخلات `labib/packages/webmcp` واعتماده في `packages/mcp-bridge` و`labib/packages/wiring`؛ وأعاد pnpm معه ترتيب نسخ `@babel/*` (حذف نسخ مكررة) | يتغير كلما أضفنا حزمة. **عند التعارض:** خذ نسخة AppuBot ثم شغّل `pnpm install` | ميزات |
 
 ## سجل الدمج
 

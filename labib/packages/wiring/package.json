@@ -8,6 +8,6 @@
     "./renderer": "./src/renderer.ts"
   },
   "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" },
-  "dependencies": { "@labib/brand": "workspace:*", "@labib/office-mcp": "workspace:*", "@labib/ui": "workspace:*", "@labib/vm-client": "workspace:*" },
+  "dependencies": { "@labib/brand": "workspace:*", "@labib/office-mcp": "workspace:*", "@labib/ui": "workspace:*", "@labib/vm-client": "workspace:*", "@labib/webmcp": "workspace:*" },
   "devDependencies": { "typescript": "^5.9.0" }
 }

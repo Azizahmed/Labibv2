@@ -3,7 +3,8 @@
  *
  * AppuBot's core takes its parts from outside (`CoreDeps`, apps/desktop/src/main/core/context.ts). Labib adds its own
  * here instead of editing AppuBot's files: the Office manager (`office`, phase 4), the VM computer (`computerBackends`,
- * `liveScreen`, phase 7), the backend address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5).
+ * `liveScreen`, phase 7), the backend address (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), WebMCP's
+ * browser windows (`web`: a bot opens a web page and uses the tools it offers; made on a bot's first `web_*` call).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -18,6 +19,8 @@ import type { ComputerBackend } from '../../../../apps/desktop/src/main/core/ser
 import type { ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
 import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
+import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@labib/webmcp';
+import { createElectronBrowser } from '@labib/webmcp/electron';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -28,6 +31,8 @@ export interface LabibMainOverrides {
   liveScreen?: () => ScreenSource | null;
   /** the Office manager's host (`CoreDeps.office`): its built-in bot, its tools, its audit */
   office?: (ctx: OfficeCore) => OfficeHostApi;
+  /** WebMCP (`CoreDeps.web`): the bots' web pages, in Electron windows of Labib's own browser session */
+  web?: (ctx: WebCore & { paths: { dataDir: string } }) => WebMcpHostApi;
 }
 
 export interface LabibVmOptions {
@@ -74,6 +79,11 @@ export function createLabibVm(o: LabibVmOptions): LabibVm {
 export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides {
   return {
     office: (ctx) => createOfficeHost(ctx),
+    web: (ctx) => createWebMcpHost(ctx, createElectronBrowser({
+      dataDir: ctx.paths.dataDir,
+      lang: () => langOf(ctx.deps.systemLanguage?.()),
+      log: (level, msg) => ctx.log[level](msg),
+    })),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }
