@@ -199,7 +199,7 @@ export function createLearningHost(core: LearningCore, o: LearningOptions = {}):
       if (!at) return;
       pending.touch(e.threadId, now());
       const messages = core.s.threads.messages(e.threadId, { limit: SIGNAL_MESSAGES }).map(viewOf);
-      const signals = turnSignals(messages, { others: othersSaid(at.bot, e.threadId) });
+      const signals = turnSignals(messages, { others: () => othersSaid(at.bot, e.threadId) });
       if (signals.length) {
         pending.note(e.threadId, at.bot.id, signals, now());
         core.log.info(`learning: ${at.bot.name} noticed ${signals.map((s) => s.kind).join(', ')} in chat ${e.threadId}`);

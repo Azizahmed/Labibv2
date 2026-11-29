@@ -115,9 +115,9 @@ const evidenceOf = (text: string): string => clip(oneLine(text), 160);
 /**
  * The signals the latest exchange of a chat carries: its newest reply (just ended), the user's message it answered,
  * and the exchange before. `messages` is the chat in order, oldest first (a recent stretch is enough); `others` the
- * user's messages in the bot's other chats, for `repeated`.
+ * user's messages in the bot's other chats, for `repeated` (a function: read only when the message could be one).
  */
-export function turnSignals(messages: readonly MessageView[], o: { others?: readonly string[] } = {}): Signal[] {
+export function turnSignals(messages: readonly MessageView[], o: { others?: readonly string[] | (() => readonly string[]) } = {}): Signal[] {
   let a = messages.length - 1;
   while (a >= 0 && messages[a]!.role !== 'agent') a--;
   if (a < 0) return [];
@@ -144,7 +144,9 @@ export function turnSignals(messages: readonly MessageView[], o: { others?: read
   }
   if (prevUser?.byPerson && prevReply && sameRequest(user.text, prevUser.text)) add('rephrase', user);
   if (prevReply?.failed && !reply.failed) add('recovered', user);
-  const again = o.others ? repeatOf(user.text, o.others) : undefined;
+  // the other chats are read only for a message that could be an instruction (it costs a look at each)
+  const others = o.others && instructionLike(user.text) ? (typeof o.others === 'function' ? o.others() : o.others) : undefined;
+  const again = others ? repeatOf(user.text, others) : undefined;
   if (again !== undefined) add('repeated', user);
   return out;
 }
