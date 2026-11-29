@@ -778,6 +778,9 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.ask': (p) => ({ answer: p.options?.[0] ?? null }),
     'agent.askForm': () => ({ values: null }),
     'agent.office': () => ({ text: 'The Office manager is not part of the preview.', isError: true }), // LABIB: the method's reply in the preview
+    // LABIB: the developer Inspector keeps nothing in the preview
+    'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
+    'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
     'agent.say': () => ({ ok: true as const }),
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),

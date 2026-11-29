@@ -1,8 +1,8 @@
 /** Shared types for the core: injected dependencies and the service registry. */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
-import type { AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime';
-import type { NotificationAccess } from '@appubot/protocol';
+import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime';
+import type { MethodResult, NotificationAccess } from '@appubot/protocol';
 import type { Store } from './store';
 import type { EventBus } from './events';
 import type { AgentContext, Auth } from './auth';
@@ -158,6 +158,20 @@ export interface OfficeHost {
   mcpServers(o: { botId: string; threadId: string; token: string; port: number; bridgePath: string; launcher?: { command: string; env: Record<string, string> } }): McpServerStdio[];
 }
 
+// LABIB: the developer Inspector (labib/packages/inspector), given by the app (`CoreDeps.inspector`, from
+// `@labib/wiring/main`): a bounded record per chat of its agent's raw ACP traffic, the bot's gateway calls and the
+// session's life, read by the computer's own window (`inspector.*`). While it is off each hook is a cheap check.
+export interface InspectorHost {
+  /** what a chat's agent session is made with: the raw ACP tap (`CreateSessionOptions.trace`) */
+  session(o: { threadId: string; botId: string; providerId: string; token: string }): { trace?: AcpTrace };
+  /** a moment of a chat's agent session (started, restart, idle, closed, error) */
+  lifecycle(threadId: string, what: string, data?: Record<string, unknown>): void;
+  /** a bot's gateway call (role `agent`): the function it returns is called with its answer */
+  call(a: AgentContext | undefined, method: string, params: unknown): ((result: unknown, error?: { code: string; message: string }) => void) | undefined;
+  read(p: { threadId?: string; after: number; waitMs: number; limit: number }): Promise<MethodResult<'inspector.read'>>;
+  set(p: { enabled?: boolean; clear?: boolean; threadId?: string }): MethodResult<'inspector.set'>;
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -170,6 +184,8 @@ export interface CoreDeps {
   paths: CorePaths;
   // LABIB: the Office manager's host, made once the core's services stand (`OfficeHost`)
   office?: (ctx: CoreCtx) => OfficeHost;
+  // LABIB: the developer Inspector (`InspectorHost`), made before the agent runtime
+  inspector?: (ctx: CoreCtx) => InspectorHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -419,6 +435,8 @@ export interface Services {
   deviceLogin: DeviceLoginService;
   // LABIB: the Office manager (`CoreDeps.office`); absent where the app gave none
   office?: OfficeHost;
+  // LABIB: the developer Inspector (`CoreDeps.inspector`); absent where the app gave none
+  inspector?: InspectorHost;
 }
 
 export interface CoreCtx {

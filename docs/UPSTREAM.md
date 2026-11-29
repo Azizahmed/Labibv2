@@ -142,6 +142,14 @@
 | `packages/agent-runtime/src/types.ts` | حقل اختياري `trace` في `CreateSessionOptions` ونوع `AcpTrace` | المفتش (Inspector) للمطوّرين يرى رسائل ACP الخام لجلسة الوكيل كما تمر | ميزات |
 | `packages/agent-runtime/src/process.ts` | `tapStream`: حين يُعطى `trace` تُعرض عليه كل رسالة JSON-RPC في الاتجاهين كما هي، وخطؤه لا يوقف الجلسة | السبب نفسه | ميزات |
 | `packages/agent-runtime/src/trace.test.ts` | ملف اختبار جديد: النقرة ترى المصافحة والطلب وتحديثات الجلسة وطلب الإذن وجوابه وسبب التوقف | تغطية نقرة المفتش | ميزات |
+| `packages/protocol/src/wire.ts` | `InspectorEventSchema` وطريقتان جديدتان `inspector.read` (مع انتظار المدخل التالي `waitMs`) و`inspector.set` | قراءة المفتش وتشغيله من نافذة الكمبيوتر | ميزات |
+| `apps/desktop/src/main/core/context.ts` | واجهة `InspectorHost`، و`CoreDeps.inspector`، و`Services.inspector` (اختيارية) | نقطة الربط: النواة تسأل المفتش ولا تستورد كود لبيب | ميزات |
+| `apps/desktop/src/main/core/app.ts` | سطر واحد قبل إنشاء وقت التشغيل: `s.inspector = deps.inspector?.(ctx)` | إنشاء المفتش قبل أن تبدأ أي جلسة | ميزات |
+| `apps/desktop/src/main/core/handlers.ts` | رفض `inspector.*` في `checkRole` لكل من ليس نافذة الكمبيوتر نفسها (`owner` و`desktop`)، ومعالجا الطريقتين | المفتش للمطوّر على الكمبيوتر وحده: لا البوتات ولا الهواتف ولا هاتف مالك الكمبيوتر السحابي | ميزات |
+| `apps/desktop/src/main/core/gateway.ts` | في `onReq`: نداءات دور `agent` تُعطى للمفتش (المعاملات، ثم الجواب أو الخطأ والمدة) | المفتش يرى نداءات جسر MCP للبوت | ميزات |
+| `apps/desktop/src/main/core/services/chat.ts` | خمسة أسطر: نقرة ACP في خيارات الجلسة، وبدء الجلسة (المزوّد والنموذج والوضع وخوادم MCP)، وسبب إعادة التشغيل، والإغلاق للخمول، والإغلاق، والفشل | دورة حياة جلسة الوكيل في المفتش | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردّا `inspector.read` و`inspector.set` في المعاينة | النوع يطلب كل الطرق | ميزات |
+| `pnpm-lock.yaml` | مُولَّد: حزمة `labib/packages/inspector` | حزمة لبيب جديدة | ميزات |
 
 ## سجل الدمج
 

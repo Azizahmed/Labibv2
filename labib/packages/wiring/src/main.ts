@@ -7,6 +7,8 @@
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
+ * The developer Inspector (`inspector`, labib/packages/inspector) is there too, off until Settings › About turns it on.
+ *
  * The Office manager is always on. The computer is added when its parts are passed in: `createLabibVm` makes them, and
  * `labibMainOverrides({ vm })` gives them to the core:
  *
@@ -15,9 +17,12 @@
  *   app.on('before-quit', () => void vm.dispose());
  */
 import type { ComputerBackend } from '../../../../apps/desktop/src/main/core/services/computerBackend';
-import type { ScreenSource } from '../../../../apps/desktop/src/main/core/context';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { CoreCtx, InspectorHost, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
 import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
+import { createInspectorHost, isSecretName } from '@labib/inspector';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -28,6 +33,8 @@ export interface LabibMainOverrides {
   liveScreen?: () => ScreenSource | null;
   /** the Office manager's host (`CoreDeps.office`): its built-in bot, its tools, its audit */
   office?: (ctx: OfficeCore) => OfficeHostApi;
+  /** the developer Inspector (`CoreDeps.inspector`) */
+  inspector?: (ctx: CoreCtx) => InspectorHost;
 }
 
 export interface LabibVmOptions {
@@ -74,6 +81,40 @@ export function createLabibVm(o: LabibVmOptions): LabibVm {
 export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides {
   return {
     office: (ctx) => createOfficeHost(ctx),
+    inspector: (ctx) => createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
+}
+
+/**
+ * The secrets this computer knows, for the Inspector to look for by value (it also redacts by name and by shape): the
+ * window's token, the keys saved for the agents (`providers.secretEnv`, the ones whose name says key or token), and the
+ * Vault's: every saved password, card number, security code and API key, and what the bots' keys files hold
+ * (`<dataDir>/vault-keys/*.env`, the files a bot reads its API keys from). Read at most every 30 seconds while it is on.
+ */
+export function knownSecrets(ctx: CoreCtx): string[] {
+  const out: string[] = [ctx.auth.ownerToken];
+  try {
+    for (const p of ctx.runtime.getProviders()) {
+      for (const [k, v] of Object.entries(ctx.s.providers.secretEnv(p.id) ?? {})) if (isSecretName(k)) out.push(v);
+    }
+  } catch { /* the agents' keys: the other nets still hold */ }
+  try {
+    for (const item of ctx.s.vault.list().items) {
+      for (const field of item.secrets) {
+        try { out.push(ctx.s.vault.reveal(item.id, field).value); } catch { /* a secret the keychain won't open is one nobody sees */ }
+      }
+    }
+  } catch { /* the Vault */ }
+  try {
+    const dir = join(ctx.paths.dataDir, 'vault-keys');
+    for (const f of readdirSync(dir)) {
+      if (!f.endsWith('.env')) continue;
+      for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
+        const at = line.indexOf('=');
+        if (at > 0) out.push(line.slice(at + 1).trim().replace(/^(["'])(.*)\1$/, '$2'));
+      }
+    }
+  } catch { /* no keys files */ }
+  return out;
 }
