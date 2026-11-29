@@ -164,7 +164,8 @@ export const STT_ENGINES: Record<VoiceSttModelId, { engine: SttEngine; leadMs?: 
 /** how a voice of a voice model is asked for: its engine, the part of the model it needs, and its speaker id */
 export function ttsVoice(model: VoiceTtsModelId, voice: SpeechVoice): { engine: TtsEngine; variant?: string; speakerId: number } {
   const id = voiceFor(model, voice);
-  if (model === 'nabra-saudi') return { engine: 'nabra', speakerId: 0 };
+  // one speaker per style pack: a voice other than its own is a file of its own (`voices-<id>.bin`)
+  if (model === 'nabra-saudi') return { engine: 'nabra', ...(id === 'af_msa' ? {} : { variant: id }), speakerId: 0 };
   if (model === 'kokoro-en') {
     const k = KOKORO_VOICES.find(([, v]) => v === id) ?? KOKORO_VOICES[0]!;
     return { engine: 'kokoro', variant: k[1].startsWith('b') ? 'gb' : 'us', speakerId: k[0] };

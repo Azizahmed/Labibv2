@@ -292,8 +292,8 @@ export class VoiceHostCore {
         // sherpa-onnx 2 reads Kokoro through its lexicon only (no espeak-ng): American or British pronunciations
         return { kokoro: { model: join(dir, 'model.int8.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt'), lexicon: join(dir, variant === 'gb' ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt') } };
       case 'nabra':
-        // no lexicon: every reading comes as phonemes (`speak`)
-        return { kokoro: { model: join(dir, 'model.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt') } };
+        // no lexicon: every reading comes as phonemes (`speak`); a voice other than its own has its style pack apart
+        return { kokoro: { model: join(dir, 'model.onnx'), voices: join(dir, variant ? `voices-${variant}.bin` : 'voices.bin'), tokens: join(dir, 'tokens.txt') } };
       default:
         return {
           supertonic: {

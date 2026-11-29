@@ -267,6 +267,9 @@ describe('Nabra', () => {
     expect(sent.length).toBe(3);
     for (const p of sent.slice(1)) expect(p[0]!.length).toBeLessThanOrEqual(NABRA_MAX_PHONEMES);
     expect('pcm16' in long && long.pcm16.length).toBe(10);
+    // another voice: its own style pack, the same model
+    await core.handle({ id: 3, type: 'speak', engine: 'nabra', variant: 'onyx', text: 'هلا', language: 'ar', speakerId: 0, addonPath: base.addonPath, modelDir: '/m/nabra' });
+    expect((f.configs.at(-1) as { model: { kokoro: { voices: string; model: string } } }).model.kokoro).toMatchObject({ model: join('/m/nabra', 'model.onnx'), voices: join('/m/nabra', 'voices-onyx.bin') });
   });
 
   it('fails as a model that won’t load when its phonemizer is missing', async () => {

@@ -110,8 +110,17 @@ export const KOKORO_VOICES: readonly (readonly [number, string, string])[] = [
   [21, 'bf_emma', 'British, female'], [20, 'bf_alice', 'British, female'], [22, 'bf_isabella', 'British, female'], [23, 'bf_lily', 'British, female'],
   [26, 'bm_george', 'British, male'], [24, 'bm_daniel', 'British, male'], [25, 'bm_fable', 'British, male'], [27, 'bm_lewis', 'British, male'],
 ];
-/** Nabra-Saudi's one voice (Kokoro's style pack `af_msa`, the name its makers gave it) */
-const nabraVoices: SpeechVoiceInfo[] = [{ id: 'af_msa', name: 'Saudi', about: 'Saudi, female' }];
+/**
+ * Nabra-Saudi's voices: its own (`af_msa`), then Kokoro voices on it, each a style pack of its own (`voices-<name>.bin`):
+ * half Kokoro, half `af_msa`, which keeps the Saudi pronunciation; Michael alone (deeper, may cut a last word short).
+ */
+export const NABRA_VOICES: readonly SpeechVoiceInfo[] = [
+  { id: 'af_msa', name: 'Saudi', about: 'Female, its own voice' },
+  { id: 'onyx', name: 'Onyx', about: 'Male, deep' },
+  { id: 'michael', name: 'Michael', about: 'Male, deepest' },
+  { id: 'heart', name: 'Heart', about: 'Female' },
+  { id: 'emma', name: 'Emma', about: 'Female' },
+];
 const kokoroVoices: SpeechVoiceInfo[] = KOKORO_VOICES.map(([, id, about]) => ({ id, name: id.slice(3, 4).toUpperCase() + id.slice(4), about }));
 
 const COHERE_LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'vi', 'zh'] as const;
@@ -124,7 +133,7 @@ const NEMOTRON_LANGUAGES = ['en', 'ar', 'bg', 'cs', 'da', 'de', 'es', 'et', 'fi'
 const NVIDIA_OPEN = 'NVIDIA Open Model License';
 
 /** the download size of Nabra-Saudi's files (`VOICE_MODEL_SPECS['nabra-saudi']`) */
-const NABRA_SAUDI_BYTES = 328_123_866;
+const NABRA_SAUDI_BYTES = 330_212_826;
 
 /** Hearing first, then the voices; each kind in the order Settings › Voice lists it. */
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
@@ -143,7 +152,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
 
   { id: 'supertonic-3', kind: 'tts', name: 'Supertonic 3', tag: 'Recommended', bytes: 145_296_838, about: 'Reads replies in 31 languages, English and Hindi among them.', speaks: '31 languages', english: true, voices: supertonicVoices, reads: SPEECH_LANGUAGES, credit: { by: 'Supertone', license: 'OpenRAIL-M', url: 'https://huggingface.co/Supertone/supertonic-3' } },
   { id: 'kokoro-en', kind: 'tts', name: 'Kokoro', bytes: 154_739_518, about: 'Natural English voices, American and British. It may skip a name it has never seen.', speaks: 'English', english: true, voices: kokoroVoices, reads: ['en'], credit: { by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M' } },
-  { id: 'nabra-saudi', kind: 'tts', name: 'Nabra Saudi', tag: 'Saudi Arabic', bytes: NABRA_SAUDI_BYTES, about: 'A natural Saudi voice for Arabic replies, made for the dialect as people write it. It reads English words in them too.', speaks: 'Arabic (Saudi)', english: false, voices: nabraVoices, reads: ['ar'], credit: { by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'Exported for sherpa-onnx; reads through espeak-ng (GPL-3.0, piper-phonemize), downloaded with it' } },
+  { id: 'nabra-saudi', kind: 'tts', name: 'Nabra Saudi', tag: 'Saudi Arabic', bytes: NABRA_SAUDI_BYTES, about: 'Natural Saudi voices for Arabic replies, made for the dialect as people write it. It reads English words in them too.', speaks: 'Arabic (Saudi)', english: false, voices: NABRA_VOICES, reads: ['ar'], credit: { by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'Exported for sherpa-onnx; reads through espeak-ng (GPL-3.0, piper-phonemize), downloaded with it' } },
 ];
 export const voiceModelInfo = (id: VoiceModelId): VoiceModelInfo => VOICE_MODELS.find((m) => m.id === id)!;
 /** a model this build knows, or undefined (a newer computer's) */
