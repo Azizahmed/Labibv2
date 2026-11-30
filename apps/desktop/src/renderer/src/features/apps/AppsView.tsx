@@ -1,19 +1,31 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { isDirectApp, type AppCategory, type AppConnection, type AppToolkit } from '@appubot/protocol';
-import { activeSlugs } from '@appubot/chat-core';
-import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MoreHorizontal, Plus, Search, Trash2, X } from '../../components/ui/icons';
+import { Suspense, createContext, lazy, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/protocol';
+import { activeSlugs, tn } from '@appubot/chat-core';
+import { AlertCircle, AppsAdd, BookOpen, Bot, Check, ChevronRight, ExternalLink, MoreHorizontal, Plus, Trash2, type LucideIcon } from '../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
-import { SEGMENT, SEGMENT_SIZE, SegmentChip } from '../../components/ui/Tabs';
-import { ui, useStore } from '../../lib/store';
+import { useT } from '../../lib/i18n';
+import { ui, useStore, type AppsView } from '../../lib/store';
 import { AppAction, AppLogo, AppLogoStack, AppRow, AppRowSkeleton } from './AppRow';
 import { BotAccess } from './BotAccess';
-import { chipsThatFit } from './chips';
+import { ConnectorDialog, ConnectorIcon, type ConnectorStep } from './ConnectorDialog';
+import { useConnectors } from './connectorsData';
+import { connectorSummary } from './connectorText';
+import { BackLink, COLUMNS, LIST, MarketRow, MarketSearch, PaneHead, PILL, SCROLLER, SeeAll, Shelf, TOP } from './marketKit';
 import {
   RECOMMENDED, accountName, clearCatalogCache, loadConnections, makeDefault, removeAccount, signIn, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps,
   type CatalogList,
 } from './appsData';
 
+// LABIB: the Agents and Skills panes (and the catalogue they read) are a chunk of their own, fetched when one opens
+const MarketAgents = lazy(() => import('./MarketAgents').then((m) => ({ default: m.MarketAgents })));
+const MarketSkills = lazy(() => import('./MarketSkills').then((m) => ({ default: m.MarketSkills })));
+
 /*
+ * LABIB: this popup is Labib's Marketplace (the owner's design, 2026-11-30): a sidebar with Apps, Agents and Skills,
+ * in that order. Apps is AppuBot's Connect apps below, laid out as the Marketplace's other panes (a title, the search
+ * with Add custom for the person's own MCP servers, then shelves with their count and See all); Agents and Skills are
+ * MarketAgents.tsx and MarketSkills.tsx.
+ *
  * Connect apps: a dialog over whatever is on screen (a Cursor/Synara-style plugin directory). It opens on the
  * directory: a search, the categories as chips, then Recommended for you and a section per category. Sections load as
  * they scroll into view; a chip or "View all" pages through one category and a search shows a flat list. The apps
@@ -27,20 +39,6 @@ const SECTION_SIZE = 6;
 const PAGE = 60;
 /** connected apps listed before "Show all" */
 const CONNECTED_SHOWN = 12;
-/** one column, two from 560px (the dialog is at most 880px wide) */
-const COLUMNS = 'grid grid-cols-1 gap-x-8 @min-[560px]:grid-cols-2';
-const BACK =
-  'no-drag ab-pill squircle -ml-1 inline-flex h-7 items-center gap-1 rounded-control-sm pr-2.5 pl-1 text-copy text-muted hover:bg-surface-2 hover:text-fg ' +
-  'focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]';
-
-/**
- * The dialog's body scrolls as one (a short list is as wide as a long one), under a top that stays put: the search and
- * the categories, or the way back. Below it the sections, a step apart.
- */
-const SCROLLER = 'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]';
-const TOP = 'sticky top-0 z-10 bg-[var(--ab-content)] px-6';
-const LIST = '@container flex flex-col gap-8 px-6 pb-6';
-
 /** The scrolling element, so sections can start loading a little before they come into view. */
 const ScrollRoot = createContext<HTMLElement | null>(null);
 
@@ -80,44 +78,27 @@ function Grid({ toolkits, skeletons = 0 }: { toolkits: AppToolkit[]; skeletons?:
   );
 }
 
-function Section({ title, hint, action, children, sectionRef }: { title: ReactNode; hint?: ReactNode; action?: ReactNode; children: ReactNode; sectionRef?: React.Ref<HTMLElement> }) {
-  return (
-    <section ref={sectionRef}>
-      <div className="mb-1.5 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-lead font-medium text-fg">{title}</h3>
-          {hint ? <p className="mt-0.5 text-ui leading-snug text-muted">{hint}</p> : null}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function ViewAll({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="no-drag shrink-0 text-copy text-muted hover:text-fg">View all</button>;
-}
-
 function Problem({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const t = useT();
   return (
     <div className="flex items-start gap-2 py-2 text-copy leading-snug text-muted">
       <Icon icon={AlertCircle} size={15} className="mt-px shrink-0 text-danger" />
       <span className="selectable min-w-0 flex-1">{text}</span>
-      {onRetry ? <button type="button" className="shrink-0 text-fg-2 hover:text-fg" onClick={onRetry}>Retry</button> : null}
+      {onRetry ? <button type="button" className="shrink-0 text-fg-2 hover:text-fg" onClick={onRetry}>{t('labib.market.retry')}</button> : null}
     </div>
   );
 }
 
 /** Loads the next page when the end of a long list scrolls into view (and offers a button, too). Keyed per page. */
 function MoreSentinel({ list }: { list: CatalogList }) {
+  const t = useT();
   const [ref, seen] = useInView<HTMLDivElement>();
   const { loadMore } = list;
   useEffect(() => { if (seen) loadMore(); }, [seen, loadMore]);
   if (!list.hasMore) return null;
   return (
     <div ref={ref} className="flex justify-center py-3">
-      {list.loading ? <Spinner size={16} className="text-muted" /> : <Button size="sm" variant="ghost" onClick={list.loadMore}>Show more</Button>}
+      {list.loading ? <Spinner size={16} className="text-muted" /> : <Button size="sm" variant="ghost" onClick={list.loadMore}>{t('labib.market.showMore')}</Button>}
     </div>
   );
 }
@@ -138,13 +119,34 @@ function CategorySection({ id, name, count, onViewAll }: { id: string; name: str
   const [ref, seen] = useInView<HTMLElement>();
   const list = useCatalog(seen ? { category: id, limit: SECTION_SIZE } : null);
   return (
-    <Section sectionRef={ref} title={name} action={(count ?? 0) > SECTION_SIZE ? <ViewAll onClick={onViewAll} /> : null}>
+    <Shelf sectionRef={ref} title={name} count={count} action={(count ?? 0) > SECTION_SIZE ? <SeeAll onClick={onViewAll} /> : null}>
       {list.error ? <Problem text={list.error} onRetry={list.reload} /> : <Grid toolkits={list.toolkits} skeletons={list.loading ? Math.min(count ?? SECTION_SIZE, SECTION_SIZE) : 0} />}
-    </Section>
+    </Shelf>
   );
 }
 
-function Directory({ meta, onCategory }: { meta: CatalogList; onCategory: (id: string) => void }) {
+/** LABIB: the person's own MCP servers (Settings › Apps › Custom connectors), each opening its page. */
+function CustomConnectors({ onOpen }: { onOpen: (step: ConnectorStep) => void }) {
+  const t = useT();
+  const { list } = useConnectors();
+  const bots = useStore((s) => s.bots.length);
+  if (!list.length) return null;
+  return (
+    <Shelf title={t('labib.market.apps.custom')} count={list.length}>
+      <div className={COLUMNS}>
+        {list.map((c) => (
+          <MarketRow
+            key={c.id} picture={<ConnectorIcon connector={c} size={40} />} title={c.name} line={connectorSummary(c, bots)}
+            action={<button type="button" className={PILL} onClick={() => onOpen({ kind: 'view', id: c.id })}>{t('labib.market.apps.manage')}</button>}
+          />
+        ))}
+      </div>
+    </Shelf>
+  );
+}
+
+function Directory({ meta, onCategory, onCustom }: { meta: CatalogList; onCategory: (id: string) => void; onCustom: (step: ConnectorStep) => void }) {
+  const t = useT();
   const conns = useAppsUi((s) => s.connections);
   const connsError = useAppsUi((s) => s.connectionsError);
   // signed in to Composio, or a computer that also connects apps on their own servers: there are connections to list
@@ -158,11 +160,12 @@ function Directory({ meta, onCategory }: { meta: CatalogList; onCategory: (id: s
   if (meta.error) return <Problem text={meta.error} onRetry={meta.reload} />;
   return (
     <>
-      {connsError ? <Problem text={`Couldn't load your connections: ${connsError}`} onRetry={() => void loadConnections()} /> : null}
+      {connsError ? <Problem text={t('labib.market.apps.connsFailed', { error: connsError })} onRetry={() => void loadConnections()} /> : null}
+      <CustomConnectors onOpen={onCustom} />
       {waiting || recommended.length ? (
-        <Section title="Recommended for you">
+        <Shelf title={t('labib.market.apps.recommended')}>
           <Grid toolkits={waiting ? [] : recommended} skeletons={waiting ? SECTION_SIZE : 0} />
-        </Section>
+        </Shelf>
       ) : null}
       {meta.categories.map((c) => <CategorySection key={c.id} id={c.id} name={c.name} count={c.count} onViewAll={() => onCategory(c.id)} />)}
     </>
@@ -171,125 +174,14 @@ function Directory({ meta, onCategory }: { meta: CatalogList; onCategory: (id: s
 
 /** Composio's sign-in in the browser; while it waits, the button opens the page again. */
 export function SignInButton({ size = 'md', again = false }: { size?: 'sm' | 'md'; again?: boolean }) {
+  const t = useT();
   const waiting = useStore((s) => !!s.apps?.signingIn);
   const [busy, setBusy] = useState(false);
   const go = async () => { setBusy(true); await signIn(); setBusy(false); };
   return (
     <Button size={size} variant="primary" iconRight={ExternalLink} loading={busy} onClick={() => void go()}>
-      {waiting ? 'Open sign-in again' : again ? 'Sign in again' : 'Sign in to add apps'}
+      {t(waiting ? 'labib.market.apps.signInOpen' : again ? 'labib.market.apps.signInAgain' : 'labib.market.apps.signIn')}
     </Button>
-  );
-}
-
-function SearchField({ value, onChange, inputRef }: { value: string; onChange: (v: string) => void; inputRef: React.Ref<HTMLInputElement> }) {
-  return (
-    <label className="ab-pill squircle no-drag flex h-9 min-w-0 items-center gap-2 rounded-control bg-surface-2 px-3 transition-[box-shadow,background-color] duration-150 ease-rare hover:bg-surface-3 focus-within:shadow-[0_0_0_2px_var(--ab-ring)]">
-      <Icon icon={Search} size={14} className="shrink-0 text-muted" />
-      <input
-        ref={inputRef}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        // a query clears first; the next Escape closes the dialog
-        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); e.stopPropagation(); onChange(''); } }}
-        placeholder="Search apps"
-        aria-label="Search apps"
-        spellCheck={false}
-        className="min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
-      />
-      {value ? (
-        <Tooltip label="Clear">
-          <button type="button" aria-label="Clear search" className="ab-pill flex size-5 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg" onClick={() => onChange('')}>
-            <Icon icon={X} size={12} />
-          </button>
-        </Tooltip>
-      ) : null}
-    </label>
-  );
-}
-
-const CHIP_GAP = 4;
-/** the More button and the gap before it */
-const MORE_ROOM = 80;
-
-/**
- * How many of a row's chips fit on one line beside a More button, and how wide those are: every chip is laid out (the
- * ones past the line wrap out of sight), so each has its width whatever the row's is.
- */
-function useChipFit(chips: unknown): [React.RefObject<HTMLDivElement | null>, { count: number; width?: number }] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ count: number; width?: number }>({ count: Number.POSITIVE_INFINITY });
-  useLayoutEffect(() => {
-    const row = ref.current;
-    const list = row?.firstElementChild;
-    if (!row || !list) return;
-    const measure = () => {
-      const { count, width } = chipsThatFit(Array.from(list.children, (k) => (k as HTMLElement).offsetWidth), row.clientWidth, CHIP_GAP, MORE_ROOM);
-      setFit((was) => (was.count === count && was.width === width ? was : { count, width }));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(row);
-    // the interface font arriving changes every chip's width
-    void document.fonts?.ready.then(measure);
-    return () => ro.disconnect();
-  }, [chips]);
-  return [ref, fit];
-}
-
-/**
- * The directory's categories as a row of chips, "All" first: as many as fit on one line, the rest under More. One
- * picked from More (or from a section's "View all") moves to the front of the row, where it shows.
- */
-function Categories({ categories, value, onPick }: { categories: AppCategory[]; value: string | null; onPick: (id: string | null) => void }) {
-  const [front, setFront] = useState<string | null>(null);
-  const ordered = useMemo(() => {
-    const first = categories.find((c) => c.id === front);
-    return first ? [first, ...categories.filter((c) => c !== first)] : categories;
-  }, [categories, front]);
-  const [ref, fit] = useChipFit(ordered);
-  // "All" is the row's first chip
-  const shown = Math.max(0, fit.count - 1);
-  useEffect(() => {
-    if (value && ordered.findIndex((c) => c.id === value) >= shown) setFront(value);
-    // only a new pick moves a chip
-  }, [value]);
-  const chip = (id: string | null, label: string, visible: boolean) => {
-    const active = id === value;
-    return (
-      <button
-        key={id ?? ''}
-        type="button"
-        role="tab"
-        aria-selected={active}
-        aria-hidden={visible ? undefined : true}
-        tabIndex={visible ? undefined : -1}
-        onClick={() => onPick(id)}
-        className={cn(SEGMENT, SEGMENT_SIZE.md, 'shrink-0', active ? 'text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg')}
-      >
-        {active ? <SegmentChip raised={false} /> : null}
-        <span className="relative">{label}</span>
-      </button>
-    );
-  };
-  const more = ordered.slice(shown);
-  return (
-    <div ref={ref} className="flex min-h-7 items-start gap-1">
-      <div role="tablist" aria-label="Categories" style={{ maxWidth: fit.width }} className="no-drag flex h-7 min-w-0 flex-wrap gap-1 overflow-hidden">
-        {chip(null, 'All', true)}
-        {ordered.map((c, i) => chip(c.id, c.name, i < shown))}
-      </div>
-      {more.length ? (
-        <Menu
-          scrollAfter={9}
-          items={more.map((c) => ({ label: c.name, current: c.id === value, onSelect: () => onPick(c.id) }))}
-          trigger={(p) => (
-            <button {...p} type="button" className={cn(SEGMENT, SEGMENT_SIZE.md, 'no-drag shrink-0 text-muted hover:bg-surface-2 hover:text-fg')}>
-              More<Icon icon={ChevronDown} size={13} />
-            </button>
-          )}
-        />
-      ) : null}
-    </div>
   );
 }
 
@@ -305,18 +197,21 @@ function Trouble() {
   );
 }
 
-/** The directory: search and categories stay put above the list. */
+/** The directory: the title, the search and Add custom stay put above the list. */
 function Browse() {
+  const t = useT();
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
+  const [custom, setCustom] = useState<ConnectorStep | null>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const customOff = !!useConnectors().unavailable;
   // typing searches at once, from the dialog opening and from coming back to this view
   useEffect(() => { field.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
-    const t = setTimeout(() => setQ(query.trim()), 250);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setQ(query.trim()), 250);
+    return () => clearTimeout(id);
   }, [query]);
   // a new search or category starts at the top
   useEffect(() => { scroller?.scrollTo({ top: 0 }); }, [q, category, scroller]);
@@ -330,29 +225,34 @@ function Browse() {
   let body: ReactNode;
   if (q) {
     body = (
-      <Section title={results.total !== undefined && !results.loading ? `${results.total} result${results.total === 1 ? '' : 's'}` : 'Results'}>
-        <FullList list={results} empty={<>No apps match “{q}”</>} />
-      </Section>
+      <Shelf title={results.total !== undefined && !results.loading ? tn('labib.market.apps.results', results.total) : t('labib.market.apps.results')}>
+        <FullList list={results} empty={t('labib.market.noMatch', { query: q })} />
+      </Shelf>
     );
   } else if (category) {
     body = (
-      <Section title={picked?.name ?? category} action={categoryList.total !== undefined ? <span className="text-copy text-muted tabular-nums">{categoryList.total}</span> : null}>
-        <FullList list={categoryList} empty="Nothing here yet" />
-      </Section>
+      <Shelf title={picked?.name ?? category} count={categoryList.total}>
+        <FullList list={categoryList} empty={t('labib.market.apps.nothing')} />
+      </Shelf>
     );
-  } else body = <Directory meta={meta} onCategory={setCategory} />;
+  } else body = <Directory meta={meta} onCategory={setCategory} onCustom={setCustom} />;
 
   return (
     <div ref={setScroller} className={SCROLLER}>
-      <div className={cn(TOP, 'flex flex-col gap-3 pt-2 pb-4')}>
-        {/* a search looks through every app, so it leaves the category */}
-        <SearchField inputRef={field} value={query} onChange={(v) => { setQuery(v); if (v.trim()) setCategory(null); }} />
-        <Categories categories={meta.categories} value={category} onPick={(id) => { setCategory(id); setQuery(''); setQ(''); }} />
+      <div className={cn(TOP, 'flex flex-col gap-4 pb-2')}>
+        <PaneHead title={t('labib.market.nav.apps')} subtitle={t('labib.market.apps.subtitle')} action={<ConnectedLink />} />
+        <div className="flex items-center gap-2">
+          {/* a search looks through every app, so it leaves the category */}
+          <MarketSearch inputRef={field} value={query} placeholder={t('labib.market.apps.search')} onChange={(v) => { setQuery(v); if (v.trim()) setCategory(null); }} />
+          <Button variant="primary" icon={Plus} disabled={customOff} onClick={() => setCustom({ kind: 'menu' })}>{t('labib.market.apps.addCustom')}</Button>
+        </div>
+        {category && !q ? <div><BackLink label={t('labib.market.apps.allApps')} onClick={() => setCategory(null)} /></div> : null}
       </div>
-      <div className={LIST}>
+      <div className={cn(LIST, 'pt-2')}>
         <Trouble />
         <ScrollRoot.Provider value={scroller}>{scroller ? body : null}</ScrollRoot.Provider>
       </div>
+      {custom ? <ConnectorDialog start={custom} onClose={() => setCustom(null)} /> : null}
     </div>
   );
 }
@@ -362,6 +262,7 @@ function Browse() {
  * Gmails) the one the bots use when they aren't told which and each one's own menu. Then the way to add another.
  */
 function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
+  const tr = useT();
   const several = conns.length > 1;
   // one account Composio can't say who is: nothing to show but the way to add another
   const shown = several || conns.some((c) => c.label || c.alias) ? conns : [];
@@ -369,7 +270,7 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
   const busy = pending || starting;
   return (
-    <ul aria-label={`${t.name} accounts`} className="mt-0.5 ml-[52px] flex flex-col">
+    <ul aria-label={tr('labib.market.apps.accounts', { name: t.name })} className="mt-0.5 ms-[52px] flex flex-col">
       {shown.map((c, i) => {
         const name = accountName(c, i);
         const working = c.status === 'ACTIVE';
@@ -377,18 +278,18 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
           <li key={c.connectedAccountId} className="flex h-7 min-w-0 items-center gap-2">
             <span className="min-w-0 truncate text-copy text-fg-2" title={name}>{name}</span>
             {!several ? null : c.isDefault ? (
-              <Tooltip label="Your bots use this account unless they are told to use another"><span className="flex shrink-0"><Badge>Default</Badge></span></Tooltip>
-            ) : working ? null : <span className="shrink-0 text-ui text-warning">Signed out</span>}
+              <Tooltip label={tr('labib.market.apps.defaultHint')}><span className="flex shrink-0"><Badge>{tr('labib.market.apps.default')}</Badge></span></Tooltip>
+            ) : working ? null : <span className="shrink-0 text-ui text-warning">{tr('labib.market.apps.signedOut')}</span>}
             <span className="flex-1" />
             {/* the only account goes with Disconnect, in the app's own menu */}
             {several ? (
               <Menu
                 className="min-w-[170px]"
                 items={[
-                  ...(working && !c.isDefault ? [{ label: 'Make default', icon: Check, onSelect: () => void makeDefault(t, c) }] : []),
-                  { label: 'Remove', icon: Trash2, danger: true, onSelect: () => removeAccount(t, c, name) },
+                  ...(working && !c.isDefault ? [{ label: tr('labib.market.apps.makeDefault'), icon: Check, onSelect: () => void makeDefault(t, c) }] : []),
+                  { label: tr('labib.market.skills.remove'), icon: Trash2, danger: true, onSelect: () => removeAccount(t, c, name) },
                 ]}
-                trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={`More for ${name}`} className="-mr-1.5" />}
+                trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={tr('labib.market.apps.moreFor', { name })} className="-me-1.5" />}
               />
             ) : null}
           </li>
@@ -397,12 +298,12 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
       <li className="flex h-7 items-center">
         <button
           type="button"
-          aria-label={`Add another ${t.name} account`}
+          aria-label={`${tr('labib.market.apps.addAccount')}: ${t.name}`}
           disabled={busy}
           onClick={() => void startConnect(t)}
-          className="no-drag -ml-1 inline-flex h-6 items-center gap-1.5 rounded-control-sm px-1 text-copy text-muted hover:text-fg disabled:opacity-60 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
+          className="no-drag -ms-1 inline-flex h-6 items-center gap-1.5 rounded-control-sm px-1 text-copy text-muted hover:text-fg disabled:opacity-60 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
         >
-          {busy ? <Spinner size={13} /> : <Icon icon={Plus} size={14} />}Add another account
+          {busy ? <Spinner size={13} /> : <Icon icon={Plus} size={14} />}{tr('labib.market.apps.addAccount')}
         </button>
       </li>
     </ul>
@@ -411,6 +312,7 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
 
 /** A connected app: the bots that may use it under its name, and its connection (Connected / Reconnect) on the right. */
 function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
+  const tr = useT();
   const active = conns.some((c) => c.status === 'ACTIVE');
   return (
     // a row with accounts is taller than its neighbour: each starts at the top of its cell
@@ -420,7 +322,7 @@ function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppCo
         <div className="min-w-0 flex-1">
           <div className="truncate text-copy leading-5 font-medium text-fg">{t.name}</div>
           {/* signed out, no bot has it: the switches come back with the connection */}
-          {active ? <BotAccess toolkit={t} /> : <div className="truncate text-copy leading-[22px] text-warning">Signed out</div>}
+          {active ? <BotAccess toolkit={t} /> : <div className="truncate text-copy leading-[22px] text-warning">{tr('labib.market.apps.signedOut')}</div>}
         </div>
         <AppAction toolkit={t} conns={conns} listed />
       </div>
@@ -432,6 +334,7 @@ function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppCo
 
 /** The apps already connected, with the way back to the directory. */
 function Connected() {
+  const t = useT();
   const bySlug = useConnectionsBySlug();
   const connected = useConnectedApps();
   const connsError = useAppsUi((s) => s.connectionsError);
@@ -443,22 +346,21 @@ function Connected() {
   const shown = all ? total : Math.min(total, CONNECTED_SHOWN);
   return (
     <div className={SCROLLER}>
-      <div className={cn(TOP, 'pt-1 pb-3')}>
-        <button ref={back} type="button" onClick={() => ui.openApps('browse')} className={BACK}>
-          <Icon icon={ChevronLeft} size={15} />All apps
-        </button>
+      <div className={cn(TOP, 'flex flex-col gap-3 pb-2')}>
+        <PaneHead title={t('labib.market.nav.apps')} subtitle={t('labib.market.apps.subtitle')} />
+        <div><BackLink buttonRef={back} label={t('labib.market.apps.allApps')} onClick={() => ui.openApps('browse')} /></div>
       </div>
       <div className={LIST}>
         <Trouble />
-        {connsError ? <Problem text={`Couldn't load your connections: ${connsError}`} onRetry={() => void loadConnections()} /> : null}
-        <Section title="Connected" hint="Your connected apps work for all your bots. Choose which bots use each one, or add another account.">
+        {connsError ? <Problem text={t('labib.market.apps.connsFailed', { error: connsError })} onRetry={() => void loadConnections()} /> : null}
+        <Shelf title={t('labib.market.apps.yours')} count={total} hint={t('labib.market.apps.yoursHint')}>
           <div className={COLUMNS}>
             {connected.loading
               ? Array.from({ length: shown }, (_, i) => <AppRowSkeleton key={i} />)
-              : connected.toolkits.slice(0, shown).map((t) => <ConnectedRow key={t.slug} toolkit={t} conns={bySlug.get(t.slug) ?? NO_CONNS} />)}
+              : connected.toolkits.slice(0, shown).map((tk) => <ConnectedRow key={tk.slug} toolkit={tk} conns={bySlug.get(tk.slug) ?? NO_CONNS} />)}
           </div>
-          {shown < total ? <button type="button" onClick={() => setAll(true)} className="no-drag mt-2 text-copy text-muted hover:text-fg">Show all {total} apps</button> : null}
-        </Section>
+          {shown < total ? <button type="button" onClick={() => setAll(true)} className="no-drag mt-2 text-copy text-muted hover:text-fg">{t('labib.market.apps.showAll', { count: total })}</button> : null}
+        </Shelf>
       </div>
     </div>
   );
@@ -474,6 +376,7 @@ function useConnectedView(): boolean {
 
 /** The header's way to the connected apps: a few of their logos and how many there are. */
 function ConnectedLink() {
+  const t = useT();
   const conns = useAppsUi((s) => s.connections);
   const { toolkits } = useConnectedApps();
   const here = useConnectedView();
@@ -483,17 +386,17 @@ function ConnectedLink() {
     <button
       type="button"
       onClick={() => ui.openApps('connected')}
-      className="no-drag ab-pill squircle -mt-0.5 inline-flex h-7 shrink-0 items-center gap-2 rounded-control-sm pr-1.5 pl-2 text-ui text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
+      className="no-drag ab-pill squircle mt-1 inline-flex h-7 shrink-0 items-center gap-2 rounded-control-sm ps-2 pe-1.5 text-ui text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
     >
       {/* the logos of the apps it counts: a signed-out one shows only when nothing else is connected */}
       <AppLogoStack toolkits={working.length ? toolkits.filter((t) => working.includes(t.slug)) : toolkits} ring="var(--ab-content)" />
-      <span className="tabular-nums">{working.length ? `${working.length} connected` : 'Signed out'}</span>
-      <Icon icon={ChevronRight} size={14} />
+      <span className="tabular-nums">{working.length ? tn('labib.market.apps.connectedN', working.length) : t('labib.market.apps.signedOut')}</span>
+      <Icon icon={ChevronRight} size={14} className="rtl:-scale-x-100" />
     </button>
   );
 }
 
-function Body() {
+function AppsPane() {
   const apps = useStore((s) => s.apps);
   const connected = useConnectedView();
   useAppsLive();
@@ -509,18 +412,60 @@ function Body() {
   return connected ? <Connected /> : <Browse />;
 }
 
-/** The Connect apps popup, opened from the sidebar, a bot's panel, Settings and the command palette (`ui.openApps`). */
+/** LABIB: the Marketplace's three sections, in the owner's order. */
+type MarketSection = 'apps' | 'agents' | 'skills';
+const SECTIONS: { id: MarketSection; icon: LucideIcon; view: AppsView }[] = [
+  { id: 'apps', icon: AppsAdd, view: 'browse' },
+  { id: 'agents', icon: Bot, view: 'agents' },
+  { id: 'skills', icon: BookOpen, view: 'skills' },
+];
+const sectionOf = (view: AppsView): MarketSection => (view === 'agents' || view === 'skills' ? view : 'apps');
+
+/** The Marketplace's sidebar: Apps, Agents, Skills. */
+function MarketNav({ section }: { section: MarketSection }) {
+  const t = useT();
+  return (
+    <nav aria-label={t('labib.market.nav')} className="flex w-[210px] shrink-0 flex-col gap-0.5 border-e border-[var(--ab-hairline)] px-3 pt-3">
+      {SECTIONS.map((s) => {
+        const on = s.id === section;
+        return (
+          <button
+            key={s.id} type="button" aria-current={on ? 'page' : undefined} onClick={() => ui.openApps(s.view)}
+            className={cn(
+              'ab-pill squircle no-drag flex h-9 items-center gap-2.5 rounded-control px-3 text-start text-copy',
+              on ? 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] font-medium text-fg' : 'text-fg-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] hover:text-fg',
+              'focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
+            )}
+          >
+            <Icon icon={s.icon} size={16} className={on ? 'text-fg' : 'text-muted'} />
+            {t(`labib.market.nav.${s.id}`)}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** The Marketplace (Connect apps), opened from the sidebar, a bot's panel, Settings and the command palette (`ui.openApps`). */
 export function AppsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
+  const section = sectionOf(useStore((s) => s.appsView));
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title="Connect apps"
-      headerAction={<ConnectedLink />}
-      className="h-[min(720px,calc(100vh-48px))] w-[min(880px,calc(100vw-48px))]"
-      bodyClassName="flex flex-col overflow-hidden p-0"
+      title={t('labib.market.title')}
+      className="h-[min(780px,calc(100vh-2*var(--lb-modal-gap,24px)))] w-[min(1100px,calc(100vw-48px))]"
+      bodyClassName="mt-3 flex overflow-hidden border-t border-[var(--ab-hairline)] p-0"
     >
-      <Body />
+      <MarketNav section={section} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        {section === 'apps' ? <AppsPane /> : (
+          <Suspense fallback={<div className="flex flex-1 items-center justify-center text-muted"><Spinner size={18} /></div>}>
+            {section === 'agents' ? <MarketAgents /> : <MarketSkills />}
+          </Suspense>
+        )}
+      </div>
     </Dialog>
   );
 }

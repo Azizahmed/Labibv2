@@ -8,13 +8,15 @@ import { currentChat, currentGroupChat } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
 import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
+import type { AgentPreset } from '@labib/ui/market'; // LABIB: the bot wizard filled in from a catalogue agent (the Marketplace)
 
 /** `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
 export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer';
 /** The sidebar's width as it opens, and what a double-click on its edge returns it to (the owner's own, 2026-11-14; 288 before). */
 export const SIDEBAR_WIDTH = 308;
 /** The Connect apps popup's two views. */
-export type AppsView = 'browse' | 'connected';
+// LABIB: the popup is Labib's Marketplace: Apps (its two views), then Agents and Skills
+export type AppsView = 'browse' | 'connected' | 'agents' | 'skills';
 export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import';
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
@@ -22,8 +24,9 @@ export type ComputerActionEvent = EventPayload<'computer.action'>;
 
 export type Modal =
   /** the New bot dialog: a look and a name (features/bots/NewBotDialog.tsx); a bot is changed in its side panel */
-  // LABIB: the same dialog is Labib's bot wizard, and with `botId` it edits that bot (name, look, instructions, skills)
-  | { kind: 'new-bot'; botId?: string }
+  // LABIB: the same dialog is Labib's bot wizard, and with `botId` it edits that bot (name, look, instructions, skills);
+  // with `preset` a new bot starts from a catalogue agent (the Marketplace's Add)
+  | { kind: 'new-bot'; botId?: string; preset?: AgentPreset }
   | { kind: 'teach' }
   | { kind: 'pair' }
   /** where to get the phone app: a code to scan and the stores' badges (the account menu's Get AppuBot for mobile) */

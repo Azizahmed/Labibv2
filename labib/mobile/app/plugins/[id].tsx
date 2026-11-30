@@ -1,29 +1,37 @@
 /**
- * The plugin marketplace for one bot (getstream.io/blog/build-grok-bot's plugins marketplace). Skills: the 30 of
- * Labib's catalogue, on shelves by their tags, each added to the bot as hiring adds a starter's (`skills.save`) or taken
- * off. Apps: the computer's app catalogue (Composio), connected from the phone's own browser, then on for every bot
- * unless switched off in its settings.
+ * The marketplace, opened from a bot's settings, in the desktop Marketplace's three sections and order (the owner's
+ * design, 2026-11-30): Apps, the computer's app catalogue (Composio), connected from the phone's own browser, then on for
+ * every bot unless switched off in its settings; Agents, the catalogue's ready-made teammates, each opening the phone's
+ * hire sheet (app/hire.tsx); Skills, the 30 of Labib's catalogue, on shelves by their tags, each added to this bot as
+ * hiring adds a starter's (`skills.save`) or taken off. Teams are hired on the computer (their wizard picks a folder
+ * there).
  */
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, ScrollView, View } from 'react-native';
+import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, View } from 'react-native';
+import { faceToStyle } from '@labib/catalogue';
 import type { AppToolkit, Skill } from '@appubot/protocol';
-import { marketplace, shelves, type Plugin } from '../../src/core/team';
+import { hireables, marketplace, shelves, type Plugin } from '../../src/core/team';
 import { isConnected } from '../../src/core/conn';
 import { haptics } from '../../src/platform/haptics';
 import { bundledCatalogue } from '../../src/platform/catalogue';
 import { addPlugin, appsCatalog, appsView, botSkills, canChange, connectApp, removeSkill, type AppsView } from '../../src/platform/team';
 import { AppLogo } from '../../src/ui/AppLogo';
+import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
-import { AppText, Button, Chip, Empty, Field, Header, Screen } from '../../src/ui/kit';
+import { AppText, Button, Chip, Empty, Field, Header, Pill, Screen } from '../../src/ui/kit';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 import type { MessageKey } from '../../src/core/i18n';
 
-type Tab = 'skills' | 'apps';
+/** the desktop Marketplace's sections, in its order */
+type Tab = 'apps' | 'agents' | 'skills';
+const TABS: readonly Tab[] = ['apps', 'agents', 'skills'];
+const TAB_LABEL = { apps: 'plugins.apps', agents: 'plugins.agents', skills: 'plugins.skills' } as const;
 
 export default function Plugins() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const { t, lang } = useWords();
   const { c } = useTheme();
   const s = useStyles();
@@ -31,7 +39,8 @@ export default function Plugins() {
   const connected = useApp((m) => isConnected(m.conn));
   const allowed = useApp(canChange);
   const catalogue = useMemo(() => bundledCatalogue(), []);
-  const [tab, setTab] = useState<Tab>('skills');
+  const [tab, setTab] = useState<Tab>('apps');
+  const bots = useApp((m) => m.data.bots);
   const [query, setQuery] = useState('');
   const [shelf, setShelf] = useState<string | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
@@ -62,8 +71,10 @@ export default function Plugins() {
   }, [tab, query, connected]);
 
   const all = useMemo(() => marketplace(catalogue, lang, skills), [catalogue, lang, skills]);
+  const agents = useMemo(() => hireables(catalogue, lang, bots), [catalogue, lang, bots]);
   const tags = useMemo(() => shelves(all), [all]);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const agentsShown = agents.filter(({ card }) => words.every((w) => `${card.name} ${card.role} ${card.id}`.toLowerCase().includes(w)));
   const shown = all.filter((p) => (!shelf || p.tags.includes(shelf)) && words.every((w) => `${p.title} ${p.description} ${p.id}`.toLowerCase().includes(w)));
   const tagName = (tag: string): string => {
     const key = `tag.${tag}` as MessageKey;
@@ -105,9 +116,7 @@ export default function Plugins() {
       <Header back title={t('plugins.title')} subtitle={bot ? t('plugins.for', { name: bot.name }) : undefined} />
       <View style={{ paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.sm }}>
         <View style={s.tabs}>
-          {(['skills', 'apps'] as const).map((k) => (
-            <Chip key={k} label={t(k === 'skills' ? 'plugins.skills' : 'plugins.apps')} on={tab === k} onPress={() => setTab(k)} />
-          ))}
+          {TABS.map((k) => <Chip key={k} label={t(TAB_LABEL[k])} on={tab === k} onPress={() => setTab(k)} />)}
         </View>
         <Field value={query} onChangeText={setQuery} placeholder={t('plugins.search')} returnKeyType="search" autoCorrect={false} />
         {tab === 'skills' ? (
@@ -118,7 +127,33 @@ export default function Plugins() {
         ) : null}
         {failed ? <AppText size="small" tone="danger">{failed}</AppText> : null}
       </View>
-      {tab === 'skills' ? (
+      {tab === 'agents' ? (
+        <FlatList
+          data={agentsShown}
+          keyExtractor={(h) => h.card.id}
+          contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}
+          ListHeaderComponent={<AppText size="small" tone="muted">{t('plugins.agents.hint')}</AppText>}
+          ListEmptyComponent={<AppText tone="muted" style={{ textAlign: 'center', padding: space.xl }}>{t('plugins.none')}</AppText>}
+          ListFooterComponent={<AppText size="note" tone="muted" style={{ paddingTop: space.sm }}>{t('plugins.agents.teams')}</AppText>}
+          renderItem={({ item: { card, hired } }) => {
+            // the phone's hire flow: the starter's sheet in Hire a bot (how it works, its skills, how it runs, Hire)
+            const open = () => { haptics.tick(); router.push({ pathname: '/hire', params: { starter: card.id } }); };
+            return (
+              <Pressable accessibilityRole="button" accessibilityLabel={`${card.name}. ${card.role}`} onPress={open} style={({ pressed }) => [s.card, pressed && { backgroundColor: c.surface2 }]}>
+                <BotFace bot={{ id: `starter-${card.id}`, color: '', avatarStyle: faceToStyle(card.face) }} size={44} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                    <AppText weight="semibold" auto numberOfLines={1} style={{ flexShrink: 1 }}>{card.name}</AppText>
+                    {hired ? <Pill tone="success" label={t('hire.onTeam')} /> : null}
+                  </View>
+                  <AppText size="small" tone="muted" auto numberOfLines={2}>{card.role}</AppText>
+                </View>
+                <Button size="sm" variant="soft" icon="plus" label={t('plugins.agents.hire')} disabled={!allowed || !connected} onPress={open} />
+              </Pressable>
+            );
+          }}
+        />
+      ) : tab === 'skills' ? (
         <FlatList
           data={shown}
           keyExtractor={(p) => p.id}

@@ -21,7 +21,8 @@
     "./genui": "./src/genui/ComponentCard.tsx",
     "./McpAppCard": "./src/McpAppCard.tsx",
     "./ChatChannels": "./src/ChatChannels.tsx",
-    "./RestSetting": "./src/RestSetting.tsx"
+    "./RestSetting": "./src/RestSetting.tsx",
+    "./market": "./src/market/index.ts"
   },
   "sideEffects": [
     "*.css",

@@ -41,6 +41,8 @@ export interface HireUi {
   bridge: HireBridge | null;
   /** the team the wizard is hiring (page `team`) */
   teamId?: string;
+  /** opened straight on a team's wizard from elsewhere (the Marketplace): its Back on the first step closes it and calls this (its ✕ just closes) */
+  back?: () => void;
 }
 
 let state: HireUi = { page: null, bridge: null };
@@ -58,8 +60,26 @@ export const subscribeHire = (cb: () => void): (() => void) => {
 
 /** Open Hire a team (the gallery) or the new-agent page. */
 export const openHire = (bridge: HireBridge, page: HirePage = 'gallery'): void => set({ page, bridge });
-/** Switch between the gallery and the new-agent page while open (the wizard's Cancel goes back to the gallery). */
-export const showHirePage = (page: Exclude<HirePage, 'team'>): void => { if (state.bridge) set({ page, bridge: state.bridge }); };
+/**
+ * Switch between the gallery and the new-agent page while open (the wizard's Back on its first step goes back to the gallery). A wizard
+ * opened from elsewhere (`openTeamHire`) has no gallery behind it: going back closes it and returns there.
+ */
+export const showHirePage = (page: Exclude<HirePage, 'team'>): void => {
+  if (!state.bridge) return;
+  if (state.back && page === 'gallery') {
+    const back = state.back;
+    closeHire();
+    back();
+    return;
+  }
+  set({ page, bridge: state.bridge });
+};
+/**
+ * Open the hire-a-team wizard for a team straight away (the Marketplace's Hire): the same wizard, and the same room it
+ * makes, as from the gallery. Back on its first step closes it and calls `back`.
+ */
+export const openTeamHire = (bridge: HireBridge, teamId: string, back?: () => void): void =>
+  set({ page: 'team', bridge, teamId, ...(back ? { back } : {}) });
 /** Open the hire-a-team wizard for one of the gallery's teams. */
 export const openTeamWizard = (teamId: string): void => { if (state.bridge) set({ page: 'team', bridge: state.bridge, teamId }); };
 export const closeHire = (): void => set({ page: null, bridge: null });

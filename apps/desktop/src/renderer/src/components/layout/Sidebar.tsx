@@ -35,7 +35,8 @@ import { deleteGroup, updateGroup } from '../../features/groups/groups';
 const AVATAR = 36;
 
 // LABIB: what the Hire a team pages take from the app: the window's gateway, its agents, and what to select once hired
-const hireBridge = (): HireBridge => ({
+// (the Marketplace's Agents hires a team through the same bridge)
+export const hireBridge = (): HireBridge => ({
   call: rpc,
   providers: getState().providers,
   defaultProviderId: getState().settings?.defaultProviderId ?? 'claude-code',
@@ -424,9 +425,10 @@ const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg
 /** Opens the Connect apps popup: a round button at the foot's right, its name in its tooltip. */
 function ConnectApps() {
   const open = useStore((s) => s.appsOpen);
+  const t = useT(); // LABIB: the popup is the Marketplace (Apps, Agents, Skills)
   return (
-    <Tooltip label="Connect apps" side="top">
-      <button type="button" aria-label="Connect apps" aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
+    <Tooltip label={t('labib.market.title')} side="top">
+      <button type="button" aria-label={t('labib.market.title')} aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
         <Icon icon={AppsAdd} size={16} />
       </button>
     </Tooltip>

@@ -1,8 +1,9 @@
 import { useState, type CSSProperties } from 'react';
 import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/protocol';
-import { Check, ChevronDown, Plus, Trash2 } from '../../components/ui/icons';
+import { Check, ChevronDown, Plus, SlidersHorizontal, Trash2 } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
-import { useStore } from '../../lib/store';
+import { useT } from '../../lib/i18n';
+import { ui, useStore } from '../../lib/store';
 import { disconnect, startConnect, useAppsUi } from './appsData';
 
 /** A logo tile (40px in a row): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. */
@@ -45,7 +46,9 @@ const PILL =
  * The row's right side: Add / Connect, a spinner while signing in, or "Added" (with Add another account and Disconnect
  * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green.
  */
+// LABIB: the Marketplace's words (Arabic too): Connect with a +, and a connected app's "Connected" with Manage in its menu
 export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppToolkit; conns: AppConnection[]; listed?: boolean }) {
+  const tr = useT();
   const pending = useStore((s) => !!s.apps?.pending.includes(t.slug));
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
   // Add was pressed while signed out of Composio: its sign-in is open in the browser, and this app follows it
@@ -55,8 +58,8 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
 
   if (pending || starting || signingIn) {
     return (
-      <Tooltip label={pending || signingIn ? 'Finish signing in, or click to start over' : 'Connecting…'}>
-        <button type="button" aria-label={`Connecting ${t.name}`} className={cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
+      <Tooltip label={pending || signingIn ? tr('labib.market.apps.connectingHint') : `${tr('labib.market.apps.connecting', { name: t.name })}…`}>
+        <button type="button" aria-label={tr('labib.market.apps.connecting', { name: t.name })} className={cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
           <Spinner size={13} />
         </button>
       </Tooltip>
@@ -67,8 +70,10 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
       <Menu
         items={[
           // a second Gmail, a work calendar: Composio's page again, and the account in use stays the default
-          ...(isDirectApp(t.slug) || t.authKind === 'none' ? [] : [{ label: 'Add another account', icon: Plus, onSelect: () => void startConnect(t) }]),
-          { label: 'Disconnect', icon: Trash2, danger: true, onSelect: () => disconnect(t, conns) },
+          // the connected view: which bots use it, its accounts
+          ...(listed ? [] : [{ label: tr('labib.market.apps.manage'), icon: SlidersHorizontal, onSelect: () => ui.openApps('connected') }]),
+          ...(isDirectApp(t.slug) || t.authKind === 'none' ? [] : [{ label: tr('labib.market.apps.addAccount'), icon: Plus, onSelect: () => void startConnect(t) }]),
+          { label: tr('labib.market.apps.disconnect'), icon: Trash2, danger: true, onSelect: () => disconnect(t, conns) },
         ]}
         className="min-w-[160px]"
         trigger={(p) => (
@@ -78,13 +83,13 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
             className={cn(
               'ab-pill squircle no-drag group/added inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
               // the word ends at the row's edge, like the pills above and below it
-              listed ? '-mr-2 font-medium text-success' : 'text-muted hover:text-fg',
+              listed ? '-me-2 font-medium text-success' : 'text-success hover:text-fg',
             )}
           >
             {listed ? null : <Icon icon={Check} size={14} />}
-            {listed ? 'Connected' : 'Added'}
+            {tr('labib.market.apps.connected')}
             {/* in the connected list its menu (Add another account, Disconnect) is the row's only control: the arrow always shows */}
-            <Icon icon={ChevronDown} size={12} className={listed ? 'opacity-80' : 'opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100'} />
+            <Icon icon={ChevronDown} size={12} className="opacity-80" />
           </button>
         )}
       />
@@ -93,14 +98,14 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
   // Composio's no-sign-in apps are every bot's as they are; one on its own server is added first (it is the person's pick)
   if (t.authKind === 'none' && !isDirectApp(t.slug)) {
     return (
-      <Tooltip label="Works without signing in">
-        <span className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted"><Icon icon={Check} size={14} />Ready</span>
+      <Tooltip label={tr('labib.market.apps.readyHint')}>
+        <span className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted"><Icon icon={Check} size={14} />{tr('labib.market.apps.ready')}</span>
       </Tooltip>
     );
   }
   // an expired or failed connection: sign in again
-  const label = conns.length ? 'Reconnect' : t.authKind === 'oauth' || isDirectApp(t.slug) ? 'Add' : 'Connect';
-  return <button type="button" className={PILL} onClick={() => void startConnect(t)}>{label}</button>;
+  const label = tr(conns.length ? 'labib.market.apps.reconnect' : 'labib.market.apps.connect');
+  return <button type="button" className={cn(PILL, 'ps-3 pe-3.5')} onClick={() => void startConnect(t)}>{conns.length ? null : <Icon icon={Plus} size={14} />}{label}</button>;
 }
 
 export function AppRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
@@ -108,8 +113,8 @@ export function AppRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppC
     <div className="flex min-w-0 items-center gap-3 py-2">
       <AppLogo toolkit={t} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-copy leading-5 font-medium text-fg">{t.name}</div>
-        <div className="truncate text-copy leading-[18px] text-muted" title={t.description}>{t.description || t.slug}</div>
+        <div className="truncate text-copy leading-5 font-medium text-fg [text-align:match-parent]" dir="auto">{t.name}</div>
+        <div className="truncate text-copy leading-[18px] text-muted [text-align:match-parent]" dir="auto" title={t.description}>{t.description || t.slug}</div>
       </div>
       <AppAction toolkit={t} conns={conns} />
     </div>
