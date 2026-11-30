@@ -6,12 +6,13 @@
 import { currentChat } from '@appubot/protocol';
 import { openQuestion } from '@appubot/chat-core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { cards } from '../../src/core/approvals';
 import { isBusy, rowsOf } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
 import { loadHistory, openThread, sendToBot, stopTurn } from '../../src/platform/app';
+import { haptics } from '../../src/platform/haptics';
 import { ApprovalCard } from '../../src/ui/ApprovalCard';
 import { RowView } from '../../src/ui/Bubbles';
 import { BotFace } from '../../src/ui/BotFace';
@@ -20,6 +21,8 @@ import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
+import { TeachSheet } from '../../src/ui/TeachSheet';
+import { Icon } from '../../src/ui/Icon';
 import { DictateButton } from '../../src/ui/voice/DictateButton';
 import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
 
@@ -40,6 +43,8 @@ export default function BotChat() {
   const threadId = wanted || (id ? currentChat(threads, id)?.id : undefined);
   const messages = useApp((m) => (threadId ? m.data.messages[threadId] : undefined)) ?? NONE;
   const chat = useApp((m) => (threadId ? m.data.chats[threadId] : undefined));
+  // a long-pressed message: its sheet (Teach as a routine)
+  const [longPressed, setLongPressed] = useState<string | null>(null);
 
   // this thread is on screen: a reply that finishes here is not "unread"; its history is read (again when the line comes back)
   useEffect(() => {
@@ -58,14 +63,20 @@ export default function BotChat() {
   const asking = useMemo(() => !!openQuestion(messages), [messages]);
   const waiting = useMemo(() => cards(pending.filter((p) => p.threadId === threadId), bots), [pending, threadId, bots]);
 
+  // the bot's face and name: a tap opens its settings and plugins (app/bot-settings/[id].tsx)
   const head = (
-    <View style={s.pill} accessibilityRole="header">
+    <Pressable
+      style={({ pressed }) => [s.pill, pressed && { opacity: 0.7 }]}
+      accessibilityRole="button"
+      accessibilityLabel={bot ? t('team.settings', { name: bot.name }) : undefined}
+      onPress={bot ? () => { haptics.tick(); router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } : undefined}
+    >
       {bot ? <BotFace bot={bot} size={24} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
       <View style={{ flexShrink: 1 }}>
         <AppText weight="semibold" size="small" numberOfLines={1} auto>{bot?.name ?? ''}</AppText>
       </View>
-      {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }], marginStart: -4 }} /> : null}
-    </View>
+      {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }], marginStart: -4 }} /> : <Icon name="chevron-down" size={14} color={c.muted} />}
+    </Pressable>
   );
 
   return (
@@ -103,7 +114,12 @@ export default function BotChat() {
           ListFooterComponent={chat?.loading ? <ActivityIndicator style={{ padding: space.lg }} color={c.muted} /> : undefined}
           onEndReachedThreshold={0.4}
           onEndReached={() => { if (threadId && chat?.loaded && chat.hasMore) void loadHistory(threadId); }}
-          renderItem={({ item }) => <RowView row={item} bot={bot} threadId={threadId} />}
+          renderItem={({ item }) => (
+            // a long press on a message: its sheet (Teach as a routine); a card's own buttons keep their taps
+            <Pressable onLongPress={item.kind === 'notice' ? undefined : () => { haptics.press(); setLongPressed(item.id); }} delayLongPress={350} accessibilityHint={t('msg.teach')}>
+              <RowView row={item} bot={bot} threadId={threadId} />
+            </Pressable>
+          )}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
         />
@@ -111,10 +127,11 @@ export default function BotChat() {
           placeholder={asking ? t('chat.placeholder.answer') : t('chat.placeholder')}
           busy={busy}
           onStop={threadId ? () => { void stopTurn(threadId); } : undefined}
-          onSend={(text) => { if (id) void sendToBot(id, text); }}
+          onSend={(text) => { if (id) void sendToBot(id, text, undefined, threadId); }}
           accessory={(draft) => <DictateButton {...draft} />}
         />
       </KeyboardAvoidingView>
+      {bot ? <TeachSheet messageId={longPressed} messages={messages} bot={bot} threadId={threadId} onClose={() => setLongPressed(null)} /> : null}
     </Screen>
   );
 }

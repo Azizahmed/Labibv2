@@ -5,7 +5,9 @@ import Svg, { Circle, Line, Path, Polygon, Polyline, Rect } from 'react-native-s
 export type IconName =
   | 'bots' | 'groups' | 'approvals' | 'settings' | 'chevron-left' | 'chevron-right' | 'send' | 'stop' | 'plus' | 'monitor' | 'check' | 'x'
   | 'camera' | 'wifi' | 'link' | 'tool' | 'file' | 'image' | 'refresh' | 'shield' | 'sun' | 'moon' | 'globe' | 'bell' | 'info' | 'calendar'
-  | 'clock' | 'star' | 'lock' | 'external' | 'chevron-down' | 'chevron-up' | 'alert' | 'sparkle' | 'qr' | 'keyboard' | 'help' | 'minus' | 'phone';
+  | 'clock' | 'star' | 'lock' | 'external' | 'chevron-down' | 'chevron-up' | 'alert' | 'sparkle' | 'qr' | 'keyboard' | 'help' | 'minus' | 'phone'
+  // the team screens
+  | 'grid' | 'puzzle' | 'repeat' | 'trash' | 'play' | 'search' | 'gear' | 'threads';
 
 export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: ColorValue; strokeWidth?: number; /** drawn filled in its colour (a lit star) */ filled?: boolean }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
@@ -63,6 +65,14 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, fille
       {name === 'minus' && <Line {...p} x1={5} y1={12} x2={19} y2={12} />}
       {name === 'phone' && (<><Rect {...p} x={5} y={2} width={14} height={20} rx={2} /><Line {...p} x1={12} y1={18} x2={12.01} y2={18} /></>)}
       {name === 'tool' && <Path {...p} d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />}
+      {name === 'grid' && (<><Rect {...p} x={3} y={3} width={7} height={7} rx={2} /><Rect {...p} x={14} y={3} width={7} height={7} rx={2} /><Rect {...p} x={3} y={14} width={7} height={7} rx={2} /><Rect {...p} x={14} y={14} width={7} height={7} rx={2} /></>)}
+      {name === 'puzzle' && <Path {...p} d="M19.44 13.5a2.5 2.5 0 1 0 0-3H18V7a1 1 0 0 0-1-1h-3.5V4.56a2.5 2.5 0 1 0-3 0V6H7a1 1 0 0 0-1 1v3.5H4.56a2.5 2.5 0 1 0 0 3H6V17a1 1 0 0 0 1 1h3.5v1.44a2.5 2.5 0 1 0 3 0V18H17a1 1 0 0 0 1-1v-3.5z" />}
+      {name === 'repeat' && (<><Polyline {...p} points="17 1 21 5 17 9" /><Path {...p} d="M3 11V9a4 4 0 0 1 4-4h14" /><Polyline {...p} points="7 23 3 19 7 15" /><Path {...p} d="M21 13v2a4 4 0 0 1-4 4H3" /></>)}
+      {name === 'trash' && (<><Polyline {...p} points="3 6 5 6 21 6" /><Path {...p} d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><Path {...p} d="M10 11v6M14 11v6" /><Path {...p} d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></>)}
+      {name === 'play' && <Polygon {...p} points="6 4 20 12 6 20 6 4" />}
+      {name === 'search' && (<><Circle {...p} cx={11} cy={11} r={7} /><Line {...p} x1={21} y1={21} x2={16.65} y2={16.65} /></>)}
+      {name === 'gear' && (<><Circle {...p} cx={12} cy={12} r={3} /><Path {...p} d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>)}
+      {name === 'threads' && (<><Path {...p} d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><Line {...p} x1={8} y1={9} x2={16} y2={9} /><Line {...p} x1={8} y1={13} x2={13} y2={13} /></>)}
     </Svg>
   );
 }

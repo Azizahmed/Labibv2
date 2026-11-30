@@ -1,0 +1,109 @@
+/**
+ * The team screens' calls to the computer (core/team.ts is their logic): hiring from the catalogue, a bot's level,
+ * plugins, apps and routines, a new thread, and teaching a routine. Each is one gateway call on the active computer's
+ * line (`callComputer`); what it changes comes back as the computer's own events (`bot.updated`, `thread.updated`).
+ */
+import type { GatewayCall, Lang } from '@labib/catalogue';
+import type { AppConnection, AppToolkit, AppsStatus, Bot, Routine, Skill } from '@appubot/protocol';
+import { activeComputer } from '../core/computers';
+import { addPluginParams, appsOffWith, hireStarter, modeFor, routineSlug, teachPrompt, type Engine, type Level, type TeachDraft } from '../core/team';
+import { callComputer, model, sendToBot, type Model } from './app';
+import { bundledCatalogue } from './catalogue';
+
+/** This phone may change things on the computer (a phone paired with view-only access may not). */
+export const canChange = (m: Model): boolean => activeComputer(m.computers)?.role !== 'limited';
+
+const call = ((method: never, params: never) => callComputer(method, params, { timeoutMs: 60_000 })) as unknown as GatewayCall;
+
+/** The agents a new bot can run on, and the computer's default for new bots. */
+export async function engines(): Promise<{ providers: Engine[]; defaultProviderId: string | undefined }> {
+  const [providers, settings] = await Promise.all([
+    callComputer('providers.list', {}, { timeoutMs: 15_000 }),
+    callComputer('settings.get', {}, { timeoutMs: 15_000 }).catch(() => null),
+  ]);
+  return { providers: providers.map((p) => ({ id: p.id, installed: p.installed, enabled: p.enabled })), defaultProviderId: settings?.defaultProviderId };
+}
+
+/** Hire a starter from the catalogue (the desktop's hire); the new bot's id. */
+export async function hire(starterId: string, level: Level): Promise<string> {
+  const { providers, defaultProviderId } = await engines();
+  const lang = model.get().lang;
+  const hired = await hireStarter({ catalogue: bundledCatalogue(), starterId, lang, level, call, providers, defaultProviderId });
+  return hired.botId;
+}
+
+export async function setLevel(bot: Pick<Bot, 'id' | 'providerId'>, level: Level): Promise<void> {
+  await callComputer('bots.update', { id: bot.id, patch: { modeId: modeFor(level, bot.providerId) } });
+}
+
+/* ---------- plugins ---------- */
+
+export const botSkills = (botId: string): Promise<Skill[]> => callComputer('skills.list', { botId }, { timeoutMs: 15_000 });
+
+export async function addPlugin(botId: string, skillId: string, lang: Lang): Promise<void> {
+  await callComputer('skills.save', addPluginParams(bundledCatalogue(), botId, skillId, lang));
+}
+
+export async function removeSkill(botId: string, name: string): Promise<void> {
+  await callComputer('skills.delete', { botId, name });
+}
+
+export interface AppsView { status: AppsStatus | null; connections: AppConnection[] }
+
+/** What the computer has of apps: signed in to connect them, and those connected (best effort: none on failure). */
+export async function appsView(): Promise<AppsView> {
+  const [status, connections] = await Promise.all([
+    callComputer('apps.status', {}, { timeoutMs: 15_000 }).catch(() => null),
+    callComputer('apps.connections', {}, { timeoutMs: 15_000 }).catch(() => [] as AppConnection[]),
+  ]);
+  return { status, connections: connections.filter((c) => c.status === 'ACTIVE') };
+}
+
+export async function appsCatalog(search: string): Promise<AppToolkit[]> {
+  const r = await callComputer('apps.catalog', { limit: 60, ...(search.trim() ? { search: search.trim() } : {}) }, { timeoutMs: 20_000 });
+  return r.toolkits;
+}
+
+/** Starts connecting an app; the page to open on this phone (the computer opens nothing). */
+export async function connectApp(slug: string): Promise<string | undefined> {
+  return (await callComputer('apps.connect', { slug, open: 'caller' }, { timeoutMs: 20_000 })).redirectUrl;
+}
+
+export async function setAppOn(bot: Pick<Bot, 'id' | 'appsOff'>, slug: string, on: boolean): Promise<void> {
+  await callComputer('bots.update', { id: bot.id, patch: { appsOff: appsOffWith(bot.appsOff, slug, on) } });
+}
+
+/* ---------- routines ---------- */
+
+export const botRoutines = (): Promise<Routine[]> => callComputer('routines.list', {}, { timeoutMs: 15_000 });
+
+export async function setRoutineOn(id: string, enabled: boolean): Promise<void> {
+  await callComputer('routines.update', { id, patch: { enabled } });
+}
+
+export async function runRoutine(id: string): Promise<void> {
+  await callComputer('routines.runNow', { id });
+}
+
+export async function deleteRoutine(id: string): Promise<void> {
+  await callComputer('routines.delete', { id });
+}
+
+/**
+ * Teach the bot a routine from a message: the bot reads the thread up to it and keeps the workflow as a skill with
+ * its own `save_skill` (the words go in the thread, as the person's message, so they see what was asked).
+ */
+export async function teach(botId: string, threadId: string | undefined, d: TeachDraft & { upTo: string }): Promise<boolean> {
+  const lang = model.get().lang;
+  const sent = await sendToBot(botId, teachPrompt(lang, { ...d, skill: routineSlug(d.name) }), undefined, threadId);
+  return !!sent;
+}
+
+/* ---------- threads ---------- */
+
+/** A new thread for the bot (its current one from now on); its id. */
+export async function startThread(botId: string): Promise<string> {
+  const t = await callComputer('threads.start', { botId });
+  model.set((m) => (m.data.threads.some((x) => x.id === t.id) ? m : { ...m, data: { ...m.data, threads: [...m.data.threads, t] } }));
+  return t.id;
+}

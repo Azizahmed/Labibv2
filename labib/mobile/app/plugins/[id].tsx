@@ -1,0 +1,191 @@
+/**
+ * The plugin marketplace for one bot (getstream.io/blog/build-grok-bot's plugins marketplace). Skills: the 30 of
+ * Labib's catalogue, on shelves by their tags, each added to the bot as hiring adds a starter's (`skills.save`) or taken
+ * off. Apps: the computer's app catalogue (Composio), connected from the phone's own browser, then on for every bot
+ * unless switched off in its settings.
+ */
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Linking, ScrollView, View } from 'react-native';
+import type { AppToolkit, Skill } from '@appubot/protocol';
+import { marketplace, shelves, type Plugin } from '../../src/core/team';
+import { isConnected } from '../../src/core/conn';
+import { haptics } from '../../src/platform/haptics';
+import { bundledCatalogue } from '../../src/platform/catalogue';
+import { addPlugin, appsCatalog, appsView, botSkills, canChange, connectApp, removeSkill, type AppsView } from '../../src/platform/team';
+import { AppLogo } from '../../src/ui/AppLogo';
+import { useApp, useWords } from '../../src/ui/hooks';
+import { Icon } from '../../src/ui/Icon';
+import { AppText, Button, Chip, Empty, Field, Header, Screen } from '../../src/ui/kit';
+import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
+import type { MessageKey } from '../../src/core/i18n';
+
+type Tab = 'skills' | 'apps';
+
+export default function Plugins() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t, lang } = useWords();
+  const { c } = useTheme();
+  const s = useStyles();
+  const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
+  const connected = useApp((m) => isConnected(m.conn));
+  const allowed = useApp(canChange);
+  const catalogue = useMemo(() => bundledCatalogue(), []);
+  const [tab, setTab] = useState<Tab>('skills');
+  const [query, setQuery] = useState('');
+  const [shelf, setShelf] = useState<string | null>(null);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [apps, setApps] = useState<AppsView | null>(null);
+  const [toolkits, setToolkits] = useState<AppToolkit[] | null>(null);
+
+  const load = useCallback(async () => {
+    if (!id || !connected) return;
+    const sk = await botSkills(id).catch(() => null);
+    if (sk) setSkills(sk);
+  }, [id, connected]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  // the apps' catalogue, once the Apps tab is open (and again for a search)
+  useEffect(() => {
+    if (tab !== 'apps' || !connected) return;
+    let gone = false;
+    void appsView().then(async (v) => {
+      if (gone) return;
+      setApps(v);
+      if (!v.status?.configured && !v.status?.direct) { setToolkits([]); return; }
+      const list = await appsCatalog(query).catch(() => [] as AppToolkit[]);
+      if (!gone) setToolkits(list);
+    });
+    return () => { gone = true; };
+  }, [tab, query, connected]);
+
+  const all = useMemo(() => marketplace(catalogue, lang, skills), [catalogue, lang, skills]);
+  const tags = useMemo(() => shelves(all), [all]);
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = all.filter((p) => (!shelf || p.tags.includes(shelf)) && words.every((w) => `${p.title} ${p.description} ${p.id}`.toLowerCase().includes(w)));
+  const tagName = (tag: string): string => {
+    const key = `tag.${tag}` as MessageKey;
+    const said = t(key);
+    return said === key ? tag : said;
+  };
+
+  const toggle = async (p: Plugin) => {
+    if (!bot) return;
+    setBusy(p.id);
+    setFailed(null);
+    try {
+      if (p.added) await removeSkill(bot.id, p.id);
+      else { await addPlugin(bot.id, p.id, lang); haptics.success(); }
+    } catch {
+      setFailed(t('bot.saveFailed'));
+    }
+    await load();
+    setBusy(null);
+  };
+
+  const connect = async (slug: string) => {
+    setBusy(slug);
+    setFailed(null);
+    try {
+      const url = await connectApp(slug);
+      if (url) await Linking.openURL(url);
+    } catch {
+      setFailed(t('plugins.apps.failed'));
+    }
+    setBusy(null);
+  };
+
+  const connectedSlugs = new Set(apps?.connections.map((a) => a.slug) ?? []);
+
+  return (
+    <Screen edges={['top', 'bottom']}>
+      <Stack.Screen options={{ animation: 'slide_from_bottom' }} />
+      <Header back title={t('plugins.title')} subtitle={bot ? t('plugins.for', { name: bot.name }) : undefined} />
+      <View style={{ paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.sm }}>
+        <View style={s.tabs}>
+          {(['skills', 'apps'] as const).map((k) => (
+            <Chip key={k} label={t(k === 'skills' ? 'plugins.skills' : 'plugins.apps')} on={tab === k} onPress={() => setTab(k)} />
+          ))}
+        </View>
+        <Field value={query} onChangeText={setQuery} placeholder={t('plugins.search')} returnKeyType="search" autoCorrect={false} />
+        {tab === 'skills' ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+            <Chip label={t('plugins.all')} on={!shelf} onPress={() => setShelf(null)} />
+            {tags.map((tag) => <Chip key={tag} label={tagName(tag)} on={shelf === tag} onPress={() => setShelf(shelf === tag ? null : tag)} />)}
+          </ScrollView>
+        ) : null}
+        {failed ? <AppText size="small" tone="danger">{failed}</AppText> : null}
+      </View>
+      {tab === 'skills' ? (
+        <FlatList
+          data={shown}
+          keyExtractor={(p) => p.id}
+          contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}
+          ListEmptyComponent={<AppText tone="muted" style={{ textAlign: 'center', padding: space.xl }}>{t('plugins.none')}</AppText>}
+          renderItem={({ item: p }) => (
+            <View style={s.card}>
+              <View style={[s.icon, p.added && { backgroundColor: c.accent }]}><Icon name="puzzle" size={20} color={p.added ? c.onAccent : c.accentStrong} /></View>
+              <View style={{ flex: 1, gap: 3 }}>
+                <AppText weight="semibold" auto>{p.title}</AppText>
+                <AppText size="small" tone="muted" auto numberOfLines={3}>{p.description}</AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: 2 }}>
+                  <View style={s.tag}><AppText size="note" tone="fg2">{t('plugins.kind.skill')}</AppText></View>
+                  {p.tags.slice(0, 2).map((tag) => <View key={tag} style={s.tag}><AppText size="note" tone="muted">{tagName(tag)}</AppText></View>)}
+                </View>
+              </View>
+              <Button
+                size="sm"
+                variant={p.added ? 'secondary' : 'soft'}
+                icon={p.added ? 'check' : 'plus'}
+                label={p.added ? t('plugins.added') : t('plugins.add')}
+                busy={busy === p.id}
+                disabled={!allowed || !connected || (busy !== null && busy !== p.id)}
+                onPress={() => { void toggle(p); }}
+              />
+            </View>
+          )}
+        />
+      ) : toolkits === null ? (
+        <View style={{ padding: space.xl }}><ActivityIndicator color={c.muted} /></View>
+      ) : !apps?.status?.configured && !apps?.status?.direct ? (
+        <Empty icon="link" title={t('plugins.apps')} body={t('plugins.apps.off')} />
+      ) : (
+        <FlatList
+          data={toolkits}
+          keyExtractor={(a) => a.slug}
+          contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}
+          ListEmptyComponent={<AppText tone="muted" style={{ textAlign: 'center', padding: space.xl }}>{t('plugins.none')}</AppText>}
+          renderItem={({ item: a }) => {
+            const on = connectedSlugs.has(a.slug);
+            return (
+              <View style={s.card}>
+                <AppLogo uri={a.logo} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <AppText weight="semibold" auto>{a.name}</AppText>
+                  {a.description ? <AppText size="small" tone="muted" auto numberOfLines={2}>{a.description}</AppText> : null}
+                </View>
+                {on ? (
+                  <View style={s.tag}><AppText size="note" tone="success">{t('plugins.apps.connected')}</AppText></View>
+                ) : (
+                  <Button size="sm" variant="soft" label={t('plugins.apps.connect')} busy={busy === a.slug} disabled={!allowed || (busy !== null && busy !== a.slug)} onPress={() => { void connect(a.slug); }} />
+                )}
+              </View>
+            );
+          }}
+        />
+      )}
+    </Screen>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  tabs: { flexDirection: 'row', gap: space.sm },
+  card: {
+    flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.card,
+    backgroundColor: t.c.raised, borderWidth: 0.5, borderColor: t.c.hairline,
+  },
+  icon: { width: 40, height: 40, borderRadius: radius.control, backgroundColor: t.c.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  tag: { backgroundColor: t.c.surface2, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 1 },
+}));

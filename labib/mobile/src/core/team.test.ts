@@ -1,0 +1,193 @@
+import { describe, expect, test } from 'vitest';
+import { loadCatalogueFromDir } from '@labib/catalogue/node';
+import type { Bot, Message, Routine, Skill, Thread } from '@appubot/protocol';
+import {
+  NoEngine, agoParts, appsOffWith, engineFor, hireStarter, hireables, levelOf, marketplace, modeFor, pluginsOf, requestFor,
+  routineRows, routineSlug, scheduleWords, shelves, teachDraft, teachPrompt, threadRows,
+} from './team';
+
+const catalogue = loadCatalogueFromDir();
+
+const bot = (id: string, o: Partial<Bot> = {}): Bot => ({
+  id, slug: id, name: id, emoji: '🤖', color: '#ee7944', shape: 'circle', job: '', instructions: '', providerId: 'claude-code', effort: 'medium', fast: false,
+  workspace: `/w/${id}`, computerUse: true, autoApprove: 'safe', appsOff: [], pinned: false, chief: false, createdAt: 1, updatedAt: 1, ...o,
+} as Bot);
+
+const thread = (id: string, botId: string, o: Partial<Thread> = {}): Thread => ({
+  id, botId, title: 'New thread', providerId: 'claude-code', cwd: '/', status: 'idle', modes: [], models: [], efforts: [], fastAvailable: false, fast: false, commands: [],
+  source: 'desktop', lastMessagePreview: '', createdAt: 1, updatedAt: 1, ...o,
+} as Thread);
+
+const msg = (id: string, role: 'user' | 'agent', text: string, o: Partial<Message> = {}): Message => ({
+  id, threadId: 't', role, parts: [{ type: 'text', text }], status: 'complete', via: 'mobile', createdAt: 1, updatedAt: 1, ...o,
+} as Message);
+
+describe('the Threads list', () => {
+  const bots = [bot('nova', { name: 'Nova' }), bot('mira', { name: 'Mira' })];
+  test('every bot’s threads with something in them, the latest first; rooms and empty ones left out', () => {
+    const rows = threadRows([
+      thread('a', 'nova', { lastMessagePreview: 'Weekly plan ready', updatedAt: 10, title: 'Weekly plan' }),
+      thread('b', 'mira', { lastMessagePreview: '**Two** emails to answer', updatedAt: 30 }),
+      thread('c', 'nova', { updatedAt: 50 }),
+      thread('d', 'nova', { lastMessagePreview: 'room talk', updatedAt: 60, source: 'group' }),
+      thread('e', 'ghost', { lastMessagePreview: 'gone', updatedAt: 70 }),
+    ], bots, { unread: { b: true }, waiting: new Set() });
+    expect(rows.map((r) => r.thread.id)).toEqual(['b', 'a']);
+    expect(rows[0]).toMatchObject({ preview: 'Two emails to answer', unread: true, title: '', current: true });
+    expect(rows[1]).toMatchObject({ title: 'Weekly plan', current: false });
+  });
+  test('a thread waiting on the person, or working, shows even before it has words', () => {
+    const rows = threadRows([thread('a', 'nova', { status: 'running' }), thread('b', 'mira')], bots, { unread: {}, waiting: new Set(['b']) });
+    expect(rows.map((r) => [r.thread.id, r.presence])).toEqual([['a', 'working'], ['b', 'needs-you']]);
+  });
+  test('how long ago', () => {
+    const now = 10_000_000;
+    expect(agoParts(now - 5_000, now)).toEqual({ unit: 'now', n: 0 });
+    expect(agoParts(now - 5 * 60_000, now)).toEqual({ unit: 'min', n: 5 });
+    expect(agoParts(now - 3 * 3_600_000, now)).toEqual({ unit: 'h', n: 3 });
+    expect(agoParts(now - 2 * 86_400_000, now)).toEqual({ unit: 'd', n: 2 });
+    expect(agoParts(now - 9 * 86_400_000, now).unit).toBe('date');
+  });
+});
+
+describe('the approval level', () => {
+  test('Approve for me asks; Full access runs on its own, on each agent’s own ids', () => {
+    expect(levelOf({ providerId: 'claude-code', modeId: 'auto' })).toBe('asks');
+    expect(levelOf({ providerId: 'claude-code', modeId: 'bypassPermissions' })).toBe('own');
+    expect(levelOf({ providerId: 'codex', modeId: 'agent' })).toBe('asks');
+    expect(levelOf({ providerId: 'codex@work', modeId: 'agent-full-access' })).toBe('own');
+    expect(modeFor('own', 'codex@work')).toBe('agent-full-access');
+    expect(modeFor('asks', 'codex')).toBe('agent');
+    expect(modeFor('own', 'claude-code')).toBe('bypassPermissions');
+    expect(modeFor('asks', 'gemini')).toBe('auto');
+  });
+  test('no mode: Claude Code and Codex ask, the other agents ran on their own', () => {
+    expect(levelOf({ providerId: 'claude-code', modeId: undefined })).toBe('asks');
+    expect(levelOf({ providerId: 'gemini', modeId: undefined })).toBe('own');
+  });
+});
+
+describe('hiring a bot', () => {
+  const providers = [{ id: 'claude-code', installed: true, enabled: true }, { id: 'codex', installed: true, enabled: false }];
+  test('the engine: the computer’s default when it runs, else the first that does', () => {
+    expect(engineFor(providers, 'claude-code')).toBe('claude-code');
+    expect(engineFor(providers, 'codex')).toBe('claude-code');
+    expect(engineFor([{ id: 'x', installed: false, enabled: true }], 'x')).toBeUndefined();
+  });
+  test('the starters, in the language asked, marked when a bot of that name is on the team (either language)', () => {
+    const en = hireables(catalogue, 'en', [{ name: 'فهيم' }]);
+    expect(en.length).toBe(catalogue.starters.length);
+    const fahim = en.find((h) => h.card.id === 'researcher')!;
+    expect(fahim.card.name).toBe('Fahim');
+    expect(fahim.hired).toBe(true);
+    expect(hireables(catalogue, 'ar', []).find((h) => h.card.id === 'researcher')!.card.name).toBe('فهيم');
+  });
+  test('the desktop’s hire: the bot with its face, soul and level, then each of its skills', async () => {
+    const calls: { method: string; params: Record<string, unknown> }[] = [];
+    const call = (async (method: string, params: Record<string, unknown>) => {
+      calls.push({ method, params });
+      return method === 'bots.create' ? bot('b1', { name: String(params.name) }) : { ok: true };
+    }) as never;
+    const hired = await hireStarter({ catalogue, starterId: 'researcher', lang: 'ar', level: 'own', call, providers, defaultProviderId: 'claude-code' });
+    expect(hired.botId).toBe('b1');
+    const create = calls[0]!;
+    expect(create.method).toBe('bots.create');
+    expect(create.params).toMatchObject({ name: 'فهيم', providerId: 'claude-code', modeId: 'bypassPermissions' });
+    expect(create.params.avatarStyle).toBeTruthy();
+    expect(String(create.params.instructions)).toContain('فهيم');
+    expect(calls.slice(1).map((c) => [c.method, c.params.name])).toEqual([['skills.save', 'research-notes'], ['skills.save', 'clear-writing'], ['skills.save', 'decision-memo']]);
+  });
+  test('asking first is Approve for me; nothing to run on is said before any call', async () => {
+    const calls: string[] = [];
+    const call = (async (method: string, params: Record<string, unknown>) => { calls.push(method); return method === 'bots.create' ? bot('b2', { name: String(params.name) }) : { ok: true }; }) as never;
+    await hireStarter({ catalogue, starterId: 'translator', lang: 'en', level: 'asks', call, providers, defaultProviderId: undefined });
+    expect(calls[0]).toBe('bots.create');
+    await expect(hireStarter({ catalogue, starterId: 'translator', lang: 'en', level: 'asks', call, providers: [], defaultProviderId: undefined })).rejects.toBeInstanceOf(NoEngine);
+  });
+  test('a failed skill takes the bot back (all or nothing)', async () => {
+    const calls: string[] = [];
+    const call = (async (method: string) => {
+      calls.push(method);
+      if (method === 'skills.save') throw new Error('disk full');
+      return method === 'bots.create' ? bot('b3') : { ok: true };
+    }) as never;
+    await expect(hireStarter({ catalogue, starterId: 'researcher', lang: 'en', level: 'asks', call, providers, defaultProviderId: 'claude-code' })).rejects.toThrow(/disk full/);
+    expect(calls).toEqual(['bots.create', 'skills.save', 'bots.delete']);
+  });
+});
+
+describe('plugins', () => {
+  const skill = (name: string, o: Partial<Skill> = {}): Skill => ({ name, description: `${name} words`, path: `/s/${name}`, source: 'user', updatedAt: 1, ...o } as Skill);
+  test('the marketplace is the catalogue’s skills, marked when the bot has them, on shelves by tag', () => {
+    const all = marketplace(catalogue, 'ar', [skill('clear-writing')]);
+    expect(all.length).toBe(catalogue.skills.length);
+    expect(all.find((p) => p.id === 'clear-writing')!.added).toBe(true);
+    expect(all.find((p) => p.id === 'sql-query')!.added).toBe(false);
+    expect(/[؀-ۿ]/.test(all.find((p) => p.id === 'clear-writing')!.title)).toBe(true);
+    expect(shelves(all).length).toBeGreaterThan(1);
+  });
+  test('a bot’s plugins: the catalogue’s by title, its own skills by name, routines apart', () => {
+    const p = pluginsOf(catalogue, 'en', [skill('clear-writing'), skill('my-own-thing'), skill('routine-weekly-report'), skill('taught-one', { source: 'taught' })]);
+    expect(p.map((x) => [x.id, x.catalogue])).toEqual([['clear-writing', true], ['my-own-thing', false]]);
+    expect(p[0]!.title).not.toBe('clear-writing');
+    expect(p[1]!.title).toBe('my own thing');
+  });
+  test('an app switched off joins the bot’s list; on, it leaves it', () => {
+    expect(appsOffWith(['gmail'], 'slack', false)).toEqual(['gmail', 'slack']);
+    expect(appsOffWith(['gmail', 'slack'], 'gmail', true)).toEqual(['slack']);
+  });
+});
+
+describe('routines', () => {
+  test('taught ones (skills) then scheduled ones (this bot’s)', () => {
+    const skills = [{ name: 'routine-weekly-report', description: 'Routine: when I ask for the weekly report', path: '', source: 'user', updatedAt: 1 } as Skill];
+    const routines = [
+      { id: 'r1', botId: 'nova', name: 'Morning brief', prompt: 'Brief me', schedule: '0 8 * * 1-5', enabled: true, deliverTo: 'notify', createdAt: 1, updatedAt: 1 } as Routine,
+      { id: 'r2', botId: 'mira', name: 'Not hers', prompt: 'x', schedule: '0 8 * * *', enabled: true, deliverTo: 'notify', createdAt: 1, updatedAt: 1 } as Routine,
+    ];
+    const rows = routineRows('nova', skills, routines);
+    expect(rows.map((r) => [r.kind, r.name, r.detail])).toEqual([['taught', 'Weekly report', 'when I ask for the weekly report'], ['scheduled', 'Morning brief', 'Brief me']]);
+  });
+  test('a schedule in a few words', () => {
+    const w = { hourly: 'Every hour at {time}', daily: 'Every day at {time}', weekdays: 'Weekdays at {time}', days: '{days} at {time}', monthly: 'Day {day} at {time}', custom: '{cron}' };
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    expect(scheduleWords('0 8 * * 1-5', w, days)).toBe('Weekdays at 08:00');
+    expect(scheduleWords('30 17 * * 4', w, days)).toBe('Thu at 17:30');
+    expect(scheduleWords('0 9 * * *', w, days)).toBe('Every day at 09:00');
+  });
+});
+
+describe('teach as a routine', () => {
+  const list = [
+    msg('u1', 'user', 'Summarise my unread email and draft replies'),
+    msg('a1', 'agent', 'Here are three drafts…'),
+    msg('r', 'user', 'routine prompt', { via: 'routine' }),
+    msg('a2', 'agent', 'Routine done'),
+  ];
+  test('the request a message belongs to: the person’s own, else the last of theirs before it (a routine’s prompt is not theirs)', () => {
+    expect(requestFor(list, 'a1')!.id).toBe('u1');
+    expect(requestFor(list, 'u1')!.id).toBe('u1');
+    expect(requestFor(list, 'a2')!.id).toBe('u1');
+    expect(requestFor(list, 'nope')).toBeUndefined();
+  });
+  test('the sheet starts from that request', () => {
+    expect(teachDraft(list, 'a1')).toEqual({ name: 'Summarise my unread email and draft…', trigger: 'Summarise my unread email and draft replies' });
+  });
+  test('a skill name the bot’s save_skill takes', () => {
+    const re = /^[a-z0-9][a-z0-9-]{1,40}$/;
+    expect(routineSlug('Inbox triage!')).toBe('routine-inbox-triage');
+    expect(routineSlug('فرز البريد', 1_700_000_000_000)).toBe(`routine-${(1_700_000_000_000).toString(36)}`);
+    expect(routineSlug('x'.repeat(80))).toMatch(re);
+    expect(routineSlug('Inbox triage')).toMatch(re);
+  });
+  test('the words sent ask for a trigger, ordered steps and save_skill, in the app’s language', () => {
+    const en = teachPrompt('en', { name: 'Inbox triage', trigger: 'Summarise my unread email', skill: 'routine-inbox-triage', upTo: 'Here are three drafts…' });
+    expect(en).toContain('save_skill');
+    expect(en).toContain('routine-inbox-triage');
+    expect(en).toContain('Trigger: Summarise my unread email');
+    const ar = teachPrompt('ar', { name: 'فرز البريد', trigger: 'لخّص بريدي', skill: 'routine-abc', upTo: '…' });
+    expect(ar).toContain('save_skill');
+    expect(ar).toContain('routine-abc');
+    expect(ar).toContain('روتين: ');
+  });
+});

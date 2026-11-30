@@ -322,7 +322,10 @@ function whenConnected(ms: number): Promise<boolean> {
 }
 
 /** The bot's current thread, made when it has none yet. */
-async function chatFor(botId: string): Promise<Thread> {
+async function chatFor(botId: string, threadId?: string): Promise<Thread> {
+  // a thread opened from the Threads list: what is said there goes to it
+  const wanted = threadId ? model.get().data.threads.find((t) => t.id === threadId && t.botId === botId) : undefined;
+  if (wanted) return wanted;
   const have = currentChat(model.get().data.threads, botId);
   if (have) return have;
   const made = await link!.call('threads.create', { botId });
@@ -335,12 +338,12 @@ async function chatFor(botId: string): Promise<Thread> {
  * `clientId` (a send repeated after a dropped line is taken once), and the computer's own messages take the copy's
  * place. `retryId`: send a failed one again. While the bot waits on a question, the words answer it instead.
  */
-export async function sendToBot(botId: string, text: string, retryId?: string): Promise<Sent | undefined> {
+export async function sendToBot(botId: string, text: string, retryId?: string, inThread?: string): Promise<Sent | undefined> {
   const l = link;
   const body = text.trim();
   if (!l || !body) return;
   let thread: Thread;
-  try { thread = await chatFor(botId); } catch { return; }
+  try { thread = await chatFor(botId, inThread); } catch { return; }
   const threadId = thread.id;
   const list = model.get().data.messages[threadId] ?? [];
   const question = retryId ? undefined : openQuestion(list);
@@ -375,7 +378,7 @@ export async function sendToBot(botId: string, text: string, retryId?: string): 
 export async function retrySend(localId: string): Promise<void> {
   const f = model.get().failedSends[localId];
   const botId = f ? model.get().data.threads.find((t) => t.id === f.threadId)?.botId : undefined;
-  if (f && botId) await sendToBot(botId, f.text, localId);
+  if (f && botId) await sendToBot(botId, f.text, localId, f.threadId);
 }
 
 /** Where a message went: its chat, and the bot's reply to it (none when it answered a question). */
