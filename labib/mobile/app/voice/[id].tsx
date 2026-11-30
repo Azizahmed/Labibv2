@@ -12,6 +12,7 @@ import { Alert, Animated, Linking, Pressable, StyleSheet, View } from 'react-nat
 import { CallCanvas } from '../../src/ui/voice/CallCanvas';
 import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
 import { callStore, callThread, endCall, interruptCall, muteCall, retryCall, startCall } from '../../src/platform/voiceCall';
+import { callNotices, callWaiting } from '../../src/core/voice/callNotice';
 import { computerHears } from '../../src/core/voice/speechRoute';
 import { currentPackState, currentRoute, loadVoice, micPermission, needsSetup, refreshComputerVoice, speaker, voiceStore } from '../../src/platform/voice';
 import { PackStatus, pct, useVoiceModel, useVoiceSetup } from '../../src/ui/voice/VoiceSetup';
@@ -19,8 +20,6 @@ import { BotFace, faceColourOf } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Button, Header, KeyboardFrame, Screen } from '../../src/ui/kit';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
-
-const ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked', 'speak', 'vad'] as const;
 
 function useCall() { return useSyncExternalStore(callStore.subscribe, callStore.get, callStore.get); }
 function useReading() { return useSyncExternalStore((fn) => speaker.watch(fn), () => speaker.state, () => speaker.state); }
@@ -83,16 +82,13 @@ export default function VoiceCall() {
   const downloading = pack.phase === 'downloading' || (pack.phase !== 'ready' && voiceStore.get().consent?.choice === 'download');
   const percent = pct(pack.total ? pack.have / pack.total : 0);
   // not a failure: the call starts by itself once the phone's voice is in
-  const waiting = s.error === 'not-ready' && downloading;
-  const error = waiting ? t('voice.err.waiting', { percent })
-    : s.error ? (ERRORS as readonly string[]).includes(s.error) ? t(`voice.err.${s.error}` as never) : t('voice.err.generic') : null;
+  const waiting = callWaiting({ error: s.error, downloading });
+  const notices = callNotices({ error: s.error, phase: s.phase, where: s.where, downloading, percent });
   const phase = waiting ? t('voice.phase.starting') : phaseWord;
   const where = s.where.hear && s.where.speak
     ? s.where.hear === s.where.speak ? t(s.where.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer')
       : t('voice.where.mixed', { hear: t(`voice.place.${s.where.hear}` as never), speak: t(`voice.place.${s.where.speak}` as never) })
     : '';
-  // through the computer only because the phone's models aren't there yet (not when the person chose the computer)
-  const away = (s.where.hear === 'computer' || s.where.speak === 'computer') && s.where.why === 'not-downloaded';
   const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] });
   // the face's own colour: the ring and the canvas's sketches
   const tint = useMemo(() => (bot ? faceColourOf(bot) : c.accent), [bot, c.accent]);
@@ -120,27 +116,26 @@ export default function VoiceCall() {
             : s.phase === 'speaking' ? <AppText size="small" tone="faint" style={{ textAlign: 'center' }}>{t('voice.interrupt')}</AppText> : null}
         </View>
 
-        {away ? (
-          <View style={styles.notice}>
-            <AppText size="small" tone="muted" auto>{downloading ? t('voice.fallback.downloading', { percent }) : t('voice.fallback')}</AppText>
-            <View style={styles.noticeActions}>
-              {downloading ? <PackStatus compact onStart={() => router.push('/voice-settings')} /> : <Button size="sm" variant="ghost" label={t('voice.fallback.download')} onPress={() => router.push('/voice-settings')} />}
-            </View>
-          </View>
-        ) : null}
-
-        {error ? (
-          <View style={styles.notice}>
-            <AppText size="small" tone={waiting ? 'muted' : 'danger'} auto>{error}</AppText>
+        {notices.map((n) => (
+          <View key={n.key} style={styles.notice}>
+            <AppText size="small" tone={n.tone} auto>{t(n.words.key as never, n.words.params)}</AppText>
+            {/* the download's progress, a whole line (in the row of buttons its words got no width and pushed the canvas off the screen) */}
+            {n.progress ? <PackStatus compact onStart={() => router.push('/voice-settings')} /> : null}
             {/* small buttons in a row: the canvas under them keeps its room */}
-            <View style={styles.noticeActions}>
-              {s.error === 'mic-blocked' ? <Button size="sm" variant="ghost" label={t('voice.openSettings')} onPress={() => { void Linking.openSettings(); }} /> : null}
-              {s.error === 'not-ready' && downloading ? <PackStatus compact onStart={() => router.push('/voice-settings')} /> : null}
-              {s.error === 'not-ready' && !downloading ? <Button size="sm" label={t('voice.err.download')} onPress={() => router.push('/voice-settings')} /> : null}
-              {s.phase === 'error' && !waiting ? <Button size="sm" variant="secondary" label={t('voice.retry')} onPress={retryCall} /> : null}
-            </View>
+            {n.actions.length ? (
+              <View style={styles.noticeActions}>
+                {n.actions.map((a) => {
+                  switch (a) {
+                    case 'open-settings': return <Button key={a} size="sm" variant="ghost" label={t('voice.openSettings')} onPress={() => { void Linking.openSettings(); }} />;
+                    case 'download': return <Button key={a} size="sm" label={t('voice.err.download')} onPress={() => router.push('/voice-settings')} />;
+                    case 'download-them': return <Button key={a} size="sm" variant="ghost" label={t('voice.fallback.download')} onPress={() => router.push('/voice-settings')} />;
+                    case 'retry': return <Button key={a} size="sm" variant="secondary" label={t('voice.retry')} onPress={retryCall} />;
+                  }
+                })}
+              </View>
+            ) : null}
           </View>
-        ) : null}
+        ))}
       </View>
 
       {/* the canvas: what the bot builds while you talk, then what waits on you; a form's field stays above the keyboard */}
