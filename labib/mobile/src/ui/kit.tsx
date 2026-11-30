@@ -11,7 +11,7 @@ import {
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { FONT_NAMES, familyFor, lineFor, startsArabic, TYPE, type TypeRole, type Weight } from '../core/theme';
+import { FONT_NAMES, familyFor, lineFor, textDir, TYPE, type TypeRole, type Weight } from '../core/theme';
 import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
 import { Icon, type IconName } from './Icon';
@@ -48,6 +48,27 @@ function alignFor(dir: 'rtl' | 'ltr'): 'left' | 'right' {
   return I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL ? (physical === 'left' ? 'right' : 'left') : physical;
 }
 
+/**
+ * A text's style for its own side (what `own` does): an English line starts on the left in the Arabic app and an Arabic
+ * one on the right in the English app. Words with no letters (a number) keep the app's side.
+ */
+export function ownSide(words: string | undefined): TextStyle | undefined {
+  const dir = textDir(words);
+  return dir ? atSide(dir) : undefined;
+}
+
+/** A text's style that sets it in one direction from that direction's side (a command reads left to right, from the left). */
+export const atSide = (dir: 'rtl' | 'ltr'): TextStyle => ({ textAlign: alignFor(dir), writingDirection: dir });
+
+/**
+ * A row's direction for someone's words in it (a form's toggle and its label, a choice's chips): the row runs the
+ * other way when the words read against the app, so an English label's switch sits at its end on the right.
+ */
+export function ownRow(words: string | undefined, appRtl: boolean): 'row' | 'row-reverse' {
+  const dir = textDir(words);
+  return dir && (dir === 'rtl') !== appRtl ? 'row-reverse' : 'row';
+}
+
 export interface AppTextProps extends TextProps {
   size?: TypeRole;
   weight?: Weight;
@@ -61,28 +82,31 @@ export interface AppTextProps extends TextProps {
   children?: ReactNode;
 }
 
-export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, fontText, own: ownSide, style, children, ...rest }: AppTextProps) {
+export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, fontText, own: ownSide_, style, children, ...rest }: AppTextProps) {
   const t = useTheme();
   const words = auto || fontText !== undefined ? fontText ?? wordsOf(children) ?? '' : undefined;
   const family = words !== undefined ? familyFor(t.lang, words) : t.family;
   // someone's words align by their own first letter: English in the Arabic app starts on the left, and the other way round
-  const own = auto && ownSide && words ? (/\p{L}/u.test(words) ? (startsArabic(words) ? 'rtl' : 'ltr') : undefined) : undefined;
+  const own = auto && ownSide_ ? ownSide(words) : undefined;
   const base: TextStyle = {
     fontFamily: FONT_NAMES[family][weight], fontSize: TYPE[size].size, lineHeight: lineFor(size, family),
     color: t.c[tone === 'onAccent' ? 'onAccent' : tone],
-    ...(auto ? { textAlign: own ? alignFor(own) : 'auto', writingDirection: own ?? 'auto' } : {}),
+    ...(auto ? own ?? { textAlign: 'auto', writingDirection: 'auto' } : {}),
   };
   return <Text {...rest} style={[base, style]}>{children}</Text>;
 }
 
 export type ButtonVariant = 'primary' | 'strong' | 'secondary' | 'ghost' | 'danger' | 'soft';
 
-export function Button({ label, onPress, variant = 'primary', size = 'md', icon, busy, disabled, style, haptic = true, accessibilityLabel }: {
+export function Button({ label, onPress, variant = 'primary', size = 'md', icon, busy, disabled, style, haptic = true, accessibilityLabel, own }: {
   label: string; onPress: () => void; variant?: ButtonVariant; size?: 'md' | 'sm'; icon?: IconName; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
   /** a light tap under the finger (on by default) */
   haptic?: boolean; accessibilityLabel?: string;
+  /** the label is someone's words (a bot's option): its font by its letters, and it starts at its own side */
+  own?: boolean;
 }) {
   const { c } = useTheme();
+  const { rtl } = useWords();
   const s = useKit();
   const bg = { primary: c.accent, strong: c.primary, secondary: c.surface2, ghost: 'transparent', danger: c.dangerSoft, soft: c.accentSoft }[variant];
   const ink = { primary: c.onAccent, strong: c.primaryFg, secondary: c.fg, ghost: c.fg, danger: c.danger, soft: c.accentStrong }[variant];
@@ -94,10 +118,10 @@ export function Button({ label, onPress, variant = 'primary', size = 'md', icon,
       accessibilityState={{ disabled: !!off, busy: !!busy }}
       onPress={off ? undefined : () => { if (haptic) haptics.press(); onPress(); }}
       hitSlop={size === 'sm' ? 6 : 0}
-      style={({ pressed }) => [size === 'sm' ? s.buttonSm : s.button, { backgroundColor: bg, opacity: off ? 0.45 : pressed ? 0.75 : 1 }, style]}
+      style={({ pressed }) => [size === 'sm' ? s.buttonSm : s.button, { backgroundColor: bg, opacity: off ? 0.45 : pressed ? 0.75 : 1 }, style, own ? { flexDirection: ownRow(label, rtl) } : null]}
     >
       {busy ? <ActivityIndicator color={ink} size="small" /> : icon ? <Icon name={icon} size={size === 'sm' ? 15 : 18} color={ink} /> : null}
-      <AppText weight="semibold" size={size === 'sm' ? 'small' : 'body'} style={{ color: ink }} numberOfLines={1}>{label}</AppText>
+      <AppText weight="semibold" size={size === 'sm' ? 'small' : 'body'} auto={own} own={own} style={{ color: ink, flexShrink: 1 }} numberOfLines={1}>{label}</AppText>
     </Pressable>
   );
 }
@@ -189,19 +213,28 @@ export function Dot({ tone, size = 9 }: { tone: DotTone; size?: number }) {
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg }} />;
 }
 
-/** A field to type in (the desktop's `lb-field`): a filled, borderless box that rings in the accent while typing. */
-export function Field({ style, multiline, invalid, ...rest }: TextInputProps & { invalid?: boolean }) {
+/**
+ * A field to type in (the desktop's `lb-field`): a filled, borderless box that rings in the accent while typing. What is
+ * typed (else the placeholder) sits at its own side: an English placeholder starts on the left in the Arabic app. A
+ * TextInput's `textAlign` is not swapped for right to left, so the side is said as it is.
+ */
+export function Field({ style, multiline, invalid, near, ...rest }: TextInputProps & {
+  invalid?: boolean;
+  /** the words the field belongs to (its label): their side when neither what is typed nor the placeholder has letters (a number) */
+  near?: string;
+}) {
   const t = useTheme();
   const s = useKit();
   const text = typeof rest.value === 'string' ? rest.value : '';
   const family = familyFor(t.lang, text || (rest.placeholder ?? ''));
+  const dir = textDir(text) ?? textDir(rest.placeholder) ?? textDir(near) ?? (t.rtl ? 'rtl' : 'ltr');
   return (
     <TextInput
       placeholderTextColor={t.c.faint}
       selectionColor={t.c.accent}
       multiline={multiline}
       {...rest}
-      style={[s.field, { fontFamily: FONT_NAMES[family].regular, textAlign: text ? 'auto' : t.rtl ? 'right' : 'left', writingDirection: 'auto' } as TextStyle, multiline && { minHeight: 88, textAlignVertical: 'top', paddingTop: 12 }, invalid && { borderColor: t.c.danger }, style]}
+      style={[s.field, { fontFamily: FONT_NAMES[family].regular, textAlign: dir === 'rtl' ? 'right' : 'left', writingDirection: 'auto' } as TextStyle, multiline && { minHeight: 88, textAlignVertical: 'top', paddingTop: 12 }, invalid && { borderColor: t.c.danger }, style]}
     />
   );
 }

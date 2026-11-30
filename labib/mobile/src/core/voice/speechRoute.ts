@@ -1,0 +1,68 @@
+/**
+ * Where speech runs, and getting a call ready to hear. The phone hears and reads by itself once its models are
+ * downloaded; until then the paired computer does it for the phone when its `voice.status` says it can (it runs the
+ * models and has one downloaded). A call asks for the microphone first, so Android's prompt comes before anything
+ * else can stop the call, then looks at who hears. Pure.
+ */
+import type { VoiceModelId, VoiceStatus } from '@appubot/protocol';
+import { phoneModel, type PhoneEngine, type PhoneVoice } from './phoneModels';
+
+export type Place = 'phone' | 'computer';
+export interface Route {
+  hear: Place | null;
+  speak: Place | null;
+  /** why the phone's own can't: no engine here, or its model isn't downloaded */
+  why?: 'no-engine' | 'not-downloaded' | 'unavailable';
+}
+
+/** The computer hears for the phone: it runs the speech models and has a speech model downloaded. */
+export function computerHears(computer: VoiceStatus | null): boolean {
+  return !!computer?.supported && computer.models.some((m) => m.kind === 'stt' && m.phase === 'ready');
+}
+
+/** The computer reads aloud for the phone: it runs a voice (or only reads, an AppuBot computer) and has one downloaded. */
+export function computerSpeaks(computer: VoiceStatus | null): boolean {
+  return !!(computer?.supported || computer?.speaks) && computer.models.some((m) => m.kind === 'tts' && m.phase === 'ready');
+}
+
+/** On the phone when it can and its model is there; else through the computer when that hears (or reads); else nowhere. */
+export function routeFor(v: PhoneVoice, engine: PhoneEngine | null, ready: (id: VoiceModelId) => boolean, computer: VoiceStatus | null): Route {
+  const can = (id: VoiceModelId) => !phoneModel(id, engine).unavailable;
+  const here = (id: VoiceModelId) => v.where !== 'computer' && can(id) && ready(id);
+  const away = v.where !== 'phone';
+  const hear: Place | null = here(v.sttModel) ? 'phone' : away && computerHears(computer) ? 'computer' : null;
+  const speak: Place | null = here(v.ttsModel) ? 'phone' : away && computerSpeaks(computer) ? 'computer' : null;
+  const why = !engine?.available ? 'no-engine' as const : !can(v.sttModel) || !can(v.ttsModel) ? 'unavailable' as const : (!ready(v.sttModel) || !ready(v.ttsModel)) ? 'not-downloaded' as const : undefined;
+  return { hear, speak, ...(why && (hear !== 'phone' || speak !== 'phone') ? { why } : {}) };
+}
+
+export type MicPermission = 'granted' | 'denied' | 'blocked';
+
+/** Why a call can't start: the screen words each (`voice.err.<code>`), with what to do. */
+export type CallBlock = 'mic-denied' | 'mic-blocked' | 'no-engine' | 'not-ready';
+
+/**
+ * A call's first steps: the microphone (asked now, so Android's prompt shows even on a phone without its models),
+ * then where speech runs, asking the computer what it can do when the phone can't do it all. Resolves with the
+ * route; throws an Error whose message is a `CallBlock` when the call can't hear: the microphone is refused, or
+ * neither the phone nor the computer hears (`not-ready` says to download the models; `no-engine`, a phone that has
+ * no speech engine at all).
+ */
+export async function readyToHear(d: {
+  /** the microphone's permission, asking for it where Android still may */
+  askMic(): Promise<MicPermission>;
+  /** where speech runs with what is known now */
+  route(): Route;
+  /** asks the computer for its `voice.status` (the route reads it after) */
+  askComputer(): Promise<unknown>;
+}): Promise<Route> {
+  const perm = await d.askMic();
+  if (perm !== 'granted') throw new Error(perm === 'blocked' ? 'mic-blocked' : 'mic-denied');
+  let route = d.route();
+  if (route.hear !== 'phone' || route.speak !== 'phone') {
+    await d.askComputer().catch(() => undefined);
+    route = d.route();
+  }
+  if (!route.hear) throw new Error(route.why === 'no-engine' ? 'no-engine' : 'not-ready');
+  return route;
+}

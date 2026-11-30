@@ -13,8 +13,9 @@ import {
 import { LabibVoice, type CaptureEvent, type VoiceInfo } from '../../modules/labib-voice';
 import { createStore } from '../core/observable';
 import { ModelStore, type ModelFs, type ModelState } from '../core/voice/modelStore';
-import { defaultPhoneVoice, hearingLanguage, parsePhoneVoice, phoneModel, planFromComputer, type ComputerVoice, type PhoneEngine, type PhoneVoice } from '../core/voice/phoneModels';
+import { defaultPhoneVoice, hearingLanguage, parsePhoneVoice, planFromComputer, type ComputerVoice, type PhoneEngine, type PhoneVoice } from '../core/voice/phoneModels';
 import { activeComputer } from '../core/computers';
+import { routeFor, type MicPermission, type Route } from '../core/voice/speechRoute';
 import { Hearing, nabraInput, nabraPhonemes, phonemePieces } from '../core/voice/shared';
 import { Speaker, type Part, type SpeakerVoice } from '../core/voice/speaker';
 import { fromBase64Pcm, toBase64Pcm } from '../core/voice/pcm';
@@ -169,28 +170,10 @@ export async function useComputerVoice(): Promise<void> {
 
 /* ---------- where speech runs ---------- */
 
-export type Place = 'phone' | 'computer';
-export interface Route {
-  hear: Place | null;
-  speak: Place | null;
-  /** why the phone's own can't: no engine here, or its model isn't downloaded */
-  why?: 'no-engine' | 'not-downloaded' | 'unavailable';
-}
+export type { Place, Route } from '../core/voice/speechRoute';
 
-/** On the phone when it can and its model is there; else through the computer when that hears (or reads); else nowhere. */
-export function routeFor(v: PhoneVoice, ready: (id: VoiceModelId) => boolean, computer: VoiceStatus | null): Route {
-  const can = (id: VoiceModelId) => !phoneModel(id, phoneEngine).unavailable;
-  const here = (id: VoiceModelId) => v.where !== 'computer' && can(id) && ready(id);
-  const away = v.where !== 'phone';
-  const compHears = away && !!computer?.supported;
-  const compSpeaks = away && !!(computer?.supported || computer?.speaks);
-  const hear: Place | null = here(v.sttModel) ? 'phone' : compHears ? 'computer' : null;
-  const speak: Place | null = here(v.ttsModel) ? 'phone' : compSpeaks ? 'computer' : null;
-  const why = !phoneEngine?.available ? 'no-engine' as const : !can(v.sttModel) || !can(v.ttsModel) ? 'unavailable' as const : (!ready(v.sttModel) || !ready(v.ttsModel)) ? 'not-downloaded' as const : undefined;
-  return { hear, speak, ...(why && (hear !== 'phone' || speak !== 'phone') ? { why } : {}) };
-}
-
-export const currentRoute = (): Route => routeFor(voiceStore.get().voice, (id) => models.ready(id), voiceStore.get().computer);
+/** Where speech runs now (core/voice/speechRoute.ts): on the phone, else through a computer that hears, else nowhere. */
+export const currentRoute = (): Route => routeFor(voiceStore.get().voice, phoneEngine, (id) => models.ready(id), voiceStore.get().computer);
 
 /* ---------- hearing ---------- */
 
@@ -300,7 +283,7 @@ export function playSample(text: string, voice?: string): void {
 
 /* ---------- the microphone ---------- */
 
-export type MicPermission = 'granted' | 'denied' | 'blocked';
+export type { MicPermission } from '../core/voice/speechRoute';
 export async function micPermission(ask: boolean): Promise<MicPermission> {
   if (!native) return 'denied';
   const r = await native.micPermission(ask).catch(() => ({ granted: false, canAskAgain: true }));

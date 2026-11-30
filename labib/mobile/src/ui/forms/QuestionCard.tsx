@@ -32,13 +32,13 @@ export function QuestionCard({ question, botName, expired = false }: { question:
         <View style={s.icon}><Icon name="help" size={17} color={c.fg} /></View>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText size="note" tone="muted">{t(expired ? 'form.asked' : 'form.asks', { bot: botName })}</AppText>
-          <AppText weight="semibold" auto>{question.text}</AppText>
+          <AppText weight="semibold" auto own>{question.text}</AppText>
         </View>
       </View>
       {expired ? <AppText size="note" tone="muted">{t('form.expired')}</AppText> : (
         <View style={{ gap: space.sm }}>
           {question.options.map((o) => (
-            <Button key={o} variant="secondary" label={o} onPress={() => { haptics.success(); setChose(o); void answerQuestion(question.id, o); }} style={{ justifyContent: 'flex-start' }} />
+            <Button key={o} variant="secondary" label={o} own onPress={() => { haptics.success(); setChose(o); void answerQuestion(question.id, o); }} style={{ justifyContent: 'flex-start' }} />
           ))}
         </View>
       )}

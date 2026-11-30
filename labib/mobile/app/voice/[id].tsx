@@ -21,7 +21,10 @@ const ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked', 'speak'] 
 function useCall() { return useSyncExternalStore(callStore.subscribe, callStore.get, callStore.get); }
 function useReading() { return useSyncExternalStore((fn) => speaker.watch(fn), () => speaker.state, () => speaker.state); }
 
-/** Says why the microphone is needed before Android asks (once per install, while it may still ask). */
+/**
+ * Says why the microphone is needed before Android asks (once per install, while it may still ask). Android's own
+ * prompt comes next, before the call looks at the speech models (platform/voiceCall.ts, core/voice/speechRoute.ts).
+ */
 async function explainMic(t: (k: never) => string): Promise<boolean> {
   if ((await micPermission(false)) === 'granted') return true;
   return new Promise((resolve) => {
@@ -112,7 +115,7 @@ export default function VoiceCall() {
           <View style={styles.notice}>
             <AppText size="small" tone="danger" auto>{error}</AppText>
             {s.error === 'mic-blocked' ? <Button variant="ghost" label={t('voice.openSettings')} onPress={() => { void Linking.openSettings(); }} /> : null}
-            {s.error === 'not-ready' ? <Button variant="ghost" label={t('voice.fallback.download')} onPress={() => router.push('/voice-settings')} /> : null}
+            {s.error === 'not-ready' ? <Button label={t('voice.err.download')} onPress={() => router.push('/voice-settings')} /> : null}
             {s.phase === 'error' ? <Button variant="secondary" label={t('voice.retry')} onPress={retryCall} /> : null}
           </View>
         ) : null}

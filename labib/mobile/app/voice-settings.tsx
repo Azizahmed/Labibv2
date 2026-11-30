@@ -1,7 +1,8 @@
 /**
  * Settings > Voice on the phone. The phone uses the same voice as its computer: "Same as <computer>" reads that
  * computer's `settings.voice` and puts the same two models on the phone (the same files from the same pinned URLs,
- * checked by sha256, in the same folders), and offers to follow when the computer's picks change. Each model shows
+ * checked by sha256, in the same folders), and offers to follow when the computer's picks change. Once the phone's
+ * picks are the computer's and both models are in, it only says so, with a check. Each model shows
  * its size, its download (progress, cancel, resume), and can be downloaded again or deleted. Where speech runs, and a
  * sample of the voice.
  */
@@ -10,7 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { findVoiceModel, type VoiceModelId } from '@appubot/protocol';
 import type { ModelState } from '../src/core/voice/modelStore';
-import { downloadCheck, followState, modelSize, phoneModel, planFromComputer, type PhoneVoice } from '../src/core/voice/phoneModels';
+import { downloadCheck, modelSize, phoneModel, planFromComputer, sameVoice, type PhoneVoice } from '../src/core/voice/phoneModels';
 import {
   cancelModel, currentRoute, downloadModel, engineInfo, loadVoice, models, networkNow, phoneEngine, playSample,
   refreshComputerSetup, refreshSpace, removeModel, setPhoneVoice, useComputerVoice, usedBytes, voiceStore,
@@ -121,7 +122,7 @@ export default function VoiceSettings() {
   }, []);
 
   const setup = v.setup;
-  const follow = followState(v.voice, setup);
+  const same = sameVoice(v.voice, setup, phoneEngine, (id) => v.models[id]?.phase === 'ready');
   const plan = setup ? planFromComputer(setup, v.voice, phoneEngine) : null;
   const installing = v.installing.length > 0;
   const planBytes = plan ? plan.install.reduce((n, id) => n + models.left(id), 0) : 0;
@@ -151,19 +152,29 @@ export default function VoiceSettings() {
     <Screen edges={['top', 'bottom']}>
       <Header back title={t('vs.title')} />
       <ScrollView contentContainerStyle={styles.body}>
-        <Card style={{ gap: space.sm, borderWidth: 1, borderColor: follow === 'same' ? c.success : c.accent }}>
+        {same === 'done' && setup && plan && !installing ? (
+          // nothing left to do: a quiet line, no button (it comes back when the computer's picks change)
+          <Card style={{ gap: space.sm }}>
+            <View style={styles.titleRow} accessibilityRole="summary">
+              <Icon name="check" size={18} color={c.success} strokeWidth={2.4} />
+              <AppText weight="semibold" style={{ flex: 1 }}>{t('vs.same.title', { name: setup.name })}</AppText>
+            </View>
+            {plan.unsupported.map((id) => <AppText key={id} size="small" tone="muted" auto>{t('vs.same.unsupported', { model: findVoiceModel(id)?.name ?? id, name: setup.name })}</AppText>)}
+          </Card>
+        ) : (
+        <Card style={{ gap: space.sm, borderWidth: 1, borderColor: c.accent }}>
           <AppText weight="semibold">{t('vs.same.title', { name: setup?.name ?? '…' })}</AppText>
           {setup && plan ? (
             <>
               <AppText size="small" tone="muted" auto>{t('vs.same.body', { name: setup.name, stt: findVoiceModel(setup.voice.sttModel)?.name ?? setup.voice.sttModel, tts: findVoiceModel(setup.voice.ttsModel)?.name ?? setup.voice.ttsModel, size: size(planBytes || plan.install.reduce((n, id) => n + phoneModel(id, phoneEngine).bytes, 0)) })}</AppText>
               {plan.unsupported.map((id) => <AppText key={id} size="small" tone="danger" auto>{t('vs.same.unsupported', { model: findVoiceModel(id)?.name ?? id, name: setup.name })}</AppText>)}
               {installing ? <AppText size="small">{t('vs.same.installing', { percent: pct(installTotal ? installDone / installTotal : 0) })}</AppText>
-                : follow === 'same' && planBytes === 0 ? <View style={styles.titleRow}><Icon name="check" size={16} color={c.success} /><AppText size="small" style={{ color: c.success }}>{t('vs.same.done', { name: setup.name })}</AppText></View>
-                  : follow === 'changed' ? (<><AppText size="small" auto>{t('vs.same.changed', { name: setup.name })}</AppText><Button label={t('vs.same.update')} onPress={useSame} /></>)
-                    : <Button label={planBytes ? `${t('vs.same.go')} · ${size(planBytes)}` : t('vs.same.go')} onPress={useSame} />}
+                : same === 'changed' ? (<><AppText size="small" auto>{t('vs.same.changed', { name: setup.name })}</AppText><Button label={t('vs.same.update')} onPress={useSame} /></>)
+                  : <Button label={planBytes ? `${t('vs.same.go')} · ${size(planBytes)}` : t('vs.same.go')} onPress={useSame} />}
             </>
           ) : asking ? <AppText size="small" tone="muted">…</AppText> : failed ? <AppText size="small" tone="muted">{t('vs.same.unknown', { name: '' })}</AppText> : null}
         </Card>
+        )}
 
         <ModelRow id={v.voice.sttModel} kind="stt" state={v.models[v.voice.sttModel]} />
         <ModelRow id={v.voice.ttsModel} kind="tts" state={v.models[v.voice.ttsModel]} />

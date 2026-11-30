@@ -9,7 +9,7 @@ import {
   type ChartProps, type ComponentPart, type InvoiceProps, type TasksProps, type UiEvent,
 } from '@labib/genui';
 import type { Part } from '@appubot/protocol';
-import { startsArabic } from './theme';
+import { textDir } from './theme';
 
 export type CardPart = Extract<Part, { type: 'component' }>;
 export type Lang = 'ar' | 'en';
@@ -37,10 +37,7 @@ export function cardTitle(part: Pick<CardPart, 'title' | 'props'>): { title?: st
 }
 
 /** A piece of text's direction by its first letter (Arabic in an English card, and the other way round). */
-export function dirOf(text: string | undefined): 'rtl' | 'ltr' | undefined {
-  if (!text || !/\p{L}/u.test(text)) return undefined;
-  return startsArabic(text) ? 'rtl' : 'ltr';
-}
+export const dirOf = textDir;
 
 /* ---------- events ---------- */
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { VOICE_MODEL_SPECS, voiceFileUrl, voiceModelMarker } from '@appubot/protocol';
 import { VOICE_MODEL_SPECS as DESKTOP_SPECS, fileUrl as desktopFileUrl, markerOf as desktopMarker } from '../../../../../apps/desktop/src/main/core/services/voiceModels';
 import {
-  PHONE_MODELS, defaultPhoneVoice, downloadCheck, followState, modelSize, parsePhoneVoice, phoneModel, planFromComputer, type ComputerVoice, type PhoneEngine,
+  PHONE_MODELS, defaultPhoneVoice, downloadCheck, followState, modelSize, parsePhoneVoice, phoneModel, planFromComputer, sameVoice, type ComputerVoice, type PhoneEngine,
 } from './phoneModels';
 
 const ENGINE: PhoneEngine = { available: true, phonemizer: true, memoryBytes: 6e9 };
@@ -86,6 +86,41 @@ describe('same as my computer', () => {
     expect(parsePhoneVoice(JSON.stringify(phone), defaultPhoneVoice())).toEqual(phone);
     expect(parsePhoneVoice('{"sttModel":"nope","voice":"zz"}', defaultPhoneVoice())).toEqual(defaultPhoneVoice());
     expect(parsePhoneVoice('not json', defaultPhoneVoice())).toEqual(defaultPhoneVoice());
+  });
+});
+
+describe('nothing left to do', () => {
+  const both = (id: string) => id === 'nemotron-3.5-asr' || id === 'nabra-saudi';
+  const onlyStt = (id: string) => id === 'nemotron-3.5-asr';
+
+  test('the computer’s picks with both models downloaded: done, even when they were downloaded one by one', () => {
+    // the phone's own defaults are the computer's pair; it never pressed "Use the same voice"
+    expect(defaultPhoneVoice().follows).toBeUndefined();
+    expect(sameVoice(defaultPhoneVoice(), COMPUTER, ENGINE, both)).toBe('done');
+    expect(sameVoice(planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE).voice, COMPUTER, ENGINE, both)).toBe('done');
+  });
+
+  test('a model still to download: the button', () => {
+    expect(sameVoice(defaultPhoneVoice(), COMPUTER, ENGINE, onlyStt)).toBe('offer');
+    expect(sameVoice(planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE).voice, COMPUTER, ENGINE, () => false)).toBe('offer');
+  });
+
+  test('another language or voice on the phone: the button', () => {
+    expect(sameVoice({ ...defaultPhoneVoice(), language: 'en' }, COMPUTER, ENGINE, both)).toBe('offer');
+    expect(sameVoice(defaultPhoneVoice(), { ...COMPUTER, voice: { ...COMPUTER.voice, language: 'ar' } }, ENGINE, both)).toBe('offer');
+  });
+
+  test('the computer’s picks change after the phone followed them: the update, then done again', () => {
+    const followed = planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE).voice;
+    const changed: ComputerVoice = { ...COMPUTER, voice: { ...COMPUTER.voice, language: 'ar' } };
+    expect(sameVoice(followed, changed, ENGINE, both)).toBe('changed');
+    expect(sameVoice(planFromComputer(changed, followed, ENGINE).voice, changed, ENGINE, both)).toBe('done');
+  });
+
+  test('a phone that can’t run the pair is never done; before the computer is known, nothing shows', () => {
+    expect(sameVoice(defaultPhoneVoice(), COMPUTER, null, both)).toBe('offer');
+    expect(sameVoice(defaultPhoneVoice(), COMPUTER, { ...ENGINE, phonemizer: false }, both)).toBe('offer');
+    expect(sameVoice(defaultPhoneVoice(), null, ENGINE, both)).toBe('none');
   });
 });
 

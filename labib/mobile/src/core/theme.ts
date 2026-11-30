@@ -180,6 +180,12 @@ export function startsArabic(text: string): boolean {
   return !!m && ARABIC.test(m[0]);
 }
 
+/** A piece of text's own reading direction, by its first letter; none when it has no letters (a number, a dash). */
+export function textDir(text: string | undefined): 'rtl' | 'ltr' | undefined {
+  if (!text || !STRONG.test(text)) return undefined;
+  return startsArabic(text) ? 'rtl' : 'ltr';
+}
+
 /** Whether a text has any Arabic letter. */
 export const hasArabic = (text: string): boolean => ARABIC.test(text);
 

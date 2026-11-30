@@ -23,7 +23,7 @@ import { answerForm } from '../../platform/app';
 import { haptics } from '../../platform/haptics';
 import { useWords } from '../hooks';
 import { Icon, type IconName } from '../Icon';
-import { AppText, Button, Chip, Field, Switch } from '../kit';
+import { AppText, Button, Chip, Field, ownRow, Switch } from '../kit';
 import { makeStyles, radius, space, useTheme } from '../theme';
 import { DatePicker, RatingPicker, TimePicker } from './pickers';
 
@@ -46,7 +46,10 @@ function eyebrow(form: QuestionForm, bot: string, expired: boolean, t: (k: Messa
 }
 
 function FieldInput({ field, value, onChange, invalid, disabled }: { field: FormField; value: FormValue | undefined; onChange: (v: FormValue) => void; invalid: boolean; disabled: boolean }) {
+  const { rtl } = useWords();
   const text = typeof value === 'string' ? value : '';
+  // a choice's chips flow from their own words' side (English options from the left in the Arabic app)
+  const chips = field.type === 'choice' || field.type === 'multichoice' ? ownRow(field.options.join(' ') || field.label, rtl) : 'row';
   switch (field.type) {
     case 'date': return <DatePicker value={text} onChange={onChange} label={field.label} invalid={invalid} disabled={disabled} />;
     case 'time': return <TimePicker value={text} onChange={onChange} label={field.label} invalid={invalid} disabled={disabled} />;
@@ -54,13 +57,13 @@ function FieldInput({ field, value, onChange, invalid, disabled }: { field: Form
     case 'toggle': return <Switch value={value === true} onValueChange={onChange} disabled={disabled} label={field.label} />;
     case 'choice':
       return (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel={field.label}>
+        <View style={{ flexDirection: chips, flexWrap: 'wrap', gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel={field.label}>
           {field.options.map((o) => <Chip key={o} label={o} on={text === o} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
         </View>
       );
     case 'multichoice':
       return (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }} accessibilityLabel={field.label}>
+        <View style={{ flexDirection: chips, flexWrap: 'wrap', gap: 6 }} accessibilityLabel={field.label}>
           {field.options.map((o) => <Chip key={o} label={o} check on={Array.isArray(value) && value.includes(o)} disabled={disabled} onPress={() => onChange(toggleChoice(value, o))} />)}
         </View>
       );
@@ -79,7 +82,7 @@ function FieldInput({ field, value, onChange, invalid, disabled }: { field: Form
         <Field
           value={text} onChangeText={onChange} placeholder={field.placeholder ?? (field.type === 'longtext' ? '' : undefined)} invalid={invalid} editable={!disabled}
           multiline={field.type === 'longtext'} keyboardType={kb} autoCapitalize={latin ? 'none' : 'sentences'} autoCorrect={!latin}
-          accessibilityLabel={field.label} style={latin ? { writingDirection: 'ltr' } : undefined}
+          accessibilityLabel={field.label} near={field.label} style={latin ? { writingDirection: 'ltr' } : undefined}
         />
       );
     }
@@ -106,7 +109,7 @@ function Answered({ part, sent }: { part: QuestionPart; sent: Sent | null }) {
       </View>
       {!declined && rows.length ? (
         <View style={{ gap: 2, paddingStart: 23 }}>
-          {rows.slice(0, 12).map((r) => <AppText key={r.label} size="small" tone="fg2" auto numberOfLines={3}><AppText size="small" tone="muted">{r.label}: </AppText>{r.value}</AppText>)}
+          {rows.slice(0, 12).map((r) => <AppText key={r.label} size="small" tone="fg2" auto own numberOfLines={3}><AppText size="small" tone="muted">{r.label}: </AppText>{r.value}</AppText>)}
         </View>
       ) : null}
     </View>
@@ -115,6 +118,7 @@ function Answered({ part, sent }: { part: QuestionPart; sent: Sent | null }) {
 
 /** The rows of a bot or routine card: a new bot's setup, or each change's was → now, a shield on what grants power. */
 function ChangeRows({ form }: { form: QuestionForm }) {
+  const { rtl } = useWords();
   const s = useStyles();
   const { c } = useTheme();
   const rows = formChangeRows(form);
@@ -123,12 +127,12 @@ function ChangeRows({ form }: { form: QuestionForm }) {
     <View style={s.changes}>
       {rows.map((r, i) => (
         <View key={r.label} style={[s.change, i > 0 && s.changeLine]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: ownRow(r.label, rtl), alignItems: 'center', gap: 6 }}>
             {r.grants ? <Icon name="shield" size={13} color={c.accentStrong} /> : null}
-            <AppText size="note" tone="muted" auto>{r.label}</AppText>
+            <AppText size="note" tone="muted" auto own style={{ flex: 1 }}>{r.label}</AppText>
           </View>
-          {r.was !== undefined ? <AppText size="small" tone="muted" auto style={{ textDecorationLine: 'line-through' }} numberOfLines={3}>{r.was}</AppText> : null}
-          <AppText size="small" weight="medium" auto numberOfLines={6}>{r.value}</AppText>
+          {r.was !== undefined ? <AppText size="small" tone="muted" auto own style={{ textDecorationLine: 'line-through' }} numberOfLines={3}>{r.was}</AppText> : null}
+          <AppText size="small" weight="medium" auto own numberOfLines={6}>{r.value}</AppText>
         </View>
       ))}
     </View>
@@ -136,7 +140,7 @@ function ChangeRows({ form }: { form: QuestionForm }) {
 }
 
 export function FormCard({ part, botName, expired = false }: { part: QuestionPart; botName: string; expired?: boolean }) {
-  const { t } = useWords();
+  const { t, rtl } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const form = part.form!;
@@ -203,9 +207,9 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
         <View style={s.icon}><Icon name={KIND_ICON[form.kind]} size={17} color={c.fg} /></View>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText size="note" tone="muted" auto>{eyebrow(form, botName, expired, t)}</AppText>
-          <AppText weight="semibold" auto>{title}</AppText>
-          {reason ? <AppText size="small" tone="muted" auto>{reason}</AppText> : null}
-          {form.kind === 'bot' && form.bot?.action === 'create' && form.bot.job?.trim() ? <AppText size="small" tone="muted" auto>{form.bot.job.trim()}</AppText> : null}
+          <AppText weight="semibold" auto own>{title}</AppText>
+          {reason ? <AppText size="small" tone="muted" auto own>{reason}</AppText> : null}
+          {form.kind === 'bot' && form.bot?.action === 'create' && form.bot.job?.trim() ? <AppText size="small" tone="muted" auto own>{form.bot.job.trim()}</AppText> : null}
         </View>
       </View>
 
@@ -222,7 +226,7 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
       {form.kind === 'routine' && form.routine && !routineUpdate ? (
         <View style={s.quote}>
           <AppText size="note" tone="muted">{t('form.routine.prompt', { bot: botName })}</AppText>
-          <AppText size="small" auto numberOfLines={8}>{form.routine.prompt}</AppText>
+          <AppText size="small" auto own numberOfLines={8}>{form.routine.prompt}</AppText>
         </View>
       ) : null}
 
@@ -246,8 +250,8 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
               >
                 <View style={[s.radio, on && { borderColor: c.accent }]}>{on ? <View style={[s.radioDot, { backgroundColor: c.accent }]} /> : null}</View>
                 <View style={{ flex: 1 }}>
-                  <AppText weight="medium" auto numberOfLines={1}>{it.name}</AppText>
-                  {it.detail ? <AppText size="note" tone="muted" auto numberOfLines={1}>{it.detail}</AppText> : null}
+                  <AppText weight="medium" auto own numberOfLines={1}>{it.name}</AppText>
+                  {it.detail ? <AppText size="note" tone="muted" auto own numberOfLines={1}>{it.detail}</AppText> : null}
                 </View>
               </Pressable>
             );
@@ -262,12 +266,12 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
             const issue = tried ? issues[f.id] : undefined;
             const inline = f.type === 'toggle';
             return (
-              <View key={f.id} style={inline ? { flexDirection: 'row', alignItems: 'center', gap: space.md } : { gap: 6 }}>
-                <AppText size="small" weight="medium" auto style={inline ? { flex: 1 } : undefined}>
+              <View key={f.id} style={inline ? { flexDirection: ownRow(f.label, rtl), alignItems: 'center', gap: space.md } : { gap: 6 }}>
+                <AppText size="small" weight="medium" auto own style={inline ? { flex: 1 } : undefined}>
                   {f.label}{f.required && !inline ? <AppText size="small" tone="muted"> *</AppText> : null}
                 </AppText>
                 <FieldInput field={f} value={values[f.id]} onChange={(v) => set(f.id, v)} invalid={!!issue} disabled={disabled} />
-                {issue ? <AppText size="note" tone="danger">{t(issue.key, issue.params)}</AppText> : f.hint && !inline ? <AppText size="note" tone="muted" auto>{f.hint}</AppText> : null}
+                {issue ? <AppText size="note" tone="danger">{t(issue.key, issue.params)}</AppText> : f.hint && !inline ? <AppText size="note" tone="muted" auto own>{f.hint}</AppText> : null}
               </View>
             );
           })}
