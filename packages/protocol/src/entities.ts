@@ -1435,5 +1435,7 @@ export const SystemInfoSchema = z.object({
   groupPins: z.boolean().optional(),
   /** the bot shapes it takes (absent from computers that predate it: only `BOT_SHAPES_V1`) */
   botShapes: z.array(z.string()).optional(),
+  /** LABIB: the Office manager's bot id (its host's `isManager`), so the apps put its pinned tile first; absent where there is none */
+  officeManagerId: z.string().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;

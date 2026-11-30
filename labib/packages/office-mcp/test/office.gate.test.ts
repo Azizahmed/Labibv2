@@ -19,7 +19,7 @@ describe('the built-in bot', () => {
     expect(bot.name).toBe('Office manager');
     expect(bot.instructions).toContain('Office manager');
     expect(bot.computerUse).toBe(false);
-    expect(JSON.parse(readFileSync(join(o.root, 'data', MANAGER_FILE), 'utf8'))).toEqual({ botId: o.managerId });
+    expect(JSON.parse(readFileSync(join(o.root, 'data', MANAGER_FILE), 'utf8'))).toEqual({ botId: o.managerId, pinnedOnce: true });
     // the default bot is still there: the manager did not take its place
     expect(o.core.services.bots.list().filter((b) => b.id !== o.managerId).length).toBeGreaterThan(0);
     expect(o.core.services.bots.list().filter((b) => b.name === 'Office manager')).toHaveLength(1);
