@@ -64,7 +64,7 @@ export interface LabibVoiceNative {
   duck(on: boolean): void;
 
   micPermission(ask: boolean): Promise<{ granted: boolean; canAskAgain?: boolean; status?: string }>;
-  startCapture(o: { mode: 'call' | 'dictation'; wav?: string; vad?: boolean }): Promise<true>;
+  startCapture(o: { mode: 'call' | 'dictation'; wav?: string; vad?: boolean; /** Silero VAD's file on the phone (downloaded, not in the app) */ vadPath?: string }): Promise<true>;
   stopCapture(): void;
   endSession(): void;
 

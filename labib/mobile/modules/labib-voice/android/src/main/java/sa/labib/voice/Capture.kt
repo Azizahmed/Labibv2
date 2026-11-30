@@ -1,7 +1,6 @@
 package sa.labib.voice
 
 import android.annotation.SuppressLint
-import android.content.res.AssetManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -14,29 +13,33 @@ import kotlin.math.max
 
 /**
  * The microphone at 16 kHz mono, in 64 ms chunks (two of Silero's 512-sample frames), each with Silero VAD v5's
- * speech probability per frame (the desktop's `silero_vad_v5.onnx`, run by sherpa-onnx instead of onnxruntime-web)
- * and its loudness. A call records with the phone's own echo cancelling (VOICE_COMMUNICATION), dictation as plain
+ * speech probability per frame (the desktop's `silero_vad_v5.onnx`, run by sherpa-onnx instead of onnxruntime-web;
+ * not in the APK: JS downloads it to `vadPath` before the microphone opens) and its loudness. A call records with the phone's own echo cancelling (VOICE_COMMUNICATION), dictation as plain
  * speech (VOICE_RECOGNITION). For the emulator, which has no voice to hear, a WAV file can stand in for the microphone
  * (debug builds only): it plays in real time, then silence.
  */
 class Capture(
-  private val assets: AssetManager,
   private val onChunk: (pcm: ShortArray, probs: FloatArray?, db: Double) -> Unit,
   private val onError: (String) -> Unit,
 ) {
   @Volatile private var running = false
   private var thread: Thread? = null
   private var vad: Vad? = null
+  private var vadFile: String? = null
 
   val active: Boolean get() = running
 
-  private fun vadModel(): Vad? {
-    vad?.let { it.reset(); return it }
+  /** Silero from its downloaded file (kept loaded for the next start) */
+  private fun vadModel(path: String?): Vad? {
+    if (path == null || !File(path).isFile) { onError("vad: no model file"); return null }
+    vad?.takeIf { vadFile == path }?.let { it.reset(); return it }
+    vad?.release()
+    vad = null
     return try {
-      Vad(assets, VadModelConfig(
-        sileroVadModelConfig = SileroVadModelConfig(model = VAD_ASSET, threshold = 0.5f, minSilenceDuration = 0.1f, minSpeechDuration = 0.1f, windowSize = FRAME),
+      Vad(null, VadModelConfig(
+        sileroVadModelConfig = SileroVadModelConfig(model = path, threshold = 0.5f, minSilenceDuration = 0.1f, minSpeechDuration = 0.1f, windowSize = FRAME),
         sampleRate = STT_RATE, numThreads = 1, provider = "cpu",
-      )).also { vad = it }
+      )).also { vad = it; vadFile = path }
     } catch (t: Throwable) {
       onError("vad: ${t.message}")
       null
@@ -44,9 +47,9 @@ class Capture(
   }
 
   @SuppressLint("MissingPermission")
-  fun start(mode: String, wavPath: String?, withVad: Boolean) {
+  fun start(mode: String, wavPath: String?, withVad: Boolean, vadPath: String?) {
     stop()
-    val model = if (withVad) vadModel() else null
+    val model = if (withVad) vadModel(vadPath) else null
     val read: (ShortArray) -> Int
     var record: AudioRecord? = null
     if (wavPath != null) {
@@ -128,6 +131,5 @@ class Capture(
   companion object {
     const val FRAME = 512
     const val CHUNK = FRAME * 2
-    const val VAD_ASSET = "silero_vad_v5.onnx"
   }
 }

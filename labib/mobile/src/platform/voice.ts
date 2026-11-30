@@ -16,12 +16,19 @@ import { ModelStore, type ModelFs, type ModelState } from '../core/voice/modelSt
 import { defaultPhoneVoice, hearingLanguage, parsePhoneVoice, planFromComputer, type ComputerVoice, type PhoneEngine, type PhoneVoice } from '../core/voice/phoneModels';
 import { activeComputer } from '../core/computers';
 import { routeFor, type MicPermission, type Route } from '../core/voice/speechRoute';
-import { Hearing, nabraInput, nabraPhonemes, phonemePieces } from '../core/voice/shared';
+import { Hearing, kokoroText, nabraInput, nabraPhonemes, phonemePieces } from '../core/voice/shared';
 import { Speaker, type Part, type SpeakerVoice } from '../core/voice/speaker';
 import { fromBase64Pcm, toBase64Pcm } from '../core/voice/pcm';
+import {
+  MAX_RETRIES, VAD_FILE, offerSetup, packState, parseConsent, phonePack, readerFor, retryDelay, shouldResume, waitingForWifi,
+  type Net, type PackItem, type PackState, type VoiceConsent,
+} from '../core/voice/phonePack';
+import { downloadCheck } from '../core/voice/phoneModels';
+import { AppState } from 'react-native';
 import { callComputer, model } from './app';
 
 const KEY = 'labib.voice.v1';
+const CONSENT_KEY = 'labib.voice.consent.v1';
 /** Supertonic's denoising passes, a live conversation's too (the desktop's `TTS_LIVE_STEPS`) */
 const TTS_STEPS = 8;
 
@@ -59,6 +66,12 @@ export interface VoiceModel {
   setup: ComputerVoice | null;
   /** "same as my computer" is installing these, in this order */
   installing: VoiceModelId[];
+  /** what the person said about downloading voice (core/voice/phonePack.ts) */
+  consent: VoiceConsent | null;
+  /** the network when last looked at */
+  net: Net | null;
+  /** the pack's download: running, and when it tries again by itself after a failure */
+  packRun: { running: boolean; attempt: number; retryAt: number | null };
   loaded: boolean;
 }
 
@@ -69,6 +82,9 @@ export const voiceStore = createStore<VoiceModel>({
   computer: null,
   setup: null,
   installing: [],
+  consent: null,
+  net: null,
+  packRun: { running: false, attempt: 0, retryAt: null },
   loaded: false,
 });
 
@@ -83,12 +99,14 @@ let loading: Promise<void> | null = null;
 export function loadVoice(force = false): Promise<void> {
   if (loading && !force) return loading;
   loading = (async () => {
-    const raw = await AsyncStorage.getItem(KEY).catch(() => null);
+    const [raw, rawConsent] = await Promise.all([AsyncStorage.getItem(KEY).catch(() => null), AsyncStorage.getItem(CONSENT_KEY).catch(() => null)]);
     const voice = parsePhoneVoice(raw, defaultPhoneVoice());
-    voiceStore.set((v) => ({ ...v, voice, loaded: true }));
+    voiceStore.set((v) => ({ ...v, voice, consent: parseConsent(rawConsent), loaded: true }));
     if (native) {
       await models.refreshAll(ALL_IDS).catch(() => undefined);
       await refreshSpace();
+      watchPack();
+      void resumePack();
     }
   })();
   return loading;
@@ -106,18 +124,151 @@ export async function setPhoneVoice(patch: Partial<PhoneVoice>): Promise<void> {
   await AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => undefined);
 }
 
-export async function networkNow(): Promise<{ connected: boolean; metered: boolean; cellular: boolean; wifi: boolean } | null> {
-  return native ? native.network().catch(() => null) : null;
+export async function networkNow(): Promise<Net | null> {
+  const net = native ? await native.network().catch(() => null) : null;
+  voiceStore.set((v) => ({ ...v, net }));
+  return net;
 }
 
+/** A model downloaded by the person's own hand: it is part of the pack again (a deleted one is left out until then). */
 export function downloadModel(id: VoiceModelId): Promise<void> {
+  const c = voiceStore.get().consent;
+  if (c?.skip?.includes(id)) void saveConsent({ ...c, skip: c.skip.filter((x) => x !== id) });
   return models.download(id).finally(() => { void refreshSpace(); });
 }
 export const cancelModel = (id: VoiceModelId): void => models.cancel(id);
+/** Deletes a model's files; the pack doesn't download it again by itself. Once nothing is left, the next voice use asks again. */
 export async function removeModel(id: VoiceModelId): Promise<void> {
   if (engine.stt === id || engine.tts === id) await releaseEngines();
   await models.remove(id);
   await refreshSpace();
+  const c = voiceStore.get().consent;
+  if (!c) return;
+  const left = phonePack(voiceStore.get().voice, phoneEngine).some((it) => it.id !== id && models.state(it.id).have > 0);
+  await saveConsent(left ? { ...c, skip: [...new Set([...(c.skip ?? []), id])] } : null);
+}
+
+/* ---------- the phone's own voice, downloaded after install (core/voice/phonePack.ts) ---------- */
+
+async function saveConsent(consent: VoiceConsent | null): Promise<void> {
+  voiceStore.set((v) => ({ ...v, consent }));
+  await (consent ? AsyncStorage.setItem(CONSENT_KEY, JSON.stringify(consent)) : AsyncStorage.removeItem(CONSENT_KEY)).catch(() => undefined);
+}
+
+/** What this phone downloads to hear and read Arabic and English by itself (less what the person deleted). */
+export const currentPack = (): PackItem[] => phonePack(voiceStore.get().voice, phoneEngine, voiceStore.get().consent?.skip ?? []);
+/** Every model the phone may use for its voice, deleted ones too (Settings › Voice lists them all). */
+export const fullPack = (): PackItem[] => phonePack(voiceStore.get().voice, phoneEngine);
+export const currentPackState = (): PackState => packState(currentPack(), (id) => voiceStore.get().models[id]);
+export const isWaitingForWifi = (): boolean => waitingForWifi({ consent: voiceStore.get().consent, pack: currentPackState(), net: voiceStore.get().net });
+
+/** Whether this voice use asks first about downloading the phone's voice (not asked yet, and something is left to download). */
+export const needsSetup = (): boolean => offerSetup({ engine: phoneEngine, where: voiceStore.get().voice.where, pack: currentPackState(), consent: voiceStore.get().consent });
+
+/** The person answered "use my computer": voice runs through it, and a voice use doesn't ask again. */
+export async function chooseComputerVoice(): Promise<void> {
+  await saveConsent({ choice: 'computer', at: Date.now() });
+}
+
+export type PackStart = 'started' | 'nospace' | 'nothing';
+
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let packing: Promise<void> | null = null;
+
+/**
+ * The person said download (`mobile`: on mobile data too): remembered, then the pack downloads model after model,
+ * each one resumed from what is there. Says `nospace` (and doesn't start) when it wouldn't fit.
+ */
+export async function downloadPack(o: { mobile?: boolean } = {}): Promise<PackStart> {
+  const before = voiceStore.get().consent;
+  await saveConsent({ choice: 'download', at: Date.now(), ...(o.mobile || before?.mobile ? { mobile: true } : {}), ...(before?.choice === 'download' && before.skip?.length ? { skip: before.skip } : {}) });
+  await models.refreshAll(currentPack().map((x) => x.id)).catch(() => undefined);
+  await refreshSpace();
+  const left = currentPackState().left;
+  if (left <= 0) return 'nothing';
+  const free = voiceStore.get().space?.free ?? Infinity;
+  if (!downloadCheck({ bytesLeft: left, free, metered: false, cellular: false }).fits) return 'nospace';
+  voiceStore.set((v) => ({ ...v, packRun: { ...v.packRun, attempt: 0 } }));
+  // now on Wi-Fi (or mobile data they allowed); else it waits for Wi-Fi, or for the phone to be online
+  const net = await networkNow();
+  if (shouldResume({ consent: voiceStore.get().consent, pack: currentPackState(), net })) void runPack();
+  return 'started';
+}
+
+/** Stops the pack's download (what came is kept; it goes on from there). Not by itself again until the person says so. */
+export async function pausePack(): Promise<void> {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  const c = voiceStore.get().consent;
+  // paused by hand: it waits for the person (consent back to "not asked", the files kept)
+  if (c?.choice === 'download') await saveConsent(null);
+  for (const it of currentPack()) models.cancel(it.id);
+  voiceStore.set((v) => ({ ...v, packRun: { running: false, attempt: 0, retryAt: null } }));
+}
+
+/** Deletes every voice model on the phone; the next voice use asks again. */
+export async function removeAllModels(): Promise<void> {
+  await pausePack();
+  await releaseEngines();
+  for (const id of ALL_IDS) if (models.state(id).used > 0 || models.state(id).have > 0 || models.ready(id)) await models.remove(id).catch(() => undefined);
+  await saveConsent(null);
+  await refreshSpace();
+}
+
+function runPack(): Promise<void> {
+  if (packing) return packing;
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  voiceStore.set((v) => ({ ...v, packRun: { ...v.packRun, running: true, retryAt: null } }));
+  packing = (async () => {
+    let failed: string | undefined;
+    try {
+      for (const it of currentPack()) {
+        if (voiceStore.get().consent?.choice !== 'download') return;
+        if (models.ready(it.id)) continue;
+        await models.download(it.id);
+        // cancelled (paused by hand): stop here
+        if (!models.ready(it.id)) return;
+      }
+      voiceStore.set((v) => ({ ...v, packRun: { running: false, attempt: 0, retryAt: null } }));
+    } catch (e) {
+      failed = (e as { code?: string }).code ?? 'unknown';
+    } finally {
+      packing = null;
+      voiceStore.set((v) => ({ ...v, packRun: { ...v.packRun, running: false } }));
+      void refreshSpace();
+    }
+    if (failed !== undefined) {
+      // a dropped connection: tried again by itself, waiting a little longer each time
+      const attempt = voiceStore.get().packRun.attempt + 1;
+      const wait = retryDelay(attempt, failed);
+      voiceStore.set((v) => ({ ...v, packRun: { running: false, attempt, retryAt: wait === null ? null : Date.now() + wait } }));
+      if (wait !== null) retryTimer = setTimeout(() => { retryTimer = null; void resumePack(); }, wait);
+    }
+  })();
+  return packing;
+}
+
+/** Goes on with a stopped download when the person said download and the network allows it (Wi-Fi, or mobile data they allowed). */
+export async function resumePack(): Promise<void> {
+  if (!native || packing) return;
+  const net = await networkNow();
+  if (shouldResume({ consent: voiceStore.get().consent, pack: currentPackState(), net })) void runPack();
+}
+
+let watching = false;
+/** Once: the app back in front, and every half minute while a download waits on Wi-Fi or on a retry, it looks again. */
+function watchPack(): void {
+  if (watching) return;
+  watching = true;
+  AppState.addEventListener('change', (s) => { if (s === 'active') { voiceStore.set((v) => ({ ...v, packRun: { ...v.packRun, attempt: 0 } })); void resumePack(); } });
+  setInterval(() => {
+    const v = voiceStore.get();
+    // after its tries in a row it waits for the person, or for the app's next return to the front
+    if (v.consent?.choice !== 'download' || packing || retryTimer || v.packRun.attempt > MAX_RETRIES || currentPackState().phase === 'ready') return;
+    if (AppState.currentState !== 'active') return;
+    void resumePack();
+  }, 30_000);
 }
 
 /** The computer's own voice (it hears and reads for the phone while the phone's models aren't there). */
@@ -235,12 +386,29 @@ export function readingLanguage(text: string): SpeechLanguage {
   return speechLanguage(text, isLanguage(set) ? set : 'en');
 }
 
+/**
+ * Kokoro's reading of a text (the desktop's `kokoroText`): numbers as words, and the words its lexicon lacks spelled
+ * or split. The lexicon lives in the native module, so the words it may be asked about are found first (every
+ * lookup a reading could make), asked in one call, then the text is rewritten with the answers.
+ */
+async function kokoroReading(dir: string, variant: string | undefined, text: string): Promise<string> {
+  const asked = new Set<string>();
+  kokoroText(text, (w) => { asked.add(w); return false; });
+  const words = [...asked];
+  const known = words.length ? await native!.knownWords({ dir, ...(variant ? { variant } : {}), words }) : [];
+  const have = new Set(words.filter((_, i) => known[i]));
+  return kokoroText(text, (w) => have.has(w));
+}
+
 async function makeHere(part: Part): Promise<{ clip: number; durationMs: number }> {
   const v = voiceStore.get().voice;
-  const voice = part.voice ?? v.voice;
-  const t = voiceTtsVoice(v.ttsModel, voice);
-  const dir = models.dir(v.ttsModel);
-  engine.tts = v.ttsModel;
+  // a piece in Arabic or English goes to a voice that reads it when one is downloaded (core/voice/phonePack.ts)
+  const reader = readerFor(v, part.language, phoneEngine, (id) => models.ready(id));
+  const ttsModel = reader.model;
+  const voice = ttsModel === v.ttsModel ? part.voice ?? v.voice : reader.voice;
+  const t = voiceTtsVoice(ttsModel, voice);
+  const dir = models.dir(ttsModel);
+  engine.tts = ttsModel;
   const base = { engine: t.engine, dir, ...(t.variant ? { variant: t.variant } : {}), speakerId: t.speakerId };
   if (t.engine === 'nabra') {
     const sentences = await native!.phonemize({ dataDir: `${dir}/piper-phonemize`, text: nabraInput(part.text), voice: 'ar' });
@@ -248,10 +416,18 @@ async function makeHere(part: Part): Promise<{ clip: number; durationMs: number 
     if (!pieces.length) throw new Error('nothing to read');
     return native!.synthesize({ ...base, phonemes: pieces });
   }
-  // the phone reads only with Nabra for now (core/voice/phoneModels.ts `PHONE_MODELS`); the module's other voice
-  // engines aren't offered on phones yet
+  if (t.engine === 'kokoro') {
+    const text = await kokoroReading(dir, t.variant, part.text);
+    if (!text.trim()) throw new Error('nothing to read');
+    return native!.synthesize({ ...base, text, language: 'en' });
+  }
+  // Supertonic isn't offered on phones yet (core/voice/phoneModels.ts `PHONE_MODELS`)
   return native!.synthesize({ ...base, text: part.text, language: part.language, numSteps: TTS_STEPS });
 }
+
+/** A reading made on the phone as a call makes it (its language's voice), kept as a clip: the voice test's. */
+export const readHere = (text: string, language: SpeechLanguage): Promise<{ clip: number; durationMs: number; ms?: number }> =>
+  makeHere({ owner: 'test', text, language });
 
 async function makeAway(part: Part): Promise<{ clip: number; durationMs: number }> {
   const res = await callComputer('voice.speak', { text: part.text, language: part.language, format: 'wav', ...(part.live ? { live: true } : {}) }, { timeoutMs: part.live ? 30_000 : 60_000 });
@@ -297,12 +473,36 @@ export const debugWavPath = (): string | null => debugWav;
 
 export interface MicChunk { pcm: Int16Array; probs: number[] | null; db: number }
 
+let vadReady: Promise<string> | null = null;
+/**
+ * Silero VAD on the phone (core/voice/phonePack.ts `VAD_FILE`): there and checked, else downloaded now (2.3 MB).
+ * Resolves with its path; rejects (code `vad`) when it can't be had, offline the first time.
+ */
+export function ensureVad(): Promise<string> {
+  if (!native || !info) return Promise.reject(Object.assign(new Error('vad'), { code: 'vad' }));
+  if (vadReady) return vadReady;
+  const dest = `${info.modelsRoot}/${VAD_FILE.dir}/${VAD_FILE.name}`;
+  vadReady = (async () => {
+    const [st] = await native.stat([dest]);
+    if (st?.size === VAD_FILE.bytes && (await native.sha256(dest).catch(() => '')) === VAD_FILE.sha256) return dest;
+    if (st && st.size >= 0) await native.remove(dest);
+    await native.download({ id: 'silero-vad', url: VAD_FILE.url, dest, bytes: VAD_FILE.bytes, sha256: VAD_FILE.sha256 });
+    return dest;
+  })().catch((e: unknown) => {
+    vadReady = null;
+    throw Object.assign(new Error('vad'), { code: 'vad', cause: e });
+  });
+  return vadReady;
+}
+
 /** Opens the microphone (a call: echo cancelling and the loudspeaker); chunks until `closeMic`. */
 export async function openMic(mode: 'call' | 'dictation', onChunk: (c: MicChunk) => void): Promise<() => void> {
   if (!native) throw Object.assign(new Error('no microphone'), { code: 'no-engine' });
+  // speech is told from silence on the phone, whichever side hears: Silero VAD comes first (downloaded once)
+  const vadPath = await ensureVad();
   const sub = native.addListener('onCapture', (e: CaptureEvent) => onChunk({ pcm: fromBase64Pcm(e.pcm), probs: e.probs, db: e.db }));
   try {
-    await native.startCapture({ mode, vad: true, ...(debugWav ? { wav: debugWav } : {}) });
+    await native.startCapture({ mode, vad: true, vadPath, ...(debugWav ? { wav: debugWav } : {}) });
   } catch (e) {
     sub.remove();
     throw e;
@@ -356,6 +556,6 @@ export async function startDictation(onUpdate: (d: Dictation) => void): Promise<
   };
 }
 
-/** Bytes of every model the phone keeps. */
+/** Bytes of every model the phone keeps (Silero VAD's 2.3 MB aside). */
 export const usedBytes = (): number => models.usedBytes(ALL_IDS);
 export const totalBytes = (id: VoiceModelId): number => voiceSpecBytes(VOICE_MODEL_SPECS[id]);

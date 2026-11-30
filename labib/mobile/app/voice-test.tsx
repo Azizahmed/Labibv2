@@ -12,11 +12,16 @@ import { ScrollView } from 'react-native';
 import { VOICE_STT_ENGINES, voiceTtsVoice } from '@appubot/protocol';
 import { nabraInput, nabraPhonemes, phonemePieces } from '../src/core/voice/shared';
 import { hearingLanguage } from '../src/core/voice/phoneModels';
-import { engineInfo, loadVoice, models, native, setDebugWav, voiceStore } from '../src/platform/voice';
+import { engineInfo, loadVoice, models, native, readHere, setDebugWav, voiceStore } from '../src/platform/voice';
 import { AppText, Button, Header, Screen } from '../src/ui/kit';
 import { space } from '../src/ui/theme';
 
 const TEST_SENTENCE = 'مرحبا! كيف حالك اليوم؟ أنا لبيب، وأقدر أساعدك في شغلك.';
+/** read with the voice for each language, then heard back by the speech model (Kokoro for English once downloaded) */
+const ROUND_TRIP = {
+  en: 'Good morning! I booked your meeting with the design team for 3 PM on Tuesday.',
+  ar: 'صباح الخير! حجزت لك اجتماعًا مع فريق التصميم يوم الثلاثاء الساعة الثالثة.',
+} as const;
 
 export default function VoiceTest() {
   const { run, mic, call } = useLocalSearchParams<{ run?: string; mic?: string; call?: string }>();
@@ -58,6 +63,19 @@ export default function VoiceTest() {
       say(`saved ${dir}/nabra-phone.wav`);
       native.play(clip.clip);
     } catch (e) { say(`tts failed: ${String(e)}`); }
+    // each language read as a call reads it (its own voice: Kokoro for English once it's here), then heard back
+    for (const [l, text] of [['en', ROUND_TRIP.en], ['ar', ROUND_TRIP.ar]] as const) {
+      try {
+        const t0 = Date.now();
+        const clip = await readHere(text, l);
+        const ms = Date.now() - t0;
+        const path = `${dir}/read-${l}.wav`;
+        await native.saveClip(clip.clip, path);
+        const r = await native.transcribeWav({ engine, dir: models.dir(v.sttModel), language: hearingLanguage(v), path, ...(leadMs ? { leadMs } : {}) });
+        native.dropClip(clip.clip);
+        say(`read ${l} in ${ms} ms for ${clip.durationMs} ms of speech (x${(clip.durationMs / (ms || 1)).toFixed(1)} real time), heard back: ${r.text}`);
+      } catch (e) { say(`read ${l} failed: ${String(e)}`); }
+    }
     say('done');
   };
 

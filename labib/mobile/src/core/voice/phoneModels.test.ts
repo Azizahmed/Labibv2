@@ -32,8 +32,8 @@ describe('the manifest is shared, not copied', () => {
 });
 
 describe('the phone runs the computer’s pair', () => {
-  test('Nemotron and Nabra run; the rest is not on phones yet', () => {
-    expect(PHONE_MODELS).toEqual(['nemotron-3.5-asr', 'nabra-saudi']);
+  test('Nemotron and Nabra run, and Kokoro for English replies; the rest is not on phones yet', () => {
+    expect(PHONE_MODELS).toEqual(['nemotron-3.5-asr', 'nabra-saudi', 'kokoro-en']);
     expect(phoneModel('nemotron-3.5-asr', ENGINE).unavailable).toBeUndefined();
     expect(phoneModel('nabra-saudi', ENGINE).unavailable).toBeUndefined();
     expect(phoneModel('supertonic-3', ENGINE).unavailable).toBe('not-on-phones');

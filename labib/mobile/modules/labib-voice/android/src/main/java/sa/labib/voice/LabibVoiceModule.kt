@@ -322,10 +322,10 @@ class LabibVoiceModule : Module() {
         val wav = o["wav"] as String?
         if (wav != null && !debuggable) throw VoiceException("ERR_DEBUG_ONLY", "debug builds only")
         audioSession(mode)
-        val c = capture ?: Capture(context.assets, { pcm, probs, db ->
+        val c = capture ?: Capture({ pcm, probs, db ->
           sendEvent("onCapture", mapOf("pcm" to Pcm.b64(Pcm.shortsToBytes(pcm)), "probs" to probs?.map { it.toDouble() }, "db" to db))
         }, { msg -> sendEvent("onCaptureError", mapOf("message" to msg)) }).also { capture = it }
-        c.start(mode, wav, (o["vad"] as Boolean?) ?: true)
+        c.start(mode, wav, (o["vad"] as Boolean?) ?: true, o["vadPath"] as String?)
         promise.resolve(true)
       } catch (e: CodedException) {
         promise.reject(e)

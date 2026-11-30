@@ -1,6 +1,8 @@
 /**
- * Settings > Voice on the phone. The phone uses the same voice as its computer: "Same as <computer>" reads that
- * computer's `settings.voice` and puts the same two models on the phone (the same files from the same pinned URLs,
+ * Settings > Voice on the phone. First the phone's own voice as one download (no speech model is in the app: the
+ * hearing model and a voice for Arabic and for English come after install, core/voice/phonePack.ts): its size, its
+ * progress, pause and resume, Wi-Fi or mobile data, and Delete all. The phone can use the same voice as its
+ * computer: "Same as <computer>" reads that computer's `settings.voice` and puts the same two models on the phone (the same files from the same pinned URLs,
  * checked by sha256, in the same folders), and offers to follow when the computer's picks change. Once the phone's
  * picks are the computer's and both models are in, it only says so, with a check. Each model shows
  * its size, its download (progress, cancel, resume), and can be downloaded again or deleted. Where speech runs, and a
@@ -13,9 +15,10 @@ import { findVoiceModel, type VoiceModelId } from '@appubot/protocol';
 import type { ModelState } from '../src/core/voice/modelStore';
 import { downloadCheck, modelSize, phoneModel, planFromComputer, sameVoice, type PhoneVoice } from '../src/core/voice/phoneModels';
 import {
-  cancelModel, currentRoute, downloadModel, engineInfo, loadVoice, models, networkNow, phoneEngine, playSample,
-  refreshComputerSetup, refreshSpace, removeModel, setPhoneVoice, useComputerVoice, usedBytes, voiceStore,
+  cancelModel, currentRoute, downloadModel, engineInfo, fullPack, loadVoice, models, networkNow, phoneEngine, playSample,
+  refreshComputerSetup, refreshSpace, removeAllModels, removeModel, setPhoneVoice, useComputerVoice, usedBytes, voiceStore,
 } from '../src/platform/voice';
+import { PackStatus, roleKey, useVoiceSetup } from '../src/ui/voice/VoiceSetup';
 import { translate } from '../src/core/i18n';
 import { Icon } from '../src/ui/Icon';
 import { useWords } from '../src/ui/hooks';
@@ -24,7 +27,8 @@ import { VoiceIcon } from '../src/ui/voice/VoiceIcon';
 import { makeStyles, radius, space, useTheme } from '../src/ui/theme';
 
 const useVoice = () => useSyncExternalStore(voiceStore.subscribe, voiceStore.get, voiceStore.get);
-const pct = (x: number) => `${Math.floor(x * 100)}%`;
+/** a percentage kept left to right inside Arabic text ("2%", not "%2") */
+const pct = (x: number) => `\u2066${Math.floor(x * 100)}%\u2069`;
 /** a size kept left to right inside Arabic text ("682 MB", not "MB 682") */
 const size = (bytes: number) => `\u2066${modelSize(bytes)}\u2069`;
 
@@ -55,7 +59,7 @@ async function startDownload(id: VoiceModelId, t: ReturnType<typeof useWords>['t
   await downloadModel(id).catch(() => undefined);
 }
 
-function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; state: ModelState | undefined }) {
+function ModelRow({ id, label, state }: { id: VoiceModelId; label: string; state: ModelState | undefined }) {
   const { c } = useTheme();
   const styles = useStyles();
   const { t } = useWords();
@@ -68,7 +72,7 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
   ]);
   return (
     <Card style={{ gap: space.sm }}>
-      <AppText size="note" tone="muted">{t(kind === 'stt' ? 'vs.hearing' : 'vs.reading')}</AppText>
+      <AppText size="note" tone="muted">{label}</AppText>
       <View style={styles.titleRow}>
         <AppText weight="semibold" style={{ flex: 1 }}>{m.info.name}</AppText>
         <AppText size="small" tone="muted">{size(m.bytes)}</AppText>
@@ -93,8 +97,8 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
       ) : (
         <View style={{ gap: space.sm }}>
           {s.phase === 'error' ? <AppText size="small" tone="danger">{t(errorKey as never)}</AppText> : null}
-          {s.partial && s.have > 0 ? <View style={styles.bar}><View style={[styles.fill, { width: `${(s.have / (s.total || 1)) * 100}%`, backgroundColor: c.faint }]} /></View> : null}
-          <Button label={s.partial && s.have > 0 ? t('vs.resume', { size: size(s.total - s.have) }) : t('vs.download', { size: size(m.bytes) })} onPress={() => { void startDownload(id, t); }} />
+          {s.have > 0 ? <View style={styles.bar}><View style={[styles.fill, { width: `${(s.have / (s.total || 1)) * 100}%`, backgroundColor: c.faint }]} /></View> : null}
+          <Button label={s.have > 0 ? t('vs.resume', { size: size(s.total - s.have) }) : t('vs.download', { size: size(m.bytes) })} onPress={() => { void startDownload(id, t); }} />
         </View>
       )}
     </Card>
@@ -102,6 +106,10 @@ function ModelRow({ id, kind, state }: { id: VoiceModelId; kind: 'stt' | 'tts'; 
 }
 
 const WHERE: PhoneVoice['where'][] = ['auto', 'phone', 'computer'];
+/** a model's row title by what it does in the phone's voice */
+const ROW_LABEL: Record<string, 'vs.hearing' | 'vs.reading' | 'vs.reader.ar' | 'vs.reader.en'> = {
+  'vsetup.role.hearing': 'vs.hearing', 'vsetup.role.voice': 'vs.reading', 'vsetup.role.reader-ar': 'vs.reader.ar', 'vsetup.role.reader-en': 'vs.reader.en',
+};
 
 export default function VoiceSettings() {
   const { c } = useTheme();
@@ -111,6 +119,7 @@ export default function VoiceSettings() {
   const v = useVoice();
   const [asking, setAsking] = useState(true);
   const [failed, setFailed] = useState(false);
+  const packSheet = useVoiceSetup();
 
   useEffect(() => {
     void (async () => {
@@ -148,10 +157,31 @@ export default function VoiceSettings() {
     })();
   };
 
+  // a row per model the phone's voice uses: hearing, the voice, and the reader of the language the voice doesn't read
+  const pack = fullPack();
+  const rows: { id: VoiceModelId; label: string }[] = [
+    ...pack.map((it) => ({ id: it.id, label: t(ROW_LABEL[roleKey(it)] ?? 'vs.reading') })),
+    ...[{ id: v.voice.sttModel as VoiceModelId, label: t('vs.hearing') }, { id: v.voice.ttsModel as VoiceModelId, label: t('vs.reading') }].filter((r) => !pack.some((it) => it.id === r.id)),
+  ];
+  const used = usedBytes();
+  const confirmDeleteAll = () => Alert.alert(t('vpack.deleteAll'), t('vpack.deleteAll.body', { size: size(used) }), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('vs.delete'), style: 'destructive', onPress: () => { void removeAllModels(); } },
+  ]);
+
   return (
     <Screen edges={['top', 'bottom']}>
+      {packSheet.sheet}
       <Header back title={t('vs.title')} />
       <ScrollView contentContainerStyle={styles.body}>
+        {pack.length ? (
+          <Card style={{ gap: space.sm }}>
+            <AppText weight="semibold">{t('vsetup.title')}</AppText>
+            {v.consent?.choice === 'computer' ? <AppText size="small" tone="muted" auto>{t('vpack.computer')}</AppText> : null}
+            <PackStatus onStart={() => { void packSheet.ask({ canComputer: false }); }} />
+          </Card>
+        ) : null}
+
         {same === 'done' && setup && plan && !installing ? (
           // nothing left to do: a quiet line, no button (it comes back when the computer's picks change)
           <Card style={{ gap: space.sm }}>
@@ -166,9 +196,11 @@ export default function VoiceSettings() {
           <AppText weight="semibold">{t('vs.same.title', { name: setup?.name ?? '…' })}</AppText>
           {setup && plan ? (
             <>
-              <AppText size="small" tone="muted" auto>{t('vs.same.body', { name: setup.name, stt: findVoiceModel(setup.voice.sttModel)?.name ?? setup.voice.sttModel, tts: findVoiceModel(setup.voice.ttsModel)?.name ?? setup.voice.ttsModel, size: size(planBytes || plan.install.reduce((n, id) => n + phoneModel(id, phoneEngine).bytes, 0)) })}</AppText>
+              {plan.install.length === 0 ? null : <AppText size="small" tone="muted" auto>{t('vs.same.body', { name: setup.name, stt: findVoiceModel(setup.voice.sttModel)?.name ?? setup.voice.sttModel, tts: findVoiceModel(setup.voice.ttsModel)?.name ?? setup.voice.ttsModel, size: size(planBytes || plan.install.reduce((n, id) => n + phoneModel(id, phoneEngine).bytes, 0)) })}</AppText>}
               {plan.unsupported.map((id) => <AppText key={id} size="small" tone="danger" auto>{t('vs.same.unsupported', { model: findVoiceModel(id)?.name ?? id, name: setup.name })}</AppText>)}
               {installing ? <AppText size="small">{t('vs.same.installing', { percent: pct(installTotal ? installDone / installTotal : 0) })}</AppText>
+                // none of the computer's pair runs on phones: nothing to take (it would only leave the phone's own voice)
+                : plan.install.length === 0 ? null
                 : same === 'changed' ? (<><AppText size="small" auto>{t('vs.same.changed', { name: setup.name })}</AppText><Button label={t('vs.same.update')} onPress={useSame} /></>)
                   : <Button label={planBytes ? `${t('vs.same.go')} · ${size(planBytes)}` : t('vs.same.go')} onPress={useSame} />}
             </>
@@ -176,8 +208,7 @@ export default function VoiceSettings() {
         </Card>
         )}
 
-        <ModelRow id={v.voice.sttModel} kind="stt" state={v.models[v.voice.sttModel]} />
-        <ModelRow id={v.voice.ttsModel} kind="tts" state={v.models[v.voice.ttsModel]} />
+        {rows.map((r) => <ModelRow key={r.id} id={r.id} label={r.label} state={v.models[r.id]} />)}
 
         <Card style={{ gap: space.sm }}>
           <AppText size="small">{t('vs.language.is', { language: v.voice.language === 'auto' ? t('vs.language.auto') : languageName(v.voice.language, lang) })}</AppText>
@@ -196,7 +227,8 @@ export default function VoiceSettings() {
         </Card>
         <AppText size="note" tone="faint" auto>{t('vs.now', { what: route.hear === 'phone' && route.speak === 'phone' ? t('voice.where.phone') : route.hear || route.speak ? t('voice.where.computer') : t('vs.computer.none') })}</AppText>
 
-        {v.space ? <AppText size="note" tone="faint" auto>{t('vs.space', { free: size(v.space.free), used: size(usedBytes()) })}</AppText> : null}
+        {v.space ? <AppText size="note" tone="faint" auto>{t('vs.space', { free: size(v.space.free), used: size(used) })}</AppText> : null}
+        {used > 0 ? <Button variant="danger" label={t('vpack.deleteAll')} onPress={confirmDeleteAll} /> : null}
 
         {engineInfo?.debug ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/voice-test')} style={styles.debug}>

@@ -95,20 +95,12 @@ android {
   sourceSets {
     main {
       jniLibs.srcDirs += [jniOut]
-      // the Silero VAD the desktop's voice mode runs (the same file, not a copy kept here)
-      assets.srcDirs += ['build/generated/labib-voice-assets']
+      // no model is in the APK, Silero VAD included: the app downloads them after install (src/core/voice/phonePack.ts)
       if (!phonemizerOn) java.excludes += ['**/Phonemizer.kt']
       if (phonemizerOn) java.srcDirs += ['src/phonemizer/java']
     }
   }
 }
-
-def sileroSrc = new File(projectDir, '../../../../../apps/desktop/src/renderer/src/features/voice/silero_vad_v5.onnx')
-tasks.register('labibVoiceAssets', Copy) {
-  from sileroSrc
-  into 'build/generated/labib-voice-assets'
-}
-preBuild.dependsOn 'labibVoiceAssets'
 
 dependencies {
   implementation files(sherpaJar)
