@@ -12,8 +12,9 @@ import { pathToFileURL } from 'node:url';
 import { Notification, app, nativeImage, powerMonitor, safeStorage, shell } from 'electron';
 import { createAgentRuntime } from '@appubot/agent-runtime';
 import { computerUseSupported } from '@appubot/protocol';
-// LABIB: the one seam of the main process (labib/packages/wiring): Labib's parts for `createCore` (the Office manager)
-import { labibMainOverrides } from '@labib/wiring/main';
+// LABIB: the one seam of the main process (labib/packages/wiring): Labib's parts for `createCore` (the Office manager),
+// and what runs before the core takes its port (resting when idle: labib/packages/hibernate)
+import { labibBeforeStart, labibMainOverrides } from '@labib/wiring/main';
 import { createCore, type Core } from './core/app';
 import type { CorePaths, ImageCodec } from './core/context';
 import type { VoiceRuntime } from './core/services/voice';
@@ -316,6 +317,7 @@ async function main(): Promise<void> {
   });
 
   traceMark('core:created');
+  await labibBeforeStart(core); // LABIB: a resting Labib's sleeper steps aside (its port free), then the quiet is watched
   try {
     await core.start();
   } catch (e) {
