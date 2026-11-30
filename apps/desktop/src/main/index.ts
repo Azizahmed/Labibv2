@@ -43,6 +43,10 @@ import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, on
 import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
+// Started from a menu, or from a terminal since closed, Labib's stdout/stderr lead nowhere: a log line written there
+// (going offline logs warnings) fails with EPIPE, and with no listener Electron shows that as a crash dialog. Logs
+// still reach the log file (electron/logger.ts), so drop the console's write errors.
+for (const stream of [process.stdout, process.stderr]) stream.on('error', () => undefined);
 // Node's diagnostic report (process.report.getReport(), which some code asks for the C library) looks up the name of every
 // open connection's address synchronously on this thread: with slow reverse DNS that froze Labib for minutes. Leave it out.
 excludeReportNetwork();
