@@ -39,11 +39,8 @@ import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@lab
 import { createElectronBrowser } from '@labib/webmcp/electron';
 import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
 import { resolve } from 'node:path';
-import { app } from 'electron';
 import { activity, type RestCore } from '@labib/hibernate';
-import { startResting, type Resting } from '@labib/hibernate/electron';
-import { appIconPath, isQuitting, mainWindow, markQuitting, onWindowCreated } from '../../../../apps/desktop/src/main/electron/window';
-import { voiceBarBot } from '../../../../apps/desktop/src/main/electron/voiceBar';
+import type { Resting } from '@labib/hibernate/electron';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -193,6 +190,13 @@ let resting: Resting | null = null;
  */
 export async function labibBeforeStart(core: { ctx: CoreCtx }): Promise<void> {
   try {
+    // Electron's side is loaded here, never with this module: the core's tests import the overrides under Node
+    const [{ app }, { startResting }, { appIconPath, isQuitting, mainWindow, markQuitting, onWindowCreated }, { voiceBarBot }] = await Promise.all([
+      import('electron'),
+      import('@labib/hibernate/electron'),
+      import('../../../../apps/desktop/src/main/electron/window'),
+      import('../../../../apps/desktop/src/main/electron/voiceBar'),
+    ]);
     resting = await startResting({ ctx: core.ctx as unknown as RestCore }, {
       mainWindow, onWindowCreated, markQuitting, isQuitting, appIconPath,
       voiceCallOpen: () => voiceBarBot() !== null,
