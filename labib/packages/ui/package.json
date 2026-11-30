@@ -23,7 +23,8 @@
     "./ChatChannels": "./src/ChatChannels.tsx",
     "./RestSetting": "./src/RestSetting.tsx",
     "./market": "./src/market/index.ts",
-    "./pinnedTiles": "./src/pinnedTiles.ts"
+    "./pinnedTiles": "./src/pinnedTiles.ts",
+    "./copyBot": "./src/copyBot/index.ts"
   },
   "sideEffects": [
     "*.css",

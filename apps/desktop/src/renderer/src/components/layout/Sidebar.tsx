@@ -25,6 +25,8 @@ import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
+import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
+import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -252,6 +254,8 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
           { label: t('labib.wizard.editMenu'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'new-bot', botId: bot.id }) },
           // a group starts here (the + makes bots only): this bot in it, the others picked in the editor
           ...(groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: () => ui.openModal({ kind: 'group', withBotId: bot.id }) }] : []),
+          // LABIB: Copy to…: a copy of this bot on the person's cloud computer or a team's (the dialog says how to get one)
+          { label: t('labib.copyBot.menu'), icon: Copy, onSelect: () => openCopyBot(bot) },
           ...(remote ? [] : [{ label: t('sidebar.openWorkspace'), icon: FolderOpen, onSelect: () => void call('system.openPath', { path: bot.folder ?? bot.workspace /* LABIB: the folder it works in */ }) }]),
           'separator',
           {

@@ -980,7 +980,8 @@ export type TeachSession = z.infer<typeof TeachSessionSchema>;
 export const BotBundleManifestSchema = z.object({
   version: z.literal(1),
   exportedAt: Timestamp,
-  from: z.object({ hostName: z.string(), platform: z.string(), cloud: z.boolean(), version: z.string().optional() }),
+  /** LABIB: `computerId`, the computer it was made on (a one-way id): a bot's working folder is kept only on that computer */
+  from: z.object({ hostName: z.string(), platform: z.string(), cloud: z.boolean(), version: z.string().optional(), computerId: z.string().optional() }),
   bot: z.object({ name: z.string(), job: z.string().default(''), color: z.string(), shape: z.string(), providerId: z.string(), modelId: z.string().optional(), effort: z.string().optional(), computerUse: z.boolean(), characterName: z.string().optional() }),
   counts: z.object({ threads: z.number().int(), messages: z.number().int(), routines: z.number().int(), skills: z.number().int(), files: z.number().int(), workspaceFiles: z.number().int(), bytes: z.number().int() }),
   /** the Telegram bot this bot answered as, by handle (its token stays where it is) */
