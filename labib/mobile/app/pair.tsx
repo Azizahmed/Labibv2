@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { errorCode, errorKey, pairingDetail } from '../src/core/conn';
 import type { MessageKey } from '../src/core/i18n';
-import { isAbort, manualPairing, pairBack, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
+import { isAbort, isPairLink, manualPairing, pairBack, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
 import { cloudAddress } from '../src/core/route';
 import { pairWith, hasComputer, type PairStep } from '../src/platform/app';
 import { haptics } from '../src/platform/haptics';
@@ -109,6 +109,18 @@ export default function Pair() {
     setPhase(parsed.ok ? { kind: 'confirm', info: parsed.info } : { kind: 'error', key: PARSE_ERRORS[parsed.reason] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [link]);
+  // a link that reaches the app while this screen is already open (the same link again after Cancel or a failure)
+  // leaves the route's params as they were, so the effect above doesn't run again: read the link as it arrives
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (!isPairLink(url) || pairing.current) return;
+      const parsed = parsePairingText(url);
+      scanned.current = false;
+      setMode('home');
+      setPhase(parsed.ok ? { kind: 'confirm', info: parsed.info } : { kind: 'error', key: PARSE_ERRORS[parsed.reason] });
+    });
+    return () => sub.remove();
+  }, []);
 
   const working = phase.kind === 'working';
   const confirmCloud = phase.kind === 'confirm' && !!phase.info.connectKey && !!cloudAddress(phase.info);

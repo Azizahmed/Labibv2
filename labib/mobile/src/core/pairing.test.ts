@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { buildPairUrl, toBase64Url } from '@appubot/protocol';
-import { fetchWithSignal, isAbort, manualPairing, pairBack, pairLinkFromParams, parseAddress, parsePairingText } from './pairing';
+import { fetchWithSignal, isAbort, isPairLink, manualPairing, pairBack, pairLinkFromParams, parseAddress, parsePairingText } from './pairing';
 
 const key = toBase64Url(new Uint8Array(32).fill(7));
 const room = 'abcdefghijklmnopqrstuvwxyz';
@@ -146,5 +146,16 @@ describe('giving up on a pairing', () => {
     expect(res.status).toBe(200);
     expect(isAbort(new Error('x'))).toBe(false);
     expect(isAbort(null)).toBe(false);
+  });
+});
+
+describe('a pairing link reaching the app while it runs (it opened nothing when the pairing screen was already showing)', () => {
+  test('a labib://pair link is one, whatever its case or spaces; others and nothing are not', () => {
+    expect(isPairLink('labib://pair?h=10.0.2.2&p=7911&c=123456')).toBe(true);
+    expect(isPairLink('  LABIB://pair?h=a&c=1')).toBe(true);
+    expect(isPairLink('labib://bot/b1')).toBe(false);
+    expect(isPairLink('https://labib.sa/pair')).toBe(false);
+    expect(isPairLink(null)).toBe(false);
+    expect(isPairLink(undefined)).toBe(false);
   });
 });

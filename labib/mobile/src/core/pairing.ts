@@ -80,6 +80,14 @@ export function pairLinkFromParams(params: Record<string, string | string[] | un
   return `${PAIR_URL_SCHEME}?${q.toString()}`;
 }
 
+/**
+ * A link the app was opened with is a pairing link (`labib://pair?...`): the pairing screen reads such a link as it
+ * arrives, so one opened while that screen is already showing (the same link again after Cancel) still asks to pair.
+ */
+export function isPairLink(url: string | null | undefined): url is string {
+  return typeof url === 'string' && url.trim().toLowerCase().startsWith(PAIR_URL_SCHEME);
+}
+
 /** The address a person types, as host and port: `192.168.1.5`, `192.168.1.5:7890`, `http://mac.tail1234.ts.net:7890`, `[fe80::1]:7890`. */
 export function parseAddress(raw: string): { host: string; port: number } | null {
   let s = raw.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '');
