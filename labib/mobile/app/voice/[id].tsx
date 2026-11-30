@@ -1,17 +1,19 @@
 /**
- * A voice call with a bot (the desktop's VoiceView): its face that moves with who is speaking, what you said and what
- * it is reading as captions, mute, end, and a tap on the face to interrupt it. Above the controls, what it waits on
- * (questions, forms, approvals) is answered without ending the call. Says where speech runs (this phone, or the
- * computer while the phone's models aren't downloaded yet).
+ * A voice call with a bot (the desktop's VoiceView): at the top, its face in a ring of the face's colour that moves with
+ * who is speaking, what the call is doing, and what you said or what it is reading as a caption; a tap on the face
+ * interrupts it. Under it, the call's canvas (ui/voice/CallCanvas.tsx): the cards the bot builds while you talk
+ * (tables, charts, Approve and Reject, its questions and forms) and its approvals, answered without ending the call.
+ * Mute and end at the bottom. Says where speech runs (this phone, or the computer while the phone's models aren't
+ * downloaded yet).
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { Alert, Animated, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { CallCards } from '../../src/ui/voice/CallCards';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Alert, Animated, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { CallCanvas } from '../../src/ui/voice/CallCanvas';
 import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
 import { callStore, callThread, endCall, interruptCall, muteCall, retryCall, startCall } from '../../src/platform/voiceCall';
 import { micPermission, speaker } from '../../src/platform/voice';
-import { BotFace } from '../../src/ui/BotFace';
+import { BotFace, faceColourOf } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Button, Header, Screen } from '../../src/ui/kit';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
@@ -70,58 +72,56 @@ export default function VoiceCall() {
     : '';
   // through the computer only because the phone's models aren't there yet (not when the person chose the computer)
   const away = (s.where.hear === 'computer' || s.where.speak === 'computer') && s.where.why === 'not-downloaded';
-  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] });
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] });
+  // the face's own colour: the ring and the canvas's sketches
+  const tint = useMemo(() => (bot ? faceColourOf(bot) : c.accent), [bot, c.accent]);
+  const caption = s.phase === 'speaking' ? s.said : s.heard;
 
   return (
     <Screen edges={['top', 'bottom']}>
       <Header back title={name} subtitle={t('voice.call')} />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <View style={styles.top}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={s.phase === 'speaking' ? t('voice.interrupt') : name}
           onPress={() => { if (s.phase === 'speaking' || s.phase === 'thinking') interruptCall(); }}
           style={styles.orbWrap}
         >
-          <Animated.View style={[styles.ring, { transform: [{ scale }], borderColor: s.phase === 'speaking' ? c.accentStrong : c.accent, opacity: s.muted ? 0.3 : 0.9 }]} />
-          {bot ? <BotFace bot={bot} size={150} activity={{ turn: s.phase === 'thinking' ? 'thinking' : s.phase === 'speaking' ? 'writing' : null, waiting: false }} /> : null}
+          <Animated.View style={[styles.ring, { transform: [{ scale }], borderColor: tint, opacity: s.muted ? 0.3 : s.phase === 'speaking' ? 1 : 0.75 }]} />
+          {bot ? <BotFace bot={bot} size={78} activity={{ turn: s.phase === 'thinking' ? 'thinking' : s.phase === 'speaking' ? 'writing' : null, waiting: false }} /> : null}
         </Pressable>
-        <AppText weight="semibold" size="heading" style={{ textAlign: 'center' }}>{phase}</AppText>
-        {s.phase === 'speaking' ? <AppText size="small" tone="muted" style={{ textAlign: 'center' }}>{t('voice.interrupt')}</AppText> : null}
+        <AppText weight="semibold" style={{ textAlign: 'center' }}>{phase}</AppText>
         {where ? <AppText size="note" tone="faint" style={{ textAlign: 'center' }}>{where}</AppText> : null}
-
-        <View style={styles.captions}>
-          {s.heard ? (
-            <View style={{ gap: 2 }}>
-              <AppText size="note" tone="faint">{t('voice.you')}</AppText>
-              <AppText auto>{s.heard}</AppText>
-            </View>
-          ) : null}
-          {s.said ? (
-            <View style={{ gap: 2 }}>
-              <AppText size="note" tone="faint">{name}</AppText>
-              <AppText auto tone="accent">{s.said}</AppText>
-            </View>
-          ) : null}
+        {/* what you said, or the sentence being read (two lines; the last of it) */}
+        <View style={styles.caption}>
+          {caption ? <AppText auto numberOfLines={2} tone={s.phase === 'speaking' ? 'accent' : 'muted'} style={{ textAlign: 'center' }}>{caption}</AppText>
+            : s.phase === 'speaking' ? <AppText size="small" tone="faint" style={{ textAlign: 'center' }}>{t('voice.interrupt')}</AppText> : null}
         </View>
 
         {away ? (
           <View style={styles.notice}>
             <AppText size="small" tone="muted" auto>{t('voice.fallback')}</AppText>
-            <Button variant="ghost" label={t('voice.fallback.download')} onPress={() => router.push('/voice-settings')} />
+            <View style={styles.noticeActions}>
+              <Button size="sm" variant="ghost" label={t('voice.fallback.download')} onPress={() => router.push('/voice-settings')} />
+            </View>
           </View>
         ) : null}
 
         {error ? (
           <View style={styles.notice}>
             <AppText size="small" tone="danger" auto>{error}</AppText>
-            {s.error === 'mic-blocked' ? <Button variant="ghost" label={t('voice.openSettings')} onPress={() => { void Linking.openSettings(); }} /> : null}
-            {s.error === 'not-ready' ? <Button label={t('voice.err.download')} onPress={() => router.push('/voice-settings')} /> : null}
-            {s.phase === 'error' ? <Button variant="secondary" label={t('voice.retry')} onPress={retryCall} /> : null}
+            {/* small buttons in a row: the canvas under them keeps its room */}
+            <View style={styles.noticeActions}>
+              {s.error === 'mic-blocked' ? <Button size="sm" variant="ghost" label={t('voice.openSettings')} onPress={() => { void Linking.openSettings(); }} /> : null}
+              {s.error === 'not-ready' ? <Button size="sm" label={t('voice.err.download')} onPress={() => router.push('/voice-settings')} /> : null}
+              {s.phase === 'error' ? <Button size="sm" variant="secondary" label={t('voice.retry')} onPress={retryCall} /> : null}
+            </View>
           </View>
         ) : null}
+      </View>
 
-        {bot ? <CallCards bot={bot} threadId={s.threadId} /> : null}
-      </ScrollView>
+      {/* the canvas: what the bot builds while you talk, then what waits on you */}
+      {bot ? <CallCanvas bot={bot} threadId={s.threadId} tint={tint} /> : <View style={{ flex: 1 }} />}
 
       <View style={[styles.controls, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={s.muted ? t('voice.unmute') : t('voice.mute')} accessibilityState={{ selected: s.muted }} onPress={() => muteCall(!s.muted)} style={[styles.round, { backgroundColor: s.muted ? c.fg : c.raised }]}>
@@ -136,11 +136,12 @@ export default function VoiceCall() {
 }
 
 const useStyles = makeStyles(({ c }) => ({
-  body: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md },
-  orbWrap: { alignSelf: 'center', width: 230, height: 230, alignItems: 'center', justifyContent: 'center', marginTop: space.lg },
-  ring: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 3 },
-  captions: { gap: space.md, minHeight: 60, paddingVertical: space.md },
-  notice: { backgroundColor: c.raised, borderRadius: radius.card, padding: space.md, gap: space.sm },
+  top: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+  orbWrap: { alignSelf: 'center', width: 124, height: 124, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', width: 100, height: 100, borderRadius: 50, borderWidth: 3 },
+  caption: { minHeight: 44, justifyContent: 'center', paddingBottom: space.sm },
+  notice: { backgroundColor: c.raised, borderRadius: radius.card, padding: space.md, gap: space.sm, marginBottom: space.sm },
+  noticeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   controls: { justifyContent: 'center', gap: space.xxl, paddingVertical: space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
   round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
 }));

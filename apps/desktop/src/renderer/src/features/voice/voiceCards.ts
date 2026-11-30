@@ -1,6 +1,6 @@
 // LABIB: what waits on you in voice mode besides an agent's permission prompts: the bot's open questions and cards
 // (`ask_user`, `ask_form`, a Vault item, an app to connect, a Telegram bot, a routine, a bot or a goal to allow) in the
-// running turns of the chat on screen, so the call never has to end to answer them. Pure: VoiceCards.tsx draws them.
+// running turns of the chat on screen, so the call never has to end to answer them. Pure: CallCanvas.tsx draws them (callCanvas.ts).
 import type { Message, Part } from '@appubot/protocol';
 
 export type OpenCard = { messageId: string; part: Extract<Part, { type: 'question' }> };

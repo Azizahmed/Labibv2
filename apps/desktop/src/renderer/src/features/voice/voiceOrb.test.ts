@@ -7,7 +7,8 @@ const read = (f: string) => readFileSync(join(__dirname, '../..', f), 'utf8').re
 describe('the voice orb', () => {
   it('is never missing: the CSS orb stands in while the canvas loads, and it keeps a size of its own', () => {
     expect(read('features/voice/VoiceOrb.tsx')).toContain('<Suspense fallback={fallback}>');
-    expect(read('features/voice/VoiceView.tsx')).toContain("'--orb': 'max(120px, min(320px, 50cqh, 76cqw))'");
+    // LABIB: the orb sits small at the top of the call, over its canvas of cards
+    expect(read('features/voice/VoiceView.tsx')).toContain("'--orb': 'clamp(76px, 15vh, 124px)'");
   });
 
   it('has the bottom of the window to itself: there is no support bubble, only the panel the account menu opens', () => {

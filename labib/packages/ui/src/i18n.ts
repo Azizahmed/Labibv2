@@ -17,6 +17,7 @@ import { CHANNELS_AR, CHANNELS_EN } from './chatChannelsText';
 import { REST_AR, REST_EN } from './restText';
 import { WIZARD_AR, WIZARD_EN } from './botWizard/strings';
 import { TEAM_AR, TEAM_EN } from './teamWizardText';
+import { CALL_AR, CALL_EN } from './callText';
 
 type Table = Record<string, string>;
 
@@ -63,6 +64,8 @@ export const EN: Table = {
   ...WIZARD_EN,
   // the hire-a-team wizard
   ...TEAM_EN,
+  // the voice call (apps/desktop features/voice)
+  ...CALL_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -223,6 +226,7 @@ export const AR: Table = {
   ...REST_AR,
   ...WIZARD_AR,
   ...TEAM_AR,
+  ...CALL_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

@@ -7,13 +7,19 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { avatarForBot, live, safeId, styleSvg, type Activity } from '@labib/avatar';
+import { avatarForBot, hex, live, resolveStyle, safeId, styleSvg, type Activity } from '@labib/avatar';
 import type { Bot } from '@appubot/protocol';
 import { nativeSafeSvg } from '../core/nativeSvg';
 
-export function BotFace({ bot, size = 48, activity }: { bot: Pick<Bot, 'id' | 'color'>; size?: number; activity?: Activity }) {
+/** The face a bot wears: its saved one (`avatarStyle`, as on the desktop), else the one derived from its id and colour. */
+export const faceStyleOf = (bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }) => avatarForBot({ id: bot.id, color: bot.color, avatarStyle: bot.avatarStyle as never });
+
+/** `#rrggbb`: the colour of the bot's face (a call's ring and canvas are tinted with it). */
+export const faceColourOf = (bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }) => hex(resolveStyle(faceStyleOf(bot)).colour);
+
+export function BotFace({ bot, size = 48, activity }: { bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }; size?: number; activity?: Activity }) {
   const state = live(activity ?? {}).state;
-  const xml = useMemo(() => nativeSafeSvg(styleSvg(avatarForBot({ id: bot.id, color: bot.color }), { id: safeId(`f-${bot.id}-${state}`), state, framed: true })), [bot.id, bot.color, state]);
+  const xml = useMemo(() => nativeSafeSvg(styleSvg(faceStyleOf(bot), { id: safeId(`f-${bot.id}-${state}`), state, framed: true })), [bot.id, bot.color, bot.avatarStyle, state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <SvgXml xml={xml} width={size} height={size} />
