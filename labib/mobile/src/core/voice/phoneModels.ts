@@ -107,6 +107,24 @@ export function followState(phone: PhoneVoice, c: ComputerVoice | null): 'none' 
   return phone.follows.picks === picksOf(c.voice) ? 'same' : 'changed';
 }
 
+/**
+ * What "Same voice as <computer>" offers: `done` once the phone already uses the computer's picks (the same models,
+ * language and voice, however it got them) and the models it runs are downloaded, so nothing is left to do; `changed`
+ * when the computer's picks moved on from the ones the phone followed; else `offer` (the button); `none` before the
+ * computer is known.
+ */
+export type SameVoice = 'none' | 'offer' | 'changed' | 'done';
+
+export function sameVoice(phone: PhoneVoice, c: ComputerVoice | null, engine: PhoneEngine | null, ready: (id: VoiceModelId) => boolean): SameVoice {
+  if (!c) return 'none';
+  const plan = planFromComputer(c, phone, engine);
+  const picks = (v: PhoneVoice) => [v.sttModel, v.language, v.ttsModel, v.voice].join('|');
+  // a model the phone can't run (no engine, no phonemizer) leaves something to do; one not on phones yet is the computer's part
+  const runnable = plan.install.length + plan.unsupported.length === 2;
+  if (picks(plan.voice) === picks(phone) && runnable && plan.install.every(ready)) return 'done';
+  return followState(phone, c) === 'changed' ? 'changed' : 'offer';
+}
+
 /** Before the computer is asked: the user's pair (Nemotron hears in any of its languages, Nabra Saudi reads). */
 export function defaultPhoneVoice(): PhoneVoice {
   return { sttModel: 'nemotron-3.5-asr', language: 'auto', ttsModel: 'nabra-saudi', voice: voiceFor('nabra-saudi', undefined), where: 'auto' };
