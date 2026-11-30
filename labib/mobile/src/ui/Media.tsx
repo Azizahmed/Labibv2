@@ -11,7 +11,8 @@ import { localFile, openFile } from '../platform/files';
 import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
 import { Icon } from './Icon';
-import { AppText, IconButton } from './kit';
+import { CloseButton } from './CloseButton';
+import { AppText } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 /** A picture's URI on the phone: its own bytes, or the file fetched through the connection. */
@@ -53,7 +54,6 @@ function OnePicture({ picture, size, onOpen }: { picture: Picture; size: { width
 /** Pictures side by side in one box (two across, more wrap). */
 export function Pictures({ pictures }: { pictures: Picture[] }) {
   const [open, setOpen] = useState<string | null>(null);
-  const { t } = useWords();
   const one = pictures.length === 1;
   const size = one ? { width: 240, height: 200 } : { width: 132, height: 132 };
   return (
@@ -65,7 +65,7 @@ export function Pictures({ pictures }: { pictures: Picture[] }) {
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' }}>
           {open ? <Image source={{ uri: open }} style={{ flex: 1 }} resizeMode="contain" /> : null}
           <View style={{ position: 'absolute', top: 48, end: 16 }}>
-            <IconButton icon="x" label={t('common.close')} onPress={() => setOpen(null)} />
+            <CloseButton onClose={() => setOpen(null)} />
           </View>
         </View>
       </Modal>

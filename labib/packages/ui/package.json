@@ -11,6 +11,7 @@
     "./BotAvatar": "./src/BotAvatar.tsx",
     "./FacePicker": "./src/FacePicker.tsx",
     "./FaceRing": "./src/FaceRing.tsx",
+    "./CloseButton": "./src/CloseButton.tsx",
     "./BotWizard": "./src/botWizard/index.ts",
     "./hire": "./src/hireStore.ts",
     "./mount": "./src/HireHost.tsx",

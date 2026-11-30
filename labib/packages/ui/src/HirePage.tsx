@@ -2,7 +2,7 @@
  * New agent from a starter: three steps driven by the catalogue's `hire` model (Job, Who, How it works), a live preview of
  * the agent beside them, and a Hire button that works from any step once the agent has a name.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@appubot/chat-core';
 import { DEFAULT_FACE, LabibAvatar, lenient } from '@labib/avatar';
 import {
@@ -11,6 +11,7 @@ import {
   skillChips, starterCards, styleToFace, type Approval, type HireState, type Step, type StarterCard, type Temperament,
 } from '@labib/catalogue';
 import { bundledCatalogue } from './catalogueData';
+import { CloseButton, useCloseOnEscape } from './CloseButton';
 import { FacePicker } from './FacePicker';
 import { failureText, hireAgent } from './hireActions';
 import { closeHire, showHirePage, usableProviders, type HireBridge } from './hireStore';
@@ -27,6 +28,8 @@ export function HirePage({ bridge }: { bridge: HireBridge }) {
   const [page, setPage] = useState<HireState>(() => initialHire(lang));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useCloseOnEscape(closeHire, { within: root, when: !busy });
   // the interface changed language while this was open: the cards and chips follow it
   useEffect(() => { setPage((p) => (p.lang === lang ? p : setLang(p, lang))); }, [lang]);
 
@@ -57,9 +60,10 @@ export function HirePage({ bridge }: { bridge: HireBridge }) {
   const next = nextStep(page.step);
 
   return (
-    <div className="lb-overlay" role="dialog" aria-modal="true" aria-label={t('labib.agent.title')}>
+    <div ref={root} className="lb-overlay" role="dialog" aria-modal="true" aria-label={t('labib.agent.title')}>
       <div className="lb-bar">
-        <button type="button" className="lb-btn" data-variant="ghost" onClick={() => showHirePage('gallery')}>{t('common.back')}</button>
+        {/* the one close (CloseButton.tsx); Back on the first step returns to the gallery */}
+        <CloseButton place="away" onClose={closeHire} disabled={busy} />
         <h1>{t('labib.agent.title')}</h1>
         <nav className="lb-steps" aria-label={t('labib.agent.steps')}>
           {STEPS.map((s, i) => (
@@ -69,7 +73,6 @@ export function HirePage({ bridge }: { bridge: HireBridge }) {
           ))}
         </nav>
         <span className="lb-spacer" />
-        <button type="button" className="lb-btn" data-variant="ghost" onClick={closeHire}>{t('common.close')}</button>
       </div>
 
       <div className="lb-body">
@@ -102,7 +105,7 @@ export function HirePage({ bridge }: { bridge: HireBridge }) {
       <div className="lb-foot">
         {error ? <p className="lb-error" role="alert">{error}</p> : !named ? <span className="lb-meta">{t('labib.agent.needName')}</span> : null}
         <span className="lb-spacer" />
-        {prev ? <button type="button" className="lb-btn" data-variant="ghost" onClick={() => update(goBack)}>{t('common.back')}</button> : null}
+        <button type="button" className="lb-btn" data-variant="ghost" disabled={busy} onClick={() => (prev ? update(goBack) : showHirePage('gallery'))}>{t('common.back')}</button>
         {next ? <button type="button" className="lb-btn" onClick={() => update(goNext)}>{t('labib.agent.next')}</button> : null}
         <button type="button" className="lb-btn" data-variant="primary" disabled={!named || busy} onClick={() => void hire()}>
           {busy ? t('labib.hire.hiring') : t('labib.agent.hire')}

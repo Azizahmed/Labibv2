@@ -1,0 +1,40 @@
+/*
+ * The one close control (CloseButton.tsx): a 32px round ✕ on the app's tokens, the same in every panel, page, wizard and
+ * dialog. Its place is the one rule here written in physical sides, on purpose: the window's own buttons are where the
+ * system puts them whatever the language (apps/desktop/src/main/electron/window.ts), so a surface reaching the window's
+ * top edge keeps its ✕ on the other side: the left on Windows and Linux, the right on a Mac.
+ */
+.lb-close {
+  -webkit-app-region: no-drag;
+  display: inline-grid; place-items: center; flex-shrink: 0; inline-size: 32px; block-size: 32px; padding: 0;
+  border: 0; border-radius: 9999px; cursor: pointer;
+  background: var(--ab-surface-2); color: var(--ab-fg-2, var(--ab-fg));
+  box-shadow: inset 0 0 0 1px var(--ab-edge, transparent);
+  transition: background-color .15s, color .15s, transform .15s;
+}
+.lb-close:hover:not(:disabled) { background: var(--ab-surface-3); color: var(--ab-fg); }
+.lb-close:active:not(:disabled) { transform: scale(.97); }
+.lb-close:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 2px; }
+.lb-close:disabled { opacity: .4; cursor: default; }
+html[data-shape='squircle'] .lb-close { border-radius: 9px; -electron-corner-smoothing: system-ui; }
+/* on a surface that is dark in either theme (the computer viewer) */
+.lb-close[data-tone='on-dark'] { background: rgb(255 255 255 / .08); color: rgb(255 255 255 / .8); box-shadow: none; }
+.lb-close[data-tone='on-dark']:hover:not(:disabled) { background: rgb(255 255 255 / .14); color: #fff; }
+.lb-close[data-tone='on-dark']:focus-visible { outline-color: rgb(255 255 255 / .4); }
+@media (prefers-reduced-motion: reduce) { .lb-close { transition: none; } .lb-close:active:not(:disabled) { transform: none; } }
+
+/* away: a child of a flex row, first or last so it ends on the side away from the window's buttons; its outer margin
+   takes any room left when it is alone in the row (a panel's top strip) */
+.lb-close[data-place='away'] { order: -1; margin-right: auto; }
+.lb-close[data-place='away']:dir(rtl) { order: 99; }
+html[data-platform='darwin'] .lb-close[data-place='away'] { order: 99; margin-right: 0; margin-left: auto; }
+html[data-platform='darwin'] .lb-close[data-place='away']:dir(rtl) { order: -1; }
+
+/* corner: the same side, in the top corner of a positioned surface (--lb-close-inset moves it in) */
+.lb-close[data-place='corner'] { position: absolute; z-index: 1; top: var(--lb-close-inset, 16px); left: var(--lb-close-inset, 16px); }
+html[data-platform='darwin'] .lb-close[data-place='corner'] { left: auto; right: var(--lb-close-inset, 16px); }
+
+/* A card in the middle of the window (Settings, every dialog) keeps clear of the window's top strip on Windows and
+   Linux, where the system's buttons are drawn (env(titlebar-area-height), 0 on a Mac): as much room under it as over
+   it, so the card stays centred and its ✕ is never under, or beside, the window's own. */
+:root { --lb-modal-gap: max(24px, env(titlebar-area-height, 0px)); }

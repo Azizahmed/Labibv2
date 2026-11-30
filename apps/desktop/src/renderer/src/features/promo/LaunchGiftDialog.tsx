@@ -16,7 +16,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { LAUNCH_GIFT, LAUNCH_URL, GIFT_STEPS, giftCardOpensNow, giftEndsText, giftProgressText, launchPostText, launchPostUrl, nextGiftStep, randomLaunchPost, type GiftStep } from '@appubot/chat-core';
 import { APPUBOT_AI_PROVIDER_ID, type Bot, type BotShape, type PromoStatus } from '@appubot/protocol';
 import { BotAvatar, Button, Dialog, Logo, Switch, cn, useDialogOpen, useModalPresence } from '../../components/ui';
-import { ArrowRight, Check, ExternalLink, LogIn, Sparkles, X } from '../../components/ui/icons';
+import { ArrowRight, Check, ExternalLink, LogIn, Sparkles } from '../../components/ui/icons';
+import { CloseButton } from '@labib/ui/CloseButton'; // LABIB: the one close, away from the window's buttons
 import { useAppearancePrefs } from '../../lib/appearance';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
@@ -180,7 +181,7 @@ function TopBar({ promo, onClose }: { promo: PromoStatus; onClose?: () => void }
       <span className="text-copy font-medium text-fg">{LAUNCH_GIFT.eyebrow}</span>
       {ends ? <span className="ab-pill squircle rounded-[6px] bg-accent-soft px-2 py-0.5 text-note font-medium text-accent">{ends}</span> : null}
       <div className="flex-1" />
-      {onClose ? <Button variant="ghost" size="icon" className="no-drag" aria-label={LAUNCH_GIFT.later} title={LAUNCH_GIFT.later} onClick={onClose}><X size={16} /></Button> : null}
+      {onClose ? <CloseButton place="away" label={LAUNCH_GIFT.later} onClose={onClose} /> : null}
     </div>
   );
 }

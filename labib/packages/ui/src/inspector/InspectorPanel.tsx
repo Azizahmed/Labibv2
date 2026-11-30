@@ -11,6 +11,7 @@ import {
   clearInspector, closeInspector, getInspector, setInspectorEnabled, setInspectorPaused, setInspectorScope, setInspectorSearch, showAllInspectorKinds,
   subscribeInspector, toggleInspectorKind,
 } from './inspectorStore';
+import { CloseButton } from '../CloseButton';
 import { INSPECTOR_KINDS, clock, duration, exportFile, shows } from './view';
 import './inspector.css';
 
@@ -112,7 +113,7 @@ export function InspectorPanel() {
           <strong>{t('labib.inspector.title')}</strong>
           <span className="lb-muted" dir="auto">{title}</span>
         </div>
-        <button type="button" className="lb-btn" data-variant="ghost" onClick={closeInspector}>{t('labib.inspector.close')}</button>
+        <CloseButton onClose={closeInspector} label={t('labib.inspector.close')} />
       </header>
       <div className="lb-insp-tools">
         <div className="lb-insp-seg" role="group">

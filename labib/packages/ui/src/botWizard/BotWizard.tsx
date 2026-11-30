@@ -8,7 +8,7 @@
  *     skill folder or a .zip of skill folders (`files.ts`).
  *  4. Review, then Create (or Save, for a bot being edited).
  *
- * The window's dialog frames it (apps/desktop NewBotDialog: its title, and Cancel / Back / Next / Create in its footer,
+ * The window's dialog frames it (apps/desktop NewBotDialog: its title and ✕, and Back / Next / Create in its footer,
  * as `wizardFooter` says). Its text fields are its own (each line starts at its own side, in the interface's font: AppuBot's
  * Markdown editor sets Arabic in a monospace face, its letters apart), or the host's (`renderEditor`). Nothing is sent
  * before the last button (`save.ts`). Plain CSS with logical properties only (wizard.css), so it reads right to left in Arabic.

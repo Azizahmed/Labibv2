@@ -3,10 +3,11 @@
  * them, and a button each that opens the hire-a-team wizard (TeamWizard.tsx: the team, its agents, its folder, a review;
  * hiring is never one click). A second entry starts the new-agent page for a single agent.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { t, tn } from '@appubot/chat-core';
 import { LabibAvatar } from '@labib/avatar';
 import { bundledCatalogue } from './catalogueData';
+import { CloseButton, useCloseOnEscape } from './CloseButton';
 import { closeHire, defaultEngine, openTeamWizard, showHirePage, type HireBridge } from './hireStore';
 import { useLang } from './lang';
 import { searchTeams, styleOfFace, teamCards, type TeamCard } from './teams';
@@ -19,13 +20,16 @@ export function HireGallery({ bridge }: { bridge: HireBridge }) {
   const [query, setQuery] = useState('');
   const shown = useMemo(() => searchTeams(cards, query), [cards, query]);
   const canHire = defaultEngine(bridge) !== undefined;
+  const root = useRef<HTMLDivElement>(null);
+  useCloseOnEscape(closeHire, { within: root });
 
   return (
-    <div className="lb-overlay" role="dialog" aria-modal="true" aria-label={t('labib.hire.title')}>
+    <div ref={root} className="lb-overlay" role="dialog" aria-modal="true" aria-label={t('labib.hire.title')}>
       <div className="lb-bar">
+        {/* the one close, on the side away from the window's own buttons (CloseButton.tsx) */}
+        <CloseButton place="away" onClose={closeHire} />
         <h1>{t('labib.hire.title')}</h1>
         <span className="lb-spacer" />
-        <button type="button" className="lb-btn" data-variant="ghost" onClick={closeHire}>{t('common.close')}</button>
       </div>
       <div className="lb-body">
         <div className="lb-wrap">

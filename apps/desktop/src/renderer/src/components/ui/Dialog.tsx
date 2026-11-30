@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from './icons';
+import { CloseButton } from '@labib/ui/CloseButton'; // LABIB: the one close, the same in every dialog, panel and page
 import { cn } from './cn';
-import { Button } from './Button';
 
 const stack: string[] = [];
 /** True when any dialog is open (lets global shortcuts like Esc-to-reject stand down). */
@@ -41,7 +40,8 @@ export const MODAL_BACKDROP = 'bg-[color-mix(in_srgb,var(--ab-content)_64%,trans
 export const MODAL_SURFACE =
   'squircle rounded-sheet bg-[var(--ab-content)] text-fg shadow-[0_0_0_1px_var(--ab-hairline),0_25px_50px_-12px_rgba(0,0,0,.4)]';
 
-const sizes = { sm: 'w-[400px]', md: 'w-[520px]', lg: 'w-[720px]', xl: 'w-[min(1040px,calc(100vw-48px))] h-[min(720px,calc(100vh-48px))]' } as const;
+// LABIB: as tall as the window leaves clear of its top strip (--lb-modal-gap, @labib/ui close.css)
+const sizes = { sm: 'w-[400px]', md: 'w-[520px]', lg: 'w-[720px]', xl: 'w-[min(1040px,calc(100vw-48px))] h-[min(720px,calc(100vh-2*var(--lb-modal-gap,24px)))]' } as const;
 
 export interface DialogProps {
   open: boolean;
@@ -98,7 +98,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
   }, [id, onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-6 py-[var(--lb-modal-gap,24px)]">
       <div className={cn('absolute inset-0', MODAL_BACKDROP)} onMouseDown={onClose} />
       <div
         ref={ref}
@@ -109,7 +109,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
         aria-label={title ? undefined : label}
         aria-describedby={description ? `${id}-description` : undefined}
         tabIndex={-1}
-        className={cn(MODAL_SURFACE, 'no-drag relative flex max-h-[calc(100vh-48px)] flex-col overflow-hidden outline-none', sizes[size], className)}
+        className={cn(MODAL_SURFACE, 'no-drag relative flex max-h-[calc(100vh-2*var(--lb-modal-gap,24px))] flex-col overflow-hidden outline-none', sizes[size], className)}
       >
         {title || !hideClose ? (
           // Settings' page header, a step down: the title in the system face, semibold, its line under it
@@ -119,7 +119,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
               {description ? <p id={`${id}-description`} className="mt-1 text-copy leading-normal text-muted">{description}</p> : null}
             </div>
             {headerAction}
-            {!hideClose ? <Button variant="ghost" size="icon-sm" icon={X} aria-label="Close" onClick={onClose} className="-mt-1 -mr-2.5" /> : null}
+            {!hideClose ? <CloseButton onClose={onClose} className="-mt-1 -me-2.5" /> : null}
           </div>
         ) : null}
         <div className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-4', bodyClassName)}>{children}</div>

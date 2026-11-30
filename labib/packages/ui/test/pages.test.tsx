@@ -37,6 +37,15 @@ describe('the Hire a team gallery', () => {
     expect(out).not.toContain('disabled=""><');
   });
 
+  it('closes with one ✕ away from the window\'s own buttons, and no Close word beside it', () => {
+    setLocale('en');
+    const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
+    expect(out.match(/class="lb-close"/g)).toHaveLength(1);
+    expect(out).toContain('data-place="away"');
+    expect(out).toContain('title="Close (Esc)"');
+    expect(out).not.toMatch(/>Close</);
+  });
+
   it('shows them in Arabic, with Arabic cards and the page\'s own words', async () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
@@ -71,6 +80,10 @@ describe('the new-agent page', () => {
     expect(out.match(/data-starter="/g)).toHaveLength(12);
     expect(out).toContain('Give it a name to hire it.');
     expect(out).toMatch(/disabled=""[^>]*>Hire</);
+    // one ✕ and, on the first step, Back to the gallery (no second Back in the bar)
+    expect(out.match(/class="lb-close"/g)).toHaveLength(1);
+    expect(out.match(/>Back</g)).toHaveLength(1);
+    expect(out).not.toMatch(/>Close</);
   });
 
   it('is in Arabic when the interface is', async () => {
@@ -81,6 +94,7 @@ describe('the new-agent page', () => {
     expect(out).toContain('1. الوظيفة');
     expect(out).toContain('ابدأ من الصفر');
     expect(out).toContain('أعطه اسمًا ليمكن توظيفه.');
+    expect(out).toContain('aria-label="إغلاق"');
     setLocale('en');
   });
 });
@@ -96,7 +110,7 @@ describe('the hire-a-team wizard', () => {
     return renderToStaticMarkup(createElement(TeamWizard, { bridge: b, teamId: 'operations-office', initial: w }));
   };
 
-  it('opens on the team: what it does, who leads, the room’s rules, with four steps and Cancel', () => {
+  it('opens on the team: what it does, who leads, the room’s rules, with four steps, one ✕ and Back to the gallery', () => {
     setLocale('en');
     const out = draw('team');
     expect(out).toContain('Hire Operations office');
@@ -104,7 +118,11 @@ describe('the hire-a-team wizard', () => {
     expect(out).toContain('What this team does');
     expect(out).toContain('Lamia leads the team');
     expect(out).toContain('up to 4 messages');
-    expect(out).toContain('Cancel');
+    // one close: the ✕ (CloseButton.tsx), no Close or Cancel words beside it; Back on the first step goes to the gallery
+    expect(out.match(/class="lb-close"/g)).toHaveLength(1);
+    expect(out).toContain('aria-label="Close"');
+    expect(out).not.toMatch(/>(Close|Cancel)</);
+    expect(out).toContain('>Back<');
     expect(out).toContain('nothing is hired');
     expect(out).not.toContain('Hire the team');
   });
