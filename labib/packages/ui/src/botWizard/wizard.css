@@ -119,3 +119,7 @@
   padding: 3px 9px; border-radius: 9999px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px;
   background: color-mix(in srgb, var(--ab-fg) 7%, transparent);
 }
+
+/* ------------------------------------------------------------------ the folder (FolderField: ../ui.css) */
+.lb-wz-folder { gap: 14px; }
+.lb-wz-reset { align-self: flex-start; font-size: 12.5px; }

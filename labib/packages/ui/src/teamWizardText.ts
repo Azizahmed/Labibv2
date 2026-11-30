@@ -42,11 +42,9 @@ export const TEAM_EN: Record<string, string> = {
   // 3. the folder
   'labib.team.folderLede': 'Choose the folder the team works in. Every agent opens it when it works in the room, so they all read and write the same files.',
   'labib.team.folder': 'Folder',
-  'labib.team.choose': 'Choose…',
   'labib.team.useDefault': 'Use a new folder for the team',
   'labib.team.folderNew': 'Labib makes this folder if it doesn’t exist yet.',
   'labib.team.folderOwn': 'Each agent keeps its own memory and skills in its own folder.',
-  'labib.team.folderRemote': 'This is a folder on the computer on screen. Type its full path.',
   'labib.team.noFolder': 'Choose a folder for the team.',
   'labib.team.folderNotFull': 'Write the folder’s full path, starting from the top of the disk.',
   // 4. review
@@ -104,11 +102,9 @@ export const TEAM_AR: Record<string, string> = {
   'labib.team.removed': 'لن يُوظَّف: {names}',
   'labib.team.folderLede': 'اختر المجلد الذي يعمل فيه الفريق. يفتحه كل وكيل حين يعمل في الغرفة، فيقرؤون الملفات نفسها ويكتبون فيها.',
   'labib.team.folder': 'المجلد',
-  'labib.team.choose': 'اختر…',
   'labib.team.useDefault': 'استخدم مجلدًا جديدًا للفريق',
   'labib.team.folderNew': 'ينشئ لبيب هذا المجلد إن لم يكن موجودًا.',
   'labib.team.folderOwn': 'يحتفظ كل وكيل بذاكرته ومهاراته في مجلده الخاص.',
-  'labib.team.folderRemote': 'هذا مجلد على الكمبيوتر المعروض. اكتب مساره الكامل.',
   'labib.team.noFolder': 'اختر مجلدًا للفريق.',
   'labib.team.folderNotFull': 'اكتب المسار الكامل للمجلد، من أعلى القرص.',
   'labib.team.reviewLede': 'راجع الفريق، ثم وظّفه.',

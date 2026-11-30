@@ -1,7 +1,7 @@
 /**
  * The wizard's last step, through the gateway (the window's `rpc`, or a test's fake).
  *
- * A new bot: `bots.create` with its name, look and instructions, then one `skills.save` per skill. When any of it
+ * A new bot: `bots.create` with its name, look, instructions and the folder it works in, then one `skills.save` per skill. When any of it
  * fails the bot is taken back (`bots.delete` with its folder), so the person is left with all of it or none of it, and
  * the wizard stays open to try again. The new bot says hello on its own once it is all in place: with skills it is
  * made without its greeting and greets through `threads.start` after them (a greeting started at once would run before
@@ -12,7 +12,7 @@
  * again, so a failed save is simply tried again.
  */
 import type { Bot, MethodParams, MethodResult, Skill } from '@appubot/protocol';
-import { changesOf, newSkillKey, type SkillDraft, type WizardState } from './model';
+import { changesOf, folderOf, newSkillKey, type SkillDraft, type WizardState } from './model';
 
 export type WizardMethod = 'bots.create' | 'bots.update' | 'bots.delete' | 'skills.list' | 'skills.get' | 'skills.save' | 'skills.delete' | 'threads.start';
 export type WizardCall = <M extends WizardMethod>(method: M, params: MethodParams<M>) => Promise<MethodResult<M>>;
@@ -26,7 +26,7 @@ export class WizardSaveFailed extends Error {
 }
 
 /** What a new bot starts on besides the wizard's own (Settings' choices for new bots: agent, model, permissions…). */
-export type NewBotBase = Omit<MethodParams<'bots.create'>, 'name' | 'avatarStyle' | 'instructions' | 'greet'>;
+export type NewBotBase = Omit<MethodParams<'bots.create'>, 'name' | 'avatarStyle' | 'instructions' | 'folder' | 'greet'>;
 
 const skillParams = (botId: string, k: SkillDraft): MethodParams<'skills.save'> =>
   ({ botId, name: k.name.trim(), description: k.description.replace(/\s+/g, ' ').trim(), body: k.body });
@@ -36,11 +36,13 @@ export interface Created { bot: Bot; skills: Skill[] }
 export async function createFromWizard(call: WizardCall, s: WizardState, base: NewBotBase): Promise<Created> {
   const name = s.name.trim();
   const withSkills = s.skills.length > 0;
+  const folder = folderOf(s);
   let bot: Bot;
   try {
     bot = await call('bots.create', {
       ...base, ...(name ? { name } : {}), avatarStyle: s.face,
       ...(s.instructions.trim() ? { instructions: s.instructions.trim() } : {}),
+      ...(folder ? { folder } : {}),
       greet: !withSkills,
     } as MethodParams<'bots.create'>);
   } catch (e) {

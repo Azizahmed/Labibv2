@@ -109,7 +109,7 @@ export class ThreadsService {
       botId: bot.id,
       title: o.title?.trim() || DEFAULT_TITLE,
       providerId: bot.providerId,
-      cwd: o.cwd || bot.workspace,
+      cwd: o.cwd || bot.folder || bot.workspace, // LABIB: the folder the bot works in (`Bot.folder`), when it has one
       status: 'idle',
       modeId: bot.modeId ?? (fromBot ? known.modeId : undefined),
       modelId: bot.modelId ?? (fromBot ? known.modelId : undefined),

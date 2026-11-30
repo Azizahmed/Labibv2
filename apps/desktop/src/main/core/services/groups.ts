@@ -16,7 +16,7 @@
  */
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
+import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
 import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -433,7 +433,7 @@ export class GroupsService {
     // stopped (or the group gone) meanwhile: nothing goes out
     if (!this.pending.delete(hold)) return;
     const goal = this.chatGoal(this.require(g.id), chatId);
-    const preface = renderGroupPrompt({ group: g, you: to, members, lead, message: msg, also, recent, ...(goal?.status === 'active' ? { goal } : {}) }) + roomFolderNote(thread, this.ctx.s.bots.require(to.id).workspace); // LABIB
+    const preface = renderGroupPrompt({ group: g, you: to, members, lead, message: msg, also, recent, ...(goal?.status === 'active' ? { goal } : {}) }) + roomFolderNote(thread, this.ctx.s.bots.require(to.id)); // LABIB
     const hop = Math.max(...msgs.map((m) => m.hop));
     // one bot's message keeps its author on the stored message; several read as "Bo: … / Cy: …"
     const from = msgs.length === 1 && msg.from.kind === 'bot' && msg.from.botId ? { botId: msg.from.botId, name: msg.from.name ?? 'A bot' } : undefined;
@@ -620,7 +620,9 @@ function roomFolder(folder: string): string {
  * LABIB: what a member answering in the room's folder is told (its thread's folder isn't its own): where the team's work
  * goes, and where its own memory and skills still are (the agent doesn't find them there by itself).
  */
-export function roomFolderNote(thread: Pick<Thread, 'cwd'>, workspace: string): string {
-  if (!thread.cwd || thread.cwd === workspace) return '';
+export function roomFolderNote(thread: Pick<Thread, 'cwd'>, bot: Pick<Bot, 'workspace' | 'folder'>): string {
+  const { workspace } = bot;
+  // its own folder, or the one it works in (a room without a folder of its own): its instructions say where it is
+  if (!thread.cwd || thread.cwd === workspace || thread.cwd === bot.folder) return '';
   return `\n[This room works in the folder ${thread.cwd}: it is your working directory here, so keep the team's files there and work on what is in it. Your own folder ${workspace} still holds your memory and your skills (${join(workspace, '.claude', 'skills')}/<name>/SKILL.md): read the skill that fits before a task.]`;
 }

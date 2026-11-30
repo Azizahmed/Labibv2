@@ -8,7 +8,7 @@ import { DEFAULT_FACE, shapeStyle } from '@labib/avatar';
 import type { MethodName, Skill } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
-  SKILLS_MAX, WizardBody, addInstructionsText, addUploadedSkills, addWrittenSkill, canGoTo, changesOf, createFromWizard, firstProblemStep,
+  SKILLS_MAX, WizardBody, addInstructionsText, defaultBotFolder, folderOf, resetFolder, setFolder, stepOk, addUploadedSkills, addWrittenSkill, canGoTo, changesOf, createFromWizard, firstProblemStep,
   freeSkillName, goBack, goNext, goTo, hasChanges, initialWizard, loadBotSkills, nameProblem, parseSkillMd, readInstructionsFile,
   readSkillUploads, removeSkill, saveWizardEdits, setInstructions, setName, skillProblems, suggestSkillName, updateSkill, wizardFooter,
   type PickedFile, type SkillDraft, type WizardCall, type WizardState,
@@ -17,7 +17,7 @@ import { zipEntries } from '../src/botWizard/zip';
 
 beforeAll(() => installTranslations());
 
-const fresh = (): WizardState => initialWizard('create', { name: 'Cosmo', face: DEFAULT_FACE, instructions: '', skills: [] });
+const fresh = (): WizardState => initialWizard('create', { name: 'Cosmo', face: DEFAULT_FACE, instructions: '', skills: [], folder: '' }, 'look', { home: '/home/sara' });
 const skill = (name: string, body = 'Do it.', extra: Partial<SkillDraft> = {}): SkillDraft => ({ key: `k-${name}`, name, description: '', body, origin: 'written', ...extra });
 const file = (path: string, text: string | Uint8Array): PickedFile => {
   const bytes = typeof text === 'string' ? new TextEncoder().encode(text) : text;
@@ -58,14 +58,15 @@ function makeZip(entries: { path: string; text: string; deflate?: boolean }[]): 
 }
 
 describe('the wizard’s steps', () => {
-  it('go name and look, instructions, skills, review, and back', () => {
+  it('go name and look, instructions, skills, folder, review, and back', () => {
     let s = fresh();
     expect(s.step).toBe('look');
     s = goNext(s); expect(s.step).toBe('instructions');
     s = goNext(s); expect(s.step).toBe('skills');
+    s = goNext(s); expect(s.step).toBe('folder');
     s = goNext(s); expect(s.step).toBe('review');
     expect(goNext(s)).toBe(s); // the last step's button is Create, not Next
-    s = goBack(goBack(s)); expect(s.step).toBe('instructions');
+    s = goBack(goBack(goBack(s))); expect(s.step).toBe('instructions');
     expect(goBack(goBack(s)).step).toBe('look');
   });
 
@@ -73,7 +74,7 @@ describe('the wizard’s steps', () => {
     expect(nameProblem('', 'create')).toBeNull();
     expect(nameProblem('  ', 'edit')).toBe('required');
     expect(nameProblem('x'.repeat(61), 'create')).toBe('tooLong');
-    const edit = initialWizard('edit', { name: '', face: DEFAULT_FACE, instructions: '', skills: [] });
+    const edit = initialWizard('edit', { name: '', face: DEFAULT_FACE, instructions: '', skills: [], folder: '' });
     const stuck = goNext(edit);
     expect(stuck.step).toBe('look');
     expect(stuck.checked).toBe(true);
@@ -91,7 +92,7 @@ describe('the wizard’s steps', () => {
     s = setName(s, 'x'.repeat(70));
     expect(canGoTo(s, 'skills')).toBe(false);
     // an edit has every step open from the start
-    const edit = initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: '', skills: [] });
+    const edit = initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: '', skills: [], folder: '' });
     expect(canGoTo(edit, 'review')).toBe(true);
   });
 
@@ -106,7 +107,7 @@ describe('the wizard’s steps', () => {
     expect(s.open).toBe(key);
     expect(firstProblemStep(s)).toBe('skills');
     s = updateSkill(s, key, { name: 'weekly-report' });
-    expect(goNext(s).step).toBe('review');
+    expect(goNext(s).step).toBe('folder');
   });
 
   it('check a skill’s name, its uniqueness and its text', () => {
@@ -147,7 +148,7 @@ describe('the wizard’s steps', () => {
 
 describe('what an edit sends', () => {
   const saved = (name: string, body: string): SkillDraft => ({ ...skill(name, body), origin: 'saved', saved: { name, description: '', body } });
-  const opened = () => initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: 'Old.', skills: [saved('one', 'A'), saved('two', 'B'), saved('three', 'C')] });
+  const opened = () => initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: 'Old.', skills: [saved('one', 'A'), saved('two', 'B'), saved('three', 'C')], folder: '' });
 
   it('is nothing until something changes', () => {
     const s = opened();
@@ -303,7 +304,7 @@ describe('the finish button', () => {
     const g = fakeGateway();
     const skills = await loadBotSkills(g.call, 'bot_1');
     expect(skills.map((k) => [k.name, k.body, !!k.taught])).toEqual([['alpha', 'alpha body', true], ['beta', 'beta body', false]]);
-    let s = initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: '', skills });
+    let s = initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: '', skills, folder: '' });
     s = updateSkill(s, s.skills[1]!.key, { body: 'new body' });
     s = removeSkill(s, s.skills[0]!.key);
     g.calls.length = 0;
@@ -315,7 +316,7 @@ describe('the finish button', () => {
   it('counts a skill already gone as removed (a retry)', async () => {
     const g = fakeGateway();
     const gone: SkillDraft = { ...skill('gone'), origin: 'saved', saved: { name: 'gone', description: '', body: 'Do it.' } };
-    const s = removeSkill(initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: '', skills: [gone] }), gone.key);
+    const s = removeSkill(initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: '', skills: [gone], folder: '' }), gone.key);
     expect((await saveWizardEdits(g.call, 'bot_1', s)).removed).toEqual(['gone']);
   });
 });
@@ -342,10 +343,15 @@ describe('the wizard on screen', () => {
     s = addUploadedSkills(s, [{ name: 'report', description: 'Weekly', body: 'x', fileName: 'report.zip', leftOut: 2 }]);
     expect(html(s)).toContain('From report.zip · 2 other files beside its SKILL.md aren’t kept.');
     s = goNext(s);
+    expect(html(s)).toContain('Where should it work?');
+    expect(html(s)).toContain('/home/sara/Labib Agents/Cosmo');
+    s = goNext(s);
     const review = html(s);
     expect(review).toContain('Ready to create');
     expect(review).toContain('1 skill');
     expect(review).toContain('None. It asks you a few questions in its first chat.');
+    expect(review).toContain('Works in');
+    expect(review).toContain('/home/sara/Labib Agents/Cosmo');
     expect(wizardFooter(s, false).primary).toBe('Create');
     expect(wizardFooter(s, true).primary).toBe('Creating…');
   });
@@ -359,7 +365,11 @@ describe('the wizard on screen', () => {
     s = goNext(goNext(s));
     expect(html(s)).toContain('اكتب مهارة');
     s = goNext(s);
+    expect(html(s)).toContain('أين يعمل؟');
+    expect(html(s)).toContain('مجلد العمل');
+    s = goNext(s);
     expect(html(s)).toContain('جاهز للإنشاء');
+    expect(html(s)).toContain('يعمل في');
     expect(wizardFooter(s, false).primary).toBe('أنشئ');
     setLocale('en');
   });
@@ -370,5 +380,93 @@ describe('the wizard on screen', () => {
     expect(css).not.toMatch(/(^|[\s;{])(left|right)\s*:/m);
     expect(css).not.toMatch(/text-align\s*:\s*(left|right)/);
     expect(css).not.toMatch(/border-(left|right)/);
+  });
+});
+
+describe('the folder it works in', () => {
+  const edit = (folder = '') => initialWizard('edit', { name: 'Ada', face: DEFAULT_FACE, instructions: '', skills: [], folder });
+  const onFolder = (s: WizardState) => goTo({ ...s, reached: 'review' }, 'folder');
+  const html = (s: WizardState, extra: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(WizardBody, { state: s, update: () => undefined, ...extra }));
+
+  it('is "Labib Agents/<name>" in the home folder for a new bot, follows its name until one is chosen, and is its own when taken', () => {
+    let s = fresh();
+    expect(folderOf(s)).toBe('/home/sara/Labib Agents/Cosmo');
+    s = setName(s, 'Nour: reports');
+    expect(folderOf(s)).toBe('/home/sara/Labib Agents/Nour reports');
+    expect(defaultBotFolder('/home/sara', 'Cosmo', ['/home/sara/Labib Agents/cosmo'])).toBe('/home/sara/Labib Agents/Cosmo 2');
+    expect(defaultBotFolder('C:\\Users\\sara', 'Cosmo')).toBe('C:\\Users\\sara\\Labib Agents\\Cosmo');
+    expect(defaultBotFolder(undefined, 'Cosmo')).toBe('');
+    s = setFolder(s, '/srv/site');
+    expect(folderOf(setName(s, 'Other'))).toBe('/srv/site');
+    expect(folderOf(resetFolder(s))).toBe('/home/sara/Labib Agents/Nour reports');
+  });
+
+  it('holds on a path that isn’t full', () => {
+    const s = setFolder(onFolder(fresh()), 'Projects/site');
+    expect(stepOk(s, 'folder')).toBe(false);
+    const stuck = goNext(s);
+    expect(stuck.step).toBe('folder');
+    expect(stuck.checked).toBe(true);
+    expect(html(stuck, { pickFolder: async () => null })).toContain('Write the folder’s full path');
+    expect(goNext(setFolder(s, '/home/sara/Projects/site')).step).toBe('review');
+  });
+
+  it('goes with a new bot (none when the home folder isn’t known: it works in its own)', async () => {
+    const g = fakeGateway();
+    await createFromWizard(g.call, fresh(), { providerId: 'claude-code' } as never);
+    expect(g.calls[0]![1]).toMatchObject({ folder: '/home/sara/Labib Agents/Cosmo' });
+    const h = fakeGateway();
+    await createFromWizard(h.call, initialWizard('create', { name: 'Cosmo', face: DEFAULT_FACE, instructions: '', skills: [], folder: '' }), { providerId: 'claude-code' } as never);
+    expect(h.calls[0]![1]).not.toHaveProperty('folder');
+  });
+
+  it('is sent by an edit only when it changed; back to its own folder is an empty one', async () => {
+    expect(hasChanges(edit())).toBe(false);
+    expect(hasChanges(edit('/srv/a'))).toBe(false);
+    expect(changesOf(setFolder(edit(), '/srv/a')).patch).toEqual({ folder: '/srv/a' });
+    expect(changesOf(resetFolder(edit('/srv/a'))).patch).toEqual({ folder: '' });
+    const g = fakeGateway();
+    await saveWizardEdits(g.call, 'bot_1', setFolder(edit('/srv/a'), '/srv/b'));
+    expect(g.calls).toEqual([['bots.update', { id: 'bot_1', patch: { folder: '/srv/b' } }]]);
+  });
+
+  it('is chosen with this computer’s folder picker, typing it being the second way', () => {
+    setLocale('en');
+    const out = html(onFolder(fresh()), { pickFolder: async () => null });
+    expect(out).toContain('Choose folder…');
+    expect(out).toContain('Type a path instead');
+    expect(out).toContain('/home/sara/Labib Agents/Cosmo');
+    expect(out).not.toContain('<input');
+    expect(out).not.toContain('computer in the cloud');
+  });
+
+  it('is typed, saying why, when the computer on screen is a cloud one', () => {
+    setLocale('en');
+    const out = html(onFolder(fresh()));
+    expect(out).not.toContain('Choose folder…');
+    expect(out).toContain('value="/home/sara/Labib Agents/Cosmo"');
+    expect(out).toContain('your computer in the cloud');
+  });
+
+  it('shows an edited bot’s own folder when it has none, and offers to go back to it when it has one', () => {
+    setLocale('en');
+    const own = html(onFolder(edit()), { pickFolder: async () => null, ownFolder: '/home/sara/Labib/ada' });
+    expect(own).toContain('/home/sara/Labib/ada');
+    expect(own).toContain('as it always has');
+    expect(own).not.toContain('Work in its own folder again');
+    const moved = setFolder(onFolder(edit('/srv/a')), '/srv/b');
+    const out = html(moved, { pickFolder: async () => null, ownFolder: '/home/sara/Labib/ada' });
+    expect(out).toContain('Work in its own folder again');
+    expect(out).toContain('Its chats move there');
+    expect(html(goTo(resetFolder(moved), 'review'), { ownFolder: '/home/sara/Labib/ada' })).toContain('Its own folder');
+  });
+
+  it('reads in Arabic', async () => {
+    addTranslations(TRANSLATIONS);
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(html(onFolder(fresh()), { pickFolder: async () => null })).toContain('اختر مجلدًا…');
+    expect(html(onFolder(fresh()))).toContain('كمبيوترك السحابي');
+    setLocale('en');
   });
 });

@@ -2,7 +2,8 @@
  * LABIB: what Labib added to AppuBot's core: a bot's `avatarStyle` (kept by `bots.create` / `bots.update`, read with the
  * avatar package's rules), a group's own hop limit (`hopsMax`, over the global `GROUP_HOPS_MAX`), a bot made by the
  * bot wizard with its instructions and skills (and a greeting that keeps those instructions), and the folder a group
- * works in (`folder`: its members answer the room there, and still get their own instructions).
+ * works in (`folder`: its members answer the room there, and still get their own instructions), and the folder a bot
+ * works in on its own (`Bot.folder`: its chats run there; its memory and skills stay in its own folder).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { BotSchema, GROUP_HOPS_MAX, Methods, type Bot, type GroupMessage } from 
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { renderIntroPrompt } from './bots';
+import { renderAgentInstructions, renderIntroPrompt } from './bots';
 
 let core: Core;
 let root: string;
@@ -196,5 +197,79 @@ describe('the folder a group works in (folder)', () => {
     expect(text).not.toContain('This room works in the folder');
     expect(text).not.toContain('your standing instructions as Ada');
     await until(() => core.services.groups.require(g.id).working.length === 0);
+  });
+});
+
+describe('the folder a bot works in (Bot.folder)', () => {
+  const textSince = (n: number) => runtime.prompts.slice(n).flatMap((p) => p.blocks).map((b) => ('text' in b ? b.text : '')).join('\n');
+
+  it('is made when missing and kept; a path that isn\'t full is refused; a bot made without one has none', () => {
+    const dir = join(root, 'Labib Agents', 'Cleo');
+    expect(existsSync(dir)).toBe(false);
+    const cleo = core.services.bots.create(createParams({ name: 'Cleo', providerId: ada.providerId, folder: dir }));
+    expect(cleo.folder).toBe(dir);
+    expect(existsSync(dir)).toBe(true);
+    // its memory and skills stay in its own folder, which isn't the one it works in
+    expect(cleo.workspace).not.toBe(dir);
+    expect(existsSync(join(cleo.workspace, 'MEMORY.md'))).toBe(true);
+    expect(existsSync(join(dir, 'CLAUDE.md'))).toBe(false);
+    expect(() => core.services.bots.create(createParams({ name: 'Rel', providerId: ada.providerId, folder: 'Agents/rel' }))).toThrow(/full path/);
+    expect('folder' in core.services.bots.create({ name: 'Plain folder', providerId: ada.providerId })).toBe(false);
+  });
+
+  it('runs its chats there, and tells the agent where it works and where its memory and skills are', async () => {
+    const dir = join(root, 'Labib Agents', 'Dex');
+    const dex = core.services.bots.create(createParams({ name: 'Dex', providerId: ada.providerId, folder: dir }));
+    const thread = core.services.threads.chatFor(dex.id);
+    expect(thread.cwd).toBe(dir);
+    const before = runtime.prompts.length;
+    core.services.chat.send({ botId: dex.id, text: 'Hello', attachments: [], images: [] });
+    await until(() => !!core.services.threads.require(thread.id).acpSessionId && core.services.threads.require(thread.id).status !== 'running');
+    expect(runtime.getSession(core.services.threads.require(thread.id).acpSessionId!)?.cwd).toBe(dir);
+    const text = textSince(before);
+    // it doesn't read its own CLAUDE.md from there, so its instructions come with the first message
+    expect(text).toContain('your standing instructions as Dex');
+    expect(text).toContain(`Your working directory is \`${dir}\``);
+    expect(text).toContain(join(dex.workspace, '.claude', 'skills'));
+    expect(text).toContain(join(dex.workspace, 'inbox'));
+  });
+
+  it('moves its own chats to a new folder, and back to its own folder with an empty one; a room\'s chat stays', async () => {
+    const first = join(root, 'Labib Agents', 'Eve');
+    const eve = core.services.bots.create(createParams({ name: 'Eve', providerId: ada.providerId, folder: first }));
+    const chat = core.services.threads.chatFor(eve.id);
+    const roomDir = join(root, 'Labib Teams', 'Eve room');
+    const g = core.services.groups.create({ name: 'Eve room', botIds: [eve.id], folder: roomDir });
+    const inRoom = core.services.threads.create({ botId: eve.id, source: 'group', groupId: g.id, cwd: roomDir });
+    const next = join(root, 'Projects', 'site');
+    expect(core.services.bots.update(eve.id, updatePatch({ folder: next })).folder).toBe(next);
+    expect(existsSync(next)).toBe(true);
+    expect(core.services.threads.require(chat.id).cwd).toBe(next);
+    expect(core.services.threads.require(inRoom.id).cwd).toBe(roomDir);
+    // another field only: the folder stays
+    expect(core.services.bots.update(eve.id, updatePatch({ job: 'Builds the site' })).folder).toBe(next);
+    const back = core.services.bots.update(eve.id, updatePatch({ folder: '' }));
+    expect('folder' in back).toBe(false);
+    expect(core.services.threads.require(chat.id).cwd).toBe(eve.workspace);
+    expect(core.services.threads.chatFor(eve.id).cwd).toBe(eve.workspace);
+  });
+
+  it('gives a bot that had none its folder, its old chats included', () => {
+    const fay = core.services.bots.create({ name: 'Fay', providerId: ada.providerId });
+    const chat = core.services.threads.chatFor(fay.id);
+    expect(chat.cwd).toBe(fay.workspace);
+    const dir = join(root, 'Labib Agents', 'Fay');
+    core.services.bots.update(fay.id, updatePatch({ folder: dir }));
+    expect(core.services.threads.require(chat.id).cwd).toBe(dir);
+  });
+
+  it('leaves a bot without one with the instructions it always had', () => {
+    const plain = core.services.bots.require(bo.id);
+    const text = renderAgentInstructions(plain);
+    expect(text).toContain(`Your working directory is this folder (\`${plain.workspace}\`)`);
+    expect(text).toContain('Files the user sends you arrive in `inbox/`');
+    expect(text).toContain('(also visible at `.agents/skills`)');
+    // the same text as before the field existed: a folder equal to its own reads as none
+    expect(renderAgentInstructions({ ...plain, folder: plain.workspace })).toBe(text);
   });
 });
