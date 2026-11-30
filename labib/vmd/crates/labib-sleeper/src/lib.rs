@@ -175,6 +175,7 @@ pub fn run(plan: Plan, plan_path: Option<&Path>) -> Outcome {
     };
     let _ = std::fs::remove_file(plan.lock_file());
     let _ = std::fs::remove_file(&plan.control_socket);
+    if let Some(icon) = plan.tray.as_ref().and_then(|t| t.icon.as_ref()) { let _ = std::fs::remove_file(&icon.path); }
     outcome
 }
 
