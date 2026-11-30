@@ -6,7 +6,7 @@
  */
 import { installWebMcp, type PageApi } from '../src/page';
 import { readTools, type PageTool } from '../src/registry';
-import type { CallOutcome, TabInfo, WebBrowser } from '../src/host';
+import type { CallOutcome, TabInfo, WebBounds, WebBrowser, WebNavAction } from '../src/host';
 import { siteOf } from '../src/permissions';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -67,7 +67,15 @@ export type FakeSite = (win: FakeWindow) => { title: string };
 export class FakeBrowser implements WebBrowser {
   tabs = new Map<string, FakeTab>();
   interactions = 0;
+  /** the Browser tab: the page laid over the main window, where, and what the address bar's buttons did */
+  docked: string | null = null;
+  place: { bounds?: WebBounds; radius?: number } = {};
+  navs: [string, WebNavAction][] = [];
+  /** a tab's page is loading (the test sets it) */
+  loading = new Set<string>();
+  private listeners: ((tabId: string) => void)[] = [];
   private next = 1;
+  private told(id: string) { for (const fn of this.listeners) fn(id); }
   constructor(public pages: Record<string, FakeSite>, private o: { native?: boolean } = {}) {}
 
   async open(url: string, { tabId }: { tabId?: string; label?: string }): Promise<TabInfo> {
@@ -90,12 +98,13 @@ export class FakeBrowser implements WebBrowser {
     tab.title = site(win).title;
     win.document.dispatchEvent(new Event('DOMContentLoaded'));
     await tick(5);
+    this.told(tab.id);
     return this.info(tab.id)!;
   }
 
   info(tabId: string): TabInfo | undefined {
     const t = this.tabs.get(tabId);
-    return t && !t.closed ? { id: t.id, url: t.url, title: t.title, tools: t.tools, native: !!this.o.native } : undefined;
+    return t && !t.closed ? { id: t.id, url: t.url, title: t.title, tools: t.tools, native: !!this.o.native, loading: this.loading.has(t.id), canBack: false, canForward: false, docked: this.docked === t.id } : undefined;
   }
 
   call(tabId: string, tool: string, input: Record<string, unknown>, o: { site: string }): Promise<CallOutcome> {
@@ -111,18 +120,49 @@ export class FakeBrowser implements WebBrowser {
   userCloses(tabId: string): void {
     const t = this.tabs.get(tabId);
     if (t) t.closed = true;
+    if (this.docked === tabId) this.docked = null;
+    this.told(tabId);
+  }
+
+  /** the page's title changes by itself */
+  retitle(tabId: string, title: string): void {
+    this.tabs.get(tabId)!.title = title;
+    this.told(tabId);
   }
 
   /** the page goes elsewhere by itself (a link the user clicked) */
   moveTo(tabId: string, url: string): void {
     const t = this.tabs.get(tabId)!;
     t.url = url;
+    this.told(tabId);
   }
 
   close(tabId: string): boolean {
     const t = this.tabs.get(tabId);
     if (t) t.closed = true;
+    if (this.docked === tabId) this.docked = null;
+    this.told(tabId);
     return true;
   }
+
+  dock(tabId: string | null, place: { bounds?: WebBounds; radius?: number } = {}): boolean {
+    if (tabId !== null && !this.info(tabId)) return false;
+    const was = this.docked;
+    this.docked = tabId;
+    this.place = place;
+    if (was && was !== tabId) this.told(was);
+    if (tabId && was !== tabId) this.told(tabId);
+    return true;
+  }
+
+  nav(tabId: string, action: WebNavAction): boolean {
+    if (!this.info(tabId)) return false;
+    this.navs.push([tabId, action]);
+    if (action === 'window' && this.docked === tabId) { this.docked = null; this.told(tabId); }
+    if (action === 'close') this.close(tabId);
+    return true;
+  }
+
+  onChange(fn: (tabId: string) => void): void { this.listeners.push(fn); }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

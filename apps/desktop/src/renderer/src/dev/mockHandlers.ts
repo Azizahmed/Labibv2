@@ -803,6 +803,12 @@ export function createHandlers(g: MockGateway): Handlers {
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
     'agent.web': () => ({ text: 'Web pages are not part of the preview.', isError: true }), // LABIB: WebMCP's method in the preview
+    // LABIB: Browser: the Browser tab in the preview
+    // LABIB: stand-in (1B writes the real ones)
+    'web.tabs': () => ({ tabs: [], sites: [] }),
+    'web.dock': () => ({ ok: true as const }),
+    'web.nav': () => ({ ok: true as const }),
+    'web.revoke': () => ({ ok: true as const }),
     'agent.say': () => ({ ok: true as const }),
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),

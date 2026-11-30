@@ -6,7 +6,8 @@
  * (`learning`, @labib/learning), the VM computer (`computerBackends`, `liveScreen`, phase 7), the backend address
  * (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), MCP Apps (`mcpApps`: a connector tool's own interface
  * in the chat, its frames served on the gateway's port by `edge`), WebMCP's browser windows (`web`: a bot opens a
- * web page and uses the tools it offers; made on a bot's first `web_*` call), and the chat channels beside Telegram
+ * web page and uses the tools it offers; made on a bot's first `web_*` call or the Browser tab's first `web.*`, and
+ * given the main window, where the Browser tab lays a page), and the chat channels beside Telegram
  * (`chatChannels`: Slack, Discord, WhatsApp, Teams).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
@@ -118,11 +119,20 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     inspector: (ctx) => stampInspector(createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) })),
     mcpApps: (ctx) => (apps = stampMcpApps(createMcpAppsHost(ctx))),
     edge: { request: (req, res) => { const served = apps?.serve(req, res) ?? false; if (served) activity.stamp(MCP_APP_OPEN); return served; } },
-    web: (ctx) => createWebMcpHost(ctx, createElectronBrowser({
-      dataDir: ctx.paths.dataDir,
-      lang: () => langOf(ctx.deps.systemLanguage?.()),
-      log: (level, msg) => ctx.log[level](msg),
-    })),
+    web: (ctx) => {
+      // the main window, where the Browser tab lays a page (`web.dock`): the desktop's window module, loaded only here,
+      // as hibernate loads it (the core's tests import these overrides under plain Node)
+      const windows = () => import('../../../../apps/desktop/src/main/electron/window');
+      let quitting: (() => boolean) | undefined;
+      void windows().then((w) => { quitting = w.isQuitting; }, () => undefined);
+      return createWebMcpHost(ctx, createElectronBrowser({
+        dataDir: ctx.paths.dataDir,
+        lang: () => langOf(ctx.deps.systemLanguage?.()),
+        log: (level, msg) => ctx.log[level](msg),
+        mainWindow: async () => (await windows()).mainWindow(),
+        isQuitting: () => quitting?.() ?? false,
+      }));
+    },
     chatChannels: (ctx) => createChatChannels(ctx),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
