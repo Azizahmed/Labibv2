@@ -12,15 +12,20 @@ import { FilesPanel } from '../../features/files/FilesPanel';
 import { ComputerPanel } from '../../features/cloud/ComputerPanel';
 import { ComputerPromo } from '../../features/cloud/ComputerPromo';
 import { useCloudLink } from '../../features/cloud/cloudClient';
+import { BrowserTab } from '../../features/bots/BrowserTab'; // LABIB: the Browser tab (the bot's pages in the Labib browser)
+import { useBrowserTabLabel } from '@labib/ui/BrowserPanel'; // LABIB: its word, in the interface's language
 import { ResizeHandle } from './ResizeHandle';
 import { PanelTabs } from '../ui/PanelTabs';
 
 /** The top row: Threads, Computer (on your AppuBot computer or a team's its screen; on This Mac, what a cloud computer
  * gives, `ComputerPromo`, since watching this Mac from itself makes no sense) and Advanced, whose own row of the rest
  * opens under it. */
-type TopTab = 'threads' | 'computer' | 'advanced';
+type TopTab = 'threads' | 'computer' | 'browser' /* LABIB */ | 'advanced';
 const THREADS_TAB: TabItem<TopTab> = { id: 'threads', label: 'Threads' };
 const COMPUTER_TAB: TabItem<TopTab> = { id: 'computer', label: 'Computer' };
+// LABIB: the bot's pages in the Labib browser, for a bot on this computer only (the cloud computer has none); its label
+// is the interface's word, set where the row is drawn
+const BROWSER_TAB: TabItem<TopTab> = { id: 'browser', label: 'Browser' };
 const ADVANCED_TAB: TabItem<TopTab> = { id: 'advanced', label: 'Advanced' };
 /** under Advanced: the bot's setup and what it keeps */
 const ADVANCED: TabItem<RightTab>[] = [
@@ -30,7 +35,7 @@ const ADVANCED: TabItem<RightTab>[] = [
   { id: 'routines', label: 'Routines' },
   { id: 'files', label: 'Files' },
 ];
-const topOf = (t: RightTab): TopTab => (t === 'threads' || t === 'computer' ? t : 'advanced');
+const topOf = (t: RightTab): TopTab => (t === 'threads' || t === 'computer' || t === 'browser' /* LABIB */ ? t : 'advanced');
 /** the Advanced tab picked last in this run, so Advanced reopens where it was left */
 let lastAdvanced: RightTab = 'bot';
 /** dev: `?screen=<state>` shows the Computer tab in the browser mock (no remote computer there) */
@@ -66,6 +71,7 @@ function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
     case 'routines': return <RoutinesPanel />;
     case 'files': return <FilesPanel />;
     case 'computer': return remote ? <ComputerPanel /> : <ComputerPromo />;
+    case 'browser': return <BrowserTab />; // LABIB
   }
 }
 
@@ -85,9 +91,10 @@ export function RightPanel() {
   const inGroup = useStore((s) => s.selectedGroupId !== null);
   const bot = useStore(selectSelectedBot);
   const working = useStore((s) => { const t = selectSelectedThread(s); return !!t && t.botId === s.selectedBotId && t.status === 'running'; });
-  const tab: RightTab = chosen;
+  const tab: RightTab = chosen === 'browser' && remote ? 'threads' : chosen; // LABIB: no Browser tab on a remote computer
   const top = topOf(tab);
-  const tops = [THREADS_TAB, COMPUTER_TAB, ADVANCED_TAB];
+  const browserLabel = useBrowserTabLabel(); // LABIB
+  const tops = remote ? [THREADS_TAB, COMPUTER_TAB, ADVANCED_TAB] : [THREADS_TAB, COMPUTER_TAB, { ...BROWSER_TAB, label: browserLabel }, ADVANCED_TAB]; // LABIB: Browser on this computer
   if (top === 'advanced') lastAdvanced = tab;
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
   const open = wantOpen && (!inGroup || (tab === 'computer' && remote));

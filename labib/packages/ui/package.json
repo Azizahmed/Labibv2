@@ -24,7 +24,8 @@
     "./RestSetting": "./src/RestSetting.tsx",
     "./market": "./src/market/index.ts",
     "./pinnedTiles": "./src/pinnedTiles.ts",
-    "./copyBot": "./src/copyBot/index.ts"
+    "./copyBot": "./src/copyBot/index.ts",
+    "./BrowserPanel": "./src/browser/BrowserPanel.tsx"
   },
   "sideEffects": [
     "*.css",
