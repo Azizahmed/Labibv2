@@ -64,6 +64,24 @@ export function createHandlers(g: MockGateway): Handlers {
   let teach: TeachSession | null = null;
   let teachTimer: ReturnType<typeof setInterval> | null = null;
   let pairingTimer: ReturnType<typeof setTimeout> | null = null;
+  // LABIB: Browser: each bot's pages in the preview, made on first look (`web.tabs`)
+  type MockWeb = { -readonly [K in keyof MethodResult<'web.tabs'>]: MethodResult<'web.tabs'>[K] };
+  const mockWeb = new Map<string, MockWeb>();
+  const mockWebOf = (botId: string): MockWeb => {
+    let w = mockWeb.get(botId);
+    if (!w) {
+      const threadId = g.db.threads.find((x) => x.botId === botId)?.id ?? IDS.main;
+      w = {
+        tabs: [
+          { id: `${botId}-tab1`, threadId, title: 'Flights from Riyadh to Jeddah', url: 'https://travel.example.com/flights?from=RUH&to=JED', tools: 3, busy: true, loading: false, canBack: true, canForward: false, docked: false },
+          { id: `${botId}-tab2`, threadId, title: 'الرياض - ويكيبيديا', url: 'https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6', tools: 0, busy: false, loading: false, canBack: false, canForward: false, docked: false },
+        ],
+        sites: [{ threadId, site: 'https://travel.example.com' }],
+      };
+      mockWeb.set(botId, w);
+    }
+    return w;
+  };
 
   const bot = (id: string): Bot => {
     const b = g.db.bots.find((x) => x.id === id);
@@ -803,6 +821,34 @@ export function createHandlers(g: MockGateway): Handlers {
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
     'agent.web': () => ({ text: 'Web pages are not part of the preview.', isError: true }), // LABIB: WebMCP's method in the preview
+    // LABIB: Browser (the bot panel's Browser tab) in the preview: each bot has two pages, the first one it is working on,
+    // and one allowed site. No page is drawn (there is no main process to dock it), so the panel shows its stand-in.
+    'web.tabs': (p) => { const w = mockWebOf(p.botId); return { tabs: w.tabs.map((x) => ({ ...x })), sites: w.sites.map((x) => ({ ...x })) }; },
+    'web.dock': () => OK,
+    'web.nav': (p) => {
+      const [botId, w] = [...mockWeb].find(([, v]) => v.tabs.some((x) => x.id === p.tabId)) ?? [];
+      const tab = w?.tabs.find((x) => x.id === p.tabId);
+      if (!botId || !w || !tab) throw new GatewayError('not_found', 'No such page.');
+      if (p.action === 'close') w.tabs = w.tabs.filter((x) => x.id !== p.tabId);
+      else if (p.action === 'back') Object.assign(tab, { canBack: false, canForward: true });
+      else if (p.action === 'forward') Object.assign(tab, { canBack: true, canForward: false });
+      else if (p.action === 'window') tab.docked = false;
+      else if (p.action === 'stop') tab.loading = false;
+      else {
+        tab.loading = true;
+        const done = setTimeout(() => { g.timers.delete(done); tab.loading = false; g.emit('web.tabs.changed', { botId }); }, 900);
+        g.timers.add(done);
+      }
+      g.emit('web.tabs.changed', { botId });
+      return OK;
+    },
+    'web.revoke': (p) => {
+      for (const [botId, w] of mockWeb) {
+        const left = w.sites.filter((s) => !(s.threadId === p.threadId && s.site === p.site));
+        if (left.length !== w.sites.length) { w.sites = left; g.emit('web.tabs.changed', { botId }); }
+      }
+      return OK;
+    },
     'agent.say': () => ({ ok: true as const }),
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),

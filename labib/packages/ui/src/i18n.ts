@@ -20,6 +20,7 @@ import { TEAM_AR, TEAM_EN } from './teamWizardText';
 import { FOLDER_AR, FOLDER_EN } from './folderText';
 import { CALL_AR, CALL_EN } from './callText';
 import { MARKET_AR, MARKET_EN } from './market/strings';
+import { BROWSER_AR, BROWSER_EN } from './browser/strings';
 
 type Table = Record<string, string>;
 
@@ -72,6 +73,8 @@ export const EN: Table = {
   ...CALL_EN,
   // the Marketplace (Apps, Agents, Skills)
   ...MARKET_EN,
+  // the Browser tab in the bot's panel
+  ...BROWSER_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -235,6 +238,7 @@ export const AR: Table = {
   ...FOLDER_AR,
   ...CALL_AR,
   ...MARKET_AR,
+  ...BROWSER_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

@@ -302,6 +302,21 @@ export const ChatChannelSchema = z.object({
   verifyToken: z.string().optional(),
 });
 export type ChatChannel = z.infer<typeof ChatChannelSchema>;
+// LABIB: the Labib browser in the bot's panel (labib/packages/webmcp; the Browser tab's `web.*` methods)
+// a page of the Labib browser, as the panel shows it
+export const WebTabSchema = z.object({
+  id: z.string(),              // the webmcp tab id
+  threadId: Id,                // the chat it belongs to
+  title: z.string(),
+  url: z.string(),
+  tools: z.number().int(),     // WebMCP tools the page offers now
+  busy: z.boolean(),           // the bot is acting on it right now
+  loading: z.boolean(),
+  canBack: z.boolean(),
+  canForward: z.boolean(),
+  docked: z.boolean(),         // shown in the panel right now
+});
+export const WebSiteGrantSchema = z.object({ threadId: Id, site: z.string() });
 
 export const Methods = {
   /* bots */
@@ -1095,6 +1110,11 @@ export const Methods = {
     params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
+  // LABIB: the Labib browser in the bot's panel (the Browser tab), for the computer's own window only (handlers.ts `checkRole`)
+  'web.tabs':   { params: z.object({ botId: Id }), result: z.object({ tabs: z.array(WebTabSchema), sites: z.array(WebSiteGrantSchema) }) },
+  'web.dock':   { params: z.object({ tabId: z.string().nullable(), bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).optional(), radius: z.number().optional() }), result: z.object({ ok: z.literal(true) }) },
+  'web.nav':    { params: z.object({ tabId: z.string(), action: z.enum(['back', 'forward', 'reload', 'stop', 'window', 'close']) }), result: z.object({ ok: z.literal(true) }) },
+  'web.revoke': { params: z.object({ threadId: Id, site: z.string() }), result: z.object({ ok: z.literal(true) }) },
 
   /*
    * voice: speech on this computer, for every client. Models (`VOICE_MODELS`) download once on first use into
@@ -1283,6 +1303,8 @@ export const Events = {
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
+  // LABIB: a bot's pages in the Labib browser changed (the Browser tab calls `web.tabs` again)
+  'web.tabs.changed': z.object({ botId: Id }),
 } as const;
 
 export type EventName = keyof typeof Events;

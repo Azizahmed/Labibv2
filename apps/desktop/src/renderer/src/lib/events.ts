@@ -360,6 +360,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */
     case 'provider.login':
       return;
+    // LABIB: a bot's pages in the Labib browser changed: the Browser tab (features/bots/BrowserTab.tsx) hears it itself
+    case 'web.tabs.changed':
+      return;
 
     default: {
       const exhaustive: never = event;
