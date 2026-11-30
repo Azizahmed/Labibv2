@@ -11,7 +11,9 @@
  *    sockets too), a pairing code shown, an agent's sign-in running for a phone
  *  - OpenCode being installed, an app update downloading
  *  - learning: a reflection running or due within RESTLESS_MS (labib/packages/learning)
- *  - Slack or Discord listening (labib/packages/channels): their sockets can't be held by the sleeper (see README)
+ *  - Slack or Discord listening (labib/packages/channels): Discord's gateway never replays an event to a new session and
+ *    Slack's Socket Mode only retries an unacknowledged one a few times, so a sleeper couldn't wake Labib without the
+ *    message being lost or raced; while one is connected Labib stays awake
  *  - the Inspector read, or an MCP app's frame calling in, within RECENT_MS (`activity`, stamped by the wiring)
  *  - a routine due within RESTLESS_MS (resting would only wake again)
  * The window, the voice bar and WebMCP's windows are the Electron side's (electron.ts).
