@@ -12,13 +12,15 @@ import { Alert, Animated, Linking, Pressable, StyleSheet, View } from 'react-nat
 import { CallCanvas } from '../../src/ui/voice/CallCanvas';
 import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
 import { callStore, callThread, endCall, interruptCall, muteCall, retryCall, startCall } from '../../src/platform/voiceCall';
-import { micPermission, speaker } from '../../src/platform/voice';
+import { computerHears } from '../../src/core/voice/speechRoute';
+import { currentPackState, currentRoute, loadVoice, micPermission, needsSetup, refreshComputerVoice, speaker, voiceStore } from '../../src/platform/voice';
+import { PackStatus, pct, useVoiceModel, useVoiceSetup } from '../../src/ui/voice/VoiceSetup';
 import { BotFace, faceColourOf } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Button, Header, Screen } from '../../src/ui/kit';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
-const ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked', 'speak'] as const;
+const ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked', 'speak', 'vad'] as const;
 
 function useCall() { return useSyncExternalStore(callStore.subscribe, callStore.get, callStore.get); }
 function useReading() { return useSyncExternalStore((fn) => speaker.watch(fn), () => speaker.state, () => speaker.state); }
@@ -47,25 +49,44 @@ export default function VoiceCall() {
   const s = useCall();
   const reading = useReading();
   const pulse = useRef(new Animated.Value(0)).current;
+  const setup = useVoiceSetup();
+  useVoiceModel();
+  const pack = currentPackState();
 
   useEffect(() => {
     if (!id) return;
     let alive = true;
     void (async () => {
       if (!(await explainMic(t as never))) { if (alive) router.back(); return; }
+      // the first call offers the phone's own voice; the call goes on through the computer meanwhile when it hears
+      await loadVoice();
+      if (alive && needsSetup()) {
+        await refreshComputerVoice();
+        const choice = await setup.ask({ canComputer: computerHears(voiceStore.get().computer) });
+        if (choice === 'later' && !currentRoute().hear) { if (alive) router.back(); return; }
+      }
       if (alive) await startCall(id, callThread(id));
     })();
     return () => { alive = false; endCall(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // waiting for the phone's voice to download (the computer can't hear): the call starts once it's here
+  useEffect(() => { if (s.error === 'not-ready' && pack.core) retryCall(); }, [s.error, pack.core]);
+
   // the ring follows whoever makes a sound: your voice while listening, the bot's while it reads
   const level = s.phase === 'speaking' ? reading.level : s.level;
   useEffect(() => { Animated.timing(pulse, { toValue: level, duration: 80, useNativeDriver: true }).start(); }, [level, pulse]);
 
   const name = bot?.name ?? '';
-  const phase = s.muted && s.phase === 'listening' ? t('voice.muted') : t(`voice.phase.${s.phase}` as never, { name });
-  const error = s.error ? (ERRORS as readonly string[]).includes(s.error) ? t(`voice.err.${s.error}` as never) : t('voice.err.generic') : null;
+  const phaseWord = s.muted && s.phase === 'listening' ? t('voice.muted') : t(`voice.phase.${s.phase}` as never, { name });
+  const downloading = pack.phase === 'downloading' || (pack.phase !== 'ready' && voiceStore.get().consent?.choice === 'download');
+  const percent = pct(pack.total ? pack.have / pack.total : 0);
+  // not a failure: the call starts by itself once the phone's voice is in
+  const waiting = s.error === 'not-ready' && downloading;
+  const error = waiting ? t('voice.err.waiting', { percent })
+    : s.error ? (ERRORS as readonly string[]).includes(s.error) ? t(`voice.err.${s.error}` as never) : t('voice.err.generic') : null;
+  const phase = waiting ? t('voice.phase.starting') : phaseWord;
   const where = s.where.hear && s.where.speak
     ? s.where.hear === s.where.speak ? t(s.where.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer')
       : t('voice.where.mixed', { hear: t(`voice.place.${s.where.hear}` as never), speak: t(`voice.place.${s.where.speak}` as never) })
@@ -79,6 +100,7 @@ export default function VoiceCall() {
 
   return (
     <Screen edges={['top', 'bottom']}>
+      {setup.sheet}
       <Header back title={name} subtitle={t('voice.call')} />
       <View style={styles.top}>
         <Pressable
@@ -100,21 +122,22 @@ export default function VoiceCall() {
 
         {away ? (
           <View style={styles.notice}>
-            <AppText size="small" tone="muted" auto>{t('voice.fallback')}</AppText>
+            <AppText size="small" tone="muted" auto>{downloading ? t('voice.fallback.downloading', { percent }) : t('voice.fallback')}</AppText>
             <View style={styles.noticeActions}>
-              <Button size="sm" variant="ghost" label={t('voice.fallback.download')} onPress={() => router.push('/voice-settings')} />
+              {downloading ? <PackStatus compact onStart={() => router.push('/voice-settings')} /> : <Button size="sm" variant="ghost" label={t('voice.fallback.download')} onPress={() => router.push('/voice-settings')} />}
             </View>
           </View>
         ) : null}
 
         {error ? (
           <View style={styles.notice}>
-            <AppText size="small" tone="danger" auto>{error}</AppText>
+            <AppText size="small" tone={waiting ? 'muted' : 'danger'} auto>{error}</AppText>
             {/* small buttons in a row: the canvas under them keeps its room */}
             <View style={styles.noticeActions}>
               {s.error === 'mic-blocked' ? <Button size="sm" variant="ghost" label={t('voice.openSettings')} onPress={() => { void Linking.openSettings(); }} /> : null}
-              {s.error === 'not-ready' ? <Button size="sm" label={t('voice.err.download')} onPress={() => router.push('/voice-settings')} /> : null}
-              {s.phase === 'error' ? <Button size="sm" variant="secondary" label={t('voice.retry')} onPress={retryCall} /> : null}
+              {s.error === 'not-ready' && downloading ? <PackStatus compact onStart={() => router.push('/voice-settings')} /> : null}
+              {s.error === 'not-ready' && !downloading ? <Button size="sm" label={t('voice.err.download')} onPress={() => router.push('/voice-settings')} /> : null}
+              {s.phase === 'error' && !waiting ? <Button size="sm" variant="secondary" label={t('voice.retry')} onPress={retryCall} /> : null}
             </View>
           </View>
         ) : null}

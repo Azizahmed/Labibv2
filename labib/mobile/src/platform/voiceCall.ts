@@ -12,7 +12,7 @@ import { carefulHearing } from '../core/voice/shared';
 import { readyToHear } from '../core/voice/speechRoute';
 import { callComputer, model, sendToBot } from './app';
 import {
-  currentRoute, endAudioSession, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
+  currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
   speaker, voiceStore, warm,
 } from './voice';
 
@@ -89,6 +89,8 @@ export async function startCall(botId: string, threadId: string | null): Promise
         },
         askComputer: refreshComputerVoice,
       });
+      // Silero VAD tells your turns, whichever side hears: downloaded the first time (2.3 MB)
+      await ensureVad().catch(() => { throw new Error('vad'); });
       await warm({ hear: true, speak: true });
       if (route.hear === 'computer' || route.speak === 'computer') {
         if (warmTimer) clearInterval(warmTimer);

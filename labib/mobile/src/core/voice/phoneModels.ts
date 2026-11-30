@@ -18,11 +18,12 @@ export interface PhoneEngine {
 }
 
 /**
- * The models the phone runs: the pair the user's computer uses (Nemotron 3.5 hears, Nabra Saudi reads, voice af_msa).
+ * The models the phone runs: the pair the user's computer uses (Nemotron 3.5 hears, Nabra Saudi reads, voice af_msa),
+ * and Kokoro, which reads the English replies Nabra doesn't (core/voice/phonePack.ts).
  * The phone follows the computer's `settings.voice`, so another pair picked there later is offered too; until it is
  * added here (and tried on a phone) the phone says it isn't supported on phones yet.
  */
-export const PHONE_MODELS: readonly VoiceModelId[] = ['nemotron-3.5-asr', 'nabra-saudi'];
+export const PHONE_MODELS: readonly VoiceModelId[] = ['nemotron-3.5-asr', 'nabra-saudi', 'kokoro-en'];
 
 export type Unavailable = 'no-engine' | 'no-phonemizer' | 'not-on-phones';
 export interface PhoneModel {

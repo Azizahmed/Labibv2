@@ -1,14 +1,17 @@
 /**
  * Dictation in the chat's composer: the mic beside Send. A tap listens (on this phone, or through the computer while
  * the phone's speech model isn't downloaded), the words fill the draft as they are heard, a second tap stops and
- * leaves them there to edit or send.
+ * leaves them there to edit or send. The first time, it offers to download the phone's own voice (ui/voice/VoiceSetup.tsx).
  */
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable } from 'react-native';
-import { currentRoute, loadVoice, micPermission, refreshComputerVoice, startDictation } from '../../platform/voice';
+import { computerHears } from '../../core/voice/speechRoute';
+import { useRouter } from 'expo-router';
+import { currentPackState, currentRoute, loadVoice, micPermission, needsSetup, refreshComputerVoice, startDictation, voiceStore } from '../../platform/voice';
 import { useWords } from '../hooks';
 import { makeStyles, useTheme } from '../theme';
 import { VoiceIcon } from './VoiceIcon';
+import { pct, useVoiceSetup } from './VoiceSetup';
 
 type Stop = Awaited<ReturnType<typeof startDictation>>;
 
@@ -20,6 +23,8 @@ export function DictateButton({ text, setText }: { text: string; setText: (t: st
   const [level, setLevel] = useState(0);
   const session = useRef<Stop | null>(null);
   const base = useRef('');
+  const setup = useVoiceSetup();
+  const router = useRouter();
 
   useEffect(() => () => session.current?.cancel(), []);
 
@@ -28,7 +33,22 @@ export function DictateButton({ text, setText }: { text: string; setText: (t: st
   const start = async () => {
     await loadVoice();
     if (!currentRoute().hear) await refreshComputerVoice();
-    if (!currentRoute().hear) { Alert.alert(t('dictation.start'), t('voice.err.not-ready')); return; }
+    // the first time: offer the phone's own voice (dictation goes on through the computer meanwhile, when it hears)
+    if (needsSetup()) {
+      const choice = await setup.ask({ canComputer: computerHears(voiceStore.get().computer) });
+      if (choice === 'later' && !currentRoute().hear) return;
+    }
+    if (!currentRoute().hear) {
+      // the phone's voice is on its way (or waits for Wi-Fi): say so, with where to follow it
+      if (voiceStore.get().consent?.choice === 'download') {
+        const p = currentPackState();
+        Alert.alert(t('dictation.start'), t('dictation.waiting', { percent: pct(p.total ? p.have / p.total : 0) }), [
+          { text: t('common.close'), style: 'cancel' },
+          { text: t('vs.title'), onPress: () => router.push('/voice-settings') },
+        ]);
+      } else Alert.alert(t('dictation.start'), t('voice.err.not-ready'));
+      return;
+    }
     let perm = await micPermission(false);
     if (perm !== 'granted') {
       const go = await new Promise<boolean>((resolve) => Alert.alert(t('voice.mic.title'), t('voice.mic.body'), [
@@ -43,8 +63,8 @@ export function DictateButton({ text, setText }: { text: string; setText: (t: st
     try {
       session.current = await startDictation((d) => { setText(join(d.text)); setLevel(d.level); });
       setState('listening');
-    } catch {
-      Alert.alert(t('dictation.start'), t('dictation.failed'));
+    } catch (e) {
+      Alert.alert(t('dictation.start'), t((e as { code?: string }).code === 'vad' ? 'voice.err.vad' : 'dictation.failed'));
     }
   };
 
@@ -65,6 +85,8 @@ export function DictateButton({ text, setText }: { text: string; setText: (t: st
 
   const listening = state === 'listening';
   return (
+    <>
+    {setup.sheet}
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={listening ? t('dictation.stop') : t('dictation.start')}
@@ -74,6 +96,7 @@ export function DictateButton({ text, setText }: { text: string; setText: (t: st
     >
       {state === 'finishing' ? <ActivityIndicator color={c.fg} /> : <VoiceIcon name="mic" size={20} color={listening ? c.onAccent : c.fg} />}
     </Pressable>
+    </>
   );
 }
 

@@ -9,6 +9,7 @@
  * - turnDetector.ts / endpoint.ts / bargeIn.ts / levels.ts: when a turn starts and ends, a cut-in, the meters
  * - speakable.ts: how much of a streaming reply can be read yet
  * - nabraText.ts (the voice host's): Nabra's text and phonemes, as the host makes them
+ * - kokoroText.ts (the voice host's): Kokoro's text, numbers as words and the words its lexicon lacks spelled or split
  */
 export { VAD_FRAME, VadFeed, VoiceActivity, type VadModel, type VadTick } from '../../../../../apps/desktop/src/renderer/src/features/voice/vad';
 export { Segmenter, joinSegments } from '../../../../../apps/desktop/src/renderer/src/features/voice/segmenter';
@@ -19,3 +20,4 @@ export { DUCK_GAIN, VERIFY_PRE_MS, VoiceLevel, novelty, ownWords, verifyCutIn } 
 export { LEVEL_INTERVAL_MS, createLoudness, playbackLevel, stepLoudness, type LoudnessState } from '../../../../../apps/desktop/src/renderer/src/features/voice/levels';
 export { firstClauseMin, speakableEnd, speakablePiece } from '../../../../../apps/desktop/src/renderer/src/features/voice/speakable';
 export { NABRA_MAX_PHONEMES, nabraInput, nabraPhonemes, phonemePieces } from '../../../../../apps/desktop/src/main/core/services/nabraText';
+export { kokoroText } from '../../../../../apps/desktop/src/main/core/services/kokoroText';

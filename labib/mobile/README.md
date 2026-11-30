@@ -155,18 +155,49 @@ language and voice. When the computer's picks change the screen offers to follow
 it hears and reads through the computer (`voice.transcribe` / `voice.speak`) and says so.
 
 Today the phone runs the user's pair: **Nemotron 3.5 ASR** (speech to text, the "nemo-streaming" engine) and **Nabra
-Saudi** (voice `af_msa`, read from espeak-ng's phonemes). Another model picked on the computer is shown as "not supported
-on phones yet" (`PHONE_MODELS`, src/core/voice/phoneModels.ts); the native module already has the desktop's other engines,
-untested on phones.
+Saudi** (voice `af_msa`, read from espeak-ng's phonemes), and **Kokoro** for English replies (Nabra reads Arabic only).
+Another model picked on the computer is shown as "not supported on phones yet" (`PHONE_MODELS`,
+src/core/voice/phoneModels.ts); the native module already has the desktop's other engines, untested on phones.
+
+### No model in the app: downloaded after install
+
+The APK carries the speech engines (sherpa-onnx, onnxruntime, piper-phonemize) but no model, so it stays small. The
+phone's voice is one download (src/core/voice/phonePack.ts): the speech model, the voice, and a reader for whichever of
+Arabic and English the voice doesn't read (`READERS`: Nabra Saudi for Arabic, Kokoro for English), about 1.4 GB, every
+file from a pinned Hugging Face revision (Nabra's phonemizer from a pinned npm version on jsDelivr) and checked by
+sha256. Silero VAD (2.3 MB, Silero's own repository at its v5.1 commit, the desktop's file byte for byte) downloads the
+first time the microphone opens, whichever side hears.
+
+- **Asked first.** The first call or dictation shows a sheet (src/ui/voice/VoiceSetup.tsx): why it downloads, each model
+  and its size, the total, Wi-Fi or mobile data, the room free; then Download (on mobile data: "when on Wi-Fi", or on
+  mobile data now), "Use my computer for now" (remembered; Settings › Voice still offers it), or Not now (asks again next time).
+- **Meanwhile** the paired computer hears and reads for the phone when it can; a call that has no one to hear says it
+  starts once the voice is in, and does.
+- **Resume.** A download goes on from its `.part` (the bytes hashed again, the rest asked for with a Range). Once the
+  person said download, a dropped connection is tried again by itself (5 s, 15 s, 45 s, then every 2 minutes, six
+  tries), and when the app comes back to the front; on mobile data only if they allowed it, else it waits for Wi-Fi.
+- **Reading.** Each piece of a reply goes to the voice for its language when that is downloaded (`readerFor`), else to
+  the main voice. Kokoro's text is the desktop's `kokoroText` (numbers as words, unknown words spelled or split).
+- **Settings › Voice**: the download as one line (progress, pause, resume, continue on mobile data), a row per model
+  (size, download, cancel, resume, download again, delete), and Delete all. A deleted model isn't downloaded again by
+  itself (`skip`); once nothing is left, the next voice use asks again.
+- Android may stop the app's process in the background; the download then goes on when the app is opened again (no
+  foreground service yet).
+
+APK size (2026-11-30, with and without Silero VAD inside; nothing else in the APK changed): the debug APK of every ABI
+406.4 MB → 404.5 MB, a release APK for arm64-v8a 72.3 MB → 70.4 MB. The voice the phone downloads instead is about
+1.38 GB (+2.3 MB of VAD); in the APK it would make a 70 MB app a 1.4 GB one. What is left of the APK's size is
+mostly the engines (onnxruntime 22 MB and sherpa-onnx 4.6 MB per ABI) and React Native.
 
 | Part | Where |
 |---|---|
 | The manifest (files, URLs, sha256, folders), `VOICE_STT_ENGINES`, `voiceTtsVoice` | `@appubot/protocol` `voiceModelFiles.ts`, shared with the desktop (not copied) |
-| sherpa-onnx 2.0.0 (the desktop's version) and piper-phonemize 1.6.1 (the desktop's espeak-ng) for Android | `modules/labib-voice` (Expo Modules, Kotlin): recognizers, voices, Silero VAD v5 (the desktop's own file), 16 kHz capture with echo cancelling, playback with levels and ducking, audio focus, downloads that resume and check sha256 |
-| VAD, segmenter, hearing, turn detector, end of turn, barge-in, speakable pieces, Nabra's text | the desktop's own files, imported by path (src/core/voice/shared.ts) |
+| sherpa-onnx 2.0.0 (the desktop's version) and piper-phonemize 1.6.1 (the desktop's espeak-ng) for Android | `modules/labib-voice` (Expo Modules, Kotlin): recognizers, voices, Silero VAD v5 (the desktop's own file, downloaded), 16 kHz capture with echo cancelling, playback with levels and ducking, audio focus, downloads that resume and check sha256 |
+| VAD, segmenter, hearing, turn detector, end of turn, barge-in, speakable pieces, Nabra's and Kokoro's text | the desktop's own files, imported by path (src/core/voice/shared.ts) |
+| The pack, its consent, resume and the reader per language; Silero VAD's pinned file | src/core/voice/phonePack.ts |
 | The call loop and the speaker queue | ported from the desktop (src/core/voice/call.ts, speaker.ts) |
 | The open cards rule (questions, forms, approvals on the call screen) | src/core/voice/voiceCards.ts (the desktop's `openCards`) |
-| Screens | app/voice/[id].tsx (call), app/voice-settings.tsx, ui/voice/DictateButton.tsx (the composer's mic), app/voice-test.tsx (debug) |
+| Screens | app/voice/[id].tsx (call), app/voice-settings.tsx, ui/voice/DictateButton.tsx (the composer's mic), ui/voice/VoiceSetup.tsx (the first-use sheet, the download's line), app/voice-test.tsx (debug: also reads English and Arabic in their own voices and hears them back) |
 
 **espeak-ng is GPL-3.0.** The desktop downloads it with the Nabra model (piper-phonemize in WebAssembly); on Android the
 phonemizer is a native library, so piper-phonemize's JNI library ships in the APK (its espeak-ng data still comes with
