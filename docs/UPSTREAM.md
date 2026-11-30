@@ -249,6 +249,7 @@
 | `apps/desktop/src/renderer/src/features/apps/marketKit.tsx` | ملف جديد: أجزاء المتجر المشتركة (رأس القسم، البحث، الرف، الصف، زر «+ أضف»، مرشّح الكل/موثّق/عام) | المتجر | المتجر |
 | `apps/desktop/src/renderer/src/features/apps/MarketAgents.tsx` | ملف جديد: قسم الوكلاء (وكلاؤك، المميّزة، الرفوف؛ «أضف» يفتح معالج إنشاء البوت معبّأً من الكتالوج، و«وظّف» يفتح معالج توظيف الفريق) | المتجر | المتجر |
 | `apps/desktop/src/renderer/src/features/apps/MarketSkills.tsx` | ملف جديد: قسم المهارات (مهاراتك «لدى N من M» بمفتاح لكل وكيل، والكتالوج بـ«أضف»، و«أنشئ مهارة»، ومهارة من رابط GitHub) | المتجر | المتجر |
+| `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | الشريط العلوي للشريط الجانبي بالعربية: `rtl:pr-[calc(10px+var(--wco-right))] rtl:pl-2.5` | بالعربية يقع الشريط الجانبي على يمين النافذة تحت أزرار النافذة في Windows وLinux، فكانت تغطي زر البحث | إغلاق |
 
 ## سجل الدمج
 

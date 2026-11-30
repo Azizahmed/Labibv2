@@ -541,8 +541,10 @@ export function Sidebar() {
       <>
         {/* top strip: traffic lights at its left, and at its right two round buttons, 11px apart: search (it opens the ⌘K
             palette: bots, groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group
-            starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 pl-[84px]">
+            starts from a bot's menu). The computer picker sits at the foot. The room between drags the window.
+            LABIB: in Arabic the sidebar is on the window's right, under Windows' and Linux's window buttons: the strip
+            keeps their width clear (--wco-right) instead of the traffic lights' room, which stays at the window's left. */}
+        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 pl-[84px] rtl:pr-[calc(10px+var(--wco-right))] rtl:pl-2.5">
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />
