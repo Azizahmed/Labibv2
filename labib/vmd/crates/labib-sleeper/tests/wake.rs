@@ -100,20 +100,30 @@ fn the_timer_wakes_labib_hidden_and_nothing_is_left() {
 }
 
 #[test]
-fn a_device_connecting_to_the_port_wakes_labib() {
+fn a_device_asking_for_the_gateway_wakes_labib_and_a_port_scan_does_not() {
     let port = free_port();
     let mut r = rest(json!({ "gateway": { "port": port, "allow": "loopback" } }));
-    // the listener is up once the status says so (the lock file comes first)
+    // the listener is up a moment after the lock file
     let end = Instant::now() + Duration::from_secs(5);
     let conn = loop {
         if let Ok(c) = TcpStream::connect(("127.0.0.1", port)) { break c; }
         assert!(Instant::now() < end, "never listened on {port}");
         thread::sleep(Duration::from_millis(20));
     };
+    // a bare connect and a look at `/` (a scan, a tool listing ports) leave it resting
     drop(conn);
+    let mut probe = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(probe, "GET / HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+    let _ = probe.read(&mut [0u8; 16]);
+    thread::sleep(Duration::from_millis(300));
+    assert!(r.child.try_wait().unwrap().is_none(), "woke for a port scan");
+    // the phone's WebSocket
+    let mut phone = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(phone, "GET /ws?token=secret HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\n\r\n").unwrap();
     assert_eq!(r.wait_exit(Duration::from_secs(5)), 0);
     wait_for(&r.launched(), Duration::from_secs(5));
-    assert!(r.woke_reason().starts_with("a device connected from 127.0.0.1"), "{}", r.woke_reason());
+    assert_eq!(r.woke_reason(), "a device asked for /ws from 127.0.0.1");
+    assert!(!std::fs::read_to_string(r.path("sleeper.log")).unwrap().contains("secret"), "the token reached the log");
     r.assert_clean();
     // the port is free again for Labib
     TcpListener::bind(("::", port)).or_else(|_| TcpListener::bind(("0.0.0.0", port))).expect("the port was let go");
