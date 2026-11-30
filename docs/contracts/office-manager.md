@@ -15,8 +15,11 @@ Auto; it can never settle a request, accept a card, see a secret, or skip the au
 
 ## The gate
 
-- Which bot is the Office manager is a file of Labib's own, `<data folder>/labib-office.json` (`{ "botId": ... }`), written once
-  when the bot is made. No name, job or instruction can make another bot the manager.
+- Which bot is the Office manager is a file of Labib's own, `<data folder>/labib-office.json` (`{ "botId": ..., "pinnedOnce": true }`),
+  written once when the bot is made. No name, job or instruction can make another bot the manager.
+- The manager is made pinned to the top of the sidebar. An install from before that is pinned once, and `pinnedOnce` records
+  it, so a person's unpin stays across restarts. The computer tells the window and the phone which bot it is in
+  `SystemInfo.officeManagerId`, so its pinned tile comes first; that id grants nothing.
 - `agent.office` is in the agent role's allowed methods, but its **handler in the core** answers only when the bot behind the
   session's token is the manager (`OfficeHost.isManager`). Any other bot gets `forbidden` and an audit line
   `refused: office_only`. The host checks again (`call`), a second lock.

@@ -22,7 +22,8 @@
     "./McpAppCard": "./src/McpAppCard.tsx",
     "./ChatChannels": "./src/ChatChannels.tsx",
     "./RestSetting": "./src/RestSetting.tsx",
-    "./market": "./src/market/index.ts"
+    "./market": "./src/market/index.ts",
+    "./pinnedTiles": "./src/pinnedTiles.ts"
   },
   "sideEffects": [
     "*.css",

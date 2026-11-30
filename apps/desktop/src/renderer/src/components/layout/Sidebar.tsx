@@ -11,6 +11,7 @@ import { shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
 import { openHire, type HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui)
+import { pinnedTiles } from '@labib/ui/pinnedTiles'; // LABIB: the pinned row's order and centring
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -527,6 +528,7 @@ export function Sidebar() {
   // pinned bots sit on top as tiles, in the order they were made
   const pinned = bots.flatMap((b) => (b.pinned ? rows.filter((r) => r.bot.id === b.id) : []));
   const listed = rows.filter((r) => !r.bot.pinned);
+  const officeManagerId = useStore((s) => s.system?.officeManagerId); // LABIB: its pinned tile goes first
   // groups of bots, newest activity first
   const allGroups = useStore((s) => s.groups);
   const groupsSupported = useStore((s) => s.groupsSupported);
@@ -567,14 +569,15 @@ export function Sidebar() {
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
           {pinned.length || pinnedGroups.length ? (
-            <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
-              {pinned.map((r) => (
-                <li key={r.bot.id} className="min-w-0">
-                  <BotTile bot={r.bot} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} />
+            // LABIB: the Office manager's tile first, and a row of fewer than three centred (@labib/ui/pinnedTiles): six
+            // columns, each tile two wide, so a short row starts half a tile in per tile it lacks
+            <ul className="mb-2 grid grid-cols-6 gap-1" aria-label={t('sidebar.pinned')}>
+              {pinnedTiles<(typeof pinned)[number] | Group>([...pinned, ...pinnedGroups], (x) => 'bot' in x && x.bot.id === officeManagerId).map(({ item: x, start }) => 'bot' in x ? (
+                <li key={x.bot.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}>
+                  <BotTile bot={x.bot} selected={selectedGroupId === null && x.bot.id === selectedBotId} unread={x.unread} presence={x.presence} />
                 </li>
-              ))}
-              {pinnedGroups.map((g) => (
-                <li key={g.id} className="min-w-0"><GroupPinTile group={g} selected={g.id === selectedGroupId} /></li>
+              ) : (
+                <li key={x.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}><GroupPinTile group={x} selected={x.id === selectedGroupId} /></li>
               ))}
             </ul>
           ) : null}

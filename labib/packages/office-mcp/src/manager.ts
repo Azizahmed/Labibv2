@@ -65,31 +65,48 @@ const INSTRUCTIONS_AR = `# من أنت
 
 export const managerInstructions = (lang: OfficeLang): string => (lang === 'ar' ? INSTRUCTIONS_AR : INSTRUCTIONS_EN);
 
-function readId(core: OfficeCore): string | undefined {
+/** What `labib-office.json` holds: the manager's bot id, and whether it was pinned once already. */
+interface ManagerFile {
+  botId?: string;
+  /** the manager was pinned to the top of the sidebar once: no start-up pins it again (the person may have unpinned it) */
+  pinnedOnce?: boolean;
+}
+
+function readFile(core: OfficeCore): ManagerFile {
   const file = join(core.paths.dataDir, MANAGER_FILE);
-  if (!existsSync(file)) return undefined;
+  if (!existsSync(file)) return {};
   try {
-    const id = (JSON.parse(readFileSync(file, 'utf8')) as { botId?: unknown }).botId;
-    return typeof id === 'string' && id ? id : undefined;
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as { botId?: unknown; pinnedOnce?: unknown };
+    return {
+      ...(typeof raw.botId === 'string' && raw.botId ? { botId: raw.botId } : {}),
+      ...(raw.pinnedOnce === true ? { pinnedOnce: true } : {}),
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
-function writeId(core: OfficeCore, botId: string): void {
+function writeFile(core: OfficeCore, f: ManagerFile): void {
   const file = join(core.paths.dataDir, MANAGER_FILE);
   const tmp = `${file}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ botId }, null, 2), { mode: 0o600 });
+  writeFileSync(tmp, JSON.stringify(f, null, 2), { mode: 0o600 });
   renameSync(tmp, file);
 }
 
 /**
  * The Office manager's bot id, making the bot first when there is none (first run, or its bot is gone). An existing one
- * is left as the person has it: renamed, restyled, on another engine.
+ * is left as the person has it: renamed, restyled, on another engine. It is made pinned to the top of the sidebar, and
+ * an install from before that is pinned once (`pinnedOnce`); after that the pin is the person's, so an unpin stays.
  */
 export function ensureManager(core: OfficeCore): string {
-  const known = readId(core);
-  if (known && core.s.bots.get(known)) return known;
+  const known = readFile(core);
+  if (known.botId && core.s.bots.get(known.botId)) {
+    if (!known.pinnedOnce) {
+      core.s.bots.update(known.botId, { pinned: true });
+      writeFile(core, { botId: known.botId, pinnedOnce: true });
+    }
+    return known.botId;
+  }
   const lang = officeLang(core);
   // made under its English name so its folder is `office-manager` (a folder name is Latin), then named for the person
   const bot: Bot = core.s.bots.create({
@@ -105,8 +122,9 @@ export function ensureManager(core: OfficeCore): string {
     computerUse: false,
     modeId: 'auto',
   });
-  if (lang === 'ar') core.s.bots.update(bot.id, { name: MANAGER_NAME.ar });
-  writeId(core, bot.id);
+  // pinned from the start (`bots.create` takes no pin); the window puts it first among the pinned tiles
+  core.s.bots.update(bot.id, { pinned: true, ...(lang === 'ar' ? { name: MANAGER_NAME.ar } : {}) });
+  writeFile(core, { botId: bot.id, pinnedOnce: true });
   core.log.info(`the Office manager is ${bot.id}`);
   return bot.id;
 }

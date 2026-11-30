@@ -3,7 +3,7 @@ import { loadCatalogueFromDir } from '@labib/catalogue/node';
 import type { Bot, Message, Routine, Skill, Thread } from '@appubot/protocol';
 import {
   NoEngine, agoParts, appsOffWith, engineFor, hireStarter, hireables, levelOf, marketplace, modeFor, pluginsOf, requestFor,
-  routineRows, routineSlug, scheduleWords, shelves, teachDraft, teachPrompt, threadRows,
+  routineRows, routineSlug, scheduleWords, shelves, teachDraft, teachPrompt, teamPinned, threadRows,
 } from './team';
 
 const catalogue = loadCatalogueFromDir();
@@ -189,5 +189,39 @@ describe('teach as a routine', () => {
     expect(ar).toContain('save_skill');
     expect(ar).toContain('routine-abc');
     expect(ar).toContain('روتين: ');
+  });
+});
+
+describe('the Team grid’s pinned row', () => {
+  // rows as the grid has them: every bot in the order it was made (the manager made after the first two)
+  const rowsOf = (pinned: string[], all = ['appu', 'ledger', 'manager', 'inbox', 'notes']) =>
+    all.map((id) => ({ bot: bot(id, { pinned: pinned.includes(id) }) }));
+  const shape = (r: { pinned: { tiles: { bot: Bot }[]; centred: boolean }[]; rest: { bot: Bot }[] }) => ({
+    pinned: r.pinned.map((row) => `${row.tiles.map((x) => x.bot.id).join(',')}${row.centred ? ' (centred)' : ''}`),
+    rest: r.rest.map((x) => x.bot.id),
+  });
+
+  test('1 pinned: the manager alone, centred', () => {
+    expect(shape(teamPinned(rowsOf(['manager']), 'manager'))).toEqual({ pinned: ['manager (centred)'], rest: ['appu', 'ledger', 'inbox', 'notes'] });
+  });
+  test('2 pinned: the manager first, a full row of two', () => {
+    expect(shape(teamPinned(rowsOf(['appu', 'manager']), 'manager')).pinned).toEqual(['manager,appu']);
+  });
+  test('3 pinned: the manager first, then the third alone and centred', () => {
+    expect(shape(teamPinned(rowsOf(['appu', 'ledger', 'manager']), 'manager')).pinned).toEqual(['manager,appu', 'ledger (centred)']);
+  });
+  test('4 pinned: the manager first, two full rows', () => {
+    expect(shape(teamPinned(rowsOf(['appu', 'ledger', 'manager', 'inbox']), 'manager'))).toEqual({ pinned: ['manager,appu', 'ledger,inbox'], rest: ['notes'] });
+  });
+  test('without the manager (unpinned, or a computer without one): the order they were made', () => {
+    expect(shape(teamPinned(rowsOf(['appu']), 'manager')).pinned).toEqual(['appu (centred)']);
+    expect(shape(teamPinned(rowsOf(['appu', 'ledger']), undefined)).pinned).toEqual(['appu,ledger']);
+    expect(shape(teamPinned(rowsOf(['appu', 'ledger', 'inbox']), undefined)).pinned).toEqual(['appu,ledger', 'inbox (centred)']);
+    expect(shape(teamPinned(rowsOf(['appu', 'ledger', 'inbox', 'notes']), 'manager')).pinned).toEqual(['appu,ledger', 'inbox,notes']);
+    // the manager there but unpinned stays in the grid below, in its place
+    expect(shape(teamPinned(rowsOf(['appu']), 'manager')).rest).toEqual(['ledger', 'manager', 'inbox', 'notes']);
+  });
+  test('nothing pinned: the grid as before', () => {
+    expect(shape(teamPinned(rowsOf([]), 'manager'))).toEqual({ pinned: [], rest: ['appu', 'ledger', 'manager', 'inbox', 'notes'] });
   });
 });

@@ -3,7 +3,7 @@
  * in Arabic for an Arabic system, remade only when it is gone. Which bot it is lives in a file only Labib writes.
  */
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MANAGER_FILE } from '../src';
@@ -50,6 +50,48 @@ describe('the Office manager across runs', () => {
       expect(bot.workspace).toMatch(/office-manager$/);
       expect(bot.job).toContain('يرى كل المحادثات');
     } finally { await o.stop(); }
+  });
+
+  it('is pinned on a new install, and the file says it was pinned once', async () => {
+    const o = await startOffice();
+    try {
+      expect(o.core.services.bots.require(o.managerId).pinned).toBe(true);
+      expect(JSON.parse(readFileSync(join(o.root, 'data', MANAGER_FILE), 'utf8'))).toEqual({ botId: o.managerId, pinnedOnce: true });
+      // the window and the phone learn which bot it is from the computer's system info, to put its tile first
+      expect(o.core.services.system.info().officeManagerId).toBe(o.managerId);
+    } finally { await o.stop(); }
+  });
+
+  it('is pinned once on an install from before the pin (a file with its id only), and only once', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'labib-office-pin-once-'));
+    try {
+      const first = await startOffice({}, { root, keep: true });
+      // what an older Labib left: the manager unpinned, and a file without the flag
+      first.core.services.bots.update(first.managerId, { pinned: false });
+      writeFileSync(join(root, 'data', MANAGER_FILE), JSON.stringify({ botId: first.managerId }));
+      await first.stop();
+      const second = await startOffice({}, { root, keep: true });
+      expect(second.managerId).toBe(first.managerId);
+      expect(second.core.services.bots.require(second.managerId).pinned).toBe(true);
+      expect(JSON.parse(readFileSync(join(root, 'data', MANAGER_FILE), 'utf8'))).toEqual({ botId: first.managerId, pinnedOnce: true });
+      await second.stop();
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('stays unpinned across restarts once the person unpins it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'labib-office-unpin-'));
+    try {
+      const first = await startOffice({}, { root, keep: true });
+      expect(first.core.services.bots.require(first.managerId).pinned).toBe(true);
+      first.core.services.bots.update(first.managerId, { pinned: false });
+      await first.stop();
+      for (let i = 0; i < 2; i++) {
+        const next = await startOffice({}, { root, keep: true });
+        expect(next.managerId).toBe(first.managerId);
+        expect(next.core.services.bots.require(next.managerId).pinned).toBe(false);
+        await next.stop();
+      }
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
   it('is not made the manager by a bot being called that: the file, not a name, says which bot it is', async () => {
