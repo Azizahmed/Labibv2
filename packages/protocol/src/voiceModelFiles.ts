@@ -33,8 +33,7 @@ const SUPERTONE = 'https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1e
 /** where the exported Nabra-Saudi model is published (a pinned Hugging Face revision) */
 const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/d47d2c9754c2496dbc7f0821decf39e3ba7db9fe/';
 /** where the exported Nabra-Saudi-7M is published (a pinned Hugging Face revision) */
-// TODO(nabra-saudi-7m): PLACEHOLDER revision until the export is uploaded to Aziiizco/nabra-saudi-7m-sherpa-onnx; pin its commit sha here
-const NABRA_SAUDI_7M_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-7m-sherpa-onnx/resolve/PENDING-UPLOAD/';
+const NABRA_SAUDI_7M_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-7m-sherpa-onnx/resolve/560f90822b83124c8f4d21e690256ef8117206ff/';
 
 /**
  * Nabra's phonemizer, beside each Nabra model in its own folder: piper-phonemize (`PIPER_PHONEMIZE`) and the Arabic and
