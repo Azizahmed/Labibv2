@@ -9,6 +9,7 @@ import { Call, CALL_IDLE, type CallState } from '../core/voice/call';
 import { isConnected } from '../core/conn';
 import { createStore } from '../core/observable';
 import { carefulHearing } from '../core/voice/shared';
+import { readyToHear } from '../core/voice/speechRoute';
 import { callComputer, model, sendToBot } from './app';
 import {
   currentRoute, endAudioSession, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
@@ -78,12 +79,16 @@ export async function startCall(botId: string, threadId: string | null): Promise
     prepare: async () => {
       // the bot's agent starts now, so the first turn doesn't wait for it
       void callComputer('threads.warm', { botId, ...(threadId ? { threadId } : {}), session: true }, { background: true }).catch(() => undefined);
-      if (currentRoute().hear !== 'phone' || currentRoute().speak !== 'phone') await refreshComputerVoice();
-      const route = currentRoute();
-      callStore.set((s) => ({ ...s, where: { hear: route.hear, speak: route.speak, ...(route.why ? { why: route.why } : {}) } }));
-      if (!route.hear) throw new Error(route.why === 'no-engine' ? 'no-engine' : 'not-ready');
-      const perm = await micPermission(true);
-      if (perm !== 'granted') throw new Error(perm === 'blocked' ? 'mic-blocked' : 'mic-denied');
+      // the microphone first (Android asks now, models or not), then who hears: the phone, else a computer that hears
+      const route = await readyToHear({
+        askMic: () => micPermission(true),
+        route: () => {
+          const r = currentRoute();
+          callStore.set((s) => ({ ...s, where: { hear: r.hear, speak: r.speak, ...(r.why ? { why: r.why } : {}) } }));
+          return r;
+        },
+        askComputer: refreshComputerVoice,
+      });
       await warm({ hear: true, speak: true });
       if (route.hear === 'computer' || route.speak === 'computer') {
         if (warmTimer) clearInterval(warmTimer);
