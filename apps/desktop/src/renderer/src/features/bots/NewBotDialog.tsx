@@ -1,8 +1,9 @@
 /**
- * LABIB: the bot wizard (labib/packages/ui `@labib/ui/BotWizard`): making a bot, and editing one, in four steps:
+ * LABIB: the bot wizard (labib/packages/ui `@labib/ui/BotWizard`): making a bot, and editing one, in five steps:
  * name and look (Labib's `FacePicker`, starting from one of the curated faces, sent as `avatarStyle`), instructions
  * (written, or read from a .md / .txt file), skills (any number, each written in place or read from a SKILL.md, a skill
- * folder or a .zip) and a review. This file is only its frame: AppuBot's dialog, its footer's buttons and the calls
+ * folder or a .zip), the folder it works in (this computer's folder picker, or the path typed when the computer on
+ * screen is a cloud one) and a review. This file is only its frame: AppuBot's dialog, its footer's buttons and the calls
  * (the wizard's own text fields, not AppuBot's Markdown editor: that one draws Arabic in a monospace face, its letters
  * apart and set from the left); the steps, their checks and what is sent are the wizard's (`save.ts`: a new bot and its
  * skills all or nothing; an edit sends what changed). Nothing reaches the computer before Create / Save, so closing at
@@ -27,7 +28,9 @@ import { GatewayError, activeComputer, errorMessage, rpc } from '../../lib/gatew
 import { openBot } from '../../lib/actions';
 import { useT } from '../../lib/i18n';
 import { whenCloudReady } from '../../lib/outbox';
+import { native } from '../../lib/native';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
+import { useCloudLink } from '../cloud/cloudClient';
 import { skillKey } from '../skills/SkillsPanel';
 import { newBotForm, normalize } from './botForm';
 
@@ -35,8 +38,16 @@ const botNames = () => getState().bots.map((b) => b.name);
 /** a new bot starts on one of the curated faces (the ones that were looked at and kept), a new one each time */
 const curatedFace = (): AvatarStyle => ({ ...CURATED[Math.floor(Math.random() * CURATED.length)]! });
 
-const freshWizard = (): WizardState => initialWizard('create', { name: randomBotName(botNames()), face: curatedFace(), instructions: '', skills: [] });
-const editWizard = (bot: Bot): WizardState => initialWizard('edit', { name: bot.name, face: avatarForBot(bot), instructions: bot.instructions ?? '', skills: [] });
+/** where a new bot's folder goes by default: "Labib Agents" in the home folder of the computer on screen */
+const folderPlace = () => ({ home: getState().system?.homeDir, taken: getState().bots.flatMap((b) => (b.folder ? [b.folder] : [])) });
+const freshWizard = (): WizardState => initialWizard('create', { name: randomBotName(botNames()), face: curatedFace(), instructions: '', skills: [], folder: '' }, 'look', folderPlace());
+const editWizard = (bot: Bot): WizardState => initialWizard('edit', { name: bot.name, face: avatarForBot(bot), instructions: bot.instructions ?? '', skills: [], folder: bot.folder ?? '' });
+
+/**
+ * This computer's folder picker (Electron's, `openDirectory` + `createDirectory`), only while the computer on screen is
+ * this one: a cloud computer's folders aren't here, so its path is typed (the wizard says why).
+ */
+const pickFolder = async (): Promise<string | null> => (await native().pickFiles({ directories: true }).catch(() => [] as string[]))[0] ?? null;
 
 /** The calls, once the computer on screen can take them (a cloud computer may still be waking). */
 const send: WizardCall = async (method, params) => {
@@ -51,6 +62,7 @@ export function NewBotDialog({ open, onClose, botId }: { open: boolean; onClose:
   const providers = useStore((s) => s.providers);
   const settings = useStore((s) => s.settings);
   const editing = useStore((s) => (botId ? s.bots.find((b) => b.id === botId) : undefined));
+  const remote = useCloudLink((c) => c.computer === 'cloud');
   const [state, setWizard] = useState<WizardState>(freshWizard);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -146,7 +158,8 @@ export function NewBotDialog({ open, onClose, botId }: { open: boolean; onClose:
           update={update}
           loading={loading}
           error={error}
-          {...(editing ? { accent: editing.color } : { rerollName: () => randomBotName(botNames(), state.name) })}
+          {...(editing ? { accent: editing.color, ownFolder: editing.workspace } : { rerollName: () => randomBotName(botNames(), state.name) })}
+          {...(remote ? {} : { pickFolder })}
         />
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>

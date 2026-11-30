@@ -1,17 +1,20 @@
 /**
- * The bot wizard's state, with no React and no gateway: four steps (the look and name, the instructions, the skills,
- * a review), what each step needs before Next lets the person on, and what changed since the bot was opened (an edit
+ * The bot wizard's state, with no React and no gateway: five steps (the look and name, the instructions, the skills,
+ * the folder it works in, a review), what each step needs before Next lets the person on, and what changed since the bot was opened (an edit
  * sends only that). The same wizard makes a new bot and edits one (`mode`); nothing reaches the computer until its
  * last step's button (`save.ts`), so Cancel at any step leaves everything as it was.
  *
  * Where it all lands is AppuBot's own: the name, the look (`avatarStyle`) and the instructions are the bot's fields
  * (`bots.create` / `bots.update`; the instructions go into its CLAUDE.md / AGENTS.md as "Instructions from the user"),
  * and each skill is a SKILL.md in the bot's folder (`skills.save`: `<workspace>/.claude/skills/<name>/SKILL.md`), which
- * the bot's agent reads as its own skills.
+ * the bot's agent reads as its own skills. The folder it works in is the bot's `folder` (its chats run there; the
+ * owner's ask, 2026-11-30: a solo agent has a working folder like a team's room, `~/Labib Agents/<name>` unless the
+ * person picks another, and it can be changed later from Edit bot).
  */
 import type { AvatarStyle } from '@labib/avatar';
+import { folderName, isFullPath } from '../teamWizard';
 
-export const WIZARD_STEPS = ['look', 'instructions', 'skills', 'review'] as const;
+export const WIZARD_STEPS = ['look', 'instructions', 'skills', 'folder', 'review'] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 export type WizardMode = 'create' | 'edit';
 
@@ -52,6 +55,14 @@ export interface BotDraft {
   face: AvatarStyle;
   instructions: string;
   skills: SkillDraft[];
+  /** the folder it works in, absolute; '' is its own folder (a bot made before folders, or put back there) */
+  folder: string;
+}
+
+/** Where a new bot's default folder goes: the computer's home folder, and the folders other bots already work in. */
+export interface FolderPlace {
+  home?: string;
+  taken?: readonly string[];
 }
 
 export interface WizardState extends BotDraft {
@@ -65,15 +76,19 @@ export interface WizardState extends BotDraft {
   checked: boolean;
   /** the bot as it was opened (an edit), to send only what changed */
   before?: BotDraft;
+  /** a new bot: the person chose or typed its folder; until then it is the default one and follows the name */
+  folderSet: boolean;
+  /** where a new bot's default folder goes */
+  place: FolderPlace;
 }
 
 let seq = 0;
 export const newSkillKey = (): string => `skill-${Date.now().toString(36)}-${(seq++).toString(36)}`;
 
-export function initialWizard(mode: WizardMode, draft: BotDraft, step: WizardStep = 'look'): WizardState {
+export function initialWizard(mode: WizardMode, draft: BotDraft, step: WizardStep = 'look', place: FolderPlace = {}): WizardState {
   const copy: BotDraft = { ...draft, skills: draft.skills.map((s) => ({ ...s })) };
   return {
-    mode, step, reached: mode === 'edit' ? 'review' : step, open: null, checked: false, ...copy,
+    mode, step, reached: mode === 'edit' ? 'review' : step, open: null, checked: false, ...copy, folderSet: mode === 'edit' || !!draft.folder, place,
     ...(mode === 'edit' ? { before: { ...draft, skills: draft.skills.map((s) => ({ ...s })) } } : {}),
   };
 }
@@ -96,6 +111,9 @@ export function nameProblem(name: string, mode: WizardMode): NameProblem | null 
 
 export const instructionsProblem = (text: string): 'tooLong' | null => (text.length > INSTRUCTIONS_MAX ? 'tooLong' : null);
 
+/** A folder must be a full path ('' is the bot's own folder). */
+export const folderProblem = (folder: string): 'notFull' | null => (folder.trim() && !isFullPath(folder.trim()) ? 'notFull' : null);
+
 /** What is wrong with one skill, among the bot's others (two skills can't share a folder). */
 export function skillProblems(skill: SkillDraft, all: readonly SkillDraft[]): SkillProblem[] {
   const out: SkillProblem[] = [];
@@ -115,6 +133,7 @@ export function stepOk(s: WizardState, step: WizardStep): boolean {
     case 'look': return !nameProblem(s.name, s.mode);
     case 'instructions': return !instructionsProblem(s.instructions);
     case 'skills': return s.skills.length <= SKILLS_MAX && s.skills.every((k) => skillProblems(k, s.skills).length === 0);
+    case 'folder': return !folderProblem(folderOf(s));
     case 'review': return WIZARD_STEPS.slice(0, -1).every((x) => stepOk(s, x));
   }
 }
@@ -223,13 +242,41 @@ export const removeSkill = (s: WizardState, key: string): WizardState =>
 /** Open a skill's editor, or close it (back to the list): closing shows its problems, if it has any. */
 export const openSkill = (s: WizardState, key: string | null): WizardState => ({ ...s, open: key });
 
+/* ------------------------------------------------------------------ the folder */
+
+/**
+ * Where a new bot works unless the person picks another folder: "Labib Agents/<name>" in the computer's home folder,
+ * with " 2", " 3"… when another bot already works in that one. '' when the home folder isn't known (it works in its own).
+ */
+export function defaultBotFolder(home: string | undefined, name: string, taken: readonly string[] = []): string {
+  if (!home) return '';
+  const sep = home.includes('\\') && !home.includes('/') ? '\\' : '/';
+  const top = home.endsWith(sep) ? home.slice(0, -1) : home;
+  const base = [top, 'Labib Agents', folderName(name.trim() || 'Agent')].join(sep);
+  const used = new Set(taken.map((f) => f.toLowerCase()));
+  let path = base;
+  for (let n = 2; used.has(path.toLowerCase()); n++) path = `${base} ${n}`;
+  return path;
+}
+
+/** The folder the bot will work in: the one chosen, else (a new bot) the default one for its name. */
+export const folderOf = (s: WizardState): string =>
+  s.folderSet ? s.folder.trim() : defaultBotFolder(s.place.home, s.name, s.place.taken);
+
+/** A folder picked or typed: it no longer follows the name. */
+export const setFolder = (s: WizardState, folder: string): WizardState => ({ ...s, folder, folderSet: true });
+
+/** Back to the default: a new bot's own "Labib Agents" folder; an edited bot's own folder (''). */
+export const resetFolder = (s: WizardState): WizardState =>
+  (s.mode === 'create' ? { ...s, folder: '', folderSet: false } : { ...s, folder: '', folderSet: true });
+
 /* ------------------------------------------------------------------ what changed (an edit) */
 
 const sameFace = (a: AvatarStyle, b: AvatarStyle): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 export interface WizardChanges {
   /** the bot's own fields that changed (`bots.update`) */
-  patch: { name?: string; avatarStyle?: AvatarStyle; instructions?: string };
+  patch: { name?: string; avatarStyle?: AvatarStyle; instructions?: string; folder?: string };
   /** skills to write: new ones and ones changed (a renamed one is written under its new name) */
   save: SkillDraft[];
   /** skills to take off, by the name they have on the computer: removed, or renamed */
@@ -244,6 +291,9 @@ export function changesOf(s: WizardState): WizardChanges {
   if (!before || name !== before.name.trim()) patch.name = name;
   if (!before || !sameFace(s.face, before.face)) patch.avatarStyle = s.face;
   if (!before || s.instructions !== before.instructions) patch.instructions = s.instructions;
+  // a new bot sends its folder when it has one; an edit sends a change ('' puts it back in its own folder)
+  const folder = folderOf(s);
+  if (before ? folder !== before.folder.trim() : folder) patch.folder = folder;
   const save = s.skills.filter((k) => !k.saved || k.saved.name !== k.name.trim() || k.saved.description !== k.description.trim() || k.saved.body !== k.body);
   const kept = new Set(s.skills.filter((k) => k.saved && k.saved.name === k.name.trim()).map((k) => k.saved!.name));
   // (a folder another skill is now written into is overwritten, not taken off after it)

@@ -36,6 +36,29 @@
 .lb-error { margin: 0; font-size: 12px; color: var(--ab-danger); }
 .lb-muted { color: var(--ab-muted); }
 
+/* ------------------------------------------------------------------ a folder (FolderField.tsx) */
+.lb-ff { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lb-ff-chosen {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px; padding-inline-start: 12px;
+  border-radius: var(--radius-control, 10px); background: var(--ab-surface-2);
+}
+.lb-ff-icon { flex-shrink: 0; color: var(--ab-muted); }
+.lb-ff-path {
+  flex: 1; min-width: 0; display: flex; overflow: hidden; white-space: nowrap;
+  font: inherit; font-size: 13px; color: var(--ab-fg);
+}
+/* paths are set in the interface's font, not a monospace one: an Arabic folder name (a bot's) keeps its letters joined */
+/* a path reads left to right in either language; a long one gives way from its start, never its last folder */
+.lb-ff-path[dir='ltr'] { direction: ltr; }
+.lb-ff-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ab-muted); }
+.lb-ff-tail { flex-shrink: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.lb-ff-path[data-empty='true'] { color: var(--ab-muted); }
+.lb-ff-chosen > .lb-btn { flex-shrink: 0; }
+.lb-ff-typed { display: flex; flex-direction: column; min-width: 0; }
+.lb-ff-input { font-size: 13px; }
+.lb-ff > .lb-link { align-self: flex-start; font-size: 12.5px; }
+.lb-ff-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ab-muted); }
+
 /* ------------------------------------------------------------------ the face picker */
 .lb-faces { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .lb-faces-top { display: flex; align-items: center; gap: 12px; }

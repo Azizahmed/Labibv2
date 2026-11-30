@@ -4,7 +4,7 @@
  */
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { BOT_COLORS, BotSchema, BotShape, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, slugify, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
   MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, appendMemory, capMemory, cleanEntry, forgetInMemory, memoryIsEmpty,
@@ -100,16 +100,26 @@ git on this computer is already signed in to GitHub as ${login}, the user's own 
 `;
 }
 
+/** LABIB: the folder the user chose for the bot's work, when it isn't the bot's own (`Bot.folder`). */
+export const workFolderOf = (bot: Pick<Bot, 'folder' | 'workspace'>): string | undefined =>
+  bot.folder && bot.folder !== bot.workspace ? bot.folder : undefined;
+
 export function renderAgentInstructions(bot: Bot, o: InstructionsOptions = {}): string {
+  // LABIB: a bot working in a folder the user chose is told where it is, and where its own things stay (absolute paths:
+  // its working directory is that folder). Without one the text is byte for byte what it was.
+  const work = workFolderOf(bot);
+  const ws = bot.workspace;
   return `${GENERATED_MARK} Edits here are overwritten when the bot is updated; put durable notes in MEMORY.md. -->
 # ${bot.name}
 
 You are **${bot.name}**, an AI teammate running on the user's own ${MACHINE} through Labib.
 ${bot.job ? `\nYour job: **${bot.job}**\n` : ''}${o.cloud ? CLOUD_PARAGRAPH : ''}
 ## How you work
-- Your working directory is this folder (\`${bot.workspace}\`). Keep your files, drafts and exports here.
+${work ? `- Your working directory is \`${work}\`, the folder the user chose for your work: keep your files, drafts and exports there, and work on what is in it. Your own folder \`${ws}\` holds your memory, your skills and the files the user sends you.
+- Files the user sends you arrive in \`${join(ws, 'inbox')}\`. Put deliverables in your working directory and hand them over with the \`send_file\` tool.
+` : `- Your working directory is this folder (\`${bot.workspace}\`). Keep your files, drafts and exports here.
 - Files the user sends you arrive in \`inbox/\`. Put deliverables in \`outbox/\` and hand them over with the \`send_file\` tool.
-- The user may be writing to you from their phone or from Telegram, away from the ${MACHINE}. Keep replies concise, lead with the result, and avoid walls of text.
+`}- The user may be writing to you from their phone or from Telegram, away from the ${MACHINE}. Keep replies concise, lead with the result, and avoid walls of text.
 - The user sees nothing you write until your turn ends, except what you send with \`send_message\`. So when a job will take a while (more than a few steps, or anything slow: a build, a download, research, work in an app), send one line before you start saying what you are about to do; then one line at each real milestone, and at once when something blocks you. Never for a quick task, and never a running commentary of your steps. Write them in the user's language. They are notes, not your answer: your reply at the end is complete on its own, as if none had been sent.
 - If the user writes to you while you are working, answer with \`send_message\` in a line or two and carry on with the job; stop or change course only when they ask you to.
 
@@ -148,14 +158,14 @@ ${bot.computerUse && computerUseSupported(process.platform) ? `- \`computer_*\` 
 Apps the user connected in Labib (Gmail, Slack, GitHub, Notion…) are yours through \`apps_search\` (find the tools for a task), \`apps_tool_schemas\` (a tool's inputs) and \`apps_execute\` (run tools, several at once), but only the ones the user turned on for you. If a task needs an app you don't have (or you have no \`apps_\` tools at all), ask for it with \`apps_request\`: a card in the chat whose button connects it (or turns it on for ${bot.name}), instead of sending the user to settings.
 ${FOLLOW_UPS_PARAGRAPH}
 ## Memory and threads
-You talk with the user in threads: each is a conversation of its own, and a new thread starts fresh, without the earlier ones. What carries over is your memory, \`MEMORY.md\` in this folder: the first message of every new thread brings it along (its newest part, when it is long).
+You talk with the user in threads: each is a conversation of its own, and a new thread starts fresh, without the earlier ones. What carries over is your memory, \`MEMORY.md\` in ${work ? `your own folder (\`${ws}\`)` : 'this folder'}: the first message of every new thread brings it along (its newest part, when it is long).
 - Save durable facts with \`remember\` as you learn them: who the user is and how they like things done (tone, formats, tools), their accounts, folders and the people they work with, ongoing projects and where they stand. One short fact per call; never secrets (passwords, keys, codes).
 - Keep it short and current: when a fact changes, replace it with \`update_memory\` instead of adding another, and remove what's no longer true with \`forget\`.
 - When the user mentions something from an earlier thread that your memory doesn't have, look it up with \`read_bot_history\`.
 If it has nothing about the user yet, learn their goals and preferences as you work with them: save them with \`remember\`, and set up your job and instructions with \`update_bot\`.
 
 ## Skills
-Reusable skills live in \`.claude/skills/<name>/SKILL.md\` (also visible at \`.agents/skills\`). Check them before starting a task you may have done before, and follow them when they apply.
+Reusable skills live in \`${work ? `${join(ws, '.claude', 'skills')}/` : '.claude/skills/'}<name>/SKILL.md\`${work ? '' : ' (also visible at \`.agents/skills\`)'}. Check them before starting a task you may have done before, and follow them when they apply.
 ${o.mac ? macParagraph(o.mac) : ''}${o.github ? githubParagraph(o.github) : ''}${o.language ? `\n## Language\nThe user's device is set to ${o.language}: write to them in ${o.language} unless they write to you in another language, then answer in theirs.\n` : ''}${o.global?.trim() ? `\n## Instructions from the user, for every bot\n${o.global.trim()}\n` : ''}${bot.instructions.trim() ? `\n## Instructions from the user\n${bot.instructions.trim()}\n` : ''}`;
 }
 
@@ -351,6 +361,7 @@ export class BotsService {
     // a character from the library, or none
     if (!bot.characterId || !this.ctx.s.characters?.get(bot.characterId)) delete bot.characterId;
     if (!bot.avatarStyle) delete bot.avatarStyle; // LABIB: no face chosen (or an unreadable one): derived from the id
+    if (p.folder?.trim()) bot.folder = this.workFolder(p.folder); else delete bot.folder; // LABIB: the folder it works in
     this.scaffold(bot, true);
     this.ctx.store.bots.update((l) => [...l, bot]);
     this.ctx.bus.emit('bot.updated', bot);
@@ -386,12 +397,24 @@ export class BotsService {
     // workspace & slug are fixed after creation (renaming a bot keeps its folder)
     next.workspace = prev.workspace;
     next.slug = prev.slug;
+    // LABIB: the folder it works in ('' takes it off: it works in its own folder again)
+    if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = this.workFolder(patch.folder); else delete next.folder; }
+    if (next.folder === next.workspace) delete next.folder;
     this.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? next : b)));
     // the launch gift remembers what a bot used before it was put on the gift (services/promo.ts)
     if (next.providerId !== prev.providerId) this.ctx.s.promo?.botMoved(prev, next);
     // generated files follow the profile; a CLAUDE.md/AGENTS.md the user made their own stays theirs
     this.scaffold(next, false);
     this.ctx.bus.emit('bot.updated', next);
+    // LABIB: its own chats that worked in the old folder go on in the new one (a room's chats stay in the room's folder);
+    // the instructions changed with it, so each agent starts again there on its next turn (`ChatService.openSession`)
+    const was = prev.folder || prev.workspace;
+    const now = next.folder || next.workspace;
+    if (was !== now) {
+      for (const t of this.ctx.s.threads.list({ botId: id, limit: 100_000 })) {
+        if (t.source !== 'group' && (t.cwd || prev.workspace) === was) this.ctx.s.threads.update(t.id, { cwd: now }, false);
+      }
+    }
     // its agent settings apply to its threads: another provider continues each on a fresh, primed session; another
     // model, effort, fast mode or mode switches its current thread's (new threads start with the bot's own)
     if (next.providerId !== prev.providerId) {
@@ -412,6 +435,22 @@ export class BotsService {
       }
     }
     return next;
+  }
+
+  /**
+   * LABIB: a bot's working folder as given: absolute, made when missing (on a Labib computer, what was made belongs to
+   * the agents' user, as their own folders do: `CoreDeps.agentOwn`).
+   */
+  private workFolder(folder: string): string {
+    if (!isAbsolute(folder.trim())) throw new RpcError('invalid_params', 'A bot\'s folder must be a full path');
+    const dir = resolve(folder.trim());
+    let made: string | undefined;
+    try { made = mkdirSync(dir, { recursive: true }); } catch (e) { throw new RpcError('invalid_params', `The folder ${dir} can't be made: ${e instanceof Error ? e.message : String(e)}`); }
+    if (made && this.ctx.deps.agentOwn) {
+      // each folder made on the way, from the folder itself up to the first one made
+      for (let d = dir; ; d = join(d, '..')) { this.ctx.deps.agentOwn(d); if (d === made || d.length <= made.length) break; }
+    }
+    return dir;
   }
 
   async delete(id: string, deleteWorkspace: boolean): Promise<{ ok: true }> {

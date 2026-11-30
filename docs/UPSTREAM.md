@@ -235,6 +235,15 @@
 | `apps/desktop/src/renderer/src/features/settings/SettingsView.tsx` | ✕ الإعدادات صار `CloseButton` (في طرف البطاقة المنطقي `end-2.5` بدل `right-2.5`)، والبطاقة تبتعد عن شريط أزرار النافذة (`--lb-modal-gap`) | كان ✕ الإعدادات مخفيًا تحت أزرار النافذة في نافذة غير مكبّرة على Linux، وبالعربية كان فوق حقل البحث | إغلاق |
 | `apps/desktop/src/renderer/src/features/cloud/CloudWelcome.tsx` | ✕ صار `CloseButton` (`place="corner"`) في الجهة البعيدة عن أزرار النافذة، والشعار يتأخر خطوة على Windows وLinux (`left-16`) | زر إغلاق واحد بعيد عن ✕ النافذة | إغلاق |
 | `apps/desktop/src/renderer/src/features/promo/LaunchGiftDialog.tsx` | ✕ الشريط العلوي صار `CloseButton` (`place="away"`) | زر إغلاق واحد بعيد عن ✕ النافذة | إغلاق |
+| `packages/protocol/src/entities.ts` | حقل اختياري `folder` في `BotSchema` (مسار كامل؛ غيابه: البوت يعمل في مجلده الخاص كما كان) | مجلد عمل الوكيل المنفرد، كمجلد الفريق | ميزات |
+| `packages/protocol/src/wire.ts` | `folder` في `bots.create` (و`bots.update` تأخذه من `BotSchema`؛ الفارغ يعيده إلى مجلده الخاص) | اختيار مجلد عمل الوكيل من معالج إنشاء البوت وتعديله | ميزات |
+| `apps/desktop/src/main/core/services/bots.ts` | `folder` في `create` و`update` (`workFolder`: مسار كامل يُنشأ إن لم يوجد، و`agentOwn` لما أُنشئ)، ونقل محادثات البوت الخاصة من المجلد القديم إلى الجديد، و`workFolderOf` وأربعة مواضع في `renderAgentInstructions` تذكر مجلد العمل ومكان الذاكرة والمهارات والوارد بمسارات كاملة (النص بلا مجلد لم يتغير حرفًا) | الوكيل المنفرد يعمل فعلًا في المجلد الذي اختاره الشخص، ويعرف أين ذاكرته ومهاراته | ميزات |
+| `apps/desktop/src/main/core/services/threads.ts` | سطر في `create`: `cwd` هو `bot.folder` حين يكون للبوت مجلد عمل | محادثات البوت تعمل في مجلده | ميزات |
+| `apps/desktop/src/main/core/services/groups.ts` | `roomFolderNote` يأخذ البوت، ولا يضيف سطر المجلد حين تعمل الغرفة في مجلد عمل البوت نفسه | غرفة بلا مجلد: يعمل العضو في مجلد عمله، وتعليماته تقول ذلك | ميزات |
+| `apps/desktop/src/main/core/services/labib.test.ts` | اختبارات `Bot.folder`: يُنشأ المجلد، وتعمل المحادثات فيه، وتنتقل معه، والفارغ يعيدها، ونص التعليمات بلا مجلد كما هو | تغطية مجلد عمل الوكيل في النواة | ميزات |
+| `apps/desktop/src/main/electron/ipc.ts` | `createDirectory` في `appubot:pickFiles` حين يُطلب مجلد | منتقي المجلدات في النظام يتيح إنشاء مجلد جديد (طلب المالك: يختار المجلد من الكمبيوتر نفسه) | ميزات |
+| `apps/desktop/src/renderer/src/features/bots/NewBotDialog.tsx` | خطوة المجلد في المعالج: مجلد البوت في المسودة، ومكان المجلد الافتراضي (`~/Labib Agents/<الاسم>`)، و`pickFolder` (منتقي هذا الجهاز، لا حين يكون الكمبيوتر المعروض سحابيًا)، و`ownFolder` للتعديل | مجلد عمل الوكيل المنفرد يُختار عند إنشائه ويُغيَّر من تعديل البوت | ميزات |
+| `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | "افتح مجلد العمل" في قائمة البوت يفتح `bot.folder` حين يكون له مجلد عمل | المجلد الذي يعمل فيه البوت هو ما يريد الشخص رؤيته | ميزات |
 
 ## سجل الدمج
 

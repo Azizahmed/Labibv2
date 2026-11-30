@@ -138,15 +138,18 @@ describe('the hire-a-team wizard', () => {
     expect(out).toContain('Add one of your agents');
   });
 
-  it('offers the team’s own folder and the folder picker', () => {
+  it('offers the team’s own folder and the folder picker, typing the path being the second way', () => {
     setLocale('en');
     const out = draw('folder');
-    expect(out).toContain('value="/home/sara/Labib Teams/Operations office"');
-    expect(out).toContain('Choose…');
-    expect(out).not.toContain('Type its full path');
+    expect(out).toContain('/home/sara/Labib Teams/Operations office');
+    expect(out).toContain('Choose folder…');
+    expect(out).toContain('Type a path instead');
+    expect(out).not.toContain('computer in the cloud');
+    // on a cloud computer this machine's picker can't reach its folders: the path is typed, and the page says why
     const remote = draw('folder', 'en', { ...withBots(), pickFolder: undefined });
-    expect(remote).not.toContain('Choose…');
-    expect(remote).toContain('Type its full path');
+    expect(remote).not.toContain('Choose folder…');
+    expect(remote).toContain('value="/home/sara/Labib Teams/Operations office"');
+    expect(remote).toContain('your computer in the cloud');
   });
 
   it('reviews what hiring makes, then Hire', () => {

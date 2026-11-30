@@ -250,7 +250,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
           { label: t('labib.wizard.editMenu'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'new-bot', botId: bot.id }) },
           // a group starts here (the + makes bots only): this bot in it, the others picked in the editor
           ...(groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: () => ui.openModal({ kind: 'group', withBotId: bot.id }) }] : []),
-          ...(remote ? [] : [{ label: t('sidebar.openWorkspace'), icon: FolderOpen, onSelect: () => void call('system.openPath', { path: bot.workspace }) }]),
+          ...(remote ? [] : [{ label: t('sidebar.openWorkspace'), icon: FolderOpen, onSelect: () => void call('system.openPath', { path: bot.folder ?? bot.workspace /* LABIB: the folder it works in */ }) }]),
           'separator',
           {
             label: t('sidebar.deleteBot'), icon: Trash2, danger: true,

@@ -153,6 +153,7 @@ export function registerIpc(core: Core): void {
   ipcMain.handle('appubot:pickFiles', async (e, opts: { multiple?: boolean; directories?: boolean; filters?: { name: string; extensions: string[] }[] } = {}) => {
     const properties: OpenDialogOptions['properties'] = [opts.directories ? 'openDirectory' : 'openFile'];
     if (opts.multiple) properties.push('multiSelections');
+    if (opts.directories) properties.push('createDirectory'); // LABIB: a new folder can be made in the picker (macOS; others offer it anyway)
     const dialogOpts: OpenDialogOptions = { properties, ...(opts.filters ? { filters: opts.filters } : {}) };
     const win = BrowserWindow.fromWebContents(e.sender);
     const res = win ? await dialog.showOpenDialog(win, dialogOpts) : await dialog.showOpenDialog(dialogOpts);

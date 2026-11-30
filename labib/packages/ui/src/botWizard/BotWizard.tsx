@@ -1,12 +1,14 @@
 /**
  * The bot wizard (the owner's ask, 2026-11-30: "creating a new agent needs, as well, bot instructions and skills. They
- * can be uploaded or written. For each agent. It's going to be like a wizard"): one dialog, four steps.
+ * can be uploaded or written. For each agent. It's going to be like a wizard"): one dialog, five steps.
  *
  *  1. Name and look: the face picker and the name under the bot, as the old new-bot dialog had them.
  *  2. Instructions: its persona and how it works, written in the editor or read from a .md / .txt file.
  *  3. Skills: any number, each written in place (name, when to use it, its steps) or read from files: a SKILL.md, a
  *     skill folder or a .zip of skill folders (`files.ts`).
- *  4. Review, then Create (or Save, for a bot being edited).
+ *  4. Folder: where it works (its chats run there), chosen with the system's folder picker (`FolderField`), or typed;
+ *     `~/Labib Agents/<name>` for a new bot unless another is chosen; an edited bot may go back to its own folder.
+ *  5. Review, then Create (or Save, for a bot being edited).
  *
  * The window's dialog frames it (apps/desktop NewBotDialog: its title and ✕, and Back / Next / Create in its footer,
  * as `wizardFooter` says). Its text fields are its own (each line starts at its own side, in the interface's font: AppuBot's
@@ -17,12 +19,13 @@ import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react
 import { t, tn } from '@appubot/chat-core';
 import { LabibAvatar, type AvatarStyle } from '@labib/avatar';
 import { FacePicker } from '../FacePicker';
+import { FolderField, PathText } from '../FolderField';
 import { useLang } from '../lang';
 import { SKILL_ACCEPT, TEXT_ACCEPT, pickedFile, readInstructionsFile, readSkillUploads, type UploadProblem } from './files';
 import {
   BOT_NAME_MAX, INSTRUCTIONS_MAX, SKILL_DESCRIPTION_MAX, SKILLS_MAX, SKILL_NAME_MAX, WIZARD_STEPS,
-  addInstructionsText, addUploadedSkills, addWrittenSkill, canGoTo, changesOf, goTo, instructionsProblem, nameProblem,
-  openSkill, removeSkill, setFace, setInstructions, setName, skillNameInput, skillProblems, stepIndex, updateSkill,
+  addInstructionsText, addUploadedSkills, addWrittenSkill, canGoTo, changesOf, defaultBotFolder, folderOf, goTo, instructionsProblem, nameProblem,
+  openSkill, removeSkill, resetFolder, setFace, setFolder, setInstructions, setName, skillNameInput, skillProblems, stepIndex, updateSkill,
   type SkillDraft, type SkillProblem, type WizardState, type WizardStep,
 } from './model';
 import '../ui.css';
@@ -51,7 +54,7 @@ const plainEditor: RenderEditor = (p) => (
 );
 
 const STEP_KEY: Record<WizardStep, string> = {
-  look: 'labib.wizard.step.look', instructions: 'labib.wizard.step.instructions', skills: 'labib.wizard.step.skills', review: 'labib.wizard.step.review',
+  look: 'labib.wizard.step.look', instructions: 'labib.wizard.step.instructions', skills: 'labib.wizard.step.skills', folder: 'labib.wizard.step.folder', review: 'labib.wizard.step.review',
 };
 export const stepLabel = (s: WizardStep): string => t(STEP_KEY[s]);
 
@@ -120,6 +123,10 @@ export interface WizardBodyProps {
   error?: string | null;
   /** the bot's colour, for the editors */
   accent?: string;
+  /** the system's folder picker; absent when the computer on screen is another one (the path is typed there) */
+  pickFolder?: () => Promise<string | null>;
+  /** an edited bot's own folder (where it works with no folder of its own) */
+  ownFolder?: string;
 }
 
 export function WizardBody(p: WizardBodyProps) {
@@ -132,6 +139,7 @@ export function WizardBody(p: WizardBodyProps) {
         {state.step === 'look' ? <LookStep {...p} /> : null}
         {state.step === 'instructions' ? <InstructionsStep {...p} /> : null}
         {state.step === 'skills' ? <SkillsStep {...p} /> : null}
+        {state.step === 'folder' ? <FolderStep {...p} /> : null}
         {state.step === 'review' ? <ReviewStep {...p} /> : null}
       </div>
       {p.error ? <p className="lb-error lb-wz-error" role="alert">{p.error}</p> : null}
@@ -368,13 +376,47 @@ function SkillEditor({ state, update, skill, renderEditor = plainEditor, accent 
   );
 }
 
+function FolderStep({ state, update, pickFolder, ownFolder }: WizardBodyProps) {
+  const create = state.mode === 'create';
+  const folder = folderOf(state);
+  const fallback = create ? defaultBotFolder(state.place.home, state.name, state.place.taken) : '';
+  const moved = !create && state.before && folder !== state.before.folder.trim();
+  return (
+    <div className="lb-wz-fill lb-wz-folder">
+      <div className="lb-wz-head">
+        <div>
+          <h3>{t('labib.wizard.folder.heading')}</h3>
+          <p className="lb-muted">{t('labib.wizard.folder.hint')}</p>
+        </div>
+      </div>
+      <FolderField
+        value={folder} label={t('labib.wizard.folder.label')} checked={state.checked}
+        onChange={(v) => update((s) => setFolder(s, v))}
+        {...(pickFolder ? { pick: pickFolder } : {})}
+        {...(ownFolder ? { emptyPath: ownFolder } : {})}
+      />
+      {/* back to the default: a new bot's own folder under "Labib Agents", an edited bot's own folder */}
+      {create && fallback && folder !== fallback ? (
+        <button type="button" className="lb-link lb-wz-reset" onClick={() => update(resetFolder)}>{t('labib.wizard.folder.useDefault')}</button>
+      ) : !create && folder ? (
+        <button type="button" className="lb-link lb-wz-reset" onClick={() => update(resetFolder)}>{t('labib.wizard.folder.useOwn')}</button>
+      ) : null}
+      <p className="lb-muted lb-wz-note">
+        {!folder ? t('labib.wizard.folder.ownNote') : `${t('labib.wizard.folder.new')} ${t('labib.wizard.folder.keeps')}`}
+        {moved ? ` ${t('labib.wizard.folder.moves')}` : ''}
+      </p>
+    </div>
+  );
+}
+
 /** The first lines of the instructions, for the review. */
 const preview = (text: string, lines = 4): string => {
   const all = text.trim().split('\n').filter((l) => l.trim());
   return all.slice(0, lines).join('\n') + (all.length > lines ? '\n…' : '');
 };
 
-function ReviewStep({ state, update }: WizardBodyProps) {
+function ReviewStep({ state, update, ownFolder }: WizardBodyProps) {
+  const folder = folderOf(state);
   const create = state.mode === 'create';
   const changes = create ? null : changesOf(state);
   const nothing = changes && !Object.keys(changes.patch).length && !changes.save.length && !changes.remove.length;
@@ -413,6 +455,18 @@ function ReviewStep({ state, update }: WizardBodyProps) {
           </ul>
         ) : <p className="lb-muted">{t('labib.wizard.review.noSkills')}</p>}
         {changes?.remove.length ? <p className="lb-muted lb-wz-note">{tn('labib.wizard.review.removed', changes.remove.length)}</p> : null}
+      </section>
+      <section className="lb-wz-card">
+        <div className="lb-wz-card-head">
+          <span className="lb-label">{t('labib.wizard.review.folder')}</span>
+          {change('folder')}
+        </div>
+        {folder ? <PathText path={folder} /> : (
+          <>
+            <p className="lb-muted">{t('labib.wizard.review.ownFolder')}</p>
+            {ownFolder ? <PathText path={ownFolder} /> : null}
+          </>
+        )}
       </section>
       <p className="lb-muted lb-wz-note">{create ? t('labib.wizard.review.greets') : nothing ? t('labib.wizard.review.noChanges') : ''}</p>
     </div>

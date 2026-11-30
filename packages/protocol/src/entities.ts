@@ -225,6 +225,12 @@ export const BotSchema = z.object({
   /** fast mode (Claude Code's `fast` option), applied to its chat's session where the model offers it */
   fast: z.boolean().default(false),
   workspace: z.string(),                   // absolute dir (~/AppuBot/<slug>)
+  /**
+   * LABIB: the folder the bot works in (absolute, on its computer; made when missing): its own chats run there. Its
+   * memory, skills and inbox stay in `workspace`. Absent: it works in `workspace`, as before. `''` in `bots.update`
+   * takes it off.
+   */
+  folder: z.string().optional(),
   computerUse: z.boolean().default(true),
   /** unused for now (permissions follow the agent's own mode); kept so saved bots and older phones still parse */
   autoApprove: z.enum(['never', 'safe', 'always']).default('safe'),

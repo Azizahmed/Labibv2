@@ -8,6 +8,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '@appubot/chat-core';
 import { LabibAvatar } from '@labib/avatar';
 import { faceOf } from './BotAvatar';
+import { FolderField } from './FolderField';
 import { bundledCatalogue } from './catalogueData';
 import { failureText, hireWizard, teamWizard } from './hireActions';
 import { CloseButton, useCloseOnEscape } from './CloseButton';
@@ -282,26 +283,20 @@ function AgentPicker({ agents, onPick, label }: { agents: readonly ExistingAgent
 /* ---------- 3. the folder ---------- */
 
 function FolderStep({ w, bridge, update }: { w: Wizard; bridge: HireBridge; update: Update }) {
-  const choose = async () => {
-    const picked = await bridge.pickFolder?.().catch(() => null);
-    if (picked) update((x) => setFolder(x, picked));
-  };
   return (
     <>
       <p className="lb-lede">{t('labib.team.folderLede')}</p>
       <section className="lb-card">
-        <label className="lb-label" htmlFor="lb-tw-folder">{t('labib.team.folder')}</label>
-        <div className="lb-tw-folder">
-          <input
-            id="lb-tw-folder" className="lb-field" dir="ltr" spellCheck={false} value={w.folder}
-            onChange={(e) => { const v = e.target.value; update((x) => setFolder(x, v)); }}
-          />
-          {bridge.pickFolder ? <button type="button" className="lb-btn" onClick={() => void choose()}>{t('labib.team.choose')}</button> : null}
-        </div>
+        <span className="lb-label">{t('labib.team.folder')}</span>
+        {/* the system's folder picker first, typing the path second (LABIB FolderField) */}
+        <FolderField
+          value={w.folder} label={t('labib.team.folder')} quiet
+          onChange={(v) => update((x) => setFolder(x, v))}
+          {...(bridge.pickFolder ? { pick: bridge.pickFolder } : {})}
+        />
         {w.defaultFolder && w.folder.trim() !== w.defaultFolder ? (
           <button type="button" className="lb-link lb-tw-default" onClick={() => update((x) => setFolder(x, x.defaultFolder))}>{t('labib.team.useDefault')}</button>
         ) : null}
-        {!bridge.pickFolder ? <p className="lb-meta">{t('labib.team.folderRemote')}</p> : null}
         <p className="lb-meta">{t('labib.team.folderNew')} {t('labib.team.folderOwn')}</p>
       </section>
     </>

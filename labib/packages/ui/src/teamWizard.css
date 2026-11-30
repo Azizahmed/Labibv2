@@ -46,8 +46,6 @@
 .lb-tw-pick-row:hover { background: var(--ab-surface-3, var(--ab-surface)); }
 .lb-tw-pick-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 1px; }
 .lb-tw-removed { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.lb-tw-folder { display: flex; align-items: center; gap: 8px; }
-.lb-tw-folder .lb-field { flex: 1; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; }
 .lb-tw-default { align-self: flex-start; font-size: 13px; }
 .lb-tw-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-inline-start: 20px; font-size: 13.5px; }
 .lb-tw-path {
