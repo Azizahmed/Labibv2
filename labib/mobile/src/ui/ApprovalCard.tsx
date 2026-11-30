@@ -11,7 +11,7 @@ import { haptics } from '../platform/haptics';
 import { BotFace } from './BotFace';
 import { useWords } from './hooks';
 import { Icon } from './Icon';
-import { AppText, Button, Card } from './kit';
+import { AppText, atSide, Button, Card } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 export function ApprovalCard({ card, bot }: { card: ApprovalData; bot?: Pick<Bot, 'id' | 'color'> }) {
@@ -41,8 +41,9 @@ export function ApprovalCard({ card, bot }: { card: ApprovalData; bot?: Pick<Bot
         <View style={s.details}>
           {card.details.map((d, i) => (
             <View key={i} style={{ gap: 2 }}>
-              <AppText size="note" tone="muted">{d.name}</AppText>
-              <AppText size="small" selectable numberOfLines={8} style={{ fontFamily: s.mono.fontFamily, writingDirection: 'ltr' }}>{d.value}</AppText>
+              <AppText size="note" tone="muted" auto own>{d.name}</AppText>
+              {/* a command or a path reads left to right, from the left, in either language */}
+              <AppText size="small" selectable numberOfLines={8} style={[{ fontFamily: s.mono.fontFamily }, atSide('ltr')]}>{d.value}</AppText>
             </View>
           ))}
         </View>
