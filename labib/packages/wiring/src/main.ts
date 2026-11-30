@@ -13,6 +13,10 @@
  *
  * The developer Inspector (`inspector`, labib/packages/inspector) is there too, off until Settings › About turns it on.
  *
+ * Resting when idle (labib/packages/hibernate) is `labibBeforeStart(core)`, which index.ts awaits right before
+ * `core.start()`: a sleeper still running steps aside and gives back the port, then the quiet is watched. The Inspector's
+ * reads and MCP Apps' calls are stamped here (`activity`), so a panel or a frame that is open keeps Labib awake.
+ *
  * The Office manager, the cards (`genui`) and learning are always on. The computer is added when its parts are passed in: `createLabibVm` makes them, and
  * `labibMainOverrides({ vm })` gives them to the core:
  *
@@ -34,6 +38,9 @@ import { createInspectorHost, isSecretName } from '@labib/inspector';
 import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@labib/webmcp';
 import { createElectronBrowser } from '@labib/webmcp/electron';
 import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
+import { resolve } from 'node:path';
+import { activity, type RestCore } from '@labib/hibernate';
+import type { Resting } from '@labib/hibernate/electron';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -108,9 +115,9 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     office: (ctx) => createOfficeHost(ctx),
     genui: (ctx) => genuiFromCore(ctx),
     learning: (ctx) => createLearningHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
-    inspector: (ctx) => createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) }),
-    mcpApps: (ctx) => (apps = createMcpAppsHost(ctx)),
-    edge: { request: (req, res) => apps?.serve(req, res) ?? false },
+    inspector: (ctx) => stampInspector(createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) })),
+    mcpApps: (ctx) => (apps = stampMcpApps(createMcpAppsHost(ctx))),
+    edge: { request: (req, res) => { const served = apps?.serve(req, res) ?? false; if (served) activity.stamp(MCP_APP_OPEN); return served; } },
     web: (ctx) => createWebMcpHost(ctx, createElectronBrowser({
       dataDir: ctx.paths.dataDir,
       lang: () => langOf(ctx.deps.systemLanguage?.()),
@@ -152,4 +159,51 @@ export function knownSecrets(ctx: CoreCtx): string[] {
     }
   } catch { /* no keys files */ }
   return out;
+}
+
+const INSPECTOR_OPEN = 'the Inspector is open';
+const MCP_APP_OPEN = 'an MCP app is open';
+
+/** the Inspector's panel reads all the time while it is open: each read keeps Labib awake a while (hibernate) */
+function stampInspector(host: InspectorHost): InspectorHost {
+  const read = host.read.bind(host);
+  host.read = (p) => { activity.stamp(INSPECTOR_OPEN); return read(p); };
+  return host;
+}
+
+/** an MCP app's frame calling in (its view, its tools, its messages) keeps Labib awake a while (hibernate) */
+function stampMcpApps(host: McpAppsHostApi): McpAppsHostApi {
+  const h = host as unknown as Record<string, (...a: unknown[]) => unknown>;
+  for (const k of ['view', 'call', 'message', 'permission']) {
+    const f = h[k]!.bind(host);
+    h[k] = (...a: unknown[]) => { activity.stamp(MCP_APP_OPEN); return f(...a); };
+  }
+  return host;
+}
+
+let resting: Resting | null = null;
+
+/**
+ * Resting when idle (labib/packages/hibernate), awaited right before `core.start()`: a sleeper still running (Labib
+ * started again, or woken by it) steps aside and its port is free before the gateway takes it; then the quiet is
+ * watched, and after it Labib quits to the sleeper. Never throws: Labib starts whatever happens here.
+ */
+export async function labibBeforeStart(core: { ctx: CoreCtx }): Promise<void> {
+  try {
+    // Electron's side is loaded here, never with this module: the core's tests import the overrides under Node
+    const [{ app }, { startResting }, { appIconPath, isQuitting, mainWindow, markQuitting, onWindowCreated }, { voiceBarBot }] = await Promise.all([
+      import('electron'),
+      import('@labib/hibernate/electron'),
+      import('../../../../apps/desktop/src/main/electron/window'),
+      import('../../../../apps/desktop/src/main/electron/voiceBar'),
+    ]);
+    resting = await startResting({ ctx: core.ctx as unknown as RestCore }, {
+      mainWindow, onWindowCreated, markQuitting, isQuitting, appIconPath,
+      voiceCallOpen: () => voiceBarBot() !== null,
+      ...(app.isPackaged ? {} : { devRoot: resolve(app.getAppPath(), '../../labib/vmd') }),
+    });
+    app.once('will-quit', () => resting?.stop());
+  } catch (e) {
+    core.ctx.log.warn('hibernate: could not start', e instanceof Error ? e.message : String(e));
+  }
 }

@@ -18,6 +18,9 @@ labib/vmd/
                         labib-vz (macOS), Hyper-V through HCS (Windows), fake; disks per hypervisor (qcow2, raw, VHDX);
                         set-up, screens (VNC client), door, files
     labib-vmd/          the sidecar: JSON-RPC server (library) and the `labib-vmd` program
+    labib-sleeper/      what stays of Labib while it rests (labib/packages/hibernate): holds the gateway port,
+                        Telegram (getUpdates, never confirming), the Labib Connect room and a tray icon, and starts
+                        Labib again; a static musl binary (`./build.sh --sleeper-only`), ~3 MB RSS, ~6 MB with the tray
   macos/labib-vz/       the Swift package of the Mac's helper (Virtualization.framework), its entitlements and signing script
   licenses/             third-party licence texts shipped with the programs
   build.sh              builds and stages `dist/lib/labib/` (see Packaging layout)

@@ -13,6 +13,8 @@ import { useNotificationAccess } from '../../notifications/access';
 import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented, updateSettings } from './shared';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { useThisComputer } from '../../cloud/thisComputer';
+// LABIB: resting when idle (labib/packages/hibernate), this computer's own setting, drawn with these settings parts
+import { RestGroup } from '@labib/ui/RestSetting';
 
 /** The "Chat shows" switch is hidden for now: chats show answers only (the Mac moves saved settings back to it). */
 const SHOW_CHAT_VIEW = false;
@@ -173,6 +175,9 @@ export function GeneralSection() {
       {/* opening at login is this app's own, also with an AppuBot computer on screen (it used to be hidden there,
           so someone who works only in the cloud couldn't change it) */}
       <StartupGroup remote={computer.remote} />
+
+      {/* LABIB: resting when idle: only Linux has the sleeper for now */}
+      {PLATFORM === 'linux' ? <LabibRestGroup /> : null}
     </div>
   );
 }
@@ -232,4 +237,11 @@ function StartupGroup({ remote }: { remote: boolean }) {
       </SettingRow>
     </SettingsGroup>
   );
+}
+
+// LABIB: Settings › General › Memory: "Rest when idle" (labib/packages/ui RestSetting.tsx), this computer's own setting
+function LabibRestGroup() {
+  const rest = useMacSetting((s) => s.rest as Settings['rest'] | undefined, undefined);
+  if (!rest) return null;
+  return <RestGroup kit={{ SettingsGroup, SettingRow, Switch, Select }} rest={rest} onChange={(next) => void updateMacSettings({ rest: next })} />;
 }

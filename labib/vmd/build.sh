@@ -4,6 +4,9 @@
 #
 #   ./build.sh               labib-vmd, labib-vm-guest, the licences; plus what the platform's hypervisor needs
 #   ./build.sh --no-tools    without the third-party / platform programs
+#   ./build.sh --sleeper-only
+#                            only labib-sleeper (Linux), added to what is staged already: what the AppImage needs for
+#                            hibernation when the local computer isn't packed (labib/packages/hibernate)
 #   ./build.sh --guest-arch aarch64
 #                            build the helper for an arm64 machine (see "The helper for another architecture")
 #
@@ -11,6 +14,9 @@
 #   Linux x86_64   cloud-hypervisor and CLOUDHV.fd from ./fetch-vm-tools.sh's cache (unless --no-tools)
 #   macOS          labib-vz from macos/labib-vz/build.sh (Swift; signed) (unless --no-tools)
 #   Windows        nothing more: Hyper-V is part of Windows (run this in Git Bash; the program is labib-vmd.exe)
+#
+# Linux also gets labib-sleeper (what stays of Labib while it rests, labib/packages/hibernate), a static musl binary
+# like the helper, so the AppImage's copy runs on any distribution whatever glibc it has.
 #
 # The helper runs inside Debian, so it is a static musl binary of the MACHINE's architecture, which is the host's own
 # (an Intel computer runs an amd64 machine, an Apple Silicon Mac or a Windows on Arm computer an arm64 one):
@@ -34,10 +40,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 tools=1
+sleeper_only=""
 guest_arch=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-tools) tools="" ;;
+    --sleeper-only) sleeper_only=1 ;;
     --guest-arch) shift; guest_arch="${1:?--guest-arch needs x86_64 or aarch64}" ;;
     -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "build.sh: unknown option $1" >&2; exit 1 ;;
@@ -71,6 +79,31 @@ exe=""
 [ "$platform" = windows ] && exe=".exe"
 out="dist/lib/labib"
 cache="${LABIB_VM_CACHE:-$HOME/.cache/labib-vm-dev}"
+# labib-sleeper (Linux): static musl, for the host's architecture, built like the helper below
+build_sleeper() {
+  local arch target bin
+  arch="$(uname -m)"; [ "$arch" = arm64 ] && arch=aarch64
+  target="$arch-unknown-linux-musl"
+  case "$(rustc -vV | sed -n 's/^host: //p'):${LABIB_GUEST_BUILDER:-cargo}" in
+    "$arch"-*-linux-musl:cargo)
+      cargo rustc --release -p labib-sleeper --bin labib-sleeper --target-dir target/sleeper-static -- -C target-feature=+crt-static
+      bin="target/sleeper-static/release/labib-sleeper" ;;
+    *:zigbuild) cargo zigbuild --release -p labib-sleeper --bin labib-sleeper --target "$target"; bin="target/$target/release/labib-sleeper" ;;
+    *:cross) cross build --release -p labib-sleeper --bin labib-sleeper --target "$target"; bin="target/$target/release/labib-sleeper" ;;
+    *) cargo build --release -p labib-sleeper --bin labib-sleeper --target "$target"; bin="target/$target/release/labib-sleeper" ;;
+  esac
+  mkdir -p "$out"
+  cp "$bin" "$out/labib-sleeper"
+  strip "$out/labib-sleeper" 2>/dev/null || true
+}
+if [ -n "$sleeper_only" ]; then
+  [ "$platform" = linux ] || { echo "build.sh: labib-sleeper is Linux only for now" >&2; exit 1; }
+  build_sleeper
+  echo "staged $PWD/$out/labib-sleeper"
+  ls -l "$out/labib-sleeper"
+  exit 0
+fi
+
 rm -rf dist
 mkdir -p "$out/licenses"
 
@@ -100,6 +133,7 @@ strip "$out/labib-vmd$exe" 2>/dev/null || true
 if [ "$platform" = linux ] && [ "$guest_arch" = "$(uname -m)" ]; then strip "$out/labib-vm-guest" 2>/dev/null || true; fi
 
 cp licenses/* LICENSE "$out/licenses/"
+if [ "$platform" = linux ]; then build_sleeper; fi
 
 if [ -n "$tools" ]; then
   case "$platform" in

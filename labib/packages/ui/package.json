@@ -18,7 +18,8 @@
     "./learning": "./src/Learning.tsx",
     "./genui": "./src/genui/ComponentCard.tsx",
     "./McpAppCard": "./src/McpAppCard.tsx",
-    "./ChatChannels": "./src/ChatChannels.tsx"
+    "./ChatChannels": "./src/ChatChannels.tsx",
+    "./RestSetting": "./src/RestSetting.tsx"
   },
   "sideEffects": [
     "*.css",
