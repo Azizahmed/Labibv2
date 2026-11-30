@@ -43,6 +43,8 @@ export const GroupSchema = z.object({
   leadId: Id.optional(),
   /** LABIB: how many messages bots may send each other here after the user's last; absent: `GROUP_HOPS_MAX` for every room */
   hopsMax: z.number().int().min(1).max(GROUP_HOPS_LIMIT).optional(),
+  /** LABIB: the folder the room works in (absolute, on its computer): each member answers the room there; absent: each in its own folder */
+  folder: z.string().optional(),
   /** pinned to the top of the roster as a tile, like a pinned bot (`Bot.pinned`); any device sees it. Absent: not pinned */
   pinned: z.boolean().optional(),
   lastMessagePreview: z.string().default(''),

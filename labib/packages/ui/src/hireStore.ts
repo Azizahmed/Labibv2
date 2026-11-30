@@ -4,6 +4,7 @@
  * are a chunk fetched when one first opens.
  */
 import type { GatewayCall, Hired } from '@labib/catalogue';
+import type { ExistingAgent } from './teamWizard';
 
 /** An agent engine a new bot can run on. */
 export interface ProviderChoice {
@@ -22,13 +23,24 @@ export interface HireBridge {
   defaultProviderId: string;
   /** called once a hire is done, before the pages close (the app selects what was made) */
   onHired?: (hired: Hired, what: 'team' | 'agent') => void;
+  /** the person's agents on that computer, which a team can take in (absent: none offered) */
+  bots?: readonly ExistingAgent[];
+  /** that computer's home folder, where a team's own folder goes by default */
+  homeDir?: string;
+  /** the folders its rooms already work in, so a new team's default folder is its own */
+  teamFolders?: readonly string[];
+  /** the system's folder picker: absent when the computer on screen is another one (its folders aren't this one's) */
+  pickFolder?: () => Promise<string | null>;
 }
 
-export type HirePage = 'gallery' | 'agent';
+/** `team`: the hire-a-team wizard for `teamId` */
+export type HirePage = 'gallery' | 'agent' | 'team';
 
 export interface HireUi {
   page: HirePage | null;
   bridge: HireBridge | null;
+  /** the team the wizard is hiring (page `team`) */
+  teamId?: string;
 }
 
 let state: HireUi = { page: null, bridge: null };
@@ -46,8 +58,10 @@ export const subscribeHire = (cb: () => void): (() => void) => {
 
 /** Open Hire a team (the gallery) or the new-agent page. */
 export const openHire = (bridge: HireBridge, page: HirePage = 'gallery'): void => set({ page, bridge });
-/** Switch between the two while open. */
-export const showHirePage = (page: HirePage): void => { if (state.bridge) set({ page, bridge: state.bridge }); };
+/** Switch between the gallery and the new-agent page while open (the wizard's Cancel goes back to the gallery). */
+export const showHirePage = (page: Exclude<HirePage, 'team'>): void => { if (state.bridge) set({ page, bridge: state.bridge }); };
+/** Open the hire-a-team wizard for one of the gallery's teams. */
+export const openTeamWizard = (teamId: string): void => { if (state.bridge) set({ page: 'team', bridge: state.bridge, teamId }); };
 export const closeHire = (): void => set({ page: null, bridge: null });
 
 /** The engines a hire can use: installed and switched on. */

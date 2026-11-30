@@ -5,6 +5,10 @@ import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import type { GatewayCall } from '@labib/catalogue';
 import { HireGallery } from '../src/HireGallery';
 import { HirePage } from '../src/HirePage';
+import { TeamWizard } from '../src/TeamWizard';
+import { bundledCatalogue } from '../src/catalogueData';
+import { teamWizard } from '../src/hireActions';
+import { goToStep, swapMember, type WizardStep } from '../src/teamWizard';
 import { installTranslations } from '../src/i18n';
 import type { HireBridge } from '../src/hireStore';
 
@@ -77,6 +81,78 @@ describe('the new-agent page', () => {
     expect(out).toContain('1. الوظيفة');
     expect(out).toContain('ابدأ من الصفر');
     expect(out).toContain('أعطه اسمًا ليمكن توظيفه.');
+    setLocale('en');
+  });
+});
+
+describe('the hire-a-team wizard', () => {
+  const withBots = (): HireBridge => ({
+    ...bridge(), homeDir: '/home/sara', pickFolder: async () => null,
+    bots: [{ id: 'bot-nour', name: 'Nour', job: 'Writes the weekly report', shape: 'circle', color: '#f60' }],
+  });
+  const draw = (step: WizardStep, lang: 'en' | 'ar' = 'en', b = withBots()) => {
+    let w = goToStep(teamWizard(b, bundledCatalogue(), 'operations-office', lang), step);
+    if (step === 'review') w = swapMember(w, w.members[1]!.key, b.bots![0]!);
+    return renderToStaticMarkup(createElement(TeamWizard, { bridge: b, teamId: 'operations-office', initial: w }));
+  };
+
+  it('opens on the team: what it does, who leads, the room’s rules, with four steps and Cancel', () => {
+    setLocale('en');
+    const out = draw('team');
+    expect(out).toContain('Hire Operations office');
+    for (const s of ['1. The team', '2. The agents', '3. The folder', '4. Review']) expect(out).toContain(s);
+    expect(out).toContain('What this team does');
+    expect(out).toContain('Lamia leads the team');
+    expect(out).toContain('up to 4 messages');
+    expect(out).toContain('Cancel');
+    expect(out).toContain('nothing is hired');
+    expect(out).not.toContain('Hire the team');
+  });
+
+  it('shows each agent’s role and skills, with Swap, Remove, Make lead and Add one of yours', () => {
+    setLocale('en');
+    const out = draw('agents');
+    expect(out.match(/data-member="/g)).toHaveLength(5);
+    expect(out.match(/class="lb-tw-skill"/g)!.length).toBeGreaterThan(5);
+    expect(out.match(/>Swap</g)).toHaveLength(5);
+    expect(out.match(/>Remove</g)).toHaveLength(5);
+    expect(out.match(/>Make lead</g)).toHaveLength(4);
+    expect(out).toContain('Add one of your agents');
+  });
+
+  it('offers the team’s own folder and the folder picker', () => {
+    setLocale('en');
+    const out = draw('folder');
+    expect(out).toContain('value="/home/sara/Labib Teams/Operations office"');
+    expect(out).toContain('Choose…');
+    expect(out).not.toContain('Type its full path');
+    const remote = draw('folder', 'en', { ...withBots(), pickFolder: undefined });
+    expect(remote).not.toContain('Choose…');
+    expect(remote).toContain('Type its full path');
+  });
+
+  it('reviews what hiring makes, then Hire', () => {
+    setLocale('en');
+    const out = draw('review');
+    expect(out).toContain('4 new agents, with their skills');
+    expect(out).toContain('1 of your agents joins the room');
+    expect(out).toContain('/home/sara/Labib Teams/Operations office');
+    expect(out).toContain('Already yours');
+    expect(out).toContain('Hire the team');
+  });
+
+  it('is in Arabic, right to left, with the folder’s path left to right', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(draw('team', 'ar')).toContain('لمياء يقود الفريق');
+    expect(draw('agents', 'ar')).toContain('استبدل');
+    const folder = draw('folder', 'ar');
+    expect(folder).toContain('dir="ltr"');
+    expect(folder).toContain('مكتب العمليات');
+    const review = draw('review', 'ar');
+    expect(review).toContain('وظّف الفريق');
+    expect(review).toContain('4 وكلاء جدد');
+    expect(review).toContain('dir="rtl"');
     setLocale('en');
   });
 });

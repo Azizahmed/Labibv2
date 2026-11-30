@@ -730,13 +730,13 @@ export const Methods = {
 
   /* groups: bots that talk with each other in a room of their own (protocol groups.ts) */
   'groups.list': { params: Empty, result: z.array(GroupSchema) },
-  'groups.create': { params: z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: Id.optional(), /* LABIB: */ hopsMax: z.number().int().min(1).max(GROUP_HOPS_LIMIT).optional() }), result: GroupSchema },
+  'groups.create': { params: z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: Id.optional(), /* LABIB: */ hopsMax: z.number().int().min(1).max(GROUP_HOPS_LIMIT).optional(), /* LABIB: the folder it works in, absolute (made when missing) */ folder: z.string().min(1).max(1024).optional() }), result: GroupSchema },
   /**
    * `leadId: ''` clears the lead (the first chief among the members leads, else nobody). `providerId`/`modelId`/`effort`:
    * the agent, model and effort every member answers the group on; `providerId: ''` goes back to each bot's own (and
    * clears the other two), `modelId: ''` is the agent's default.
    */
-  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), /* LABIB: 0 goes back to the global limit */ hopsMax: z.number().int().min(0).max(GROUP_HOPS_LIMIT) })) }), result: GroupSchema },
+  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), /* LABIB: 0 goes back to the global limit */ hopsMax: z.number().int().min(0).max(GROUP_HOPS_LIMIT), /* LABIB: '' goes back to each member's own folder */ folder: z.string().max(1024) })) }), result: GroupSchema },
   'groups.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** the room's messages, newest last; `before`: older than this moment */
   'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean() }) },

@@ -1083,7 +1083,8 @@ export class ChatService {
     const fresh = !resumeId || info.id !== resumeId;
     // and, to an agent that doesn't read the bot's instructions file, the instructions: on a fresh session, and on a
     // resumed one whose instructions it may not have (they changed, or this app run hasn't given them yet)
-    if (!readsInstructionFile(thread.providerId) && (fresh || run.profileKey !== profileKey)) {
+    // LABIB: nor does one working in another folder (a team's room): it reads that folder's CLAUDE.md, not the bot's
+    if ((!readsInstructionFile(thread.providerId) || (thread.cwd || bot.workspace) !== bot.workspace) && (fresh || run.profileKey !== profileKey)) {
       run.needsInstructions = { changed: !fresh && run.profileKey !== undefined };
     }
     run.sessionId = info.id;

@@ -6,6 +6,7 @@ import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
+import { native } from '../../lib/native';
 import { shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
@@ -43,6 +44,12 @@ const hireBridge = (): HireBridge => ({
     const first = Object.values(hired.botIds)[0];
     if (first) ui.selectBot(first);
   },
+  // the hire-a-team wizard: the person's agents a team can take in, and the folder it works in (picked here only when
+  // the computer on screen is this one)
+  bots: getState().bots,
+  homeDir: getState().system?.homeDir,
+  teamFolders: getState().groups.flatMap((g) => (g.folder ? [g.folder] : [])),
+  pickFolder: useCloudLink.getState().computer === 'cloud' ? undefined : async () => (await native().pickFiles({ directories: true }).catch(() => [] as string[]))[0] ?? null,
 });
 /** a pinned bot's picture on its tile: three tiles across the default sidebar, each about 95×92 */
 const PINNED_AVATAR = 56;

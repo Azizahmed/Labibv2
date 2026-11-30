@@ -9,7 +9,7 @@
  *  - agent name, role           -> `bots.create` `name`, `job`
  *  - soul (or temperament+work) -> `bots.create` `instructions` (a first soul composed like Labib (Rust) does)
  *  - skills                     -> `skills.save` `{ botId, name, description, body }` once per skill per bot
- *  - room                       -> `groups.create` `{ name, botIds, leadId, hopsMax }`
+ *  - room                       -> `groups.create` `{ name, botIds, leadId, hopsMax, folder }`
  *  - engine: any                -> providerId left out (AppuBot's default applies); a named engine only when installed
  *  - asks                       -> `bots.create` `modeId: 'auto'` ("Approve for me"); no asks: left out
  *  - face                       -> `bots.create` `avatarStyle` (a plain object in the avatar package's saved-style form); the
@@ -111,6 +111,8 @@ export interface GroupDraft {
   /** the team's hop limit, sent as `hopsMax` (`MAPPING_NOTES.hops`), held to what the protocol takes */
   hops: number;
   hopsApplied: true;
+  /** the folder the room works in, sent as `folder` (absolute; made when missing); undefined: each member's own folder */
+  folder?: string;
 }
 
 /** What hiring a team makes. */
@@ -246,7 +248,7 @@ export function groupCreateParams(group: GroupDraft, botIds: Readonly<Record<str
     return id;
   });
   const leadId = botIds[group.leadKey];
-  return { name: group.name, botIds: ids, ...(group.leadApplied && leadId ? { leadId } : {}), hopsMax: group.hops };
+  return { name: group.name, botIds: ids, ...(group.leadApplied && leadId ? { leadId } : {}), hopsMax: group.hops, ...(group.folder ? { folder: group.folder } : {}) };
 }
 
 /** A skill entry's words for a card: title and description in `lang`. */

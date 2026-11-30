@@ -211,6 +211,12 @@
 | `packages/protocol/src/index.ts` | تصدير `voiceModelFiles` | مشاركة قائمة ملفات النماذج بين سطح المكتب والهاتف | ميزات |
 | `apps/desktop/src/main/core/services/voiceModels.ts` | `VOICE_MODEL_SPECS` و`specBytes` و`fileUrl` و`markerOf` تُستورد من البروتوكول وتُعاد تصديرها بالأسماء نفسها (التنزيل نفسه لم يتغيّر) | مشاركة قائمة ملفات النماذج مع الهاتف | ميزات |
 | `apps/desktop/src/main/core/services/voiceEngine.ts` | `STT_ENGINES` و`ttsVoice` تُستوردان من البروتوكول وتُعاد تصديرهما بالأسماء نفسها | يشغّل الهاتف كل نموذج بالمحرّك والمتحدّث نفسيهما | ميزات |
+| `packages/protocol/src/groups.ts` | حقل اختياري `folder` في `GroupSchema` | المجلد الذي يعمل فيه الفريق (معالج توظيف الفريق) | ميزات |
+| `packages/protocol/src/wire.ts` | `folder` في `groups.create` (مسار كامل يُنشأ إن لم يوجد) و`groups.update` (الفارغ يعيد كل عضو إلى مجلده) | اختيار مجلد عمل الفريق من معالج التوظيف | ميزات |
+| `apps/desktop/src/main/core/services/groups.ts` | قراءة `folder` في `create` و`update` (`roomFolder`)، وفتح خيط العضو في الغرفة بـ `cwd` هو مجلد الغرفة، وسطر في تمهيد رسالة الغرفة (`roomFolderNote`) يقول للعضو أين يعمل الفريق وأين ذاكرته ومهاراته | وكلاء الفريق يعملون فعلًا في المجلد الذي اختاره الشخص | ميزات |
+| `apps/desktop/src/main/core/services/chat.ts` | شرط واحد في `openSession`: خيط يعمل في غير مجلد البوت يأخذ تعليمات البوت في أول رسالة (كما الوكلاء الذين لا يقرؤون CLAUDE.md) | الوكيل في مجلد الفريق يقرأ CLAUDE.md ذلك المجلد لا ملف البوت، فيبقى البوت بشخصيته ووظيفته | ميزات |
+| `apps/desktop/src/main/core/services/labib.test.ts` | اختبارات `folder`: يُنشأ المجلد، ويعمل العضو فيه، ويصله تمهيد المجلد وتعليماته | تغطية تعديل المجلد في النواة | ميزات |
+| `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | أربعة حقول في `hireBridge`: `bots` و`homeDir` و`teamFolders` و`pickFolder` (منتقي المجلدات فقط حين يكون الكمبيوتر المعروض هو هذا) | معالج توظيف الفريق: إضافة وكلاء الشخص واستبدالهم، واختيار مجلد العمل | ميزات |
 
 ## سجل الدمج
 

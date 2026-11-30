@@ -12,8 +12,8 @@
  */
 export { BotAvatar, activityOf, faceOf, type BotFace, type BotPresence, type FaceInput } from './BotAvatar';
 export { FacePicker, pickShapeFor, wearsCharacter, wearsShape, type FacePickerProps } from './FacePicker';
-export { closeHire, defaultEngine, getHireUi, openHire, showHirePage, subscribeHire, usableProviders, type HireBridge, type HirePage, type HireUi, type ProviderChoice } from './hireStore';
-export { failureText, hireAgent, hireTeam, NoEngine } from './hireActions';
+export { closeHire, defaultEngine, getHireUi, openHire, openTeamWizard, showHirePage, subscribeHire, usableProviders, type HireBridge, type HirePage, type HireUi, type ProviderChoice } from './hireStore';
+export { failureText, hireAgent, hireTeam, hireWizard, NoEngine, teamWizard } from './hireActions';
 export { searchTeams, styleOfFace, teamCards, type MemberCard, type TeamCard } from './teams';
 export { AR, EN, installTranslations } from './i18n';
 export { mountHire } from './HireHost';
