@@ -177,6 +177,11 @@ first time the microphone opens, whichever side hears.
 - Android may stop the app's process in the background; the download then goes on when the app is opened again (no
   foreground service yet).
 
+APK size (2026-11-30, with and without Silero VAD inside; nothing else in the APK changed): the debug APK of every ABI
+406.4 MB → 404.5 MB, a release APK for arm64-v8a 72.3 MB → 70.4 MB. The voice the phone downloads instead is about
+1.38 GB (+2.3 MB of VAD); in the APK it would make a 70 MB app a 1.4 GB one. What is left of the APK's size is
+mostly the engines (onnxruntime 22 MB and sherpa-onnx 4.6 MB per ABI) and React Native.
+
 | Part | Where |
 |---|---|
 | The manifest (files, URLs, sha256, folders), `VOICE_STT_ENGINES`, `voiceTtsVoice` | `@appubot/protocol` `voiceModelFiles.ts`, shared with the desktop (not copied) |
