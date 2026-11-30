@@ -211,6 +211,9 @@
 | `packages/protocol/src/index.ts` | تصدير `voiceModelFiles` | مشاركة قائمة ملفات النماذج بين سطح المكتب والهاتف | ميزات |
 | `apps/desktop/src/main/core/services/voiceModels.ts` | `VOICE_MODEL_SPECS` و`specBytes` و`fileUrl` و`markerOf` تُستورد من البروتوكول وتُعاد تصديرها بالأسماء نفسها (التنزيل نفسه لم يتغيّر) | مشاركة قائمة ملفات النماذج مع الهاتف | ميزات |
 | `apps/desktop/src/main/core/services/voiceEngine.ts` | `STT_ENGINES` و`ttsVoice` تُستوردان من البروتوكول وتُعاد تصديرهما بالأسماء نفسها | يشغّل الهاتف كل نموذج بالمحرّك والمتحدّث نفسيهما | ميزات |
+| `apps/desktop/src/main/index.ts` | سطر `await labibBeforeStart(core)` قبل `core.start()` مباشرة، واستيراده مع `labibMainOverrides` من `@labib/wiring/main` | الراحة عند الخمول (`labib/packages/hibernate`): إن كان `labib-sleeper` يعمل يُطلب منه الخروج ويُنتظر تحرير منفذ البوابة قبل أن تأخذه، ثم تبدأ مراقبة الخمول؛ بعد ساعتين بلا نشاط يُغلق لبيب ويبقى البرنامج الصغير (بضعة ميغابايت بدل ~640) | أداء |
+| `packages/protocol/src/entities.ts` | حقل `rest` في `SettingsSchema` (`enabled` افتراضيًا مفعّل، `afterMinutes` افتراضيًا 120)، والثابت `REST_AFTER_CHOICES` | إعداد "الراحة عند الخمول" لهذا الكمبيوتر، يقرؤه `labib/packages/hibernate` وتعرضه الإعدادات | أداء |
+| `apps/desktop/src/renderer/src/features/settings/sections/General.tsx` | استيراد `RestGroup` من `@labib/ui/RestSetting` ومجموعة "الذاكرة" (`LabibRestGroup`) على Linux وحده، مرسومة بأجزاء صفحة الإعدادات نفسها | مفتاح "الراحة عند الخمول" ومدّته، بالعربية والإنجليزية | أداء |
 
 ## سجل الدمج
 

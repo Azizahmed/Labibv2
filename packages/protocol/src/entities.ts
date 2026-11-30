@@ -1179,8 +1179,18 @@ export const SettingsSchema = z.object({
      */
     cloudCopyMb: z.number().int().min(50).max(20_000).default(500),
   }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500 }),
+  /**
+   * LABIB: resting when idle (labib/packages/hibernate, Settings › General): after `afterMinutes` with nothing going on,
+   * this computer's Labib quits and leaves a small program that starts it again when it is needed (Linux for now).
+   */
+  rest: z.object({
+    enabled: z.boolean().default(true),
+    afterMinutes: z.number().int().min(15).max(24 * 60).default(120),
+  }).default({ enabled: true, afterMinutes: 120 }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+/** LABIB: the delays Settings › General offers for resting when idle (`Settings.rest.afterMinutes`) */
+export const REST_AFTER_CHOICES = [30, 60, 120, 240, 480] as const;
 
 /* ---------- storage: what AppuBot keeps on this computer (Settings › Storage) ---------- */
 export const StorageItemSchema = z.object({
