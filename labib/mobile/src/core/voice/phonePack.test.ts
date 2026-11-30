@@ -36,6 +36,14 @@ describe('what the phone downloads after install', () => {
     }
   });
 
+  test('Nabra Saudi small and fast as the voice: it reads Arabic, Kokoro English, and the big one isn\'t downloaded', () => {
+    const small: PhoneVoice = { ...V, ttsModel: 'nabra-saudi-7m', voice: 'af_msa' };
+    expect(phonePack(small, ENGINE).map((x) => [x.id, x.role])).toEqual([['nemotron-3.5-asr', 'hearing'], ['nabra-saudi-7m', 'voice'], ['kokoro-en', 'reader-en']]);
+    const ready = (ids: string[]) => (id: VoiceModelId) => ids.includes(id);
+    expect(readerFor(small, 'ar', ENGINE, ready(['nabra-saudi-7m', 'kokoro-en']))).toEqual({ model: 'nabra-saudi-7m', voice: 'af_msa' });
+    expect(readerFor(small, 'en', ENGINE, ready(['nabra-saudi-7m', 'kokoro-en']))).toEqual({ model: 'kokoro-en', voice: 'af_heart' });
+  });
+
   test('a voice that reads English needs an Arabic reader instead; one model is never listed twice', () => {
     const kokoro: PhoneVoice = { ...V, ttsModel: 'kokoro-en', voice: 'af_heart' };
     expect(phonePack(kokoro, ENGINE).map((x) => [x.id, x.role])).toEqual([['nemotron-3.5-asr', 'hearing'], ['kokoro-en', 'voice'], ['nabra-saudi', 'reader-ar']]);

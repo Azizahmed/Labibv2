@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SettingsSchema } from './entities';
 import {
   DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, KOKORO_VOICES, SPEECH_VOICES, VOICE_MODELS, VOICE_STT_MODEL_IDS, VOICE_TTS_MODEL_IDS,
-  sttLanguageFor, tidyVoiceSettings, voiceFor, voiceModelInfo, wrongWords,
+  sttLanguageFor, tidyVoiceSettings, voiceFor, voiceModelInfo, voiceModelName, wrongWords,
 } from './voiceModels';
 
 describe('the voice model catalog', () => {
@@ -27,6 +27,16 @@ describe('the voice model catalog', () => {
     expect(new Set(KOKORO_VOICES.map(([sid]) => sid)).size).toBe(KOKORO_VOICES.length);
   });
 
+  it('offers Nabra Saudi small and fast beside Nabra Saudi, named in Arabic in the Arabic interface', () => {
+    const big = voiceModelInfo('nabra-saudi'), small = voiceModelInfo('nabra-saudi-7m');
+    expect(VOICE_TTS_MODEL_IDS.indexOf('nabra-saudi-7m')).toBe(VOICE_TTS_MODEL_IDS.indexOf('nabra-saudi') + 1);
+    expect(small).toMatchObject({ name: 'Nabra Saudi (small, fast)', reads: ['ar'], voices: big.voices, credit: { url: 'https://huggingface.co/oddadmix/Nabra-Saudi-7M' } });
+    expect(small.bytes).toBeLessThan(big.bytes / 9);
+    expect(voiceModelName(small, 'ar')).toBe('نبرة سعودي (صغير وسريع)');
+    expect(voiceModelName(small, 'en')).toBe('Nabra Saudi (small, fast)');
+    expect(voiceModelName(voiceModelInfo('kokoro-en'), 'ar')).toBe('Kokoro');
+  });
+
   it('says wrong words as one in so many', () => {
     expect(wrongWords(6.72)).toBe('1 in 15 words wrong');
     expect(wrongWords(10.85)).toBe('1 in 9 words wrong');
@@ -41,6 +51,8 @@ describe('voiceFor', () => {
     expect(voiceFor('nabra-saudi', 'F4')).toBe('af_msa');
     expect(voiceFor('nabra-saudi', 'george')).toBe('af_msa');
     expect(voiceFor('nabra-saudi', 'emma')).toBe('af_msa');
+    // the small Nabra reads in the same voice
+    expect(voiceFor('nabra-saudi-7m', 'F4')).toBe('af_msa');
     expect(voiceFor('supertonic-3', undefined)).toBe('F1');
   });
 });

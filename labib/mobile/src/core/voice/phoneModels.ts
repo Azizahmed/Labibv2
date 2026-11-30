@@ -23,7 +23,10 @@ export interface PhoneEngine {
  * The phone follows the computer's `settings.voice`, so another pair picked there later is offered too; until it is
  * added here (and tried on a phone) the phone says it isn't supported on phones yet.
  */
-export const PHONE_MODELS: readonly VoiceModelId[] = ['nemotron-3.5-asr', 'nabra-saudi', 'kokoro-en'];
+export const PHONE_MODELS: readonly VoiceModelId[] = ['nemotron-3.5-asr', 'nabra-saudi', 'kokoro-en', 'nabra-saudi-7m'];
+/** The Saudi voices the phone offers for Arabic (Settings › Voice): Nabra Saudi, and the same voice small and fast. */
+export const NABRA_MODELS = ['nabra-saudi', 'nabra-saudi-7m'] as const satisfies readonly VoiceTtsModelId[];
+export const isNabra = (id: string): boolean => (NABRA_MODELS as readonly string[]).includes(id);
 
 export type Unavailable = 'no-engine' | 'no-phonemizer' | 'not-on-phones';
 export interface PhoneModel {
@@ -39,7 +42,7 @@ export function phoneModel(id: VoiceModelId, engine: PhoneEngine | null): PhoneM
   const bytes = voiceSpecBytes(VOICE_MODEL_SPECS[id]);
   const unavailable: Unavailable | undefined = !engine?.available ? 'no-engine'
     : !PHONE_MODELS.includes(id) ? 'not-on-phones'
-      : id === 'nabra-saudi' && !engine.phonemizer ? 'no-phonemizer'
+      : isNabra(id) && !engine.phonemizer ? 'no-phonemizer'
         : undefined;
   return { info, bytes, ...(unavailable ? { unavailable } : {}) };
 }

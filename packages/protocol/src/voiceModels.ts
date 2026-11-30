@@ -11,7 +11,7 @@ export const VOICE_STT_MODEL_IDS = [
   'parakeet-unified-en', 'cohere-transcribe', 'cohere-transcribe-arabic', 'whisper-turbo', 'parakeet-tdt-0.6b-v2', 'parakeet-tdt-0.6b-v3',
   'qwen3-asr-0.6b', 'sensevoice-small', 'bark-3.0-plus', 'bark-3.0-clean', 'nemotron-3.5-asr', 'indicconformer-hi',
 ] as const;
-export const VOICE_TTS_MODEL_IDS = ['supertonic-3', 'kokoro-en', 'nabra-saudi'] as const;
+export const VOICE_TTS_MODEL_IDS = ['supertonic-3', 'kokoro-en', 'nabra-saudi', 'nabra-saudi-7m'] as const;
 export const VoiceSttModelId = z.enum(VOICE_STT_MODEL_IDS);
 export type VoiceSttModelId = z.infer<typeof VoiceSttModelId>;
 export const VoiceTtsModelId = z.enum(VOICE_TTS_MODEL_IDS);
@@ -61,6 +61,8 @@ export interface VoiceModelInfo {
   kind: 'stt' | 'tts';
   /** the product name, not translated */
   name: string;
+  /** its name in Arabic, where the Arabic interface shows one (`voiceModelName`) */
+  nameAr?: string;
   /** a short label beside the name: "Recommended" */
   tag?: string;
   /** the download size of all its files */
@@ -128,6 +130,8 @@ const NVIDIA_OPEN = 'NVIDIA Open Model License';
 
 /** the download size of Nabra-Saudi's files (`VOICE_MODEL_SPECS['nabra-saudi']`) */
 const NABRA_SAUDI_BYTES = 328_123_904;
+/** the download size of Nabra-Saudi-7M's files (`VOICE_MODEL_SPECS['nabra-saudi-7m']`) */
+const NABRA_SAUDI_7M_BYTES = 32_931_926;
 
 /** Hearing first, then the voices; each kind in the order Settings › Voice lists it. */
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
@@ -146,11 +150,17 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
 
   { id: 'supertonic-3', kind: 'tts', name: 'Supertonic 3', tag: 'Recommended', bytes: 398_863_908, about: 'Reads replies in 31 languages, English and Hindi among them.', speaks: '31 languages', english: true, voices: supertonicVoices, reads: SPEECH_LANGUAGES, credit: { by: 'Supertone', license: 'OpenRAIL-M', url: 'https://huggingface.co/Supertone/supertonic-3' } },
   { id: 'kokoro-en', kind: 'tts', name: 'Kokoro', bytes: 366_097_081, about: 'Natural English voices, American and British. It may skip a name it has never seen.', speaks: 'English', english: true, voices: kokoroVoices, reads: ['en'], credit: { by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M' } },
-  { id: 'nabra-saudi', kind: 'tts', name: 'Nabra Saudi', tag: 'Saudi Arabic', bytes: NABRA_SAUDI_BYTES, about: 'A natural Saudi voice for Arabic replies, made for the dialect as people write it. It reads English words in them too.', speaks: 'Arabic (Saudi)', english: false, voices: NABRA_VOICES, reads: ['ar'], credit: { by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'Exported for sherpa-onnx; reads through espeak-ng (GPL-3.0, piper-phonemize), downloaded with it' } },
+  { id: 'nabra-saudi', kind: 'tts', name: 'Nabra Saudi', nameAr: 'نبرة سعودي', tag: 'Saudi Arabic', bytes: NABRA_SAUDI_BYTES, about: 'A natural Saudi voice for Arabic replies, made for the dialect as people write it. It reads English words in them too.', speaks: 'Arabic (Saudi)', english: false, voices: NABRA_VOICES, reads: ['ar'], credit: { by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'Exported for sherpa-onnx; reads through espeak-ng (GPL-3.0, piper-phonemize), downloaded with it' } },
+  // the same voice distilled to 7.48M parameters: on a Ryzen AI 9 HX 370 (4 threads) it reads 8x faster (0.026x real
+  // time against 0.20x) and loads in 0.3 s against 1.1 s; a little less clear on long sentences (its model card)
+  { id: 'nabra-saudi-7m', kind: 'tts', name: 'Nabra Saudi (small, fast)', nameAr: 'نبرة سعودي (صغير وسريع)', tag: 'Saudi Arabic', bytes: NABRA_SAUDI_7M_BYTES, about: 'The same Saudi voice in a 33 MB download that reads about 8 times faster. Long sentences come out a little less clear.', speaks: 'Arabic (Saudi)', english: false, voices: NABRA_VOICES, reads: ['ar'], credit: { by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-7M', note: 'Distilled from Nabra-Saudi-82M; exported for sherpa-onnx; reads through espeak-ng (GPL-3.0, piper-phonemize), downloaded with it' } },
 ];
 export const voiceModelInfo = (id: VoiceModelId): VoiceModelInfo => VOICE_MODELS.find((m) => m.id === id)!;
 /** a model this build knows, or undefined (a newer computer's) */
 export const findVoiceModel = (id: string): VoiceModelInfo | undefined => VOICE_MODELS.find((m) => m.id === id);
+
+/** a model's name in the interface's language: its Arabic name in Arabic where it has one, else its product name */
+export const voiceModelName = (info: Pick<VoiceModelInfo, 'name' | 'nameAr'>, lang: string): string => (lang === 'ar' && info.nameAr) || info.name;
 
 /** "1 in 15 words wrong" from a word error rate in % */
 export const wrongWords = (wer: number): string => `1 in ${Math.max(1, Math.round(100 / wer))} words wrong`;

@@ -28,12 +28,18 @@ describe('the manifest is shared, not copied', () => {
     const names = nabra.files.map((f) => f.name);
     for (const n of ['phontab', 'phonindex', 'phondata', 'intonations', 'ar_dict', 'en_dict', 'lang/sem/ar']) expect(names).toContain(`piper-phonemize/espeak-ng-data/${n}`);
     for (const f of nabra.files) expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
+    // the small one too, in a folder of its own, with the same voice pack and symbols
+    const small = VOICE_MODEL_SPECS['nabra-saudi-7m'];
+    expect(small.dir).toBe('nabra-saudi-7m');
+    expect(small.files.filter((f) => f.name.startsWith('piper-phonemize/'))).toEqual(nabra.files.filter((f) => f.name.startsWith('piper-phonemize/')));
+    for (const n of ['voices.bin', 'tokens.txt']) expect(small.files.find((f) => f.name === n)).toEqual(nabra.files.find((f) => f.name === n));
   });
 });
 
 describe('the phone runs the computer’s pair', () => {
   test('Nemotron and Nabra run, and Kokoro for English replies; the rest is not on phones yet', () => {
-    expect(PHONE_MODELS).toEqual(['nemotron-3.5-asr', 'nabra-saudi', 'kokoro-en']);
+    expect(PHONE_MODELS).toEqual(['nemotron-3.5-asr', 'nabra-saudi', 'kokoro-en', 'nabra-saudi-7m']);
+    expect(phoneModel('nabra-saudi-7m', ENGINE).unavailable).toBeUndefined();
     expect(phoneModel('nemotron-3.5-asr', ENGINE).unavailable).toBeUndefined();
     expect(phoneModel('nabra-saudi', ENGINE).unavailable).toBeUndefined();
     expect(phoneModel('supertonic-3', ENGINE).unavailable).toBe('not-on-phones');
@@ -43,6 +49,7 @@ describe('the phone runs the computer’s pair', () => {
   test('without the native engine nothing runs here; without espeak-ng Nabra doesn’t', () => {
     expect(phoneModel('nemotron-3.5-asr', null).unavailable).toBe('no-engine');
     expect(phoneModel('nabra-saudi', { ...ENGINE, phonemizer: false }).unavailable).toBe('no-phonemizer');
+    expect(phoneModel('nabra-saudi-7m', { ...ENGINE, phonemizer: false }).unavailable).toBe('no-phonemizer');
   });
 
   test('sizes are the manifest’s', () => {
@@ -58,6 +65,12 @@ describe('same as my computer', () => {
     expect(plan.voice).toMatchObject({ sttModel: 'nemotron-3.5-asr', language: 'auto', ttsModel: 'nabra-saudi', voice: 'af_msa', follows: { computerId: 'pc_1' } });
     expect(plan.install).toEqual(['nemotron-3.5-asr', 'nabra-saudi']);
     expect(plan.unsupported).toEqual([]);
+  });
+
+  test('Nabra Saudi small and fast picked on the computer comes to the phone too', () => {
+    const plan = planFromComputer({ ...COMPUTER, voice: { ...COMPUTER.voice, ttsModel: 'nabra-saudi-7m' } }, defaultPhoneVoice(), ENGINE);
+    expect(plan.voice).toMatchObject({ ttsModel: 'nabra-saudi-7m', voice: 'af_msa' });
+    expect(plan.install).toEqual(['nemotron-3.5-asr', 'nabra-saudi-7m']);
   });
 
   test('a pair picked later on the computer is followed, and one the phone can’t run is named', () => {

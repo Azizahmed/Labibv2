@@ -32,6 +32,28 @@ const PIPER_PHONEMIZE = 'https://cdn.jsdelivr.net/npm/piper-phonemize@1.6.1/';
 const SUPERTONE = 'https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/';
 /** where the exported Nabra-Saudi model is published (a pinned Hugging Face revision) */
 const NABRA_SAUDI_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-82m-sherpa-onnx/resolve/d47d2c9754c2496dbc7f0821decf39e3ba7db9fe/';
+/** where the exported Nabra-Saudi-7M is published (a pinned Hugging Face revision) */
+const NABRA_SAUDI_7M_BASE = 'https://huggingface.co/Aziiizco/nabra-saudi-7m-sherpa-onnx/resolve/560f90822b83124c8f4d21e690256ef8117206ff/';
+
+/**
+ * Nabra's phonemizer, beside each Nabra model in its own folder: piper-phonemize (`PIPER_PHONEMIZE`) and the Arabic and
+ * English parts of its espeak-ng-data. The desktop reads them in WebAssembly, the phone's piper-phonemize their data.
+ */
+const NABRA_PHONEMIZER: VoiceModelFile[] = [
+  { name: 'piper-phonemize/index.js', bytes: 2_720, sha256: 'f367468350d23b3843e81516ab4fdfcad84c852dda4c1748ae96b0e43d44fb1f', url: `${PIPER_PHONEMIZE}index.js` },
+  { name: 'piper-phonemize/piper-phonemize-wasm-nodejs.js', bytes: 81_681, sha256: 'f660fce46fd47fc5f4cc91142c3dfb29a4243a2e16a608f248a4bef62ad7026f', url: `${PIPER_PHONEMIZE}piper-phonemize-wasm-nodejs.js` },
+  { name: 'piper-phonemize/piper-phonemize-wasm-nodejs.wasm', bytes: 383_697, sha256: '0ae63ca8f7a8aec18459189a451b282bab060d9b35435d67c423902cd2eeda42', url: `${PIPER_PHONEMIZE}piper-phonemize-wasm-nodejs.wasm` },
+  { name: 'piper-phonemize/piper-phonemize.node.js', bytes: 4_704, sha256: 'f3b23929d7fbdb6c898fa821b28920f99b3164d1ed7ccde711bc257c1b7684f5', url: `${PIPER_PHONEMIZE}piper-phonemize.node.js` },
+  { name: 'piper-phonemize/package.json', bytes: 916, sha256: '4a1ec1d95b5e54045ef29d856ea4a5c74f4caa0b0850e335351b31a2063e898f', url: `${PIPER_PHONEMIZE}package.json` },
+  { name: 'piper-phonemize/espeak-ng-data/phontab', bytes: 55_796, sha256: '886f3fa402cb0ba73d483aa8ad000af47a6b7cc06293c75a97913fba68a530f6', url: `${PIPER_PHONEMIZE}espeak-ng-data/phontab` },
+  { name: 'piper-phonemize/espeak-ng-data/phonindex', bytes: 39_074, sha256: '3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4', url: `${PIPER_PHONEMIZE}espeak-ng-data/phonindex` },
+  { name: 'piper-phonemize/espeak-ng-data/phondata', bytes: 550_424, sha256: '4e0288957874029a8c3c9f41a8f517ad4bf18127046decbdd4b9d1d6807ce3a3', url: `${PIPER_PHONEMIZE}espeak-ng-data/phondata` },
+  { name: 'piper-phonemize/espeak-ng-data/intonations', bytes: 2_040, sha256: '3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc', url: `${PIPER_PHONEMIZE}espeak-ng-data/intonations` },
+  { name: 'piper-phonemize/espeak-ng-data/ar_dict', bytes: 478_165, sha256: '72316426e797777fe4df9420935a3b6a79b37d7e3f3948537ba71cd7b21b2541', url: `${PIPER_PHONEMIZE}espeak-ng-data/ar_dict` },
+  { name: 'piper-phonemize/espeak-ng-data/en_dict', bytes: 166_944, sha256: '71bd330ba8a2e3e8076e631508208ef49449d6147c17b7bd2b4b1e1468292e35', url: `${PIPER_PHONEMIZE}espeak-ng-data/en_dict` },
+  { name: 'piper-phonemize/espeak-ng-data/lang/sem/ar', bytes: 50, sha256: '43f418f8140e5a7bd7096963da20ccba9247f6be1fcdb08cb53dd7967dd72eee', url: `${PIPER_PHONEMIZE}espeak-ng-data/lang/sem/ar` },
+  { name: 'piper-phonemize/espeak-ng-data/lang/gmw/en-US', bytes: 257, sha256: '41534c2a22df5dd4f1052ff9e1a33a3ea7bff5a26b5c02bdad5ba8ddb7524704', url: `${PIPER_PHONEMIZE}espeak-ng-data/lang/gmw/en-US` },
+];
 
 export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
   'parakeet-tdt-0.6b-v3': {
@@ -114,19 +136,21 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
       { name: 'model.onnx', bytes: 325_834_499, sha256: '7c15775a69877ca4a43562b21da954615ae4cb6fca8f02fedcd0b01c6ea68318' },
       { name: 'voices.bin', bytes: 522_240, sha256: '129d447a7c9bdce1d5b6cb5ecb789bbfd9f427b7775131a97dfa5638583b3b92' },
       { name: 'tokens.txt', bytes: 697, sha256: 'edfe98c9dd03d52ed8bd8d3cd906e32983cccd4e53b3ebc38f0bd4911276549d' },
-      { name: 'piper-phonemize/index.js', bytes: 2_720, sha256: 'f367468350d23b3843e81516ab4fdfcad84c852dda4c1748ae96b0e43d44fb1f', url: `${PIPER_PHONEMIZE}index.js` },
-      { name: 'piper-phonemize/piper-phonemize-wasm-nodejs.js', bytes: 81_681, sha256: 'f660fce46fd47fc5f4cc91142c3dfb29a4243a2e16a608f248a4bef62ad7026f', url: `${PIPER_PHONEMIZE}piper-phonemize-wasm-nodejs.js` },
-      { name: 'piper-phonemize/piper-phonemize-wasm-nodejs.wasm', bytes: 383_697, sha256: '0ae63ca8f7a8aec18459189a451b282bab060d9b35435d67c423902cd2eeda42', url: `${PIPER_PHONEMIZE}piper-phonemize-wasm-nodejs.wasm` },
-      { name: 'piper-phonemize/piper-phonemize.node.js', bytes: 4_704, sha256: 'f3b23929d7fbdb6c898fa821b28920f99b3164d1ed7ccde711bc257c1b7684f5', url: `${PIPER_PHONEMIZE}piper-phonemize.node.js` },
-      { name: 'piper-phonemize/package.json', bytes: 916, sha256: '4a1ec1d95b5e54045ef29d856ea4a5c74f4caa0b0850e335351b31a2063e898f', url: `${PIPER_PHONEMIZE}package.json` },
-      { name: 'piper-phonemize/espeak-ng-data/phontab', bytes: 55_796, sha256: '886f3fa402cb0ba73d483aa8ad000af47a6b7cc06293c75a97913fba68a530f6', url: `${PIPER_PHONEMIZE}espeak-ng-data/phontab` },
-      { name: 'piper-phonemize/espeak-ng-data/phonindex', bytes: 39_074, sha256: '3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4', url: `${PIPER_PHONEMIZE}espeak-ng-data/phonindex` },
-      { name: 'piper-phonemize/espeak-ng-data/phondata', bytes: 550_424, sha256: '4e0288957874029a8c3c9f41a8f517ad4bf18127046decbdd4b9d1d6807ce3a3', url: `${PIPER_PHONEMIZE}espeak-ng-data/phondata` },
-      { name: 'piper-phonemize/espeak-ng-data/intonations', bytes: 2_040, sha256: '3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc', url: `${PIPER_PHONEMIZE}espeak-ng-data/intonations` },
-      { name: 'piper-phonemize/espeak-ng-data/ar_dict', bytes: 478_165, sha256: '72316426e797777fe4df9420935a3b6a79b37d7e3f3948537ba71cd7b21b2541', url: `${PIPER_PHONEMIZE}espeak-ng-data/ar_dict` },
-      { name: 'piper-phonemize/espeak-ng-data/en_dict', bytes: 166_944, sha256: '71bd330ba8a2e3e8076e631508208ef49449d6147c17b7bd2b4b1e1468292e35', url: `${PIPER_PHONEMIZE}espeak-ng-data/en_dict` },
-      { name: 'piper-phonemize/espeak-ng-data/lang/sem/ar', bytes: 50, sha256: '43f418f8140e5a7bd7096963da20ccba9247f6be1fcdb08cb53dd7967dd72eee', url: `${PIPER_PHONEMIZE}espeak-ng-data/lang/sem/ar` },
-      { name: 'piper-phonemize/espeak-ng-data/lang/gmw/en-US', bytes: 257, sha256: '41534c2a22df5dd4f1052ff9e1a33a3ea7bff5a26b5c02bdad5ba8ddb7524704', url: `${PIPER_PHONEMIZE}espeak-ng-data/lang/gmw/en-US` },
+      ...NABRA_PHONEMIZER,
+    ],
+  },
+  // Nabra-Saudi-7M (oddadmix, Apache 2.0), nabra_saudi_7m.pth: distilled from the 82M (7.48M parameters), exported for
+  // sherpa-onnx's Kokoro runtime with the original repo's kokoro_patched/ (its decoder widths), fp32 (fp16 didn't
+  // convert, and is no faster on a CPU). Same inputs, voice pack and symbols as the 82M, byte for byte; read the same way.
+  'nabra-saudi-7m': {
+    id: 'nabra-saudi-7m',
+    dir: 'nabra-saudi-7m',
+    base: NABRA_SAUDI_7M_BASE,
+    files: [
+      { name: 'model.onnx', bytes: 30_642_521, sha256: 'b2258051ea35d829e9ed0f4e2c522c9280cbf7c667310ad7433b358782edc932' },
+      { name: 'voices.bin', bytes: 522_240, sha256: '129d447a7c9bdce1d5b6cb5ecb789bbfd9f427b7775131a97dfa5638583b3b92' },
+      { name: 'tokens.txt', bytes: 697, sha256: 'edfe98c9dd03d52ed8bd8d3cd906e32983cccd4e53b3ebc38f0bd4911276549d' },
+      ...NABRA_PHONEMIZER,
     ],
   },
   // NVIDIA's Parakeet TDT 0.6B v2 (CC BY 4.0), English, int8
@@ -278,7 +302,7 @@ export const VOICE_STT_ENGINES: Record<VoiceSttModelId, { engine: VoiceSttEngine
 export function voiceTtsVoice(model: VoiceTtsModelId, voice: SpeechVoice): { engine: VoiceTtsEngine; variant?: string; speakerId: number } {
   const id = voiceFor(model, voice);
   // one speaker per style pack: a voice other than its own is a file of its own (`voices-<id>.bin`)
-  if (model === 'nabra-saudi') return { engine: 'nabra', ...(id === 'af_msa' ? {} : { variant: id }), speakerId: 0 };
+  if (model === 'nabra-saudi' || model === 'nabra-saudi-7m') return { engine: 'nabra', ...(id === 'af_msa' ? {} : { variant: id }), speakerId: 0 };
   if (model === 'kokoro-en') {
     const k = KOKORO_VOICES.find(([, v]) => v === id) ?? KOKORO_VOICES[0]!;
     return { engine: 'kokoro', variant: k[1].startsWith('b') ? 'gb' : 'us', speakerId: k[0] };

@@ -135,6 +135,8 @@ export const voiceEn = {
   'vpack.computer': 'You chose your computer for voice. Download here to hear and read on this phone.',
   'vs.reader.ar': 'Reading Arabic replies',
   'vs.reader.en': 'Reading English replies',
+  'vs.arabic.title': 'Arabic voice',
+  'vs.arabic.body': 'The same Saudi voice either way. The small one downloads in seconds and answers sooner; the other reads long sentences a little more clearly.',
   'voice.fallback.downloading': 'Your computer hears and reads until this phone’s voice is downloaded ({percent}).',
   // only one half on the computer: the notice says which (callNotice.ts)
   'voice.fallback.hear': 'This phone reads aloud itself, but its listening model isn’t downloaded yet, so your computer hears for now.',
@@ -277,6 +279,8 @@ export const voiceAr: Record<keyof typeof voiceEn, string> = {
   'vpack.computer': 'اخترت كمبيوترك للصوت. نزّل النماذج هنا ليسمع الهاتف ويقرأ بنفسه.',
   'vs.reader.ar': 'قراءة الردود العربية',
   'vs.reader.en': 'قراءة الردود الإنجليزية',
+  'vs.arabic.title': 'صوت العربية',
+  'vs.arabic.body': 'الصوت السعودي نفسه في الحالتين. الصغير يُنزَّل في ثوانٍ ويرد أسرع، والآخر أوضح قليلًا في الجمل الطويلة.',
   'voice.fallback.downloading': 'يسمع كمبيوترك ويقرأ حتى يكتمل تنزيل صوت هذا الهاتف ({percent}).',
   'voice.fallback.hear': 'يقرأ هذا الهاتف بنفسه، لكن نموذج السماع لم يُنزَّل عليه بعد، فكمبيوترك يسمع الآن.',
   'voice.fallback.speak': 'يسمعك هذا الهاتف بنفسه، لكن صوت القراءة لم يُنزَّل عليه بعد، فكمبيوترك يقرأ الآن.',
