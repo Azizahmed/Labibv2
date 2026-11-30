@@ -219,6 +219,11 @@ export interface McpAppsHost {
 // core only hands it the calls. Absent (the headless computer, tests): `agent.web` says web pages are not available.
 export interface WebHost {
   call(a: AgentContext, tool: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
+  // LABIB: the Browser tab of a bot's panel (`web.*`, the computer's own window only); false: there is no such tab
+  tabs(botId: string): MethodResult<'web.tabs'>;
+  dock(tabId: string | null, bounds?: MethodParams<'web.dock'>['bounds'], radius?: number): Promise<boolean>;
+  nav(tabId: string, action: MethodParams<'web.nav'>['action']): Promise<boolean>;
+  revoke(threadId: string, site: string): void;
 }
 
 // LABIB: Labib's other chat channels (labib/packages/channels: Slack, Discord, WhatsApp, Microsoft Teams), given by the

@@ -7,6 +7,11 @@
  * the tool's schema (./schema.ts), and whether the user allowed the site in this chat (./permissions.ts: a card on the
  * first call). It never reads or passes on a cookie, the page's storage or its DOM: a bot gets the page's title,
  * address, tools and what a tool answers, nothing else.
+ *
+ * It also answers the Browser tab of a bot's panel (`web.*`, the computer's own window only): the bot's pages from all
+ * its chats (a tab's bot is its chat's, `core.s.threads`), which one the bot is acting on now (`busy`), the sites its
+ * chats may use and Remove, a page laid live over the panel (`dock`) and the address bar's buttons (`nav`). Each change
+ * is told as `web.tabs.changed {botId}`, at most one every 150 ms per bot.
  */
 import { describeInputs, validate } from './schema';
 import { SiteGrants, siteOf, type Decision } from './permissions';
@@ -24,7 +29,19 @@ export interface WebCore {
   s: {
     agentBridge: { ask(a: CallerContext, question: string, options: string[], timeoutSec: number): Promise<{ answer: string | null }> };
     bots: { get(id: string): { name: string } | undefined };
+    threads: { get(id: string): { botId: string } | undefined };
   };
+  bus: { emit(event: 'web.tabs.changed', payload: { botId: string }): void };
+}
+
+/** where the panel's page area is, in CSS px of the main window's page (`getBoundingClientRect()`) */
+export interface WebBounds { x: number; y: number; width: number; height: number }
+export type WebNavAction = 'back' | 'forward' | 'reload' | 'stop' | 'window' | 'close';
+
+/** a page of the Labib browser as the Browser tab shows it (protocol `WebTabSchema`) */
+export interface WebTabView {
+  id: string; threadId: string; title: string; url: string; tools: number;
+  busy: boolean; loading: boolean; canBack: boolean; canForward: boolean; docked: boolean;
 }
 
 /** A tab as the browser sees it now. */
@@ -35,6 +52,11 @@ export interface TabInfo {
   tools: PageTool[];
   /** the browser's own WebMCP (else Labib's polyfill) */
   native?: boolean;
+  /** for the Browser tab: the page is loading, has a page to go back or forward to, is shown in the panel now */
+  loading?: boolean;
+  canBack?: boolean;
+  canForward?: boolean;
+  docked?: boolean;
 }
 
 export interface CallOutcome {
@@ -56,10 +78,28 @@ export interface WebBrowser {
   /** runs a tool, if the page is still on `site` */
   call(tabId: string, tool: string, input: Record<string, unknown>, o: { site: string }): Promise<CallOutcome>;
   close(tabId: string): Promise<boolean> | boolean;
+  /**
+   * The Browser tab: lays the tab's page over the main window at `bounds` (CSS px; the browser scales them by the
+   * window's zoom) and hides its own window; again with new bounds only moves it. `null` takes the docked page out,
+   * alive and hidden. False: no such tab.
+   */
+  dock(tabId: string | null, place?: { bounds?: WebBounds; radius?: number }): Promise<boolean> | boolean;
+  /** the address bar's buttons; `window` shows the page in its own window again; false: no such tab */
+  nav(tabId: string, action: WebNavAction): Promise<boolean> | boolean;
+  /** `fn` runs whenever a tab opens or closes, or its title, address, loading, tools or docked state change */
+  onChange(fn: (tabId: string) => void): void;
 }
 
 export interface WebMcpHostApi {
   call(a: CallerContext, tool: string, args: Record<string, unknown>): Promise<WebAnswer>;
+  /** the Browser tab: a bot's pages from all its chats, and the sites those chats may use */
+  tabs(botId: string): { tabs: WebTabView[]; sites: { threadId: string; site: string }[] };
+  /** false: no such tab */
+  dock(tabId: string | null, bounds?: WebBounds, radius?: number): Promise<boolean>;
+  /** false: no such tab */
+  nav(tabId: string, action: WebNavAction): Promise<boolean>;
+  /** Remove: the chat is asked again on its next call on the site */
+  revoke(threadId: string, site: string): void;
 }
 
 export interface WebMcpHostOptions {
@@ -67,9 +107,12 @@ export interface WebMcpHostOptions {
   askTimeoutSec?: number;
   /** the most of a tool's answer the bot gets (default 60 000 characters) */
   maxAnswerChars?: number;
+  /** `web.tabs.changed` comes at most this often per bot (default 150 ms) */
+  coalesceMs?: number;
 }
 
 const DEFAULT_MAX_ANSWER = 60_000;
+const DEFAULT_COALESCE_MS = 150;
 
 /** `shop.example/x` → `https://shop.example/x`; undefined for anything but http(s) */
 export function normalizeUrl(raw: string): string | undefined {
@@ -140,6 +183,48 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
   const owners = new Map<string, string>();
   const lang = () => langOf(core.deps.systemLanguage?.());
   const botName = (a: CallerContext) => core.s.bots.get(a.botId)?.name ?? 'The bot';
+  /** tab id → how many of a bot's calls on it are running now */
+  const busy = new Map<string, number>();
+  const botOf = (threadId: string): string | undefined => core.s.threads.get(threadId)?.botId;
+
+  // `web.tabs.changed`: the first change of a burst is told at once, the rest once each `coalesceMs` while they last
+  const coalesceMs = o.coalesceMs ?? DEFAULT_COALESCE_MS;
+  const throttles = new Map<string, { again: boolean }>();
+  const tell = (botId: string | undefined) => {
+    if (!botId) return;
+    const t = throttles.get(botId);
+    if (t) { t.again = true; return; }
+    const entry = { again: false };
+    throttles.set(botId, entry);
+    core.bus.emit('web.tabs.changed', { botId });
+    const tick = () => {
+      if (!entry.again) { throttles.delete(botId); return; }
+      entry.again = false;
+      core.bus.emit('web.tabs.changed', { botId });
+      (setTimeout(tick, coalesceMs) as { unref?: () => void }).unref?.();
+    };
+    (setTimeout(tick, coalesceMs) as { unref?: () => void }).unref?.();
+  };
+  /** a tab changed: its bot hears of it (a closed tab's owner stays until its chat next asks, so it hears it is closed) */
+  const changed = (tabId: string) => {
+    const threadId = owners.get(tabId);
+    if (threadId === undefined) return;
+    tell(botOf(threadId));
+  };
+  browser.onChange(changed);
+  /** the tab is busy (the panel's banner) while `fn` runs */
+  const whileBusy = async <T>(tabId: string, fn: () => Promise<T>): Promise<T> => {
+    busy.set(tabId, (busy.get(tabId) ?? 0) + 1);
+    changed(tabId);
+    try {
+      return await fn();
+    } finally {
+      const n = (busy.get(tabId) ?? 1) - 1;
+      if (n > 0) busy.set(tabId, n); else busy.delete(tabId);
+      changed(tabId);
+    }
+  };
+  const known = (tabId: string) => owners.has(tabId) && !!browser.info(tabId);
 
   const tabOf = (a: CallerContext, id: string): TabInfo => {
     if (owners.get(id) !== a.threadId) throw new Error(`There is no tab ${id} in this chat. web_tools without tab_id lists yours.`);
@@ -167,6 +252,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         if (tabId !== undefined) tabOf(a, tabId);
         const info = await browser.open(url, { ...(tabId ? { tabId } : {}), label: botName(a) });
         owners.set(info.id, a.threadId);
+        changed(info.id);
         const allowed = grants.has(a.threadId, siteOf(info.url) ?? '');
         return { text: `${header(info)}\nThe user sees this window and may use or close it.${allowed ? ' The user already allowed this site\'s tools in this chat.' : ''}\n${toolsSummary(info)}` };
       }
@@ -193,7 +279,9 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         }
         const site = siteOf(info.url);
         if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${info.url}).`, isError: true };
+        const before = grants.has(a.threadId, site);
         const d = await grants.ensure(a.threadId, site, () => ask(a, site, name, info.title));
+        if (d === 'allowed' && !before) tell(a.botId);
         if (d !== 'allowed') {
           core.log.info(`webmcp: ${a.botId} ${name} on ${site}: ${d}`);
           return {
@@ -203,7 +291,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
             isError: true,
           };
         }
-        const r = await browser.call(info.id, name, input, { site });
+        const r = await whileBusy(info.id, () => browser.call(info.id, name, input, { site }));
         core.log.info(`webmcp: ${a.botId} ${name} on ${site}: ${r.ok ? 'ok' : 'error'}${r.waitedForUser ? ' (waited for the user)' : ''}`);
         const waited = r.waitedForUser ? 'The page asked the user to do something and waited for them.\n' : '';
         if (r.navigatedTo) {
@@ -220,14 +308,47 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
       case 'web_close': {
         const id = String(args.tab_id);
         if (owners.get(id) !== a.threadId) return { text: `There is no tab ${id} in this chat.`, isError: true };
-        owners.delete(id);
         const closed = browser.info(id) ? await browser.close(id) : true;
+        // the Browser tab hears of it before the tab is forgotten
+        changed(id);
+        owners.delete(id);
         return closed ? { text: `Tab ${id} is closed.` } : { text: `Tab ${id}'s page asked to stay open (it may have unsaved changes): the user can close its window.`, isError: true };
       }
     }
   }
 
   return {
+    tabs(botId) {
+      const tabs: WebTabView[] = [];
+      for (const [id, threadId] of owners) {
+        if (botOf(threadId) !== botId) continue;
+        const i = browser.info(id);
+        if (!i) continue;
+        tabs.push({
+          id, threadId, title: i.title, url: i.url, tools: i.tools.length, busy: (busy.get(id) ?? 0) > 0,
+          loading: !!i.loading, canBack: !!i.canBack, canForward: !!i.canForward, docked: !!i.docked,
+        });
+      }
+      tabs.sort((x, y) => Number(x.id) - Number(y.id) || x.id.localeCompare(y.id));
+      return { tabs, sites: grants.entries().filter((g) => botOf(g.threadId) === botId) };
+    },
+
+    async dock(tabId, bounds, radius) {
+      if (tabId !== null && !known(tabId)) return false;
+      return !!(await browser.dock(tabId, { ...(bounds ? { bounds } : {}), ...(radius !== undefined ? { radius } : {}) }));
+    },
+
+    async nav(tabId, action) {
+      if (!known(tabId)) return false;
+      const ok = !!(await browser.nav(tabId, action));
+      if (action === 'close') changed(tabId);
+      return ok;
+    },
+
+    revoke(threadId, site) {
+      if (grants.revoke(threadId, site)) tell(botOf(threadId));
+    },
+
     async call(a, tool, args) {
       if (!isWebTool(tool)) return { text: `There is no web tool “${tool}”.`, isError: true };
       const parsed = WEB_TOOLS[tool].input.safeParse(args);

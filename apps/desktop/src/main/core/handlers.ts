@@ -87,6 +87,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   const isAgentMethod = method.startsWith('agent.');
   // LABIB: the developer Inspector is the computer's own window's alone: no bot, no phone (not even a cloud computer's owner)
   if (method.startsWith('inspector.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
+  // LABIB: and so is the Browser tab (the Labib browser's pages, laid over the window itself): no bot, no phone
+  if (method.startsWith('web.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
   switch (cx.role) {
     case 'owner':
       if (isAgentMethod) deny();
@@ -202,6 +204,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   const mcpApps = () => { if (!s.mcpApps) throw new RpcError('unsupported', 'Apps from connectors aren’t shown on this computer.'); return s.mcpApps; };
   // LABIB: WebMCP's host, once made (`agent.web`); null: this app gives none
   let web: WebHost | null | undefined;
+  // LABIB: the Browser tab's `web.*` ask the same host (made here if no bot has opened a page yet), or `unavailable`
+  const webOf = (): WebHost => {
+    web ??= ctx.deps.web?.(ctx) ?? null;
+    if (!web) throw new RpcError('unavailable', 'The Labib browser is only on a computer with a screen.');
+    return web;
+  };
+  const noTab = (id: string) => new RpcError('not_found', `There is no page ${id} in the Labib browser.`);
   return {
     'bots.list': () => s.bots.list(),
     'bots.create': (p, cx) => {
@@ -560,6 +569,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (!web) return { text: 'Web pages with tools (WebMCP) open only in the Labib app on a computer with a screen, not here.', isError: true };
       return web.call(agentCtx(cx), p.tool, p.args);
     },
+    // LABIB: the Browser tab of a bot's panel (labib/packages/webmcp); only the computer's own window gets here (`checkRole`)
+    'web.tabs': (p) => webOf().tabs(p.botId),
+    'web.dock': async (p) => { if (!(await webOf().dock(p.tabId, p.bounds, p.radius))) throw noTab(p.tabId ?? ''); return { ok: true as const }; },
+    'web.nav': async (p) => { if (!(await webOf().nav(p.tabId, p.action))) throw noTab(p.tabId); return { ok: true as const }; },
+    'web.revoke': (p) => { webOf().revoke(p.threadId, p.site); return { ok: true as const }; },
 
     'settings.get': () => s.settings.get(),
     'settings.update': (p) => s.settings.update(p),

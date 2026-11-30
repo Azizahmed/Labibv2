@@ -43,6 +43,19 @@ export class SiteGrants {
     this.allowed.delete(threadId);
   }
 
+  /** Remove on the Browser tab: the chat asks again on its next call there; false: it was not allowed */
+  revoke(threadId: string, site: string): boolean {
+    const set = this.allowed.get(threadId);
+    const had = set?.delete(site) ?? false;
+    if (set && !set.size) this.allowed.delete(threadId);
+    return had;
+  }
+
+  /** every chat's allowed sites, in the order they were allowed */
+  entries(): { threadId: string; site: string }[] {
+    return [...this.allowed].flatMap(([threadId, sites]) => [...sites].map((site) => ({ threadId, site })));
+  }
+
   /** `allowed` at once if the chat may use the site, else what `ask` (the card) answers; "Allow" is kept */
   async ensure(threadId: string, site: string, ask: () => Promise<Decision>): Promise<Decision> {
     if (this.has(threadId, site)) return 'allowed';

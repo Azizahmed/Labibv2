@@ -8,7 +8,7 @@
  * The core's side is small and marked `// LABIB:` (docs/UPSTREAM.md): `CoreDeps.web` and the `agent.web` method.
  */
 export * from './spec';
-export { createWebMcpHost, answerText, normalizeUrl, type CallerContext, type CallOutcome, type TabInfo, type WebBrowser, type WebCore, type WebMcpHostApi, type WebMcpHostOptions } from './host';
+export { createWebMcpHost, answerText, normalizeUrl, type CallerContext, type CallOutcome, type TabInfo, type WebBrowser, type WebBounds, type WebCore, type WebMcpHostApi, type WebMcpHostOptions, type WebNavAction, type WebTabView } from './host';
 export { validate, describeInputs, jsonType, type JsonSchema } from './schema';
 export { readTool, readTools, MAX_TOOLS, TOOL_NAME, type PageTool, type PageToolAnnotations } from './registry';
 export { SiteGrants, siteOf, type Decision } from './permissions';

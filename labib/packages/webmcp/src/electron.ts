@@ -1,18 +1,23 @@
 /**
  * The browser windows of WebMCP, in Electron's main process (the desktop app; `@labib/wiring/main` makes it). Each tab
- * is a window the user sees and may use or close, in Labib's own browser session (`persist:labib-web`: what the user
+ * is a page the user sees and may use or close, in Labib's own browser session (`persist:labib-web`: what the user
  * signs in to there stays signed in, apart from the app's own session and from their usual browser).
  *
- * A window's page runs with contextIsolation and the sandbox on, no Node, the Blink feature `WebMCP` on (Chromium's
- * own `document.modelContext`), and a preload (./page.ts) that gives the page the explainer's `navigator.modelContext`
- * and reports its tools on the window's own IPC channels. Only http(s) pages load; other schemes are refused. The site
- * asks for no device (camera, microphone, location, notifications…) a bot could use: those are refused too.
+ * A tab's page is a `WebContentsView`. It lives in a small window of its own (a `BaseWindow`: no page of its own
+ * besides the tab's), or the Browser tab of a bot's panel lays it over the main window (`dock`): the same view moves
+ * from one window to the other, so the page stays alive and is never loaded again. One page is docked at a time; taken
+ * out of the panel it stays alive in its hidden window, and `nav(…, 'window')` shows it there again.
+ *
+ * A page runs with contextIsolation and the sandbox on, no Node, the Blink feature `WebMCP` on (Chromium's own
+ * `document.modelContext`), and a preload (./page.ts) that gives the page the explainer's `navigator.modelContext` and
+ * reports its tools on the page's own IPC channels. Only http(s) pages load; other schemes are refused. The site asks
+ * for no device (camera, microphone, location, notifications…) a bot could use: those are refused too.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { BrowserWindow, app, session, type Session, type WebContents } from 'electron';
-import type { CallOutcome, TabInfo, WebBrowser } from './host';
+import { BaseWindow, WebContentsView, app, session, type BrowserWindow, type Session, type WebContents } from 'electron';
+import type { CallOutcome, TabInfo, WebBounds, WebBrowser } from './host';
 import { siteOf } from './permissions';
 import { CALL_CHANNEL, CHANNEL, INTERACT_CHANNEL, preloadSource } from './page';
 import { readTools, type PageTool } from './registry';
@@ -36,6 +41,10 @@ export interface ElectronBrowserOptions {
   lang: () => WebLang;
   log?: (level: 'info' | 'warn', msg: string) => void;
   partition?: string;
+  /** the app's main window, where the Browser tab lays a page (`dock`); absent or null: pages stay in their own windows */
+  mainWindow?: () => BrowserWindow | null | Promise<BrowserWindow | null>;
+  /** Labib is quitting: a page's window closes without asking its page (holding it back would stop the quit) */
+  isQuitting?: () => boolean;
 }
 
 interface Pending {
@@ -46,7 +55,13 @@ interface Pending {
 
 interface Tab {
   id: string;
-  win: BrowserWindow;
+  /** its own small window, hidden while the page is docked in the main window */
+  own: BaseWindow;
+  /** the page: in `own`, or over the main window while docked */
+  view: WebContentsView;
+  wc: WebContents;
+  /** the page or its window is gone */
+  closed: boolean;
   label?: string;
   tools: PageTool[];
   native: boolean;
@@ -66,6 +81,10 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
   let preloadPath: string | undefined;
   let ses: Session | undefined;
   const log = o.log ?? (() => undefined);
+  /** the page laid over the main window now, and that window */
+  let docked: { tab: Tab; host: BrowserWindow } | null = null;
+  const listeners: ((tabId: string) => void)[] = [];
+  const notify = (t: Tab) => { for (const fn of listeners) fn(t.id); };
 
   const preload = (): string => {
     if (preloadPath) return preloadPath;
@@ -86,10 +105,21 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
   };
 
   const titleOf = (t: Tab): string => {
-    const base = windowTitle(o.lang(), t.win.webContents.getTitle(), t.label);
+    const base = windowTitle(o.lang(), t.wc.isDestroyed() ? '' : t.wc.getTitle(), t.label);
     return t.waitingForUser > 0 ? needsYouTitle(o.lang(), base) : base;
   };
-  const retitle = (t: Tab) => { if (!t.win.isDestroyed()) t.win.setTitle(titleOf(t)); };
+  const retitle = (t: Tab) => { if (!t.own.isDestroyed()) t.own.setTitle(titleOf(t)); };
+  /** the window the page is in now: the main window while docked, else its own */
+  const frameOf = (t: Tab): BaseWindow => (docked?.tab === t && !docked.host.isDestroyed() ? docked.host : t.own);
+  const unflash = (t: Tab) => {
+    for (const w of [t.own, docked?.tab === t ? docked.host : null]) if (w && !w.isDestroyed()) w.flashFrame(false);
+  };
+  /** the page fills its own window (unless it is docked) */
+  const fit = (t: Tab) => {
+    if (t.own.isDestroyed() || docked?.tab === t) return;
+    const [width = 0, height = 0] = t.own.getContentSize();
+    t.view.setBounds({ x: 0, y: 0, width, height });
+  };
 
   const finishAll = (t: Tab, outcome: (waited: boolean) => CallOutcome) => {
     for (const [id, p] of t.pending) {
@@ -110,6 +140,8 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     // Chromium's own WebMCP (document.modelContext): off by default in Electron 44
     enableBlinkFeatures: 'WebMCP',
     spellcheck: true,
+    // a page out of sight (its window hidden while the panel shows another) still answers the bot's calls at once
+    backgroundThrottling: false,
   });
 
   /** a page may only go to http(s) addresses, in this window or a new one of the same session */
@@ -124,12 +156,63 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     wc.on('did-create-window', (child) => guard(child.webContents));
   };
 
+  /** the page leaves the panel: back into its own window, hidden unless `show` */
+  function undock(show: boolean): void {
+    const d = docked;
+    if (!d) return;
+    docked = null;
+    d.host.removeListener('closed', hostClosed);
+    const hadFocus = !d.tab.wc.isDestroyed() && d.tab.wc.isFocused();
+    if (!d.host.isDestroyed()) {
+      try { d.host.contentView.removeChildView(d.tab.view); } catch { /* the window is going */ }
+      if (hadFocus) d.host.webContents.focus();
+    }
+    if (d.tab.closed || d.tab.own.isDestroyed()) return;
+    d.tab.view.setBorderRadius(0);
+    d.tab.own.contentView.addChildView(d.tab.view);
+    fit(d.tab);
+    if (show) {
+      if (d.tab.own.isMinimized()) d.tab.own.restore();
+      d.tab.own.show();
+      d.tab.own.focus();
+    }
+    notify(d.tab);
+  }
+  /** the main window went (closed, or let go while hidden): its page goes back to its own hidden window */
+  const hostClosed = () => undock(false);
+
+  /** the tab is gone (its page closed, or its window): every part of it goes, and its running calls end */
+  function finish(t: Tab): void {
+    if (t.closed) return;
+    t.closed = true;
+    if (docked?.tab === t) {
+      const host = docked.host;
+      docked = null;
+      host.removeListener('closed', hostClosed);
+      if (!host.isDestroyed()) try { host.contentView.removeChildView(t.view); } catch { /* the window is going */ }
+    }
+    tabs.delete(t.id);
+    finishAll(t, (waited) => ({ ok: false, text: 'The window was closed (by the user, or the bot) before the tool answered.', waitedForUser: waited }));
+    if (!t.own.isDestroyed()) t.own.destroy();
+    if (!t.wc.isDestroyed()) t.wc.close();
+    notify(t);
+  }
+
   function newTab(label: string | undefined): Tab {
-    const win = new BrowserWindow({ width: 1180, height: 840, show: false, autoHideMenuBar: true, title: windowTitle(o.lang(), '', label), webPreferences: webPreferences() });
-    const t: Tab = { id: String(next++), win, ...(label ? { label } : {}), tools: [], native: false, reports: 0, lastReport: 0, pending: new Map(), waitingForUser: 0 };
-    const wc = win.webContents;
+    const own = new BaseWindow({ width: 1180, height: 840, show: false, autoHideMenuBar: true, title: windowTitle(o.lang(), '', label) });
+    const view = new WebContentsView({ webPreferences: webPreferences() });
+    const wc = view.webContents;
+    const t: Tab = { id: String(next++), own, view, wc, closed: false, ...(label ? { label } : {}), tools: [], native: false, reports: 0, lastReport: 0, pending: new Map(), waitingForUser: 0 };
+    own.contentView.addChildView(view);
+    fit(t);
+    own.on('resize', () => fit(t));
     guard(wc);
-    wc.on('page-title-updated', (e) => { e.preventDefault(); retitle(t); });
+    wc.on('page-title-updated', (e) => { e.preventDefault(); retitle(t); notify(t); });
+    // the Browser tab's address bar: what loads, where it is, whether it can go back
+    wc.on('did-start-loading', () => notify(t));
+    wc.on('did-stop-loading', () => notify(t));
+    wc.on('did-navigate', () => notify(t));
+    wc.on('did-navigate-in-page', () => notify(t));
     wc.on('did-start-navigation', (e) => {
       if (!e.isMainFrame || e.isSameDocument) return;
       t.tools = [];
@@ -137,7 +220,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       t.lastReport = Date.now();
       if (t.waitingForUser) {
         t.waitingForUser = 0;
-        if (!win.isDestroyed()) win.flashFrame(false);
+        unflash(t);
       }
       // a call that is still running ends with the page it ran on (a form a tool sent): it answers once the next page
       // has loaded and offered its tools
@@ -152,12 +235,12 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
         fired = true;
         clearTimeout(fallback);
         await settle(t, since);
-        const url = win.isDestroyed() ? e.url : wc.getURL() || e.url;
+        const url = wc.isDestroyed() ? e.url : wc.getURL() || e.url;
         for (const p of waiting) p.resolve({ ok: true, text: '', navigatedTo: url, waitedForUser: p.waited });
       };
       const fallback = setTimeout(() => void answer(), 15_000);
       wc.once('did-stop-loading', () => void answer());
-      win.once('closed', () => void answer());
+      wc.once('destroyed', () => void answer());
     });
     // the page's own channel: only its main frame's messages count
     wc.ipc.on(CHANNEL, (e, kind: unknown, ...rest: unknown[]) => {
@@ -166,6 +249,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
         t.tools = readTools(rest[0]);
         t.reports += 1;
         t.lastReport = Date.now();
+        notify(t);
       } else if (kind === 'ready') {
         t.native = rest[0] === 'native';
       } else if (kind === 'done') {
@@ -176,13 +260,14 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
         p.resolve({ ok: rest[1] === true, text: typeof rest[2] === 'string' ? rest[2] : '', waitedForUser: p.waited });
       } else if (kind === 'interactDone') {
         t.waitingForUser = Math.max(0, t.waitingForUser - 1);
-        if (!t.waitingForUser && !win.isDestroyed()) win.flashFrame(false);
+        if (!t.waitingForUser) unflash(t);
         retitle(t);
       } else if (kind === 'error') {
         log('warn', `webmcp: the page script of tab ${t.id} did not start: ${String(rest[0])}`);
       }
     });
-    // requestUserInteraction: the window comes forward and the running calls wait for the user
+    // requestUserInteraction: the window the page is in comes forward (the main window while the panel shows it) and
+    // the running calls wait for the user
     wc.ipc.handle(INTERACT_CHANNEL, (e) => {
       if (e.senderFrame !== wc.mainFrame) return false;
       t.waitingForUser += 1;
@@ -191,6 +276,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
         clearTimeout(p.timer);
         p.timer = setTimeout(() => timeOut(t, p), USER_MS);
       }
+      const win = frameOf(t);
       if (!win.isDestroyed()) {
         if (win.isMinimized()) win.restore();
         win.show();
@@ -201,11 +287,17 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       retitle(t);
       return true;
     });
-    win.on('closed', () => {
-      tabs.delete(t.id);
-      finishAll(t, (waited) => ({ ok: false, text: 'The window was closed (by the user, or the bot) before the tool answered.', waitedForUser: waited }));
+    // the user closes the page's window: the page may keep it (beforeunload), as a browser's tab may; Labib quitting
+    // closes it outright (a window that holds back its close would stop the quit)
+    own.on('close', (e) => {
+      if (t.closed || wc.isDestroyed() || o.isQuitting?.()) return;
+      e.preventDefault();
+      wc.close({ waitForBeforeUnload: true });
     });
+    own.on('closed', () => finish(t));
+    wc.once('destroyed', () => finish(t));
     tabs.set(t.id, t);
+    notify(t);
     return t;
   }
 
@@ -218,67 +310,135 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
   };
 
   const info = (t: Tab): TabInfo => ({
-    id: t.id, url: t.win.webContents.getURL(), title: t.win.webContents.getTitle(), tools: t.tools, native: t.native,
+    id: t.id, url: t.wc.getURL(), title: t.wc.getTitle(), tools: t.tools, native: t.native,
+    loading: t.wc.isLoading(), canBack: t.wc.navigationHistory.canGoBack(), canForward: t.wc.navigationHistory.canGoForward(),
+    docked: docked?.tab === t,
   });
 
   /** after a load: until the tools' list has been quiet a moment, at most SETTLE_MS */
   const settle = async (t: Tab, since: number) => {
     const t0 = Date.now();
-    while (Date.now() - t0 < SETTLE_MS && !t.win.isDestroyed()) {
+    while (Date.now() - t0 < SETTLE_MS && !t.closed) {
       if (t.reports > since && Date.now() - t.lastReport >= QUIET_MS && t.tools.length) return;
       await new Promise((r) => setTimeout(r, 100));
     }
   };
 
+  /** the panel's page area, CSS px of the main window's page, in the window's points: times its zoom (supportChat.ts) */
+  const place = (t: Tab, host: BrowserWindow, bounds: WebBounds | undefined, radius: number | undefined) => {
+    const z = host.webContents.getZoomFactor();
+    if (bounds) {
+      t.view.setBounds({ x: Math.round(bounds.x * z), y: Math.round(bounds.y * z), width: Math.max(1, Math.round(bounds.width * z)), height: Math.max(1, Math.round(bounds.height * z)) });
+    }
+    if (radius !== undefined) t.view.setBorderRadius(Math.round(Math.max(0, radius) * z));
+  };
+
+  const live = (tabId: string): Tab | undefined => {
+    const t = tabs.get(tabId);
+    return t && !t.closed && !t.wc.isDestroyed() ? t : undefined;
+  };
+
+  async function close(tabId: string): Promise<boolean> {
+    const t = live(tabId);
+    if (!t) return true;
+    t.wc.close({ waitForBeforeUnload: true });
+    // a page with unsaved changes may stay (beforeunload)
+    await new Promise((r) => setTimeout(r, 300));
+    return t.closed;
+  }
+
   return {
     async open(url, { tabId, label }) {
       if (!isWeb(url)) throw new Error('Only http and https pages open here.');
-      const existing = tabId ? tabs.get(tabId) : undefined;
+      const existing = tabId ? live(tabId) : undefined;
       if (tabId && !existing) throw new Error(`Tab ${tabId} is closed.`);
       const t = existing ?? newTab(label);
-      if (!existing) t.win.showInactive();
+      if (!existing) t.own.showInactive();
       const since = t.reports;
       try {
-        await t.win.loadURL(url);
+        await t.wc.loadURL(url);
       } catch (e) {
         // a redirect or a page that moves on by itself aborts the first load: what loaded in the end counts
         const msg = e instanceof Error ? e.message : String(e);
         if (!/ERR_ABORTED/.test(msg)) {
-          if (!existing && !t.win.isDestroyed() && !t.win.webContents.getURL()) t.win.destroy();
+          if (!existing && !t.closed && !t.wc.getURL()) finish(t);
           throw new Error(`The page did not load: ${msg.replace(/\s*\(-?\d+\)\s*loading.*$/, '')}`);
         }
       }
-      if (t.win.isDestroyed()) throw new Error('The window was closed while the page loaded.');
+      if (t.closed) throw new Error('The window was closed while the page loaded.');
       await settle(t, since);
       retitle(t);
       return info(t);
     },
 
     info(tabId) {
-      const t = tabs.get(tabId);
-      return t && !t.win.isDestroyed() ? info(t) : undefined;
+      const t = live(tabId);
+      return t ? info(t) : undefined;
     },
 
     call(tabId, tool, input, { site }) {
-      const t = tabs.get(tabId);
-      if (!t || t.win.isDestroyed()) return Promise.reject(new Error(`Tab ${tabId} is closed.`));
-      const now = siteOf(t.win.webContents.getURL());
-      if (now !== site) return Promise.reject(new Error(`The page moved to another site (${now ?? t.win.webContents.getURL()}) before the tool ran, so nothing ran. Look at it with web_tools.`));
+      const t = live(tabId);
+      if (!t) return Promise.reject(new Error(`Tab ${tabId} is closed.`));
+      const now = siteOf(t.wc.getURL());
+      if (now !== site) return Promise.reject(new Error(`The page moved to another site (${now ?? t.wc.getURL()}) before the tool ran, so nothing ran. Look at it with web_tools.`));
       const id = randomUUID();
       return new Promise<CallOutcome>((resolve) => {
         const p: Pending = { resolve, waited: false, timer: setTimeout(() => timeOut(t, p), CALL_MS) };
         t.pending.set(id, p);
-        t.win.webContents.send(CALL_CHANNEL, id, tool, JSON.stringify(input));
+        t.wc.send(CALL_CHANNEL, id, tool, JSON.stringify(input));
       });
     },
 
-    async close(tabId) {
-      const t = tabs.get(tabId);
-      if (!t || t.win.isDestroyed()) return true;
-      t.win.close();
-      // a page with unsaved changes may keep its window (beforeunload)
-      await new Promise((r) => setTimeout(r, 300));
-      return t.win.isDestroyed();
+    close,
+
+    async dock(tabId, at = {}) {
+      if (tabId === null) { undock(false); return true; }
+      if (!live(tabId)) return false;
+      const host = (await o.mainWindow?.()) ?? null;
+      const t = live(tabId);
+      // closed while we asked, or no main window to lay it over (none yet, or it went): the page stays where it is
+      if (!t) return false;
+      if (!host || host.isDestroyed()) return true;
+      if (docked && (docked.tab !== t || docked.host !== host)) undock(false);
+      if (!docked) {
+        // the same view moves: out of its own window (hidden now), over the main window's page; nothing loads again
+        if (!t.own.isDestroyed()) {
+          t.own.contentView.removeChildView(t.view);
+          if (t.own.isVisible()) t.own.hide();
+        }
+        host.contentView.addChildView(t.view);
+        host.on('closed', hostClosed);
+        docked = { tab: t, host };
+        place(t, host, at.bounds, at.radius ?? 0);
+        notify(t);
+      } else {
+        place(t, host, at.bounds, at.radius);
+      }
+      return true;
     },
+
+    async nav(tabId, action) {
+      const t = live(tabId);
+      if (!t) return false;
+      const h = t.wc.navigationHistory;
+      switch (action) {
+        case 'back': if (h.canGoBack()) h.goBack(); break;
+        case 'forward': if (h.canGoForward()) h.goForward(); break;
+        case 'reload': t.wc.reload(); break;
+        case 'stop': t.wc.stop(); break;
+        case 'window':
+          if (docked?.tab === t) undock(true);
+          else if (!t.own.isDestroyed()) {
+            if (t.own.isMinimized()) t.own.restore();
+            t.own.show();
+            t.own.focus();
+          }
+          break;
+        case 'close': await close(tabId); break;
+      }
+      return true;
+    },
+
+    onChange(fn) { listeners.push(fn); },
   };
 }

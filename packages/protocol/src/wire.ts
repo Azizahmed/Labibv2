@@ -303,6 +303,24 @@ export const ChatChannelSchema = z.object({
 });
 export type ChatChannel = z.infer<typeof ChatChannelSchema>;
 
+// LABIB: the Browser tab of a bot's panel (labib/packages/webmcp, `web.tabs`)
+// a page of the Labib browser, as the panel shows it
+export const WebTabSchema = z.object({
+  id: z.string(),              // the webmcp tab id
+  threadId: Id,                // the chat it belongs to
+  title: z.string(),
+  url: z.string(),
+  tools: z.number().int(),     // WebMCP tools the page offers now
+  busy: z.boolean(),           // the bot is acting on it right now
+  loading: z.boolean(),
+  canBack: z.boolean(),
+  canForward: z.boolean(),
+  docked: z.boolean(),         // shown in the panel right now
+});
+export type WebTab = z.infer<typeof WebTabSchema>;
+// a site a chat of the bot may use without asking (Remove takes it back)
+export const WebSiteGrantSchema = z.object({ threadId: Id, site: z.string() });
+export type WebSiteGrant = z.infer<typeof WebSiteGrantSchema>;
 export const Methods = {
   /* bots */
   'bots.list': { params: Empty, result: z.array(BotSchema) },
@@ -1097,6 +1115,14 @@ export const Methods = {
     params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
+  // LABIB: the Browser tab of a bot's panel (labib/packages/webmcp), for the computer's own window only (handlers.ts
+  // `checkRole`): the bot's pages from all its chats and the sites they may use (`web.tabs`); a page laid live over the
+  // panel at `bounds` (CSS px of the window's page; `tabId: null` takes it out, alive and hidden) (`web.dock`); the
+  // address bar's buttons, the page's own window and closing it (`web.nav`); and Remove on an allowed site (`web.revoke`).
+  'web.tabs':   { params: z.object({ botId: Id }), result: z.object({ tabs: z.array(WebTabSchema), sites: z.array(WebSiteGrantSchema) }) },
+  'web.dock':   { params: z.object({ tabId: z.string().nullable(), bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).optional(), radius: z.number().optional() }), result: z.object({ ok: z.literal(true) }) },
+  'web.nav':    { params: z.object({ tabId: z.string(), action: z.enum(['back', 'forward', 'reload', 'stop', 'window', 'close']) }), result: z.object({ ok: z.literal(true) }) },
+  'web.revoke': { params: z.object({ threadId: Id, site: z.string() }), result: z.object({ ok: z.literal(true) }) },
 
   /*
    * voice: speech on this computer, for every client. Models (`VOICE_MODELS`) download once on first use into
@@ -1283,6 +1309,9 @@ export const Events = {
   'voice.status': VoiceStatusSchema,
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
+  // LABIB: a bot's pages in the Labib browser changed (opened, closed, title, address, loading, busy, docked) or a site
+  // was allowed or removed: the Browser tab reads `web.tabs` again (at most one every 150 ms per bot)
+  'web.tabs.changed': z.object({ botId: Id }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;
