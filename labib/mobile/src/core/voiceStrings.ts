@@ -136,6 +136,11 @@ export const voiceEn = {
   'vs.reader.ar': 'Reading Arabic replies',
   'vs.reader.en': 'Reading English replies',
   'voice.fallback.downloading': 'Your computer hears and reads until this phone’s voice is downloaded ({percent}).',
+  // only one half on the computer: the notice says which (callNotice.ts)
+  'voice.fallback.hear': 'This phone reads aloud itself, but its listening model isn’t downloaded yet, so your computer hears for now.',
+  'voice.fallback.speak': 'This phone hears you itself, but its reading voice isn’t downloaded yet, so your computer reads for now.',
+  'voice.fallback.downloading.hear': 'This phone reads aloud itself; your computer hears until its listening model is downloaded ({percent}).',
+  'voice.fallback.downloading.speak': 'This phone hears you itself; your computer reads until its reading voice is downloaded ({percent}).',
   'voice.err.waiting': 'The call starts by itself once this phone’s voice is downloaded ({percent}).',
   'voice.err.vad': 'Couldn’t get the microphone’s speech detector (2.3 MB, downloaded once). Check the internet connection and try again.',
 } as const;
@@ -273,6 +278,10 @@ export const voiceAr: Record<keyof typeof voiceEn, string> = {
   'vs.reader.ar': 'قراءة الردود العربية',
   'vs.reader.en': 'قراءة الردود الإنجليزية',
   'voice.fallback.downloading': 'يسمع كمبيوترك ويقرأ حتى يكتمل تنزيل صوت هذا الهاتف ({percent}).',
+  'voice.fallback.hear': 'يقرأ هذا الهاتف بنفسه، لكن نموذج السماع لم يُنزَّل عليه بعد، فكمبيوترك يسمع الآن.',
+  'voice.fallback.speak': 'يسمعك هذا الهاتف بنفسه، لكن صوت القراءة لم يُنزَّل عليه بعد، فكمبيوترك يقرأ الآن.',
+  'voice.fallback.downloading.hear': 'يقرأ هذا الهاتف بنفسه، ويسمع كمبيوترك حتى يكتمل تنزيل نموذج السماع ({percent}).',
+  'voice.fallback.downloading.speak': 'يسمعك هذا الهاتف بنفسه، ويقرأ كمبيوترك حتى يكتمل تنزيل صوت القراءة ({percent}).',
   'voice.err.waiting': 'تبدأ المكالمة تلقائيًا حين يكتمل تنزيل صوت هذا الهاتف ({percent}).',
   'voice.err.vad': 'تعذّر تجهيز كاشف الكلام للميكروفون (2.3 ميغابايت، يُنزَّل مرة واحدة). تحقق من الاتصال بالإنترنت وحاول مرة أخرى.',
 };

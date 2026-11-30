@@ -1,6 +1,7 @@
 /**
  * What the call screen says above its canvas (app/voice/[id].tsx): that the computer hears for this phone while its
- * voice downloads, that the call waits for that download, or what went wrong, each with what can be done about it.
+ * voice downloads (both hearing and reading, or only the half whose model isn't here yet), that the call waits for that
+ * download, or what went wrong, each with what can be done about it.
  * Pure: the screen draws it.
  *
  * The download's progress (`progress`) is a line of its own, never one of the small buttons in `actions`: in that row
@@ -45,11 +46,15 @@ export function callNotices(i: CallNoticeInput): CallNotice[] {
   const out: CallNotice[] = [];
   const percent = { percent: i.percent };
   // through the computer only because the phone's models aren't there yet (not when the person chose the computer)
-  const away = (i.where.hear === 'computer' || i.where.speak === 'computer') && i.where.why === 'not-downloaded';
-  if (away) {
+  const hear = i.where.hear === 'computer';
+  const speak = i.where.speak === 'computer';
+  if ((hear || speak) && i.where.why === 'not-downloaded') {
+    // what the computer does for the phone: only hearing while the phone reads, only reading while the phone hears,
+    // else both (the words for both)
+    const half = hear && i.where.speak === 'phone' ? '.hear' : speak && i.where.hear === 'phone' ? '.speak' : '';
     out.push(i.downloading
-      ? { key: 'away', words: { key: 'voice.fallback.downloading', params: percent }, tone: 'muted', progress: true, actions: [] }
-      : { key: 'away', words: { key: 'voice.fallback' }, tone: 'muted', progress: false, actions: ['download-them'] });
+      ? { key: 'away', words: { key: `voice.fallback.downloading${half}`, params: percent }, tone: 'muted', progress: true, actions: [] }
+      : { key: 'away', words: { key: `voice.fallback${half}` }, tone: 'muted', progress: false, actions: ['download-them'] });
   }
   if (i.error) {
     const waiting = callWaiting(i);

@@ -18,6 +18,20 @@ describe('what the call screen says above its canvas', () => {
     expect(n).toEqual({ key: 'away', words: { key: 'voice.fallback.downloading', params: { percent: '18%' } }, tone: 'muted', progress: true, actions: [] });
   });
 
+  test('only one half through the computer: the notice says which, not that the computer hears and reads', () => {
+    // the phone hears, the computer reads while the reading voice downloads
+    expect(callNotices({ ...base, where: { hear: 'phone', speak: 'computer', why: 'not-downloaded' }, downloading: true })[0]?.words)
+      .toEqual({ key: 'voice.fallback.downloading.speak', params: { percent: '18%' } });
+    // the computer hears, the phone reads
+    expect(callNotices({ ...base, where: { hear: 'computer', speak: 'phone', why: 'not-downloaded' }, downloading: true })[0]?.words)
+      .toEqual({ key: 'voice.fallback.downloading.hear', params: { percent: '18%' } });
+    // nothing downloading: the same halves, with the button to download them
+    expect(callNotices({ ...base, where: { hear: 'phone', speak: 'computer', why: 'not-downloaded' } })).toEqual([
+      { key: 'away', words: { key: 'voice.fallback.speak' }, tone: 'muted', progress: false, actions: ['download-them'] },
+    ]);
+    expect(callNotices({ ...base, where: { hear: 'computer', speak: 'phone', why: 'not-downloaded' } })[0]?.words).toEqual({ key: 'voice.fallback.hear' });
+  });
+
   test('through the computer, nothing downloading: a button to download them', () => {
     expect(callNotices({ ...base, where: through })).toEqual([
       { key: 'away', words: { key: 'voice.fallback' }, tone: 'muted', progress: false, actions: ['download-them'] },
