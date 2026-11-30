@@ -18,6 +18,8 @@ vi.mock('../../features/cloud/cloudAccount', async (orig) => {
 
 describe('sidebar foot', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
+  // LABIB: Labib's strings (the round button is the Marketplace)
+  (await import('@labib/ui/i18n')).installTranslations();
   const { mockCloudView } = await import('../../dev/mockCloud');
   const { Sidebar } = await import('./Sidebar');
   const render = () => renderToStaticMarkup(createElement(Sidebar));
@@ -29,8 +31,8 @@ describe('sidebar foot', async () => {
     const who = view.account?.name ?? view.account?.email;
     expect(who).toBeTruthy();
     expect(html).toContain(`aria-label="${who}, Settings"`);
-    expect(html).toContain('aria-label="Connect apps"');
-    expect(html).not.toMatch(/<span class="truncate">Connect apps<\/span>/);
+    expect(html).toContain('aria-label="Marketplace"'); // LABIB: Connect apps is the Marketplace
+    expect(html).not.toMatch(/<span class="truncate">Marketplace<\/span>/);
   });
 
   it('says Settings where nobody is signed in', () => {

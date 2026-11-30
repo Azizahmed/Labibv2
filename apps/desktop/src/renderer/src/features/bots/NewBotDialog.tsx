@@ -17,8 +17,9 @@ import { useEffect, useState } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { randomBotName } from '@appubot/chat-core';
 import { CURATED, avatarForBot, type AvatarStyle } from '@labib/avatar';
+import type { AgentPreset } from '@labib/ui/market';
 import {
-  WizardBody, createFromWizard, firstProblemStep, goBack, goNext, goTo, hasChanges, initialWizard, loadBotSkills, saveWizardEdits,
+  WizardBody, createFromWizard, firstProblemStep, goBack, goNext, goTo, hasChanges, initialWizard, loadBotSkills, newSkillKey, saveWizardEdits,
   wizardFooter, WizardSaveFailed, type WizardCall, type WizardState,
 } from '@labib/ui/BotWizard';
 import { Button, Dialog } from '../../components/ui';
@@ -35,6 +36,11 @@ const botNames = () => getState().bots.map((b) => b.name);
 const curatedFace = (): AvatarStyle => ({ ...CURATED[Math.floor(Math.random() * CURATED.length)]! });
 
 const freshWizard = (): WizardState => initialWizard('create', { name: randomBotName(botNames()), face: curatedFace(), instructions: '', skills: [] });
+/** a new bot from a catalogue agent (the Marketplace's Add): its name, face, soul and skills, every step still open to change */
+const presetWizard = (p: AgentPreset): WizardState => initialWizard('create', {
+  name: p.name, face: { ...p.face }, instructions: p.instructions,
+  skills: p.skills.map((k) => ({ key: newSkillKey(), name: k.name, description: k.description, body: k.body, origin: 'uploaded' as const, fileName: k.title })),
+});
 const editWizard = (bot: Bot): WizardState => initialWizard('edit', { name: bot.name, face: avatarForBot(bot), instructions: bot.instructions ?? '', skills: [] });
 
 /** The calls, once the computer on screen can take them (a cloud computer may still be waking). */
@@ -45,7 +51,7 @@ const send: WizardCall = async (method, params) => {
   return rpc(method, params);
 };
 
-export function NewBotDialog({ open, onClose, botId }: { open: boolean; onClose: () => void; botId?: string }) {
+export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; onClose: () => void; botId?: string; preset?: AgentPreset }) {
   const t = useT();
   const providers = useStore((s) => s.providers);
   const settings = useStore((s) => s.settings);
@@ -62,7 +68,7 @@ export function NewBotDialog({ open, onClose, botId }: { open: boolean; onClose:
     setBusy(false);
     setError(null);
     const bot = botId ? getState().bots.find((b) => b.id === botId) : undefined;
-    if (!bot) { setLoading(false); setWizard(freshWizard()); return; }
+    if (!bot) { setLoading(false); setWizard(preset ? presetWizard(preset) : freshWizard()); return; }
     setWizard(editWizard(bot));
     setLoading(true);
     let alive = true;
@@ -78,7 +84,7 @@ export function NewBotDialog({ open, onClose, botId }: { open: boolean; onClose:
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, botId]);
+  }, [open, botId, preset]);
 
   // the bot being edited was deleted meanwhile
   useEffect(() => { if (open && botId && !editing && !busy) onClose(); }, [open, botId, editing, busy, onClose]);
@@ -104,7 +110,8 @@ export function NewBotDialog({ open, onClose, botId }: { open: boolean; onClose:
           fast: settings?.defaultFast ?? false,
           modeId: settings?.defaultModeId ?? 'auto',
         }, providers));
-        const made = await createFromWizard(send, state, base);
+        // a catalogue agent keeps its one-line job (what the sidebar shows under its name)
+        const made = await createFromWizard(send, state, preset?.job ? { ...base, job: preset.job } : base);
         setState((st) => ({ bots: upsertBy(st.bots, made.bot, byId), skills: made.skills.reduce((all, k) => upsertBy(all, k, skillKey), st.skills) }));
         openBot(made.bot.id);
       }
