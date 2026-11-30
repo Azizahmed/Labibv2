@@ -1,0 +1,16 @@
+{
+  "name": "@labib/hibernate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Resting when idle: after two hours with nothing going on, Labib quits Electron and leaves labib-sleeper (a few MB), which starts it again the moment it is needed.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./electron": "./src/electron.ts"
+  },
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run" },
+  "dependencies": { "@appubot/protocol": "workspace:*" },
+  "devDependencies": { "@noble/curves": "^1.9.0", "@types/node": "^24.19.2", "electron": "^44.7.0", "typescript": "^5.9.0", "vitest": "^3.2.7" }
+}

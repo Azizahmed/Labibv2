@@ -76,6 +76,8 @@ export interface LearningHostApi {
   stop(): void;
   /** for tests: reflect now on every chat that waits, whatever its quiet (the budget still holds) */
   flush(): Promise<void>;
+  /** a reflection running now, and when the next one is due (labib/packages/hibernate stays awake for them) */
+  activity(): { running: boolean; nextAt?: number };
 }
 
 export interface LearningOptions {
@@ -151,6 +153,8 @@ export function createLearningHost(core: LearningCore, o: LearningOptions = {}):
   const cwd = join(core.paths.agentDir ?? core.paths.dataDir, 'learning-probe');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  /** reflections running now (labib/packages/hibernate asks) */
+  let reflecting = 0;
   /** one reflection at a time, every bot together */
   let queue: Promise<void> = Promise.resolve();
   /** lines waiting for a chat's turn to end before they are posted */
@@ -240,7 +244,7 @@ export function createLearningHost(core: LearningCore, o: LearningOptions = {}):
   /** every chat that is quiet enough (or, `all`, every one waiting), one after another */
   function reflectDue(all: boolean): Promise<void> {
     const ids = all ? [...new Set([...pending.due(Number.POSITIVE_INFINITY)])] : pending.due(now());
-    for (const id of ids) queue = queue.then(() => reflectOn(id, all)).catch((e) => core.log.warn('learning: a reflection failed', String(e)));
+    for (const id of ids) queue = queue.then(async () => { reflecting++; try { await reflectOn(id, all); } finally { reflecting--; } }).catch((e) => core.log.warn('learning: a reflection failed', String(e)));
     return queue.then(() => arm());
   }
 
@@ -433,5 +437,9 @@ export function createLearningHost(core: LearningCore, o: LearningOptions = {}):
       pending.clear();
     },
     flush: () => reflectDue(true),
+    activity: () => {
+      const nextAt = stopped ? undefined : pending.nextAt();
+      return { running: reflecting > 0, ...(nextAt !== undefined ? { nextAt } : {}) };
+    },
   };
 }
