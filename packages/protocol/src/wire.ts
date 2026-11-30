@@ -19,6 +19,7 @@ import {
 } from './carry';
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
+import { CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -310,7 +311,7 @@ export const Methods = {
    * `greet`: the new bot speaks first: it says hello and asks what you'd like it to do and how (a turn with no user
    * message). Only the bot editors send it; a create without it starts nothing. `fast` unsent is `settings.defaultFast`.
    */
-  'bots.create': { params: BotSchema.pick({ name: true, emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, /* LABIB: */ folder: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).partial({ emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, folder: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
+  'bots.create': { params: BotSchema.pick({ name: true, emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, /* LABIB: */ folder: true, /* LABIB: its own voice */ voice: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).partial({ emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, folder: true, voice: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
   /** `patch.appsOff` replaces the bot's whole list of apps turned off (see `appsOn`) */
   'bots.update': { params: z.object({ id: Id, patch: patchOf(BotSchema.omit({ id: true, createdAt: true })) }), result: BotSchema },
   'bots.delete': { params: z.object({ id: Id, deleteWorkspace: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
@@ -1132,7 +1133,7 @@ export const Methods = {
       audio: z.string().min(1), format: z.enum(['pcm16', 'ogg', 'encoded']).default('pcm16'), mimeType: z.string().optional(),
       language: z.string().optional(), keep: z.boolean().default(false),
     }),
-    result: z.object({ text: z.string(), durationMs: z.number(), recording: FileAttachmentSchema.optional() }),
+    result: z.object({ text: z.string(), durationMs: z.number(), recording: FileAttachmentSchema.optional(), /* LABIB: the cloud provider failed and this computer heard it instead (contract 3) */ notice: z.string().optional() }),
   },
   /**
    * Text → speech on this computer: an OGG/Opus file (base64 `audio`, `audio/ogg`) any client plays. Markdown is read
@@ -1148,8 +1149,14 @@ export const Methods = {
     params: z.object({
       text: z.string().min(1).max(VOICE_SPEAK_MAX_CHARS), language: SpeechLanguage.optional(), voice: SpeechVoice.optional(), threadId: Id.optional(), messageId: Id.optional(),
       format: z.enum(['ogg', 'wav']).default('ogg'), live: z.boolean().default(false),
+      /** LABIB: the bot whose reply this is, for its own voice (`Bot.voice`) when nothing ties the reading to a message (a call) */
+      botId: Id.optional(),
     }),
-    result: z.object({ audio: z.string(), mimeType: z.enum(['audio/ogg', 'audio/wav']), durationMs: z.number(), language: SpeechLanguage, file: FileAttachmentSchema.optional() }),
+    result: z.object({
+      audio: z.string(), mimeType: z.enum(['audio/ogg', 'audio/wav']), durationMs: z.number(), language: SpeechLanguage, file: FileAttachmentSchema.optional(),
+      /** LABIB: the cloud provider failed and this computer read it instead (contract 3): one line, in the computer's language */
+      notice: z.string().optional(),
+    }),
   },
   /**
    * A stored recording or reading (a `voice` part's file: OGG/Opus, WebM, anything this computer decodes; a WAV is
@@ -1157,6 +1164,14 @@ export const Methods = {
    * player that can't take the original (iPhones: Ogg, WebM). Fails with `unsupported` where it can't be decoded.
    */
   'voice.convert': { params: z.object({ fileId: Id, format: z.enum(['wav']).default('wav') }), result: FileAttachmentSchema },
+  // LABIB: cloud voice by API (contract 3, `apps/desktop/src/main/core/services/voiceCloud.ts`): the providers the person
+  // adds in Settings › Voices (the key goes to the Vault, never back), a short check of one, its voices, and which one
+  // hears and which one speaks. The owner's, on the computer or a full phone; a key is typed on the computer only.
+  'voice.cloud.save':   { params: z.object({ provider: CloudVoiceProviderSchema.omit({ hasKey: true }), key: z.string().min(1).max(500).optional() }), result: CloudVoiceProviderSchema },
+  'voice.cloud.delete': { params: z.object({ id: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  'voice.cloud.test':   { params: z.object({ id: z.string() }), result: z.object({ ok: z.boolean(), stt: z.boolean().optional(), tts: z.boolean().optional(), error: z.string().optional() }) },
+  'voice.cloud.voices': { params: z.object({ id: z.string() }), result: z.object({ voices: z.array(CloudVoiceInfoSchema) }) },
+  'voice.cloud.use':    { params: z.object({ stt: z.string().nullable().optional(), tts: z.string().nullable().optional(), noticeSeen: z.boolean().optional() }), result: CloudVoiceSettingsSchema },
 
   /* settings & system */
   'settings.get': { params: Empty, result: SettingsSchema },
