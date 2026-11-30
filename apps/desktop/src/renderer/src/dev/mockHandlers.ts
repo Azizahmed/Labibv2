@@ -8,7 +8,7 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { cardAfterEvent, type ComponentPart } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import type { MockGateway } from './MockGateway';
@@ -799,6 +799,48 @@ export function createHandlers(g: MockGateway): Handlers {
     'learning.get': (p) => ({ enabled: true, ...(p?.botId ? { bot: { id: p.botId, learn: true } } : {}), items: [] }),
     'learning.update': (p) => ({ enabled: p.enabled ?? true, ...(p.botId ? { bot: { id: p.botId, learn: p.learn ?? true } } : {}), items: [] }),
     'learning.undo': (p) => ({ ok: true as const, item: { id: p.id, botId: 'mock', kind: 'memory' as const, text: '', signals: [], createdAt: Date.now(), undoneAt: Date.now() }, removed: false }),
+    // LABIB: workspaces (labib/packages/workspaces) in the preview: Personal and one more, kept in memory; a switch only
+    // moves the tick (the real app restarts its core and reloads the window)
+    ...((): Pick<Handlers, 'workspaces.list' | 'workspaces.create' | 'workspaces.update' | 'workspaces.delete' | 'workspaces.restore' | 'workspaces.switch'> => {
+      const now = Date.now();
+      let items: Workspace[] = [
+        { id: 'personal', name: 'Personal', kind: 'local', mark: { colour: 0, pattern: 0 }, state: 'active', current: true, createdAt: now - 90 * 86_400_000, usedAt: now - 60_000, muted: false },
+        { id: 'wmockstudio', name: 'Studio', kind: 'local', mark: { colour: 4, pattern: 7 }, state: 'active', current: false, createdAt: now - 7 * 86_400_000, usedAt: now - 86_400_000, muted: false },
+      ];
+      const find = (id: string): Workspace => { const w = items.find((i) => i.id === id); if (!w) throw notFound('Workspace'); return w; };
+      const taken = (m: { colour: number; pattern: number }, except?: string) => items.some((i) => i.id !== except && i.mark.colour === m.colour && i.mark.pattern === m.pattern);
+      const put = (w: Workspace): Workspace => { items = items.some((i) => i.id === w.id) ? items.map((i) => (i.id === w.id ? w : i)) : [...items, w]; g.emit('workspaces.updated', { items }); return w; };
+      const switchTo = (id: string) => { items = items.map((i) => ({ ...i, current: i.id === id })); g.emit('workspaces.updated', { items }); };
+      return {
+        'workspaces.list': () => ({ items }),
+        'workspaces.create': (p) => {
+          if (taken(p.mark)) throw new GatewayError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+          const w = put({ id: `wmock${Date.now().toString(36)}`, name: p.name.trim(), kind: 'local', mark: p.mark, state: 'active', current: false, createdAt: Date.now(), muted: false });
+          if (p.switchTo) switchTo(w.id);
+          return find(w.id);
+        },
+        'workspaces.update': (p) => {
+          const w = find(p.id);
+          if (p.mark && taken(p.mark, p.id)) throw new GatewayError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+          return put({ ...w, ...(p.name !== undefined ? { name: p.name.trim() } : {}), ...(p.mark ? { mark: p.mark } : {}), ...(p.muted !== undefined ? { muted: p.muted } : {}) });
+        },
+        'workspaces.delete': (p) => {
+          const w = find(p.id);
+          if (w.id === 'personal') throw new GatewayError('forbidden', 'Personal can’t be deleted.');
+          if (w.current) switchTo('personal');
+          if (w.usedAt === undefined) { items = items.filter((i) => i.id !== w.id); g.emit('workspaces.updated', { items }); return { outcome: 'deleted' as const }; }
+          put({ ...find(w.id), state: 'archived', archivedAt: Date.now() });
+          return { outcome: 'archived' as const };
+        },
+        'workspaces.restore': (p) => { const { archivedAt: _a, ...w } = find(p.id); return put({ ...w, state: 'active' }); },
+        'workspaces.switch': (p) => {
+          const w = find(p.id);
+          if (w.state === 'archived') throw new GatewayError('archived', 'That workspace is archived: restore it first.');
+          switchTo(w.id);
+          return { ok: true as const };
+        },
+      };
+    })(),
     // LABIB: the developer Inspector keeps nothing in the preview
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),

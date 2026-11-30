@@ -13,8 +13,9 @@ import { Notification, app, nativeImage, powerMonitor, safeStorage, shell } from
 import { createAgentRuntime } from '@appubot/agent-runtime';
 import { computerUseSupported } from '@appubot/protocol';
 // LABIB: the one seam of the main process (labib/packages/wiring): Labib's parts for `createCore` (the Office manager),
-// and what runs before the core takes its port (resting when idle: labib/packages/hibernate)
-import { labibBeforeStart, labibMainOverrides } from '@labib/wiring/main';
+// and what runs before the core takes its port (resting when idle: labib/packages/hibernate); and workspaces
+// (labib/packages/workspaces): the workspace's paths, and the core behind a stand-in that follows a switch
+import { labibBeforeStart, labibMainOverrides, labibWorkspaceCore, labibWorkspacePaths } from '@labib/wiring/main';
 import { createCore, type Core } from './core/app';
 import type { CorePaths, ImageCodec } from './core/context';
 import type { VoiceRuntime } from './core/services/voice';
@@ -96,7 +97,8 @@ if (!app.requestSingleInstanceLock()) {
 function resolvePaths(): CorePaths {
   const dataDir = process.env.APPUBOT_DATA_DIR ?? app.getPath('userData');
   const repoRoot = resolve(app.getAppPath(), '../..');
-  return {
+  // LABIB: these are Personal's paths; the workspace the computer was last on is started (labib/packages/workspaces)
+  return labibWorkspacePaths({
     dataDir,
     botsRoot: process.env.APPUBOT_BOTS_ROOT ?? join(homedir(), 'Labib'),
     filesDir: join(dataDir, 'files'),
@@ -111,7 +113,7 @@ function resolvePaths(): CorePaths {
     // beside main's own bundle (out/main); packaged it is unpacked from app.asar (electron-builder.yml asarUnpack), so
     // the Electron-as-Node child reads it from a real file
     voiceHostPath: unpacked(join(__dirname, 'voiceHost.js')),
-  };
+  });
 }
 
 /** Packaged: a path inside app.asar as its copy in app.asar.unpacked (what dlopen and child processes can read). */
@@ -218,7 +220,7 @@ async function main(): Promise<void> {
   // computer use starts its backend once the window's page is loading (CoreDeps.computerStartAfter), at the latest 2s in
   let pageLoading: () => void = () => undefined;
   const computerStartAfter = new Promise<void>((r) => { pageLoading = r; setTimeout(r, 2000).unref?.(); });
-  core = createCore({
+  core = labibWorkspaceCore(createCore, { // LABIB: a switch between workspaces restarts the core in this process
     ...labibMainOverrides(), // LABIB: see the import
     paths,
     computerStartAfter,

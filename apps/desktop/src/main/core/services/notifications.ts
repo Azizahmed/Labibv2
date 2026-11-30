@@ -58,7 +58,9 @@ export class NotificationsService {
     const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
-    if (o.push) {
+    // LABIB: a muted workspace (labib/packages/workspaces) stays quiet: no phone push and no system notification, the toast only
+    const muted = this.ctx.s.workspaces?.muted() === true;
+    if (o.push && !muted) {
       const p = o.push;
       // on an AppuBot Cloud computer every such notice is counted for the user's Mac too (no text goes with it)
       if (this.ctx.deps.cloud) this.countCloudNotice({ kind: p.kind, botId: p.botId, botName: p.botName, threadId: o.threadId });
@@ -68,7 +70,7 @@ export class NotificationsService {
     }
     const inApp = () => this.ctx.bus.emit('notification', payload);
     const s = this.ctx.s.settings.get();
-    if (this.ctx.deps.isAppFocused?.() || o.native === false || !s.notifications.desktop || this.lastAccess === 'off') return inApp();
+    if (this.ctx.deps.isAppFocused?.() || o.native === false || !s.notifications.desktop || this.lastAccess === 'off' || muted) return inApp(); // LABIB: `muted`
     try {
       void Promise.resolve(this.ctx.deps.nativeNotify(payload.title, payload.body, () => this.ctx.deps.showApp?.(o.threadId)))
         .then((r) => {

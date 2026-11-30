@@ -258,6 +258,17 @@ export const LearningStateSchema = z.object({
   items: z.array(LearnedItemSchema).default([]),
 });
 export type LearningState = z.infer<typeof LearningStateSchema>;
+// LABIB: workspaces (labib/packages/workspaces): separate data sets on one computer, Personal (today's data) and others
+// beside it. `mark` is a colour and a pattern (no two items on a computer share the pair) and an uploaded logo;
+// `current` is the one the computer serves now; `muted` silences that workspace's notifications only.
+export const WorkspaceMarkSchema = z.object({ colour: z.number().int().min(0).max(11), pattern: z.number().int().min(0).max(11), logo: Id.optional() });
+export type WorkspaceMark = z.infer<typeof WorkspaceMarkSchema>;
+export const WorkspaceSchema = z.object({
+  id: z.string(), name: z.string().min(1).max(60), kind: z.enum(['local', 'team']), mark: WorkspaceMarkSchema,
+  state: z.enum(['active', 'archived']), current: z.boolean(), createdAt: z.number(), usedAt: z.number().optional(),
+  archivedAt: z.number().optional(), muted: z.boolean().default(false),
+});
+export type Workspace = z.infer<typeof WorkspaceSchema>;
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
 // its answer `recv`) or a moment of the session's life (`life`). `data` is the message as it passed, secrets redacted.
@@ -1080,6 +1091,16 @@ export const Methods = {
   'learning.get': { params: z.object({ botId: Id.optional() }).default({}), result: LearningStateSchema },
   'learning.update': { params: z.object({ enabled: z.boolean().optional(), botId: Id.optional(), learn: z.boolean().optional() }), result: LearningStateSchema },
   'learning.undo': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema, removed: z.boolean() }) },
+  // LABIB: workspaces (labib/packages/workspaces, `CoreDeps.workspaces`): the owner's, on the computer or a full phone;
+  // never a limited device's or a bot's (handlers.ts `checkRole`). `switch` answers first, then the whole computer moves
+  // to the other workspace (the window reloads, phones reconnect); `busy` names a bot mid-turn, `force` stops its turns.
+  // `delete`: a workspace never used goes at once, a used one is archived (restorable, purged after six months unused).
+  'workspaces.list': { params: Empty, result: z.object({ items: z.array(WorkspaceSchema) }) },
+  'workspaces.create': { params: z.object({ name: z.string().min(1).max(60), mark: WorkspaceMarkSchema, switchTo: z.boolean().default(true) }), result: WorkspaceSchema },
+  'workspaces.update': { params: z.object({ id: z.string(), name: z.string().min(1).max(60).optional(), mark: WorkspaceMarkSchema.optional(), muted: z.boolean().optional() }), result: WorkspaceSchema },
+  'workspaces.delete': { params: z.object({ id: z.string() }), result: z.object({ outcome: z.enum(['deleted', 'archived']) }) },
+  'workspaces.restore': { params: z.object({ id: z.string() }), result: WorkspaceSchema },
+  'workspaces.switch': { params: z.object({ id: z.string(), force: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
 
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come
@@ -1281,6 +1302,8 @@ export const Events = {
   'voice.status': VoiceStatusSchema,
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
+  /** LABIB: the workspaces on this computer changed (made, renamed, marked, muted, archived, restored, deleted) */
+  'workspaces.updated': z.object({ items: z.array(WorkspaceSchema) }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;

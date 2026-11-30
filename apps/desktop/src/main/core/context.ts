@@ -239,6 +239,23 @@ export interface ChatChannelsHost {
   listening(): string[];
 }
 
+// LABIB: workspaces (labib/packages/workspaces), given by the desktop app (`CoreDeps.workspaces`, from
+// `@labib/wiring/main`): the computer's data sets, Personal and the others, and the switch between them (which stops this
+// core and starts another on the other workspace's paths). Absent (tests, the headless computer): `workspaces.*` answers
+// `unavailable` and notifications are never muted.
+export interface WorkspacesHost {
+  list(): MethodResult<'workspaces.list'>;
+  create(p: MethodParams<'workspaces.create'>): Promise<MethodResult<'workspaces.create'>>;
+  update(p: MethodParams<'workspaces.update'>): MethodResult<'workspaces.update'>;
+  delete(p: MethodParams<'workspaces.delete'>): Promise<MethodResult<'workspaces.delete'>>;
+  restore(p: MethodParams<'workspaces.restore'>): MethodResult<'workspaces.restore'>;
+  switch(p: MethodParams<'workspaces.switch'>): Promise<MethodResult<'workspaces.switch'>>;
+  /** the workspace this core serves has its notifications muted */
+  muted(): boolean;
+  /** stops its timers (the core is stopping) */
+  stop(): void;
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -263,6 +280,8 @@ export interface CoreDeps {
   web?: (ctx: CoreCtx) => WebHost;
   // LABIB: the chat channels' host (`ChatChannelsHost`), made once the core's services stand
   chatChannels?: (ctx: CoreCtx) => ChatChannelsHost;
+  // LABIB: the workspaces' host (`WorkspacesHost`), made once the core's services stand
+  workspaces?: (ctx: CoreCtx) => WorkspacesHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -522,6 +541,8 @@ export interface Services {
   mcpApps?: McpAppsHost;
   // LABIB: the chat channels (`CoreDeps.chatChannels`); absent where the app gave none
   chatChannels?: ChatChannelsHost;
+  // LABIB: workspaces (`CoreDeps.workspaces`); absent where the app gave none
+  workspaces?: WorkspacesHost;
 }
 
 export interface CoreCtx {
