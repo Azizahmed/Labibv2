@@ -2,7 +2,7 @@
 import { currentGroupChat } from '@appubot/protocol';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { roomRows } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
 import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app';
@@ -10,7 +10,7 @@ import { RoomView } from '../../src/ui/Bubbles';
 import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
-import { AppText, Empty, Header, Screen } from '../../src/ui/kit';
+import { AppText, Empty, Header, KeyboardFrame, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
@@ -53,7 +53,7 @@ export default function GroupRoom() {
     <Screen edges={['top', 'bottom']}>
       <Header back title={group?.name ?? ''} center={head} />
       <StatusStrip />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardFrame>
         {/* nothing said yet: drawn beside the list, not in it (an inverted list turns what it holds upside down) */}
         {!rows.length && state?.loaded ? (
           <View style={{ flex: 1, justifyContent: 'center' }}>
@@ -80,7 +80,7 @@ export default function GroupRoom() {
           onStop={id ? () => { void stopGroup(id); } : undefined}
           onSend={(text) => { if (id) void sendToGroup(id, chatId, text); }}
         />
-      </KeyboardAvoidingView>
+      </KeyboardFrame>
     </Screen>
   );
 }

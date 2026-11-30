@@ -7,7 +7,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { errorCode, errorKey, pairingDetail } from '../src/core/conn';
 import type { MessageKey } from '../src/core/i18n';
 import { isAbort, isPairLink, manualPairing, pairBack, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
@@ -16,7 +16,7 @@ import { pairWith, hasComputer, type PairStep } from '../src/platform/app';
 import { haptics } from '../src/platform/haptics';
 import { useApp, useWords } from '../src/ui/hooks';
 import { Icon } from '../src/ui/Icon';
-import { AppText, Button, Card, Field, Header, IconButton, Screen } from '../src/ui/kit';
+import { AppText, Button, Card, Field, Header, IconButton, KeyboardFrame, Screen } from '../src/ui/kit';
 import { makeStyles, radius, space, useTheme } from '../src/ui/theme';
 
 type Mode = 'home' | 'scan' | 'paste' | 'manual';
@@ -177,7 +177,7 @@ export default function Pair() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardFrame>
         <View style={{ flexDirection: 'row', paddingHorizontal: space.sm, paddingTop: space.sm }}>
           <IconButton icon={rtl ? 'chevron-right' : 'chevron-left'} label={t('common.back')} tone="plain" onPress={mode === 'home' ? back : () => { setMode('home'); setPhase({ kind: 'idle' }); }} />
         </View>
@@ -269,7 +269,7 @@ export default function Pair() {
             </View>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardFrame>
     </Screen>
   );
 }

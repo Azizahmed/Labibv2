@@ -7,7 +7,7 @@
 import { useRouter } from 'expo-router';
 import { Children, isValidElement, type ReactNode } from 'react';
 import {
-  ActivityIndicator, I18nManager, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
+  ActivityIndicator, I18nManager, KeyboardAvoidingView, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
@@ -21,6 +21,15 @@ export function Screen({ children, style, edges = ['top'], tone = 'bg' }: { chil
   const { rtl } = useWords();
   const { c } = useTheme();
   return <SafeAreaView edges={edges} style={[{ flex: 1, backgroundColor: tone === 'side' ? c.side : c.bg, direction: rtl ? 'rtl' : 'ltr' }, style]}>{children}</SafeAreaView>;
+}
+
+/**
+ * What sits above the keyboard while it is open: the chat's composer, a form's last field. Android draws the app
+ * edge to edge (behind the system bars and the keyboard), so the window no longer shrinks for the keyboard
+ * (`adjustResize` does nothing there): on Android as on iOS the frame takes the keyboard's height as padding.
+ */
+export function KeyboardFrame({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <KeyboardAvoidingView style={[{ flex: 1 }, style]} behavior="padding">{children}</KeyboardAvoidingView>;
 }
 
 export type Tone = 'fg' | 'fg2' | 'muted' | 'faint' | 'accent' | 'accentStrong' | 'danger' | 'success' | 'warning' | 'onAccent' | 'link' | 'primaryFg';

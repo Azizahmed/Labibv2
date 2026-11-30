@@ -17,7 +17,7 @@ import { currentPackState, currentRoute, loadVoice, micPermission, needsSetup, r
 import { PackStatus, pct, useVoiceModel, useVoiceSetup } from '../../src/ui/voice/VoiceSetup';
 import { BotFace, faceColourOf } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
-import { AppText, Button, Header, Screen } from '../../src/ui/kit';
+import { AppText, Button, Header, KeyboardFrame, Screen } from '../../src/ui/kit';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
 const ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked', 'speak', 'vad'] as const;
@@ -143,17 +143,19 @@ export default function VoiceCall() {
         ) : null}
       </View>
 
-      {/* the canvas: what the bot builds while you talk, then what waits on you */}
-      {bot ? <CallCanvas bot={bot} threadId={s.threadId} tint={tint} /> : <View style={{ flex: 1 }} />}
+      {/* the canvas: what the bot builds while you talk, then what waits on you; a form's field stays above the keyboard */}
+      <KeyboardFrame>
+        {bot ? <CallCanvas bot={bot} threadId={s.threadId} tint={tint} /> : <View style={{ flex: 1 }} />}
 
-      <View style={[styles.controls, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={s.muted ? t('voice.unmute') : t('voice.mute')} accessibilityState={{ selected: s.muted }} onPress={() => muteCall(!s.muted)} style={[styles.round, { backgroundColor: s.muted ? c.fg : c.raised }]}>
-          <VoiceIcon name={s.muted ? 'mic-off' : 'mic'} size={26} color={s.muted ? c.bg : c.fg} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('voice.end')} onPress={() => { endCall(); router.back(); }} style={[styles.round, { backgroundColor: c.danger }]}>
-          <VoiceIcon name="phone-off" size={26} color="#fff" />
-        </Pressable>
-      </View>
+        <View style={[styles.controls, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={s.muted ? t('voice.unmute') : t('voice.mute')} accessibilityState={{ selected: s.muted }} onPress={() => muteCall(!s.muted)} style={[styles.round, { backgroundColor: s.muted ? c.fg : c.raised }]}>
+            <VoiceIcon name={s.muted ? 'mic-off' : 'mic'} size={26} color={s.muted ? c.bg : c.fg} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('voice.end')} onPress={() => { endCall(); router.back(); }} style={[styles.round, { backgroundColor: c.danger }]}>
+            <VoiceIcon name="phone-off" size={26} color="#fff" />
+          </Pressable>
+        </View>
+      </KeyboardFrame>
     </Screen>
   );
 }

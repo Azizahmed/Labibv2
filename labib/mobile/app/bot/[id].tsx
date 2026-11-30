@@ -7,7 +7,7 @@ import { currentChat } from '@appubot/protocol';
 import { openQuestion } from '@appubot/chat-core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { cards } from '../../src/core/approvals';
 import { isBusy, rowsOf } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
@@ -18,7 +18,7 @@ import { RowView } from '../../src/ui/Bubbles';
 import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
-import { AppText, Header, Screen } from '../../src/ui/kit';
+import { AppText, Header, KeyboardFrame, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 import { TeachSheet } from '../../src/ui/TeachSheet';
@@ -93,7 +93,7 @@ export default function BotChat() {
         ) : undefined}
       />
       <StatusStrip />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardFrame>
         {/* nothing said yet: drawn beside the list, not in it (an inverted list turns what it holds upside down) */}
         {!rows.length && (chat?.loaded || !threadId) ? (
           <View style={s.empty}>
@@ -130,7 +130,7 @@ export default function BotChat() {
           onSend={(text) => { if (id) void sendToBot(id, text, undefined, threadId); }}
           accessory={(draft) => <DictateButton {...draft} />}
         />
-      </KeyboardAvoidingView>
+      </KeyboardFrame>
       {bot ? <TeachSheet messageId={longPressed} messages={messages} bot={bot} threadId={threadId} onClose={() => setLongPressed(null)} /> : null}
     </Screen>
   );
