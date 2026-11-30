@@ -7,6 +7,7 @@ import { agentKind } from './services/analytics';
 import { RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
+import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
 
 export interface CallCtx {
   role: Role;
@@ -134,6 +135,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'connect.set' || method === 'connect.reset') deny();
       // LABIB: a chat channel's credentials are typed in on the computer only, like an agent's keys
       if (method === 'chatChannels.configure' && carriesSecret(params, 'credentials')) deny();
+      // LABIB: and so is a cloud voice provider's key (a phone may still pick, test and rename one)
+      if (method === 'voice.cloud.save' && carriesSecret(params, 'key')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
       return;
     }
@@ -576,7 +579,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'web.revoke': (p) => { webOf().revoke(p.threadId, p.site); return { ok: true as const }; },
 
     'settings.get': () => s.settings.get(),
-    'settings.update': (p) => s.settings.update(p),
+    // LABIB: the cloud voice providers change through `voice.cloud.*` alone (their keys, their addresses)
+    'settings.update': (p) => s.settings.update(withoutCloud(p)),
     'system.info': () => s.system.info(),
     'system.openPath': (p) => s.system.openPath(p.path),
     'system.ping': () => s.system.ping(),
@@ -661,9 +665,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'voice.warm': (p) => s.voice.warm(p.only),
     'voice.convert': (p) => s.voice.convert(p.fileId),
+    // LABIB: cloud voice by API (services/voiceCloud.ts); a key is typed on the computer only (`checkRole`)
+    'voice.cloud.save': (p) => s.voice.cloud.save(p),
+    'voice.cloud.delete': (p) => s.voice.cloud.delete(p.id),
+    'voice.cloud.test': (p) => s.voice.cloud.test(p.id),
+    'voice.cloud.voices': (p) => s.voice.cloud.voices(p.id),
+    'voice.cloud.use': (p) => s.voice.cloud.use(p),
     'voice.speak': async (p) => {
-      const o = { text: p.text, language: p.language, voice: p.voice, live: p.live };
-      const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language });
+      const o = { text: p.text, language: p.language, voice: p.voice, live: p.live, /* LABIB: its own voice */ botId: p.botId };
+      const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language, /* LABIB: the cloud provider failed */ ...(r.notice ? { notice: r.notice } : {}) });
       // a reading kept on a message is OGG whatever was asked: every client plays it again
       if (p.threadId && p.messageId) {
         const r = await s.voice.speakForMessage(p.threadId, p.messageId, o);

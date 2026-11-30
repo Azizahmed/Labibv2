@@ -158,6 +158,9 @@ export function knownSecrets(ctx: CoreCtx): string[] {
       }
     }
   } catch { /* the Vault */ }
+  // the cloud voice providers' keys (contract 3): Vault items already, named here too, so they stay covered should
+  // they ever be kept elsewhere
+  try { out.push(...ctx.s.voice.cloud.keys()); } catch { /* no cloud voice */ }
   try {
     const dir = join(ctx.paths.dataDir, 'vault-keys');
     for (const f of readdirSync(dir)) {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { lenient } from '@labib/avatar/style'; // LABIB: a saved face is read with the avatar package's rules
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
+import { BotVoiceSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
 
 /**
  * The wire protocol this build speaks, and the oldest peer it still speaks to. Bump PROTOCOL_VERSION for any wire change
@@ -257,6 +258,12 @@ export const BotSchema = z.object({
    * face is derived from the bot's id. Sent as `eyeSize` (camelCase); the snake_case `eye_size` is read too.
    */
   avatarStyle: z.unknown().transform((v) => lenient(v) ?? undefined).optional(),
+  /**
+   * LABIB: the bot's own voice (cloud voice, contract 3): a cloud provider's voice id (`provider`, a
+   * `settings.voice.cloud.providers` id), or this computer's model's voice (no `provider`). Read leniently, like
+   * `avatarStyle`: one that doesn't parse, or has no `voice`, reads as absent; `null` in `bots.update` takes it off.
+   */
+  voice: z.unknown().transform((v) => { const r = BotVoiceSchema.safeParse(v); return r.success && r.data.voice ? r.data : undefined; }).optional(),
   /**
    * A team's AppuBot Cloud computer (`CloudInfo.logins`): the team member whose logins, keys, Vault and connected
    * apps this bot uses while the team's setting is "each person uses their own" (set from the device that made it;
@@ -1171,6 +1178,12 @@ export const SettingsSchema = z.object({
     ttsModel: VoiceTtsModelId.default(DEFAULT_VOICE_TTS_MODEL),
     voice: SpeechVoice.default('F1'),
     telegramVoiceReplies: z.boolean().default(true),
+    /**
+     * LABIB: cloud voice by API (contract 3): the providers, and which one hears and which one speaks (`stt`/`tts`
+     * absent: this computer). Absent until the first `voice.cloud.*` change, so settings from before read as they
+     * did; read it as `voice.cloud ?? CloudVoiceSettingsSchema.parse(undefined)` (no providers, the notice unseen).
+     */
+    cloud: CloudVoiceSettingsSchema.unwrap().optional(),
   }).default({ sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel: DEFAULT_VOICE_TTS_MODEL, voice: 'F1', telegramVoiceReplies: true }),
   /**
    * Clearing out what AppuBot keeps (Settings › Storage, `StorageService`): files in chats (attachments, files bots

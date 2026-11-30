@@ -27,6 +27,7 @@ import { decodeOggOpus, encodeOggOpus } from '../audio/opus';
 import { VoiceModelsStore } from './voiceModels';
 import { HostVoiceEngine, VoiceEngineError } from './voiceEngine';
 import { TTS_LIVE_STEPS } from './voiceHostCore';
+import { VoiceCloudService } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
 
 export interface TranscribeInput {
   audio: Uint8Array;
@@ -36,7 +37,7 @@ export interface TranscribeInput {
   /** overrides `settings.voice.language` ('auto': the model finds it) */
   language?: string;
 }
-export interface TranscribeResult { text: string; durationMs: number }
+export interface TranscribeResult { text: string; durationMs: number; /** LABIB: the cloud provider failed and this computer heard it */ notice?: string }
 
 export interface SpeakInput {
   /** Markdown or plain text; read as words (chat-core `speechText`) */
@@ -47,9 +48,11 @@ export interface SpeakInput {
   voice?: SpeechVoice;
   /** a live conversation's reading (`TTS_LIVE_STEPS` model passes) */
   live?: boolean;
+  /** LABIB: the bot whose words these are, for its own voice (`Bot.voice`, voiceCloud.ts) */
+  botId?: string;
 }
 export interface Reading { pcm16: Int16Array; sampleRate: number; durationMs: number; language: SpeechLanguage }
-export interface SpeakResult { audio: Uint8Array; mimeType: 'audio/ogg' | 'audio/wav'; durationMs: number; language: SpeechLanguage }
+export interface SpeakResult { audio: Uint8Array; mimeType: 'audio/ogg' | 'audio/wav'; durationMs: number; language: SpeechLanguage; /** LABIB: the cloud provider failed and this computer read it */ notice?: string }
 
 /** What runs the models: the sherpa-onnx host processes (the app), or a fake (tests, `deps.voiceEngine`). */
 export interface VoiceEngine {
@@ -99,8 +102,11 @@ export class VoiceService {
   private lastShape = '';
   private trailing: NodeJS.Timeout | undefined;
   private prefetchTimer: NodeJS.Timeout | undefined;
+  /** LABIB: cloud voice by API (voiceCloud.ts): the providers in Settings › Voices, and the fallback to this computer */
+  readonly cloud: VoiceCloudService;
 
   constructor(private ctx: CoreCtx) {
+    this.cloud = new VoiceCloudService(ctx); // LABIB: cloud voice by API
     this.store = new VoiceModelsStore({
       root: join(agentDirOf(ctx.paths), 'voice-models'),
       fetch: () => ctx.deps.fetch ?? fetch,
@@ -177,6 +183,7 @@ export class VoiceService {
 
   /** the model this kind needs with the current settings is downloaded and the runtime is here */
   ready(kind: 'stt' | 'tts'): boolean {
+    if (this.cloud.using(kind)) return true; // LABIB: a cloud provider hears or speaks: no model needed here
     const rt = this.runtime();
     return kind === 'stt' ? rt.supported && !!this.sttModel() : rt.speaks && !!this.ttsModel();
   }
@@ -227,6 +234,12 @@ export class VoiceService {
   }
 
   async transcribe(o: TranscribeInput): Promise<TranscribeResult> {
+    // LABIB: the cloud provider Settings › Voices picks hears it; with none, or when it fails, this computer does
+    return this.cloud.transcribe(o, (x) => this.decode(x), (x) => this.transcribeHere(x));
+  }
+
+  /** LABIB: this computer's own hearing (`transcribe` before cloud voice) */
+  private async transcribeHere(o: TranscribeInput): Promise<TranscribeResult> {
     const rt = this.runtime();
     // it only reads aloud: no speech model to download, so no "download it" either
     if (rt.speaks && !rt.supported) throw new RpcError('unsupported', rt.reason ?? 'This computer doesn’t hear speech.');
@@ -269,15 +282,16 @@ export class VoiceService {
 
   /** `o` read aloud: OGG/Opus (any client plays it, kept on messages), or a WAV that needs no encoding (`wav`) */
   async speak(o: SpeakInput & { format?: 'ogg' | 'wav' }): Promise<SpeakResult> {
-    const { reading } = await this.read(o);
-    return o.format === 'wav' ? asWav(reading) : asOgg(reading);
+    const { reading, notice } = await this.read(o);
+    return { ...(o.format === 'wav' ? asWav(reading) : asOgg(reading)), ...(notice ? { notice } : {}) }; // LABIB: `notice`
   }
 
   /** speaks and keeps the audio as a `voice` part (`kind: 'reply'`) of that message, so every client can play it again */
   async speakForMessage(threadId: string, messageId: string, o: SpeakInput): Promise<SpeakResult & { file: FileAttachment }> {
     if (!this.ctx.s.threads.findMessage(threadId, messageId)) throw new RpcError('not_found', `Message not found: ${messageId}`);
-    const { reading, words } = await this.read(o);
-    const result = asOgg(reading);
+    // LABIB: `botId`: the thread's bot, for its own voice; `notice`: the cloud provider failed
+    const { reading, words, notice } = await this.read({ ...o, botId: o.botId ?? this.ctx.s.threads.get(threadId)?.botId });
+    const result = { ...asOgg(reading), ...(notice ? { notice } : {}) };
     // no thread: a reply's reading is never copied into the bot's inbox
     const file = this.ctx.s.files.upload(result.audio, `reply-${new Date().toISOString().replace(/[:.]/g, '-')}.ogg`, 'audio/ogg');
     this.ctx.s.threads.appendPart(threadId, messageId, { type: 'voice', file, durationMs: result.durationMs, kind: 'reply', transcript: words });
@@ -354,8 +368,13 @@ export class VoiceService {
     }
   }
 
-  /** what `o` says, as words and as samples */
-  private async read(o: SpeakInput): Promise<{ reading: Reading; words: string }> {
+  /** LABIB: what `o` says: read by the cloud provider Settings › Voices picks (voiceCloud.ts), else (or when it fails, with a `notice`) here */
+  private read(o: SpeakInput): Promise<{ reading: Reading; words: string; notice?: string }> {
+    return this.cloud.read(o, (x) => this.readHere(x));
+  }
+
+  /** what `o` says, as words and as samples (LABIB: this computer's own reading, `read` before cloud voice) */
+  private async readHere(o: SpeakInput): Promise<{ reading: Reading; words: string }> {
     const rt = this.runtime();
     const model = rt.speaks ? this.ttsModel() : null;
     if (!model && rt.speaks && !rt.supported) {

@@ -798,6 +798,13 @@ export function createHandlers(g: MockGateway): Handlers {
     /* ---------- files ---------- */
     'files.open': () => ({ ok: true as const }),
     'voice.convert': (p) => addFile(`voice-${p.fileId}.wav`),
+    // LABIB: cloud voice by API (contract 3). Minimal stand-ins from the core's side (3A) so the table is whole; the
+    // Cloud voices section's real preview data (providers, voices, test results) is 3B's and replaces this block.
+    'voice.cloud.save': (p) => ({ ...p.provider, hasKey: !!p.key }),
+    'voice.cloud.delete': () => OK,
+    'voice.cloud.test': () => ({ ok: true, stt: true, tts: true }),
+    'voice.cloud.voices': () => ({ voices: [] }),
+    'voice.cloud.use': () => g.db.settings.voice.cloud ?? { providers: [], noticeSeen: false },
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
     'files.list': (p) => g.files.slice(0, p?.limit ?? 50),
