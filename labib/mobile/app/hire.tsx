@@ -4,8 +4,8 @@
  * runs (its approval level), and Hire, which makes it the way the desktop's new-agent page does (`hireStarter`: the
  * starter's soul, face and skills, all or nothing), then opens its chat.
  */
-import { Stack, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { faceToStyle, type StarterCard } from '@labib/catalogue';
 import { isConnected } from '../src/core/conn';
@@ -45,6 +45,13 @@ export default function Hire() {
     setLevel(card.asks.length > 0 ? 'asks' : 'own');
     setError(null);
   };
+  // opened on one starter (the marketplace's Agents): its sheet comes up at once
+  const { starter } = useLocalSearchParams<{ starter?: string }>();
+  useEffect(() => {
+    const card = starter ? list.find((h) => h.card.id === starter)?.card : undefined;
+    if (card) show(card);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [starter]);
 
   const go = async (card: StarterCard) => {
     setBusy(true);
