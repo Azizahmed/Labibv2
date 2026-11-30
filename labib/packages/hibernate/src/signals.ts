@@ -26,7 +26,7 @@ export const RECENT_MS = 2 * 60_000;
 
 export interface RestCore {
   deps: { cloud?: unknown; version: string; connect?: { relayUrl?: string }; systemLanguage?: () => string | undefined };
-  paths: { dataDir: string; logsDir: string };
+  paths: { dataDir: string; logsDir: string; systemDir?: string };
   gateway: { port: number; onlineDevices(): Set<string> };
   bus: { on(fn: (e: { event: string; payload?: unknown }) => void): () => void };
   log: { info(m: string, d?: unknown): void; warn(m: string, d?: unknown): void };

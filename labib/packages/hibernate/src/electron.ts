@@ -110,7 +110,8 @@ function windowsBusy(host: RestHost): string[] {
 export async function startResting(core: { ctx: RestCore }, host: RestHost, env: Record<string, string | undefined> = process.env): Promise<Resting> {
   const c = core.ctx;
   const log = (m: string) => c.log.info(m);
-  const places = restPlaces(c.paths.dataDir, env);
+  // the computer's own folder (workspaces share it: a sleeper left by one is found whichever workspace starts next)
+  const places = restPlaces(c.paths.systemDir ?? c.paths.dataDir, env);
   const aside = await stepAside(places, { log }).catch((e: unknown) => { c.log.warn('hibernate: stepping the sleeper aside failed', String(e)); return { stopped: false, stale: false } as { stopped: boolean; stale: boolean; woke?: string }; });
   const rested = aside.stopped || !!aside.woke;
   if (aside.woke) log(`hibernate: woken from rest (${aside.woke})`);

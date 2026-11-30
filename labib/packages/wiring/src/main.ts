@@ -42,6 +42,9 @@ import { createChatChannels, type ChannelsCore, type ChatChannelsService } from 
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import type { Resting } from '@labib/hibernate/electron';
+// workspaces (labib/packages/workspaces): index.ts's `resolvePaths()` returns `labibWorkspacePaths(...)`, and the core is
+// made through `labibWorkspaceCore(createCore, deps)`, the stand-in that follows an in-process switch between workspaces
+export { workspaceCore as labibWorkspaceCore, workspacePaths as labibWorkspacePaths } from '@labib/workspaces/electron';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */

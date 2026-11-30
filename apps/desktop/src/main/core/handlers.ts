@@ -90,6 +90,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   if (method.startsWith('inspector.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
   // LABIB: and so is the Browser tab (the Labib browser's pages, laid over the window itself): no bot, no phone
   if (method.startsWith('web.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
+  // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
+  if (method.startsWith('workspaces.') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
   switch (cx.role) {
     case 'owner':
       if (isAgentMethod) deny();
@@ -191,6 +193,12 @@ function agentCtx(cx: CallCtx): AgentContext {
 function learningOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['learning']> {
   if (!s.learning) throw new RpcError('unavailable', 'Learning from conversations isn’t on this computer.');
   return s.learning;
+}
+
+// LABIB: workspaces are Labib's (`CoreDeps.workspaces`); a core without them says so
+function workspacesOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['workspaces']> {
+  if (!s.workspaces) throw new RpcError('unavailable', 'Workspaces aren’t on this computer.');
+  return s.workspaces;
 }
 
 export function buildHandlers(ctx: CoreCtx): Handlers {
@@ -562,6 +570,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'learning.get': (p) => learningOf(s).get(p),
     'learning.update': (p) => learningOf(s).update(p),
     'learning.undo': (p) => learningOf(s).undo(p.id),
+    // LABIB: workspaces (labib/packages/workspaces); the owner's only (`checkRole`)
+    'workspaces.list': () => workspacesOf(s).list(),
+    'workspaces.create': (p) => workspacesOf(s).create(p),
+    'workspaces.update': (p) => workspacesOf(s).update(p),
+    'workspaces.delete': (p) => workspacesOf(s).delete(p),
+    'workspaces.restore': (p) => workspacesOf(s).restore(p),
+    'workspaces.switch': (p) => workspacesOf(s).switch(p),
 
     // LABIB: the developer Inspector (`CoreDeps.inspector`); only the computer's own window gets here (`checkRole`)
     'inspector.read': (p) => inspectorOf(s).read(p),
