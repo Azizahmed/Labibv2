@@ -202,9 +202,10 @@ describe('the pieces of the mapping', () => {
 
   it('says what it does not carry over', () => {
     expect(Object.keys(MAPPING_NOTES).sort()).toEqual(['answers', 'asks', 'engine', 'face', 'hops', 'skills', 'starter']);
-    // groups.create takes a hop limit of its own now (Labib's `hopsMax`): every team's reaches the call
+    // groups.create takes a hop limit of its own now (Labib's `hopsMax`): every team's reaches the call; and the folder
+    // the room works in (`folder`), which the hire-a-team wizard chooses
     const shape = Methods['groups.create'].params.shape as Record<string, unknown>;
-    expect(Object.keys(shape).sort()).toEqual(['botIds', 'hopsMax', 'leadId', 'name']);
+    expect(Object.keys(shape).sort()).toEqual(['botIds', 'folder', 'hopsMax', 'leadId', 'name']);
     for (const entry of catalogue.teams) {
       const p = planTeam(catalogue, entry, entry.languages[0]!);
       if (!p.group) continue;
@@ -297,5 +298,12 @@ describe('hiring through the gateway, all or nothing', () => {
     expect(hired.groupId).toBeUndefined();
     expect(gw.bots.size).toBe(1);
     expect(gw.calls[0]).toBe('bots.create');
+  });
+
+  it('sends the room’s folder when the plan has one, and nothing when it has none', () => {
+    const p = planTeam(catalogue, team('household'), 'en');
+    const ids = Object.fromEntries(p.bots.map((b, i) => [b.key, `bot-${i}`]));
+    expect('folder' in groupCreateParams(p.group!, ids)).toBe(false);
+    expect(groupCreateParams({ ...p.group!, folder: '/work/home' }, ids).folder).toBe('/work/home');
   });
 });

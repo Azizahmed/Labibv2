@@ -1,7 +1,8 @@
 /**
  * LABIB: what Labib added to AppuBot's core: a bot's `avatarStyle` (kept by `bots.create` / `bots.update`, read with the
- * avatar package's rules), a group's own hop limit (`hopsMax`, over the global `GROUP_HOPS_MAX`), and a bot made by the
- * bot wizard with its instructions and skills (and a greeting that keeps those instructions).
+ * avatar package's rules), a group's own hop limit (`hopsMax`, over the global `GROUP_HOPS_MAX`), a bot made by the
+ * bot wizard with its instructions and skills (and a greeting that keeps those instructions), and the folder a group
+ * works in (`folder`: its members answer the room there, and still get their own instructions).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -148,5 +149,52 @@ describe('a bot from the bot wizard (instructions and skills given when it is ma
     const none = renderIntroPrompt(BotSchema.parse({ id: 'b', slug: 'wiz', name: 'Wiz', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 }));
     expect(none).not.toContain('The user already wrote your instructions');
     expect(none).toContain('your instructions (2-5 short');
+  });
+});
+
+describe('the folder a group works in (folder)', () => {
+  it('is made when missing, kept, changed and cleared by an empty one; a path that isn\'t full is refused', () => {
+    const dir = join(root, 'Labib Teams', 'Sales floor');
+    expect(existsSync(dir)).toBe(false);
+    const g = core.services.groups.create(Methods['groups.create'].params.parse({ name: 'Sales floor', botIds: [ada.id, bo.id], folder: dir }));
+    expect(g.folder).toBe(dir);
+    expect(existsSync(dir)).toBe(true);
+    expect(core.services.groups.require(g.id).folder).toBe(dir);
+    expect(() => core.services.groups.create({ name: 'Relative', botIds: [ada.id], folder: 'Teams/x' })).toThrow(/full path/);
+    const other = join(root, 'elsewhere');
+    expect(core.services.groups.update(g.id, { folder: other }).folder).toBe(other);
+    expect(core.services.groups.update(g.id, { folder: '' }).folder).toBeUndefined();
+    expect(core.services.groups.create({ name: 'Plain', botIds: [ada.id] }).folder).toBeUndefined();
+  });
+
+  it('is where each member answers the room, and the member still gets its own instructions and is told where its skills are', async () => {
+    const dir = join(root, 'Labib Teams', 'Code workshop');
+    const g = core.services.groups.create({ name: 'Code workshop', botIds: [ada.id, bo.id], leadId: ada.id, folder: dir });
+    script.set('Ada', () => 'On it.');
+    const before = runtime.prompts.length;
+    core.services.groups.send({ id: g.id, text: 'Build it', limit: undefined } as never);
+    await until(() => room(g.id).some((x) => x.from.kind === 'bot'));
+    const thread = core.services.threads.list({ limit: 100_000 }).find((t) => t.groupId === g.id && t.botId === ada.id)!;
+    expect(thread.cwd).toBe(dir);
+    expect(runtime.getSession(thread.acpSessionId!)?.cwd).toBe(dir);
+    const text = runtime.prompts.slice(before).flatMap((p) => p.blocks).map((b) => ('text' in b ? b.text : '')).join('\n');
+    expect(text).toContain(`This room works in the folder ${dir}`);
+    expect(text).toContain(join(ada.workspace, '.claude', 'skills'));
+    expect(text).toContain('your standing instructions as Ada');
+    await until(() => core.services.groups.require(g.id).working.length === 0);
+  });
+
+  it('leaves a member of a room without one in its own folder, with no note', async () => {
+    const g = core.services.groups.create({ name: 'Own folders', botIds: [ada.id, bo.id], leadId: ada.id });
+    script.set('Ada', () => 'Fine.');
+    const before = runtime.prompts.length;
+    core.services.groups.send({ id: g.id, text: 'Hello', limit: undefined } as never);
+    await until(() => room(g.id).some((x) => x.from.kind === 'bot'));
+    const thread = core.services.threads.list({ limit: 100_000 }).find((t) => t.groupId === g.id && t.botId === ada.id)!;
+    expect(thread.cwd).toBe(ada.workspace);
+    const text = runtime.prompts.slice(before).flatMap((p) => p.blocks).map((b) => ('text' in b ? b.text : '')).join('\n');
+    expect(text).not.toContain('This room works in the folder');
+    expect(text).not.toContain('your standing instructions as Ada');
+    await until(() => core.services.groups.require(g.id).working.length === 0);
   });
 });

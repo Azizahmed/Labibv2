@@ -217,6 +217,12 @@
 | `apps/desktop/src/main/index.ts` | سطر `await labibBeforeStart(core)` قبل `core.start()` مباشرة، واستيراده مع `labibMainOverrides` من `@labib/wiring/main` | الراحة عند الخمول (`labib/packages/hibernate`): إن كان `labib-sleeper` يعمل يُطلب منه الخروج ويُنتظر تحرير منفذ البوابة قبل أن تأخذه، ثم تبدأ مراقبة الخمول؛ بعد ساعتين بلا نشاط يُغلق لبيب ويبقى البرنامج الصغير (بضعة ميغابايت بدل ~640) | أداء |
 | `packages/protocol/src/entities.ts` | حقل `rest` في `SettingsSchema` (`enabled` افتراضيًا مفعّل، `afterMinutes` افتراضيًا 120)، والثابت `REST_AFTER_CHOICES` | إعداد "الراحة عند الخمول" لهذا الكمبيوتر، يقرؤه `labib/packages/hibernate` وتعرضه الإعدادات | أداء |
 | `apps/desktop/src/renderer/src/features/settings/sections/General.tsx` | استيراد `RestGroup` من `@labib/ui/RestSetting` ومجموعة "الذاكرة" (`LabibRestGroup`) على Linux وحده، مرسومة بأجزاء صفحة الإعدادات نفسها | مفتاح "الراحة عند الخمول" ومدّته، بالعربية والإنجليزية | أداء |
+| `packages/protocol/src/groups.ts` | حقل اختياري `folder` في `GroupSchema` | المجلد الذي يعمل فيه الفريق (معالج توظيف الفريق) | ميزات |
+| `packages/protocol/src/wire.ts` | `folder` في `groups.create` (مسار كامل يُنشأ إن لم يوجد) و`groups.update` (الفارغ يعيد كل عضو إلى مجلده) | اختيار مجلد عمل الفريق من معالج التوظيف | ميزات |
+| `apps/desktop/src/main/core/services/groups.ts` | قراءة `folder` في `create` و`update` (`roomFolder`)، وفتح خيط العضو في الغرفة بـ `cwd` هو مجلد الغرفة، وسطر في تمهيد رسالة الغرفة (`roomFolderNote`) يقول للعضو أين يعمل الفريق وأين ذاكرته ومهاراته | وكلاء الفريق يعملون فعلًا في المجلد الذي اختاره الشخص | ميزات |
+| `apps/desktop/src/main/core/services/chat.ts` | شرط واحد في `openSession`: خيط يعمل في غير مجلد البوت يأخذ تعليمات البوت في أول رسالة (كما الوكلاء الذين لا يقرؤون CLAUDE.md) | الوكيل في مجلد الفريق يقرأ CLAUDE.md ذلك المجلد لا ملف البوت، فيبقى البوت بشخصيته ووظيفته | ميزات |
+| `apps/desktop/src/main/core/services/labib.test.ts` | اختبارات `folder`: يُنشأ المجلد، ويعمل العضو فيه، ويصله تمهيد المجلد وتعليماته | تغطية تعديل المجلد في النواة | ميزات |
+| `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | أربعة حقول في `hireBridge`: `bots` و`homeDir` و`teamFolders` و`pickFolder` (منتقي المجلدات فقط حين يكون الكمبيوتر المعروض هو هذا) | معالج توظيف الفريق: إضافة وكلاء الشخص واستبدالهم، واختيار مجلد العمل | ميزات |
 
 ## سجل الدمج
 

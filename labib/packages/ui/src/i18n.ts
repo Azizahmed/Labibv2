@@ -16,6 +16,7 @@ import { addTranslations, en, getLocale, hasTranslations, onLocaleChange, type M
 import { CHANNELS_AR, CHANNELS_EN } from './chatChannelsText';
 import { REST_AR, REST_EN } from './restText';
 import { WIZARD_AR, WIZARD_EN } from './botWizard/strings';
+import { TEAM_AR, TEAM_EN } from './teamWizardText';
 
 type Table = Record<string, string>;
 
@@ -60,6 +61,8 @@ export const EN: Table = {
   ...REST_EN,
   // the bot wizard (create a bot, or edit one: name and look, instructions, skills, review)
   ...WIZARD_EN,
+  // the hire-a-team wizard
+  ...TEAM_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -219,6 +222,7 @@ export const AR: Table = {
   ...CHANNELS_AR,
   ...REST_AR,
   ...WIZARD_AR,
+  ...TEAM_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

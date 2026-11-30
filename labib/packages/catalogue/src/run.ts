@@ -18,6 +18,8 @@ export type GatewayCall = <M extends HireMethod & MethodName>(method: M, params:
 export interface HirePlanInput {
   bots: readonly BotDraft[];
   group: GroupDraft | undefined;
+  /** bots the person already has that join the room (bot key -> bot id): never made, and never taken back */
+  existing?: Readonly<Record<string, string>>;
 }
 
 /** What a finished hire made. */
@@ -41,9 +43,9 @@ export class HireFailed extends Error {
   }
 }
 
-/** Makes every bot (and its skills) of the plan, then the group; undoes it all if anything fails. */
+/** Makes every bot (and its skills) of the plan, then the group (with the person's own bots the plan names); undoes what it made if anything fails. */
 export async function runHire(plan: HirePlanInput, call: GatewayCall, defaultProviderId: string): Promise<Hired> {
-  const botIds: Record<string, string> = {};
+  const botIds: Record<string, string> = { ...plan.existing };
   const madeBots: string[] = [];
   let groupId: string | undefined;
   let step = '';

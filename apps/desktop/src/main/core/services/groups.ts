@@ -15,7 +15,7 @@
  * thread in a thread of its own (`Thread.groupChatId`), so a new group thread starts every member afresh.
  */
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
 import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -116,7 +116,8 @@ export class GroupsService {
     const botIds = this.checkMembers(p.botIds);
     if (p.leadId && !botIds.includes(p.leadId)) throw new RpcError('invalid_params', 'The lead must be one of the members');
     const now = Date.now();
-    return this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.hopsMax ? { hopsMax: p.hopsMax } : {} /* LABIB: this room's own hop limit */), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
+    const folder = p.folder !== undefined ? roomFolder(p.folder) : undefined; // LABIB: the folder the room works in
+    return this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.hopsMax ? { hopsMax: p.hopsMax } : {} /* LABIB: this room's own hop limit */), ...(folder ? { folder } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
   }
 
   update(id: string, patch: MethodParams<'groups.update'>['patch']): Group {
@@ -129,6 +130,7 @@ export class GroupsService {
     const next: Group = { ...g, name, botIds, leadId, updatedAt: Date.now() };
     if (!leadId) delete next.leadId;
     if (patch.hopsMax !== undefined) { if (patch.hopsMax) next.hopsMax = patch.hopsMax; else delete next.hopsMax; } // LABIB: 0 is the global limit again
+    if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = roomFolder(patch.folder); else delete next.folder; } // LABIB: '' is each member's own folder again
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
     // the model every member answers on: another agent drops the model and effort picked for the last one
     if (patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
@@ -412,7 +414,7 @@ export class GroupsService {
   /** The bot's thread for one of this group's threads: one per bot and group thread, made on the first message. */
   private threadFor(botId: string, g: Group, chatId: string): Thread {
     const found = this.ctx.s.threads.list({ limit: 100_000 }).find((t) => t.botId === botId && t.source === 'group' && t.groupId === g.id && (t.groupChatId ?? g.id) === chatId);
-    return found ?? this.ctx.s.threads.create({ botId, source: 'group', groupId: g.id, ...(chatId !== g.id ? { groupChatId: chatId } : {}), title: `Group: ${g.name}` });
+    return found ?? this.ctx.s.threads.create({ botId, source: 'group', groupId: g.id, ...(chatId !== g.id ? { groupChatId: chatId } : {}), ...(g.folder ? { cwd: g.folder } : {} /* LABIB: the room's folder */), title: `Group: ${g.name}` });
   }
 
   private async dispatch(g: Group, chatId: string, to: GroupBot, msgs: GroupMessage[], members: GroupBot[], lead: GroupBot | undefined, recent: GroupMessage[], hold: string): Promise<void> {
@@ -431,7 +433,7 @@ export class GroupsService {
     // stopped (or the group gone) meanwhile: nothing goes out
     if (!this.pending.delete(hold)) return;
     const goal = this.chatGoal(this.require(g.id), chatId);
-    const preface = renderGroupPrompt({ group: g, you: to, members, lead, message: msg, also, recent, ...(goal?.status === 'active' ? { goal } : {}) });
+    const preface = renderGroupPrompt({ group: g, you: to, members, lead, message: msg, also, recent, ...(goal?.status === 'active' ? { goal } : {}) }) + roomFolderNote(thread, this.ctx.s.bots.require(to.id).workspace); // LABIB
     const hop = Math.max(...msgs.map((m) => m.hop));
     // one bot's message keeps its author on the stored message; several read as "Bo: … / Cy: …"
     const from = msgs.length === 1 && msg.from.kind === 'bot' && msg.from.botId ? { botId: msg.from.botId, name: msg.from.name ?? 'A bot' } : undefined;
@@ -604,4 +606,21 @@ export class GroupsService {
 
   /** Whether a thread is a bot's thread for a group (the apps show it with the group's name). */
   isGroupThread(t: Thread): boolean { return t.source === 'group'; }
+}
+
+/** LABIB: a room's folder as given: absolute, made when missing. */
+function roomFolder(folder: string): string {
+  const dir = folder.trim();
+  if (!isAbsolute(dir)) throw new RpcError('invalid_params', 'A room\'s folder must be a full path');
+  try { mkdirSync(dir, { recursive: true }); } catch (e) { throw new RpcError('invalid_params', `The folder ${dir} can't be made: ${errMsg(e)}`); }
+  return dir;
+}
+
+/**
+ * LABIB: what a member answering in the room's folder is told (its thread's folder isn't its own): where the team's work
+ * goes, and where its own memory and skills still are (the agent doesn't find them there by itself).
+ */
+export function roomFolderNote(thread: Pick<Thread, 'cwd'>, workspace: string): string {
+  if (!thread.cwd || thread.cwd === workspace) return '';
+  return `\n[This room works in the folder ${thread.cwd}: it is your working directory here, so keep the team's files there and work on what is in it. Your own folder ${workspace} still holds your memory and your skills (${join(workspace, '.claude', 'skills')}/<name>/SKILL.md): read the skill that fits before a task.]`;
 }
