@@ -28,7 +28,9 @@ export default function TabsLayout() {
         tabBarBadgeStyle: { backgroundColor: c.accent, color: c.onAccent, fontFamily: font.bold, fontSize: 11 },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: t('tabs.bots'), tabBarIcon: ({ color: ink, focused }) => <Icon name="bots" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
+      {/* the threads where work is given, watched and approved, then the team of bots (getstream.io/blog/build-grok-bot) */}
+      <Tabs.Screen name="index" options={{ title: t('tabs.threads'), tabBarIcon: ({ color: ink, focused }) => <Icon name="threads" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
+      <Tabs.Screen name="team" options={{ title: t('tabs.team'), tabBarIcon: ({ color: ink, focused }) => <Icon name="grid" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
       <Tabs.Screen name="groups" options={{ title: t('tabs.groups'), tabBarIcon: ({ color: ink, focused }) => <Icon name="groups" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
       <Tabs.Screen name="approvals" options={{ title: t('tabs.approvals'), tabBarBadge: waiting > 0 ? waiting : undefined, tabBarIcon: ({ color: ink, focused }) => <Icon name="approvals" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />
       <Tabs.Screen name="settings" options={{ title: t('tabs.settings'), tabBarIcon: ({ color: ink, focused }) => <Icon name="settings" color={ink} strokeWidth={focused ? 2.2 : 1.8} /> }} />

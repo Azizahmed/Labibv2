@@ -348,6 +348,9 @@ importers:
       '@labib/brand':
         specifier: workspace:*
         version: link:../packages/brand
+      '@labib/catalogue':
+        specifier: workspace:*
+        version: link:../packages/catalogue
       '@labib/genui':
         specifier: workspace:*
         version: link:../packages/genui

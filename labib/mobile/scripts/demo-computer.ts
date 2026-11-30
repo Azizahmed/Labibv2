@@ -14,6 +14,7 @@
  * - "routine": an Allow card for a routine
  * - "files": a picture and a file
  * - "approve": a command that needs your permission (the Approvals tab)
+ * - the phone's "Teach as a routine": a skill saved for the bot (`routine-…`), shown in its settings
  * - anything else: a short Markdown reply
  * A second bot ("Ledger") and a group are there for the lists. Ctrl+C stops it; its data is in a temporary folder.
  */
@@ -87,6 +88,19 @@ async function main(): Promise<void> {
     // a button pressed on a card comes with the core's note of what was pressed: answer that
     const pressed = /the user pressed “([^”]+)”[^\]]*?(?:on “([^”]+)”)?/.exec(text);
     if (pressed) return `On it: **${pressed[1]}**${pressed[2] ? ` for ${pressed[2]}` : ''}. I’ll confirm here when it’s done.`;
+    // "Teach as a routine" from the phone (src/core/team.ts `teachPrompt`): the bot keeps the workflow as a skill
+    const taught = /save_skill[^\n]*?(routine-[a-z0-9-]+)/.exec(text);
+    if (taught) {
+      const arabic = /[\u0600-\u06FF]/.test(text);
+      const trigger = (/(?:Trigger|المُشغِّل): ([^\n]+)/.exec(text)?.[1] ?? '').trim();
+      const name = (/(?:called “|اسمه «)([^”»]+)/.exec(text)?.[1] ?? taught[1]!).trim();
+      await agent.call('agent.saveSkill', {
+        name: taught[1]!,
+        description: `${arabic ? 'روتين: ' : 'Routine: '}${trigger}`,
+        body: `# ${name}\n\nTrigger: ${trigger}\n\n1. Read what the person asks for.\n2. Gather what it needs.\n3. Answer in the same shape as last time.\n`,
+      });
+      return arabic ? `حفظت الروتين **${name}**: سأتبع خطواته كلما طلبت «${trigger}».` : `Saved the routine **${name}**: I’ll follow its steps whenever you ask “${trigger}”.`;
+    }
     const said = text.toLowerCase();
     if (said.includes('form')) {
       await agent.call('agent.ui', { op: 'show', args: { component: 'cards', status: 'loading', message: 'Searching flights for you…', props: { title: 'Flights to Lisbon' } } });

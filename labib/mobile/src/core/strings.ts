@@ -3,11 +3,14 @@
  * and to the same `{parameters}`). A key ending `_one` / `_other` (Arabic also `_zero`, `_two`, `_few`, `_many`) is a plural
  * form `translatePlural` picks by count. The chat's own words (a bot's, a tool's sentence) are not here.
  */
+import { teamAr, teamEn } from './teamStrings';
 import { voiceAr, voiceEn } from './voiceStrings';
 
 export const en = {
   // voice: a call, dictation, Settings > Voice (voiceStrings.ts)
   ...voiceEn,
+  // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
+  ...teamEn,
   'common.back': 'Back',
   'common.cancel': 'Cancel',
   'common.retry': 'Try again',
@@ -311,6 +314,7 @@ export type MessageKey = keyof typeof en;
 
 export const ar: Record<string, string> = {
   ...voiceAr,
+  ...teamAr,
   'common.back': 'رجوع',
   'common.cancel': 'إلغاء',
   'common.retry': 'إعادة المحاولة',

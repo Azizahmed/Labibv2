@@ -17,7 +17,11 @@ Labib's amber from `@labib/brand`, Geist for Latin and IBM Plex Sans Arabic for 
 | First run: what Labib is, then pairing | works |
 | Pair with a computer: scan the QR, paste the `labib://pair?...` link, or type an address and the 6-digit code; plain help when it fails | works (typing an address only where the computer answers plain requests: Tailscale, itself; on the same Wi-Fi the QR or link is needed for the key) |
 | List of computers (up to 3), switch, unpair | works |
-| Bots list with faces, working / needs-you / unread | works |
+| Threads: every bot's threads, the latest first, with faces, working / needs-you / unread; + starts a new thread with a teammate | works |
+| Team: the bots as a grid of teammates (face, job, how it runs), and **Hire a bot** from Labib's catalogue (the desktop's hire: `@labib/catalogue` `pickStarter` → `hireDraft` → `runHire`, all or nothing) | works (a phone paired view-only sees it and can't hire) |
+| A bot's settings (tap its name in the chat, or the gear on its tile): how it runs (**Never sends without you** = Approve for me, **Runs on its own** = Full access), its plugins (the catalogue's skills on it; the computer's apps on or off for it), its routines, a new thread | works |
+| Plugin marketplace: the catalogue's 30 skills on shelves by tag (added with `skills.save`), and the computer's apps (connected in the phone's browser) | works |
+| Long-press a message → **Teach as a routine**: the bot reads the thread up to it and saves the workflow (trigger + ordered steps) as a `routine-…` skill with its own `save_skill`; it runs when a later prompt matches. Scheduled routines show beside them (switch, run now) | works |
 | Voice: a call with a bot, dictation in the composer, Settings > Voice (same voice as the computer) | works on **Android** (on-device models; see "Voice" below). iPhone: hears and reads through the paired computer |
 | A bot's chat as the desktop's answers view: bubbles, the work folded to "Worked for …", pictures inline, files as tiles that open, a bot's questions, what it learned (with Undo), Try again for a failed send | works. Not yet: sending attachments, the live screen, MCP Apps (one plain line) |
 | A bot's cards (`show_component`): tasks, tables, stats, option cards, timelines, invoices, charts, the declarative `ui` card; ticks, adds, presses and inputs go back with `chat.ui` | works |
@@ -27,7 +31,7 @@ Labib's amber from `@labib/brand`, Geist for Latin and IBM Plex Sans Arabic for 
 | Settings: light or dark (or like the phone), language (Arabic / English / like the phone), notifications, unpair | works |
 | The connection, calmly: "Connecting to <computer>…", "Can't reach <computer>" with what to check | works |
 | Push notifications | the phone side is done for **Android**; **stubbed** until `labib/server` exists, and on **iPhone** until the Firebase iOS token is added (see below) |
-| Hire a team (catalogue), live screen | not in this MVP |
+| Hire a whole team, live screen | not in this MVP |
 
 ## Run it
 
@@ -80,6 +84,7 @@ The phone does not reimplement the protocol. It uses the packages the desktop ap
 - `@appubot/client`: `GatewayClient` (typed calls, events, reconnect with resume), `pairWithCode`, `probeHosts`, and the
   encrypted channel: `directSession` (same Wi-Fi, Tailscale), `relaySession` (through the relay), `relayFetch`,
   `RelaySession.openSocket`.
+- `@labib/catalogue`: the hiring catalogue (its Markdown is bundled as text: `metro.md-transformer.js`, src/platform/catalogue.ts).
 - `@appubot/chat-core`: the transcript logic (`localMessages`/`settleLocal`/`absorbLocals` for sending without waiting,
   `buildRoster`, `toolSentence`, `openQuestion`, group helpers).
 
@@ -87,7 +92,8 @@ Layout:
 
 ```
 index.js            entry: polyfills first, then expo-router
-app/                screens (expo-router): (tabs)/{index,groups,approvals,settings}, pair, computers, bot/[id], group/[id]
+app/                screens (expo-router): (tabs)/{index (Threads),team,groups,approvals,settings}, pair, computers, bot/[id], group/[id],
+                    hire, bot-settings/[id], plugins/[id]
 src/core/           pure logic, no React and no Expo: everything the tests cover
   theme.ts          the desktop's tokens, light and dark; which scheme; fonts by language
   cards.ts          a bot's cards: state, events (@labib/genui), charts' geometry, numbers
@@ -99,6 +105,7 @@ src/core/           pure logic, no React and no Expo: everything the tests cover
   chatView.ts       messages -> rows (words, folded steps, questions); a room's rows
   approvals.ts      requests -> cards with three answers
   push.ts           registration and where a tap on a notification goes
+  team.ts           the team screens: threads' rows, approval levels, hiring a starter, plugins, routines, Teach as a routine
   cipher.ts         the native AES-256-GCM as the channel's cipher
   i18n.ts strings.ts  Arabic and English
 src/platform/       the parts that touch the phone: storage (secure store), link (the connection), app (the model),
