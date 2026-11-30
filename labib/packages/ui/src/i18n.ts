@@ -15,6 +15,7 @@ import { GENUI_AR, GENUI_EN } from './genui/strings';
 import { addTranslations, en, getLocale, hasTranslations, onLocaleChange, type Messages } from '@appubot/chat-core';
 import { CHANNELS_AR, CHANNELS_EN } from './chatChannelsText';
 import { REST_AR, REST_EN } from './restText';
+import { WIZARD_AR, WIZARD_EN } from './botWizard/strings';
 
 type Table = Record<string, string>;
 
@@ -57,6 +58,8 @@ export const EN: Table = {
   // Settings › Channels: Slack, Discord, WhatsApp, Teams
   ...CHANNELS_EN,
   ...REST_EN,
+  // the bot wizard (create a bot, or edit one: name and look, instructions, skills, review)
+  ...WIZARD_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -215,6 +218,7 @@ export const AR: Table = {
   ...GENUI_AR,
   ...CHANNELS_AR,
   ...REST_AR,
+  ...WIZARD_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

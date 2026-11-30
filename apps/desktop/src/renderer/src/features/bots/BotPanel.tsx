@@ -14,6 +14,7 @@ import { AlertCircle, ChevronLeft, ChevronRight } from '../../components/ui/icon
 import { EmptyState, Icon, MarkdownEditor, Select, SettingsCard, Switch, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
+import { useT } from '../../lib/i18n'; // LABIB: the wizard row's words
 import { COMPUTER_USE } from '../../lib/platform';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ModePicker, ThreadModelPicker } from '../chat/ComposerBar';
@@ -156,6 +157,7 @@ export function BotPanel() {
   const bot = useStore(selectSelectedBot);
   const thread = useStore(selectSelectedThread);
   const accessMissing = useComputerAccessMissing();
+  const t = useT(); // LABIB
   /** the bot whose instructions are open (the row's right arrow) */
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
   if (!bot) return <EmptyState title="No bot" body="Pick a bot to see what it runs on." />;
@@ -231,6 +233,16 @@ export function BotPanel() {
         >
           <span className={ROW_LABEL}>Instructions</span>
           <span className="min-w-0 flex-1 truncate text-right text-ui text-muted">{bot.instructions?.trim() ? '' : 'None yet'}</span>
+          <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
+        </button>
+        {/* LABIB: the bot wizard on this bot (name and look, instructions, skills, review) */}
+        <button
+          type="button"
+          onClick={() => ui.openModal({ kind: 'new-bot', botId: bot.id })}
+          className={cn(ROW, 'w-full text-left outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+        >
+          <span className={ROW_LABEL}>{t('labib.wizard.editRow')}</span>
+          <span className="flex-1" />
           <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
         </button>
         {ctx ? (

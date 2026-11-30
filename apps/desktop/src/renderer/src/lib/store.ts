@@ -22,7 +22,8 @@ export type ComputerActionEvent = EventPayload<'computer.action'>;
 
 export type Modal =
   /** the New bot dialog: a look and a name (features/bots/NewBotDialog.tsx); a bot is changed in its side panel */
-  | { kind: 'new-bot' }
+  // LABIB: the same dialog is Labib's bot wizard, and with `botId` it edits that bot (name, look, instructions, skills)
+  | { kind: 'new-bot'; botId?: string }
   | { kind: 'teach' }
   | { kind: 'pair' }
   /** where to get the phone app: a code to scan and the stores' badges (the account menu's Get AppuBot for mobile) */
