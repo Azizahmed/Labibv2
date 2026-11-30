@@ -14,7 +14,10 @@
  * - "routine": an Allow card for a routine
  * - "files": a picture and a file
  * - "approve": a command that needs your permission (the Approvals tab)
+ * - "expenses": a table (loading, then filled in), a chart and an expense to Approve or Reject, one after another, as
+ *   a call's canvas shows them while you talk
  * - anything else: a short Markdown reply
+ * A line typed into this terminal is sent to the bot's chat as you (say "expenses" while a call is on, from here).
  * A second bot ("Ledger") and a group are there for the lists. Ctrl+C stops it; its data is in a temporary folder.
  */
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -121,6 +124,26 @@ async function main(): Promise<void> {
       await agent.call('agent.sendFile', { path: files.sheet });
       return 'Here’s the picture and the spreadsheet.';
     }
+    if (said.includes('expense')) {
+      const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const shown = await agent.call('agent.ui', { op: 'show', args: { component: 'table', status: 'loading', message: 'Reading the expense sheet…', props: { title: 'Team expenses this week' } } }) as { text: string };
+      const id = /Shown in the chat: (\S+)/.exec(shown.text)?.[1] ?? '';
+      await pause(1200);
+      await agent.call('agent.ui', { op: 'update', args: { id, status: 'ready', props: {
+        title: 'Team expenses this week', caption: 'One is over the 1,000 SAR limit.', highlight: [2],
+        columns: [{ key: 'who', label: 'Who' }, { key: 'what', label: 'What' }, { key: 'amount', label: 'Amount', format: 'currency', currency: 'SAR' }],
+        rows: [{ who: 'Sara', what: 'Client lunch', amount: 420 }, { who: 'Omar', what: 'Taxi to the airport', amount: 185 }, { who: 'Lina', what: 'Team dinner', amount: 1240 }],
+      } } });
+      await pause(900);
+      await agent.call('agent.ui', { op: 'show', args: { component: 'chart', props: { title: 'By person', kind: 'bar', unit: 'SAR', labels: ['Sara', 'Omar', 'Lina'], series: [{ name: 'This week', values: [420, 185, 1240] }] } } });
+      await pause(900);
+      await agent.call('agent.ui', { op: 'show', args: { component: 'cards', props: {
+        title: 'Approve Lina’s team dinner?', subtitle: '1,240 SAR · over the 1,000 SAR limit',
+        items: [{ id: 'dinner', title: 'Team dinner · Najd Village', subtitle: 'Tue 25 Nov · 8 people', fields: [{ label: 'Amount', value: '1,240 SAR' }, { label: 'Limit', value: '1,000 SAR' }] }],
+        actions: [{ id: 'approve', label: 'Approve', style: 'primary' }, { id: 'reject', label: 'Reject', style: 'danger' }],
+      } } });
+      return 'Lina’s dinner is over the limit: approve or reject it.';
+    }
     if (said.includes('approve')) return undefined; // the fake runtime's own turn: a command that asks for permission
     if (said.includes('card') || said.includes('show')) {
       await agent.call('agent.say', { text: 'Here they are:' });
@@ -148,6 +171,18 @@ async function main(): Promise<void> {
   console.log(`Demo computer on port ${core.gateway.port}, data in ${root}`);
   console.log(`Pairing code ${pairing.code} (an hour). Link:\n${url}`);
   console.log(`On the emulator: adb shell am start -d '${url}'`);
+  // a line typed here is said in the bot's chat as you (its current chat: the one a phone's call is in)
+  process.stdin.setEncoding('utf8');
+  let typed = '';
+  process.stdin.on('data', (chunk: string) => {
+    typed += chunk;
+    const lines = typed.split('\n');
+    typed = lines.pop() ?? '';
+    for (const text of lines.map((l) => l.trim()).filter(Boolean)) {
+      const current = core.services.threads.chatFor(bot.id).id;
+      owner.call('chat.send', { threadId: current, text }).catch((e: unknown) => console.error(e));
+    }
+  });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
