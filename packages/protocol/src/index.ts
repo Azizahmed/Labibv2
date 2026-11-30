@@ -17,6 +17,8 @@ export * from './connectors';
 export * from './voiceModels';
 // LABIB: the speech models' files, shared by the desktop and the phone
 export * from './voiceModelFiles';
+// LABIB: cloud voice by API (contract 3): the providers, a bot's own voice
+export * from './voiceCloud';
 export * from './cloud';
 export * from './viewerControl';
 export * from './transfer';

@@ -4,6 +4,7 @@
  * downloads (core/voice/modelStore.ts over the native downloader), the one speaker that reads aloud, the microphone,
  * and dictation. The call itself is core/voice/call.ts, wired in platform/voiceCall.ts.
  */
+import { computerCloud } from '../core/voiceCloud';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { speechLanguage } from '@appubot/chat-core';
 import {
@@ -292,6 +293,7 @@ export async function refreshComputerSetup(): Promise<ComputerVoice | null> {
     name: c.name,
     voice: { sttModel: settings.voice.sttModel, language: settings.voice.language, ttsModel: settings.voice.ttsModel, voice: settings.voice.voice },
     ready: (status?.models ?? []).filter((m) => m.phase === 'ready').map((m) => m.id),
+    cloud: computerCloud(settings.voice.cloud),
   };
   voiceStore.set((v) => ({ ...v, setup }));
   return setup;

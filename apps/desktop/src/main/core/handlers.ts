@@ -647,6 +647,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'voice.warm': (p) => s.voice.warm(p.only),
     'voice.convert': (p) => s.voice.convert(p.fileId),
+    // LABIB: cloud voice by API: a stand-in so the window's side typechecks alone; agent 3A's core (services/voiceCloud.ts)
+    // replaces these lines. Not in AGENT_ALLOWED or LIMITED_ALLOWED: bots and limited devices are refused.
+    'voice.cloud.save': () => { throw new RpcError('unavailable', 'Cloud voices are not available on this computer.'); },
+    'voice.cloud.delete': () => { throw new RpcError('unavailable', 'Cloud voices are not available on this computer.'); },
+    'voice.cloud.test': () => { throw new RpcError('unavailable', 'Cloud voices are not available on this computer.'); },
+    'voice.cloud.voices': () => { throw new RpcError('unavailable', 'Cloud voices are not available on this computer.'); },
+    'voice.cloud.use': () => { throw new RpcError('unavailable', 'Cloud voices are not available on this computer.'); },
     'voice.speak': async (p) => {
       const o = { text: p.text, language: p.language, voice: p.voice, live: p.live };
       const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language });

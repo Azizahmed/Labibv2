@@ -20,6 +20,7 @@ import { TEAM_AR, TEAM_EN } from './teamWizardText';
 import { FOLDER_AR, FOLDER_EN } from './folderText';
 import { CALL_AR, CALL_EN } from './callText';
 import { MARKET_AR, MARKET_EN } from './market/strings';
+import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './voiceCloud/strings';
 
 type Table = Record<string, string>;
 
@@ -72,6 +73,8 @@ export const EN: Table = {
   ...CALL_EN,
   // the Marketplace (Apps, Agents, Skills)
   ...MARKET_EN,
+  // cloud voice by API: Settings › Voice › Cloud voices, a bot's Voice row (voiceCloud/strings.ts)
+  ...VOICE_CLOUD_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -235,6 +238,7 @@ export const AR: Table = {
   ...FOLDER_AR,
   ...CALL_AR,
   ...MARKET_AR,
+  ...VOICE_CLOUD_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

@@ -20,6 +20,7 @@ import {
 } from '../src/platform/voice';
 import { PackStatus, roleKey, useVoiceSetup } from '../src/ui/voice/VoiceSetup';
 import { translate } from '../src/core/i18n';
+import { computerCloudLines } from '../src/core/voiceCloud';
 import { Icon } from '../src/ui/Icon';
 import { useWords } from '../src/ui/hooks';
 import { AppText, Button, Card, Header, Pill, Screen } from '../src/ui/kit';
@@ -265,6 +266,17 @@ export default function VoiceSettings() {
             </Pressable>
           ))}
         </Card>
+        {setup ? (
+          // the computer's cloud voice, read only: providers and keys are set up on the computer
+          <Card style={{ gap: space.xs }}>
+            <AppText weight="semibold" auto>{t('vcloud.title', { computer: setup.name })}</AppText>
+            {computerCloudLines(setup.cloud ?? {}, setup.name, t).map((line) => <AppText key={line} size="small" auto>{line}</AppText>)}
+            {setup.cloud?.hearing || setup.cloud?.speaking ? <AppText size="note" tone="muted" auto>{t('vcloud.fallback')}</AppText> : null}
+            <AppText size="note" tone="muted" auto>{t('vcloud.keys')}</AppText>
+            {(setup.cloud?.hearing || setup.cloud?.speaking) && route.hear === 'phone' && route.speak === 'phone' ? <AppText size="note" tone="faint" auto>{t('vcloud.phone')}</AppText> : null}
+          </Card>
+        ) : null}
+
         <AppText size="note" tone="faint" auto>{t('vs.now', { what: route.hear === 'phone' && route.speak === 'phone' ? t('voice.where.phone') : route.hear || route.speak ? t('voice.where.computer') : t('vs.computer.none') })}</AppText>
 
         {v.space ? <AppText size="note" tone="faint" auto>{t('vs.space', { free: size(v.space.free), used: size(used) })}</AppText> : null}

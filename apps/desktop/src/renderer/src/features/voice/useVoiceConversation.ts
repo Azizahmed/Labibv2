@@ -39,6 +39,8 @@ import { joinSegments } from './segmenter';
 import { TurnDetector } from './turnDetector';
 import { VadFeed, VoiceActivity } from './vad';
 import { voiceLog } from './voiceLog';
+import { voiceNotice } from '@labib/ui/voiceCloud'; // LABIB: cloud voice's fallback line
+import { pushToast } from '../../lib/store'; // LABIB
 
 /** how often the speech models' lease is renewed while voice mode is open (it runs out after `VOICE_WARM_MS`) */
 const WARM_EVERY_MS = 20_000;
@@ -686,7 +688,7 @@ class Session {
       r.spoken = cut;
       if (words) {
         r.language ??= readingLanguage(speakablePiece(text.slice(0, cut)));
-        speaker.enqueue(r.id, words, r.language, { live: true });
+        speaker.enqueue(r.id, words, r.language, { live: true, botId: this.botId /* LABIB: the bot's own voice */ });
         r.pieces++;
         r.clock?.mark('firstPiece');
       }
@@ -782,7 +784,7 @@ class Session {
 
 /** One phrase heard on this computer. */
 const hear = (pcm: Int16Array, timeoutMs = 60_000): Promise<string> =>
-  hearingGateway().call('voice.transcribe', { audio: toBase64(pcm), format: 'pcm16' }, { timeoutMs }).then((r) => r.text);
+  hearingGateway().call('voice.transcribe', { audio: toBase64(pcm), format: 'pcm16' }, { timeoutMs }).then((r) => { voiceNotice(r.notice, pushToast); /* LABIB */ return r.text; });
 
 const pcmMs = (pcm: Int16Array) => Math.round(pcm.length / 16);
 

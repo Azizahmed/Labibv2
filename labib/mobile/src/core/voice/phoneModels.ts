@@ -3,6 +3,7 @@
  * @appubot/protocol). The phone uses the same voice as its computer (`planFromComputer`): the same models, language and
  * voice, downloaded from the same pinned files (same sha256) into the same folders. Pure.
  */
+import type { ComputerCloud } from '../voiceCloud';
 import {
   VOICE_MODEL_SPECS, findVoiceModel, isSttModel, isTtsModel, sttLanguageFor, voiceFor, voiceSpecBytes,
   type VoiceModelId, type VoiceModelInfo, type VoiceSttModelId, type VoiceTtsModelId,
@@ -71,6 +72,8 @@ export interface ComputerVoice {
   name: string;
   voice: { sttModel: string; language: string; ttsModel: string; voice: string };
   ready: readonly string[];
+  /** the computer's cloud voice (which provider hears, which speaks), by name only: read, never set, from the phone */
+  cloud?: ComputerCloud;
 }
 
 export interface VoicePlan {
