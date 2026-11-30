@@ -632,7 +632,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
         msg('m_cards_1', IDS.appuCards, 'user', ago(3 * MIN), [text('Show me what cards you can make.')]),
         msg('m_cards_2', IDS.appuCards, 'agent', ago(3 * MIN) + 2_000, [text('Here they are:'), ...(sampleCards() as unknown as Message['parts'])]),
         msg('m_cards_3', IDS.appuCards, 'user', ago(MIN), [text('Book me the TAP flight.')]),
-        // a turn waiting on a form: the call shows it (voice mode's "needs you", features/voice/VoiceCards.tsx)
+        // a turn waiting on a form: the call shows it (voice mode's canvas, features/voice/CallCanvas.tsx)
         msg('m_cards_4', IDS.appuCards, 'agent', ago(MIN) + 1_000, [text('I need a few details for the booking.'), {
           type: 'question', questionId: 'q_cards_form', question: 'Passenger details for the Lisbon flight', options: [],
           form: { kind: 'form', submit: 'Send', fields: [

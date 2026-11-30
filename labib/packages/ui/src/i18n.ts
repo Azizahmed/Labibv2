@@ -14,6 +14,7 @@
 import { GENUI_AR, GENUI_EN } from './genui/strings';
 import { addTranslations, en, getLocale, hasTranslations, onLocaleChange, type Messages } from '@appubot/chat-core';
 import { CHANNELS_AR, CHANNELS_EN } from './chatChannelsText';
+import { CALL_AR, CALL_EN } from './callText';
 
 type Table = Record<string, string>;
 
@@ -55,6 +56,8 @@ export const EN: Table = {
   ...GENUI_EN,
   // Settings › Channels: Slack, Discord, WhatsApp, Teams
   ...CHANNELS_EN,
+  // the voice call (apps/desktop features/voice)
+  ...CALL_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -212,6 +215,7 @@ export const AR: Table = {
   ...EXPR_AR,
   ...GENUI_AR,
   ...CHANNELS_AR,
+  ...CALL_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

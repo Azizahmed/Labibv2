@@ -145,7 +145,7 @@
 | `packages/chat-core/src/suggestions.ts` | `component` في `SHOWS` | رد فيه بطاقة ليس ردًا قصيرًا | ميزات |
 | `packages/mcp-bridge/src/bridge.ts` | تسجيل أدوات البطاقات (`registerGenuiTools`) باستدعاء واحد لـ `agent.ui` | أدوات `show_component` و`update_component` و`read_component` | ميزات |
 | `packages/mcp-bridge/package.json` | الاعتماد `@labib/genui` | نفس السبب | ميزات |
-| `apps/desktop/src/renderer/src/dev/MockGateway.ts` | فتح محادثة البطاقات مع `?thread=cards` | عرض البطاقات في المعاينة | ميزات |
+| `apps/desktop/src/renderer/src/dev/MockGateway.ts` | فتح محادثة البطاقات مع `?thread=cards`، والمكالمة مع `?call=` (`mockCall.ts`) | عرض البطاقات ولوحة المكالمة في المعاينة | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockData.ts` | `cards` في خيارات المعاينة ومحادثتها | نفس السبب | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockIds.ts` | المعرّف `appuCards` | نفس السبب | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockMessages.ts` | رسائل محادثة البطاقات من `sampleCards()` | نفس السبب | ميزات |
@@ -198,10 +198,17 @@
 | `apps/desktop/src/main/core/handlers.ts` | معالجات `chatChannels.*` (أو `unavailable` بلا مضيف)، ومنع هاتف `full` من إرسال بيانات دخول قناة | بيانات الدخول تُكتب على الكمبيوتر نفسه فقط، كمفاتيح الوكلاء | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود `chatChannels.*` في المعاينة (في الذاكرة) | نوع `Handlers` يطلب كل الطرق | ميزات |
 | `apps/desktop/src/renderer/src/features/settings/sections/Channels.tsx` | أقسام Slack وDiscord وWhatsApp وTeams تحت Telegram (`ChatChannelsSettings` من `@labib/ui`)، تُرسم بأجزاء الإعدادات نفسها (`LABIB_KIT`) | ربطها وفصلها من الإعدادات بجانب Telegram، والواجهة نفسها في حزمة لبيب | ميزات |
-| `apps/desktop/src/renderer/src/features/voice/VoiceCards.tsx` | ملف جديد: أسئلة البوت ونماذجه وبطاقات «اسمح» المفتوحة في المكالمة الصوتية، بمكوّني `FormCard` و`QuestionCard` | لا يلزم إنهاء المكالمة للإجابة عن نموذج أو بطاقة | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/VoiceCards.tsx` | ملف جديد: `useOpenCards` (هل في المكالمة بطاقة مفتوحة، فلا يُنهيها Escape)؛ البطاقات نفسها تُرسم في لوحة المكالمة (`CallCanvas.tsx`) | لا يلزم إنهاء المكالمة للإجابة عن نموذج أو بطاقة | ميزات |
 | `apps/desktop/src/renderer/src/features/voice/voiceCards.ts` | ملف جديد: `openCards` (البطاقات غير المجاب عنها في الأدوار الجارية) | نفس السبب | ميزات |
 | `apps/desktop/src/renderer/src/features/voice/voiceCards.test.ts` | ملف اختبار جديد | نفس السبب | ميزات |
-| `apps/desktop/src/renderer/src/features/voice/VoiceView.tsx` | `VoiceCards` فوق أزرار المكالمة، و`threadId`، وEscape لا يُنهي المكالمة ما دامت بطاقة مفتوحة | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/VoiceView.tsx` | الكرة في الأعلى صغيرةً بلون وجه الوكيل وعليها وجهه، وتحتها لوحة المكالمة (`CallCanvas`) بدل `VoiceCards`، و`threadId`، وEscape لا يُنهي المكالمة ما دامت بطاقة مفتوحة، وكلمات الشاشة بالعربية والإنجليزية (`labib.call.*`) | ما يبنيه الوكيل أثناء المكالمة (جدول، رسم، موافقة) يظهر تحت وجهه وهو يتكلم | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/CallCanvas.tsx` | ملف جديد: لوحة المكالمة: بطاقات الوكيل منذ بدء المكالمة بمكوّنات المحادثة نفسها (`CardPart` و`McpAppCard` و`PagePart` و`FormCard` و`QuestionCard`) ثم `ApprovalBar`، الأحدث يُمرَّر إليه، وحالة فارغة قبل أول بطاقة | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/callCanvas.ts` | ملف جديد: `callCutoff` و`canvasItems` (بطاقات المكالمة، دالة صرفة) | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/callCanvas.test.ts` | ملف اختبار جديد | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/callFace.ts` | ملف جديد: وجه الوكيل في مكالمته ولونه (`faceOf` من `@labib/ui`) | الكرة بلون الوكيل الذي تكلمه | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/callFace.test.ts` | ملف اختبار جديد | نفس السبب | ميزات |
+| `apps/desktop/src/renderer/src/dev/mockCall.ts` | ملف جديد للمعاينة: `?call=1` يفتح مكالمة، و`?call=cards` يبني فيها جدولًا ورسمًا وبطاقة موافقة | لقطات شاشة المكالمة ولوحتها | ميزات |
+| `apps/desktop/src/renderer/src/features/voice/voiceOrb.test.ts` | حجم الكرة الجديد في أعلى المكالمة | الكرة صغيرة فوق لوحة البطاقات | ميزات |
 | `apps/desktop/src/renderer/src/features/chat/ThreadView.tsx` | `VoiceView` يأخذ كل طلبات أذونات البوت (هذه المحادثة وغيرها) و`threadId` | الأذونات كلها في المكالمة | ميزات |
 | `apps/desktop/src/renderer/src/features/voice/voiceRoute.ts` | `readingVoice`: الصوت المختار للحاسوب الذي يقرأ | المكالمة تقرأ بالصوت المختار: حين يقرأ هذا الجهاز عن حاسوب آخر كان يُرسل اسم صوت ذلك الحاسوب فيرجع إلى أول صوت | ميزات |
 | `apps/desktop/src/renderer/src/features/voice/voiceRoute.test.ts` | اختبار `readingVoice` | نفس السبب | ميزات |

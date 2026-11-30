@@ -37,6 +37,7 @@ import { installBench } from './mockBench';
 import { Runs } from './mockChat';
 import { mockCloudState, mockCredit, mockOpenComputerMenu, mockStartOnCloud } from './mockCloud';
 import { setCloudClientFactory, switchComputer } from '../features/cloud/cloudClient';
+import { mockCallOption, startMockCall } from './mockCall'; // LABIB: a voice call in the preview
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
 type StateHandler = (s: ConnectionState, err?: string) => void;
@@ -238,6 +239,8 @@ export class MockGateway implements GatewayLike {
     const panel = this.opts.panel;
     if (panel) setState({ rightOpen: true, rightTab: panel });
     if (this.opts.page) ui.openApps(this.opts.page === 'connected' ? 'connected' : 'browse');
+    const call = mockCallOption(); // LABIB: a voice call and its canvas (?call=1|cards)
+    if (call) this.later(() => startMockCall(this, call), 400);
     if (this.opts.settings) ui.openSettings(this.opts.settings);
     if (this.opts.threads) {
       ui.markUnread(IDS.appuScreens);
