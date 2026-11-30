@@ -6,7 +6,8 @@
 # app does not start without one): AppuBot's release pipeline does this with scripts/stamp-version.mjs, and so does this.
 #
 # The local computer (labib-vmd, its helper, Cloud Hypervisor and its firmware) goes in when labib/vmd/build.sh has staged
-# it in labib/vmd/dist/lib/labib (not in git): run labib/vmd/fetch-vm-tools.sh and labib/vmd/build.sh first.
+# it in labib/vmd/dist/lib/labib (not in git): run labib/vmd/fetch-vm-tools.sh and labib/vmd/build.sh first. labib-sleeper
+# (hibernation) goes in the same folder; it is built here if missing (labib/vmd/build.sh --sleeper-only).
 #
 # Usage: labib/scripts/build-appimage.sh [--local] [version] [targets]   (default: today's year.MMDD.1 in UTC; targets: AppImage)
 #        labib/scripts/build-appimage.sh '' "AppImage deb"
@@ -22,11 +23,16 @@ targets="${2:-AppImage}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git -C "$root" archive -o "$work/src.tar" HEAD
-if [ -x "$root/labib/vmd/dist/lib/labib/labib-vmd" ]; then
-  tar -rf "$work/src.tar" -C "$root" labib/vmd/dist/lib/labib && echo "with the local computer (labib/vmd/dist/lib/labib)"
-else
-  echo "without the local computer: run labib/vmd/fetch-vm-tools.sh and labib/vmd/build.sh first to carry it"
+# hibernation's sleeper (labib/packages/hibernate) is built here when it isn't staged yet: a static musl binary, so the
+# Docker build can pack it as it is (`labib/vmd/build.sh --sleeper-only`; needs cargo and the musl target)
+if [ ! -x "$root/labib/vmd/dist/lib/labib/labib-sleeper" ] && command -v cargo >/dev/null; then
+  "$root/labib/vmd/build.sh" --sleeper-only >/dev/null || echo "labib-sleeper didn't build: this AppImage won't rest when idle"
 fi
+if [ -x "$root/labib/vmd/dist/lib/labib/labib-vmd" ] || [ -x "$root/labib/vmd/dist/lib/labib/labib-sleeper" ]; then
+  tar -rf "$work/src.tar" -C "$root" labib/vmd/dist/lib/labib && echo "with labib/vmd/dist/lib/labib: $(ls "$root/labib/vmd/dist/lib/labib" | tr '\n' ' ')"
+fi
+[ -x "$root/labib/vmd/dist/lib/labib/labib-vmd" ] || echo "without the local computer: run labib/vmd/fetch-vm-tools.sh and labib/vmd/build.sh first to carry it"
+[ -x "$root/labib/vmd/dist/lib/labib/labib-sleeper" ] || echo "without labib-sleeper: this AppImage won't rest when idle (labib/vmd/build.sh --sleeper-only)"
 
 # the build itself: $IO holds src.tar and receives the packages, $B is where the source is unpacked
 cat > "$work/build.sh" <<'EOF'
