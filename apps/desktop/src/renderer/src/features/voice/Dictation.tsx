@@ -16,6 +16,7 @@ import { closeStream, createMeter, createRecorder, openMic, recordingToPcm16, to
 import { clock, percent, readiness } from './models';
 import { followMacDownload, useMacVoice, useVoiceRoute } from './macVoice';
 import { askedForVoice } from './DownloadNotice';
+import { voiceNotice } from '@labib/ui/voiceCloud'; // LABIB: cloud voice's fallback line
 
 type DictationState = 'idle' | 'opening' | 'recording' | 'transcribing';
 
@@ -92,6 +93,7 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       closeStream(l.stream);
       const { pcm16 } = await recordingToPcm16(blob);
       const res = await (onMac ? localGateway() : gateway()).call('voice.transcribe', { audio: toBase64(pcm16), format: 'pcm16' }, { timeoutMs: 120_000 });
+      voiceNotice(res.notice, pushToast); // LABIB: the cloud provider failed and this computer heard it
       const heard = res.text.trim();
       if (heard) text.current(heard);
       else pushToast({ title: 'Nothing was heard', body: 'Try again a little closer to the microphone.', level: 'info' });

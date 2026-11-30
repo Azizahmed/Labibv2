@@ -15,6 +15,8 @@ import { LEVEL_INTERVAL_MS } from './levels';
 import { analyserLevel, fromBase64 } from './audio';
 import { DUCK_GAIN } from './bargeIn';
 import { voiceLog } from './voiceLog';
+import { voiceNotice } from '@labib/ui/voiceCloud'; // LABIB: cloud voice's fallback line
+import { pushToast } from '../../lib/store'; // LABIB
 
 /** times a part is asked for before it is skipped */
 export const SPEAK_TRIES = 2;
@@ -45,6 +47,8 @@ interface Job {
   voice?: SpeechVoice;
   /** a live conversation's reading: sooner, a little less polish */
   live?: boolean;
+  /** LABIB: the bot whose reply this is: the computer reads it in that bot's own voice (cloud voice) */
+  botId?: string;
   audio?: Promise<AudioBuffer | null>;
 }
 
@@ -104,13 +108,14 @@ export class Speaker {
   }
 
   /** Queue words to read (already plain text, as `speechText` gives); `live`: voice mode's conversation; `voice`: another than the settings' (a sample). */
-  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: SpeechVoice } = {}): void {
+  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: SpeechVoice; /* LABIB */ botId?: string } = {}): void {
     const t = text.trim();
     if (!t) return;
-    const voice = o.voice ?? pickedVoice();
+    // LABIB: a bot's reply names no voice, so the computer picks the bot's own (else the settings' voice, as here)
+    const voice = o.voice ?? (o.botId ? undefined : pickedVoice());
     // more of a reading under way follows on from its last part; only a reading's first words are cut short
     const last = this.queue[this.queue.length - 1];
-    for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) this.queue.push({ owner, text: part, language, voice, ...(o.live ? { live: true } : {}) });
+    for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) this.queue.push({ owner, text: part, language, ...(voice ? { voice } : {}), ...(o.live ? { live: true } : {}), ...(o.botId ? { botId: o.botId } : {}) /* LABIB */ });
     this.prefetch();
     void this.pump();
   }
@@ -210,7 +215,8 @@ export class Speaker {
   }
 
   private async speakOnce(job: Job): Promise<AudioBuffer> {
-    const res = await speakCall('voice.speak', { text: job.text, language: job.language, format: 'wav', ...(job.live ? { live: true } : {}), ...(job.voice ? { voice: job.voice } : {}) }, { timeoutMs: job.live ? 30_000 : 60_000 });
+    const res = await speakCall('voice.speak', { text: job.text, language: job.language, format: 'wav', ...(job.live ? { live: true } : {}), ...(job.voice ? { voice: job.voice } : {}), ...(job.botId ? { botId: job.botId } : {}) /* LABIB */ }, { timeoutMs: job.live ? 30_000 : 60_000 });
+    voiceNotice(res.notice, (t) => pushToast(t)); // LABIB: the cloud provider failed and this computer read it: one quiet line (the toast looked up only then)
     const ac = playback();
     // the dev mock has no voice: a silence as long as the reading would be
     if (!res.audio) {

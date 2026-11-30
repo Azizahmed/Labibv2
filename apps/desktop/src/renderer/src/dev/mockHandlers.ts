@@ -798,13 +798,74 @@ export function createHandlers(g: MockGateway): Handlers {
     /* ---------- files ---------- */
     'files.open': () => ({ ok: true as const }),
     'voice.convert': (p) => addFile(`voice-${p.fileId}.wav`),
-    // LABIB: cloud voice by API (contract 3). Minimal stand-ins from the core's side (3A) so the table is whole; the
-    // Cloud voices section's real preview data (providers, voices, test results) is 3B's and replaces this block.
-    'voice.cloud.save': (p) => ({ ...p.provider, hasKey: !!p.key }),
-    'voice.cloud.delete': () => OK,
-    'voice.cloud.test': () => ({ ok: true, stt: true, tts: true }),
-    'voice.cloud.voices': () => ({ voices: [] }),
-    'voice.cloud.use': () => g.db.settings.voice.cloud ?? { providers: [], noticeSeen: false },
+    // LABIB: cloud voice by API in the preview (Settings › Voice › Cloud voices, a bot's Voice row). Providers live in the
+    // mock's settings; a key is only remembered as `hasKey`, never kept. `?voicecloud=1` starts with ElevenLabs (key
+    // saved, speaking) and an OpenAI-compatible server, the privacy line already seen; `?voicecloud=new` with the same two
+    // saved, nothing picked yet and the privacy line not seen. A provider named "…fail…" fails its test.
+    ...((): Pick<Handlers, 'voice.cloud.save' | 'voice.cloud.delete' | 'voice.cloud.test' | 'voice.cloud.voices' | 'voice.cloud.use'> => {
+      type Cloud = NonNullable<typeof g.db.settings.voice.cloud>;
+      const cloud = (): Cloud => g.db.settings.voice.cloud ?? { providers: [], noticeSeen: false };
+      const put = (next: Cloud): Cloud => {
+        g.db.settings = { ...g.db.settings, voice: { ...g.db.settings.voice, cloud: next } };
+        g.emit('settings.updated', g.db.settings);
+        return next;
+      };
+      const provider = (id: string) => cloud().providers.find((x) => x.id === id) ?? (() => { throw notFound('Voice provider'); })();
+      const seed = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('voicecloud');
+      if ((seed === '1' || seed === 'new') && !cloud().providers.length) {
+        put({
+          providers: [
+            { id: 'eleven-1', kind: 'elevenlabs', name: 'ElevenLabs', sttModel: 'scribe_v1', ttsModel: 'eleven_multilingual_v2', voice: 'mock-voice-rachel', hasKey: true },
+            { id: 'openai-1', kind: 'openai', name: 'Studio server', baseUrl: 'http://192.168.1.20:8000/v1', sttModel: 'whisper-1', ttsModel: 'tts-1', voice: 'alloy', hasKey: false },
+          ],
+          ...(seed === '1' ? { tts: 'eleven-1', noticeSeen: true } : { noticeSeen: false }),
+        });
+      }
+      const VOICES: Record<string, { id: string; name: string; languages?: string[] }[]> = {
+        elevenlabs: [
+          { id: 'mock-voice-rachel', name: 'Rachel', languages: ['en', 'ar'] },
+          { id: 'mock-voice-adam', name: 'Adam', languages: ['en', 'ar'] },
+          { id: 'mock-voice-hala', name: 'Hala', languages: ['ar'] },
+        ],
+        fish: [{ id: 'mock-fish-1', name: 'Saudi narrator', languages: ['ar'] }, { id: 'mock-fish-2', name: 'Calm English', languages: ['en'] }],
+        openai: [],
+      };
+      return {
+        'voice.cloud.save': (p) => {
+          if (p.provider.kind === 'openai' && !p.provider.baseUrl) throw new GatewayError('invalid_params', 'An OpenAI-compatible provider needs its address.');
+          const prev = cloud().providers.find((x) => x.id === p.provider.id);
+          const saved = { ...p.provider, hasKey: !!p.key || !!prev?.hasKey };
+          put({ ...cloud(), providers: [...cloud().providers.filter((x) => x.id !== saved.id), saved] });
+          return saved;
+        },
+        'voice.cloud.delete': (p) => {
+          const c = cloud();
+          put({
+            ...c, providers: c.providers.filter((x) => x.id !== p.id),
+            stt: c.stt === p.id ? undefined : c.stt, tts: c.tts === p.id ? undefined : c.tts,
+          });
+          return OK;
+        },
+        'voice.cloud.test': async (p) => {
+          const x = provider(p.id);
+          await new Promise((r) => setTimeout(r, 700));
+          if (/fail/i.test(x.name)) return { ok: false, error: 'The provider answered 401: the key was refused.' };
+          if (!x.hasKey && x.kind !== 'openai') return { ok: false, error: 'No key is saved for this provider.' };
+          return { ok: true, stt: x.kind !== 'openai' || !!x.sttModel, tts: x.kind !== 'openai' || !!x.ttsModel };
+        },
+        'voice.cloud.voices': (p) => ({ voices: VOICES[provider(p.id).kind] ?? [] }),
+        'voice.cloud.use': (p) => {
+          const c = { ...cloud() };
+          for (const k of ['stt', 'tts'] as const) {
+            const v = p[k];
+            if (v === null) delete c[k];
+            else if (v !== undefined) { provider(v); c[k] = v; }
+          }
+          if (p.noticeSeen !== undefined) c.noticeSeen = p.noticeSeen;
+          return put(c);
+        },
+      };
+    })(),
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
     'files.list': (p) => g.files.slice(0, p?.limit ?? 50),

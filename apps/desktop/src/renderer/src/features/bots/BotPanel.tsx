@@ -25,6 +25,10 @@ import { useComputerAccessMissing } from '../computer/PermissionRows';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { PermissionPicker, genericMode } from '../providers/PermissionPicker';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
+// LABIB: the bot's own voice (cloud voice by API, labib/packages/ui voiceCloud)
+import { BotVoiceRow, type BotVoiceBridge } from '@labib/ui/voiceCloud';
+import { rpc } from '../../lib/gateway';
+const LABIB_VOICE_BRIDGE: BotVoiceBridge = { voices: (id) => rpc('voice.cloud.voices', { id }).then((r) => r.voices, () => undefined) };
 
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
@@ -158,6 +162,7 @@ export function BotPanel() {
   const thread = useStore(selectSelectedThread);
   const accessMissing = useComputerAccessMissing();
   const t = useT(); // LABIB
+  const voiceSettings = useStore((s) => s.settings?.voice); // LABIB: the Voice row's choices
   /** the bot whose instructions are open (the row's right arrow) */
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
   if (!bot) return <EmptyState title="No bot" body="Pick a bot to see what it runs on." />;
@@ -217,6 +222,8 @@ export function BotPanel() {
           <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label="Chief: can message every bot and leads its groups" />
         </Row>
         <LoginsRow bot={bot} />
+        {/* LABIB: the bot's own voice: this computer's voices or a cloud provider's */}
+        <BotVoiceRow kit={{ Row, Select }} bridge={LABIB_VOICE_BRIDGE} bot={bot} voice={voiceSettings} onSave={(voice) => save({ voice })} />
         <button
           type="button"
           onClick={() => ui.openApps('connected')}
