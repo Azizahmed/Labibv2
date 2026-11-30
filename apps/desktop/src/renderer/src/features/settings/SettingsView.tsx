@@ -1,9 +1,10 @@
 import { useT } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
 import { X } from '../../components/ui/icons';
-import { SettingsSearch, SettingsX } from './settingsIcons';
+import { SettingsSearch } from './settingsIcons';
+import { CloseButton } from '@labib/ui/CloseButton'; // LABIB: the one close, the same in every dialog, panel and page
 import './settings.css';
-import { Button, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
+import { Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { ui, useStore, type SettingsSection } from '../../lib/store';
 import { SETTINGS_NAV_ITEMS, transferTitle, settingsPage } from './nav';
@@ -346,7 +347,7 @@ export function SettingsModal() {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-6">
+    <div className="fixed inset-0 z-40 flex items-center justify-center px-6 py-[var(--lb-modal-gap,24px)]">
       <div aria-hidden className={cn('absolute inset-0', MODAL_BACKDROP)} onMouseDown={ui.closeSettings} />
       <div
         ref={popup}
@@ -355,11 +356,11 @@ export function SettingsModal() {
         aria-label={t('common.settings')}
         tabIndex={-1}
         onKeyDown={onKey}
-        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,calc(100vh-48px))] w-[min(898px,calc(100vw-48px))] min-h-0 min-w-0 overflow-hidden rounded-[16px] outline-none')}
+        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,calc(100vh-2*var(--lb-modal-gap,24px)))] w-[min(898px,calc(100vw-48px))] min-h-0 min-w-0 overflow-hidden rounded-[16px] outline-none')}
       >
         <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
         {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}
-        <Button variant="ghost" size="icon-sm" icon={SettingsX} aria-label={t('common.close')} onClick={ui.closeSettings} className="absolute top-2.5 right-2.5" />
+        <CloseButton onClose={ui.closeSettings} className="absolute top-2.5 end-2.5" />
       </div>
     </div>
   );

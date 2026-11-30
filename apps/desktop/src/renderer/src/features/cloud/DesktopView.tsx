@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { WATCHING_KEEPS_AWAKE, controlNote, controlPill, computerDisplayName } from '@appubot/chat-core';
-import { Eye, Hand, RotateCw, X } from '../../components/ui/icons';
+import { Eye, Hand, RotateCw } from '../../components/ui/icons';
 import { t } from '@appubot/chat-core'; // LABIB: the HD view button's words (Labib's strings, @labib/ui/i18n)
 import { native } from '../../lib/native'; // LABIB: the HD view opens in the browser
+import { CloseButton } from '@labib/ui/CloseButton'; // LABIB: the one close, away from the window's buttons
 import { Button, Icon, Spinner, Tooltip } from '../../components/ui';
 import { cn } from '../../components/ui/cn';
 import { useNow } from '../../lib/hooks';
@@ -226,21 +227,13 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
 
   return (
     <>
-      {/* the top: the traffic lights' row, which drags the window, and only ✕ at the right (left of Windows' and
-          Linux's window buttons) */}
-      <header className="drag relative flex shrink-0 items-center justify-end pr-[calc(8px+var(--wco-right))]" style={{ height: VIEWER_HEADER_H }}>
+      {/* the top: the traffic lights' row, which drags the window, and only ✕ (LABIB: on the side away from the window's
+          own buttons: the right on a Mac, the left on Windows and Linux) */}
+      <header className="drag relative flex shrink-0 items-center justify-end pr-[calc(8px+var(--wco-right))] pl-2" style={{ height: VIEWER_HEADER_H }}>
         {/* LABIB: the high-definition view (voxl), when this computer runs it: its page in the browser */}
         <HdView />
-        <Tooltip label="Close (Esc)">
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={close}
-            className="no-drag flex size-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-          >
-            <Icon icon={X} size={15} />
-          </button>
-        </Tooltip>
+        {/* LABIB: the one ✕, on the side away from the window's own buttons (@labib/ui CloseButton) */}
+        <CloseButton place="away" onDark onClose={close} />
       </header>
 
       {/* the screen and, right under it, the pill: one group centred in the room, an edge around it */}

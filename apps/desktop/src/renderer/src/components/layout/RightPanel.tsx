@@ -1,6 +1,6 @@
-import { X } from '../ui/icons';
-import { useEffect, useState } from 'react';
-import { Button, Tooltip, type TabItem } from '../ui';
+import { useEffect, useRef, useState } from 'react';
+import { type TabItem } from '../ui';
+import { CloseButton, useCloseOnEscape } from '@labib/ui/CloseButton'; // LABIB: the one close, away from the window's buttons
 import { selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
 import { BotHero } from '../../features/bots/BotHero';
 import { BotPanel } from '../../features/bots/BotPanel';
@@ -71,7 +71,8 @@ function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
 
 /**
  * The bot's panel beside its chat, opened and closed by the bot's name in the chat header, and the one place a bot is
- * set up (there is no editor dialog). No bar: ✕ in a clear strip (the window drags by it), then the bot's avatar, name
+ * set up (there is no editor dialog). No bar: ✕ in a clear strip (the window drags by it; LABIB: on the side away from
+ * the window's own buttons, and Escape while the focus is in the panel), then the bot's avatar, name
  * and job, each changed where it stands (features/bots/BotHero.tsx), with the tabs in words under them (Threads, the
  * first and the one the header opens; Computer on a remote computer; Advanced, with its own row under it: Details,
  * everything it runs on and its instructions; Skills, Memory, Routines, Files), then the tab, which carries no heading of its own. A group's room has no bot of its own, so only the
@@ -96,17 +97,17 @@ export function RightPanel() {
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);
   const maxWidth = panelWidth(PANEL_MAX, windowWidth, sidebar);
+  const panel = useRef<HTMLElement>(null);
+  useCloseOnEscape(() => setState({ rightOpen: false }), { when: open, within: panel, focusOnly: true });
 
   // opens and closes at once, like T3 Code's panels
   if (!open) return null;
   return (
-    <aside style={{ width }} className="app-panel relative flex h-full shrink-0 flex-col pl-1.5">
+    <aside ref={panel} style={{ width }} className="app-panel relative flex h-full shrink-0 flex-col pl-1.5">
       <div className="content-card flex h-full flex-col overflow-hidden" style={{ width: width - 6 }}>
-        {/* at the window's right edge: clear of Windows' and Linux's window buttons (--wco-right) */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end pr-[calc(10px+var(--wco-right))]">
-          <Tooltip label="Close panel">
-            <Button size="icon-sm" variant="secondary" icon={X} aria-label="Close panel" onClick={() => setState({ rightOpen: false })} className="no-drag" />
-          </Tooltip>
+        {/* LABIB: the one ✕, on the side away from the window's own buttons (@labib/ui CloseButton) */}
+        <div className="drag flex h-16 shrink-0 items-center justify-end pr-[calc(10px+var(--wco-right))] pl-2.5">
+          <CloseButton place="away" onClose={() => setState({ rightOpen: false })} />
         </div>
         {bot && !inGroup ? (
           <div className="-mt-3 flex shrink-0 flex-col items-center px-4 pb-4">

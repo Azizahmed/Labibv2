@@ -5,8 +5,9 @@
  * folder or a .zip) and a review. This file is only its frame: AppuBot's dialog, its footer's buttons and the calls
  * (the wizard's own text fields, not AppuBot's Markdown editor: that one draws Arabic in a monospace face, its letters
  * apart and set from the left); the steps, their checks and what is sent are the wizard's (`save.ts`: a new bot and its
- * skills all or nothing; an edit sends what changed). Nothing reaches the computer before Create / Save, so Cancel at
- * any step leaves everything as it was. AppuBot's shapes, colours and the Generate and Image tabs (characters drawn
+ * skills all or nothing; an edit sends what changed). Nothing reaches the computer before Create / Save, so closing at
+ * any step (its one close, the dialog's ✕, or Escape: no Cancel beside it) leaves everything as it was. AppuBot's
+ * shapes, colours and the Generate and Image tabs (characters drawn
  * with AppuBot's robot visor) are not offered.
  *
  * Opened with a bot (`{ kind: 'new-bot', botId }`: the bot's menu in the sidebar, Details' "Edit step by step") it
@@ -128,7 +129,6 @@ export function NewBotDialog({ open, onClose, botId }: { open: boolean; onClose:
       title={editing ? t('labib.wizard.title.edit', { name: editing.name }) : t('labib.wizard.title.create')}
       footer={(
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy} className="me-auto">{t('labib.wizard.cancel')}</Button>
           {foot.back ? <Button variant="ghost" onClick={() => update(goBack)} disabled={busy}>{t('labib.wizard.back')}</Button> : null}
           <Button
             variant="primary" loading={busy} disabled={unchanged || (loading && state.step === 'skills')}

@@ -2,14 +2,15 @@
  * Hire a team, as a wizard instead of one click (the owner, 2026-11-30): (1) the team: what it does, who leads, the room's
  * rules; (2) its agents: each one's role and skills, with remove, swap (for one of the person's agents), add (one of
  * theirs) and who leads; (3) the folder the team works in; (4) a review, then Hire. Nothing is made before Hire, so
- * Cancel (or Close, or Escape) at any step hires nothing. The steps' state is `teamWizard.ts`.
+ * Closing (its one ✕, or Escape) at any step hires nothing; Back on the first step returns to the gallery. The steps' state is `teamWizard.ts`.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '@appubot/chat-core';
 import { LabibAvatar } from '@labib/avatar';
 import { faceOf } from './BotAvatar';
 import { bundledCatalogue } from './catalogueData';
 import { failureText, hireWizard, teamWizard } from './hireActions';
+import { CloseButton, useCloseOnEscape } from './CloseButton';
 import { closeHire, defaultEngine, showHirePage, type HireBridge } from './hireStore';
 import { useLang } from './lang';
 import {
@@ -39,7 +40,9 @@ export function TeamWizard({ bridge, teamId, initial }: { bridge: HireBridge; te
   const blocked = blockedAt(w, w.step);
   const prev = prevOf(w);
   const next = nextOf(w);
-  const cancel = () => { if (!busy) showHirePage('gallery'); };
+  const toGallery = () => { if (!busy) showHirePage('gallery'); };
+  const root = useRef<HTMLDivElement>(null);
+  useCloseOnEscape(closeHire, { within: root, when: !busy });
 
   const hire = async () => {
     if (busy || !canHireWizard(w)) return;
@@ -57,9 +60,10 @@ export function TeamWizard({ bridge, teamId, initial }: { bridge: HireBridge; te
 
   const title = t('labib.team.title', { team: w.plan.title });
   return (
-    <div className="lb-overlay" role="dialog" aria-modal="true" aria-label={title} data-wizard="team">
+    <div ref={root} className="lb-overlay" role="dialog" aria-modal="true" aria-label={title} data-wizard="team">
       <div className="lb-bar">
-        <button type="button" className="lb-btn" data-variant="ghost" onClick={cancel} disabled={busy}>{t('common.back')}</button>
+        {/* the one close, on the side away from the window's own buttons (CloseButton.tsx) */}
+        <CloseButton place="away" onClose={closeHire} disabled={busy} />
         <h1>{title}</h1>
         <nav className="lb-steps" aria-label={t('labib.team.steps')}>
           {WIZARD_STEPS.map((s, i) => (
@@ -69,7 +73,6 @@ export function TeamWizard({ bridge, teamId, initial }: { bridge: HireBridge; te
           ))}
         </nav>
         <span className="lb-spacer" />
-        <button type="button" className="lb-btn" data-variant="ghost" onClick={closeHire} disabled={busy}>{t('common.close')}</button>
       </div>
 
       <div className="lb-body">
@@ -87,8 +90,7 @@ export function TeamWizard({ bridge, teamId, initial }: { bridge: HireBridge; te
           : blocked ? <p className="lb-error" role="status">{t(BLOCKED_TEXT[blocked])}</p>
           : <span className="lb-meta">{t('labib.team.cancelHint')}</span>}
         <span className="lb-spacer" />
-        <button type="button" className="lb-btn" data-variant="ghost" onClick={cancel} disabled={busy}>{t('common.cancel')}</button>
-        {prev ? <button type="button" className="lb-btn" onClick={() => update(goPrevStep)} disabled={busy}>{t('common.back')}</button> : null}
+        <button type="button" className="lb-btn" onClick={() => (prev ? update(goPrevStep) : toGallery())} disabled={busy}>{t('common.back')}</button>
         {next ? (
           <button type="button" className="lb-btn" data-variant="primary" disabled={!!blocked || busy} onClick={() => update(goNextStep)}>{t('labib.team.next')}</button>
         ) : (

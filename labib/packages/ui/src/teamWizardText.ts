@@ -8,7 +8,7 @@ export const TEAM_EN: Record<string, string> = {
   'labib.team.step.review': 'Review',
   'labib.team.next': 'Next',
   'labib.team.hire': 'Hire the team',
-  'labib.team.cancelHint': 'Cancel at any step and nothing is hired.',
+  'labib.team.cancelHint': 'Close at any step and nothing is hired.',
   // 1. the team
   'labib.team.about': 'What this team does',
   'labib.team.leads': 'Who leads',
@@ -73,7 +73,7 @@ export const TEAM_AR: Record<string, string> = {
   'labib.team.step.review': 'المراجعة',
   'labib.team.next': 'التالي',
   'labib.team.hire': 'وظّف الفريق',
-  'labib.team.cancelHint': 'ألغِ في أي خطوة ولن يُوظَّف شيء.',
+  'labib.team.cancelHint': 'أغلِق في أي خطوة ولن يُوظَّف شيء.',
   'labib.team.about': 'ماذا يفعل هذا الفريق',
   'labib.team.leads': 'من يقوده',
   'labib.team.leadsText': '{name} يقود الفريق: رسائلك إلى الغرفة تصل إلى {name} أولًا، فيسلّم كل جزء للوكيل الذي يحتاجه ويخبرك حين ينتهي.',

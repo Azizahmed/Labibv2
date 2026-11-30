@@ -5,6 +5,7 @@
  * - FacePicker: the look picker (studio operations and "Surprise me").
  * - Hire a team: the gallery, the new-agent page and their host (`openHire`, `mountHire`).
  * - i18n: Labib's English and Arabic strings for `t()`.
+ * - CloseButton: the one ✕ every panel, page, wizard and dialog closes with, and `useCloseOnEscape` (CloseButton.tsx).
  * - ChatChannels: Settings › Channels' Slack, Discord, WhatsApp and Teams sections (apps/desktop's Channels.tsx draws them).
  *
  * The sidebar's button imports `openHire` from `@labib/ui/hire` (the store alone), so the pages and the catalogue they
@@ -17,5 +18,6 @@ export { failureText, hireAgent, hireTeam, hireWizard, NoEngine, teamWizard } fr
 export { searchTeams, styleOfFace, teamCards, type MemberCard, type TeamCard } from './teams';
 export { AR, EN, installTranslations } from './i18n';
 export { mountHire } from './HireHost';
+export { CloseButton, escapeCloses, useCloseOnEscape, type CloseButtonProps, type ClosePlace } from './CloseButton';
 export { ChatChannelsSettings, type ChatChannelsBridge, type ChatChannelsKit } from './ChatChannels';
 export { CHANNEL_PLATFORMS, answersAs, credentialsComplete, draftCredentials, platformUi, slackManifest, type ChannelField, type ChannelPlatformUi } from './chatChannelsModel';

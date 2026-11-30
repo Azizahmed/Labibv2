@@ -24,7 +24,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { bytes, computerDisplayName } from '@appubot/chat-core';
 import type { BotExportPart, ExportableBot } from '@appubot/protocol';
 import { BotAvatar, Button, Icon, Logo, Spinner, cn, useModalPresence } from '../../components/ui';
-import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, Cloud, Laptop, RotateCw, Send, Smartphone, X } from '../../components/ui/icons';
+import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, Cloud, Laptop, RotateCw, Send, Smartphone } from '../../components/ui/icons';
+import { CloseButton } from '@labib/ui/CloseButton'; // LABIB: the one close, away from the window's buttons
 import { localGateway } from '../../lib/gateway';
 import { IS_MAC, MACHINE } from '../../lib/platform';
 import { ui, useStore, type Modal } from '../../lib/store';
@@ -126,13 +127,12 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
 
   return (
     <>
-      {/* beside macOS's traffic lights; Windows and Linux have their window buttons on the right (--wco-right) */}
+      {/* beside macOS's traffic lights; Windows and Linux have their window buttons on the right (--wco-right).
+          LABIB: the one ✕ on the side away from them (the right on a Mac, the left elsewhere, before the logo) */}
       <div className="drag relative flex h-16 shrink-0 items-center justify-center">
-        <div className={cn('absolute top-5', IS_MAC ? 'left-[97px]' : 'left-5')}><Logo size={24} /></div>
+        <div className={cn('absolute top-5', IS_MAC ? 'left-[97px]' : 'left-16')}><Logo size={24} /></div>
         <Progress at={at + 1} of={steps.length} />
-        <div className="absolute top-3.5 right-[calc(14px+var(--wco-right))]">
-          <Button variant="ghost" size="icon" className="no-drag" aria-label="Close" disabled={busy} onClick={onClose}><X size={16} /></Button>
-        </div>
+        <CloseButton place="corner" disabled={busy} onClose={onClose} />
       </div>
       <AnimatePresence mode="wait" custom={dir} initial={false}>
         <motion.div key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit" className="flex min-h-0 flex-1 flex-col">
