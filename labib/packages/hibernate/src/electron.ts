@@ -66,6 +66,9 @@ export function afterMsOf(c: RestCore, env: Record<string, string | undefined> =
   return (rest?.afterMinutes ?? DEFAULT_AFTER_MINUTES) * 60_000;
 }
 
+/** how soon a routine or reflection counts as now: ten minutes, or the quiet itself when that is shorter (tests) */
+const restlessOf = (c: RestCore, env: Record<string, string | undefined>): number => Math.min(MIN_REST_MS, afterMsOf(c, env) ?? MIN_REST_MS);
+
 /** The app's icon as raw ARGB32 for the sleeper's tray (BGRA from Electron, reordered). */
 function writeTrayIcon(path: string, from: string): { path: string; width: number; height: number } | undefined {
   try {
@@ -120,7 +123,7 @@ export async function startResting(core: { ctx: RestCore }, host: RestHost, env:
   }
 
   const detector = new IdleDetector({
-    busy: () => [...coreBusy(c, { marks: activity }), ...windowsBusy(host)],
+    busy: () => [...coreBusy(c, { marks: activity, restlessMs: restlessOf(c, env) }), ...windowsBusy(host)],
     afterMs: () => afterMsOf(c, env),
     onIdle: ({ quietMs }) => goToRest(quietMs),
     log,
@@ -143,7 +146,7 @@ export async function startResting(core: { ctx: RestCore }, host: RestHost, env:
     const minRest = Math.min(MIN_REST_MS, afterMsOf(c, env) ?? MIN_REST_MS);
     if (plan.wakeAt !== undefined && plan.wakeAt - Date.now() < minRest) { log(`hibernate: not resting: ${plan.wakeAtReason} soon`); return false; }
     // gathering took a moment: something may have started meanwhile
-    const busy = [...coreBusy(c, { marks: activity }), ...windowsBusy(host)];
+    const busy = [...coreBusy(c, { marks: activity, restlessMs: restlessOf(c, env) }), ...windowsBusy(host)];
     if (busy.length) { log(`hibernate: not resting: ${busy.join(', ')}`); return false; }
     const binary = prepareSleeper(source!, places);
     writePrivate(places.plan, JSON.stringify(plan));

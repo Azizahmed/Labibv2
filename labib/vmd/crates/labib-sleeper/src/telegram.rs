@@ -74,6 +74,7 @@ fn watch(api: &str, poll_secs: u64, bot: TelegramBot, tx: Sender<Event>) {
     let mut failures = 0u32;
     log(&format!("telegram {}: watching", bot.id));
     loop {
+        let asked = std::time::Instant::now();
         let answer = agent.get(&url).call().and_then(|mut r| {
             let status = r.status().as_u16();
             r.body_mut().read_to_string().map(|b| (status, b))
@@ -86,7 +87,11 @@ fn watch(api: &str, poll_secs: u64, bot: TelegramBot, tx: Sender<Event>) {
                         let _ = tx.send(Event::Wake(format!("a Telegram message for {}", bot.id)));
                         return;
                     }
-                    Poll::Empty => conflicts = 0,
+                    Poll::Empty => {
+                        conflicts = 0;
+                        // Telegram holds an empty poll for its timeout; one that comes straight back mustn't spin
+                        if asked.elapsed() < Duration::from_secs(1) { thread::sleep(Duration::from_secs(1)); }
+                    }
                     Poll::Refused(why) => {
                         log(&format!("telegram {}: Telegram refused the token ({why}); not watching it", bot.id));
                         return;

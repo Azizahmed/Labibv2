@@ -76,8 +76,9 @@ export const ACTIVE_EVENTS = new Set([
 const safe = <T>(f: () => T, fallback: T): T => { try { return f(); } catch { return fallback; } };
 
 /** What is going on in the core now; empty: nothing. */
-export function coreBusy(c: RestCore, o: { now?: number; marks?: Activity } = {}): string[] {
+export function coreBusy(c: RestCore, o: { now?: number; marks?: Activity; restlessMs?: number } = {}): string[] {
   const now = o.now ?? Date.now();
+  const restless = o.restlessMs ?? RESTLESS_MS;
   const s = c.s;
   const out: string[] = [];
   const turns = safe(() => s.chat.busyThreads(), 0);
@@ -100,11 +101,11 @@ export function coreBusy(c: RestCore, o: { now?: number; marks?: Activity } = {}
   if (safe(() => s.appUpdate.status().state === 'downloading', false)) out.push('an update downloading');
   const learning = safe(() => (s.learning as { activity?: () => { running: boolean; nextAt?: number } } | undefined)?.activity?.(), undefined);
   if (learning?.running) out.push('a learning reflection running');
-  else if (learning?.nextAt !== undefined && learning.nextAt - now < RESTLESS_MS) out.push('a learning reflection due');
+  else if (learning?.nextAt !== undefined && learning.nextAt - now < restless) out.push('a learning reflection due');
   const chats = safe(() => s.chatChannels?.listening() ?? [], []);
   if (chats.length) out.push(`${chats.length} Slack or Discord channel(s) connected`);
   for (const k of o.marks?.recent() ?? []) out.push(k);
   const next = safe(() => s.routines.nextRunAt(), undefined);
-  if (next !== undefined && next - now < RESTLESS_MS && !safe(() => !!s.cloudAccount?.cloudOnly(), false)) out.push('a routine due soon');
+  if (next !== undefined && next - now < restless && !safe(() => !!s.cloudAccount?.cloudOnly(), false)) out.push('a routine due soon');
   return out;
 }
