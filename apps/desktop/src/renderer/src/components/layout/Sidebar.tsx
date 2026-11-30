@@ -239,6 +239,8 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
           { label: bot.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => setPinned(bot, !bot.pinned) },
           'separator',
           { label: t('sidebar.botSettings'), icon: Settings, onSelect: () => openBotDetails(bot.id) },
+          // LABIB: the bot wizard on this bot: its name and look, instructions and skills
+          { label: t('labib.wizard.editMenu'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'new-bot', botId: bot.id }) },
           // a group starts here (the + makes bots only): this bot in it, the others picked in the editor
           ...(groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: () => ui.openModal({ kind: 'group', withBotId: bot.id }) }] : []),
           ...(remote ? [] : [{ label: t('sidebar.openWorkspace'), icon: FolderOpen, onSelect: () => void call('system.openPath', { path: bot.workspace }) }]),

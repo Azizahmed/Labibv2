@@ -1,15 +1,17 @@
 /**
  * LABIB: what Labib added to AppuBot's core: a bot's `avatarStyle` (kept by `bots.create` / `bots.update`, read with the
- * avatar package's rules), and a group's own hop limit (`hopsMax`, over the global `GROUP_HOPS_MAX`).
+ * avatar package's rules), a group's own hop limit (`hopsMax`, over the global `GROUP_HOPS_MAX`), and a bot made by the
+ * bot wizard with its instructions and skills (and a greeting that keeps those instructions).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GROUP_HOPS_MAX, Methods, type Bot, type GroupMessage } from '@appubot/protocol';
+import { BotSchema, GROUP_HOPS_MAX, Methods, type Bot, type GroupMessage } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
+import { renderIntroPrompt } from './bots';
 
 let core: Core;
 let root: string;
@@ -119,5 +121,32 @@ describe('a group’s own hop limit (hopsMax)', () => {
     expect(room(g.id).filter((x) => x.from.kind === 'bot').length).toBe(GROUP_HOPS_MAX);
     await until(() => core.services.groups.require(g.id).working.length === 0);
     await core.services.groups.stop(g.id);
+  });
+});
+
+describe('a bot from the bot wizard (instructions and skills given when it is made)', () => {
+  it('runs on them: its instructions in CLAUDE.md and AGENTS.md, its skills in its folder for every agent', () => {
+    const made = core.services.bots.create(createParams({ name: 'Wiz', providerId: ada.providerId, instructions: 'You are Wiz.\n- Answer in Arabic.' }));
+    core.services.skills.save(made.id, 'file-invoices', 'File the month’s invoices.', '## Steps\n1. Download\n2. File');
+    for (const f of ['CLAUDE.md', 'AGENTS.md']) {
+      const text = readFileSync(join(made.workspace, f), 'utf8');
+      expect(text).toContain('## Instructions from the user\nYou are Wiz.\n- Answer in Arabic.');
+    }
+    const skill = readFileSync(join(made.workspace, '.claude', 'skills', 'file-invoices', 'SKILL.md'), 'utf8');
+    expect(skill).toContain('name: file-invoices');
+    expect(skill).toContain('description: "File the month’s invoices."');
+    // Codex and the others read `.agents/skills`, the same folder
+    expect(existsSync(join(made.workspace, '.agents', 'skills', 'file-invoices', 'SKILL.md'))).toBe(true);
+    expect(core.services.skills.list(made.id).map((k) => k.name)).toEqual(['file-invoices']);
+  });
+
+  it('greets without writing over the instructions it was given', () => {
+    const given = renderIntroPrompt(BotSchema.parse({ id: 'b', slug: 'wiz', name: 'Wiz', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1, instructions: 'You are Wiz.' }));
+    expect(given).toContain('The user already wrote your instructions');
+    expect(given).toContain('keep the lines already there');
+    expect(given).not.toContain('your instructions (2-5 short');
+    const none = renderIntroPrompt(BotSchema.parse({ id: 'b', slug: 'wiz', name: 'Wiz', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 }));
+    expect(none).not.toContain('The user already wrote your instructions');
+    expect(none).toContain('your instructions (2-5 short');
   });
 });

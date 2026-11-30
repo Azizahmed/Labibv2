@@ -1,0 +1,121 @@
+/*
+ * The bot wizard (BotWizard.tsx): one height for every step, so the dialog never jumps between them; the step's own
+ * content scrolls inside it. AppuBot's tokens (`--ab-*`), logical properties only, so it reads right to left in Arabic.
+ */
+.lb-wz { display: flex; flex-direction: column; gap: 14px; height: min(540px, calc(100vh - 220px)); min-height: 380px; color: var(--ab-fg); }
+.lb-wz-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lb-wz h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.lb-wz p { margin: 0; font-size: 13px; line-height: 1.5; }
+.lb-wz-error { flex-shrink: 0; }
+.lb-wz-center { text-align: center; }
+.lb-wz-note { font-size: 12px !important; }
+.lb-wz-hint { display: block; margin-block-start: 4px; font-size: 12px; line-height: 1.4; }
+.lb-wz-mono { font-family: var(--font-mono, ui-monospace, monospace); }
+.lb-wz .lb-spacer { flex: 1; }
+.lb-wz .lb-btn { flex-shrink: 0; height: 30px; padding-inline: 12px; }
+.lb-wz .lb-btn svg { flex-shrink: 0; }
+
+/* ------------------------------------------------------------------ the progress line */
+.lb-wz-progress ol { display: flex; margin: 0; padding: 0; list-style: none; }
+.lb-wz-progress li { position: relative; flex: 1; min-width: 0; display: flex; justify-content: center; }
+/* the line from one step to the next, under the dots */
+.lb-wz-progress li + li::before {
+  content: ''; position: absolute; inset-block-start: 12px; inset-inline-start: calc(-50% + 18px); inset-inline-end: calc(50% + 18px);
+  height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--ab-fg) 12%, transparent);
+}
+.lb-wz-progress li[data-status='done'] + li::before, .lb-wz-progress li[data-status='current']::before { background: var(--ab-accent); }
+.lb-wz-progress button {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; max-width: 100%; padding: 0 4px; border: 0; background: none;
+  color: var(--ab-muted); font: inherit; cursor: pointer; border-radius: 8px;
+}
+.lb-wz-progress button:disabled { cursor: default; }
+.lb-wz-progress button:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 2px; }
+.lb-wz-dot {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 9999px; font-size: 12px; font-weight: 600;
+  background: var(--ab-surface-2); color: var(--ab-muted); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 10%, transparent);
+  transition: background-color .15s, color .15s;
+}
+.lb-wz-step-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.2; }
+.lb-wz-progress [data-status='current'] .lb-wz-dot { background: var(--ab-accent); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ab-accent) 22%, transparent); }
+.lb-wz-progress [data-status='current'] .lb-wz-step-label { color: var(--ab-fg); font-weight: 600; }
+.lb-wz-progress [data-status='done'] .lb-wz-dot { background: color-mix(in srgb, var(--ab-accent) 16%, transparent); color: var(--ab-accent); box-shadow: none; }
+.lb-wz-progress [data-status='done'] .lb-wz-step-label { color: var(--ab-fg); }
+.lb-wz-progress button:not(:disabled):hover .lb-wz-dot { background: var(--ab-surface-3); }
+.lb-wz-progress [data-status='current'] button:not(:disabled):hover .lb-wz-dot { background: var(--ab-accent); }
+
+/* ------------------------------------------------------------------ 1. name and look */
+.lb-wz-look { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+.lb-wz-hero { display: flex; align-items: center; justify-content: center; height: 100px; flex-shrink: 0; }
+.lb-wz-name { position: relative; width: 100%; margin-block-start: 6px; flex-shrink: 0; }
+.lb-wz-name input {
+  width: 100%; height: 36px; padding-inline: 40px; border: 0; border-radius: var(--radius-control, 10px); outline: none; background: transparent;
+  color: var(--ab-fg); font: inherit; font-size: 15px; text-align: center;
+}
+.lb-wz-name input::placeholder { color: var(--ab-muted); }
+.lb-wz-name input:hover { background: color-mix(in srgb, var(--ab-fg) 4%, transparent); }
+.lb-wz-name input:focus { background: color-mix(in srgb, var(--ab-fg) 5%, transparent); }
+.lb-wz-name input[aria-invalid='true'] { box-shadow: inset 0 0 0 1.5px var(--ab-danger); }
+.lb-wz-icon {
+  position: absolute; inset-block-start: 50%; inset-inline-end: 4px; translate: 0 -50%; display: grid; place-items: center; width: 28px; height: 28px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ab-muted); cursor: pointer;
+}
+.lb-wz-icon:hover { background: var(--ab-surface-2); color: var(--ab-fg); }
+.lb-wz-icon:focus-visible { outline: 2px solid var(--ab-ring); }
+/* 4px inside the scroller each way, so a focus ring or a tile's outline is never cut at its edge */
+.lb-wz-faces { flex: 1; min-height: 0; width: calc(100% + 8px); margin-block-start: 12px; margin-inline: -4px; padding: 4px; overflow-y: auto; }
+
+/* ------------------------------------------------------------------ 2 and 3: a heading, then what fills the rest */
+.lb-wz-fill { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.lb-wz-head { display: flex; align-items: flex-start; gap: 12px; flex-shrink: 0; }
+.lb-wz-head > div { flex: 1; min-width: 0; }
+.lb-wz-editor { flex: 1; min-height: 140px; }
+.lb-wz-textarea {
+  flex: 1; min-height: 140px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-control, 10px); resize: none; outline: none;
+  background: var(--ab-surface-2); color: var(--ab-fg); font: inherit; font-size: 13px; line-height: 1.55;
+  /* each line starts at its own side: Arabic from the right, English (and Markdown's own marks) from the left */
+  unicode-bidi: plaintext; text-align: start;
+}
+.lb-wz-textarea::placeholder { color: var(--ab-muted); }
+.lb-wz-textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ab-ring); }
+.lb-wz-actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.lb-wz-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.lb-wz-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-inline: -4px; padding: 4px; }
+.lb-wz-empty {
+  display: grid; place-items: center; flex: 1; min-height: 120px; padding: 16px; border-radius: 12px; text-align: center;
+  border: 1.5px dashed color-mix(in srgb, var(--ab-fg) 14%, transparent);
+}
+.lb-wz-skill {
+  display: flex; align-items: center; gap: 4px; padding-block: 8px; padding-inline: 12px 6px; border-radius: 12px; background: var(--ab-surface-2);
+}
+.lb-wz-skill[data-invalid='true'] { box-shadow: inset 0 0 0 1.5px var(--ab-danger); }
+.lb-wz-skill-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.lb-wz-skill-name { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; font-weight: 600; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+.lb-wz-skill-desc { color: var(--ab-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; unicode-bidi: plaintext; }
+.lb-wz-skill-meta { color: var(--ab-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a skill open in its editor */
+.lb-wz-row { display: flex; align-items: flex-start; gap: 12px; flex-shrink: 0; }
+.lb-wz-row.lb-wz-end { align-items: center; gap: 8px; }
+.lb-wz-field { flex: 1; min-width: 0; display: block; }
+.lb-wz-field .lb-label { margin-block-end: 4px; }
+.lb-wz-field input[aria-invalid='true'] { box-shadow: inset 0 0 0 1.5px var(--ab-danger); }
+.lb-wz-field input[dir='ltr'] { text-align: left; } /* physical: a skill's name is always written left to right */
+
+/* ------------------------------------------------------------------ 4. review */
+.lb-wz-review { overflow-y: auto; gap: 8px; }
+.lb-wz-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--ab-surface-2); flex-shrink: 0; }
+.lb-wz-card .lb-label { margin: 0; }
+.lb-wz-card-head { display: flex; align-items: center; gap: 8px; }
+.lb-wz-card-head .lb-label { flex: 1; }
+.lb-wz-who { flex-direction: row; align-items: center; gap: 12px; }
+.lb-wz-who-text { flex: 1; min-width: 0; font-size: 15px; }
+.lb-wz .lb-wz-change { height: 26px; padding-inline: 10px; font-size: 12px; color: var(--ab-accent); }
+.lb-wz-quote {
+  margin: 0; font: inherit; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ab-fg);
+  text-align: start; unicode-bidi: plaintext; max-height: 7.5em; overflow: hidden;
+}
+.lb-wz-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lb-wz-chips li {
+  padding: 3px 9px; border-radius: 9999px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px;
+  background: color-mix(in srgb, var(--ab-fg) 7%, transparent);
+}

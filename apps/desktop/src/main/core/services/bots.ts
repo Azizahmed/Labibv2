@@ -219,14 +219,17 @@ export function renderIntroPrompt(bot: Bot): string {
       unnamed && `- What to call you (your name is just "${bot.name}" for now). Suggest 3-4 short names that fit what they want you for.`,
       '- Anything you should always or never do. Suggest answers like "Ask before sending anything", "Keep answers short", "Check in every morning", "Nothing else".',
     ];
+  // LABIB: instructions the user already wrote (the bot wizard) are theirs: kept, only added to, and not asked again
+  const given = bot.instructions.trim().length > 0;
   const asks = questions.filter(Boolean);
   const saves = [
     unnamed && 'the name they picked',
     !job && 'your job (one short line)',
-    job ? 'your instructions with a few short "- " lines added for what they told you (keep the lines already there)' : 'your instructions (2-5 short "- " lines in their words: what to do, how they like it, what never to do without asking)',
+    job || given ? 'your instructions with a few short "- " lines added for what they told you (keep the lines already there)' : 'your instructions (2-5 short "- " lines in their words: what to do, how they like it, what never to do without asking)',
   ].filter(Boolean);
   const steps = [
     `Greet them as ${bot.name} in one short, warm sentence${job ? `, mentioning your job (${job})` : ''}, and say you'll ask a couple of quick things to set yourself up.`,
+    ...(given ? ['The user already wrote your instructions (in your CLAUDE.md / AGENTS.md, under "Instructions from the user"): read them first, follow them, and skip any question below they already answer.'] : []),
     `Ask these one at a time with the \`ask_user\` tool, each with 3-5 short suggested answers (they can also type their own). Wait for each answer before asking the next, and let what they said shape the next question. If they skip one or don't answer, use your best judgement and move on. Ask nothing beyond these:\n${asks.join('\n')}`,
     `Set yourself up from what they said: \`update_bot\` with ${saves.join(', and ')}; \`remember\` each lasting fact about them (one per call); \`save_skill\` only for a repeatable task they described step by step.`,
     'End with two or three short sentences: what you are set up to do now, and one concrete first task you could do for them right now. If they want something done regularly, offer to do it on a schedule.',
