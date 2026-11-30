@@ -332,7 +332,9 @@ export const Methods = {
   },
   /** what a transfer could carry from this computer: each bot part by part with sizes, and its shared skills */
   'bots.exportable': { params: Empty, result: ExportableSchema },
-  'bots.import': { params: z.object({ fileId: Id, /** the bot's name here (default: as it was) */ name: z.string().optional(), /** keep its routines running here (default on) */ routines: z.boolean().optional() }), result: BotImportResultSchema },
+  'bots.import': { params: z.object({ fileId: Id, /** the bot's name here (default: as it was) */ name: z.string().optional(), /** keep its routines running here (default on) */ routines: z.boolean().optional(),
+    /** LABIB: the name to take when a bot here already has it ("Ada (copy)"; a number is added when that is taken too) */
+    nameIfTaken: z.string().max(200).optional() }), result: BotImportResultSchema },
   /**
    * A bot's memory (MEMORY.md in its folder): what it keeps across its threads. Every new agent session starts with it
    * (the newest part when it is long, see `MEMORY_LOAD_MAX`).

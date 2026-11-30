@@ -250,6 +250,14 @@
 | `apps/desktop/src/renderer/src/features/apps/MarketAgents.tsx` | ملف جديد: قسم الوكلاء (وكلاؤك، المميّزة، الرفوف؛ «أضف» يفتح معالج إنشاء البوت معبّأً من الكتالوج، و«وظّف» يفتح معالج توظيف الفريق) | المتجر | المتجر |
 | `apps/desktop/src/renderer/src/features/apps/MarketSkills.tsx` | ملف جديد: قسم المهارات (مهاراتك «لدى N من M» بمفتاح لكل وكيل، والكتالوج بـ«أضف»، و«أنشئ مهارة»، ومهارة من رابط GitHub) | المتجر | المتجر |
 | `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | الشريط العلوي للشريط الجانبي بالعربية: `rtl:pr-[calc(10px+var(--wco-right))] rtl:pl-2.5` | بالعربية يقع الشريط الجانبي على يمين النافذة تحت أزرار النافذة في Windows وLinux، فكانت تغطي زر البحث | إغلاق |
+| `apps/desktop/src/main/core/services/botBundle.ts` | (ونسخ البوت: `BundleBot` يحمل `avatarStyle` و`folder`، والبيان يحمل `from.computerId` (بصمة باتجاه واحد لمفتاح Connect)؛ والاستيراد يطبّق الوجه، ولا يطبّق المجلد إلا إن صُنعت الحزمة على هذا الكمبيوتر نفسه وكان المجلد موجودًا، ويطبّق `nameIfTaken` عبر `importName`، والحزمة القديمة بلا هذه الحقول تُستورد كما كانت) | البوت المنسوخ يصل بوجه لبيب لا بشكل AppuBot ولونه، ومسار مجلد على كمبيوتر آخر لا معنى له | ميزات |
+| `apps/desktop/src/main/core/services/botBundle.labib.test.ts` | ملف جديد: (ونسخ البوت: اختبارات الوجه ذهابًا وإيابًا، والمجلد على الكمبيوتر نفسه وإسقاطه على غيره أو حين يغيب، والحزمة القديمة، والاسم «(نسخة)» ثم الرقم) | تغطية تعديل الحزمة | ميزات |
+| `packages/protocol/src/entities.ts` | (ونسخ البوت: حقل اختياري `computerId` في `from` في `BotBundleManifestSchema`) | معرفة أن الحزمة من هذا الكمبيوتر نفسه قبل إبقاء مجلد عمل البوت | ميزات |
+| `packages/protocol/src/wire.ts` | (ونسخ البوت: حقل اختياري `nameIfTaken` في `bots.import`) | الاسم المأخوذ في الوجهة يصير «<الاسم> (نسخة)» بلغة النافذة، ويطبّقه المستورد | ميزات |
+| `apps/desktop/src/main/core/handlers.ts` | (ونسخ البوت: تمرير `nameIfTaken` في معالج `bots.import`) | كما سبق | ميزات |
+| `apps/desktop/src/renderer/src/features/bots/MoveBotDialog.tsx` | (ونسخ البوت: حقل `mode` في `useMoveBot` و`openCopyBot`، و`MoveBotDialog` يعرض `CopyBotDialog` في وضع النسخ، ونافذة النقل كما هي باسم `MoveOnlyDialog`) | «انسخ إلى…» يفتح نافذة النقل نفسها في وضع النسخ | ميزات |
+| `apps/desktop/src/renderer/src/features/bots/CopyBotDialog.tsx` | ملف جديد: (ونسخ البوت: نافذة النقل في وضع النسخ: الوجهات بأنواعها، والأجزاء الافتراضية، والروتينات والمحادثات اختيارية، و«احذفه من هنا بعد النسخ»، وما لا ينتقل) | النسخ إلى كمبيوتر لبيب السحابي أو كمبيوتر الفريق، بنصوص عربية وإنجليزية من `@labib/ui/copyBot` | ميزات |
+| `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | (ونسخ البوت: عنصر «انسخ إلى…» في قائمة البوت بعد «أنشئ مجموعة»، واستيراد `openCopyBot` وأيقونة `Copy`) | نسخ البوت بالنقر الأيمن | ميزات |
 
 ## سجل الدمج
 

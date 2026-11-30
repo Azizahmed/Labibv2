@@ -221,7 +221,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
-    'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, ...(cx.member ? { member: cx.member } : {}) }),
+    'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, nameIfTaken: p.nameIfTaken /* LABIB: Copy to… */, ...(cx.member ? { member: cx.member } : {}) }),
     'bots.memory.get': (p) => s.bots.getMemory(p.id),
     'bots.memory.set': (p) => s.bots.setMemory(p.id, p.memory),
     'bots.history': (p) => s.threads.history(p.id, p),

@@ -20,16 +20,20 @@ import { THIS_MACHINE } from '../../lib/platform';
 import { pushToast, setState, ui, useStore } from '../../lib/store';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, cloudFileBlob, switchComputer, useCloudLink } from '../cloud/cloudClient';
+import { CopyBotDialog } from './CopyBotDialog'; // LABIB: Copy to… (the bot's menu): this dialog in copy mode
 
 /** a computer a bot can live on: this Mac, the person's own AppuBot computer, or a team's */
 export type ComputerKey = 'local' | 'cloud' | `cloud:${string}`;
 
-export const useMoveBot = create<{ bot: Bot | null; from: ComputerKey }>()(() => ({ bot: null, from: 'local' }));
-export function openMoveBot(bot: Bot): void {
+// LABIB: `mode` 'copy' is Labib's Copy to… (`openCopyBot`, `CopyBotDialog`); AppuBot's move is 'move'
+export const useMoveBot = create<{ bot: Bot | null; from: ComputerKey; mode: 'move' | 'copy' }>()(() => ({ bot: null, from: 'local', mode: 'move' }));
+export function openMoveBot(bot: Bot, mode: 'move' | 'copy' = 'move' /* LABIB */): void {
   const team = useCloudLink.getState().team;
   const from: ComputerKey = activeComputer() === 'cloud' ? (team ? `cloud:${team}` : 'cloud') : 'local';
-  useMoveBot.setState({ bot, from });
+  useMoveBot.setState({ bot, from, mode });
 }
+/** LABIB: Copy to… in the bot's menu */
+export const openCopyBot = (bot: Bot): void => openMoveBot(bot, 'copy');
 
 export interface MoveTarget { key: ComputerKey; label: string; team?: string }
 
@@ -77,7 +81,12 @@ function tooBigText(name: string, size: number, limit: number, to: string, fromH
 /** dev: `?move=1` opens the dialog for the first bot once the roster is in (the browser mock) */
 const PREVIEW = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('move') === '1';
 
+// LABIB: in copy mode the dialog is Labib's Copy to… (CopyBotDialog); AppuBot's move is below as it was
 export function MoveBotDialog() {
+  return useMoveBot((s) => s.mode) === 'copy' ? <CopyBotDialog /> : <MoveOnlyDialog />;
+}
+
+function MoveOnlyDialog() {
   const bot = useMoveBot((s) => s.bot);
   const firstBot = useStore((s) => s.bots[0]);
   // (a moment later: the mock's switch to the cloud computer settles first, so `from` is the one on screen)
