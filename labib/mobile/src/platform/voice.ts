@@ -347,9 +347,14 @@ export async function warm(o: { hear?: boolean; speak?: boolean } = { hear: true
     engine.stt = v.sttModel;
   }
   if (o.speak && route.speak === 'phone' && native) {
-    const t = voiceTtsVoice(v.ttsModel, v.voice);
-    await native.warmTts({ engine: t.engine, dir: models.dir(v.ttsModel), ...(t.variant ? { variant: t.variant } : {}) });
-    engine.tts = v.ttsModel;
+    // the voice for the app's language (Kokoro for an English app once it's here), its lexicon too: the first reply
+    // most likely comes in that language, and a voice loads in a second or more
+    const r = readerFor(v, model.get().lang, phoneEngine, (id) => models.ready(id));
+    const t = voiceTtsVoice(r.model, r.voice);
+    const dir = models.dir(r.model);
+    await native.warmTts({ engine: t.engine, dir, ...(t.variant ? { variant: t.variant } : {}) });
+    if (t.engine === 'kokoro') await native.knownWords({ dir, ...(t.variant ? { variant: t.variant } : {}), words: ['the'] }).catch(() => undefined);
+    engine.tts = r.model;
   }
   const away = (o.hear && route.hear === 'computer') || (o.speak && route.speak === 'computer');
   if (away) {
