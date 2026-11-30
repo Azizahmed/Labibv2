@@ -25,6 +25,8 @@ trap 'rm -rf "$work"' EXIT
 git -C "$root" archive -o "$work/src.tar" HEAD
 # hibernation's sleeper (labib/packages/hibernate) is built here when it isn't staged yet: a static musl binary, so the
 # Docker build can pack it as it is (`labib/vmd/build.sh --sleeper-only`; needs cargo and the musl target)
+# rustup installs cargo in ~/.cargo/bin, which a non-login shell may not have on its PATH
+[ -d "$HOME/.cargo/bin" ] && export PATH="$HOME/.cargo/bin:$PATH"
 if [ ! -x "$root/labib/vmd/dist/lib/labib/labib-sleeper" ] && command -v cargo >/dev/null; then
   "$root/labib/vmd/build.sh" --sleeper-only >/dev/null || echo "labib-sleeper didn't build: this AppImage won't rest when idle"
 fi
