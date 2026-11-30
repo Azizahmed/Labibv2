@@ -11,9 +11,9 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { findVoiceModel, type VoiceModelId } from '@appubot/protocol';
+import { findVoiceModel, voiceFor, voiceModelName, type VoiceModelId } from '@appubot/protocol';
 import type { ModelState } from '../src/core/voice/modelStore';
-import { downloadCheck, modelSize, phoneModel, planFromComputer, sameVoice, type PhoneVoice } from '../src/core/voice/phoneModels';
+import { NABRA_MODELS, downloadCheck, isNabra, modelSize, phoneModel, planFromComputer, sameVoice, type PhoneVoice } from '../src/core/voice/phoneModels';
 import {
   cancelModel, currentRoute, downloadModel, engineInfo, fullPack, loadVoice, models, networkNow, phoneEngine, playSample,
   refreshComputerSetup, refreshSpace, removeAllModels, removeModel, setPhoneVoice, useComputerVoice, usedBytes, voiceStore,
@@ -62,11 +62,12 @@ async function startDownload(id: VoiceModelId, t: ReturnType<typeof useWords>['t
 function ModelRow({ id, label, state }: { id: VoiceModelId; label: string; state: ModelState | undefined }) {
   const { c } = useTheme();
   const styles = useStyles();
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const m = phoneModel(id, phoneEngine);
   const s = state ?? models.state(id);
   const errorKey = s.error === 'nospace' || s.error === 'network' || s.error === 'checksum' ? `vs.err.${s.error}` : 'vs.err.generic';
-  const confirmDelete = () => Alert.alert(t('vs.delete.title', { name: m.info.name }), t('vs.delete.body', { size: size(s.used || m.bytes) }), [
+  const name = voiceModelName(m.info, lang);
+  const confirmDelete = () => Alert.alert(t('vs.delete.title', { name }), t('vs.delete.body', { size: size(s.used || m.bytes) }), [
     { text: t('common.cancel'), style: 'cancel' },
     { text: t('vs.delete'), style: 'destructive', onPress: () => { void removeModel(id).catch(() => undefined); } },
   ]);
@@ -74,7 +75,7 @@ function ModelRow({ id, label, state }: { id: VoiceModelId; label: string; state
     <Card style={{ gap: space.sm }}>
       <AppText size="note" tone="muted">{label}</AppText>
       <View style={styles.titleRow}>
-        <AppText weight="semibold" style={{ flex: 1 }}>{m.info.name}</AppText>
+        <AppText weight="semibold" style={{ flex: 1 }}>{name}</AppText>
         <AppText size="small" tone="muted">{size(m.bytes)}</AppText>
       </View>
       <AppText size="small" tone="muted">{m.info.speaks} · {t('vs.credit', { by: m.info.credit.by, license: m.info.credit.license })}</AppText>
@@ -163,6 +164,21 @@ export default function VoiceSettings() {
     ...pack.map((it) => ({ id: it.id, label: t(ROW_LABEL[roleKey(it)] ?? 'vs.reading') })),
     ...[{ id: v.voice.sttModel as VoiceModelId, label: t('vs.hearing') }, { id: v.voice.ttsModel as VoiceModelId, label: t('vs.reading') }].filter((r) => !pack.some((it) => it.id === r.id)),
   ];
+  // the Saudi voice not in use, while its files are still on the phone: its row, to delete it
+  for (const id of NABRA_MODELS) {
+    const s = v.models[id];
+    if (!rows.some((r) => r.id === id) && s && (s.phase !== 'missing' || s.have > 0)) rows.push({ id, label: t('vs.arabic.title') });
+  }
+  // Arabic voice: Nabra Saudi, or the same voice small and fast; one not downloaded yet downloads first
+  const pickArabic = (id: (typeof NABRA_MODELS)[number]) => {
+    void (async () => {
+      if (!models.ready(id)) {
+        await startDownload(id, t);
+        if (!models.ready(id)) return;
+      }
+      await setPhoneVoice({ ttsModel: id, voice: voiceFor(id, v.voice.voice) });
+    })();
+  };
   const used = usedBytes();
   const confirmDeleteAll = () => Alert.alert(t('vpack.deleteAll'), t('vpack.deleteAll.body', { size: size(used) }), [
     { text: t('common.cancel'), style: 'cancel' },
@@ -209,6 +225,30 @@ export default function VoiceSettings() {
         )}
 
         {rows.map((r) => <ModelRow key={r.id} id={r.id} label={r.label} state={v.models[r.id]} />)}
+
+        {isNabra(v.voice.ttsModel) ? (
+          <>
+            <AppText size="small" weight="semibold" tone="muted">{t('vs.arabic.title')}</AppText>
+            <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+              {NABRA_MODELS.map((id, i) => {
+                const m = phoneModel(id, phoneEngine);
+                const s = v.models[id] ?? models.state(id);
+                const picked = v.voice.ttsModel === id;
+                const state = s.phase === 'downloading' ? t('vs.downloading', { percent: pct(s.total ? s.have / s.total : 0) }) : s.phase === 'ready' ? t('vs.ready') : null;
+                return (
+                  <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: picked, disabled: !!m.unavailable }} disabled={picked || !!m.unavailable || s.phase === 'downloading'} onPress={() => pickArabic(id)} style={[styles.option, i < NABRA_MODELS.length - 1 && styles.line]}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <AppText weight="semibold">{voiceModelName(m.info, lang)}</AppText>
+                      <AppText size="small" tone="muted">{size(m.bytes)}{state ? ` · ${state}` : ''}</AppText>
+                    </View>
+                    {picked ? <Icon name="check" size={18} color={c.accentStrong} /> : null}
+                  </Pressable>
+                );
+              })}
+            </Card>
+            <AppText size="note" tone="faint" auto>{t('vs.arabic.body')}</AppText>
+          </>
+        ) : null}
 
         <Card style={{ gap: space.sm }}>
           <AppText size="small">{t('vs.language.is', { language: v.voice.language === 'auto' ? t('vs.language.auto') : languageName(v.voice.language, lang) })}</AppText>

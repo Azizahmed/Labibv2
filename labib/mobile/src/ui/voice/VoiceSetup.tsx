@@ -7,7 +7,7 @@
  */
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { findVoiceModel, type VoiceModelId } from '@appubot/protocol';
+import { findVoiceModel, voiceModelName, type VoiceModelId } from '@appubot/protocol';
 import { modelSize } from '../../core/voice/phoneModels';
 import { netHint, type PackItem, type PackState } from '../../core/voice/phonePack';
 import {
@@ -39,7 +39,7 @@ export type SetupChoice = 'download' | 'computer' | 'later';
 function SetupSheet({ visible, canComputer, onDone }: { visible: boolean; canComputer: boolean; onDone: (c: SetupChoice) => void }) {
   const { c } = useTheme();
   const styles = useStyles();
-  const { t, rtl } = useWords();
+  const { t, rtl, lang } = useWords();
   const v = useVoiceModel();
   const pack = currentPack();
   const state = currentPackState();
@@ -69,7 +69,7 @@ function SetupSheet({ visible, canComputer, onDone }: { visible: boolean; canCom
               <View key={it.id} style={[styles.item, i > 0 && styles.line]}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText size="small" tone="muted">{t(roleKey(it) as never)}</AppText>
-                  <AppText weight="semibold">{findVoiceModel(it.id)?.name ?? it.id}</AppText>
+                  <AppText weight="semibold">{voiceModelName(findVoiceModel(it.id) ?? { name: it.id }, lang)}</AppText>
                 </View>
                 {v.models[it.id]?.phase === 'ready' ? <Icon name="check" size={18} color={c.success} /> : <AppText size="small" tone="muted">{sizeLtr(it.bytes)}</AppText>}
               </View>

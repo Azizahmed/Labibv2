@@ -72,6 +72,7 @@ const MODELS = [
   { name: 'Supertonic 3', by: 'Supertone Inc.', license: 'OpenRAIL-M', url: 'https://huggingface.co/Supertone/supertonic-3', note: 'Its license limits how the model may be used: https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE' },
   { name: 'Kokoro 82M v1.0', by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', note: 'Converted for sherpa-onnx by csukuangfj (fp32), with its English lexicons.' },
   { name: 'Nabra-Saudi-82M', by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'nabra_saudi_82m_v0.pth exported for sherpa-onnx (fp32); its voice pack and symbols are Nabra-82M’s. Downloaded on first use, with piper-phonemize (espeak-ng 1.52, GPL-3.0-or-later, https://github.com/csukuangfj/piper-phonemize), which is not part of this app.' },
+  { name: 'Nabra-Saudi-7M', by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-7M', note: 'nabra_saudi_7m.pth (distilled from Nabra-Saudi-82M) exported for sherpa-onnx (fp32); its voice pack and symbols are Nabra-Saudi-82M’s. Downloaded on first use, with piper-phonemize (espeak-ng 1.52, GPL-3.0-or-later, https://github.com/csukuangfj/piper-phonemize), which is not part of this app.' },
 ];
 
 /* ---------- collecting packages ---------- */

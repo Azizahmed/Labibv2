@@ -141,6 +141,8 @@ describe('HostVoiceEngine', () => {
     expect(ttsVoice('nabra-saudi', 'F4')).toEqual({ engine: 'nabra', speakerId: 0 });
     // a voice it no longer has reads in its own
     expect(ttsVoice('nabra-saudi', 'george')).toEqual({ engine: 'nabra', speakerId: 0 });
+    // the small Nabra is read the same way, from its own folder
+    expect(ttsVoice('nabra-saudi-7m', 'af_msa')).toEqual({ engine: 'nabra', speakerId: 0 });
     // a Supertonic voice on Kokoro reads in its first voice
     expect(ttsVoice('kokoro-en', 'F1')).toEqual({ engine: 'kokoro', variant: 'us', speakerId: 3 });
     expect(ttsVoice('supertonic-3', 'af_heart')).toEqual({ engine: 'supertonic', speakerId: 0 });
