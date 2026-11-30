@@ -48,8 +48,8 @@ export default function RootLayout() {
     return () => sub.remove();
   }, []);
 
-  // Arabic mirrors the system's own parts too (tab order, the back swipe) from the next launch on; the app's screens
-  // follow the language at once (ui/kit.tsx `Screen`)
+  // Arabic mirrors the system's own parts too (the back swipe, the screens' slide) from the next launch on; the app's
+  // screens and the tab bar follow the language at once (ui/kit.tsx `Screen`, (tabs)/_layout.tsx)
   // (only once the saved language is read: before that the model says English, which would undo Arabic at every start)
   useEffect(() => {
     if (booted && I18nManager.isRTL !== rtl) {

@@ -10,7 +10,7 @@ import { useTheme } from '../../src/ui/theme';
 export default function TabsLayout() {
   const paired = useApp(hasComputer);
   const waiting = useApp((m) => m.data.pending.length);
-  const { t } = useWords();
+  const { t, rtl } = useWords();
   const { c, font } = useTheme();
   const insets = useSafeAreaInsets();
   // nothing paired (or the last computer was just removed): the first run's welcome, then pairing
@@ -21,7 +21,9 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: c.bg },
-        tabBarStyle: { backgroundColor: c.side, borderTopColor: c.hairline, borderTopWidth: StyleSheet.hairlineWidth, height: 58 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 },
+        // the tab order follows the language at once, as the screens do (ui/kit.tsx `Screen`): the system's own mirroring
+        // (I18nManager, set in app/_layout.tsx) only changes at the next launch, so the bar sets its layout direction itself
+        tabBarStyle: { direction: rtl ? 'rtl' : 'ltr', backgroundColor: c.side, borderTopColor: c.hairline, borderTopWidth: StyleSheet.hairlineWidth, height: 58 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 },
         tabBarActiveTintColor: c.fg,
         tabBarInactiveTintColor: c.muted,
         tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11 },
