@@ -7,7 +7,7 @@ import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, 
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
-import { IS_MAC, shortcut } from '../../lib/platform'; // LABIB: IS_MAC, the strip's start room
+import { IS_MAC, shortcut } from '../../lib/platform'; // LABIB: IS_MAC, the rail's top room under the traffic lights
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
 import { openHire, type HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui)
@@ -27,7 +27,9 @@ import { ResizeHandle } from './ResizeHandle';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
-import { WorkspaceRowSlot, WorkspaceStripSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher
+import { WorkspaceRailSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the rail's top
+import { LabibRail, RAIL_BUTTON, RAIL_WIDTH } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start (the owner's reference, 2026-12-01)
+import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -420,21 +422,15 @@ function BotThreads({ bot }: { bot: Bot }) {
   );
 }
 
-/**
- * The sidebar's round buttons (search, +, Connect apps) are the app's secondary button (components/ui/Button.tsx): an
- * ink fill with the reference's hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
- * while pressed or while what they open is open.
- */
-const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
-const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+// LABIB: the raised round look (RAISED, RAISED_ON) is gone with the strip's and the foot's buttons: they are the icon rail's plain buttons now (@labib/ui/rail)
 
-/** Opens the Connect apps popup: a round button at the foot's right, its name in its tooltip. */
+/** Opens the Connect apps popup: a round button at the foot's right, its name in its tooltip. LABIB: on the rail's foot, its name beside it */
 function ConnectApps() {
   const open = useStore((s) => s.appsOpen);
   const t = useT(); // LABIB: the popup is the Marketplace (Apps, Agents, Skills)
   return (
-    <Tooltip label={t('labib.market.title')} side="top">
-      <button type="button" aria-label={t('labib.market.title')} aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
+    <Tooltip label={t('labib.market.title')} side="end">{/* LABIB: a plain rail button, its name beside it */}
+      <button type="button" aria-label={t('labib.market.title')} aria-haspopup="dialog" onClick={() => ui.openApps()} {...(open ? { 'data-open': '' } : {})} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
         <Icon icon={AppsAdd} size={16} />
       </button>
     </Tooltip>
@@ -449,6 +445,8 @@ function ConnectApps() {
  * with us or an email) and Settings, then Log out. The row has no fill of its own, under the pointer, pressed or open (the owner's call, 2026-11-27: "rm
  * this hover bro on name"). The name is grey at rest and turns white under the pointer and while the menu is open.
  * The picture is the round buttons' size with their edge, centred on their line, so the foot reads as one row of circles.
+ * LABIB: the rail's last icon (the owner's reference, 2026-12-01): the picture alone (unchanged), its name in its
+ * tooltip and label; its menu holds Usage beside Settings ("add to the below icon both the usage and settings").
  */
 function AccountButton({ down }: { down: boolean }) {
   const t = useT();
@@ -473,22 +471,24 @@ function AccountButton({ down }: { down: boolean }) {
       { label: 'Chat with us', icon: MessageCircle, onSelect: openSupport },
       { label: 'Email us', icon: Mail, onSelect: emailSupport },
     ] },
-    { label: t('common.settings'), icon: Settings, hint: <span className="text-note text-muted">{shortcut(',')}</span>, onSelect: () => ui.openSettings() },
+    { label: t('settings.page.usage'), icon: SettingsChart, onSelect: () => ui.openSettings('usage') }, // LABIB: Usage, beside Settings (the owner, 2026-12-01)
+    { label: t('common.settings'), icon: Settings, hint: <span dir="ltr" className="text-note text-muted">{shortcut(',')}</span> /* LABIB: the shortcut reads left to right in Arabic too */, onSelect: () => ui.openSettings() },
     ...(view?.signedIn ? ['separator' as const, { label: 'Log out', icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
   ];
   return (
     <Menu
       align="start"
-      anchorClassName="min-w-0 flex-1"
-      className="mb-1 min-w-[248px]"
+      anchorClassName="lb-rail-avatar flex" // LABIB: the rail's last icon
+      className="lb-rail-menu mb-1 min-w-[248px]" // LABIB: rows start where the reading does (rail.css)
       items={items}
       trigger={(p) => (
-        <Tooltip label={down ? t('common.reconnecting') : null} side="top">
+        <Tooltip label={down ? t('common.reconnecting') : (name ?? t('labib.rail.account'))} side="end">{/* LABIB: its name beside it, the row's word gone */}
           <button
             {...p}
             type="button"
             aria-label={name ? `${name}, ${t('common.settings')}` : t('common.settings')}
-            className="ab-press ab-pill squircle no-drag flex h-[43px] w-full min-w-0 items-center gap-2.5 rounded-row px-1 text-left text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+            // LABIB: the picture alone, no row around it (the rail is narrow)
+            className="ab-press no-drag grid shrink-0 place-items-center rounded-full text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
           >
             <span className="relative grid size-[35px] shrink-0 place-items-center">
               {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
@@ -496,7 +496,7 @@ function AccountButton({ down }: { down: boolean }) {
               <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
               {down ? <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
             </span>
-            <span className="min-w-0 truncate text-copy font-medium">{name ?? t('common.settings')}</span>
+            {/* LABIB: no name beside the picture on the rail: it is in the tooltip and the label */}
           </button>
         </Tooltip>
       )}
@@ -544,38 +544,45 @@ export function Sidebar() {
   const groups = useMemo(() => sortedGroups.filter((g) => !g.pinned), [sortedGroups]);
 
   return (
-    <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
-      <>
-        {/* top strip: traffic lights at its left, and at its right two round buttons, 11px apart: search (it opens the ⌘K
-            palette: bots, groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group
-            starts from a bot's menu). The computer picker sits at the foot. The room between drags the window.
-            LABIB: in Arabic the sidebar is on the window's right, under Windows' and Linux's window buttons: the strip
-            keeps their width clear (--wco-right) instead of the traffic lights' room, which stays at the window's left. */}
-        {/* LABIB: the workspace switcher at the strip's start (@labib/ui/workspaces); the traffic lights' room is kept on
-            macOS only, where they are */}
-        <div className={cn('drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 rtl:pr-[calc(10px+var(--wco-right))] rtl:pl-2.5', IS_MAC ? 'pl-[84px]' : 'pl-2.5')}>
-          <WorkspaceStripSlot stripButton={cn(STRIP_BUTTON, RAISED)} />
-          <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
-            <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
-              <Icon icon={Search} size={15} />
+    // LABIB: the icon rail at the sidebar's start (@labib/ui/rail, the owner's reference, 2026-12-01), the list beside it
+    // at its own width: the sidebar is the rail's width wider
+    <aside className="relative flex h-full shrink-0" style={{ width: width + RAIL_WIDTH }}>
+      {/* LABIB: top to bottom: the workspace's mark; search, + and Hire a team; a flexible space; a short line, the
+          computer picker, Connect apps (the Marketplace) and the person's avatar last (Usage and Settings in its menu) */}
+      <LabibRail
+        label={t('labib.rail.label')}
+        mac={IS_MAC}
+        mark={<WorkspaceRailSlot />}
+        top={<>
+          <Tooltip label={`${t('common.search')} ${shortcut('K')}`} side="end">
+            <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
+              <Icon icon={Search} size={16} />
             </button>
           </Tooltip>
           {/* + makes a bot, nothing else (the owner's call, 2026-11-18): a group starts from a bot's menu, Make a group */}
-          <Tooltip label={t('sidebar.newBot')}>
-            <button type="button" aria-label={t('sidebar.newBot')} onClick={() => ui.openModal({ kind: 'new-bot' })} className={cn(STRIP_BUTTON, RAISED)}>
-              <Icon icon={Plus} size={16} />
+          <Tooltip label={t('sidebar.newBot')} side="end">
+            <button type="button" aria-label={t('sidebar.newBot')} onClick={() => ui.openModal({ kind: 'new-bot' })} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
+              <Icon icon={Plus} size={17} />
             </button>
           </Tooltip>
           {/* LABIB: Hire a team: the gallery of ready-made teams (and from it, a single agent from a starter) */}
-          <Tooltip label={t('labib.hire.open')}>
-            <button type="button" aria-label={t('labib.hire.open')} onClick={() => openHire(hireBridge())} className={cn(STRIP_BUTTON, RAISED)}>
-              <Icon icon={Users} size={16} />
+          <Tooltip label={t('labib.hire.open')} side="end">
+            <button type="button" aria-label={t('labib.hire.open')} onClick={() => openHire(hireBridge())} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
+              <Icon icon={Users} size={17} />
             </button>
           </Tooltip>
-        </div>
+        </>}
+        bottom={<>
+          <span className="lb-rail-plain"><ComputerMenu /></span>
+          <ConnectApps />
+          <AccountButton down={down} />
+        </>}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* top strip: it drags the window. LABIB: its buttons and the workspace switcher moved to the icon rail, which
+            keeps clear of the traffic lights and the window's own buttons itself */}
+        <div className="drag h-16 shrink-0" />
 
-        {/* LABIB: the switcher's own row where the strip has no room for it (Arabic on Windows and Linux) */}
-        <WorkspaceRowSlot stripButton={cn(STRIP_BUTTON, RAISED)} />
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
           {pinned.length || pinnedGroups.length ? (
@@ -612,13 +619,9 @@ export function Sidebar() {
         <WhatsNewCard />
         <CloudPromoCard />
         <UpdateRow />
-        {/* the foot: who you are (Settings and Account in its menu) at the left; the computer picker and Connect apps at the right */}
-        <div className="flex shrink-0 items-center gap-2 px-2 pt-1 pb-2">
-          <AccountButton down={down} />
-          <ComputerMenu />
-          <ConnectApps />
-        </div>
-      </>
+        {/* LABIB: the foot's account, computer picker and Connect apps are on the icon rail's foot now */}
+        <div className="h-2 shrink-0" />
+      </div>
 
       <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />
     </aside>

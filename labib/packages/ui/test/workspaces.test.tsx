@@ -236,6 +236,19 @@ describe('drawn in English and in Arabic', () => {
       expect(out.match(/M20 6 9 17l-5-5/g)?.length).toBe(1);
     });
 
+    it(`${lang}: on the icon rail the switcher is the mark alone, no name or chevron beside it, the menu the same`, () => {
+      setLocale(lang);
+      resetWorkspacesUi(ITEMS);
+      const out = html(h(WorkspaceSwitcher, { kit, bridge: fakeBridge({}, { paid: true }).bridge, layout: 'rail' }));
+      expect(out).toContain('class="lb-ws lb-ws-rail"');
+      expect(out).toContain('class="lb-ws-railmark ab-press no-drag"');
+      expect(out).toContain(say('aria-label="Workspace: Personal"', 'aria-label="مساحة العمل: الشخصية"'));
+      expect(out).toContain('width="28"');
+      expect(out).not.toContain('lb-ws-name');
+      expect(out).not.toContain('lb-ws-compact');
+      expect(text(out)).toContain(say('Workspace settings', 'إعدادات مساحة العمل'));
+    });
+
     it(`${lang}: New workspace has the name, who uses it, the mark with Shuffle, and Upgrade without a paid plan`, () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);

@@ -16,7 +16,8 @@ describe('the hairline edge', () => {
 
   it('edges the raised buttons, the name chip, secondary buttons and the composer\'s +, and no chat bubble', () => {
     expect(CRUMB.split(' ')).toContain('ab-edge');
-    expect(read('components/layout/Sidebar.tsx')).toMatch(/const RAISED = 'ab-edge /);
+    // LABIB: the sidebar's raised round buttons are the icon rail's plain ones now (@labib/ui/rail); its avatar keeps its edge
+    expect(read('components/layout/Sidebar.tsx')).toContain('ab-edge pointer-events-none absolute inset-0 rounded-full');
     expect(read('components/ui/Button.tsx')).toMatch(/secondary: 'ab-edge /);
     expect(read('features/chat/Composer.tsx')).toMatch(/const ADD = 'chat-round ab-edge /);
     expect(read('index.css')).not.toMatch(/\.chat-(?:bubble|page)[^{]*\{[^}]*--ab-edge/);

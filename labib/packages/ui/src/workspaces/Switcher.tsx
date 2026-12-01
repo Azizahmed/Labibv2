@@ -29,9 +29,10 @@ const dim = (icon: ReactNode) => <span className="lb-ws-dim">{icon}</span>;
 /**
  * The switcher. `layout`: `strip` sits in the sidebar's top strip and shows the mark alone when the room left beside
  * the strip's buttons is narrow (a container query); `row` fills a row of its own (where the strip has no room: Arabic
- * on Windows and Linux, whose window buttons sit over the strip's start).
+ * on Windows and Linux, whose window buttons sit over the strip's start); `rail` is the mark alone, larger and with no
+ * button around it, at the top of the sidebar's icon rail (the owner's reference, 2026-12-01).
  */
-export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: WorkspacesKit; bridge: WorkspacesBridge; layout?: 'strip' | 'row' }) {
+export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: WorkspacesKit; bridge: WorkspacesBridge; layout?: 'strip' | 'row' | 'rail' }) {
   useLang();
   const items = useWorkspacesUi((s) => s.items);
   const loaded = useWorkspacesUi((s) => s.loaded);
@@ -74,7 +75,11 @@ export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: Work
   ];
 
   const aria = t('labib.workspaces.switcher', { name: iso(name) });
-  const trigger = (props: TriggerProps) => (
+  const trigger = (props: TriggerProps) => layout === 'rail' ? (
+    <button type="button" {...props} aria-label={aria} title={name} className="lb-ws-railmark ab-press no-drag">
+      <MarkOf bridge={bridge} w={shown} size={28} label="" />
+    </button>
+  ) : (
     <>
       <button type="button" {...props} aria-label={aria} title={name} className="lb-ws-trigger ab-press no-drag">
         <MarkOf bridge={bridge} w={shown} size={22} label="" />
@@ -94,7 +99,7 @@ export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: Work
   );
 
   return (
-    <div className={`lb-ws ${layout === 'strip' ? 'lb-ws-strip' : 'lb-ws-row'}`}>
+    <div className={`lb-ws lb-ws-${layout}`}>
       <kit.Menu trigger={trigger} items={menu} align="start" anchorClassName="lb-ws-anchor" className="lb-ws-menu" scrollAfter={10} />
       <WorkspaceDialogs kit={kit} bridge={bridge} />
     </div>

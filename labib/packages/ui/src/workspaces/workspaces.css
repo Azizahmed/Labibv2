@@ -24,6 +24,12 @@
   .lb-ws-strip .lb-ws-compact { display: block; }
 }
 
+/* the icon rail's top: the mark alone, no button around it, a ring when it has the focus */
+.lb-ws-rail { container-type: normal; }
+.lb-ws-railmark { display: grid; place-items: center; padding: 0; border-radius: 9px; outline: none; -webkit-app-region: no-drag; }
+.lb-ws-railmark:hover, .lb-ws-railmark[aria-expanded='true'] { filter: brightness(1.08); }
+.lb-ws-railmark:focus-visible { box-shadow: 0 0 0 2px var(--ab-ring); }
+
 /* the menu: rows start where the reading does (the app's menu sets them left-aligned), long names cut short */
 .lb-ws-menu { min-width: 244px; max-width: 300px; }
 .lb-ws-menu [role='menuitem'] { text-align: start; }

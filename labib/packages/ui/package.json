@@ -29,7 +29,8 @@
     "./voiceCloud": "./src/voiceCloud/index.ts",
     "./workspaces": "./src/workspaces/index.ts",
     "./accountsStrings": "./src/accounts/strings.ts",
-    "./accounts": "./src/accounts/index.ts"
+    "./accounts": "./src/accounts/index.ts",
+    "./rail": "./src/rail/index.ts"
   },
   "sideEffects": [
     "*.css",

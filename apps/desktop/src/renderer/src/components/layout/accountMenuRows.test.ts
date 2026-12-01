@@ -66,6 +66,20 @@ describe('the account menu', async () => {
     expect(rows[0]).toBe('Get Labib for mobile');
   });
 
+  // LABIB: the rail's last icon, the avatar, holds both Usage and Settings (the owner, 2026-12-01), each opening its own page
+  it('has Usage just above Settings, each opening its page', () => {
+    const rows = account('running');
+    const at = (label: string) => rows.findIndex((r) => r !== 'separator' && r.label === label);
+    expect(at('Usage')).toBeGreaterThan(-1);
+    expect(at('Settings')).toBe(at('Usage') + 1);
+    const pick = (label: string) => (rows[at(label)] as Exclude<Row, 'separator'>).onSelect();
+    pick('Usage');
+    expect(getState().settingsSection).toBe('usage');
+    pick('Settings');
+    expect(getState().settingsSection).toBe('general');
+    setState({ settingsSection: null });
+  });
+
   it('opens a code to scan from Get Labib for mobile', () => {
     const row = account('running').find((r): r is Exclude<Row, 'separator'> => r !== 'separator' && r.label === 'Get Labib for mobile')!;
     setState({ modal: null });
