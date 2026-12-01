@@ -6,6 +6,7 @@
  * again when Discord says the session is gone), and stops for good on a refused token or intents.
  * Each Discord channel (a DM, a server channel, a thread) is its own conversation in Labib.
  */
+import { SITE } from '@labib/brand';
 import { platformChunks } from './format';
 import { blobOf, call, download, refused } from './http';
 import { BACKOFF_MS, ChannelError, type Connector, type ConnectorEnv, type Incoming, type OutFile, type PlatformSpec, type Socket, type Target } from './types';
@@ -52,7 +53,7 @@ export class DiscordConnector implements Connector {
     const form = body instanceof FormData;
     const { res, body: b } = await call<T>(this.env.fetch, `${API}${path}`, {
       method, who: 'Discord',
-      headers: { authorization: `Bot ${this.token}`, 'user-agent': 'DiscordBot (https://labib.azoz.cloud, 1)', ...(body !== undefined && !form ? { 'content-type': 'application/json' } : {}) },
+      headers: { authorization: `Bot ${this.token}`, 'user-agent': `DiscordBot (${SITE.web}, 1)`, ...(body !== undefined && !form ? { 'content-type': 'application/json' } : {}) },
       ...(body !== undefined ? { body: form ? body : JSON.stringify(body) } : {}),
       retryAfterMs: (_r, j) => { const s = (j as { retry_after?: number } | null)?.retry_after; return typeof s === 'number' ? s * 1000 : undefined; },
       timeoutMs: form ? 120_000 : 30_000,

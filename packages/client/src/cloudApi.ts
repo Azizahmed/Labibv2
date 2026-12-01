@@ -100,12 +100,7 @@ export class CloudApi {
   }
 
   // --- sign-in (§6.5) ---
-  /** a Firebase ID token (Google, Apple, email + password) straight for a session: scripts and the dev fakes */
-  async signInWithFirebase(idToken: string, device: CloudDevice): Promise<CloudAuthTokenResponse> {
-    const r = await this.call('POST', '/auth/firebase', CloudAuthTokenResponseSchema, { idToken, device }, { auth: false });
-    this.token = r.token;
-    return r;
-  }
+  // LABIB: no `/auth/firebase` (AppuBot's Firebase sign-in): Labib's backend signs in only through its page and PKCE
   /** the apps: the browser page's grant code plus the PKCE verifier for a session */
   async redeemGrant(code: string, codeVerifier: string, device: CloudDevice): Promise<CloudAuthTokenResponse> {
     const r = await this.call('POST', '/auth/token', CloudAuthTokenResponseSchema, { code, codeVerifier, device }, { auth: false });

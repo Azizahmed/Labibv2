@@ -421,8 +421,9 @@ export class CloudFakeBackend {
     const signedIn = !!this.token && auth === `Bearer ${this.token}`;
     const session = () => ({ account: this.account(), device: { name: 'This Mac', platform: 'macos' as const }, expiresAt: this.now() + 90 * DAY });
 
-    // the browser page's PKCE grant (`/auth/token`), or a Firebase ID token straight (`/auth/firebase`): any is taken
-    if ((path === '/auth/firebase' || path === '/auth/token') && method === 'POST') {
+    // the browser page's PKCE grant (`/auth/token`): any is taken
+    // LABIB: no `/auth/firebase`, which Labib's backend doesn't have
+    if (path === '/auth/token' && method === 'POST') {
       if (this.state === 'signed-out') this.state = 'no-plan';
       this.signedOutByState = false;
       this.token = `cs_fake_${randomBytes(8).toString('hex')}`;

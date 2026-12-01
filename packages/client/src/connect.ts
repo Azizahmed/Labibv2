@@ -20,6 +20,9 @@
  */
 import { CONNECT_RELAY_URL, SECURE_PATH, bytesText, hostRoute, hostUrl, textBytes, type FileAttachment } from '@appubot/protocol';
 import { GatewayError } from './errors';
+// LABIB: which host names are Labib's cloud computers, from Labib's one list of addresses (the gateway checks the same)
+import { isComputerHost } from '@labib/brand';
+export { isComputerHost };
 import { type BodySource, NULL_BODY, type RelayResponse, RelaySession, type RelaySessionOptions, concat, toBytes } from './relaySession';
 export { type WebSocketLike, type RelayTransport, type RelayTransportCtor, NO_HOST_MESSAGE, RELAY_BUSY_MESSAGE, setRelayAllowed, type RelaySessionOptions, type RelayRequest, type RelayResponse, type BodySource, CLOUD_READY_TIMEOUT_MS, RelaySession, RelaySocket } from './relaySession';
 
@@ -92,8 +95,8 @@ export function cloudDirectUrl(publicUrl: string): string {
 export function isCloudUrl(url: string): boolean {
   try {
     const u = new URL(url.trim());
-    // LABIB: Labib's computers are CranL sandboxes, `<port>-<id>.sandbox.cranl.net`, or containers on Labib's hosts, `<id>.c.labib.bot`
-    return (u.protocol === 'https:' || u.protocol === 'wss:') && /\.(agent37\.app|sandbox\.cranl\.net|c\.labib\.bot)$/i.test(u.hostname);
+    // LABIB: Labib's computers only (@labib/brand: `<id>.c.labib.bot`, or a CranL sandbox), never AppuBot's agent37.app
+    return (u.protocol === 'https:' || u.protocol === 'wss:') && isComputerHost(u.hostname);
   } catch {
     return false;
   }

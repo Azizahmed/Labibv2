@@ -27,3 +27,26 @@ describe('the rebrand script', () => {
     expect(constant('SITE')).toBe(WEB_ROOT);
   });
 });
+
+describe('isComputerHost', () => {
+  it('knows Labib’s computers, and never AppuBot’s', async () => {
+    const { isComputerHost } = await import('./site');
+    expect(isComputerHost('ab12cd34ef.c.labib.bot')).toBe(true);
+    expect(isComputerHost('AB12.C.Labib.Bot.')).toBe(true);
+    expect(isComputerHost('3000-sbx-1a2b3c.sandbox.cranl.net')).toBe(true);
+    for (const h of ['ab12cd34ef.agent37.app', 'c.labib.bot', 'c.labib.bot.evil.com', 'evilc.labib.bot', 'sandbox.cranl.net', 'run.labib.bot']) expect(isComputerHost(h), h).toBe(false);
+  });
+});
+
+describe('the window’s content security policy', () => {
+  it('lets the window reach Labib’s computers and none of AppuBot’s', async () => {
+    const { COMPUTERS_ROOT, CRANL_SANDBOX_ROOT } = await import('./site');
+    const html = readFileSync(fileURLToPath(new URL('../../../../apps/desktop/src/renderer/index.html', import.meta.url)), 'utf8');
+    const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)?.[1] ?? '';
+    expect(csp).not.toContain('agent37');
+    for (const root of [COMPUTERS_ROOT, CRANL_SANDBOX_ROOT]) {
+      expect(csp).toContain(`wss://*.${root}`);
+      expect(csp).toContain(`https://*.${root}`);
+    }
+  });
+});

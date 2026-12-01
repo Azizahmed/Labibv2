@@ -522,6 +522,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
       ws:
         specifier: ^8.22.0
         version: 8.22.0
@@ -982,6 +985,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../../labib/packages/brand
       zod:
         specifier: ^4.1.0
         version: 4.6.6

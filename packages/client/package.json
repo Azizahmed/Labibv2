@@ -7,6 +7,6 @@
   "types": "./src/index.ts",
   "exports": { ".": "./src/index.ts" },
   "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run --passWithNoTests" },
-  "dependencies": { "@appubot/protocol": "workspace:*", "zod": "^4.1.0" },
+  "dependencies": { "@appubot/protocol": "workspace:*", "@labib/brand": "workspace:*", "zod": "^4.1.0" },
   "devDependencies": { "typescript": "^5.9.0" }
 }
