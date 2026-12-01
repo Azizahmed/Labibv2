@@ -495,7 +495,7 @@ export class CloudFakeBackend {
       const interval = b.interval ?? 'monthly';
       if (this.state === 'sold-out') return this.error(503, 'signups_closed', 'Labib Cloud is sold out for now.');
       if (isWorkPlan(plan)) return this.teamCheckout(plan, interval, b.members, b.teamName);
-      if (!['no-plan', 'export-only', 'deleted'].includes(this.state)) return this.error(409, 'conflict', 'You already have an Labib Cloud plan. Change it from your account page.');
+      if (!['no-plan', 'export-only', 'deleted'].includes(this.state)) return this.error(409, 'conflict', 'You already have a Labib Cloud plan. Change it from your account page.');
       this.plan = { plan, interval }; this.shape = { ...PLANS[plan].shape }; this.scheduled = null;
       this.later(3000, () => this.set('provisioning'));
       this.later(11_000, () => { if (this.state === 'provisioning') this.set('running'); });

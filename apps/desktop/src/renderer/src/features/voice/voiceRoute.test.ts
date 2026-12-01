@@ -18,7 +18,7 @@ describe('where voice runs', () => {
     expect(voiceRouteFor({ remote: false, screen: null, screenSettings: null, mac: null }).hear).toBeNull();
   });
 
-  it('an Labib computer on screen: this Mac hears, and that computer reads once its voice is there', () => {
+  it('a Labib computer on screen: this Mac hears, and that computer reads once its voice is there', () => {
     expect(voiceRouteFor({ remote: true, screen: cloud('ready'), screenSettings: null, mac: mac() })).toEqual({ hear: 'mac', speak: 'screen' });
     // its voice still downloading, or a computer from before it spoke: this Mac reads too
     expect(voiceRouteFor({ remote: true, screen: cloud('downloading'), screenSettings: null, mac: mac() })).toEqual({ hear: 'mac', speak: 'mac' });

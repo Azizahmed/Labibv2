@@ -9,6 +9,7 @@
  *    a merge from upstream meets as few conflicts as possible;
  *  - in Swift: only string literals;
  *  - a few config files (electron-builder.yml, package.json, Info.plist, index.html) by their own exact rules;
+ *  - JSON data files (credits, directories): only string values, never keys (a package.json keeps its own rules);
  *  - pictures: AppuBot's icons and art are replaced by Labib's (labib/packages/brand/assets).
  *
  * It is pure and repeatable: `rebrandFile(path, upstreamBytes)` gives the same bytes every time, and
@@ -61,6 +62,9 @@ const TEXT_RULES = [
   [word('AppuBot'), 'Labib'],
   // the first bot is "Appu": a name that sounds like AppuBot (TRADEMARKS.md) becomes Labib's own
   [word('Appu'), 'Labib'],
+  // "an AppuBot computer" reads "a Labib computer" (the article follows the new name's sound)
+  [word('an Labib'), 'a Labib'],
+  [word('An Labib'), 'A Labib'],
 ];
 
 export function rebrandText(s) {
@@ -187,6 +191,12 @@ function rebrandPackageJson(src) {
     .join('\n');
 }
 
+/** JSON data: string values only (a key is followed by a colon), so names and ids that are keys stay. */
+function rebrandJson(src) {
+  // every string in order (so a key's closing quote never starts a match); a key keeps its text
+  return src.replace(/"(?:[^"\\]|\\.)*"(\s*:)?/g, (lit, key) => (key ? lit : rebrandText(lit)));
+}
+
 function rebrandPlist(src) {
   return src
     .split('\n')
@@ -224,6 +234,7 @@ export function rebrandFile(path, bytes) {
   else if (path.endsWith('Info.plist')) out = rebrandPlist(src);
   else if (path === 'apps/desktop/src/renderer/index.html') out = src.replace('<title>AppuBot</title>', '<title>Labib</title>');
   else if (path.endsWith('.swift')) out = rebrandSwift(src);
+  else if (path.endsWith('.json') && !path.endsWith('package.json')) out = rebrandJson(src);
   else if (CODE.test(path)) out = rebrandCode(path, src);
   else return null;
   return Buffer.from(out, 'utf8');

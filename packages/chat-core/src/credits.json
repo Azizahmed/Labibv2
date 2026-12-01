@@ -80,7 +80,7 @@
     "name": "Geist",
     "by": "Vercel",
     "url": "https://github.com/vercel/geist-font",
-    "used": "The desktop app's typeface, and the plan cards', as appubot.com is set (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors."
+    "used": "The desktop app's typeface, and the plan cards', as labib.azoz.cloud is set (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors."
   },
   {
     "kind": "asset",
@@ -121,7 +121,7 @@
     "kind": "service",
     "name": "Agent Client Protocol",
     "url": "https://agentclientprotocol.com",
-    "used": "How AppuBot talks to every agent, and the registry behind More agents."
+    "used": "How Labib talks to every agent, and the registry behind More agents."
   },
   {
     "kind": "service",
@@ -141,7 +141,7 @@
     "kind": "service",
     "name": "noVNC",
     "url": "https://github.com/novnc/noVNC",
-    "used": "Showing your AppuBot computer's screen in the app."
+    "used": "Showing your Labib computer's screen in the app."
   },
   {
     "kind": "service",

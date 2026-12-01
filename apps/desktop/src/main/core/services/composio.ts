@@ -264,7 +264,7 @@ export class ComposioService {
    * page to open there (`url`) and hands back what came back with `apps.finishSignIn`.
    */
   async signIn(deviceUri?: string): Promise<AppsStatus & { url?: string }> {
-    if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', 'That return address isn’t an Labib app’s.');
+    if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', 'That return address isn’t a Labib app’s.');
     // an AppuBot Cloud computer has no browser of the user's and no loopback page they could reach: the device signing
     // in (the phone, or the desktop app with its own `appubot://` link) names its own return address, always
     if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to apps from Labib on your phone or computer: it opens the sign-in there and hands the result to your cloud computer.');

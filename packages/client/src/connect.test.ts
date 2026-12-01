@@ -757,7 +757,7 @@ describe('direct sessions (the same Wi-Fi, no relay)', () => {
     named.close();
   });
 
-  test('an Labib Cloud computer is reached by its public address over wss, and given minutes to wake', async () => {
+  test('a Labib Cloud computer is reached by its public address over wss, and given minutes to wake', async () => {
     expect(cloudDirectUrl('https://ab12cd34ef.agent37.app')).toBe('wss://ab12cd34ef.agent37.app/secure');
     expect(cloudDirectUrl('https://x7.agent37.app/some/path')).toBe('wss://x7.agent37.app/secure');
     expect(cloudDirectUrl('http://127.0.0.1:7443')).toBe('ws://127.0.0.1:7443/secure');

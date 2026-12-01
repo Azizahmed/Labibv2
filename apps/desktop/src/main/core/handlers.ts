@@ -718,7 +718,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.backups': (p) => s.cloudAccount.backups(p.team),
     'cloudAccount.repair': (p) => s.cloudAccount.repair(p),
     'cloud.export': async () => {
-      if (!ctx.deps.cloud) throw new RpcError('unsupported', 'Download my bots is for an Labib Cloud computer; this computer’s files are on its own disk.');
+      if (!ctx.deps.cloud) throw new RpcError('unsupported', 'Download my bots is for a Labib Cloud computer; this computer’s files are on its own disk.');
       const r = await s.cloudExport.export();
       return { fileId: r.id, name: r.name, size: r.size };
     },

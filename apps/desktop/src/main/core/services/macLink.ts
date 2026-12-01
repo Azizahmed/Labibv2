@@ -116,7 +116,7 @@ export class MacLinkService {
 
   /** why the other computer can't reach this one now, or undefined when it can */
   private blocked(): string | undefined {
-    if (this.ctx.deps.cloud) return 'An Labib computer doesn’t lend its files this way.';
+    if (this.ctx.deps.cloud) return 'A Labib computer doesn’t lend its files this way.';
     const s = this.ctx.s.settings.get();
     if (s.gateway.bind === 'loopback') return 'This computer is set to answer only itself (Settings › Devices), so nothing else can reach its files.';
     if (!s.connect.enabled) return 'Labib Connect is off on this computer (Settings › Devices). Turn it on so your Labib computer can reach these files.';

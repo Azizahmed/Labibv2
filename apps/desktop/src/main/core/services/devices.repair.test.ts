@@ -94,7 +94,7 @@ describe('a repair keeps the devices paired (cloud computer)', () => {
 
   it('only on a cloud computer', () => {
     const mac = makeCore(false);
-    expect(() => mac.services.devices.snapshot()).toThrow(/Only an Labib Cloud computer/);
-    expect(() => mac.services.devices.mergeSnapshot({ devices: [], revoked: [], at: 1 })).toThrow(/Only an Labib Cloud computer/);
+    expect(() => mac.services.devices.snapshot()).toThrow(/Only a Labib Cloud computer/);
+    expect(() => mac.services.devices.mergeSnapshot({ devices: [], revoked: [], at: 1 })).toThrow(/Only a Labib Cloud computer/);
   });
 });

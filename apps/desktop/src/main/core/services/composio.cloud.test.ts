@@ -83,7 +83,7 @@ const refusal = async (p: Promise<unknown>): Promise<RpcError> => {
   return e as RpcError;
 };
 
-describe('apps on an Labib Cloud computer', () => {
+describe('apps on a Labib Cloud computer', () => {
   it('offers no apps on their own servers: their sign-in has no browser of the person’s to come back to', async () => {
     const composio = core.services.composio;
     expect(composio.status().direct).toBeUndefined();
