@@ -20,6 +20,34 @@ import { TailscaleSettingRow } from '../TailscaleSettingRow';
 import { settingAnchorId } from '../nav';
 import { CLOUD_AGENTS_NOTE } from '../../cloud/CloudAgentLogin';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
+// LABIB: an agent's own page (contract 4B, @labib/ui accounts): its accounts and pool, key, version, cache and context
+import { AgentPage, openAgentPage, useAgentPage, type AccountsBridge, type AccountsKit } from '@labib/ui/accounts';
+import { isPoolAgent } from '@appubot/protocol';
+import { Check, Copy, ExternalLink, MoreHorizontal, ChevronLeft } from '../../../components/ui/icons';
+import { Menu, Select, Spinner } from '../../../components/ui';
+import { SettingRow, SettingsSegmented } from './shared';
+import { KeysDialog } from '../../providers/KeysDialog';
+import { gateway } from '../../../lib/gateway';
+import { t } from '../../../lib/i18n';
+import { useCloudLink } from '../../cloud/cloudClient';
+import { useCloud } from '../../cloud/cloudAccount';
+
+// LABIB: what the agent's page draws with, and how it reaches the computer on screen
+const LABIB_ACCOUNTS_KIT: AccountsKit = {
+  SettingsGroup, SettingsCard, SettingRow, Segmented: SettingsSegmented, Button, Input, Select, Switch, Badge, Menu, Spinner, Icon, ProviderMark, KeysDialog,
+  icons: { plus: Plus, more: MoreHorizontal, back: ChevronLeft, copy: Copy, check: Check, external: ExternalLink, update: ArrowUp, download: Download, pencil: Pencil, trash: Trash2 },
+  row: SETTINGS_ROW, rowTitle: SETTINGS_ROW_TITLE, rowDescription: SETTINGS_ROW_DESCRIPTION,
+};
+const LABIB_ACCOUNTS_BRIDGE: AccountsBridge = {
+  call, confirm, onEvent: (fn) => gateway().onAny(fn), openExternal: (url) => void native().openExternal(url), copy: (text) => void navigator.clipboard.writeText(text),
+  checkUpdates: () => checkUpdates(), update: (p) => updateProvider(p),
+  ...(native().authRelay ? { catchRelay: (r) => native().authRelay!(r), cancelRelay: (port) => void native().authRelayCancel?.(port).catch(() => undefined) } : {}),
+};
+/** LABIB: a team's member, on the team's computer: the agent's page is read-only for them (the computer refuses changes too) */
+function useTeamMember(): boolean {
+  const team = useCloudLink((s) => (s.computer === 'cloud' ? s.team : undefined));
+  return useCloud((s) => !!team && s.view?.teams?.find((x) => x.team.id === team)?.team.role === 'member');
+}
 
 /** where an agent that only installs with npm sends someone without Node.js */
 const NODE_DOWNLOAD = 'https://nodejs.org/en/download';
@@ -199,6 +227,8 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
             Update
           </Button>
         ) : null}
+        {/* LABIB: Claude Code's and Codex's own page: their accounts, the pool, key, version, cache and context */}
+        {isPoolAgent(p.id) ? <Button size="xs" variant="outline" title={t('labib.accounts.openTitle', { agent: p.name })} onClick={() => openAgentPage(p.id)}>{t('labib.accounts.open')}</Button> : null}
         <ProviderActions provider={p} />
         {p.profile || hasProfiles ? (
           <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={`Rename ${p.name}${hasProfiles ? ' profile' : ''}`} title="Rename" onClick={() => setRenaming(true)} />
@@ -252,6 +282,16 @@ export function ProvidersSection() {
   const found = useFoundProfiles();
   // the cloud computer's agents: their own logins there, and no Tailscale of its own to set up
   const onCloud = useStore((s) => !!s.system?.cloud);
+  // LABIB: one agent's page in place of the list while it is open (contract 4B)
+  const agentPage = useAgentPage();
+  const pageAgent = agentPage ? providers.find((p) => p.id === agentPage) : undefined;
+  const bots = useStore((s) => s.bots);
+  const defaultProviderId = useStore((s) => s.settings?.defaultProviderId);
+  const teamMember = useTeamMember();
+  const here = useCloudLink((s) => s.computer !== 'cloud');
+  if (pageAgent) {
+    return <AgentPage kit={LABIB_ACCOUNTS_KIT} bridge={LABIB_ACCOUNTS_BRIDGE} provider={pageAgent} bots={bots} defaultProviderId={defaultProviderId} readOnly={teamMember} here={here && !onCloud} onBack={() => openAgentPage(null)} />;
+  }
 
   // built-ins in the app's order, each followed by its profiles (by name), then custom agents by name
   const others = providers.filter((p) => !p.profile);

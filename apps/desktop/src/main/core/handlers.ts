@@ -1,6 +1,6 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
-import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
+import { ACP_REGISTRY, VOICE_PCM_RATE, isPoolAgent /* LABIB: the account pool */, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
 import type { CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP)
 import { agentKind } from './services/analytics';
@@ -21,6 +21,8 @@ export interface CallCtx {
   presence?: (foreground: boolean, desk?: boolean) => void;
   /** a team's cloud computer: the team member this device belongs to (§6.11); absent elsewhere */
   member?: string;
+  /** LABIB: that team's computer sorts logins by person (`own`): a member's profiles are their own scope's (contract 4B) */
+  ownLogins?: boolean;
 }
 
 /**
@@ -38,6 +40,12 @@ const MEMBER_PROFILE_METHODS = new Set<MethodName>([
 function profileIdOf(params: unknown): string | null {
   const id = params && typeof params === 'object' ? (params as Record<string, unknown>).id : undefined;
   return typeof id === 'string' && providerBase(id) !== id ? id : null;
+}
+/** LABIB: a call that adds, renames, removes or signs in a profile of Claude Code or Codex: one of the computer's accounts */
+function touchesPoolAccount(method: MethodName, params: unknown): boolean {
+  if (method === 'providers.addProfile') return isPoolAgent(String((params as { of?: unknown } | undefined)?.of ?? ''));
+  const id = MEMBER_PROFILE_METHODS.has(method) ? profileIdOf(params) : null;
+  return !!id && isPoolAgent(providerBase(id));
 }
 
 type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
@@ -112,6 +120,10 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
     case 'full': {
       // the Mac's AppuBot Cloud account is the Mac's own: a phone has its own account with the backend
       if (method.startsWith('cloudAccount.') || method.startsWith('promo.')) deny();
+      // LABIB: the account pool (contract 4B): on shared logins a Claude Code or Codex profile is one of the computer's
+      // accounts, its admins' to add, rename, remove and sign in (as `accounts.*` changes are, above), so a member may not
+      // do it through these older methods either; on `own` logins a member's profiles stay theirs, as before
+      if (cx.member && !cx.ownLogins && touchesPoolAccount(method, params)) deny();
       // a team member on the team's shared computer signs in only agent profiles of their own; the shared logins are
       // the admins' (their keys too: a member's own profile's keys are theirs to set)
       if (cx.member && MEMBER_PROFILE_METHODS.has(method)) {

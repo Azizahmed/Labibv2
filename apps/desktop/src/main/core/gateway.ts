@@ -878,6 +878,8 @@ export class Gateway {
     const cx: CallCtx = {
       role: conn.role, deviceId: conn.deviceId, agent: conn.agent, host: conn.host, conn: conn.watcher,
       ...(conn.member ? { member: conn.member } : {}),
+      // LABIB: whose logins a member's call reaches (`own`: theirs), for the account pool's rule in `checkRole` (contract 4B)
+      ...(conn.member && this.ctx.s.logins.own() ? { ownLogins: true } : {}),
       ...(conn.isPairedDevice ? { presence: (foreground: boolean, desk?: boolean) => { conn.foreground = foreground; conn.desk = !!desk; conn.presenceAt = Date.now(); } } : {}),
     };
     try {
