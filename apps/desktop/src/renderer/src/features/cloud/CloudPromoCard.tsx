@@ -14,7 +14,9 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Bot } from '@appubot/protocol';
-import { CLOUD_PROMO, CLOUD_PROMO_SNOOZE_MS, cloudPromoCta, cloudPromoFrom, cloudPromoShows, trialDaysOf } from '@appubot/chat-core';
+import { CLOUD_PROMO_SNOOZE_MS, cloudPromoShows, t, trialDaysOf } from '@appubot/chat-core';
+// LABIB: the card's words and price in the window's language (SAR from the backend's catalog, the trial from its trialDays)
+import { cloudPromoCta, cloudPromoFrom } from '@labib/ui/cloudPromo';
 import { ArrowRight, X } from '../../components/ui/icons';
 import { BotAvatar, Icon } from '../../components/ui';
 import { ui, useStore } from '../../lib/store';
@@ -81,7 +83,7 @@ export function CloudPromoCard() {
   const cheapest = useCloud((s) => (s.view?.catalog?.plans ?? [])
     .map((p) => p.monthly)
     .filter((p): p is NonNullable<typeof p> => !!p)
-    .sort((a, b) => a.amount - b.amount)[0]?.display);
+    .sort((a, b) => a.amount - b.amount)[0]); // LABIB: the price itself (its amount and currency), said by cloudPromoFrom
   // a first plan starts with the free trial: the link says so
   const trialDays = useCloud((s) => trialDaysOf(s.view?.catalog, s.view?.signedIn ? (s.view.account ?? {}) : null));
   const cta = cloudPromoCta(trialDays);
@@ -116,19 +118,20 @@ export function CloudPromoCard() {
               type="button"
               onClick={() => ui.openSettings('billing')}
               onMouseEnter={() => setCheer((n) => n + 1)}
-              aria-label={`${CLOUD_PROMO.title}: ${cta}`}
-              className="no-drag squircle flex w-full flex-col overflow-hidden rounded-[14px] bg-surface-2 text-left hover:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
+              aria-label={`${t('labib.cloudPromo.title')}: ${cta}`} /* LABIB: in the window's language */
+              className="no-drag squircle flex w-full flex-col overflow-hidden rounded-[14px] bg-surface-2 text-start hover:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
             >
               <Scene cheer={cheer} />
               <span className="flex flex-col px-3 pt-1.5 pb-3">
-                <span className="text-ui leading-[18px] font-semibold tracking-ui text-fg">{CLOUD_PROMO.title}</span>
-                <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{CLOUD_PROMO.line}</span>
+                {/* LABIB: the card's words through t(), and logical sides so it mirrors in Arabic */}
+                <span className="text-ui leading-[18px] font-semibold tracking-ui text-fg">{t('labib.cloudPromo.title')}</span>
+                <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{t('labib.cloudPromo.line')}</span>
                 <span className="mt-2.5 flex items-center gap-2">
                   {/* the offer, as the app's own small secondary button (the whole card is the button): a white one
                       was the loudest thing in the sidebar */}
-                  <span className="ab-pill squircle inline-flex h-7 shrink-0 items-center gap-1 rounded-control-sm bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] pr-2 pl-2.5 text-[12.5px] leading-none font-semibold text-fg group-hover:bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)]">
+                  <span className="ab-pill squircle inline-flex h-7 shrink-0 items-center gap-1 rounded-control-sm bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] text-[12.5px] leading-none font-semibold text-fg group-hover:bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)] pe-2 ps-2.5">
                     {cta}
-                    <Icon icon={ArrowRight} size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+                    <Icon icon={ArrowRight} size={13} className="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
                   </span>
                   {cheapest ? <span className="min-w-0 truncate text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">{cloudPromoFrom(trialDays, cheapest)}</span> : null}
                 </span>
@@ -139,9 +142,10 @@ export function CloudPromoCard() {
             <button
               type="button"
               onClick={snooze}
-              aria-label="Hide for a day"
-              title="Hide for a day"
-              className="no-drag ab-pill absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_14%,var(--ab-tone-side))] text-[color-mix(in_srgb,var(--ab-fg)_62%,transparent)] opacity-0 outline-none group-hover:opacity-100 hover:text-fg focus-visible:opacity-100 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+              // LABIB: its words through t(), and on the end side in Arabic
+              aria-label={t('labib.cloudPromo.later')}
+              title={t('labib.cloudPromo.later')}
+              className="no-drag ab-pill absolute top-2 end-2 grid size-6 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_14%,var(--ab-tone-side))] text-[color-mix(in_srgb,var(--ab-fg)_62%,transparent)] opacity-0 outline-none group-hover:opacity-100 hover:text-fg focus-visible:opacity-100 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
             >
               <Icon icon={X} size={12} strokeWidth={2.2} />
             </button>

@@ -32,7 +32,8 @@
     "./accountsStrings": "./src/accounts/strings.ts",
     "./accounts": "./src/accounts/index.ts",
     "./rail": "./src/rail/index.ts",
-    "./support": "./src/support/index.ts"
+    "./support": "./src/support/index.ts",
+    "./cloudPromo": "./src/cloudPromo/index.ts"
   },
   "sideEffects": [
     "*.css",

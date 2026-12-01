@@ -86,7 +86,7 @@ describe('the cloud account', () => {
     expect((await acc.status()).signingIn).toBe(true);
     await expect(acc.finishSignIn({ code: 'c', state: 'not-it' })).rejects.toMatchObject({ code: 'sign_in_failed' });
     const view = await acc.finishSignIn({ code: 'the-code', state });
-    expect(view).toMatchObject({ signedIn: true, paired: false, account: { email: 'you@example.com', signupsOpen: true }, computer: { state: 'none' }, catalog: { plans: [{ id: 'starter', monthly: { display: '$19' } }, { id: 'pro', monthly: { display: '$49' } }, { id: 'max' }, { id: 'ultra', monthly: { display: '$109' } }] } });
+    expect(view).toMatchObject({ signedIn: true, paired: false, account: { email: 'you@example.com', signupsOpen: true }, computer: { state: 'none' }, catalog: { plans: [{ id: 'starter', monthly: { display: 'SAR 89' } }, { id: 'pro', monthly: { display: 'SAR 199' } }, { id: 'max' }, { id: 'ultra', monthly: { display: 'SAR 409' } }] } }); // LABIB: Labib's SAR prices
     expect(view.signingIn).toBeUndefined();
     const swap = fake.requests.find((r) => r.path === '/auth/token')!;
     expect(swap.body).toMatchObject({ code: 'the-code', codeVerifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), device: { name: 'Sarthak’s Mac', platform: PLATFORM } });
