@@ -86,6 +86,7 @@ export const en = {
   'err.update_required': 'Update Labib on the computer, then try again.',
   'err.too_large': 'That’s too large to send.',
   'err.no_opener': 'Nothing on this phone opens this file.',
+  'err.plain_refused': 'Without Labib Connect, this phone reaches only a computer on your own network or Tailscale. Use its local address.',
 
   // pairing
   'pair.title': 'Connect to your computer',
@@ -400,6 +401,7 @@ export const ar: Record<string, string> = {
   'err.update_required': 'حدّث لبيب على الكمبيوتر، ثم حاول مرة أخرى.',
   'err.too_large': 'الحجم أكبر من المسموح بإرساله.',
   'err.no_opener': 'لا يوجد على هذا الهاتف تطبيق يفتح هذا الملف.',
+  'err.plain_refused': 'دون اتصال لبيب، لا يصل هذا الهاتف إلا إلى كمبيوتر على شبكتك أو على Tailscale. استخدم عنوانه المحلي.',
 
   'pair.title': 'اتصل بكمبيوترك',
   'pair.subtitle': 'لبيب يعمل على كمبيوترك، وهذا الهاتف شاشة له: محادثاتك وموافقاتك من أي مكان.',

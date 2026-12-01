@@ -55,7 +55,7 @@ const KNOWN = new Set([
   // the computer's own refusals (its RpcError codes)
   'forbidden', 'not_found', 'unavailable', 'unsupported', 'update_required', 'too_large',
   // the phone's own
-  'no_opener',
+  'no_opener', 'plain_refused',
 ]);
 
 /**
