@@ -7,6 +7,7 @@ import type { ComputerAction, Message, Part } from '@appubot/protocol';
 import { suggestionCount } from '@appubot/chat-core';
 import type { MockOptions } from './mockData';
 import { sampleCards } from '@labib/genui'; // LABIB: a bot's cards in the preview
+import { officeCardsThread } from './mockOffice'; // LABIB: the Office manager's cards (?thread=office)
 import { APPU_WS, DAY, FILM_IDS, FILM_PIXEL_CHAT, HOUR, IDS, MIN, ago } from './mockIds';
 import { frameImage } from './mockFrame';
 
@@ -643,6 +644,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
         } as unknown as Message['parts'][number]], { status: 'streaming', updatedAt: ago(MIN) + 2_000 }),
       ],
     } : {}),
+    ...(opts.thread === 'office' ? { [IDS.appuCards]: officeCardsThread(IDS.appuCards, ago(2 * MIN)) } : {}), // LABIB: the Office manager's cards
     ...(opts.thread === 'failed' ? {
       [IDS.appuFailed]: [
         msg('m_failed_1', IDS.appuFailed, 'user', ago(2 * MIN), [text('Plan a two-day offsite for 40 people near Goa in early December.')]),

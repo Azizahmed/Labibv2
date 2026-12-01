@@ -16,7 +16,7 @@ import { mockVoiceStatus } from './mockVoice';
 import { mockCharacters, mockCharactersWorn } from './mockCharacters';
 import { MOCK_LIMITS_STATES, mockLimits, type MockLimitsState } from './mockLimits';
 import { stressSnapshot } from './mockStress';
-import { mockOffice } from './mockOffice'; // LABIB: the Office manager in the preview
+import { OFFICE_ID, mockOffice } from './mockOffice'; // LABIB: the Office manager in the preview (and its cards' chat)
 import { APPU_WS, COMMANDS, DAY, EFFORTS, FILM_IDS, FILM_PIXEL_CHAT, HOST_NAME, HOUR, IDS, LAN_IP, LEDGER_WS, MIN, MODELS, MODES, PORT, T0, TS_DNS, TS_IP, ago } from './mockIds';
 
 /* ---------- URL switches ---------- */
@@ -73,7 +73,7 @@ export interface MockOptions {
    * tasks were handed to Ledger with @Ledger, its answers in its name; `?thread=note` a job in hand with the bot's notes
    * on the way, `?thread=question` a question asked mid-job and answered while the job goes on, `?thread=waits` a
    * message sent to a bot whose agent can't take it mid-job (it waits, and says so) */
-  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'cards'; // LABIB: 'cards', a bot's cards
+  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'cards' | 'office'; // LABIB: 'cards', a bot's cards; 'office', the Office manager's approval cards
   /** `?longname=1`: Appu has a very long name (truncation in the header, roster and composer) */
   longName: boolean;
   /**
@@ -132,7 +132,7 @@ export function readOptions(): MockOptions {
     updateState: (['downloading', 'ready'] as const).find((x) => x === q.get('update')),
     gift: q.get('gift') === '1' ? 'offer' : (['signedout', 'on', 'over'] as const).find((x) => x === q.get('gift')),
     computer: (['on-screen', 'background', 'waiting'] as const).find((x) => x === q.get('computer')),
-    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', /* LABIB */ 'cards'] as const).find((x) => x === q.get('thread')),
+    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', /* LABIB */ 'cards', 'office'] as const).find((x) => x === q.get('thread')),
     longName: q.get('longname') === '1',
     followUps: Math.max(0, Math.min(4, Number(q.get('followups')) || 0)),
     pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
@@ -469,6 +469,7 @@ export function buildSeed(opts: MockOptions): Seed {
     // `?thread=failed`: a chat whose latest turn failed on its model (the failure card with its fixes)
     // LABIB: one card of each kind a bot can show (labib/packages/genui)
     ...(opts.thread === 'cards' ? [thread({ id: IDS.appuCards, botId: IDS.appu, title: 'Cards', createdAt: ago(10 * MIN), lastActiveAt: ago(MIN) })] : []),
+    ...(opts.thread === 'office' ? [thread({ id: IDS.appuCards, botId: OFFICE_ID, title: 'Settings', status: 'waiting', createdAt: ago(10 * MIN), lastActiveAt: ago(MIN) })] : []), // LABIB: the Office manager's cards (mockOffice.ts)
     ...(opts.thread === 'failed' ? [thread({ id: IDS.appuFailed, botId: IDS.appu, title: 'Plan the offsite', status: 'error', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
     // `?thread=handoff`: a chat where Appu and the user handed Ledger tasks with @Ledger
     ...(opts.thread === 'handoff' ? [thread({ id: IDS.appuHandoff, botId: IDS.appu, title: 'Acme’s October invoice', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),

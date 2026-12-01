@@ -7,7 +7,10 @@
  * The manager was made after the others, as on a real install, so it comes first only by the sidebar's order. It is
  * named in the window's language, as a computer names it in its system's.
  */
-import type { Bot, Snapshot } from '@appubot/protocol';
+import type { Bot, Message, Snapshot } from '@appubot/protocol';
+// the Office manager's own card words (office-mcp), read from its source so the preview shows what the core sends
+import { ANSWERS, CARD_TEXT, MANAGER_FALLBACK } from '@labib/office-mcp/cardText';
+import { SETTING_KEYS } from '@labib/office-mcp/settings';
 import { IDS } from './mockIds';
 
 export const OFFICE_ID = 'bot_office';
@@ -45,4 +48,33 @@ export function mockOffice(s: Snapshot): Snapshot {
     bots: [...s.bots.map((b) => ({ ...b, pinned: pinned(b) })), ...(n === 4 ? [scout] : []), manager],
     system: { ...s.system, officeManagerId: OFFICE_ID },
   };
+}
+
+/**
+ * LABIB: `?office=1&bot=bot_office&thread=office`: the Office manager's approval cards waiting in its chat, their words
+ * from office-mcp's own cardText (the very strings the core sends), in the window's language: a setting, a safety
+ * change, a settings page and a bot's change.
+ */
+export function officeCardsThread(threadId: string, t0: number): Message[] {
+  const lang = arabic() ? 'ar' : 'en';
+  const say = CARD_TEXT[lang];
+  const who = MANAGER_FALLBACK[lang];
+  const theme = SETTING_KEYS.theme;
+  const words: Readonly<Record<string, string>> = theme.ar.words;
+  const word = (v: string) => (lang === 'ar' ? words[v] ?? v : v);
+  const card = (id: string, title: string, lines: string[]) => ({
+    type: 'question', questionId: id, question: [title, '', ...lines].join('\n'), options: [ANSWERS[lang].allow, ANSWERS[lang].deny],
+  }) as unknown as Message['parts'][number];
+  const m = (id: string, role: 'user' | 'agent', at: number, parts: Message['parts']): Message => ({
+    id, threadId, role, parts, status: 'complete', createdAt: at, updatedAt: at, rev: 1,
+  } as Message);
+  return [
+    m('m_office_1', 'user', t0, [{ type: 'text', text: lang === 'ar' ? 'خلّ المظهر داكنًا، وخلّ Ledger على «وافق عنّي».' : 'Make the theme dark, and put Ledger on Approve for me.' }]),
+    m('m_office_2', 'agent', t0 + 2_000, [
+      card('q_office_setting', say.setting(who), [say.settingLine(lang === 'ar' ? theme.ar.label : 'theme', word('dark'), word('system')), '', lang === 'ar' ? theme.ar.describe : theme.describe]),
+      card('q_office_safety', say.safety(who), [say.botAuto('Ledger')]),
+      card('q_office_page', say.openPage(who), [`• ${say.pages.vault}`, '', say.openPageNote]),
+      card('q_office_bot', say.change(who, 'Ledger'), [say.rows.job(lang === 'ar' ? 'يتابع الفواتير' : 'Chases invoices', lang === 'ar' ? 'يمسك الحسابات' : 'Keeps the books'), say.pinned(true)]),
+    ]),
+  ];
 }
