@@ -98,6 +98,7 @@ export const WORKSPACES_EN: Table = {
   'labib.workspaces.error.not_admin': 'Only the team’s admins can do that.',
   'labib.workspaces.error.forbidden': 'Personal can’t be deleted.',
   'labib.workspaces.error.unavailable': 'This computer can’t do that yet.',
+  'labib.workspaces.error.desktop_only': 'Do this from Labib on your computer. Anything that spends money or archives a team is done there.',
   'labib.workspaces.error.other': 'That didn’t work: {message}',
   // Settings › Workspace › General
   'labib.workspaces.settings.nav': 'General',
@@ -221,6 +222,7 @@ export const WORKSPACES_AR: Table = {
   'labib.workspaces.error.not_admin': 'هذا لمشرفي الفريق فقط.',
   'labib.workspaces.error.forbidden': 'لا يمكن حذف الشخصية.',
   'labib.workspaces.error.unavailable': 'لا يستطيع هذا الكمبيوتر فعل ذلك بعد.',
+  'labib.workspaces.error.desktop_only': 'افعل هذا من لبيب على كمبيوترك، فكل ما ينفق مالًا أو يؤرشف فريقًا يُفعل هناك.',
   'labib.workspaces.error.other': 'لم ينجح ذلك: {message}',
   'labib.workspaces.settings.nav': 'عام',
   'labib.workspaces.settings.desc': 'اسم مساحة العمل وشارتها ومن يستخدمها',

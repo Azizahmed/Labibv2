@@ -324,6 +324,7 @@
 | `apps/desktop/src/main/core/services/telegramRunner.ts` | (والإصلاحات: الرد الصوتي في Telegram يضع سطر `notice` تعليقًا على الرسالة الصوتية حين يوجد) | من يسمع الرد في Telegram يعرف أن صوت الكمبيوتر قرأه بدل المزوّد السحابي (الملاحظة 4) | الإصلاحات |
 | `apps/desktop/src/main/core/services/agentBridge.voice.test.ts` | (والإصلاحات: اختبار أن `agent.speak` يعيد `notice` حين يرجع إلى صوت الكمبيوتر، ولا يعيده في غير ذلك) | يثبّت السلوك الجديد | الإصلاحات |
 | `apps/desktop/src/main/core/services/channels.test.ts` | (والإصلاحات: اختبار تعليق الرد الصوتي في Telegram بسطر `notice`) | يثبّت السلوك الجديد | الإصلاحات |
+| `apps/desktop/src/main/core/handlers.ts` | (والإصلاحات: `desktopOnly` يرفض من الهاتف المقترن (`full`) قبول طلب انضمام (`workspaces.answer` مع `approve: true`) وإنشاء فريق (`workspaces.team`) في `checkRole`، وحذف مساحة فريق في معالج `workspaces.delete`، بالرمز `desktop_only`) | ما ينفق مالًا أو يؤرشف فريقًا للمالك على الكمبيوتر وحده؛ الانضمام ورموز الدعوة والرفض تبقى للهاتف (الملاحظة 14) | الإصلاحات |
 
 ## سجل الدمج
 

@@ -50,7 +50,7 @@ export function routeLabel(kind: Route['kind']): MessageKey {
   }
 }
 
-const KNOWN = new Set(['no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit']);
+const KNOWN = new Set(['no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit', 'desktop_only']);
 
 /** The app string for an error from the client (pairing, a call, a route): by its code, else the generic one. */
 export function errorKey(e: unknown): MessageKey {

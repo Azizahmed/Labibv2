@@ -122,10 +122,12 @@ describe('refusals and deleting', () => {
     expect(refusal(new Refusal('expired', 'x'))).toBe('That invite has expired. Ask for a new one.');
     expect(refusal(new Refusal('archived', 'x'), 'Studio')).toBe('Studio is archived. Restore it in Workspace settings first.');
     expect(refusal(new Refusal('cloud_error', 'The checkout didn’t come back.'))).toBe('That didn’t work: The checkout didn’t come back.');
-    for (const code of ['invalid_code', 'already_member', 'plan_required', 'not_admin', 'offline', 'mark_taken']) expect(refusal(new Refusal(code, 'raw'))).not.toContain('raw');
+    for (const code of ['invalid_code', 'already_member', 'plan_required', 'not_admin', 'offline', 'mark_taken', 'desktop_only']) expect(refusal(new Refusal(code, 'raw'))).not.toContain('raw');
+    expect(refusal(new Refusal('desktop_only', 'x'))).toMatch(/^Do this from Labib on your computer\./);
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50)); // the Arabic table arrives a moment later, as in the app
     expect(refusal(new Refusal('invalid_code', 'x'))).toBe('لا توجد مساحة عمل بهذا الرمز. تحقّق منه مع من أرسله.');
+    expect(refusal(new Refusal('desktop_only', 'x'))).toMatch(/^افعل هذا من لبيب على كمبيوترك/);
   });
 
   it('reads a busy refusal’s bots', () => {
