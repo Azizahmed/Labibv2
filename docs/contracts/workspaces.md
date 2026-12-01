@@ -40,6 +40,9 @@ Roles: the owner (desktop window) and a `full` phone. Refused to a `limited` dev
 - "Used" is stamped on a person's message on any channel, a bot made, a routine or a room changed. The default bot and the Office manager made at the first start, and the opening line of a chat the window opens, don't count.
 - `delete`: never used goes at once (folders and entry); used is archived (`archivedAt`); the current one is first switched to Personal. Archives purge after six calendar months unused, when a core starts and once a day.
 - `muted`: `NotificationsService.notify` sends no phone push and no system notification for the running workspace; the in-app toast stays.
+- The Office manager is the person's, not a workspace's (2E): one id and one folder (in Personal's bots folder), its state
+  and audit in `systemDir`, a copy of its record in each workspace's `bots.json`; it reads the other workspaces from their
+  files and acts only in the open one. See `docs/contracts/office-manager.md`, "One manager across workspaces".
 - Plan gate on `create`: a running plan of the person's own or a team's is required when the account can be read; signed out, offline or not read yet: allowed (logged).
 
 ## Seams in AppuBot's files

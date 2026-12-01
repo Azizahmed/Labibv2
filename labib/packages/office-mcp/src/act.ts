@@ -25,7 +25,7 @@ const REPLY_CHARS = 6000;
  * does the sending (its hop limit and its rule against answering a bot that waits for you both apply).
  */
 export async function message(core: OfficeCore, a: CallerContext, args: Args, waitMs: number): Promise<string> {
-  const to = findBot(core, str(args.bot));
+  const to = findBot(core.s, str(args.bot));
   const text = str(args.text);
   if (args.wait === false) {
     const r = await core.s.agentBridge.messageBot(a, { bot: to.id, text, wait: false });
@@ -107,7 +107,7 @@ export async function safetyMode(core: OfficeCore, a: CallerContext, args: Args)
     core.s.settings.update({ defaultModeId: 'auto' });
     return 'Done: new bots start on Approve for me.';
   }
-  const bot = findBot(core, who);
+  const bot = findBot(core.s, who);
   if (modeWord(bot.providerId, bot.modeId) === 'auto') return `${bot.name} is already on Approve for me.`;
   const d = await askPerson(core, a, `${proposer} suggests a safety change:`, [`• ${bot.name}'s approval mode: Approve for me (now Full access)`]);
   if (d !== 'allowed') return refusal(d, `${bot.name}'s approval mode`);
@@ -199,7 +199,7 @@ export async function createBot(core: OfficeCore, a: CallerContext, args: Args):
 
 /** A routine for any bot: AppuBot's own card (`create_routine`'s), with the schedule the person may adjust. */
 export async function createRoutine(core: OfficeCore, a: CallerContext, args: Args): Promise<string> {
-  const bot = findBot(core, str(args.bot));
+  const bot = findBot(core.s, str(args.bot));
   const r = await core.s.agentBridge.createRoutine(a, {
     botId: bot.id, name: str(args.name), prompt: str(args.prompt), schedule: str(args.schedule),
     ...(args.deliver_to === 'thread' || args.deliver_to === 'notify' ? { deliverTo: args.deliver_to } : {}),
@@ -209,7 +209,7 @@ export async function createRoutine(core: OfficeCore, a: CallerContext, args: Ar
 
 /** Changes to one bot, every one of them on a card (AppuBot's own `update_bot` cards only the ones that grant power). */
 export async function updateBot(core: OfficeCore, a: CallerContext, args: Args): Promise<string> {
-  const bot = findBot(core, str(args.bot));
+  const bot = findBot(core.s, str(args.bot));
   const patch: MethodParams<'bots.update'>['patch'] = {};
   const rows: string[] = [];
   const none = (t: string | undefined) => t?.trim() || '(none)';
