@@ -19,6 +19,8 @@ import { accountStatus, accountView, computerOf, computerView, subOf, teamView, 
 import { errMessage, hmacHex, openPayload, safeEqual } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
 import { accountPage, joinPage, messagePage, pickLang, signInPage, testCheckoutPage, tr } from './pages';
+import { clientAddress } from './clientip';
+import { safeNext } from './next';
 import { RateLimiter } from './ratelimit';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
@@ -33,7 +35,8 @@ const bearer = (c: Context): string | null => {
   return m ? m[1]!.trim() : null;
 };
 
-export interface AppOptions { trustProxy?: boolean }
+/** `trustProxy`: how many proxies in front append to X-Forwarded-For (0: the socket's address; config.ts TRUST_PROXY) */
+export interface AppOptions { trustProxy?: number }
 
 /** The HTTP surface. `/v1/*` is the contract with the apps (docs/contracts/backend-api.md); the rest are the few web pages. */
 export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
@@ -47,7 +50,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // wrong relay secrets only: the relay's own calls are bounded by its wake cooldown and the address limit above
   const relayDenied = new RateLimiter(30, 60_000, ctx.clock);
 
-  const clientIp = (c: Context): string => (opts.trustProxy ? (c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown') : 'direct');
+  const clientIp = (c: Context): string => {
+    const socket = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
+    return clientAddress(c.req.header('x-forwarded-for'), socket ?? 'direct', opts.trustProxy ?? 0);
+  };
   const body = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> => {
     let raw: unknown = {};
     const text = await c.req.text();
@@ -282,7 +288,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const webMode = !c.req.query('challenge');
     if (!webMode && (!q.success || !q.data.redirect || !s.auth.redirectAllowed(q.data.redirect))) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
     const next = c.req.query('next');
-    return html(c, signInPage(l, c.get('nonce'), webMode ? { next: next && next.startsWith('/') && !next.startsWith('//') ? next : '/account' } : { challenge: q.data!.challenge, state: q.data!.state, redirect: q.data!.redirect }));
+    return html(c, signInPage(l, c.get('nonce'), webMode ? { next: safeNext(next) } : { challenge: q.data!.challenge, state: q.data!.state, redirect: q.data!.redirect }));
   });
   app.post('/sign-in/otp/request', async (c) => {
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
@@ -306,8 +312,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     }
     const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
     setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
-    const next = b.next && b.next.startsWith('/') && !b.next.startsWith('//') ? b.next : '/account';
-    return c.json({ redirectUrl: next });
+    return c.json({ redirectUrl: safeNext(b.next) });
   });
 
   /** the signed-in web visitor (cookie), or null */
@@ -403,7 +408,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       const approve = form.result === 'approve';
       const w = fake.webhookForOrder({ orderId: order, amountHalalas: t.pay.amount, saveCard: true }, { status: approve ? 'Approved' : 'Declined' });
       await s.billing.handleWebhook(w.body, new Headers(w.headers));
-      ctx.log(`test checkout: ${order} ${approve ? 'approved' : 'declined'} for ${t.account.email}`);
+      ctx.log(`test checkout: ${order} ${approve ? 'approved' : 'declined'} for ${t.account.id}`);
       return c.redirect(`/checkout/return?order=${encodeURIComponent(order)}&status=${approve ? 'success' : 'failure'}`, 303);
     });
   }

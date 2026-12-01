@@ -96,10 +96,39 @@ describe('one-time code sign-in', () => {
     const h = await harness();
     await h.signIn('old@example.com');
     const closed = await harness({ SIGNUPS_OPEN: '0' }, h.ctx.repo);
-    expect((await closed.call('POST', '/v1/auth/otp/request', { body: { identifier: 'brand-new@example.com' } })).json.error.code).toBe('signups_closed');
+    // asking for a code answers the same whether the email has an account or not: nobody can probe for customers
+    const fresh = await closed.call('POST', '/v1/auth/otp/request', { body: { identifier: 'brand-new@example.com' } });
     closed.advance(31_000); // past the resend wait of the code `signIn` asked for
-    expect((await closed.call('POST', '/v1/auth/otp/request', { body: { identifier: 'old@example.com' } })).status).toBe(200);
+    const old = await closed.call('POST', '/v1/auth/otp/request', { body: { identifier: 'old@example.com' } });
+    expect(fresh.status).toBe(200);
+    expect(fresh.json).toEqual(old.json);
+    // only the person who proves the new email with its code learns sign-ups are closed
+    const v = await closed.call('POST', '/v1/auth/otp/verify', { body: { identifier: 'brand-new@example.com', code: closed.mail.lastCode('brand-new@example.com'), device: DEVICE } });
+    expect(v.json.error.code).toBe('signups_closed');
+    const o = await closed.call('POST', '/v1/auth/otp/verify', { body: { identifier: 'old@example.com', code: closed.mail.lastCode('old@example.com'), device: DEVICE } });
+    expect(o.status).toBe(200);
     expect((await closed.call('GET', '/v1/billing/catalog')).status).toBe(200);
+  });
+
+  it('counts parallel guesses: twenty at once still get only five tries', async () => {
+    const h = await harness();
+    await h.call('POST', '/v1/auth/otp/request', { body: { identifier: 'a@example.com' } });
+    const real = h.mail.lastCode('a@example.com')!;
+    const wrong = real === '000000' ? '111111' : '000000';
+    const answers = await Promise.all(Array.from({ length: 20 }, () => h.call('POST', '/v1/auth/otp/verify', { body: { identifier: 'a@example.com', code: wrong, device: DEVICE } })));
+    const messages = answers.map((a) => a.json.error.message as string);
+    expect(messages.filter((m) => m.includes('isn’t right'))).toHaveLength(5);
+    expect(messages.filter((m) => m.includes('expired'))).toHaveLength(15);
+    // and the right code no longer works
+    expect((await h.call('POST', '/v1/auth/otp/verify', { body: { identifier: 'a@example.com', code: real, device: DEVICE } })).status).toBe(400);
+  });
+
+  it('signs in once with the right code, even when it is sent twice at the same moment', async () => {
+    const h = await harness();
+    await h.call('POST', '/v1/auth/otp/request', { body: { identifier: 'a@example.com' } });
+    const code = h.mail.lastCode('a@example.com')!;
+    const both = await Promise.all([0, 1].map(() => h.call('POST', '/v1/auth/otp/verify', { body: { identifier: 'a@example.com', code, device: DEVICE } })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 400]);
   });
 });
 
@@ -111,7 +140,7 @@ describe('the browser round trip (PKCE)', () => {
 
   it('serves the sign-in page (Arabic when asked), and refuses a return address that is not an app link', async () => {
     const h = await harness();
-    const p = await page(h, 'appubot://cloud/signed-in');
+    const p = await page(h, 'labib://cloud/signed-in');
     const ok = await h.call('GET', p.url, { headers: { 'accept-language': 'ar-SA,ar;q=0.9' } });
     expect(ok.status).toBe(200);
     expect(ok.res.headers.get('content-type')).toMatch(/text\/html/);
@@ -122,19 +151,23 @@ describe('the browser round trip (PKCE)', () => {
     expect(en.json).toContain('Sign in to Labib');
     const evil = await page(h, 'https://evil.example/steal');
     expect((await h.call('GET', evil.url)).status).toBe(400);
-    expect((await h.call('GET', `/sign-in?challenge=short&state=x&redirect=appubot://cloud/signed-in`)).status).toBe(400);
+    // AppuBot's app and any Expo client are not Labib's: refused by default
+    for (const r of ['appubot://cloud/signed-in', 'exp://evil.example:8081/--/cloud/signed-in', 'labib://cloud/signed-in.evil', 'labib://cloud/signed-inx?y=1']) {
+      expect((await h.call('GET', (await page(h, r)).url)).status, r).toBe(400);
+    }
+    expect((await h.call('GET', `/sign-in?challenge=short&state=x&redirect=labib://cloud/signed-in`)).status).toBe(400);
   });
 
   it('turns a code into a grant, and the grant into one session, once, for the app that started it', async () => {
     const h = await harness();
-    const p = await page(h, 'appubot://cloud/signed-in');
+    const p = await page(h, 'labib://cloud/signed-in');
     await h.call('POST', '/sign-in/otp/request', { body: { identifier: 'you@example.com' } });
     const done = await h.call('POST', '/sign-in/otp/complete', {
       body: { identifier: 'you@example.com', code: h.mail.lastCode('you@example.com'), challenge: p.challenge, state: p.state, redirect: p.redirect },
     });
     expect(done.status).toBe(200);
     const back = new URL(done.json.redirectUrl);
-    expect(`${back.protocol}//${back.host}${back.pathname}`).toBe('appubot://cloud/signed-in');
+    expect(`${back.protocol}//${back.host}${back.pathname}`).toBe('labib://cloud/signed-in');
     expect(back.searchParams.get('state')).toBe(p.state);
     const code = back.searchParams.get('code')!;
     expect(code.length).toBeGreaterThanOrEqual(16);

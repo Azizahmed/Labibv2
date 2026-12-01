@@ -18,7 +18,7 @@ import { Worker } from './worker/worker';
 export interface Built { app: Hono<any>; services: Services; worker: Worker; ctx: Ctx; close(): Promise<void> }
 
 /** Wire the configured adapters (or the ones a test passes in) into the context, services, HTTP app and worker. */
-export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; trustProxy?: boolean } = {}): Promise<Built> {
+export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; trustProxy?: number } = {}): Promise<Built> {
   const repo = over.repo ?? (config.DATABASE_URL ? await pgRepo(config.DATABASE_URL) : memoryRepo());
   const log = over.log ?? ((l: string) => console.log(`${new Date().toISOString()} ${l}`));
   const ctx: Ctx = {
@@ -40,7 +40,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
     ...over,
   };
   const services = createServices(ctx);
-  const app = createApp(services, { trustProxy: over.trustProxy ?? false });
+  const app = createApp(services, { trustProxy: over.trustProxy ?? config.trustProxy });
   const worker = new Worker(services);
   return { app, services, worker, ctx, close: async () => { worker.stop(); await repo.close(); } };
 }

@@ -27,6 +27,10 @@ export interface Repo {
   joinRequests: Table<T.JoinRequestRow>;
   /** take the oldest queued job that is due (or whose lock ran out): it is `running` and locked for `lockMs` */
   claimJob(now: number, lockMs: number): Promise<T.JobRow | undefined>;
+  /** count one guess at a sign-in code, if it has fewer than `max` and isn't used: the row after, or undefined (atomic) */
+  takeOtpAttempt(id: string, max: number): Promise<T.OtpRow | undefined>;
+  /** mark a sign-in code used, if it wasn't: true when this call used it (atomic) */
+  consumeOtp(id: string, at: number): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -47,6 +51,9 @@ export function memoryRepo(): Repo {
       if (!j) return undefined;
       return tables.jobs.update(j.id, { status: 'running', lockedUntil: now + lockMs, attempts: j.attempts + 1 });
     },
+    // read and write with no await between them: one step, as the SQL's single UPDATE is
+    takeOtpAttempt: (id, max) => tables.otps.mutate(id, (r) => (r.consumedAt === null && r.attempts < max ? { attempts: r.attempts + 1 } : null)),
+    consumeOtp: async (id, at) => !!(await tables.otps.mutate(id, (r) => (r.consumedAt === null ? { consumedAt: at } : null))),
     async close() { /* nothing to close */ },
   };
 }
@@ -73,6 +80,14 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
         [now + lockMs, now],
       );
       return r.rows[0] ? tables.jobs.get(r.rows[0].id as string) : undefined;
+    },
+    async takeOtpAttempt(id, max) {
+      const r = await pool.query('UPDATE otps SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id', [id, max]);
+      return r.rows[0] ? tables.otps.get(id) : undefined;
+    },
+    async consumeOtp(id, at) {
+      const r = await pool.query('UPDATE otps SET consumed_at = $2 WHERE id = $1 AND consumed_at IS NULL', [id, at]);
+      return (r.rowCount ?? 0) > 0;
     },
     async close() { await pool.end(); },
   };

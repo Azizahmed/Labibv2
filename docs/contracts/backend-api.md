@@ -210,8 +210,8 @@ A team is a workspace: the desktop's registry lists each team in `CloudAccount.t
 | Method path | Auth | Request | Answer | Rules |
 |---|---|---|---|---|
 | `POST /v1/workspaces/team` | S | `{ name, mark, plan?, interval?, members?, region? }` (`CloudTeamWorkspaceRequestSchema`) | `{ status: 'checkout', checkoutUrl, sessionId }` or `{ status: 'created', team }` | the Work plan's checkout (default Team, monthly, 2 seats; the same validation as `/billing/checkout`); the team, with the buyer as admin and owner and the mark kept, is made when paid; `created` at once when nothing is due (a trial with `TRIAL_PRICE_HALALAS=0`) |
-| `POST /v1/teams/:id/join-code` | admin | `{ rotate? }` | `{ code, link, expiresAt }` | `XXXX-XXXX` from `JOIN_CODE_ALPHABET` (no `0 O 1 I L`); one active code per team, the same one until it runs out (7 days) or `rotate`; `link` is `<WEB_URL>/j/<code>`; `conflict` for an archived team |
-| `POST /v1/join` | S | `{ code }` (the code in any case, with or without the dash, or the link) | `{ status: 'pending' \| 'joined', team: { id, name } }` | `invalid_code`, `expired`, `already_member`; an open email invite to this person for the team accepts it (`joined`); asking again while a request waits is the same request; 10 a minute per account (`rate_limited`) |
+| `POST /v1/teams/:id/join-code` | admin | `{ rotate? }` | `{ code, link, expiresAt }` | `XXXX-XXXX` from `JOIN_CODE_ALPHABET` (no `0 O 1 I L`); one active code per team, the same one until it runs out (7 days) or `rotate`; `link` is `<JOIN_URL>/j/<code>` (`JOIN_URL` defaults to this server's `PUBLIC_URL`); `conflict` for an archived team |
+| `POST /v1/join` | S | `{ code }` (the code in any case, with or without the dash, or the link) | `{ status: 'joined', team: { id, name } }` or `{ status: 'pending' }` (nothing about the team until an admin accepts) | `invalid_code`, `expired`, `already_member`; an open email invite to this person for the team accepts it (`joined`); asking again while a request waits is the same request; 10 a minute per account (`rate_limited`) |
 | `GET /v1/teams/:id/join-requests` | admin | - | `{ requests: [{ id, email, name?, at, expiresAt }] }` | waiting ones only, oldest first; a request lapses 7 days after it was made |
 | `POST /v1/teams/:id/join-requests/:requestId` | admin | `{ approve }` | `{ ok: true }` | accept: a member on a free seat (members plus open invites, below the seats and any scheduled seat drop); with none free, one seat more through `/billing/change-plan`'s rules (75 SAR a month, the time left charged now on the card on file; `plan_limit`, `conflict` on a declined card, and nothing changes); `seat_limit` when only a scheduled seat drop is in the way. Decline: nothing is sent. `not_found` once answered or lapsed |
 | `POST /v1/teams/:id/archive` | owner | `{}` | `{ archivedAt, purgeAt }` | the owner deletes the team workspace: its subscription ends now (`cancelled`, no renewal, no refund), its computer stops (`export-only`) and is kept until `purgeAt` (six calendar months), its join code and open invites end; repeated: the same answer. `not_admin` for anyone else |
@@ -225,7 +225,8 @@ with the archive's six months in place of `KEEP_DAYS_AFTER_END` (one day: it wou
 keep). `GRACE_DAYS` does not apply: the archive ends the plan at once, so there is no renewal to retry; a plan past due
 still counts as running for the desktop's plan gate. Seats on accepting reuse `changePlan`'s seat rules and charge.
 
-**The join link.** `<WEB_URL>/j/<code>` is the site's. The site sends `/j/*` to this server, whose `GET /j/:code`
+**The join link.** `<JOIN_URL>/j/<code>`, by default on this server itself, so it works without the static site.
+Older links on the site (`<WEB_URL>/j/<code>`) still work where the site forwards `/j/*` here. `GET /j/:code`
 page shows the code to type into Join a workspace, with an Open Labib button (`<scheme>://cloud/join?code=`), in Arabic
 and English.
 
@@ -267,8 +268,9 @@ app (CloudAccountService.startSignIn)                 browser                   
   <-- { token, session }   token is kept (sealed with the OS keychain); the app then reads /v1/overview
 ```
 
-Server rules: the grant `code` is `grant_<256 bits>`, stored hashed, single use (a wrong verifier burns it), valid 5 minutes. `redirect` must start with one of
-`ALLOWED_REDIRECTS` (default `appubot://cloud/signed-in`, `labib://cloud/signed-in`, `exp://`): the phone's Expo dev client uses its own `exp://.../--/cloud/signed-in` (`cloud.ts:27`).
+Server rules: the grant `code` is `grant_<256 bits>`, stored hashed, single use (a wrong verifier burns it), valid 5 minutes. `redirect` must be one of
+`ALLOWED_REDIRECTS` exactly (a query may follow). The default and the only value production accepts is `labib://cloud/signed-in`. Outside production the phone's Expo dev client may be
+added as `exp://<host>:<port>/--/cloud/signed-in` with its exact host, port and path (`cloud.ts:27`); production refuses to start with any `exp://` or `appubot://` entry.
 The one-time code is 6 digits, valid 10 minutes, 5 tries, stored as an HMAC. The deep link also carries `?error=` when the person cancels; the page doesn't produce it today.
 
 **Checkout round trip**: app calls `POST /v1/billing/checkout` -> opens `checkoutUrl` (EdfaPay) -> customer pays (3-D Secure) -> EdfaPay redirects the browser to our `/checkout/return` and, independently, posts the

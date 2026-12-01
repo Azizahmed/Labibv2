@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { SITE, APP } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
@@ -18,15 +19,24 @@ const EnvSchema = z.object({
   WEB_URL: z.string().url().default(SITE.web),
   /** the app's URL scheme for the links the server sends the browser back to (checkout-done, invite) */
   APP_SCHEME: z.string().regex(/^[a-z][a-z0-9+.-]*$/).default(APP.scheme),
-  /** where a sign-in may return to (prefix match), comma separated */
-  ALLOWED_REDIRECTS: z.string().default('appubot://cloud/signed-in,labib://cloud/signed-in,exp://'),
+  /** where invite and join links point (`<JOIN_URL>/j/<code>`, `<JOIN_URL>/invite`): this server serves both. Unset: PUBLIC_URL */
+  JOIN_URL: z.string().url().optional(),
+  /**
+   * where a sign-in may return to, comma separated: the app's own deep link. Outside production an Expo dev client may
+   * add one `exp://<host>:<port>/--/cloud/signed-in` with its exact host; production refuses any `exp://` entry.
+   */
+  ALLOWED_REDIRECTS: z.string().default('labib://cloud/signed-in'),
 
   DATABASE_URL: z.string().optional(),
   /** run without Postgres (an in-memory repository): development and tests only, refused in production */
   MEMORY_DB: bool(false),
   NODE_ENV: z.string().default('development'),
-  /** read the client address from X-Forwarded-For (behind CranL's proxy). Unset: on in production only */
-  TRUST_PROXY: z.enum(['1', '0', 'true', 'false']).optional(),
+  /**
+   * how many proxies in front of this server append to X-Forwarded-For (CranL's: 1). The client address is read that
+   * many entries from the right, as the relay does; everything left of it is the client's to forge. `true` is 1,
+   * `false` 0. Unset: 1 in production, 0 (the socket's address) elsewhere.
+   */
+  TRUST_PROXY: z.string().regex(/^(\d{1,2}|true|false)$/).optional(),
 
   /** HMAC key for one-time codes, portal links and the tokens a cloud computer authenticates with (>= 32 chars) */
   SERVER_SECRET: z.string().min(32).optional(),
@@ -74,7 +84,19 @@ const EnvSchema = z.object({
   /** API rate limit: requests per minute per client address, and per signed-in account */
   RATE_LIMIT_IP_PER_MIN: int(300),
   RATE_LIMIT_ACCOUNT_PER_MIN: int(240),
+  /**
+   * Labib's own operator accounts (emails, comma separated): their computers get the `credit_low` notice when the
+   * compute provider's prepaid credit runs low (docs/PLAN.md, 5.5). Customers never see it. Empty: the log line only.
+   */
+  ALERT_ACCOUNTS: z.string().default(''),
 });
+
+/** a redirect entry is an exp:// one (an Expo dev client) */
+const isExpo = (r: string): boolean => /^exp:\/\//i.test(r);
+
+let warnedSecret = false;
+/** the per-process secret a development server signs with when SERVER_SECRET is unset (never a fixed string) */
+const devSecret = randomBytes(32).toString('base64url');
 
 export type Config = ReturnType<typeof loadConfig>;
 
@@ -91,6 +113,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (e.COMPUTE_PROVIDER === 'fake') problems.push('COMPUTE_PROVIDER=fake is for development only');
     if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev only logs codes; configure a real sender');
   }
+  const allowedRedirects = e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean);
+  for (const r of allowedRedirects) {
+    if (/^appubot:/i.test(r)) problems.push(`ALLOWED_REDIRECTS: ${r} is AppuBot's app, not Labib's`);
+    else if (isExpo(r)) {
+      if (production) problems.push(`ALLOWED_REDIRECTS: ${r}: exp:// (an Expo dev client) is for development only`);
+      else if (!expoHost(r)) problems.push(`ALLOWED_REDIRECTS: ${r}: an exp:// entry needs its exact host and port (exp://192.168.1.5:8081/--/cloud/signed-in)`);
+    }
+  }
   if (e.PAYMENT_PROVIDER === 'edfapay' && (!e.EDFAPAY_API_KEY || !e.EDFAPAY_WEBHOOK_SECRET)) problems.push('EDFAPAY_API_KEY and EDFAPAY_WEBHOOK_SECRET are required for PAYMENT_PROVIDER=edfapay');
   if (e.COMPUTE_PROVIDER === 'cranl' && !e.CRANL_API_KEY) problems.push('CRANL_API_KEY is required for COMPUTE_PROVIDER=cranl');
   let computeHosts: ComputeHost[] = [];
@@ -105,13 +135,49 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     /** the test checkout page is served (never in production, never with a real gateway) */
     testCheckout: !production && e.PAYMENT_PROVIDER === 'fake' && e.TEST_CHECKOUT_EMAILS.split(',').some((x) => x.trim()),
-    trustProxy: e.TRUST_PROXY === undefined ? production : e.TRUST_PROXY === '1' || e.TRUST_PROXY === 'true',
+    /** proxies trusted to append to X-Forwarded-For (0: the socket's address) */
+    trustProxy: e.TRUST_PROXY === undefined ? (production ? 1 : 0) : e.TRUST_PROXY === 'true' ? 1 : e.TRUST_PROXY === 'false' ? 0 : Number(e.TRUST_PROXY),
     /** cookies are Secure whenever the server is reached over HTTPS (a test deploy runs in development mode) */
     secureCookies: production || e.PUBLIC_URL.startsWith('https://'),
     publicUrl: e.PUBLIC_URL.replace(/\/+$/, ''),
     webUrl: e.WEB_URL.replace(/\/+$/, ''),
-    allowedRedirects: e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean),
-    // a development default: never used in production (refused above)
-    serverSecret: e.SERVER_SECRET ?? 'dev-only-secret-dev-only-secret-dev-only',
+    /** the origin of invite and join links: JOIN_URL, or this server's own address (it serves `/j/<code>` and `/invite`) */
+    joinUrl: (e.JOIN_URL ?? e.PUBLIC_URL).replace(/\/+$/, ''),
+    allowedRedirects,
+    alertAccounts: e.ALERT_ACCOUNTS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
+    serverSecret: e.SERVER_SECRET ?? devServerSecret(),
   };
+}
+
+/** outside production with SERVER_SECRET unset: a random secret for this process (refused in production above) */
+function devServerSecret(): string {
+  if (!warnedSecret) {
+    warnedSecret = true;
+    console.warn('SERVER_SECRET is unset: using a random secret for this process. Sign-in links, portal links and computer tokens stop working on restart.');
+  }
+  return devSecret;
+}
+
+/** the `host:port` of an exp:// redirect, or null when it has none */
+export function expoHost(r: string): string | null {
+  try { return new URL(r.replace(/^exp:/i, 'http:')).host || null; } catch { return null; }
+}
+
+/**
+ * May a sign-in return to `redirect`? It must be one of `allowed`: the same deep link (a query may follow), or for an
+ * `exp://` entry the same exact host, port and path (a query may follow).
+ */
+export function redirectMatches(allowed: readonly string[], redirect: string): boolean {
+  if (redirect.length > 400 || /[\s\u0000-\u001f\u007f\\]/.test(redirect)) return false;
+  return allowed.some((p) => {
+    if (isExpo(p)) {
+      if (!isExpo(redirect)) return false;
+      const host = expoHost(p);
+      if (!host || expoHost(redirect) !== host) return false;
+      const path = (u: string) => new URL(u.replace(/^exp:/i, 'http:')).pathname;
+      try { return path(redirect) === path(p); } catch { return false; }
+    }
+    if (redirect === p) return true;
+    return redirect.startsWith(p) && redirect[p.length] === '?';
+  });
 }
