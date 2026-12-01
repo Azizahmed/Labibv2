@@ -19,6 +19,7 @@ import { native } from './lib/native';
 import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { endVoice } from './features/voice/useVoiceConversation';
+import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
@@ -33,6 +34,8 @@ export default function App() {
   useEffect(() => native().onEndVoice(() => { if (getState().voiceMode) endVoice(); }), []);
   // the menu bar menu's Settings… and bot items open their place here
   useEffect(() => native().onNavigate(({ to, id }) => {
+    // LABIB: a team's join link: Join a workspace, its code filled in (the person still asks to join)
+    if (to === 'join') { openJoin(id); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     if (to === 'settings') { if (getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud') ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }

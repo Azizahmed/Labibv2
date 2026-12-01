@@ -120,6 +120,20 @@ describe('send_voice', () => {
     expect(m.parts.map((p) => p.type)).toEqual(['voice']);
   });
 
+  // LABIB: the person's cloud voice failed and this computer read it instead: the bot hears the computer's line
+  it('hands the bot the fallback notice, and nothing when the reading went as picked', async () => {
+    const v = useVoice(fakeVoice());
+    running();
+    const notice = 'ElevenLabs couldn’t read this (the key was refused), so this computer’s voice read it.';
+    v.speakForMessage.mockImplementationOnce(async (threadId: string, messageId: string) => {
+      const file = core.services.files.upload(new Uint8Array([0x4f, 0x67, 0x67, 0x53]), 'reply-test.ogg', 'audio/ogg');
+      core.services.threads.appendPart(threadId, messageId, { type: 'voice', file, durationMs: 1500, kind: 'reply', transcript: 'hi' });
+      return { ogg: new Uint8Array(), durationMs: 1500, language: 'en' as const, file, notice } as never;
+    });
+    expect(await core.services.agentBridge.speak(ctx(), { text: 'hi' })).toMatchObject({ ok: true, notice });
+    expect(await core.services.agentBridge.speak(ctx(), { text: 'hi' })).not.toHaveProperty('notice');
+  });
+
   it('says what to do when the voice model is missing, before making anything', async () => {
     const v = useVoice(fakeVoice({ tts: false }));
     const sent = vi.spyOn(core.services.channels, 'voiceSent');

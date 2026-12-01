@@ -17,9 +17,11 @@ export const CALL_ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked
 export type CallNoticeAction = 'open-settings' | 'download' | 'download-them' | 'retry';
 
 export interface CallNotice {
-  key: 'away' | 'error';
+  key: 'away' | 'cloud.hear' | 'cloud.speak' | 'error';
   /** a key of the app's words, and its values */
   words: { key: string; params?: Record<string, string> };
+  /** the computer's own line under the words, as it said it (in the computer's language) */
+  detail?: string;
   tone: 'muted' | 'danger';
   /** the download's progress, a whole line under the words */
   progress: boolean;
@@ -36,6 +38,11 @@ export interface CallNoticeInput {
   downloading: boolean;
   /** how far, as the words show it ("18%") */
   percent: string;
+  /**
+   * the computer's cloud voice provider failed and its own model heard or read instead: the computer's line for each
+   * half (`voice.transcribe` / `voice.speak`'s `notice`), null when that half went as picked
+   */
+  fallback?: { hear: string | null; speak: string | null };
 }
 
 /** Waiting for the phone's voice, not failing: the call starts by itself once it's here. */
@@ -55,6 +62,11 @@ export function callNotices(i: CallNoticeInput): CallNotice[] {
     out.push(i.downloading
       ? { key: 'away', words: { key: `voice.fallback.downloading${half}`, params: percent }, tone: 'muted', progress: true, actions: [] }
       : { key: 'away', words: { key: `voice.fallback${half}` }, tone: 'muted', progress: false, actions: ['download-them'] });
+  }
+  // the computer's cloud voice failed, so its own model stood in: the phone's words, with the computer's line under them
+  for (const half of ['hear', 'speak'] as const) {
+    const line = i.fallback?.[half];
+    if (line) out.push({ key: `cloud.${half}`, words: { key: `voice.cloudFallback.${half}` }, detail: line, tone: 'muted', progress: false, actions: [] });
   }
   if (i.error) {
     const waiting = callWaiting(i);

@@ -85,7 +85,7 @@ export interface AppuBotDesktopApi {
   /** The main window: a menu bar call opened, so voice mode here ends (one conversation at a time). */
   onEndVoice(cb: () => void): () => void;
   /** the menu bar menu opens a place in the window: Settings, the support chat or a bot */
-  onNavigate(cb: (to: { to: 'settings' | 'bot'; id?: string }) => void): () => void;
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'join' /* LABIB: a team's join link, `id` its code */; id?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.

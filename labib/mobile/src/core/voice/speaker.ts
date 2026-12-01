@@ -15,7 +15,8 @@ export const SPEAK_TRIES = 2;
 /** a part still playing this long after its length has stalled: it is let go */
 export const STALL_MS = 3000;
 
-export interface Part { owner: string; text: string; language: SpeechLanguage; live?: boolean; voice?: string }
+/** `botId`: the bot whose reply it is, so the computer reads it in that bot's own voice (`voice.speak`'s `botId`) */
+export interface Part { owner: string; text: string; language: SpeechLanguage; live?: boolean; voice?: string; botId?: string }
 
 /** What makes and plays the sound. */
 export interface SpeakerVoice {
@@ -84,13 +85,13 @@ export class Speaker {
   }
 
   /** Queue words to read (plain text, as `speechText` gives). */
-  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: string } = {}): void {
+  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: string; botId?: string } = {}): void {
     const t = text.trim();
     if (!t) return;
     // more of a reading under way follows on from its last part; only a reading's first words are cut short
     const last = this.queue[this.queue.length - 1];
     for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) {
-      this.queue.push({ owner, text: part, language, ...(o.live ? { live: true } : {}), ...(o.voice ? { voice: o.voice } : {}) });
+      this.queue.push({ owner, text: part, language, ...(o.live ? { live: true } : {}), ...(o.voice ? { voice: o.voice } : {}), ...(o.botId ? { botId: o.botId } : {}) });
     }
     this.prefetch();
     void this.pump();

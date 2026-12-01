@@ -18,7 +18,7 @@ import type { Target } from '../services/computers';
 import { accountStatus, accountView, computerOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
 import { errMessage, hmacHex, openPayload, safeEqual } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
-import { accountPage, messagePage, pickLang, signInPage, testCheckoutPage, tr } from './pages';
+import { accountPage, joinPage, messagePage, pickLang, signInPage, testCheckoutPage, tr } from './pages';
 import { RateLimiter } from './ratelimit';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
@@ -408,12 +408,13 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     });
   }
 
-  // a workspace's join link (`<WEB_URL>/j/<code>`; the site sends `/j/*` here): the code, to type in Labib's Join a workspace
+  // a workspace's join link (`<WEB_URL>/j/<code>`; the site sends `/j/*` here): a button into Labib with the code filled
+  // in (`labib://cloud/join?code=…`), and the code to type in Join a workspace where the button can't open the app
   app.get('/j/:code', (c) => {
     const l = lang(c);
     const code = parseJoinCode(c.req.param('code'));
     if (!code) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    return html(c, messagePage(l, c.get('nonce'), tr('joinTitle', l), `${tr('joinHelp', l)} ${code}`, { href: `${ctx.config.APP_SCHEME}://cloud/join?code=${encodeURIComponent(code)}`, label: tr('openApp', l) }));
+    return html(c, joinPage(l, c.get('nonce'), code, `${ctx.config.APP_SCHEME}://cloud/join?code=${encodeURIComponent(code)}`));
   });
 
   app.get('/invite', (c) => {

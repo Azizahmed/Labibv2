@@ -476,7 +476,7 @@ export class Call {
       r.spoken = cut;
       if (words) {
         r.language ??= this.d.readingLanguage(speakablePiece(text.slice(0, cut)));
-        this.d.speaker.enqueue(r.id, words, r.language, { live: true });
+        this.d.speaker.enqueue(r.id, words, r.language, { live: true, botId: this.botId });
         r.pieces++;
       }
     }

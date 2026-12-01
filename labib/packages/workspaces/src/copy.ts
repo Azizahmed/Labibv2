@@ -8,7 +8,8 @@
  *    synced to disk, then renamed into place, so a bundle in that folder is always whole.
  * 3. That workspace's core unpacks it when it next starts (`importPendingBots`, from the workspaces host), with the same
  *    importer as a move: the face, the working folder (kept, because the bundle came from this same computer, which
- *    `computerId` tells), and the name ("<name> (copy)" when it is taken there).
+ *    `computerId` tells), and the name ("<name> (copy)" when it is taken there). What the person has to set up there by
+ *    hand (the importer's notes) waits as a line in the bot's chat, in the computer's language (./importNotes.ts).
  *
  * "Remove after copying" deletes the bot here only once the bundle is safely in the other workspace's folder.
  */
@@ -20,6 +21,7 @@ import type { CoreCtx } from '../../../../apps/desktop/src/main/core/context';
 import { RpcError } from '../../../../apps/desktop/src/main/core/util';
 import { pathsFor, type PathsLike } from './paths';
 import type { Registry } from './registry';
+import { importNotesLine, notesLangOf } from './importNotes';
 
 /** the folder in a workspace's dataDir where bundles wait for its core */
 export const PENDING_DIR = 'pending-imports';
@@ -130,6 +132,13 @@ export async function importPendingBots(ctx: CoreCtx): Promise<PendingResult[]> 
       });
       settle(dir, bundle, false);
       out.push({ bundle, botId: r.bot.id, name: r.bot.name, notes: r.notes });
+      // nobody was at the window when it came: what to set up by hand waits in its chat
+      if (r.notes.length) {
+        try {
+          const thread = ctx.s.threads.chatFor(r.bot.id);
+          ctx.s.chat.appendPart(thread.id, { type: 'system', level: 'warning', text: importNotesLine(notesLangOf(ctx.deps.systemLanguage?.()), r.bot.name, r.notes) });
+        } catch (e) { ctx.log.warn(`workspaces: ${r.bot.name}'s notes couldn't be put in its chat`, e instanceof Error ? e.message : String(e)); }
+      }
       ctx.log.info(`workspaces: ${r.bot.name} arrived from another workspace${r.notes.length ? ` (${r.notes.length} notes)` : ''}`);
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);

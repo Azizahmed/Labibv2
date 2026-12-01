@@ -696,7 +696,11 @@ export class TelegramRunner {
     timer.unref?.();
     try {
       const r = await voice.speakForMessage(t.threadId, messageId, { text: speakable(text) });
-      await api.sendVoice(t.chatId, new InputFile(Buffer.from(r.audio), 'reply.ogg'), t.replyTo ? { reply_parameters: { message_id: t.replyTo, allow_sending_without_reply: true } } : {});
+      await api.sendVoice(t.chatId, new InputFile(Buffer.from(r.audio), 'reply.ogg'), {
+        ...(t.replyTo ? { reply_parameters: { message_id: t.replyTo, allow_sending_without_reply: true } } : {}),
+        // LABIB: the cloud provider failed and this computer read it: its line (in the computer's language) as the caption
+        ...(r.notice ? { caption: r.notice.slice(0, 1024) } : {}),
+      });
       return true;
     } catch (e) {
       this.ctx.log.warn('telegram: speaking the reply failed', errMsg(e));

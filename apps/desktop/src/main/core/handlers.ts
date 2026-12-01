@@ -91,6 +91,11 @@ function carriesSecret(params: unknown, key: string): boolean {
 }
 
 /** Throws `forbidden` when the role may not call the method with these params. */
+// LABIB: what spends money or archives a team (accepting a join request, which may buy a seat; a new team; deleting a team
+// workspace) is the owner's on the computer only: a paired phone (`full`) hears `desktop_only`. Joining, invite codes and
+// declining a request stay open to it.
+const desktopOnly = (): RpcError => new RpcError('desktop_only', 'Do this from Labib on your computer.');
+
 export function checkRole(method: MethodName, params: unknown, cx: CallCtx): void {
   const deny = () => { throw new RpcError('forbidden', `Your device is not allowed to call ${method}`); };
   const isAgentMethod = method.startsWith('agent.');
@@ -160,6 +165,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // LABIB: and so is a cloud voice provider's key (a phone may still pick, test and rename one)
       if (method === 'voice.cloud.save' && carriesSecret(params, 'key')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
+      // LABIB: a new team, or a join request accepted, spends money: the computer's own window only (deleting a team: its handler)
+      if (method === 'workspaces.team' || (method === 'workspaces.answer' && (params as { approve?: unknown } | undefined)?.approve === true)) throw desktopOnly();
       return;
     }
   }
@@ -614,7 +621,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workspaces.list': () => workspacesOf(s).list(),
     'workspaces.create': (p) => workspacesOf(s).create(p),
     'workspaces.update': (p) => workspacesOf(s).update(p),
-    'workspaces.delete': (p) => workspacesOf(s).delete(p),
+    'workspaces.delete': (p, cx) => {
+      // LABIB: deleting a team workspace archives the team: the owner's on the computer only (`desktopOnly`)
+      if (cx.role === 'full' && workspacesOf(s).list().items.some((w) => w.id === p.id && w.kind === 'team')) throw desktopOnly();
+      return workspacesOf(s).delete(p);
+    },
     'workspaces.restore': (p) => workspacesOf(s).restore(p),
     'workspaces.switch': (p) => workspacesOf(s).switch(p),
     // LABIB: team workspaces (labib/packages/workspaces); the owner's only, as above; the team's admins are the backend's to decide

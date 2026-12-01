@@ -988,7 +988,11 @@ export const Methods = {
    */
   'agent.speak': {
     params: z.object({ text: z.string().min(1).max(VOICE_SPEAK_MAX_CHARS), language: SpeechLanguage.optional(), voice: SpeechVoice.optional(), caption: z.string().max(1000).optional() }),
-    result: z.object({ ok: z.literal(true), file: FileAttachmentSchema, durationMs: z.number(), language: SpeechLanguage }),
+    result: z.object({
+      ok: z.literal(true), file: FileAttachmentSchema, durationMs: z.number(), language: SpeechLanguage,
+      /** LABIB: the cloud provider failed and this computer read it instead (voice.speak's `notice`), for the bot to tell the person */
+      notice: z.string().optional(),
+    }),
   },
   /*
    * The calling bot's memory (MEMORY.md), shared by all its threads: `remember` adds a dated line (`added` false when

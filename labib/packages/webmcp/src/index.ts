@@ -17,5 +17,6 @@ export { SiteGrants, siteOf, type Decision } from './permissions';
 export { installWebMcp, preloadSource, type PageApi } from './page';
 export { pageTools, pageToolsCode, PAGE_TOOLS_WORLD, type OutlineItem, type PageRead, type PageOp, type OpAnswer, type SecretKind } from './outline';
 export { runAction, type PageDriver, type PageAction, type ActOutcome } from './act';
+export { redactUrl, isSecretName, REDACTED } from './redact';
 export { formatRead, outlineLine, secretRefusal, staleRef, stripBidi, MATERIAL_LINE } from './readout';
 export { askActText, type PageAct, askSiteText, isAllow, langOf, windowTitle, needsYouTitle, ALLOW, DONT_ALLOW, type WebLang } from './strings';

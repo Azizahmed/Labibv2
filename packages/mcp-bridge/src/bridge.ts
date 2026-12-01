@@ -159,7 +159,8 @@ server.registerTool('send_voice', { description: U.send_voice.description, input
   try {
     await waitConnected();
     const r = await client.call('agent.speak', { text: a.text, ...(a.caption ? { caption: a.caption } : {}), ...(a.language ? { language: a.language } : {}) });
-    return text(`Sent a ${secs(r.durationMs)} voice message.`);
+    // LABIB: the person's cloud voice failed and this computer's own voice read it: the bot is told, to tell them
+    return text(`Sent a ${secs(r.durationMs)} voice message.${r.notice ? ` It wasn't read in the voice the person picked: ${r.notice} Tell them so, in their language.` : ''}`);
   } catch (e) { return err(e); }
 });
 

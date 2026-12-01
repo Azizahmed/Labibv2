@@ -37,7 +37,6 @@ export const VOICE_CLOUD_EN: Record<string, string> = {
   'labib.voiceCloud.voiceLoading': 'Loading voices…',
 
   'labib.voiceCloud.save': 'Save',
-  'labib.voiceCloud.cancel': 'Cancel',
   'labib.voiceCloud.edit': 'Edit',
   'labib.voiceCloud.remove': 'Remove',
   'labib.voiceCloud.test': 'Test',
@@ -120,7 +119,6 @@ export const VOICE_CLOUD_AR: Record<string, string> = {
   'labib.voiceCloud.voiceLoading': 'جارٍ تحميل الأصوات…',
 
   'labib.voiceCloud.save': 'احفظ',
-  'labib.voiceCloud.cancel': 'إلغاء',
   'labib.voiceCloud.edit': 'تعديل',
   'labib.voiceCloud.remove': 'إزالة',
   'labib.voiceCloud.test': 'اختبر',

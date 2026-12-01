@@ -11,7 +11,7 @@ import type { MethodName, Workspace } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
   JoinDialog, NewWorkspaceDialog, SwitchingMoment, WorkspaceGeneral, WorkspaceNavHeading, WorkspaceSwitcher, busyNames, createWorkspace,
-  deleteOutcome, joinInput, joinWorkspace, newFormProblem, patternFor, pickAction, pickWorkspace, refusal, resetWorkspacesUi, shownWorkspace,
+  deleteOutcome, joinInput, joinWorkspace, newFormProblem, openJoin, patternFor, pickAction, pickWorkspace, refusal, resetWorkspacesUi, shownWorkspace,
   sixMonthsAfter, switcherItems, workspaceName, workspacesUi, type WorkspacesBridge, type WorkspacesKit,
 } from '../src/workspaces';
 
@@ -122,10 +122,12 @@ describe('refusals and deleting', () => {
     expect(refusal(new Refusal('expired', 'x'))).toBe('That invite has expired. Ask for a new one.');
     expect(refusal(new Refusal('archived', 'x'), 'Studio')).toBe('Studio is archived. Restore it in Workspace settings first.');
     expect(refusal(new Refusal('cloud_error', 'The checkout didn’t come back.'))).toBe('That didn’t work: The checkout didn’t come back.');
-    for (const code of ['invalid_code', 'already_member', 'plan_required', 'not_admin', 'offline', 'mark_taken']) expect(refusal(new Refusal(code, 'raw'))).not.toContain('raw');
+    for (const code of ['invalid_code', 'already_member', 'plan_required', 'not_admin', 'offline', 'mark_taken', 'desktop_only']) expect(refusal(new Refusal(code, 'raw'))).not.toContain('raw');
+    expect(refusal(new Refusal('desktop_only', 'x'))).toMatch(/^Do this from Labib on your computer\./);
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50)); // the Arabic table arrives a moment later, as in the app
     expect(refusal(new Refusal('invalid_code', 'x'))).toBe('لا توجد مساحة عمل بهذا الرمز. تحقّق منه مع من أرسله.');
+    expect(refusal(new Refusal('desktop_only', 'x'))).toMatch(/^افعل هذا من لبيب على كمبيوترك/);
   });
 
   it('reads a busy refusal’s bots', () => {
@@ -238,7 +240,9 @@ describe('drawn in English and in Arabic', () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);
       const words = text(html(h(NewWorkspaceDialog, { kit, bridge: fakeBridge().bridge, onClose: () => {} })));
-      for (const item of say('New workspace|Its own agents, memory, keys and rooms.|Name|Who uses it|Just me|Team|Mark|Colour|Pattern|Shuffle|Cancel|Create', 'مساحة عمل جديدة|لها وكلاؤها وذاكرتها ومفاتيحها وغرفها.|الاسم|من يستخدمها|أنا فقط|فريق|الشارة|اللون|النقش|عشوائي|إلغاء|إنشاء').split('|')) expect(words).toContain(item);
+      for (const item of say('New workspace|Its own agents, memory, keys and rooms.|Name|Who uses it|Just me|Team|Mark|Colour|Pattern|Shuffle|Create', 'مساحة عمل جديدة|لها وكلاؤها وذاكرتها ومفاتيحها وغرفها.|الاسم|من يستخدمها|أنا فقط|فريق|الشارة|اللون|النقش|عشوائي|إنشاء').split('|')) expect(words).toContain(item);
+      // one close button: the dialog's ✕ (and Esc), no Cancel in the footer
+      expect(words).not.toContain(say('Cancel', 'إلغاء'));
       expect(words).not.toMatch(/Business|Its own name/);
     });
 
@@ -249,6 +253,20 @@ describe('drawn in English and in Arabic', () => {
       expect(out).toContain(say('placeholder="labib.bot/j/… or K7QF-M2XR"', 'placeholder="labib.bot/j/… أو K7QF-M2XR"'));
       expect(text(out)).toContain(say('It opens beside Personal. Nothing moves between them.', 'تُفتح بجانب الشخصية، ولا ينتقل شيء بينهما.'));
       expect(text(out)).toContain(say('Ask to join', 'اطلب الانضمام'));
+      expect(text(out)).not.toContain(say('Cancel', 'إلغاء'));
+      expect(out).toContain('value=""');
+    });
+
+    it(`${lang}: a join link opens Join a workspace with its code in the field, and closing forgets it`, () => {
+      setLocale(lang);
+      resetWorkspacesUi(ITEMS);
+      openJoin('K7QF-M2XR');
+      expect(workspacesUi()).toMatchObject({ dialog: 'join', joinCode: 'K7QF-M2XR' });
+      const out = html(h(WorkspaceSwitcher, { kit, bridge: fakeBridge().bridge }));
+      expect(out).toContain('value="K7QF-M2XR"');
+      expect(out).toContain('dir="ltr"');
+      openJoin();
+      expect(workspacesUi()).toMatchObject({ dialog: 'join', joinCode: null });
     });
 
     it(`${lang}: Settings › Workspace on Personal: its kind, just you, the mark, mute, the archive and why it can’t be deleted`, () => {

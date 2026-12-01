@@ -219,6 +219,37 @@ describe('team workspaces through the gateway', () => {
     expect(acc.calls.filter((x) => x.startsWith('teamWorkspace'))).toEqual(['teamWorkspace Studio 6/1', 'teamWorkspace Studio 6/1']);
   });
 
+  it('a paired phone joins, gets invite codes and declines; buying a seat or a team, or archiving one, is the computer’s', async () => {
+    const c = await owner();
+    // pair a phone (`full`) as the desktop's QR does
+    const info = await c.call('pairing.start', {});
+    const res = await fetch(`http://127.0.0.1:${sw.core.gateway.port}/api/pair`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: info.code, device: { id: 'phone-dk', name: 'phone-dk', platform: 'ios' } }) });
+    const phone = new GatewayClient({
+      baseUrl: `http://127.0.0.1:${sw.core.gateway.port}`, token: ((await res.json()) as { token: string }).token, device: { id: 'phone-dk', name: 'phone-dk', platform: 'ios' },
+      WebSocketImpl: WebSocket as unknown as typeof globalThis.WebSocket, callTimeoutMs: 10_000,
+    });
+    clients.push(phone);
+    await new Promise<void>((resolve, reject) => {
+      const off = phone.onState((s, err) => { if (s === 'connected') { off(); resolve(); } if (s === 'unauthorized') { off(); reject(new Error(String(err))); } });
+      phone.connect();
+    });
+    expect(phone.role).toBe('full');
+    const acme = teamItemId('team_a');
+    const before = acc.calls.length;
+    // open to the phone
+    expect(await phone.call('workspaces.invite', { id: acme })).toMatchObject({ code: 'K7QF-M2XR' });
+    expect(await phone.call('workspaces.answer', { id: acme, requestId: 'jr_1', approve: false })).toEqual({ ok: true });
+    acc.joinAnswer = 'pending';
+    expect(await phone.call('workspaces.join', { code: 'K7QF-M2XR' })).toMatchObject({ status: 'pending' });
+    // the computer's own window only, and nothing reaches the backend
+    const n = acc.calls.length;
+    await expect(phone.call('workspaces.answer', { id: acme, requestId: 'jr_1', approve: true })).rejects.toMatchObject({ code: 'desktop_only' });
+    await expect(phone.call('workspaces.team', { name: 'Studio 2', mark: { colour: 7, pattern: 2 } })).rejects.toMatchObject({ code: 'desktop_only' });
+    await expect(phone.call('workspaces.delete', { id: acme })).rejects.toMatchObject({ code: 'desktop_only', message: 'Do this from Labib on your computer.' });
+    expect(acc.calls.length).toBe(n);
+    expect(acc.calls.slice(before)).toEqual(['joinCode team_a', 'answerJoin team_a jr_1 false', expect.stringMatching(/^join/)]);
+  });
+
   it('deleting a team: only its owner, archived on the backend; restoring it is a checkout', async () => {
     const c = await owner();
     await expect(c.call('workspaces.delete', { id: teamItemId('team_m') })).rejects.toMatchObject({ code: 'not_admin' });

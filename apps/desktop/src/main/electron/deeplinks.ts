@@ -20,6 +20,7 @@
  */
 import { app } from 'electron';
 import { handleCloudLink } from './cloudLinks';
+import { labibJoinLink } from '@labib/wiring/main'; // LABIB: a team's join link
 import { mainWindow, showMainWindow } from './window';
 
 export type CloudLink =
@@ -97,6 +98,13 @@ function showCloudSettings(log: (msg: string) => void): void {
 export function handle(url: string, log: (msg: string) => void): void {
   log(`deep link: ${url.split('?')[0]}`);
   if (app.isReady()) showMainWindow();
+  // LABIB: a team's join link (`labib://cloud/join?code=…`, the backend's join page): Join a workspace, the code filled in
+  const join = labibJoinLink(url);
+  if (join) {
+    if (app.isReady()) sendToWindow('appubot:navigate', { to: 'join', id: join }, log);
+    else void app.whenReady().then(() => sendToWindow('appubot:navigate', { to: 'join', id: join }, log));
+    return;
+  }
   const apps = parseAppsLink(url);
   if (apps) {
     if (app.isReady()) sendToWindow('appubot:appsSignedIn', apps, log);

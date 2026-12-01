@@ -300,6 +300,21 @@ describe('telegram messages', () => {
       expect(voice.speakForMessage).toHaveBeenCalledWith('th_1', 'msg_a', { text: '**Two** meetings.' });
     });
 
+    // LABIB: the cloud provider failed and this computer read the reply: the computer's line goes as the voice note's caption
+    it('captions a voice reply with the fallback notice, and only then', async () => {
+      const voice = fakeVoice();
+      services().voice = voice;
+      const notice = 'ElevenLabs couldn’t read this (it didn’t answer), so this computer’s voice read it.';
+      voice.speakForMessage.mockResolvedValueOnce({ audio: new Uint8Array([0x4f, 0x67, 0x67, 0x53]), mimeType: 'audio/ogg', durationMs: 900, language: 'en', file: {}, notice } as never);
+      const spy = vi.spyOn(tgApi, 'sendVoice');
+      try {
+        await live().onCompleted({ chatId: '5', replyTo: 9, threadId: 'th_1', voice: true }, { status: 'complete', message: { id: 'msg_n1', parts: [{ type: 'text', text: 'ok' }] } });
+        expect((spy.mock.calls[0] as unknown[])[2]).toEqual({ reply_parameters: { message_id: 9, allow_sending_without_reply: true }, caption: notice });
+        await live().onCompleted({ chatId: '5', replyTo: 9, threadId: 'th_1', voice: true }, { status: 'complete', message: { id: 'msg_n2', parts: [{ type: 'text', text: 'ok' }] } });
+        expect((spy.mock.calls[1] as unknown[])[2]).toEqual({ reply_parameters: { message_id: 9, allow_sending_without_reply: true } });
+      } finally { spy.mockRestore(); }
+    });
+
     it('answers in text only with voice replies off, without the voice model, or when speaking fails', async () => {
       const done = (voice: FakeVoice) => { services().voice = voice; return live().onCompleted({ chatId: '5', threadId: 'th_1', voice: true }, { status: 'complete', message: { id: 'msg_b', parts: [{ type: 'text', text: 'ok' }] } }); };
       const v = core.services.settings.get().voice;

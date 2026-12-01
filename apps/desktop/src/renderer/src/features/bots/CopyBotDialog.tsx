@@ -218,10 +218,8 @@ export function CopyBotDialog() {
           <Button size="sm" variant="primary" onClick={() => void open()}>{t('labib.copyBot.open')}<Icon icon={ArrowRight} size={14} className="rtl:-scale-x-100" /></Button>
         </>
       ) : (
-        <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={close}>{t('common.cancel')}</Button>
-          <Button size="sm" variant="primary" disabled={busy || !to} loading={busy} onClick={() => void run()}>{t(choices.removeAfter ? 'labib.copyBot.move' : 'labib.copyBot.copy')}</Button>
-        </>
+        // no Cancel: the dialog's ✕ and Esc close it (one close button)
+        <Button size="sm" variant="primary" disabled={busy || !to} loading={busy} onClick={() => void run()}>{t(choices.removeAfter ? 'labib.copyBot.move' : 'labib.copyBot.copy')}</Button>
       )}
     >
       {/* its face, as it arrives there (the copy wears the same one) */}

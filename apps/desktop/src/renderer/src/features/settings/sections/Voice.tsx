@@ -273,9 +273,12 @@ export function VoiceSection() {
   const speaksOnly = !!status && !status.supported && !!status.speaks;
   if (!status || (!status.supported && !speaksOnly)) {
     return (
+      <div className="space-y-6">{/* LABIB: Cloud voices below the empty state: a provider is then this computer's only voice */}
       <SettingsGroup bare>
         <SettingsEmptyState>{status?.reason ?? (status ? `Speech can’t run on ${THIS_MACHINE}.` : 'Voice needs a newer version of Labib.')}</SettingsEmptyState>
       </SettingsGroup>
+      {status ? <CloudVoicesSettings kit={LABIB_CLOUD_KIT} bridge={LABIB_CLOUD_BRIDGE} cloud={cloudOf(settings.voice)} /> : null}
+      </div>
     );
   }
   const v = settings.voice;

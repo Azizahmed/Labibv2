@@ -22,9 +22,12 @@ describe('conn', () => {
     expect(errorKey(new GatewayError('no_host', 'x'))).toBe('err.no_host');
     expect(errorKey(new GatewayError('bad_code', 'x'))).toBe('err.bad_code');
     expect(errorKey(new GatewayError('limit', 'x'))).toBe('err.limit');
+    // money and archiving are the computer's own window's: the phone says so plainly
+    expect(errorKey(new GatewayError('desktop_only', 'x'))).toBe('err.desktop_only');
+    expect(en['err.desktop_only']).toBe('Do this from your computer.');
     expect(errorKey(new GatewayError('something_new', 'x'))).toBe('err.generic');
     expect(errorKey(new Error('plain'))).toBe('err.generic');
-    for (const c of ['no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit']) {
+    for (const c of ['no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit', 'desktop_only']) {
       expect(en, c).toHaveProperty([errorKey(new GatewayError(c, ''))]);
     }
   });

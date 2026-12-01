@@ -78,6 +78,7 @@ export const en = {
   'err.closed': 'The connection was closed.',
   'err.disconnected': 'The connection dropped. Trying again…',
   'err.limit': 'This phone already has the most computers it can keep. Remove one first.',
+  'err.desktop_only': 'Do this from your computer.',
 
   // pairing
   'pair.title': 'Connect to your computer',
@@ -383,6 +384,7 @@ export const ar: Record<string, string> = {
   'err.closed': 'أُغلق الاتصال.',
   'err.disconnected': 'انقطع الاتصال. جارٍ المحاولة مرة أخرى…',
   'err.limit': 'وصل هذا الهاتف إلى أقصى عدد من أجهزة الكمبيوتر يمكنه حفظه. أزل أحدها أولًا.',
+  'err.desktop_only': 'افعل هذا من كمبيوترك.',
 
   'pair.title': 'اتصل بكمبيوترك',
   'pair.subtitle': 'لبيب يعمل على كمبيوترك، وهذا الهاتف شاشة له: محادثاتك وموافقاتك من أي مكان.',
