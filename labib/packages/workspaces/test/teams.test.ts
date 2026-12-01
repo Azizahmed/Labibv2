@@ -111,7 +111,8 @@ class FakeAccount implements TeamAccount {
     if (this.joinAnswer === 'invalid_code') throw new RpcError('invalid_code', 'That code isn’t a Labib workspace’s.');
     if (this.joinAnswer === 'offline') throw new RpcError('cloud_unreachable', 'fetch failed');
     if (this.joinAnswer === 'joined') this.teams.push(summary('team_j', 'Joined', { role: 'member', owner: false, mark: { colour: 2, pattern: 2 } }));
-    return { status: this.joinAnswer, team: { id: 'team_j', name: 'Joined' } };
+    // the backend names the team only once the person is in
+    return this.joinAnswer === 'joined' ? { status: this.joinAnswer, team: { id: 'team_j', name: 'Joined' } } : { status: this.joinAnswer };
   }
   async joinRequests(team: string) { this.calls.push(`joinRequests ${team}`); return { requests: this.requests }; }
   async answerJoin(team: string, rid: string, approve: boolean) { this.calls.push(`answerJoin ${team} ${rid} ${approve}`); return { ok: true as const }; }
@@ -195,7 +196,7 @@ describe('team workspaces through the gateway', () => {
 
   it('asking to join: pending, joined (the team appears), and the backend’s refusals as they are', async () => {
     const c = await owner();
-    expect(await c.call('workspaces.join', { code: 'K7QF-M2XR' })).toEqual({ status: 'pending', team: 'Joined' });
+    expect(await c.call('workspaces.join', { code: 'K7QF-M2XR' })).toEqual({ status: 'pending' });
     acc.joinAnswer = 'joined';
     const r = await c.call('workspaces.join', { code: 'https://labib.bot/j/K7QF-M2XR' });
     expect(r).toMatchObject({ status: 'joined', team: 'Joined', workspace: { kind: 'team', team: 'team_j', name: 'Joined' } });

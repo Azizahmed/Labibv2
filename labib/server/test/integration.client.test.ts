@@ -293,7 +293,7 @@ describe('CloudAccountService (the desktop’s account service) against the serv
       // the join code, asked for by link; the request accepted
       const jc = await alice.joinCode(teamId);
       expect(jc.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-      expect(await bob.join(jc.link)).toEqual({ status: 'pending', team: { id: teamId, name: 'Studio' } });
+      expect(await bob.join(jc.link)).toEqual({ status: 'pending' });
       await expect(bob.join('ZZZZ-ZZZZ')).rejects.toMatchObject({ code: 'invalid_code' });
       const { requests } = await alice.joinRequests(teamId);
       expect(requests).toEqual([expect.objectContaining({ email: 'bob-ws@else.test' })]);

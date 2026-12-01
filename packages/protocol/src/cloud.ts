@@ -781,7 +781,8 @@ export type CloudJoinCode = z.infer<typeof CloudJoinCodeSchema>;
 /** `POST /v1/join`: ask to join by a code or its link */
 export const CloudJoinRequestSchema = z.object({ code: z.string().min(8).max(300) });
 /** `pending`: an admin answers; `joined`: an invite to this person's email was waiting, so they are on the team now */
-export const CloudJoinResponseSchema = z.object({ status: z.enum(['pending', 'joined']), team: z.object({ id: z.string(), name: z.string() }) });
+// LABIB: the team is named only once the person is in (`joined`); a pending request learns nothing about whose workspace the code opens
+export const CloudJoinResponseSchema = z.object({ status: z.enum(['pending', 'joined']), team: z.object({ id: z.string(), name: z.string() }).optional() });
 export type CloudJoinResponse = z.infer<typeof CloudJoinResponseSchema>;
 /** `GET /v1/teams/:id/join-requests` (admins): the requests waiting, oldest first */
 export const CloudJoinRequestItemSchema = z.object({ id: z.string(), email: Email, name: z.string().optional(), at: Ms, expiresAt: Ms });
