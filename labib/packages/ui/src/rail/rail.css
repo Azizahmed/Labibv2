@@ -1,0 +1,50 @@
+/*
+ * The sidebar's icon rail (Rail.tsx). Plain CSS on AppuBot's tokens (`--ab-*`), logical properties only, so it reads
+ * right to left in Arabic with no second set of rules. Un-layered, so it wins over the app's Tailwind utilities on the
+ * buttons it is handed; `.lb-rail.lb-rail` outweighs the Round look's `html:not([data-shape]) .ab-pill` radius.
+ */
+.lb-rail {
+  display: flex; flex-direction: column; align-items: center; flex-shrink: 0; width: 60px; height: 100%;
+  padding-block: 14px 12px; gap: 0;
+  background: color-mix(in srgb, var(--ab-content) 62%, transparent);
+  border-inline-end: 1px solid var(--ab-edge);
+  -webkit-app-region: drag;
+}
+/* macOS in English: the traffic lights (16px in, 15px down) sit over the rail's top */
+html:not([dir='rtl']) .lb-rail[data-mac] { padding-block-start: 44px; }
+/* Windows and Linux in Arabic: the window's own buttons sit over the rail (the window's right) */
+html[dir='rtl'][data-platform='win32'] .lb-rail, html[dir='rtl'][data-platform='linux'] .lb-rail {
+  padding-block-start: calc(10px + env(titlebar-area-height, 0px));
+}
+
+.lb-rail-mark:empty { display: none; }
+.lb-rail-mark { display: grid; place-items: center; margin-block-end: 14px; }
+.lb-rail-group { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.lb-rail-space { flex: 1 1 0%; min-height: 16px; }
+.lb-rail-foot { gap: 8px; }
+.lb-rail-line {
+  display: block; width: 20px; height: 1px; margin-block-end: 6px;
+  background: color-mix(in srgb, var(--ab-fg) 14%, transparent);
+}
+
+/* every button on the rail, its own and the ones it is handed (the computer picker) */
+.lb-rail.lb-rail .lb-rail-btn, .lb-rail.lb-rail .lb-rail-plain button {
+  -webkit-app-region: no-drag;
+  width: 36px; height: 36px; border-radius: 10px;
+  background: transparent; box-shadow: none; color: var(--ab-fg-2, var(--ab-fg));
+}
+.lb-rail.lb-rail .lb-rail-btn:hover, .lb-rail.lb-rail .lb-rail-plain button:hover,
+.lb-rail.lb-rail .lb-rail-btn[aria-expanded='true'], .lb-rail.lb-rail .lb-rail-plain button[aria-expanded='true'],
+.lb-rail.lb-rail .lb-rail-btn[data-open] {
+  background: var(--ab-content);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 12%, transparent);
+  color: var(--ab-fg);
+}
+.lb-rail.lb-rail .lb-rail-btn:focus-visible, .lb-rail.lb-rail .lb-rail-plain button:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px var(--ab-ring);
+}
+/* the avatar keeps its own look; only its place moves */
+.lb-rail .lb-rail-avatar { -webkit-app-region: no-drag; margin-block-start: 2px; }
+
+/* the avatar's menu: rows start where the reading does (the app's menu sets them left-aligned) */
+.lb-rail-menu [role='menuitem'] { text-align: start; }

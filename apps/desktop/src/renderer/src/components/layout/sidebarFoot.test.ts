@@ -1,7 +1,8 @@
 /**
  * The sidebar's foot (2026-11-27): who is signed in at the left, their picture and name, with Settings
  * and Account in its menu; the computer picker and a round Connect apps button at the right. The top strip keeps only
- * search and +.
+ * search and +. LABIB: all of these now sit on the icon rail at the sidebar's start (@labib/ui/rail): search, + and Hire a
+ * team at its top, the computer picker, the Marketplace and the avatar at its foot.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -40,12 +41,20 @@ describe('sidebar foot', async () => {
     expect(render()).toContain('aria-label="Settings"');
   });
 
-  it('keeps only search and + in the top strip', () => {
+  // LABIB: the icon rail (the owner's reference, 2026-12-01): search, + and Hire a team at its top; the computer picker,
+  // the Marketplace and the avatar last at its foot, under a short line; the list's own top strip has no buttons
+  it('puts search, + and Hire a team at the rail\'s top, and the computer, the Marketplace and the avatar at its foot', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
-    const strip = render().split('<nav')[0]!;
-    // LABIB: and Hire a team beside + (labib/packages/ui/hire)
-    expect(strip.match(/<button/g)?.length).toBe(3);
-    expect(strip).toMatch(/aria-label="(Hire a team|labib\.hire\.open)"/);
-    expect(strip).not.toContain('Computer:');
+    const html = render();
+    const railEnd = html.indexOf('</nav>');
+    const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');
+    expect(top!.match(/<button/g)?.length).toBe(3);
+    expect(top).toContain('aria-label="Search"');
+    expect(top).toMatch(/aria-label="(Hire a team|labib\.hire\.open)"/);
+    expect(foot).toContain('lb-rail-line');
+    const labels = [...foot!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+    expect(labels).toEqual([expect.stringMatching(/^Computer: /), 'Marketplace', expect.stringMatching(/, Settings$/)]);
+    const list = html.slice(railEnd).split('<nav')[0]!;
+    expect(list).not.toContain('<button');
   });
 });

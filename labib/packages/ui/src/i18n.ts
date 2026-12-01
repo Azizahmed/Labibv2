@@ -25,6 +25,7 @@ import { BROWSER_AR, BROWSER_EN } from './browser/strings';
 import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './voiceCloud/strings';
 import { WORKSPACES_AR, WORKSPACES_EN } from './workspaces/strings';
 import { ACCOUNTS_AR, ACCOUNTS_EN } from './accounts/strings';
+import { RAIL_AR, RAIL_EN } from './rail/strings';
 
 type Table = Record<string, string>;
 
@@ -85,6 +86,7 @@ export const EN: Table = {
   // workspaces: the switcher, New workspace, Join a workspace, Settings › Workspace (workspaces/strings.ts)
   ...WORKSPACES_EN,
   ...ACCOUNTS_EN,
+  ...RAIL_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -253,6 +255,7 @@ export const AR: Table = {
   ...VOICE_CLOUD_AR,
   ...WORKSPACES_AR,
   ...ACCOUNTS_AR,
+  ...RAIL_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',
