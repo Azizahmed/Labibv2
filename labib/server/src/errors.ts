@@ -35,4 +35,8 @@ export const E = {
   inviteInvalid: (m = 'This invite is gone or has expired. Ask an admin to send a new one.') => new ApiError(409, 'invite_invalid', m),
   repairRunning: (m = 'A fix is already running on your cloud computer. Wait for it to finish, then try again.') => new ApiError(409, 'repair_running', m),
   emailUnverified: (m = 'Verify your email first.') => new ApiError(403, 'email_unverified', m),
+  // team workspaces: a join code
+  invalidCode: (m = 'That code isn’t a Labib workspace’s. Check it and try again.') => new ApiError(404, 'invalid_code', m),
+  expired: (m = 'That code has run out. Ask the workspace’s admin for a new one.') => new ApiError(410, 'expired', m),
+  alreadyMember: (m = 'You’re in that workspace already.') => new ApiError(409, 'already_member', m),
 };

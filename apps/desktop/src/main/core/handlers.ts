@@ -605,6 +605,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workspaces.delete': (p) => workspacesOf(s).delete(p),
     'workspaces.restore': (p) => workspacesOf(s).restore(p),
     'workspaces.switch': (p) => workspacesOf(s).switch(p),
+    // LABIB: team workspaces (labib/packages/workspaces); the owner's only, as above; the team's admins are the backend's to decide
+    'workspaces.invite': (p) => workspacesOf(s).invite(p),
+    'workspaces.join': (p) => workspacesOf(s).join(p),
+    'workspaces.requests': (p) => workspacesOf(s).requests(p),
+    'workspaces.answer': (p) => workspacesOf(s).answer(p),
+    'workspaces.team': (p) => workspacesOf(s).team(p),
 
     // LABIB: the developer Inspector (`CoreDeps.inspector`); only the computer's own window gets here (`checkRole`)
     'inspector.read': (p) => inspectorOf(s).read(p),

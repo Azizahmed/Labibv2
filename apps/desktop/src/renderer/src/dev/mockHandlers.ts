@@ -953,6 +953,13 @@ export function createHandlers(g: MockGateway): Handlers {
         },
       };
     })(),
+    // LABIB: team workspaces (2C) in the preview: a code, a request waiting, asking is pending, a new team goes to checkout
+    // (2B's window preview may answer these more fully)
+    'workspaces.invite': () => ({ code: 'K7QF-M2XR', link: 'https://labib.bot/j/K7QF-M2XR', expiresAt: Date.now() + 7 * 86_400_000 }),
+    'workspaces.join': () => ({ status: 'pending' as const, team: 'Acme' }),
+    'workspaces.requests': () => ({ requests: [{ id: 'jr_mock', email: 'sara@example.com', name: 'Sara', at: Date.now() - 3_600_000 }] }),
+    'workspaces.answer': () => ({ ok: true as const }),
+    'workspaces.team': () => ({ status: 'checkout' as const, checkoutUrl: 'https://example.com/checkout' }),
     // LABIB: the developer Inspector keeps nothing in the preview
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
