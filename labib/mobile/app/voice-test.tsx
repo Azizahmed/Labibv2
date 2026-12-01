@@ -6,11 +6,12 @@
  * prints every result and its time to the screen and to logcat (`[voice-test]`). `?mic=<name>` makes
  * `<files>/voice-test/<name>.wav` the microphone (`real`: the microphone again); `&call=<bot id>` then opens a call.
  */
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { VOICE_STT_ENGINES, voiceTtsVoice } from '@appubot/protocol';
 import { nabraInput, nabraPhonemes, phonemePieces } from '../src/core/voice/shared';
+import { devScreensAllowed } from '../src/core/devOnly';
 import { hearingLanguage } from '../src/core/voice/phoneModels';
 import { engineInfo, loadVoice, models, native, readHere, setDebugWav, voiceStore } from '../src/platform/voice';
 import { AppText, Button, Header, Screen } from '../src/ui/kit';
@@ -23,7 +24,12 @@ const ROUND_TRIP = {
   ar: 'صباح الخير! حجزت لك اجتماعًا مع فريق التصميم يوم الثلاثاء الساعة الثالثة.',
 } as const;
 
-export default function VoiceTest() {
+/** Release builds have no voice test: the link lands on the app's start (core/devOnly.ts). */
+export default function VoiceTestRoute() {
+  return devScreensAllowed({ dev: __DEV__, nativeDebug: engineInfo?.debug }) ? <VoiceTest /> : <Redirect href="/" />;
+}
+
+function VoiceTest() {
   const { run, mic, call } = useLocalSearchParams<{ run?: string; mic?: string; call?: string }>();
   const router = useRouter();
   const [lines, setLines] = useState<string[]>([]);

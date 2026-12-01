@@ -452,9 +452,6 @@ export async function stopGroup(groupId: string): Promise<void> {
   await link?.call('groups.stop', { id: groupId }).catch(() => undefined);
 }
 
-/** URL of a file the computer holds (an image the bot sent), token included. */
-export const fileUrl = (file: Parameters<ComputerLink['fileUrl']>[0]): string | null => link?.fileUrl(file) ?? null;
-
 /** A file the computer holds, read through the connection (platform/files.ts keeps it on the phone). */
 export function fetchFileBytes(file: Parameters<ComputerLink['fetchBytes']>[0]): Promise<{ bytes: Uint8Array; type: string }> {
   if (!link) return Promise.reject(Object.assign(new Error('Not connected'), { code: 'not_connected' }));

@@ -11,7 +11,7 @@
 import {
   GatewayError, RelaySession, cloudDirectUrl, directSession, isCloudUrl, pathOfUrl, probeHosts, relayFetch, relaySession, type ProbeOptions, type WebSocketLike,
 } from '@appubot/client';
-import { connectUrl, fromBase64Url, hostRoute, hostUrl, type NetRoute } from '@appubot/protocol';
+import { connectUrl, fromBase64Url, hostRoute, hostUrl, safeGatewayPath, type FileAttachment, type NetRoute } from '@appubot/protocol';
 
 /** What a route needs of a computer: the facts from the QR. */
 export interface RouteInfo {
@@ -57,6 +57,17 @@ export const realRouteDeps: RouteDeps = {
   probe: probeHosts,
   plainFetch: (...a) => fetch(...a),
 };
+
+/**
+ * Where to read a file the computer holds on this route: the gateway's own path (`/files/<id>`, protocol
+ * `safeGatewayPath`) on the route's base URL, and nothing else. The token goes in the request's Authorization header,
+ * never in the URL, so no URL the phone makes carries it.
+ */
+export function fileRequestUrl(baseUrl: string, file: Pick<FileAttachment, 'url'> | string): string {
+  const path = safeGatewayPath(typeof file === 'string' ? file : file.url);
+  if (!path) throw new GatewayError('bad_path', 'not a file on the computer');
+  return `${baseUrl.replace(/\/+$/, '')}${path}`;
+}
 
 const KIND: Record<NetRoute, Route['kind']> = { lan: 'wifi', tailscale: 'tailscale', local: 'local', connect: 'relay', cloud: 'cloud' };
 

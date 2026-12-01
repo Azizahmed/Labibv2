@@ -7,12 +7,12 @@
  * sends no notifications for what the phone is showing.
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, type ConnectionState } from '@appubot/client';
-import { PRESENCE_EVERY_MS, type DeviceIdentity, type EventName, type MethodName, type MethodParams, type MethodResult } from '@appubot/protocol';
+import { PRESENCE_EVERY_MS, type DeviceIdentity, type FileAttachment, type EventName, type MethodName, type MethodParams, type MethodResult } from '@appubot/protocol';
 import type { Computer } from '../core/computers';
 import { calmConn, type CalmConn } from '../core/calmConn';
 import type { Conn } from '../core/conn';
 import { supportsPush } from '../core/push';
-import { findRoute, type Route, type RouteDeps } from '../core/route';
+import { fileRequestUrl, findRoute, type Route, type RouteDeps } from '../core/route';
 
 export interface LinkHandlers {
   onConn(conn: Conn): void;
@@ -203,21 +203,15 @@ export class ComputerLink {
     return this.client.call(method, params, opts);
   }
 
-  /** URL of a file on the computer, with the token on it (for an image). Throws for anything that isn't the gateway's own path. */
-  fileUrl(file: Parameters<GatewayClient['fileUrl']>[0]): string | null {
-    try { return this.client?.fileUrl(file) ?? null; } catch { return null; }
-  }
-
   /**
    * A file the computer holds (a picture or a file the bot sent), read through the live route: inside the encrypted
    * channel when there is one (the computer answers nothing else from the network), else straight. Throws when the
-   * line is down or the computer refuses.
+   * line is down or the computer refuses. The token goes in the header only (`fileRequestUrl`).
    */
-  async fetchBytes(file: Parameters<GatewayClient['fileUrl']>[0]): Promise<{ bytes: Uint8Array; type: string }> {
-    const client = this.client;
+  async fetchBytes(file: Pick<FileAttachment, 'url'> | string): Promise<{ bytes: Uint8Array; type: string }> {
     const route = this.route;
-    if (!client || !route) throw Object.assign(new Error('Not connected'), { code: 'not_connected' });
-    const res = await route.fetch(client.fileUrl(file), { headers: { Authorization: `Bearer ${this.token}` } });
+    if (!this.client || !route) throw Object.assign(new Error('Not connected'), { code: 'not_connected' });
+    const res = await route.fetch(fileRequestUrl(route.baseUrl, file), { headers: { Authorization: `Bearer ${this.token}` } });
     if (!res.ok) throw Object.assign(new Error(`The computer answered ${res.status}`), { code: 'file_failed' });
     return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get('content-type') ?? '' };
   }
