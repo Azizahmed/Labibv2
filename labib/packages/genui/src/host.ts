@@ -13,6 +13,7 @@ import type { Message, Part } from '@appubot/protocol';
 import { z } from 'zod';
 import { cardAfterEvent, cardPart } from './card';
 import { applyOps, OpSchema } from './ops';
+import { cardLangOf, type CardLang } from './words';
 import { checkProps, isKind, KIND_NAMES, STATUSES, type ComponentPart, type Status } from './schema';
 
 /** The core's services the host uses. */
@@ -31,6 +32,8 @@ export interface GenuiCore {
   };
   files: { checkDeliverablePath(path: string): string };
   fetch?: typeof fetch;
+  /** the computer's language, for the words a card's text version adds (its content is the bot's) */
+  lang?: () => CardLang;
   log: { info(...a: unknown[]): void; warn(...a: unknown[]): void };
 }
 
@@ -153,7 +156,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
     return props;
   }
 
-  const partOf = cardPart;
+  const partOf = (card: Parameters<typeof cardPart>[0]) => cardPart(card, core.lang?.() ?? 'en');
 
   function summary(p: ComponentPart): string {
     return `${p.id} (${p.kind}${p.title ? `, “${p.title}”` : ''}, ${p.status}, rev ${p.rev})`;
@@ -245,7 +248,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
       const partIndex = msg?.parts.findIndex((q) => isComponent(q) && q.id === p.componentId) ?? -1;
       if (!msg || partIndex < 0) throw new Error('That card is no longer in this chat');
       const card = msg.parts[partIndex] as unknown as ComponentPart;
-      const out = cardAfterEvent(card, p.event);
+      const out = cardAfterEvent(card, p.event, core.lang?.() ?? 'en');
       core.chat.updatePart(p.threadId, msg.id, partIndex, out.part as unknown as Part);
       if (out.note) {
         // typing in one field again replaces what it said before
@@ -271,6 +274,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
 }
 
 /** The host made from the core's own context (`CoreDeps.genui`): its threads, chat and files, its fetch and log. */
-export function genuiFromCore(ctx: { s: Pick<GenuiCore, 'threads' | 'chat' | 'files'>; deps: { fetch?: typeof fetch }; log: GenuiCore['log'] }): GenuiHostApi {
-  return createGenuiHost({ threads: ctx.s.threads, chat: ctx.s.chat, files: ctx.s.files, ...(ctx.deps.fetch ? { fetch: ctx.deps.fetch } : {}), log: ctx.log });
+export function genuiFromCore(ctx: { s: Pick<GenuiCore, 'threads' | 'chat' | 'files'>; deps: { fetch?: typeof fetch; systemLanguage?: () => string | undefined }; log: GenuiCore['log'] }): GenuiHostApi {
+  const systemLanguage = ctx.deps.systemLanguage;
+  return createGenuiHost({ threads: ctx.s.threads, chat: ctx.s.chat, files: ctx.s.files, ...(ctx.deps.fetch ? { fetch: ctx.deps.fetch } : {}), lang: () => cardLangOf(systemLanguage?.()), log: ctx.log });
 }

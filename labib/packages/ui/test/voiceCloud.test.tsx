@@ -295,3 +295,12 @@ describe('the bot’s Voice row', () => {
     setLocale('en');
   });
 });
+
+describe('the fallback line the core asks for (voiceCloudNotice)', () => {
+  it('says what failed and who did the work, in English and Arabic, from Labib’s strings', async () => {
+    const { voiceCloudNotice } = await import('../src/voiceCloud/notice');
+    expect(voiceCloudNotice('en', { provider: 'My voice', kind: 'tts', why: 'auth' })).toBe('My voice couldn’t read this (the key was refused), so this computer’s voice read it.');
+    expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'stt', why: 'network' })).toBe('تعذّر على My voice سماع هذا (لا اتصال)، فسمعه هذا الكمبيوتر.');
+    expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'tts', why: 'timeout', alsoFailed: true })).toBe('تعذّر على My voice قراءة هذا (لم يُجب خلال 15 ثانية).');
+  });
+});

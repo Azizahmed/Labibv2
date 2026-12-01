@@ -161,6 +161,7 @@ export const EN: Table = {
   'labib.signIn.action': 'Sign in',
   'labib.signIn.retry': 'Try again',
   'labib.signIn.thisAgent': 'its agent',
+  'labib.billing.portalNote': 'These open Labib’s secure billing page in your browser.',
   // pairing a phone with a cloud computer (Settings › Devices, onboarding): the QR carries the computer's own address and key
   'labib.pair.cloud.description': 'Pair your phone with this cloud computer.',
   'labib.pair.cloud.steps': 'Open Labib on your phone, tap Pair, and scan this code.',
@@ -331,6 +332,7 @@ export const AR: Table = {
   'labib.signIn.action': 'تسجيل الدخول',
   'labib.signIn.retry': 'حاول مرة أخرى',
   'labib.signIn.thisAgent': 'وكيله',
+  'labib.billing.portalNote': 'تفتح هذه الأزرار صفحة الفوترة الآمنة في لبيب داخل متصفحك.',
   'labib.pair.cloud.description': 'اقرن هاتفك بهذا الكمبيوتر السحابي.',
   'labib.pair.cloud.steps': 'افتح لبيب على هاتفك، واضغط اقتران، ثم امسح هذا الرمز.',
   'labib.pair.cloud.reach': 'يصل هاتفك إلى هذا الكمبيوتر السحابي من أي مكان، بتشفير من طرف إلى طرف.',

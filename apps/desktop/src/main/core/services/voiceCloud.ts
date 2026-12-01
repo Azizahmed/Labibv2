@@ -27,10 +27,12 @@ import type { CoreCtx } from '../context';
 import { RpcError, errMsg } from '../util';
 import { durationMs, pcmToWav, resample } from '../audio/pcm';
 import type { Reading, SpeakInput, TranscribeInput, TranscribeResult } from './voice';
-import { CLOUD_TIMEOUT_MS, CloudVoiceError, type CloudCall, type CloudFailure, type CloudVoiceDriver } from './voiceCloud/http';
+import { CLOUD_TIMEOUT_MS, CloudVoiceError, type CloudCall, type CloudVoiceDriver } from './voiceCloud/http';
 import { elevenlabs } from './voiceCloud/elevenlabs';
 import { fish } from './voiceCloud/fish';
 import { openai } from './voiceCloud/openai';
+// the fallback's words are Labib's strings (labib.voiceCloud.why.* and .notice.*), not written here
+import { voiceCloudNotice } from '@labib/ui/voiceCloudNotice';
 
 export const CLOUD_VOICE_DRIVERS: Record<CloudVoiceKind, CloudVoiceDriver> = { elevenlabs, fish, openai };
 
@@ -54,18 +56,6 @@ export function withoutCloud<T>(patch: T): T {
 export interface Said { reading: Reading; words: string; notice?: string }
 
 type Ear = Pick<TranscribeInput, 'audio' | 'format' | 'mimeType' | 'language'>;
-
-/** the fallback's words, in English and Arabic: what failed, by kind */
-const WHY: Record<CloudFailure, { en: string; ar: string }> = {
-  network: { en: 'no connection', ar: 'لا اتصال' },
-  auth: { en: 'the key was refused', ar: 'رُفض المفتاح' },
-  quota: { en: 'the quota or rate limit was reached', ar: 'نفد الرصيد أو بلغ حد الطلبات' },
-  server: { en: 'the provider had a problem', ar: 'عطل عند المزوّد' },
-  timeout: { en: 'no answer in 15 seconds', ar: 'لم يُجب خلال 15 ثانية' },
-  rejected: { en: 'the request was refused', ar: 'رُفض الطلب' },
-  setup: { en: 'it isn’t fully set up', ar: 'إعداده غير مكتمل' },
-  reply: { en: 'its answer couldn’t be read', ar: 'تعذّرت قراءة ردّه' },
-};
 
 export class VoiceCloudService {
   /** how long a provider may stay silent before it counts as failed (tests shorten it) */
@@ -202,6 +192,7 @@ export class VoiceCloudService {
     const language: SpeechLanguage = o.language ?? speechLanguage(words, 'en');
     const voice = bot?.voice?.provider === provider.id ? bot.voice.voice : provider.voice;
     let notice: string;
+    let failure: unknown;
     try {
       const key = this.keyOf(provider.id);
       if (!key) throw new CloudVoiceError('setup', 'No key is saved for this provider.');
@@ -210,12 +201,13 @@ export class VoiceCloudService {
       return { reading: { pcm16: s.pcm16, sampleRate: s.sampleRate, durationMs: durationMs(s.pcm16.length, s.sampleRate), language }, words };
     } catch (e) {
       this.failed(provider, 'read aloud', e);
+      failure = e;
       notice = this.notice(provider, e, 'tts');
     }
     try {
       return { ...(await local(here)), notice };
     } catch (e) {
-      throw bothFailed(e, notice, this.arabic());
+      throw bothFailed(e, this.notice(provider, failure, 'tts', true));
     }
   }
 
@@ -231,6 +223,7 @@ export class VoiceCloudService {
     if (!pcm16.length) return { text: '', durationMs: 0 };
     const ms = durationMs(pcm16.length, VOICE_PCM_RATE);
     let notice: string;
+    let failure: unknown;
     try {
       const key = this.keyOf(provider.id);
       if (!key) throw new CloudVoiceError('setup', 'No key is saved for this provider.');
@@ -238,6 +231,7 @@ export class VoiceCloudService {
       return { text: text.replace(/\s+/g, ' ').trim(), durationMs: ms };
     } catch (e) {
       this.failed(provider, 'hear a recording', e);
+      failure = e;
       notice = this.notice(provider, e, 'stt');
     }
     // the samples already decoded: this computer hears them as they are
@@ -245,7 +239,7 @@ export class VoiceCloudService {
     try {
       return { ...(await local({ audio, format: 'pcm16', ...(o.language ? { language: o.language } : {}) })), notice };
     } catch (e) {
-      throw bothFailed(e, notice, this.arabic());
+      throw bothFailed(e, this.notice(provider, failure, 'stt', true));
     }
   }
 
@@ -305,19 +299,15 @@ export class VoiceCloudService {
     return said;
   }
 
-  /** the fallback's line, in the computer's language */
-  private notice(provider: CloudVoiceProvider, e: unknown, kind: 'stt' | 'tts'): string {
-    const why = WHY[e instanceof CloudVoiceError ? e.kind : 'reply'];
-    if (this.arabic()) return kind === 'tts' ? `تعذّر على ${provider.name} قراءة هذا (${why.ar})، فقرأه صوت هذا الكمبيوتر.` : `تعذّر على ${provider.name} سماع هذا (${why.ar})، فسمعه هذا الكمبيوتر.`;
-    return kind === 'tts' ? `${provider.name} couldn’t read this (${why.en}), so this computer’s voice read it.` : `${provider.name} couldn’t hear this (${why.en}), so this computer heard it.`;
+  /** the fallback's line, in the computer's language; `alsoFailed`: only what failed (this computer's error follows) */
+  private notice(provider: CloudVoiceProvider, e: unknown, kind: 'stt' | 'tts', alsoFailed = false): string {
+    return voiceCloudNotice(this.arabic() ? 'ar' : 'en', { provider: provider.name, kind, why: e instanceof CloudVoiceError ? e.kind : 'reply', alsoFailed });
   }
 }
 
-/** the provider failed and so did this computer: both said, the local error's code kept */
-function bothFailed(e: unknown, notice: string, ar: boolean): RpcError {
-  const local = errMsg(e);
-  const first = notice.replace(ar ? /،\s*ف.*$/ : /,\s*so .*$/, '.');
-  return new RpcError(e instanceof RpcError ? e.code : 'internal', `${first} ${local}`);
+/** the provider failed and so did this computer: both said (`first`, the provider's line), the local error's code kept */
+function bothFailed(e: unknown, first: string): RpcError {
+  return new RpcError(e instanceof RpcError ? e.code : 'internal', `${first} ${errMsg(e)}`);
 }
 
 /** 16 kHz mono samples as a WAV file */
