@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+// LABIB: covers the Arabic voice engines (Nabra Saudi, Cohere Transcribe Arabic)
 import { NABRA_MAX_PHONEMES } from './nabraText';
 import { COHERE_MAX_SEC, LONG_PART_SEC, STREAMING_TAIL_SEC, STT_RATE, TTS_LIVE_STEPS, VoiceHostCore, WHISPER_MAX_SEC, WHISPER_PART_SEC, cleanText, quietCuts, unshout, coherePad, whisperPad, type HostRequest, type SherpaAddon } from './voiceHostCore';
 
@@ -78,6 +79,7 @@ describe('whisperPad', () => {
   });
 });
 
+// LABIB: covers the Arabic voice engines (Nabra Saudi, Cohere Transcribe Arabic)
 describe('coherePad', () => {
   it('gives each part half its length in silence, at least half a second, within one pass', () => {
     expect(coherePad(4 * STT_RATE)).toBe(2 * STT_RATE);
@@ -150,6 +152,7 @@ describe('VoiceHostCore', () => {
     expect(f.calls.at(-1)).toBe('gen:{"sid":6,"speed":1,"numSteps":8,"extra":{"lang":"en"}}');
     // a live conversation's reading takes fewer passes
     await core.handle({ id: 8, type: 'speak', text: 'Hi', language: 'en', speakerId: 0, numSteps: TTS_LIVE_STEPS, addonPath: base.addonPath, modelDir: '/m/tts' });
+    // LABIB: covers the Arabic voice engines (Nabra Saudi, Cohere Transcribe Arabic)
     expect(f.calls.at(-1)).toBe(`gen:{"sid":0,"speed":1,"numSteps":${TTS_LIVE_STEPS},"extra":{"lang":"en"}}`);
   });
 
@@ -176,10 +179,12 @@ describe('VoiceHostCore', () => {
     const at = { addonPath: base.addonPath };
     await core.handle({ id: 1, type: 'transcribe', engine: 'cohere', language: 'de', pcm16, ...at, modelDir: '/m/cohere' });
     expect(f.configs[0]).toMatchObject({ modelConfig: { cohereTranscribe: { encoder: join('/m', 'cohere', 'encoder.int8.onnx'), decoder: join('/m', 'cohere', 'decoder.int8.onnx'), language: 'de', usePunct: 1, useItn: 1 }, tokens: join('/m', 'cohere', 'tokens.txt') } });
+    // LABIB: covers the Arabic voice engines (Nabra Saudi, Cohere Transcribe Arabic)
     // no piece longer than one pass, each with silence after it (Cohere stops early without), still within one pass
     const ends = [...quietCuts(pcm16, STT_RATE, LONG_PART_SEC), pcm16.length];
     expect(f.heard).toEqual(ends.map((end, k) => end - (ends[k - 1] ?? 0)).map((n) => n + coherePad(n)));
     expect(f.heard.length).toBe(3);
+    // LABIB: covers the Arabic voice engines (Nabra Saudi, Cohere Transcribe Arabic)
     for (const h of f.heard) expect(h).toBeLessThanOrEqual(COHERE_MAX_SEC * STT_RATE);
     // Cohere always needs a language
     await core.handle({ id: 2, type: 'transcribe', engine: 'cohere', language: '', pcm16: new Int16Array(10), ...at, modelDir: '/m/cohere' });
@@ -227,6 +232,7 @@ describe('VoiceHostCore', () => {
       const core = new VoiceHostCore({ loadAddon: () => f.addon, numThreads: 2 });
       await core.handle({ id: 1, type: 'speak', engine: 'kokoro', variant: 'gb', text: 'On GitHub at 9:05', language: 'en', speakerId: 21, addonPath: base.addonPath, modelDir: dir });
       expect(f.configs[0]).toEqual({
+        // LABIB: covers the Arabic voice engines (Nabra Saudi, Cohere Transcribe Arabic)
         model: { kokoro: { model: join(dir, 'model.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt'), lexicon: join(dir, 'lexicon-gb-en.txt') }, numThreads: 2, provider: 'cpu', debug: 0 },
         maxNumSentences: 1,
       });
@@ -242,6 +248,7 @@ describe('VoiceHostCore', () => {
   });
 });
 
+// LABIB: covers the Arabic voice engines (Nabra Saudi, Cohere Transcribe Arabic)
 describe('Nabra', () => {
   it('reads espeak-ng’s phonemes, cleaned as it was trained on, through Kokoro without a lexicon, long text in pieces', async () => {
     const f = fakeAddon();

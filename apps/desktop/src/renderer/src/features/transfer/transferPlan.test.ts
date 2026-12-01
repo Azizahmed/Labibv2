@@ -234,7 +234,7 @@ describe('runItem', () => {
     expect(end).toMatchObject({ status: 'done', botId: 'landed' });
   });
 
-  it('sends nothing when the Mac packed more than was picked (an Labib from before)', async () => {
+  it('sends nothing when the Mac packed more than was picked (a Labib from before)', async () => {
     const old = fakeIo({ included: null });
     expect((await run(botItem(), old)).end).toMatchObject({ status: 'failed', error: OLD_MAC_TEXT });
     expect(old.calls).toEqual(['export:m1']);

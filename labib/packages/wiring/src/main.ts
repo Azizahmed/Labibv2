@@ -32,7 +32,7 @@ import { join } from 'node:path';
 import type { CoreCtx, GatewayEdge, InspectorHost, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { createMcpAppsHost, type McpAppsCore, type McpAppsHostApi } from '@labib/mcp-apps/host';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
-import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
+import { createOfficeHost, type OfficeHostApi } from '@labib/office-mcp';
 import { genuiFromCore, type GenuiHostApi } from '@labib/genui/host';
 import { createLearningHost, type LearningCore, type LearningHostApi } from '@labib/learning';
 import { RpcError } from '../../../../apps/desktop/src/main/core/util';
@@ -60,7 +60,7 @@ export interface LabibMainOverrides {
   /** live view's pictures of the computer's screen (`CoreDeps.liveScreen`), phase 7 */
   liveScreen?: () => ScreenSource | null;
   /** the Office manager's host (`CoreDeps.office`): its built-in bot, its tools, its audit */
-  office?: (ctx: OfficeCore) => OfficeHostApi;
+  office?: (ctx: CoreCtx) => OfficeHostApi;
   /** the host of a bot's cards (`CoreDeps.genui`): show_component and the user's clicks and edits on them */
   genui?: (ctx: Parameters<typeof genuiFromCore>[0]) => GenuiHostApi;
   /** learning from conversations (`CoreDeps.learning`): signals, the reflection, the learned items, `learning.*` */
@@ -124,7 +124,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
   // made with the core's services (`mcpApps`), asked by the gateway from its first request (`edge`)
   let apps: McpAppsHostApi | undefined;
   return {
-    office: (ctx) => createOfficeHost(ctx, { workspaces: officeWorkspaces }),
+    office: (ctx) => createOfficeHost(ctx, { workspaces: officeWorkspaces, secrets: () => knownSecrets(ctx) }),
     genui: (ctx) => genuiFromCore(ctx),
     learning: (ctx) => createLearningHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     inspector: (ctx) => stampInspector(createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) })),

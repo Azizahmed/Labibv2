@@ -1,6 +1,6 @@
 /**
  * The gateway on an AppuBot Cloud computer: every peer but the computer itself is route `cloud` and gets only
- * /api/health, the channel (SECURE_PATH) and Telegram's webhook; the computer's own `*.agent37.app` name is a valid
+ * /api/health, the channel (SECURE_PATH) and Telegram's webhook; the computer's own `*.c.labib.bot` (LABIB: Labib's) name is a valid
  * Host; the relay is never admitted; a phone pairs and connects through the channel, as on the Wi-Fi, and the control
  * server can hand out an owner pairing.
  */
@@ -28,7 +28,8 @@ afterAll(async () => {
   for (const r of roots) rmSync(r, { recursive: true, force: true });
 });
 
-const CLOUD: CoreDeps['cloud'] = { publicUrl: 'https://ab12cd34ef.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 };
+// LABIB: Labib's computers' names (c.labib.bot), and team members' own agent profiles (contract 4B)
+const CLOUD: CoreDeps['cloud'] = { publicUrl: 'https://ab12cd34ef.c.labib.bot', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 };
 
 function makeCore(extra: Partial<CoreDeps> = {}): Core {
   const root = mkdtempSync(join(tmpdir(), 'appubot-cloud-gw-'));
@@ -95,12 +96,15 @@ describe('the cloud peer policy', () => {
     expect(peerPolicy('192.168.1.9', g)).toEqual({ ok: true, route: 'lan' });
   });
 
-  it('knows the computer by its agent37.app name only on the cloud', () => {
-    expect(hostAllowed('ab12cd34ef.agent37.app', true)).toBe(true);
-    expect(hostAllowed('gateway-ab12cd34ef.agent37.app:443', true)).toBe(true);
-    expect(hostAllowed('ab12cd34ef.agent37.app')).toBe(false);
+  // LABIB: a Labib computer's name (`<id>.c.labib.bot`); AppuBot's agent37.app is no computer of Labib's
+  it('knows the computer by its c.labib.bot name only on the cloud', () => {
+    expect(hostAllowed('ab12cd34ef.agent37.app', true)).toBe(false);
+    expect(hostAllowed('ab12cd34ef.c.labib.bot', true)).toBe(true);
+    expect(hostAllowed('gateway-ab12cd34ef.c.labib.bot:443', true)).toBe(true);
+    expect(hostAllowed('ab12cd34ef.c.labib.bot')).toBe(false);
     expect(hostAllowed('evil.com', true)).toBe(false);
-    expect(hostAllowed('agent37.app.evil.com', true)).toBe(false);
+    // LABIB: Labib's computers' names (c.labib.bot), and team members' own agent profiles (contract 4B)
+    expect(hostAllowed('c.labib.bot.evil.com', true)).toBe(false);
     expect(hostAllowed('127.0.0.1:7443', true)).toBe(true);
   });
 
@@ -124,7 +128,8 @@ describe('a cloud gateway', () => {
     const core = makeCore();
     await core.start();
     expect(core.services.connect.wanted()).toBe(false);
-    expect(core.services.system.info().cloud).toEqual({ state: 'ok', publicUrl: 'https://ab12cd34ef.agent37.app' });
+    // LABIB: Labib's computers' names (c.labib.bot), and team members' own agent profiles (contract 4B)
+    expect(core.services.system.info().cloud).toEqual({ state: 'ok', publicUrl: 'https://ab12cd34ef.c.labib.bot' });
     const info = await core.services.devices.startPairing(120);
     expect(info.hosts).toEqual([{ host: '127.0.0.1', kind: 'loopback', port: core.gateway.port }]);
     expect(info.connectKey).toBe(core.services.connect.key());
@@ -141,7 +146,8 @@ describe('a cloud gateway', () => {
     // the webhook path is open (Telegram proves itself with its secret); no such channel here
     expect((await fetch(`${base}/telegram/telegram`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(404);
     // the computer's own name is a valid Host, another name isn't
-    expect(await getWithHost(core.gateway.port, '/api/health', 'ab12cd34ef.agent37.app')).toBe(200);
+    // LABIB: Labib's computers' names (c.labib.bot), and team members' own agent profiles (contract 4B)
+    expect(await getWithHost(core.gateway.port, '/api/health', 'ab12cd34ef.c.labib.bot')).toBe(200);
     expect(await getWithHost(core.gateway.port, '/api/health', 'evil.com')).toBe(403);
     // the channel's replays are the phone's, route cloud; the relay's header is refused
     expect(await core.gateway.checkPeer('127.0.0.1', { [SECURE_PEER_HEADER]: '203.0.113.5' })).toEqual({ ok: true, route: 'cloud', ip: '203.0.113.5', secure: true });

@@ -4,6 +4,7 @@
  */
 import { surfaceText, type A2uiComponent } from './a2ui';
 import { invoiceTotals } from './money';
+import { CARD_WORDS, type CardLang } from './words';
 import type { CardsProps, ChartProps, InvoiceProps, StatsProps, TableProps, TasksProps, TimelineProps } from './schema';
 
 const cell = (v: unknown) => (v === null || v === undefined ? '' : String(v)).replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -16,17 +17,18 @@ function buttons(acts: unknown): string {
   return Array.isArray(acts) && acts.length ? (acts as { label: string }[]).map((a) => `[${a.label}]`).join(' ') : '';
 }
 
-export function componentText(kind: string, props: Record<string, unknown>, o: { status?: string; message?: string; title?: string } = {}): string {
+export function componentText(kind: string, props: Record<string, unknown>, o: { status?: string; message?: string; title?: string; lang?: CardLang } = {}): string {
+  const w = CARD_WORDS[o.lang ?? 'en'];
   const title = o.title ?? (typeof props.title === 'string' ? props.title : undefined);
-  if (o.status === 'loading') return `${title ? `**${title}**\n` : ''}⏳ ${o.message || 'Working on it…'}`;
-  if (o.status === 'error') return `${title ? `**${title}**\n` : ''}⚠️ ${o.message || 'This card could not be filled in.'}`;
+  if (o.status === 'loading') return `${title ? `**${title}**\n` : ''}⏳ ${o.message || w.loading}`;
+  if (o.status === 'error') return `${title ? `**${title}**\n` : ''}⚠️ ${o.message || w.failed}`;
   const out: string[] = [];
   switch (kind) {
     case 'tasks': {
       const p = props as TasksProps;
       out.push(...head(p));
       for (const it of p.items) out.push(`- [${it.done ? 'x' : ' '}] ${it.text}${it.due ? ` (${it.due})` : ''}${it.note ? ` — ${it.note}` : ''}`);
-      if (!p.items.length) out.push('_(empty)_');
+      if (!p.items.length) out.push(`_${w.empty}_`);
       break;
     }
     case 'table': {
@@ -80,16 +82,16 @@ export function componentText(kind: string, props: Record<string, unknown>, o: {
       const t = invoiceTotals(p);
       const money = (n: number) => `${n.toFixed(2)} ${p.currency}`;
       out.push(...head(p));
-      const meta = [p.number && `No. ${p.number}`, p.date, p.due && `due ${p.due}`, p.status].filter(Boolean).join(' · ');
+      const meta = [p.number && w.number(p.number), p.date, p.due && w.due(p.due), p.status].filter(Boolean).join(' · ');
       if (meta) out.push(meta);
-      if (p.from) out.push(`From: ${p.from.name}${p.from.lines?.length ? `, ${p.from.lines.join(', ')}` : ''}`);
-      if (p.to) out.push(`To: ${p.to.name}${p.to.lines?.length ? `, ${p.to.lines.join(', ')}` : ''}`);
-      out.push('| Item | Qty | Price | Amount |', '| --- | ---: | ---: | ---: |');
+      if (p.from) out.push(`${w.from}: ${p.from.name}${p.from.lines?.length ? `, ${p.from.lines.join(', ')}` : ''}`);
+      if (p.to) out.push(`${w.to}: ${p.to.name}${p.to.lines?.length ? `, ${p.to.lines.join(', ')}` : ''}`);
+      out.push(`| ${w.columns.join(' | ')} |`, '| --- | ---: | ---: | ---: |');
       for (const l of p.lines) out.push(`| ${cell(l.description)} | ${l.qty} | ${money(l.unitPrice)} | ${money(l.qty * l.unitPrice)} |`);
-      out.push(`Subtotal: ${money(t.subtotal)}`);
-      if (t.discount) out.push(`Discount: −${money(t.discount)}`);
-      if (t.tax) out.push(`Tax (${p.taxRate}%): ${money(t.tax)}`);
-      out.push(`**Total: ${money(t.total)}**`);
+      out.push(`${w.subtotal}: ${money(t.subtotal)}`);
+      if (t.discount) out.push(`${w.discount}: −${money(t.discount)}`);
+      if (t.tax) out.push(`${w.tax(p.taxRate ?? 0)}: ${money(t.tax)}`);
+      out.push(`**${w.total}: ${money(t.total)}**`);
       if (p.notes) out.push(`_${p.notes}_`);
       break;
     }

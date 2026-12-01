@@ -10,12 +10,12 @@ import { newId, type Bot, type Message } from '@appubot/protocol';
 import { AUDIT_FILE, DATA_NOTE, SECRET_HIDDEN, redact } from '../src';
 import { startOffice, type Office } from './harness';
 
-const API_KEY = 'sk-live-9f8e7d6c5b4a39281716losdkjfh2k3j';
-const GITHUB = 'ghp_aB3dEf6HiJk9LmN2pQr5StU8vWx1YzA4bC7d';
-const JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4ifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+const API_KEY = 'sk-test-0000-FAKE-KEY-NOT-REAL-0000';
+const GITHUB = 'ghp_FAKE0000NOTREAL0000FAKE0000NOTREAL0';
+const JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LW9ubHkifQ.FAKE_signature_not_a_real_token';
 const PRIVATE_KEY = '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmU\n-----END OPENSSH PRIVATE KEY-----';
 const VAULT_PASSWORD = 'correct-horse-battery-staple-42';
-const PROVIDER_KEY = 'sk-ant-api03-PLANTEDPROVIDERKEY0123456789abcdefghij';
+const PROVIDER_KEY = 'sk-ant-test-0000-FAKE-PROVIDER-KEY-0000';
 
 let o: Office;
 let ada: Bot;

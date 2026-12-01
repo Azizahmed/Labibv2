@@ -1,29 +1,13 @@
 /**
- * "Chat with Sarthak", the support chat: Crisp's chat in a panel at the bottom left of the window (`SupportWidget`;
- * Crisp's hosted page is main's own view laid over the panel, electron/supportChat.ts, so Crisp's script never runs in
- * this window, which holds the gateway's owner token). Opened from the account menu's Support, the quick switcher,
- * Settings › About, the Help menu and the tray.
+ * Support. Opened from the account menu's Support, the quick switcher, Settings › About, the Help menu and the tray.
  */
-import { setState } from '../../lib/store';
 import { native } from '../../lib/native';
+// LABIB: support is email to Labib's own address (@labib/ui/support, from @labib/brand): no Crisp chat, which sent the
+// customer's email and name to AppuBot's inbox (the owner's decision, Jadawel 1171 #25)
+import { SUPPORT_EMAIL, supportMailto } from '@labib/ui/support';
 
-/** for those who'd rather write an email */
-export const SUPPORT_EMAIL = 'support@labib.azoz.cloud';
-
-/** the email left in the old support chat (before Crisp), passed on so Crisp doesn't ask for it again */
-const OLD_EMAIL_KEY = 'appubot:supportEmail';
-
-/** Who is writing, as far as this app knows (the chat is made once, with it). */
-export function supportUser(): { email?: string } {
-  try {
-    const email = localStorage.getItem(OLD_EMAIL_KEY);
-    return email ? { email } : {};
-  } catch { return {}; }
-}
-
-export function openSupport(): void { setState({ supportOpen: true }); }
-export function closeSupport(): void { setState({ supportOpen: false }); }
+export { SUPPORT_EMAIL }; // LABIB: from @labib/brand
 
 export function emailSupport(): void {
-  void native().openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Labib support')}`);
+  void native().openExternal(supportMailto()); // LABIB: the subject in the person's language
 }

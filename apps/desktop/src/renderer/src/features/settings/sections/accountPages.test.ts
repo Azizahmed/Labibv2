@@ -74,8 +74,9 @@ describe('account pages', async () => {
     expect(raw).not.toMatch(/alt="Labib"/); // a cloud tile on the person's own computer, not the app icon
     expect(paid).toContain('Acme');
     expect(paid).toContain('Change plan');
-    expect(paid).toMatch(/\$49 \/ month/);
-    expect(paid).toMatch(/\$49 \+ \d extra seats × \$20/);
+    // LABIB: the mock's SAR prices
+    expect(paid).toMatch(/SAR 199 \/ month/);
+    expect(paid).toMatch(/SAR 199 \+ \d extra seats × SAR 75/);
     expect(paid).toMatch(/\d of \d used/);
     expect(paid).toMatch(/\$\d+ of \$\d+ used/);
     expect(paid).toContain('Payment method');

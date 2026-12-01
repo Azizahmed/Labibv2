@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { PhoneAppCodes } from './PhoneApps';
+// LABIB: #14 (Jadawel 1171): pairing a phone
 import { Check, Copy, RefreshCw, Smartphone, Wifi } from '../../components/ui/icons';
 import { PAIRED_DEVICES_MAX, type Device, type PairingInfo } from '@appubot/protocol';
 import { Badge, Button, Icon, SettingsCard, Spinner, cn, type BadgeTone } from '../../components/ui';
 import { toastCallError } from '../../lib/actions';
 import { useCloud } from '../cloud/cloudAccount';
+// LABIB: #14 (Jadawel 1171): pairing a phone
 import { useCloudLink } from '../cloud/cloudClient'; // LABIB
 import { useT } from '../../lib/i18n'; // LABIB
 import { phonePaired, startCloudPhonePairing } from './cloudPhonePairing'; // LABIB
@@ -92,6 +94,7 @@ export function usePairingSession(onConnected?: (device: Device) => void) {
     let alive = true;
     const reuse = inflight;
     setLoading(true);
+    // LABIB: #14 (Jadawel 1171): pairing a phone
     void (reuse ?? startPairing()).then((r) => { if (alive) { setNeedsSignIn(r === 'sign_in'); setCloudPairing(remote && r && r !== 'sign_in' ? r : null); } }).finally(() => { if (alive) setLoading(false); });
     return () => {
       alive = false;
@@ -112,6 +115,7 @@ export function usePairingSession(onConnected?: (device: Device) => void) {
     if (!needsSignIn || !signedIn) return;
     let alive = true;
     setLoading(true);
+    // LABIB: #14 (Jadawel 1171): pairing a phone
     void startPairing().then((r) => { if (alive) { setNeedsSignIn(r === 'sign_in'); setCloudPairing(remote && r && r !== 'sign_in' ? r : null); } }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [needsSignIn, signedIn, remote]);
@@ -144,6 +148,7 @@ export function usePairingSession(onConnected?: (device: Device) => void) {
 
   const regenerate = async () => {
     setLoading(true);
+    // LABIB: #14 (Jadawel 1171): pairing a phone
     const r = await startPairing();
     setNeedsSignIn(r === 'sign_in');
     setCloudPairing(remote && r && r !== 'sign_in' ? r : null);
@@ -238,6 +243,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
               {d}
             </span>
           ))}
+        {/* LABIB: #14 (Jadawel 1171): pairing a phone */}
         </div>}
         <div className="flex h-6 items-center gap-2 text-note text-muted">
           {pairing && !expired ? (
@@ -258,6 +264,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         </div>
       </div>
 
+      {/* LABIB: #14 (Jadawel 1171): pairing a phone */}
       {remote && pairing && !expired ? (
         <div className="flex flex-col items-center gap-1.5">
           <Button size="xs" variant="secondary" icon={copied ? Check : Copy} onClick={copyLink}>{copied ? t('labib.pair.cloud.copied') : t('labib.pair.cloud.copy')}</Button>
@@ -278,6 +285,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         </div>
       ) : null}
 
+      {/* LABIB: #14 (Jadawel 1171): pairing a phone */}
       {remote ? (
         <div className="flex w-full max-w-[360px] flex-col items-center gap-2">
           <p className="text-center text-copy leading-relaxed text-fg-2">{t('labib.pair.cloud.steps')}</p>
@@ -291,6 +299,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
       <p className="max-w-[340px] text-center text-copy leading-relaxed text-fg-2">
         Open Labib on your phone → <span className="font-medium text-fg">Pair</span> → scan this code, or type the 6 digits.
       </p>
+      // LABIB: #14 (Jadawel 1171): pairing a phone
       )}
 
       {!remote && pairing?.hosts.length ? (
@@ -329,6 +338,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         </div>
       ) : null}
 
+      {/* LABIB: #14 (Jadawel 1171): pairing a phone */}
       {remote ? null : <TailscaleGuide compact defaultOpen={tailscale ? !tailscale.installed : false} />}
     </div>
   );

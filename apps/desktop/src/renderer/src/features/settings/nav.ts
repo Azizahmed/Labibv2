@@ -22,6 +22,7 @@ import { machineParams, t } from '../../lib/i18n';
  * picked in Settings' switcher behaves) and App (how AppuBot looks and which version it is).
  */
 
+// LABIB: the Workspace group beside the account group
 export type SettingsGroupId = 'workspace' /* LABIB */ | 'account' | 'ai' | 'connections' | 'computer' | 'app';
 
 export interface SettingsPage {

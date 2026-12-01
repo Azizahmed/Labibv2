@@ -43,6 +43,7 @@ import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
 import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
 import { isLoopback, isTailscaleIp, normalizeIp } from './services/tailscale';
+import { isComputerHost } from '@appubot/client'; // LABIB: Labib's cloud computers' names (@labib/brand)
 import { FRAME_TIERS, addRtt, newLink, nextTier, type LinkState } from './liveFrames';
 import { controlKey, liveModeFor, type Watcher } from './services/liveView';
 import { STREAM_TAG_HEADER } from './services/connect';
@@ -238,9 +239,9 @@ export function hostAllowed(host: string | undefined, cloud = false): boolean {
   if (!host || !HOST_RE.test(host)) return false;
   const name = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase();
   if (host.startsWith('[')) return isIP(name) === 6;
-  // an AppuBot Cloud computer is named by its public port's address, `<slug>.agent37.app`
-  // LABIB: Labib's computers are CranL sandboxes, `<port>-<id>.sandbox.cranl.net`, or containers on Labib's hosts, `<id>.c.labib.bot`
-  if (cloud && /\.(agent37\.app|sandbox\.cranl\.net|c\.labib\.bot)$/.test(name)) return true;
+  // LABIB: a Labib cloud computer is named by its public port's address (@labib/brand `isComputerHost`: `<id>.c.labib.bot`
+  // or a CranL sandbox), never AppuBot's agent37.app
+  if (cloud && isComputerHost(name)) return true;
   return isIP(name) === 4 || !name.includes('.') || /\.(ts\.net|local|lan|home\.arpa|internal)$/.test(name);
 }
 

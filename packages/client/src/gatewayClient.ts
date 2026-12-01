@@ -351,6 +351,7 @@ export class GatewayClient {
           this.updateNeeded = null;
           this.attempt = 0;
           this.snapshot = f.snapshot as Snapshot;
+          // LABIB: #20 (Jadawel 1171): a revoked device is told apart from a network failure
           this.refusal = null;
           this.deviceId = f.deviceId as string;
           this.role = f.role as 'owner' | 'full' | 'limited';
@@ -370,6 +371,7 @@ export class GatewayClient {
             this.updateNeeded = f.update === 'client' || f.update === 'server' ? f.update : null;
             if (typeof f.serverVersion === 'string' && f.serverVersion) this.serverVersion = f.serverVersion;
           }
+          // LABIB: #20 (Jadawel 1171): a revoked device is told apart from a network failure
           this.refusal = code === 'revoked' ? 'revoked' : code === 'unauthorized' ? 'unauthorized' : null;
           this.setState(code === 'unauthorized' || code === 'revoked' ? 'unauthorized' : code === 'protocol_mismatch' ? 'incompatible' : 'reconnecting', f.error as string);
           this.ws?.close();

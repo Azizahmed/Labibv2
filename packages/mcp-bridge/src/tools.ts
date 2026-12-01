@@ -85,6 +85,7 @@ export const computerTools = {
     input: z.object({ max_width: z.number().int().min(320).max(2560).optional().describe('Downscale width, default 2048') }),
   },
   computer_list_windows: { description: 'List windows with pid, window_id, app name, title and bounds (to pick one for computer_window).', input: z.object({ pid: z.number().int().optional() }) },
+  // LABIB: #21 (Jadawel 1171): Cua's text names the installed apps
   computer_list_apps: { description: 'List the running applications (with pids) and the installed ones (with the name or launch path open_app takes). running_only: just the running ones.', input: z.object({ running_only: z.boolean().default(false) }) },
   computer_clipboard_read: { description: 'Read the clipboard text.', input: z.object({}) },
   computer_clipboard_write: { description: 'Write text to the clipboard.', input: z.object({ text: z.string() }) },

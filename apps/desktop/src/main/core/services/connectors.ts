@@ -583,6 +583,7 @@ export class ConnectorsService {
             name: t.name, ...(t.title ? { title: t.title } : t.annotations?.title ? { title: t.annotations.title } : {}),
             ...(t.description ? { description: t.description.slice(0, 4_000) } : {}),
             inputSchema: (t.inputSchema ?? { type: 'object' }) as Record<string, unknown>,
+            // LABIB: MCP Apps from custom connectors
             ...(ui ? { ui } : {}),
           });
         }

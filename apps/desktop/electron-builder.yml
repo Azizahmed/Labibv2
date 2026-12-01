@@ -25,6 +25,10 @@ extraResources:
   # LABIB: the Office manager's tools (labib/packages/office-mcp), launched beside the bridge for its sessions only
   - from: ../../labib/packages/office-mcp/dist/office-mcp.mjs
     to: bridge/office-mcp.mjs
+  # LABIB: the catalogue the Office manager hires from (labib/packages/catalogue/data, read by office-mcp's host in
+  # main): main is one bundle in app.asar, so the folder ships beside the bridge (office-mcp defaultCatalogueDir)
+  - from: ../../labib/packages/catalogue/data
+    to: catalogue
   # the licenses of what the app is made with, as a plain file in the resources folder (written by every
   # `electron-vite build`: scripts/notices.mjs)
   - from: node_modules/.cache/appubot-notices/THIRD_PARTY_NOTICES.txt
@@ -157,7 +161,7 @@ linux:
     - "!**/node_modules/sherpa-onnx-{darwin,win}-*{,/**}"
   synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.
   # deb packages list a maintainer (published in every .deb)
-  maintainer: Labib <support@labib.azoz.cloud>
+  maintainer: Labib <support@labib.bot>
   # the window and tray icon (electron/window.ts appIconPath)
   extraResources:
     - from: resources/icon.png

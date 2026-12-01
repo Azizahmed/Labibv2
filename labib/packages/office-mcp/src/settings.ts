@@ -7,6 +7,8 @@ import type { Provider, Settings } from '@appubot/protocol';
 
 export interface SettingDef {
   describe: string;
+  /** what the person's card says in Arabic (`officeLang`): the setting's name, what it is, and its fixed values in words */
+  ar: { label: string; describe: string; words?: Readonly<Record<string, string>> };
   /** the current value, as words */
   current(s: Settings): string;
   /** the value as the person will read it and as the settings take it; throws a sentence for a value that is not one */
@@ -33,6 +35,7 @@ function asBool(v: unknown, what: string): boolean {
 export const SETTING_KEYS = {
   default_engine: {
     describe: 'The engine (agent) new bots run on: one of the installed engines, by id.',
+    ar: { label: 'المحرّك الافتراضي', describe: 'المحرّك (الوكيل) الذي يعمل عليه الوكلاء الجدد: أحد المحرّكات المثبّتة، بمعرّفه.' },
     current: (s) => s.defaultProviderId,
     parse: (v, { providers }) => {
       const id = asText(v);
@@ -44,6 +47,7 @@ export const SETTING_KEYS = {
   },
   default_model: {
     describe: "The model new bots start with on the default engine; empty is the engine's own default.",
+    ar: { label: 'النموذج الافتراضي', describe: 'النموذج الذي يبدأ به الوكلاء الجدد على المحرّك الافتراضي؛ فارغًا يعني نموذج المحرّك نفسه.', words: { "(the engine's own)": '(نموذج المحرّك نفسه)' } },
     current: (s) => s.defaultModelId || "(the engine's own)",
     parse: (v) => {
       const m = asText(v);
@@ -53,6 +57,7 @@ export const SETTING_KEYS = {
   },
   default_effort: {
     describe: 'The reasoning effort new bots start with (for example low, medium, high).',
+    ar: { label: 'مستوى التفكير الافتراضي', describe: 'مستوى التفكير الذي يبدأ به الوكلاء الجدد (مثل low وmedium وhigh).' },
     current: (s) => s.defaultEffort,
     parse: (v) => {
       const e = asText(v).toLowerCase();
@@ -62,6 +67,7 @@ export const SETTING_KEYS = {
   },
   theme: {
     describe: 'The look of the window: system, light or dark.',
+    ar: { label: 'المظهر', describe: 'مظهر النافذة: حسب النظام أو فاتح أو داكن.', words: { system: 'حسب النظام', light: 'فاتح', dark: 'داكن' } },
     current: (s) => s.theme,
     parse: (v) => {
       const t = oneOf(v, ['system', 'light', 'dark'] as const, 'The theme');
@@ -70,6 +76,7 @@ export const SETTING_KEYS = {
   },
   chat_view: {
     describe: "What a chat shows of an agent's turn: answers (its replies only) or everything (its reasoning and steps too).",
+    ar: { label: 'عرض المحادثة', describe: 'ما تعرضه المحادثة من دور الوكيل: الردود فقط، أو كل شيء (تفكيره وخطواته أيضًا).', words: { answers: 'الردود فقط', everything: 'كل شيء' } },
     current: (s) => s.chatView,
     parse: (v) => {
       const t = oneOf(v, ['answers', 'everything'] as const, 'The chat view');
@@ -78,6 +85,7 @@ export const SETTING_KEYS = {
   },
   notifications_desktop: {
     describe: 'Notifications on this computer: on or off.',
+    ar: { label: 'إشعارات هذا الكمبيوتر', describe: 'الإشعارات على هذا الكمبيوتر: مفعّلة أو معطّلة.', words: { on: 'مفعّلة', off: 'معطّلة' } },
     current: (s) => (s.notifications.desktop ? 'on' : 'off'),
     parse: (v) => {
       const on = asBool(v, 'Desktop notifications');
@@ -86,6 +94,7 @@ export const SETTING_KEYS = {
   },
   notifications_mobile: {
     describe: "Notifications on the person's phone: on or off.",
+    ar: { label: 'إشعارات الجوال', describe: 'الإشعارات على جوال صاحب الحساب: مفعّلة أو معطّلة.', words: { on: 'مفعّلة', off: 'معطّلة' } },
     current: (s) => (s.notifications.mobile ? 'on' : 'off'),
     parse: (v) => {
       const on = asBool(v, 'Phone notifications');
@@ -94,6 +103,7 @@ export const SETTING_KEYS = {
   },
   voice_language: {
     describe: 'The language speech is heard in: auto, or a code such as ar or en.',
+    ar: { label: 'لغة السماع', describe: 'اللغة التي يُسمع بها الكلام: auto (تلقائي)، أو رمز لغة مثل ar أو en.', words: { auto: 'تلقائي' } },
     current: (s) => s.voice.language,
     parse: (v) => {
       const l = asText(v).toLowerCase();

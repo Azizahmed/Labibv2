@@ -1,3 +1,4 @@
+<!-- LABIB: whole file: Labib's own front page for the repository, naming AppuBot (docs/UPSTREAM.md) -->
 <div align="center">
 
 <img src="labib/packages/brand/assets/labib-logo-wordmark.png" alt="Labib" width="380">

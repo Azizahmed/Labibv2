@@ -79,6 +79,7 @@ describe('computer use at launch', () => {
     win.close();
     phone.close();
   });
+  // LABIB: covers the deferred computer-use start
 
   it('defers loading Cua on Linux/Windows until first use, and skips loading on shutdown if unused', async () => {
     const origPlatform = process.platform;

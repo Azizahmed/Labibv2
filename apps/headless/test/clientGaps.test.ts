@@ -12,10 +12,10 @@ import { cleanup, makeHeadless } from './support';
 afterEach(cleanup);
 
 describe('a CranL sandbox is a cloud computer', () => {
-  it('isCloudUrl knows it, over https and wss only, and still knows the old name', () => {
+  it('isCloudUrl knows it, over https and wss only, and not AppuBot\'s agent37.app', () => {
     expect(isCloudUrl('https://3000-sbx-1a2b3c.sandbox.cranl.net')).toBe(true);
     expect(isCloudUrl('wss://3000-sbx-1a2b3c.sandbox.cranl.net/secure')).toBe(true);
-    expect(isCloudUrl('https://ab12cd34ef.agent37.app')).toBe(true);
+    expect(isCloudUrl('https://ab12cd34ef.agent37.app')).toBe(false);
     expect(isCloudUrl('http://3000-sbx-1a2b3c.sandbox.cranl.net')).toBe(false);
     expect(isCloudUrl('https://sandbox.cranl.net.evil.com')).toBe(false);
     expect(isCloudUrl('https://evil.com/.sandbox.cranl.net')).toBe(false);
@@ -39,7 +39,7 @@ describe('a CranL sandbox is a cloud computer', () => {
     expect(hostAllowed('3000-sbx-1a2b3c.sandbox.cranl.net')).toBe(false);
     expect(hostAllowed('sandbox.cranl.net.evil.com', true)).toBe(false);
     expect(hostAllowed('evil.com', true)).toBe(false);
-    expect(hostAllowed('ab12cd34ef.agent37.app', true)).toBe(true);
+    expect(hostAllowed('ab12cd34ef.agent37.app', true)).toBe(false);
     expect(hostAllowed('cab12cd34ef56.c.labib.bot', true)).toBe(true);
     expect(hostAllowed('cab12cd34ef56.c.labib.bot')).toBe(false);
     expect(hostAllowed('c.labib.bot.evil.com', true)).toBe(false);

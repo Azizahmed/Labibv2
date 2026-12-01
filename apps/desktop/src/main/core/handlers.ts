@@ -251,8 +251,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   const appsOf = (cx: CallCtx) => s.composioFor(scopeOf(cx));
   /** the connected apps of the calling bot's person */
   const botApps = (cx: CallCtx) => s.composioFor(s.logins.scopeOfBotId(agentCtx(cx).botId));
-  // LABIB: MCP Apps' host, where the app gave one
-  const mcpApps = () => { if (!s.mcpApps) throw new RpcError('unsupported', 'Apps from connectors aren’t shown on this computer.'); return s.mcpApps; };
+  // LABIB: MCP Apps' host, where the app gave one; without it `unavailable`, as every Labib host
+  const mcpApps = () => { if (!s.mcpApps) throw new RpcError('unavailable', 'Apps from connectors aren’t shown on this computer.'); return s.mcpApps; };
   // LABIB: WebMCP's host, once made (`agent.web`); null: this app gives none
   let web: WebHost | null | undefined;
   // LABIB: the Browser tab's `web.*` ask the same host (made here if no bot has opened a page yet), or `unavailable`
@@ -690,10 +690,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(p),
     'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(p.team),
     'cloudAccount.pair': (p) => s.cloudAccount.pair(p.team),
+    // LABIB: authority in code, not instructions (the Office manager, the built-in bot that can't be deleted), and Labib's methods
     'cloudAccount.pairPhone': (p) => s.cloudAccount.pairPhone(p.team, p.deviceId), // LABIB
     'cloudAccount.devices': (p) => s.cloudAccount.devices(p.team),
     'cloudAccount.removeDevice': (p) => s.cloudAccount.removeDevice(p.id, p.team),
     'cloudAccount.connection': (p) => s.cloudAccount.connection(p.team),
+    // LABIB: authority in code, not instructions (the Office manager, the built-in bot that can't be deleted), and Labib's methods
     'cloudAccount.forgetLink': (p) => s.cloudAccount.forgetLink(p.team), // LABIB
     'cloudAccount.cacheGet': (p) => s.cloudAccount.cacheGet(p.team),
     'cloudAccount.cacheSet': (p) => s.cloudAccount.cacheSet(p.team, p.data),
@@ -718,7 +720,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.backups': (p) => s.cloudAccount.backups(p.team),
     'cloudAccount.repair': (p) => s.cloudAccount.repair(p),
     'cloud.export': async () => {
-      if (!ctx.deps.cloud) throw new RpcError('unsupported', 'Download my bots is for an Labib Cloud computer; this computer’s files are on its own disk.');
+      if (!ctx.deps.cloud) throw new RpcError('unsupported', 'Download my bots is for a Labib Cloud computer; this computer’s files are on its own disk.');
       const r = await s.cloudExport.export();
       return { fileId: r.id, name: r.name, size: r.size };
     },

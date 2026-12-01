@@ -1,12 +1,15 @@
+// LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 import { Suspense, createContext, lazy, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/protocol';
 import { activeSlugs, tn } from '@appubot/chat-core';
 import { AlertCircle, AppsAdd, BookOpen, Bot, Check, ChevronRight, ExternalLink, MoreHorizontal, Plus, Trash2, type LucideIcon } from '../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
+// LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 import { useT } from '../../lib/i18n';
 import { ui, useStore, type AppsView } from '../../lib/store';
 import { AppAction, AppLogo, AppLogoStack, AppRow, AppRowSkeleton } from './AppRow';
 import { BotAccess } from './BotAccess';
+// LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 import { ConnectorDialog, ConnectorIcon, type ConnectorStep } from './ConnectorDialog';
 import { useConnectors } from './connectorsData';
 import { connectorSummary } from './connectorText';
@@ -39,6 +42,7 @@ const SECTION_SIZE = 6;
 const PAGE = 60;
 /** connected apps listed before "Show all" */
 const CONNECTED_SHOWN = 12;
+// LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 /** The scrolling element, so sections can start loading a little before they come into view. */
 const ScrollRoot = createContext<HTMLElement | null>(null);
 
@@ -78,12 +82,14 @@ function Grid({ toolkits, skeletons = 0 }: { toolkits: AppToolkit[]; skeletons?:
   );
 }
 
+// LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 function Problem({ text, onRetry }: { text: string; onRetry?: () => void }) {
   const t = useT();
   return (
     <div className="flex items-start gap-2 py-2 text-copy leading-snug text-muted">
       <Icon icon={AlertCircle} size={15} className="mt-px shrink-0 text-danger" />
       <span className="selectable min-w-0 flex-1">{text}</span>
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       {onRetry ? <button type="button" className="shrink-0 text-fg-2 hover:text-fg" onClick={onRetry}>{t('labib.market.retry')}</button> : null}
     </div>
   );
@@ -91,6 +97,7 @@ function Problem({ text, onRetry }: { text: string; onRetry?: () => void }) {
 
 /** Loads the next page when the end of a long list scrolls into view (and offers a button, too). Keyed per page. */
 function MoreSentinel({ list }: { list: CatalogList }) {
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const t = useT();
   const [ref, seen] = useInView<HTMLDivElement>();
   const { loadMore } = list;
@@ -98,6 +105,7 @@ function MoreSentinel({ list }: { list: CatalogList }) {
   if (!list.hasMore) return null;
   return (
     <div ref={ref} className="flex justify-center py-3">
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       {list.loading ? <Spinner size={16} className="text-muted" /> : <Button size="sm" variant="ghost" onClick={list.loadMore}>{t('labib.market.showMore')}</Button>}
     </div>
   );
@@ -119,6 +127,7 @@ function CategorySection({ id, name, count, onViewAll }: { id: string; name: str
   const [ref, seen] = useInView<HTMLElement>();
   const list = useCatalog(seen ? { category: id, limit: SECTION_SIZE } : null);
   return (
+    // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
     <Shelf sectionRef={ref} title={name} count={count} action={(count ?? 0) > SECTION_SIZE ? <SeeAll onClick={onViewAll} /> : null}>
       {list.error ? <Problem text={list.error} onRetry={list.reload} /> : <Grid toolkits={list.toolkits} skeletons={list.loading ? Math.min(count ?? SECTION_SIZE, SECTION_SIZE) : 0} />}
     </Shelf>
@@ -160,9 +169,11 @@ function Directory({ meta, onCategory, onCustom }: { meta: CatalogList; onCatego
   if (meta.error) return <Problem text={meta.error} onRetry={meta.reload} />;
   return (
     <>
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       {connsError ? <Problem text={t('labib.market.apps.connsFailed', { error: connsError })} onRetry={() => void loadConnections()} /> : null}
       <CustomConnectors onOpen={onCustom} />
       {waiting || recommended.length ? (
+        // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
         <Shelf title={t('labib.market.apps.recommended')}>
           <Grid toolkits={waiting ? [] : recommended} skeletons={waiting ? SECTION_SIZE : 0} />
         </Shelf>
@@ -174,17 +185,20 @@ function Directory({ meta, onCategory, onCustom }: { meta: CatalogList; onCatego
 
 /** Composio's sign-in in the browser; while it waits, the button opens the page again. */
 export function SignInButton({ size = 'md', again = false }: { size?: 'sm' | 'md'; again?: boolean }) {
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const t = useT();
   const waiting = useStore((s) => !!s.apps?.signingIn);
   const [busy, setBusy] = useState(false);
   const go = async () => { setBusy(true); await signIn(); setBusy(false); };
   return (
     <Button size={size} variant="primary" iconRight={ExternalLink} loading={busy} onClick={() => void go()}>
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       {t(waiting ? 'labib.market.apps.signInOpen' : again ? 'labib.market.apps.signInAgain' : 'labib.market.apps.signIn')}
     </Button>
   );
 }
 
+// LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 /** Composio can't be reached, or its sign-in ended: said above whatever the dialog shows. */
 function Trouble() {
   const apps = useStore((s) => s.apps);
@@ -197,19 +211,23 @@ function Trouble() {
   );
 }
 
+// LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 /** The directory: the title, the search and Add custom stay put above the list. */
 function Browse() {
   const t = useT();
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const [custom, setCustom] = useState<ConnectorStep | null>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const customOff = !!useConnectors().unavailable;
   // typing searches at once, from the dialog opening and from coming back to this view
   useEffect(() => { field.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
+    // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
     const id = setTimeout(() => setQ(query.trim()), 250);
     return () => clearTimeout(id);
   }, [query]);
@@ -225,20 +243,24 @@ function Browse() {
   let body: ReactNode;
   if (q) {
     body = (
+      // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
       <Shelf title={results.total !== undefined && !results.loading ? tn('labib.market.apps.results', results.total) : t('labib.market.apps.results')}>
         <FullList list={results} empty={t('labib.market.noMatch', { query: q })} />
       </Shelf>
     );
   } else if (category) {
     body = (
+      // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
       <Shelf title={picked?.name ?? category} count={categoryList.total}>
         <FullList list={categoryList} empty={t('labib.market.apps.nothing')} />
       </Shelf>
     );
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   } else body = <Directory meta={meta} onCategory={setCategory} onCustom={setCustom} />;
 
   return (
     <div ref={setScroller} className={SCROLLER}>
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       <div className={cn(TOP, 'flex flex-col gap-4 pb-2')}>
         <PaneHead title={t('labib.market.nav.apps')} subtitle={t('labib.market.apps.subtitle')} action={<ConnectedLink />} />
         <div className="flex items-center gap-2">
@@ -248,10 +270,12 @@ function Browse() {
         </div>
         {category && !q ? <div><BackLink label={t('labib.market.apps.allApps')} onClick={() => setCategory(null)} /></div> : null}
       </div>
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       <div className={cn(LIST, 'pt-2')}>
         <Trouble />
         <ScrollRoot.Provider value={scroller}>{scroller ? body : null}</ScrollRoot.Provider>
       </div>
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       {custom ? <ConnectorDialog start={custom} onClose={() => setCustom(null)} /> : null}
     </div>
   );
@@ -262,6 +286,7 @@ function Browse() {
  * Gmails) the one the bots use when they aren't told which and each one's own menu. Then the way to add another.
  */
 function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const tr = useT();
   const several = conns.length > 1;
   // one account Composio can't say who is: nothing to show but the way to add another
@@ -270,6 +295,7 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
   const busy = pending || starting;
   return (
+    // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
     <ul aria-label={tr('labib.market.apps.accounts', { name: t.name })} className="mt-0.5 ms-[52px] flex flex-col">
       {shown.map((c, i) => {
         const name = accountName(c, i);
@@ -278,6 +304,7 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
           <li key={c.connectedAccountId} className="flex h-7 min-w-0 items-center gap-2">
             <span className="min-w-0 truncate text-copy text-fg-2" title={name}>{name}</span>
             {!several ? null : c.isDefault ? (
+              // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
               <Tooltip label={tr('labib.market.apps.defaultHint')}><span className="flex shrink-0"><Badge>{tr('labib.market.apps.default')}</Badge></span></Tooltip>
             ) : working ? null : <span className="shrink-0 text-ui text-warning">{tr('labib.market.apps.signedOut')}</span>}
             <span className="flex-1" />
@@ -286,9 +313,11 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
               <Menu
                 className="min-w-[170px]"
                 items={[
+                  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
                   ...(working && !c.isDefault ? [{ label: tr('labib.market.apps.makeDefault'), icon: Check, onSelect: () => void makeDefault(t, c) }] : []),
                   { label: tr('labib.market.skills.remove'), icon: Trash2, danger: true, onSelect: () => removeAccount(t, c, name) },
                 ]}
+                // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
                 trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={tr('labib.market.apps.moreFor', { name })} className="-me-1.5" />}
               />
             ) : null}
@@ -298,9 +327,11 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
       <li className="flex h-7 items-center">
         <button
           type="button"
+          // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
           aria-label={`${tr('labib.market.apps.addAccount')}: ${t.name}`}
           disabled={busy}
           onClick={() => void startConnect(t)}
+          // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
           className="no-drag -ms-1 inline-flex h-6 items-center gap-1.5 rounded-control-sm px-1 text-copy text-muted hover:text-fg disabled:opacity-60 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
         >
           {busy ? <Spinner size={13} /> : <Icon icon={Plus} size={14} />}{tr('labib.market.apps.addAccount')}
@@ -312,6 +343,7 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
 
 /** A connected app: the bots that may use it under its name, and its connection (Connected / Reconnect) on the right. */
 function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const tr = useT();
   const active = conns.some((c) => c.status === 'ACTIVE');
   return (
@@ -322,6 +354,7 @@ function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppCo
         <div className="min-w-0 flex-1">
           <div className="truncate text-copy leading-5 font-medium text-fg">{t.name}</div>
           {/* signed out, no bot has it: the switches come back with the connection */}
+          {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
           {active ? <BotAccess toolkit={t} /> : <div className="truncate text-copy leading-[22px] text-warning">{tr('labib.market.apps.signedOut')}</div>}
         </div>
         <AppAction toolkit={t} conns={conns} listed />
@@ -334,6 +367,7 @@ function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppCo
 
 /** The apps already connected, with the way back to the directory. */
 function Connected() {
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const t = useT();
   const bySlug = useConnectionsBySlug();
   const connected = useConnectedApps();
@@ -346,17 +380,20 @@ function Connected() {
   const shown = all ? total : Math.min(total, CONNECTED_SHOWN);
   return (
     <div className={SCROLLER}>
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       <div className={cn(TOP, 'flex flex-col gap-3 pb-2')}>
         <PaneHead title={t('labib.market.nav.apps')} subtitle={t('labib.market.apps.subtitle')} />
         <div><BackLink buttonRef={back} label={t('labib.market.apps.allApps')} onClick={() => ui.openApps('browse')} /></div>
       </div>
       <div className={LIST}>
         <Trouble />
+        {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
         {connsError ? <Problem text={t('labib.market.apps.connsFailed', { error: connsError })} onRetry={() => void loadConnections()} /> : null}
         <Shelf title={t('labib.market.apps.yours')} count={total} hint={t('labib.market.apps.yoursHint')}>
           <div className={COLUMNS}>
             {connected.loading
               ? Array.from({ length: shown }, (_, i) => <AppRowSkeleton key={i} />)
+              // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
               : connected.toolkits.slice(0, shown).map((tk) => <ConnectedRow key={tk.slug} toolkit={tk} conns={bySlug.get(tk.slug) ?? NO_CONNS} />)}
           </div>
           {shown < total ? <button type="button" onClick={() => setAll(true)} className="no-drag mt-2 text-copy text-muted hover:text-fg">{t('labib.market.apps.showAll', { count: total })}</button> : null}
@@ -376,6 +413,7 @@ function useConnectedView(): boolean {
 
 /** The header's way to the connected apps: a few of their logos and how many there are. */
 function ConnectedLink() {
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const t = useT();
   const conns = useAppsUi((s) => s.connections);
   const { toolkits } = useConnectedApps();
@@ -386,16 +424,19 @@ function ConnectedLink() {
     <button
       type="button"
       onClick={() => ui.openApps('connected')}
+      // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
       className="no-drag ab-pill squircle mt-1 inline-flex h-7 shrink-0 items-center gap-2 rounded-control-sm ps-2 pe-1.5 text-ui text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
     >
       {/* the logos of the apps it counts: a signed-out one shows only when nothing else is connected */}
       <AppLogoStack toolkits={working.length ? toolkits.filter((t) => working.includes(t.slug)) : toolkits} ring="var(--ab-content)" />
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       <span className="tabular-nums">{working.length ? tn('labib.market.apps.connectedN', working.length) : t('labib.market.apps.signedOut')}</span>
       <Icon icon={ChevronRight} size={14} className="rtl:-scale-x-100" />
     </button>
   );
 }
 
+// LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 function AppsPane() {
   const apps = useStore((s) => s.apps);
   const connected = useConnectedView();
@@ -448,16 +489,19 @@ function MarketNav({ section }: { section: MarketSection }) {
 
 /** The Marketplace (Connect apps), opened from the sidebar, a bot's panel, Settings and the command palette (`ui.openApps`). */
 export function AppsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const t = useT();
   const section = sectionOf(useStore((s) => s.appsView));
   return (
     <Dialog
       open={open}
       onClose={onClose}
+      // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
       title={t('labib.market.title')}
       className="h-[min(780px,calc(100vh-2*var(--lb-modal-gap,24px)))] w-[min(1100px,calc(100vw-48px))]"
       bodyClassName="mt-3 flex overflow-hidden border-t border-[var(--ab-hairline)] p-0"
     >
+      {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       <MarketNav section={section} />
       <div className="flex min-w-0 flex-1 flex-col">
         {section === 'apps' ? <AppsPane /> : (

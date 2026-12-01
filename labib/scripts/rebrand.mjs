@@ -9,6 +9,7 @@
  *    a merge from upstream meets as few conflicts as possible;
  *  - in Swift: only string literals;
  *  - a few config files (electron-builder.yml, package.json, Info.plist, index.html) by their own exact rules;
+ *  - JSON data files (credits, directories): only string values, never keys (a package.json keeps its own rules);
  *  - pictures: AppuBot's icons and art are replaced by Labib's (labib/packages/brand/assets).
  *
  * It is pure and repeatable: `rebrandFile(path, upstreamBytes)` gives the same bytes every time, and
@@ -34,6 +35,8 @@ const SITE = 'labib.azoz.cloud';
 // the backend and the relay live on Labib's own domain, on CranL (labib/packages/brand SITE.api, SITE.relay)
 const API_HOST = 'run.labib.bot';
 const RELAY_HOST = 'relay.labib.bot';
+// support is email to Labib's own address (labib/packages/brand SITE.support); the brand's test holds these equal
+const SUPPORT = 'support@labib.bot';
 
 /** Text rules, in order, for any text a person can see. */
 // a word, also right after an escape in source text (`\nAppu` is "newline, Appu")
@@ -43,7 +46,7 @@ const host = (h) => new RegExp(`${h.replace(/\./g, '\\.')}(?![A-Za-z0-9_-])`, 'g
 
 /** Text rules, in order, for any text a person can see. */
 const TEXT_RULES = [
-  ['sarthak@appubot.com', `support@${SITE}`],
+  ['sarthak@appubot.com', SUPPORT],
   ['https://account.appubot.com', `https://${API_HOST}`],
   [host('account.appubot.com'), API_HOST],
   [host('connect.appubot.com'), RELAY_HOST],
@@ -59,6 +62,9 @@ const TEXT_RULES = [
   [word('AppuBot'), 'Labib'],
   // the first bot is "Appu": a name that sounds like AppuBot (TRADEMARKS.md) becomes Labib's own
   [word('Appu'), 'Labib'],
+  // "an AppuBot computer" reads "a Labib computer" (the article follows the new name's sound)
+  [word('an Labib'), 'a Labib'],
+  [word('An Labib'), 'A Labib'],
 ];
 
 export function rebrandText(s) {
@@ -149,7 +155,7 @@ function rebrandBuilder(src) {
     '  mimeTypes: [x-scheme-handler/appubot]': '  mimeTypes: [x-scheme-handler/labib]',
     '  packageName: appubot': '  packageName: labib',
     '  artifactName: appubot_${arch}.${ext}': '  artifactName: labib_${arch}.${ext}',
-    '  maintainer: Sarthak Gupta <sarthakguptadev@users.noreply.github.com>': '  maintainer: Labib <support@labib.azoz.cloud>',
+    '  maintainer: Sarthak Gupta <sarthakguptadev@users.noreply.github.com>': `  maintainer: Labib <${SUPPORT}>`,
     "  synopsis: Your computer's AI agents, reachable from Telegram.": "  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.",
     // an earlier run's line: a colon followed by a space inside a plain YAML value broke the file
     "  synopsis: Labib: a team of AI agents on your computer, reachable from Telegram.": "  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.",
@@ -183,6 +189,12 @@ function rebrandPackageJson(src) {
     .split('\n')
     .map((line) => exact[line] ?? line)
     .join('\n');
+}
+
+/** JSON data: string values only (a key is followed by a colon), so names and ids that are keys stay. */
+function rebrandJson(src) {
+  // every string in order (so a key's closing quote never starts a match); a key keeps its text
+  return src.replace(/"(?:[^"\\]|\\.)*"(\s*:)?/g, (lit, key) => (key ? lit : rebrandText(lit)));
 }
 
 function rebrandPlist(src) {
@@ -222,13 +234,14 @@ export function rebrandFile(path, bytes) {
   else if (path.endsWith('Info.plist')) out = rebrandPlist(src);
   else if (path === 'apps/desktop/src/renderer/index.html') out = src.replace('<title>AppuBot</title>', '<title>Labib</title>');
   else if (path.endsWith('.swift')) out = rebrandSwift(src);
+  else if (path.endsWith('.json') && !path.endsWith('package.json')) out = rebrandJson(src);
   else if (CODE.test(path)) out = rebrandCode(path, src);
   else return null;
   return Buffer.from(out, 'utf8');
 }
 
 function git(...a) {
-  return execFileSync('git', a, { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
+  return execFileSync('git', a, { cwd: ROOT, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 /** Paths registered in docs/UPSTREAM.md (Labib's hand-made changes to AppuBot's files). */

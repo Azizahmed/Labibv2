@@ -17,6 +17,7 @@ export * from './liveStep';
 export * from './messageInfo';
 export * from './streaming';
 export * from './markdownTableRepair';
+// LABIB: #8 (Jadawel 1171): Arabic text reads right to left (textDirection)
 export * from './textDirection';
 export * from './approval';
 export * from './message';

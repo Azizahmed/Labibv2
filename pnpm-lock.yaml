@@ -138,6 +138,9 @@ importers:
       '@hugeicons/react':
         specifier: ^1.1.10
         version: 1.1.10(react@19.3.0)
+      '@labib/office-mcp':
+        specifier: workspace:*
+        version: link:../../labib/packages/office-mcp
       '@tailwindcss/vite':
         specifier: ^4.3.0
         version: 4.3.3(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
@@ -522,6 +525,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
       ws:
         specifier: ^8.22.0
         version: 8.22.0
@@ -594,6 +600,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/catalogue':
+        specifier: workspace:*
+        version: link:../catalogue
     devDependencies:
       '@appubot/agent-runtime':
         specifier: workspace:*
@@ -712,6 +721,9 @@ importers:
       '@labib/avatar':
         specifier: workspace:*
         version: link:../avatar
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@labib/catalogue':
         specifier: workspace:*
         version: link:../catalogue
@@ -979,6 +991,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../../labib/packages/brand
       zod:
         specifier: ^4.1.0
         version: 4.6.6

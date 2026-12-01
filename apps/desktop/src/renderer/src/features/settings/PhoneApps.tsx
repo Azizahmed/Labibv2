@@ -6,6 +6,7 @@
  * offers the store of the phone that opens it, and the stores' own badges under it.
  */
 import { useEffect, useState } from 'react';
+// LABIB: Labib's phone app isn't in the stores yet, so no store badges (Aziz's decision, 2026-11-28)
 import { ANDROID_APP_URL, IOS_APP_URL, PHONE_DOWNLOAD_URL, PHONE_IN_STORES } from '../../lib/links';
 import { native } from '../../lib/native';
 import { Dialog, cn } from '../../components/ui';
@@ -91,6 +92,7 @@ export function PhoneAppDialog({ open, onClose }: { open: boolean; onClose: () =
               <img src={s.src} alt={s.label} draggable={false} style={{ height: s.height, margin: s.margin }} />
             </a>
           ))}
+        {/* LABIB: Labib's phone app isn't in the stores yet, so no store badges (Aziz's decision, 2026-11-28) */}
         </div> : null}
       </div>
     </Dialog>

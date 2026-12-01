@@ -28,6 +28,7 @@ import { MACHINE } from '../../lib/platform';
 import { macName } from '../../lib/macName';
 import { getState, isVoiceBarView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection } from '@appubot/protocol';
+// LABIB: an honest message (a blocked connection is not a sleeping computer), and pairing again once when refused (#20)
 import { cloudConnection, forgetCloudLink, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase, teamAsView } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
@@ -365,7 +366,7 @@ function swapPlace(from: string, to: string, copy?: RestoredComputer | null): vo
     ...EMPTY_COMPUTER, ...restored,
     // where you were here this run wins over the saved copy's place
     selectedBotId: back?.selectedBotId ?? restored.selectedBotId ?? null, threadPick: back?.threadPick ?? restored.threadPick ?? {},
-    selectedThreadId: null, settingsSection: s.settingsSection, appsOpen: false, supportOpen: s.supportOpen,
+    selectedThreadId: null, settingsSection: s.settingsSection, appsOpen: false, // LABIB: no Crisp support chat widget to keep open
   });
   ui.syncSelection();
 }
@@ -646,6 +647,7 @@ async function connected(client: GatewayLike, timeoutMs = CLOUD_READY_TIMEOUT_MS
       reject(new Error(lastError ? `The connection kept failing: ${lastError}. Try again in a minute.` : 'Your Labib computer didn’t wake up in time. Try again in a minute.'));
     }, timeoutMs);
     const off = client.onState((st, err) => {
+      // LABIB: an honest message (a blocked connection is not a sleeping computer), and pairing again once when refused (#20)
       if (st === 'reconnecting' && err) lastError = err;
       if (st === 'connected') { clearTimeout(timer); off(); resolve(); }
       else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? `Your Labib computer refused this ${MACHINE}. Sign out and in again.`)); }

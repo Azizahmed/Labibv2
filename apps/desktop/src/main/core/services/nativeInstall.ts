@@ -67,6 +67,7 @@ export function openCodePackage(platform: NodeJS.Platform = process.platform, ar
   return undefined;
 }
 
+// LABIB: #16 (Jadawel 1171): no reverse DNS lookups on the main thread, which froze the app after each start
 let musl: boolean | undefined;
 
 /** Node's report (`process.report`) without its network part from now on: Node 22.13+ (`excludeNetwork`; @types/node lags) */
@@ -83,14 +84,17 @@ export function excludeReportNetwork(): void {
  */
 export function muslLinux(platform: NodeJS.Platform = process.platform): boolean {
   if (platform !== 'linux') return false;
+  // LABIB: #16 (Jadawel 1171): no reverse DNS lookups on the main thread, which froze the app after each start
   if (musl !== undefined) return musl;
   try {
     excludeReportNetwork();
     const header = (process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header;
+    // LABIB: #16 (Jadawel 1171): no reverse DNS lookups on the main thread, which froze the app after each start
     musl = !!header && !header.glibcVersionRuntime;
   } catch {
     musl = false;
   }
+  // LABIB: #16 (Jadawel 1171): no reverse DNS lookups on the main thread, which froze the app after each start
   return musl;
 }
 

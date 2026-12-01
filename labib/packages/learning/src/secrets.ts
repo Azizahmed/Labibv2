@@ -5,7 +5,7 @@
  * ("my password is…", "the code is 4821", "كلمة السر…", "الرمز 4821"), and any long run of digits (an account or ID
  * number). Pure.
  */
-import { looksSecret } from '@labib/catalogue';
+import { hideKnownSecrets, looksSecret } from '@labib/catalogue';
 import { asciiDigits, fold } from './text';
 
 export const SECRET_MARK = '[secret]';
@@ -65,12 +65,7 @@ export const hasSecret = (text: string, known: readonly string[] = []): boolean 
  * and keys replaced where they are, and a line still holding a secret after that replaced whole.
  */
 export function hideSecrets(text: string, known: readonly string[] = []): string {
-  let out = text;
-  for (const k of known) {
-    const v = k.trim();
-    if ([...v].length >= 4 && out.includes(v)) out = out.split(v).join(SECRET_MARK);
-  }
-  return out
+  return hideKnownSecrets(text, known, SECRET_MARK)
     .split('\n')
     .map((line) => {
       if (!hasSecret(line)) return line;

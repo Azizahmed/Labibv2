@@ -241,3 +241,118 @@ SOFTWARE.
 - `tux.svg`: Tux by Larry Ewing (lewing@isc.tamu.edu), made with The GIMP. Free to use and change if you credit Larry Ewing and The GIMP. Source: https://commons.wikimedia.org/wiki/File:Tux.svg
 - `apple.svg`, `app-store.svg`, `windows.svg`, `google-play.svg`: the Apple, App Store, Windows and Google Play logos, trademarks of Apple Inc., Microsoft Corporation and Google LLC, used only to say where AppuBot can be downloaded. Sources: https://commons.wikimedia.org/wiki/File:Apple_logo_black.svg, https://commons.wikimedia.org/wiki/File:App_Store_(iOS).svg, https://commons.wikimedia.org/wiki/File:Windows_logo_-_2021.svg, https://commons.wikimedia.org/wiki/File:Google_Play_2022_icon.svg
 - `telegram.svg`: the Telegram logo, unchanged, from Telegram's own logo pack (https://telegram.org/tour/screenshots), shown beside the README's Telegram section only. It belongs to Telegram, and AppuBot doesn't represent Telegram.
+
+<!-- LABIB: what Labib adds or ships beside AppuBot's code (Jadawel 1171 #36): each part, where it goes and its licence -->
+## Labib's parts
+
+Labib is built on AppuBot (see `NOTICE`). These are the parts Labib adds, where each one ships, and its licence. Long licence texts are kept in full beside the part, at the path given.
+
+### Cloud Hypervisor
+
+https://github.com/cloud-hypervisor/cloud-hypervisor (v54.1, static x86_64 binary, pinned by sha256 in `labib/vmd/fetch-vm-tools.sh`)
+
+Ships in: the Linux desktop app, as `lib/labib/cloud-hypervisor`, the local computer's hypervisor (`labib/vmd`).
+
+Licence: Apache-2.0 OR BSD-3-Clause. Full texts: `labib/vmd/licenses/cloud-hypervisor-LICENSE-APACHE` and `cloud-hypervisor-LICENSE-BSD-3-Clause`, shipped beside the binary in `lib/labib/licenses/`.
+
+### EDK II firmware (CLOUDHV.fd)
+
+https://github.com/cloud-hypervisor/edk2 (release `ch-97eeb7b09`, pinned by sha256)
+
+Ships in: the Linux desktop app, as `lib/labib/CLOUDHV.fd`, the local computer's firmware.
+
+Licence: BSD-2-Clause-Patent, Copyright (c) 2019, TianoCore and contributors. Full text: `labib/vmd/licenses/edk2-License.txt`, shipped in `lib/labib/licenses/`.
+
+### musl libc
+
+https://musl.libc.org
+
+Ships in: `labib-vm-guest` and `labib-sleeper`, statically linked (the Linux desktop app's `lib/labib/`).
+
+Licence: MIT. Full text: `labib/vmd/licenses/musl-COPYRIGHT`, shipped in `lib/labib/licenses/`.
+
+### voxl and libx264 (cloud computer image only)
+
+https://crates.io/crates/voxl-server (voxl-server 0.4.0) and https://code.videolan.org/videolan/x264
+
+Ships in: the cloud computer's image only (`labib/images/computer/setup.sh`), to stream its screen. voxl is built there from source and links Debian's `libx264`. Neither is in the desktop app or the phone app.
+
+Licence: voxl is MIT. libx264 is GPL-2.0-or-later; its source is Debian's `x264` source package, from the same Debian release the image is built on (https://sources.debian.org/src/x264/).
+
+### IBM Plex Sans Arabic
+
+https://github.com/IBM/plex
+
+Ships in: the desktop app (`labib/packages/brand/assets/fonts`), the phone app and the website (`labib/site/assets`), Labib's Arabic typeface.
+
+Licence: SIL Open Font License 1.1. Copyright © 2017 IBM Corp. with Reserved Font Name "Plex". Full text: `labib/packages/brand/assets/fonts/IBMPlexSansArabic-OFL.txt`.
+
+### Geist
+
+https://github.com/vercel/geist-font (`@fontsource-variable/geist` 5.3.0)
+
+Ships in: the desktop app (`apps/desktop/src/renderer/src/assets/fonts/geist-latin-wght-normal.woff2`), the window's Latin typeface and the plan cards'.
+
+Licence: SIL Open Font License 1.1. Copyright 2024 The Geist Project Authors. Full text: https://github.com/vercel/geist-font/blob/main/OFL.txt, and in the built app's THIRD_PARTY_NOTICES.txt.
+
+### Fluffy Avatars
+
+The Fluffy Avatars kit from AgenticOS, ported to Rust (labib-avatar) and from there to TypeScript (`labib/packages/avatar`).
+
+Ships in: the desktop app and the phone app (the bots' faces, the agent cursor, Telegram profile pictures).
+
+Licence: Apache-2.0. Full notice: `labib/packages/avatar/NOTICE`.
+
+```text
+labib-avatar is a Rust port of the Fluffy Avatars kit from AgenticOS
+(source/frontend/catalog.ts, derive.ts, render.ts and fluffy.css).
+
+Copyright Aziz Ahmed (AgenticOS, Alfareeq)
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use these files except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
+### Labib's catalogue
+
+The teams, skills and starters in `labib/packages/catalogue/data`, copied from Labib (Rust).
+
+Ships in: the desktop app (Hire a team, the Marketplace, and `resources/catalogue` for the Office manager) and the phone app's Marketplace.
+
+Licence: MIT. Full notice: `labib/packages/catalogue/data/NOTICE`.
+
+```text
+MIT License
+
+Copyright (c) 2026 Aziz Ahmed
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### sherpa-onnx and ONNX Runtime
+
+https://github.com/k2-fsa/sherpa-onnx and https://github.com/microsoft/onnxruntime
+
+Ships in: the desktop app (the `sherpa-onnx-*` npm packages, whose licences are also in the built app's THIRD_PARTY_NOTICES.txt) and the phone app (`labib/mobile/modules/labib-voice`: sherpa-onnx 2.0.0's Android library, with ONNX Runtime inside it), for hearing and speaking on the device.
+
+Licence: sherpa-onnx is Apache-2.0 (Copyright Xiaomi Corporation and the k2-fsa authors; full text https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE). ONNX Runtime is MIT (Copyright (c) Microsoft Corporation; full text https://github.com/microsoft/onnxruntime/blob/main/LICENSE).

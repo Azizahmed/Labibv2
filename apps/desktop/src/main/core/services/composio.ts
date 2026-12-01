@@ -16,6 +16,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+// LABIB: the 2046-app directory is read lazily, not into memory at start
 import { appOn, appsOn, type AppConnection, type AppsStatus, type AppToolkit, type Bot, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
 import { appCardState, searchApps } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
@@ -25,12 +26,14 @@ import type { StoredComposioAuth } from '../store';
 import { errMsg, notFound, RpcError, sleep } from '../util';
 import { NEEDS_ACCOUNT, accountLabel, accountNames, accountsText, defaultAccount, pickAccount, workingAccounts } from './composioAccounts';
 import { ComposioHttpError, composioConnect, pkce, type ComposioConnect } from './composioConnect';
+// LABIB: the 2046-app directory is read lazily, not into memory at start
 import { listedDirectory, unavailableReason, type AppsDirectory, type ListedDirectory, type UnavailableReason } from './composioDirectory';
 import { DirectApps } from './directApps';
 import unavailableJson from './composioUnavailable.json';
 
 export const NEEDS_SIGN_IN = 'Sign in once in Apps to connect apps';
 const SIGNED_OUT = 'Your apps sign-in ended. Sign in again in Apps.';
+// LABIB: the 2046-app directory is read lazily, not into memory at start
 const SHIPPED_UNAVAILABLE = (unavailableJson as { unavailable: Record<string, UnavailableReason> }).unavailable;
 
 interface DirectoryIndex {
@@ -195,6 +198,7 @@ export class ComposioService {
   private sweepJob: Promise<void> | null = null;
   /** tool slug → toolkit, from what search and schemas said */
   private toolkits = new Map<string, string>();
+  // LABIB: the 2046-app directory is read lazily, not into memory at start
   /** direct apps (on their own servers), kept separate so lookups don't load the 2,046-item Composio directory */
   private directBySlug = new Map<string, AppToolkit>();
   private pending = new Map<string, Pending>();
@@ -209,6 +213,7 @@ export class ComposioService {
     this.file = file ?? ctx.store.apps;
     this.api = ctx.deps.composioConnect?.() ?? composioConnect();
     this.direct = new DirectApps(ctx, this.file, () => this.signedInOrOut());
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     for (const t of this.direct.toolkits()) this.directBySlug.set(t.slug, t);
     // what the API-key version kept (the key, its user id and sessions) has no use any more
     const f = this.file.get() as Record<string, unknown>;
@@ -244,12 +249,14 @@ export class ComposioService {
     return this.ctx.deps.cloud ? 'Labib → Apps (on their phone or computer)' : 'Labib → Apps';
   }
 
+  // LABIB: the 2046-app directory is read lazily, not into memory at start
   private toolkitBySlug(slug: string): AppToolkit | undefined {
     return this.directBySlug.get(slug) ?? directoryCache?.bySlug.get(slug);
   }
 
   /** An app's name as the directory has it. */
   appName(slug: string): string {
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     return this.toolkitBySlug(slug)?.name ?? slug.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
@@ -264,7 +271,7 @@ export class ComposioService {
    * page to open there (`url`) and hands back what came back with `apps.finishSignIn`.
    */
   async signIn(deviceUri?: string): Promise<AppsStatus & { url?: string }> {
-    if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', 'That return address isn’t an Labib app’s.');
+    if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', 'That return address isn’t a Labib app’s.');
     // an AppuBot Cloud computer has no browser of the user's and no loopback page they could reach: the device signing
     // in (the phone, or the desktop app with its own `appubot://` link) names its own return address, always
     if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to apps from Labib on your phone or computer: it opens the sign-in there and hands the result to your cloud computer.');
@@ -327,6 +334,7 @@ export class ComposioService {
     this.forgetConnections();
     this.file.update((f) => ({ ...f, auth, connected: [], watched: [], sweptAt: undefined }));
     this.error = undefined;
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     await loadDirectory();
     this.signedInOrOut();
     this.ctx.s.notifications.notify({ title: 'Apps are ready', body: 'Connect apps for your bots in Apps.', level: 'success', native: false });
@@ -413,14 +421,17 @@ export class ComposioService {
 
   /* -------------------------------------------------------------- catalog */
 
+  // LABIB: the 2046-app directory is read lazily, not into memory at start
   async catalog(p: NonNullable<MethodParams<'apps.catalog'>>): Promise<MethodResult<'apps.catalog'>> {
     const { dir } = await loadDirectory();
     const { categories } = dir;
     // an app that refused to connect here since the list was made is left out too
     const refused = this.file.get().unavailable;
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     const toolkits = [...(refused ? dir.toolkits.filter((t) => !(t.slug in refused)) : dir.toolkits), ...this.direct.toolkits()];
     const limit = p.limit ?? 60;
     // by slug: the connected apps, which may be ones the page doesn't list (connected at Composio with the user's own setup)
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     if (p.slugs?.length) return { categories, toolkits: p.slugs.flatMap((s) => this.toolkitBySlug(s) ?? []) };
     const q = p.search?.trim() ?? '';
     let list = p.category ? toolkits.filter((t) => t.categories.includes(p.category!)) : toolkits;
@@ -498,6 +509,7 @@ export class ComposioService {
   private sweep(): Promise<void> {
     this.sweepJob ??= (async () => {
       // the unlisted ones too: someone may have connected one at Composio with a setup of their own
+      // LABIB: the 2046-app directory is read lazily, not into memory at start
       const { bySlug } = await loadDirectory();
       const slugs = [...new Set([...bySlug.keys(), ...this.directBySlug.keys()])];
       for (let i = 0; i < slugs.length; i += LIST_BATCH * LIST_PARALLEL) {
@@ -557,11 +569,13 @@ export class ComposioService {
    */
   async connect(slug: string, onCaller = false): Promise<MethodResult<'apps.connect'>> {
     if (this.direct.has(slug)) return this.direct.connect(slug, onCaller);
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     await loadDirectory();
     // an AppuBot Cloud computer's browser is on a desktop the user isn't looking at: the device that asked opens the
     // page, always
     if (this.ctx.deps.cloud) onCaller = true;
     const name = this.appName(slug);
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     if (this.toolkitBySlug(slug)?.authKind === 'none') return {};
     const known = this.unavailable(slug);
     if (known) throw new RpcError('unsupported', cantConnectText(name, known));
@@ -679,6 +693,7 @@ export class ComposioService {
 
   async disconnect(connectedAccountId: string, slug: string): Promise<{ ok: true }> {
     if (this.direct.has(slug)) { this.direct.disconnect(slug); return { ok: true }; }
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     await loadDirectory();
     const listed = await this.list([slug]);
     if (!listed.get(slug)?.some((a) => a.connectedAccountId === connectedAccountId)) throw notFound('Connection', connectedAccountId);
@@ -702,6 +717,7 @@ export class ComposioService {
     let slug = p.slug.trim().toLowerCase();
     // one Composio can't connect whose maker runs a server of its own: that one, which can
     if (!this.direct.has(slug) && this.unavailable(slug) && !this.connectedSlugs().includes(slug)) slug = this.direct.insteadOf(slug) ?? slug;
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     if (!this.directBySlug.has(slug)) await loadDirectory();
     const toolkit = this.toolkitBySlug(slug);
     if (!toolkit && !this.connectedSlugs().includes(slug)) throw new RpcError('not_found', `No app called “${p.slug}”. Use the slug apps_search names (gmail, slack, googlecalendar…).`);
@@ -754,17 +770,20 @@ export class ComposioService {
 
   /** Why an app can't be connected here, if it can't: the shipped list, or Composio's refusal on this computer. */
   private unavailable(slug: string): UnavailableReason | undefined {
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     return SHIPPED_UNAVAILABLE[slug] ?? this.file.get().unavailable?.[slug];
   }
 
   /** Apps that need no sign-in: usable as they are once Composio is signed in. */
   readySlugs(): string[] {
     if (!this.auth()) return [];
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     if (!directoryCache) {
       void loadDirectory().catch(() => undefined);
       return [];
     }
     const refused = this.file.get().unavailable;
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     return refused ? directoryCache.noSignIn.filter((s) => !(s in refused)) : directoryCache.noSignIn;
   }
 
@@ -786,6 +805,7 @@ export class ComposioService {
   }
 
   private toolkitOf(tool: string): string | undefined {
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     return this.direct.appOfTool(tool) ?? this.toolkits.get(tool.toUpperCase()) ?? toolkitOfTool(tool, [...(directoryCache?.bySlug.keys() ?? []), ...this.directBySlug.keys(), ...this.connectedSlugs()]);
   }
 
@@ -797,6 +817,7 @@ export class ComposioService {
 
   /** Find tools for tasks, only among this bot's apps. */
   async search(botId: string, queries: MethodParams<'agent.apps.search'>['queries']): Promise<{ text: string }> {
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     if (this.auth()) await loadDirectory();
     const apps = this.allowedFor(botId);
     if (queries.length > SEARCH_QUERIES_MAX) throw new RpcError('invalid_params', `At most ${SEARCH_QUERIES_MAX} tasks in one search: split them over two calls.`);
@@ -921,6 +942,7 @@ export class ComposioService {
 
   /** Input schemas of tools, only this bot's apps' ones. */
   async schemas(botId: string, toolSlugs: string[]): Promise<{ text: string }> {
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     if (this.auth()) await loadDirectory();
     const apps = new Set(this.allowedFor(botId));
     const mine = toolSlugs.filter((t) => apps.has(this.toolkitOf(t) ?? ''));
@@ -936,6 +958,7 @@ export class ComposioService {
 
   /** Run tools (up to 50, in parallel), each of one of this bot's apps. */
   async execute(botId: string, p: MethodParams<'agent.apps.execute'>): Promise<{ text: string; isError: boolean }> {
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     if (this.auth()) await loadDirectory();
     const apps = new Set(this.allowedFor(botId));
     const bad = p.tools.find((t) => !apps.has(this.toolkitOf(t.tool_slug) ?? ''));
@@ -1029,10 +1052,12 @@ export class ComposioService {
   /* ------------------------------------------------------------ lifecycle */
 
   /** At launch: the connections seen before, and a look through the directory once a day. */
+  // LABIB: the 2046-app directory is read lazily, not into memory at start
   async warm(): Promise<void> {
     if (!this.auth()) return;
     await loadDirectory().catch(() => undefined);
     this.sweepIfDue();
+    // LABIB: the 2046-app directory is read lazily, not into memory at start
     await this.refresh().catch((e: unknown) => this.ctx.log.warn('apps: could not check the connections', errMsg(e)));
   }
 

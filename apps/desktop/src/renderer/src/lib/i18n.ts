@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+// LABIB: decision 12: two languages only
 import { LOCALES as ALL_LOCALES, addTranslations, getLocale, hasTranslations, isLocaleCode, isRtl, localeInfo, matchLocale, onLocaleChange, resolveLocale, setLocale, t, tn, type LanguageSetting, type LocaleCode } from '@appubot/chat-core';
 import { PLATFORM } from './platform';
 

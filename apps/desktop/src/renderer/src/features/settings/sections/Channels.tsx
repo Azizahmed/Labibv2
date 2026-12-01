@@ -267,6 +267,7 @@ export function ChannelsSection() {
           </SettingsCard>
         )}
       </SettingsGroup>
+      {/* LABIB: Slack, Discord, WhatsApp and Teams beside Telegram (@labib/ui) */}
       <ChatChannelsSettings kit={LABIB_KIT} bridge={LABIB_BRIDGE} bots={bots} computerName={computer.name} /* LABIB */ />
     </div>
   );

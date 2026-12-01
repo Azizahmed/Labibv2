@@ -2,6 +2,7 @@ import { VOICE_STT_MODEL_IDS } from '@appubot/protocol';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HostRequest } from './voiceHostCore';
+// LABIB: covers the voice models' quicker release and the phone's engine choice
 import { HostVoiceEngine, IDLE_MS, STT_ENGINES, STT_TIMEOUT_MS, VoiceEngineError, ttsVoice, type HostChild } from './voiceEngine';
 
 class FakeChild extends EventEmitter implements HostChild {
@@ -85,6 +86,7 @@ describe('HostVoiceEngine', () => {
     expect(idle.children[0]!.killed).toBe(false);
     vi.advanceTimersByTime(2);
     expect(idle.children[0]!.killed).toBe(true);
+    // LABIB: covers the voice models' quicker release and the phone's engine choice
 
     // default idle timeout releases the voice host after 30s
     expect(IDLE_MS).toBe(30_000);
@@ -138,6 +140,7 @@ describe('HostVoiceEngine', () => {
   it('reads Kokoro’s voices with their own speaker ids, the British ones with the British lexicon', async () => {
     expect(ttsVoice('kokoro-en', 'af_heart')).toEqual({ engine: 'kokoro', variant: 'us', speakerId: 3 });
     expect(ttsVoice('kokoro-en', 'bm_george')).toEqual({ engine: 'kokoro', variant: 'gb', speakerId: 26 });
+    // LABIB: covers the voice models' quicker release and the phone's engine choice
     expect(ttsVoice('nabra-saudi', 'F4')).toEqual({ engine: 'nabra', speakerId: 0 });
     // a voice it no longer has reads in its own
     expect(ttsVoice('nabra-saudi', 'george')).toEqual({ engine: 'nabra', speakerId: 0 });

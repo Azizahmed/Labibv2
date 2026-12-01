@@ -4,6 +4,7 @@
  */
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
+// LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
 import { isAbsolute, join, resolve } from 'node:path';
 import { BOT_COLORS, BotSchema, BotShape, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, slugify, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
@@ -18,6 +19,7 @@ import { checkCreditPick, isAppubotAi } from './credit';
 /** What the user calls this computer ("Mac", "PC", "computer"), in the bots' instructions and prompts. */
 const MACHINE = machineName(process.platform);
 
+// LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
 export const DEFAULT_BOT = { name: 'Labib', emoji: '🪔', color: '#FF7A1F', shape: 'circle', job: `General assistant on this ${MACHINE}` } as const;
 
 /** A new bot gets a random blob look unless one is given. */
@@ -109,6 +111,7 @@ export function renderAgentInstructions(bot: Bot, o: InstructionsOptions = {}): 
   // its working directory is that folder). Without one the text is byte for byte what it was.
   const work = workFolderOf(bot);
   const ws = bot.workspace;
+  // LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
   return `${GENERATED_MARK} Edits here are overwritten when the bot is updated; put durable notes in MEMORY.md. -->
 # ${bot.name}
 
@@ -235,10 +238,12 @@ export function renderIntroPrompt(bot: Bot): string {
   const saves = [
     unnamed && 'the name they picked',
     !job && 'your job (one short line)',
+    // LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
     job || given ? 'your instructions with a few short "- " lines added for what they told you (keep the lines already there)' : 'your instructions (2-5 short "- " lines in their words: what to do, how they like it, what never to do without asking)',
   ].filter(Boolean);
   const steps = [
     `Greet them as ${bot.name} in one short, warm sentence${job ? `, mentioning your job (${job})` : ''}, and say you'll ask a couple of quick things to set yourself up.`,
+    // LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
     ...(given ? ['The user already wrote your instructions (in your CLAUDE.md / AGENTS.md, under "Instructions from the user"): read them first, follow them, and skip any question below they already answer.'] : []),
     `Ask these one at a time with the \`ask_user\` tool, each with 3-5 short suggested answers (they can also type their own). Wait for each answer before asking the next, and let what they said shape the next question. If they skip one or don't answer, use your best judgement and move on. Ask nothing beyond these:\n${asks.join('\n')}`,
     `Set yourself up from what they said: \`update_bot\` with ${saves.join(', and ')}; \`remember\` each lasting fact about them (one per call); \`save_skill\` only for a repeatable task they described step by step.`,

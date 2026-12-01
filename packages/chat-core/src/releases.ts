@@ -804,7 +804,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'cloud-computer',
         title: 'Your own computer in the cloud',
-        description: 'Get an Labib computer that keeps your bots working all day, even with your Mac closed. Pick a plan in Settings › Billing, bring your bots over with Settings › Transfer, and watch or take over its screen from the Computer tab. Paid plans come with a Claude launch bonus.',
+        description: 'Get a Labib computer that keeps your bots working all day, even with your Mac closed. Pick a plan in Settings › Billing, bring your bots over with Settings › Transfer, and watch or take over its screen from the Computer tab. Paid plans come with a Claude launch bonus.',
       },
       {
         id: 'work-plans',

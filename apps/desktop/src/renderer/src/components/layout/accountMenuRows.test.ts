@@ -41,6 +41,7 @@ describe('the account menu', async () => {
   const { Sidebar } = await import('./Sidebar');
   const { getState, setState } = await import('../../lib/store');
   const { PhoneAppDialog } = await import('../../features/settings/PhoneApps');
+  // LABIB: Usage and Settings sit under the rail's account icon (the owner's call)
   const { PHONE_DOWNLOAD_URL, PHONE_IN_STORES } = await import('../../lib/links');
   const account = (state: Parameters<typeof mockCloudView>[0]) => {
     const view = mockCloudView(state);

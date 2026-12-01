@@ -43,7 +43,7 @@ describe('redaction', () => {
       ['github_pat_11AAAAAAAAAAAAAAAAAAAA_bbbb', 'github_pat_'],
       ['xoxb-123456789012-abcdefghij', 'xoxb-'],
       ['AKIAABCDEFGHIJKLMNOP', 'AKIA'],
-      ['jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U', 'eyJhbGci'],
+      ['jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.FAKE_signature_not_a_real_token', 'eyJhbGci'],
       ['Authorization: Bearer abc123def456ghi789', 'abc123def456'],
       ['OPENAI_API_KEY=sk-123 GITHUB_TOKEN="ghs_x1" export MY_SECRET=\'s3cr3t\'', 's3cr3t'],
       ['{"access_token": "ya29.a0AfH6SMB", "refresh_token":"1//0g"}', 'ya29'],

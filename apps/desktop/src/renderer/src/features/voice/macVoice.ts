@@ -4,11 +4,13 @@
 // screen both are the one gateway, as before.
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
+// LABIB: cloud voice and the computer's own voice for the call
 import type { Settings, SpeechVoice, VoiceStatus } from '@appubot/protocol';
 import { activeComputer, gateway, localGateway, type GatewayLike } from '../../lib/gateway';
 import { getState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { readThrough } from './speech';
+// LABIB: cloud voice and the computer's own voice for the call
 import { HERE, readingVoice, voiceRouteFor, type VoicePlace, type VoiceRoute } from './voiceRoute';
 
 interface MacVoice { voice: VoiceStatus | null; settings: Pick<Settings, 'voice'> | null }
@@ -65,6 +67,7 @@ let active: VoiceRoute = HERE;
 export function setActiveVoiceRoute(route: VoiceRoute | null): void {
   active = route ?? HERE;
   // the speaker reads through this Mac's own gateway when the route says this Mac reads
+  // LABIB: cloud voice and the computer's own voice for the call
   // in the voice picked for the computer that reads (`readingVoice`)
   readThrough(
     active.speak === 'mac' ? (method, params, opts) => localGateway().call(method, params, opts) : null,

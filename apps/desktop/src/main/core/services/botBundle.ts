@@ -311,6 +311,7 @@ export class BotBundleService {
     const folder = keptFolder(fields.folder, manifest.data.from.computerId === this.computerId());
     if (fields.folder && !folder) notes.push('It worked in a folder of its own choosing there; here it works in its own folder. Pick another in its settings if you like.');
     const bot = this.ctx.s.bots.create({
+      // LABIB: a copied bot arrives with its Labib face, and a folder path from another computer is dropped
       name: importName(o.name?.trim() || fields.name, o.nameIfTaken, this.ctx.s.bots.list().map((b) => b.name)), ...(avatarStyle ? { avatarStyle } : {}), ...(folder ? { folder } : {}), emoji: fields.emoji, color: fields.color, shape: BotSchema.shape.shape.safeParse(fields.shape).success ? (fields.shape as Bot['shape']) : undefined,
       job: fields.job ?? '', instructions: fields.instructions ?? '', providerId,
       ...(agent && fields.modelId ? { modelId: fields.modelId } : {}), ...(agent && fields.modeId ? { modeId: fields.modeId } : {}),

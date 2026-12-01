@@ -5,18 +5,20 @@
 import { applyEvent, UiEventSchema, type EventOutcome, type UiEvent } from './ops';
 import { checkProps, type ComponentPart } from './schema';
 import { componentText } from './text';
+import type { CardLang } from './words';
 
-export function cardPart(card: Omit<ComponentPart, 'type' | 'text'>): ComponentPart {
+/** `lang`: the words the text version adds of its own (the card's content stays as the bot wrote it). */
+export function cardPart(card: Omit<ComponentPart, 'type' | 'text'>, lang: CardLang = 'en'): ComponentPart {
   const title = card.title ?? (typeof card.props.title === 'string' ? card.props.title : undefined);
   const { title: _, ...rest } = card;
-  return { type: 'component', ...rest, ...(title ? { title } : {}), text: componentText(card.kind, card.props, { status: card.status, message: card.message, title }) };
+  return { type: 'component', ...rest, ...(title ? { title } : {}), text: componentText(card.kind, card.props, { status: card.status, message: card.message, title, lang }) };
 }
 
 /**
  * The card after the user's event, its revision one more, and what else follows: a note for the bot, a message to
  * send it. Throws when the event doesn't fit the card (with words fit for the user).
  */
-export function cardAfterEvent(card: ComponentPart, raw: unknown): { part: ComponentPart; event: UiEvent } & Omit<EventOutcome, 'props'> {
+export function cardAfterEvent(card: ComponentPart, raw: unknown, lang: CardLang = 'en'): { part: ComponentPart; event: UiEvent } & Omit<EventOutcome, 'props'> {
   const ev = UiEventSchema.safeParse(raw);
   if (!ev.success) throw new Error(`That isn't something a card takes: ${ev.error.issues[0]?.message ?? 'bad event'}`);
   if (card.status !== 'ready') throw new Error('That card is not ready yet');
@@ -28,6 +30,6 @@ export function cardAfterEvent(card: ComponentPart, raw: unknown): { part: Compo
     props = c.props;
   }
   const picks = out.pick ? [...(card.picks ?? []), { ...out.pick, at: Date.now() }].slice(-20) : card.picks;
-  const part = cardPart({ id: card.id, kind: card.kind, status: card.status, ...(card.message ? { message: card.message } : {}), props, rev: card.rev + 1, ...(picks ? { picks } : {}) });
+  const part = cardPart({ id: card.id, kind: card.kind, status: card.status, ...(card.message ? { message: card.message } : {}), props, rev: card.rev + 1, ...(picks ? { picks } : {}) }, lang);
   return { part, event: ev.data, ...(out.note ? { note: out.note } : {}), ...(out.send ? { send: out.send } : {}), ...(out.pick ? { pick: out.pick } : {}) };
 }

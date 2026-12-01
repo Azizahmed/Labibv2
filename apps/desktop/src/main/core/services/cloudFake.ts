@@ -27,6 +27,7 @@ import type { CloudAccount, CloudBackup, CloudRepair, CloudRepairKind, CloudRepa
 import { CLOUD_API_PREFIX, CLOUD_TEAM_MEMBERS, cloudPaidSeats, isWorkPlan } from '@appubot/protocol';
 // LABIB: team workspaces (2C)
 import { CloudTeamWorkspaceRequestSchema, JOIN_CODE_ALPHABET, parseJoinCode } from '@appubot/protocol';
+import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/ui/cloudPromo'; // LABIB: Labib's SAR prices
 
 export const FAKE_CLOUD_STATES = [
   'signed-out', 'no-plan', 'sold-out', 'provisioning', 'running', 'asleep', 'waking', 'stopped', 'past-due', 'on-hold',
@@ -75,26 +76,27 @@ export interface CloudFakeOptions {
 
 const DAY = 86_400_000;
 /** the plans as the backend's config has them (placeholders in the shape of the backend's catalog; work plans' is the base) */
-const PLANS: Record<CloudPlanId, { name: string; blurb: string; shape: CloudShape; monthlyUsd: number; rank: number; maxMembers?: number }> = {
-  starter: { name: 'Starter', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, monthlyUsd: 19, rank: 1 },
-  pro: { name: 'Pro', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, monthlyUsd: 49, rank: 2 },
-  max: { name: 'Max', blurb: 'Many bots at once, heavy websites, long jobs and big files, all in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, monthlyUsd: 79, rank: 3 },
-  ultra: { name: 'Ultra', blurb: 'The biggest computer in the cloud, for bots that never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, monthlyUsd: 109, rank: 4 },
-  team: { name: 'Team', blurb: 'A small team sharing bots, routines and apps on one computer in the cloud.', shape: { cpu: 4, memory: 8, disk: 20 }, monthlyUsd: 49, rank: 1, maxMembers: 5 },
-  business: { name: 'Business', blurb: 'A growing team with busy bots all day, on one computer in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, monthlyUsd: 79, rank: 2, maxMembers: 15 },
-  scale: { name: 'Scale', blurb: 'The biggest computer in the cloud, for teams whose bots never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, monthlyUsd: 109, rank: 3, maxMembers: 30 },
+// LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
+const PLANS: Record<CloudPlanId, { name: string; blurb: string; shape: CloudShape; rank: number; maxMembers?: number }> = {
+  starter: { name: 'Starter', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, rank: 1 },
+  pro: { name: 'Pro', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, rank: 2 },
+  max: { name: 'Max', blurb: 'Many bots at once, heavy websites, long jobs and big files, all in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, rank: 3 },
+  ultra: { name: 'Ultra', blurb: 'The biggest computer in the cloud, for bots that never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, rank: 4 },
+  team: { name: 'Team', blurb: 'A small team sharing bots, routines and apps on one computer in the cloud.', shape: { cpu: 4, memory: 8, disk: 20 }, rank: 1, maxMembers: 5 },
+  business: { name: 'Business', blurb: 'A growing team with busy bots all day, on one computer in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, rank: 2, maxMembers: 15 },
+  scale: { name: 'Scale', blurb: 'The biggest computer in the cloud, for teams whose bots never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, rank: 3, maxMembers: 30 },
 };
 const PLAN_ORDER: CloudPlanId[] = ['starter', 'pro', 'max', 'ultra'];
 const WORK_ORDER: CloudWorkPlanId[] = ['team', 'business', 'scale'];
-/** what each member after the first adds a month (the base includes the first) */
-const MEMBER_USD = 20;
+// LABIB: Labib's prices, SAR with VAT, from @labib/brand's copy of the backend's table (labib/server/src/plans.ts)
 /** the free trial a first plan starts with, as the real backend's config has it */
 const FAKE_TRIAL_DAYS = 3;
-const usd = (n: number, interval: CloudPrice['interval']): CloudPrice => ({ amount: Math.round(n * 100), currency: 'USD', display: `$${Number.isInteger(n) ? n : n.toFixed(2)}`, interval, taxInclusive: false });
+const sar = (halalas: number, interval: CloudPrice['interval']): CloudPrice => sarPrice(halalas, interval);
 const per = (interval: CloudInterval): CloudPrice['interval'] => (interval === 'yearly' ? 'year' : 'month');
-const price = (plan: CloudPlanId, interval: CloudInterval): CloudPrice => usd(PLANS[plan].monthlyUsd * (interval === 'yearly' ? 10 : 1), per(interval));
+// LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
+const price = (plan: CloudPlanId, interval: CloudInterval): CloudPrice => sar(PLAN_MONTHLY_HALALAS[plan] * (interval === 'yearly' ? 10 : 1), per(interval));
 /** a team's price: base + (seats − 1) × per member (the first included) */
-const teamPrice = (plan: CloudPlanId, interval: CloudInterval, seats: number): CloudPrice => usd((PLANS[plan].monthlyUsd + MEMBER_USD * cloudPaidSeats(seats)) * (interval === 'yearly' ? 10 : 1), per(interval));
+const teamPrice = (plan: CloudPlanId, interval: CloudInterval, seats: number): CloudPrice => sar((PLAN_MONTHLY_HALALAS[plan] + MEMBER_MONTHLY_HALALAS * cloudPaidSeats(seats)) * (interval === 'yearly' ? 10 : 1), per(interval));
 
 /** a team the fake knows: the plan, seats, the people and open invites, and you on it */
 interface FakeTeam {
@@ -344,7 +346,7 @@ export class CloudFakeBackend {
     if (state === 'on-hold') out.resetsAt = now + 25 * DAY;
     if (this.state === 'export-only' || this.state === 'on-hold') out.exportUntil = now + DAY;
     if (state === 'provisioning') { out.progress = 'Creating your computer'; }
-    if (state === 'failed') out.message = 'Setting up didn’t finish. We’re on it; write to support@labib.azoz.cloud if it takes more than a day.';
+    if (state === 'failed') out.message = 'Setting up didn’t finish. We’re on it; write to support@labib.bot if it takes more than a day.';
     if (!['none', 'provisioning', 'failed', 'deleted'].includes(state)) {
       out.computer = {
         id: 'cmp_fake', region: 'us', version: 3, shape: this.currentShape(), publicUrl: this.o.publicUrl?.() ?? 'https://ab12cd34ef.agent37.app', hostName: 'Labib Cloud',
@@ -363,7 +365,8 @@ export class CloudFakeBackend {
         plans: WORK_ORDER.map((id) => ({
           id, name: PLANS[id].name, blurb: PLANS[id].blurb, shape: PLANS[id].shape,
           base: { monthly: price(id, 'monthly'), yearly: price(id, 'yearly') },
-          perMember: { monthly: usd(MEMBER_USD, 'month'), yearly: usd(MEMBER_USD * 10, 'year') },
+          // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
+          perMember: { monthly: sar(MEMBER_MONTHLY_HALALAS, 'month'), yearly: sar(MEMBER_MONTHLY_HALALAS * 10, 'year') },
           minMembers: CLOUD_TEAM_MEMBERS.min, maxMembers: PLANS[id].maxMembers!,
         })),
         members: { ...CLOUD_TEAM_MEMBERS },
@@ -392,7 +395,8 @@ export class CloudFakeBackend {
       // half the old cycle credited against the new plan's price (the fake's proration)
       const credit = Math.round(price(this.currentPlan().plan, this.currentPlan().interval).amount * Math.max(0, (periodEnd - this.now()) / (30 * DAY)));
       const amount = Math.max(0, recurring.amount - credit);
-      return { kind, when: 'immediate', effectiveAt: this.now(), chargeNow: { amount, currency: 'USD', display: `$${(amount / 100).toFixed(2).replace(/\.00$/, '')}`, interval: 'once', taxInclusive: false }, recurring, shape };
+      // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
+      return { kind, when: 'immediate', effectiveAt: this.now(), chargeNow: sar(amount, 'once'), recurring, shape };
     }
     return { kind, when: 'scheduled', effectiveAt: periodEnd, recurring, shape };
   }
@@ -421,8 +425,9 @@ export class CloudFakeBackend {
     const signedIn = !!this.token && auth === `Bearer ${this.token}`;
     const session = () => ({ account: this.account(), device: { name: 'This Mac', platform: 'macos' as const }, expiresAt: this.now() + 90 * DAY });
 
-    // the browser page's PKCE grant (`/auth/token`), or a Firebase ID token straight (`/auth/firebase`): any is taken
-    if ((path === '/auth/firebase' || path === '/auth/token') && method === 'POST') {
+    // the browser page's PKCE grant (`/auth/token`): any is taken
+    // LABIB: no `/auth/firebase`, which Labib's backend doesn't have
+    if (path === '/auth/token' && method === 'POST') {
       if (this.state === 'signed-out') this.state = 'no-plan';
       this.signedOutByState = false;
       this.token = `cs_fake_${randomBytes(8).toString('hex')}`;
@@ -495,7 +500,7 @@ export class CloudFakeBackend {
       const interval = b.interval ?? 'monthly';
       if (this.state === 'sold-out') return this.error(503, 'signups_closed', 'Labib Cloud is sold out for now.');
       if (isWorkPlan(plan)) return this.teamCheckout(plan, interval, b.members, b.teamName);
-      if (!['no-plan', 'export-only', 'deleted'].includes(this.state)) return this.error(409, 'conflict', 'You already have an Labib Cloud plan. Change it from your account page.');
+      if (!['no-plan', 'export-only', 'deleted'].includes(this.state)) return this.error(409, 'conflict', 'You already have a Labib Cloud plan. Change it from your account page.');
       this.plan = { plan, interval }; this.shape = { ...PLANS[plan].shape }; this.scheduled = null;
       this.later(3000, () => this.set('provisioning'));
       this.later(11_000, () => { if (this.state === 'provisioning') this.set('running'); });
@@ -615,6 +620,7 @@ export class CloudFakeBackend {
     const t: FakeTeam = {
       id: `team_${randomBytes(4).toString('hex')}`, name: name?.trim() || 'My team', plan, interval, seats: members, scheduled: null,
       people: [{ id: ME, email: this.file.email ?? 'you@example.com', role: 'admin', since: now }], invites: [], computer: 'provisioning', shape: { ...PLANS[plan].shape }, cycleStart: now,
+      // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
       ...workspace,
     };
     this.later(3000, () => { this.teams.push(t); this.o.onChange?.(); });
@@ -803,7 +809,8 @@ export class CloudFakeBackend {
         const left = Math.max(0, (periodEnd - this.now()) / (periodEnd - t.cycleStart));
         // seats alone: the difference for the time left; a bigger plan: a new cycle less what's left of this one
         const amount = rankUp || yearUp ? Math.max(0, recurring.amount - Math.round(teamPrice(t.plan, t.interval, t.seats).amount * left)) : Math.round((recurring.amount - teamPrice(t.plan, t.interval, t.seats).amount) * left);
-        preview = { kind, when: 'immediate', effectiveAt: this.now(), chargeNow: { amount, currency: 'USD', display: `$${(amount / 100).toFixed(2).replace(/\.00$/, '')}`, interval: 'once', taxInclusive: false }, recurring, shape, seats };
+        // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
+        preview = { kind, when: 'immediate', effectiveAt: this.now(), chargeNow: sar(amount, 'once'), recurring, shape, seats };
       } else preview = { kind, when: 'scheduled', effectiveAt: periodEnd, recurring, shape, seats };
       if (rest.endsWith('/preview')) return this.json(200, preview);
       if (kind === 'upgrade') { t.plan = plan; t.interval = interval; t.seats = seats; t.shape = shape; t.scheduled = null; }
@@ -844,7 +851,7 @@ export class CloudFakeBackend {
       case 'failed': return this.error(409, 'not_ready', 'Setting up didn’t finish; support is on it.');
       case 'on-hold': return this.error(409, 'on_hold', 'Your payment is on hold; update your card from Manage billing.');
       case 'export-only': return this.error(409, 'export_only', 'This plan has ended, so your Labib computer is stopped. Subscribe again from Settings › Billing to bring it back.');
-      case 'suspended': return this.error(409, 'suspended', 'This computer is paused; write to support@labib.azoz.cloud.');
+      case 'suspended': return this.error(409, 'suspended', 'This computer is paused; write to support@labib.bot.');
       default: return null;
     }
   }

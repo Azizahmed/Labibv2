@@ -100,12 +100,7 @@ export class CloudApi {
   }
 
   // --- sign-in (§6.5) ---
-  /** a Firebase ID token (Google, Apple, email + password) straight for a session: scripts and the dev fakes */
-  async signInWithFirebase(idToken: string, device: CloudDevice): Promise<CloudAuthTokenResponse> {
-    const r = await this.call('POST', '/auth/firebase', CloudAuthTokenResponseSchema, { idToken, device }, { auth: false });
-    this.token = r.token;
-    return r;
-  }
+  // LABIB: no `/auth/firebase` (AppuBot's Firebase sign-in): Labib's backend signs in only through its page and PKCE
   /** the apps: the browser page's grant code plus the PKCE verifier for a session */
   async redeemGrant(code: string, codeVerifier: string, device: CloudDevice): Promise<CloudAuthTokenResponse> {
     const r = await this.call('POST', '/auth/token', CloudAuthTokenResponseSchema, { code, codeVerifier, device }, { auth: false });
@@ -148,6 +143,7 @@ export class CloudApi {
   /** a pairing on the cloud computer (wakes it); the client then pairs over `/secure` with the pinned key */
   /** a pairing wakes a sleeping computer and waits for it (the backend polls its health for up to `CLOUD_PAIR_WAIT_MS`), so the call waits longer than the rest */
   /** `identity`: the id this device pairs as, so a computer that is full knows it from a new device (which takes the place of the one unused longest) */
+  // LABIB: #20 (Jadawel 1171): pairing again once when refused; no /auth/firebase
   /** `keep`: the asking device's own identity (a phone's code is made by the desktop), which a computer that is full never removes to make room */
   pair(device: CloudDevice, role?: 'owner' | 'full', team?: string, identity?: string, keep?: string): Promise<CloudPairResponse> { return this.call('POST', `${scope(team)}/computer/pair`, CloudPairResponseSchema, { device, ...(role ? { role } : {}), ...(identity ? { identity } : {}), ...(keep ? { keep } : {}) }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /**

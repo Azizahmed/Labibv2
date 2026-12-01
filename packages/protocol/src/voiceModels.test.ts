@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SettingsSchema } from './entities';
 import {
   DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, KOKORO_VOICES, SPEECH_VOICES, VOICE_MODELS, VOICE_STT_MODEL_IDS, VOICE_TTS_MODEL_IDS,
+  // LABIB: covers the Arabic voice models' register
   sttLanguageFor, tidyVoiceSettings, voiceFor, voiceModelInfo, voiceModelName, wrongWords,
 } from './voiceModels';
 
@@ -27,6 +28,7 @@ describe('the voice model catalog', () => {
     expect(new Set(KOKORO_VOICES.map(([sid]) => sid)).size).toBe(KOKORO_VOICES.length);
   });
 
+  // LABIB: covers the Arabic voice models' register
   it('offers Nabra Saudi small and fast beside Nabra Saudi, named in Arabic in the Arabic interface', () => {
     const big = voiceModelInfo('nabra-saudi'), small = voiceModelInfo('nabra-saudi-7m');
     expect(VOICE_TTS_MODEL_IDS.indexOf('nabra-saudi-7m')).toBe(VOICE_TTS_MODEL_IDS.indexOf('nabra-saudi') + 1);
@@ -48,6 +50,7 @@ describe('voiceFor', () => {
     expect(voiceFor('supertonic-3', 'M3')).toBe('M3');
     expect(voiceFor('kokoro-en', 'bm_george')).toBe('bm_george');
     expect(voiceFor('kokoro-en', 'M3')).toBe('af_heart');
+    // LABIB: covers the Arabic voice models' register
     expect(voiceFor('nabra-saudi', 'F4')).toBe('af_msa');
     expect(voiceFor('nabra-saudi', 'george')).toBe('af_msa');
     expect(voiceFor('nabra-saudi', 'emma')).toBe('af_msa');
@@ -67,6 +70,7 @@ describe('sttLanguageFor', () => {
     expect(sttLanguageFor('cohere-transcribe', 'auto')).toBe('en');
     expect(sttLanguageFor('cohere-transcribe', 'de')).toBe('de');
     expect(sttLanguageFor('cohere-transcribe', 'hi')).toBe('en');
+    // LABIB: covers the Arabic voice models' register
     // Cohere Transcribe Arabic can't find the language itself: Arabic unless told English
     expect(sttLanguageFor('cohere-transcribe-arabic', 'auto')).toBe('ar');
     expect(sttLanguageFor('cohere-transcribe-arabic', 'en-US')).toBe('en');

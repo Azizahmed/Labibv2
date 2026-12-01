@@ -295,7 +295,7 @@ describe('the free Claude day on a Mac', () => {
   });
 });
 
-describe('on an Labib Cloud computer', () => {
+describe('on a Labib Cloud computer', () => {
   it('there is no free day to start: its plan’s Labib AI is paid by the day without it', async () => {
     const w = make({ cloud: { publicUrl: 'https://abc.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 } });
     await w.core.start();

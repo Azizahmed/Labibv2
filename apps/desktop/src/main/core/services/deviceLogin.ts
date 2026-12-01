@@ -33,6 +33,7 @@ import type { DeviceLogin } from '@appubot/protocol';
 import { providerBase } from '@appubot/protocol';
 import { spawnCommand } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
+// LABIB: B.4: agents' folders outside the core's data, owned by their user
 import { agentDirOf } from '../context';
 import { errMsg, RpcError } from '../util';
 import { checkReturn, deliverReturn, loopbackReturn, type LoopbackReturn } from './authReturn';
@@ -261,15 +262,18 @@ export class DeviceLoginService {
   private catchLinks(run: Run): Record<string, string> {
     if (process.platform === 'win32') return { BROWSER: 'rundll32' };
     try {
+      // LABIB: B.4: agents' folders outside the core's data, owned by their user
       const dir = join(agentDirOf(this.ctx.paths), 'login-links');
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       this.ctx.deps.agentOwn?.(dir);
       const script = join(dir, 'browser.sh');
       if (!existsSync(script) || readFileSync(script, 'utf8') !== BROWSER_SCRIPT) writeFileSync(script, BROWSER_SCRIPT, { mode: 0o700 });
       chmodSync(script, 0o700);
+      // LABIB: B.4: agents' folders outside the core's data, owned by their user
       this.ctx.deps.agentOwn?.(script);
       run.urlsFile = join(dir, `${randomUUID()}.txt`);
       writeFileSync(run.urlsFile, '', { mode: 0o600 });
+      // LABIB: B.4: agents' folders outside the core's data, owned by their user
       this.ctx.deps.agentOwn?.(run.urlsFile);
       run.urlsTimer = setInterval(() => this.readLinks(run), URLS_POLL_MS);
       run.urlsTimer.unref?.();

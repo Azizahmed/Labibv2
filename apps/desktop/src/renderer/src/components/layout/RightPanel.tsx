@@ -36,6 +36,7 @@ const ADVANCED: TabItem<RightTab>[] = [
   { id: 'routines', label: 'Routines' },
   { id: 'files', label: 'Files' },
 ];
+// LABIB: the owner's call (2026-11-30): the panel's close button away from the window's own
 const topOf = (t: RightTab): TopTab => (t === 'threads' || t === 'computer' || t === 'browser' /* LABIB */ ? t : 'advanced');
 /** the Advanced tab picked last in this run, so Advanced reopens where it was left */
 let lastAdvanced: RightTab = 'bot';
@@ -72,6 +73,7 @@ function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
     case 'routines': return <RoutinesPanel />;
     case 'files': return <FilesPanel />;
     case 'computer': return remote ? <ComputerPanel /> : <ComputerPromo />;
+    // LABIB: the owner's call (2026-11-30): the panel's close button away from the window's own
     case 'browser': return <BrowserTab />; // LABIB
   }
 }
@@ -105,6 +107,7 @@ export function RightPanel() {
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);
   const maxWidth = panelWidth(PANEL_MAX, windowWidth, sidebar);
+  // LABIB: the owner's call (2026-11-30): the panel's close button away from the window's own
   const panel = useRef<HTMLElement>(null);
   useCloseOnEscape(() => setState({ rightOpen: false }), { when: open, within: panel, focusOnly: true });
 

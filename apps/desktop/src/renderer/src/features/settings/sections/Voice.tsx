@@ -277,6 +277,7 @@ export function VoiceSection() {
       <SettingsGroup bare>
         <SettingsEmptyState>{status?.reason ?? (status ? `Speech can’t run on ${THIS_MACHINE}.` : 'Voice needs a newer version of Labib.')}</SettingsEmptyState>
       </SettingsGroup>
+      {/* LABIB: cloud voices: a provider and its key, what hears and what speaks (contract 3) */}
       {status ? <CloudVoicesSettings kit={LABIB_CLOUD_KIT} bridge={LABIB_CLOUD_BRIDGE} cloud={cloudOf(settings.voice)} /> : null}
       </div>
     );

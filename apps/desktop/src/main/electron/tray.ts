@@ -13,7 +13,7 @@ import type { Core } from '../core/app';
 import { drawGlyph } from './trayGlyph';
 import { appIconPath, mainWindow, showMainWindow } from './window';
 import { closeVoiceBar, onVoiceBarChange, openVoiceBar, voiceBarBot } from './voiceBar';
-import { openSupportChat } from './supportChat';
+// LABIB: no Crisp support chat (support is email to support@labib.bot)
 
 function trayIcon(): NativeImage {
   if (process.platform !== 'darwin') {
@@ -127,8 +127,8 @@ export function createTray(core: Core, quit: () => void): Tray {
       {
         label: 'Feedback & Support',
         submenu: [
-          { label: 'Chat with Sarthak', click: () => { openSupportChat(); } },
-          { label: 'Email support@labib.azoz.cloud', click: () => void shell.openExternal('mailto:support@labib.azoz.cloud') },
+          // LABIB: no Crisp support chat (it went to AppuBot's inbox): support is email only
+          { label: 'Email support@labib.bot', click: () => void shell.openExternal('mailto:support@labib.bot') },
           { type: 'separator' },
           { label: "What's New", click: () => go({ to: 'settings', id: 'whats-new' }) },
           { label: 'labib.azoz.cloud', click: () => void shell.openExternal('https://labib.azoz.cloud') },

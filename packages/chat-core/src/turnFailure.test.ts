@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+// LABIB: #9 (Jadawel 1171): the sign-in failure
 import { failureKind, signInNeeded, turnFailure } from './turnFailure';
 
 describe('a failed turn, as something to act on', () => {
@@ -37,6 +38,7 @@ describe('a failed turn, as something to act on', () => {
     expect(turnFailure('', { botName: 'Olive', asked: true })).toMatchObject({ kind: 'other', title: 'Olive couldn’t finish', body: 'Something went wrong on the way.', detail: '', fixes: ['retry', 'model'] });
   });
 });
+// LABIB: #9 (Jadawel 1171): the sign-in failure
 
 describe('a turn that stopped on a missing sign-in', () => {
   it("is the computer's marked note, for the agent it names", () => {

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { CloudAccountView, CloudInterval, CloudPlanChangePreview, CloudTeamView } from '@appubot/protocol';
 import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, intervalLabel, peopleText, priceText, shortDate, computerDisplayName } from '@appubot/chat-core';
+import { t } from '@appubot/chat-core'; // LABIB: the billing page's line in both languages
 import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
 import { useNow } from '../../../lib/hooks';
@@ -384,7 +385,8 @@ export function BillingSection() {
               />
             ))}
           </SettingsCard>
-          <p className="-mt-1 text-note leading-5 text-muted">These open Labib’s secure billing page in your browser.</p>
+          {/* LABIB: Labib's billing page, not Dodo Payments; its words through t() in both languages */}
+          <p className="-mt-1 text-note leading-5 text-muted">{t('labib.billing.portalNote')}</p>
         </Section>
       ) : null}
 

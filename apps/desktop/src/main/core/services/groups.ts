@@ -15,6 +15,7 @@
  * thread in a thread of its own (`Thread.groupChatId`), so a new group thread starts every member afresh.
  */
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
+// LABIB: a room's own hop limit and the folder a team works in
 import { isAbsolute, join } from 'node:path';
 import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
 import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
@@ -433,6 +434,7 @@ export class GroupsService {
     // stopped (or the group gone) meanwhile: nothing goes out
     if (!this.pending.delete(hold)) return;
     const goal = this.chatGoal(this.require(g.id), chatId);
+    // LABIB: a room's own hop limit and the folder a team works in
     const preface = renderGroupPrompt({ group: g, you: to, members, lead, message: msg, also, recent, ...(goal?.status === 'active' ? { goal } : {}) }) + roomFolderNote(thread, this.ctx.s.bots.require(to.id)); // LABIB
     const hop = Math.max(...msgs.map((m) => m.hop));
     // one bot's message keeps its author on the stored message; several read as "Bo: … / Cy: …"

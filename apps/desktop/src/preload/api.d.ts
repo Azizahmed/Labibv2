@@ -15,15 +15,7 @@ export interface AppuBotDesktopApi {
    */
   authRelay?(req: { url: string; port: number; path: string }): Promise<string>;
   authRelayCancel?(port: number): Promise<void>;
-  /**
-   * The support chat widget's panel (main's electron/supportChat.ts lays Crisp's hosted page over it): open with its
-   * place in the page (CSS px) and corner radius, or closed (hidden, kept loaded). `user` fills in who is writing.
-   */
-  supportPanel(state: { open: boolean; bounds?: { x: number; y: number; width: number; height: number }; radius?: number; user?: { email?: string; name?: string } }): void;
-  /** Main asks the widget to open or close (Escape in the chat, the Help menu, the tray). */
-  onSupportToggle(cb: (to: { open: boolean }) => void): () => void;
-  /** Replies waiting in the collapsed chat. */
-  onSupportUnread(cb: (u: { count: number }) => void): () => void;
+  // LABIB: no Crisp support chat panel (support is email to Labib's own address)
   showInFolder(path: string): Promise<void>;
   /** Opens the file of every package's licence this build carries (THIRD_PARTY_NOTICES.txt); false where it has none. */
   openNotices(): Promise<boolean>;

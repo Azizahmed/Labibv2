@@ -12,7 +12,7 @@ import { NO_PUBLIC_URL } from '../src';
 import { channelThreads, fakeFetch, startRig, until, type Hit, type Rig } from './harness';
 
 const SECRET = '0123456789abcdef0123456789abcdef';
-const TOKEN = 'EAAGm0PX4ZCpsBAKZCZBkZD1234567890abcdefXYZ';
+const TOKEN = 'EAA-test-0000-FAKE-WHATSAPP-TOKEN';
 const PHONE = '123456789012345';
 const graph = fakeFetch((h: Hit) => {
   if (h.url.host === 'lookaside.fbsbx.test') return new TextEncoder().encode('OggS voice bytes');

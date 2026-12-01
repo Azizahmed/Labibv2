@@ -7,8 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { pathKey, whichSync, type McpServerStdio } from '@appubot/agent-runtime';
-import { loadCatalogueFromDir } from '@labib/catalogue/node';
-import { auditLine, writeAudit, type AuditWhere } from './audit';
+import { BUILTIN_DIR, loadCatalogueFromDir } from '@labib/catalogue/node';
+import { auditLine, writeAudit, type AuditLine, type AuditWhere } from './audit';
 import * as act from './act';
 import { isActing, NotOpen, otherWorkspaceOf, refuseElsewhere, workspacesWithBot } from './elsewhere';
 import { ensureManager } from './manager';
@@ -37,6 +37,8 @@ export interface OfficeHostOptions {
    * and folder are, what the others hold, and the switch a card offers. Absent: one data set, nothing else to see.
    */
   workspaces?: () => OfficeWorkspaces | undefined;
+  /** the secrets the computer knows (wiring's `knownSecrets`), hidden by value in the audit; absent: by shape only */
+  secrets?: () => readonly string[];
 }
 
 /** packaged: `resources/bridge/office-mcp.mjs` beside `bridge.mjs`; development: `labib/packages/office-mcp/dist/office-mcp.mjs` */
@@ -45,6 +47,19 @@ export function defaultServerPath(bridgePath: string): string {
   if (existsSync(beside)) return beside;
   // <repo>/packages/mcp-bridge/dist/bridge.mjs -> <repo>/labib/packages/office-mcp/dist/office-mcp.mjs
   return resolve(dirname(bridgePath), '..', '..', '..', 'labib', 'packages', 'office-mcp', 'dist', 'office-mcp.mjs');
+}
+
+/**
+ * The catalogue `catalogue_teams` and `hire_team` read. Packaged, the main process is one bundle inside app.asar and
+ * the package's own `data/` isn't there: electron-builder ships it as `resources/catalogue/` (extraResources), beside
+ * `resources/bridge/`. In development (and tests) it is the package's own folder.
+ */
+export function defaultCatalogueDir(bridgePath: string | undefined): string {
+  if (bridgePath) {
+    const shipped = join(dirname(bridgePath), '..', 'catalogue');
+    if (existsSync(join(shipped, 'index.md'))) return shipped;
+  }
+  return BUILTIN_DIR;
 }
 
 const MIN_NODE_MAJOR = 20;
@@ -148,9 +163,15 @@ export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): O
   const managerId = ensureManager(core, { workspaces: workspaces() });
   const waitMs = o.waitMs ?? OFFICE_WAIT_MS;
   let catalogue: ReturnType<typeof loadCatalogueFromDir> | undefined;
-  const load = () => (catalogue ??= (o.catalogue ?? (() => loadCatalogueFromDir()))());
+  const load = () => (catalogue ??= (o.catalogue ?? (() => loadCatalogueFromDir(defaultCatalogueDir(core.paths.bridgePath))))());
   const isManager = (botId: string) => botId === managerId;
   const openId = (): string | undefined => currentWorkspace(workspaces())?.id;
+  /** an audit line, with the computer's known secrets hidden by value (read at each call: the Vault changes) */
+  const audit = (...p: Parameters<typeof auditLine>): AuditLine => {
+    let known: readonly string[] = [];
+    try { known = o.secrets?.() ?? []; } catch { /* the shapes still hold */ }
+    return auditLine(p[0], p[1], p[2], p[3], p[4], known);
+  };
 
   /** The workspace a read names, and what it reads there: the open one's services, or another's files (read only). */
   function readIn(args: Record<string, unknown>, where: AuditWhere): { view: ReadView; item?: OfficeWorkspaceItem } {
@@ -209,37 +230,37 @@ export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): O
     isManager,
 
     refused(a, tool) {
-      writeAudit(core, auditLine(a, tool, 'refused: office_only', undefined, { workspace: openId() }));
+      writeAudit(core, audit(a, tool, 'refused: office_only', undefined, { workspace: openId() }));
     },
 
     async call(a, tool, args) {
       const where: AuditWhere = { workspace: openId() };
       // the core has already refused anyone else; this is the second lock
       if (!isManager(a.botId)) {
-        writeAudit(core, auditLine(a, tool, 'refused: office_only', undefined, where));
+        writeAudit(core, audit(a, tool, 'refused: office_only', undefined, where));
         return { text: 'Only the Office manager may use the office tools.', isError: true };
       }
       if (!isOfficeTool(tool)) {
-        writeAudit(core, auditLine(a, tool, 'refused: unknown tool', undefined, where));
+        writeAudit(core, audit(a, tool, 'refused: unknown tool', undefined, where));
         return { text: `There is no office tool "${tool}".`, isError: true };
       }
       const parsed = OFFICE_TOOLS[tool].input.safeParse(args);
       if (!parsed.success) {
         const why = parsed.error.issues.map((i) => `${i.path.join('.') || 'arguments'}: ${i.message}`).join('; ');
-        writeAudit(core, auditLine(a, tool, `refused: ${why}`, args, where));
+        writeAudit(core, audit(a, tool, `refused: ${why}`, args, where));
         return { text: `Error: ${why}`, isError: true };
       }
       try {
         const text = await run(tool, a, parsed.data as Record<string, unknown>, where);
-        writeAudit(core, auditLine(a, tool, 'ok', parsed.data, where));
+        writeAudit(core, audit(a, tool, 'ok', parsed.data, where));
         return { text };
       } catch (e) {
         if (e instanceof NotOpen) {
-          writeAudit(core, auditLine(a, tool, e.outcome, parsed.data, { ...where, target: e.target }));
+          writeAudit(core, audit(a, tool, e.outcome, parsed.data, { ...where, target: e.target }));
           return { text: e.text, isError: true };
         }
         const why = e instanceof Error ? e.message : String(e);
-        writeAudit(core, auditLine(a, tool, `error: ${why}`, parsed.data, where));
+        writeAudit(core, audit(a, tool, `error: ${why}`, parsed.data, where));
         return { text: `Error: ${why}`, isError: true };
       }
     },

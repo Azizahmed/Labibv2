@@ -27,10 +27,13 @@
     "./copyBot": "./src/copyBot/index.ts",
     "./BrowserPanel": "./src/browser/BrowserPanel.tsx",
     "./voiceCloud": "./src/voiceCloud/index.ts",
+    "./voiceCloudNotice": "./src/voiceCloud/notice.ts",
     "./workspaces": "./src/workspaces/index.ts",
     "./accountsStrings": "./src/accounts/strings.ts",
     "./accounts": "./src/accounts/index.ts",
-    "./rail": "./src/rail/index.ts"
+    "./rail": "./src/rail/index.ts",
+    "./support": "./src/support/index.ts",
+    "./cloudPromo": "./src/cloudPromo/index.ts"
   },
   "sideEffects": [
     "*.css",
@@ -45,6 +48,7 @@
     "@appubot/chat-core": "workspace:*",
     "@appubot/protocol": "workspace:*",
     "@labib/avatar": "workspace:*",
+    "@labib/brand": "workspace:*",
     "@labib/catalogue": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/mcp-apps": "workspace:*",

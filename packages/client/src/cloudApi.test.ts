@@ -38,3 +38,11 @@ describe('CloudApi.overview', () => {
     expect(b.paths.sort()).toEqual(['/account', '/computer', '/teams/team_1', '/teams/team_1/computer']);
   });
 });
+
+// LABIB: Labib's backend has no `/auth/firebase` (AppuBot's Firebase sign-in); the apps sign in through its page and PKCE
+describe('CloudApi sign-in', () => {
+  it('has no Firebase sign-in', () => {
+    expect('signInWithFirebase' in CloudApi.prototype).toBe(false);
+    expect(typeof CloudApi.prototype.redeemGrant).toBe('function');
+  });
+});

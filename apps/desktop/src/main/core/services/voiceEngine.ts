@@ -9,12 +9,15 @@ import { fork } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
+// LABIB: the voice models' memory is released sooner, and each model runs with the phone's engine and speaker
 import { VOICE_STT_ENGINES as STT_ENGINES, voiceTtsVoice as ttsVoice, type SpeechLanguage, type SpeechVoice, type VoiceSttModelId, type VoiceTtsModelId } from '@appubot/protocol';
 import { errMsg, silentLogger, type Logger } from '../util';
 import type { VoiceEngine } from './voice';
+// LABIB: the voice models' memory is released sooner, and each model runs with the phone's engine and speaker
 import type { HostErrorCode, HostRequest, HostResponse } from './voiceHostCore';
 
 /** a host with nothing to do for this long exits */
+// LABIB: the voice models' memory is released sooner, and each model runs with the phone's engine and speaker
 export const IDLE_MS = 30_000;
 /** Whisper hears Hindi at about 1.4x real time on Apple silicon: 3 min of it (`VOICE_MAX_SECONDS`) takes ~4 */
 export const STT_TIMEOUT_MS = 360_000;

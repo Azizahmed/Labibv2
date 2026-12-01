@@ -75,6 +75,20 @@ export function sha256Hex(text: string): string {
 const IGNORED = /[​-‏‪-‮⁠-⁤⁦-⁩﻿­᠎]/g;
 const isAsciiAlnum = (c: string): boolean => /^[A-Za-z0-9]$/.test(c);
 
+/**
+ * `text` with every copy of a secret the computer knows (the Vault's values, agents' keys, tokens) replaced by `mark`:
+ * the "by value" net Labib's redactors share (the Office manager's reads and audit, learning, the Inspector). Values
+ * shorter than `minChars` are left alone (they would hide ordinary words); the longest go first, so a secret that
+ * holds another is hidden whole.
+ */
+export function hideKnownSecrets(text: string, known: Iterable<string | undefined | null>, mark: string, minChars = 4): string {
+  const values = [...new Set([...known].flatMap((k) => (typeof k === 'string' && [...k.trim()].length >= minChars ? [k.trim()] : [])))]
+    .sort((a, b) => b.length - a.length);
+  let out = text;
+  for (const v of values) if (out.includes(v)) out = out.split(v).join(mark);
+  return out;
+}
+
 /** Whether `input` holds what looks like an API key, a token or a private key: a catalogue never carries one. */
 export function looksSecret(input: string): boolean {
   const text = input.replace(IGNORED, '');

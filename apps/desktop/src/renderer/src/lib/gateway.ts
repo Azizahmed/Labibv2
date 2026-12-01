@@ -15,6 +15,7 @@ export interface GatewayLike {
   call<M extends MethodName>(method: M, params?: MethodParams<M>, opts?: CallOptions): Promise<MethodResult<M>>;
   onAny(fn: (event: EventName, payload: unknown, seq: number) => void): () => void;
   onState(fn: (s: ConnectionState, err?: string) => void): () => void;
+  // LABIB: #20 (Jadawel 1171): pairing again once when refused
   /** while `unauthorized`: whether the computer dropped this device (`revoked`) or refused it otherwise (the real client only) */
   refusal?: 'unauthorized' | 'revoked' | null;
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string;

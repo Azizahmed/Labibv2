@@ -82,6 +82,20 @@ export const VOICE_CLOUD_EN: Record<string, string> = {
   'labib.voiceCloud.bot.local': 'This computer · {model}',
   'labib.voiceCloud.bot.gone': '{voice} (no longer available)',
   'labib.voiceCloud.bot.saveError': 'Couldn’t change the bot’s voice',
+
+  // the fallback's line (voiceCloudNotice.ts, read by the core): what failed, by kind, and who did the work instead
+  'labib.voiceCloud.why.network': 'no connection',
+  'labib.voiceCloud.why.auth': 'the key was refused',
+  'labib.voiceCloud.why.quota': 'the quota or rate limit was reached',
+  'labib.voiceCloud.why.server': 'the provider had a problem',
+  'labib.voiceCloud.why.timeout': 'no answer in 15 seconds',
+  'labib.voiceCloud.why.rejected': 'the request was refused',
+  'labib.voiceCloud.why.setup': 'it isn’t fully set up',
+  'labib.voiceCloud.why.reply': 'its answer couldn’t be read',
+  'labib.voiceCloud.notice.tts': '{provider} couldn’t read this ({why}), so this computer’s voice read it.',
+  'labib.voiceCloud.notice.stt': '{provider} couldn’t hear this ({why}), so this computer heard it.',
+  'labib.voiceCloud.failed.tts': '{provider} couldn’t read this ({why}).',
+  'labib.voiceCloud.failed.stt': '{provider} couldn’t hear this ({why}).',
 };
 
 export const VOICE_CLOUD_AR: Record<string, string> = {
@@ -164,4 +178,17 @@ export const VOICE_CLOUD_AR: Record<string, string> = {
   'labib.voiceCloud.bot.local': 'هذا الكمبيوتر · {model}',
   'labib.voiceCloud.bot.gone': '{voice} (لم يعد متاحًا)',
   'labib.voiceCloud.bot.saveError': 'تعذّر تغيير صوت البوت',
+
+  'labib.voiceCloud.why.network': 'لا اتصال',
+  'labib.voiceCloud.why.auth': 'رُفض المفتاح',
+  'labib.voiceCloud.why.quota': 'نفد الرصيد أو بلغ حد الطلبات',
+  'labib.voiceCloud.why.server': 'عطل عند المزوّد',
+  'labib.voiceCloud.why.timeout': 'لم يُجب خلال 15 ثانية',
+  'labib.voiceCloud.why.rejected': 'رُفض الطلب',
+  'labib.voiceCloud.why.setup': 'إعداده غير مكتمل',
+  'labib.voiceCloud.why.reply': 'تعذّرت قراءة ردّه',
+  'labib.voiceCloud.notice.tts': 'تعذّر على {provider} قراءة هذا ({why})، فقرأه صوت هذا الكمبيوتر.',
+  'labib.voiceCloud.notice.stt': 'تعذّر على {provider} سماع هذا ({why})، فسمعه هذا الكمبيوتر.',
+  'labib.voiceCloud.failed.tts': 'تعذّر على {provider} قراءة هذا ({why}).',
+  'labib.voiceCloud.failed.stt': 'تعذّر على {provider} سماع هذا ({why}).',
 };

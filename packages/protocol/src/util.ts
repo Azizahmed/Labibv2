@@ -201,43 +201,7 @@ export const ACP_REGISTRY = true;
  */
 export const POSTHOG = { host: 'https://us.i.posthog.com' } as const;
 
-/**
- * Crisp: the support chat ("Chat with Sarthak") everywhere: the website's widget, the desktop's chat window
- * (electron/supportChat.ts) and the phone's support page. The website id is public (it is in every page's widget).
- */
-export const CRISP = {
-  websiteId: 'b64a1400-d30b-4de3-b7c1-89b542162d68',
-  /** the widget's loader, for web pages */
-  script: 'https://client.crisp.chat/l.js',
-  /** Crisp's hosted chat page: the apps open this rather than running Crisp's script themselves */
-  chatPage: 'https://go.crisp.chat/chat/embed/',
-} as const;
-
-/** Who is writing, when the app knows: filled in on Crisp's side, so they aren't asked again. */
-export interface SupportUser {
-  email?: string;
-  name?: string;
-}
-
-/** Crisp's hosted chat page for AppuBot, with what's known about the user (Crisp's `user_email` / `user_nickname`). */
-export function crispChatUrl(user: SupportUser = {}): string {
-  const q = new URLSearchParams({ website_id: CRISP.websiteId });
-  const email = user.email?.trim();
-  const name = user.name?.trim();
-  if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) q.set('user_email', email);
-  if (name) q.set('user_nickname', name.slice(0, 80));
-  return `${CRISP.chatPage}?${q.toString()}`;
-}
-
-/** Pages the support chat may show in its own window or view: Crisp's hosted chat and Crisp's own pages. */
-export function isCrispPage(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return u.protocol === 'https:' && (u.hostname === 'crisp.chat' || u.hostname.endsWith('.crisp.chat'));
-  } catch {
-    return false;
-  }
-}
+// LABIB: no Crisp support chat (it went to AppuBot's inbox with the customer's email and name): Labib's support is email (labib/packages/brand SITE.support)
 
 /**
  * Agents whose session modes are permission levels (Claude Code: Auto / Bypass permissions; Codex: read-only / auto /

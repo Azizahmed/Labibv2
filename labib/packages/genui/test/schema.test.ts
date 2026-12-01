@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEvent, applyOps, buttonAction, checkProps, componentText, evalValue, invoiceTotals, setAt, surfaceIssues } from '../src';
+import { applyEvent, applyOps, buttonAction, cardLangOf, cardPart, checkProps, componentText, evalValue, invoiceTotals, setAt, surfaceIssues } from '../src';
 
 describe('checkProps', () => {
   it('fills defaults and gives items ids by position', () => {
@@ -134,6 +134,22 @@ describe('componentText', () => {
   it('adds an invoice up', () => {
     expect(invoiceTotals({ lines: [{ description: 'a', qty: 2, unitPrice: 100 }], discount: 20, taxRate: 15 })).toEqual({ subtotal: 200, discount: 20, tax: 27, total: 207 });
     expect(componentText('invoice', { currency: 'SAR', lines: [{ description: 'Design', qty: 1, unitPrice: 1000 }], taxRate: 15 })).toContain('**Total: 1150.00 SAR**');
+  });
+
+  it('says its own words in Arabic on an Arabic computer (the card\'s content stays the bot\'s)', () => {
+    expect(componentText('x', {}, { status: 'loading', lang: 'ar' })).toBe('⏳ جارٍ العمل عليها…');
+    expect(componentText('x', {}, { status: 'error', title: 'رحلات', lang: 'ar' })).toBe('**رحلات**\n⚠️ تعذّر ملء هذه البطاقة.');
+    expect(componentText('tasks', { items: [] }, { lang: 'ar' })).toBe('_(فارغة)_');
+    const inv = componentText('invoice', { currency: 'SAR', number: '7', lines: [{ description: 'تصميم', qty: 1, unitPrice: 1000 }], taxRate: 15 }, { lang: 'ar' });
+    expect(inv).toContain('رقم 7');
+    expect(inv).toContain('| البند | الكمية | السعر | المبلغ |');
+    expect(inv).toContain('الضريبة (15%): 150.00 SAR');
+    expect(inv).toContain('**الإجمالي: 1150.00 SAR**');
+    expect(inv).not.toMatch(/Total|Item|Tax/);
+    expect(cardPart({ id: 'c1', kind: 'tasks', status: 'ready', props: { items: [] }, rev: 1 }, 'ar').text).toBe('_(فارغة)_');
+    expect(cardLangOf('ar-SA')).toBe('ar');
+    expect(cardLangOf('en-US')).toBe('en');
+    expect(cardLangOf(undefined)).toBe('en');
   });
 
   it('reads a declarative card in order with its values', () => {
