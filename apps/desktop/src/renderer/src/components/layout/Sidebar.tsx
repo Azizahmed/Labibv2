@@ -30,6 +30,7 @@ import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
 import { WorkspaceRailSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the rail's top
 import { LabibRail, RAIL_BUTTON, RAIL_WIDTH } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start (the owner's reference, 2026-12-01)
 import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
+import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -571,6 +572,8 @@ export function Sidebar() {
               <Icon icon={Users} size={17} />
             </button>
           </Tooltip>
+          {/* LABIB: My tasks («مهامي»): the page in the main area; its badge counts open tasks due today or overdue */}
+          <TasksRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
         </>}
         bottom={<>
           <span className="lb-rail-plain"><ComputerMenu /></span>

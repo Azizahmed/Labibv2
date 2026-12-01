@@ -30,7 +30,9 @@
     "./workspaces": "./src/workspaces/index.ts",
     "./accountsStrings": "./src/accounts/strings.ts",
     "./accounts": "./src/accounts/index.ts",
-    "./rail": "./src/rail/index.ts"
+    "./rail": "./src/rail/index.ts",
+    "./tasks": "./src/tasks/index.ts",
+    "./tasks/host": "./src/tasks/host.ts"
   },
   "sideEffects": [
     "*.css",
@@ -48,6 +50,7 @@
     "@labib/catalogue": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/mcp-apps": "workspace:*",
+    "@labib/tasks": "workspace:*",
     "@labib/workspaces": "workspace:*"
   },
   "peerDependencies": {
