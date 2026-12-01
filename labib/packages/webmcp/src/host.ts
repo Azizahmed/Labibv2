@@ -6,7 +6,9 @@
  * It decides, for every call: whose tab it is (a chat sees and uses only the tabs it opened), whether the input fits
  * the tool's schema (./schema.ts), and whether the user allowed the site in this chat (./permissions.ts: a card on the
  * first call). It never reads or passes on a cookie or the page's storage: a bot gets the page's title, address, tools
- * and what a tool answers, and through the page tools what a person sees on it.
+ * and what a tool answers, and through the page tools what a person sees on it. Every address it hands a bot has the
+ * values that look secret (`?token=…`, `?pw=…`, a token in the fragment) replaced with `…` (./redact.ts); the panel's
+ * `web.*` shows addresses as they are, to the owner on their own computer.
  *
  * The page tools (`web_read`, `web_click`, `web_type`, `web_scroll`) work on any page: a read gives a numbered outline
  * and the text (./outline.ts in the page's isolated world, ./readout.ts here); an action takes a ref of the chat's
@@ -26,6 +28,7 @@ import { ALLOW, DONT_ALLOW, askActText, askSiteText, isAllow, langOf, type PageA
 import type { ActOutcome, PageAction } from './act';
 import type { OutlineItem, PageRead } from './outline';
 import { ACT_ITEMS, ACT_READ_CHARS, DEFAULT_READ_CHARS, READ_ITEMS, formatRead, secretRefusal, staleRef, stripBidi } from './readout';
+import { redactUrl } from './redact';
 
 /** The agent session a call comes from: the bot behind the token, and the chat it runs in. */
 export interface CallerContext { threadId: string; botId: string }
@@ -143,7 +146,7 @@ function toolLine(t: PageTool): string {
 }
 
 function header(info: TabInfo): string {
-  return `Tab ${info.id}: “${info.title || '(no title)'}” ${info.url}`;
+  return `Tab ${info.id}: “${info.title || '(no title)'}” ${redactUrl(info.url)}`;
 }
 
 function toolsSummary(info: TabInfo): string {
@@ -276,7 +279,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
     const refs = new Map<string, OutlineItem>();
     for (const it of read.items) if (it.ref) refs.set(it.ref, it);
     reads.set(tabId, { token: read.token, site, refs });
-    const url = browser.info(tabId)?.url ?? '';
+    const url = redactUrl(browser.info(tabId)?.url ?? '');
     return formatRead({ tabId, url, site, tool, read, maxChars, ...(outlineOnly ? { outlineOnly } : {}) });
   }
 
@@ -291,7 +294,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
   async function act(a: CallerContext, tool: 'web_click' | 'web_type' | 'web_scroll', args: Record<string, unknown>): Promise<WebAnswer> {
     const info = tabOf(a, String(args.tab_id));
     const site = siteOf(info.url);
-    if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${info.url}).`, isError: true };
+    if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
     const ref = args.ref === undefined ? undefined : String(args.ref);
     // a read of another site (the page went on since) has no refs here
     const last = reads.get(info.id)?.site === site ? reads.get(info.id) : undefined;
@@ -332,7 +335,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
       if (!now) return { text: 'Done, and then the tab closed (the page closed itself, or the user closed it).' };
       const what = describeDone(kind, r, ref);
       const nowSite = siteOf(now.url);
-      const changes = kind === 'scroll' ? '' : ` ${now.url !== info.url ? `The page went to another address: ${stripBidi(now.url).slice(0, 2000)}.` : 'The address stayed the same.'}${now.title !== info.title ? ' Its title changed.' : ''}`;
+      const changes = kind === 'scroll' ? '' : ` ${now.url !== info.url ? `The page went to another address: ${stripBidi(redactUrl(now.url)).slice(0, 2000)}.` : 'The address stayed the same.'}${now.title !== info.title ? ' Its title changed.' : ''}`;
       if (!nowSite) return { text: `${what}${changes} It is not an http(s) page now, so it can't be read.` };
       const fresh = await readNow(info.id, nowSite, tool, ACT_READ_CHARS, ACT_ITEMS, kind === 'scroll');
       return { text: `${what}${changes}\n${fresh}` };
@@ -343,7 +346,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
     switch (tool) {
       case 'web_open': {
         const url = normalizeUrl(String(args.url));
-        if (!url) return { text: `Only http and https pages open here, not “${String(args.url)}”.`, isError: true };
+        if (!url) return { text: `Only http and https pages open here, not “${redactUrl(String(args.url))}”.`, isError: true };
         const tabId = args.tab_id === undefined ? undefined : String(args.tab_id);
         if (tabId !== undefined) tabOf(a, tabId);
         const info = await browser.open(url, { ...(tabId ? { tabId } : {}), label: botName(a) });
@@ -375,7 +378,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
           return { text: `Nothing ran: the input does not fit “${name}”'s input schema.\n${problems.map((p) => `- ${p}`).join('\n')}\nIts schema: ${JSON.stringify(t.inputSchema ?? { type: 'object' })}`, isError: true };
         }
         const site = siteOf(info.url);
-        if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${info.url}).`, isError: true };
+        if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
         const before = grants.has(a.threadId, site);
         const d = await grants.ensure(a.threadId, site, () => ask(a, site, name, info.title));
         if (d === 'allowed' && !before) tell(a.botId);
@@ -393,7 +396,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         const waited = r.waitedForUser ? 'The page asked the user to do something and waited for them.\n' : '';
         if (r.navigatedTo) {
           const now = browser.info(info.id);
-          return { text: `${waited}“${name}” ran and the page went on to ${r.navigatedTo} (a tool that sends a form does that).${now ? `\n${header(now)}\n${toolsSummary(now)}` : ''}` };
+          return { text: `${waited}“${name}” ran and the page went on to ${redactUrl(r.navigatedTo)} (a tool that sends a form does that).${now ? `\n${header(now)}\n${toolsSummary(now)}` : ''}` };
         }
         if (!r.ok) return { text: `${waited}“${name}” failed on the page:\n${fenced(site, name, r.text)}`, isError: true };
         const ans = answerText(r.text, o.maxAnswerChars ?? DEFAULT_MAX_ANSWER);
@@ -405,7 +408,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
       case 'web_read': {
         const info = tabOf(a, String(args.tab_id));
         const site = siteOf(info.url);
-        if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${info.url}).`, isError: true };
+        if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
         const max = typeof args.max_chars === 'number' ? args.max_chars : DEFAULT_READ_CHARS;
         return { text: await readNow(info.id, site, 'web_read', max, READ_ITEMS) };
       }
