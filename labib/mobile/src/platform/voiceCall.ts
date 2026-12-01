@@ -12,15 +12,16 @@ import { carefulHearing } from '../core/voice/shared';
 import { readyToHear } from '../core/voice/speechRoute';
 import { callComputer, model, sendToBot } from './app';
 import {
-  currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
+  computerFallback, currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
   speaker, voiceStore, warm,
 } from './voice';
 
 /** how often the computer's models are kept loaded while a call runs through it (`VOICE_WARM_MS` is 45 s) */
 const WARM_EVERY_MS = 20_000;
 
-export const callStore = createStore<CallState & { botId: string | null; threadId: string | null; where: { hear: string | null; speak: string | null; why?: string } }>({
-  ...CALL_IDLE, botId: null, threadId: null, where: { hear: null, speak: null },
+/** `fallback`: the computer's own lines while its cloud voice provider fails and its own model stands in */
+export const callStore = createStore<CallState & { botId: string | null; threadId: string | null; where: { hear: string | null; speak: string | null; why?: string }; fallback: { hear: string | null; speak: string | null } }>({
+  ...CALL_IDLE, botId: null, threadId: null, where: { hear: null, speak: null }, fallback: { hear: null, speak: null },
 });
 
 /** what happened, for the screen's debug line and logcat */
@@ -37,6 +38,7 @@ let call: Call | null = null;
 let unwatch: (() => void) | null = null;
 let warmTimer: ReturnType<typeof setInterval> | null = null;
 let closeMicFn: (() => void) | null = null;
+let unwatchFallback: (() => void) | null = null;
 
 function messageOf(threadId: string, id: string): Message | undefined {
   return model.get().data.messages[threadId]?.find((m) => m.id === id);
@@ -56,7 +58,10 @@ function openQuestionIn(threadId: string): { questionId: string; messageId: stri
 export async function startCall(botId: string, threadId: string | null): Promise<void> {
   endCall();
   await loadVoice();
-  callStore.set(() => ({ ...CALL_IDLE, botId, threadId, where: { hear: null, speak: null } }));
+  callStore.set(() => ({ ...CALL_IDLE, botId, threadId, where: { hear: null, speak: null }, fallback: { hear: null, speak: null } }));
+  // what the computer says of its cloud voice, from this call's first reply on
+  computerFallback.set(() => ({ hear: null, speak: null }));
+  unwatchFallback = computerFallback.subscribe(() => callStore.set((s) => ({ ...s, fallback: computerFallback.get() })));
   const c: Call = new Call({
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -122,6 +127,8 @@ export function endCall(): void {
   call = null;
   unwatch?.();
   unwatch = null;
+  unwatchFallback?.();
+  unwatchFallback = null;
   if (warmTimer) clearInterval(warmTimer);
   warmTimer = null;
   if (c) {
@@ -129,7 +136,7 @@ export function endCall(): void {
     endAudioSession();
     log('call ended');
   }
-  callStore.set((s) => ({ ...s, ...CALL_IDLE, botId: null }));
+  callStore.set((s) => ({ ...s, ...CALL_IDLE, botId: null, fallback: { hear: null, speak: null } }));
 }
 
 export const interruptCall = (): void => call?.interrupt(false);

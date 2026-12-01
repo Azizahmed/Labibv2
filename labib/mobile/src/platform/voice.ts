@@ -365,6 +365,16 @@ export async function warm(o: { hear?: boolean; speak?: boolean } = { hear: true
   }
 }
 
+/**
+ * The computer's own line when its cloud voice provider failed and it heard or read with its own model instead
+ * (`voice.transcribe` / `voice.speak`'s `notice`, in the computer's language); null again once a reply comes without
+ * one. A call shows it (platform/voiceCall.ts, core/voice/callNotice.ts).
+ */
+export const computerFallback = createStore<{ hear: string | null; speak: string | null }>({ hear: null, speak: null });
+function fellBack(kind: 'hear' | 'speak', notice: string | undefined): void {
+  computerFallback.set((s) => (s[kind] === (notice ?? null) ? s : { ...s, [kind]: notice ?? null }));
+}
+
 /** 16 kHz PCM as words, where the route says. */
 export async function hear(pcm: Int16Array, timeoutMs = 60_000): Promise<string> {
   const v = voiceStore.get().voice;
@@ -378,6 +388,7 @@ export async function hear(pcm: Int16Array, timeoutMs = 60_000): Promise<string>
   if (route.hear === 'computer') {
     const lang = hearingLanguage(v);
     const r = await callComputer('voice.transcribe', { audio: toBase64Pcm(pcm), format: 'pcm16', ...(lang !== 'auto' ? { language: lang } : {}) }, { timeoutMs });
+    fellBack('hear', r.notice);
     return r.text;
   }
   throw Object.assign(new Error('no hearing'), { code: 'voice_not_ready' });
@@ -437,8 +448,10 @@ export const readHere = (text: string, language: SpeechLanguage): Promise<{ clip
   makeHere({ owner: 'test', text, language });
 
 async function makeAway(part: Part): Promise<{ clip: number; durationMs: number }> {
-  const res = await callComputer('voice.speak', { text: part.text, language: part.language, format: 'wav', ...(part.live ? { live: true } : {}) }, { timeoutMs: part.live ? 30_000 : 60_000 });
+  // a call's reading names its bot, so the computer reads it in that bot's own voice
+  const res = await callComputer('voice.speak', { text: part.text, language: part.language, format: 'wav', ...(part.live ? { live: true } : {}), ...(part.botId ? { botId: part.botId } : {}) }, { timeoutMs: part.live ? 30_000 : 60_000 });
   if (!res.audio) throw new Error('the computer sent no audio');
+  fellBack('speak', res.notice);
   return native!.clipFromWav(res.audio);
 }
 

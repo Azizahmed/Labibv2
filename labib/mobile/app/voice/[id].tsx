@@ -83,7 +83,7 @@ export default function VoiceCall() {
   const percent = pct(pack.total ? pack.have / pack.total : 0);
   // not a failure: the call starts by itself once the phone's voice is in
   const waiting = callWaiting({ error: s.error, downloading });
-  const notices = callNotices({ error: s.error, phase: s.phase, where: s.where, downloading, percent });
+  const notices = callNotices({ error: s.error, phase: s.phase, where: s.where, downloading, percent, fallback: s.fallback });
   const phase = waiting ? t('voice.phase.starting') : phaseWord;
   const where = s.where.hear && s.where.speak
     ? s.where.hear === s.where.speak ? t(s.where.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer')
@@ -119,6 +119,8 @@ export default function VoiceCall() {
         {notices.map((n) => (
           <View key={n.key} style={styles.notice}>
             <AppText size="small" tone={n.tone} auto>{t(n.words.key as never, n.words.params)}</AppText>
+            {/* the computer's own line (its cloud voice's name and what went wrong), in the computer's language */}
+            {n.detail ? <AppText size="note" tone="faint" auto>{n.detail}</AppText> : null}
             {/* the download's progress, a whole line (in the row of buttons its words got no width and pushed the canvas off the screen) */}
             {n.progress ? <PackStatus compact onStart={() => router.push('/voice-settings')} /> : null}
             {/* small buttons in a row: the canvas under them keeps its room */}

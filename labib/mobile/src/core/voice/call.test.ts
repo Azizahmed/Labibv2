@@ -105,6 +105,8 @@ describe('a call on the phone (the desktop’s voice mode loop)', () => {
     await t.feed(false, 300);
     expect(t.made.map((p) => p.text).join(' ')).toBe('Two plus two is four. And four plus four is eight.');
     expect(t.made.every((p) => p.live && p.owner === 'r1')).toBe(true);
+    // each reading names the call's bot, so the computer reads it in that bot's own voice (voice.speak's botId)
+    expect(t.made.every((p) => p.botId === 'b1')).toBe(true);
     // all read: it listens again
     expect(t.phase()).toBe('listening');
     t.call.end();
