@@ -9,6 +9,7 @@ import {
   type ChartProps, type ComponentPart, type InvoiceProps, type TasksProps, type UiEvent,
 } from '@labib/genui';
 import type { Part } from '@appubot/protocol';
+import { localeTag } from './i18n';
 import { textDir } from './theme';
 
 export type CardPart = Extract<Part, { type: 'component' }>;
@@ -97,7 +98,7 @@ export function taskProgress(items: readonly Pick<TasksProps['items'][number], '
 
 /** Numbers in the interface's language, Latin digits in both (Saudi apps' own habit). */
 export function numberFormat(lang: Lang, o: Intl.NumberFormatOptions = {}): Intl.NumberFormat {
-  try { return new Intl.NumberFormat(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en', o); } catch { return new Intl.NumberFormat('en', o); }
+  try { return new Intl.NumberFormat(localeTag(lang), o); } catch { return new Intl.NumberFormat('en', o); }
 }
 
 /** A table cell or an amount, by its column's format (the desktop's `formatValue`). */
@@ -111,7 +112,7 @@ export function formatValue(v: unknown, lang: Lang, format = 'text', currency?: 
     if ((format === 'number' || typeof v === 'number') && Number.isFinite(n)) return numberFormat(lang, { maximumFractionDigits: 2 }).format(n);
     if (format === 'date') {
       const d = new Date(String(v));
-      if (!Number.isNaN(d.getTime()) && /\d{4}-\d{2}-\d{2}/.test(String(v))) return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en', { dateStyle: 'medium' }).format(d);
+      if (!Number.isNaN(d.getTime()) && /\d{4}-\d{2}-\d{2}/.test(String(v))) return new Intl.DateTimeFormat(localeTag(lang), { dateStyle: 'medium' }).format(d);
     }
   } catch { /* the words as given */ }
   return String(v);

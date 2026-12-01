@@ -7,12 +7,12 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { dateValue, monthGrid, parseDateValue, parseTimeValue, shiftMonth, stepTime } from '../../core/forms';
 import { haptics } from '../../platform/haptics';
+import { localeTag } from '../../core/i18n';
 import { useWords } from '../hooks';
 import { Icon } from '../Icon';
 import { AppText, IconButton } from '../kit';
 import { makeStyles, radius, space, tap, useTheme } from '../theme';
 
-const locale = (lang: 'ar' | 'en') => (lang === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en');
 
 /** The field a picker opens from: what is picked (or what to do), an icon, and the opened state. */
 function PickField({ text, placeholder, icon, open, onPress, invalid, disabled, label }: { text: string; placeholder: string; icon: 'calendar' | 'clock'; open: boolean; onPress: () => void; invalid?: boolean; disabled?: boolean; label: string }) {
@@ -40,9 +40,9 @@ export function DatePicker({ value, onChange, label, invalid, disabled }: { valu
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => ({ y: picked?.y ?? today.getFullYear(), m: picked?.m ?? today.getMonth() + 1 }));
   const fmt = useMemo(() => ({
-    title: new Intl.DateTimeFormat(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' }),
-    day: new Intl.DateTimeFormat(locale(lang), { dateStyle: 'medium', timeZone: 'UTC' }),
-    weekday: new Intl.DateTimeFormat(locale(lang), { weekday: 'narrow', timeZone: 'UTC' }),
+    title: new Intl.DateTimeFormat(localeTag(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    day: new Intl.DateTimeFormat(localeTag(lang), { dateStyle: 'medium', timeZone: 'UTC' }),
+    weekday: new Intl.DateTimeFormat(localeTag(lang), { weekday: 'narrow', timeZone: 'UTC' }),
   }), [lang]);
   // weeks start on Sunday (Saudi calendars and the desktop's picker)
   const weekdays = useMemo(() => Array.from({ length: 7 }, (_, i) => fmt.weekday.format(new Date(Date.UTC(2023, 0, 1 + i)))), [fmt]);

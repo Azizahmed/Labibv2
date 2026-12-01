@@ -20,7 +20,7 @@ const sources = [...files(join(ROOT, 'app')), ...files(join(ROOT, 'src', 'ui')),
 /** words a person would read: a capitalised word, or two words */
 const wordy = (s: string) => /^[A-Z][a-z]+$|[A-Za-z]{2,}\s+[A-Za-z]/.test(s);
 
-describe('text a person meets goes through the phone’s strings', () => {
+describe('the phone’s screens: their text and their direction', () => {
   test('no screen reader label, hint, title or placeholder is written in English in the code', () => {
     const bad = sources.flatMap((f) => [...f.text.matchAll(/(accessibilityLabel|accessibilityHint|placeholder|title)="([^"]+)"/g)]
       .filter((m) => wordy(m[2]!)).map((m) => `${f.path}: ${m[0]}`));
@@ -30,6 +30,11 @@ describe('text a person meets goes through the phone’s strings', () => {
   test('no error thrown on the phone carries an English sentence a screen could show', () => {
     const bad = sources.flatMap((f) => [...f.text.matchAll(/throw new Error\('([^']+)'\)/g)]
       .filter((m) => /^[A-Z][a-z]+ [a-z]+ /.test(m[1]!)).map((m) => `${f.path}: ${m[0]}`));
+    expect(bad).toEqual([]);
+  });
+
+  test('no screen flips a row by the app’s language: `Screen` already set the direction, so it would flip twice', () => {
+    const bad = sources.filter((f) => /rtl\s*\?\s*'row-reverse'\s*:\s*'row'/.test(f.text)).map((f) => f.path);
     expect(bad).toEqual([]);
   });
 });

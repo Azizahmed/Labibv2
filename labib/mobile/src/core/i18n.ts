@@ -20,6 +20,17 @@ export type Params = Record<string, string | number>;
 const tables: Record<Lang, Record<string, string>> = { ar, en };
 
 export const isRtl = (lang: Lang): boolean => lang === 'ar';
+
+/**
+ * The one locale for dates and numbers on the phone: Arabic with Latin digits and the Gregorian calendar (Saudi apps'
+ * own habit; a bare `ar-SA` gives Arabic-Indic digits and the Hijri calendar). Cards, pickers and the team use it.
+ */
+export const localeTag = (lang: Lang): string => (lang === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en');
+
+/** A short date ("Dec 1", "1 ديسمبر"), as the team's lists show what is older than a week. */
+export function shortDate(ts: number, lang: Lang): string {
+  try { return new Date(ts).toLocaleDateString(localeTag(lang), { day: 'numeric', month: 'short' }); } catch { return ''; }
+}
 export const isLang = (s: unknown): s is Lang => s === 'ar' || s === 'en';
 export const isLangSetting = (s: unknown): s is LangSetting => s === 'auto' || isLang(s);
 
