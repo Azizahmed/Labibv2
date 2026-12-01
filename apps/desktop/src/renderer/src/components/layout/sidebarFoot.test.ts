@@ -41,16 +41,17 @@ describe('sidebar foot', async () => {
     expect(render()).toContain('aria-label="Settings"');
   });
 
-  // LABIB: the icon rail (the owner's reference, 2026-12-01): search, + and Hire a team at its top; the computer picker,
+  // LABIB: the icon rail (the owner's reference, 2026-12-01): search, +, Hire a team and My tasks at its top; the computer picker,
   // the Marketplace and the avatar last at its foot, under a short line; the list's own top strip has no buttons
-  it('puts search, + and Hire a team at the rail\'s top, and the computer, the Marketplace and the avatar at its foot', () => {
+  it('puts search, +, Hire a team and My tasks at the rail\'s top, and the computer, the Marketplace and the avatar at its foot', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     const html = render();
     const railEnd = html.indexOf('</nav>');
     const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');
-    expect(top!.match(/<button/g)?.length).toBe(3);
+    expect(top!.match(/<button/g)?.length).toBe(4); // LABIB: My tasks («مهامي») after Hire a team (labib/packages/ui/src/tasks)
     expect(top).toContain('aria-label="Search"');
     expect(top).toMatch(/aria-label="(Hire a team|labib\.hire\.open)"/);
+    expect(top).toMatch(/aria-label="(My tasks|labib\.tasks\.rail)[^"]*"/); // LABIB: My tasks, its badge's count in its name
     expect(foot).toContain('lb-rail-line');
     const labels = [...foot!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
     expect(labels).toEqual([expect.stringMatching(/^Computer: /), 'Marketplace', expect.stringMatching(/, Settings$/)]);
