@@ -363,6 +363,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     // LABIB: the Browser tab (@labib/ui's BrowserPanel) listens for its own bot's pages and reads `web.tabs` again
     case 'web.tabs.changed':
       return;
+    // LABIB: an agent's accounts changed (contract 4): its page reads `accounts.list` again itself
+    case 'accounts.updated':
+      return;
 
     default: {
       const exhaustive: never = event;

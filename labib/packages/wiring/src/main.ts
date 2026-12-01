@@ -7,8 +7,9 @@
  * (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), MCP Apps (`mcpApps`: a connector tool's own interface
  * in the chat, its frames served on the gateway's port by `edge`), WebMCP's browser windows (`web`: a bot opens a
  * web page and uses the tools it offers; made on a bot's first `web_*` call or the Browser tab's first `web.*`, and
- * given the main window, where the Browser tab lays a page), and the chat channels beside Telegram
- * (`chatChannels`: Slack, Discord, WhatsApp, Teams).
+ * given the main window, where the Browser tab lays a page), the chat channels beside Telegram
+ * (`chatChannels`: Slack, Discord, WhatsApp, Teams), and shared agent accounts (`accounts`, @labib/accounts: an
+ * agent's sign-ins as accounts, the pool that picks each turn's account, Claude Code's cache and context settings).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -39,6 +40,7 @@ import { createInspectorHost, isSecretName } from '@labib/inspector';
 import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@labib/webmcp';
 import { createElectronBrowser } from '@labib/webmcp/electron';
 import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
+import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@labib/accounts';
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import type { Resting } from '@labib/hibernate/electron';
@@ -66,6 +68,8 @@ export interface LabibMainOverrides {
   web?: (ctx: WebCore & { paths: { dataDir: string } }) => WebMcpHostApi;
   /** Slack, Discord, WhatsApp and Teams beside Telegram (`CoreDeps.chatChannels`, @labib/channels) */
   chatChannels?: (ctx: ChannelsCore) => ChatChannelsService;
+  /** shared agent accounts, the account pool (`CoreDeps.accounts`, @labib/accounts, contract 4) */
+  accounts?: (ctx: AccountsCore) => AccountsHostApi;
 }
 
 export interface LabibVmOptions {
@@ -134,6 +138,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
       }));
     },
     chatChannels: (ctx) => createChatChannels(ctx),
+    accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

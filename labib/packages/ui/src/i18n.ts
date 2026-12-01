@@ -22,6 +22,7 @@ import { CALL_AR, CALL_EN } from './callText';
 import { MARKET_AR, MARKET_EN } from './market/strings';
 import { COPY_BOT_AR, COPY_BOT_EN } from './copyBot/strings';
 import { BROWSER_AR, BROWSER_EN } from './browser/strings';
+import { ACCOUNTS_AR, ACCOUNTS_EN } from './accounts/strings';
 
 type Table = Record<string, string>;
 
@@ -77,6 +78,7 @@ export const EN: Table = {
   ...COPY_BOT_EN,
   // the Browser tab in the bot's panel
   ...BROWSER_EN,
+  ...ACCOUNTS_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -242,6 +244,7 @@ export const AR: Table = {
   ...MARKET_AR,
   ...COPY_BOT_AR,
   ...BROWSER_AR,
+  ...ACCOUNTS_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

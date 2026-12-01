@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime'; // LABIB: AcpTrace (InspectorHost)
 import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost, ChatChannelsHost)
 import type { FileAttachment } from '@appubot/protocol'; // LABIB: the chat channels' host (`ChatChannelsHost`)
+import type { Bot, Thread } from '@appubot/protocol'; // LABIB: the account pool's host (`AccountsHost`)
 import type { Store } from './store';
 import type { EventBus } from './events';
 import type { AgentContext, Auth } from './auth';
@@ -244,6 +245,24 @@ export interface ChatChannelsHost {
   listening(): string[];
 }
 
+// LABIB: shared agent accounts, the account pool (labib/packages/accounts, contract 4), given by the app
+// (`CoreDeps.accounts`): the `accounts.*` and `agents.tuning.*` methods, the account each turn of a pooled bot runs on
+// (`beforeTurn`, which may move the thread to another account: its session then starts afresh, primed with the
+// conversation), and what Claude Code's sessions get in their environment (its cache and context settings).
+// Absent (tests, an app that gave none): those methods answer `unavailable` and every turn runs where it is.
+export interface AccountsHost {
+  list(providerId: string, viewer: { scope: string; emails: boolean }): MethodResult<'accounts.list'>;
+  add(p: MethodParams<'accounts.add'>, viewer: { scope: string; emails: boolean; here?: boolean }): Promise<MethodResult<'accounts.add'>>;
+  remove(id: string): Promise<{ ok: true }>;
+  rename(id: string, label: string, viewer: { scope: string; emails: boolean }): Promise<MethodResult<'accounts.rename'>>;
+  setPool(providerId: string, on: boolean): MethodResult<'accounts.pool'>;
+  tuning(providerId: string): MethodResult<'agents.tuning.get'>;
+  setTuning(providerId: string, patch: MethodParams<'agents.tuning.set'>['tuning']): MethodResult<'agents.tuning.set'>;
+  beforeTurn(thread: Thread, bot: Bot): Thread;
+  sessionEnv(providerId: string): Record<string, string>;
+  stop(): void;
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -268,6 +287,8 @@ export interface CoreDeps {
   web?: (ctx: CoreCtx) => WebHost;
   // LABIB: the chat channels' host (`ChatChannelsHost`), made once the core's services stand
   chatChannels?: (ctx: CoreCtx) => ChatChannelsHost;
+  // LABIB: the account pool (`AccountsHost`), made once the core's services stand
+  accounts?: (ctx: CoreCtx) => AccountsHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -527,6 +548,8 @@ export interface Services {
   mcpApps?: McpAppsHost;
   // LABIB: the chat channels (`CoreDeps.chatChannels`); absent where the app gave none
   chatChannels?: ChatChannelsHost;
+  // LABIB: the account pool (`CoreDeps.accounts`); absent where the app gave none
+  accounts?: AccountsHost;
 }
 
 export interface CoreCtx {

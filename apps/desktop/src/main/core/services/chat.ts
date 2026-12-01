@@ -634,6 +634,45 @@ export class ChatService {
   }
 
   /**
+   * LABIB: the account pool's "compact before the cache expires" (labib/packages/accounts): the thread's agent, idle,
+   * is sent `/compact` in a turn nobody sees (Claude Code's ACP adapter runs the command), its session resumed first if
+   * it was let go. Only when nothing runs or waits there, and only on the session it had: one that couldn't be resumed
+   * has nothing to compact. Answers whether it compacted.
+   */
+  async compactIdle(threadId: string): Promise<boolean> {
+    const thread = this.ctx.s.threads.get(threadId);
+    const bot = thread && this.ctx.s.bots.get(thread.botId);
+    if (!thread || !bot || !thread.acpSessionId || this.closing || this.ctx.s.appUpdate?.stopped) return false;
+    const run = this.run(threadId);
+    const idle = () => !run.inflight && !run.queue.length && !run.opening;
+    if (!idle()) return false;
+    let sid: string;
+    try { sid = await this.ensureSession(run, thread, bot); } catch (e) {
+      this.ctx.log.info(`thread ${threadId}: starting the agent to compact failed`, errMsg(e));
+      return false;
+    }
+    if (!idle() || run.needsPreface) return false;
+    this.clearIdleTimer(run);
+    run.inflight = true;
+    run.hidden = { text: '', part: -1 };
+    const timer = setTimeout(() => void this.ctx.runtime.cancel(sid).catch(() => undefined), HIDDEN_TURN_MS);
+    try {
+      const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: '/compact' }]);
+      return result.stopReason !== 'cancelled';
+    } catch (e) {
+      this.ctx.log.info(`thread ${threadId}: compacting failed`, errMsg(e));
+      return false;
+    } finally {
+      clearTimeout(timer);
+      run.hidden = undefined;
+      run.inflight = false;
+      const next = this.closing ? undefined : run.queue.shift();
+      if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+      else this.armIdleTimer(run);
+    }
+  }
+
+  /**
    * A bot keeps the agents of its `LIVE_THREADS_PER_BOT` most recently active threads (Telegram chats aside); older
    * idle ones are let go (each agent is a process of its own). A message there later resumes its session.
    */
@@ -706,8 +745,10 @@ export class ChatService {
     try {
       threads.addMessage(agentMsg);
       threads.update(run.threadId, { status: 'running' });
-      const thread = threads.require(run.threadId);
-      const bot = this.ctx.s.bots.require(thread.botId);
+      const bot = this.ctx.s.bots.require(threads.require(run.threadId).botId);
+      // LABIB: the account pool (`AccountsHost.beforeTurn`) may run this turn on another account of the bot's agent: the
+      // thread's provider changes, so `ensureSession` starts a fresh session and the turn opens with the conversation
+      const thread = this.ctx.s.accounts?.beforeTurn(threads.require(run.threadId), bot) ?? threads.require(run.threadId);
       const sid = await this.ensureSession(run, thread, bot);
       if (run.cancelled) { this.finish(run, 'cancelled', 'cancelled'); return; }
       const blocks = this.buildBlocks(job);
@@ -1037,7 +1078,8 @@ export class ChatService {
       cwd: thread.cwd || bot.workspace,
       // LABIB: the Office manager's own tools, as a second MCP server, for its sessions only (`OfficeHost.mcpServers`)
       mcpServers: [mcp, ...(this.ctx.s.office?.mcpServers({ botId: bot.id, threadId: thread.id, token, port: this.ctx.gateway.port, bridgePath: this.ctx.paths.bridgePath, launcher: this.ctx.deps.bridgeLauncher }) ?? [])],
-      env: { APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id },
+      // LABIB: Claude Code's cache and context settings (`AccountsHost.sessionEnv`)
+      env: { ...this.ctx.s.accounts?.sessionEnv(thread.providerId), APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id },
       ...this.ctx.s.logins.loginEnv(scope),
       modeId: thread.modeId,
       // a model that has left the free tier is never asked for again: the chat starts on a free one that answers

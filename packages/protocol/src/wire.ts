@@ -20,6 +20,7 @@ import {
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
 import { CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -578,6 +579,20 @@ export const Methods = {
    * one-time; the agent's PKCE secret never leaves this computer).
    */
   'providers.deviceLogin.finish': { params: z.object({ id: Id, url: z.string().trim().min(1).max(16_384) }), result: DeviceLoginSchema },
+  // LABIB: the account pool (contract 4, labib/packages/accounts, `CoreDeps.accounts`): an agent's accounts (its default
+  // sign-in and its profiles, up to `ACCOUNTS_MAX`), the pool's switch, and Claude Code's cache and context settings.
+  // Read by the owner and a full device; changed by the owner (a team's admin pairs as one) and the owner's own phone,
+  // never by a team's member, a limited device or a bot (handlers.ts `checkRole`). Emails only to those who may change.
+  'accounts.list': { params: z.object({ providerId: Id }), result: z.object({ accounts: z.array(AgentAccountSchema), pool: z.boolean(), max: z.number() }) },
+  /** a new profile folder, then its sign-in started (`providers.deviceLogin.start`, its own page here on this computer's window); `limit` at the 21st */
+  'accounts.add': { params: z.object({ providerId: Id, label: z.string().trim().max(60).optional() }), result: z.object({ account: AgentAccountSchema, login: DeviceLoginSchema.optional() }) },
+  /** a profile's account goes (its bots back on the default sign-in; its folder stays); the default sign-in can't */
+  'accounts.remove': { params: z.object({ id: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  'accounts.rename': { params: z.object({ id: z.string(), label: z.string().trim().min(1).max(60) }), result: AgentAccountSchema },
+  'accounts.pool': { params: z.object({ providerId: Id, on: z.boolean() }), result: z.object({ pool: z.boolean() }) },
+  'agents.tuning.get': { params: z.object({ providerId: Id }), result: AgentTuningSchema },
+  /** a key set to null goes back to Claude Code's default; running chats restart, resuming their conversation */
+  'agents.tuning.set': { params: z.object({ providerId: Id, tuning: z.object({ promptCacheTtl: AgentTuningSchema.shape.promptCacheTtl.unwrap().nullable(), autoCompact: z.boolean().nullable(), autoCompactWindow: AgentTuningSchema.shape.autoCompactWindow.unwrap().nullable(), compactBeforeExpiry: z.boolean().nullable() }).partial() }), result: AgentTuningSchema },
   /**
    * Profile folders on this Mac not added yet: Synara's Claude profiles (`~/.synara/userdata/provider-homes`) and
    * `~/.claude-*` / `~/.codex-*` folders that hold a config.
@@ -1327,6 +1342,8 @@ export const Events = {
   // LABIB: a bot's pages in the Labib browser changed (opened, closed, title, address, loading, busy, docked) or a site
   // was allowed or removed: the Browser tab reads `web.tabs` again (at most one every 150 ms per bot)
   'web.tabs.changed': z.object({ botId: Id }),
+  // LABIB: an agent's accounts changed (added, removed, renamed, signed in, pooled, their bots or a skip): read `accounts.list` again
+  'accounts.updated': z.object({ providerId: Id }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;
