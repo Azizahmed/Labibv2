@@ -40,7 +40,7 @@ try {
 
 const app = createApp(hostd, config);
 const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, (i) =>
-  stamp(`labib-hostd listening on ${i.address}:${i.port} (image ${config.IMAGE}, runtime ${config.HOSTD_RUNTIME}, at most ${config.MAX_COMPUTERS} computer(s), ${config.MAX_CPUS} CPU / ${config.MAX_MEMORY_MB} MB each, watchdog under ${config.MIN_AVAILABLE_MB} MB)`));
+  stamp(`labib-hostd listening on ${i.address}:${i.port} (image ${config.IMAGE}, runtime ${config.HOSTD_RUNTIME}, at most ${config.MAX_COMPUTERS} computer(s), at most ${config.MAX_CPUS} CPU / ${config.MAX_MEMORY_MB} MB / ${config.MAX_DISK_GB} GB each (disk: ${config.DISK_LIMIT}), watchdog under ${config.MIN_AVAILABLE_MB} MB)`));
 
 const tick = setInterval(() => { hostd.watchdogTick().catch((e) => stamp(`watchdog: ${(e as Error).message}`)); }, config.WATCHDOG_SECONDS * 1000);
 

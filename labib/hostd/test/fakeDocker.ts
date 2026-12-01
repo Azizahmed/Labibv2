@@ -13,7 +13,11 @@ export class FakeDocker {
   readonly images = new Set<string>(['labib-computer:latest']);
   /** networks by name with their driver options (the computers' one keeps them apart) */
   readonly networks = new Map<string, Record<string, string>>([['labib-computers-isolated', { 'com.docker.network.bridge.enable_icc': 'false' }]]);
-  /** the daemon's OCI runtimes (`GET /info`); null: the proxy refuses /info (403) */
+  /** volumes' driver options (`size`: the disk quota) */
+  readonly volumeOpts = new Map<string, Record<string, string>>();
+  /** Docker's data root is on XFS with pquota (the local driver's `size` works) */
+  quotaSupport = true;
+    /** the daemon's OCI runtimes (`GET /info`); null: the proxy refuses /info (403) */
   runtimes: Record<string, unknown> | null = { runc: {}, runsc: {} };
   /** a job container (backup/restore) was started: run its script, return its exit code */
   onJob: (c: FakeContainer) => Promise<number> = async () => 0;
@@ -78,7 +82,12 @@ export class FakeDocker {
     if ((m = /^\/containers\/([^/]+)$/.exec(path)) && method === 'DELETE') {
       return new Response(null, { status: this.containers.delete(m[1]!) ? 204 : 404 });
     }
-    if (method === 'POST' && path === '/volumes/create') { this.volumes.set(body.Name, body.Labels ?? {}); return this.json(201, { Name: body.Name }); }
+    if (method === 'POST' && path === '/volumes/create') {
+      if (body.DriverOpts?.size && !this.quotaSupport) return this.json(500, { message: 'quota size requested but no quota support' });
+      this.volumes.set(body.Name, body.Labels ?? {});
+      if (body.DriverOpts) this.volumeOpts.set(body.Name, body.DriverOpts);
+      return this.json(201, { Name: body.Name });
+    }
     if ((m = /^\/volumes\/([^/]+)$/.exec(path)) && method === 'DELETE') return new Response(null, { status: this.volumes.delete(m[1]!) ? 204 : 404 });
     if ((m = /^\/images\/(.+)\/json$/.exec(path)) && method === 'GET') return this.images.has(m[1]!) ? this.json(200, { Id: 'sha256:x' }) : this.json(404, { message: 'No such image' });
     if ((m = /^\/networks\/([^/]+)$/.exec(path)) && method === 'GET') return this.networks.has(m[1]!) ? this.json(200, { Name: m[1], Options: this.networks.get(m[1]!) }) : this.json(404, { message: 'not found' });

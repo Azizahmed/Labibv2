@@ -4,6 +4,7 @@ import {
   CloudAccessLogSchema, CloudBackupListSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudHeartbeatResponseSchema, CloudNoticesSchema, CloudPairResponseSchema, CloudPairedDevicesSchema,
   CloudRepairResponseSchema, ConnectTicketResponseSchema, PAIRED_DEVICES_MAX, createIdentity, parsePairUrl, roomIdForPublicKey, toBase64Url, verifyConnectTicket, connectTicketPublicKey,
 } from '@appubot/protocol';
+import type { Sandbox } from '../src/adapters/compute/types';
 import { backendTokenFor } from '../src/context';
 import { MINUTE } from '../src/util';
 import { harness, SECRET, subscribe, type Harness } from './helpers';
@@ -370,6 +371,19 @@ describe('stopping and the plan’s edges', () => {
     h.advance(24 * 60 * MINUTE);
     await h.services.computers.runBackup(c.id);
     expect(await count()).toBe(2);
+  });
+});
+
+describe('the size the app shows', () => {
+  it('is what the machine really has after an upgrade: a disk that couldn’t grow stays its real size', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    // a host that resizes CPU and memory live but keeps the disk it made (labib-hostd: a volume's quota is set when made)
+    const orig = h.compute.resize.bind(h.compute);
+    h.compute.resize = async (id, shape): Promise<Sandbox> => { await orig(id, shape); return { id, status: 'running', publicUrl: 'https://x.test', size: { cpu: shape.cpu, memory: shape.memory, disk: 12 } }; };
+    expect((await h.call('POST', '/v1/billing/change-plan', { token, body: { plan: 'pro', interval: 'monthly' } })).status).toBe(200);
+    await h.work();
+    expect((await view(h, token)).computer!.shape).toEqual({ cpu: 4, memory: 8, disk: 12 });
   });
 });
 

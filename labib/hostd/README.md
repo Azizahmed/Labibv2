@@ -33,8 +33,10 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | `DELETE /v1/computers/:id` | the container, its volume, its backups |
 | `GET/POST /v1/computers/:id/backups`, `DELETE …/backups/:bid`, `POST …/backups/:bid/restore` | backups |
 
-A request bigger than the host's maxima (`MAX_CPUS`, `MAX_MEMORY_MB`) gets the maxima; past `MAX_COMPUTERS` a create is
-refused (`409 host_full`); a start that would leave the host under `MIN_AVAILABLE_MB` is refused (`503 low_memory`), and the
+Each computer gets exactly the size the backend asks for, its plan's (`labib/server/src/plans.ts`: Starter 2 vCPU /
+4 GB / 12 GB up to Ultra and Scale 4 / 32 / 80), as AppuBot's computers did. `MAX_CPUS`, `MAX_MEMORY_MB` and `MAX_DISK_GB`
+are the host's safety caps: a request above one is refused (`409 too_big`), never cut down, so the app always shows what
+the computer has. Past `MAX_COMPUTERS` a create is refused (`409 host_full`); a start that would leave the host under `MIN_AVAILABLE_MB` is refused (`503 low_memory`), and the
 watchdog stops every running computer when the host falls under it.
 
 ## Settings
@@ -46,7 +48,8 @@ watchdog stops every running computer when the host falls under it.
 | `HOSTD_RUNTIME` | `runsc` | the OCI runtime of the computers and their backup jobs: gVisor. A runtime Docker doesn't have refuses creates (`503 no_runtime`); `runc` only on a development host |
 | `CHROMIUM_NO_SANDBOX` | 0 | 1: Chromium on the computers runs with `--no-sandbox`. A fallback for a host without gVisor only |
 | `IMAGE` | `labib-computer:latest` | the computer image, local to the host (the backend cannot pick another) |
-| `MAX_COMPUTERS`, `MAX_CPUS`, `MAX_MEMORY_MB` | 1, 1, 2500 | hard limits |
+| `MAX_COMPUTERS`, `MAX_CPUS`, `MAX_MEMORY_MB`, `MAX_DISK_GB` | 1, 4, 32768, 80 | safety caps (the largest plan); above one a request is refused, not shrunk |
+| `DISK_LIMIT` | `quota` | `quota`: the computer's volume gets its plan's disk as an XFS project quota (below, "Disk"); `none`: no limit (development hosts) |
 | `PIDS_LIMIT`, `SHM_MB` | 2048, 512 | per computer (Chromium needs the shared memory) |
 | `NO_NEW_PRIVILEGES` | 1 | 0 only where Docker refuses it (a confined snap Docker) |
 | `MIN_AVAILABLE_MB`, `WATCHDOG_SECONDS` | 800, 15 | the memory watchdog (0: off) |
@@ -77,7 +80,8 @@ chown 1000:1000 /etc/nginx/labib/map /srv/labib/backups  # hostd runs as uid 100
 touch /etc/nginx/labib/map/computers.map && chown 1000:1000 /etc/nginx/labib/map/computers.map
 rnd() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 KNOCK=$(rnd)
-( umask 077; printf 'HOSTD_TOKEN=%s\nKNOCK_TOKEN=%s\nMAX_COMPUTERS=1\nMAX_CPUS=1\nMAX_MEMORY_MB=2500\n' "$(rnd)" "$KNOCK" > /srv/labib/hostd.env )
+# MAX_COMPUTERS: how many plan-sized computers this host's memory holds (a Starter is 4 GB; keep the watchdog's 800 MB free)
+( umask 077; printf 'HOSTD_TOKEN=%s\nKNOCK_TOKEN=%s\nMAX_COMPUTERS=1\n' "$(rnd)" "$KNOCK" > /srv/labib/hostd.env )
 # nginx sends the knock token (@labib_knock in labib-computers.conf includes this file); root-only, nginx reads it as root
 ( umask 077; printf 'proxy_set_header X-Labib-Knock "%s";\n' "$KNOCK" > /etc/nginx/labib/knock-token.conf )
 cp deploy/nginx/*.conf /etc/nginx/http.d/
@@ -125,6 +129,33 @@ capability): deploy the new compose file, write `KNOCK_TOKEN` and `knock-token.c
 rebuild each computer (`POST /v1/computers/:id/rebuild`, or Fix your computer › Update in the app). The rebuild makes the
 new container on the isolated network under gVisor with the same volume. When no container is left on
 `labib-computers`, remove it: `docker network rm labib-computers`.
+
+## Disk
+
+A computer's files are its volume `labib-c-<id>` at `/data`. hostd makes it with Docker's local driver and `size=<plan's
+GB>G`, which Docker turns into an **XFS project quota** on the volume's folder: writing past it fails with "no space
+left", for the computer only. This needs Docker's data root (`/var/lib/docker`) on an XFS filesystem mounted with
+`pquota`. Docker refuses the option elsewhere, and hostd then refuses the create with `503 no_disk_quota`. The rest of
+the container (its image layer, `/tmp`) is not counted: the computer's own data is all in `/data`.
+
+On host1 (Alpine, its root on ext4), once, before the first plan-sized computer:
+
+```sh
+df -T /var/lib/docker                         # ext4 today: no project quotas
+# a dedicated XFS disk (Hostinger: an added volume; or a file of the size the computers need, below)
+apk add xfsprogs
+truncate -s 200G /srv/labib/docker-data.img && mkfs.xfs /srv/labib/docker-data.img
+# Docker's data moves there: computers are stopped for it, so plan the window (other services on this Docker restart too)
+echo '/srv/labib/docker-data.img /var/lib/docker xfs loop,pquota 0 0' >> /etc/fstab
+```
+
+Moving `/var/lib/docker` means stopping Docker once (everything on it), copying its data, mounting, and starting it
+again. That is the owner's call for host1, which runs other services. Until then, `DISK_LIMIT=none` keeps creating
+computers with no disk limit; each says so (`diskGb: null`) and the backend keeps the plan's number for the app.
+
+A disk can't grow through Docker after it is made. On an upgrade, CPU and memory change at once and hostd reports the
+disk the computer still has, so the app shows that. Growing a disk (a new volume of the new size, the files copied over)
+is not built yet.
 
 ## gVisor (host1: install by hand, once)
 

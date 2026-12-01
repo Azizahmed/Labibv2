@@ -526,9 +526,14 @@ export class ComputerService {
     await this.ctx.control.state(this.target(c), { state: 'ok' }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));
   }
 
-  /** the machine's real CPUs and memory into the row's shape when the provider says them (the app shows them beside the plan's) */
-  private sizeOf(c: { shape: { cpu: number; memory: number; disk: number } }, box: { size?: { cpu: number; memory: number } }): { shape?: { cpu: number; memory: number; disk: number } } {
-    return box.size ? { shape: { ...c.shape, cpu: box.size.cpu, memory: box.size.memory } } : {};
+  /**
+   * The machine's real CPUs, memory and disk into the row's shape when the provider says them: the app shows the row, so
+   * it shows what the computer really has. A disk with no limit (a development host) keeps the plan's number.
+   */
+  private sizeOf(c: { shape: { cpu: number; memory: number; disk: number } }, box: { size?: { cpu: number; memory: number; disk?: number | null } } | void): { shape?: { cpu: number; memory: number; disk: number } } {
+    if (!box?.size) return {};
+    const disk = typeof box.size.disk === 'number' && box.size.disk > 0 ? box.size.disk : c.shape.disk;
+    return { shape: { ...c.shape, cpu: box.size.cpu, memory: box.size.memory, disk } };
   }
 
   async runCreate(computerId: string): Promise<void> {
@@ -617,9 +622,11 @@ export class ComputerService {
   async runResize(computerId: string, shape: { cpu: number; memory: number; disk: number }): Promise<void> {
     const c = await this.ctx.repo.computers.get(computerId);
     if (!c?.providerId || c.state === 'deleted') { if (c) await this.ctx.repo.computers.update(c.id, { resizing: false }); return; }
-    await this.ctx.compute.resize(c.providerId, shape);
-    await this.ctx.repo.computers.update(c.id, { shape, resizing: false });
-    await this.log(c.id, 'instance.resize', 'system', `${shape.cpu} vCPU / ${shape.memory} GB / ${shape.disk} GB`);
+    const box = await this.ctx.compute.resize(c.providerId, shape);
+    // what the machine has now (a disk that can't grow on the host stays its size, and the app says so)
+    const now = this.sizeOf({ shape }, box).shape ?? shape;
+    await this.ctx.repo.computers.update(c.id, { shape: now, resizing: false });
+    await this.log(c.id, 'instance.resize', 'system', `${now.cpu} vCPU / ${now.memory} GB / ${now.disk} GB`);
   }
 
   /** tell the computer about a removed device or member; a computer that isn't running is asked later */

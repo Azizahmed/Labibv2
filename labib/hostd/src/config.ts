@@ -48,10 +48,21 @@ const EnvSchema = z.object({
   BACKUP_DIR: z.string().default('/srv/labib/backups'),
   /** backups kept per kind (nightly, manual) */
   BACKUPS_KEPT: int(7, 1),
-  /** hard limits: no request gets more; a bigger one is cut down to these */
+  /**
+   * Each computer gets its plan's real size (labib/server/src/plans.ts). These are the host's safety caps, not a size:
+   * a request above one is refused (`409 too_big`), never cut down, so a computer is always the size the app shows. The
+   * defaults fit the largest plan (4 vCPU, 32 GB, 80 GB).
+   */
   MAX_COMPUTERS: int(1, 0),
-  MAX_CPUS: num(1),
-  MAX_MEMORY_MB: int(2500, 256),
+  MAX_CPUS: num(4),
+  MAX_MEMORY_MB: int(32_768, 256),
+  MAX_DISK_GB: int(80, 1),
+  /**
+   * how a computer's disk is held to its plan: `quota` (the default) makes its volume with Docker's `size` option, an XFS
+   * project quota (Docker's data root must be on XFS mounted with `pquota`; README, "Disk"); `none` leaves it unlimited
+   * (a development host), and the computer then says it has no disk limit
+   */
+  DISK_LIMIT: z.enum(['quota', 'none']).default('quota'),
   PIDS_LIMIT: int(2048, 64),
   SHM_MB: int(512, 64),
   /** run the computers with no-new-privileges (1, the default; 0 only where the Docker can't, e.g. a confined snap Docker) */

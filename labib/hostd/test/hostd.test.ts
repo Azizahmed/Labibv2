@@ -18,7 +18,7 @@ function setup(over: Record<string, string> = {}) {
   mkdirSync(join(dir, 'nginx'));
   const config = loadConfig({
     HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: KNOCK, DOCKER_URL: 'http://docker-proxy:2375', MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'backups'),
-    MAX_COMPUTERS: '2', MAX_CPUS: '1', MAX_MEMORY_MB: '2500', READY_TIMEOUT_SECONDS: '5', PUBLIC_TIMEOUT_SECONDS: '0', ...over,
+    MAX_COMPUTERS: '2', READY_TIMEOUT_SECONDS: '5', PUBLIC_TIMEOUT_SECONDS: '0', ...over,
   });
   const fd = new FakeDocker();
   // a job's tar writes its archive where the script says
@@ -29,7 +29,7 @@ function setup(over: Record<string, string> = {}) {
     if (m) writeFileSync(join(bind, m[1]!), 'x'.repeat(100));
     return 0;
   };
-  let mem = 4000;
+  let mem = 8000;
   let t = Date.UTC(2026, 10, 27, 10, 0, 0);
   const probes: string[] = [];
   const healthy = new Set<string>();
@@ -57,25 +57,49 @@ function setup(over: Record<string, string> = {}) {
   };
 }
 type S = ReturnType<typeof setup>;
-const create = (s: S, key = 'create-cmp_1', o: Partial<{ cpu: number; memoryMb: number }> = {}) =>
-  s.hostd.create({ idempotencyKey: key, cpu: o.cpu ?? 2, memoryMb: o.memoryMb ?? 4096, port: 7443, env: ENV });
+// a Starter computer (labib/server/src/plans.ts: 2 vCPU, 4 GB, 12 GB)
+const create = (s: S, key = 'create-cmp_1', o: Partial<{ cpu: number; memoryMb: number; diskGb: number }> = {}) =>
+  s.hostd.create({ idempotencyKey: key, cpu: o.cpu ?? 2, memoryMb: o.memoryMb ?? 4096, diskGb: o.diskGb ?? 12, port: 7443, env: ENV });
 
 describe('labib-hostd', () => {
   let s: S;
   beforeEach(() => { s = setup(); });
 
-  it('creates a computer within the host limits, on 127.0.0.1 only, with its volume and address', async () => {
+  it('creates a computer of exactly its plan\'s size, on 127.0.0.1 only, with its volume and address', async () => {
     const v = await create(s);
     expect(v.id).toMatch(/^c[a-z0-9]{11}$/);
-    expect(v).toMatchObject({ status: 'running', publicUrl: `https://${v.id}.c.labib.bot`, cpu: 1, memoryMb: 2500 });
+    expect(v).toMatchObject({ status: 'running', publicUrl: `https://${v.id}.c.labib.bot`, cpu: 2, memoryMb: 4096, diskGb: 12 });
     const c = s.fd.containers.get(`lc-${v.id}`)!;
     expect(c.spec.Image).toBe('labib-computer:latest');
     expect(c.spec.HostConfig.PortBindings).toEqual({ '7443/tcp': [{ HostIp: '127.0.0.1', HostPort: '32100' }] });
     expect(c.spec.HostConfig.Mounts).toEqual([{ Type: 'volume', Source: `labib-c-${v.id}`, Target: '/data' }]);
-    expect(c.spec.HostConfig).toMatchObject({ NanoCpus: 1e9, Memory: 2500 * 1048576, MemorySwap: 2500 * 1048576, PidsLimit: 2048, NetworkMode: 'labib-computers-isolated', SecurityOpt: ['no-new-privileges:true'] });
+    expect(c.spec.HostConfig).toMatchObject({ NanoCpus: 2e9, Memory: 4096 * 1048576, MemorySwap: 4096 * 1048576, PidsLimit: 2048, NetworkMode: 'labib-computers-isolated', SecurityOpt: ['no-new-privileges:true'] });
     expect(c.spec.Env).toEqual(expect.arrayContaining(['LABIB_CLOUD_PORT=7443', `LABIB_CLOUD_PUBLIC_URL=https://${v.id}.c.labib.bot`, 'LABIB_CLOUD_CONTROL_TOKEN=ctl_0123456789abcdef']));
     expect(s.fd.volumes.has(`labib-c-${v.id}`)).toBe(true);
+    // the disk: an XFS project quota on its volume
+    expect(s.fd.volumeOpts.get(`labib-c-${v.id}`)).toEqual({ size: '12G' });
     expect(readFileSync(s.config.MAP_FILE, 'utf8')).toContain(`${v.id} 127.0.0.1:32100;`);
+  });
+
+  it('gives every plan its size up to the largest (4 vCPU, 32 GB, 80 GB), and refuses past the host\'s caps instead of shrinking', async () => {
+    const big = setup({ MAX_COMPUTERS: '5' });
+    expect(await create(big, 'k-ultra', { cpu: 4, memoryMb: 32_768, diskGb: 80 })).toMatchObject({ cpu: 4, memoryMb: 32_768, diskGb: 80 });
+    const small = setup({ MAX_CPUS: '1', MAX_MEMORY_MB: '2500', MAX_DISK_GB: '10' });
+    await expect(create(small)).rejects.toMatchObject({ status: 409, code: 'too_big' });
+    await expect(create(small, 'k2', { cpu: 1, memoryMb: 2048, diskGb: 12 })).rejects.toMatchObject({ status: 409, code: 'too_big', message: expect.stringContaining('MAX_DISK_GB') });
+    expect(small.fd.containers.size).toBe(0);
+    expect(small.fd.volumes.size).toBe(0);
+  });
+
+  it('a Docker that can\'t hold a disk quota refuses with a clear error; DISK_LIMIT=none makes an unlimited one that says so', async () => {
+    s.fd.quotaSupport = false;
+    await expect(create(s)).rejects.toMatchObject({ status: 503, code: 'no_disk_quota', message: expect.stringContaining('XFS') });
+    expect(s.fd.containers.size).toBe(0);
+    const none = setup({ DISK_LIMIT: 'none' });
+    none.fd.quotaSupport = false;
+    const v = await create(none);
+    expect(v.diskGb).toBeNull();
+    expect(none.fd.volumeOpts.has(`labib-c-${v.id}`)).toBe(false);
   });
 
   it('returns the same computer for the same idempotency key, and refuses past MAX_COMPUTERS', async () => {
@@ -106,17 +130,18 @@ describe('labib-hostd', () => {
     expect((await s.hostd.pause(v.id)).status).toBe('paused');
     expect(s.fd.containers.get(`lc-${v.id}`)!.status).toBe('exited');
     expect((await s.hostd.get(v.id))!.status).toBe('stopped');
-    s.setMem(3000); // 3000 - 2500 < 800
+    s.setMem(4500); // 4500 - 4096 < 800
     await expect(s.hostd.start(v.id)).rejects.toMatchObject({ code: 'low_memory' });
-    s.setMem(4000);
+    s.setMem(8000);
     expect((await s.hostd.start(v.id)).status).toBe('running');
     expect(s.probes.at(-1)).toBe(`http://127.0.0.1:${s.fd.containers.get(`lc-${v.id}`)!.spec.Labels!['labib.port']}/api/health`);
   });
 
   it('resizes within the limits and rebuilds from the image keeping volume, port and settings', async () => {
     const v = await create(s);
-    expect(await s.hostd.resize(v.id, 0.5, 1024)).toMatchObject({ cpu: 0.5, memoryMb: 1024 });
-    expect(await s.hostd.resize(v.id, 8, 64_000)).toMatchObject({ cpu: 1, memoryMb: 2500 });
+    expect(await s.hostd.resize(v.id, 4, 8192, 20)).toMatchObject({ cpu: 4, memoryMb: 8192, diskGb: 12 });
+    await expect(s.hostd.resize(v.id, 8, 64_000)).rejects.toMatchObject({ code: 'too_big' });
+    expect(await s.hostd.get(v.id)).toMatchObject({ cpu: 4, memoryMb: 8192 });
     const before = s.fd.containers.get(`lc-${v.id}`)!;
     const r = await s.hostd.rebuild(v.id);
     const after = s.fd.containers.get(`lc-${v.id}`)!;
@@ -188,7 +213,7 @@ describe('labib-hostd HTTP', () => {
     expect((await s.app.request('/v1/info')).status).toBe(401);
     const r = await s.req('GET', '/v1/info');
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ computers: 0, maxComputers: 2, imagePresent: true, memAvailableMb: 4000 });
+    expect(await r.json()).toMatchObject({ computers: 0, maxComputers: 2, imagePresent: true, memAvailableMb: 8000 });
   });
 
   it('runs a computer through its life over HTTP', async () => {
@@ -274,11 +299,11 @@ describe('labib-hostd: a knock on a sleeping computer\'s address wakes it', () =
   it('a wake the host has no memory for fails, and knocks wait before trying again', async () => {
     const v = await create(s);
     await s.hostd.pause(v.id);
-    s.setMem(3000);
+    s.setMem(4500);
     expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'waking' } });
     await s.hostd.wakeUnderWay(v.id);
     expect(state(v.id)).toBe('exited');
-    s.setMem(4000);
+    s.setMem(8000);
     expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'asleep' } });
     s.advance(KNOCK_RETRY_MS);
     expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'waking' } });
@@ -291,7 +316,7 @@ describe('labib-hostd: a knock on a sleeping computer\'s address wakes it', () =
     s.setMem(700);
     await s.hostd.watchdogTick();
     expect(await s.hostd.isAsleep(v.id)).toBe(true);
-    s.setMem(4000);
+    s.setMem(8000);
     expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'waking' } });
     await s.hostd.wakeUnderWay(v.id);
     expect(state(v.id)).toBe('running');

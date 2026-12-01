@@ -79,7 +79,10 @@ export class Docker {
   async wait(name: string): Promise<number> {
     return ((await this.call('POST', `/containers/${encodeURIComponent(name)}/wait`)) as { StatusCode: number }).StatusCode;
   }
-  async createVolume(name: string, labels: Record<string, string>): Promise<void> { await this.call('POST', '/volumes/create', { Name: name, Labels: labels }); }
+  /** `driverOpts.size` (`12G`): the local driver's XFS project quota, refused by a daemon whose data root has none */
+  async createVolume(name: string, labels: Record<string, string>, driverOpts: Record<string, string> = {}): Promise<void> {
+    await this.call('POST', '/volumes/create', { Name: name, Labels: labels, ...(Object.keys(driverOpts).length ? { Driver: 'local', DriverOpts: driverOpts } : {}) });
+  }
   async removeVolume(name: string): Promise<void> { await this.call('DELETE', `/volumes/${encodeURIComponent(name)}`, undefined, [204, 404]); }
   async imageExists(image: string): Promise<boolean> {
     try { await this.call('GET', `/images/${encodeURIComponent(image)}/json`); return true; } catch (e) {

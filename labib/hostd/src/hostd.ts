@@ -11,15 +11,16 @@ import { DockerError, type ContainerInspect, type ContainerSpec, type Docker } f
  */
 
 export type Status = 'creating' | 'running' | 'paused' | 'stopped' | 'failed';
-export interface ComputerView { id: string; status: Status; publicUrl: string; cpu: number; memoryMb: number }
+/** `diskGb`: the disk quota its volume was made with (null: no limit, DISK_LIMIT=none or a computer made before) */
+export interface ComputerView { id: string; status: Status; publicUrl: string; cpu: number; memoryMb: number; diskGb: number | null }
 export interface Backup { id: string; kind: 'nightly' | 'manual'; createdAt: number; sizeBytes: number }
-export interface CreateRequest { idempotencyKey: string; cpu: number; memoryMb: number; port: number; env: Record<string, string> }
+export interface CreateRequest { idempotencyKey: string; cpu: number; memoryMb: number; /** the plan's disk (GB); omitted by an older backend: MAX_DISK_GB */ diskGb?: number; port: number; env: Record<string, string> }
 
 export class HostdError extends Error {
   constructor(readonly status: 400 | 404 | 409 | 422 | 500 | 503, readonly code: string, message: string) { super(message); this.name = 'HostdError'; }
 }
 
-const LABEL = { computer: 'labib.computer', port: 'labib.port', gateway: 'labib.gateway', idem: 'labib.idem', job: 'labib.job' } as const;
+const LABEL = { computer: 'labib.computer', port: 'labib.port', gateway: 'labib.gateway', idem: 'labib.idem', job: 'labib.job', disk: 'labib.disk' } as const;
 const ID_RE = /^[a-z][a-z0-9]{11}$/;
 const BACKUP_RE = /^(nightly|manual)-(\d{8}T\d{6})(\d{3})?$/;
 const ENV_KEY_RE = /^LABIB_[A-Z0-9_]{1,60}$/;
@@ -174,13 +175,38 @@ export class Hostd {
   private view(id: string, i: ContainerInspect, status?: Status): ComputerView {
     const s = i.State.Status;
     const mapped: Status = s === 'running' || s === 'restarting' ? 'running' : s === 'created' ? 'creating' : s === 'dead' ? 'failed' : 'stopped';
-    return { id, status: status ?? mapped, publicUrl: this.publicUrl(id), cpu: (i.HostConfig.NanoCpus ?? 0) / 1e9, memoryMb: Math.round((i.HostConfig.Memory ?? 0) / 1048576) };
+    const disk = Number(i.Config.Labels?.[LABEL.disk] ?? 0);
+    return {
+      id, status: status ?? mapped, publicUrl: this.publicUrl(id), cpu: (i.HostConfig.NanoCpus ?? 0) / 1e9, memoryMb: Math.round((i.HostConfig.Memory ?? 0) / 1048576),
+      diskGb: Number.isInteger(disk) && disk > 0 ? disk : null,
+    };
   }
 
-  /** the request cut down to this host's hard limits */
+  /**
+   * The size asked for, exactly: a computer is its plan's size (labib/server/src/plans.ts). Above one of this host's
+   * safety caps it is refused, never cut down, so what the app shows is what the computer has.
+   */
   private limits(cpu: number, memoryMb: number): { cpu: number; memoryMb: number } {
     if (!(cpu > 0) || !(memoryMb > 0)) throw new HostdError(400, 'invalid', 'cpu and memoryMb must be positive.');
-    return { cpu: Math.min(cpu, this.c.MAX_CPUS), memoryMb: Math.max(256, Math.min(Math.round(memoryMb), this.c.MAX_MEMORY_MB)) };
+    const mem = Math.max(256, Math.round(memoryMb));
+    if (cpu > this.c.MAX_CPUS || mem > this.c.MAX_MEMORY_MB) {
+      throw new HostdError(409, 'too_big', `This host gives a computer at most ${this.c.MAX_CPUS} CPU and ${this.c.MAX_MEMORY_MB} MB (MAX_CPUS, MAX_MEMORY_MB); ${cpu} CPU and ${mem} MB were asked for.`);
+    }
+    return { cpu, memoryMb: mem };
+  }
+  /** the disk quota a new computer gets (GB), or null with DISK_LIMIT=none */
+  private disk(asked: number | undefined): number | null {
+    if (this.c.DISK_LIMIT === 'none') return null;
+    const gb = asked ?? this.c.MAX_DISK_GB;
+    if (!Number.isInteger(gb) || gb < 1) throw new HostdError(400, 'invalid', 'diskGb must be a whole number of GB.');
+    if (gb > this.c.MAX_DISK_GB) throw new HostdError(409, 'too_big', `This host gives a computer at most ${this.c.MAX_DISK_GB} GB of disk (MAX_DISK_GB); ${gb} GB was asked for.`);
+    return gb;
+  }
+  /** Docker's refusal of a volume quota, made clear */
+  private quotaError(e: unknown): unknown {
+    return e instanceof DockerError && /quota/i.test(e.message)
+      ? new HostdError(503, 'no_disk_quota', 'Docker can\'t limit a computer\'s disk here: its data root needs XFS mounted with pquota (labib/hostd/README.md, "Disk"). DISK_LIMIT=none runs without a limit (development hosts).')
+      : e;
   }
 
   private async computers() {
@@ -227,7 +253,7 @@ export class Hostd {
     await rename(tmp, this.c.MAP_FILE);
   }
 
-  private spec(id: string, port: number, gateway: number, env: Record<string, string>, idem: string, cpu: number, memoryMb: number): ContainerSpec {
+  private spec(id: string, port: number, gateway: number, env: Record<string, string>, idem: string, cpu: number, memoryMb: number, diskGb: number | null): ContainerSpec {
     const memory = memoryMb * 1048576;
     return {
       Image: this.c.IMAGE,
@@ -235,7 +261,7 @@ export class Hostd {
         ...env, LABIB_CLOUD_PORT: String(gateway), LABIB_CLOUD_PUBLIC_URL: this.publicUrl(id),
         ...(this.c.CHROMIUM_NO_SANDBOX === '1' ? { LABIB_CHROMIUM_NO_SANDBOX: '1' } : {}),
       }).map(([k, v]) => `${k}=${v}`),
-      Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem },
+      Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem, ...(diskGb ? { [LABEL.disk]: String(diskGb) } : {}) },
       ExposedPorts: { [`${gateway}/tcp`]: {} },
       HostConfig: {
         Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data' }],
@@ -314,12 +340,16 @@ export class Hostd {
       for (let p = this.c.PORT_FIRST; p <= this.c.PORT_LAST; p++) if (!used.has(p)) { port = p; break; }
       if (!port) throw new HostdError(409, 'host_full', 'No free port is left on this host.');
       const { cpu, memoryMb } = this.limits(req.cpu, req.memoryMb);
+      const diskGb = this.disk(req.diskGb);
       await this.ready();
       const id = `c${randomBytes(8).toString('hex').slice(0, 11)}`;
       return this.serial(id, async () => {
-        await this.docker.createVolume(this.volume(id), { [LABEL.computer]: id });
         try {
-          await this.docker.create(this.name(id), this.spec(id, port, req.port, env, idem, cpu, memoryMb)).catch((e) => { throw this.runtimeError(e); });
+          // the disk: an XFS project quota on the computer's volume (Docker's local driver, `size`)
+          await this.docker.createVolume(this.volume(id), { [LABEL.computer]: id, ...(diskGb ? { [LABEL.disk]: String(diskGb) } : {}) }, diskGb ? { size: `${diskGb}G` } : {});
+        } catch (e) { throw this.quotaError(e); }
+        try {
+          await this.docker.create(this.name(id), this.spec(id, port, req.port, env, idem, cpu, memoryMb, diskGb)).catch((e) => { throw this.runtimeError(e); });
           await this.docker.start(this.name(id));
           await this.waitReady(id, port);
         } catch (e) {
@@ -330,7 +360,7 @@ export class Hostd {
         }
         await this.writeMap();
         const reachable = this.c.PUBLIC_TIMEOUT_SECONDS > 0 ? await this.waitPublic(id) : true;
-        this.log(`created ${id} (port ${port}, ${cpu} CPU, ${memoryMb} MB)${reachable ? '' : '; its public address did not answer yet'}`);
+        this.log(`created ${id} (port ${port}, ${cpu} CPU, ${memoryMb} MB, ${diskGb ? `${diskGb} GB disk` : 'no disk limit'})${reachable ? '' : '; its public address did not answer yet'}`);
         return this.view(id, await this.must(id));
       });
     });
@@ -424,13 +454,20 @@ export class Hostd {
     });
   }
 
-  resize(id: string, cpu: number, memoryMb: number): Promise<ComputerView> {
+  /**
+   * New CPU and memory, live. The disk can't grow through Docker (a volume's quota is set when it is made): the answer
+   * keeps saying the disk the computer really has, so the backend shows that, and growing it is a step on the host
+   * (README, "Disk").
+   */
+  resize(id: string, cpu: number, memoryMb: number, diskGb?: number): Promise<ComputerView> {
     return this.serial(id, async () => {
       await this.must(id);
       const l = this.limits(cpu, memoryMb);
       const memory = l.memoryMb * 1048576;
       await this.docker.update(this.name(id), { NanoCpus: Math.round(l.cpu * 1e9), Memory: memory, MemorySwap: memory });
-      return this.view(id, await this.must(id));
+      const v = this.view(id, await this.must(id));
+      if (diskGb !== undefined && v.diskGb !== null && diskGb > v.diskGb) this.log(`resize ${id}: ${diskGb} GB of disk asked for; it stays ${v.diskGb} GB until it is grown on the host (README, "Disk")`);
+      return v;
     });
   }
 
@@ -447,7 +484,8 @@ export class Hostd {
       // the new container gets this host's isolation (runtime, network, capabilities): a computer made before it moves over here
       await this.ready();
       await this.docker.remove(this.name(id));
-      await this.docker.create(this.name(id), this.spec(id, port, gateway, env, labels[LABEL.idem] ?? '', cpu, memoryMb)).catch((e) => { throw this.runtimeError(e); });
+      const disk = Number(labels[LABEL.disk] ?? 0);
+      await this.docker.create(this.name(id), this.spec(id, port, gateway, env, labels[LABEL.idem] ?? '', cpu, memoryMb, disk > 0 ? disk : null)).catch((e) => { throw this.runtimeError(e); });
       await this.docker.start(this.name(id));
       await this.waitReady(id, port);
       await this.markAsleep(id, false);

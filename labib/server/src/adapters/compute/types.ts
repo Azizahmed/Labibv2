@@ -28,8 +28,8 @@ export interface SandboxSpec {
 }
 export interface Sandbox {
   id: string; status: SandboxStatus; publicUrl: string | null;
-  /** the CPUs and memory (GB) the machine really has, when the provider says (a host cuts a request down to its limits) */
-  size?: { cpu: number; memory: number };
+  /** what the machine really has (memory in GB; disk in GB, null: no disk limit), when the provider says */
+  size?: { cpu: number; memory: number; disk?: number | null };
 }
 
 /**
@@ -50,7 +50,8 @@ export interface ComputerProvider {
   /** delete it and its disk: not recoverable */
   delete(id: string): Promise<void>;
   /** more CPU or memory, more disk (disk never shrinks); the machine restarts */
-  resize(id: string, shape: CloudShape): Promise<void>;
+  /** the machine after the change, when the provider says (its real size may differ from the one asked: the disk) */
+  resize(id: string, shape: CloudShape): Promise<Sandbox | void>;
   /** saved copies of its files, newest first */
   listBackups(id: string): Promise<CloudBackup[]>;
   createBackup(id: string, kind: 'nightly' | 'manual'): Promise<CloudBackup>;

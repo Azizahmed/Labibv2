@@ -40,7 +40,7 @@ export class FakeComputerProvider implements ComputerProvider {
   async pause(id: string): Promise<Sandbox> { this.enter('pause'); this.box(id).status = 'paused'; return this.view(id); }
   async stop(id: string): Promise<Sandbox> { this.enter('stop'); this.box(id).status = 'stopped'; return this.view(id); }
   async delete(id: string): Promise<void> { this.enter('delete'); this.boxes.delete(id); }
-  async resize(id: string, shape: CloudShape): Promise<void> { this.enter('resize'); const b = this.box(id); b.shape = { cpu: shape.cpu, memory: shape.memory, disk: Math.max(shape.disk, b.shape.disk) }; }
+  async resize(id: string, shape: CloudShape): Promise<Sandbox | void> { this.enter('resize'); const b = this.box(id); b.shape = { cpu: shape.cpu, memory: shape.memory, disk: Math.max(shape.disk, b.shape.disk) }; }
   async listBackups(id: string): Promise<CloudBackup[]> { this.enter('listBackups'); return [...this.box(id).backups].sort((a, b) => b.createdAt - a.createdAt); }
   async createBackup(id: string, kind: 'nightly' | 'manual'): Promise<CloudBackup> {
     this.enter('createBackup');

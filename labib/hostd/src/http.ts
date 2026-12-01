@@ -32,10 +32,11 @@ const CreateSchema = z.object({
   idempotencyKey: z.string().min(1).max(200),
   cpu: z.number().positive().max(64),
   memoryMb: z.number().int().positive().max(1_048_576),
+  diskGb: z.number().int().positive().max(10_000).optional(),
   port: z.number().int().min(1).max(65535),
   env: z.record(z.string(), z.string()),
 });
-const ResizeSchema = z.object({ cpu: z.number().positive().max(64), memoryMb: z.number().int().positive().max(1_048_576) });
+const ResizeSchema = z.object({ cpu: z.number().positive().max(64), memoryMb: z.number().int().positive().max(1_048_576), diskGb: z.number().int().positive().max(10_000).optional() });
 const BackupSchema = z.object({ kind: z.enum(['nightly', 'manual']) });
 
 const KNOCK_ANSWER: Record<Knock, { status: 404 | 503; message: string }> = {
@@ -106,7 +107,7 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
   app.post('/v1/computers/:id/rebuild', async (ctx) => ctx.json(await h.rebuild(ctx.req.param('id'))));
   app.post('/v1/computers/:id/resize', async (ctx) => {
     const b = ResizeSchema.parse(await ctx.req.json());
-    return ctx.json(await h.resize(ctx.req.param('id'), b.cpu, b.memoryMb));
+    return ctx.json(await h.resize(ctx.req.param('id'), b.cpu, b.memoryMb, b.diskGb));
   });
   app.delete('/v1/computers/:id', async (ctx) => { await h.delete(ctx.req.param('id')); return ctx.body(null, 204); });
   app.get('/v1/computers/:id/backups', async (ctx) => ctx.json({ backups: await h.listBackups(ctx.req.param('id')) }));

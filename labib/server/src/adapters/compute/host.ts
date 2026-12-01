@@ -12,7 +12,7 @@ import type { ComputerProvider, Sandbox, SandboxSpec, SandboxStatus } from './ty
  */
 export interface ComputeHost { name: string; url: string; token: string }
 
-interface HostView { id: string; status: string; publicUrl: string; cpu: number; memoryMb: number }
+interface HostView { id: string; status: string; publicUrl: string; cpu: number; memoryMb: number; /** an older hostd says nothing */ diskGb?: number | null }
 interface HostInfo { computers: number; running: number; maxComputers: number; memAvailableMb: number | null; imagePresent: boolean }
 
 /**
@@ -80,7 +80,7 @@ export class HostProvider implements ComputerProvider {
   private sandbox(host: ComputeHost, v: HostView): Sandbox {
     return {
       id: `${host.name}:${v.id}`, status: STATUS[v.status] ?? 'unknown', publicUrl: v.publicUrl,
-      ...(v.cpu && v.memoryMb ? { size: { cpu: v.cpu, memory: Math.round(v.memoryMb / 102.4) / 10 } } : {}),
+      ...(v.cpu && v.memoryMb ? { size: { cpu: v.cpu, memory: Math.round(v.memoryMb / 102.4) / 10, ...(v.diskGb !== undefined ? { disk: v.diskGb } : {}) } } : {}),
     };
   }
 
@@ -103,7 +103,7 @@ export class HostProvider implements ComputerProvider {
     }
     const host = await this.pick();
     const v = (await this.call<HostView>(host, 'POST', '/computers', {
-      idempotencyKey: spec.idempotencyKey, cpu: spec.shape.cpu, memoryMb: Math.round(spec.shape.memory * 1024), port: spec.port, env: spec.env,
+      idempotencyKey: spec.idempotencyKey, cpu: spec.shape.cpu, memoryMb: Math.round(spec.shape.memory * 1024), diskGb: spec.shape.disk, port: spec.port, env: spec.env,
     }, { timeoutMs: 600_000 }))!;
     return this.sandbox(host, v);
   }
@@ -125,9 +125,10 @@ export class HostProvider implements ComputerProvider {
     const { host, id } = this.split(providerId);
     await this.call(host, 'DELETE', `/computers/${encodeURIComponent(id)}`, undefined, { allow404: true });
   }
-  async resize(providerId: string, shape: CloudShape): Promise<void> {
+  async resize(providerId: string, shape: CloudShape): Promise<Sandbox | void> {
     const { host, id } = this.split(providerId);
-    await this.call(host, 'POST', `/computers/${encodeURIComponent(id)}/resize`, { cpu: shape.cpu, memoryMb: Math.round(shape.memory * 1024) });
+    const v = await this.call<HostView>(host, 'POST', `/computers/${encodeURIComponent(id)}/resize`, { cpu: shape.cpu, memoryMb: Math.round(shape.memory * 1024), diskGb: shape.disk });
+    return v ? this.sandbox(host, v) : undefined;
   }
   async listBackups(providerId: string): Promise<CloudBackup[]> {
     const { host, id } = this.split(providerId);
