@@ -12,6 +12,10 @@
  * `document.modelContext`), and a preload (./page.ts) that gives the page the explainer's `navigator.modelContext` and
  * reports its tools on the page's own IPC channels. Only http(s) pages load; other schemes are refused. The site asks
  * for no device (camera, microphone, location, notifications…) a bot could use: those are refused too.
+ *
+ * The page tools read and act on a page from an isolated world of its main frame (`executeJavaScriptInIsolatedWorld`,
+ * ./outline.ts), which the page's scripts can't reach. A click is a real mouse event at the element's centre and typing
+ * is `insertText`, both through `sendInputEvent`/`insertText` on the page's own webContents, docked or not (./act.ts).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,6 +23,8 @@ import { randomUUID } from 'node:crypto';
 import { BaseWindow, WebContentsView, app, session, type BrowserWindow, type Session, type WebContents } from 'electron';
 import type { CallOutcome, TabInfo, WebBounds, WebBrowser } from './host';
 import { siteOf } from './permissions';
+import { runAction, type PageDriver } from './act';
+import { PAGE_TOOLS_WORLD, pageToolsCode, type PageOp, type PageRead } from './outline';
 import { CALL_CHANNEL, CHANNEL, INTERACT_CHANNEL, preloadSource } from './page';
 import { readTools, type PageTool } from './registry';
 import { needsYouTitle, windowTitle, type WebLang } from './strings';
@@ -32,6 +38,10 @@ export const USER_MS = 10 * 60_000;
 const SETTLE_MS = 2500;
 /** …and how long the list must stay the same to be taken as done */
 const QUIET_MS = 400;
+/** the most one page-tools step may take in the page */
+const PAGE_STEP_MS = 10_000;
+/** how long an action waits for the load it set off */
+const LOAD_MS = 15_000;
 /** the permissions a page may have without asking the user (none of them reaches a device or the user's data) */
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock']);
 
@@ -71,6 +81,8 @@ interface Tab {
   pending: Map<string, Pending>;
   /** tools of the page waiting for the user now */
   waitingForUser: number;
+  /** bumped when the page starts going to another document (the page tools wait for it to load) */
+  navs: number;
 }
 
 const isWeb = (url: string): boolean => siteOf(url) !== undefined;
@@ -202,7 +214,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     const own = new BaseWindow({ width: 1180, height: 840, show: false, autoHideMenuBar: true, title: windowTitle(o.lang(), '', label) });
     const view = new WebContentsView({ webPreferences: webPreferences() });
     const wc = view.webContents;
-    const t: Tab = { id: String(next++), own, view, wc, closed: false, ...(label ? { label } : {}), tools: [], native: false, reports: 0, lastReport: 0, pending: new Map(), waitingForUser: 0 };
+    const t: Tab = { id: String(next++), own, view, wc, closed: false, ...(label ? { label } : {}), tools: [], native: false, reports: 0, lastReport: 0, pending: new Map(), waitingForUser: 0, navs: 0 };
     own.contentView.addChildView(view);
     fit(t);
     own.on('resize', () => fit(t));
@@ -215,6 +227,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     wc.on('did-navigate-in-page', () => notify(t));
     wc.on('did-start-navigation', (e) => {
       if (!e.isMainFrame || e.isSameDocument) return;
+      t.navs += 1;
       t.tools = [];
       t.reports += 1;
       t.lastReport = Date.now();
@@ -333,6 +346,60 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     if (radius !== undefined) t.view.setBorderRadius(Math.round(Math.max(0, radius) * z));
   };
 
+  /** one step of the page tools in the page's isolated world (the page's own scripts can't reach it) */
+  const inPage = async (t: Tab, op: PageOp): Promise<unknown> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        t.wc.executeJavaScriptInIsolatedWorld(PAGE_TOOLS_WORLD, [{ code: pageToolsCode(op) }]),
+        new Promise((_r, reject) => { timer = setTimeout(() => reject(new Error('The page did not answer in time (it may be busy or loading).')), PAGE_STEP_MS); }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  /** the page tools' real input, on the page's own webContents (docked in the panel or in its own window) */
+  const driver = (t: Tab): PageDriver => {
+    const navsBefore = t.navs;
+    const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const gone = () => t.closed || t.wc.isDestroyed();
+    return {
+      run: (op) => (gone() ? Promise.resolve(null) : inPage(t, op)),
+      async click(x, y) {
+        if (gone()) return;
+        // CSS px of the page, in the view's points: times the page's zoom
+        const z = t.wc.getZoomFactor();
+        const p = { x: Math.round(x * z), y: Math.round(y * z) };
+        t.wc.sendInputEvent({ type: 'mouseMove', ...p });
+        t.wc.sendInputEvent({ type: 'mouseDown', ...p, button: 'left', clickCount: 1 });
+        t.wc.sendInputEvent({ type: 'mouseUp', ...p, button: 'left', clickCount: 1 });
+      },
+      async insertText(text) { if (!gone()) await t.wc.insertText(text); },
+      async key(key) {
+        if (gone()) return;
+        const keyCode = key === 'Enter' ? 'Return' : 'Backspace';
+        t.wc.sendInputEvent({ type: 'keyDown', keyCode });
+        if (key === 'Enter') t.wc.sendInputEvent({ type: 'char', keyCode: '\r' });
+        t.wc.sendInputEvent({ type: 'keyUp', keyCode });
+      },
+      pause: sleep,
+      async settle() {
+        await sleep(150);
+        if (gone() || (t.navs === navsBefore && !t.wc.isLoading())) return;
+        // the action set off a load: wait for it to finish, a while at most
+        await new Promise<void>((r) => {
+          const done = () => { clearTimeout(timer); r(); };
+          const timer = setTimeout(done, LOAD_MS);
+          if (!t.wc.isLoading()) { done(); return; }
+          t.wc.once('did-stop-loading', done);
+          t.wc.once('destroyed', done);
+        });
+        await sleep(250);
+      },
+    };
+  };
+
   const live = (tabId: string): Tab | undefined => {
     const t = tabs.get(tabId);
     return t && !t.closed && !t.wc.isDestroyed() ? t : undefined;
@@ -437,6 +504,22 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
         case 'close': await close(tabId); break;
       }
       return true;
+    },
+
+    async read(tabId, o2) {
+      const t = live(tabId);
+      if (!t) throw new Error(`Tab ${tabId} is closed.`);
+      const r = await inPage(t, { op: 'read', maxChars: o2.maxChars, maxItems: o2.maxItems }) as PageRead | null;
+      if (!r || typeof r !== 'object' || !Array.isArray(r.items)) throw new Error('The page could not be read (it may still be loading). Try again in a moment.');
+      return r;
+    },
+
+    async act(tabId, action, { site }) {
+      const t = live(tabId);
+      if (!t) throw new Error(`Tab ${tabId} is closed.`);
+      const now = siteOf(t.wc.getURL());
+      if (now !== site) throw new Error(`The page moved to another site (${now ?? t.wc.getURL()}), so nothing happened. Read it again with web_read.`);
+      return runAction(driver(t), action);
     },
 
     onChange(fn) { listeners.push(fn); },
