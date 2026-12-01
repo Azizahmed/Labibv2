@@ -12,7 +12,10 @@ export interface CallerContext { threadId: string; botId: string }
 export interface CardOutcome { answer: string; declined?: boolean }
 
 export interface OfficeCore {
-  paths: { dataDir: string };
+  /** `systemDir`: the computer's own folder, shared by every workspace (default `dataDir`): the manager's state and audit */
+  paths: { dataDir: string; systemDir?: string; botsRoot: string };
+  /** the open workspace's bot list, written directly only to give it the manager's record (its one id and folder) */
+  store: { bots: { get(): Bot[]; update(fn: (v: Bot[]) => Bot[] | void): Bot[] } };
   deps: { systemLanguage?: () => string | undefined; showApp?: (threadId?: string) => void };
   log: { info(msg: string, ...a: unknown[]): void; warn(msg: string, ...a: unknown[]): void };
   s: {
@@ -23,6 +26,8 @@ export interface OfficeCore {
       create(p: MethodParams<'bots.create'>): Bot;
       update(id: string, patch: MethodParams<'bots.update'>['patch']): Bot;
       delete(id: string, deleteWorkspace: boolean): Promise<unknown>;
+      /** writes a bot's folder (its generated instructions; never its memory or skills) */
+      scaffold(bot: Bot, regenerate: boolean): void;
     };
     threads: {
       list(o?: { botId?: string; limit?: number }): Thread[];

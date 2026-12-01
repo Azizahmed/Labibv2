@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { lenient } from '@labib/avatar/style'; // LABIB: a saved face is read with the avatar package's rules
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
+import { BotVoiceSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
 
 /**
  * The wire protocol this build speaks, and the oldest peer it still speaks to. Bump PROTOCOL_VERSION for any wire change
@@ -257,6 +258,12 @@ export const BotSchema = z.object({
    * face is derived from the bot's id. Sent as `eyeSize` (camelCase); the snake_case `eye_size` is read too.
    */
   avatarStyle: z.unknown().transform((v) => lenient(v) ?? undefined).optional(),
+  /**
+   * LABIB: the bot's own voice (cloud voice, contract 3): a cloud provider's voice id (`provider`, a
+   * `settings.voice.cloud.providers` id), or this computer's model's voice (no `provider`). Read leniently, like
+   * `avatarStyle`: one that doesn't parse, or has no `voice`, reads as absent; `null` in `bots.update` takes it off.
+   */
+  voice: z.unknown().transform((v) => { const r = BotVoiceSchema.safeParse(v); return r.success && r.data.voice ? r.data : undefined; }).optional(),
   /**
    * A team's AppuBot Cloud computer (`CloudInfo.logins`): the team member whose logins, keys, Vault and connected
    * apps this bot uses while the team's setting is "each person uses their own" (set from the device that made it;
@@ -980,7 +987,8 @@ export type TeachSession = z.infer<typeof TeachSessionSchema>;
 export const BotBundleManifestSchema = z.object({
   version: z.literal(1),
   exportedAt: Timestamp,
-  from: z.object({ hostName: z.string(), platform: z.string(), cloud: z.boolean(), version: z.string().optional() }),
+  /** LABIB: `computerId`, the computer it was made on (a one-way id): a bot's working folder is kept only on that computer */
+  from: z.object({ hostName: z.string(), platform: z.string(), cloud: z.boolean(), version: z.string().optional(), computerId: z.string().optional() }),
   bot: z.object({ name: z.string(), job: z.string().default(''), color: z.string(), shape: z.string(), providerId: z.string(), modelId: z.string().optional(), effort: z.string().optional(), computerUse: z.boolean(), characterName: z.string().optional() }),
   counts: z.object({ threads: z.number().int(), messages: z.number().int(), routines: z.number().int(), skills: z.number().int(), files: z.number().int(), workspaceFiles: z.number().int(), bytes: z.number().int() }),
   /** the Telegram bot this bot answered as, by handle (its token stays where it is) */
@@ -1170,6 +1178,12 @@ export const SettingsSchema = z.object({
     ttsModel: VoiceTtsModelId.default(DEFAULT_VOICE_TTS_MODEL),
     voice: SpeechVoice.default('F1'),
     telegramVoiceReplies: z.boolean().default(true),
+    /**
+     * LABIB: cloud voice by API (contract 3): the providers, and which one hears and which one speaks (`stt`/`tts`
+     * absent: this computer). Absent until the first `voice.cloud.*` change, so settings from before read as they
+     * did; read it as `voice.cloud ?? CloudVoiceSettingsSchema.parse(undefined)` (no providers, the notice unseen).
+     */
+    cloud: CloudVoiceSettingsSchema.unwrap().optional(),
   }).default({ sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel: DEFAULT_VOICE_TTS_MODEL, voice: 'F1', telegramVoiceReplies: true }),
   /**
    * Clearing out what AppuBot keeps (Settings › Storage, `StorageService`): files in chats (attachments, files bots
@@ -1435,5 +1449,7 @@ export const SystemInfoSchema = z.object({
   groupPins: z.boolean().optional(),
   /** the bot shapes it takes (absent from computers that predate it: only `BOT_SHAPES_V1`) */
   botShapes: z.array(z.string()).optional(),
+  /** LABIB: the Office manager's bot id (its host's `isManager`), so the apps put its pinned tile first; absent where there is none */
+  officeManagerId: z.string().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;

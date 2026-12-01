@@ -360,6 +360,14 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */
     case 'provider.login':
       return;
+    // LABIB: the Browser tab (@labib/ui's BrowserPanel) listens for its own bot's pages and reads `web.tabs` again
+    case 'web.tabs.changed':
+    // LABIB: the workspaces changed (labib/packages/workspaces): the switcher keeps them itself (@labib/ui, wave 2)
+    case 'workspaces.updated':
+      return;
+    // LABIB: an agent's accounts changed (contract 4): its page reads `accounts.list` again itself
+    case 'accounts.updated':
+      return;
 
     default: {
       const exhaustive: never = event;

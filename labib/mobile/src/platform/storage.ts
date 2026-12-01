@@ -7,11 +7,12 @@ import * as SecureStore from 'expo-secure-store';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { newId, type DeviceIdentity } from '@appubot/protocol';
+import { WorkspaceSchema, newId, type DeviceIdentity, type Workspace } from '@appubot/protocol';
 import { parseComputersFile, serializeComputersFile, tokenKey, type ComputersFile } from '../core/computers';
 import { parseSettings, serializeSettings, type PhoneSettings } from '../core/settings';
+import { parseLists } from '../core/workspaces';
 
-const K = { computers: 'labib.computers.v1', settings: 'labib.settings.v1', device: 'labib.device.v1' } as const;
+const K = { computers: 'labib.computers.v1', settings: 'labib.settings.v1', device: 'labib.device.v1', workspaces: 'labib.workspaces.v1' } as const;
 
 export async function loadComputers(): Promise<ComputersFile> {
   return parseComputersFile(await AsyncStorage.getItem(K.computers));
@@ -22,6 +23,12 @@ export async function loadSettings(): Promise<PhoneSettings> {
   return parseSettings(await AsyncStorage.getItem(K.settings));
 }
 export const saveSettings = (s: PhoneSettings): Promise<void> => AsyncStorage.setItem(K.settings, serializeSettings(s));
+
+/** each paired computer's workspaces as it last listed them (the switcher shows at once at the next start) */
+export async function loadWorkspaceLists(): Promise<Record<string, Workspace[]>> {
+  return parseLists(await AsyncStorage.getItem(K.workspaces), (w) => { const r = WorkspaceSchema.safeParse(w); return r.success ? r.data : null; });
+}
+export const saveWorkspaceLists = (lists: Record<string, Workspace[]>): Promise<void> => AsyncStorage.setItem(K.workspaces, JSON.stringify(lists));
 
 export const getToken = (id: string): Promise<string | null> => SecureStore.getItemAsync(tokenKey(id));
 export const setToken = (id: string, token: string): Promise<void> => SecureStore.setItemAsync(tokenKey(id), token);

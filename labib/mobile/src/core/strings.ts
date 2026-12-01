@@ -5,10 +5,19 @@
  */
 import { teamAr, teamEn } from './teamStrings';
 import { voiceAr, voiceEn } from './voiceStrings';
+import { voiceCloudAr, voiceCloudEn } from './voiceCloudStrings';
+import { copyBotAr, copyBotEn } from './copyBotStrings';
+import { workspacesAr, workspacesEn } from './workspacesStrings';
 
 export const en = {
   // voice: a call, dictation, Settings > Voice (voiceStrings.ts)
   ...voiceEn,
+  // the computer's cloud voice, read only, in Settings > Voice (voiceCloudStrings.ts)
+  ...voiceCloudEn,
+  // Copy to… another workspace, from a long press on a bot (copyBotStrings.ts)
+  ...copyBotEn,
+  // workspaces: the switcher, its sheet and Settings › Workspace (workspacesStrings.ts)
+  ...workspacesEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
   ...teamEn,
   'common.back': 'Back',
@@ -69,6 +78,7 @@ export const en = {
   'err.closed': 'The connection was closed.',
   'err.disconnected': 'The connection dropped. Trying again…',
   'err.limit': 'This phone already has the most computers it can keep. Remove one first.',
+  'err.desktop_only': 'Do this from your computer.',
 
   // pairing
   'pair.title': 'Connect to your computer',
@@ -314,6 +324,9 @@ export type MessageKey = keyof typeof en;
 
 export const ar: Record<string, string> = {
   ...voiceAr,
+  ...voiceCloudAr,
+  ...copyBotAr,
+  ...workspacesAr,
   ...teamAr,
   'common.back': 'رجوع',
   'common.cancel': 'إلغاء',
@@ -371,6 +384,7 @@ export const ar: Record<string, string> = {
   'err.closed': 'أُغلق الاتصال.',
   'err.disconnected': 'انقطع الاتصال. جارٍ المحاولة مرة أخرى…',
   'err.limit': 'وصل هذا الهاتف إلى أقصى عدد من أجهزة الكمبيوتر يمكنه حفظه. أزل أحدها أولًا.',
+  'err.desktop_only': 'افعل هذا من كمبيوترك.',
 
   'pair.title': 'اتصل بكمبيوترك',
   'pair.subtitle': 'لبيب يعمل على كمبيوترك، وهذا الهاتف شاشة له: محادثاتك وموافقاتك من أي مكان.',

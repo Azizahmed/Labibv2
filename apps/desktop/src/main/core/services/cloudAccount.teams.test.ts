@@ -196,3 +196,54 @@ describe('teams on the cloud account', () => {
   });
 
 });
+
+// LABIB: the dev fake answers team workspaces' routes (2C) as labib/server does, so the preview and a dev run can use them
+describe('team workspaces on the fake backend', () => {
+  const until = async (ok: () => boolean | Promise<boolean>, ms = 8000) => { const t0 = Date.now(); while (!(await ok())) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 50)); } };
+  const acme = async () => (await mac.services.cloudAccount.refresh()).account?.teams?.find((t) => t.id === 'team_acme');
+
+  it('gives Acme’s owner a join code, lists Sara asking to join, and accepting her takes a seat', async () => {
+    fake.set('team-member');
+    fake.set('team-admin');
+    const acc = mac.services.cloudAccount;
+    expect(await acme()).toMatchObject({ owner: true, role: 'admin', members: 2 });
+    const c = await acc.joinCode('team_acme');
+    expect(c.code).toMatch(/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+    expect((await acc.joinCode('team_acme')).code).toBe(c.code);
+    expect((await acc.joinCode('team_acme', true)).code).not.toBe(c.code);
+    expect((await acc.joinRequests('team_acme')).requests).toEqual([expect.objectContaining({ id: 'jr_sara', email: 'sara@example.com', name: 'Sara' })]);
+    await acc.answerJoin('team_acme', 'jr_sara', true);
+    expect((await acc.joinRequests('team_acme')).requests).toEqual([]);
+    expect(await acme()).toMatchObject({ members: 3 });
+    await expect(acc.answerJoin('team_acme', 'jr_sara', false)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('asks to join by a code or its link; a junk code and one of your own teams are refused', async () => {
+    const acc = mac.services.cloudAccount;
+    expect(await acc.join('https://labib.bot/j/k7qf-m2xr')).toEqual({ status: 'pending', team: { id: 'team_partners', name: 'Partners' } });
+    await expect(acc.join('nope')).rejects.toMatchObject({ code: 'invalid_code' });
+    const own = (await acc.joinCode('team_acme')).code;
+    await expect(acc.join(own)).rejects.toMatchObject({ code: 'already_member' });
+  });
+
+  it('makes a team as a workspace at checkout, with you its owner and its mark; its owner archives it and buys it back', async () => {
+    const acc = mac.services.cloudAccount;
+    const r = await acc.teamWorkspace({ name: 'Studio', mark: { colour: 6, pattern: 1 } });
+    expect(r).toMatchObject({ status: 'checkout', checkoutUrl: expect.stringContaining('team:monthly') });
+    await until(async () => !!(await acc.refresh()).account?.teams?.some((t) => t.name === 'Studio'));
+    expect((await acc.refresh()).account?.teams?.find((t) => t.name === 'Studio')).toMatchObject({ owner: true, role: 'admin', mark: { colour: 6, pattern: 1 } });
+    const archived = await acc.archiveTeam('team_acme');
+    expect(archived.purgeAt).toBeGreaterThan(archived.archivedAt);
+    expect(await acme()).toMatchObject({ archivedAt: archived.archivedAt });
+    expect(await acc.restoreTeam('team_acme')).toMatchObject({ status: 'checkout' });
+    await until(async () => (await acme())?.archivedAt === undefined);
+  });
+
+  it('a member may not archive, nor see the requests', async () => {
+    fake.set('team-admin');
+    fake.set('team-member');
+    const acc = mac.services.cloudAccount;
+    await expect(acc.joinRequests('team_acme')).rejects.toMatchObject({ code: 'not_admin' });
+    await expect(acc.archiveTeam('team_acme')).rejects.toMatchObject({ code: 'not_admin' });
+  });
+});

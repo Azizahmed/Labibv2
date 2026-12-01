@@ -14,6 +14,8 @@ import type { LocaleState } from './locale';
 import { xvncScreen } from './rfb';
 import { genuiFromCore } from '@labib/genui/host';
 import { createChatChannels } from '@labib/channels';
+import { createAccountsHost } from '@labib/accounts';
+import { RpcError } from '../../desktop/src/main/core/util';
 
 export interface BuildOptions {
   cloud: CloudDeps;
@@ -70,6 +72,8 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     importCua,
     // Slack, Discord, WhatsApp and Teams beside Telegram: the cloud computer has the public address WhatsApp and Teams need
     chatChannels: (ctx) => createChatChannels(ctx),
+    // shared agent accounts (contract 4): on a team's computer they are the computer's, its admin's to manage
+    accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...o.override,
   };
 }

@@ -18,8 +18,11 @@ export interface LinkHandlers {
   onConn(conn: Conn): void;
   /** every event of the computer, `hello` (the snapshot) included */
   onEvent(event: EventName | 'hello', payload: unknown): void;
-  /** the first hello of a connection, and whether it continued the stream the phone had (`false`: refetch what is on screen) */
-  onHello(info: { resumed: boolean; protocolVersion: number }): void;
+  /**
+   * the first hello of a connection, and whether it continued the stream the phone had (`false`: refetch what is on
+   * screen); `bootId`: the computer's run (a new one after it switched workspaces and restarted its core)
+   */
+  onHello(info: { resumed: boolean; protocolVersion: number; bootId: string | null }): void;
   /** an address answered: remember it (tried first next time) */
   onHost(host: string): void;
 }
@@ -132,7 +135,7 @@ export class ComputerLink {
   }
 
   private onHello(client: GatewayClient): void {
-    this.on.onHello({ resumed: client.resumed, protocolVersion: client.protocolVersion });
+    this.on.onHello({ resumed: client.resumed, protocolVersion: client.protocolVersion, bootId: client.bootId });
     this.sendPresence(true);
   }
 
@@ -218,6 +221,9 @@ export class ComputerLink {
     if (!res.ok) throw Object.assign(new Error(`The computer answered ${res.status}`), { code: 'file_failed' });
     return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get('content-type') ?? '' };
   }
+
+  /** the computer's run as its last hello named it (a workspace switch restarts its core: a new one) */
+  get bootId(): string | null { return this.client?.bootId ?? null; }
 
   /** Try the connection again now (the person asked). */
   retryNow(): void {

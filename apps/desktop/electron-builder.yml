@@ -80,6 +80,10 @@ mac:
   hardenedRuntime: true
   entitlements: resources/entitlements.mac.plist
   entitlementsInherit: resources/entitlements.mac.plist
+  # LABIB: macOS opens `labib://` links (a team's join link, the browser sign-in coming back) only for a scheme the app declares
+  protocols:
+    - name: Labib
+      schemes: [labib]
   extendInfo:
     NSAppleEventsUsageDescription: Labib automates apps on your behalf.
     NSScreenCaptureUsageDescription: Labib takes screenshots so the agent can see your screen.

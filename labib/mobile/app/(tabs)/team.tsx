@@ -1,19 +1,24 @@
 /**
  * Team: the bots as a grid of teammates (getstream.io/blog/build-grok-bot's Team grid): each one's face, name, job and
  * how it runs (its approval level), with a dot for a reply not read and one for a request waiting. A tap opens its
- * chat, a long press (or the gear) its settings; the last tile hires a bot from Labib's catalogue.
+ * chat, the gear its settings, a long press its actions (its settings, and Copy to… another workspace:
+ * BotActionsSheet); the last tile hires a bot from Labib's catalogue. The pinned bots sit
+ * on top as the computer's sidebar has them: the Office manager first, a short row centred (`teamPinned`).
  */
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { buildRoster, type RosterRow } from '@appubot/chat-core';
-import { levelOf } from '../../src/core/team';
+import type { Bot } from '@appubot/protocol';
+import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
+import { levelOf, teamPinned } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Dot, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
+import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { LevelPill } from '../../src/ui/team';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
@@ -28,19 +33,49 @@ export default function Team() {
   const threads = useApp((m) => m.data.threads);
   const unread = useApp((m) => m.data.unread);
   const pending = useApp((m) => m.data.pending);
+  const managerId = useApp((m) => m.data.system?.officeManagerId);
   const hydrated = useApp((m) => m.data.hydrated);
   const coming = useApp((m) => m.conn.phase === 'finding' || m.conn.phase === 'connecting' || m.conn.phase === 'reconnecting');
 
-  const tiles = useMemo<Tile[]>(() => [
-    ...buildRoster(bots, threads, { unread, waiting: new Set(pending.map((p) => p.threadId)) }).map((row): Tile => ({ kind: 'bot', row })),
-    { kind: 'hire' },
-  ], [bots, threads, unread, pending]);
+  const { pinned, tiles } = useMemo(() => {
+    const grid = teamPinned(buildRoster(bots, threads, { unread, waiting: new Set(pending.map((p) => p.threadId)) }), managerId);
+    return { pinned: grid.pinned, tiles: [...grid.rest.map((row): Tile => ({ kind: 'bot', row })), { kind: 'hire' } as Tile] };
+  }, [bots, threads, unread, pending, managerId]);
 
   const settings = (id: string) => { haptics.press(); router.push({ pathname: '/bot-settings/[id]', params: { id } }); };
+  const [held, setHeld] = useState<Bot | null>(null);
+
+  const botTile = ({ bot, presence, unread: dot }: RosterRow) => {
+    const needs = presence === 'needs-you';
+    return (
+      <Pressable
+        key={bot.id}
+        accessibilityRole="button"
+        accessibilityLabel={`${bot.name}. ${bot.job}`}
+        accessibilityHint={t('team.settings', { name: bot.name })}
+        onPress={() => { haptics.tick(); router.push({ pathname: '/bot/[id]', params: { id: bot.id } }); }}
+        onLongPress={() => { haptics.press(); setHeld(bot); }}
+        style={({ pressed }) => [s.tile, pressed && { backgroundColor: c.surface2 }]}
+      >
+        <Pressable accessibilityRole="button" accessibilityLabel={t('team.settings', { name: bot.name })} hitSlop={10} onPress={() => settings(bot.id)} style={s.gear}>
+          <Icon name="gear" size={16} color={c.muted} />
+        </Pressable>
+        <View>
+          <BotFace bot={bot} size={68} activity={{ turn: presence === 'working' ? 'thinking' : null, waiting: needs, unread: dot }} />
+          {dot ? <View style={[s.badge, { top: 0, end: 0 }]}><Dot tone="unread" size={11} /></View> : null}
+          {needs ? <View style={[s.badge, { bottom: 0, end: 0 }]}><Dot tone="attention" size={11} /></View> : null}
+        </View>
+        <AppText weight="semibold" auto numberOfLines={1} style={{ textAlign: 'center' }}>{bot.name}</AppText>
+        <AppText size="note" tone="muted" auto numberOfLines={2} style={{ textAlign: 'center', minHeight: 32 }}>{bot.job}</AppText>
+        <LevelPill level={levelOf(bot)} />
+      </Pressable>
+    );
+  };
 
   return (
     <Screen>
       <Header title={t('tabs.team')} subtitle={hydrated ? tn('team.subtitle', bots.length) : undefined} />
+      <WorkspaceBar />
       <StatusStrip />
       {!hydrated ? (
         <View style={s.center}>{coming ? <ActivityIndicator color={c.muted} /> : null}</View>
@@ -51,6 +86,14 @@ export default function Team() {
           keyExtractor={(x) => (x.kind === 'bot' ? x.row.bot.id : 'hire')}
           columnWrapperStyle={{ gap: space.md }}
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}
+          // the pinned bots, the Office manager first: rows of two, a short one centred
+          ListHeaderComponent={pinned.length ? (
+            <View style={{ gap: space.md }}>
+              {pinned.map((row, i) => (
+                <View key={i} style={[s.pinnedRow, row.centred && { justifyContent: 'center' }]}>{row.tiles.map(botTile)}</View>
+              ))}
+            </View>
+          ) : undefined}
           renderItem={({ item }) => {
             if (item.kind === 'hire') {
               return (
@@ -61,33 +104,11 @@ export default function Team() {
                 </Pressable>
               );
             }
-            const { bot, presence, unread: dot } = item.row;
-            const needs = presence === 'needs-you';
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${bot.name}. ${bot.job}`}
-                accessibilityHint={t('team.settings', { name: bot.name })}
-                onPress={() => { haptics.tick(); router.push({ pathname: '/bot/[id]', params: { id: bot.id } }); }}
-                onLongPress={() => settings(bot.id)}
-                style={({ pressed }) => [s.tile, pressed && { backgroundColor: c.surface2 }]}
-              >
-                <Pressable accessibilityRole="button" accessibilityLabel={t('team.settings', { name: bot.name })} hitSlop={10} onPress={() => settings(bot.id)} style={s.gear}>
-                  <Icon name="gear" size={16} color={c.muted} />
-                </Pressable>
-                <View>
-                  <BotFace bot={bot} size={68} activity={{ turn: presence === 'working' ? 'thinking' : null, waiting: needs, unread: dot }} />
-                  {dot ? <View style={[s.badge, { top: 0, end: 0 }]}><Dot tone="unread" size={11} /></View> : null}
-                  {needs ? <View style={[s.badge, { bottom: 0, end: 0 }]}><Dot tone="attention" size={11} /></View> : null}
-                </View>
-                <AppText weight="semibold" auto numberOfLines={1} style={{ textAlign: 'center' }}>{bot.name}</AppText>
-                <AppText size="note" tone="muted" auto numberOfLines={2} style={{ textAlign: 'center', minHeight: 32 }}>{bot.job}</AppText>
-                <LevelPill level={levelOf(bot)} />
-              </Pressable>
-            );
+            return botTile(item.row);
           }}
         />
       )}
+      <BotActionsSheet bot={held} onClose={() => setHeld(null)} onSettings={settings} />
     </Screen>
   );
 }
@@ -97,6 +118,8 @@ const useStyles = makeStyles((t) => ({
     flex: 1, maxWidth: '48.5%', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, paddingTop: space.lg, paddingBottom: space.md,
     borderRadius: radius.card, backgroundColor: t.c.raised, borderWidth: 0.5, borderColor: t.c.hairline, minHeight: 196,
   },
+  /** a row of pinned tiles, laid out as the grid's own rows are (two across, the same gap) */
+  pinnedRow: { flexDirection: 'row', gap: space.md },
   hire: { justifyContent: 'center', backgroundColor: 'transparent', borderStyle: 'dashed', borderWidth: 1.5, borderColor: t.c.border },
   plus: { width: 68, height: 68, borderRadius: 34, backgroundColor: t.c.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
   gear: { position: 'absolute', top: space.sm, end: space.sm, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

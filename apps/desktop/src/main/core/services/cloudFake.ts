@@ -14,11 +14,19 @@
  * `/teams/:id/...` routes keep the backend's rules: a free seat to invite, seats within the plan and never below the
  * people on the team, the last admin stays, members can't touch billing; more seats or a bigger plan at once, fewer
  * or a smaller one at the period's end. A Work checkout makes a team with you as its admin.
+ *
+ * LABIB: team workspaces (labib/packages/workspaces, 2C), as labib/server answers them: `/join` (any well-formed code
+ * but your own teams' waits for another team's admins), `/workspaces/team` (a checkout; the team, its owner you and its
+ * mark the one picked, comes a moment later), and on a team you own or administer `/teams/:id/join-code`,
+ * `/join-requests` (Acme's admin states seed Sara's), `/join-requests/:id` (accepted takes a seat, or adds one),
+ * `/archive` and `/restore` (the owner's; restoring is a checkout that lands a moment later).
  */
 import { existsSync, readFileSync, unwatchFile, watchFile } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import type { CloudAccount, CloudBackup, CloudRepair, CloudRepairKind, CloudRepairState, CloudAwake, CloudCatalog, CloudComputer, CloudComputerState, CloudInterval, CloudInviteForMe, CloudNotice, CloudPairResponse, CloudPlanChangePreview, CloudPlanId, CloudPrice, CloudShape, CloudTeam, CloudTeamMember, CloudTeamRole, CloudTeamSummary, CloudWorkPlanId } from '@appubot/protocol';
 import { CLOUD_API_PREFIX, CLOUD_TEAM_MEMBERS, cloudPaidSeats, isWorkPlan } from '@appubot/protocol';
+// LABIB: team workspaces (2C)
+import { CloudTeamWorkspaceRequestSchema, JOIN_CODE_ALPHABET, parseJoinCode } from '@appubot/protocol';
 
 export const FAKE_CLOUD_STATES = [
   'signed-out', 'no-plan', 'sold-out', 'provisioning', 'running', 'asleep', 'waking', 'stopped', 'past-due', 'on-hold',
@@ -97,6 +105,13 @@ interface FakeTeam {
   computer: 'provisioning' | 'running' | 'asleep';
   shape: CloudShape;
   cycleStart: number;
+  /** LABIB: a team as a workspace (2C): you own it (made it, pay for it, alone may delete it), its mark, its archive, its join code and the requests to join */
+  owner?: boolean;
+  mark?: { colour: number; pattern: number };
+  archivedAt?: number;
+  purgeAt?: number;
+  joinCode?: { code: string; expiresAt: number };
+  joinRequests?: { id: string; email: string; name?: string; at: number; expiresAt: number }[];
 }
 const ME = 'acc_fake';
 
@@ -187,6 +202,11 @@ export class CloudFakeBackend {
     } else {
       t.people = [{ id: ME, email: me, role: 'admin', since: now - 30 * DAY }, { id: 'acc_bob', email: 'bob@acme.test', role: 'member', since: now - 9 * DAY }];
       t.invites = [{ id: 'inv_carol', email: 'carol@acme.test', role: 'member', since: now - DAY, expiresAt: now + 13 * DAY, invitedBy: me }];
+    }
+    // LABIB: Acme's admin made it: its owner, with Sara asking to join (team workspaces, 2C)
+    if (state === 'team-admin' || state === 'personal-team') {
+      t.owner = true;
+      t.joinRequests = [{ id: 'jr_sara', email: 'sara@example.com', name: 'Sara', at: now - 2 * 3_600_000, expiresAt: now + 7 * DAY }];
     }
     if (state === 'team-invite') {
       t.people = [{ id: 'acc_alice', email: 'alice@acme.test', role: 'admin', since: now - 30 * DAY }, { id: 'acc_bob', email: 'bob@acme.test', role: 'member', since: now - 9 * DAY }];
@@ -517,6 +537,13 @@ export class CloudFakeBackend {
       this.o.onChange?.();
       return this.json(200, { ok: true });
     }
+    // LABIB: team workspaces (2C): ask to join by a code, a team made as a workspace
+    if (path === '/join' && method === 'POST') return this.joinByCode((body as { code?: unknown } | undefined)?.code);
+    if (path === '/workspaces/team' && method === 'POST') {
+      const r = CloudTeamWorkspaceRequestSchema.safeParse(body);
+      if (!r.success) return this.error(400, 'invalid_request', 'Give the workspace a name and a mark.');
+      return this.teamCheckout(r.data.plan ?? 'team', r.data.interval ?? 'monthly', r.data.members ?? CLOUD_TEAM_MEMBERS.min, r.data.name, { owner: true, mark: r.data.mark });
+    }
     const tm = /^\/teams\/([^/]+)(\/.*)?$/.exec(path);
     if (tm) return this.teamRoute(decodeURIComponent(tm[1]!), tm[2] ?? '', method, body, url);
     if (path === '/billing/change-plan/cancel' && method === 'POST') {
@@ -535,7 +562,11 @@ export class CloudFakeBackend {
   private myRole(t: FakeTeam): CloudTeamRole { return t.people.find((p) => p.id === ME)?.role ?? 'member'; }
 
   private teamSummary(t: FakeTeam): CloudTeamSummary {
-    return { id: t.id, name: t.name, role: this.myRole(t), plan: t.plan, interval: t.interval, status: 'active', seats: t.seats, members: t.people.length };
+    return {
+      id: t.id, name: t.name, role: this.myRole(t), plan: t.plan, interval: t.interval, status: 'active', seats: t.seats, members: t.people.length,
+      // LABIB: a team as a workspace (2C)
+      ...(t.owner ? { owner: true } : {}), ...(t.mark ? { mark: t.mark } : {}), ...(t.archivedAt ? { archivedAt: t.archivedAt, purgeAt: t.purgeAt } : {}),
+    };
   }
 
   team(t: FakeTeam): CloudTeam {
@@ -576,7 +607,7 @@ export class CloudFakeBackend {
   }
 
   /** a Work checkout: a team with you as its first admin, set up a moment later */
-  private teamCheckout(plan: CloudWorkPlanId, interval: CloudInterval, members: number | undefined, name: string | undefined): Response {
+  private teamCheckout(plan: CloudWorkPlanId, interval: CloudInterval, members: number | undefined, name: string | undefined, /** LABIB: a team workspace's (2C) */ workspace?: Pick<FakeTeam, 'owner' | 'mark'>): Response {
     const max = PLANS[plan].maxMembers!;
     if (!members || members < CLOUD_TEAM_MEMBERS.min) return this.error(400, 'invalid_request', `A team has at least ${CLOUD_TEAM_MEMBERS.min} members.`);
     if (members > max) return this.error(409, 'plan_limit', `${PLANS[plan].name} takes up to ${max} members; pick a bigger plan.`);
@@ -584,10 +615,66 @@ export class CloudFakeBackend {
     const t: FakeTeam = {
       id: `team_${randomBytes(4).toString('hex')}`, name: name?.trim() || 'My team', plan, interval, seats: members, scheduled: null,
       people: [{ id: ME, email: this.file.email ?? 'you@example.com', role: 'admin', since: now }], invites: [], computer: 'provisioning', shape: { ...PLANS[plan].shape }, cycleStart: now,
+      ...workspace,
     };
     this.later(3000, () => { this.teams.push(t); this.o.onChange?.(); });
     this.later(11_000, () => { t.computer = 'running'; this.o.onChange?.(); });
-    return this.json(200, { checkoutUrl: `https://cloud.fake/checkout/${plan}:${interval}?members=${members}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
+    return this.json(200, { ...(workspace ? { status: 'checkout' } : {}), checkoutUrl: `https://cloud.fake/checkout/${plan}:${interval}?members=${members}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
+  }
+
+  /* ------------------------------------------- LABIB: team workspaces (2C) */
+
+  /** `/join`: a code of a team you're on is yours already; any other well-formed one waits for that team's admins */
+  private joinByCode(raw: unknown): Response {
+    const code = typeof raw === 'string' ? parseJoinCode(raw) : null;
+    if (!code) return this.error(404, 'invalid_code', 'That code isn’t a Labib workspace’s. Check it and try again.');
+    if (this.teams.some((t) => t.joinCode?.code === code)) return this.error(409, 'already_member', 'You’re in that workspace already.');
+    return this.json(200, { status: 'pending', team: { id: 'team_partners', name: 'Partners' } });
+  }
+
+  /** a team's join code, its requests to join, and its owner's archive and restore; null for any other route */
+  private workspaceRoute(t: FakeTeam, rest: string, method: string, b: Record<string, unknown>): Response | null {
+    const now = this.now();
+    if (rest === '/join-code' && method === 'POST') {
+      if (!t.joinCode || b.rotate === true || t.joinCode.expiresAt <= now) {
+        const pick = () => Array.from(randomBytes(8), (x) => JOIN_CODE_ALPHABET[x % JOIN_CODE_ALPHABET.length]).join('');
+        const flat = pick();
+        t.joinCode = { code: `${flat.slice(0, 4)}-${flat.slice(4)}`, expiresAt: now + 7 * DAY };
+      }
+      return this.json(200, { code: t.joinCode.code, link: `https://cloud.fake/j/${t.joinCode.code}`, expiresAt: t.joinCode.expiresAt });
+    }
+    const waiting = () => (t.joinRequests ?? []).filter((r) => r.expiresAt > now);
+    if (rest === '/join-requests' && method === 'GET') return this.json(200, { requests: waiting() });
+    const jr = /^\/join-requests\/([^/]+)$/.exec(rest);
+    if (jr && method === 'POST') {
+      const req = waiting().find((r) => r.id === decodeURIComponent(jr[1]!));
+      if (!req) return this.error(404, 'not_found', 'This request is gone: it was answered or it ran out.');
+      if (b.approve === true) {
+        // a free seat, else one more on the plan
+        if (this.teamUsed(t) >= t.seats) {
+          if (t.seats >= PLANS[t.plan].maxMembers!) return this.error(409, 'plan_limit', `${PLANS[t.plan].name} takes up to ${t.seats} members; pick a bigger plan.`);
+          t.seats += 1;
+        }
+        t.people.push({ id: `acc_${req.id}`, email: req.email, role: 'member', since: now });
+      }
+      t.joinRequests = (t.joinRequests ?? []).filter((r) => r !== req);
+      this.o.onChange?.();
+      return this.json(200, { ok: true });
+    }
+    if ((rest === '/archive' || rest === '/restore') && method === 'POST') {
+      if (!t.owner) return this.error(403, 'not_admin', 'Only the workspace’s owner can do that.');
+      if (rest === '/archive') {
+        t.archivedAt = now;
+        t.purgeAt = now + 183 * DAY;
+        this.o.onChange?.();
+        return this.json(200, { archivedAt: t.archivedAt, purgeAt: t.purgeAt });
+      }
+      if (!t.archivedAt) return this.error(409, 'conflict', 'This workspace isn’t archived.');
+      // paid a moment later, as a checkout lands
+      this.later(3000, () => { delete t.archivedAt; delete t.purgeAt; this.o.onChange?.(); });
+      return this.json(200, { status: 'checkout', checkoutUrl: `https://cloud.fake/checkout/${t.plan}:${t.interval}?team=${t.id}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
+    }
+    return null;
   }
 
   private acceptInvite(b: { inviteId?: string; token?: string } | undefined): Response {
@@ -632,6 +719,9 @@ export class CloudFakeBackend {
     }
     // the rest is an admin's
     if (!admin) return notAdmin();
+    // LABIB: team workspaces (2C): the join code, the requests to join, the owner's archive and restore
+    const ws = this.workspaceRoute(t, rest, method, b);
+    if (ws) return ws;
     if (rest === '/rename' && method === 'POST') {
       const name = String(b.name ?? '').trim();
       if (!name) return this.error(400, 'invalid_request', 'Give the team a name.');

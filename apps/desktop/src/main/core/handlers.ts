@@ -1,12 +1,13 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
-import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
+import { ACP_REGISTRY, VOICE_PCM_RATE, isPoolAgent /* LABIB: the account pool */, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
 import type { CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP)
 import { agentKind } from './services/analytics';
 import { RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
+import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
 
 export interface CallCtx {
   role: Role;
@@ -20,6 +21,8 @@ export interface CallCtx {
   presence?: (foreground: boolean, desk?: boolean) => void;
   /** a team's cloud computer: the team member this device belongs to (§6.11); absent elsewhere */
   member?: string;
+  /** LABIB: that team's computer sorts logins by person (`own`): a member's profiles are their own scope's (contract 4B) */
+  ownLogins?: boolean;
 }
 
 /**
@@ -37,6 +40,12 @@ const MEMBER_PROFILE_METHODS = new Set<MethodName>([
 function profileIdOf(params: unknown): string | null {
   const id = params && typeof params === 'object' ? (params as Record<string, unknown>).id : undefined;
   return typeof id === 'string' && providerBase(id) !== id ? id : null;
+}
+/** LABIB: a call that adds, renames, removes or signs in a profile of Claude Code or Codex: one of the computer's accounts */
+function touchesPoolAccount(method: MethodName, params: unknown): boolean {
+  if (method === 'providers.addProfile') return isPoolAgent(String((params as { of?: unknown } | undefined)?.of ?? ''));
+  const id = MEMBER_PROFILE_METHODS.has(method) ? profileIdOf(params) : null;
+  return !!id && isPoolAgent(providerBase(id));
 }
 
 type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
@@ -82,11 +91,28 @@ function carriesSecret(params: unknown, key: string): boolean {
 }
 
 /** Throws `forbidden` when the role may not call the method with these params. */
+// LABIB: what spends money or archives a team (accepting a join request, which may buy a seat; a new team; deleting a team
+// workspace) is the owner's on the computer only: a paired phone (`full`) hears `desktop_only`. Joining, invite codes and
+// declining a request stay open to it.
+const desktopOnly = (): RpcError => new RpcError('desktop_only', 'Do this from Labib on your computer.');
+
 export function checkRole(method: MethodName, params: unknown, cx: CallCtx): void {
   const deny = () => { throw new RpcError('forbidden', `Your device is not allowed to call ${method}`); };
   const isAgentMethod = method.startsWith('agent.');
   // LABIB: the developer Inspector is the computer's own window's alone: no bot, no phone (not even a cloud computer's owner)
   if (method.startsWith('inspector.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
+  // LABIB: and so is the Browser tab (the Labib browser's pages, laid over the window itself): no bot, no phone
+  if (method.startsWith('web.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
+  // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
+  // (and so is copying a bot into another of them)
+  if ((method.startsWith('workspaces.') || method === 'bots.copyToWorkspace') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
+  // LABIB: the account pool (contract 4): read by the owner and a full device, a team's member included; changed by the
+  // owner (a team's admin pairs as one) and the owner's own phone, never by a team's member; no limited device, no bot
+  if (method.startsWith('accounts.') || method.startsWith('agents.tuning.')) {
+    if (cx.role !== 'owner' && cx.role !== 'full') deny();
+    if (cx.role === 'full' && cx.member && method !== 'accounts.list' && method !== 'agents.tuning.get') deny();
+    return;
+  }
   switch (cx.role) {
     case 'owner':
       if (isAgentMethod) deny();
@@ -100,6 +126,10 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
     case 'full': {
       // the Mac's AppuBot Cloud account is the Mac's own: a phone has its own account with the backend
       if (method.startsWith('cloudAccount.') || method.startsWith('promo.')) deny();
+      // LABIB: the account pool (contract 4B): on shared logins a Claude Code or Codex profile is one of the computer's
+      // accounts, its admins' to add, rename, remove and sign in (as `accounts.*` changes are, above), so a member may not
+      // do it through these older methods either; on `own` logins a member's profiles stay theirs, as before
+      if (cx.member && !cx.ownLogins && touchesPoolAccount(method, params)) deny();
       // a team member on the team's shared computer signs in only agent profiles of their own; the shared logins are
       // the admins' (their keys too: a member's own profile's keys are theirs to set)
       if (cx.member && MEMBER_PROFILE_METHODS.has(method)) {
@@ -132,7 +162,13 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'connect.set' || method === 'connect.reset') deny();
       // LABIB: a chat channel's credentials are typed in on the computer only, like an agent's keys
       if (method === 'chatChannels.configure' && carriesSecret(params, 'credentials')) deny();
+      // LABIB: cloud voice providers and Vault keys are computer-wide: a non-admin team member may only list voices
+      if (cx.member && method.startsWith('voice.cloud.') && method !== 'voice.cloud.voices') deny();
+      // LABIB: and a cloud voice provider's key is typed on the computer only (the owner's phone may still pick, test and rename one)
+      if (method === 'voice.cloud.save' && carriesSecret(params, 'key')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
+      // LABIB: a new team, or a join request accepted, spends money: the computer's own window only (deleting a team: its handler)
+      if (method === 'workspaces.team' || (method === 'workspaces.answer' && (params as { approve?: unknown } | undefined)?.approve === true)) throw desktopOnly();
       return;
     }
   }
@@ -182,10 +218,27 @@ function agentCtx(cx: CallCtx): AgentContext {
   return cx.agent;
 }
 
+// LABIB: the account pool is Labib's (`CoreDeps.accounts`); a core without it says so. Who asks: whose logins they work
+// with, whether they may see the accounts' emails (the owner, a team's admin, the owner's own phone; never a team's
+// member), and whether it is this computer's own window (a sign-in then opens here)
+function accountsOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['accounts']> {
+  if (!s.accounts) throw new RpcError('unavailable', 'Shared accounts aren’t available on this computer.');
+  return s.accounts;
+}
+function accountsViewer(s: CoreCtx['s'], cx: CallCtx): { scope: string; emails: boolean; here: boolean } {
+  return { scope: s.logins.scopeOfCall(cx), emails: cx.role === 'owner' || (cx.role === 'full' && !cx.member), here: cx.role === 'owner' && cx.deviceId === 'desktop' };
+}
+
 // LABIB: learning from conversations is Labib's (`CoreDeps.learning`); a core without it says so
 function learningOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['learning']> {
   if (!s.learning) throw new RpcError('unavailable', 'Learning from conversations isn’t on this computer.');
   return s.learning;
+}
+
+// LABIB: workspaces are Labib's (`CoreDeps.workspaces`); a core without them says so
+function workspacesOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['workspaces']> {
+  if (!s.workspaces) throw new RpcError('unavailable', 'Workspaces aren’t on this computer.');
+  return s.workspaces;
 }
 
 export function buildHandlers(ctx: CoreCtx): Handlers {
@@ -202,6 +255,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   const mcpApps = () => { if (!s.mcpApps) throw new RpcError('unsupported', 'Apps from connectors aren’t shown on this computer.'); return s.mcpApps; };
   // LABIB: WebMCP's host, once made (`agent.web`); null: this app gives none
   let web: WebHost | null | undefined;
+  // LABIB: the Browser tab's `web.*` ask the same host (made here if no bot has opened a page yet), or `unavailable`
+  const webOf = (): WebHost => {
+    web ??= ctx.deps.web?.(ctx) ?? null;
+    if (!web) throw new RpcError('unavailable', 'The Labib browser is only on a computer with a screen.');
+    return web;
+  };
+  const noTab = (id: string) => new RpcError('not_found', `There is no page ${id} in the Labib browser.`);
   return {
     'bots.list': () => s.bots.list(),
     'bots.create': (p, cx) => {
@@ -221,7 +281,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
-    'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, ...(cx.member ? { member: cx.member } : {}) }),
+    'bots.copyToWorkspace': (p) => workspacesOf(s).copyBot(p), // LABIB: Copy to… another workspace (labib/packages/workspaces)
+    'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, nameIfTaken: p.nameIfTaken /* LABIB: Copy to… */, ...(cx.member ? { member: cx.member } : {}) }),
     'bots.memory.get': (p) => s.bots.getMemory(p.id),
     'bots.memory.set': (p) => s.bots.setMemory(p.id, p.memory),
     'bots.history': (p) => s.threads.history(p.id, p),
@@ -313,6 +374,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'providers.deviceLogin.code': (p) => s.deviceLogin.code(p.id, p.code),
     'providers.deviceLogin.cancel': (p) => s.deviceLogin.cancel(p.id),
     'providers.deviceLogin.finish': (p) => s.deviceLogin.finish(p.id, p.url),
+    // LABIB: the account pool (contract 4, `CoreDeps.accounts`); `checkRole` above decides who may call which
+    'accounts.list': (p, cx) => accountsOf(s).list(p.providerId, accountsViewer(s, cx)),
+    'accounts.add': (p, cx) => accountsOf(s).add(p, accountsViewer(s, cx)),
+    'accounts.remove': (p) => accountsOf(s).remove(p.id),
+    'accounts.rename': (p, cx) => accountsOf(s).rename(p.id, p.label, accountsViewer(s, cx)),
+    'accounts.pool': (p) => accountsOf(s).setPool(p.providerId, p.on),
+    'agents.tuning.get': (p) => accountsOf(s).tuning(p.providerId),
+    'agents.tuning.set': (p) => accountsOf(s).setTuning(p.providerId, p.tuning),
     'providers.profiles': () => s.providers.profiles(),
     'providers.addProfile': (p) => s.providers.addProfile(p),
     'vault.list': (_p, cx) => s.vault.list(scopeOf(cx)),
@@ -550,6 +619,27 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'learning.get': (p) => learningOf(s).get(p),
     'learning.update': (p) => learningOf(s).update(p),
     'learning.undo': (p) => learningOf(s).undo(p.id),
+    // LABIB: workspaces (labib/packages/workspaces); the owner's only (`checkRole`)
+    'workspaces.list': () => workspacesOf(s).list(),
+    'workspaces.create': (p) => workspacesOf(s).create(p),
+    'workspaces.update': (p) => workspacesOf(s).update(p),
+    'workspaces.delete': (p, cx) => {
+      // LABIB: deleting a team workspace archives the team: the owner's on the computer only (`desktopOnly`)
+      if (cx.role === 'full' && workspacesOf(s).list().items.some((w) => w.id === p.id && w.kind === 'team')) throw desktopOnly();
+      return workspacesOf(s).delete(p);
+    },
+    'workspaces.restore': (p, cx) => {
+      // LABIB: restoring an archived team workspace starts a checkout: the owner's on the computer only (`desktopOnly`)
+      if (cx.role === 'full' && workspacesOf(s).list().items.some((w) => w.id === p.id && w.kind === 'team')) throw desktopOnly();
+      return workspacesOf(s).restore(p);
+    },
+    'workspaces.switch': (p) => workspacesOf(s).switch(p),
+    // LABIB: team workspaces (labib/packages/workspaces); the owner's only, as above; the team's admins are the backend's to decide
+    'workspaces.invite': (p) => workspacesOf(s).invite(p),
+    'workspaces.join': (p) => workspacesOf(s).join(p),
+    'workspaces.requests': (p) => workspacesOf(s).requests(p),
+    'workspaces.answer': (p) => workspacesOf(s).answer(p),
+    'workspaces.team': (p) => workspacesOf(s).team(p),
 
     // LABIB: the developer Inspector (`CoreDeps.inspector`); only the computer's own window gets here (`checkRole`)
     'inspector.read': (p) => inspectorOf(s).read(p),
@@ -560,9 +650,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (!web) return { text: 'Web pages with tools (WebMCP) open only in the Labib app on a computer with a screen, not here.', isError: true };
       return web.call(agentCtx(cx), p.tool, p.args);
     },
+    // LABIB: the Browser tab of a bot's panel (labib/packages/webmcp); only the computer's own window gets here (`checkRole`)
+    'web.tabs': (p) => webOf().tabs(p.botId),
+    'web.dock': async (p) => { if (!(await webOf().dock(p.tabId, p.bounds, p.radius))) throw noTab(p.tabId ?? ''); return { ok: true as const }; },
+    'web.nav': async (p) => { if (!(await webOf().nav(p.tabId, p.action))) throw noTab(p.tabId); return { ok: true as const }; },
+    'web.revoke': (p) => { webOf().revoke(p.threadId, p.site); return { ok: true as const }; },
 
     'settings.get': () => s.settings.get(),
-    'settings.update': (p) => s.settings.update(p),
+    // LABIB: the cloud voice providers change through `voice.cloud.*` alone (their keys, their addresses)
+    'settings.update': (p) => s.settings.update(withoutCloud(p)),
     'system.info': () => s.system.info(),
     'system.openPath': (p) => s.system.openPath(p.path),
     'system.ping': () => s.system.ping(),
@@ -647,9 +743,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'voice.warm': (p) => s.voice.warm(p.only),
     'voice.convert': (p) => s.voice.convert(p.fileId),
+    // LABIB: cloud voice by API (services/voiceCloud.ts); a key is typed on the computer only (`checkRole`)
+    'voice.cloud.save': (p) => s.voice.cloud.save(p),
+    'voice.cloud.delete': (p) => s.voice.cloud.delete(p.id),
+    'voice.cloud.test': (p) => s.voice.cloud.test(p.id),
+    'voice.cloud.voices': (p) => s.voice.cloud.voices(p.id),
+    'voice.cloud.use': (p) => s.voice.cloud.use(p),
     'voice.speak': async (p) => {
-      const o = { text: p.text, language: p.language, voice: p.voice, live: p.live };
-      const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language });
+      const o = { text: p.text, language: p.language, voice: p.voice, live: p.live, /* LABIB: its own voice */ botId: p.botId };
+      const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language, /* LABIB: the cloud provider failed */ ...(r.notice ? { notice: r.notice } : {}) });
       // a reading kept on a message is OGG whatever was asked: every client plays it again
       if (p.threadId && p.messageId) {
         const r = await s.voice.speakForMessage(p.threadId, p.messageId, o);

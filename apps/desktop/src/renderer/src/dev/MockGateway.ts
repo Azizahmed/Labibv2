@@ -5,10 +5,13 @@
  *
  * URL switches: ?onboarding=1 (first-run setup: Accessibility, Screen Recording and notifications not given yet; add
  *               &step=welcome|agents|permissions|pair|follow|done to open a step, &perms=granted to start granted)
- *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable)  ?page=apps|connected (the Connect apps popup, or its connected apps)
+ *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer|browser (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable; LABIB: browser, the bot's pages in the Labib browser)  ?page=apps|connected (the Connect apps popup, or its connected apps)
  *               ?settings=providers (or any Settings section)
+ *               ?accounts=1|codex|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
  *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding|none|one|many|accounts (signed out of Composio, nothing connected, one Gmail, fifteen connected, apps with several accounts)
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
+ *               LABIB: ?workspaces=1|studio|busy (Personal, Studio, Acme's team and an archived one; start in Studio; a
+ *               switch refused while two bots work: dev/mockHandlers.ts)
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
  *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)
@@ -38,6 +41,8 @@ import { Runs } from './mockChat';
 import { mockCloudState, mockCredit, mockOpenComputerMenu, mockStartOnCloud } from './mockCloud';
 import { setCloudClientFactory, switchComputer } from '../features/cloud/cloudClient';
 import { mockCallOption, startMockCall } from './mockCall'; // LABIB: a voice call in the preview
+import { mockAccountsOption } from './mockAccounts'; // LABIB: an agent's page with its accounts in the preview
+import { openAgentPage } from '@labib/ui/accounts';
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
 type StateHandler = (s: ConnectionState, err?: string) => void;
@@ -242,6 +247,9 @@ export class MockGateway implements GatewayLike {
     const call = mockCallOption(); // LABIB: a voice call and its canvas (?call=1|cards)
     if (call) this.later(() => startMockCall(this, call), 400);
     if (this.opts.settings) ui.openSettings(this.opts.settings);
+    // LABIB: ?accounts=1|claude|codex|full opens an agent's page in Settings › Agents (dev/mockAccounts.ts)
+    const accounts = mockAccountsOption();
+    if (accounts) { openAgentPage(accounts === 'codex' ? 'codex' : 'claude-code'); ui.openSettings('providers'); }
     if (this.opts.threads) {
       ui.markUnread(IDS.appuScreens);
       setState({ rightOpen: true, rightTab: 'threads' });

@@ -77,6 +77,9 @@ Every non-2xx answer is (`CloudErrorSchema`, `cloud.ts:1028`; parsed at `cloudAp
 | `last_admin` | 409 | team: the last admin can't go |
 | `invite_invalid` | 409 | invite gone, lapsed, used, or for another email |
 | `repair_running` | 409 | a fix is running |
+| `invalid_code` | 404 | team workspaces: no such join code, or its team is archived or gone |
+| `expired` | 410 | team workspaces: the join code ran out (7 days) or was replaced |
+| `already_member` | 409 | team workspaces: the person asking to join is on the team already |
 | `provider_error` | 502 | CranL, EdfaPay or the computer's control API failed |
 | `catalog_missing` | - | declared by the protocol; Labib's catalog is static, never sent |
 | `internal` | 500 | |
@@ -87,6 +90,8 @@ Every non-2xx answer is (`CloudErrorSchema`, `cloud.ts:1028`; parsed at `cloudAp
 ---
 
 ## 2. Routes
+
+(Team workspaces: §2.4.1.)
 
 Auth: **P** public, **S** session token, **C** a cloud computer's backend token (`bk_...`), **W** signed webhook. Client = the call in `cloudApi.ts`
 (line) and the service method in `cloudAccount.ts`. Schemas are in `packages/protocol/src/cloud.ts` (line).
@@ -193,6 +198,36 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
 | `POST /v1/invites/decline` | S | `{ inviteId }` | `{ ok: true }` | |
 
 `CloudAccount.invites` lists the open invites for the signed-in email; `CloudAccount.teams` the teams (role, plan, seats, members).
+
+### 2.4.1 Team workspaces (2026-12-01, contract `builds/features/contracts/2-workspaces-wave2.md` §2C)
+
+A team is a workspace: the desktop's registry lists each team in `CloudAccount.teams` as a `kind: 'team'` workspace
+(`labib/packages/workspaces/src/teams.ts`), refreshed with the account. The server code is `services/workspaces.ts`.
+`CloudTeamSummary` gained `owner` (the person asking is the team's first admin, who pays for it and alone deletes it),
+`mark` (`{ colour, pattern }`, 0-11 each, the mark it was made with) and, once its owner deleted it, `archivedAt` and
+`purgeAt`. The client calls are in `cloudApi.ts` and `cloudAccount.ts` (the block marked team workspaces).
+
+| Method path | Auth | Request | Answer | Rules |
+|---|---|---|---|---|
+| `POST /v1/workspaces/team` | S | `{ name, mark, plan?, interval?, members?, region? }` (`CloudTeamWorkspaceRequestSchema`) | `{ status: 'checkout', checkoutUrl, sessionId }` or `{ status: 'created', team }` | the Work plan's checkout (default Team, monthly, 2 seats; the same validation as `/billing/checkout`); the team, with the buyer as admin and owner and the mark kept, is made when paid; `created` at once when nothing is due (a trial with `TRIAL_PRICE_HALALAS=0`) |
+| `POST /v1/teams/:id/join-code` | admin | `{ rotate? }` | `{ code, link, expiresAt }` | `XXXX-XXXX` from `JOIN_CODE_ALPHABET` (no `0 O 1 I L`); one active code per team, the same one until it runs out (7 days) or `rotate`; `link` is `<WEB_URL>/j/<code>`; `conflict` for an archived team |
+| `POST /v1/join` | S | `{ code }` (the code in any case, with or without the dash, or the link) | `{ status: 'pending' \| 'joined', team: { id, name } }` | `invalid_code`, `expired`, `already_member`; an open email invite to this person for the team accepts it (`joined`); asking again while a request waits is the same request; 10 a minute per account (`rate_limited`) |
+| `GET /v1/teams/:id/join-requests` | admin | - | `{ requests: [{ id, email, name?, at, expiresAt }] }` | waiting ones only, oldest first; a request lapses 7 days after it was made |
+| `POST /v1/teams/:id/join-requests/:requestId` | admin | `{ approve }` | `{ ok: true }` | accept: a member on a free seat (members plus open invites, below the seats and any scheduled seat drop); with none free, one seat more through `/billing/change-plan`'s rules (75 SAR a month, the time left charged now on the card on file; `plan_limit`, `conflict` on a declined card, and nothing changes); `seat_limit` when only a scheduled seat drop is in the way. Decline: nothing is sent. `not_found` once answered or lapsed |
+| `POST /v1/teams/:id/archive` | owner | `{}` | `{ archivedAt, purgeAt }` | the owner deletes the team workspace: its subscription ends now (`cancelled`, no renewal, no refund), its computer stops (`export-only`) and is kept until `purgeAt` (six calendar months), its join code and open invites end; repeated: the same answer. `not_admin` for anyone else |
+| `POST /v1/teams/:id/restore` | owner | `{}` | as `/workspaces/team` | before the purge: the team's plan (its last Work plan and interval, at least its people's seats) bought again through the usual checkout; once paid the archive and its purge are called off and the computer wakes as it was |
+
+The worker's `team.purge` job runs at `purgeAt`: unless the team was bought again, its computer is deleted
+(`computer.delete`), its members, codes and requests go, and the team is marked deleted (it leaves every account).
+
+**What is reused.** The archive stops the computer through `ComputerService.stopFor`, the path a plan that ended takes,
+with the archive's six months in place of `KEEP_DAYS_AFTER_END` (one day: it would delete what the archive promises to
+keep). `GRACE_DAYS` does not apply: the archive ends the plan at once, so there is no renewal to retry; a plan past due
+still counts as running for the desktop's plan gate. Seats on accepting reuse `changePlan`'s seat rules and charge.
+
+**The join link.** `<WEB_URL>/j/<code>` is the site's. The site sends `/j/*` to this server, whose `GET /j/:code`
+page shows the code to type into Join a workspace, with an Open Labib button (`<scheme>://cloud/join?code=`), in Arabic
+and English.
 
 ### 2.5 The computer's own calls (not the apps')
 

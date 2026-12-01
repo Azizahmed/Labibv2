@@ -81,6 +81,30 @@ export function agoParts(ts: number, now = Date.now()): { unit: 'now' | 'min' | 
   return d < 7 ? { unit: 'd', n: d } : { unit: 'date', n: 0 };
 }
 
+/* ---------- the Team grid's pinned row ---------- */
+
+/** tiles in a row of the Team grid */
+export const TEAM_COLUMNS = 2;
+
+/**
+ * The Team grid split as the computer's sidebar is (the owner's call, 2026-11-30): the pinned bots on top (the pin is the
+ * computer's, `Bot.pinned`), the Office manager first (`SystemInfo.officeManagerId`) and the others in the order they
+ * were made, in rows of two, a short row centred; then every other bot as before.
+ */
+export function teamPinned<R extends { bot: Pick<Bot, 'id' | 'pinned'> }>(
+  rows: readonly R[], managerId: string | undefined, perRow = TEAM_COLUMNS,
+): { pinned: { tiles: R[]; centred: boolean }[]; rest: R[] } {
+  const pins = rows.filter((r) => r.bot.pinned);
+  const at = managerId ? pins.findIndex((r) => r.bot.id === managerId) : -1;
+  const ordered = at > 0 ? [pins[at]!, ...pins.slice(0, at), ...pins.slice(at + 1)] : pins;
+  const pinned: { tiles: R[]; centred: boolean }[] = [];
+  for (let i = 0; i < ordered.length; i += perRow) {
+    const tiles = ordered.slice(i, i + perRow);
+    pinned.push({ tiles, centred: tiles.length < perRow });
+  }
+  return { pinned, rest: rows.filter((r) => !r.bot.pinned) };
+}
+
 /* ---------- approval level ---------- */
 
 /**

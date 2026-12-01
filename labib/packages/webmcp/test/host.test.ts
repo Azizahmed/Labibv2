@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { answerText, createWebMcpHost, normalizeUrl, type CallerContext, type WebCore } from '../src/host';
 import { FakeBrowser, tick, type FakeSite } from './fakePage';
 
@@ -24,21 +24,26 @@ const shop: FakeSite = (win) => {
 };
 const blog: FakeSite = () => ({ title: 'A blog without tools' });
 
-function setup(answers: (string | null)[] = []) {
+function setup(answers: (string | null)[] = [], o: { coalesceMs?: number } = {}) {
   const cards: { threadId: string; question: string; options: string[] }[] = [];
   const logs: string[] = [];
+  const events: string[] = [];
   let lang = 'en-US';
+  // chats t1 and t2 are Sara's (b1), t3 is Omar's (b2)
+  const threads: Record<string, string> = { t1: 'b1', t2: 'b1', t3: 'b2' };
   const core: WebCore = {
     deps: { systemLanguage: () => lang },
     log: { info: (m) => logs.push(m), warn: (m) => logs.push(m) },
     s: {
       agentBridge: { ask: async (a, question, options) => { cards.push({ threadId: a.threadId, question, options }); return { answer: answers.length ? answers.shift()! : null }; } },
-      bots: { get: (id) => (id === 'b1' ? { name: 'Sara' } : undefined) },
+      bots: { get: (id) => (id === 'b1' ? { name: 'Sara' } : id === 'b2' ? { name: 'Omar' } : undefined) },
+      threads: { get: (id) => (threads[id] ? { botId: threads[id]! } : undefined) },
     },
+    bus: { emit: (_event, p) => { events.push(p.botId); } },
   };
   const browser = new FakeBrowser({ 'https://shop.example/': shop, 'https://blog.example/': blog, 'https://pay.example/': shop });
-  const host = createWebMcpHost(core, browser);
-  return { host, browser, cards, logs, setLang: (l: string) => { lang = l; } };
+  const host = createWebMcpHost(core, browser, o);
+  return { host, browser, cards, logs, events, setLang: (l: string) => { lang = l; } };
 }
 
 const chat: CallerContext = { threadId: 't1', botId: 'b1' };
@@ -188,6 +193,137 @@ describe('Arabic', () => {
     expect(cards[0]!.options).toEqual(['لا تسمح', 'اسمح']);
     expect(cards[0]!.question).toContain('هل تسمح لـ⁨Sara⁩ باستخدام الأدوات التي يقدّمها ⁨shop.example⁩ في هذه المحادثة؟');
     await tick();
+  });
+});
+
+describe('the Browser tab (web.*)', () => {
+  const sara2: CallerContext = { threadId: 't2', botId: 'b1' };
+  const omar: CallerContext = { threadId: 't3', botId: 'b2' };
+
+  it('lists a bot\'s pages from all its chats, and no other bot\'s', async () => {
+    const { host, browser } = setup();
+    await host.call(chat, 'web_open', { url: 'https://shop.example/' });
+    await host.call(sara2, 'web_open', { url: 'https://blog.example/' });
+    await host.call(omar, 'web_open', { url: 'https://pay.example/' });
+    browser.loading.add('2');
+    expect(host.tabs('b1')).toEqual({
+      tabs: [
+        { id: '1', threadId: 't1', title: 'Shop', url: 'https://shop.example/', tools: 3, busy: false, loading: false, canBack: false, canForward: false, docked: false },
+        { id: '2', threadId: 't2', title: 'A blog without tools', url: 'https://blog.example/', tools: 0, busy: false, loading: true, canBack: false, canForward: false, docked: false },
+      ],
+      sites: [],
+    });
+    expect(host.tabs('b2').tabs.map((t) => t.id)).toEqual(['3']);
+    expect(host.tabs('nobody')).toEqual({ tabs: [], sites: [] });
+    // the user closes a page's window: it leaves the list
+    browser.userCloses('2');
+    expect(host.tabs('b1').tabs.map((t) => t.id)).toEqual(['1']);
+  });
+
+  it('marks a page busy while a bot\'s call on it runs', async () => {
+    const { host, browser } = setup(['Allow']);
+    let release!: () => void;
+    browser.pages['https://slow.example/'] = (win) => {
+      win.navigator.modelContext.provideContext({ tools: [{ name: 'wait', description: 'Waits', execute: () => new Promise<string>((r) => { release = () => r('done'); }) }] });
+      return { title: 'Slow' };
+    };
+    await host.call(chat, 'web_open', { url: 'https://slow.example/' });
+    const call = host.call(chat, 'web_call', { tab_id: '1', tool: 'wait' });
+    for (let i = 0; i < 50 && !release; i++) await tick(2);
+    expect(host.tabs('b1').tabs[0]!.busy).toBe(true);
+    release();
+    expect((await call).text).toContain('done');
+    expect(host.tabs('b1').tabs[0]!.busy).toBe(false);
+  });
+
+  it('tells the panel of a burst of changes at most once every 150 ms, per bot', async () => {
+    const { host, browser, events } = setup();
+    await host.call(chat, 'web_open', { url: 'https://shop.example/' });
+    await host.call(omar, 'web_open', { url: 'https://pay.example/' });
+    await tick(200);
+    events.length = 0;
+    vi.useFakeTimers();
+    try {
+      for (let i = 0; i < 10; i++) browser.retitle('1', `Shop ${i}`);
+      browser.retitle('2', 'Pay');
+      // the first of each bot's burst at once
+      expect(events).toEqual(['b1', 'b2']);
+      vi.advanceTimersByTime(149);
+      expect(events).toEqual(['b1', 'b2']);
+      // the rest of Sara's burst once; Omar's had nothing more
+      vi.advanceTimersByTime(1);
+      expect(events).toEqual(['b1', 'b2', 'b1']);
+      vi.advanceTimersByTime(1000);
+      expect(events).toEqual(['b1', 'b2', 'b1']);
+      // quiet again: the next change is told at once
+      browser.retitle('1', 'Shop again');
+      expect(events).toEqual(['b1', 'b2', 'b1', 'b1']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tells the bot\'s panel when a page opens or closes, and when a site is allowed or removed', async () => {
+    const { host, events } = setup(['Allow'], { coalesceMs: 1 });
+    const settled = async () => { await tick(10); const e = [...events]; events.length = 0; return e; };
+    await host.call(chat, 'web_open', { url: 'https://shop.example/' });
+    expect(await settled()).toContain('b1');
+    await host.call(chat, 'web_call', { tab_id: '1', tool: 'search_products', input: { query: 'x' } });
+    expect(await settled()).toContain('b1');
+    host.revoke('t1', 'https://shop.example');
+    expect(await settled()).toEqual(['b1']);
+    // nothing was allowed: nothing to tell
+    host.revoke('t1', 'https://shop.example');
+    expect(await settled()).toEqual([]);
+    await host.call(chat, 'web_close', { tab_id: '1' });
+    expect(await settled()).toContain('b1');
+    expect(host.tabs('b1').tabs).toEqual([]);
+  });
+
+  it('lists the sites a bot\'s chats may use, and Remove makes the chat ask again', async () => {
+    const { host, cards } = setup(['Allow', 'Allow', 'Allow']);
+    await host.call(chat, 'web_open', { url: 'https://shop.example/' });
+    await host.call(omar, 'web_open', { url: 'https://pay.example/' });
+    await host.call(chat, 'web_call', { tab_id: '1', tool: 'search_products', input: { query: 'x' } });
+    await host.call(omar, 'web_call', { tab_id: '2', tool: 'search_products', input: { query: 'x' } });
+    expect(host.tabs('b1').sites).toEqual([{ threadId: 't1', site: 'https://shop.example' }]);
+    expect(host.tabs('b2').sites).toEqual([{ threadId: 't3', site: 'https://pay.example' }]);
+    host.revoke('t1', 'https://shop.example');
+    expect(host.tabs('b1').sites).toEqual([]);
+    expect(host.tabs('b2').sites).toHaveLength(1);
+    expect(cards).toHaveLength(2);
+    await host.call(chat, 'web_call', { tab_id: '1', tool: 'search_products', input: { query: 'x' } });
+    expect(cards).toHaveLength(3);
+  });
+
+  it('docks a page, moves it, takes it out, works its address bar, and knows no other tab', async () => {
+    const { host, browser } = setup();
+    await host.call(chat, 'web_open', { url: 'https://shop.example/' });
+    await host.call(chat, 'web_open', { url: 'https://blog.example/' });
+    const at = { x: 400, y: 64, width: 520, height: 700 };
+    expect(await host.dock('1', at, 12)).toBe(true);
+    expect(browser.docked).toBe('1');
+    expect(browser.place).toEqual({ bounds: at, radius: 12 });
+    expect(host.tabs('b1').tabs.map((t) => t.docked)).toEqual([true, false]);
+    // the panel moves: the same page, new bounds
+    expect(await host.dock('1', { ...at, width: 600 })).toBe(true);
+    expect(browser.place).toEqual({ bounds: { ...at, width: 600 } });
+    // another tab takes its place
+    expect(await host.dock('2', at)).toBe(true);
+    expect(host.tabs('b1').tabs.map((t) => t.docked)).toEqual([false, true]);
+    expect(await host.dock(null)).toBe(true);
+    expect(browser.docked).toBeNull();
+    // the address bar
+    for (const a of ['back', 'forward', 'reload', 'stop', 'window'] as const) expect(await host.nav('1', a)).toBe(true);
+    expect(browser.navs.map(([, a]) => a)).toEqual(['back', 'forward', 'reload', 'stop', 'window']);
+    expect(await host.nav('2', 'close')).toBe(true);
+    expect(host.tabs('b1').tabs.map((t) => t.id)).toEqual(['1']);
+    // a tab that isn't there (never was, or closed): false, which the core answers as not_found
+    expect(await host.dock('2', at)).toBe(false);
+    expect(await host.dock('99', at)).toBe(false);
+    expect(await host.nav('99', 'reload')).toBe(false);
+    await host.call(chat, 'web_close', { tab_id: '1' });
+    expect(await host.nav('1', 'reload')).toBe(false);
   });
 });
 

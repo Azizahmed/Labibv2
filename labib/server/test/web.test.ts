@@ -25,6 +25,21 @@ describe('the web pages', () => {
     expect((await h.call('GET', '/invite?token=short')).status).toBe(400);
   });
 
+  it('shows a join link with a button into the app, the code filled in, and the code to type, in both languages', async () => {
+    const h = await harness();
+    const en = await h.call('GET', '/j/k7qfm2xr?lang=en');
+    expect(en.status).toBe(200);
+    expect(en.json).toContain('href="labib://cloud/join?code=K7QF-M2XR"');
+    expect(en.json).toContain('Open Labib on your computer with this button, and the code is filled in for you.');
+    expect(en.json).toContain('Or choose Join a workspace in Labib and type this code:');
+    expect(en.json).toContain('<p class="code" dir="ltr"><bdi>K7QF-M2XR</bdi></p>');
+    const ar = await h.call('GET', '/j/K7QF-M2XR', { headers: { 'accept-language': 'ar' } });
+    expect(ar.json).toContain('dir="rtl"');
+    expect(ar.json).toContain('أو اختر «انضم إلى مساحة عمل» في لبيب واكتب هذا الرمز:');
+    expect(ar.json).toContain('href="labib://cloud/join?code=K7QF-M2XR"');
+    expect((await h.call('GET', '/j/short')).status).toBe(400);
+  });
+
   it('escapes everything it prints and sends a strict content security policy', async () => {
     const h = await harness();
     const evil = '"><script>alert(1)</script>';

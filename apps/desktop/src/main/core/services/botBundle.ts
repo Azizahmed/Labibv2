@@ -14,9 +14,10 @@
  * their logins when the team uses "each person's own". A member may export only their own bots there.
  */
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto'; // LABIB: this computer's id in a bundle, one way (see `computerId`)
 import { homedir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
-import { basename, dirname, join, normalize, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path'; // LABIB: isAbsolute (a bundle's working folder)
 import { BotBundleManifestSchema, BotSchema, CharacterSchema, MessageSchema, RoutineSchema, ThreadSchema, newId, type Bot, type BotBundleManifest, type BotExportInclude, type BotExportIncluded, type BotImportResult, type Character, type Exportable, type ExportableBot, type FileAttachment, type Message, type SharedSkill, type SharedSkillText, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
@@ -55,7 +56,9 @@ export function resolveInclude(include?: BotExportInclude): Omit<BotExportInclud
   return { memory: include?.memory !== false, skills: include?.skills !== false, files: include?.files !== false, routines: include?.routines !== false, chats: include?.chats !== false };
 }
 
-interface BundleBot { name: string; emoji?: string; color: string; shape: string; job: string; instructions: string; providerId: string; modelId?: string; modeId?: string; effort: string; fast: boolean; computerUse: boolean; appsOff: string[]; pinned: boolean }
+// LABIB: `avatarStyle` (its Labib face) and `folder` (the folder it works in, a path on the computer it came from) travel
+// too; a bundle from before has neither and imports as it always did
+interface BundleBot { name: string; emoji?: string; color: string; shape: string; job: string; instructions: string; providerId: string; modelId?: string; modeId?: string; effort: string; fast: boolean; computerUse: boolean; appsOff: string[]; pinned: boolean; avatarStyle?: unknown; folder?: string }
 interface BundleFile { id: string; name: string; mimeType: string; size: number; threadId?: string; createdAt: number; entry: string }
 
 export class BotBundleService {
@@ -91,6 +94,7 @@ export class BotBundleService {
         name: bot.name, emoji: bot.emoji, color: bot.color, shape: bot.shape, job: bot.job, instructions: bot.instructions, providerId: bot.providerId,
         ...(bot.modelId ? { modelId: bot.modelId } : {}), ...(bot.modeId ? { modeId: bot.modeId } : {}), effort: bot.effort, fast: bot.fast,
         computerUse: bot.computerUse, appsOff: bot.appsOff, pinned: bot.pinned,
+        ...(bot.avatarStyle ? { avatarStyle: bot.avatarStyle } : {}), ...(bot.folder ? { folder: bot.folder } : {}), // LABIB: its face and working folder
       };
       await zip.bytes('bot.json', Buffer.from(JSON.stringify(fields, null, 2)));
       const character = this.ctx.s.characters?.get(bot.characterId);
@@ -152,7 +156,7 @@ export class BotBundleService {
       const apps = this.appsOf(bot);
       const manifest: BotBundleManifest = BotBundleManifestSchema.parse({
         version: 1, exportedAt: Date.now(),
-        from: { hostName: this.ctx.deps.hostName, platform: process.platform, cloud: !!this.ctx.deps.cloud, version: this.ctx.deps.version },
+        from: { hostName: this.ctx.deps.hostName, platform: process.platform, cloud: !!this.ctx.deps.cloud, version: this.ctx.deps.version, computerId: this.computerId() /* LABIB: */ },
         bot: { name: bot.name, job: bot.job, color: bot.color, shape: bot.shape, providerId: bot.providerId, ...(bot.modelId ? { modelId: bot.modelId } : {}), effort: bot.effort, computerUse: bot.computerUse, ...(character ? { characterName: character.name } : {}) },
         counts, ...(channel?.botUsername ? { telegram: { handle: channel.botUsername.replace(/^@/, '') } } : {}), apps,
       });
@@ -257,6 +261,15 @@ export class BotBundleService {
     return { name, description: p.description || name, body: p.body.trim(), files: found.skill.files };
   }
 
+  /**
+   * LABIB: this computer, as a bundle names it (`manifest.from.computerId`): a one-way hash of its Connect key, which is
+   * kept in the computer's own folder (`systemDir`), so every data folder on one computer shares it and no other
+   * computer has it. Only a bundle made here may keep the folder its bot worked in.
+   */
+  private computerId(): string {
+    return createHash('sha256').update('labib-bot-bundle\0').update(this.ctx.s.connect.key()).digest('base64url').slice(0, 22);
+  }
+
   /** the apps (Composio toolkit slugs) this bot had on, by name only */
   private appsOf(bot: Bot): string[] {
     try {
@@ -271,7 +284,7 @@ export class BotBundleService {
    * Unpacks a bundle uploaded to this computer (`fileId`) into a new bot here. `member`: on a team's computer, the
    * person whose device asks (the bot becomes theirs).
    */
-  async import(o: { fileId: string; name?: string; routines?: boolean; member?: string }): Promise<BotImportResult> {
+  async import(o: { fileId: string; name?: string; routines?: boolean; member?: string; /** LABIB: */ nameIfTaken?: string }): Promise<BotImportResult> {
     const rec = this.ctx.s.files.getRecord(o.fileId);
     if (!rec) throw new RpcError('not_found', 'That bundle isn’t on this computer (upload it first).');
     if (rec.size > BUNDLE_MAX) throw new RpcError('invalid_params', 'That bundle is too large to be a bot.');
@@ -292,8 +305,13 @@ export class BotBundleService {
       notes.push(`It used ${agentName(fields.providerId)} there, which this computer doesn’t have: it runs on ${agentName(providerId)} here. Change it in its settings.`);
     } else if (!agent.installed) notes.push(`Install ${agent.name} here (Settings › Agents): the bot runs on it.`);
     else if (agent.authStatus === 'needs_auth') notes.push(`Sign in to ${agent.name} here (Settings › Agents): logins stay with each computer.`);
+    // LABIB: its face; and its working folder only when the bundle was made on this computer and the folder is here
+    // (anywhere else that path means nothing, and it works in its own folder). A name in use here takes `nameIfTaken`.
+    const avatarStyle = BotSchema.shape.avatarStyle.safeParse(fields.avatarStyle).data;
+    const folder = keptFolder(fields.folder, manifest.data.from.computerId === this.computerId());
+    if (fields.folder && !folder) notes.push('It worked in a folder of its own choosing there; here it works in its own folder. Pick another in its settings if you like.');
     const bot = this.ctx.s.bots.create({
-      name: o.name?.trim() || fields.name, emoji: fields.emoji, color: fields.color, shape: BotSchema.shape.shape.safeParse(fields.shape).success ? (fields.shape as Bot['shape']) : undefined,
+      name: importName(o.name?.trim() || fields.name, o.nameIfTaken, this.ctx.s.bots.list().map((b) => b.name)), ...(avatarStyle ? { avatarStyle } : {}), ...(folder ? { folder } : {}), emoji: fields.emoji, color: fields.color, shape: BotSchema.shape.shape.safeParse(fields.shape).success ? (fields.shape as Bot['shape']) : undefined,
       job: fields.job ?? '', instructions: fields.instructions ?? '', providerId,
       ...(agent && fields.modelId ? { modelId: fields.modelId } : {}), ...(agent && fields.modeId ? { modeId: fields.modeId } : {}),
       effort: fields.effort, fast: fields.fast, computerUse: !!fields.computerUse, appsOff: Array.isArray(fields.appsOff) ? fields.appsOff : [],
@@ -415,6 +433,28 @@ function remapIds(raw: unknown, files: Map<string, FileAttachment>, threads: Map
   for (const [oldId, att] of files) json = json.split(oldId).join(att.id);
   for (const [oldId, id] of threads) json = json.split(oldId).join(id);
   return JSON.parse(json);
+}
+
+/**
+ * LABIB: the name a bot unpacked here takes: its own when no bot here has it, else `ifTaken` ("Ada (copy)"), else that
+ * with a number ("Ada (copy 2)"). Without `ifTaken` (AppuBot's Move, Settings › Transfer) the name is kept as it was.
+ */
+export function importName(wanted: string, ifTaken: string | undefined, taken: string[]): string {
+  const used = new Set(taken.map((n) => n.trim().toLocaleLowerCase()));
+  const free = (n: string) => !used.has(n.trim().toLocaleLowerCase());
+  const base = ifTaken?.trim();
+  if (!base || free(wanted)) return wanted;
+  if (free(base)) return base;
+  for (let n = 2; ; n++) {
+    const next = base.endsWith(')') ? `${base.slice(0, -1)} ${n})` : `${base} ${n}`;
+    if (free(next)) return next;
+  }
+}
+
+/** LABIB: a bundle's working folder, kept only when it came from this computer and is a folder here; else undefined */
+export function keptFolder(folder: unknown, sameComputer: boolean): string | undefined {
+  if (!sameComputer || typeof folder !== 'string' || !isAbsolute(folder)) return undefined;
+  try { return statSync(folder).isDirectory() ? folder : undefined; } catch { return undefined; }
 }
 
 function listWords(items: string[]): string {

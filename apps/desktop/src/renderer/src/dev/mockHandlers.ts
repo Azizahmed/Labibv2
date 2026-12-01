@@ -8,7 +8,7 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { cardAfterEvent, type ComponentPart } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import type { MockGateway } from './MockGateway';
@@ -23,6 +23,7 @@ import { createCloudHandlers, createDeviceLoginHandlers } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
 import { mockLimits } from './mockLimits';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
+import { createAccountsHandlers } from './mockAccounts'; // LABIB: shared agent accounts in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
 let mockChatChannels: ChatChannel[] = []; // LABIB: the preview's other chat channels
@@ -64,6 +65,24 @@ export function createHandlers(g: MockGateway): Handlers {
   let teach: TeachSession | null = null;
   let teachTimer: ReturnType<typeof setInterval> | null = null;
   let pairingTimer: ReturnType<typeof setTimeout> | null = null;
+  // LABIB: Browser: each bot's pages in the preview, made on first look (`web.tabs`)
+  type MockWeb = { -readonly [K in keyof MethodResult<'web.tabs'>]: MethodResult<'web.tabs'>[K] };
+  const mockWeb = new Map<string, MockWeb>();
+  const mockWebOf = (botId: string): MockWeb => {
+    let w = mockWeb.get(botId);
+    if (!w) {
+      const threadId = g.db.threads.find((x) => x.botId === botId)?.id ?? IDS.main;
+      w = {
+        tabs: [
+          { id: `${botId}-tab1`, threadId, title: 'Flights from Riyadh to Jeddah', url: 'https://travel.example.com/flights?from=RUH&to=JED', tools: 3, busy: true, loading: false, canBack: true, canForward: false, docked: false },
+          { id: `${botId}-tab2`, threadId, title: 'الرياض - ويكيبيديا', url: 'https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6', tools: 0, busy: false, loading: false, canBack: false, canForward: false, docked: false },
+        ],
+        sites: [{ threadId, site: 'https://travel.example.com' }],
+      };
+      mockWeb.set(botId, w);
+    }
+    return w;
+  };
 
   const bot = (id: string): Bot => {
     const b = g.db.bots.find((x) => x.id === id);
@@ -554,6 +573,16 @@ export function createHandlers(g: MockGateway): Handlers {
         { name: 'write-mail', description: 'Writes short, kind emails', from: 'agents' as const, files: 1, bytes: 900 },
       ],
     }),
+    // LABIB: Copy to… another workspace (6B) in the preview: the bundle "waits" there; with removeAfter the bot goes here
+    'bots.copyToWorkspace': async (p) => {
+      const { items } = await g.call('workspaces.list', {});
+      const w = items.find((i) => i.id === p.workspaceId);
+      if (!w) throw notFound('Workspace');
+      if (w.current) throw new GatewayError('invalid', 'The bot is already in this workspace.');
+      if (!g.db.bots.some((b) => b.id === p.botId)) throw notFound('Bot');
+      if (p.removeAfter) { g.db.bots = g.db.bots.filter((b) => b.id !== p.botId); g.emit('bot.deleted', { id: p.botId }); }
+      return { workspace: w, removed: !!p.removeAfter };
+    },
     'skills.getShared': (p) => ({ name: p.name, description: p.name, body: 'Do it neatly.', files: 1 }),
     'bots.import': () => {
       const bot = g.db.bots[0]!;
@@ -780,6 +809,84 @@ export function createHandlers(g: MockGateway): Handlers {
     /* ---------- files ---------- */
     'files.open': () => ({ ok: true as const }),
     'voice.convert': (p) => addFile(`voice-${p.fileId}.wav`),
+    // LABIB: cloud voice by API in the preview (Settings › Voice › Cloud voices, a bot's Voice row). Providers live in the
+    // mock's settings; a key is only remembered as `hasKey`, never kept. `?voicecloud=1` starts with ElevenLabs (key
+    // saved, speaking) and an OpenAI-compatible server, the privacy line already seen; `?voicecloud=new` with the same two
+    // saved, nothing picked yet and the privacy line not seen. A provider named "…fail…" fails its test.
+    ...((): Pick<Handlers, 'voice.cloud.save' | 'voice.cloud.delete' | 'voice.cloud.test' | 'voice.cloud.voices' | 'voice.cloud.use'> => {
+      type Cloud = NonNullable<typeof g.db.settings.voice.cloud>;
+      const cloud = (): Cloud => g.db.settings.voice.cloud ?? { providers: [], noticeSeen: false };
+      const put = (next: Cloud): Cloud => {
+        g.db.settings = { ...g.db.settings, voice: { ...g.db.settings.voice, cloud: next } };
+        g.emit('settings.updated', g.db.settings);
+        return next;
+      };
+      const provider = (id: string) => cloud().providers.find((x) => x.id === id) ?? (() => { throw notFound('Voice provider'); })();
+      const seed = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('voicecloud');
+      if ((seed === '1' || seed === 'new') && !cloud().providers.length) {
+        put({
+          providers: [
+            { id: 'eleven-1', kind: 'elevenlabs', name: 'ElevenLabs', sttModel: 'scribe_v1', ttsModel: 'eleven_multilingual_v2', voice: 'mock-voice-rachel', hasKey: true },
+            { id: 'openai-1', kind: 'openai', name: 'Studio server', baseUrl: 'http://192.168.1.20:8000/v1', sttModel: 'whisper-1', ttsModel: 'tts-1', voice: 'alloy', hasKey: false },
+          ],
+          ...(seed === '1' ? { tts: 'eleven-1', noticeSeen: true } : { noticeSeen: false }),
+        });
+      }
+      const VOICES: Record<string, { id: string; name: string; languages?: string[] }[]> = {
+        elevenlabs: [
+          { id: 'mock-voice-rachel', name: 'Rachel', languages: ['en', 'ar'] },
+          { id: 'mock-voice-adam', name: 'Adam', languages: ['en', 'ar'] },
+          { id: 'mock-voice-hala', name: 'Hala', languages: ['ar'] },
+        ],
+        fish: [{ id: 'mock-fish-1', name: 'Saudi narrator', languages: ['ar'] }, { id: 'mock-fish-2', name: 'Calm English', languages: ['en'] }],
+        openai: [],
+      };
+      return {
+        'voice.cloud.save': (p) => {
+          if (p.provider.kind === 'openai' && !p.provider.baseUrl) throw new GatewayError('invalid_params', 'An OpenAI-compatible provider needs its address.');
+          const prev = cloud().providers.find((x) => x.id === p.provider.id);
+          const saved = { ...p.provider, hasKey: !!p.key || !!prev?.hasKey };
+          put({ ...cloud(), providers: [...cloud().providers.filter((x) => x.id !== saved.id), saved] });
+          return saved;
+        },
+        'voice.cloud.delete': (p) => {
+          const c = cloud();
+          put({
+            ...c, providers: c.providers.filter((x) => x.id !== p.id),
+            stt: c.stt === p.id ? undefined : c.stt, tts: c.tts === p.id ? undefined : c.tts,
+          });
+          return OK;
+        },
+        'voice.cloud.test': async (p) => {
+          const x = provider(p.id);
+          await new Promise((r) => setTimeout(r, 700));
+          if (/fail/i.test(x.name)) return { ok: false, error: 'The provider answered 401: the key was refused.' };
+          if (!x.hasKey && x.kind !== 'openai') return { ok: false, error: 'No key is saved for this provider.' };
+          return { ok: true, stt: x.kind !== 'openai' || !!x.sttModel, tts: x.kind !== 'openai' || !!x.ttsModel };
+        },
+        'voice.cloud.voices': (p) => ({ voices: VOICES[provider(p.id).kind] ?? [] }),
+        'voice.cloud.use': (p) => {
+          const c = { ...cloud() };
+          for (const k of ['stt', 'tts'] as const) {
+            const v = p[k];
+            if (v === null) delete c[k];
+            else if (v !== undefined) { provider(v); c[k] = v; }
+          }
+          if (p.noticeSeen !== undefined) c.noticeSeen = p.noticeSeen;
+          return put(c);
+        },
+      };
+    })(),
+    // LABIB: cloud voice by API (contract 3). Minimal stand-ins from the core's side (3A) so the table is whole; the
+    // Cloud voices section's real preview data (providers, voices, test results) is 3B's and replaces this block.
+    'voice.cloud.save': (p) => ({ ...p.provider, hasKey: !!p.key }),
+    'voice.cloud.delete': () => OK,
+    'voice.cloud.test': () => ({ ok: true, stt: true, tts: true }),
+    'voice.cloud.voices': () => ({ voices: [] }),
+    'voice.cloud.use': () => g.db.settings.voice.cloud ?? { providers: [], noticeSeen: false },
+    // LABIB: shared agent accounts (contract 4): Claude Code's three accounts (one passed over, the pool on) and Codex's
+    // one, with sign-in, rename, remove, the pool and Claude Code's settings (dev/mockAccounts.ts; `?accounts=1` opens the page)
+    ...createAccountsHandlers(g),
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
     'files.list': (p) => g.files.slice(0, p?.limit ?? 50),
@@ -799,10 +906,118 @@ export function createHandlers(g: MockGateway): Handlers {
     'learning.get': (p) => ({ enabled: true, ...(p?.botId ? { bot: { id: p.botId, learn: true } } : {}), items: [] }),
     'learning.update': (p) => ({ enabled: p.enabled ?? true, ...(p.botId ? { bot: { id: p.botId, learn: p.learn ?? true } } : {}), items: [] }),
     'learning.undo': (p) => ({ ok: true as const, item: { id: p.id, botId: 'mock', kind: 'memory' as const, text: '', signals: [], createdAt: Date.now(), undoneAt: Date.now() }, removed: false }),
+    // LABIB: workspaces (labib/packages/workspaces) in the preview, kept in memory; a switch only moves the tick (the real
+    // app restarts its core and reloads the window). Personal and Studio; `?workspaces=1` adds Acme's team workspace
+    // (open `&cloud=team-admin` too for its members, invite and join requests) and an archived one; `?workspaces=studio`
+    // starts in Studio; `?workspaces=busy` answers a switch with two bots mid-turn until "Switch anyway". Join: a code
+    // with K7QF waits for an admin, J0IN joins Acme, EXPD has expired, anything else is no such code.
+    ...((): Pick<Handlers, 'workspaces.list' | 'workspaces.create' | 'workspaces.update' | 'workspaces.delete' | 'workspaces.restore' | 'workspaces.switch' | 'workspaces.invite' | 'workspaces.join' | 'workspaces.requests' | 'workspaces.answer' | 'workspaces.team'> => {
+      const now = Date.now();
+      const DAY = 86_400_000;
+      const mode = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('workspaces');
+      const rich = mode !== null;
+      const extra: Workspace[] = [
+        { id: 'wmockacme', name: 'Acme', kind: 'team', mark: { colour: 6, pattern: 3 }, state: 'active', current: false, createdAt: now - 3 * DAY, usedAt: now - 3_600_000, muted: true, team: 'team_acme' },
+        { id: 'wmockold', name: 'Wedding plans', kind: 'local', mark: { colour: 9, pattern: 5 }, state: 'archived', current: false, createdAt: now - 200 * DAY, usedAt: now - 40 * DAY, archivedAt: now - 20 * DAY, muted: false },
+      ];
+      let items: Workspace[] = [
+        { id: 'personal', name: 'Personal', kind: 'local', mark: { colour: 0, pattern: 0 }, state: 'active', current: mode !== 'studio', createdAt: now - 90 * DAY, usedAt: now - 60_000, muted: false },
+        { id: 'wmockstudio', name: 'Studio', kind: 'local', mark: { colour: 5, pattern: 7 }, state: 'active', current: mode === 'studio', createdAt: now - 7 * DAY, usedAt: now - DAY, muted: false },
+        ...(rich ? extra : []),
+      ];
+      let busy = mode === 'busy';
+      let requests: { id: string; email: string; name?: string; at: number }[] = rich ? [
+        { id: 'req_noura', email: 'noura@example.com', name: 'Noura', at: now - 2 * 3_600_000 },
+        { id: 'req_omar', email: 'omar@example.com', at: now - DAY },
+      ] : [];
+      const find = (id: string): Workspace => { const w = items.find((i) => i.id === id); if (!w) throw notFound('Workspace'); return w; };
+      const taken = (m: { colour: number; pattern: number }, except?: string) => items.some((i) => i.id !== except && i.mark.colour === m.colour && i.mark.pattern === m.pattern);
+      const put = (w: Workspace): Workspace => { items = items.some((i) => i.id === w.id) ? items.map((i) => (i.id === w.id ? w : i)) : [...items, w]; g.emit('workspaces.updated', { items }); return w; };
+      const switchTo = (id: string) => { items = items.map((i) => ({ ...i, current: i.id === id })); g.emit('workspaces.updated', { items }); };
+      return {
+        'workspaces.list': () => ({ items }),
+        'workspaces.create': (p) => {
+          if (taken(p.mark)) throw new GatewayError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+          const w = put({ id: `wmock${Date.now().toString(36)}`, name: p.name.trim(), kind: 'local', mark: p.mark, state: 'active', current: false, createdAt: Date.now(), muted: false });
+          if (p.switchTo) switchTo(w.id);
+          return find(w.id);
+        },
+        'workspaces.update': (p) => {
+          const w = find(p.id);
+          if (p.mark && taken(p.mark, p.id)) throw new GatewayError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+          return put({ ...w, ...(p.name !== undefined ? { name: p.name.trim() } : {}), ...(p.mark ? { mark: p.mark } : {}), ...(p.muted !== undefined ? { muted: p.muted } : {}) });
+        },
+        'workspaces.delete': (p) => {
+          const w = find(p.id);
+          if (w.id === 'personal') throw new GatewayError('forbidden', 'Personal can’t be deleted.');
+          if (w.current) switchTo('personal');
+          if (w.usedAt === undefined) { items = items.filter((i) => i.id !== w.id); g.emit('workspaces.updated', { items }); return { outcome: 'deleted' as const }; }
+          put({ ...find(w.id), state: 'archived', archivedAt: Date.now() });
+          return { outcome: 'archived' as const };
+        },
+        'workspaces.restore': (p) => { const { archivedAt: _a, ...w } = find(p.id); return put({ ...w, state: 'active' }); },
+        'workspaces.switch': (p) => {
+          const w = find(p.id);
+          if (w.current) return { ok: true as const };
+          if (w.state === 'archived') throw new GatewayError('archived', 'That workspace is archived: restore it first.');
+          if (w.kind !== 'local') throw new GatewayError('unavailable', 'A team workspace opens on its team’s computer.');
+          if (busy && !p.force) throw new GatewayError('busy', 'Ledger and Labib are in the middle of a turn.', { botIds: ['bot_ledger', 'bot_appu'], names: ['Ledger', 'Labib'] });
+          busy = false;
+          switchTo(w.id);
+          return { ok: true as const };
+        },
+        'workspaces.invite': () => ({ code: 'K7QF-M2XR', link: 'https://labib.bot/j/K7QF-M2XR', expiresAt: Date.now() + 7 * DAY }),
+        'workspaces.join': (p) => {
+          const code = p.code.toUpperCase();
+          if (code.includes('EXPD')) throw new GatewayError('expired', 'That invite has expired.');
+          if (code.includes('J0IN')) {
+            const acme = items.find((i) => i.id === 'wmockacme') ?? put({ ...extra[0]!, createdAt: Date.now() });
+            return { status: 'joined' as const, workspace: acme, team: 'Acme' };
+          }
+          if (code.includes('K7QF')) return { status: 'pending' as const, team: 'Acme' };
+          throw new GatewayError('invalid_code', 'No workspace has that code.');
+        },
+        'workspaces.requests': () => ({ requests }),
+        'workspaces.answer': (p) => { requests = requests.filter((r) => r.id !== p.requestId); return { ok: true as const }; },
+        'workspaces.team': (p) => {
+          if (taken(p.mark)) throw new GatewayError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+          const w = put({ id: `wmock${Date.now().toString(36)}`, name: p.name.trim(), kind: 'team', mark: p.mark, state: 'active', current: false, createdAt: Date.now(), muted: false, team: 'team_acme' });
+          return { status: 'created' as const, workspace: w };
+        },
+      };
+    })(),
     // LABIB: the developer Inspector keeps nothing in the preview
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
     'agent.web': () => ({ text: 'Web pages are not part of the preview.', isError: true }), // LABIB: WebMCP's method in the preview
+    // LABIB: Browser (the bot panel's Browser tab) in the preview: each bot has two pages, the first one it is working on,
+    // and one allowed site. No page is drawn (there is no main process to dock it), so the panel shows its stand-in.
+    'web.tabs': (p) => { const w = mockWebOf(p.botId); return { tabs: w.tabs.map((x) => ({ ...x })), sites: w.sites.map((x) => ({ ...x })) }; },
+    'web.dock': () => OK,
+    'web.nav': (p) => {
+      const [botId, w] = [...mockWeb].find(([, v]) => v.tabs.some((x) => x.id === p.tabId)) ?? [];
+      const tab = w?.tabs.find((x) => x.id === p.tabId);
+      if (!botId || !w || !tab) throw new GatewayError('not_found', 'No such page.');
+      if (p.action === 'close') w.tabs = w.tabs.filter((x) => x.id !== p.tabId);
+      else if (p.action === 'back') Object.assign(tab, { canBack: false, canForward: true });
+      else if (p.action === 'forward') Object.assign(tab, { canBack: true, canForward: false });
+      else if (p.action === 'window') tab.docked = false;
+      else if (p.action === 'stop') tab.loading = false;
+      else {
+        tab.loading = true;
+        const done = setTimeout(() => { g.timers.delete(done); tab.loading = false; g.emit('web.tabs.changed', { botId }); }, 900);
+        g.timers.add(done);
+      }
+      g.emit('web.tabs.changed', { botId });
+      return OK;
+    },
+    'web.revoke': (p) => {
+      for (const [botId, w] of mockWeb) {
+        const left = w.sites.filter((s) => !(s.threadId === p.threadId && s.site === p.site));
+        if (left.length !== w.sites.length) { w.sites = left; g.emit('web.tabs.changed', { botId }); }
+      }
+      return OK;
+    },
     'agent.say': () => ({ ok: true as const }),
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),

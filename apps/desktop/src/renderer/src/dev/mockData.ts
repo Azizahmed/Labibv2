@@ -16,6 +16,7 @@ import { mockVoiceStatus } from './mockVoice';
 import { mockCharacters, mockCharactersWorn } from './mockCharacters';
 import { MOCK_LIMITS_STATES, mockLimits, type MockLimitsState } from './mockLimits';
 import { stressSnapshot } from './mockStress';
+import { mockOffice } from './mockOffice'; // LABIB: the Office manager in the preview
 import { APPU_WS, COMMANDS, DAY, EFFORTS, FILM_IDS, FILM_PIXEL_CHAT, HOST_NAME, HOUR, IDS, LAN_IP, LEDGER_WS, MIN, MODELS, MODES, PORT, T0, TS_DNS, TS_IP, ago } from './mockIds';
 
 /* ---------- URL switches ---------- */
@@ -100,7 +101,7 @@ export interface MockOptions {
   agents?: 'signin' | 'installing';
 }
 
-const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer'];
+const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser' /* LABIB: the Browser tab */];
 const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import'];
 
 export function readOptions(): MockOptions {
@@ -499,7 +500,7 @@ export function buildSeed(opts: MockOptions): Seed {
   };
 
   return {
-    snapshot: stressSnapshot({
+    snapshot: mockOffice(stressSnapshot({ // LABIB: ?office=1|2|4, the Office manager pinned (mockOffice.ts)
       bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/Labib/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Labib the Extraordinarily Thorough Bookkeeping Assistant' }
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
@@ -518,7 +519,7 @@ export function buildSeed(opts: MockOptions): Seed {
       voice: mockVoiceStatus(),
       ...(characters ? { characters } : {}),
       ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers, ...(prof ? [prof.provider] : [])]) }),
-    }),
+    })),
     messages,
   };
 }

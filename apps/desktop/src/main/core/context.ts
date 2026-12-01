@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime'; // LABIB: AcpTrace (InspectorHost)
 import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost, ChatChannelsHost)
 import type { FileAttachment } from '@appubot/protocol'; // LABIB: the chat channels' host (`ChatChannelsHost`)
+import type { Bot, Thread } from '@appubot/protocol'; // LABIB: the account pool's host (`AccountsHost`)
 import type { Store } from './store';
 import type { EventBus } from './events';
 import type { AgentContext, Auth } from './auth';
@@ -219,6 +220,11 @@ export interface McpAppsHost {
 // core only hands it the calls. Absent (the headless computer, tests): `agent.web` says web pages are not available.
 export interface WebHost {
   call(a: AgentContext, tool: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
+  // LABIB: the Browser tab of a bot's panel (`web.*`, the computer's own window only); false: there is no such tab
+  tabs(botId: string): MethodResult<'web.tabs'>;
+  dock(tabId: string | null, bounds?: MethodParams<'web.dock'>['bounds'], radius?: number): Promise<boolean>;
+  nav(tabId: string, action: MethodParams<'web.nav'>['action']): Promise<boolean>;
+  revoke(threadId: string, site: string): void;
 }
 
 // LABIB: Labib's other chat channels (labib/packages/channels: Slack, Discord, WhatsApp, Microsoft Teams), given by the
@@ -237,6 +243,50 @@ export interface ChatChannelsHost {
   /** a platform's delivery to this computer's public port; null: no channel takes it (404) */
   webhook(platform: string, id: string, req: Request): Promise<Response | null>;
   listening(): string[];
+}
+
+// LABIB: workspaces (labib/packages/workspaces), given by the desktop app (`CoreDeps.workspaces`, from
+// `@labib/wiring/main`): the computer's data sets, Personal and the others, and the switch between them (which stops this
+// core and starts another on the other workspace's paths). Absent (tests, the headless computer): `workspaces.*` answers
+// `unavailable` and notifications are never muted.
+export interface WorkspacesHost {
+  list(): MethodResult<'workspaces.list'>;
+  create(p: MethodParams<'workspaces.create'>): Promise<MethodResult<'workspaces.create'>>;
+  update(p: MethodParams<'workspaces.update'>): MethodResult<'workspaces.update'>;
+  delete(p: MethodParams<'workspaces.delete'>): Promise<MethodResult<'workspaces.delete'>>;
+  // LABIB: (team workspaces) restoring a team's archive asks the backend, so it may answer later
+  restore(p: MethodParams<'workspaces.restore'>): MethodResult<'workspaces.restore'> | Promise<MethodResult<'workspaces.restore'>>;
+  switch(p: MethodParams<'workspaces.switch'>): Promise<MethodResult<'workspaces.switch'>>;
+  /** Copy to… another workspace here: the bot waits in its `pending-imports/` until it opens (6B) */
+  copyBot(p: MethodParams<'bots.copyToWorkspace'>): Promise<MethodResult<'bots.copyToWorkspace'>>;
+  // LABIB: team workspaces (through the Labib account): a join code, asking to join, the requests, answering, a new team
+  invite(p: MethodParams<'workspaces.invite'>): Promise<MethodResult<'workspaces.invite'>>;
+  join(p: MethodParams<'workspaces.join'>): Promise<MethodResult<'workspaces.join'>>;
+  requests(p: MethodParams<'workspaces.requests'>): Promise<MethodResult<'workspaces.requests'>>;
+  answer(p: MethodParams<'workspaces.answer'>): Promise<MethodResult<'workspaces.answer'>>;
+  team(p: MethodParams<'workspaces.team'>): Promise<MethodResult<'workspaces.team'>>;
+  /** the workspace this core serves has its notifications muted */
+  muted(): boolean;
+  /** stops its timers (the core is stopping) */
+  stop(): void;
+}
+
+// LABIB: shared agent accounts, the account pool (labib/packages/accounts, contract 4), given by the app
+// (`CoreDeps.accounts`): the `accounts.*` and `agents.tuning.*` methods, the account each turn of a pooled bot runs on
+// (`beforeTurn`, which may move the thread to another account: its session then starts afresh, primed with the
+// conversation), and what Claude Code's sessions get in their environment (its cache and context settings).
+// Absent (tests, an app that gave none): those methods answer `unavailable` and every turn runs where it is.
+export interface AccountsHost {
+  list(providerId: string, viewer: { scope: string; emails: boolean }): MethodResult<'accounts.list'>;
+  add(p: MethodParams<'accounts.add'>, viewer: { scope: string; emails: boolean; here?: boolean }): Promise<MethodResult<'accounts.add'>>;
+  remove(id: string): Promise<{ ok: true }>;
+  rename(id: string, label: string, viewer: { scope: string; emails: boolean }): Promise<MethodResult<'accounts.rename'>>;
+  setPool(providerId: string, on: boolean): MethodResult<'accounts.pool'>;
+  tuning(providerId: string): MethodResult<'agents.tuning.get'>;
+  setTuning(providerId: string, patch: MethodParams<'agents.tuning.set'>['tuning']): MethodResult<'agents.tuning.set'>;
+  beforeTurn(thread: Thread, bot: Bot): Thread;
+  sessionEnv(providerId: string): Record<string, string>;
+  stop(): void;
 }
 
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
@@ -263,6 +313,10 @@ export interface CoreDeps {
   web?: (ctx: CoreCtx) => WebHost;
   // LABIB: the chat channels' host (`ChatChannelsHost`), made once the core's services stand
   chatChannels?: (ctx: CoreCtx) => ChatChannelsHost;
+  // LABIB: the workspaces' host (`WorkspacesHost`), made once the core's services stand
+  workspaces?: (ctx: CoreCtx) => WorkspacesHost;
+  // LABIB: the account pool (`AccountsHost`), made once the core's services stand
+  accounts?: (ctx: CoreCtx) => AccountsHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -522,6 +576,10 @@ export interface Services {
   mcpApps?: McpAppsHost;
   // LABIB: the chat channels (`CoreDeps.chatChannels`); absent where the app gave none
   chatChannels?: ChatChannelsHost;
+  // LABIB: workspaces (`CoreDeps.workspaces`); absent where the app gave none
+  workspaces?: WorkspacesHost;
+  // LABIB: the account pool (`CoreDeps.accounts`); absent where the app gave none
+  accounts?: AccountsHost;
 }
 
 export interface CoreCtx {

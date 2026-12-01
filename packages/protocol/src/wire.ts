@@ -19,6 +19,8 @@ import {
 } from './carry';
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
+import { CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -258,6 +260,23 @@ export const LearningStateSchema = z.object({
   items: z.array(LearnedItemSchema).default([]),
 });
 export type LearningState = z.infer<typeof LearningStateSchema>;
+// LABIB: workspaces (labib/packages/workspaces): separate data sets on one computer, Personal (today's data) and others
+// beside it. `mark` is a colour and a pattern (no two items on a computer share the pair) and an uploaded logo;
+// `current` is the one the computer serves now; `muted` silences that workspace's notifications only.
+export const WorkspaceMarkSchema = z.object({ colour: z.number().int().min(0).max(11), pattern: z.number().int().min(0).max(11), logo: Id.optional() });
+export type WorkspaceMark = z.infer<typeof WorkspaceMarkSchema>;
+export const WorkspaceSchema = z.object({
+  id: z.string(), name: z.string().min(1).max(60), kind: z.enum(['local', 'team']), mark: WorkspaceMarkSchema,
+  state: z.enum(['active', 'archived']), current: z.boolean(), createdAt: z.number(), usedAt: z.number().optional(),
+  archivedAt: z.number().optional(), muted: z.boolean().default(false),
+  // LABIB: (team workspaces, 2C) a team workspace's team (`CloudTeamSummary.id`): the cloud computer the window points at
+  team: z.string().optional(),
+  // LABIB: (the phone's switcher, 2D) a team workspace's computer's public address, once the account has read it: a phone
+  // opens the team there only when it is paired with that computer (its pairing's host is this address's)
+  teamUrl: z.string().optional(),
+});
+export type Workspace = z.infer<typeof WorkspaceSchema>;
+export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
 // its answer `recv`) or a moment of the session's life (`life`). `data` is the message as it passed, secrets redacted.
@@ -303,6 +322,24 @@ export const ChatChannelSchema = z.object({
 });
 export type ChatChannel = z.infer<typeof ChatChannelSchema>;
 
+// LABIB: the Browser tab of a bot's panel (labib/packages/webmcp, `web.tabs`)
+// a page of the Labib browser, as the panel shows it
+export const WebTabSchema = z.object({
+  id: z.string(),              // the webmcp tab id
+  threadId: Id,                // the chat it belongs to
+  title: z.string(),
+  url: z.string(),
+  tools: z.number().int(),     // WebMCP tools the page offers now
+  busy: z.boolean(),           // the bot is acting on it right now
+  loading: z.boolean(),
+  canBack: z.boolean(),
+  canForward: z.boolean(),
+  docked: z.boolean(),         // shown in the panel right now
+});
+export type WebTab = z.infer<typeof WebTabSchema>;
+// a site a chat of the bot may use without asking (Remove takes it back)
+export const WebSiteGrantSchema = z.object({ threadId: Id, site: z.string() });
+export type WebSiteGrant = z.infer<typeof WebSiteGrantSchema>;
 export const Methods = {
   /* bots */
   'bots.list': { params: Empty, result: z.array(BotSchema) },
@@ -310,7 +347,7 @@ export const Methods = {
    * `greet`: the new bot speaks first: it says hello and asks what you'd like it to do and how (a turn with no user
    * message). Only the bot editors send it; a create without it starts nothing. `fast` unsent is `settings.defaultFast`.
    */
-  'bots.create': { params: BotSchema.pick({ name: true, emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, /* LABIB: */ folder: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).partial({ emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, folder: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
+  'bots.create': { params: BotSchema.pick({ name: true, emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, /* LABIB: */ folder: true, /* LABIB: its own voice */ voice: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).partial({ emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, folder: true, voice: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
   /** `patch.appsOff` replaces the bot's whole list of apps turned off (see `appsOn`) */
   'bots.update': { params: z.object({ id: Id, patch: patchOf(BotSchema.omit({ id: true, createdAt: true })) }), result: BotSchema },
   'bots.delete': { params: z.object({ id: Id, deleteWorkspace: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
@@ -332,7 +369,17 @@ export const Methods = {
   },
   /** what a transfer could carry from this computer: each bot part by part with sizes, and its shared skills */
   'bots.exportable': { params: Empty, result: ExportableSchema },
-  'bots.import': { params: z.object({ fileId: Id, /** the bot's name here (default: as it was) */ name: z.string().optional(), /** keep its routines running here (default on) */ routines: z.boolean().optional() }), result: BotImportResultSchema },
+  'bots.import': { params: z.object({ fileId: Id, /** the bot's name here (default: as it was) */ name: z.string().optional(), /** keep its routines running here (default on) */ routines: z.boolean().optional(),
+    /** LABIB: the name to take when a bot here already has it ("Ada (copy)"; a number is added when that is taken too) */
+    nameIfTaken: z.string().max(200).optional() }), result: BotImportResultSchema },
+  // LABIB: Copy to… another workspace on this computer (labib/packages/workspaces `copy.ts`, through `WorkspacesHost`): the
+  // bot is packed here (`bots.export`'s bundle) into that workspace's `pending-imports/`, and unpacked when it next opens,
+  // with its face, its working folder and `nameIfTaken`. `removeAfter`: it goes from here once the bundle is safely
+  // written. The owner's and a full phone's, as `workspaces.*` are (handlers.ts `checkRole`).
+  'bots.copyToWorkspace': {
+    params: z.object({ botId: Id, workspaceId: z.string(), include: BotExportIncludeSchema.optional(), removeAfter: z.boolean().default(false), nameIfTaken: z.string().max(200).optional() }),
+    result: z.object({ workspace: WorkspaceSchema, removed: z.boolean() }),
+  },
   /**
    * A bot's memory (MEMORY.md in its folder): what it keeps across its threads. Every new agent session starts with it
    * (the newest part when it is long, see `MEMORY_LOAD_MAX`).
@@ -557,6 +604,20 @@ export const Methods = {
    * one-time; the agent's PKCE secret never leaves this computer).
    */
   'providers.deviceLogin.finish': { params: z.object({ id: Id, url: z.string().trim().min(1).max(16_384) }), result: DeviceLoginSchema },
+  // LABIB: the account pool (contract 4, labib/packages/accounts, `CoreDeps.accounts`): an agent's accounts (its default
+  // sign-in and its profiles, up to `ACCOUNTS_MAX`), the pool's switch, and Claude Code's cache and context settings.
+  // Read by the owner and a full device; changed by the owner (a team's admin pairs as one) and the owner's own phone,
+  // never by a team's member, a limited device or a bot (handlers.ts `checkRole`). Emails only to those who may change.
+  'accounts.list': { params: z.object({ providerId: Id }), result: z.object({ accounts: z.array(AgentAccountSchema), pool: z.boolean(), max: z.number() }) },
+  /** a new profile folder, then its sign-in started (`providers.deviceLogin.start`, its own page here on this computer's window); `limit` at the 21st */
+  'accounts.add': { params: z.object({ providerId: Id, label: z.string().trim().max(60).optional() }), result: z.object({ account: AgentAccountSchema, login: DeviceLoginSchema.optional() }) },
+  /** a profile's account goes (its bots back on the default sign-in; its folder stays); the default sign-in can't */
+  'accounts.remove': { params: z.object({ id: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  'accounts.rename': { params: z.object({ id: z.string(), label: z.string().trim().min(1).max(60) }), result: AgentAccountSchema },
+  'accounts.pool': { params: z.object({ providerId: Id, on: z.boolean() }), result: z.object({ pool: z.boolean() }) },
+  'agents.tuning.get': { params: z.object({ providerId: Id }), result: AgentTuningSchema },
+  /** a key set to null goes back to Claude Code's default; running chats restart, resuming their conversation */
+  'agents.tuning.set': { params: z.object({ providerId: Id, tuning: z.object({ promptCacheTtl: AgentTuningSchema.shape.promptCacheTtl.unwrap().nullable(), autoCompact: z.boolean().nullable(), autoCompactWindow: AgentTuningSchema.shape.autoCompactWindow.unwrap().nullable(), compactBeforeExpiry: z.boolean().nullable() }).partial() }), result: AgentTuningSchema },
   /**
    * Profile folders on this Mac not added yet: Synara's Claude profiles (`~/.synara/userdata/provider-homes`) and
    * `~/.claude-*` / `~/.codex-*` folders that hold a config.
@@ -927,7 +988,11 @@ export const Methods = {
    */
   'agent.speak': {
     params: z.object({ text: z.string().min(1).max(VOICE_SPEAK_MAX_CHARS), language: SpeechLanguage.optional(), voice: SpeechVoice.optional(), caption: z.string().max(1000).optional() }),
-    result: z.object({ ok: z.literal(true), file: FileAttachmentSchema, durationMs: z.number(), language: SpeechLanguage }),
+    result: z.object({
+      ok: z.literal(true), file: FileAttachmentSchema, durationMs: z.number(), language: SpeechLanguage,
+      /** LABIB: the cloud provider failed and this computer read it instead (voice.speak's `notice`), for the bot to tell the person */
+      notice: z.string().optional(),
+    }),
   },
   /*
    * The calling bot's memory (MEMORY.md), shared by all its threads: `remember` adds a dated line (`added` false when
@@ -1080,6 +1145,21 @@ export const Methods = {
   'learning.get': { params: z.object({ botId: Id.optional() }).default({}), result: LearningStateSchema },
   'learning.update': { params: z.object({ enabled: z.boolean().optional(), botId: Id.optional(), learn: z.boolean().optional() }), result: LearningStateSchema },
   'learning.undo': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema, removed: z.boolean() }) },
+  // LABIB: workspaces (labib/packages/workspaces, `CoreDeps.workspaces`): the owner's, on the computer or a full phone;
+  // never a limited device's or a bot's (handlers.ts `checkRole`). `switch` answers first, then the whole computer moves
+  // to the other workspace (the window reloads, phones reconnect); `busy` names a bot mid-turn, `force` stops its turns.
+  // `delete`: a workspace never used goes at once, a used one is archived (restorable, purged after six months unused).
+  'workspaces.list': { params: Empty, result: z.object({ items: z.array(WorkspaceSchema) }) },
+  'workspaces.create': { params: z.object({ name: z.string().min(1).max(60), mark: WorkspaceMarkSchema, switchTo: z.boolean().default(true) }), result: WorkspaceSchema },
+  'workspaces.update': { params: z.object({ id: z.string(), name: z.string().min(1).max(60).optional(), mark: WorkspaceMarkSchema.optional(), muted: z.boolean().optional() }), result: WorkspaceSchema },
+  'workspaces.delete': { params: z.object({ id: z.string() }), result: z.object({ outcome: z.enum(['deleted', 'archived']) }) },
+  'workspaces.restore': { params: z.object({ id: z.string() }), result: WorkspaceSchema },
+  'workspaces.switch': { params: z.object({ id: z.string(), force: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
+  'workspaces.invite':   { params: z.object({ id: z.string() }), result: z.object({ code: z.string().regex(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/), link: z.string().url(), expiresAt: z.number() }) },
+  'workspaces.join':     { params: z.object({ code: z.string().min(8).max(300) /* a code or the link */ }), result: z.object({ status: z.enum(['pending', 'joined']), workspace: WorkspaceSchema.optional(), team: z.string().optional() }) },
+  'workspaces.requests': { params: z.object({ id: z.string() }), result: z.object({ requests: z.array(JoinRequestSchema) }) },
+  'workspaces.answer':   { params: z.object({ id: z.string(), requestId: z.string(), approve: z.boolean() }), result: z.object({ ok: z.literal(true) }) },
+  'workspaces.team':     { params: z.object({ name: z.string().min(1).max(60), mark: WorkspaceMarkSchema }), result: z.object({ status: z.enum(['created', 'checkout']), workspace: WorkspaceSchema.optional(), checkoutUrl: z.string().url().optional() }) },
 
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come
@@ -1095,6 +1175,14 @@ export const Methods = {
     params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
+  // LABIB: the Browser tab of a bot's panel (labib/packages/webmcp), for the computer's own window only (handlers.ts
+  // `checkRole`): the bot's pages from all its chats and the sites they may use (`web.tabs`); a page laid live over the
+  // panel at `bounds` (CSS px of the window's page; `tabId: null` takes it out, alive and hidden) (`web.dock`); the
+  // address bar's buttons, the page's own window and closing it (`web.nav`); and Remove on an allowed site (`web.revoke`).
+  'web.tabs':   { params: z.object({ botId: Id }), result: z.object({ tabs: z.array(WebTabSchema), sites: z.array(WebSiteGrantSchema) }) },
+  'web.dock':   { params: z.object({ tabId: z.string().nullable(), bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).optional(), radius: z.number().optional() }), result: z.object({ ok: z.literal(true) }) },
+  'web.nav':    { params: z.object({ tabId: z.string(), action: z.enum(['back', 'forward', 'reload', 'stop', 'window', 'close']) }), result: z.object({ ok: z.literal(true) }) },
+  'web.revoke': { params: z.object({ threadId: Id, site: z.string() }), result: z.object({ ok: z.literal(true) }) },
 
   /*
    * voice: speech on this computer, for every client. Models (`VOICE_MODELS`) download once on first use into
@@ -1132,7 +1220,7 @@ export const Methods = {
       audio: z.string().min(1), format: z.enum(['pcm16', 'ogg', 'encoded']).default('pcm16'), mimeType: z.string().optional(),
       language: z.string().optional(), keep: z.boolean().default(false),
     }),
-    result: z.object({ text: z.string(), durationMs: z.number(), recording: FileAttachmentSchema.optional() }),
+    result: z.object({ text: z.string(), durationMs: z.number(), recording: FileAttachmentSchema.optional(), /* LABIB: the cloud provider failed and this computer heard it instead (contract 3) */ notice: z.string().optional() }),
   },
   /**
    * Text → speech on this computer: an OGG/Opus file (base64 `audio`, `audio/ogg`) any client plays. Markdown is read
@@ -1148,8 +1236,14 @@ export const Methods = {
     params: z.object({
       text: z.string().min(1).max(VOICE_SPEAK_MAX_CHARS), language: SpeechLanguage.optional(), voice: SpeechVoice.optional(), threadId: Id.optional(), messageId: Id.optional(),
       format: z.enum(['ogg', 'wav']).default('ogg'), live: z.boolean().default(false),
+      /** LABIB: the bot whose reply this is, for its own voice (`Bot.voice`) when nothing ties the reading to a message (a call) */
+      botId: Id.optional(),
     }),
-    result: z.object({ audio: z.string(), mimeType: z.enum(['audio/ogg', 'audio/wav']), durationMs: z.number(), language: SpeechLanguage, file: FileAttachmentSchema.optional() }),
+    result: z.object({
+      audio: z.string(), mimeType: z.enum(['audio/ogg', 'audio/wav']), durationMs: z.number(), language: SpeechLanguage, file: FileAttachmentSchema.optional(),
+      /** LABIB: the cloud provider failed and this computer read it instead (contract 3): one line, in the computer's language */
+      notice: z.string().optional(),
+    }),
   },
   /**
    * A stored recording or reading (a `voice` part's file: OGG/Opus, WebM, anything this computer decodes; a WAV is
@@ -1157,6 +1251,14 @@ export const Methods = {
    * player that can't take the original (iPhones: Ogg, WebM). Fails with `unsupported` where it can't be decoded.
    */
   'voice.convert': { params: z.object({ fileId: Id, format: z.enum(['wav']).default('wav') }), result: FileAttachmentSchema },
+  // LABIB: cloud voice by API (contract 3, `apps/desktop/src/main/core/services/voiceCloud.ts`): the providers the person
+  // adds in Settings › Voices (the key goes to the Vault, never back), a short check of one, its voices, and which one
+  // hears and which one speaks. The owner's, on the computer or a full phone; a key is typed on the computer only.
+  'voice.cloud.save':   { params: z.object({ provider: CloudVoiceProviderSchema.omit({ hasKey: true }), key: z.string().min(1).max(500).optional() }), result: CloudVoiceProviderSchema },
+  'voice.cloud.delete': { params: z.object({ id: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  'voice.cloud.test':   { params: z.object({ id: z.string() }), result: z.object({ ok: z.boolean(), stt: z.boolean().optional(), tts: z.boolean().optional(), error: z.string().optional() }) },
+  'voice.cloud.voices': { params: z.object({ id: z.string() }), result: z.object({ voices: z.array(CloudVoiceInfoSchema) }) },
+  'voice.cloud.use':    { params: z.object({ stt: z.string().nullable().optional(), tts: z.string().nullable().optional(), noticeSeen: z.boolean().optional() }), result: CloudVoiceSettingsSchema },
 
   /* settings & system */
   'settings.get': { params: Empty, result: SettingsSchema },
@@ -1281,6 +1383,13 @@ export const Events = {
   'voice.status': VoiceStatusSchema,
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
+  // LABIB: a bot's pages in the Labib browser changed (opened, closed, title, address, loading, busy, docked) or a site
+  // was allowed or removed: the Browser tab reads `web.tabs` again (at most one every 150 ms per bot)
+  'web.tabs.changed': z.object({ botId: Id }),
+  /** LABIB: the workspaces on this computer changed (made, renamed, marked, muted, archived, restored, deleted) */
+  'workspaces.updated': z.object({ items: z.array(WorkspaceSchema) }),
+  // LABIB: an agent's accounts changed (added, removed, renamed, signed in, pooled, their bots or a skip): read `accounts.list` again
+  'accounts.updated': z.object({ providerId: Id }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;

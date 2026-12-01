@@ -313,7 +313,8 @@ export class AgentBridgeService {
     // right after its reading, in the same message; Telegram gets it as the voice note's caption (no `channels.said`)
     if (caption) this.ctx.s.threads.appendPart(a.threadId, messageId, { type: 'text', text: caption, said: true });
     this.ctx.s.channels.voiceSent(messageId, r.file, caption || undefined);
-    return { ok: true, file: r.file, durationMs: r.durationMs, language: r.language };
+    // LABIB: the cloud provider failed and this computer read it: the bot hears so, to tell the person
+    return { ok: true, file: r.file, durationMs: r.durationMs, language: r.language, ...(r.notice ? { notice: r.notice } : {}) };
   }
 
   /* ------------------------------------------- the caller's memory (MEMORY.md, shared by all its threads) */

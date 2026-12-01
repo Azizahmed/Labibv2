@@ -684,6 +684,9 @@ export const CloudTeamSummarySchema = z.object({
   plan: CloudWorkPlanId.optional(), interval: CloudInterval.optional(), status: CloudAccountStatus.optional(),
   /** seats paid for, and people on the team (active members) */
   seats: z.number().int().nonnegative().optional(), members: z.number().int().nonnegative(),
+  // LABIB: a team as a workspace (labib/packages/workspaces): the person asking is its owner (the first admin, who pays,
+  // and the only one who deletes it); the mark it was made with; deleted by its owner, it is archived until `purgeAt`
+  owner: z.boolean().optional(), mark: z.lazy(() => CloudTeamMarkSchema).optional(), archivedAt: Ms.optional(), purgeAt: Ms.optional(),
 });
 export type CloudTeamSummary = z.infer<typeof CloudTeamSummarySchema>;
 
@@ -745,6 +748,61 @@ export type CloudTeamLoginsRequest = z.infer<typeof CloudTeamLoginsRequestSchema
 export const CloudInviteAcceptRequestSchema = z.object({ inviteId: z.string().optional(), token: z.string().min(16).max(200).optional() }).refine((v) => !!v.inviteId || !!v.token, 'inviteId or token');
 /** how long an invite lives */
 export const CLOUD_INVITE_TTL_DAYS = 14;
+
+// LABIB: team workspaces (labib/packages/workspaces, docs/contracts/backend-api.md "Team workspaces"): an 8-character
+// join code an admin shares, a request by code that the team's owner or admins accept (a member, a seat) or decline
+// (nothing is sent), a team made as a workspace (the Work plan's checkout), and a team its owner deleted: archived for six
+// months, then purged.
+/** the code's letters: no 0/O, 1/I/L look-alikes */
+export const JOIN_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const JOIN_CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+/** how long a join code, and a request made with it, lives */
+export const JOIN_CODE_TTL_DAYS = 7;
+/** how long a team its owner deleted stays archived before it is purged */
+export const TEAM_ARCHIVE_MONTHS = 6;
+/**
+ * A join code from what a person pasted: the code itself (any case, with or without the dash, spaces around it) or the
+ * link (`https://<site>/j/<code>`); null when there is no code in it.
+ */
+export function parseJoinCode(input: string): string | null {
+  const s = input.trim();
+  const tail = /\/j\/([A-Za-z0-9-]{8,9})\/?(?:[?#].*)?$/.exec(s)?.[1] ?? s;
+  const flat = tail.replace(/[\s-]/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{8}$/.test(flat)) return null;
+  return `${flat.slice(0, 4)}-${flat.slice(4)}`;
+}
+/** a team workspace's mark (protocol wire.ts `WorkspaceMarkSchema`, without the logo, which stays on each computer) */
+export const CloudTeamMarkSchema = z.object({ colour: z.number().int().min(0).max(11), pattern: z.number().int().min(0).max(11) });
+export type CloudTeamMark = z.infer<typeof CloudTeamMarkSchema>;
+/** `POST /v1/teams/:id/join-code` (admins): the team's one active code (made when there is none; `rotate`: a new one) */
+export const CloudJoinCodeRequestSchema = z.object({ rotate: z.boolean().optional() });
+export const CloudJoinCodeSchema = z.object({ code: z.string().regex(JOIN_CODE_RE), link: z.string().url(), expiresAt: Ms });
+export type CloudJoinCode = z.infer<typeof CloudJoinCodeSchema>;
+/** `POST /v1/join`: ask to join by a code or its link */
+export const CloudJoinRequestSchema = z.object({ code: z.string().min(8).max(300) });
+/** `pending`: an admin answers; `joined`: an invite to this person's email was waiting, so they are on the team now */
+export const CloudJoinResponseSchema = z.object({ status: z.enum(['pending', 'joined']), team: z.object({ id: z.string(), name: z.string() }) });
+export type CloudJoinResponse = z.infer<typeof CloudJoinResponseSchema>;
+/** `GET /v1/teams/:id/join-requests` (admins): the requests waiting, oldest first */
+export const CloudJoinRequestItemSchema = z.object({ id: z.string(), email: Email, name: z.string().optional(), at: Ms, expiresAt: Ms });
+export const CloudJoinRequestsSchema = z.object({ requests: z.array(CloudJoinRequestItemSchema) });
+export type CloudJoinRequests = z.infer<typeof CloudJoinRequestsSchema>;
+/** `POST /v1/teams/:id/join-requests/:requestId` (admins): accept (a member, on a free seat or one more seat) or decline */
+export const CloudJoinAnswerRequestSchema = z.object({ approve: z.boolean() });
+/** `POST /v1/workspaces/team`: a team made as a workspace, on a Work plan (default: Team, monthly, its least seats) */
+export const CloudTeamWorkspaceRequestSchema = z.object({
+  name: z.string().trim().min(1).max(60), mark: CloudTeamMarkSchema,
+  plan: CloudWorkPlanId.optional(), interval: CloudInterval.optional(), members: z.number().int().min(CLOUD_TEAM_MEMBERS.min).max(CLOUD_TEAM_MEMBERS.max).optional(),
+  region: CloudRegion.optional(),
+});
+export type CloudTeamWorkspaceRequest = z.infer<typeof CloudTeamWorkspaceRequestSchema>;
+/** `created`: nothing was due, the team is there; `checkout`: pay at `checkoutUrl`, the team appears once paid */
+export const CloudTeamWorkspaceResponseSchema = z.object({
+  status: z.enum(['created', 'checkout']), team: CloudTeamSummarySchema.optional(), checkoutUrl: z.string().url().optional(), sessionId: z.string().optional(),
+});
+export type CloudTeamWorkspaceResponse = z.infer<typeof CloudTeamWorkspaceResponseSchema>;
+/** `POST /v1/teams/:id/archive` (the owner): the team's plan ends now, its computer stops; purged at `purgeAt` */
+export const CloudTeamArchiveResponseSchema = z.object({ archivedAt: Ms, purgeAt: Ms });
 
 // ---------------------------------------------------------------------------------------------------------------
 // The computer ↔ backend edge (§5.7 control API, §5.8 heartbeat). Both ends validate these.
@@ -1063,6 +1121,8 @@ export const CloudErrorCode = z.enum([
   'not_admin', 'seat_limit', 'plan_limit', 'last_admin', 'invite_invalid',
   /** a fix (Update / Recover / Reset) is already running on this computer, or one is running and blocks this */
   'repair_running',
+  /** LABIB: team workspaces: no such join code; the code (or the request) ran out; the person is on the team already */
+  'invalid_code', 'expired', 'already_member',
 ]);
 export type CloudErrorCode = z.infer<typeof CloudErrorCode>;
 export const CloudErrorSchema = z.object({ error: z.object({ code: CloudErrorCode, message: z.string(), retryAfter: z.number().optional() }) });

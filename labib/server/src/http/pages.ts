@@ -45,6 +45,9 @@ const T = {
   inviteTitle: { ar: 'دعوة للانضمام إلى فريق', en: 'You are invited to a team' },
   inviteHelp: { ar: 'افتح لبيب لقبول الدعوة. سجّل الدخول بالبريد الذي وصلته عليه.', en: 'Open Labib to accept. Sign in with the email this was sent to.' },
   signOut: { ar: 'خروج', en: 'Sign out' },
+  joinTitle: { ar: 'انضم إلى مساحة عمل', en: 'Join a workspace' },
+  joinOpen: { ar: 'افتح لبيب على كمبيوترك من هذا الزر، وسيُكتب الرمز لك.', en: 'Open Labib on your computer with this button, and the code is filled in for you.' },
+  joinType: { ar: 'أو اختر «انضم إلى مساحة عمل» في لبيب واكتب هذا الرمز:', en: 'Or choose Join a workspace in Labib and type this code:' },
   testPayTitle: { ar: 'دفع تجريبي', en: 'Test payment' },
   testPayNote: { ar: 'صفحة للتجربة فقط: لا يُخصم أي مبلغ ولا توجد بطاقة. تعمل خارج الإنتاج ولحسابات محددة فقط.', en: 'For testing only: nothing is charged and there is no card. It works outside production, for listed accounts only.' },
   testPayAmount: { ar: 'المبلغ', en: 'Amount' },
@@ -70,6 +73,7 @@ main{width:min(92vw,26rem);padding:2rem;border-radius:1rem;background:#22333f;bo
 h1{margin:0 0 1rem;font-size:1.35rem;color:var(--gold)}label{display:block;margin:1rem 0 .3rem}
 input{width:100%;padding:.7rem .8rem;border-radius:.5rem;border:1px solid #4a5b66;background:#16212a;color:var(--fg);font-size:1rem}
 button,a.btn{display:inline-block;margin-top:1rem;padding:.7rem 1.2rem;border:0;border-radius:.5rem;background:var(--amber);color:#1a1209;font-size:1rem;font-weight:600;text-decoration:none;cursor:pointer}
+.after{margin-top:1.5rem}.code{margin:.4rem 0 0;font:600 1.5rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:var(--gold)}
 button.secondary{background:transparent;color:var(--fg);border:1px solid #4a5b66}.hint{font-size:.85rem;opacity:.75}.err{color:#ff9d8a;min-height:1.4em}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.4rem 1rem}dt{opacity:.7}dd{margin:0}[hidden]{display:none!important}`;
 
@@ -104,6 +108,18 @@ export function messagePage(lang: Lang, nonce: string, title: string, message: s
   const body = `<h1>${esc(title)}</h1><p>${esc(message)}</p>${link ? `<a class="btn" id="open" href="${esc(link.href)}">${esc(link.label)}</a>` : ''}`;
   const script = auto && link ? `setTimeout(function(){location.href=${JSON.stringify(link.href).replace(/</g, '\\u003c')}},300)` : '';
   return layout(lang, title, body, nonce, script);
+}
+
+/**
+ * A workspace's join link (`/j/<code>`): a button that opens Labib with the code filled in (`labib://cloud/join`), and
+ * the code itself to type in Join a workspace, for a computer where the button does nothing (no Labib there yet, or a
+ * browser that won't open apps).
+ */
+export function joinPage(lang: Lang, nonce: string, code: string, appLink: string): string {
+  const body = `<h1>${esc(tr('joinTitle', lang))}</h1><p>${esc(tr('joinOpen', lang))}</p>
+<a class="btn" id="open" href="${esc(appLink)}">${esc(tr('openApp', lang))}</a>
+<p class="hint after">${esc(tr('joinType', lang))}</p><p class="code" dir="ltr"><bdi>${esc(code)}</bdi></p>`;
+  return layout(lang, tr('joinTitle', lang), body, nonce);
 }
 
 export interface AccountPageData {

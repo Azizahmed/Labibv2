@@ -22,7 +22,14 @@
     "./McpAppCard": "./src/McpAppCard.tsx",
     "./ChatChannels": "./src/ChatChannels.tsx",
     "./RestSetting": "./src/RestSetting.tsx",
-    "./market": "./src/market/index.ts"
+    "./market": "./src/market/index.ts",
+    "./pinnedTiles": "./src/pinnedTiles.ts",
+    "./copyBot": "./src/copyBot/index.ts",
+    "./BrowserPanel": "./src/browser/BrowserPanel.tsx",
+    "./voiceCloud": "./src/voiceCloud/index.ts",
+    "./workspaces": "./src/workspaces/index.ts",
+    "./accountsStrings": "./src/accounts/strings.ts",
+    "./accounts": "./src/accounts/index.ts"
   },
   "sideEffects": [
     "*.css",
@@ -39,7 +46,8 @@
     "@labib/avatar": "workspace:*",
     "@labib/catalogue": "workspace:*",
     "@labib/genui": "workspace:*",
-    "@labib/mcp-apps": "workspace:*"
+    "@labib/mcp-apps": "workspace:*",
+    "@labib/workspaces": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

@@ -5,14 +5,30 @@
  *
  * It decides, for every call: whose tab it is (a chat sees and uses only the tabs it opened), whether the input fits
  * the tool's schema (./schema.ts), and whether the user allowed the site in this chat (./permissions.ts: a card on the
- * first call). It never reads or passes on a cookie, the page's storage or its DOM: a bot gets the page's title,
- * address, tools and what a tool answers, nothing else.
+ * first call). It never reads or passes on a cookie or the page's storage: a bot gets the page's title, address, tools
+ * and what a tool answers, and through the page tools what a person sees on it. Every address it hands a bot has the
+ * values that look secret (`?token=…`, `?pw=…`, a token in the fragment) replaced with `…` (./redact.ts); the panel's
+ * `web.*` shows addresses as they are, to the owner on their own computer.
+ *
+ * The page tools (`web_read`, `web_click`, `web_type`, `web_scroll`) work on any page: a read gives a numbered outline
+ * and the text (./outline.ts in the page's isolated world, ./readout.ts here); an action takes a ref of the chat's
+ * latest read of that tab, needs the same Allow as `web_call` for the site, refuses password, card and one-time-code
+ * fields, and keeps the tab busy while it runs (./act.ts).
+ *
+ * It also answers the Browser tab of a bot's panel (`web.*`, the computer's own window only): the bot's pages from all
+ * its chats (a tab's bot is its chat's, `core.s.threads`), which one the bot is acting on now (`busy`), the sites its
+ * chats may use and Remove, a page laid live over the panel (`dock`) and the address bar's buttons (`nav`). Each change
+ * is told as `web.tabs.changed {botId}`, at most one every 150 ms per bot.
  */
 import { describeInputs, validate } from './schema';
 import { SiteGrants, siteOf, type Decision } from './permissions';
 import type { PageTool } from './registry';
 import { WEB_TOOLS, isWebTool, type WebAnswer, type WebToolName } from './spec';
-import { ALLOW, DONT_ALLOW, askSiteText, isAllow, langOf } from './strings';
+import { ALLOW, DONT_ALLOW, askActText, askSiteText, isAllow, langOf, type PageAct } from './strings';
+import type { ActOutcome, PageAction } from './act';
+import type { OutlineItem, PageRead } from './outline';
+import { ACT_ITEMS, ACT_READ_CHARS, DEFAULT_READ_CHARS, READ_ITEMS, formatRead, secretRefusal, staleRef, stripBidi } from './readout';
+import { redactUrl } from './redact';
 
 /** The agent session a call comes from: the bot behind the token, and the chat it runs in. */
 export interface CallerContext { threadId: string; botId: string }
@@ -24,7 +40,19 @@ export interface WebCore {
   s: {
     agentBridge: { ask(a: CallerContext, question: string, options: string[], timeoutSec: number): Promise<{ answer: string | null }> };
     bots: { get(id: string): { name: string } | undefined };
+    threads: { get(id: string): { botId: string } | undefined };
   };
+  bus: { emit(event: 'web.tabs.changed', payload: { botId: string }): void };
+}
+
+/** where the panel's page area is, in CSS px of the main window's page (`getBoundingClientRect()`) */
+export interface WebBounds { x: number; y: number; width: number; height: number }
+export type WebNavAction = 'back' | 'forward' | 'reload' | 'stop' | 'window' | 'close';
+
+/** a page of the Labib browser as the Browser tab shows it (protocol `WebTabSchema`) */
+export interface WebTabView {
+  id: string; threadId: string; title: string; url: string; tools: number;
+  busy: boolean; loading: boolean; canBack: boolean; canForward: boolean; docked: boolean;
 }
 
 /** A tab as the browser sees it now. */
@@ -35,6 +63,11 @@ export interface TabInfo {
   tools: PageTool[];
   /** the browser's own WebMCP (else Labib's polyfill) */
   native?: boolean;
+  /** for the Browser tab: the page is loading, has a page to go back or forward to, is shown in the panel now */
+  loading?: boolean;
+  canBack?: boolean;
+  canForward?: boolean;
+  docked?: boolean;
 }
 
 export interface CallOutcome {
@@ -56,10 +89,32 @@ export interface WebBrowser {
   /** runs a tool, if the page is still on `site` */
   call(tabId: string, tool: string, input: Record<string, unknown>, o: { site: string }): Promise<CallOutcome>;
   close(tabId: string): Promise<boolean> | boolean;
+  /**
+   * The Browser tab: lays the tab's page over the main window at `bounds` (CSS px; the browser scales them by the
+   * window's zoom) and hides its own window; again with new bounds only moves it. `null` takes the docked page out,
+   * alive and hidden. False: no such tab.
+   */
+  dock(tabId: string | null, place?: { bounds?: WebBounds; radius?: number }): Promise<boolean> | boolean;
+  /** the address bar's buttons; `window` shows the page in its own window again; false: no such tab */
+  nav(tabId: string, action: WebNavAction): Promise<boolean> | boolean;
+  /** the page tools: the page's outline and text (./outline.ts, in the page's isolated world) */
+  read(tabId: string, o: { maxChars: number; maxItems: number }): Promise<PageRead>;
+  /** the page tools: a click, typing or a scroll (./act.ts), if the page is still on `site` */
+  act(tabId: string, action: PageAction, o: { site: string }): Promise<ActOutcome>;
+  /** `fn` runs whenever a tab opens or closes, or its title, address, loading, tools or docked state change */
+  onChange(fn: (tabId: string) => void): void;
 }
 
 export interface WebMcpHostApi {
   call(a: CallerContext, tool: string, args: Record<string, unknown>): Promise<WebAnswer>;
+  /** the Browser tab: a bot's pages from all its chats, and the sites those chats may use */
+  tabs(botId: string): { tabs: WebTabView[]; sites: { threadId: string; site: string }[] };
+  /** false: no such tab */
+  dock(tabId: string | null, bounds?: WebBounds, radius?: number): Promise<boolean>;
+  /** false: no such tab */
+  nav(tabId: string, action: WebNavAction): Promise<boolean>;
+  /** Remove: the chat is asked again on its next call on the site */
+  revoke(threadId: string, site: string): void;
 }
 
 export interface WebMcpHostOptions {
@@ -67,9 +122,12 @@ export interface WebMcpHostOptions {
   askTimeoutSec?: number;
   /** the most of a tool's answer the bot gets (default 60 000 characters) */
   maxAnswerChars?: number;
+  /** `web.tabs.changed` comes at most this often per bot (default 150 ms) */
+  coalesceMs?: number;
 }
 
 const DEFAULT_MAX_ANSWER = 60_000;
+const DEFAULT_COALESCE_MS = 150;
 
 /** `shop.example/x` → `https://shop.example/x`; undefined for anything but http(s) */
 export function normalizeUrl(raw: string): string | undefined {
@@ -88,7 +146,7 @@ function toolLine(t: PageTool): string {
 }
 
 function header(info: TabInfo): string {
-  return `Tab ${info.id}: “${info.title || '(no title)'}” ${info.url}`;
+  return `Tab ${info.id}: “${info.title || '(no title)'}” ${redactUrl(info.url)}`;
 }
 
 function toolsSummary(info: TabInfo): string {
@@ -134,12 +192,69 @@ function fenced(site: string, tool: string, text: string): string {
   return `<page-data site="${site}" tool="${tool}">\n${safe}\n</page-data>`;
 }
 
+const labelOf = (it: OutlineItem): string => `${it.role}${it.name ? ` "${stripBidi(it.name).slice(0, 100)}"` : ''}`;
+
+function describeDone(kind: PageAct, r: ActOutcome, ref: string | undefined): string {
+  const label = r.label ? stripBidi(r.label).replace(/\s+/g, ' ').slice(0, 120) : ref ?? '';
+  if (kind === 'click') return `Clicked ${label}${r.how === 'fallback' ? ' (something covered it, or the mouse did not reach it, so the page\'s own click was used)' : ''}.`;
+  if (kind === 'type') {
+    const sent = r.submitted === 'input' ? ' and pressed Enter' : r.submitted === 'form' ? ' and sent its form (Enter did not reach the field)' : r.submitted === 'event' ? ' and sent the page an Enter key' : '';
+    return `Typed into ${label}${r.how === 'fallback' ? ' (the typing did not reach it, so the value was set as a script would)' : ''}${sent}.`;
+  }
+  if (ref) return `Brought ${label} into view.`;
+  return r.moved ? 'Scrolled.' : 'Nothing scrolled: the page is already at that end.';
+}
+
 export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHostOptions = {}): WebMcpHostApi {
   const grants = new SiteGrants();
   /** tab id → the chat that opened it */
   const owners = new Map<string, string>();
+  /** tab id → its latest read: the page's document (`token`) and the refs on it; an action takes only these */
+  const reads = new Map<string, { token: string; site: string; refs: Map<string, OutlineItem> }>();
   const lang = () => langOf(core.deps.systemLanguage?.());
   const botName = (a: CallerContext) => core.s.bots.get(a.botId)?.name ?? 'The bot';
+  /** tab id → how many of a bot's calls on it are running now */
+  const busy = new Map<string, number>();
+  const botOf = (threadId: string): string | undefined => core.s.threads.get(threadId)?.botId;
+
+  // `web.tabs.changed`: the first change of a burst is told at once, the rest once each `coalesceMs` while they last
+  const coalesceMs = o.coalesceMs ?? DEFAULT_COALESCE_MS;
+  const throttles = new Map<string, { again: boolean }>();
+  const tell = (botId: string | undefined) => {
+    if (!botId) return;
+    const t = throttles.get(botId);
+    if (t) { t.again = true; return; }
+    const entry = { again: false };
+    throttles.set(botId, entry);
+    core.bus.emit('web.tabs.changed', { botId });
+    const tick = () => {
+      if (!entry.again) { throttles.delete(botId); return; }
+      entry.again = false;
+      core.bus.emit('web.tabs.changed', { botId });
+      (setTimeout(tick, coalesceMs) as { unref?: () => void }).unref?.();
+    };
+    (setTimeout(tick, coalesceMs) as { unref?: () => void }).unref?.();
+  };
+  /** a tab changed: its bot hears of it (a closed tab's owner stays until its chat next asks, so it hears it is closed) */
+  const changed = (tabId: string) => {
+    const threadId = owners.get(tabId);
+    if (threadId === undefined) return;
+    tell(botOf(threadId));
+  };
+  browser.onChange(changed);
+  /** the tab is busy (the panel's banner) while `fn` runs */
+  const whileBusy = async <T>(tabId: string, fn: () => Promise<T>): Promise<T> => {
+    busy.set(tabId, (busy.get(tabId) ?? 0) + 1);
+    changed(tabId);
+    try {
+      return await fn();
+    } finally {
+      const n = (busy.get(tabId) ?? 1) - 1;
+      if (n > 0) busy.set(tabId, n); else busy.delete(tabId);
+      changed(tabId);
+    }
+  };
+  const known = (tabId: string) => owners.has(tabId) && !!browser.info(tabId);
 
   const tabOf = (a: CallerContext, id: string): TabInfo => {
     if (owners.get(id) !== a.threadId) throw new Error(`There is no tab ${id} in this chat. web_tools without tab_id lists yours.`);
@@ -158,15 +273,86 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
     return isAllow(answer) ? 'allowed' : 'declined';
   }
 
+  /** a fresh read of the tab, kept as its latest, as the bot reads it */
+  async function readNow(tabId: string, site: string, tool: string, maxChars: number, maxItems: number, outlineOnly = false): Promise<string> {
+    const read = await browser.read(tabId, { maxChars, maxItems });
+    const refs = new Map<string, OutlineItem>();
+    for (const it of read.items) if (it.ref) refs.set(it.ref, it);
+    reads.set(tabId, { token: read.token, site, refs });
+    const url = redactUrl(browser.info(tabId)?.url ?? '');
+    return formatRead({ tabId, url, site, tool, read, maxChars, ...(outlineOnly ? { outlineOnly } : {}) });
+  }
+
+  async function askAct(a: CallerContext, site: string, title: string, act: PageAct, target: string): Promise<Decision> {
+    const l = lang();
+    const { answer } = await core.s.agentBridge.ask(a, askActText(l, { bot: botName(a), site, title, act, target }), [DONT_ALLOW[l], ALLOW[l]], o.askTimeoutSec ?? 600);
+    if (answer === null) return 'unanswered';
+    return isAllow(answer) ? 'allowed' : 'declined';
+  }
+
+  /** web_click, web_type, web_scroll: a ref of the latest read, the site's Allow, then the action while the tab is busy */
+  async function act(a: CallerContext, tool: 'web_click' | 'web_type' | 'web_scroll', args: Record<string, unknown>): Promise<WebAnswer> {
+    const info = tabOf(a, String(args.tab_id));
+    const site = siteOf(info.url);
+    if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
+    const ref = args.ref === undefined ? undefined : String(args.ref);
+    // a read of another site (the page went on since) has no refs here
+    const last = reads.get(info.id)?.site === site ? reads.get(info.id) : undefined;
+    const item = ref === undefined ? undefined : last?.refs.get(ref);
+    if (ref !== undefined && (!last || !item)) return { text: staleRef(ref), isError: true };
+    // a secret field is refused before any card (the page checks again when it types)
+    if (tool === 'web_type' && item?.secret) return { text: secretRefusal(item.secret, labelOf(item)), isError: true };
+    const kind: PageAct = tool === 'web_click' ? 'click' : tool === 'web_type' ? 'type' : 'scroll';
+    const before = grants.has(a.threadId, site);
+    const d = await grants.ensure(a.threadId, site, () => askAct(a, site, stripBidi(info.title).slice(0, 120), kind, item ? (stripBidi(item.name).slice(0, 80) || item.role) : ''));
+    if (d === 'allowed' && !before) tell(a.botId);
+    if (d !== 'allowed') {
+      core.log.info(`webmcp: ${a.botId} ${tool} on ${site}: ${d}`);
+      return {
+        text: d === 'declined'
+          ? `The user did not allow this chat to work on ${site}, so nothing happened. Don't try again unless the user asks you to.`
+          : `The user did not answer the card in time, so nothing happened on ${site}. Try again only if they ask you to.`,
+        isError: true,
+      };
+    }
+    return whileBusy(info.id, async () => {
+      const token = last?.token ?? '';
+      const action: PageAction = kind === 'click'
+        ? { kind, ref: ref!, token }
+        : kind === 'type'
+          ? { kind, ref: ref!, token, text: String(args.text ?? ''), ...(args.submit === true ? { submit: true } : {}) }
+          : { kind, direction: args.direction === 'up' ? 'up' : 'down', ...(ref ? { ref, token } : {}) };
+      const r = await browser.act(info.id, action, { site });
+      core.log.info(`webmcp: ${a.botId} ${tool} on ${site}: ${r.ok ? `ok${r.how === 'fallback' ? ' (fallback)' : ''}` : r.error ?? 'error'}`);
+      if (!r.ok) {
+        if (r.error === 'stale') { reads.delete(info.id); return { text: staleRef(ref ?? 'The ref'), isError: true }; }
+        if (r.error === 'secret') return { text: secretRefusal(r.secret ?? 'password', r.label), isError: true };
+        if (r.error === 'not-typable') return { text: `Nothing was typed: ${r.label ? stripBidi(r.label).slice(0, 120) : ref} is not a field you can type into. Use web_click for it, or pick a textbox from the outline.`, isError: true };
+        if (r.error === 'disabled') return { text: `Nothing happened: ${r.label ? stripBidi(r.label).slice(0, 120) : ref} is disabled (or read-only) now. The page may want something else first.`, isError: true };
+        return { text: 'Nothing happened: the page did not take the action.', isError: true };
+      }
+      const now = browser.info(info.id);
+      if (!now) return { text: 'Done, and then the tab closed (the page closed itself, or the user closed it).' };
+      const what = describeDone(kind, r, ref);
+      const nowSite = siteOf(now.url);
+      const changes = kind === 'scroll' ? '' : ` ${now.url !== info.url ? `The page went to another address: ${stripBidi(redactUrl(now.url)).slice(0, 2000)}.` : 'The address stayed the same.'}${now.title !== info.title ? ' Its title changed.' : ''}`;
+      if (!nowSite) return { text: `${what}${changes} It is not an http(s) page now, so it can't be read.` };
+      const fresh = await readNow(info.id, nowSite, tool, ACT_READ_CHARS, ACT_ITEMS, kind === 'scroll');
+      return { text: `${what}${changes}\n${fresh}` };
+    });
+  }
+
   async function run(a: CallerContext, tool: WebToolName, args: Record<string, unknown>): Promise<WebAnswer> {
     switch (tool) {
       case 'web_open': {
         const url = normalizeUrl(String(args.url));
-        if (!url) return { text: `Only http and https pages open here, not “${String(args.url)}”.`, isError: true };
+        if (!url) return { text: `Only http and https pages open here, not “${redactUrl(String(args.url))}”.`, isError: true };
         const tabId = args.tab_id === undefined ? undefined : String(args.tab_id);
         if (tabId !== undefined) tabOf(a, tabId);
         const info = await browser.open(url, { ...(tabId ? { tabId } : {}), label: botName(a) });
         owners.set(info.id, a.threadId);
+        reads.delete(info.id);
+        changed(info.id);
         const allowed = grants.has(a.threadId, siteOf(info.url) ?? '');
         return { text: `${header(info)}\nThe user sees this window and may use or close it.${allowed ? ' The user already allowed this site\'s tools in this chat.' : ''}\n${toolsSummary(info)}` };
       }
@@ -192,8 +378,10 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
           return { text: `Nothing ran: the input does not fit “${name}”'s input schema.\n${problems.map((p) => `- ${p}`).join('\n')}\nIts schema: ${JSON.stringify(t.inputSchema ?? { type: 'object' })}`, isError: true };
         }
         const site = siteOf(info.url);
-        if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${info.url}).`, isError: true };
+        if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
+        const before = grants.has(a.threadId, site);
         const d = await grants.ensure(a.threadId, site, () => ask(a, site, name, info.title));
+        if (d === 'allowed' && !before) tell(a.botId);
         if (d !== 'allowed') {
           core.log.info(`webmcp: ${a.botId} ${name} on ${site}: ${d}`);
           return {
@@ -203,12 +391,12 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
             isError: true,
           };
         }
-        const r = await browser.call(info.id, name, input, { site });
+        const r = await whileBusy(info.id, () => browser.call(info.id, name, input, { site }));
         core.log.info(`webmcp: ${a.botId} ${name} on ${site}: ${r.ok ? 'ok' : 'error'}${r.waitedForUser ? ' (waited for the user)' : ''}`);
         const waited = r.waitedForUser ? 'The page asked the user to do something and waited for them.\n' : '';
         if (r.navigatedTo) {
           const now = browser.info(info.id);
-          return { text: `${waited}“${name}” ran and the page went on to ${r.navigatedTo} (a tool that sends a form does that).${now ? `\n${header(now)}\n${toolsSummary(now)}` : ''}` };
+          return { text: `${waited}“${name}” ran and the page went on to ${redactUrl(r.navigatedTo)} (a tool that sends a form does that).${now ? `\n${header(now)}\n${toolsSummary(now)}` : ''}` };
         }
         if (!r.ok) return { text: `${waited}“${name}” failed on the page:\n${fenced(site, name, r.text)}`, isError: true };
         const ans = answerText(r.text, o.maxAnswerChars ?? DEFAULT_MAX_ANSWER);
@@ -217,17 +405,62 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
           ...(ans.isError ? { isError: true } : {}),
         };
       }
+      case 'web_read': {
+        const info = tabOf(a, String(args.tab_id));
+        const site = siteOf(info.url);
+        if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
+        const max = typeof args.max_chars === 'number' ? args.max_chars : DEFAULT_READ_CHARS;
+        return { text: await readNow(info.id, site, 'web_read', max, READ_ITEMS) };
+      }
+      case 'web_click':
+      case 'web_type':
+      case 'web_scroll':
+        return act(a, tool, args);
       case 'web_close': {
         const id = String(args.tab_id);
         if (owners.get(id) !== a.threadId) return { text: `There is no tab ${id} in this chat.`, isError: true };
-        owners.delete(id);
         const closed = browser.info(id) ? await browser.close(id) : true;
+        // the Browser tab hears of it before the tab is forgotten
+        changed(id);
+        owners.delete(id);
+        reads.delete(id);
         return closed ? { text: `Tab ${id} is closed.` } : { text: `Tab ${id}'s page asked to stay open (it may have unsaved changes): the user can close its window.`, isError: true };
       }
     }
   }
 
   return {
+    tabs(botId) {
+      const tabs: WebTabView[] = [];
+      for (const [id, threadId] of owners) {
+        if (botOf(threadId) !== botId) continue;
+        const i = browser.info(id);
+        if (!i) continue;
+        tabs.push({
+          id, threadId, title: i.title, url: i.url, tools: i.tools.length, busy: (busy.get(id) ?? 0) > 0,
+          loading: !!i.loading, canBack: !!i.canBack, canForward: !!i.canForward, docked: !!i.docked,
+        });
+      }
+      tabs.sort((x, y) => Number(x.id) - Number(y.id) || x.id.localeCompare(y.id));
+      return { tabs, sites: grants.entries().filter((g) => botOf(g.threadId) === botId) };
+    },
+
+    async dock(tabId, bounds, radius) {
+      if (tabId !== null && !known(tabId)) return false;
+      return !!(await browser.dock(tabId, { ...(bounds ? { bounds } : {}), ...(radius !== undefined ? { radius } : {}) }));
+    },
+
+    async nav(tabId, action) {
+      if (!known(tabId)) return false;
+      const ok = !!(await browser.nav(tabId, action));
+      if (action === 'close') changed(tabId);
+      return ok;
+    },
+
+    revoke(threadId, site) {
+      if (grants.revoke(threadId, site)) tell(botOf(threadId));
+    },
+
     async call(a, tool, args) {
       if (!isWebTool(tool)) return { text: `There is no web tool “${tool}”.`, isError: true };
       const parsed = WEB_TOOLS[tool].input.safeParse(args);

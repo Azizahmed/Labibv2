@@ -46,6 +46,19 @@ describe('what the call screen says above its canvas', () => {
     ]);
   });
 
+  test('the computer’s cloud voice failed: the phone’s words, with the computer’s own line under them, per half', () => {
+    const speak = 'ElevenLabs couldn’t read this (the key was refused), so this computer’s voice read it.';
+    const hear = 'تعذّر على Groq سماع هذا (لم يُجب)، فسمعه هذا الكمبيوتر.';
+    expect(callNotices({ ...base, fallback: { hear: null, speak } })).toEqual([
+      { key: 'cloud.speak', words: { key: 'voice.cloudFallback.speak' }, detail: speak, tone: 'muted', progress: false, actions: [] },
+    ]);
+    expect(callNotices({ ...base, fallback: { hear, speak } }).map((n) => [n.key, n.detail])).toEqual([['cloud.hear', hear], ['cloud.speak', speak]]);
+    // nothing failed: nothing to say
+    expect(callNotices({ ...base, fallback: { hear: null, speak: null } })).toEqual([]);
+    // a failure of the call itself still comes after it
+    expect(callNotices({ ...base, error: 'speak', fallback: { hear: null, speak } }).map((n) => n.key)).toEqual(['cloud.speak', 'error']);
+  });
+
   test('a failure says what, with what can be done', () => {
     expect(callNotices({ ...base, error: 'not-ready', phase: 'error' })[0]).toMatchObject({ words: { key: 'voice.err.not-ready' }, tone: 'danger', progress: false, actions: ['download', 'retry'] });
     expect(callNotices({ ...base, error: 'mic-blocked', phase: 'error' })[0]).toMatchObject({ words: { key: 'voice.err.mic-blocked' }, actions: ['open-settings', 'retry'] });

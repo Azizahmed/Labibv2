@@ -8,15 +8,15 @@
  * key came with the QR), and the token the computer answers with is kept in the secure store.
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
-import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type MethodParams, type MethodResult, type Thread } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type MethodParams, type MethodResult, type Thread, type Workspace } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
   EMPTY_COMPUTERS, activeComputer, addComputer, canAdd, computerFrom, noteRoute, removeComputer, setActive, sameComputer,
   type Computer, type ComputersFile,
 } from '../core/computers';
-import { isConnected, isTransient, type Conn } from '../core/conn';
-import { applyLanguage, isRtl, resolveLang, type Lang, type LangSetting } from '../core/i18n';
+import { errorCode, isConnected, isTransient, type Conn } from '../core/conn';
+import { applyLanguage, isRtl, resolveLang, translate, type Lang, type LangSetting } from '../core/i18n';
 import { cardAhead, cardCall, type CardPart } from '../core/cards';
 import type { FormValues } from '../core/forms';
 import type { ThemeSetting } from '../core/theme';
@@ -29,6 +29,11 @@ import {
   applyEvent, dropGroupMessage, emptyData, finishesReply, markLearnedUndone, markLoading, markGroupLoading, markRead, markUnread, mergeGroupHistory, mergeHistory,
   putCardPart, putLocalGroupMessage, putMessages, settleSend, upsert, type Data,
 } from '../core/store';
+import {
+  SWITCH_WAIT_MS, emptyWorkspaces, forgetComputer, listUnavailable, pickAction, requestSwitch, resynced, shownWorkspace, switchTimedOut, withItem, withList,
+  type Shown, type Switching, type WorkspacesModel,
+} from '../core/workspaces';
+import type { Mark } from '@labib/workspaces/marks';
 import { ComputerLink } from './link';
 import { ensurePush, type PushAvailability } from './push';
 import * as storage from './storage';
@@ -46,6 +51,8 @@ export interface Model {
   /** sends that did not go (local ids): the chat shows them with Try again */
   failedSends: Record<string, { threadId: string; text: string }>;
   push: PushAvailability | { state: 'unknown' };
+  /** the paired computers' workspaces and a switch under way (core/workspaces.ts) */
+  workspaces: WorkspacesModel;
 }
 
 export const model = createStore<Model>({
@@ -58,6 +65,7 @@ export const model = createStore<Model>({
   openThreadId: null,
   failedSends: {},
   push: { state: 'unknown' },
+  workspaces: emptyWorkspaces(),
 });
 
 const patch = (f: (m: Model) => Partial<Model>) => model.set((m) => ({ ...m, ...f(m) }));
@@ -77,10 +85,10 @@ export function languageOf(setting: LangSetting): { lang: Lang; rtl: boolean } {
 /** Read what was saved and connect to the active computer. `tags`: the phone's languages (expo-localization). */
 export async function boot(tags: readonly string[]): Promise<void> {
   systemTags = tags;
-  const [computers, settings] = await Promise.all([storage.loadComputers(), storage.loadSettings()]);
+  const [computers, settings, lists] = await Promise.all([storage.loadComputers(), storage.loadSettings(), storage.loadWorkspaceLists().catch(() => ({}))]);
   const { lang } = languageOf(settings.lang);
   applyLanguage(lang);
-  patch(() => ({ booted: true, computers, settings, lang }));
+  patch(() => ({ booted: true, computers, settings, lang, workspaces: { lists, switching: null } }));
   const active = activeComputer(computers);
   if (active) await connect(active);
 }
@@ -90,14 +98,20 @@ export async function boot(tags: readonly string[]): Promise<void> {
 async function connect(c: Computer): Promise<void> {
   link?.stop();
   link = null;
+  endSwitching();
   patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' } }));
   const token = await storage.getToken(c.id);
   if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); return; }
   const device = await storage.deviceIdentity();
   const l = new ComputerLink(c, token, device, {
     onConn: (conn) => { if (link === l) patch(() => ({ conn })); },
-    onEvent: (event, payload) => { if (link === l) onEvent(event, payload); },
-    onHello: (info) => { if (link === l) void onHello(info); },
+    onEvent: (event, payload) => {
+      if (link !== l) return;
+      // the computer's workspaces changed (made, renamed, muted, archived): the switcher's list follows
+      if (event === 'workspaces.updated') setWorkspaces(c.id, (payload as { items: Workspace[] }).items);
+      onEvent(event, payload);
+    },
+    onHello: (info) => { if (link === l) void onHello(info, l, c.id); },
     onHost: (host) => { if (link === l) noteHost(c.id, host); },
   });
   link = l;
@@ -142,7 +156,10 @@ async function persistComputers(file: ComputersFile): Promise<void> {
 /** Set by a pairing just made: the first hello after it is when the phone asks for notification permission (never at startup). */
 let askPushOnHello = false;
 
-async function onHello(info: { resumed: boolean; protocolVersion: number }): Promise<void> {
+async function onHello(info: { resumed: boolean; protocolVersion: number; bootId: string | null }, l: ComputerLink, computerId: string): Promise<void> {
+  // a switch under way ends once the new workspace list arrives on the new run (avoids flashing the old name)
+  const doneSwitch = resynced(model.get().workspaces.switching, info);
+  void loadWorkspaces(l, computerId).finally(() => { if (doneSwitch) endSwitching(); });
   const open = model.get().openThreadId;
   // the stream broke and could not be continued: what is on screen may have missed events
   if (!info.resumed && open) void loadHistory(open, { fresh: true });
@@ -202,6 +219,7 @@ export async function unpair(id: string): Promise<void> {
     if (mine) await link.call('devices.revoke', { id: mine }, { timeoutMs: 4000 }).catch(() => undefined);
   }
   await storage.deleteToken(id).catch(() => undefined);
+  patchWorkspaces((w) => forgetComputer(w, id));
   const file = removeComputer(m.computers, id);
   await persistComputers(file);
   if (!wasActive) return;
@@ -441,6 +459,144 @@ export const fileUrl = (file: Parameters<ComputerLink['fileUrl']>[0]): string | 
 export function fetchFileBytes(file: Parameters<ComputerLink['fetchBytes']>[0]): Promise<{ bytes: Uint8Array; type: string }> {
   if (!link) return Promise.reject(Object.assign(new Error('Not connected'), { code: 'not_connected' }));
   return link.fetchBytes(file);
+}
+
+/* ---------- workspaces ---------- */
+
+const patchWorkspaces = (f: (w: WorkspacesModel) => WorkspacesModel) => {
+  const before = model.get().workspaces;
+  model.set((m) => { const workspaces = f(m.workspaces); return workspaces === m.workspaces ? m : { ...m, workspaces }; });
+  const after = model.get().workspaces;
+  if (after.lists !== before.lists) void storage.saveWorkspaceLists(after.lists).catch(() => undefined);
+};
+
+function setWorkspaces(computerId: string, items: readonly Workspace[]): void {
+  patchWorkspaces((w) => withList(w, computerId, items));
+}
+
+/** The computer's workspaces again (every hello): none to show when it has none, or this phone may not ask. */
+async function loadWorkspaces(l: ComputerLink, computerId: string): Promise<void> {
+  try {
+    const r = await l.call('workspaces.list', {}, { timeoutMs: 15_000, background: true });
+    if (link === l) setWorkspaces(computerId, r.items);
+  } catch (e) {
+    if (link === l && listUnavailable(errorCode(e))) setWorkspaces(computerId, []);
+  }
+}
+
+/** What the switcher shows for the computer on screen (core/workspaces.ts `shownWorkspace`). */
+export const shownOf = (m: Model): Shown => shownWorkspace(m.workspaces, m.computers.computers, activeComputer(m.computers)?.id ?? null);
+
+let switchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function startSwitching(s: Switching): void {
+  patchWorkspaces((w) => ({ ...w, switching: s }));
+  if (switchTimer) clearTimeout(switchTimer);
+  // should the computer not come back on a new run in time, "Switching to…" lets go and the list is read again
+  switchTimer = setTimeout(() => {
+    switchTimer = null;
+    if (!switchTimedOut(model.get().workspaces.switching, Date.now() + 1000)) return;
+    endSwitching();
+    const l = link;
+    const c = activeComputer(model.get().computers);
+    if (l && c) void loadWorkspaces(l, c.id);
+  }, SWITCH_WAIT_MS);
+}
+
+function endSwitching(): void {
+  if (switchTimer) clearTimeout(switchTimer);
+  switchTimer = null;
+  if (model.get().workspaces.switching) patchWorkspaces((w) => ({ ...w, switching: null }));
+}
+
+/** What picking a workspace came to: done (switching, or another computer opened), or the sheet has something to say. */
+export type PickResult = { kind: 'done' } | { kind: 'busy'; names: string[] } | { kind: 'unpaired' } | { kind: 'refused'; code: string; message: string };
+
+const NOT_CONNECTED: PickResult = { kind: 'refused', code: 'not_connected', message: 'Not connected to your computer' };
+
+/** The computer on screen moves to `target` (`workspaces.switch`; `force` stops the bots' turns). */
+async function switchTo(target: Workspace, force: boolean): Promise<PickResult> {
+  const l = link;
+  if (!l || !isConnected(model.get().conn)) return NOT_CONNECTED;
+  const out = await requestSwitch((method, params) => l.call(method, params, { timeoutMs: 20_000 }), target, {
+    force, bootId: l.bootId, now: Date.now(), personal: translate(model.get().lang, 'ws.personal'),
+  });
+  if (out.kind === 'switching') { startSwitching(out.switching); return { kind: 'done' }; }
+  return out;
+}
+
+/**
+ * Pick a workspace in the switcher: the computer on screen moves to it, or a team's computer this phone is paired with
+ * opens (and from a team's computer, the person's own computer again, then the switch there). A bot mid-turn makes
+ * the switch a question (`busy`), whose Switch anyway comes back here with `force`.
+ */
+export async function pickWorkspace(target: Workspace, force = false): Promise<PickResult> {
+  const m = model.get();
+  const action = pickAction(target, shownOf(m), m.computers.computers);
+  switch (action.kind) {
+    case 'none': return { kind: 'done' };
+    case 'unpaired': return { kind: 'unpaired' };
+    case 'switch': return switchTo(target, force);
+    case 'computer': {
+      await switchComputer(action.computerId);
+      if (!action.thenSwitch) return { kind: 'done' };
+      if (!(await whenConnected(30_000))) return NOT_CONNECTED;
+      return switchTo(target, force);
+    }
+  }
+}
+
+/**
+ * New workspace (Just me): made on the computer on screen, then switched to as any pick is (`made`: the new one, for the
+ * busy question's Switch anyway).
+ */
+export async function createWorkspace(name: string, mark: Pick<Mark, 'colour' | 'pattern'>): Promise<PickResult & { made?: Workspace }> {
+  const l = link;
+  const c = activeComputer(model.get().computers);
+  if (!l || !c) return NOT_CONNECTED;
+  try {
+    const made = await l.call('workspaces.create', { name: name.trim(), mark: { colour: mark.colour, pattern: mark.pattern }, switchTo: false });
+    const list = model.get().workspaces.lists[c.id] ?? [];
+    if (!list.some((w) => w.id === made.id)) setWorkspaces(c.id, [...list, made]);
+    return { ...(await pickWorkspace(made)), made };
+  } catch (e) {
+    return { kind: 'refused', code: errorCode(e) || 'error', message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export type JoinResult = { status: 'pending' } | { status: 'joined'; workspace?: Workspace; name?: string } | { error: string; message: string };
+
+/** Ask to join a team's workspace with its code or link (`workspaces.join`): pending until an admin accepts, or joined. */
+export async function joinWorkspace(code: string): Promise<JoinResult> {
+  const l = link;
+  const c = activeComputer(model.get().computers);
+  if (!l || !c) return { error: 'not_connected', message: 'Not connected to your computer' };
+  try {
+    const r = await l.call('workspaces.join', { code }, { timeoutMs: 30_000 });
+    if (r.status === 'pending') return { status: 'pending' };
+    const joined = r.workspace;
+    if (joined) {
+      const list = model.get().workspaces.lists[c.id] ?? [];
+      if (!list.some((w) => w.id === joined.id)) setWorkspaces(c.id, [...list, joined]);
+    }
+    return { status: 'joined', ...(joined ? { workspace: joined } : {}), ...(r.team ? { name: r.team } : {}) };
+  } catch (e) {
+    return { error: errorCode(e) || 'error', message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Mute or unmute a workspace on the computer on screen (its phone and system notifications). Resolves false when it didn't. */
+export async function setWorkspaceMuted(w: Workspace, muted: boolean): Promise<boolean> {
+  const l = link;
+  const c = activeComputer(model.get().computers);
+  if (!l || !c) return false;
+  try {
+    const item = await l.call('workspaces.update', { id: w.id, muted });
+    patchWorkspaces((x) => withItem(x, c.id, item));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ---------- pulling to refresh ---------- */

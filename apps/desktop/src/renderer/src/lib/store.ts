@@ -11,13 +11,13 @@ import { markOnce } from './perfMarks';
 import type { AgentPreset } from '@labib/ui/market'; // LABIB: the bot wizard filled in from a catalogue agent (the Marketplace)
 
 /** `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
-export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer';
+export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser'; // LABIB: `browser`: the bot's pages in the Labib browser (this computer only)
 /** The sidebar's width as it opens, and what a double-click on its edge returns it to (the owner's own, 2026-11-14; 288 before). */
 export const SIDEBAR_WIDTH = 308;
 /** The Connect apps popup's two views. */
 // LABIB: the popup is Labib's Marketplace: Apps (its two views), then Agents and Skills
 export type AppsView = 'browse' | 'connected' | 'agents' | 'skills';
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import';
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */;
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
 export type ComputerActionEvent = EventPayload<'computer.action'>;

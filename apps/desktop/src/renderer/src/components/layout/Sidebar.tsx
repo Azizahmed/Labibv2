@@ -7,10 +7,11 @@ import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, 
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
-import { shortcut } from '../../lib/platform';
+import { IS_MAC, shortcut } from '../../lib/platform'; // LABIB: IS_MAC, the strip's start room
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
 import { openHire, type HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui)
+import { pinnedTiles } from '@labib/ui/pinnedTiles'; // LABIB: the pinned row's order and centring
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -24,6 +25,9 @@ import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
+import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
+import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
+import { WorkspaceRowSlot, WorkspaceStripSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -251,6 +255,8 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
           { label: t('labib.wizard.editMenu'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'new-bot', botId: bot.id }) },
           // a group starts here (the + makes bots only): this bot in it, the others picked in the editor
           ...(groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: () => ui.openModal({ kind: 'group', withBotId: bot.id }) }] : []),
+          // LABIB: Copy to…: a copy of this bot on the person's cloud computer or a team's (the dialog says how to get one)
+          { label: t('labib.copyBot.menu'), icon: Copy, onSelect: () => openCopyBot(bot) },
           ...(remote ? [] : [{ label: t('sidebar.openWorkspace'), icon: FolderOpen, onSelect: () => void call('system.openPath', { path: bot.folder ?? bot.workspace /* LABIB: the folder it works in */ }) }]),
           'separator',
           {
@@ -527,6 +533,7 @@ export function Sidebar() {
   // pinned bots sit on top as tiles, in the order they were made
   const pinned = bots.flatMap((b) => (b.pinned ? rows.filter((r) => r.bot.id === b.id) : []));
   const listed = rows.filter((r) => !r.bot.pinned);
+  const officeManagerId = useStore((s) => s.system?.officeManagerId); // LABIB: its pinned tile goes first
   // groups of bots, newest activity first
   const allGroups = useStore((s) => s.groups);
   const groupsSupported = useStore((s) => s.groupsSupported);
@@ -544,7 +551,10 @@ export function Sidebar() {
             starts from a bot's menu). The computer picker sits at the foot. The room between drags the window.
             LABIB: in Arabic the sidebar is on the window's right, under Windows' and Linux's window buttons: the strip
             keeps their width clear (--wco-right) instead of the traffic lights' room, which stays at the window's left. */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 pl-[84px] rtl:pr-[calc(10px+var(--wco-right))] rtl:pl-2.5">
+        {/* LABIB: the workspace switcher at the strip's start (@labib/ui/workspaces); the traffic lights' room is kept on
+            macOS only, where they are */}
+        <div className={cn('drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 rtl:pr-[calc(10px+var(--wco-right))] rtl:pl-2.5', IS_MAC ? 'pl-[84px]' : 'pl-2.5')}>
+          <WorkspaceStripSlot stripButton={cn(STRIP_BUTTON, RAISED)} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />
@@ -564,17 +574,20 @@ export function Sidebar() {
           </Tooltip>
         </div>
 
+        {/* LABIB: the switcher's own row where the strip has no room for it (Arabic on Windows and Linux) */}
+        <WorkspaceRowSlot stripButton={cn(STRIP_BUTTON, RAISED)} />
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
           {pinned.length || pinnedGroups.length ? (
-            <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
-              {pinned.map((r) => (
-                <li key={r.bot.id} className="min-w-0">
-                  <BotTile bot={r.bot} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} />
+            // LABIB: the Office manager's tile first, and a row of fewer than three centred (@labib/ui/pinnedTiles): six
+            // columns, each tile two wide, so a short row starts half a tile in per tile it lacks
+            <ul className="mb-2 grid grid-cols-6 gap-1" aria-label={t('sidebar.pinned')}>
+              {pinnedTiles<(typeof pinned)[number] | Group>([...pinned, ...pinnedGroups], (x) => 'bot' in x && x.bot.id === officeManagerId).map(({ item: x, start }) => 'bot' in x ? (
+                <li key={x.bot.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}>
+                  <BotTile bot={x.bot} selected={selectedGroupId === null && x.bot.id === selectedBotId} unread={x.unread} presence={x.presence} />
                 </li>
-              ))}
-              {pinnedGroups.map((g) => (
-                <li key={g.id} className="min-w-0"><GroupPinTile group={g} selected={g.id === selectedGroupId} /></li>
+              ) : (
+                <li key={x.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}><GroupPinTile group={x} selected={x.id === selectedGroupId} /></li>
               ))}
             </ul>
           ) : null}

@@ -21,6 +21,14 @@ import {
   SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsCard, SettingsEmptyState,
   SettingsGroup, updateSettings,
 } from './shared';
+// LABIB: Settings › Voice › Cloud voices (labib/packages/ui voiceCloud), drawn with these same settings parts
+import { CloudVoicesSettings, cloudOf, type CloudVoicesBridge, type CloudVoicesKit } from '@labib/ui/voiceCloud';
+import { Input } from '../../../components/ui';
+import { confirm } from '../../../lib/actions';
+
+// LABIB: what the cloud voices' section draws with, and how it reaches the computer
+const LABIB_CLOUD_KIT: CloudVoicesKit = { SettingsGroup, SettingRow, Button, Input, Select, Badge, row: SETTINGS_ROW, rowTitle: SETTINGS_ROW_TITLE, rowDescription: SETTINGS_ROW_DESCRIPTION };
+const LABIB_CLOUD_BRIDGE: CloudVoicesBridge = { call, confirm };
 
 type VoiceSettings = Settings['voice'];
 
@@ -265,9 +273,12 @@ export function VoiceSection() {
   const speaksOnly = !!status && !status.supported && !!status.speaks;
   if (!status || (!status.supported && !speaksOnly)) {
     return (
+      <div className="space-y-6">{/* LABIB: Cloud voices below the empty state: a provider is then this computer's only voice */}
       <SettingsGroup bare>
         <SettingsEmptyState>{status?.reason ?? (status ? `Speech can’t run on ${THIS_MACHINE}.` : 'Voice needs a newer version of Labib.')}</SettingsEmptyState>
       </SettingsGroup>
+      {status ? <CloudVoicesSettings kit={LABIB_CLOUD_KIT} bridge={LABIB_CLOUD_BRIDGE} cloud={cloudOf(settings.voice)} /> : null}
+      </div>
     );
   }
   const v = settings.voice;
@@ -343,6 +354,9 @@ export function VoiceSection() {
           <Switch label={TELEGRAM_VOICE_TITLE} checked={v.telegramVoiceReplies} onChange={(telegramVoiceReplies) => updateVoice(v, { telegramVoiceReplies })} />
         </SettingRow>}
       </SettingsGroup>
+
+      {/* LABIB: cloud voice by API: the providers, which one hears and which one speaks */}
+      <CloudVoicesSettings kit={LABIB_CLOUD_KIT} bridge={LABIB_CLOUD_BRIDGE} cloud={cloudOf(v)} />
 
       <Storage models={status.models} />
     </div>

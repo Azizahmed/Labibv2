@@ -20,6 +20,11 @@ import { TEAM_AR, TEAM_EN } from './teamWizardText';
 import { FOLDER_AR, FOLDER_EN } from './folderText';
 import { CALL_AR, CALL_EN } from './callText';
 import { MARKET_AR, MARKET_EN } from './market/strings';
+import { COPY_BOT_AR, COPY_BOT_EN } from './copyBot/strings';
+import { BROWSER_AR, BROWSER_EN } from './browser/strings';
+import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './voiceCloud/strings';
+import { WORKSPACES_AR, WORKSPACES_EN } from './workspaces/strings';
+import { ACCOUNTS_AR, ACCOUNTS_EN } from './accounts/strings';
 
 type Table = Record<string, string>;
 
@@ -72,6 +77,14 @@ export const EN: Table = {
   ...CALL_EN,
   // the Marketplace (Apps, Agents, Skills)
   ...MARKET_EN,
+  ...COPY_BOT_EN,
+  // the Browser tab in the bot's panel
+  ...BROWSER_EN,
+  // cloud voice by API: Settings › Voice › Cloud voices, a bot's Voice row (voiceCloud/strings.ts)
+  ...VOICE_CLOUD_EN,
+  // workspaces: the switcher, New workspace, Join a workspace, Settings › Workspace (workspaces/strings.ts)
+  ...WORKSPACES_EN,
+  ...ACCOUNTS_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -235,6 +248,11 @@ export const AR: Table = {
   ...FOLDER_AR,
   ...CALL_AR,
   ...MARKET_AR,
+  ...COPY_BOT_AR,
+  ...BROWSER_AR,
+  ...VOICE_CLOUD_AR,
+  ...WORKSPACES_AR,
+  ...ACCOUNTS_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

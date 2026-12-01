@@ -1,0 +1,33 @@
+/*
+ * The agent's page in Settings › Agents (AgentPage.tsx): what the settings page's own classes don't already draw.
+ * Plain CSS on AppuBot's tokens (`--ab-*`), logical properties only, so the page reads right to left in Arabic.
+ */
+.lb-acc-head { padding-inline: 13px; }
+.lb-acc-name { font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ab-fg); }
+.lb-acc-note { padding: 8px 13px; border-radius: var(--radius-control-sm, 8px); background: var(--ab-surface-2); }
+
+/* an account's limit bars: the window's name, the bar, the share used and its reset */
+.lb-acc-bars {
+  display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 12.5rem; align-items: center; gap: 6px 8px;
+  margin-block-start: 8px; max-inline-size: 30rem;
+}
+/* one grid for all of an account's bars, so they line up */
+.lb-acc-bar { display: contents; }
+.lb-acc-track {
+  position: relative; display: block; block-size: 6px; overflow: hidden; border-radius: 9999px;
+  background: color-mix(in srgb, var(--ab-fg) 10%, transparent);
+}
+.lb-acc-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 9999px; background: color-mix(in srgb, var(--ab-fg) 42%, transparent); }
+.lb-acc-fill[data-tone='low'], .lb-acc-fill[data-tone='extra'] { background: var(--ab-attention); }
+.lb-acc-fill[data-tone='out'] { background: var(--ab-danger); }
+
+/* the faces of the bots on an account, overlapping */
+.lb-acc-faces { display: inline-flex; align-items: center; }
+.lb-acc-face { display: inline-flex; border-radius: 9999px; box-shadow: 0 0 0 2px var(--ab-surface); }
+.lb-acc-face + .lb-acc-face { margin-inline-start: -6px; }
+.lb-acc-more { margin-inline-start: 4px; }
+
+/* a sign-in under its account */
+.lb-acc-signin { background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
+.lb-acc-code { padding: 4px 12px; font-size: 18px; letter-spacing: 0.12em; }
+.lb-acc-field { min-inline-size: 14rem; }

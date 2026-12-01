@@ -6,8 +6,10 @@
  * (`learning`, @labib/learning), the VM computer (`computerBackends`, `liveScreen`, phase 7), the backend address
  * (`cloudBackendUrl`, phase 5), the relay (`connect`, phase 5), MCP Apps (`mcpApps`: a connector tool's own interface
  * in the chat, its frames served on the gateway's port by `edge`), WebMCP's browser windows (`web`: a bot opens a
- * web page and uses the tools it offers; made on a bot's first `web_*` call), and the chat channels beside Telegram
- * (`chatChannels`: Slack, Discord, WhatsApp, Teams).
+ * web page and uses the tools it offers; made on a bot's first `web_*` call or the Browser tab's first `web.*`, and
+ * given the main window, where the Browser tab lays a page), the chat channels beside Telegram
+ * (`chatChannels`: Slack, Discord, WhatsApp, Teams), and shared agent accounts (`accounts`, @labib/accounts: an
+ * agent's sign-ins as accounts, the pool that picks each turn's account, Claude Code's cache and context settings).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -38,9 +40,17 @@ import { createInspectorHost, isSecretName } from '@labib/inspector';
 import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@labib/webmcp';
 import { createElectronBrowser } from '@labib/webmcp/electron';
 import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
+import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@labib/accounts';
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import type { Resting } from '@labib/hibernate/electron';
+// workspaces (labib/packages/workspaces): index.ts's `resolvePaths()` returns `labibWorkspacePaths(...)`, and the core is
+// made through `labibWorkspaceCore(createCore, deps)`, the stand-in that follows an in-process switch between workspaces
+export { workspaceCore as labibWorkspaceCore, workspacePaths as labibWorkspacePaths } from '@labib/workspaces/electron';
+// a team's join link (`labib://cloud/join?code=…`): electron/deeplinks.ts opens Join a workspace with it
+export { parseJoinLink as labibJoinLink } from '@labib/workspaces';
+// the Office manager is the person's, not a workspace's: it sees every workspace through the switch (contract 2E)
+import { officeWorkspaces } from '@labib/workspaces/electron';
 
 export interface LabibMainOverrides {
   /** the thin backend's address (`CoreDeps.cloudBackendUrl`), once phase 5 has one */
@@ -65,6 +75,8 @@ export interface LabibMainOverrides {
   web?: (ctx: WebCore & { paths: { dataDir: string } }) => WebMcpHostApi;
   /** Slack, Discord, WhatsApp and Teams beside Telegram (`CoreDeps.chatChannels`, @labib/channels) */
   chatChannels?: (ctx: ChannelsCore) => ChatChannelsService;
+  /** shared agent accounts, the account pool (`CoreDeps.accounts`, @labib/accounts, contract 4) */
+  accounts?: (ctx: AccountsCore) => AccountsHostApi;
 }
 
 export interface LabibVmOptions {
@@ -112,18 +124,28 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
   // made with the core's services (`mcpApps`), asked by the gateway from its first request (`edge`)
   let apps: McpAppsHostApi | undefined;
   return {
-    office: (ctx) => createOfficeHost(ctx),
+    office: (ctx) => createOfficeHost(ctx, { workspaces: officeWorkspaces }),
     genui: (ctx) => genuiFromCore(ctx),
     learning: (ctx) => createLearningHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     inspector: (ctx) => stampInspector(createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) })),
     mcpApps: (ctx) => (apps = stampMcpApps(createMcpAppsHost(ctx))),
     edge: { request: (req, res) => { const served = apps?.serve(req, res) ?? false; if (served) activity.stamp(MCP_APP_OPEN); return served; } },
-    web: (ctx) => createWebMcpHost(ctx, createElectronBrowser({
-      dataDir: ctx.paths.dataDir,
-      lang: () => langOf(ctx.deps.systemLanguage?.()),
-      log: (level, msg) => ctx.log[level](msg),
-    })),
+    web: (ctx) => {
+      // the main window, where the Browser tab lays a page (`web.dock`): the desktop's window module, loaded only here,
+      // as hibernate loads it (the core's tests import these overrides under plain Node)
+      const windows = () => import('../../../../apps/desktop/src/main/electron/window');
+      let quitting: (() => boolean) | undefined;
+      void windows().then((w) => { quitting = w.isQuitting; }, () => undefined);
+      return createWebMcpHost(ctx, createElectronBrowser({
+        dataDir: ctx.paths.dataDir,
+        lang: () => langOf(ctx.deps.systemLanguage?.()),
+        log: (level, msg) => ctx.log[level](msg),
+        mainWindow: async () => (await windows()).mainWindow(),
+        isQuitting: () => quitting?.() ?? false,
+      }));
+    },
     chatChannels: (ctx) => createChatChannels(ctx),
+    accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }
@@ -148,6 +170,9 @@ export function knownSecrets(ctx: CoreCtx): string[] {
       }
     }
   } catch { /* the Vault */ }
+  // the cloud voice providers' keys (contract 3): Vault items already, named here too, so they stay covered should
+  // they ever be kept elsewhere
+  try { out.push(...ctx.s.voice.cloud.keys()); } catch { /* no cloud voice */ }
   try {
     const dir = join(ctx.paths.dataDir, 'vault-keys');
     for (const f of readdirSync(dir)) {
