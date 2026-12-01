@@ -332,6 +332,22 @@
 | `apps/desktop/electron-builder.yml` | (والإصلاحات: `mac.protocols` بالمخطط `labib`) | macOS لا يفتح روابط `labib://` إلا لمخطط يعلنه التطبيق في Info.plist | الإصلاحات |
 | `apps/desktop/src/main/core/services/cloudFake.ts` | (والإصلاحات: مساحات عمل الفرق في الخادم الوهمي: `/join` و`/workspaces/team`، و`/teams/:id/join-code` و`/join-requests` و`/join-requests/:id` و`/archive` و`/restore`، وحقول `owner` و`mark` و`archivedAt` في ملخّص الفريق، وطلب انضمام سارة في حالات مشرف Acme) | المعاينة والتشغيل التجريبي بـ`APPUBOT_CLOUD_FAKE` يعرفان مسارات 2C كما يجيبها `labib/server` (الملاحظة 16) | الإصلاحات |
 | `apps/desktop/src/main/core/services/cloudAccount.teams.test.ts` | (والإصلاحات: اختبارات مسارات مساحات عمل الفرق في الخادم الوهمي) | يثبّت السلوك الجديد | الإصلاحات |
+| `apps/desktop/scripts/notices.mjs` | إضافة إشعارات التراخيص لنماذج الكلام العربية (Cohere Transcribe Arabic 07-2026 وNabra-Saudi-82M وNabra-Saudi-7M) وتحديث Kokoro إلى fp32 | استيفاء شروط التراخيص لنماذج الصوت العربية | الصوت |
+| `apps/desktop/src/main/core/services/nabraText.ts` | ملف جديد بجانب ملفات AppuBot: تجهيز النص العربي وتشكيله وتحويله إلى فونيمات `espeak-ng` ومقاطعها لنموذج نبرة سعودي | نبرة سعودي يقرأ من فونيمات `espeak-ng` لا من معجم إنجليزي | الصوت |
+| `apps/desktop/src/main/core/services/nabraText.test.ts` | ملف اختبار جديد: اختبارات تجهيز النص العربي وتقطيع الفونيمات في `nabraText.ts` | يثبّت تجهيز النص لنبرة سعودي | الصوت |
+| `apps/desktop/src/main/core/services/voice.test.ts` | تحديث معرّفات نماذج التحمية في الاختبار (`tts:kokoro-1.0-en` و`tts:supertonic-3` بنسختي fp32 بدل int8) | مطابقة انتقال Kokoro وSupertonic 3 إلى نسخ fp32 عالية الدقة | الصوت |
+| `apps/desktop/src/main/core/services/voiceHostCore.ts` | إضافة محرّك `nabra` (نبرة سعودي) مع `nabraText.ts`، وحشوة الصمت لـ Cohere Transcribe Arabic كي لا يسقط آخر الكلمات، وضبط Supertonic 3 على 8 خطوات وKokoro على fp32 | دعم الصوت السعودي (نبرة 82M و7M) ودقة السماع والنطق بالعربية | الصوت |
+| `apps/desktop/src/main/core/services/voiceHostCore.test.ts` | اختبارات محرّك نبرة سعودي وحشوة صمت Cohere Transcribe وضبط Supertonic 3 وKokoro | يثبّت سلوك المحرّك الصوتي للنماذج العربية | الصوت |
+| `apps/desktop/src/main/core/services/voiceModels.test.ts` | اختبار قبول روابط الملفات الخارجية المقيّدة بإصدار npm أو التزام Hugging Face (`fileUrl`) | حزم الصوت تعتمد ملفات مقيّدة الإصدار مثل `piper-phonemize` و`Nabra-Saudi-7M` | الصوت |
+| `apps/desktop/src/renderer/src/features/voice/endpoint.ts` | إضافة علامتي الوقف العربيتين `؟` و`۔` في `endsSentence` | إنهاء الدور أسرع بعد السؤال العربي بدل انتظار الصمت الطويل | الصوت |
+| `apps/desktop/src/renderer/src/features/voice/endpoint.test.ts` | اختبارات `endsSentence` على جمل وأسئلة عربية | يثبّت كشف نهاية الجملة العربية | الصوت |
+| `apps/desktop/src/renderer/src/features/voice/models.test.ts` | تحديث حجم Supertonic 3 المتوقّع في اختبار شريط التقدم بعد الانتقال إلى نسخة fp32 | مطابقة حجم النموذج الفعلي | الصوت |
+| `apps/desktop/src/renderer/src/features/voice/speakable.ts` | إضافة علامات الترقيم العربية (`؟` و`۔` و`،` و`؛`) إلى `SENTENCE_END` و`CLAUSE_END` | يبدأ نطق الرد العربي عند أول جملة أو فاصلة عربية دون انتظار انتهاء الرد كاملًا | الصوت |
+| `apps/desktop/src/renderer/src/features/voice/speakable.test.ts` | اختبارات تقطيع الرد العربي عند `؟` و`،` في `speakable.ts` | يثبّت سرعة بدء النطق العربي | الصوت |
+| `packages/chat-core/src/speech.ts` | إضافة علامات الترقيم العربية (`؟` و`،` و`؛` و`۔`) إلى قواعد تقسيم الكلام وتذييله في `speechText` و`speechChunks` | تقطيع الجمل العربية الطويلة في الصوت على الفاصلة العربية وترك علامة الاستفهام العربية كما هي | الصوت |
+| `packages/chat-core/src/speech.test.ts` | اختبار تقسيم جملة عربية طويلة عند الفاصلة وحفظ علامة الاستفهام في `speech.ts` | يثبّت قواعد تقطيع النص العربي | الصوت |
+| `packages/protocol/src/voiceModels.ts` | إضافة نماذج `cohere-transcribe-arabic` و`nabra-saudi` و`nabra-saudi-7m`، وصوت `NABRA_VOICES`، وحقل `nameAr` ودالة `voiceModelName`، وتحديث Kokoro وSupertonic 3 إلى fp32 | تعريف نماذج الصوت والسماع العربية في البروتوكول المشترك بين الكمبيوتر والهاتف | الصوت |
+| `packages/protocol/src/voiceModels.test.ts` | اختبارات نماذج نبرة سعودي (82M و7M) وCohere Transcribe Arabic وتسميتها العربية في `voiceModelName` | يثبّت سجل نماذج الصوت العربية | الصوت |
 
 ## سجل الدمج
 
