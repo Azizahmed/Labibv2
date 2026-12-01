@@ -259,6 +259,9 @@ export interface WorkspacesHost {
   /** the workspace this core serves has its notifications muted */
   muted(): boolean;
   /** stops its timers (the core is stopping) */
+  stop(): void;
+}
+
 // LABIB: shared agent accounts, the account pool (labib/packages/accounts, contract 4), given by the app
 // (`CoreDeps.accounts`): the `accounts.*` and `agents.tuning.*` methods, the account each turn of a pooled bot runs on
 // (`beforeTurn`, which may move the thread to another account: its session then starts afresh, primed with the
