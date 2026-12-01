@@ -282,7 +282,7 @@ describe('renewals', () => {
   it('refunds a payment through the gateway, once', async () => {
     const h = await harness();
     const { orderId } = await subscribe(h);
-    expect(await h.services.billing.refund(orderId)).toEqual({ refundId: 'ref_1' });
+    expect(await h.services.billing.refund(orderId)).toEqual({ refundId: 'ref_1', amountHalalas: 8_900 });
     expect(h.payments.refunds[0]).toMatchObject({ amountHalalas: 8_900, transactionId: expect.any(String) });
     await expect(h.services.billing.refund('ord_nope')).rejects.toMatchObject({ code: 'conflict' });
   });

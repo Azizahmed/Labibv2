@@ -158,6 +158,8 @@ export const EN: Table = {
   'labib.signIn.body': '{bot} can’t answer until {agent} is signed in.',
   'labib.signIn.action': 'Sign in',
   'labib.signIn.retry': 'Try again',
+  'labib.cloud.creditLow.title': 'Cloud computer credit is running low',
+  'labib.cloud.creditLow.body': 'The cloud provider’s prepaid credit will run out soon. Top it up so customers’ computers keep running.',
   'labib.signIn.thisAgent': 'its agent',
   // pairing a phone with a cloud computer (Settings › Devices, onboarding): the QR carries the computer's own address and key
   'labib.pair.cloud.description': 'Pair your phone with this cloud computer.',
@@ -327,6 +329,8 @@ export const AR: Table = {
   'labib.signIn.body': 'لا يستطيع {bot} الرد قبل تسجيل الدخول إلى {agent}.',
   'labib.signIn.action': 'تسجيل الدخول',
   'labib.signIn.retry': 'حاول مرة أخرى',
+  'labib.cloud.creditLow.title': 'رصيد الأجهزة السحابية يوشك على النفاد',
+  'labib.cloud.creditLow.body': 'رصيد مزوّد الأجهزة السحابية المدفوع مسبقًا سينفد قريبًا. اشحنه لتبقى أجهزة العملاء تعمل.',
   'labib.signIn.thisAgent': 'وكيله',
   'labib.pair.cloud.description': 'اقرن هاتفك بهذا الكمبيوتر السحابي.',
   'labib.pair.cloud.steps': 'افتح لبيب على هاتفك، واضغط اقتران، ثم امسح هذا الرمز.',

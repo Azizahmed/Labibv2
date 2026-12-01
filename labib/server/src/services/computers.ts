@@ -117,6 +117,28 @@ export class ComputerService {
     return { websocketUrl: link.websocketUrl, expiresAt: this.ctx.clock() + CLOUD_DESKTOP_LINK_TTL_S * 1000, ...(link.pageUrl ? { pageUrl: link.pageUrl } : {}) };
   }
 
+  /**
+   * A notice from the backend itself on the computers of Labib's operator accounts (`ALERT_ACCOUNTS`): today only
+   * `credit_low`, the compute provider's prepaid credit (docs/PLAN.md, 5.5). At most one a day per computer; customers'
+   * computers never get one. Returns how many computers were told.
+   */
+  async operatorNotice(kind: 'credit_low'): Promise<number> {
+    const now = this.ctx.clock();
+    let told = 0;
+    for (const email of this.ctx.config.alertAccounts) {
+      const account = await this.ctx.repo.accounts.one({ email });
+      if (!account || account.deletedAt) continue;
+      const c = await this.ctx.repo.computers.one({ ownerKind: 'account', ownerId: account.id, deletedAt: null });
+      if (!c) continue;
+      if ((await this.ctx.repo.notices.count({ computerId: c.id, kind, at: { gt: now - DAY } })) > 0) continue;
+      const seq = c.noticeSeq + 1;
+      await this.ctx.repo.computers.update(c.id, { noticeSeq: seq });
+      await this.ctx.repo.notices.insert({ id: `${c.id}:${seq}`, computerId: c.id, seq, at: now, bot: 'Labib', kind, threadId: null });
+      told += 1;
+    }
+    return told;
+  }
+
   async notices(o: Owner, after: number): Promise<CloudNotices> {
     const c = await computerOf(this.ctx, o);
     if (!c) return { seq: 0, items: [] };
@@ -311,13 +333,22 @@ export class ComputerService {
       ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq),
     });
     if (hb.devices) await this.syncDevices(c, hb.devices, now);
+    let top = Math.max(c.noticeSeq, hb.noticeSeq);
     for (const n of hb.notices ?? []) {
       const rowId = `${c.id}:${n.seq}`;
-      if (!(await this.ctx.repo.notices.get(rowId))) await this.ctx.repo.notices.insert({ id: rowId, computerId: c.id, seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
+      const there = await this.ctx.repo.notices.get(rowId);
+      if (!there) await this.ctx.repo.notices.insert({ id: rowId, computerId: c.id, seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
+      else if (there.kind === 'credit_low' && n.kind !== 'credit_low') {
+        // LABIB: the backend's own notice (`operatorNotice`) took this number before the computer learned of it: the
+        // computer's goes after, and the answer's higher noticeSeq moves the computer's numbering past it
+        top += 1;
+        await this.ctx.repo.notices.insert({ id: `${c.id}:${top}`, computerId: c.id, seq: top, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
+      }
     }
-    await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: Math.max(c.noticeSeq, hb.noticeSeq) - MAX_NOTICES } });
+    if (top > Math.max(c.noticeSeq, hb.noticeSeq)) await this.ctx.repo.computers.update(c.id, { noticeSeq: top });
+    await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: top - MAX_NOTICES } });
     const gateway = c.state === 'on-hold' ? 'on-hold' : c.state === 'export-only' ? 'export-only' : 'ok';
-    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq) };
+    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top };
   }
 
   /**
@@ -394,7 +425,11 @@ export class ComputerService {
    * `data.sandbox_id`, `data.id` or `data.sandbox.id` (the docs name the event types and `id/type/created_at/data`, not `data`'s fields).
    */
   async providerEvent(type: string, data: Record<string, unknown>): Promise<void> {
-    if (type.startsWith('credit.') || type === 'budget.threshold') { this.ctx.log(`ALERT: CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`); return; }
+    if (type.startsWith('credit.') || type === 'budget.threshold') {
+      this.ctx.log(`ALERT: CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`);
+      await this.operatorNotice('credit_low');
+      return;
+    }
     const id = String(data.sandbox_id ?? data.id ?? (data.sandbox as { id?: string } | undefined)?.id ?? '');
     const c = id ? await this.ctx.repo.computers.one({ providerId: id }) : undefined;
     if (!c) return;

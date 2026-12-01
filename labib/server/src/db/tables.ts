@@ -112,6 +112,8 @@ export interface PaymentMeta {
   change?: { plan: CloudPlanId; interval: CloudInterval; seats?: number };
   trial?: boolean;
   returnTo?: string;
+  /** the one refund the gateway allows (`BillingService.refund`) */
+  refund?: { id: string; amountHalalas: number; at: number };
   /** a team made as a workspace: its mark; a team restored from its archive: its id (the same team comes back) */
   mark?: { colour: number; pattern: number };
   teamId?: string;
@@ -159,7 +161,7 @@ export const computers: TableDef<ComputerRow> = {
   index: [['state']],
 };
 
-export interface NoticeRow { id: string; computerId: string; seq: number; at: number; bot: string; kind: 'done' | 'failed' | 'needs-you'; threadId: string | null }
+export interface NoticeRow { id: string; computerId: string; seq: number; at: number; bot: string; kind: 'done' | 'failed' | 'needs-you' | 'credit_low'; threadId: string | null }
 export const notices: TableDef<NoticeRow> = {
   name: 'computer_notices',
   cols: { id: t(), computerId: t(), seq: i(), at: n(), bot: t(), kind: t(), threadId: t(true) },

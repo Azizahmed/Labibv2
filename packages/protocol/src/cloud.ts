@@ -584,7 +584,8 @@ export const CloudDesktopLinkSchema = z.object({
 export type CloudDesktopLink = z.infer<typeof CloudDesktopLinkSchema>;
 
 /** what the backend keeps of a notice: the bot's name and the kind, never text (§5.8 item 8) */
-export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you']);
+// LABIB: `credit_low`: the backend's own warning that the compute provider's credit runs low, on Labib's operator accounts only
+export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you', 'credit_low']);
 export const CloudNoticeSchema = z.object({ seq: z.number().int().positive(), at: Ms, bot: z.string().max(80), kind: CloudNoticeKind, threadId: z.string().optional() });
 export type CloudNotice = z.infer<typeof CloudNoticeSchema>;
 /** `GET /v1/computer/notices?after=<seq>` */

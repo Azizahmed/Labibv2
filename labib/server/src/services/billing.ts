@@ -311,11 +311,20 @@ export class BillingService {
     return { status: result.status };
   }
 
-  /** refund an approved payment (all of it by default): the operator's tool; the gateway allows one refund per transaction */
-  async refund(orderId: string, amountHalalas?: number): Promise<{ refundId: string }> {
+  /**
+   * Refund an approved payment (all of it by default): the operator's tool (`pnpm --filter @labib/server refund`). The
+   * gateway allows one refund per transaction, so the refund is kept on the payment and a second one is refused.
+   */
+  async refund(orderId: string, amountHalalas?: number): Promise<{ refundId: string; amountHalalas: number }> {
     const p = await this.ctx.repo.payments.get(orderId);
     if (!p || p.status !== 'approved' || !p.providerTxnId) throw E.conflict('That payment can’t be refunded.');
-    return this.ctx.payments.refund({ transactionId: p.providerTxnId, amountHalalas: amountHalalas ?? p.amount });
+    if (p.meta.refund) throw E.conflict('That payment was refunded already.');
+    const amount = amountHalalas ?? p.amount;
+    if (!Number.isInteger(amount) || amount <= 0 || amount > p.amount) throw E.invalid(`The refund must be between 1 and ${p.amount} halalas.`);
+    const r = await this.ctx.payments.refund({ transactionId: p.providerTxnId, amountHalalas: amount });
+    await this.ctx.repo.payments.update(p.id, { meta: { ...p.meta, refund: { id: r.refundId, amountHalalas: amount, at: this.ctx.clock() } }, updatedAt: this.ctx.clock() });
+    this.ctx.log(`refund ${r.refundId}: ${amount} halalas of ${p.id}`);
+    return { refundId: r.refundId, amountHalalas: amount };
   }
 
   /* ------------------------------------------------------------------ renewals */

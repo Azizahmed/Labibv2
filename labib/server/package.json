@@ -9,7 +9,8 @@
     "start": "tsx --env-file-if-exists=.env src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "migrate": "tsx src/db/migrate.ts"
+    "migrate": "tsx src/db/migrate.ts",
+    "refund": "tsx --env-file-if-exists=.env src/admin/refund.ts"
   },
   "dependencies": {
     "@appubot/protocol": "workspace:*",
