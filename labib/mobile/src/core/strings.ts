@@ -8,6 +8,7 @@ import { voiceAr, voiceEn } from './voiceStrings';
 import { voiceCloudAr, voiceCloudEn } from './voiceCloudStrings';
 import { copyBotAr, copyBotEn } from './copyBotStrings';
 import { workspacesAr, workspacesEn } from './workspacesStrings';
+import { tasksAr, tasksEn } from './tasksStrings';
 
 export const en = {
   // voice: a call, dictation, Settings > Voice (voiceStrings.ts)
@@ -18,6 +19,8 @@ export const en = {
   ...copyBotEn,
   // workspaces: the switcher, its sheet and Settings › Workspace (workspacesStrings.ts)
   ...workspacesEn,
+  // My tasks: the Tasks tab (tasksStrings.ts)
+  ...tasksEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
   ...teamEn,
   'common.back': 'Back',
@@ -340,6 +343,7 @@ export const ar: Record<string, string> = {
   ...voiceCloudAr,
   ...copyBotAr,
   ...workspacesAr,
+  ...tasksAr,
   ...teamAr,
   'common.back': 'رجوع',
   'common.cancel': 'إلغاء',

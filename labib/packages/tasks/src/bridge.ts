@@ -1,0 +1,66 @@
+/**
+ * The bots' task tools on AppuBot's MCP bridge (packages/mcp-bridge/src/bridge.ts calls `registerTaskTools` with one
+ * `// LABIB:` line). Nothing is decided here: each tool is one `tasks.*` call on the gateway with the session's agent
+ * token, and the core decides by the calling bot's id what it may see and change (rules.ts).
+ */
+import type { Task } from '@appubot/protocol';
+import type { z } from 'zod';
+import { TASK_TOOLS, TASK_TOOL_NAMES, type TaskToolName } from './spec';
+
+/** one gateway call (the bridge's `client.call`) */
+export type TasksCall = (method: 'tasks.list' | 'tasks.add' | 'tasks.update', params: Record<string, unknown>) => Promise<unknown>;
+type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
+
+const line = (t: Task): string => {
+  const who = t.assignee.kind === 'bot' ? 'you' : 'the person';
+  const bits = [t.status, `for ${who}`, t.due ? `due ${t.due}` : '', t.review === 'pending' ? 'not yet kept by the person' : t.review === 'dismissed' ? 'dismissed by the person' : ''];
+  return `- ${t.id}: ${t.title} (${bits.filter(Boolean).join(', ')})`;
+};
+
+/** runs one task tool through `call`, answering the words the agent reads */
+export async function runTaskTool(name: TaskToolName, args: Record<string, unknown>, call: TasksCall): Promise<string> {
+  switch (name) {
+    case 'task_capture': {
+      const a = args as z.output<typeof TASK_TOOLS.task_capture.input>;
+      const t = await call('tasks.add', {
+        title: a.title,
+        ...(a.notes ? { notes: a.notes } : {}),
+        ...(a.due ? { due: a.due } : {}),
+        ...(a.for === 'me' ? { assignee: { kind: 'bot' }, ...(a.status ? { status: a.status } : {}) } : {}),
+        ...(a.parent ? { parentId: a.parent } : {}),
+      }) as Task;
+      return t.assignee.kind === 'bot'
+        ? `Added to My tasks, assigned to you: ${t.id}. Update it with task_update as you go, and mark it done when it is.`
+        : `Added to the person's My tasks as captured by you (${t.id}); they keep or dismiss it. Mention it in your reply.`;
+    }
+    case 'task_list': {
+      const { items } = await call('tasks.list', {}) as { items: Task[] };
+      return items.length ? items.map(line).join('\n') : 'No tasks yet: none you captured, none assigned to you.';
+    }
+    case 'task_update': {
+      const { id, ...patch } = args as z.output<typeof TASK_TOOLS.task_update.input>;
+      const t = await call('tasks.update', { id, patch }) as Task;
+      return `Updated: ${line(t).slice(2)}`;
+    }
+  }
+}
+
+/**
+ * Registers the task tools through `register` (the bridge's own `server.registerTool`), each one gateway call
+ * through `call`.
+ */
+export function registerTaskTools(
+  register: (name: TaskToolName, def: { description: string; inputSchema: z.ZodRawShape }, run: (args: Record<string, unknown>) => Promise<ToolResult>) => void,
+  call: TasksCall,
+): void {
+  for (const name of TASK_TOOL_NAMES) {
+    const spec = TASK_TOOLS[name];
+    register(name, { description: spec.description, inputSchema: spec.input.shape }, async (args) => {
+      try {
+        return { content: [{ type: 'text', text: await runTaskTool(name, spec.input.parse(args) as Record<string, unknown>, call) }] };
+      } catch (e) {
+        return { content: [{ type: 'text', text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
+      }
+    });
+  }
+}

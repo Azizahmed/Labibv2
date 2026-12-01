@@ -24,6 +24,8 @@ import { mockUsageSummary } from './mockUsage';
 import { mockLimits } from './mockLimits';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 import { createAccountsHandlers } from './mockAccounts'; // LABIB: shared agent accounts in the preview
+import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
+import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
 let mockChatChannels: ChatChannel[] = []; // LABIB: the preview's other chat channels
@@ -986,6 +988,16 @@ export function createHandlers(g: MockGateway): Handlers {
         },
       };
     })(),
+    // LABIB: My tasks (@labib/tasks' own book, in memory) in the preview: the reference's list, in the window's language,
+    // with a task the Office manager captured (`?office=…`; Appu without it) and one Ledger did, both waiting for Keep or
+    // Dismiss; `?tasks=empty` starts with none
+    ...previewTaskHandlers({
+      ids: { appu: IDS.appu, ledger: IDS.ledger, office: typeof location !== 'undefined' && new URLSearchParams(location.search).has('office') ? OFFICE_ID : IDS.appu, officeChat: IDS.main, ledgerChat: IDS.ledgerChat },
+      lang: () => { try { return localStorage.getItem('appubot:language') ?? 'en'; } catch { return 'en'; } },
+      changed: () => g.emit('tasks.changed', { at: Date.now() }),
+      fail: (code, message) => new GatewayError(code, message),
+      empty: typeof location !== 'undefined' && new URLSearchParams(location.search).get('tasks') === 'empty',
+    }),
     // LABIB: the developer Inspector keeps nothing in the preview
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),

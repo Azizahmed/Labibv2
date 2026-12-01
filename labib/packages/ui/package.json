@@ -33,7 +33,9 @@
     "./accounts": "./src/accounts/index.ts",
     "./rail": "./src/rail/index.ts",
     "./support": "./src/support/index.ts",
-    "./cloudPromo": "./src/cloudPromo/index.ts"
+    "./cloudPromo": "./src/cloudPromo/index.ts",
+    "./tasks": "./src/tasks/index.ts",
+    "./tasks/host": "./src/tasks/host.ts"
   },
   "sideEffects": [
     "*.css",
@@ -52,6 +54,7 @@
     "@labib/catalogue": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/mcp-apps": "workspace:*",
+    "@labib/tasks": "workspace:*",
     "@labib/workspaces": "workspace:*"
   },
   "peerDependencies": {

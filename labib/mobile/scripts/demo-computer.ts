@@ -28,9 +28,11 @@ import { GatewayClient } from '@appubot/client';
 import { buildPairUrl } from '@appubot/protocol';
 import { sampleCards } from '@labib/genui';
 import { genuiFromCore } from '@labib/genui/host';
+import { addDays, dayKey } from '@labib/tasks';
+import { createTasksHost } from '@labib/tasks/host';
 import { createCore } from '../../../apps/desktop/src/main/core/app';
 import { FakeRuntime } from '../../../apps/desktop/src/main/core/testing/fakeRuntime';
-import { silentLogger } from '../../../apps/desktop/src/main/core/util';
+import { RpcError, silentLogger } from '../../../apps/desktop/src/main/core/util';
 
 const arg = (name: string, fallback: string): string => {
   const i = process.argv.indexOf(`--${name}`);
@@ -53,6 +55,8 @@ const core = createCore({
   version: '0.0.0-demo', hostName: 'Demo computer', log: silentLogger, validate: true, port: PORT, quiet: true,
   computerBackends: () => [], helperTransport: () => null,
   genui: (ctx) => genuiFromCore(ctx),
+  // My tasks, as the desktop has them (the Tasks tab)
+  tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
 });
 
 async function connect(token: string, id: string): Promise<GatewayClient> {
@@ -86,6 +90,22 @@ async function main(): Promise<void> {
   const owner = await connect(core.ownerToken, 'demo-owner');
   const agent = await connect(core.ctx.auth.issueAgentToken({ botId: bot.id, threadId }), 'demo-agent');
   const files = demoFiles();
+  // My tasks: a few of the person's, one overdue and one due today, and one Ledger captured from its chat (`--lang ar`: in Arabic)
+  if (fresh) {
+    const ar = arg('lang', 'en') === 'ar';
+    const today = dayKey(new Date());
+    const add = (p: Record<string, unknown>) => owner.call('tasks.add', p as never);
+    await add({ title: ar ? 'تجديد استمارة السيارة' : 'Renew the car registration (Istimara)', priority: 'high', due: addDays(today, -2) });
+    const trip = await add({ title: ar ? 'التخطيط لرحلة الرياض' : 'Plan the Riyadh trip', status: 'in_progress', due: addDays(today, 5) });
+    await add({ title: ar ? 'حجز الطيران' : 'Book the flights', parentId: trip.id, priority: 'urgent' });
+    await add({ title: ar ? 'حجز الفندق' : 'Book the hotel', parentId: trip.id });
+    await add({ title: ar ? 'إرسال تقرير الربع' : 'Send the quarterly report', status: 'done', due: addDays(today, -1) });
+    const ledgerBot = core.services.bots.list().find((b) => b.name === 'Ledger');
+    if (ledgerBot) {
+      const ledger = await connect(core.ctx.auth.issueAgentToken({ botId: ledgerBot.id, threadId: core.services.threads.chatFor(ledgerBot.id).id }), 'demo-ledger');
+      await ledger.call('tasks.add', { title: ar ? 'سداد فاتورة الكهرباء' : 'Pay the electricity bill', due: today });
+    }
+  }
 
   runtime.reply = async (text) => {
     // a button pressed on a card comes with the core's note of what was pressed: answer that

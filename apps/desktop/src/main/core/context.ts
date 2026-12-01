@@ -297,6 +297,18 @@ export interface AccountsHost {
   stop(): void;
 }
 
+// LABIB: My tasks (labib/packages/tasks), given by the app (`CoreDeps.tasks`): the person's tasks in this workspace's
+// data folder, and who may see and change which (from the caller's role, team member and bot id, `who`). Absent (tests,
+// an app that gave none): `tasks.*` answers `unavailable`.
+export interface TasksHost {
+  list(p: MethodParams<'tasks.list'>, who: TaskCaller): MethodResult<'tasks.list'>;
+  add(p: MethodParams<'tasks.add'>, who: TaskCaller): MethodResult<'tasks.add'>;
+  update(p: MethodParams<'tasks.update'>, who: TaskCaller): MethodResult<'tasks.update'>;
+  remove(p: MethodParams<'tasks.remove'>, who: TaskCaller): MethodResult<'tasks.remove'>;
+}
+/** LABIB: who calls `tasks.*`, as the core knows it */
+export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; member?: string; agent?: { botId: string; threadId: string } }
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -325,6 +337,8 @@ export interface CoreDeps {
   workspaces?: (ctx: CoreCtx) => WorkspacesHost;
   // LABIB: the account pool (`AccountsHost`), made once the core's services stand
   accounts?: (ctx: CoreCtx) => AccountsHost;
+  // LABIB: My tasks (`TasksHost`), made once the core's services stand
+  tasks?: (ctx: CoreCtx) => TasksHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -589,6 +603,8 @@ export interface Services {
   workspaces?: WorkspacesHost;
   // LABIB: the account pool (`CoreDeps.accounts`); absent where the app gave none
   accounts?: AccountsHost;
+  // LABIB: My tasks (`CoreDeps.tasks`); absent where the app gave none
+  tasks?: TasksHost;
 }
 
 export interface CoreCtx {

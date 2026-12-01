@@ -161,6 +161,23 @@ export const OFFICE_TOOLS = {
     },
     { card: true },
   ),
+  // My tasks (labib/packages/tasks, the owner's decision 4): the manager reads the person's list and captures a task with
+  // the priority and due day it suggests; the person keeps or dismisses it. It can't tick off, keep or remove one.
+  office_tasks: tool(
+    "The person's My tasks: each task's id, state, priority, due day, who it is assigned to (the person or a bot), its team, and which bot captured it and whether the person has kept it yet. Read only. Finished tasks only with `done`.",
+    { done: z.boolean().optional().describe('Include finished tasks (default false)') },
+    { readOnly: true },
+  ),
+  office_task_capture: tool(
+    'Add a task to the person\'s My tasks when a conversation shows something they need to do ("send the contract by Thursday"), with the priority and due day you suggest. It shows as captured by you, linked to this chat, with your priority and day marked as suggestions, and the person keeps or dismisses it. It changes nothing else.',
+    {
+      title: z.string().trim().min(1).max(300).describe("The task, short, in the person's language"),
+      notes: z.string().max(4000).optional().describe('Where it came from, who, what is needed'),
+      priority: z.enum(['urgent', 'high', 'normal', 'low']).optional().describe('The priority you suggest'),
+      due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('The due day you suggest, YYYY-MM-DD'),
+    },
+    {},
+  ),
 } as const;
 
 export type OfficeToolName = keyof typeof OFFICE_TOOLS;

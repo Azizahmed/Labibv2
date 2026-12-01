@@ -83,6 +83,8 @@ workspace (`docs/contracts/workspaces.md`).
 | `catalogue_teams`, `hire_team` | the ready-made teams; hires one (bots, skills, room), all or nothing, through `@labib/catalogue`'s `runHire` | **yes** |
 | `office_create_bot`, `office_create_routine` | AppuBot's own bot and routine cards | **yes** |
 | `office_update_bot` | name, job, instructions, colour, effort, model, pin: always a card with what it was and what it becomes | **yes** |
+| `office_tasks` | the person's My tasks (labib/packages/tasks) as fenced data: state, priority, due, assignee, team, who captured it and whether it was kept; `done` adds finished ones | no |
+| `office_task_capture` | adds a task to My tasks with the priority and due day the manager suggests (marked as suggestions), captured by it and linked to its chat; the person keeps or dismisses it. It can't tick off, keep, dismiss or remove one (the core refuses by its bot id) | no |
 
 Every tool that changes something (`office_message` too) takes an optional `workspace`, and acts only in the open one (see
 "One manager across workspaces").

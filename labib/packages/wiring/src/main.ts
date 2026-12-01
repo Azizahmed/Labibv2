@@ -9,7 +9,8 @@
  * web page and uses the tools it offers; made on a bot's first `web_*` call or the Browser tab's first `web.*`, and
  * given the main window, where the Browser tab lays a page), the chat channels beside Telegram
  * (`chatChannels`: Slack, Discord, WhatsApp, Teams), and shared agent accounts (`accounts`, @labib/accounts: an
- * agent's sign-ins as accounts, the pool that picks each turn's account, Claude Code's cache and context settings).
+ * agent's sign-ins as accounts, the pool that picks each turn's account, Claude Code's cache and context settings), and
+ * My tasks (`tasks`, @labib/tasks: the person's tasks in the workspace's data folder).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -41,6 +42,7 @@ import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@lab
 import { createElectronBrowser } from '@labib/webmcp/electron';
 import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
 import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@labib/accounts';
+import { createTasksHost, type TasksCore, type TasksHostApi } from '@labib/tasks/host';
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import type { Resting } from '@labib/hibernate/electron';
@@ -77,6 +79,8 @@ export interface LabibMainOverrides {
   chatChannels?: (ctx: ChannelsCore) => ChatChannelsService;
   /** shared agent accounts, the account pool (`CoreDeps.accounts`, @labib/accounts, contract 4) */
   accounts?: (ctx: AccountsCore) => AccountsHostApi;
+  /** My tasks (`CoreDeps.tasks`, @labib/tasks): the person's tasks in the workspace's data folder, `tasks.*` */
+  tasks?: (ctx: TasksCore) => TasksHostApi;
 }
 
 export interface LabibVmOptions {
@@ -146,6 +150,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     },
     chatChannels: (ctx) => createChatChannels(ctx),
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

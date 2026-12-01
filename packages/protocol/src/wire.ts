@@ -276,6 +276,70 @@ export const WorkspaceSchema = z.object({
   teamUrl: z.string().optional(),
 });
 export type Workspace = z.infer<typeof WorkspaceSchema>;
+// LABIB: My tasks (labib/packages/tasks): the person's tasks, kept on the computer in each workspace's data folder and
+// never on the backend. `assignee`/`source` name a person (`id`: a team member; absent: the computer's own person) or a
+// bot (`id`: its id). `owner` is whose task it is on a team's computer (absent: the computer's own person); `shared`
+// shows it to every member. A task a bot captured carries `review` (`pending` until the person keeps or dismisses it);
+// `suggested` marks what the Office manager suggested (a priority, a due date). Dates are the day alone (YYYY-MM-DD).
+export const TaskStatusSchema = z.enum(['todo', 'in_progress', 'done']);
+export type TaskStatus = z.infer<typeof TaskStatusSchema>;
+export const TaskPrioritySchema = z.enum(['urgent', 'high', 'normal', 'low']);
+export type TaskPriority = z.infer<typeof TaskPrioritySchema>;
+export const TaskDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const TaskWhoSchema = z.object({ kind: z.enum(['person', 'bot']), id: z.string().min(1).max(200).optional() });
+export type TaskWho = z.infer<typeof TaskWhoSchema>;
+export const TaskSchema = z.object({
+  id: Id,
+  title: z.string().min(1).max(300),
+  notes: z.string().max(4000).default(''),
+  status: TaskStatusSchema,
+  priority: TaskPrioritySchema,
+  due: TaskDateSchema.optional(),
+  start: TaskDateSchema.optional(),
+  assignee: TaskWhoSchema,
+  owner: z.string().optional(),
+  shared: z.boolean().default(false),
+  team: z.string().max(60).optional(),
+  parentId: Id.optional(),
+  blockedBy: z.array(Id).default([]),
+  source: TaskWhoSchema.extend({ threadId: Id.optional() }),
+  review: z.enum(['pending', 'kept', 'dismissed']).optional(),
+  suggested: z.array(z.enum(['priority', 'due'])).default([]),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+  doneAt: Timestamp.optional(),
+});
+export type Task = z.infer<typeof TaskSchema>;
+/** what `tasks.add` takes (a bot's call is narrowed further in the core: labib/packages/tasks `rules.ts`) */
+export const TaskInputSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  notes: z.string().max(4000).optional(),
+  status: TaskStatusSchema.optional(),
+  priority: TaskPrioritySchema.optional(),
+  due: TaskDateSchema.optional(),
+  start: TaskDateSchema.optional(),
+  assignee: TaskWhoSchema.optional(),
+  shared: z.boolean().optional(),
+  team: z.string().max(60).optional(),
+  parentId: Id.optional(),
+  blockedBy: z.array(Id).max(50).optional(),
+});
+/** what `tasks.update` changes: `null` clears a date, the team or the parent */
+export const TaskPatchSchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  notes: z.string().max(4000).optional(),
+  status: TaskStatusSchema.optional(),
+  priority: TaskPrioritySchema.optional(),
+  due: TaskDateSchema.nullable().optional(),
+  start: TaskDateSchema.nullable().optional(),
+  assignee: TaskWhoSchema.optional(),
+  shared: z.boolean().optional(),
+  team: z.string().max(60).nullable().optional(),
+  parentId: Id.nullable().optional(),
+  blockedBy: z.array(Id).max(50).optional(),
+  review: z.enum(['kept', 'dismissed']).optional(),
+});
+export type TaskPatch = z.infer<typeof TaskPatchSchema>;
 export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
@@ -1163,6 +1227,15 @@ export const Methods = {
   'workspaces.requests': { params: z.object({ id: z.string() }), result: z.object({ requests: z.array(JoinRequestSchema) }) },
   'workspaces.answer':   { params: z.object({ id: z.string(), requestId: z.string(), approve: z.boolean() }), result: z.object({ ok: z.literal(true) }) },
   'workspaces.team':     { params: z.object({ name: z.string().min(1).max(60), mark: WorkspaceMarkSchema }), result: z.object({ status: z.enum(['created', 'checkout']), workspace: WorkspaceSchema.optional(), checkoutUrl: z.string().url().optional() }) },
+  // LABIB: My tasks (labib/packages/tasks, `CoreDeps.tasks`). Who sees and changes what is decided in the core by the
+  // caller's role, team member id and bot id (handlers.ts `checkRole`, labib/packages/tasks `rules.ts`), never by text:
+  // a member sees their own tasks and the team's shared ones, an admin everyone's; a bot adds tasks for the person
+  // (captured, kept or dismissed by them) and changes only tasks assigned to itself; only a person removes one.
+  // `dismissed`: also list dismissed captures.
+  'tasks.list': { params: z.object({ dismissed: z.boolean().default(false) }).default({ dismissed: false }), result: z.object({ items: z.array(TaskSchema) }) },
+  'tasks.add': { params: TaskInputSchema, result: TaskSchema },
+  'tasks.update': { params: z.object({ id: Id, patch: TaskPatchSchema }), result: TaskSchema },
+  'tasks.remove': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), removed: z.number().int() }) },
 
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come
@@ -1393,6 +1466,9 @@ export const Events = {
   'workspaces.updated': z.object({ items: z.array(WorkspaceSchema) }),
   // LABIB: an agent's accounts changed (added, removed, renamed, signed in, pooled, their bots or a skip): read `accounts.list` again
   'accounts.updated': z.object({ providerId: Id }),
+  // LABIB: My tasks changed (added, edited, ticked off, kept, dismissed, removed): read `tasks.list` again. Carries no
+  // task, so a team member's window never hears another member's private one
+  'tasks.changed': z.object({ at: Timestamp }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;
