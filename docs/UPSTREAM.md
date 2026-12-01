@@ -260,6 +260,7 @@
 | `packages/client/package.json` | الاعتماد `@labib/brand` | لا نطاقات AppuBot (#55 و#63 في جداول 1171): `*.agent37.app` حواسيب AppuBot وليست حواسيب لبيب؛ نطاقات حواسيب لبيب من مكان واحد `@labib/brand` (`isComputerHost`)، و`*.sandbox.cranl.net` باقٍ لأن مزوّد الخادم `COMPUTE_PROVIDER=cranl` يعطي الحاسوب هذا العنوان | إصلاحات الإصدار |
 | `packages/client/src/connect.test.ts` | عناوين الاختبار على `c.labib.bot`، و`agent37.app` مرفوض في `isCloudUrl` | لا نطاقات AppuBot (#55 و#63 في جداول 1171): `*.agent37.app` حواسيب AppuBot وليست حواسيب لبيب؛ نطاقات حواسيب لبيب من مكان واحد `@labib/brand` (`isComputerHost`)، و`*.sandbox.cranl.net` باقٍ لأن مزوّد الخادم `COMPUTE_PROVIDER=cranl` يعطي الحاسوب هذا العنوان | إصلاحات الإصدار |
 | `packages/client/src/cloudApi.test.ts` | اختبار أن `CloudApi` بلا `signInWithFirebase` | لا طلب `/auth/firebase` (تسجيل دخول AppuBot عبر Firebase)، فخادم لبيب لا يعرفه؛ الدخول عبر صفحته وPKCE فقط (#63) | إصلاحات الإصدار |
+| `THIRD_PARTY_NOTICES.md` | قسم «Labib's parts» في آخره: Cloud Hypervisor وEDK II (CLOUDHV.fd) وmusl وvoxl/libx264 (صورة الحاسوب السحابي فقط) وIBM Plex Sans Arabic وGeist وFluffy Avatars وكتالوج لبيب وsherpa-onnx مع ONNX Runtime، كلٌّ برخصته وأين يُشحن | إشعارات الرخص لما يضيفه لبيب أو يشحنه (#36 في جداول 1171)؛ لا سطر لـ espeak-ng ولا piper-phonemize: قرار المالك (#37) حذفهما من تطبيق الجوال | إصلاحات الإصدار |
 
 ## سجل الدمج
 
