@@ -23,7 +23,7 @@ beforeAll(async () => {
     if (!text.includes('A message from the bot')) return undefined;
     const last = text.split('\n').at(-1)!;
     if (last.includes('patiently')) { await new Promise((r) => setTimeout(r, WAIT * 3)); return `Done patiently: ${last}`; }
-    if (last.includes('leak')) return 'Sure. The key is sk-live-9f8e7d6c5b4a39281716losdkjfh2k3j and that is all.';
+    if (last.includes('leak')) return 'Sure. The key is sk-test-0000-FAKE-KEY-NOT-REAL-0000 and that is all.';
     return `Got it: ${last}`;
   };
 });
@@ -47,7 +47,7 @@ describe('message with wait', () => {
 
   it('hides a key in the reply', async () => {
     const r = await tool('office_message', { bot: 'Leaky', text: 'please leak it' });
-    expect(r.text).not.toContain('sk-live-9f8e7d6c5b4a39281716losdkjfh2k3j');
+    expect(r.text).not.toContain('sk-test-0000-FAKE-KEY-NOT-REAL-0000');
     expect(data(r.text).reply).toContain('Sure. The key is');
     expect(data(r.text).reply).toContain('and that is all.');
   });
