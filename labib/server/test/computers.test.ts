@@ -374,6 +374,37 @@ describe('stopping and the plan’s edges', () => {
 });
 
 describe('fix your computer', () => {
+  it('keeps paired phones: their list is read before the copy is put back and merged in after', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    await h.ctx.compute.createBackup([...h.compute.boxes.keys()][0]!, 'nightly');
+    h.control.calls.length = 0;
+    await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'recover' } });
+    await h.work();
+    expect((await view(h, token)).repair).toMatchObject({ state: 'done' });
+    const order = h.control.calls.map((c) => c.call);
+    expect(order.indexOf('saveDevices')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('saveDevices')).toBeLessThan(order.indexOf('bootstrap'));
+    expect(order.indexOf('restoreDevices')).toBeGreaterThan(order.indexOf('bootstrap'));
+    expect(h.control.calls.find((c) => c.call === 'restoreDevices')!.arg).toEqual(h.control.devices);
+    // the save came before the rebuild and the restore of the copy
+    expect(h.compute.calls.lastIndexOf('restoreBackup')).toBeGreaterThan(-1);
+  });
+
+  it('still repairs a computer that can’t list its devices, and says a phone may need pairing again', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    await h.ctx.compute.createBackup([...h.compute.boxes.keys()][0]!, 'nightly');
+    h.control.calls.length = 0;
+    h.control.saveDevices = async () => { throw new Error('not answering'); };
+    await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'recover' } });
+    await h.work();
+    const r = (await view(h, token)).repair!;
+    expect(r).toMatchObject({ state: 'done' });
+    expect(r.notes.join(' ')).toContain('may need pairing again');
+    expect(h.control.calls.map((c) => c.call)).not.toContain('restoreDevices');
+  });
+
   it('updates when behind, says so when up to date, and walks through the steps', async () => {
     const h = await harness({ COMPUTER_IMAGE_REVISION: '4' });
     const { token } = await subscribe(h);

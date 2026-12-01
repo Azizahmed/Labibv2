@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import {
-  type CloudBackup, type CloudShape, type ControlBootstrapResponse, type ControlLocaleRequest,
+  type CloudBackup, type CloudShape, type ControlBootstrapResponse, type ControlDevicesSnapshot, type ControlLocaleRequest,
   type ControlBootstrapRequestSchema, type ControlPairingResponseSchema, type ControlPrepareRequestSchema, type ControlPrepareResponseSchema, type ControlStateRequestSchema,
 } from '@appubot/protocol';
 type ControlBootstrapRequest = z.infer<typeof ControlBootstrapRequestSchema>;
@@ -77,6 +77,10 @@ export interface ComputerControl {
   memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full'): Promise<void>;
   /** remove one paired device (assumed route, see `control.ts`) */
   revokeDevice(c: ControlTarget, deviceId: string): Promise<void>;
+  /** the devices paired on the computer, as it keeps them (token hashes, never tokens): read before a repair puts files back */
+  saveDevices(c: ControlTarget): Promise<ControlDevicesSnapshot>;
+  /** ... and merged back after it, so phones paired since the copy stay paired */
+  restoreDevices(c: ControlTarget, snapshot: ControlDevicesSnapshot): Promise<{ added: number; removed: number }>;
   /** a signed link to the computer's VNC socket, valid for `ttlSeconds` (assumed route, see `control.ts`) */
   desktop(c: ControlTarget, ttlSeconds: number): Promise<{ websocketUrl: string; pageUrl?: string }>;
 }

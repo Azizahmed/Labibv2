@@ -1,7 +1,7 @@
 import {
   CLOUD_DESKTOP_LINK_TTL_S, CLOUD_NOTICES_KEPT, PAIRED_DEVICES_MAX, buildPairUrl,
   type CloudAccessLog, type CloudBackupList, type CloudComputer, type CloudDesktopLink, type CloudHeartbeat, type CloudHeartbeatResponse, type CloudNotices, type CloudPairResponse,
-  type CloudPairedDevice, type CloudPairedDevices, type CloudRepair, type CloudRepairRequest, type CloudRepairResponse, type CloudRepairState,
+  type CloudPairedDevice, type CloudPairedDevices, type CloudRepair, type CloudRepairRequest, type CloudRepairResponse, type CloudRepairState, type ControlDevicesSnapshot,
 } from '@appubot/protocol';
 import { ConnectTicketResponseSchema, fromBase64Url, makeConnectTicket, roomIdForPublicKey, CONNECT_TICKET_TTL_MS } from '@appubot/protocol';
 import type { ControlTarget } from '../adapters/compute/types';
@@ -297,6 +297,11 @@ export class ComputerService {
         try { saved = await this.ctx.compute.createBackup(c.providerId!, 'manual'); } catch (e) { notes.push(`Couldn’t save a fresh copy first, so the newest nightly copy is used (${errMessage(e).slice(0, 80)}).`); }
         if (!saved && kind === 'recover') saved = (await this.ctx.compute.listBackups(c.providerId!))[0];
       }
+      // the phones and Macs paired now, read before the rebuild and the copy put back, and merged in after: a computer
+      // put back to an older copy keeps every device paired since (protocol `ControlDevicesSnapshotSchema`). Held only in
+      // this run (a computer that doesn't answer is repaired anyway, with a note).
+      let devices: ControlDevicesSnapshot | null = null;
+      try { devices = await this.ctx.control.saveDevices(this.target(c)); } catch (e) { notes.push(`Couldn’t read the paired devices first, so a device paired after the copy may need pairing again (${errMessage(e).slice(0, 80)}).`); }
       c = await this.step(c, 'rebuilding', { notes, ...(saved ? { backup: saved } : {}) });
       await this.ctx.compute.rebuild(c.providerId!);
       if (saved && kind !== 'update') {
@@ -305,6 +310,10 @@ export class ComputerService {
       }
       c = await this.step(c, 'starting');
       await this.bootstrap(c);
+      if (devices) {
+        c = (await this.ctx.repo.computers.get(c.id))!;
+        try { await this.ctx.control.restoreDevices(this.target(c), devices); } catch (e) { notes.push(`Couldn’t put the paired devices back, so some may need pairing again (${errMessage(e).slice(0, 80)}).`); await this.step(c, 'starting', { notes }); }
+      }
       await this.ctx.repo.computers.update(c.id, { version: this.ctx.config.COMPUTER_IMAGE_REVISION, state: 'running', lastActiveAt: this.ctx.clock() });
       c = (await this.ctx.repo.computers.get(c.id))!;
       await this.step(c, 'done', { toVersion: this.ctx.config.COMPUTER_IMAGE_REVISION, message: kind === 'update' ? 'Your computer is on the newest version.' : 'Done.' });

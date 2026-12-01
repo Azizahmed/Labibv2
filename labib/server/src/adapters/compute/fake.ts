@@ -1,6 +1,7 @@
 import { E } from '../../errors';
 import { randomBytes } from 'node:crypto';
 import type { CloudBackup, CloudShape } from '@appubot/protocol';
+import type { ControlDevicesSnapshot } from '@appubot/protocol';
 import type { ComputerControl, ComputerProvider, ControlTarget, Sandbox, SandboxSpec, SandboxStatus } from './types';
 
 /** Machines in memory: the dev server's default and the tests'. Every call is recorded in `calls`. */
@@ -77,6 +78,10 @@ export class FakeControl implements ComputerControl {
   async revokeMember(c: ControlTarget, memberId: string) { this.rec('revokeMember', c, memberId); }
   async memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full') { this.rec('memberRole', c, { memberId, role }); }
   async revokeDevice(c: ControlTarget, deviceId: string) { this.rec('revokeDevice', c, deviceId); }
+  /** what `saveDevices` answers (tests set it) */
+  devices: ControlDevicesSnapshot = { devices: [{ id: 'dev_phone', role: 'owner', tokenHash: 'h' }], revoked: [], at: 0 };
+  async saveDevices(c: ControlTarget) { this.rec('saveDevices', c); return this.devices; }
+  async restoreDevices(c: ControlTarget, snapshot: ControlDevicesSnapshot) { this.rec('restoreDevices', c, snapshot); return { added: snapshot.devices.length, removed: 0 }; }
   async desktop(c: ControlTarget, ttlSeconds: number) {
     this.rec('desktop', c, ttlSeconds);
     return { websocketUrl: `wss://${new URL(c.publicUrl).host}/websockify?token=fake` };
