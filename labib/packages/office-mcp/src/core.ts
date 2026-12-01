@@ -13,7 +13,7 @@ export interface CardOutcome { answer: string; declined?: boolean }
 
 export interface OfficeCore {
   /** `systemDir`: the computer's own folder, shared by every workspace (default `dataDir`): the manager's state and audit */
-  paths: { dataDir: string; systemDir?: string; botsRoot: string };
+  paths: { dataDir: string; systemDir?: string; botsRoot: string; /** the bridge's file: packaged, the catalogue sits beside its folder */ bridgePath?: string };
   /** the open workspace's bot list, written directly only to give it the manager's record (its one id and folder) */
   store: { bots: { get(): Bot[]; update(fn: (v: Bot[]) => Bot[] | void): Bot[] } };
   deps: { systemLanguage?: () => string | undefined; showApp?: (threadId?: string) => void };
