@@ -10,6 +10,7 @@ import type { MethodParams, MethodResult, Workspace } from '@appubot/protocol';
 import type { CoreCtx, WorkspacesHost } from '../../../../apps/desktop/src/main/core/context';
 import { RpcError } from '../../../../apps/desktop/src/main/core/util';
 import { seedSettings } from './carry';
+import { copyBotToWorkspace, importPendingBots } from './copy';
 import { markTaken, validMark } from './marks';
 import { folderName, pathsFor, removeWorkspaceFolders, workspacesBotsRoot, type PathsLike } from './paths';
 import { planGate, type PlanView } from './plan';
@@ -139,6 +140,9 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
   const timer = setInterval(purge, PURGE_EVERY_MS);
   timer.unref?.();
 
+  // ---- bots copied here from another workspace while it was closed (6B, ./copy.ts): unpacked as it opens
+  void importPendingBots(ctx).catch((e) => ctx.log.warn('workspaces: unpacking the bots copied here failed', String(e)));
+
   const notSwitching = (): void => { if (ctl.switching()) throw new RpcError('busy', 'Labib is already moving to another workspace.'); };
 
   return {
@@ -226,6 +230,8 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
       ctl.requestSwitch(item.id);
       return { ok: true };
     },
+
+    copyBot: (p) => copyBotToWorkspace(ctx, { registry: reg, personal: ctl.personal, mine, now, wire, changed }, p),
 
     muted: () => reg.get(mine)?.muted === true,
 

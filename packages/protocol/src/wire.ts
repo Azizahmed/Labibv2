@@ -365,6 +365,14 @@ export const Methods = {
   'bots.import': { params: z.object({ fileId: Id, /** the bot's name here (default: as it was) */ name: z.string().optional(), /** keep its routines running here (default on) */ routines: z.boolean().optional(),
     /** LABIB: the name to take when a bot here already has it ("Ada (copy)"; a number is added when that is taken too) */
     nameIfTaken: z.string().max(200).optional() }), result: BotImportResultSchema },
+  // LABIB: Copy to… another workspace on this computer (labib/packages/workspaces `copy.ts`, through `WorkspacesHost`): the
+  // bot is packed here (`bots.export`'s bundle) into that workspace's `pending-imports/`, and unpacked when it next opens,
+  // with its face, its working folder and `nameIfTaken`. `removeAfter`: it goes from here once the bundle is safely
+  // written. The owner's and a full phone's, as `workspaces.*` are (handlers.ts `checkRole`).
+  'bots.copyToWorkspace': {
+    params: z.object({ botId: Id, workspaceId: z.string(), include: BotExportIncludeSchema.optional(), removeAfter: z.boolean().default(false), nameIfTaken: z.string().max(200).optional() }),
+    result: z.object({ workspace: WorkspaceSchema, removed: z.boolean() }),
+  },
   /**
    * A bot's memory (MEMORY.md in its folder): what it keeps across its threads. Every new agent session starts with it
    * (the newest part when it is long, see `MEMORY_LOAD_MAX`).

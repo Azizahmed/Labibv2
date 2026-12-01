@@ -294,6 +294,11 @@
 | `apps/desktop/src/renderer/src/features/settings/sections/Voice.tsx` | استيراد `CloudVoicesSettings` من `@labib/ui/voiceCloud` وأدوات الرسم التي يرسم بها، وقسم "الأصوات السحابية" تحت مجموعة الكلام | إضافة مزوّد ومفتاحه واختباره، واختيار ما يسمع وما ينطق، وسطر الخصوصية مرة واحدة (العقد 3) | ميزات |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | الصوت السحابي: بيانات المعاينة الحقيقية لطرق `voice.cloud.*` في كتلة واحدة بدل الردود المؤقتة (المزوّدون في إعدادات المعاينة، والمفتاح لا يُحفظ بل `hasKey` وحده، و`?voicecloud=1` و`?voicecloud=new`) | رؤية قسم الأصوات السحابية وصف صوت البوت في المعاينة (العقد 3) | ميزات |
 | `apps/desktop/src/renderer/src/features/voice/Dictation.tsx` | سطر بعد `voice.transcribe`: `voiceNotice` من `@labib/ui/voiceCloud` يُظهر `notice` النتيجة | حين يتعثر المزوّد السحابي ويسمع هذا الكمبيوتر بدلًا منه، يقول الإملاء ذلك في سطر واحد (العقد 3) | ميزات |
+| `packages/protocol/src/wire.ts` | (والنسخ إلى مساحة عمل: طريقة جديدة `bots.copyToWorkspace` في كتلة واحدة بعد `bots.import`) | نسخ البوت إلى مساحة عمل أخرى على هذا الكمبيوتر: يُحزم هنا ويُترك في `pending-imports/` لتلك المساحة، ويُفتح حين تُفتح (العقد 6B) | المساحات |
+| `apps/desktop/src/main/core/context.ts` | (والنسخ إلى مساحة عمل: دالة `copyBot` في واجهة `WorkspacesHost`) | النواة تسلّم النسخ لمضيف المساحات (`labib/packages/workspaces/src/copy.ts`) ولا تعرف المجلدات | المساحات |
+| `apps/desktop/src/main/core/handlers.ts` | (والنسخ إلى مساحة عمل: معالج `bots.copyToWorkspace` عبر `workspacesOf`، و`checkRole` يعامله كطرق `workspaces.*`) | للمالك وللهاتف بصلاحية كاملة فقط: لا الجهاز المحدود ولا البوت ولا عضو الفريق | المساحات |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | (والنسخ إلى مساحة عمل: رد `bots.copyToWorkspace` في المعاينة يقرأ مساحات المعاينة، ومع «احذفه بعد النسخ» يُحذف البوت) | نوع `Handlers` يطلب كل الطرق | المساحات |
+| `apps/desktop/src/renderer/src/features/bots/CopyBotDialog.tsx` | (والنسخ إلى مساحة عمل: المساحات الأخرى على هذا الكمبيوتر وجهات بعلاماتها، ونداء `bots.copyToWorkspace`، و«نُسخ إلى {المساحة}. تجده هناك حين تفتحها»، وزر «افتح {المساحة}» بـ `workspaces.switch` مع «افتحها على أي حال» حين يكون بوت مشغولًا) | العقد 6B | المساحات |
 
 ## سجل الدمج
 

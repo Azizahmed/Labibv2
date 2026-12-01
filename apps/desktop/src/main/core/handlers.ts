@@ -91,7 +91,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   // LABIB: and so is the Browser tab (the Labib browser's pages, laid over the window itself): no bot, no phone
   if (method.startsWith('web.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
   // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
-  if (method.startsWith('workspaces.') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
+  // (and so is copying a bot into another of them)
+  if ((method.startsWith('workspaces.') || method === 'bots.copyToWorkspace') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
   switch (cx.role) {
     case 'owner':
       if (isAgentMethod) deny();
@@ -241,6 +242,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
+    'bots.copyToWorkspace': (p) => workspacesOf(s).copyBot(p), // LABIB: Copy to… another workspace (labib/packages/workspaces)
     'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, nameIfTaken: p.nameIfTaken /* LABIB: Copy to… */, ...(cx.member ? { member: cx.member } : {}) }),
     'bots.memory.get': (p) => s.bots.getMemory(p.id),
     'bots.memory.set': (p) => s.bots.setMemory(p.id, p.memory),
