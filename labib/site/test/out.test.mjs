@@ -1,0 +1,123 @@
+// Checks the built site in out/ (run `pnpm build` first, then `pnpm check`): every page in both languages with the
+// right lang/dir, a title, a description and its alternates; every internal link and #anchor resolves; nothing is
+// loaded from another site; downloads are the AppImage and the APK only; Latin digits; nothing left of the old site.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const OUT = join(import.meta.dirname, '..', 'out');
+const PAGES = ['/', '/pricing/', '/download/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/'];
+const ALL = [...PAGES.map((p) => ({ lang: 'ar', path: p })), ...PAGES.map((p) => ({ lang: 'en', path: p === '/' ? '/en/' : `/en${p}` }))];
+const ALLOWED_EXTERNAL = [
+  'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-x86_64.AppImage',
+  'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-arm64-v8a.apk',
+  'mailto:support@labib.bot',
+];
+
+const fileFor = (path) => {
+  const clean = decodeURI(path.split('#')[0].split('?')[0]);
+  const direct = join(OUT, clean);
+  if (clean.endsWith('/')) return join(direct, 'index.html');
+  return direct;
+};
+const html = (path) => readFileSync(fileFor(path), 'utf8');
+const attrs = (doc, re) => [...doc.matchAll(re)].map((m) => m[1].replace(/&amp;/g, '&'));
+
+function walk(dir) {
+  return readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
+}
+
+test('the build exists', () => assert.ok(existsSync(join(OUT, 'index.html')), 'run `pnpm build` first'));
+
+for (const { lang, path } of ALL) {
+  test(`${path}: lang, direction, title, description, alternates`, () => {
+    const doc = html(path);
+    assert.match(doc, new RegExp(`<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"`));
+    const title = /<title>([^<]+)<\/title>/.exec(doc)?.[1] ?? '';
+    assert.ok(title.length > 5, 'no title');
+    assert.match(doc, /<meta name="description" content="[^"]{20,}"/);
+    assert.match(doc, /<meta name="viewport" content="width=device-width, initial-scale=1"/);
+    assert.match(doc, /<link rel="canonical" href="https:\/\/labib\.azoz\.cloud\//);
+    assert.match(doc, /<link rel="alternate" hrefLang="ar"/);
+    assert.match(doc, /<link rel="alternate" hrefLang="en"/);
+    assert.equal((doc.match(/<h1[ >]/g) ?? []).length, 1, 'one h1');
+    if (lang === 'ar') assert.match(title, /[\u0600-\u06FF]/, 'an Arabic title');
+  });
+
+  test(`${path}: every internal link and anchor resolves`, () => {
+    const doc = html(path);
+    for (const href of attrs(doc, /<a [^>]*href="([^"]+)"/g)) {
+      if (/^(https?:|mailto:)/.test(href)) {
+        assert.ok(ALLOWED_EXTERNAL.includes(href), `unexpected external link ${href}`);
+        continue;
+      }
+      const [target, hash] = href.split('#');
+      const page = target === '' ? path : target;
+      assert.ok(page.startsWith('/'), `relative link ${href}`);
+      assert.ok(existsSync(fileFor(page)), `${href} has no file`);
+      if (hash) assert.match(html(page), new RegExp(`id="${hash}"`), `${href}: no #${hash}`);
+    }
+  });
+
+  test(`${path}: Latin digits, and the language switch leads to the same page`, () => {
+    const doc = html(path);
+    const text = doc.replace(/<script[\s\S]*?<\/script>/g, '');
+    assert.doesNotMatch(text, /[\u0660-\u0669\u06F0-\u06F9]/);
+    const other = lang === 'ar' ? (path === '/' ? '/en/' : `/en${path}`) : path.replace(/^\/en/, '') || '/';
+    assert.ok(attrs(doc, /<a class="lang" href="([^"]+)"/g).includes(other), `no switch to ${other}`);
+  });
+}
+
+test('the legal pages are linked from every page footer, in the page language', () => {
+  for (const { lang, path } of ALL) {
+    const links = attrs(html(path), /<a [^>]*href="([^"]+)"/g);
+    for (const d of ['terms', 'privacy', 'refunds', 'acceptable-use']) assert.ok(links.includes(`${lang === 'ar' ? '' : '/en'}/legal/${d}/`), `${path} lacks ${d}`);
+  }
+});
+
+test('the download page offers the AppImage and the APK, and Windows and Mac only as coming soon', () => {
+  for (const path of ['/download/', '/en/download/']) {
+    const doc = html(path);
+    assert.ok(doc.includes(ALLOWED_EXTERNAL[0]) && doc.includes(ALLOWED_EXTERNAL[1]));
+    assert.match(doc, /Windows/);
+    assert.match(doc, /Mac/);
+  }
+  for (const f of walk(OUT).filter((f) => f.endsWith('.html'))) assert.doesNotMatch(readFileSync(f, 'utf8'), /\.exe|\.dmg|\.msi/i, relative(OUT, f));
+});
+
+test('legal pages: the owner fields are marked, the rest is filled', () => {
+  const doc = html('/en/legal/terms/');
+  assert.match(doc, /<mark class="todo">\[CR number\]<\/mark>/);
+  assert.match(html('/legal/terms/'), /<mark class="todo">\[رقم السجل التجاري\]<\/mark>/);
+  assert.match(html('/en/legal/refunds/'), /Refund and Cancellation Policy/);
+  const article = /<article[\s\S]*?<\/article>/.exec(html('/en/legal/refunds/').replace(/<script[\s\S]*?<\/script>/g, ''))[0];
+  assert.doesNotMatch(article, /[\u0600-\u06FF]/, 'the English refunds page has Arabic text');
+});
+
+test('nothing is loaded from another site, and no cookies or trackers', () => {
+  for (const f of walk(OUT).filter((f) => /\.(html|css|js)$/.test(f))) {
+    const s = readFileSync(f, 'utf8');
+    const name = relative(OUT, f);
+    if (f.endsWith('.html')) {
+      for (const src of attrs(s, /\s(?:src|href)="(https?:[^"]+)"/g)) {
+        const ok = ALLOWED_EXTERNAL.includes(src) || src.startsWith('https://labib.azoz.cloud/');
+        assert.ok(ok, `${name} loads ${src}`);
+      }
+    }
+    if (f.endsWith('.css')) assert.doesNotMatch(s, /url\(\s*['"]?https?:/, `${name} loads a remote file`);
+    assert.doesNotMatch(s, /googletagmanager|google-analytics|gtag\(|plausible|posthog|segment\.io|hotjar|fonts\.googleapis|fonts\.gstatic/i, name);
+  }
+});
+
+test('nothing left of the earlier site', () => {
+  for (const f of walk(OUT).filter((f) => /\.(html|txt)$/.test(f))) {
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /R2bot|gemini|Fluffy|GPUI|Rust \+|Bricolage/i, relative(OUT, f));
+  }
+});
+
+test('one 404 page', () => {
+  const doc = readFileSync(join(OUT, '404.html'), 'utf8');
+  assert.match(doc, /<html lang="ar" dir="rtl"/);
+  assert.match(doc, /lang="en" dir="ltr"/);
+});
