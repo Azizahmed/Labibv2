@@ -4,6 +4,7 @@ import { FakeComputerProvider, FakeControl } from '../src/adapters/compute/fake'
 import { DevMessenger } from '../src/adapters/messaging';
 import { FakePaymentProvider } from '../src/adapters/payment/fake';
 import type { Repo } from '../src/db/repo';
+import type { Ctx } from '../src/context';
 
 export const SECRET = 'test-secret-test-secret-test-secret-0123';
 
@@ -27,7 +28,7 @@ export interface Harness extends Built {
   work(): Promise<void>;
 }
 
-export async function harness(env: Record<string, string> = {}, repo?: Repo): Promise<Harness> {
+export async function harness(env: Record<string, string> = {}, repo?: Repo, over: Partial<Ctx> = {}): Promise<Harness> {
   const config = loadConfig({
     MEMORY_DB: '1', SERVER_SECRET: SECRET, PUBLIC_URL: 'https://api.test', WEB_URL: 'https://web.test', APP_SCHEME: 'labib',
     RATE_LIMIT_IP_PER_MIN: '100000', RATE_LIMIT_ACCOUNT_PER_MIN: '100000', ...env,
@@ -44,7 +45,7 @@ export async function harness(env: Record<string, string> = {}, repo?: Repo): Pr
   let work = async (): Promise<void> => undefined;
   const b = await build(config, {
     payments, compute, control, messenger: mail, log: (l) => logs.push(l), clock: now, sleep: async () => { await work(); },
-    ...(repo ? { repo } : {}),
+    ...(repo ? { repo } : {}), ...over,
   });
   work = async () => { await b.worker.runDue(); };
   const h: Harness = {

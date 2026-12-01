@@ -1,7 +1,8 @@
 import type { Config } from './config';
 import type { Repo } from './db/repo';
 import { UniqueViolation } from './db/table';
-import type { InviteMailer, OtpSender } from './adapters/messaging';
+import type { InviteMailer, OtpSender, PasswordResetMailer } from './adapters/messaging';
+import type { GoogleOAuth } from './adapters/google';
 import type { ComputerControl, ComputerProvider } from './adapters/compute/types';
 import type { PaymentProvider } from './adapters/payment/types';
 import { hmacHex, newId, safeEqual, sleep, type Clock } from './util';
@@ -14,6 +15,10 @@ export interface Ctx {
   compute: ComputerProvider;
   control: ComputerControl;
   messenger: OtpSender & InviteMailer;
+  /** the password-reset email (none configured yet: the reset page points to support) */
+  resetMailer: PasswordResetMailer;
+  /** Sign in with Google, when GOOGLE_CLIENT_ID and _SECRET are set */
+  google: GoogleOAuth | null;
   clock: Clock;
   log: (line: string) => void;
   /** the Ed25519 secret relay passes are signed with (null: relay passes are refused as `not_ready`) */

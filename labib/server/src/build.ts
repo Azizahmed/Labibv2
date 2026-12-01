@@ -4,7 +4,8 @@ import { CranlProvider } from './adapters/compute/cranl';
 import { HttpControl } from './adapters/compute/control';
 import { HostProvider } from './adapters/compute/host';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
-import { DevMessenger, UnconfiguredMessenger } from './adapters/messaging';
+import { DevMessenger, NoResetMailer, UnconfiguredMessenger } from './adapters/messaging';
+import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
 import type { Config } from './config';
@@ -33,6 +34,8 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       : new FakeComputerProvider(),
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
     messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger(),
+    resetMailer: new NoResetMailer(),
+    google: config.google ? new GoogleOidc(config.google) : null,
     connectTicketSecret: config.CONNECT_TICKET_SECRET_HEX
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))
       // development: a stable key derived from the server secret, so tickets survive a restart

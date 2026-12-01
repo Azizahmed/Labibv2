@@ -84,7 +84,7 @@ describe('configuration', () => {
   it('refuses to start in production on development settings or without secrets', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/SERVER_SECRET is required/);
     expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/PAYMENT_PROVIDER=fake/);
-    expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/OTP_SENDER=dev/);
+    expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1', OTP_SENDER: 'dev' })).toThrow(/OTP_SENDER=dev/);
     expect(() => loadConfig({ PAYMENT_PROVIDER: 'edfapay', MEMORY_DB: '1' })).toThrow(/EDFAPAY_API_KEY/);
     expect(() => loadConfig({ COMPUTE_PROVIDER: 'cranl', MEMORY_DB: '1' })).toThrow(/CRANL_API_KEY/);
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);

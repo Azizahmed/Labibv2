@@ -31,7 +31,7 @@ cp labib/server/.env.example labib/server/.env # then fill it (see below)
 pnpm --filter @labib/server dev                # API + worker, on :8080, with the fakes if you left them on
 ```
 
-With `MEMORY_DB=1`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake` and `OTP_SENDER=dev` it runs with no outside service: sign-in codes are printed in the log,
+With `MEMORY_DB=1`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake` and `OTP_SENDER=dev` it runs with no outside service: sign up with an email and a password, or use the one-time code printed in the log,
 and there is no way to pay (the fake gateway has no page; the tests play the webhook). Point a desktop build at it with `cloudBackendUrl`.
 
 ```sh
@@ -55,7 +55,9 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `RELAY_TOKEN` | >= 32 chars, the secret the relay shows at `POST /v1/relay/wake` (the relay's `BACKEND_TOKEN`). Unset: that route is closed and a paused computer is not woken by a phone joining the relay |
 | `PAYMENT_PROVIDER=edfapay`, `EDFAPAY_API_KEY`, `EDFAPAY_WEBHOOK_SECRET` | the EdfaPay merchant API key, and the webhook secret you set in its dashboard |
 | `COMPUTE_PROVIDER=cranl`, `CRANL_API_KEY`, `CRANL_PROJECT_ID`, `CRANL_IMAGE` | a CranL API key (scopes `sandboxes:read`, `sandboxes:write`, `billing:spend`; set a monthly spend cap on it), the project in `riyadh-1`, the computer's Docker image |
-| `OTP_SENDER` | `dev` only logs codes. **No real email or SMS sender is written yet**: production fails to start on `dev`, and `none` makes sign-in fail loudly until one is added (`adapters/messaging`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google (OpenID Connect, code + PKCE). Register `{PUBLIC_URL}/auth/google/callback` as the redirect URI. Both or neither; without them the button isn't shown |
+| `SUPPORT_EMAIL` | default `support@labib.bot`: the forgot-password page says to write there while no reset email can be sent (`PasswordResetMailer` in `adapters/messaging` is where a real one plugs in) |
+| `OTP_SENDER` | the one-time sign-in code, **development only**: `dev` (the default outside production) logs codes and serves the code routes; `none` (the default in production, and the only value it takes) removes them. People sign in with Google or an email and a password |
 
 | `ALLOWED_REDIRECTS` | where a browser sign-in may return to. Default and the only value production takes: `labib://cloud/signed-in`. Outside production an Expo dev client can be added with its exact host: `exp://192.168.1.5:8081/--/cloud/signed-in` |
 | `TRUST_PROXY` | how many proxies in front append to `X-Forwarded-For` (CranL: 1). The client address is read that many entries from the right, as the relay does; default 1 in production, 0 (the socket) elsewhere |

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { SITE, APP } from '@labib/brand';
+import { SITE, SITE_ROOT, APP } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
 
@@ -64,7 +64,16 @@ const EnvSchema = z.object({
   COMPUTER_IMAGE_REVISION: int(1),
   CRANL_WEBHOOK_SECRET: z.string().optional(),
 
-  OTP_SENDER: z.enum(['dev', 'none']).default('dev'),
+  /**
+   * the one-time sign-in code: development only (`dev` logs the code). People sign in with Google or an email and a
+   * password; the code's routes exist only with `dev`, outside production. Unset: `dev` outside production, `none` in it
+   */
+  OTP_SENDER: z.enum(['dev', 'none']).optional(),
+  /** Sign in with Google (OpenID Connect): both, or neither (then the button isn't shown). The redirect URI to register is {PUBLIC_URL}/auth/google/callback */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** where people write when they can't reset a password themselves (no reset email is sent yet) */
+  SUPPORT_EMAIL: z.string().email().default(`support@${SITE_ROOT}`),
   /**
    * the test checkout page (`/test-checkout/<order>`, a "pay (test)" button): only with PAYMENT_PROVIDER=fake, outside
    * production, and only for these accounts (emails, comma separated). Empty: off.
@@ -111,8 +120,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (!e.CONNECT_TICKET_SECRET_HEX) problems.push('CONNECT_TICKET_SECRET_HEX is required');
     if (e.PAYMENT_PROVIDER === 'fake') problems.push('PAYMENT_PROVIDER=fake is for development only');
     if (e.COMPUTE_PROVIDER === 'fake') problems.push('COMPUTE_PROVIDER=fake is for development only');
-    if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev only logs codes; configure a real sender');
+    if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev logs sign-in codes: for development only');
   }
+  if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
+  const otpSender = e.OTP_SENDER ?? (production ? 'none' : 'dev');
   const allowedRedirects = e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean);
   for (const r of allowedRedirects) {
     if (/^appubot:/i.test(r)) problems.push(`ALLOWED_REDIRECTS: ${r} is AppuBot's app, not Labib's`);
@@ -132,6 +143,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ...e,
     production,
     computeHosts,
+    OTP_SENDER: otpSender,
+    /** the one-time code's sign-in routes are served (development only) */
+    otpSignIn: !production && otpSender === 'dev',
+    google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     /** the test checkout page is served (never in production, never with a real gateway) */
     testCheckout: !production && e.PAYMENT_PROVIDER === 'fake' && e.TEST_CHECKOUT_EMAILS.split(',').some((x) => x.trim()),

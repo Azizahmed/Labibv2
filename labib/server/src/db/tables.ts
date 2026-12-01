@@ -242,5 +242,19 @@ export const joinRequests: TableDef<JoinRequestRow> = {
   index: [['teamId'], ['accountId']],
 };
 
+/** a way into an account other than its email's code: `google:<sub>` (Google's account id); one account may have several */
+export interface IdentityRow { id: string; accountId: string; provider: 'google'; subject: string; email: string; createdAt: number }
+export const identities: TableDef<IdentityRow> = {
+  name: 'account_identities',
+  cols: { id: t(), accountId: t(), provider: t(), subject: t(), email: t(), createdAt: n() },
+  index: [['accountId']],
+};
+/** an account's password, hashed (services/passwords.ts); the row's id is the account's */
+export interface PasswordRow { id: string; hash: string; updatedAt: number }
+export const passwords: TableDef<PasswordRow> = {
+  name: 'account_passwords',
+  cols: { id: t(), hash: t(), updatedAt: n() },
+};
+
 export type { CloudBackup };
-export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests] as const;
+export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords] as const;

@@ -5,14 +5,17 @@ import type { CloudErrorCode } from '@appubot/protocol';
  * `CloudErrorCode`, because the client branches on it (`CloudApiError.isState`, `device_limit`…).
  */
 export class ApiError extends Error {
+  /** what the sign-in pages say for it, in the page's language (`credentials`, `weak`, …); the apps go by `code` */
+  reason?: string;
   constructor(public status: number, public code: CloudErrorCode, message: string, public retryAfter?: number) {
     super(message);
     this.name = 'ApiError';
   }
-  body(): { error: { code: CloudErrorCode; message: string; retryAfter?: number } } {
-    return { error: { code: this.code, message: this.message, ...(this.retryAfter !== undefined ? { retryAfter: this.retryAfter } : {}) } };
+  body(): { error: { code: CloudErrorCode; message: string; retryAfter?: number; reason?: string } } {
+    return { error: { code: this.code, message: this.message, ...(this.retryAfter !== undefined ? { retryAfter: this.retryAfter } : {}), ...(this.reason ? { reason: this.reason } : {}) } };
   }
 }
+const why = (e: ApiError, reason: string): ApiError => { e.reason = reason; return e; };
 
 export const E = {
   unauthorized: (m = 'Sign in again.') => new ApiError(401, 'unauthorized', m),
@@ -39,4 +42,8 @@ export const E = {
   invalidCode: (m = 'That code isn’t a Labib workspace’s. Check it and try again.') => new ApiError(404, 'invalid_code', m),
   expired: (m = 'That code has run out. Ask the workspace’s admin for a new one.') => new ApiError(410, 'expired', m),
   alreadyMember: (m = 'You’re in that workspace already.') => new ApiError(409, 'already_member', m),
+  // sign-in with a password: one answer for a wrong email and a wrong password
+  badCredentials: () => why(new ApiError(401, 'unauthorized', 'That email and password don’t match.'), 'credentials'),
+  weakPassword: (m: string) => why(new ApiError(400, 'invalid_request', m), 'weak'),
+  badEmail: () => why(new ApiError(400, 'invalid_request', 'Enter a valid email address.'), 'email'),
 };

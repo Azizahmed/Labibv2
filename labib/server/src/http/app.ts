@@ -16,9 +16,11 @@ import { PLANS } from '../plans';
 import type { Services } from '../services';
 import type { Target } from '../services/computers';
 import { accountStatus, accountView, computerOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
-import { errMessage, hmacHex, openPayload, safeEqual } from '../util';
+import { errMessage, hmacHex, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
-import { accountPage, joinPage, messagePage, pickLang, signInPage, testCheckoutPage, tr } from './pages';
+import { accountPage, forgotPage, joinPage, messagePage, pickLang, resetPage, signInPage, testCheckoutPage, tr, type SignInFlow } from './pages';
+import { randomBytes as rnd } from 'node:crypto';
+import { sha256b64url } from '../util';
 import { clientAddress } from './clientip';
 import { safeNext } from './next';
 import { RateLimiter } from './ratelimit';
@@ -49,6 +51,13 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   const joinLimit = new RateLimiter(10, 60_000, ctx.clock);
   // wrong relay secrets only: the relay's own calls are bounded by its wake cooldown and the address limit above
   const relayDenied = new RateLimiter(30, 60_000, ctx.clock);
+  // a password tried against one account: ten in ten minutes, wherever the tries come from (the address limit is signInLimit)
+  const passwordLimit = new RateLimiter(10, 10 * 60_000, ctx.clock);
+  const passwordGate = (c: Context, email: unknown) => {
+    for (const g of [signInLimit.hit(`pw:${clientIp(c)}`), passwordLimit.hit(`pw:${String(email ?? '').trim().toLowerCase()}`)]) if (!g.ok) throw E.rateLimited(g.retryAfter);
+  };
+  // the one-time code signs in only in development (OTP_SENDER=dev): people use Google or a password
+  const otpOnly = () => { if (!ctx.config.otpSignIn) throw E.notFound(); };
 
   const clientIp = (c: Context): string => {
     const socket = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
@@ -103,7 +112,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path;
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake'];
+    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -129,16 +138,34 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   });
   // scripts and phones without a browser: the same one-time code, straight for a session (what `/auth/firebase` was upstream)
   v1.post('/auth/otp/request', async (c) => {
+    otpOnly();
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
     return c.json(await s.auth.requestOtp(b.identifier));
   });
   v1.post('/auth/otp/verify', async (c) => {
+    otpOnly();
     const gate = signInLimit.hit(`otpv:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     const b = await body(c, z.object({ identifier: z.string().min(3).max(254), code: z.string().length(6), device: CloudDeviceSchema }));
     const account = await s.auth.verifyOtp(b.identifier, b.code);
+    const r = await s.auth.createSession(account, b.device);
+    return c.json({ token: r.token, session: { account: await accountView(ctx, account), device: b.device, expiresAt: r.session.expiresAt } });
+  });
+  // scripts and phones without a browser: an email and a password, straight for a session
+  const pwBody = z.object({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024), name: z.string().max(120).nullish(), device: CloudDeviceSchema });
+  v1.post('/auth/password/sign-in', async (c) => {
+    const b = await body(c, pwBody);
+    passwordGate(c, b.email);
+    const account = await s.auth.signInPassword(b.email, b.password);
+    const r = await s.auth.createSession(account, b.device);
+    return c.json({ token: r.token, session: { account: await accountView(ctx, account), device: b.device, expiresAt: r.session.expiresAt } });
+  });
+  v1.post('/auth/password/sign-up', async (c) => {
+    const b = await body(c, pwBody);
+    passwordGate(c, b.email);
+    const account = await s.auth.signUpPassword(b.email, b.password, b.name);
     const r = await s.auth.createSession(account, b.device);
     return c.json({ token: r.token, session: { account: await accountView(ctx, account), device: b.device, expiresAt: r.session.expiresAt } });
   });
@@ -282,37 +309,134 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   const lang = (c: Context) => pickLang(c.req.header('accept-language'), c.req.query('lang'));
   const html = (c: Ctx0, page: string, status: 200 | 400 | 403 = 200) => c.html(page, status);
 
-  app.get('/sign-in', (c) => {
+  /** the app's PKCE values (checked) or the web page's `next`; null: a bad link */
+  const flowOf = (q: { challenge?: string | null; state?: string | null; redirect?: string | null; next?: string | null }): SignInFlow | null => {
+    if (!q.challenge) return { next: safeNext(q.next) };
+    const r = CloudSignInQuerySchema.safeParse({ challenge: q.challenge, state: q.state ?? undefined, redirect: q.redirect ?? undefined });
+    if (!r.success || !r.data.redirect || !s.auth.redirectAllowed(r.data.redirect)) return null;
+    return { challenge: r.data.challenge, state: r.data.state, redirect: r.data.redirect };
+  };
+  const queryFlow = (c: Context) => flowOf({ challenge: c.req.query('challenge'), state: c.req.query('state'), redirect: c.req.query('redirect'), next: c.req.query('next') });
+  /** every way in ends here: the app gets a one-time grant on its deep link, the web a session cookie and its `next` */
+  const finish = async (c: Context, account: AccountRow, f: SignInFlow): Promise<string> => {
+    if (f.challenge) {
+      const g = await s.auth.issueGrant(account.id, { challenge: f.challenge, state: f.state!, redirect: f.redirect! });
+      return g.redirectUrl;
+    }
+    const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
+    setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
+    return safeNext(f.next);
+  };
+  const signInPageFor = (mode: 'sign-in' | 'sign-up') => (c: Ctx0) => {
     const l = lang(c);
-    const q = CloudSignInQuerySchema.safeParse({ challenge: c.req.query('challenge'), state: c.req.query('state'), redirect: c.req.query('redirect') });
-    const webMode = !c.req.query('challenge');
-    if (!webMode && (!q.success || !q.data.redirect || !s.auth.redirectAllowed(q.data.redirect))) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    const next = c.req.query('next');
-    return html(c, signInPage(l, c.get('nonce'), webMode ? { next: safeNext(next) } : { challenge: q.data!.challenge, state: q.data!.state, redirect: q.data!.redirect }));
+    const f = queryFlow(c);
+    if (!f) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
+    return html(c, signInPage(l, c.get('nonce'), f, { mode, google: !!ctx.google, otp: ctx.config.otpSignIn }));
+  };
+  app.get('/sign-in', signInPageFor('sign-in'));
+  app.get('/sign-up', signInPageFor('sign-up'));
+  const pageBody = z.object({
+    email: z.string().min(1).max(254), password: z.string().min(1).max(1024), name: z.string().max(120).nullish(),
+    challenge: z.string().nullish(), state: z.string().nullish(), redirect: z.string().nullish(), next: z.string().nullish(),
   });
+  const pageFlow = (b: { challenge?: string | null; state?: string | null; redirect?: string | null; next?: string | null }) => {
+    const f = flowOf(b);
+    if (!f) throw E.invalid('This sign-in link isn’t valid. Start again from the app.');
+    return f;
+  };
+  app.post('/sign-in/password', async (c) => {
+    const b = await body(c, pageBody);
+    passwordGate(c, b.email);
+    const f = pageFlow(b);
+    return c.json({ redirectUrl: await finish(c, await s.auth.signInPassword(b.email, b.password), f) });
+  });
+  app.post('/sign-up/password', async (c) => {
+    const b = await body(c, pageBody);
+    passwordGate(c, b.email);
+    const f = pageFlow(b);
+    return c.json({ redirectUrl: await finish(c, await s.auth.signUpPassword(b.email, b.password, b.name), f) });
+  });
+
+  // Sign in with Google: the flow (Google's state, nonce and PKCE verifier, and the app's or page's own values) waits in a
+  // signed cookie for the callback, ten minutes at most
+  const GOOGLE_COOKIE = 'labib_google';
+  const googleRedirect = () => `${ctx.config.publicUrl}/auth/google/callback`;
+  app.get('/auth/google/start', (c) => {
+    const l = lang(c);
+    const f = queryFlow(c);
+    if (!ctx.google) return c.html(messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 404);
+    if (!f) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
+    const st = rnd(24).toString('base64url'), nonce = rnd(24).toString('base64url'), verifier = rnd(48).toString('base64url');
+    const cookie = signPayload(ctx.config.serverSecret, { k: 'google', s: st, n: nonce, v: verifier, f, l, e: ctx.clock() + 10 * 60_000 });
+    setCookie(c, GOOGLE_COOKIE, cookie, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Lax', path: '/auth/google', maxAge: 600 });
+    return c.redirect(ctx.google.authorizeUrl({ state: st, nonce, codeChallenge: sha256b64url(verifier), redirectUri: googleRedirect() }));
+  });
+  app.get('/auth/google/callback', async (c) => {
+    const p = openPayload<{ k: string; s: string; n: string; v: string; f: SignInFlow; l: 'ar' | 'en'; e: number }>(ctx.config.serverSecret, getCookie(c, GOOGLE_COOKIE) ?? '');
+    deleteCookie(c, GOOGLE_COOKIE, { path: '/auth/google' });
+    const l = p?.l ?? lang(c);
+    const fail = (key: 'googleFailed' | 'googleUnverified' | 'badLink' | 'errClosed' = 'googleFailed') => html(c, messagePage(l, c.get('nonce'), tr('title', l), tr(key, l)), 400);
+    const code = c.req.query('code');
+    if (!ctx.google || !p || p.k !== 'google' || p.e < ctx.clock() || !code || !safeEqual(c.req.query('state') ?? '', p.s)) return fail();
+    const f = flowOf(p.f);
+    if (!f) return fail('badLink');
+    let account: AccountRow;
+    try {
+      const claims = await ctx.google.exchange({ code, codeVerifier: p.v, redirectUri: googleRedirect(), nonce: p.n });
+      account = await s.auth.googleSignIn(claims);
+    } catch (e) {
+      ctx.log(`google sign-in: ${errMessage(e)}`);
+      if (e instanceof ApiError && e.code === 'signups_closed') return fail('errClosed');
+      return fail(e instanceof ApiError && /verified/.test(e.message) ? 'googleUnverified' : 'googleFailed');
+    }
+    const to = await finish(c, account, f);
+    if (f.challenge) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('done', l), { href: to, label: tr('openApp', l) }, true));
+    return c.redirect(to, 303);
+  });
+
+  // a forgotten password: the form when a reset email can go (none configured yet: where to write instead)
+  app.get('/forgot-password', (c) => html(c, forgotPage(lang(c), c.get('nonce'), { mailer: ctx.resetMailer.configured, supportEmail: ctx.config.SUPPORT_EMAIL })));
+  app.post('/forgot-password', async (c) => {
+    const gate = signInLimit.hit(`reset:${clientIp(c)}`);
+    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    const b = await body(c, z.object({ email: z.string().min(1).max(254) }));
+    await s.auth.requestPasswordReset(b.email, ctx.config.publicUrl);
+    return c.json({ ok: true });
+  });
+  app.get('/reset-password', (c) => {
+    const l = lang(c);
+    const t = c.req.query('t') ?? '';
+    if (t.length < 20 || t.length > 1000) return html(c, messagePage(l, c.get('nonce'), tr('forgotTitle', l), tr('errResetLink', l)), 400);
+    return html(c, resetPage(l, c.get('nonce'), t));
+  });
+  app.post('/reset-password', async (c) => {
+    const gate = signInLimit.hit(`reset:${clientIp(c)}`);
+    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    const b = await body(c, z.object({ t: z.string().min(20).max(1000), password: z.string().min(1).max(1024) }));
+    try { await s.auth.resetPassword(b.t, b.password); } catch (e) {
+      if (e instanceof ApiError && e.status === 401) e.reason = 'reset';
+      throw e;
+    }
+    return c.json({ ok: true });
+  });
+
   app.post('/sign-in/otp/request', async (c) => {
+    otpOnly();
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
     return c.json(await s.auth.requestOtp(b.identifier));
   });
   app.post('/sign-in/otp/complete', async (c) => {
+    otpOnly();
     const gate = signInLimit.hit(`otpv:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     const b = await body(c, z.object({
       identifier: z.string().min(3).max(254), code: z.string().length(6),
       challenge: z.string().nullish(), state: z.string().nullish(), redirect: z.string().nullish(), next: z.string().nullish(),
     }));
-    const account = await s.auth.verifyOtp(b.identifier, b.code);
-    if (b.challenge) {
-      const q = CloudSignInQuerySchema.safeParse({ challenge: b.challenge, state: b.state, redirect: b.redirect ?? undefined });
-      if (!q.success || !q.data.redirect) throw E.invalid('This sign-in link isn’t valid. Start again from the app.');
-      const g = await s.auth.issueGrant(account.id, { challenge: q.data.challenge, state: q.data.state, redirect: q.data.redirect });
-      return c.json({ redirectUrl: g.redirectUrl });
-    }
-    const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
-    setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
-    return c.json({ redirectUrl: safeNext(b.next) });
+    const f = pageFlow(b);
+    return c.json({ redirectUrl: await finish(c, await s.auth.verifyOtp(b.identifier, b.code), f) });
   });
 
   /** the signed-in web visitor (cookie), or null */

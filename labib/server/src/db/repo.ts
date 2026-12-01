@@ -25,6 +25,8 @@ export interface Repo {
   teamSpaces: Table<T.TeamSpaceRow>;
   joinCodes: Table<T.JoinCodeRow>;
   joinRequests: Table<T.JoinRequestRow>;
+  identities: Table<T.IdentityRow>;
+  passwords: Table<T.PasswordRow>;
   /** take the oldest queued job that is due (or whose lock ran out): it is `running` and locked for `lockMs` */
   claimJob(now: number, lockMs: number): Promise<T.JobRow | undefined>;
   /** count one guess at a sign-in code, if it has fewer than `max` and isn't used: the row after, or undefined (atomic) */
@@ -42,6 +44,7 @@ export function memoryRepo(): Repo {
     computers: new MemoryTable(T.computers), notices: new MemoryTable(T.notices), pairings: new MemoryTable(T.pairings), accessLog: new MemoryTable(T.accessLog),
     jobs: new MemoryTable(T.jobs), relayRooms: new MemoryTable(T.relayRooms),
     teamSpaces: new MemoryTable(T.teamSpaces), joinCodes: new MemoryTable(T.joinCodes), joinRequests: new MemoryTable(T.joinRequests),
+    identities: new MemoryTable(T.identities), passwords: new MemoryTable(T.passwords),
   };
   return {
     ...tables,
@@ -68,6 +71,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     computers: new PgTable(pool, T.computers), notices: new PgTable(pool, T.notices), pairings: new PgTable(pool, T.pairings), accessLog: new PgTable(pool, T.accessLog),
     jobs: new PgTable(pool, T.jobs), relayRooms: new PgTable(pool, T.relayRooms),
     teamSpaces: new PgTable(pool, T.teamSpaces), joinCodes: new PgTable(pool, T.joinCodes), joinRequests: new PgTable(pool, T.joinRequests),
+    identities: new PgTable(pool, T.identities), passwords: new PgTable(pool, T.passwords),
   };
   return {
     ...tables,

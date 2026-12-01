@@ -113,10 +113,18 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
-| `POST /sign-in/otp/request` | P | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s or 5 per 15 min per address |
+| `GET /sign-up?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | HTML page: name (optional), email, password | the sign-in page's "Create an account" link |
+| `POST /sign-in/password` | P | `{ email, password, challenge, state, redirect }` or `{ email, password, next }` | `{ redirectUrl }`, as `/sign-in/otp/complete` | a wrong email and a wrong password answer the same 401 (`reason: 'credentials'`); 30 a minute per address, 10 per 10 minutes per account (`rate_limited`) |
+| `POST /sign-up/password` | P | `{ name?, email, password, ... }` | `{ redirectUrl }` | password: 10+ characters, not a common one or the email (`invalid_request`, `reason: 'weak'`); a taken email is a sign-in; `signups_closed` when closed. The account's email is unverified |
+| `GET /auth/google/start?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | 302 to Google (OpenID Connect, code + PKCE, `state`, `nonce`); the flow waits in a signed cookie for 10 minutes | 404 without `GOOGLE_CLIENT_ID`/`_SECRET` |
+| `GET /auth/google/callback?code&state` | P | Google's answer | the app: a page that opens `<redirect>?code=<grant>&state=<state>`; the web: 303 to `next` | the email must be verified by Google. Google's account id finds its account; else the same email's account is linked (one made with a password, never verified, loses that password and its sessions); else a new one |
+| `GET /forgot-password`, `POST /forgot-password { email }` | P | | page / `{ ok: true }` | with no reset mailer (today) the page says to write to `SUPPORT_EMAIL`; with one, a link (signed, 30 minutes, once) goes to an email that has an account, and the answer is the same either way |
+| `GET /reset-password?t`, `POST /reset-password { t, password }` | P | | page / `{ ok: true }` | sets the password, ends every session, marks the email verified |
+| `POST /v1/auth/password/sign-in`, `/v1/auth/password/sign-up` | P | `{ email, password, name?, device }` | `CloudAuthTokenResponseSchema` | the same rules, for scripts and a phone without a browser |
+| `POST /sign-in/otp/request` | P (development only: `OTP_SENDER=dev` outside production; 404 otherwise) | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s or 5 per 15 min per address |
 | `POST /sign-in/otp/complete` | P | `{ identifier, code (6 digits), challenge, state, redirect }`, or `{ ..., next }` for the website | `{ redirectUrl }`: `<redirect>?code=<grant>&state=<state>` (the page navigates there); with no `challenge` it sets the web session cookie and returns `next` |
-| `POST /v1/auth/otp/request` | P | same as `/sign-in/otp/request` | same |
-| `POST /v1/auth/otp/verify` | P | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was) |
+| `POST /v1/auth/otp/request` | P (development only) | same as `/sign-in/otp/request` | same |
+| `POST /v1/auth/otp/verify` | P (development only) | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was) |
 
 ### 2.2 Account, overview, computer
 
@@ -257,9 +265,10 @@ app (CloudAccountService.startSignIn)                 browser                   
   verifier = 32 random bytes (base64url)
   challenge = base64url(SHA-256(verifier))
   state = 16 random bytes (base64url)
-  open  GET <base>/sign-in?challenge=..&state=..&redirect=appubot://cloud/signed-in  ----->  page (ar/en)
-                                                       person types email or mobile ----->  POST /sign-in/otp/request   (code sent by email/SMS)
-                                                       person types the 6-digit code ---->  POST /sign-in/otp/complete
+  open  GET <base>/sign-in?challenge=..&state=..&redirect=labib://cloud/signed-in  ----->  page (ar/en)
+                                                       Continue with Google ------------>  GET /auth/google/start -> Google -> /auth/google/callback
+                                                       or email + password ------------->  POST /sign-in/password (or /sign-up/password)
+                                                       (development: email + 6-digit code -> POST /sign-in/otp/request, /sign-in/otp/complete)
                                                        <-- { redirectUrl: appubot://cloud/signed-in?code=<grant>&state=<state> }
                                                        navigates to the deep link
   electron/cloudLinks.ts parses it (`parseSignedInLink`, cloudApi.ts:245) -> finishSignIn({ code, state })
