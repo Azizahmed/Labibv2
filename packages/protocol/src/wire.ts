@@ -1434,7 +1434,14 @@ export interface PairUrlInfo {
   /** AppuBot Connect room (`r`), only while Connect is on, and only with the key */
   connectId?: string;
 }
-/** Build the QR payload: appubot://pair?h=<host1,host2>&p=<port>&c=<code>&n=<hostName>[&r=<room>][&k=<key>] */
+// LABIB: the doc says what the link holds, as built (labib://, `h` always, `r` only beside `k`, no token)
+/**
+ * The pairing link the QR holds: `labib://pair?h=<addresses, comma-separated>&p=<port>&c=<pairing code>&n=<computer's
+ * name>[&r=<Connect room>][&k=<public key>]`. `h` is always written (empty for a computer reached only through
+ * Connect); `r` only when `k` is there too. No token or secret: `c` is the six-digit pairing code the computer shows,
+ * which expires (30 s to an hour) and allows a few tries; `k` is the computer's X25519 public key (base64url), which the
+ * phone pins. Anyone who sees the link while the code lasts can pair, so it is shown only on the computer's screen.
+ */
 export function buildPairUrl(info: PairUrlInfo): string {
   const q = new URLSearchParams({ h: info.hosts.join(','), p: String(info.port), c: info.code, n: info.hostName });
   if (info.connectId && info.connectKey) q.set('r', info.connectId);
