@@ -1014,6 +1014,8 @@ export class ChatService {
 
   private async openSession(run: ThreadRun, thread: Thread, bot: Bot): Promise<string> {
     const rt = this.ctx.runtime;
+    // LABIB: no session (a warm-up included) opens on an account that isn't the bot's person's own (labib/packages/accounts)
+    thread = this.ctx.s.accounts?.ownThread(thread, bot) ?? thread;
     // an AppuBot Cloud computer setting Claude Code up (its first start, `agentSetup.ts`): a session of Claude (AppuBot
     // AI included) waits for it rather than failing with "claude was not found"; OpenCode still being installed in the
     // background (`freeAgent.ts`): its chat waits for it too. The chat may move to another agent while it waits (the free

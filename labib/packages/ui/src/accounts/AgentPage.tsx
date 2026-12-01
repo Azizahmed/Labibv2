@@ -3,13 +3,15 @@
  * use it; its accounts (up to 20: Add account and its sign-in, each with its name, email, the faces of the bots on it,
  * signed in or not, passed over until when, its limit bars, and a `…` menu to rename or remove it); the pool's switch;
  * its API key; its version and updates; and for Claude Code the cache and context settings that are real
- * (`agents.tuning.*`), each with its Default. A team's member sees it all read-only, with names in place of emails (the
- * computer leaves them out). Drawn with the settings page's own parts (`kit`, from apps/desktop's Providers.tsx) and
- * reaching the computer through `bridge`.
+ * (`agents.tuning.*`), each with its Default. On a team's computer the accounts are the viewer's own (the owner's
+ * decision, 2026-12-01): a member adds, signs in, names, removes and pools theirs, and sees the computer's own settings
+ * (key, runtime, cache) read-only; an admin also sees which other members have signed in (never a login) and, once, the
+ * note of a computer moved off the retired shared logins. Drawn with the settings page's own parts (`kit`, from
+ * apps/desktop's Providers.tsx) and reaching the computer through `bridge`.
  */
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t, tn } from '@appubot/chat-core';
-import type { AgentAccount, AgentTuning, AuthMethod, Bot, DeviceLogin, MethodParams, MethodResult, Provider } from '@appubot/protocol';
+import type { AccountsMember, AgentAccount, AgentTuning, AuthMethod, Bot, DeviceLogin, MethodParams, MethodResult, Provider } from '@appubot/protocol';
 import { BotAvatar } from '../BotAvatar';
 import { useLang } from '../lang';
 import './accounts.css';
@@ -20,7 +22,7 @@ import {
 } from './model';
 
 type AccountsMethod =
-  | 'accounts.list' | 'accounts.add' | 'accounts.remove' | 'accounts.rename' | 'accounts.pool' | 'agents.tuning.get' | 'agents.tuning.set'
+  | 'accounts.list' | 'accounts.dismissNotice' | 'accounts.add' | 'accounts.remove' | 'accounts.rename' | 'accounts.pool' | 'agents.tuning.get' | 'agents.tuning.set'
   | 'providers.deviceLogin.start' | 'providers.deviceLogin.code' | 'providers.deviceLogin.finish' | 'providers.deviceLogin.cancel' | 'providers.clearKeys';
 
 export interface AccountsBridge {
@@ -71,7 +73,7 @@ export interface AgentPageProps {
   provider: Provider;
   bots: readonly Bot[];
   defaultProviderId?: string;
-  /** a team's member: everything is shown, nothing changes */
+  /** a team's member: their own accounts and pool are theirs to change; the computer's settings (key, runtime, cache) only show */
   readOnly: boolean;
   /** this computer's own window: a sign-in opens its page in this computer's browser */
   here: boolean;
@@ -243,6 +245,34 @@ function AccountRow({ kit, account: a, bots, readOnly, now, lang, renaming, sign
   );
 }
 
+/** A team's admin: the other members, each signed in or not and with how many accounts; never a login's email or name. */
+function MembersGroup({ kit, members }: { kit: AccountsKit; members: AccountsMember[] }) {
+  return (
+    <kit.SettingsGroup title={tr('labib.accounts.members')} description={tr('labib.accounts.members.desc')} bare>
+      <kit.SettingsCard>
+        {members.length ? members.map((m) => (
+          <div key={m.memberId} className={cx(kit.row, 'flex items-center gap-3')} data-member={m.memberId}>
+            <span className={cx(kit.rowTitle, 'min-w-0 flex-1 truncate')} title={m.email}><bdi dir="ltr" className="selectable">{m.email}</bdi></span>
+            <span className="shrink-0 text-note text-muted tabular-nums">{tn('labib.accounts.members.accounts', m.accounts)}</span>
+            <kit.Badge tone={m.signedIn ? 'success' : 'warning'}>{m.signedIn ? tr('labib.accounts.signedIn') : tr('labib.accounts.signedOut')}</kit.Badge>
+          </div>
+        )) : <p className={cx(kit.row, 'text-copy text-muted')}>{tr('labib.accounts.members.none')}</p>}
+      </kit.SettingsCard>
+    </kit.SettingsGroup>
+  );
+}
+
+/** The admins' one-time note: the computer was on the retired shared logins, and each person uses their own now. */
+function MovedNotice({ kit, onDismiss }: { kit: AccountsKit; onDismiss: () => void }) {
+  return (
+    <div role="note" className="lb-acc-notice flex flex-col items-start gap-2 rounded-card p-4" data-notice="movedToOwn">
+      <p className="text-copy font-semibold text-fg">{tr('labib.accounts.notice.movedToOwn.title')}</p>
+      <p className="text-ui leading-5 text-fg-2">{tr('labib.accounts.notice.movedToOwn.body')}</p>
+      <kit.Button size="xs" variant="outline" onClick={onDismiss}>{tr('labib.accounts.notice.dismiss')}</kit.Button>
+    </div>
+  );
+}
+
 /** A setting's own Default: back to Claude Code's (shown while it is set). */
 function DefaultButton({ kit, show, onClick }: { kit: AccountsKit; show: boolean; onClick: () => void }) {
   if (!show) return null;
@@ -387,6 +417,10 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
       },
     });
   };
+  const dismissNotice = async () => {
+    setList((cur) => cur && { ...cur, notice: undefined });
+    await bridge.call('accounts.dismissNotice', { notice: 'movedToOwn' });
+  };
   const setPool = async (on: boolean) => {
     setList((cur) => cur && { ...cur, pool: on });
     const r = await bridge.call('accounts.pool', { providerId, on }, { errorTitle: tr('labib.accounts.err.pool') });
@@ -399,7 +433,8 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
 
   const use = agentUse(providerId, bots, defaultProviderId);
   const status = agentStatus(p);
-  const addable = addState(list, readOnly);
+  // every account here is the viewer's own: a team's member manages theirs as anyone does
+  const addable = addState(list, false);
   const keyMethod = apiKeyMethod(p);
   const runtime = runtimeOf(p);
   const signingAccount = signing ? list?.accounts.find((a) => a.id === signing.id) : undefined;
@@ -422,7 +457,8 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
             </p>
           </div>
         </div>
-        {readOnly ? <p className="lb-acc-note text-ui text-fg-2">{tr('labib.accounts.readOnly')}</p> : null}
+        {readOnly ? <p className="lb-acc-note text-ui text-fg-2">{tr('labib.accounts.yours')}</p> : null}
+        {list?.notice === 'movedToOwn' ? <MovedNotice kit={kit} onDismiss={() => void dismissNotice()} /> : null}
       </div>
 
       <kit.SettingsGroup
@@ -445,11 +481,11 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
           ) : list.accounts.map((a) => (
             <div key={a.id}>
               <AccountRow
-                kit={kit} account={a} bots={bots} readOnly={readOnly} now={now} lang={lang}
+                kit={kit} account={a} bots={bots} readOnly={false} now={now} lang={lang}
                 renaming={renaming === a.id} signingNow={signing?.id === a.id} onRename={() => setRenaming(a.id)} onRenameDone={(label) => void rename(a, label)}
                 onRemove={() => remove(a)} onSignIn={() => void startSignIn(a.id)}
               />
-              {signing?.id === a.id && !readOnly ? (
+              {signing?.id === a.id ? (
                 <SignInPanel
                   kit={kit} bridge={bridge} name={signingAccount ? accountName(tr, signingAccount) : ''} login={signing.login}
                   {...(signing.error !== undefined ? { error: signing.error } : {})} here={here}
@@ -464,10 +500,12 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
       {list ? (
         <kit.SettingsGroup>
           <kit.SettingRow title={tr('labib.accounts.pool')} description={tr('labib.accounts.pool.desc')}>
-            <kit.Switch label={tr('labib.accounts.pool')} checked={list.pool} disabled={readOnly} onChange={(v) => void setPool(v)} />
+            <kit.Switch label={tr('labib.accounts.pool')} checked={list.pool} onChange={(v) => void setPool(v)} />
           </kit.SettingRow>
         </kit.SettingsGroup>
       ) : null}
+
+      {list?.members ? <MembersGroup kit={kit} members={list.members} /> : null}
 
       {keyMethod ? (
         <kit.SettingsGroup>

@@ -149,13 +149,14 @@ describe('account pages', async () => {
   it('Team: people, AI sign-ins for admins, the plan line', () => {
     const admin = render('team-admin', TeamSection);
     expect(admin).toContain('People');
-    expect(admin).toContain('AI sign-ins');
+    // LABIB: AI sign-ins are each person's own (shared logins are retired): one card, no choice (@labib/ui TeamLogins)
+    expect(admin).toContain('data-team-logins="own"');
     expect(admin).toContain('Invite people');
     expect(admin).toContain('Change seats');
     expect(admin).toContain('Danger zone');
     expect(admin).toContain('Cancel team plan');
     expect(admin).toContain('Pending');
-    expect(admin).toContain('role="radiogroup"');
+    expect(admin).not.toContain('role="radiogroup"'); // LABIB: no Own/Shared choice any more
     // a member: the same team, read-only (the mock keeps one team for the whole run)
     const v = mockCloudView('team-admin');
     const asMember = { ...v, teams: v.teams!.map((t) => ({ ...t, team: { ...t.team, role: 'member' as const, canManage: false } })) };
@@ -165,6 +166,6 @@ describe('account pages', async () => {
     expect(member).not.toContain('Change seats');
     expect(member).not.toContain('Cancel team plan');
     expect(member).toContain('Leave team');
-    expect(member).toContain('An admin chooses this for the team.');
+    expect(member).toContain('data-team-logins="own"'); // LABIB: the same card for a member
   });
 });

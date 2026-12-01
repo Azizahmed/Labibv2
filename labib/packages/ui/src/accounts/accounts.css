@@ -31,3 +31,9 @@
 .lb-acc-signin { background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
 .lb-acc-code { padding: 4px 12px; font-size: 18px; letter-spacing: 0.12em; }
 .lb-acc-field { min-inline-size: 14rem; }
+
+/* a team's admin: the one-time note of a computer moved off shared logins */
+.lb-acc-notice {
+  background: color-mix(in srgb, var(--ab-accent) 8%, var(--ab-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-accent) 30%, transparent);
+}

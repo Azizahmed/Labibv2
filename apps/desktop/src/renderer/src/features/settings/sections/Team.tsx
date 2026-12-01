@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { computerDisplayName } from '@appubot/chat-core';
 import { SettingsSegmented } from '../../../components/ui';
 import { loadTeam, useCloud } from '../../cloud/cloudAccount';
-import { DangerGroup, InviteDialog, LoginsGroup, PeopleGroup, SeatsDialog, TeamHeader } from '../../cloud/CloudTeams';
+import { DangerGroup, InviteDialog, PeopleGroup, SeatsDialog, TeamHeader } from '../../cloud/CloudTeams';
+// LABIB: a team's computer always gives each person their own AI logins (shared logins are retired): no choice to make
+import { TeamLogins } from '@labib/ui/accounts';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
-import { SectionLoading, SettingsEmptyState } from './shared';
+import { SectionLoading, SettingsEmptyState, SettingsGroup /* LABIB */ } from './shared';
 import { useStore } from '../../../lib/store';
 import { invitedTeam } from '../nav';
 
@@ -37,7 +39,8 @@ export function TeamSection() {
       ) : null}
       <TeamHeader view={view} t={t} onInvite={() => setInviting(true)} onSeats={() => setSeats(true)} />
       <PeopleGroup view={view} t={t} />
-      <LoginsGroup t={t} />
+      {/* LABIB: each person's own AI logins, stated (no Own/Shared choice) */}
+      <TeamLogins SettingsGroup={SettingsGroup} />
       <DangerGroup t={t} />
       {admin ? (
         <>

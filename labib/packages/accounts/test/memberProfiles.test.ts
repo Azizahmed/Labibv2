@@ -1,10 +1,11 @@
 /**
- * The gap 4A reported, closed (contract 4B): on a team's cloud computer, a member's device can't manage the computer's
- * Claude Code and Codex accounts through the older profile methods (add a profile, rename or remove one, sign one in
- * or out, set or clear its key), the same way `checkRole` keeps `accounts.*` changes from them. On `own` logins a
- * member's profiles are their own scope's, and those calls work as before. A team's admin (who pairs as `owner`) and
- * the owner's own phone (a `full` device with no member) are untouched. Checked on `checkRole` itself and through a real
- * core's gateway, a member's phone paired over the encrypted channel, with the computer switched between shared and own.
+ * A team member and the older profile methods (add a profile, rename or remove one, sign one in or out, set or clear
+ * its key), contract 4B as changed by the owner's decision of 2026-12-01 (row #59): shared logins are retired, so on a
+ * team's computer every profile is one member's own. `checkRole` lets a member reach these methods for a profile (never
+ * an agent's default sign-in, AppuBot's own rule), and the core (`checkOwnAccount`, by member id) keeps each call to the
+ * member's own profiles. A team's admin (who pairs as `owner`) and the owner's own phone (a `full` device with no
+ * member) follow their roles. Checked on `checkRole` itself and through a real core's gateway, a member's phone paired
+ * over the encrypted channel, with the backend saying `shared` (an older one) and `own`.
  * No agent CLI runs: a temporary home, no agent on PATH, a fake runtime.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,7 +18,8 @@ import type { CoreDeps } from '../../../../apps/desktop/src/main/core/context';
 import { checkRole, type CallCtx } from '../../../../apps/desktop/src/main/core/handlers';
 import { FakeRuntime } from '../../../../apps/desktop/src/main/core/testing/fakeRuntime';
 import { TestPhone } from '../../../../apps/desktop/src/main/core/testing/channelPhone';
-import { silentLogger } from '../../../../apps/desktop/src/main/core/util';
+import { RpcError, silentLogger } from '../../../../apps/desktop/src/main/core/util';
+import { createAccountsHost } from '../src';
 
 /** every older way to manage a profile, with params that name one of Claude Code's or Codex's accounts */
 const POOL_CALLS: [MethodName, Record<string, unknown>][] = [
@@ -39,12 +41,8 @@ const as = (role: CallCtx['role'], extra: Partial<CallCtx> = {}): CallCtx => ({ 
 const allowed = (m: MethodName, p: unknown, cx: CallCtx): boolean => { try { checkRole(m, p, cx); return true; } catch { return false; } };
 
 describe('a team member and the older profile methods (checkRole)', () => {
-  it('denies a member every one of them on the computer’s accounts while the team shares its logins', () => {
-    for (const [m, p] of POOL_CALLS) expect(allowed(m, p, as('full', { member: 'm1' })), `${m} ${JSON.stringify(p)}`).toBe(false);
-  });
-
-  it('lets a member keep managing their own profiles on `own` logins, as before', () => {
-    for (const [m, p] of POOL_CALLS) expect(allowed(m, p, as('full', { member: 'm1', ownLogins: true })), `${m} ${JSON.stringify(p)}`).toBe(true);
+  it('lets a member reach them for a profile: whose profile it is, the core checks next', () => {
+    for (const [m, p] of POOL_CALLS) expect(allowed(m, p, as('full', { member: 'm1' })), `${m} ${JSON.stringify(p)}`).toBe(true);
   });
 
   it('leaves a team’s admin, the owner’s own phone and the computer’s window alone', () => {
@@ -56,14 +54,11 @@ describe('a team member and the older profile methods (checkRole)', () => {
     }
   });
 
-  it('keeps the rule to Claude Code and Codex: another agent’s profile, and the agents’ own shared logins, follow AppuBot’s rules', () => {
+  it('keeps AppuBot’s rule for the agents’ default sign-ins, and reading open to members', () => {
     const member = as('full', { member: 'm1' });
-    // an Antigravity profile isn't an account of the pool: AppuBot's own rule (a member signs in profiles) still holds
     expect(allowed('providers.deviceLogin.start', { id: 'antigravity-acp@mine' }, member)).toBe(true);
     expect(allowed('providers.addProfile', { of: 'antigravity-acp', name: 'Mine' }, member)).toBe(true);
-    // the agents' default sign-ins were the admins' already
     expect(allowed('providers.deviceLogin.start', { id: 'claude-code' }, member)).toBe(false);
-    // reading stays open to members
     expect(allowed('providers.profiles', {}, member)).toBe(true);
     expect(allowed('providers.deviceLogin.status', { id: 'claude-code@work' }, member)).toBe(true);
   });
@@ -87,6 +82,7 @@ describe('a member’s phone on a team’s computer, through the gateway', () =>
       version: '0.0.0-test', hostName: 'Acme', log: silentLogger, validate: true, port: 0, quiet: true,
       computerBackends: () => [], helperTransport: () => null,
       cloud: CLOUD,
+      accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     });
     await core.start();
     core.services.system.setCloudState({ state: 'ok', logins: 'shared' });
@@ -108,20 +104,25 @@ describe('a member’s phone on a team’s computer, through the gateway', () =>
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('is refused on shared logins: no profile added, renamed, removed or signed in', async () => {
-    const before = core.services.providers.list().length;
-    for (const [m, p] of POOL_CALLS) expect(await call(m, p), m).toMatchObject({ ok: false, error: { code: 'forbidden' } });
-    expect(core.services.providers.list().length).toBe(before);
+  it('reads a backend’s `shared` as each person’s own: a member’s new profile is theirs, and another’s reads as not there', async () => {
+    expect(core.services.system.cloudLogins()).toBe('own');
+    // the member's own profile really is made, and is theirs
+    expect(await call('providers.addProfile', { of: 'claude-code', name: 'Sneaky' })).toMatchObject({ ok: true });
+    const mine = core.services.providers.list().find((p) => p.profile?.of === 'claude-code' && p.profile.name === 'Sneaky')!;
+    expect(core.services.accounts!.mayUse(mine.id, core.services.logins.scopeOfMember('acc_bo'))).toBe(true);
+    expect(await call('providers.renameProfile', { id: mine.id, name: 'Mine' })).toMatchObject({ ok: true });
+    // one the admin added (nobody's on a team's computer) or another member's: not there for this member
+    await core.services.providers.addProfile({ of: 'codex', name: 'Work' });
+    for (const [m, p] of POOL_CALLS.filter(([, q]) => q.id === 'codex@work' || q.id === 'claude-code@work')) {
+      expect((await call(m, p)).error?.code, m).toBe('not_found');
+    }
   });
 
-  it('reaches the handlers on `own` logins, as before (they answer on their own terms)', async () => {
-    core.services.system.setCloudState({ state: 'ok', logins: 'own' });
-    try {
-      for (const [m, p] of POOL_CALLS) expect((await call(m, p)).error?.code, m).not.toBe('forbidden');
-      // the member's own profile really is made
-      expect(core.services.providers.list().some((p) => p.profile?.of === 'claude-code' && p.profile.name === 'Sneaky')).toBe(true);
-    } finally {
-      core.services.system.setCloudState({ state: 'ok', logins: 'shared' });
-    }
+  it('lets a member manage their own accounts through `accounts.*`, but not Claude Code’s settings or the admins’ note', async () => {
+    const list = await call('accounts.list', { providerId: 'claude-code' });
+    expect(list).toMatchObject({ ok: true });
+    expect(await call('accounts.pool', { providerId: 'claude-code', on: true })).toMatchObject({ ok: true });
+    expect(await call('agents.tuning.set', { providerId: 'claude-code', tuning: { promptCacheTtl: '1h' } })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call('accounts.dismissNotice', { notice: 'movedToOwn' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
   });
 });

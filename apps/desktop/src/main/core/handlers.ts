@@ -1,8 +1,8 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
-import { ACP_REGISTRY, VOICE_PCM_RATE, isPoolAgent /* LABIB: the account pool */, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
+import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
-import type { CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP)
+import type { AccountsViewer, CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP), `AccountsViewer` (the account pool)
 import { agentKind } from './services/analytics';
 import { RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
@@ -21,8 +21,6 @@ export interface CallCtx {
   presence?: (foreground: boolean, desk?: boolean) => void;
   /** a team's cloud computer: the team member this device belongs to (§6.11); absent elsewhere */
   member?: string;
-  /** LABIB: that team's computer sorts logins by person (`own`): a member's profiles are their own scope's (contract 4B) */
-  ownLogins?: boolean;
 }
 
 /**
@@ -41,11 +39,15 @@ function profileIdOf(params: unknown): string | null {
   const id = params && typeof params === 'object' ? (params as Record<string, unknown>).id : undefined;
   return typeof id === 'string' && providerBase(id) !== id ? id : null;
 }
-/** LABIB: a call that adds, renames, removes or signs in a profile of Claude Code or Codex: one of the computer's accounts */
-function touchesPoolAccount(method: MethodName, params: unknown): boolean {
-  if (method === 'providers.addProfile') return isPoolAgent(String((params as { of?: unknown } | undefined)?.of ?? ''));
-  const id = MEMBER_PROFILE_METHODS.has(method) ? profileIdOf(params) : null;
-  return !!id && isPoolAgent(providerBase(id));
+/**
+ * LABIB: on a team's computer every sign-in is one member's own (labib/packages/accounts, the owner's decision of
+ * 2026-12-01): a member's call (an admin's too) reaches only their own profiles; another member's, or one nobody owns,
+ * reads as not there. Checked by member id against the host's owners, after `checkRole`.
+ */
+export function checkOwnAccount(method: MethodName, params: unknown, cx: CallCtx, s: CoreCtx['s']): void {
+  if (!cx.member || !s.accounts || !(MEMBER_PROFILE_METHODS.has(method) || method === 'providers.deviceLogin.status')) return;
+  const id = profileIdOf(params);
+  if (id && !s.accounts.mayUse(id, s.logins.scopeOfCall(cx))) throw new RpcError('not_found', `Agent not found: ${id}`);
 }
 
 type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
@@ -106,11 +108,13 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
   // (and so is copying a bot into another of them)
   if ((method.startsWith('workspaces.') || method === 'bots.copyToWorkspace') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
-  // LABIB: the account pool (contract 4): read by the owner and a full device, a team's member included; changed by the
-  // owner (a team's admin pairs as one) and the owner's own phone, never by a team's member; no limited device, no bot
+  // LABIB: the account pool (contract 4): on a team's computer each member's accounts are their own (the owner's
+  // decision, 2026-12-01), so a member reads and changes theirs (the host keeps every call to the caller's own); Claude
+  // Code's settings and the admins' one-time note stay with the owner (a team's admin pairs as one) and the owner's own
+  // phone; no limited device, no bot
   if (method.startsWith('accounts.') || method.startsWith('agents.tuning.')) {
     if (cx.role !== 'owner' && cx.role !== 'full') deny();
-    if (cx.role === 'full' && cx.member && method !== 'accounts.list' && method !== 'agents.tuning.get') deny();
+    if (cx.role === 'full' && cx.member && (method === 'agents.tuning.set' || method === 'accounts.dismissNotice')) deny();
     return;
   }
   switch (cx.role) {
@@ -126,10 +130,6 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
     case 'full': {
       // the Mac's AppuBot Cloud account is the Mac's own: a phone has its own account with the backend
       if (method.startsWith('cloudAccount.') || method.startsWith('promo.')) deny();
-      // LABIB: the account pool (contract 4B): on shared logins a Claude Code or Codex profile is one of the computer's
-      // accounts, its admins' to add, rename, remove and sign in (as `accounts.*` changes are, above), so a member may not
-      // do it through these older methods either; on `own` logins a member's profiles stay theirs, as before
-      if (cx.member && !cx.ownLogins && touchesPoolAccount(method, params)) deny();
       // a team member on the team's shared computer signs in only agent profiles of their own; the shared logins are
       // the admins' (their keys too: a member's own profile's keys are theirs to set)
       if (cx.member && MEMBER_PROFILE_METHODS.has(method)) {
@@ -219,14 +219,17 @@ function agentCtx(cx: CallCtx): AgentContext {
 }
 
 // LABIB: the account pool is Labib's (`CoreDeps.accounts`); a core without it says so. Who asks: whose logins they work
-// with, whether they may see the accounts' emails (the owner, a team's admin, the owner's own phone; never a team's
-// member), and whether it is this computer's own window (a sign-in then opens here)
+// with (a team member's are their own), whether they may see the emails of the accounts they see (their own), whether it
+// is this computer's own window (a sign-in then opens here), and whether they are an admin (who sees who signed in)
 function accountsOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['accounts']> {
   if (!s.accounts) throw new RpcError('unavailable', 'Shared accounts aren’t available on this computer.');
   return s.accounts;
 }
-function accountsViewer(s: CoreCtx['s'], cx: CallCtx): { scope: string; emails: boolean; here: boolean } {
-  return { scope: s.logins.scopeOfCall(cx), emails: cx.role === 'owner' || (cx.role === 'full' && !cx.member), here: cx.role === 'owner' && cx.deviceId === 'desktop' };
+function accountsViewer(s: CoreCtx['s'], cx: CallCtx): AccountsViewer {
+  return {
+    scope: s.logins.scopeOfCall(cx), emails: cx.role === 'owner' || cx.role === 'full', here: cx.role === 'owner' && cx.deviceId === 'desktop',
+    admin: cx.role === 'owner', ...(cx.member ? { member: cx.member } : {}),
+  };
 }
 
 // LABIB: learning from conversations is Labib's (`CoreDeps.learning`); a core without it says so
@@ -377,13 +380,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // LABIB: the account pool (contract 4, `CoreDeps.accounts`); `checkRole` above decides who may call which
     'accounts.list': (p, cx) => accountsOf(s).list(p.providerId, accountsViewer(s, cx)),
     'accounts.add': (p, cx) => accountsOf(s).add(p, accountsViewer(s, cx)),
-    'accounts.remove': (p) => accountsOf(s).remove(p.id),
+    'accounts.remove': (p, cx) => accountsOf(s).remove(p.id, accountsViewer(s, cx)),
     'accounts.rename': (p, cx) => accountsOf(s).rename(p.id, p.label, accountsViewer(s, cx)),
-    'accounts.pool': (p) => accountsOf(s).setPool(p.providerId, p.on),
+    'accounts.pool': (p, cx) => accountsOf(s).setPool(p.providerId, p.on, accountsViewer(s, cx)),
+    'accounts.dismissNotice': (p) => accountsOf(s).dismissNotice(p.notice),
     'agents.tuning.get': (p) => accountsOf(s).tuning(p.providerId),
     'agents.tuning.set': (p) => accountsOf(s).setTuning(p.providerId, p.tuning),
     'providers.profiles': () => s.providers.profiles(),
-    'providers.addProfile': (p) => s.providers.addProfile(p),
+    // LABIB: a team member's new profile is their own (labib/packages/accounts): no one else's bot runs on it
+    'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },
     'vault.list': (_p, cx) => s.vault.list(scopeOf(cx)),
     'vault.save': (p, cx) => s.vault.save(p, scopeOf(cx)),
     'vault.saveMany': (p, cx) => s.vault.saveMany(p.items, scopeOf(cx)),

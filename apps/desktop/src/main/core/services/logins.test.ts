@@ -1,7 +1,7 @@
 /**
  * Whose logins a bot runs on, on a team's AppuBot Cloud computer (§6.11, review S7): on "each person uses their own"
  * every member's bots run their agents with that member's own home (`loginHome`), keys, Vault and apps; nobody reads
- * another's; switching to shared moves every bot onto the computer's own set with its conversation resumed, and back.
+ * another's. LABIB: shared logins are retired, so a backend's `shared` reads as each person's own.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -101,31 +101,17 @@ describe('each person uses their own logins', () => {
     expect(() => handlers['devices.revoke']({ id: 'ada-mac' }, bo)).toThrow(/admin/);
   });
 
-  it('switching to shared moves every bot onto the team’s logins with its conversation resumed, and back loses nothing', async () => {
+  // LABIB: shared logins are retired (the owner's decision, 2026-12-01, labib/packages/accounts): a backend that still
+  // says `shared` keeps every bot on its member's own logins, and the saved state says `own`
+  it('a backend saying shared keeps every bot on its own member’s logins: shared reads as own', async () => {
     const s = core.services;
     const adaBot = s.bots.list().find((b) => b.name === 'Ada bot')!;
-    const before = runtime.created.filter((c) => c.env?.APPUBOT_BOT_ID === adaBot.id).length;
     s.system.setCloudState({ state: 'ok', logins: 'shared' });
-    expect(s.logins.own()).toBe(false);
-    expect(s.logins.botLoginsLine(adaBot)).toBe('Uses the team’s logins');
-    expect(s.logins.scopeOfBot(adaBot)).toBe('');
-    const r = s.chat.send({ botId: adaBot.id, text: 'again', attachments: [], images: [] });
-    await until(() => runtime.created.filter((c) => c.env?.APPUBOT_BOT_ID === adaBot.id).length > before);
-    const reopened = runtime.created.filter((c) => c.env?.APPUBOT_BOT_ID === adaBot.id).at(-1)!;
-    expect(reopened.loginHome).toBeUndefined();
-    expect(reopened.loginScope).toBeUndefined();
-    expect(reopened.resumeSessionId).toBeTruthy();
-    await until(() => s.threads.messages(r.userMessage.threadId).some((m) => m.id === r.agentMessageId && m.status === 'complete'));
-    // the team's own Vault and keys apply now; Ada's stay where they were
-    expect(s.vault.agentList({ botId: adaBot.id, threadId: 't' } as never).items).toEqual([]);
-    expect(s.providers.secretEnv('claude-code')).toEqual({ ANTHROPIC_API_KEY: 'team-key' });
-    expect(s.vault.list(memberScope('acc_ada')).items.map((i) => i.name)).toEqual(['Ada’s bank']);
-    // and back: her own again
-    s.system.setCloudState({ state: 'ok', logins: 'own' });
+    expect(s.logins.own()).toBe(true);
     expect(s.logins.scopeOfBot(adaBot)).toBe('member:acc_ada');
+    expect(s.logins.botLoginsLine(adaBot)).not.toBe('Uses the team’s logins');
     expect(s.vault.agentList({ botId: adaBot.id, threadId: 't' } as never).items.map((i) => i.name)).toEqual(['Ada’s bank']);
     expect(s.system.cloudInfo()).toMatchObject({ logins: 'own' });
-    // the setting survives a restart of the core (the state file)
     expect(JSON.parse(readFileSync(join(core.ctx.paths.dataDir, 'cloud-state.json'), 'utf8'))).toMatchObject({ logins: 'own' });
   });
 });

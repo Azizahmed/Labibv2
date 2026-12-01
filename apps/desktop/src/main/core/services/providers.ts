@@ -343,6 +343,8 @@ export class ProvidersService {
   list(scope = ''): Provider[] {
     let specs: ProviderSpec[] = [];
     try { specs = this.ctx.runtime.getProviders(); } catch (e) { this.ctx.log.error('runtime.getProviders failed', errMsg(e)); }
+    // LABIB: a team member's view holds only their own profiles: another member's sign-ins are never theirs to pick (labib/packages/accounts)
+    if (scope) specs = specs.filter((s) => this.ctx.s.accounts?.mayUse(s.id, scope) !== false);
     return specs.map((s) => this.toProvider(s, scope));
   }
 
