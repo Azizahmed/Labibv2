@@ -315,6 +315,7 @@
 | `apps/desktop/src/renderer/src/lib/store.ts` | (ومبدّل المساحات: القيمة `workspace` في `SettingsSection`) | صفحة الإعدادات › مساحة العمل › عام | المساحات |
 | `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx` | (ومبدّل المساحات: `WorkspaceStripSlot` في بداية الشريط العلوي و`WorkspaceRowSlot` تحته، ومساحة إشارات المرور `pl-[84px]` على macOS وحده و`pl-2.5` على غيره) | المبدّل في بداية الشريط قبل البحث و+ و«وظّف فريقًا» دون أن يزاحمها، وعلى Linux وWindows لا إشارات مرور في يسار الشريط | المساحات |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | (ومبدّل المساحات: كتلة المساحات تجيب الطرق الإحدى عشرة، `?workspaces=1|studio|busy` يضيف مساحة فريق Acme ومساحة مؤرشفة وطلبي انضمام، وتحلّ محلّ ردود 2C المختصرة) | معاينة لكل حالة من حالات المبدّل والحوارات والإعدادات | المساحات |
+| `apps/desktop/src/renderer/src/features/settings/nav.test.ts` | (ومبدّل المساحات: مجموعة `workspace` أولى قبل مجموعات AppuBot الخمس في اختبار أسماء المجموعات) | الاختبار يثبّت قائمة المجموعات، ومجموعة «مساحة العمل» أضيفت عمدًا | المساحات |
 | `apps/desktop/src/renderer/src/dev/MockGateway.ts` | (ومبدّل المساحات: سطر `?workspaces=` في وصف مفاتيح الرابط بأول الملف) | توثيق مفتاح المعاينة | المساحات |
 
 ## سجل الدمج
