@@ -71,15 +71,21 @@ export interface WorkspacesUi {
   /** a switch refused as busy: whom to stop, and where to go */
   busy: { target: Workspace; names: string[] } | null;
   dialog: 'new' | 'join' | null;
+  /** the code Join a workspace opens with (a join link, `labib://cloud/join?code=…`) */
+  joinCode: string | null;
 }
 
-let state: WorkspacesUi = { items: [], loaded: false, switching: null, busy: null, dialog: null };
+let state: WorkspacesUi = { items: [], loaded: false, switching: null, busy: null, dialog: null, joinCode: null };
 const listeners = new Set<() => void>();
 export function setWorkspacesUi(patch: Partial<WorkspacesUi>): void {
   state = { ...state, ...patch };
   for (const l of listeners) l();
 }
 export const workspacesUi = (): WorkspacesUi => state;
+/** Join a workspace, with a join link's code filled in when there is one (the person still asks to join) */
+export function openJoin(code?: string): void {
+  setWorkspacesUi({ dialog: 'join', joinCode: code ?? null });
+}
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export function useWorkspacesUi<T>(pick: (s: WorkspacesUi) => T): T {
   return useSyncExternalStore(subscribe, () => pick(state), () => pick(state));
@@ -102,6 +108,6 @@ export function resetWorkspacesUi(items: Workspace[] = []): void {
   watching?.();
   watching = null;
   loading = null;
-  state = { items, loaded: items.length > 0, switching: null, busy: null, dialog: null };
+  state = { items, loaded: items.length > 0, switching: null, busy: null, dialog: null, joinCode: null };
   for (const l of listeners) l();
 }

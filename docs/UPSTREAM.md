@@ -325,6 +325,13 @@
 | `apps/desktop/src/main/core/services/agentBridge.voice.test.ts` | (والإصلاحات: اختبار أن `agent.speak` يعيد `notice` حين يرجع إلى صوت الكمبيوتر، ولا يعيده في غير ذلك) | يثبّت السلوك الجديد | الإصلاحات |
 | `apps/desktop/src/main/core/services/channels.test.ts` | (والإصلاحات: اختبار تعليق الرد الصوتي في Telegram بسطر `notice`) | يثبّت السلوك الجديد | الإصلاحات |
 | `apps/desktop/src/main/core/handlers.ts` | (والإصلاحات: `desktopOnly` يرفض من الهاتف المقترن (`full`) قبول طلب انضمام (`workspaces.answer` مع `approve: true`) وإنشاء فريق (`workspaces.team`) في `checkRole`، وحذف مساحة فريق في معالج `workspaces.delete`، بالرمز `desktop_only`) | ما ينفق مالًا أو يؤرشف فريقًا للمالك على الكمبيوتر وحده؛ الانضمام ورموز الدعوة والرفض تبقى للهاتف (الملاحظة 14) | الإصلاحات |
+| `apps/desktop/src/main/electron/deeplinks.ts` | (والإصلاحات: استيراد `labibJoinLink` من `@labib/wiring/main`، ورابط `labib://cloud/join?code=…` يرسل إلى النافذة `appubot:navigate` بالقيمة `{ to: 'join', id: <الرمز> }`) | رابط الانضمام في صفحة الانضمام يفتح حوار «الانضمام إلى مساحة عمل» والرمز مكتوب فيه (الملاحظة 16) | الإصلاحات |
+| `apps/desktop/src/preload/index.ts` | (والإصلاحات: القيمة `'join'` في نوع `to` في `onNavigate`) | رابط الانضمام يصل إلى النافذة من القناة نفسها | الإصلاحات |
+| `apps/desktop/src/preload/api.d.ts` | (والإصلاحات: القيمة `'join'` في نوع `to` في `onNavigate`) | رابط الانضمام يصل إلى النافذة من القناة نفسها | الإصلاحات |
+| `apps/desktop/src/renderer/src/App.tsx` | (والإصلاحات: استيراد `openJoin` من `@labib/ui/workspaces`، وسطر في معالج `onNavigate` يفتح به حوار الانضمام حين `to === 'join'`) | رابط الانضمام يفتح الحوار والرمز مكتوب فيه، ولا ينضمّ أحد بالرابط وحده | الإصلاحات |
+| `apps/desktop/electron-builder.yml` | (والإصلاحات: `mac.protocols` بالمخطط `labib`) | macOS لا يفتح روابط `labib://` إلا لمخطط يعلنه التطبيق في Info.plist | الإصلاحات |
+| `apps/desktop/src/main/core/services/cloudFake.ts` | (والإصلاحات: مساحات عمل الفرق في الخادم الوهمي: `/join` و`/workspaces/team`، و`/teams/:id/join-code` و`/join-requests` و`/join-requests/:id` و`/archive` و`/restore`، وحقول `owner` و`mark` و`archivedAt` في ملخّص الفريق، وطلب انضمام سارة في حالات مشرف Acme) | المعاينة والتشغيل التجريبي بـ`APPUBOT_CLOUD_FAKE` يعرفان مسارات 2C كما يجيبها `labib/server` (الملاحظة 16) | الإصلاحات |
+| `apps/desktop/src/main/core/services/cloudAccount.teams.test.ts` | (والإصلاحات: اختبارات مسارات مساحات عمل الفرق في الخادم الوهمي) | يثبّت السلوك الجديد | الإصلاحات |
 
 ## سجل الدمج
 

@@ -47,6 +47,8 @@ import type { Resting } from '@labib/hibernate/electron';
 // workspaces (labib/packages/workspaces): index.ts's `resolvePaths()` returns `labibWorkspacePaths(...)`, and the core is
 // made through `labibWorkspaceCore(createCore, deps)`, the stand-in that follows an in-process switch between workspaces
 export { workspaceCore as labibWorkspaceCore, workspacePaths as labibWorkspacePaths } from '@labib/workspaces/electron';
+// a team's join link (`labib://cloud/join?code=…`): electron/deeplinks.ts opens Join a workspace with it
+export { parseJoinLink as labibJoinLink } from '@labib/workspaces';
 // the Office manager is the person's, not a workspace's: it sees every workspace through the switch (contract 2E)
 import { officeWorkspaces } from '@labib/workspaces/electron';
 

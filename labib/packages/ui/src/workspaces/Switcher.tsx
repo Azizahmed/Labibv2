@@ -10,7 +10,7 @@ import type { Workspace } from '@appubot/protocol';
 import type { Mark } from '@labib/workspaces/marks';
 import { useLang } from '../lang';
 import { createWorkspace, joinWorkspace, pickWorkspace, setMuted } from './actions';
-import { setWorkspacesUi, useWorkspacesUi, watchWorkspaces, type WorkspacesBridge, type WorkspacesKit } from './host';
+import { openJoin, setWorkspacesUi, useWorkspacesUi, watchWorkspaces, workspacesUi, type WorkspacesBridge, type WorkspacesKit } from './host';
 import { Bell, BellOff, Check, ChevronsUpDown, CreditCard, Gear, Lock, LogIn, Plus, User, Users } from './icons';
 import { WorkspaceMark } from './Mark';
 import { MarkPicker } from './MarkPicker';
@@ -57,7 +57,7 @@ export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: Work
       onSelect: () => void pickWorkspace(bridge, w, on),
     })),
     'separator' as const,
-    { label: t('labib.workspaces.menu.join'), leading: dim(<LogIn />), onSelect: () => setWorkspacesUi({ dialog: 'join' }) },
+    { label: t('labib.workspaces.menu.join'), leading: dim(<LogIn />), onSelect: () => openJoin() },
     { label: t('labib.workspaces.menu.new'), leading: dim(<Plus />), onSelect: () => setWorkspacesUi({ dialog: 'new' }) },
     'separator' as const,
     { label: t('labib.workspaces.menu.settings'), leading: dim(<Gear />), onSelect: () => bridge.openSettings() },
@@ -110,7 +110,7 @@ function WorkspaceDialogs({ kit, bridge }: { kit: WorkspacesKit; bridge: Workspa
   const items = useWorkspacesUi((s) => s.items);
   const target = switching ? items.find((w) => workspaceName(w) === switching) : undefined;
   const on = bridge.useOnScreen();
-  const close = () => setWorkspacesUi({ dialog: null });
+  const close = () => setWorkspacesUi({ dialog: null, joinCode: null });
   return (
     <>
       {dialog === 'new' ? <NewWorkspaceDialog kit={kit} bridge={bridge} onClose={close} /> : null}
@@ -238,7 +238,8 @@ export function JoinDialog({ kit, bridge, onClose }: { kit: WorkspacesKit; bridg
   const items = useWorkspacesUi((s) => s.items);
   const on = bridge.useOnScreen();
   const shown = shownWorkspace(items, on);
-  const [raw, setRaw] = useState('');
+  // a join link's code, already in the field
+  const [raw, setRaw] = useState(() => workspacesUi().joinCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ status: 'pending' | 'joined'; name?: string } | null>(null);

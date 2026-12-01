@@ -11,7 +11,7 @@ import type { MethodName, Workspace } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
   JoinDialog, NewWorkspaceDialog, SwitchingMoment, WorkspaceGeneral, WorkspaceNavHeading, WorkspaceSwitcher, busyNames, createWorkspace,
-  deleteOutcome, joinInput, joinWorkspace, newFormProblem, patternFor, pickAction, pickWorkspace, refusal, resetWorkspacesUi, shownWorkspace,
+  deleteOutcome, joinInput, joinWorkspace, newFormProblem, openJoin, patternFor, pickAction, pickWorkspace, refusal, resetWorkspacesUi, shownWorkspace,
   sixMonthsAfter, switcherItems, workspaceName, workspacesUi, type WorkspacesBridge, type WorkspacesKit,
 } from '../src/workspaces';
 
@@ -251,6 +251,19 @@ describe('drawn in English and in Arabic', () => {
       expect(out).toContain(say('placeholder="labib.bot/j/… or K7QF-M2XR"', 'placeholder="labib.bot/j/… أو K7QF-M2XR"'));
       expect(text(out)).toContain(say('It opens beside Personal. Nothing moves between them.', 'تُفتح بجانب الشخصية، ولا ينتقل شيء بينهما.'));
       expect(text(out)).toContain(say('Ask to join', 'اطلب الانضمام'));
+      expect(out).toContain('value=""');
+    });
+
+    it(`${lang}: a join link opens Join a workspace with its code in the field, and closing forgets it`, () => {
+      setLocale(lang);
+      resetWorkspacesUi(ITEMS);
+      openJoin('K7QF-M2XR');
+      expect(workspacesUi()).toMatchObject({ dialog: 'join', joinCode: 'K7QF-M2XR' });
+      const out = html(h(WorkspaceSwitcher, { kit, bridge: fakeBridge().bridge }));
+      expect(out).toContain('value="K7QF-M2XR"');
+      expect(out).toContain('dir="ltr"');
+      openJoin();
+      expect(workspacesUi()).toMatchObject({ dialog: 'join', joinCode: null });
     });
 
     it(`${lang}: Settings › Workspace on Personal: its kind, just you, the mark, mute, the archive and why it can’t be deleted`, () => {
