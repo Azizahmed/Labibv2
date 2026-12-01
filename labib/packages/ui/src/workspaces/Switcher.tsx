@@ -194,7 +194,7 @@ export function NewWorkspaceDialog({ kit, bridge, onClose }: { kit: WorkspacesKi
       footer={(
         <>
           {error ? <p role="alert" className="lb-ws-footer-error">{error}</p> : null}
-          <kit.Button variant="ghost" onClick={onClose}>{t('labib.workspaces.cancel')}</kit.Button>
+          {/* no Cancel: the dialog's ✕ and Esc close it (one close button) */}
           <kit.Button variant="primary" disabled={!!problem} loading={busy} onClick={() => void create()}>{t('labib.workspaces.create')}</kit.Button>
         </>
       )}
@@ -263,10 +263,8 @@ export function JoinDialog({ kit, bridge, onClose }: { kit: WorkspacesKit; bridg
       footer={done ? (
         <kit.Button variant="primary" onClick={onClose}>{t('labib.workspaces.join.done')}</kit.Button>
       ) : (
-        <>
-          <kit.Button variant="ghost" onClick={onClose}>{t('labib.workspaces.cancel')}</kit.Button>
-          <kit.Button variant="primary" disabled={!raw.trim()} loading={busy} onClick={() => void ask()}>{t('labib.workspaces.join.ask')}</kit.Button>
-        </>
+        // no Cancel: the dialog's ✕ and Esc close it (one close button)
+        <kit.Button variant="primary" disabled={!raw.trim()} loading={busy} onClick={() => void ask()}>{t('labib.workspaces.join.ask')}</kit.Button>
       )}
     >
       {done ? (

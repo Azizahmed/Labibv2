@@ -250,8 +250,14 @@ describe('Settings › Voice › Cloud voices', () => {
     // empty, the key field follows the Arabic of its placeholder; addresses stay left to right
     expect(out).toMatch(/<input[^>]*dir="auto"[^>]*type="password"[^>]*placeholder="الصق المفتاح" value=""/);
     expect(out).toMatch(/<input[^>]*dir="ltr"[^>]*type="url"[^>]*value="http:\/\/192\.168\.1\.20:8000\/v1"/);
+    // one close button on the provider form (✕ / Esc, no Cancel beside Save)
+    expect(out).toContain('aria-label="إغلاق"');
+    expect(out).not.toContain('>إلغاء<');
     expect(out).not.toMatch(/Cloud voices|Hearing uses|Key saved/);
     setLocale('en');
+    const enOut = render(cloud(), { form: formFromProvider(studio) });
+    expect(enOut).toContain('aria-label="Close"');
+    expect(enOut).not.toContain('>Cancel<');
   });
 });
 

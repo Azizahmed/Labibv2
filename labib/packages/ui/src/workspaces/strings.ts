@@ -73,7 +73,6 @@ export const WORKSPACES_EN: Table = {
   'labib.workspaces.mark.full': 'Every mark is taken.',
   'labib.workspaces.shuffle': 'Shuffle',
   'labib.workspaces.create': 'Create',
-  'labib.workspaces.cancel': 'Cancel',
   'labib.workspaces.checkout': 'Finish paying in your browser. The team workspace shows up here once it’s done.',
   'labib.workspaces.teamCreated': '{name} is ready for your team',
   // Join a workspace
@@ -199,7 +198,6 @@ export const WORKSPACES_AR: Table = {
   'labib.workspaces.mark.full': 'كل الشارات مأخوذة.',
   'labib.workspaces.shuffle': 'عشوائي',
   'labib.workspaces.create': 'إنشاء',
-  'labib.workspaces.cancel': 'إلغاء',
   'labib.workspaces.checkout': 'أكمل الدفع في متصفحك، وستظهر مساحة الفريق هنا حين ينتهي.',
   'labib.workspaces.teamCreated': '{name} جاهزة لفريقك',
   'labib.workspaces.join.title': 'الانضمام إلى مساحة عمل',

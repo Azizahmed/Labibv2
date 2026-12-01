@@ -240,7 +240,9 @@ describe('drawn in English and in Arabic', () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);
       const words = text(html(h(NewWorkspaceDialog, { kit, bridge: fakeBridge().bridge, onClose: () => {} })));
-      for (const item of say('New workspace|Its own agents, memory, keys and rooms.|Name|Who uses it|Just me|Team|Mark|Colour|Pattern|Shuffle|Cancel|Create', 'مساحة عمل جديدة|لها وكلاؤها وذاكرتها ومفاتيحها وغرفها.|الاسم|من يستخدمها|أنا فقط|فريق|الشارة|اللون|النقش|عشوائي|إلغاء|إنشاء').split('|')) expect(words).toContain(item);
+      for (const item of say('New workspace|Its own agents, memory, keys and rooms.|Name|Who uses it|Just me|Team|Mark|Colour|Pattern|Shuffle|Create', 'مساحة عمل جديدة|لها وكلاؤها وذاكرتها ومفاتيحها وغرفها.|الاسم|من يستخدمها|أنا فقط|فريق|الشارة|اللون|النقش|عشوائي|إنشاء').split('|')) expect(words).toContain(item);
+      // one close button: the dialog's ✕ (and Esc), no Cancel in the footer
+      expect(words).not.toContain(say('Cancel', 'إلغاء'));
       expect(words).not.toMatch(/Business|Its own name/);
     });
 
@@ -251,6 +253,7 @@ describe('drawn in English and in Arabic', () => {
       expect(out).toContain(say('placeholder="labib.bot/j/… or K7QF-M2XR"', 'placeholder="labib.bot/j/… أو K7QF-M2XR"'));
       expect(text(out)).toContain(say('It opens beside Personal. Nothing moves between them.', 'تُفتح بجانب الشخصية، ولا ينتقل شيء بينهما.'));
       expect(text(out)).toContain(say('Ask to join', 'اطلب الانضمام'));
+      expect(text(out)).not.toContain(say('Cancel', 'إلغاء'));
       expect(out).toContain('value=""');
     });
 

@@ -9,6 +9,7 @@ import { useEffect, useId, useState, type ComponentType, type ReactNode } from '
 import { t } from '@appubot/chat-core';
 import { CLOUD_VOICE_KINDS, type CloudVoiceProvider, type MethodParams, type MethodResult } from '@appubot/protocol';
 import { useLang } from '../lang';
+import { CloseButton } from '../CloseButton';
 import {
   KIND_HINTS, directionChoices, emptyForm, formFromProvider, formOk, keyPlaceholder, kindName, needsNotice, saveParams,
   switchKind, testLine, useParams, validateForm,
@@ -90,7 +91,7 @@ function VoiceField({ kit, id, form, set, list, error }: {
   );
 }
 
-/** Adding or editing a provider: kind (when new), name, address, key, models, voice; Save and Cancel. */
+/** Adding or editing a provider: kind (when new), name, address, key, models, voice; Save, and the one ✕ (or Esc) to close it. */
 export function ProviderFormView({ kit, form, onChange, onSave, onCancel, saving, tried, list }: {
   kit: CloudVoicesKit; form: ProviderForm; onChange: (f: ProviderForm) => void; onSave: () => void; onCancel: () => void;
   saving: boolean; tried: boolean; list: CloudVoiceInfo[] | undefined;
@@ -108,7 +109,14 @@ export function ProviderFormView({ kit, form, onChange, onSave, onCancel, saving
     </Field>
   );
   return (
-    <form className={cx(kit.row, 'flex flex-col gap-3')} onSubmit={(e) => { e.preventDefault(); onSave(); }} aria-label={form.isNew ? t('labib.voiceCloud.add') : form.name}>
+    <form className={cx(kit.row, 'flex flex-col gap-3')} onSubmit={(e) => { e.preventDefault(); onSave(); }} aria-label={form.isNew ? t('labib.voiceCloud.add') : form.name}
+      // Esc closes the form as its ✕ does, and goes no further (Settings would close too)
+      onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); onCancel(); } }}>
+      {/* what the form is, and the one close button (no Cancel beside Save) */}
+      <div className="flex items-center justify-between gap-2">
+        <span dir="auto" className={cx(kit.rowTitle, 'min-w-0 truncate')}>{form.isNew ? t('labib.voiceCloud.add') : form.name}</span>
+        <CloseButton onClose={onCancel} />
+      </div>
       {form.isNew ? (
         <Field kit={kit} id={`${base}-kind`} label={t('labib.voiceCloud.kind')} {...(form.kind === 'openai' ? { hint: t('labib.voiceCloud.kind.openaiHint') } : {})}>
           <kit.Select id={`${base}-kind`} value={form.kind} onChange={(e: { target: { value: string } }) => onChange(switchKind(form, e.target.value as CloudVoiceKind, tr))}>
@@ -138,7 +146,6 @@ export function ProviderFormView({ kit, form, onChange, onSave, onCancel, saving
       </div>
       <VoiceField kit={kit} id={`${base}-voice`} form={form} list={list} set={(voice) => onChange({ ...form, voice })} {...err('voice')} />
       <div className="flex items-center justify-end gap-2">
-        <kit.Button variant="ghost" size="sm" onClick={onCancel}>{t('labib.voiceCloud.cancel')}</kit.Button>
         <kit.Button type="submit" variant="primary" size="sm" loading={saving} disabled={saving || (tried && !formOk(form))}>{t('labib.voiceCloud.save')}</kit.Button>
       </div>
     </form>
