@@ -17,7 +17,7 @@ export const SIDEBAR_WIDTH = 308;
 /** The Connect apps popup's two views. */
 // LABIB: the popup is Labib's Marketplace: Apps (its two views), then Agents and Skills
 export type AppsView = 'browse' | 'connected' | 'agents' | 'skills';
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import';
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */;
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
 export type ComputerActionEvent = EventPayload<'computer.action'>;

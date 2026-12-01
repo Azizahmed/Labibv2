@@ -885,14 +885,30 @@ export function createHandlers(g: MockGateway): Handlers {
     'learning.get': (p) => ({ enabled: true, ...(p?.botId ? { bot: { id: p.botId, learn: true } } : {}), items: [] }),
     'learning.update': (p) => ({ enabled: p.enabled ?? true, ...(p.botId ? { bot: { id: p.botId, learn: p.learn ?? true } } : {}), items: [] }),
     'learning.undo': (p) => ({ ok: true as const, item: { id: p.id, botId: 'mock', kind: 'memory' as const, text: '', signals: [], createdAt: Date.now(), undoneAt: Date.now() }, removed: false }),
-    // LABIB: workspaces (labib/packages/workspaces) in the preview: Personal and one more, kept in memory; a switch only
-    // moves the tick (the real app restarts its core and reloads the window)
-    ...((): Pick<Handlers, 'workspaces.list' | 'workspaces.create' | 'workspaces.update' | 'workspaces.delete' | 'workspaces.restore' | 'workspaces.switch'> => {
+    // LABIB: workspaces (labib/packages/workspaces) in the preview, kept in memory; a switch only moves the tick (the real
+    // app restarts its core and reloads the window). Personal and Studio; `?workspaces=1` adds Acme's team workspace
+    // (open `&cloud=team-admin` too for its members, invite and join requests) and an archived one; `?workspaces=studio`
+    // starts in Studio; `?workspaces=busy` answers a switch with two bots mid-turn until "Switch anyway". Join: a code
+    // with K7QF waits for an admin, J0IN joins Acme, EXPD has expired, anything else is no such code.
+    ...((): Pick<Handlers, 'workspaces.list' | 'workspaces.create' | 'workspaces.update' | 'workspaces.delete' | 'workspaces.restore' | 'workspaces.switch' | 'workspaces.invite' | 'workspaces.join' | 'workspaces.requests' | 'workspaces.answer' | 'workspaces.team'> => {
       const now = Date.now();
-      let items: Workspace[] = [
-        { id: 'personal', name: 'Personal', kind: 'local', mark: { colour: 0, pattern: 0 }, state: 'active', current: true, createdAt: now - 90 * 86_400_000, usedAt: now - 60_000, muted: false },
-        { id: 'wmockstudio', name: 'Studio', kind: 'local', mark: { colour: 4, pattern: 7 }, state: 'active', current: false, createdAt: now - 7 * 86_400_000, usedAt: now - 86_400_000, muted: false },
+      const DAY = 86_400_000;
+      const mode = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('workspaces');
+      const rich = mode !== null;
+      const extra: Workspace[] = [
+        { id: 'wmockacme', name: 'Acme', kind: 'team', mark: { colour: 6, pattern: 3 }, state: 'active', current: false, createdAt: now - 3 * DAY, usedAt: now - 3_600_000, muted: true, team: 'team_acme' },
+        { id: 'wmockold', name: 'Wedding plans', kind: 'local', mark: { colour: 9, pattern: 5 }, state: 'archived', current: false, createdAt: now - 200 * DAY, usedAt: now - 40 * DAY, archivedAt: now - 20 * DAY, muted: false },
       ];
+      let items: Workspace[] = [
+        { id: 'personal', name: 'Personal', kind: 'local', mark: { colour: 0, pattern: 0 }, state: 'active', current: mode !== 'studio', createdAt: now - 90 * DAY, usedAt: now - 60_000, muted: false },
+        { id: 'wmockstudio', name: 'Studio', kind: 'local', mark: { colour: 5, pattern: 7 }, state: 'active', current: mode === 'studio', createdAt: now - 7 * DAY, usedAt: now - DAY, muted: false },
+        ...(rich ? extra : []),
+      ];
+      let busy = mode === 'busy';
+      let requests: { id: string; email: string; name?: string; at: number }[] = rich ? [
+        { id: 'req_noura', email: 'noura@example.com', name: 'Noura', at: now - 2 * 3_600_000 },
+        { id: 'req_omar', email: 'omar@example.com', at: now - DAY },
+      ] : [];
       const find = (id: string): Workspace => { const w = items.find((i) => i.id === id); if (!w) throw notFound('Workspace'); return w; };
       const taken = (m: { colour: number; pattern: number }, except?: string) => items.some((i) => i.id !== except && i.mark.colour === m.colour && i.mark.pattern === m.pattern);
       const put = (w: Workspace): Workspace => { items = items.some((i) => i.id === w.id) ? items.map((i) => (i.id === w.id ? w : i)) : [...items, w]; g.emit('workspaces.updated', { items }); return w; };
@@ -921,9 +937,31 @@ export function createHandlers(g: MockGateway): Handlers {
         'workspaces.restore': (p) => { const { archivedAt: _a, ...w } = find(p.id); return put({ ...w, state: 'active' }); },
         'workspaces.switch': (p) => {
           const w = find(p.id);
+          if (w.current) return { ok: true as const };
           if (w.state === 'archived') throw new GatewayError('archived', 'That workspace is archived: restore it first.');
+          if (w.kind !== 'local') throw new GatewayError('unavailable', 'A team workspace opens on its team’s computer.');
+          if (busy && !p.force) throw new GatewayError('busy', 'Ledger and Appu are in the middle of a turn.', { botIds: ['bot_ledger', 'bot_appu'], names: ['Ledger', 'Appu'] });
+          busy = false;
           switchTo(w.id);
           return { ok: true as const };
+        },
+        'workspaces.invite': () => ({ code: 'K7QF-M2XR', link: 'https://labib.bot/j/K7QF-M2XR', expiresAt: Date.now() + 7 * DAY }),
+        'workspaces.join': (p) => {
+          const code = p.code.toUpperCase();
+          if (code.includes('EXPD')) throw new GatewayError('expired', 'That invite has expired.');
+          if (code.includes('J0IN')) {
+            const acme = items.find((i) => i.id === 'wmockacme') ?? put({ ...extra[0]!, createdAt: Date.now() });
+            return { status: 'joined' as const, workspace: acme, team: 'team_acme' };
+          }
+          if (code.includes('K7QF')) return { status: 'pending' as const };
+          throw new GatewayError('invalid_code', 'No workspace has that code.');
+        },
+        'workspaces.requests': () => ({ requests }),
+        'workspaces.answer': (p) => { requests = requests.filter((r) => r.id !== p.requestId); return { ok: true as const }; },
+        'workspaces.team': (p) => {
+          if (taken(p.mark)) throw new GatewayError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+          const w = put({ id: `wmock${Date.now().toString(36)}`, name: p.name.trim(), kind: 'team', mark: p.mark, state: 'active', current: false, createdAt: Date.now(), muted: false, team: 'team_acme' });
+          return { status: 'created' as const, workspace: w };
         },
       };
     })(),

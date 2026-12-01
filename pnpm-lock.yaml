@@ -684,6 +684,9 @@ importers:
       '@labib/mcp-apps':
         specifier: workspace:*
         version: link:../mcp-apps
+      '@labib/workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -799,6 +802,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
     devDependencies:
       '@appubot/agent-runtime':
         specifier: workspace:*

@@ -46,6 +46,8 @@ export function toWire(item: WorkspaceItem, current: string): Workspace {
     id: item.id, name: item.name, kind: item.kind, mark: { ...item.mark }, state: item.state, current: item.id === current,
     createdAt: item.createdAt, ...(item.usedAt !== undefined ? { usedAt: item.usedAt } : {}),
     ...(item.archivedAt !== undefined ? { archivedAt: item.archivedAt } : {}), muted: item.muted === true,
+    // a team workspace's team (2C keeps `team.id`): the window opens it as that team's cloud computer
+    ...(typeof item.team?.id === 'string' ? { team: item.team.id } : {}),
   };
 }
 

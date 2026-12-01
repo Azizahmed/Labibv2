@@ -577,6 +577,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workspaces.delete': (p) => workspacesOf(s).delete(p),
     'workspaces.restore': (p) => workspacesOf(s).restore(p),
     'workspaces.switch': (p) => workspacesOf(s).switch(p),
+    // LABIB: STAND-INS (2B, so the window typechecks): joining and invites are 2C's, whose handlers replace these
+    'workspaces.invite': () => { throw new RpcError('unavailable', 'Invites aren’t on this computer yet.'); },
+    'workspaces.join': () => { throw new RpcError('unavailable', 'Joining a workspace isn’t on this computer yet.'); },
+    'workspaces.requests': () => { throw new RpcError('unavailable', 'Join requests aren’t on this computer yet.'); },
+    'workspaces.answer': () => { throw new RpcError('unavailable', 'Join requests aren’t on this computer yet.'); },
+    'workspaces.team': () => { throw new RpcError('unavailable', 'Team workspaces aren’t on this computer yet.'); },
 
     // LABIB: the developer Inspector (`CoreDeps.inspector`); only the computer's own window gets here (`checkRole`)
     'inspector.read': (p) => inspectorOf(s).read(p),

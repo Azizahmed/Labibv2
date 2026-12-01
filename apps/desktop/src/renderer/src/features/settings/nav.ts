@@ -22,7 +22,7 @@ import { machineParams, t } from '../../lib/i18n';
  * picked in Settings' switcher behaves) and App (how AppuBot looks and which version it is).
  */
 
-export type SettingsGroupId = 'account' | 'ai' | 'connections' | 'computer' | 'app';
+export type SettingsGroupId = 'workspace' /* LABIB */ | 'account' | 'ai' | 'connections' | 'computer' | 'app';
 
 export interface SettingsPage {
   id: SettingsSection;
@@ -45,6 +45,8 @@ export interface SettingsNavItem extends SettingsPage {
 const heading = (word: string): string => word.charAt(0).toLocaleUpperCase() + word.slice(1);
 
 export const SETTINGS_NAV_GROUPS: { id: SettingsGroupId; label: string }[] = [
+  // LABIB: the workspace on screen first, its heading its mark and name (SettingsView), beside the Account group
+  { id: 'workspace', get label() { return t('labib.workspaces.settings.group'); } },
   { id: 'account', get label() { return t('settings.page.account'); } },
   { id: 'ai', get label() { return t('settings.group.ai'); } },
   { id: 'connections', get label() { return t('settings.group.connections'); } },
@@ -72,6 +74,8 @@ const page = (id: SettingsSection, icon: LucideIcon): SettingsPage => ({
 });
 
 export const SETTINGS_PAGES: SettingsPage[] = [
+  // LABIB: Settings › Workspace › General (@labib/ui/workspaces); its words are Labib's (`labib.workspaces.settings.*`)
+  { id: 'workspace', icon: SettingsGear, get label() { return t('labib.workspaces.settings.nav'); }, get description() { return t('labib.workspaces.settings.desc'); } },
   page('account', SettingsUser),
   page('billing', SettingsCard),
   page('team', SettingsUsers),
@@ -104,6 +108,8 @@ const row = (group: SettingsGroupId, id: SettingsSection): SettingsNavItem => {
 };
 
 export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
+  // LABIB: the workspace on screen: its General page (only where this computer keeps workspaces: SettingsView)
+  row('workspace', 'workspace'),
   // the account, the money and the team first: where people look for them (Team only while on one: SettingsView)
   row('account', 'account'),
   row('account', 'billing'),
