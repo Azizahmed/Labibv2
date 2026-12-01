@@ -8,7 +8,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { faceToStyle, type StarterCard } from '@labib/catalogue';
-import { isConnected } from '../src/core/conn';
+import { errorKey, isConnected } from '../src/core/conn';
 import { hireables, NoEngine, type Level } from '../src/core/team';
 import { haptics } from '../src/platform/haptics';
 import { bundledCatalogue } from '../src/platform/catalogue';
@@ -63,7 +63,7 @@ export default function Hire() {
       router.replace({ pathname: '/bot/[id]', params: { id } });
     } catch (e) {
       haptics.error();
-      setError(e instanceof NoEngine ? t('hire.noEngine') : t('hire.failed', { error: e instanceof Error ? e.message : String(e) }));
+      setError(e instanceof NoEngine ? t('hire.noEngine') : t('hire.failed', { error: t(errorKey(e)) }));
     } finally {
       setBusy(false);
     }

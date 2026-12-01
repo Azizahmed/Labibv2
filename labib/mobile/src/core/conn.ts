@@ -50,11 +50,20 @@ export function routeLabel(kind: Route['kind']): MessageKey {
   }
 }
 
-const KNOWN = new Set(['no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit', 'desktop_only']);
+const KNOWN = new Set([
+  'no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit', 'desktop_only',
+  // the computer's own refusals (its RpcError codes)
+  'forbidden', 'not_found', 'unavailable', 'unsupported', 'update_required', 'too_large',
+  // the phone's own
+  'no_opener',
+]);
 
-/** The app string for an error from the client (pairing, a call, a route): by its code, else the generic one. */
+/**
+ * The app string for an error from the client (pairing, a call, a route) or the computer: by its code, else the generic
+ * one. The error's own message is English (or the computer's words), so it is never put into a sentence the person reads.
+ */
 export function errorKey(e: unknown): MessageKey {
-  const code = e instanceof GatewayError ? e.code : '';
+  const code = errorCode(e);
   return KNOWN.has(code) ? (`err.${code}` as MessageKey) : 'err.generic';
 }
 
@@ -69,7 +78,15 @@ export function pairingDetail(e: unknown): string | undefined {
   return words && !/^Pairing failed \(\d+\)$/.test(words) ? words.slice(0, 200) : undefined;
 }
 
-export const errorCode = (e: unknown): string => (e instanceof GatewayError ? e.code : '');
+/** A `GatewayError`'s code, or the `code` of the phone's own coded errors (`codedError`). */
+export const errorCode = (e: unknown): string => {
+  if (e instanceof GatewayError) return e.code;
+  const code = e instanceof Error ? (e as Error & { code?: unknown }).code : undefined;
+  return typeof code === 'string' ? code : '';
+};
+
+/** An error the screens tell by its code (`errorKey`), not by its message. */
+export const codedError = (code: string): Error => Object.assign(new Error(code), { code });
 
 /** Whether a failed call may be sent again as it is (the line failed, not the computer's answer). */
 export function isTransient(e: unknown): boolean {

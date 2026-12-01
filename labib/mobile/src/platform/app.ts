@@ -15,7 +15,7 @@ import {
   EMPTY_COMPUTERS, activeComputer, addComputer, canAdd, computerFrom, noteRoute, removeComputer, setActive, sameComputer,
   type Computer, type ComputersFile,
 } from '../core/computers';
-import { errorCode, isConnected, isTransient, type Conn } from '../core/conn';
+import { codedError, errorCode, isConnected, isTransient, type Conn } from '../core/conn';
 import { applyLanguage, isRtl, resolveLang, translate, type Lang, type LangSetting } from '../core/i18n';
 import { cardAhead, cardCall, type CardPart } from '../core/cards';
 import type { FormValues } from '../core/forms';
@@ -623,12 +623,12 @@ export async function refresh(): Promise<void> {
 /**
  * What the person did on a bot's card (`chat.ui`): a tick, an added or removed item and a typed value show at once
  * (the card as the computer will make it, @labib/genui's `cardAfterEvent`); the computer's own copy replaces it when
- * it comes, and a refusal puts the card back. A button press starts a turn: nothing shows ahead of it. Throws the
- * computer's words when it refuses.
+ * it comes, and a refusal puts the card back. A button press starts a turn: nothing shows ahead of it. Throws a coded
+ * error when offline or refused; the card says it by its code (`errorKey`).
  */
 export async function sendCardEvent(threadId: string, messageId: string, part: CardPart, ev: UiEvent): Promise<void> {
   const l = link;
-  if (!l) throw new Error('Not connected to your computer');
+  if (!l) throw codedError('not_connected');
   const ahead = cardAhead(part, ev);
   if (ahead) patchData((d) => putCardPart(d, threadId, messageId, ahead));
   try {

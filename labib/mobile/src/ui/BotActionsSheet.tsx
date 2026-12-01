@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import type { Bot, Workspace } from '@appubot/protocol';
 import { activeComputer } from '../core/computers';
+import { errorKey } from '../core/conn';
 import { PHONE_COPY_DEFAULTS, copyParams, copyTargets, workspaceLabel, type PhoneCopyChoices } from '../core/copyBot';
 import { callComputer } from '../platform/app';
 import { haptics } from '../platform/haptics';
@@ -60,7 +61,7 @@ export function BotActionsSheet({ bot, onClose, onSettings }: { bot: Bot | null;
       setDone(r);
       setStage('done');
     } catch (e) {
-      setFailed(t('copy.failed', { reason: e instanceof Error ? e.message : String(e) }));
+      setFailed(t('copy.failed', { reason: t(errorKey(e)) }));
     } finally {
       setBusy(false);
     }
