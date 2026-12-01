@@ -49,8 +49,14 @@ export class TeamService {
     return this.fresh(account, teamId);
   }
 
+  /**
+   * Shared logins are retired (the owner's decision, 2026-12-01): each member's bots use only that member's own AI
+   * logins, so `shared` is refused and every team is on `own` (a row saved as shared reads as own: `teamLogins`).
+   * `own` still answers and tells the computer, for apps that set it.
+   */
   async setLogins(account: AccountRow, teamId: string, logins: CloudTeamLogins): Promise<CloudTeam> {
     const { team } = await this.admin(account, teamId);
+    if (logins !== 'own') throw E.invalid('A team’s logins are always each person’s own: shared logins are no longer offered.');
     await this.ctx.repo.teams.update(team.id, { logins });
     const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: team.id });
     if (c?.state === 'running' && c.publicUrl) {

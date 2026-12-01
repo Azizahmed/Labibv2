@@ -253,14 +253,20 @@ describe('seats and the plan', () => {
     expect(h.payments.charges.at(-1)!.amountHalalas).toBe(19_900 + 7_500);
   });
 
-  it('lets an admin choose how the computer signs agents in, and tells it', async () => {
+  it('keeps every team on each person’s own logins: shared is refused, and a team saved as shared reads as own', async () => {
     const h = await harness();
     const { alice, id } = await acme(h, 3);
     expect(await team(h, alice, id)).toMatchObject({ logins: 'own' });
     h.control.calls.length = 0;
-    const t = CloudTeamSchema.parse((await h.call('POST', `/v1/teams/${id}/logins`, { token: alice, body: { logins: 'shared' } })).json);
-    expect(t.logins).toBe('shared');
-    expect(h.control.calls).toEqual([expect.objectContaining({ call: 'state', arg: { state: 'ok', logins: 'shared' } })]);
+    const refused = await h.call('POST', `/v1/teams/${id}/logins`, { token: alice, body: { logins: 'shared' } });
+    expect(refused.status).toBe(400);
+    expect(refused.json.error.code).toBe('invalid_request');
+    expect(h.control.calls).toEqual([]);
     expect((await h.call('POST', `/v1/teams/${id}/logins`, { token: alice, body: { logins: 'nonsense' } })).status).toBe(400);
+    // a team set to shared before it was retired
+    await h.ctx.repo.teams.update(id, { logins: 'shared' });
+    expect(await team(h, alice, id)).toMatchObject({ logins: 'own' });
+    const t = CloudTeamSchema.parse((await h.call('POST', `/v1/teams/${id}/logins`, { token: alice, body: { logins: 'own' } })).json);
+    expect(t.logins).toBe('own');
   });
 });

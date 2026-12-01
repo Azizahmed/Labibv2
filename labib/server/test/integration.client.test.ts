@@ -180,7 +180,9 @@ describe('CloudApi (packages/client) against the server', () => {
     await alice.setMemberRole(id, bobMember.id, 'admin');
     await alice.renameTeam(id, 'Acme Co');
     expect((await bob.team(id)).name).toBe('Acme Co');
-    await alice.setTeamLogins(id, 'shared');
+    // shared logins are retired (2026-12-01): refused; each person's own stays
+    await expect(alice.setTeamLogins(id, 'shared')).rejects.toMatchObject({ code: 'invalid_request' });
+    expect((await alice.setTeamLogins(id, 'own')).logins).toBe('own');
     await expect(alice.leaveTeam(id)).resolves.toEqual({ ok: true });
     await expect(alice.team(id)).rejects.toMatchObject({ code: 'not_found' });
     await expect(bob.removeMember(id, bobMember.id)).rejects.toMatchObject({ code: 'last_admin' });
