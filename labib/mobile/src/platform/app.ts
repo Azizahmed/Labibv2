@@ -8,7 +8,7 @@
  * key came with the QR), and the token the computer answers with is kept in the secure store.
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
-import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type MethodParams, type MethodResult, type Thread, type Workspace } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
@@ -34,6 +34,7 @@ import {
   type Shown, type Switching, type WorkspacesModel,
 } from '../core/workspaces';
 import type { Mark } from '@labib/workspaces/marks';
+import { emptyTasks, withTask, type PhoneTasks } from '../core/tasks';
 import { ComputerLink } from './link';
 import { ensurePush, type PushAvailability } from './push';
 import * as storage from './storage';
@@ -53,6 +54,8 @@ export interface Model {
   push: PushAvailability | { state: 'unknown' };
   /** the paired computers' workspaces and a switch under way (core/workspaces.ts) */
   workspaces: WorkspacesModel;
+  /** My tasks on the computer on screen (core/tasks.ts) */
+  tasks: PhoneTasks;
 }
 
 export const model = createStore<Model>({
@@ -66,6 +69,7 @@ export const model = createStore<Model>({
   failedSends: {},
   push: { state: 'unknown' },
   workspaces: emptyWorkspaces(),
+  tasks: emptyTasks(),
 });
 
 const patch = (f: (m: Model) => Partial<Model>) => model.set((m) => ({ ...m, ...f(m) }));
@@ -99,7 +103,7 @@ async function connect(c: Computer): Promise<void> {
   link?.stop();
   link = null;
   endSwitching();
-  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' } }));
+  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: emptyTasks() }));
   const token = await storage.getToken(c.id);
   if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); return; }
   const device = await storage.deviceIdentity();
@@ -109,6 +113,8 @@ async function connect(c: Computer): Promise<void> {
       if (link !== l) return;
       // the computer's workspaces changed (made, renamed, muted, archived): the switcher's list follows
       if (event === 'workspaces.updated') setWorkspaces(c.id, (payload as { items: Workspace[] }).items);
+      // My tasks changed on the computer (from its window, another phone or a bot): read the list again
+      if (event === 'tasks.changed') void loadTasks();
       onEvent(event, payload);
     },
     onHello: (info) => { if (link === l) void onHello(info, l, c.id); },
@@ -160,6 +166,7 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   // a switch under way ends once the new workspace list arrives on the new run (avoids flashing the old name)
   const doneSwitch = resynced(model.get().workspaces.switching, info);
   void loadWorkspaces(l, computerId).finally(() => { if (doneSwitch) endSwitching(); });
+  void loadTasks();
   const open = model.get().openThreadId;
   // the stream broke and could not be continued: what is on screen may have missed events
   if (!info.resumed && open) void loadHistory(open, { fresh: true });
@@ -670,3 +677,46 @@ export async function undoLearned(id: string): Promise<boolean> {
 }
 
 export type { Message };
+
+/* ---------- My tasks ---------- */
+
+/** The computer's list again (what this phone may see of it: on a team's computer, the member's own and the shared). */
+export async function loadTasks(): Promise<void> {
+  const l = link;
+  if (!l) return;
+  try {
+    const { items } = await l.call('tasks.list', { dismissed: false });
+    if (link === l) patch(() => ({ tasks: { items, loaded: true, unavailable: false } }));
+  } catch (e) {
+    const code = errorCode(e);
+    if (link === l) patch((m) => ({ tasks: { ...m.tasks, loaded: true, ...(code === 'unavailable' || code === 'method_not_found' ? { unavailable: true, items: [] } : {}) } }));
+  }
+}
+
+/** A new task of the person's, in a group (To do by default). Answers the task, or null when the computer refused. */
+export async function addPhoneTask(title: string, status: TaskStatus = 'todo'): Promise<Task | null> {
+  try {
+    const t = await callComputer('tasks.add', { title, status });
+    patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, t) } }));
+    return t;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tick a task off (or back), Keep or Dismiss a captured one: shown at once; a refusal puts it back and answers false
+ * (only the person it is assigned to ticks off a person's task: the computer decides).
+ */
+export async function changePhoneTask(id: string, change: Pick<TaskPatch, 'status' | 'review'>): Promise<boolean> {
+  const before = model.get().tasks.items.find((x) => x.id === id);
+  if (before) patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, { ...before, ...change }) } }));
+  try {
+    const t = await callComputer('tasks.update', { id, patch: change });
+    patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, t) } }));
+    return true;
+  } catch {
+    if (before) patch((m) => ({ tasks: { ...m.tasks, items: m.tasks.items.some((x) => x.id === id) ? m.tasks.items.map((x) => (x.id === id ? before : x)) : [...m.tasks.items, before] } }));
+    return false;
+  }
+}
