@@ -187,7 +187,7 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
 |---|---|---|---|---|
 | `GET /v1/teams/:id` | S (member) | - | `CloudTeam` | 404 for a non-member |
 | `POST /v1/teams/:id/rename` | admin | `{ name }` 1-60 | `CloudTeam` | |
-| `POST /v1/teams/:id/logins` | admin | `{ logins: 'own'\|'shared' }` | `CloudTeam` | tells the computer (`/control/state`) |
+| `POST /v1/teams/:id/logins` | admin | `{ logins: 'own' }` | `CloudTeam` | `shared` is refused (`invalid_request`): shared logins are retired (2026-12-01). Every team reads as `own`, a row saved as `shared` included, and so does the computer (`/control/state`, `bootstrap`) |
 | `POST /v1/teams/:id/invites` | admin | `{ email, role?: admin\|member }` | `CloudTeam` | needs a free seat (`seat_limit`); `conflict` if on the team or invited; the invitee gets an email link `<web>/invite?token=` (which opens `<scheme>://cloud/invite?token=`); 14 days |
 | `POST /v1/teams/:id/invites/:inviteId/resend` | admin | `{}` | `CloudTeam` | new token, new 14 days |
 | `POST /v1/teams/:id/invites/:inviteId/revoke` | admin | `{ dropSeat? }` | `CloudTeam` | same answer if already gone; `dropSeat` schedules one seat less at the renewal |
@@ -198,6 +198,14 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
 | `POST /v1/invites/decline` | S | `{ inviteId }` | `{ ok: true }` | |
 
 `CloudAccount.invites` lists the open invites for the signed-in email; `CloudAccount.teams` the teams (role, plan, seats, members).
+
+**Whose AI logins a team's bots use (the owner's decision, 2026-12-01, review row #59).**
+- Each member's bots use only that member's own AI logins: Claude, ChatGPT/Codex and the other agents. One member's subscription is never used by another member's bots.
+- On the computer, an account belongs to the member who added it, by member id (`labib/packages/accounts`, `AccountsStore.ownerOf`). A bot picks only accounts owned by its member (`Bot.memberId`), and the core checks this on every session (`AccountsHost.ownThread`) and on every profile call (`checkOwnAccount`).
+- The account pool is one person's several accounts: it rotates only among them, and each member has their own pool switch. A member with no account signed in is asked to sign in by their agent; their bots never borrow anyone else's login.
+- Admins see which members have signed in and how many accounts each has (`accounts.list` `members`), never a login's email or name.
+- A computer that was set to `shared` reads it as `own` (`SystemService`). Its admins see a one-time note in English and Arabic (`accounts.list` `notice: 'movedToOwn'`, closed with `accounts.dismissNotice`). Accounts added for the whole team while it was shared belong to nobody, so no bot runs on them.
+- **One team on one Work plan is one customer with one shared computer.** That is allowed: PLAN decision 6 (a separate computer for each customer) holds, because the team is the customer. Sharing the computer never means sharing logins.
 
 ### 2.4.1 Team workspaces (2026-12-01, contract `builds/features/contracts/2-workspaces-wave2.md` §2C)
 
