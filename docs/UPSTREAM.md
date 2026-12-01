@@ -318,6 +318,12 @@
 | `apps/desktop/src/renderer/src/features/settings/nav.test.ts` | (ومبدّل المساحات: مجموعة `workspace` أولى قبل مجموعات AppuBot الخمس في اختبار أسماء المجموعات) | الاختبار يثبّت قائمة المجموعات، ومجموعة «مساحة العمل» أضيفت عمدًا | المساحات |
 | `apps/desktop/src/renderer/src/dev/MockGateway.ts` | (ومبدّل المساحات: سطر `?workspaces=` في وصف مفاتيح الرابط بأول الملف) | توثيق مفتاح المعاينة | المساحات |
 | `apps/desktop/src/renderer/src/features/settings/sections/voiceCloudOnly.test.ts` | ملف اختبار جديد بجانب اختبارات AppuBot: يرسم «الإعدادات › الصوت» لكمبيوتر لا يعمل فيه الكلام محليًا، بالإنجليزية والعربية | الأصوات السحابية هي طريق ذلك الكمبيوتر الوحيد إلى الكلام، فلا يخفيها الردّ المبكر (الملاحظة 2) | الإصلاحات |
+| `packages/protocol/src/wire.ts` | (والإصلاحات: حقل اختياري `notice` في نتيجة `agent.speak`) | حين يتعذّر على المزوّد السحابي القراءة فيقرأ صوت هذا الكمبيوتر، يعرف البوت ذلك ليخبر الشخص (الملاحظة 4) | الإصلاحات |
+| `apps/desktop/src/main/core/services/agentBridge.ts` | (والإصلاحات: `speak` يعيد `notice` من `speakForMessage` حين يوجد) | سطر الرجوع إلى صوت الكمبيوتر يصل إلى البوت (الملاحظة 4) | الإصلاحات |
+| `packages/mcp-bridge/src/bridge.ts` | (والإصلاحات: نصّ أداة `send_voice` يضيف سطر `notice` ويطلب من البوت إخبار الشخص) | البوت يعرف أن الرسالة الصوتية لم تُقرأ بالصوت الذي اختاره الشخص (الملاحظة 4) | الإصلاحات |
+| `apps/desktop/src/main/core/services/telegramRunner.ts` | (والإصلاحات: الرد الصوتي في Telegram يضع سطر `notice` تعليقًا على الرسالة الصوتية حين يوجد) | من يسمع الرد في Telegram يعرف أن صوت الكمبيوتر قرأه بدل المزوّد السحابي (الملاحظة 4) | الإصلاحات |
+| `apps/desktop/src/main/core/services/agentBridge.voice.test.ts` | (والإصلاحات: اختبار أن `agent.speak` يعيد `notice` حين يرجع إلى صوت الكمبيوتر، ولا يعيده في غير ذلك) | يثبّت السلوك الجديد | الإصلاحات |
+| `apps/desktop/src/main/core/services/channels.test.ts` | (والإصلاحات: اختبار تعليق الرد الصوتي في Telegram بسطر `notice`) | يثبّت السلوك الجديد | الإصلاحات |
 
 ## سجل الدمج
 
