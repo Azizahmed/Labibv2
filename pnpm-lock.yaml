@@ -357,6 +357,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../packages/genui
+      '@labib/workspaces':
+        specifier: workspace:*
+        version: link:../packages/workspaces
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))
@@ -718,6 +721,9 @@ importers:
       '@labib/mcp-apps':
         specifier: workspace:*
         version: link:../mcp-apps
+      '@labib/workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -836,6 +842,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
     devDependencies:
       '@appubot/agent-runtime':
         specifier: workspace:*

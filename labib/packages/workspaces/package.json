@@ -19,7 +19,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@appubot/protocol": "workspace:*"
+    "@appubot/protocol": "workspace:*",
+    "@labib/brand": "workspace:*"
   },
   "devDependencies": {
     "@appubot/agent-runtime": "workspace:*",

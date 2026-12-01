@@ -76,7 +76,9 @@ describe('settings search', () => {
 
 describe('the groups', () => {
   it('are named for what is in them, the account first and the app last', () => {
-    expect(SETTINGS_NAV_GROUPS.map((g) => [g.id, g.label])).toEqual([['account', 'Account'], ['ai', 'AI'], ['connections', 'Connections'], ['computer', 'Computer'], ['app', 'App']]);
+    // LABIB: the workspace on screen heads the list (@labib/ui/workspaces), beside the account
+    expect(SETTINGS_NAV_GROUPS.map((g) => g.id)[0]).toBe('workspace');
+    expect(SETTINGS_NAV_GROUPS.slice(1).map((g) => [g.id, g.label])).toEqual([['account', 'Account'], ['ai', 'AI'], ['connections', 'Connections'], ['computer', 'Computer'], ['app', 'App']]);
     const group = (id: string) => settingsNavItem(id as never).group;
     expect(['providers', 'usage', 'instructions', 'voice'].map(group)).toEqual(['ai', 'ai', 'ai', 'ai']);
     expect(['apps', 'vault', 'channels', 'devices', 'transfer', 'import'].map(group)).toEqual(Array(6).fill('connections'));

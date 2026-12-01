@@ -7,7 +7,7 @@ import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, 
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
-import { shortcut } from '../../lib/platform';
+import { IS_MAC, shortcut } from '../../lib/platform'; // LABIB: IS_MAC, the strip's start room
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
 import { openHire, type HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui)
@@ -27,6 +27,7 @@ import { ResizeHandle } from './ResizeHandle';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
+import { WorkspaceRowSlot, WorkspaceStripSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -550,7 +551,10 @@ export function Sidebar() {
             starts from a bot's menu). The computer picker sits at the foot. The room between drags the window.
             LABIB: in Arabic the sidebar is on the window's right, under Windows' and Linux's window buttons: the strip
             keeps their width clear (--wco-right) instead of the traffic lights' room, which stays at the window's left. */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 pl-[84px] rtl:pr-[calc(10px+var(--wco-right))] rtl:pl-2.5">
+        {/* LABIB: the workspace switcher at the strip's start (@labib/ui/workspaces); the traffic lights' room is kept on
+            macOS only, where they are */}
+        <div className={cn('drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 rtl:pr-[calc(10px+var(--wco-right))] rtl:pl-2.5', IS_MAC ? 'pl-[84px]' : 'pl-2.5')}>
+          <WorkspaceStripSlot stripButton={cn(STRIP_BUTTON, RAISED)} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />
@@ -570,6 +574,8 @@ export function Sidebar() {
           </Tooltip>
         </div>
 
+        {/* LABIB: the switcher's own row where the strip has no room for it (Arabic on Windows and Linux) */}
+        <WorkspaceRowSlot stripButton={cn(STRIP_BUTTON, RAISED)} />
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
           {pinned.length || pinnedGroups.length ? (

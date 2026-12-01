@@ -22,12 +22,12 @@ import { makeStyles, radius, space, useTheme } from './theme';
 
 /** a workspace's mark: its colour, its pattern's dots (a picture: the same in both directions) */
 export function MarkTile({ mark, size = 28 }: { mark: { colour: number; pattern: number }; size?: number }) {
-  const { fill, dots } = markPaint(mark);
+  const { fill, ink, dots } = markPaint(mark);
   const cell = size / 3;
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
       <Rect width={size} height={size} rx={size * 0.28} fill={fill} />
-      {dots.map((on, i) => (on ? <Circle key={i} cx={cell * (i % 3) + cell / 2} cy={cell * Math.floor(i / 3) + cell / 2} r={cell * 0.22} fill="#ffffff" fillOpacity={0.92} /> : null))}
+      {dots.map((on, i) => (on ? <Circle key={i} cx={cell * (i % 3) + cell / 2} cy={cell * Math.floor(i / 3) + cell / 2} r={cell * 0.22} fill={ink} /> : null))}
     </Svg>
   );
 }

@@ -23,6 +23,7 @@ import { MARKET_AR, MARKET_EN } from './market/strings';
 import { COPY_BOT_AR, COPY_BOT_EN } from './copyBot/strings';
 import { BROWSER_AR, BROWSER_EN } from './browser/strings';
 import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './voiceCloud/strings';
+import { WORKSPACES_AR, WORKSPACES_EN } from './workspaces/strings';
 import { ACCOUNTS_AR, ACCOUNTS_EN } from './accounts/strings';
 
 type Table = Record<string, string>;
@@ -81,6 +82,8 @@ export const EN: Table = {
   ...BROWSER_EN,
   // cloud voice by API: Settings › Voice › Cloud voices, a bot's Voice row (voiceCloud/strings.ts)
   ...VOICE_CLOUD_EN,
+  // workspaces: the switcher, New workspace, Join a workspace, Settings › Workspace (workspaces/strings.ts)
+  ...WORKSPACES_EN,
   ...ACCOUNTS_EN,
   // the face picker
   'labib.face.tab': 'Faces',
@@ -248,6 +251,7 @@ export const AR: Table = {
   ...COPY_BOT_AR,
   ...BROWSER_AR,
   ...VOICE_CLOUD_AR,
+  ...WORKSPACES_AR,
   ...ACCOUNTS_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',

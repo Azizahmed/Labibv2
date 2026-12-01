@@ -27,6 +27,7 @@
     "./copyBot": "./src/copyBot/index.ts",
     "./BrowserPanel": "./src/browser/BrowserPanel.tsx",
     "./voiceCloud": "./src/voiceCloud/index.ts",
+    "./workspaces": "./src/workspaces/index.ts",
     "./accountsStrings": "./src/accounts/strings.ts"
   },
   "sideEffects": [
@@ -44,7 +45,8 @@
     "@labib/avatar": "workspace:*",
     "@labib/catalogue": "workspace:*",
     "@labib/genui": "workspace:*",
-    "@labib/mcp-apps": "workspace:*"
+    "@labib/mcp-apps": "workspace:*",
+    "@labib/workspaces": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

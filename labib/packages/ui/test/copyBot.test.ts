@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import type { Workspace } from '@appubot/protocol';
 import {
-  ALWAYS_GOES, COPY_DEFAULTS, COPY_MARK_PATTERNS, OPTIONAL_PARTS, STAYS, computerDestinations, copyImport, copyInclude, copyToWorkspaceParams,
+  ALWAYS_GOES, COPY_DEFAULTS, OPTIONAL_PARTS, STAYS, computerDestinations, copyImport, copyInclude, copyToWorkspaceParams,
   destinationId, destinationLabel, markPaint, staysFor, workspaceDestinations, workspaceName,
 } from '../src/copyBot';
+import { MARK_COLOURS } from '@labib/workspaces/marks';
 import { COPY_BOT_AR, COPY_BOT_EN } from '../src/copyBot/strings';
 import { installTranslations } from '../src/i18n';
 
@@ -82,7 +83,7 @@ describe('Copy to…: another workspace on this computer (6B)', () => {
     const fromStudio = workspaceDestinations(items.map((i) => ({ ...i, current: i.id === 'wstudio123' })));
     expect(fromStudio.map((x) => x.workspace.id)).toEqual(['personal']);
     const tt = (key: string) => key;
-    expect(workspaceName(fromStudio[0]!.workspace, tt)).toBe('labib.copyBot.ws.personal');
+    expect(workspaceName(fromStudio[0]!.workspace, tt)).toBe('labib.workspaces.personal');
     expect(destinationLabel(d[0]!, tt)).toEqual({ label: 'Studio', hint: 'labib.copyBot.ws.hint' });
   });
 
@@ -100,15 +101,14 @@ describe('Copy to…: another workspace on this computer (6B)', () => {
     expect(copyToWorkspaceParams({ ...COPY_DEFAULTS, removeAfter: true, chats: true }, { id: 'bot_1', name: 'Ada' }, 'personal', tt)).toMatchObject({ removeAfter: true, include: { chats: true } });
   });
 
-  it('draws twelve different patterns, and a colour for each of twelve', () => {
-    expect(new Set(COPY_MARK_PATTERNS).size).toBe(12);
+  it('draws the marks from the one source every screen uses (@labib/workspaces/marks)', () => {
+    expect(new Set(Array.from({ length: 12 }, (_, p) => markPaint({ colour: 0, pattern: p }).dots.join())).size).toBe(12);
     expect(new Set(Array.from({ length: 12 }, (_, c) => markPaint({ colour: c, pattern: 0 }).fill)).size).toBe(12);
-    expect(markPaint({ colour: 0, pattern: 0 }).dots.filter(Boolean)).toHaveLength(1);
-    expect(markPaint({ colour: 0, pattern: 2 }).dots).toHaveLength(9);
+    expect(markPaint({ colour: 0, pattern: 0 })).toEqual({ fill: MARK_COLOURS[0]!.fill, ink: MARK_COLOURS[0]!.ink, dots: [false, true, false, true, false, true, false, true, false] });
   });
 
   it('says where it went in both languages', () => {
-    for (const k of ['ws.personal', 'ws.hint', 'ws.doneTitle', 'ws.doneMoveTitle', 'ws.done', 'ws.doneMove', 'ws.open', 'ws.switching', 'ws.switchAnyway', 'ws.busy']) {
+    for (const k of ['ws.hint', 'ws.doneTitle', 'ws.doneMoveTitle', 'ws.done', 'ws.doneMove', 'ws.open', 'ws.switching', 'ws.switchAnyway', 'ws.busy']) {
       expect(COPY_BOT_EN[`labib.copyBot.${k}`], k).toBeTruthy();
       expect(COPY_BOT_AR[`labib.copyBot.${k}`], k).toBeTruthy();
     }

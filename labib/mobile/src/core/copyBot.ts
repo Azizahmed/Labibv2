@@ -24,16 +24,7 @@ export function copyParams(c: PhoneCopyChoices, botId: string, workspaceId: stri
 }
 
 /**
- * How a workspace's mark is drawn: its colour as a fill and its pattern as dots on a 3×3 grid (bit 0 the top start
- * corner). The same as the computer's window (`@labib/ui/copyBot` `markPaint`), until 2B's `MARK_COLOURS` and
- * `MARK_PATTERNS` in `@labib/workspaces/marks` are the one source for both.
+ * How a workspace's mark is drawn: its colour's fill and ink, and its pattern's dots on a 3×3 grid, from the one
+ * source the computer's window draws from too (`@labib/workspaces/marks`).
  */
-const PATTERNS: readonly number[] = [
-  0b000010000, 0b101000101, 0b111101111, 0b010111010, 0b100010001, 0b001010100,
-  0b111000111, 0b101101101, 0b000111000, 0b010010010, 0b110110000, 0b101010101,
-];
-export function markPaint(m: { colour: number; pattern: number }): { fill: string; dots: boolean[] } {
-  const hue = (((m.colour % 12) + 12) % 12) * 30;
-  const mask = PATTERNS[(((m.pattern % 12) + 12) % 12)] ?? 0;
-  return { fill: `hsl(${hue}, 55%, 46%)`, dots: Array.from({ length: 9 }, (_, i) => ((mask >> i) & 1) === 1) };
-}
+export { markPaint } from '@labib/workspaces/marks';

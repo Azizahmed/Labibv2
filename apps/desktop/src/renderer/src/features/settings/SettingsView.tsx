@@ -39,6 +39,8 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { useMacName } from '../../lib/macName';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useCloud } from '../cloud/cloudAccount';
+// LABIB: Settings › Workspace (@labib/ui/workspaces): its page, its heading and whether this computer has workspaces
+import { WorkspaceSettingsHeading, WorkspaceSettingsSection, useWorkspaceSettingsShown } from '../workspaces/WorkspacesHost';
 
 /*
  * Settings is a centred overlay over the dimmed app, about 898×700, drawn as the reference's Settings is (the owner's call
@@ -69,6 +71,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   team: TeamSection,
   transfer: TransferSection,
   import: ImportSection,
+  workspace: WorkspaceSettingsSection, // LABIB
 };
 
 /*
@@ -92,7 +95,8 @@ function useShownPages(): (id: SettingsSection) => boolean {
   const onTeam = useCloud((s) => !!s.view?.signedIn && !!s.view.teams?.length);
   // Transfer brings bots from this Mac to the AppuBot computer on screen: only there (one way)
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
-  return (id) => !(id === 'voice' && lacks.voice && !speaks)
+  const workspaces = useWorkspaceSettingsShown(); // LABIB: the Workspace group only where this computer keeps workspaces
+  return (id) => !(id === 'workspace' && !workspaces) && !(id === 'voice' && lacks.voice && !speaks)
     && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud);
 }
 
@@ -118,6 +122,8 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
         const on = !searching && r.id === active;
         return (
           <li key={r.id} className={cn(i > 0 && items[i - 1]!.group !== r.group && 'mt-2.5')}>
+            {/* LABIB: the Workspace group is headed by the workspace's mark and name */}
+            {r.group === 'workspace' && items[i - 1]?.group !== 'workspace' ? <WorkspaceSettingsHeading /> : null}
             <button
               type="button"
               aria-current={on ? 'page' : undefined}

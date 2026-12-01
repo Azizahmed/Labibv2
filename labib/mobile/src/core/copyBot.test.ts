@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Workspace } from '@appubot/protocol';
 import { PHONE_COPY_DEFAULTS, copyParams, copyTargets, markPaint, workspaceLabel } from './copyBot';
+import { MARK_COLOURS } from '@labib/workspaces/marks';
 import { translate } from './i18n';
 
 const ws = (over: Partial<Workspace>): Workspace => ({ id: 'wstudio123', name: 'Studio', kind: 'local', mark: { colour: 4, pattern: 7 }, state: 'active', current: false, createdAt: 1, muted: false, ...over });
@@ -32,7 +33,7 @@ describe('Copy to… on the phone', () => {
   });
 
   test('draws the marks as the computer’s window does', () => {
-    expect(markPaint({ colour: 4, pattern: 0 }).fill).toBe('hsl(120, 55%, 46%)');
-    expect(markPaint({ colour: 0, pattern: 0 }).dots.filter(Boolean)).toHaveLength(1);
+    expect(markPaint({ colour: 4, pattern: 0 })).toMatchObject({ fill: MARK_COLOURS[4]!.fill, ink: MARK_COLOURS[4]!.ink });
+    expect(markPaint({ colour: 0, pattern: 0 }).dots.filter(Boolean)).toHaveLength(4);
   });
 });

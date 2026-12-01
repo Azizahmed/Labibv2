@@ -59,7 +59,7 @@ export function workspaceDestinations(items: readonly Workspace[] | null | undef
 
 /** a workspace's name as the person reads it (Personal in their language) */
 export function workspaceName(w: Pick<Workspace, 'id' | 'name'>, t: T): string {
-  return w.id === PERSONAL_WORKSPACE ? t('labib.copyBot.ws.personal') : w.name;
+  return w.id === PERSONAL_WORKSPACE && w.name === 'Personal' ? t('labib.workspaces.personal') : w.name;
 }
 
 /**
@@ -125,17 +125,5 @@ export function copyToWorkspaceParams(c: CopyChoices, bot: { id: string; name: s
   return { botId: bot.id, workspaceId, include: copyInclude(c), removeAfter: c.removeAfter, nameIfTaken: t('labib.copyBot.nameIfTaken', { name: bot.name }) };
 }
 
-/**
- * How a workspace's mark is drawn here: its colour as a fill and its pattern as dots on a 3×3 grid (a 9-bit mask, bit 0
- * the top start corner). A stand-in until 2B's `MARK_COLOURS` and `MARK_PATTERNS` in `@labib/workspaces/marks` land;
- * the phone draws the same (labib/mobile/src/core/copyBot.ts).
- */
-export const COPY_MARK_PATTERNS: readonly number[] = [
-  0b000010000, 0b101000101, 0b111101111, 0b010111010, 0b100010001, 0b001010100,
-  0b111000111, 0b101101101, 0b000111000, 0b010010010, 0b110110000, 0b101010101,
-];
-export function markPaint(m: { colour: number; pattern: number }): { fill: string; dots: boolean[] } {
-  const hue = (((m.colour % 12) + 12) % 12) * 30;
-  const mask = COPY_MARK_PATTERNS[(((m.pattern % 12) + 12) % 12)] ?? 0;
-  return { fill: `hsl(${hue} 55% 46%)`, dots: Array.from({ length: 9 }, (_, i) => ((mask >> i) & 1) === 1) };
-}
+/** How a workspace's mark is drawn here: from the one source every screen draws from (`@labib/workspaces/marks`). */
+export { markPaint } from '@labib/workspaces/marks';

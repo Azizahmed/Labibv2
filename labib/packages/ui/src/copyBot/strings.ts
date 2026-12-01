@@ -47,7 +47,6 @@ export const COPY_BOT_EN: Record<string, string> = {
   'labib.copyBot.open': 'Open it there',
   'labib.copyBot.openFailed': 'Couldn’t open the other computer',
   // 6B: another workspace on this computer
-  'labib.copyBot.ws.personal': 'Personal',
   'labib.copyBot.ws.hint': 'A workspace on this computer',
   'labib.copyBot.ws.doneTitle': 'Copied to {workspace}',
   'labib.copyBot.ws.doneMoveTitle': 'Moved to {workspace}',
@@ -107,7 +106,6 @@ export const COPY_BOT_AR: Record<string, string> = {
   'labib.copyBot.open': 'افتحه هناك',
   'labib.copyBot.openFailed': 'تعذّر فتح الكمبيوتر الآخر',
   // 6B: مساحة عمل أخرى على هذا الكمبيوتر
-  'labib.copyBot.ws.personal': 'مساحة العمل الشخصية',
   'labib.copyBot.ws.hint': 'مساحة عمل على هذا الكمبيوتر',
   'labib.copyBot.ws.doneTitle': 'نُسخ إلى {workspace}',
   'labib.copyBot.ws.doneMoveTitle': 'نُقل إلى {workspace}',
