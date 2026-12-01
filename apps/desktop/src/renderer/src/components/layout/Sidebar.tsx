@@ -2,7 +2,7 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview, threadTitle } from '@appubot/chat-core';
-import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
+import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, LogOut, Mail, Pencil, Pin, Plus, Search, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -19,7 +19,7 @@ import { UpdateRow } from '../../features/update/UpdateRow';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { forgetCloud, useCloudLink } from '../../features/cloud/cloudClient';
 import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
-import { emailSupport, openSupport } from '../../features/support/support';
+import { emailSupport } from '../../features/support/support'; // LABIB: support is email only
 import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
 import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
@@ -467,10 +467,7 @@ function AccountButton({ down }: { down: boolean }) {
     ...planRows,
     ...(planRows.length ? ['separator' as const] : []),
     { label: 'Get Labib for mobile', icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
-    { label: 'Support', icon: Headset, onSelect: () => {}, items: [
-      { label: 'Chat with us', icon: MessageCircle, onSelect: openSupport },
-      { label: 'Email us', icon: Mail, onSelect: emailSupport },
-    ] },
+    { label: t('labib.support.email'), icon: Mail, onSelect: emailSupport }, // LABIB: support is email only (no Crisp chat)
     { label: t('settings.page.usage'), icon: SettingsChart, onSelect: () => ui.openSettings('usage') }, // LABIB: Usage, beside Settings (the owner, 2026-12-01)
     { label: t('common.settings'), icon: Settings, hint: <span dir="ltr" className="text-note text-muted">{shortcut(',')}</span> /* LABIB: the shortcut reads left to right in Arabic too */, onSelect: () => ui.openSettings() },
     ...(view?.signedIn ? ['separator' as const, { label: 'Log out', icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),

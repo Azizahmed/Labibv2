@@ -62,7 +62,7 @@ describe('repairCard', () => {
     const c = repairCard(repair({ kind: 'reset', state: 'failed', message: 'The copy you picked is no longer kept, so your files weren’t touched' }), NOW);
     expect(c.headline).toBe('Reset didn’t finish');
     expect(c.tone).toBe('failed');
-    expect(c.result).toBe('The copy you picked is no longer kept, so your files weren’t touched. Your saved copies are all still there, so you can try again. If it still won’t work, write to support@labib.azoz.cloud.');
+    expect(c.result).toBe('The copy you picked is no longer kept, so your files weren’t touched. Your saved copies are all still there, so you can try again. If it still won’t work, write to support@labib.bot.');
   });
 
   it('notes from the backend come through as they are', () => {

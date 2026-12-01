@@ -14,6 +14,8 @@ export const SITE = {
   api: `https://run.${SITE_ROOT}`,
   /** the relay between devices and computers; it carries end-to-end encrypted traffic it cannot read */
   relay: `wss://relay.${SITE_ROOT}`,
+  /** where a person writes for help: support is email only (the owner's decision, 2026-12-01), no chat service */
+  support: `support@${SITE_ROOT}`,
 } as const;
 
 /** The desktop app's identity (TRADEMARKS.md of AppuBot: a build that isn't theirs needs its own). */

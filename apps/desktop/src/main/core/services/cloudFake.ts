@@ -344,7 +344,7 @@ export class CloudFakeBackend {
     if (state === 'on-hold') out.resetsAt = now + 25 * DAY;
     if (this.state === 'export-only' || this.state === 'on-hold') out.exportUntil = now + DAY;
     if (state === 'provisioning') { out.progress = 'Creating your computer'; }
-    if (state === 'failed') out.message = 'Setting up didn’t finish. We’re on it; write to support@labib.azoz.cloud if it takes more than a day.';
+    if (state === 'failed') out.message = 'Setting up didn’t finish. We’re on it; write to support@labib.bot if it takes more than a day.';
     if (!['none', 'provisioning', 'failed', 'deleted'].includes(state)) {
       out.computer = {
         id: 'cmp_fake', region: 'us', version: 3, shape: this.currentShape(), publicUrl: this.o.publicUrl?.() ?? 'https://ab12cd34ef.agent37.app', hostName: 'Labib Cloud',
@@ -844,7 +844,7 @@ export class CloudFakeBackend {
       case 'failed': return this.error(409, 'not_ready', 'Setting up didn’t finish; support is on it.');
       case 'on-hold': return this.error(409, 'on_hold', 'Your payment is on hold; update your card from Manage billing.');
       case 'export-only': return this.error(409, 'export_only', 'This plan has ended, so your Labib computer is stopped. Subscribe again from Settings › Billing to bring it back.');
-      case 'suspended': return this.error(409, 'suspended', 'This computer is paused; write to support@labib.azoz.cloud.');
+      case 'suspended': return this.error(409, 'suspended', 'This computer is paused; write to support@labib.bot.');
       default: return null;
     }
   }

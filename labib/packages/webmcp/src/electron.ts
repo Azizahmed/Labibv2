@@ -338,7 +338,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     }
   };
 
-  /** the panel's page area, CSS px of the main window's page, in the window's points: times its zoom (supportChat.ts) */
+  /** the panel's page area, CSS px of the main window's page, in the window's points: times its zoom (as the window lays any view over its page) */
   const place = (t: Tab, host: BrowserWindow, bounds: WebBounds | undefined, radius: number | undefined) => {
     const z = host.webContents.getZoomFactor();
     if (bounds) {

@@ -34,6 +34,8 @@ const SITE = 'labib.azoz.cloud';
 // the backend and the relay live on Labib's own domain, on CranL (labib/packages/brand SITE.api, SITE.relay)
 const API_HOST = 'run.labib.bot';
 const RELAY_HOST = 'relay.labib.bot';
+// support is email to Labib's own address (labib/packages/brand SITE.support); the brand's test holds these equal
+const SUPPORT = 'support@labib.bot';
 
 /** Text rules, in order, for any text a person can see. */
 // a word, also right after an escape in source text (`\nAppu` is "newline, Appu")
@@ -43,7 +45,7 @@ const host = (h) => new RegExp(`${h.replace(/\./g, '\\.')}(?![A-Za-z0-9_-])`, 'g
 
 /** Text rules, in order, for any text a person can see. */
 const TEXT_RULES = [
-  ['sarthak@appubot.com', `support@${SITE}`],
+  ['sarthak@appubot.com', SUPPORT],
   ['https://account.appubot.com', `https://${API_HOST}`],
   [host('account.appubot.com'), API_HOST],
   [host('connect.appubot.com'), RELAY_HOST],
@@ -149,7 +151,7 @@ function rebrandBuilder(src) {
     '  mimeTypes: [x-scheme-handler/appubot]': '  mimeTypes: [x-scheme-handler/labib]',
     '  packageName: appubot': '  packageName: labib',
     '  artifactName: appubot_${arch}.${ext}': '  artifactName: labib_${arch}.${ext}',
-    '  maintainer: Sarthak Gupta <sarthakguptadev@users.noreply.github.com>': '  maintainer: Labib <support@labib.azoz.cloud>',
+    '  maintainer: Sarthak Gupta <sarthakguptadev@users.noreply.github.com>': `  maintainer: Labib <${SUPPORT}>`,
     "  synopsis: Your computer's AI agents, reachable from Telegram.": "  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.",
     // an earlier run's line: a colon followed by a space inside a plain YAML value broke the file
     "  synopsis: Labib: a team of AI agents on your computer, reachable from Telegram.": "  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.",

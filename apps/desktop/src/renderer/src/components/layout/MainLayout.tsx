@@ -7,7 +7,7 @@ import { getState, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { TeachBanner } from '../../features/skills/TeachBanner';
-import { SupportWidget } from '../../features/support/SupportWidget';
+// LABIB: no Crisp support chat widget (support is email to Labib's own address)
 import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
 import { useAgentUpdateNotices } from '../../features/providers/agentUpdates';
 import { ReconnectBanner } from './Connection';
@@ -137,7 +137,7 @@ export function MainLayout() {
       <SettingsHost />
       <DesktopView />
       <MoveBotDialog />
-      <SupportWidget />
+      {/* LABIB: no Crisp support chat widget here */}
     </div>
   );
 }

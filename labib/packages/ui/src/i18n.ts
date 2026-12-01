@@ -26,6 +26,7 @@ import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './voiceCloud/strings';
 import { WORKSPACES_AR, WORKSPACES_EN } from './workspaces/strings';
 import { ACCOUNTS_AR, ACCOUNTS_EN } from './accounts/strings';
 import { RAIL_AR, RAIL_EN } from './rail/strings';
+import { SUPPORT_AR, SUPPORT_EN } from './support/strings';
 
 type Table = Record<string, string>;
 
@@ -87,6 +88,7 @@ export const EN: Table = {
   ...WORKSPACES_EN,
   ...ACCOUNTS_EN,
   ...RAIL_EN,
+  ...SUPPORT_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -256,6 +258,7 @@ export const AR: Table = {
   ...WORKSPACES_AR,
   ...ACCOUNTS_AR,
   ...RAIL_AR,
+  ...SUPPORT_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

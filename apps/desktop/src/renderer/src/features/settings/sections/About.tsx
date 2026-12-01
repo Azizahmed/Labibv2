@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { timeAgo } from '@appubot/chat-core';
 import type { AppUpdateStatus } from '@appubot/protocol';
-import { ExternalLink, MessageCircle, RefreshCw } from '../../../components/ui/icons';
+import { ExternalLink, Mail, RefreshCw } from '../../../components/ui/icons'; // LABIB: Mail for Email support
 import { Button, Logo, cn } from '../../../components/ui';
 import { macCall, refreshMacSystem, useAppUpdate, useMacSystem } from '../../../lib/thisMac';
 import { FOUNDER_X_HANDLE, FOUNDER_X_URL, TELEGRAM_GROUP_HANDLE, TELEGRAM_GROUP_URL, X_HANDLE, X_URL } from '../../../lib/links';
-import { openSupport } from '../../support/support';
+import { SUPPORT_EMAIL, emailSupport } from '../../support/support'; // LABIB: support is email
 import { restartToUpdate } from '../../update/restartToUpdate';
 import { native } from '../../../lib/native';
 import { CREDITS_TITLE, LINKS_TITLE, settingAnchorId } from '../nav';
@@ -22,7 +22,7 @@ const LINKS: { title: string; description: string; links: { label: string; url: 
   // LABIB: the X row only once Labib has an account (lib/links.ts), and no line about AppuBot's maker
   ...(X_URL ? [{ title: 'On X', description: 'News and what’s coming from Labib.', links: [{ label: X_HANDLE, url: X_URL }, ...(FOUNDER_X_URL ? [{ label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] : [])] }] : []),
   ...(TELEGRAM_GROUP_URL ? [{ title: 'Telegram group', description: 'Ask questions, share what your bots do, and hear first what’s new.', links: [{ label: TELEGRAM_GROUP_HANDLE, url: TELEGRAM_GROUP_URL }] }] : []),
-  { title: 'Email', description: 'For anything you’d rather not post.', links: [{ label: 'support@labib.azoz.cloud', url: 'mailto:support@labib.azoz.cloud' }] },
+  // LABIB: no Email row here: Email support (support@labib.bot) leads the group, in place of Crisp's chat
 ];
 
 /** the line under the version: where AppuBot's own update stands */
@@ -89,8 +89,9 @@ export function AboutSection() {
       </SettingsCard>
 
       <SettingsGroup title={LINKS_TITLE}>
-        <SettingRow title="Chat with Sarthak" description="Stuck, found a bug or have an idea? I read every message myself.">
-          <Button size="sm" variant="outline" icon={MessageCircle} onClick={() => openSupport()}>Open chat</Button>
+        {/* LABIB: Email support in place of Crisp's "Chat with Sarthak" (the owner's decision, Jadawel 1171 #25) */}
+        <SettingRow title={t('labib.support.email')} description={t('labib.support.about', { email: SUPPORT_EMAIL })}>
+          <Button size="sm" variant="outline" icon={Mail} onClick={emailSupport}><bdi>{SUPPORT_EMAIL}</bdi></Button>
         </SettingRow>
         {LINKS.map((l) => (
           <SettingRow key={l.title} title={l.title} description={l.description}>

@@ -12,7 +12,7 @@ import { refreshComputerName } from './computerName';
 import { imageToJpeg } from './imageConvert';
 import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackground, titleBarOverlay } from './window';
 import { registerVoiceBarIpc } from './voiceBar';
-import { registerSupportChatIpc } from './supportChat';
+// LABIB: no Crisp support chat window (support is email to Labib's own address)
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { copyBytes } from '../core/services/cloudFiles';
 
@@ -121,7 +121,6 @@ export async function openExternalSafe(url: string): Promise<void> {
 export function registerIpc(core: Core): void {
   keepOutOfBrowser(core.ownerToken);
   registerVoiceBarIpc();
-  registerSupportChatIpc();
   ipcMain.handle('appubot:getGateway', () => ({
     url: `http://127.0.0.1:${core.gateway.port}`,
     token: core.ownerToken,

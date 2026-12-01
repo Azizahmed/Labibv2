@@ -712,6 +712,9 @@ importers:
       '@labib/avatar':
         specifier: workspace:*
         version: link:../avatar
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@labib/catalogue':
         specifier: workspace:*
         version: link:../catalogue
