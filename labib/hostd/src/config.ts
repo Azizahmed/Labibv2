@@ -9,15 +9,34 @@ const num = (d: number) => z.string().optional().transform((v) => (v === undefin
 
 const EnvSchema = z.object({
   PORT: int(8787, 1),
-  HOST: z.string().default('0.0.0.0'),
+  /** hostd runs on the host's network (deploy/compose.yml) and listens on loopback only: nginx and the backend's tunnel reach it there, the computers never */
+  HOST: z.string().default('127.0.0.1'),
   /** the Bearer token the backend sends (>= 32 characters): one per host, kept in the backend's COMPUTE_HOSTS */
   HOSTD_TOKEN: z.string().min(32, 'HOSTD_TOKEN must be at least 32 characters'),
-  /** the Docker Engine API, through docker-socket-proxy (never the raw socket) */
-  DOCKER_URL: z.string().url().default('http://docker-proxy:2375'),
+  /**
+   * the secret nginx sends with a knock (`X-Labib-Knock`, from /etc/nginx/labib/knock-token.conf; >= 32 characters): a
+   * knock wakes a computer, so only nginx may make one
+   */
+  KNOCK_TOKEN: z.string().min(32, 'KNOCK_TOKEN must be at least 32 characters'),
+  /** the Docker Engine API, through docker-socket-proxy (never the raw socket), published on this host's loopback */
+  DOCKER_URL: z.string().url().default('http://127.0.0.1:2375'),
+  /**
+   * the OCI runtime each computer runs under: gVisor's `runsc` (README, "gVisor"), so a computer's programs never reach the
+   * host's kernel directly. `runc` (Docker's own) only on a development host; a missing runtime refuses to create computers
+   */
+  HOSTD_RUNTIME: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,40}$/).default('runsc'),
+  /**
+   * 1: Chromium on the computers runs with --no-sandbox. Only a fallback for a host without gVisor, where the container
+   * can't make the namespaces Chromium's sandbox needs; off by default (labib/images/computer/setup.sh)
+   */
+  CHROMIUM_NO_SANDBOX: z.enum(['0', '1']).default('0'),
   /** the computer image, local to this host; the backend cannot choose another */
   IMAGE: z.string().default('labib-computer:latest'),
-  /** the Docker network the computers (and this service, to reach them) are on */
-  NETWORK: z.string().default('labib-computers'),
+  /**
+   * the Docker network the computers are on: a bridge with inter-container traffic off (`enable_icc=false`), so one
+   * computer can't reach another. hostd makes it when it is missing and refuses to create computers on one that isn't so
+   */
+  NETWORK: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,60}$/).default('labib-computers-isolated'),
   /** a computer's address is https://<id>.<COMPUTER_DOMAIN> */
   COMPUTER_DOMAIN: z.string().regex(/^[a-z0-9.-]+$/).default('c.labib.bot'),
   /** host ports the computers' gateways are published on, on 127.0.0.1 only (nginx proxies to them) */

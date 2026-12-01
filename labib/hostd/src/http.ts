@@ -50,8 +50,10 @@ const KNOCK_ANSWER: Record<Knock, { status: 404 | 503; message: string }> = {
  * The API the backend calls (labib/server/src/adapters/compute/host.ts). Every `/v1` route needs
  * `Authorization: Bearer <HOSTD_TOKEN>`. Errors are `{ error: { code, message } }`.
  *
- * `/knock/:id` has no token: nginx calls it (127.0.0.1) when a computer's address gets no answer from it, with the path that
- * was asked in `X-Labib-Path` (`Hostd.knock`). host1.labib.bot does not pass it on, so it is reachable from this host only.
+ * `/knock/:id` takes KNOCK_TOKEN in `X-Labib-Knock`, not the backend's token: nginx calls it (127.0.0.1) when a
+ * computer's address gets no answer from it, with the path that was asked in `X-Labib-Path` (`Hostd.knock`). hostd
+ * listens on the host's loopback only and host1.labib.bot does not pass `/knock` on, so a computer can't reach it at all;
+ * the token is the second lock.
  */
 export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; clientIp?: (ctx: Context) => string } = {}): Hono {
   const app = new Hono();
@@ -71,6 +73,7 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
 
   const knocks = new RateLimit(60, o.now);
   app.post('/knock/:id', async (ctx) => {
+    if (!same(ctx.req.header('x-labib-knock') ?? '', c.KNOCK_TOKEN)) return ctx.json({ error: { code: 'unauthorized', message: 'Bad token.' } }, 401);
     const id = ctx.req.param('id');
     if (!knocks.hit(id)) return ctx.json({ error: { code: 'rate_limited', message: 'Too many requests.' } }, 429);
     const k = await h.knock(id, ctx.req.header('x-labib-path') ?? '');

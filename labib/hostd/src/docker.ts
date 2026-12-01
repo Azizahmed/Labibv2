@@ -30,6 +30,10 @@ export interface ContainerSpec {
     RestartPolicy?: { Name: 'no' | 'unless-stopped' | 'always' | 'on-failure' };
     SecurityOpt?: string[];
     Init?: boolean;
+    /** the OCI runtime (`runsc`: gVisor) */
+    Runtime?: string;
+    CapDrop?: string[];
+    CapAdd?: string[];
   };
 }
 
@@ -83,9 +87,24 @@ export class Docker {
       throw e;
     }
   }
-  async networkExists(name: string): Promise<boolean> {
-    try { await this.call('GET', `/networks/${encodeURIComponent(name)}`); return true; } catch (e) {
-      if (e instanceof DockerError && e.status === 404) return false;
+  async networkExists(name: string): Promise<boolean> { return (await this.network(name)) !== null; }
+  /** a network's driver options (`com.docker.network.bridge.enable_icc`, …), or null when there is none */
+  async network(name: string): Promise<{ Options: Record<string, string> } | null> {
+    try {
+      const n = (await this.call('GET', `/networks/${encodeURIComponent(name)}`)) as { Options?: Record<string, string> | null } | null;
+      return { Options: n?.Options ?? {} };
+    } catch (e) {
+      if (e instanceof DockerError && e.status === 404) return null;
+      throw e;
+    }
+  }
+  async createNetwork(name: string, options: Record<string, string>, labels: Record<string, string> = {}): Promise<void> {
+    await this.call('POST', '/networks/create', { Name: name, Driver: 'bridge', Options: options, Labels: labels, CheckDuplicate: true });
+  }
+  /** the daemon's OCI runtimes by name; null when the proxy doesn't let hostd ask (`INFO=0`) */
+  async runtimes(): Promise<Record<string, unknown> | null> {
+    try { return ((await this.call('GET', '/info')) as { Runtimes?: Record<string, unknown> } | null)?.Runtimes ?? {}; } catch (e) {
+      if (e instanceof DockerError && (e.status === 403 || e.status === 404)) return null;
       throw e;
     }
   }

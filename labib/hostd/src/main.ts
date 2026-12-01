@@ -26,7 +26,11 @@ const docker = new Docker(config.DOCKER_URL);
 const hostd = new Hostd(config, { docker, memAvailableMb: () => memAvailableMb(), log: stamp });
 
 try {
-  if (!(await docker.networkExists(config.NETWORK))) stamp(`WARNING: the Docker network ${config.NETWORK} does not exist; creating computers will fail`);
+  const runtimes = await docker.runtimes();
+  if (runtimes && config.HOSTD_RUNTIME !== 'runc' && !(config.HOSTD_RUNTIME in runtimes)) stamp(`WARNING: the OCI runtime ${config.HOSTD_RUNTIME} (HOSTD_RUNTIME) is not installed; creating computers will fail until gVisor is (README, "gVisor")`);
+  if (config.HOSTD_RUNTIME === 'runc') stamp('WARNING: HOSTD_RUNTIME=runc: computers run without gVisor (development hosts only)');
+  const net = await docker.network(config.NETWORK);
+  if (net && net.Options['com.docker.network.bridge.enable_icc'] !== 'false') stamp(`WARNING: the Docker network ${config.NETWORK} lets computers reach each other; creating computers will fail (README, "Isolation")`);
   if (!(await docker.imageExists(config.IMAGE))) stamp(`WARNING: the image ${config.IMAGE} is not on this host; creating computers will fail`);
   await hostd.writeMap();
   await hostd.cleanupAtStart();
@@ -36,7 +40,7 @@ try {
 
 const app = createApp(hostd, config);
 const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, (i) =>
-  stamp(`labib-hostd listening on ${i.address}:${i.port} (image ${config.IMAGE}, at most ${config.MAX_COMPUTERS} computer(s), ${config.MAX_CPUS} CPU / ${config.MAX_MEMORY_MB} MB each, watchdog under ${config.MIN_AVAILABLE_MB} MB)`));
+  stamp(`labib-hostd listening on ${i.address}:${i.port} (image ${config.IMAGE}, runtime ${config.HOSTD_RUNTIME}, at most ${config.MAX_COMPUTERS} computer(s), ${config.MAX_CPUS} CPU / ${config.MAX_MEMORY_MB} MB each, watchdog under ${config.MIN_AVAILABLE_MB} MB)`));
 
 const tick = setInterval(() => { hostd.watchdogTick().catch((e) => stamp(`watchdog: ${(e as Error).message}`)); }, config.WATCHDOG_SECONDS * 1000);
 

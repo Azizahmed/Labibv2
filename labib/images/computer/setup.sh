@@ -72,12 +72,17 @@ grep -q 'allow user="labib-core"' "$A11Y" || sed -i 's|<allow user="root"/>|<all
 grep -q 'allow user="labib-core"' "$A11Y"
 
 step "browser: container-safe Chromium flags, low-RAM policies, AT-SPI accessibility, default browser"
-# Containers run with no-new-privileges and dropped caps (labib-computer, labib-hostd), so Chromium needs --no-sandbox
-# and --disable-dev-shm-usage to start at all. The rest trims RAM on Xvnc (no hardware GPU, capped renderers, Memory
-# Saver, no background persistence or keyring prompts) and exposes web content over AT-SPI for Cua.
+# Chromium keeps its own sandbox: under gVisor (labib-hostd's HOSTD_RUNTIME=runsc) the container can make the user
+# namespaces it needs, even with no-new-privileges and every other capability dropped. Only a host without gVisor, whose
+# Docker refuses those namespaces, sets the documented fallback (hostd CHROMIUM_NO_SANDBOX=1): `labib-computer start` then
+# leaves /run/labib/chromium-no-sandbox and this adds --no-sandbox. --disable-dev-shm-usage is for the container's small
+# /dev/shm. The rest trims RAM on Xvnc (no hardware GPU, capped renderers, Memory Saver, no background persistence or
+# keyring prompts) and exposes web content over AT-SPI for Cua.
 mkdir -p /etc/chromium.d /etc/chromium/policies/managed /etc/xdg/xfce4
 cat > /etc/chromium.d/labib <<'CONF'
-export CHROMIUM_FLAGS="${CHROMIUM_FLAGS:-} --no-sandbox --disable-dev-shm-usage --disable-gpu --no-first-run --no-default-browser-check --password-store=basic --disable-background-networking --disable-component-extensions-with-background-pages --disable-sync --renderer-process-limit=2 --force-renderer-accessibility"
+export CHROMIUM_FLAGS="${CHROMIUM_FLAGS:-} --disable-dev-shm-usage --disable-gpu --no-first-run --no-default-browser-check --password-store=basic --disable-background-networking --disable-component-extensions-with-background-pages --disable-sync --renderer-process-limit=2 --force-renderer-accessibility"
+# the fallback for a host without gVisor only (off by default)
+if [ -e /run/labib/chromium-no-sandbox ]; then export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"; fi
 CONF
 chmod 0644 /etc/chromium.d/labib
 cat > /etc/chromium/policies/managed/labib.json <<'CONF'

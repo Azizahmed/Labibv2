@@ -8,6 +8,7 @@
 # capabilities and no others: setuid and setgid (to start programs as labib, through setpriv: apps/headless/src/agentUser.ts),
 # kill (to stop them), dac_override (to read what the agents keep, their sign-ins included), chown and fowner (to hand
 # them the folders it makes for them). Logs in /var/log/labib. Usage: labib-computer start|stop|status
+#   labib-computer follow             the container's foreground: the logs, as an unprivileged user (Dockerfile CMD)
 #   labib-computer prepare            the folders, their owners and the agents' default ACL (start does it first)
 #   labib-computer as-core <cmd...>   run a command the way the core runs (tests)
 set -euo pipefail
@@ -71,6 +72,8 @@ clear_stale() {
 start() {
   clear_stale
   prepare
+  # Chromium's sandbox stays on unless the host can't give it its namespaces (no gVisor): /etc/chromium.d/labib reads this
+  if [ "${LABIB_CHROMIUM_NO_SANDBOX:-0}" = 1 ]; then touch "$RUN/chromium-no-sandbox"; else rm -f "$RUN/chromium-no-sandbox"; fi
   spawn xvnc "${AS_LABIB[@]}" Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -localhost -SecurityTypes None -AlwaysShared
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break; sleep 0.1; done
   # the core (another user) may use the display too: computer use
@@ -97,11 +100,19 @@ stop() {
 
 status() { for name in xvnc bus desktop voxl headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }
 
+# What the container keeps in the foreground once everything has started: the logs, followed by an unprivileged user with
+# no capabilities and no way to gain any, so the long-lived process the container's init waits on isn't root. (The tiny
+# init itself, docker-init or tini, stays root: it only reaps; every service already runs as labib or labib-core.)
+follow() {
+  exec setpriv --reuid=labib-core --regid=labib-core --init-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- tail -F "$LOG"/*.log
+}
+
 case "${1:-}" in
   start) start ;;
   prepare) prepare ;;
   as-core) shift; exec "${AS_CORE[@]}" "$@" ;;
   stop) stop ;;
   status) status ;;
-  *) echo "usage: labib-computer start|stop|status|prepare|as-core <cmd...>" >&2; exit 2 ;;
+  follow) follow ;;
+  *) echo "usage: labib-computer start|stop|status|prepare|follow|as-core <cmd...>" >&2; exit 2 ;;
 esac
