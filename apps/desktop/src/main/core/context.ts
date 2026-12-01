@@ -256,6 +256,8 @@ export interface WorkspacesHost {
   delete(p: MethodParams<'workspaces.delete'>): Promise<MethodResult<'workspaces.delete'>>;
   restore(p: MethodParams<'workspaces.restore'>): MethodResult<'workspaces.restore'>;
   switch(p: MethodParams<'workspaces.switch'>): Promise<MethodResult<'workspaces.switch'>>;
+  /** Copy to… another workspace here: the bot waits in its `pending-imports/` until it opens (6B) */
+  copyBot(p: MethodParams<'bots.copyToWorkspace'>): Promise<MethodResult<'bots.copyToWorkspace'>>;
   /** the workspace this core serves has its notifications muted */
   muted(): boolean;
   /** stops its timers (the core is stopping) */

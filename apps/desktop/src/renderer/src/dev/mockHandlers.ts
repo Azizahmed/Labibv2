@@ -572,6 +572,16 @@ export function createHandlers(g: MockGateway): Handlers {
         { name: 'write-mail', description: 'Writes short, kind emails', from: 'agents' as const, files: 1, bytes: 900 },
       ],
     }),
+    // LABIB: Copy to… another workspace (6B) in the preview: the bundle "waits" there; with removeAfter the bot goes here
+    'bots.copyToWorkspace': async (p) => {
+      const { items } = await g.call('workspaces.list', {});
+      const w = items.find((i) => i.id === p.workspaceId);
+      if (!w) throw notFound('Workspace');
+      if (w.current) throw new GatewayError('invalid', 'The bot is already in this workspace.');
+      if (!g.db.bots.some((b) => b.id === p.botId)) throw notFound('Bot');
+      if (p.removeAfter) { g.db.bots = g.db.bots.filter((b) => b.id !== p.botId); g.emit('bot.deleted', { id: p.botId }); }
+      return { workspace: w, removed: !!p.removeAfter };
+    },
     'skills.getShared': (p) => ({ name: p.name, description: p.name, body: 'Do it neatly.', files: 1 }),
     'bots.import': () => {
       const bot = g.db.bots[0]!;

@@ -6,12 +6,15 @@
 import { teamAr, teamEn } from './teamStrings';
 import { voiceAr, voiceEn } from './voiceStrings';
 import { voiceCloudAr, voiceCloudEn } from './voiceCloudStrings';
+import { copyBotAr, copyBotEn } from './copyBotStrings';
 
 export const en = {
   // voice: a call, dictation, Settings > Voice (voiceStrings.ts)
   ...voiceEn,
   // the computer's cloud voice, read only, in Settings > Voice (voiceCloudStrings.ts)
   ...voiceCloudEn,
+  // Copy to… another workspace, from a long press on a bot (copyBotStrings.ts)
+  ...copyBotEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
   ...teamEn,
   'common.back': 'Back',
@@ -318,6 +321,7 @@ export type MessageKey = keyof typeof en;
 export const ar: Record<string, string> = {
   ...voiceAr,
   ...voiceCloudAr,
+  ...copyBotAr,
   ...teamAr,
   'common.back': 'رجوع',
   'common.cancel': 'إلغاء',
