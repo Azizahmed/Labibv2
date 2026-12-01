@@ -11,8 +11,8 @@ import { noticesPlugin } from './scripts/notices.mjs';
 // writes THIRD_PARTY_NOTICES.txt (scripts/notices.mjs), which electron-builder.yml ships as a plain file.
 export default defineConfig({
   main: {
-    // LABIB: '@labib/wiring' is TypeScript source in the workspace, so it is bundled like the other workspace packages
-    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@labib/avatar', '@labib/genui', '@labib/wiring', '@modelcontextprotocol/sdk'] /* LABIB: its TypeScript source is bundled, as the protocol that imports it */ }), noticesPlugin('main')],
+    // LABIB: '@labib/wiring' and '@labib/ui' (strings imported by @labib/accounts) are TypeScript source in the workspace, so they are bundled like the other workspace packages
+    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@labib/avatar', '@labib/genui', '@labib/ui', '@labib/wiring', '@modelcontextprotocol/sdk'] /* LABIB: its TypeScript source is bundled, as the protocol that imports it */ }), noticesPlugin('main')],
     resolve: { alias: { '@main': resolve('src/main') } },
     // voiceHost: the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js)
     build: { rollupOptions: { input: { index: resolve('src/main/index.ts'), voiceHost: resolve('src/main/voiceHost.ts') } }, minify: true },
