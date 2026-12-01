@@ -3,7 +3,7 @@
  * (apps/desktop/src/main/core) does not import it back. The app's `CoreCtx` satisfies this; the desktop's type-check
  * is where that is held (apps/desktop/src/main/index.ts hands the host its `CoreCtx`).
  */
-import type { Bot, Group, Message, MethodParams, MethodResult, Part, PermissionRequest, Provider, Routine, Settings, Thread } from '@appubot/protocol';
+import type { Bot, Group, Message, MethodParams, MethodResult, Part, PermissionRequest, Provider, Routine, Settings, Task, Thread } from '@appubot/protocol';
 
 /** The agent session a call comes from: the bot behind the token, and the thread it runs in. */
 export interface CallerContext { threadId: string; botId: string }
@@ -46,5 +46,10 @@ export interface OfficeCore {
     routines: { list(): Routine[] };
     providers: { list(): Provider[] };
     skills: { save(botId: string, name: string, description: string, body: string): unknown };
+    /** My tasks (`CoreDeps.tasks`, @labib/tasks), asked as the manager's own session: the host knows it is the manager by its id */
+    tasks?: {
+      list(p: { dismissed: boolean }, who: { role: 'agent'; agent: CallerContext }): { items: Task[] };
+      add(p: { title: string; notes?: string; priority?: Task['priority']; due?: string }, who: { role: 'agent'; agent: CallerContext }): Task;
+    };
   };
 }

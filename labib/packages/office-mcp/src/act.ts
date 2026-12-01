@@ -239,3 +239,43 @@ export async function updateBot(core: OfficeCore, a: CallerContext, args: Args):
   return `Done: ${bot.name} changed (${Object.keys(patch).join(', ')}).`;
 }
 
+
+/* ------------------------------------------------------------------ My tasks */
+
+/** the core's tasks, or why there are none (a computer without My tasks) */
+function tasksOf(core: OfficeCore): NonNullable<OfficeCore['s']['tasks']> {
+  if (!core.s.tasks) throw new Error('My tasks aren’t on this computer.');
+  return core.s.tasks;
+}
+
+/** The person's My tasks as data: what the bots wrote in them is fenced like any other words from elsewhere. */
+export function tasksList(core: OfficeCore, a: CallerContext, done: boolean): string {
+  const items = tasksOf(core).list({ dismissed: false }, { role: 'agent', agent: a }).items.filter((t) => done || t.status !== 'done');
+  const botName = (id?: string) => (id ? core.s.bots.get(id)?.name ?? id : undefined);
+  const rows = items.map((t) => ({
+    id: t.id,
+    title: clip(redact(plain(t.title)), 300),
+    state: t.status,
+    priority: t.priority,
+    ...(t.due ? { due: t.due } : {}),
+    assignedTo: t.assignee.kind === 'bot' ? `bot: ${botName(t.assignee.id)}` : 'the person',
+    ...(t.team ? { team: t.team } : {}),
+    ...(t.parentId ? { subtaskOf: t.parentId } : {}),
+    ...(t.blockedBy.length ? { waitsOn: t.blockedBy } : {}),
+    ...(t.source.kind === 'bot' ? { capturedBy: botName(t.source.id), kept: t.review === 'kept' } : {}),
+  }));
+  return fence('tasks', JSON.stringify({ count: rows.length, tasks: rows }, null, 2));
+}
+
+/** A task for the person from a conversation, with the priority and day the manager suggests (decision 4). */
+export function taskCapture(core: OfficeCore, a: CallerContext, args: Args): string {
+  const title = str(args.title).trim();
+  if (hasHiddenChars(title) || hasHiddenChars(str(args.notes))) throw new Error('The task has hidden or direction-changing characters.');
+  const t = tasksOf(core).add({
+    title,
+    ...(str(args.notes) ? { notes: str(args.notes) } : {}),
+    ...(args.priority ? { priority: args.priority as 'urgent' | 'high' | 'normal' | 'low' } : {}),
+    ...(str(args.due) ? { due: str(args.due) } : {}),
+  }, { role: 'agent', agent: a });
+  return `Added to the person's My tasks as captured by you (${t.id}), priority ${t.priority}${t.due ? `, due ${t.due}` : ''} as your suggestion. They keep or dismiss it; tell them in your reply.`;
+}

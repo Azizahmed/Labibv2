@@ -202,6 +202,8 @@ export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): O
       case 'office_create_bot': return act.createBot(core, a, args);
       case 'office_update_bot': return act.updateBot(core, a, args);
       case 'office_create_routine': return act.createRoutine(core, a, args);
+      case 'office_tasks': return act.tasksList(core, a, args.done === true);
+      case 'office_task_capture': return act.taskCapture(core, a, args);
     }
   }
 

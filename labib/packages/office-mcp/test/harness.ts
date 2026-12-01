@@ -9,8 +9,9 @@ import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
 import type { Bot, EventPayload } from '@appubot/protocol';
 import { createCore, type Core } from '../../../../apps/desktop/src/main/core/app';
+import { createTasksHost } from '@labib/tasks/host';
 import { FakeRuntime } from '../../../../apps/desktop/src/main/core/testing/fakeRuntime';
-import { silentLogger } from '../../../../apps/desktop/src/main/core/util';
+import { RpcError, silentLogger } from '../../../../apps/desktop/src/main/core/util';
 import { AUDIT_FILE, createOfficeHost, ensureManager, type AuditLine, type OfficeHostOptions } from '../src';
 
 export interface Office {
@@ -44,6 +45,8 @@ export async function startOffice(o: OfficeHostOptions = {}, extra: { root?: str
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
     office: (ctx) => createOfficeHost(ctx, o),
+    // My tasks, as the app plugs them in (office_tasks, office_task_capture)
+    tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...(extra.systemLanguage ? { systemLanguage: () => extra.systemLanguage } : {}),
   });
   await core.start();
