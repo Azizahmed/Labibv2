@@ -35,26 +35,20 @@ describe.skipIf(!ON)('labib-hostd on real Docker', () => {
     writeFileSync(join(ctx, 's.js'), "require('http').createServer((q, s) => s.end(q.url === '/api/health' ? '{\"ok\":true}' : 'labib')).listen(+process.env.LABIB_CLOUD_PORT);\n");
     writeFileSync(join(ctx, 'Dockerfile'), 'FROM node:22-bookworm-slim\nRUN mkdir -p /data/workspace && echo hello > /data/workspace/note.txt\nCOPY s.js /srv/s.js\nCMD ["node", "/srv/s.js"]\n');
     docker('build', '-q', '-t', IMAGE, ctx);
-    try { docker('network', 'create', NET); } catch { /* exists */ }
+    // computers can't reach each other on it (hostd refuses a network where they can)
+    try { docker('network', 'create', '-o', 'com.docker.network.bridge.enable_icc=false', NET); } catch { /* exists */ }
     docker('run', '-d', '--rm', '--name', PROXY, '-p', `127.0.0.1:${PROXY_PORT}:2375`, '-v', '/var/run/docker.sock:/var/run/docker.sock:ro',
-      '-e', 'CONTAINERS=1', '-e', 'IMAGES=1', '-e', 'VOLUMES=1', '-e', 'NETWORKS=1', '-e', 'POST=1', 'tecnativa/docker-socket-proxy:3.4');
+      '-e', 'CONTAINERS=1', '-e', 'IMAGES=1', '-e', 'VOLUMES=1', '-e', 'NETWORKS=1', '-e', 'INFO=1', '-e', 'POST=1', 'tecnativa/docker-socket-proxy:3.4');
     for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PROXY_PORT}/_ping`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
     const c = loadConfig({
-      HOSTD_TOKEN: 'e'.repeat(40), DOCKER_URL: `http://127.0.0.1:${PROXY_PORT}`, IMAGE, NETWORK: NET, MAP_FILE: join(dir, 'nginx', 'computers.map'),
+      // gVisor where this machine has it (LABIB_HOSTD_RUNTIME=runsc), Docker's own runtime otherwise
+      HOSTD_TOKEN: 'e'.repeat(40), KNOCK_TOKEN: 'k'.repeat(40), HOSTD_RUNTIME: process.env.LABIB_HOSTD_RUNTIME ?? 'runc', DOCKER_URL: `http://127.0.0.1:${PROXY_PORT}`, IMAGE, NETWORK: NET, MAP_FILE: join(dir, 'nginx', 'computers.map'),
       BACKUP_DIR: join(dir, 'backups'), MAX_COMPUTERS: '1', MAX_MEMORY_MB: '256', PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '60', PORT_FIRST: '32190', PORT_LAST: '32199', NO_NEW_PRIVILEGES: process.env.LABIB_HOSTD_NNP ?? '1',
     });
     const d = new Docker(c.DOCKER_URL);
     portOf = (id) => Number(readFileSync(c.MAP_FILE, 'utf8').split('\n').find((l) => l.startsWith(id))?.split(':')[1]?.replace(';', '') ?? 0);
-    // from this test process the computer is reached on its 127.0.0.1 port, not by its name on the Docker network
-    hostd = new Hostd(c, {
-      docker: d, log: () => undefined,
-      probe: async (url) => {
-        const id = /lc-([a-z0-9]+):/.exec(url)?.[1];
-        const cs = await d.listContainers('labib.computer');
-        const port = cs.find((x) => x.Labels['labib.computer'] === id)?.Labels['labib.port'];
-        try { return !!port && (await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; }
-      },
-    });
+    // hostd asks a computer on its 127.0.0.1 port, as it does on a host: its own probe works from this test process
+    hostd = new Hostd(c, { docker: d, log: () => undefined });
   }, 300_000);
 
   afterAll(() => {
@@ -76,6 +70,9 @@ describe.skipIf(!ON)('labib-hostd on real Docker', () => {
     expect(await (await fetch(`http://127.0.0.1:${port}/api/health`)).text()).toBe('{"ok":true}');
     expect(docker('port', `lc-${v.id}`)).toMatch(/^7443\/tcp -> 127\.0\.0\.1:/);
     expect(docker('inspect', '-f', '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}', `lc-${v.id}`)).toBe(`${256 * 1048576} 500000000 2048`);
+    // isolation: every capability dropped but the start's, on a network where computers can't reach each other
+    expect(docker('inspect', '-f', '{{json .HostConfig.CapDrop}} {{.HostConfig.Runtime}}', `lc-${v.id}`)).toBe(`["ALL"] ${process.env.LABIB_HOSTD_RUNTIME ?? 'runc'}`);
+    expect(docker('network', 'inspect', '-f', '{{index .Options "com.docker.network.bridge.enable_icc"}}', NET)).toBe('false');
 
     expect((await hostd.pause(v.id)).status).toBe('paused');
     expect((await hostd.start(v.id)).status).toBe('running');

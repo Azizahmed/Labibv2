@@ -11,7 +11,10 @@ export class FakeDocker {
   readonly containers = new Map<string, FakeContainer>();
   readonly volumes = new Map<string, Record<string, string>>();
   readonly images = new Set<string>(['labib-computer:latest']);
-  readonly networks = new Set<string>(['labib-computers']);
+  /** networks by name with their driver options (the computers' one keeps them apart) */
+  readonly networks = new Map<string, Record<string, string>>([['labib-computers-isolated', { 'com.docker.network.bridge.enable_icc': 'false' }]]);
+  /** the daemon's OCI runtimes (`GET /info`); null: the proxy refuses /info (403) */
+  runtimes: Record<string, unknown> | null = { runc: {}, runsc: {} };
   /** a job container (backup/restore) was started: run its script, return its exit code */
   onJob: (c: FakeContainer) => Promise<number> = async () => 0;
   /** the next call to this path prefix fails with this status */
@@ -39,6 +42,8 @@ export class FakeDocker {
       const name = url.searchParams.get('name')!;
       if (this.containers.has(name)) return this.json(409, { message: `Conflict. The container name "/${name}" is already in use` });
       if (!this.images.has(body.Image)) return this.json(404, { message: `No such image: ${body.Image}` });
+      const rt = (body as ContainerSpec).HostConfig.Runtime;
+      if (rt && rt !== 'runc' && !(rt in (this.runtimes ?? { runsc: {} }))) return this.json(400, { message: `unknown or invalid runtime name: ${rt}` });
       for (const mt of (body as ContainerSpec).HostConfig.Mounts ?? []) if (mt.Type === 'volume' && !this.volumes.has(mt.Source)) this.volumes.set(mt.Source, {});
       const c: FakeContainer = { id: `ctr${++this.n}`, name, spec: body, status: 'created', exitCode: 0 };
       this.containers.set(name, c);
@@ -76,7 +81,9 @@ export class FakeDocker {
     if (method === 'POST' && path === '/volumes/create') { this.volumes.set(body.Name, body.Labels ?? {}); return this.json(201, { Name: body.Name }); }
     if ((m = /^\/volumes\/([^/]+)$/.exec(path)) && method === 'DELETE') return new Response(null, { status: this.volumes.delete(m[1]!) ? 204 : 404 });
     if ((m = /^\/images\/(.+)\/json$/.exec(path)) && method === 'GET') return this.images.has(m[1]!) ? this.json(200, { Id: 'sha256:x' }) : this.json(404, { message: 'No such image' });
-    if ((m = /^\/networks\/([^/]+)$/.exec(path)) && method === 'GET') return this.networks.has(m[1]!) ? this.json(200, { Name: m[1] }) : this.json(404, { message: 'not found' });
+    if ((m = /^\/networks\/([^/]+)$/.exec(path)) && method === 'GET') return this.networks.has(m[1]!) ? this.json(200, { Name: m[1], Options: this.networks.get(m[1]!) }) : this.json(404, { message: 'not found' });
+    if (method === 'POST' && path === '/networks/create') { this.networks.set(body.Name, body.Options ?? {}); return this.json(201, { Id: `net-${body.Name}` }); }
+    if (method === 'GET' && path === '/info') return this.runtimes ? this.json(200, { Runtimes: this.runtimes }) : this.json(403, { message: 'forbidden' });
     return this.json(404, { message: `fake docker: no route ${method} ${path}` });
   };
 

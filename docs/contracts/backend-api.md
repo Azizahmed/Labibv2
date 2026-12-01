@@ -38,7 +38,7 @@ Conventions marked **(assumed)** are not settled by the code: they are our decis
 - **Timeouts** (client side, `cloudApi.ts`): 20 s by default; `pair`, `devices` and `devices/remove` wait up to `CLOUD_PAIR_WAIT_MS` = 240 s
   (the backend wakes the computer first); `repair` 40 s. The server waits for a waking computer at most 200 s.
 - **Opening a sleeping computer's address wakes it** (`COMPUTE_PROVIDER=host`, as on Agent37 and CranL): nginx hands a request that
-  gets no answer to labib-hostd's `/knock`, which starts a computer in idle sleep for `/secure` (the apps) and `/telegram/…` (Telegram).
+  gets no answer to labib-hostd's `/knock`, which (with nginx's knock token) starts a computer in idle sleep for `/secure` (the apps), `/telegram/…` (Telegram) and `/hooks/<platform>/<channel>` (WhatsApp, Teams).
   The backend learns it from the first heartbeat (`asleep` -> `running`, with a whole idle window before the next pause).
 - **A read never wakes the computer** (`GET /overview`, `/computer`, `/computer/notices`, `/computer/access-log`, `/computer/backups`
   and `/computer/devices` in Labib). Wakes happen on `start`, `pair`, `desktop`, `export-start`.

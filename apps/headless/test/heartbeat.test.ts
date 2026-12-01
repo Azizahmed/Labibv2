@@ -60,6 +60,21 @@ describe('the heartbeat', () => {
     expect(hb.busyWhy).toContain('routine due');
   });
 
+  it('keeps awake while a Slack or Discord channel holds its socket open, but not for a webhook channel', async () => {
+    const b = backend();
+    const h = await makeHeadless({ env: ENV, fetch: b.f });
+    const host = h.core.ctx.s.chatChannels!;
+    let channels: { platform: string; status: string }[] = [{ platform: 'whatsapp', status: 'running' }, { platform: 'slack', status: 'stopped' }];
+    host.list = (() => ({ channels, publicUrl: null })) as unknown as typeof host.list;
+    await h.heartbeat.tick();
+    expect(CloudHeartbeatSchema.parse(b.calls.at(-1)!.body).busy).toBe(false);
+    channels = [...channels, { platform: 'discord', status: 'running' }];
+    await h.heartbeat.tick();
+    const hb = CloudHeartbeatSchema.parse(b.calls.at(-1)!.body);
+    expect(hb.busy).toBe(true);
+    expect(hb.busyWhy).toContain('1 chat channel connected');
+  });
+
   it('applies the answer: a state the backend changed, members it dropped, and the notice number it holds', async () => {
     let answer: Record<string, unknown> = { state: 'ok', idleSleepSeconds: 900, noticeSeq: 0 };
     const b = backend(() => answer);

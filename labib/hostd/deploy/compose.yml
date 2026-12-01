@@ -4,7 +4,8 @@
 name: labib-hostd
 
 services:
-  # the only door to Docker: containers, images (read), volumes and networks; no exec, no swarm, no secrets
+  # the only door to Docker: containers, images (read), volumes and networks, and /info (which runtimes there are); no
+  # exec, no swarm, no secrets. On this host's loopback only, for hostd (which runs on the host's network)
   docker-proxy:
     image: tecnativa/docker-socket-proxy:3.4
     environment:
@@ -12,6 +13,7 @@ services:
       IMAGES: 1
       VOLUMES: 1
       NETWORKS: 1
+      INFO: 1
       POST: 1
       EXEC: 0
       BUILD: 0
@@ -25,6 +27,8 @@ services:
       AUTH: 0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - 127.0.0.1:2375:2375
     networks: [proxy]
     mem_limit: 64m
     cpus: 0.25
@@ -35,11 +39,13 @@ services:
     image: labib-hostd:latest
     env_file: /srv/labib/hostd.env
     environment:
-      DOCKER_URL: http://docker-proxy:2375
+      DOCKER_URL: http://127.0.0.1:2375
+      HOST: 127.0.0.1
       MAP_FILE: /nginx/computers.map
       BACKUP_DIR: /srv/labib/backups
-    ports:
-      - 127.0.0.1:8787:8787
+    # the host's network, on 127.0.0.1:8787 only: hostd is on no Docker network the computers are on, so no computer can
+    # reach it; it reaches each computer on its 127.0.0.1 port, as nginx does
+    network_mode: host
     volumes:
       - /etc/nginx/labib/map:/nginx
       - /srv/labib/backups:/srv/labib/backups
@@ -48,7 +54,6 @@ services:
     read_only: true
     # the image's `node` user: /etc/nginx/labib/map and /srv/labib/backups belong to 1000:1000 (README, "Deploy")
     user: "1000:1000"
-    networks: [proxy, labib-computers]
     depends_on: [docker-proxy]
     mem_limit: 192m
     cpus: 0.5
@@ -56,8 +61,6 @@ services:
     restart: unless-stopped
 
 networks:
-  proxy:
-    internal: true
-  # the computers' network (hostd joins it to check their health)
-  labib-computers:
-    name: labib-computers
+  proxy: {}
+# The computers' network (NETWORK, default labib-computers-isolated) is not here: hostd makes it with
+# com.docker.network.bridge.enable_icc=false, so computers can't reach each other (README, "Isolation").
