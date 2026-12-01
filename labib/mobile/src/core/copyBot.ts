@@ -4,6 +4,7 @@
  * on the computer's window, which alone carries a bundle between computers; the sheet says so in one line.
  */
 import type { MethodParams, Workspace } from '@appubot/protocol';
+import { workspaceName } from './workspaces';
 
 export const PERSONAL_WORKSPACE = 'personal';
 
@@ -12,8 +13,8 @@ export function copyTargets(items: readonly Workspace[] | null | undefined): Wor
   return (items ?? []).filter((w) => w.kind === 'local' && w.state === 'active' && !w.current);
 }
 
-/** a workspace's name as the person reads it (Personal in their language) */
-export const workspaceLabel = (w: Pick<Workspace, 'id' | 'name'>, personal: string): string => (w.id === PERSONAL_WORKSPACE ? personal : w.name);
+/** a workspace's name as the person reads it (Personal in their language, until it is renamed: core/workspaces.ts) */
+export const workspaceLabel = workspaceName;
 
 export interface PhoneCopyChoices { routines: boolean; chats: boolean; removeAfter: boolean }
 export const PHONE_COPY_DEFAULTS: Readonly<PhoneCopyChoices> = Object.freeze({ routines: false, chats: false, removeAfter: false });

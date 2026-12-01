@@ -18,6 +18,7 @@ import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Dot, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
+import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { LevelPill } from '../../src/ui/team';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
@@ -74,6 +75,7 @@ export default function Team() {
   return (
     <Screen>
       <Header title={t('tabs.team')} subtitle={hydrated ? tn('team.subtitle', bots.length) : undefined} />
+      <WorkspaceBar />
       <StatusStrip />
       {!hydrated ? (
         <View style={s.center}>{coming ? <ActivityIndicator color={c.muted} /> : null}</View>

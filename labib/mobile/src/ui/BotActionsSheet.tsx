@@ -6,10 +6,9 @@
  */
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import Svg, { Circle, Rect } from 'react-native-svg';
 import type { Bot, Workspace } from '@appubot/protocol';
 import { activeComputer } from '../core/computers';
-import { PHONE_COPY_DEFAULTS, copyParams, copyTargets, markPaint, workspaceLabel, type PhoneCopyChoices } from '../core/copyBot';
+import { PHONE_COPY_DEFAULTS, copyParams, copyTargets, workspaceLabel, type PhoneCopyChoices } from '../core/copyBot';
 import { callComputer } from '../platform/app';
 import { haptics } from '../platform/haptics';
 import { canChange } from '../platform/team';
@@ -17,20 +16,9 @@ import { BotFace } from './BotFace';
 import { useApp, useWords } from './hooks';
 import { Icon } from './Icon';
 import { AppText, Button, Switch } from './kit';
+import { MarkTile } from './MarkTile';
 import { Sheet } from './Sheet';
 import { makeStyles, radius, space, useTheme } from './theme';
-
-/** a workspace's mark: its colour, its pattern's dots (a picture: the same in both directions) */
-export function MarkTile({ mark, size = 28 }: { mark: { colour: number; pattern: number }; size?: number }) {
-  const { fill, ink, dots } = markPaint(mark);
-  const cell = size / 3;
-  return (
-    <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <Rect width={size} height={size} rx={size * 0.28} fill={fill} />
-      {dots.map((on, i) => (on ? <Circle key={i} cx={cell * (i % 3) + cell / 2} cy={cell * Math.floor(i / 3) + cell / 2} r={cell * 0.22} fill={ink} /> : null))}
-    </Svg>
-  );
-}
 
 type Stage = 'actions' | 'copy' | 'done';
 

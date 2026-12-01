@@ -17,6 +17,7 @@ import { startThread } from '../../src/platform/team';
 import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
 import { BotFace } from '../../src/ui/BotFace';
 import { ComputerPill } from '../../src/ui/ComputerPill';
+import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Button, Dot, Empty, Header, IconButton, Pill, Screen } from '../../src/ui/kit';
 import { Sheet } from '../../src/ui/Sheet';
@@ -76,7 +77,7 @@ export default function Threads() {
         title={t('tabs.threads')}
         trailing={hydrated && bots.length ? <IconButton icon="plus" label={t('threads.new')} onPress={() => { haptics.tick(); setFailed(false); setPicking(true); }} disabled={!connected} /> : undefined}
       />
-      <View style={{ paddingHorizontal: space.lg, marginTop: -space.sm, marginBottom: space.sm, flexDirection: 'row' }}><ComputerPill /></View>
+      <WorkspaceBar leading={<ComputerPill />} />
       <StatusStrip />
       {!hydrated ? (
         <View style={s.center}>{coming ? <ActivityIndicator color={c.muted} /> : null}</View>

@@ -17,6 +17,7 @@ import { FakeRuntime } from '../../../../apps/desktop/src/main/core/testing/fake
 import { RpcError, silentLogger } from '../../../../apps/desktop/src/main/core/util';
 import { pathsFor, planGate, Registry, registryFile, syncTeams, teamItemId, type TeamAccount } from '../src';
 import { WorkspaceSwitcher } from '../src/switcher';
+import { toWire } from '../src/host';
 
 const summary = (id: string, name: string, more: Partial<CloudTeamSummary> = {}): CloudTeamSummary => ({ id, name, role: 'admin', members: 1, owner: true, plan: 'team', status: 'active', ...more });
 const asTeam = (s: CloudTeamSummary): CloudTeam => ({ ...s, used: s.members, minMembers: 2, maxMembers: 5, people: [], canManage: s.role === 'admin' });
@@ -61,6 +62,23 @@ describe('the registry follows the account’s teams', () => {
     expect(syncTeams(reg, null, 2)).toBe(false);
     expect(syncTeams(reg, { signedIn: false, paired: false }, 3)).toBe(true);
     expect(reg.items().map((i) => i.id)).toEqual(['personal']);
+  });
+
+  it('keeps the team’s computer address once the account reads it, and the wire item carries it for the phone (2D)', () => {
+    const computer = (publicUrl: string) => ({ state: 'running' as const, computer: { id: 'cmp_1', region: 'sa' as const, publicUrl, hostName: 'Acme', recentWakes: [] } });
+    const withComputer = (url: string | null): CloudAccountView => ({
+      signedIn: true, paired: false, readAt: Date.now(),
+      teams: [{ team: asTeam(summary('team_c', 'Acme')), ...(url ? { computer: computer(url) } : {}), paired: false }],
+    });
+    const id = teamItemId('team_c');
+    syncTeams(reg, withComputer(null), 1);
+    expect(toWire(reg.get(id)!, 'personal').teamUrl).toBeUndefined();
+    expect(syncTeams(reg, withComputer('https://acme1.c.labib.bot'), 2)).toBe(true);
+    expect(reg.get(id)!.team).toMatchObject({ id: 'team_c', url: 'https://acme1.c.labib.bot' });
+    expect(toWire(reg.get(id)!, 'personal')).toMatchObject({ team: 'team_c', teamUrl: 'https://acme1.c.labib.bot' });
+    // a read without the computer (a team that failed to read) keeps the address it had
+    expect(syncTeams(reg, withComputer(null), 3)).toBe(false);
+    expect(reg.get(id)!.team).toMatchObject({ url: 'https://acme1.c.labib.bot' });
   });
 });
 
