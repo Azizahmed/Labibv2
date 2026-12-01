@@ -53,6 +53,7 @@ export class WorkspaceSwitcher implements WorkspaceController {
   /** what the rest of the app holds: always the core running now */
   readonly core: Core;
   private live: Core;
+  private pending = false;
   private running: Promise<SwitchInfo> | null = null;
   private stopped = false;
   private sticky = new Map<Listener, () => void>();
@@ -73,7 +74,7 @@ export class WorkspaceSwitcher implements WorkspaceController {
   /** the core running now */
   current(): Core { return this.live; }
 
-  switching(): boolean { return !!this.running; }
+  switching(): boolean { return this.pending || !!this.running; }
 
   /** told after each switch */
   onSwitched(fn: (info: SwitchInfo) => void): () => void {
@@ -83,7 +84,11 @@ export class WorkspaceSwitcher implements WorkspaceController {
 
   requestSwitch(id: string, o: { thenRemove?: string } = {}): void {
     const log = this.live.ctx.log;
-    setTimeout(() => { void this.switchNow(id, o).catch((e) => log.error(`workspaces: switching to ${id} failed`, e instanceof Error ? e.message : String(e))); }, this.o.delayMs ?? 150);
+    this.pending = true;
+    setTimeout(() => {
+      this.pending = false;
+      void this.switchNow(id, o).catch((e) => log.error(`workspaces: switching to ${id} failed`, e instanceof Error ? e.message : String(e)));
+    }, this.o.delayMs ?? 150);
   }
 
   /** Stops the running core and starts one on workspace `id`. One at a time. */

@@ -246,6 +246,7 @@ describe('team workspaces through the gateway', () => {
     await expect(phone.call('workspaces.answer', { id: acme, requestId: 'jr_1', approve: true })).rejects.toMatchObject({ code: 'desktop_only' });
     await expect(phone.call('workspaces.team', { name: 'Studio 2', mark: { colour: 7, pattern: 2 } })).rejects.toMatchObject({ code: 'desktop_only' });
     await expect(phone.call('workspaces.delete', { id: acme })).rejects.toMatchObject({ code: 'desktop_only', message: 'Do this from Labib on your computer.' });
+    await expect(phone.call('workspaces.restore', { id: acme })).rejects.toMatchObject({ code: 'desktop_only', message: 'Do this from Labib on your computer.' });
     expect(acc.calls.length).toBe(n);
     expect(acc.calls.slice(before)).toEqual(['joinCode team_a', 'answerJoin team_a jr_1 false', expect.stringMatching(/^join/)]);
   });

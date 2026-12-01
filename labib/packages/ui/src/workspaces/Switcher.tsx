@@ -10,7 +10,7 @@ import type { Workspace } from '@appubot/protocol';
 import type { Mark } from '@labib/workspaces/marks';
 import { useLang } from '../lang';
 import { createWorkspace, joinWorkspace, pickWorkspace, setMuted } from './actions';
-import { openJoin, setWorkspacesUi, useWorkspacesUi, watchWorkspaces, workspacesUi, type WorkspacesBridge, type WorkspacesKit } from './host';
+import { openJoin, setWorkspacesUi, useWorkspacesUi, watchWorkspaces, type WorkspacesBridge, type WorkspacesKit } from './host';
 import { Bell, BellOff, Check, ChevronsUpDown, CreditCard, Gear, Lock, LogIn, Plus, User, Users } from './icons';
 import { WorkspaceMark } from './Mark';
 import { MarkPicker } from './MarkPicker';
@@ -236,13 +236,20 @@ export function NewWorkspaceDialog({ kit, bridge, onClose }: { kit: WorkspacesKi
 
 export function JoinDialog({ kit, bridge, onClose }: { kit: WorkspacesKit; bridge: WorkspacesBridge; onClose: () => void }) {
   const items = useWorkspacesUi((s) => s.items);
+  const joinCode = useWorkspacesUi((s) => s.joinCode);
   const on = bridge.useOnScreen();
   const shown = shownWorkspace(items, on);
-  // a join link's code, already in the field
-  const [raw, setRaw] = useState(() => workspacesUi().joinCode ?? '');
+  // a join link's code, already in the field (and updated if another join link arrives while open)
+  const [raw, setRaw] = useState(() => joinCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ status: 'pending' | 'joined'; name?: string } | null>(null);
+  useEffect(() => {
+    if (!joinCode) return;
+    setRaw(joinCode);
+    setError(null);
+    setDone(null);
+  }, [joinCode]);
   const id = useId();
   const ask = async () => {
     const code = joinInput(raw);

@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto';
 import { BaseWindow, WebContentsView, app, session, type BrowserWindow, type Session, type WebContents } from 'electron';
 import type { CallOutcome, TabInfo, WebBounds, WebBrowser } from './host';
 import { siteOf } from './permissions';
+import { redactUrl } from './redact';
 import { runAction, type PageDriver } from './act';
 import { PAGE_TOOLS_WORLD, pageToolsCode, type PageOp, type PageRead } from './outline';
 import { CALL_CHANNEL, CHANNEL, INTERACT_CHANNEL, preloadSource } from './page';
@@ -447,7 +448,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       const t = live(tabId);
       if (!t) return Promise.reject(new Error(`Tab ${tabId} is closed.`));
       const now = siteOf(t.wc.getURL());
-      if (now !== site) return Promise.reject(new Error(`The page moved to another site (${now ?? t.wc.getURL()}) before the tool ran, so nothing ran. Look at it with web_tools.`));
+      if (now !== site) return Promise.reject(new Error(`The page moved to another site (${now ?? redactUrl(t.wc.getURL())}) before the tool ran, so nothing ran. Look at it with web_tools.`));
       const id = randomUUID();
       return new Promise<CallOutcome>((resolve) => {
         const p: Pending = { resolve, waited: false, timer: setTimeout(() => timeOut(t, p), CALL_MS) };
@@ -518,7 +519,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       const t = live(tabId);
       if (!t) throw new Error(`Tab ${tabId} is closed.`);
       const now = siteOf(t.wc.getURL());
-      if (now !== site) throw new Error(`The page moved to another site (${now ?? t.wc.getURL()}), so nothing happened. Read it again with web_read.`);
+      if (now !== site) throw new Error(`The page moved to another site (${now ?? redactUrl(t.wc.getURL())}), so nothing happened. Read it again with web_read.`);
       return runAction(driver(t), action);
     },
 

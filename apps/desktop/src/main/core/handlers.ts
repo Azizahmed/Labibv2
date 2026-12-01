@@ -162,7 +162,9 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'connect.set' || method === 'connect.reset') deny();
       // LABIB: a chat channel's credentials are typed in on the computer only, like an agent's keys
       if (method === 'chatChannels.configure' && carriesSecret(params, 'credentials')) deny();
-      // LABIB: and so is a cloud voice provider's key (a phone may still pick, test and rename one)
+      // LABIB: cloud voice providers and Vault keys are computer-wide: a non-admin team member may only list voices
+      if (cx.member && method.startsWith('voice.cloud.') && method !== 'voice.cloud.voices') deny();
+      // LABIB: and a cloud voice provider's key is typed on the computer only (the owner's phone may still pick, test and rename one)
       if (method === 'voice.cloud.save' && carriesSecret(params, 'key')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
       // LABIB: a new team, or a join request accepted, spends money: the computer's own window only (deleting a team: its handler)
@@ -626,7 +628,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (cx.role === 'full' && workspacesOf(s).list().items.some((w) => w.id === p.id && w.kind === 'team')) throw desktopOnly();
       return workspacesOf(s).delete(p);
     },
-    'workspaces.restore': (p) => workspacesOf(s).restore(p),
+    'workspaces.restore': (p, cx) => {
+      // LABIB: restoring an archived team workspace starts a checkout: the owner's on the computer only (`desktopOnly`)
+      if (cx.role === 'full' && workspacesOf(s).list().items.some((w) => w.id === p.id && w.kind === 'team')) throw desktopOnly();
+      return workspacesOf(s).restore(p);
+    },
     'workspaces.switch': (p) => workspacesOf(s).switch(p),
     // LABIB: team workspaces (labib/packages/workspaces); the owner's only, as above; the team's admins are the backend's to decide
     'workspaces.invite': (p) => workspacesOf(s).invite(p),

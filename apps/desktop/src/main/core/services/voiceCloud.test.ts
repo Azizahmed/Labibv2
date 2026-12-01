@@ -455,5 +455,11 @@ describe('cloud voice: who may call it', () => {
     expect(() => checkRole('voice.cloud.save', withKey, as('full'))).toThrow(/not allowed/);
     expect(() => checkRole('voice.cloud.save', noKey, as('full'))).not.toThrow();
     expect(() => checkRole('voice.cloud.save', withKey, as('agent'))).toThrow(/not allowed/);
+    // a non-admin team member may list voices for a bot, never change or probe the team computer's providers
+    const member: CallCtx = { role: 'full', deviceId: 'dev_m', member: 'mem_1' };
+    expect(() => checkRole('voice.cloud.voices', { id: 'p' }, member)).not.toThrow();
+    for (const m of ['voice.cloud.save', 'voice.cloud.delete', 'voice.cloud.use', 'voice.cloud.test'] as MethodName[]) {
+      expect(() => checkRole(m, noKey, member)).toThrow(/not allowed/);
+    }
   });
 });

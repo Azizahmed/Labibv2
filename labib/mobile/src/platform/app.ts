@@ -157,9 +157,9 @@ async function persistComputers(file: ComputersFile): Promise<void> {
 let askPushOnHello = false;
 
 async function onHello(info: { resumed: boolean; protocolVersion: number; bootId: string | null }, l: ComputerLink, computerId: string): Promise<void> {
-  // a switch under way ends when the computer comes back on its new run; the list is read again on every hello
-  if (resynced(model.get().workspaces.switching, info)) endSwitching();
-  void loadWorkspaces(l, computerId);
+  // a switch under way ends once the new workspace list arrives on the new run (avoids flashing the old name)
+  const doneSwitch = resynced(model.get().workspaces.switching, info);
+  void loadWorkspaces(l, computerId).finally(() => { if (doneSwitch) endSwitching(); });
   const open = model.get().openThreadId;
   // the stream broke and could not be continued: what is on screen may have missed events
   if (!info.resumed && open) void loadHistory(open, { fresh: true });
