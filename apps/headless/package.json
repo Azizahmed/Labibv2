@@ -13,6 +13,7 @@
   "dependencies": {
     "@appubot/agent-runtime": "workspace:*",
     "@appubot/protocol": "workspace:*",
+    "@labib/accounts": "workspace:*",
     "@labib/channels": "workspace:*",
     "@labib/genui": "workspace:*",
     "jpeg-js": "^0.4.4",

@@ -866,6 +866,22 @@ export function createHandlers(g: MockGateway): Handlers {
         },
       };
     })(),
+    // LABIB: cloud voice by API (contract 3). Minimal stand-ins from the core's side (3A) so the table is whole; the
+    // Cloud voices section's real preview data (providers, voices, test results) is 3B's and replaces this block.
+    'voice.cloud.save': (p) => ({ ...p.provider, hasKey: !!p.key }),
+    'voice.cloud.delete': () => OK,
+    'voice.cloud.test': () => ({ ok: true, stt: true, tts: true }),
+    'voice.cloud.voices': () => ({ voices: [] }),
+    'voice.cloud.use': () => g.db.settings.voice.cloud ?? { providers: [], noticeSeen: false },
+    // LABIB: shared agent accounts (contract 4). Minimal stand-ins from the core's side (4A) so the table is whole: one
+    // default account, the pool off, no settings. The agent page's real preview data is 4B's and replaces this block.
+    'accounts.list': (p) => ({ accounts: [{ id: p.providerId, providerId: p.providerId, label: 'Account 1', isDefault: true, signedIn: true, usedBy: [], n: 1, autoLabel: true }], pool: false, max: 20 }),
+    'accounts.add': (p) => ({ account: { id: `${p.providerId}@account-2`, providerId: p.providerId, label: p.label || 'Account 2', isDefault: false, signedIn: false, usedBy: [], n: 2, autoLabel: !p.label } }),
+    'accounts.remove': () => OK,
+    'accounts.rename': (p) => ({ id: p.id, providerId: p.id.split('@')[0]!, label: p.label, isDefault: !p.id.includes('@'), signedIn: true, usedBy: [], n: 1, autoLabel: false }),
+    'accounts.pool': (p) => ({ pool: p.on }),
+    'agents.tuning.get': () => ({}),
+    'agents.tuning.set': (p) => Object.fromEntries(Object.entries(p.tuning).filter(([, v]) => v !== null && v !== undefined)),
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
     'files.list': (p) => g.files.slice(0, p?.limit ?? 50),

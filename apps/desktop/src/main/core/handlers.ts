@@ -92,6 +92,13 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   if (method.startsWith('web.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
   // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
   if (method.startsWith('workspaces.') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
+  // LABIB: the account pool (contract 4): read by the owner and a full device, a team's member included; changed by the
+  // owner (a team's admin pairs as one) and the owner's own phone, never by a team's member; no limited device, no bot
+  if (method.startsWith('accounts.') || method.startsWith('agents.tuning.')) {
+    if (cx.role !== 'owner' && cx.role !== 'full') deny();
+    if (cx.role === 'full' && cx.member && method !== 'accounts.list' && method !== 'agents.tuning.get') deny();
+    return;
+  }
   switch (cx.role) {
     case 'owner':
       if (isAgentMethod) deny();
@@ -187,6 +194,17 @@ function inspectorOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['inspector']> {
 function agentCtx(cx: CallCtx): AgentContext {
   if (!cx.agent) throw new RpcError('forbidden', 'Only agent sessions may call agent.* methods');
   return cx.agent;
+}
+
+// LABIB: the account pool is Labib's (`CoreDeps.accounts`); a core without it says so. Who asks: whose logins they work
+// with, whether they may see the accounts' emails (the owner, a team's admin, the owner's own phone; never a team's
+// member), and whether it is this computer's own window (a sign-in then opens here)
+function accountsOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['accounts']> {
+  if (!s.accounts) throw new RpcError('unavailable', 'Shared accounts aren’t available on this computer.');
+  return s.accounts;
+}
+function accountsViewer(s: CoreCtx['s'], cx: CallCtx): { scope: string; emails: boolean; here: boolean } {
+  return { scope: s.logins.scopeOfCall(cx), emails: cx.role === 'owner' || (cx.role === 'full' && !cx.member), here: cx.role === 'owner' && cx.deviceId === 'desktop' };
 }
 
 // LABIB: learning from conversations is Labib's (`CoreDeps.learning`); a core without it says so
@@ -333,6 +351,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'providers.deviceLogin.code': (p) => s.deviceLogin.code(p.id, p.code),
     'providers.deviceLogin.cancel': (p) => s.deviceLogin.cancel(p.id),
     'providers.deviceLogin.finish': (p) => s.deviceLogin.finish(p.id, p.url),
+    // LABIB: the account pool (contract 4, `CoreDeps.accounts`); `checkRole` above decides who may call which
+    'accounts.list': (p, cx) => accountsOf(s).list(p.providerId, accountsViewer(s, cx)),
+    'accounts.add': (p, cx) => accountsOf(s).add(p, accountsViewer(s, cx)),
+    'accounts.remove': (p) => accountsOf(s).remove(p.id),
+    'accounts.rename': (p, cx) => accountsOf(s).rename(p.id, p.label, accountsViewer(s, cx)),
+    'accounts.pool': (p) => accountsOf(s).setPool(p.providerId, p.on),
+    'agents.tuning.get': (p) => accountsOf(s).tuning(p.providerId),
+    'agents.tuning.set': (p) => accountsOf(s).setTuning(p.providerId, p.tuning),
     'providers.profiles': () => s.providers.profiles(),
     'providers.addProfile': (p) => s.providers.addProfile(p),
     'vault.list': (_p, cx) => s.vault.list(scopeOf(cx)),

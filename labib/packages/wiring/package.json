@@ -8,6 +8,6 @@
     "./renderer": "./src/renderer.ts"
   },
   "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" },
-  "dependencies": { "@labib/brand": "workspace:*", "@labib/channels": "workspace:*", "@labib/genui": "workspace:*", "@labib/hibernate": "workspace:*", "@labib/inspector": "workspace:*", "@labib/learning": "workspace:*", "@labib/mcp-apps": "workspace:*", "@labib/office-mcp": "workspace:*", "@labib/ui": "workspace:*", "@labib/vm-client": "workspace:*", "@labib/webmcp": "workspace:*", "@labib/workspaces": "workspace:*" },
+  "dependencies": { "@labib/accounts": "workspace:*", "@labib/brand": "workspace:*", "@labib/channels": "workspace:*", "@labib/genui": "workspace:*", "@labib/hibernate": "workspace:*", "@labib/inspector": "workspace:*", "@labib/learning": "workspace:*", "@labib/mcp-apps": "workspace:*", "@labib/office-mcp": "workspace:*", "@labib/ui": "workspace:*", "@labib/vm-client": "workspace:*", "@labib/webmcp": "workspace:*", "@labib/workspaces": "workspace:*" },
   "devDependencies": { "typescript": "^5.9.0" }
 }

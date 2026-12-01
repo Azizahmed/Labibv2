@@ -177,6 +177,7 @@ export function createCore(deps: CoreDeps): Core {
       // LABIB: the chat channels (Slack, Discord, WhatsApp, Teams) beside Telegram's; `s.channels` starts them
       s.chatChannels = deps.chatChannels?.(ctx);
       s.workspaces = deps.workspaces?.(ctx); // LABIB: workspaces (labib/packages/workspaces), once the default bots stand
+      s.accounts = deps.accounts?.(ctx); // LABIB: the account pool (labib/packages/accounts), before any turn runs
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
@@ -245,6 +246,7 @@ export function createCore(deps: CoreDeps): Core {
       s.deviceLogin.stopAll();
       s.learning?.stop(); // LABIB: learning's timers and any reflection running
       s.workspaces?.stop(); // LABIB: the workspaces' timers (labib/packages/workspaces)
+      s.accounts?.stop(); // LABIB: the account pool's timers (compacting before the cache expires)
       s.system.stopWatching();
       s.providers.shutdown();
       s.providerUpdates.stop();

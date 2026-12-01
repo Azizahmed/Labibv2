@@ -253,6 +253,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@labib/accounts':
+        specifier: workspace:*
+        version: link:../../labib/packages/accounts
       '@labib/channels':
         specifier: workspace:*
         version: link:../../labib/packages/channels
@@ -433,6 +436,37 @@ importers:
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
+  labib/packages/accounts:
+    dependencies:
+      '@appubot/agent-runtime':
+        specifier: workspace:*
+        version: link:../../../packages/agent-runtime
+      '@appubot/chat-core':
+        specifier: workspace:*
+        version: link:../../../packages/chat-core
+      '@appubot/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+      '@labib/ui':
+        specifier: workspace:*
+        version: link:../ui
+    devDependencies:
+      '@appubot/client':
+        specifier: workspace:*
+        version: link:../../../packages/client
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      ws:
+        specifier: ^8.22.0
+        version: 8.22.0
 
   labib/packages/avatar:
     devDependencies:
@@ -753,6 +787,9 @@ importers:
 
   labib/packages/wiring:
     dependencies:
+      '@labib/accounts':
+        specifier: workspace:*
+        version: link:../accounts
       '@labib/brand':
         specifier: workspace:*
         version: link:../brand
