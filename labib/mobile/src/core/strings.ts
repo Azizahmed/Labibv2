@@ -183,7 +183,7 @@ export const en = {
 
   // approvals
   'approvals.empty.title': 'Nothing waiting for you',
-  'approvals.empty.body': 'When a bot needs your permission to do something, it shows up here and you get a notification.',
+  'approvals.empty.body': 'When a bot needs your permission to do something, it shows up here. You’ll see it when you open the app.',
   'approvals.waiting_one': '{count} waiting',
   'approvals.waiting_other': '{count} waiting',
   'approvals.aBot': 'A bot',
@@ -232,6 +232,8 @@ export const en = {
   'settings.push.noToken': 'Notifications are not set up in this build yet.',
   'settings.about': 'About',
   'settings.version': 'Version',
+  'settings.update': 'Get the latest version',
+  'settings.update.hint': 'Opens Labib’s download page',
   'settings.appearance': 'Appearance',
   'settings.theme.auto': 'Same as the phone',
   'settings.theme.light': 'Light',
@@ -503,7 +505,7 @@ export const ar: Record<string, string> = {
   'chat.question.answered': 'أجبت',
 
   'approvals.empty.title': 'لا شيء ينتظرك',
-  'approvals.empty.body': 'حين يحتاج بوت إلى إذنك ليفعل شيئًا يظهر هنا ويصلك إشعار.',
+  'approvals.empty.body': 'حين يحتاج بوت إلى إذنك ليفعل شيئًا يظهر هنا، وتراه حين تفتح التطبيق.',
   'approvals.waiting_zero': 'لا شيء ينتظر',
   'approvals.waiting_one': 'طلب واحد ينتظر',
   'approvals.waiting_two': 'طلبان ينتظران',
@@ -558,6 +560,8 @@ export const ar: Record<string, string> = {
   'settings.push.noToken': 'الإشعارات غير مفعّلة في هذه النسخة بعد.',
   'settings.about': 'حول',
   'settings.version': 'الإصدار',
+  'settings.update': 'احصل على أحدث إصدار',
+  'settings.update.hint': 'يفتح صفحة تنزيل لبيب',
   'settings.appearance': 'المظهر',
   'settings.theme.auto': 'مثل الهاتف',
   'settings.theme.light': 'فاتح',

@@ -90,3 +90,16 @@ describe('dates and numbers in Arabic: Latin digits, the Gregorian calendar', ()
     expect(numberFormat('ar').format(1234)).not.toMatch(/[٠-٩]/);
   });
 });
+
+describe('no promise of a notification until push works (#46)', () => {
+  test('outside the notification settings, no string says a notification will come', () => {
+    const promise = /you (will |’ll |'ll )?get a notification|you.ll be notified|we.ll notify|يصلك إشعار|ستصلك|سيصلك إشعار|نرسل لك إشعار/i;
+    const bad = [...Object.entries(en), ...Object.entries(ar)].filter(([k, v]) => !k.startsWith('settings.') && promise.test(v)).map(([k]) => k);
+    expect(bad).toEqual([]);
+  });
+
+  test('the approvals list says you see a request when you open the app', () => {
+    expect(translate('en', 'approvals.empty.body')).toContain('You’ll see it when you open the app.');
+    expect(translate('ar', 'approvals.empty.body')).toContain('وتراه حين تفتح التطبيق');
+  });
+});
