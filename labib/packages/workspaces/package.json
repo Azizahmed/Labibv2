@@ -11,6 +11,7 @@
     "./marks": "./src/marks.ts",
     "./host": "./src/host.ts",
     "./switcher": "./src/switcher.ts",
+    "./office": "./src/office.ts",
     "./electron": "./src/electron.ts"
   },
   "scripts": {

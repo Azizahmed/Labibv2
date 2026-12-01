@@ -19,6 +19,11 @@ export type SafetyArea = (typeof SAFETY_AREAS)[number];
 
 const botRef = z.string().min(1).max(200).describe('A bot by its id or its name');
 
+/** another workspace to read, read only (office_overview lists them) */
+const readIn = z.string().min(1).max(100).optional().describe("Another workspace to read, by its name or id (office_overview lists them). Read only: that workspace's files, as they are while it isn't open. Default: the open one");
+/** where a change would be made: only the open workspace; naming another one asks the person to open it first */
+const actIn = z.string().min(1).max(100).optional().describe('The workspace this is for (default: the open one). Only the open workspace can be changed: naming another one does nothing there and offers the person a card to open it');
+
 const objectShape = <T extends z.ZodRawShape>(shape: T) => z.object(shape);
 
 export interface ToolSpec<S extends z.ZodRawShape = z.ZodRawShape> {
@@ -36,13 +41,13 @@ function tool<S extends z.ZodRawShape>(description: string, shape: S, o: { readO
 
 export const OFFICE_TOOLS = {
   office_overview: tool(
-    'Everything going on in Labib in one look: every bot with its state, what waits for the person, the rooms, the routines and the engines (a key is only "set" or not). Read only. Start here when the person asks what is happening.',
-    {},
+    'Everything going on in Labib in one look: every bot with its state, what waits for the person, the rooms, the routines and the engines (a key is only "set" or not), and the workspaces when there are several. Read only. Start here when the person asks what is happening. With `workspace`, the same look into another workspace, from its files.',
+    { workspace: readIn },
     { readOnly: true },
   ),
   office_conversations: tool(
     "Every conversation of one bot: id, title, whether it is running, how many messages, the latest line. Read only. Use a conversation's id with office_read.",
-    { bot: botRef },
+    { bot: botRef, workspace: readIn },
     { readOnly: true },
   ),
   office_read: tool(
@@ -51,6 +56,7 @@ export const OFFICE_TOOLS = {
       conversation: z.string().min(1).max(200).describe("A conversation's id, from office_conversations or office_overview"),
       last: z.number().int().min(1).max(40).optional().describe('How many messages (default 15)'),
       before: z.string().min(1).max(200).optional().describe('Only messages older than this message id'),
+      workspace: readIn,
     },
     { readOnly: true },
   ),
@@ -60,6 +66,7 @@ export const OFFICE_TOOLS = {
       bot: botRef,
       text: z.string().min(1).max(20000).describe('What to tell the bot'),
       wait: z.boolean().optional().describe('Wait for its reply (default true)'),
+      workspace: actIn,
     },
     {},
   ),
@@ -78,6 +85,7 @@ export const OFFICE_TOOLS = {
     {
       key: z.string().min(1).max(100).describe('A key from setting_list'),
       value: z.union([z.string().max(500), z.number(), z.boolean()]).describe('The new value'),
+      workspace: actIn,
     },
     { card: true },
   ),
@@ -91,6 +99,7 @@ export const OFFICE_TOOLS = {
     {
       bot: z.string().min(1).max(200).describe('A bot by id or name, or "default" for the mode new bots start with'),
       mode: z.string().min(1).max(40).describe('"auto"'),
+      workspace: actIn,
     },
     { card: true },
   ),
@@ -109,6 +118,7 @@ export const OFFICE_TOOLS = {
     {
       team: z.string().min(1).max(100).describe('A team id from catalogue_teams'),
       lang: z.enum(['en', 'ar']).optional().describe("The team's language (default: the person's)"),
+      workspace: actIn,
     },
     { card: true },
   ),
@@ -120,6 +130,7 @@ export const OFFICE_TOOLS = {
       instructions: z.string().max(4000).optional(),
       agent_id: z.string().max(100).optional().describe('The engine it runs on (default: the usual one)'),
       computer_use: z.boolean().optional(),
+      workspace: actIn,
     },
     { card: true },
   ),
@@ -134,6 +145,7 @@ export const OFFICE_TOOLS = {
       effort: z.string().max(40).optional(),
       model_id: z.string().max(200).optional(),
       pinned: z.boolean().optional(),
+      workspace: actIn,
     },
     { card: true },
   ),
@@ -145,6 +157,7 @@ export const OFFICE_TOOLS = {
       prompt: z.string().min(1).max(4000),
       schedule: z.string().min(1).max(100).describe('A cron expression, e.g. "0 9 * * 1-5"'),
       deliver_to: z.enum(['thread', 'notify']).optional(),
+      workspace: actIn,
     },
     { card: true },
   ),
