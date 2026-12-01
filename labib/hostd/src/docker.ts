@@ -30,6 +30,10 @@ export interface ContainerSpec {
     RestartPolicy?: { Name: 'no' | 'unless-stopped' | 'always' | 'on-failure' };
     SecurityOpt?: string[];
     Init?: boolean;
+    /** the OCI runtime (`runsc`: gVisor) */
+    Runtime?: string;
+    CapDrop?: string[];
+    CapAdd?: string[];
   };
 }
 
@@ -75,7 +79,10 @@ export class Docker {
   async wait(name: string): Promise<number> {
     return ((await this.call('POST', `/containers/${encodeURIComponent(name)}/wait`)) as { StatusCode: number }).StatusCode;
   }
-  async createVolume(name: string, labels: Record<string, string>): Promise<void> { await this.call('POST', '/volumes/create', { Name: name, Labels: labels }); }
+  /** `driverOpts.size` (`12G`): the local driver's XFS project quota, refused by a daemon whose data root has none */
+  async createVolume(name: string, labels: Record<string, string>, driverOpts: Record<string, string> = {}): Promise<void> {
+    await this.call('POST', '/volumes/create', { Name: name, Labels: labels, ...(Object.keys(driverOpts).length ? { Driver: 'local', DriverOpts: driverOpts } : {}) });
+  }
   async removeVolume(name: string): Promise<void> { await this.call('DELETE', `/volumes/${encodeURIComponent(name)}`, undefined, [204, 404]); }
   async imageExists(image: string): Promise<boolean> {
     try { await this.call('GET', `/images/${encodeURIComponent(image)}/json`); return true; } catch (e) {
@@ -83,9 +90,24 @@ export class Docker {
       throw e;
     }
   }
-  async networkExists(name: string): Promise<boolean> {
-    try { await this.call('GET', `/networks/${encodeURIComponent(name)}`); return true; } catch (e) {
-      if (e instanceof DockerError && e.status === 404) return false;
+  async networkExists(name: string): Promise<boolean> { return (await this.network(name)) !== null; }
+  /** a network's driver options (`com.docker.network.bridge.enable_icc`, …), or null when there is none */
+  async network(name: string): Promise<{ Options: Record<string, string> } | null> {
+    try {
+      const n = (await this.call('GET', `/networks/${encodeURIComponent(name)}`)) as { Options?: Record<string, string> | null } | null;
+      return { Options: n?.Options ?? {} };
+    } catch (e) {
+      if (e instanceof DockerError && e.status === 404) return null;
+      throw e;
+    }
+  }
+  async createNetwork(name: string, options: Record<string, string>, labels: Record<string, string> = {}): Promise<void> {
+    await this.call('POST', '/networks/create', { Name: name, Driver: 'bridge', Options: options, Labels: labels, CheckDuplicate: true });
+  }
+  /** the daemon's OCI runtimes by name; null when the proxy doesn't let hostd ask (`INFO=0`) */
+  async runtimes(): Promise<Record<string, unknown> | null> {
+    try { return ((await this.call('GET', '/info')) as { Runtimes?: Record<string, unknown> } | null)?.Runtimes ?? {}; } catch (e) {
+      if (e instanceof DockerError && (e.status === 403 || e.status === 404)) return null;
       throw e;
     }
   }

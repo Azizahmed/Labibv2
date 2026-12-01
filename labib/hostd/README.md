@@ -5,13 +5,13 @@ Runs Labib's cloud computers as containers on one host, behind a narrow API the 
 running this on it and adding it to the backend's `COMPUTE_HOSTS`.
 
 ```
-backend (CranL) ──HTTPS + Bearer──► nginx host1.labib.bot ──► labib-hostd :8787 ──► docker-socket-proxy ──► Docker
-phone / app ─────HTTPS / WSS─────► nginx <id>.c.labib.bot ──► 127.0.0.1:<port> ──► container lc-<id> (gateway :7443)
+backend (CranL) ──HTTPS + Bearer──► nginx host1.labib.bot ──► labib-hostd 127.0.0.1:8787 ──► docker-socket-proxy 127.0.0.1:2375 ──► Docker
+phone / app ─────HTTPS / WSS─────► nginx <id>.c.labib.bot ──► 127.0.0.1:<port> ──► container lc-<id> (gateway :7443, gVisor)
 ```
 
 | Piece | What |
 |---|---|
-| `src/hostd.ts` | the computers: container `lc-<id>` from the host's image, volume `labib-c-<id>` at `/data`, network `labib-computers`, `--cpus` / `--memory` (no swap) / `--pids-limit` / `--shm-size`, `no-new-privileges`, its port on **127.0.0.1 only**; start (waits for `/api/health`), pause and stop (`docker stop`: a computer boots in 2–4 s, so a sleeping one holds no memory), delete, resize (`docker update`), rebuild (new container from the current image, same volume), backups (a short job container tars the volume into `BACKUP_DIR/<id>/`, 7 kept per kind; one at a time per computer, a second request joins the running one; the agents' programs and caches are left out, `BACKUP_EXCLUDES` in `src/hostd.ts`, sign-ins and the people's data are not; unfinished `.part` archives are removed on failure and at start), the nginx map, the memory watchdog |
+| `src/hostd.ts` | the computers: container `lc-<id>` from the host's image under gVisor (`HOSTD_RUNTIME`, default `runsc`), volume `labib-c-<id>` at `/data`, network `labib-computers-isolated` (computers can't reach each other), `CapDrop: ALL` plus only `COMPUTER_CAPS`, `--cpus` / `--memory` (no swap) / `--pids-limit` / `--shm-size`, `no-new-privileges`, its port on **127.0.0.1 only**; start (waits for `/api/health`), pause and stop (`docker stop`: a computer boots in 2–4 s, so a sleeping one holds no memory), delete, resize (`docker update`), rebuild (new container from the current image, same volume), backups (a short job container tars the volume into `BACKUP_DIR/<id>/`, 7 kept per kind; one at a time per computer, a second request joins the running one; the agents' programs and caches are left out, `BACKUP_EXCLUDES` in `src/hostd.ts`, sign-ins and the people's data are not; unfinished `.part` archives are removed on failure and at start), the nginx map, the memory watchdog |
 | `src/http.ts` | the API: `Authorization: Bearer <HOSTD_TOKEN>` on every `/v1` route, a rate limit per address, errors as `{error:{code,message}}` |
 | `src/docker.ts` | the Docker Engine API calls, over HTTP to docker-socket-proxy (never the raw socket) |
 | `deploy/` | `compose.yml` (hostd + the proxy), nginx sites, `labib-nginx-sync` (certificates and reloads on the host) |
@@ -28,13 +28,15 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | `POST /v1/computers/lookup` `{idempotencyKey}` | the computer made with that key (a retried create) |
 | `GET /v1/computers/:id` | `{id, status, publicUrl, cpu, memoryMb}` |
 | `POST /v1/computers/:id/start` \| `pause` \| `stop` \| `rebuild` | as named |
-| `POST /knock/:id` (no token; nginx only, `X-Labib-Path`) | the computer's address got no answer: one in idle sleep (`pause`, or stopped by the watchdog) is started when the path is the apps' channel `/secure` or a Telegram delivery `/telegram/…`; always `503` (`waking`, `asleep`, `stopped`, `not_ready`) so the client tries again. One stopped by `stop` (on hold, plan ended) never wakes this way. host1.labib.bot answers it `404` |
+| `POST /knock/:id` (`X-Labib-Knock: <KNOCK_TOKEN>`, nginx only; `X-Labib-Path`) | the computer's address got no answer: one in idle sleep (`pause`, or stopped by the watchdog) is started when the path is the apps' channel `/secure`, a Telegram delivery `/telegram/…` or another chat channel's webhook `/hooks/<platform>/<channel>` (WhatsApp, Teams); always `503` (`waking`, `asleep`, `stopped`, `not_ready`) so the client tries again. One stopped by `stop` (on hold, plan ended) never wakes this way. host1.labib.bot answers it `404` |
 | `POST /v1/computers/:id/resize` `{cpu, memoryMb}` | new limits |
 | `DELETE /v1/computers/:id` | the container, its volume, its backups |
 | `GET/POST /v1/computers/:id/backups`, `DELETE …/backups/:bid`, `POST …/backups/:bid/restore` | backups |
 
-A request bigger than the host's maxima (`MAX_CPUS`, `MAX_MEMORY_MB`) gets the maxima; past `MAX_COMPUTERS` a create is
-refused (`409 host_full`); a start that would leave the host under `MIN_AVAILABLE_MB` is refused (`503 low_memory`), and the
+Each computer gets exactly the size the backend asks for, its plan's (`labib/server/src/plans.ts`: Starter 2 vCPU /
+4 GB / 12 GB up to Ultra and Scale 4 / 32 / 80), as AppuBot's computers did. `MAX_CPUS`, `MAX_MEMORY_MB` and `MAX_DISK_GB`
+are the host's safety caps: a request above one is refused (`409 too_big`), never cut down, so the app always shows what
+the computer has. Past `MAX_COMPUTERS` a create is refused (`409 host_full`); a start that would leave the host under `MIN_AVAILABLE_MB` is refused (`503 low_memory`), and the
 watchdog stops every running computer when the host falls under it.
 
 ## Settings
@@ -42,17 +44,21 @@ watchdog stops every running computer when the host falls under it.
 | Variable | Default | |
 |---|---|---|
 | `HOSTD_TOKEN` | — | required, 32+ characters; the same value is this host's `token` in the backend's `COMPUTE_HOSTS` |
+| `KNOCK_TOKEN` | — | required, 32+ characters; nginx sends it with a knock (`/etc/nginx/labib/knock-token.conf`, below) |
+| `HOSTD_RUNTIME` | `runsc` | the OCI runtime of the computers and their backup jobs: gVisor. A runtime Docker doesn't have refuses creates (`503 no_runtime`); `runc` only on a development host |
+| `CHROMIUM_NO_SANDBOX` | 0 | 1: Chromium on the computers runs with `--no-sandbox`. A fallback for a host without gVisor only |
 | `IMAGE` | `labib-computer:latest` | the computer image, local to the host (the backend cannot pick another) |
-| `MAX_COMPUTERS`, `MAX_CPUS`, `MAX_MEMORY_MB` | 1, 1, 2500 | hard limits |
+| `MAX_COMPUTERS`, `MAX_CPUS`, `MAX_MEMORY_MB`, `MAX_DISK_GB` | 1, 4, 32768, 80 | safety caps (the largest plan); above one a request is refused, not shrunk |
+| `DISK_LIMIT` | `quota` | `quota`: the computer's volume gets its plan's disk as an XFS project quota (below, "Disk"); `none`: no limit (development hosts) |
 | `PIDS_LIMIT`, `SHM_MB` | 2048, 512 | per computer (Chromium needs the shared memory) |
 | `NO_NEW_PRIVILEGES` | 1 | 0 only where Docker refuses it (a confined snap Docker) |
 | `MIN_AVAILABLE_MB`, `WATCHDOG_SECONDS` | 800, 15 | the memory watchdog (0: off) |
 | `COMPUTER_DOMAIN` | `c.labib.bot` | a computer is `https://<id>.<COMPUTER_DOMAIN>` |
 | `PORT_FIRST`, `PORT_LAST` | 32100, 32199 | host ports for the computers (127.0.0.1) |
-| `NETWORK` | `labib-computers` | |
+| `NETWORK` | `labib-computers-isolated` | a bridge with `enable_icc=false`; hostd makes it when missing and refuses one where computers can reach each other (`503 network_shared`) |
 | `MAP_FILE`, `BACKUP_DIR`, `BACKUPS_KEPT` | `/nginx/computers.map`, `/srv/labib/backups`, 7 | |
 | `READY_TIMEOUT_SECONDS`, `PUBLIC_TIMEOUT_SECONDS` | 120, 240 | |
-| `DOCKER_URL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MIN` | `http://docker-proxy:2375`, 8787, `0.0.0.0`, 120 | |
+| `DOCKER_URL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MIN` | `http://127.0.0.1:2375`, 8787, `127.0.0.1`, 120 | hostd runs on the host's network, on loopback only |
 
 ## Deploy (an Alpine host with Docker and nginx; the Hostinger host is `host1`)
 
@@ -72,7 +78,12 @@ Then, once:
 mkdir -p /etc/nginx/labib/certs /etc/nginx/labib/map /srv/labib/backups /var/lib/labib-acme
 chown 1000:1000 /etc/nginx/labib/map /srv/labib/backups  # hostd runs as uid 1000 and writes only these
 touch /etc/nginx/labib/map/computers.map && chown 1000:1000 /etc/nginx/labib/map/computers.map
-( umask 077; printf 'HOSTD_TOKEN=%s\nMAX_COMPUTERS=1\nMAX_CPUS=1\nMAX_MEMORY_MB=2500\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > /srv/labib/hostd.env )
+rnd() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+KNOCK=$(rnd)
+# MAX_COMPUTERS: how many plan-sized computers this host's memory holds (a Starter is 4 GB; keep the watchdog's 800 MB free)
+( umask 077; printf 'HOSTD_TOKEN=%s\nKNOCK_TOKEN=%s\nMAX_COMPUTERS=1\n' "$(rnd)" "$KNOCK" > /srv/labib/hostd.env )
+# nginx sends the knock token (@labib_knock in labib-computers.conf includes this file); root-only, nginx reads it as root
+( umask 077; printf 'proxy_set_header X-Labib-Knock "%s";\n' "$KNOCK" > /etc/nginx/labib/knock-token.conf )
 cp deploy/nginx/*.conf /etc/nginx/http.d/
 install -m 0755 deploy/labib-nginx-sync /usr/local/bin/ && install -m 0755 deploy/labib-nginx-sync.initd /etc/init.d/labib-nginx-sync
 /usr/share/acme.sh/acme.sh --home /root/.acme.sh --issue -d host1.labib.bot -w /var/lib/labib-acme --server letsencrypt --keylength ec-256
@@ -98,6 +109,78 @@ On the backend (CranL, `labib-api`): `COMPUTE_PROVIDER=host` and
 
 **On a host that runs other services:** keep the hard limits, keep the watchdog on, and never restart Docker; nginx is only
 ever reloaded after `nginx -t`.
+
+## Isolation
+
+Each computer is a stranger to the host and to the other computers:
+
+- **gVisor** (`HOSTD_RUNTIME=runsc`): the computer's programs talk to gVisor's own kernel, not the host's.
+- **Capabilities:** `CapDrop: ALL`, then only `COMPUTER_CAPS` (`src/hostd.ts`): CHOWN, DAC_OVERRIDE, FOWNER, SETUID,
+  SETGID, SETPCAP and KILL, which `labib-computer start` needs to hand each service its user. Backup jobs keep only
+  CHOWN, DAC_OVERRIDE, FOWNER and FSETID, with no network. Both run with `no-new-privileges`.
+- **Network:** the computers' bridge has inter-container traffic off (`com.docker.network.bridge.enable_icc=false`), so a
+  computer reaches the internet and nothing else on the bridge. hostd is on no Docker network at all: it runs on the host's
+  network on 127.0.0.1 and checks a computer's health on its 127.0.0.1 port, as nginx does.
+- **`/knock`:** hostd listens on the host's loopback only, `host1.labib.bot` answers `/knock/` with 404, and a knock
+  needs `KNOCK_TOKEN`, which only nginx has.
+
+**Moving a host that ran an older hostd** (computers on `labib-computers`, Docker's runtime, every default
+capability): deploy the new compose file, write `KNOCK_TOKEN` and `knock-token.conf` as in Deploy, reload nginx, then
+rebuild each computer (`POST /v1/computers/:id/rebuild`, or Fix your computer › Update in the app). The rebuild makes the
+new container on the isolated network under gVisor with the same volume. When no container is left on
+`labib-computers`, remove it: `docker network rm labib-computers`.
+
+## Disk
+
+A computer's files are its volume `labib-c-<id>` at `/data`. hostd makes it with Docker's local driver and `size=<plan's
+GB>G`, which Docker turns into an **XFS project quota** on the volume's folder: writing past it fails with "no space
+left", for the computer only. This needs Docker's data root (`/var/lib/docker`) on an XFS filesystem mounted with
+`pquota`. Docker refuses the option elsewhere, and hostd then refuses the create with `503 no_disk_quota`. The rest of
+the container (its image layer, `/tmp`) is not counted: the computer's own data is all in `/data`.
+
+On host1 (Alpine, its root on ext4), once, before the first plan-sized computer:
+
+```sh
+df -T /var/lib/docker                         # ext4 today: no project quotas
+# a dedicated XFS disk (Hostinger: an added volume; or a file of the size the computers need, below)
+apk add xfsprogs
+truncate -s 200G /srv/labib/docker-data.img && mkfs.xfs /srv/labib/docker-data.img
+# Docker's data moves there: computers are stopped for it, so plan the window (other services on this Docker restart too)
+echo '/srv/labib/docker-data.img /var/lib/docker xfs loop,pquota 0 0' >> /etc/fstab
+```
+
+Moving `/var/lib/docker` means stopping Docker once (everything on it), copying its data, mounting, and starting it
+again. That is the owner's call for host1, which runs other services. Until then, `DISK_LIMIT=none` keeps creating
+computers with no disk limit; each says so (`diskGb: null`) and the backend keeps the plan's number for the app.
+
+A disk can't grow through Docker after it is made. On an upgrade, CPU and memory change at once and hostd reports the
+disk the computer still has, so the app shows that. Growing a disk (a new volume of the new size, the files copied over)
+is not built yet.
+
+## gVisor (host1: install by hand, once)
+
+host1 is Alpine on a KVM VPS. gVisor's `runsc` is one static binary and needs no KVM of its own (its default platform,
+`systrap`, runs anywhere). Docker learns new runtimes on a reload, so Docker is not restarted.
+
+```sh
+ARCH=$(uname -m)   # x86_64
+URL=https://storage.googleapis.com/gvisor/releases/release/latest/${ARCH}
+cd /tmp && wget -q ${URL}/runsc ${URL}/runsc.sha512 ${URL}/containerd-shim-runsc-v1 ${URL}/containerd-shim-runsc-v1.sha512
+sha512sum -c runsc.sha512 -c containerd-shim-runsc-v1.sha512          # both: OK
+install -m 0755 runsc containerd-shim-runsc-v1 /usr/local/bin/
+runsc install                                                          # adds "runtimes": {"runsc": ...} to /etc/docker/daemon.json
+cat /etc/docker/daemon.json                                            # check the other settings there are untouched
+kill -HUP "$(pidof dockerd)"                                           # reload: runtimes are read again, nothing restarts
+docker info --format '{{json .Runtimes}}'                              # lists runsc
+docker run --rm --runtime=runsc alpine dmesg | head -3                 # "Starting gVisor..."
+```
+
+Then let hostd see it: `HOSTD_RUNTIME` is `runsc` by default, and the proxy answers `/info` (`INFO: 1` in
+`deploy/compose.yml`), so a missing runtime is reported at start and refused at create. Chromium on the computers then
+runs with its own sandbox (labib/images/computer/setup.sh); `CHROMIUM_NO_SANDBOX=1` exists only for a host without gVisor.
+
+Undo: remove the `runsc` entry from `/etc/docker/daemon.json`, `kill -HUP "$(pidof dockerd)"`, and set
+`HOSTD_RUNTIME=runc` (computers then run without gVisor: not for customers).
 
 ## Test
 

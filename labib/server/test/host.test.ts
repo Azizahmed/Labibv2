@@ -13,10 +13,10 @@ import { FakeDocker } from '../../hostd/test/fakeDocker';
 
 const TOKEN = 't'.repeat(40);
 
-function host(name: string, max = 1, mem = 4000) {
+function host(name: string, max = 1, mem = 16_000) {
   const dir = mkdtempSync(join(tmpdir(), `host-${name}-`));
   mkdirSync(join(dir, 'nginx'));
-  const c = hostdConfig({ HOSTD_TOKEN: TOKEN, MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'b'), MAX_COMPUTERS: String(max), PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '5' });
+  const c = hostdConfig({ HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: 'k'.repeat(40), MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'b'), MAX_COMPUTERS: String(max), PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '5' });
   const docker = new FakeDocker();
   docker.onJob = async (j) => {
     const m = /tar -czf \/backups\/(\S+)\.part/.exec(j.spec.Cmd?.[0] ?? '');
@@ -67,11 +67,11 @@ describe('HostProvider over labib-hostd', () => {
     expect(box.id).toMatch(/^host2:c[a-z0-9]{11}$/);
     expect(box.status).toBe('running');
     expect(box.publicUrl).toBe(`https://${box.id.split(':')[1]}.c.labib.bot`);
-    // the host cut the plan's 2 vCPU / 4 GB down to its limits (1 / 2500 MB): the backend is told the real size
-    expect(box.size).toEqual({ cpu: 1, memory: 2.4 });
-    // hostd cut the plan down to its limits (1 CPU, 2500 MB by default)
+    // the plan's own size (Starter: 2 vCPU / 4 GB / 12 GB), as AppuBot's computers had, and the backend is told it
+    expect(box.size).toEqual({ cpu: 2, memory: 4, disk: 12 });
     const ctr = [...b.docker.containers.values()][0]!;
-    expect(ctr.spec.HostConfig).toMatchObject({ NanoCpus: 1e9, Memory: 2500 * 1048576 });
+    expect(ctr.spec.HostConfig).toMatchObject({ NanoCpus: 2e9, Memory: 4096 * 1048576 });
+    expect(b.docker.volumeOpts.get(`labib-c-${box.id.split(':')[1]}`)).toEqual({ size: '12G' });
     expect(ctr.spec.Image).toBe('labib-computer:latest');
 
     // a retry with the same key (a lost answer) finds the same computer, even though host1 now has more room
@@ -82,8 +82,9 @@ describe('HostProvider over labib-hostd', () => {
     expect((await p.pause(box.id)).status).toBe('paused');
     expect((await p.get(box.id))!.status).toBe('stopped');
     expect((await p.start(box.id)).status).toBe('running');
-    await p.resize(box.id, { cpu: 0.5, memory: 1, disk: 12 });
-    expect([...b.docker.containers.values()][0]!.spec.HostConfig).toMatchObject({ NanoCpus: 5e8, Memory: 1024 * 1048576 });
+    // an upgrade to Pro: CPU and memory now; the disk can't grow through Docker, so the answer says the 12 GB it has
+    expect(await p.resize(box.id, { cpu: 4, memory: 8, disk: 20 })).toMatchObject({ size: { cpu: 4, memory: 8, disk: 12 } });
+    expect([...b.docker.containers.values()][0]!.spec.HostConfig).toMatchObject({ NanoCpus: 4e9, Memory: 8192 * 1048576 });
     const bk = await p.createBackup(box.id, 'manual');
     expect(bk).toMatchObject({ kind: 'manual' });
     expect((await p.rebuild(box.id)).status).toBe('running');

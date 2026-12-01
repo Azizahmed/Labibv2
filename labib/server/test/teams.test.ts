@@ -82,7 +82,7 @@ describe('invites and members', () => {
     expect((await h.call('POST', `/v1/teams/${id}/invites`, { token: alice, body: { email: 'not-an-email' } })).json.error.code).toBe('invalid_request');
     const inv = await h.call('POST', `/v1/teams/${id}/invites`, { token: alice, body: { email: 'Bob@acme.test' } });
     expect(CloudTeamSchema.parse(inv.json).people.find((p) => p.status === 'invited')).toMatchObject({ email: 'bob@acme.test', role: 'member', invitedBy: 'alice@acme.test' });
-    expect(h.mail.invites.at(-1)).toMatchObject({ to: 'bob@acme.test', teamName: 'Acme', link: expect.stringMatching(/^https:\/\/web\.test\/invite\?token=invtok_/) });
+    expect(h.mail.invites.at(-1)).toMatchObject({ to: 'bob@acme.test', teamName: 'Acme', link: expect.stringMatching(/^https:\/\/api\.test\/invite\?token=invtok_/) });
     expect((await h.call('POST', `/v1/teams/${id}/invites`, { token: alice, body: { email: 'bob@acme.test' } })).json.error.code).toBe('conflict');
     expect((await h.call('POST', `/v1/teams/${id}/invites`, { token: alice, body: { email: 'carol@acme.test' } })).json.error.code).toBe('seat_limit');
     // someone else's email can't take it

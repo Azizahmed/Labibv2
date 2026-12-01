@@ -32,10 +32,11 @@ const CreateSchema = z.object({
   idempotencyKey: z.string().min(1).max(200),
   cpu: z.number().positive().max(64),
   memoryMb: z.number().int().positive().max(1_048_576),
+  diskGb: z.number().int().positive().max(10_000).optional(),
   port: z.number().int().min(1).max(65535),
   env: z.record(z.string(), z.string()),
 });
-const ResizeSchema = z.object({ cpu: z.number().positive().max(64), memoryMb: z.number().int().positive().max(1_048_576) });
+const ResizeSchema = z.object({ cpu: z.number().positive().max(64), memoryMb: z.number().int().positive().max(1_048_576), diskGb: z.number().int().positive().max(10_000).optional() });
 const BackupSchema = z.object({ kind: z.enum(['nightly', 'manual']) });
 
 const KNOCK_ANSWER: Record<Knock, { status: 404 | 503; message: string }> = {
@@ -50,8 +51,10 @@ const KNOCK_ANSWER: Record<Knock, { status: 404 | 503; message: string }> = {
  * The API the backend calls (labib/server/src/adapters/compute/host.ts). Every `/v1` route needs
  * `Authorization: Bearer <HOSTD_TOKEN>`. Errors are `{ error: { code, message } }`.
  *
- * `/knock/:id` has no token: nginx calls it (127.0.0.1) when a computer's address gets no answer from it, with the path that
- * was asked in `X-Labib-Path` (`Hostd.knock`). host1.labib.bot does not pass it on, so it is reachable from this host only.
+ * `/knock/:id` takes KNOCK_TOKEN in `X-Labib-Knock`, not the backend's token: nginx calls it (127.0.0.1) when a
+ * computer's address gets no answer from it, with the path that was asked in `X-Labib-Path` (`Hostd.knock`). hostd
+ * listens on the host's loopback only and host1.labib.bot does not pass `/knock` on, so a computer can't reach it at all;
+ * the token is the second lock.
  */
 export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; clientIp?: (ctx: Context) => string } = {}): Hono {
   const app = new Hono();
@@ -71,6 +74,7 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
 
   const knocks = new RateLimit(60, o.now);
   app.post('/knock/:id', async (ctx) => {
+    if (!same(ctx.req.header('x-labib-knock') ?? '', c.KNOCK_TOKEN)) return ctx.json({ error: { code: 'unauthorized', message: 'Bad token.' } }, 401);
     const id = ctx.req.param('id');
     if (!knocks.hit(id)) return ctx.json({ error: { code: 'rate_limited', message: 'Too many requests.' } }, 429);
     const k = await h.knock(id, ctx.req.header('x-labib-path') ?? '');
@@ -103,7 +107,7 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
   app.post('/v1/computers/:id/rebuild', async (ctx) => ctx.json(await h.rebuild(ctx.req.param('id'))));
   app.post('/v1/computers/:id/resize', async (ctx) => {
     const b = ResizeSchema.parse(await ctx.req.json());
-    return ctx.json(await h.resize(ctx.req.param('id'), b.cpu, b.memoryMb));
+    return ctx.json(await h.resize(ctx.req.param('id'), b.cpu, b.memoryMb, b.diskGb));
   });
   app.delete('/v1/computers/:id', async (ctx) => { await h.delete(ctx.req.param('id')); return ctx.body(null, 204); });
   app.get('/v1/computers/:id/backups', async (ctx) => ctx.json({ backups: await h.listBackups(ctx.req.param('id')) }));

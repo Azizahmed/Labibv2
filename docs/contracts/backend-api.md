@@ -38,7 +38,7 @@ Conventions marked **(assumed)** are not settled by the code: they are our decis
 - **Timeouts** (client side, `cloudApi.ts`): 20 s by default; `pair`, `devices` and `devices/remove` wait up to `CLOUD_PAIR_WAIT_MS` = 240 s
   (the backend wakes the computer first); `repair` 40 s. The server waits for a waking computer at most 200 s.
 - **Opening a sleeping computer's address wakes it** (`COMPUTE_PROVIDER=host`, as on Agent37 and CranL): nginx hands a request that
-  gets no answer to labib-hostd's `/knock`, which starts a computer in idle sleep for `/secure` (the apps) and `/telegram/…` (Telegram).
+  gets no answer to labib-hostd's `/knock`, which (with nginx's knock token) starts a computer in idle sleep for `/secure` (the apps), `/telegram/…` (Telegram) and `/hooks/<platform>/<channel>` (WhatsApp, Teams).
   The backend learns it from the first heartbeat (`asleep` -> `running`, with a whole idle window before the next pause).
 - **A read never wakes the computer** (`GET /overview`, `/computer`, `/computer/notices`, `/computer/access-log`, `/computer/backups`
   and `/computer/devices` in Labib). Wakes happen on `start`, `pair`, `desktop`, `export-start`.
@@ -113,10 +113,18 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
-| `POST /sign-in/otp/request` | P | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s or 5 per 15 min per address |
+| `GET /sign-up?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | HTML page: name (optional), email, password | the sign-in page's "Create an account" link |
+| `POST /sign-in/password` | P | `{ email, password, challenge, state, redirect }` or `{ email, password, next }` | `{ redirectUrl }`, as `/sign-in/otp/complete` | a wrong email and a wrong password answer the same 401 (`reason: 'credentials'`); 30 a minute per address, 10 per 10 minutes per account (`rate_limited`) |
+| `POST /sign-up/password` | P | `{ name?, email, password, ... }` | `{ redirectUrl }` | password: 10+ characters, not a common one or the email (`invalid_request`, `reason: 'weak'`); a taken email is a sign-in; `signups_closed` when closed. The account's email is unverified |
+| `GET /auth/google/start?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | 302 to Google (OpenID Connect, code + PKCE, `state`, `nonce`); the flow waits in a signed cookie for 10 minutes | 404 without `GOOGLE_CLIENT_ID`/`_SECRET` |
+| `GET /auth/google/callback?code&state` | P | Google's answer | the app: a page that opens `<redirect>?code=<grant>&state=<state>`; the web: 303 to `next` | the email must be verified by Google. Google's account id finds its account; else the same email's account is linked (one made with a password, never verified, loses that password and its sessions); else a new one |
+| `GET /forgot-password`, `POST /forgot-password { email }` | P | | page / `{ ok: true }` | with no reset mailer (today) the page says to write to `SUPPORT_EMAIL`; with one, a link (signed, 30 minutes, once) goes to an email that has an account, and the answer is the same either way |
+| `GET /reset-password?t`, `POST /reset-password { t, password }` | P | | page / `{ ok: true }` | sets the password, ends every session, marks the email verified |
+| `POST /v1/auth/password/sign-in`, `/v1/auth/password/sign-up` | P | `{ email, password, name?, device }` | `CloudAuthTokenResponseSchema` | the same rules, for scripts and a phone without a browser |
+| `POST /sign-in/otp/request` | P (development only: `OTP_SENDER=dev` outside production; 404 otherwise) | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s or 5 per 15 min per address |
 | `POST /sign-in/otp/complete` | P | `{ identifier, code (6 digits), challenge, state, redirect }`, or `{ ..., next }` for the website | `{ redirectUrl }`: `<redirect>?code=<grant>&state=<state>` (the page navigates there); with no `challenge` it sets the web session cookie and returns `next` |
-| `POST /v1/auth/otp/request` | P | same as `/sign-in/otp/request` | same |
-| `POST /v1/auth/otp/verify` | P | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was) |
+| `POST /v1/auth/otp/request` | P (development only) | same as `/sign-in/otp/request` | same |
+| `POST /v1/auth/otp/verify` | P (development only) | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was) |
 
 ### 2.2 Account, overview, computer
 
@@ -210,8 +218,8 @@ A team is a workspace: the desktop's registry lists each team in `CloudAccount.t
 | Method path | Auth | Request | Answer | Rules |
 |---|---|---|---|---|
 | `POST /v1/workspaces/team` | S | `{ name, mark, plan?, interval?, members?, region? }` (`CloudTeamWorkspaceRequestSchema`) | `{ status: 'checkout', checkoutUrl, sessionId }` or `{ status: 'created', team }` | the Work plan's checkout (default Team, monthly, 2 seats; the same validation as `/billing/checkout`); the team, with the buyer as admin and owner and the mark kept, is made when paid; `created` at once when nothing is due (a trial with `TRIAL_PRICE_HALALAS=0`) |
-| `POST /v1/teams/:id/join-code` | admin | `{ rotate? }` | `{ code, link, expiresAt }` | `XXXX-XXXX` from `JOIN_CODE_ALPHABET` (no `0 O 1 I L`); one active code per team, the same one until it runs out (7 days) or `rotate`; `link` is `<WEB_URL>/j/<code>`; `conflict` for an archived team |
-| `POST /v1/join` | S | `{ code }` (the code in any case, with or without the dash, or the link) | `{ status: 'pending' \| 'joined', team: { id, name } }` | `invalid_code`, `expired`, `already_member`; an open email invite to this person for the team accepts it (`joined`); asking again while a request waits is the same request; 10 a minute per account (`rate_limited`) |
+| `POST /v1/teams/:id/join-code` | admin | `{ rotate? }` | `{ code, link, expiresAt }` | `XXXX-XXXX` from `JOIN_CODE_ALPHABET` (no `0 O 1 I L`); one active code per team, the same one until it runs out (7 days) or `rotate`; `link` is `<JOIN_URL>/j/<code>` (`JOIN_URL` defaults to this server's `PUBLIC_URL`); `conflict` for an archived team |
+| `POST /v1/join` | S | `{ code }` (the code in any case, with or without the dash, or the link) | `{ status: 'joined', team: { id, name } }` or `{ status: 'pending' }` (nothing about the team until an admin accepts) | `invalid_code`, `expired`, `already_member`; an open email invite to this person for the team accepts it (`joined`); asking again while a request waits is the same request; 10 a minute per account (`rate_limited`) |
 | `GET /v1/teams/:id/join-requests` | admin | - | `{ requests: [{ id, email, name?, at, expiresAt }] }` | waiting ones only, oldest first; a request lapses 7 days after it was made |
 | `POST /v1/teams/:id/join-requests/:requestId` | admin | `{ approve }` | `{ ok: true }` | accept: a member on a free seat (members plus open invites, below the seats and any scheduled seat drop); with none free, one seat more through `/billing/change-plan`'s rules (75 SAR a month, the time left charged now on the card on file; `plan_limit`, `conflict` on a declined card, and nothing changes); `seat_limit` when only a scheduled seat drop is in the way. Decline: nothing is sent. `not_found` once answered or lapsed |
 | `POST /v1/teams/:id/archive` | owner | `{}` | `{ archivedAt, purgeAt }` | the owner deletes the team workspace: its subscription ends now (`cancelled`, no renewal, no refund), its computer stops (`export-only`) and is kept until `purgeAt` (six calendar months), its join code and open invites end; repeated: the same answer. `not_admin` for anyone else |
@@ -225,7 +233,8 @@ with the archive's six months in place of `KEEP_DAYS_AFTER_END` (one day: it wou
 keep). `GRACE_DAYS` does not apply: the archive ends the plan at once, so there is no renewal to retry; a plan past due
 still counts as running for the desktop's plan gate. Seats on accepting reuse `changePlan`'s seat rules and charge.
 
-**The join link.** `<WEB_URL>/j/<code>` is the site's. The site sends `/j/*` to this server, whose `GET /j/:code`
+**The join link.** `<JOIN_URL>/j/<code>`, by default on this server itself, so it works without the static site.
+Older links on the site (`<WEB_URL>/j/<code>`) still work where the site forwards `/j/*` here. `GET /j/:code`
 page shows the code to type into Join a workspace, with an Open Labib button (`<scheme>://cloud/join?code=`), in Arabic
 and English.
 
@@ -256,9 +265,10 @@ app (CloudAccountService.startSignIn)                 browser                   
   verifier = 32 random bytes (base64url)
   challenge = base64url(SHA-256(verifier))
   state = 16 random bytes (base64url)
-  open  GET <base>/sign-in?challenge=..&state=..&redirect=appubot://cloud/signed-in  ----->  page (ar/en)
-                                                       person types email or mobile ----->  POST /sign-in/otp/request   (code sent by email/SMS)
-                                                       person types the 6-digit code ---->  POST /sign-in/otp/complete
+  open  GET <base>/sign-in?challenge=..&state=..&redirect=labib://cloud/signed-in  ----->  page (ar/en)
+                                                       Continue with Google ------------>  GET /auth/google/start -> Google -> /auth/google/callback
+                                                       or email + password ------------->  POST /sign-in/password (or /sign-up/password)
+                                                       (development: email + 6-digit code -> POST /sign-in/otp/request, /sign-in/otp/complete)
                                                        <-- { redirectUrl: appubot://cloud/signed-in?code=<grant>&state=<state> }
                                                        navigates to the deep link
   electron/cloudLinks.ts parses it (`parseSignedInLink`, cloudApi.ts:245) -> finishSignIn({ code, state })
@@ -267,8 +277,9 @@ app (CloudAccountService.startSignIn)                 browser                   
   <-- { token, session }   token is kept (sealed with the OS keychain); the app then reads /v1/overview
 ```
 
-Server rules: the grant `code` is `grant_<256 bits>`, stored hashed, single use (a wrong verifier burns it), valid 5 minutes. `redirect` must start with one of
-`ALLOWED_REDIRECTS` (default `appubot://cloud/signed-in`, `labib://cloud/signed-in`, `exp://`): the phone's Expo dev client uses its own `exp://.../--/cloud/signed-in` (`cloud.ts:27`).
+Server rules: the grant `code` is `grant_<256 bits>`, stored hashed, single use (a wrong verifier burns it), valid 5 minutes. `redirect` must be one of
+`ALLOWED_REDIRECTS` exactly (a query may follow). The default and the only value production accepts is `labib://cloud/signed-in`. Outside production the phone's Expo dev client may be
+added as `exp://<host>:<port>/--/cloud/signed-in` with its exact host, port and path (`cloud.ts:27`); production refuses to start with any `exp://` or `appubot://` entry.
 The one-time code is 6 digits, valid 10 minutes, 5 tries, stored as an HMAC. The deep link also carries `?error=` when the person cancels; the page doesn't produce it today.
 
 **Checkout round trip**: app calls `POST /v1/billing/checkout` -> opens `checkoutUrl` (EdfaPay) -> customer pays (3-D Secure) -> EdfaPay redirects the browser to our `/checkout/return` and, independently, posts the

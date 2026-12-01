@@ -5,6 +5,7 @@ import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
 import { settingsFromServer } from './choices';
 import { endsNothingNewRun } from '@appubot/chat-core';
+import { t } from './i18n'; // LABIB: the operator's low-credit toast, in the window's language
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -355,7 +356,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     /* ---------- AppuBot Cloud: the Mac's account (features/cloud keeps it; main raises the notices) ---------- */
     case 'cloudAccount.updated':
+      return;
     case 'cloudAccount.notice':
+      // LABIB: the backend's low-credit warning, only ever on Labib's operator accounts (ALERT_ACCOUNTS)
+      if ((payload as P<'cloudAccount.notice'>).kind === 'credit_low') pushToast({ title: t('labib.cloud.creditLow.title'), body: t('labib.cloud.creditLow.body'), level: 'warning' });
       return;
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */
     case 'provider.login':

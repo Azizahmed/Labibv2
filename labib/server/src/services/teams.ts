@@ -75,7 +75,7 @@ export class TeamService {
     const token = newToken('invtok');
     const row: TeamInviteRow = { id: newId('inv'), teamId, email, role, tokenHash: sha256hex(token), invitedBy: account.email, since: now, expiresAt: now + INVITE_TTL_MS, status: 'open' };
     await this.ctx.repo.teamInvites.insert(row);
-    await this.ctx.messenger.sendInvite({ to: email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.webUrl}/invite?token=${encodeURIComponent(token)}` }).catch((e) => this.ctx.log(`invite mail failed: ${String(e)}`));
+    await this.ctx.messenger.sendInvite({ to: email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.joinUrl}/invite?token=${encodeURIComponent(token)}` }).catch((e) => this.ctx.log(`invite mail failed: ${String(e)}`));
     return this.fresh(account, teamId);
   }
 
@@ -86,7 +86,7 @@ export class TeamService {
     const now = this.ctx.clock();
     const token = newToken('invtok');
     await this.ctx.repo.teamInvites.update(inv.id, { tokenHash: sha256hex(token), since: now, expiresAt: now + INVITE_TTL_MS });
-    await this.ctx.messenger.sendInvite({ to: inv.email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.webUrl}/invite?token=${encodeURIComponent(token)}` }).catch((e) => this.ctx.log(`invite mail failed: ${String(e)}`));
+    await this.ctx.messenger.sendInvite({ to: inv.email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.joinUrl}/invite?token=${encodeURIComponent(token)}` }).catch((e) => this.ctx.log(`invite mail failed: ${String(e)}`));
     return this.fresh(account, teamId);
   }
 

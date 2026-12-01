@@ -1,7 +1,7 @@
 import {
   CLOUD_DESKTOP_LINK_TTL_S, CLOUD_NOTICES_KEPT, PAIRED_DEVICES_MAX, buildPairUrl,
   type CloudAccessLog, type CloudBackupList, type CloudComputer, type CloudDesktopLink, type CloudHeartbeat, type CloudHeartbeatResponse, type CloudNotices, type CloudPairResponse,
-  type CloudPairedDevice, type CloudPairedDevices, type CloudRepair, type CloudRepairRequest, type CloudRepairResponse, type CloudRepairState,
+  type CloudPairedDevice, type CloudPairedDevices, type CloudRepair, type CloudRepairRequest, type CloudRepairResponse, type CloudRepairState, type ControlDevicesSnapshot,
 } from '@appubot/protocol';
 import { ConnectTicketResponseSchema, fromBase64Url, makeConnectTicket, roomIdForPublicKey, CONNECT_TICKET_TTL_MS } from '@appubot/protocol';
 import type { ControlTarget } from '../adapters/compute/types';
@@ -115,6 +115,28 @@ export class ComputerService {
     const link = await this.ctx.control.desktop(this.target(c), CLOUD_DESKTOP_LINK_TTL_S);
     await this.log(c.id, 'instance.signed_url', 'user', 'open desktop');
     return { websocketUrl: link.websocketUrl, expiresAt: this.ctx.clock() + CLOUD_DESKTOP_LINK_TTL_S * 1000, ...(link.pageUrl ? { pageUrl: link.pageUrl } : {}) };
+  }
+
+  /**
+   * A notice from the backend itself on the computers of Labib's operator accounts (`ALERT_ACCOUNTS`): today only
+   * `credit_low`, the compute provider's prepaid credit (docs/PLAN.md, 5.5). At most one a day per computer; customers'
+   * computers never get one. Returns how many computers were told.
+   */
+  async operatorNotice(kind: 'credit_low'): Promise<number> {
+    const now = this.ctx.clock();
+    let told = 0;
+    for (const email of this.ctx.config.alertAccounts) {
+      const account = await this.ctx.repo.accounts.one({ email });
+      if (!account || account.deletedAt) continue;
+      const c = await this.ctx.repo.computers.one({ ownerKind: 'account', ownerId: account.id, deletedAt: null });
+      if (!c) continue;
+      if ((await this.ctx.repo.notices.count({ computerId: c.id, kind, at: { gt: now - DAY } })) > 0) continue;
+      const seq = c.noticeSeq + 1;
+      await this.ctx.repo.computers.update(c.id, { noticeSeq: seq });
+      await this.ctx.repo.notices.insert({ id: `${c.id}:${seq}`, computerId: c.id, seq, at: now, bot: 'Labib', kind, threadId: null });
+      told += 1;
+    }
+    return told;
   }
 
   async notices(o: Owner, after: number): Promise<CloudNotices> {
@@ -275,6 +297,11 @@ export class ComputerService {
         try { saved = await this.ctx.compute.createBackup(c.providerId!, 'manual'); } catch (e) { notes.push(`Couldn’t save a fresh copy first, so the newest nightly copy is used (${errMessage(e).slice(0, 80)}).`); }
         if (!saved && kind === 'recover') saved = (await this.ctx.compute.listBackups(c.providerId!))[0];
       }
+      // the phones and Macs paired now, read before the rebuild and the copy put back, and merged in after: a computer
+      // put back to an older copy keeps every device paired since (protocol `ControlDevicesSnapshotSchema`). Held only in
+      // this run (a computer that doesn't answer is repaired anyway, with a note).
+      let devices: ControlDevicesSnapshot | null = null;
+      try { devices = await this.ctx.control.saveDevices(this.target(c)); } catch (e) { notes.push(`Couldn’t read the paired devices first, so a device paired after the copy may need pairing again (${errMessage(e).slice(0, 80)}).`); }
       c = await this.step(c, 'rebuilding', { notes, ...(saved ? { backup: saved } : {}) });
       await this.ctx.compute.rebuild(c.providerId!);
       if (saved && kind !== 'update') {
@@ -283,6 +310,10 @@ export class ComputerService {
       }
       c = await this.step(c, 'starting');
       await this.bootstrap(c);
+      if (devices) {
+        c = (await this.ctx.repo.computers.get(c.id))!;
+        try { await this.ctx.control.restoreDevices(this.target(c), devices); } catch (e) { notes.push(`Couldn’t put the paired devices back, so some may need pairing again (${errMessage(e).slice(0, 80)}).`); await this.step(c, 'starting', { notes }); }
+      }
       await this.ctx.repo.computers.update(c.id, { version: this.ctx.config.COMPUTER_IMAGE_REVISION, state: 'running', lastActiveAt: this.ctx.clock() });
       c = (await this.ctx.repo.computers.get(c.id))!;
       await this.step(c, 'done', { toVersion: this.ctx.config.COMPUTER_IMAGE_REVISION, message: kind === 'update' ? 'Your computer is on the newest version.' : 'Done.' });
@@ -311,13 +342,22 @@ export class ComputerService {
       ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq),
     });
     if (hb.devices) await this.syncDevices(c, hb.devices, now);
+    let top = Math.max(c.noticeSeq, hb.noticeSeq);
     for (const n of hb.notices ?? []) {
       const rowId = `${c.id}:${n.seq}`;
-      if (!(await this.ctx.repo.notices.get(rowId))) await this.ctx.repo.notices.insert({ id: rowId, computerId: c.id, seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
+      const there = await this.ctx.repo.notices.get(rowId);
+      if (!there) await this.ctx.repo.notices.insert({ id: rowId, computerId: c.id, seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
+      else if (there.kind === 'credit_low' && n.kind !== 'credit_low') {
+        // LABIB: the backend's own notice (`operatorNotice`) took this number before the computer learned of it: the
+        // computer's goes after, and the answer's higher noticeSeq moves the computer's numbering past it
+        top += 1;
+        await this.ctx.repo.notices.insert({ id: `${c.id}:${top}`, computerId: c.id, seq: top, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
+      }
     }
-    await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: Math.max(c.noticeSeq, hb.noticeSeq) - MAX_NOTICES } });
+    if (top > Math.max(c.noticeSeq, hb.noticeSeq)) await this.ctx.repo.computers.update(c.id, { noticeSeq: top });
+    await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: top - MAX_NOTICES } });
     const gateway = c.state === 'on-hold' ? 'on-hold' : c.state === 'export-only' ? 'export-only' : 'ok';
-    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq) };
+    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top };
   }
 
   /**
@@ -394,7 +434,11 @@ export class ComputerService {
    * `data.sandbox_id`, `data.id` or `data.sandbox.id` (the docs name the event types and `id/type/created_at/data`, not `data`'s fields).
    */
   async providerEvent(type: string, data: Record<string, unknown>): Promise<void> {
-    if (type.startsWith('credit.') || type === 'budget.threshold') { this.ctx.log(`ALERT: CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`); return; }
+    if (type.startsWith('credit.') || type === 'budget.threshold') {
+      this.ctx.log(`ALERT: CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`);
+      await this.operatorNotice('credit_low');
+      return;
+    }
     const id = String(data.sandbox_id ?? data.id ?? (data.sandbox as { id?: string } | undefined)?.id ?? '');
     const c = id ? await this.ctx.repo.computers.one({ providerId: id }) : undefined;
     if (!c) return;
@@ -482,9 +526,14 @@ export class ComputerService {
     await this.ctx.control.state(this.target(c), { state: 'ok' }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));
   }
 
-  /** the machine's real CPUs and memory into the row's shape when the provider says them (the app shows them beside the plan's) */
-  private sizeOf(c: { shape: { cpu: number; memory: number; disk: number } }, box: { size?: { cpu: number; memory: number } }): { shape?: { cpu: number; memory: number; disk: number } } {
-    return box.size ? { shape: { ...c.shape, cpu: box.size.cpu, memory: box.size.memory } } : {};
+  /**
+   * The machine's real CPUs, memory and disk into the row's shape when the provider says them: the app shows the row, so
+   * it shows what the computer really has. A disk with no limit (a development host) keeps the plan's number.
+   */
+  private sizeOf(c: { shape: { cpu: number; memory: number; disk: number } }, box: { size?: { cpu: number; memory: number; disk?: number | null } } | void): { shape?: { cpu: number; memory: number; disk: number } } {
+    if (!box?.size) return {};
+    const disk = typeof box.size.disk === 'number' && box.size.disk > 0 ? box.size.disk : c.shape.disk;
+    return { shape: { ...c.shape, cpu: box.size.cpu, memory: box.size.memory, disk } };
   }
 
   async runCreate(computerId: string): Promise<void> {
@@ -573,9 +622,11 @@ export class ComputerService {
   async runResize(computerId: string, shape: { cpu: number; memory: number; disk: number }): Promise<void> {
     const c = await this.ctx.repo.computers.get(computerId);
     if (!c?.providerId || c.state === 'deleted') { if (c) await this.ctx.repo.computers.update(c.id, { resizing: false }); return; }
-    await this.ctx.compute.resize(c.providerId, shape);
-    await this.ctx.repo.computers.update(c.id, { shape, resizing: false });
-    await this.log(c.id, 'instance.resize', 'system', `${shape.cpu} vCPU / ${shape.memory} GB / ${shape.disk} GB`);
+    const box = await this.ctx.compute.resize(c.providerId, shape);
+    // what the machine has now (a disk that can't grow on the host stays its size, and the app says so)
+    const now = this.sizeOf({ shape }, box).shape ?? shape;
+    await this.ctx.repo.computers.update(c.id, { shape: now, resizing: false });
+    await this.log(c.id, 'instance.resize', 'system', `${now.cpu} vCPU / ${now.memory} GB / ${now.disk} GB`);
   }
 
   /** tell the computer about a removed device or member; a computer that isn't running is asked later */

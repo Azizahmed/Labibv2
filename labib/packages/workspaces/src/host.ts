@@ -301,13 +301,14 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
 
     async join(p: MethodParams<'workspaces.join'>): Promise<MethodResult<'workspaces.join'>> {
       const r = await viaAccount((a) => a.join(p.code));
-      if (r.status === 'joined') {
+      if (r.status === 'joined' && r.team) {
         // an invite was waiting: the team is the person's now; the account was read again, so the registry follows it
         syncFrom(await account().status().catch(() => null));
         const item = reg.get(teamItemId(r.team.id));
         return { status: 'joined', team: r.team.name, ...(item ? { workspace: toWire(item, reg.current) } : {}) };
       }
-      return { status: 'pending', team: r.team.name };
+      // a request waiting for an admin: the backend says nothing about the team until it is accepted
+      return { status: r.status === 'joined' ? 'joined' : 'pending' };
     },
 
     async requests(p: MethodParams<'workspaces.requests'>): Promise<MethodResult<'workspaces.requests'>> {

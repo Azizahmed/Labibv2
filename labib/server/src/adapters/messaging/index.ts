@@ -7,6 +7,30 @@ export interface OtpMessage { channel: 'email' | 'sms'; to: string; code: string
 export interface OtpSender { sendOtp(m: OtpMessage): Promise<void> }
 export interface InviteMessage { to: string; teamName: string; invitedBy: string; link: string }
 export interface InviteMailer { sendInvite(m: InviteMessage): Promise<void> }
+/**
+ * The password-reset email: a link that sets a new password. None is configured yet (no email service is chosen), so the
+ * reset page says to write to support instead; a real one plugs in here (`build.ts`) and the page offers the form.
+ */
+export interface ResetMessage { to: string; link: string; ttlMinutes: number }
+export interface PasswordResetMailer { readonly configured: boolean; sendReset(m: ResetMessage): Promise<void> }
+export class NoResetMailer implements PasswordResetMailer {
+  readonly configured = false;
+  async sendReset(): Promise<void> { throw new Error('no password-reset mailer is configured'); }
+}
+/** development and tests: keeps the reset links, logs only that one was made */
+export class DevResetMailer implements PasswordResetMailer {
+  readonly configured = true;
+  readonly sent: ResetMessage[] = [];
+  constructor(private log: (line: string) => void = () => undefined) {}
+  async sendReset(m: ResetMessage): Promise<void> { this.sent.push(m); this.log(`[reset:dev] to ${maskAddress(m.to)}: ${m.link}`); }
+}
+
+/** `a…@example.com`, `+9665…67`: enough for a developer to tell whose code it is, without the address in the log */
+export function maskAddress(to: string): string {
+  const at = to.indexOf('@');
+  if (at > 0) return `${to[0]}…${to.slice(at)}`;
+  return to.length > 6 ? `${to.slice(0, 5)}…${to.slice(-2)}` : '…';
+}
 
 /** Logs what it would send (and keeps it, for tests). Never use with real customers: the code is in the log. */
 export class DevMessenger implements OtpSender, InviteMailer {
@@ -15,11 +39,11 @@ export class DevMessenger implements OtpSender, InviteMailer {
   constructor(private log: (line: string) => void = (l) => console.log(l)) {}
   async sendOtp(m: OtpMessage): Promise<void> {
     this.otps.push(m);
-    this.log(`[otp:dev] ${m.channel} to ${m.to}: code ${m.code} (valid ${m.ttlMinutes} min)`);
+    this.log(`[otp:dev] ${m.channel} to ${maskAddress(m.to)}: code ${m.code} (valid ${m.ttlMinutes} min)`);
   }
   async sendInvite(m: InviteMessage): Promise<void> {
     this.invites.push(m);
-    this.log(`[invite:dev] to ${m.to}: ${m.invitedBy} invited you to ${m.teamName}: ${m.link}`);
+    this.log(`[invite:dev] to ${maskAddress(m.to)} from ${maskAddress(m.invitedBy)}: ${m.link}`);
   }
   lastCode(to: string): string | undefined { return [...this.otps].reverse().find((o) => o.to === to)?.code; }
 }

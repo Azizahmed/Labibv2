@@ -84,7 +84,7 @@ describe('configuration', () => {
   it('refuses to start in production on development settings or without secrets', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/SERVER_SECRET is required/);
     expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/PAYMENT_PROVIDER=fake/);
-    expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/OTP_SENDER=dev/);
+    expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1', OTP_SENDER: 'dev' })).toThrow(/OTP_SENDER=dev/);
     expect(() => loadConfig({ PAYMENT_PROVIDER: 'edfapay', MEMORY_DB: '1' })).toThrow(/EDFAPAY_API_KEY/);
     expect(() => loadConfig({ COMPUTE_PROVIDER: 'cranl', MEMORY_DB: '1' })).toThrow(/CRANL_API_KEY/);
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
@@ -95,7 +95,8 @@ describe('configuration', () => {
     expect(c.publicUrl).toBe('https://run.labib.bot');
     expect(c.webUrl).toBe('https://labib.azoz.cloud');
     expect(c.APP_SCHEME).toBe('labib');
-    expect(c.allowedRedirects).toContain('appubot://cloud/signed-in');
+    expect(c.allowedRedirects).toEqual(['labib://cloud/signed-in']);
+    expect(c.joinUrl).toBe('https://run.labib.bot');
     const p = loadConfig({
       NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SERVER_SECRET: 's'.repeat(40), CONNECT_TICKET_SECRET_HEX: 'a'.repeat(64), PAYMENT_PROVIDER: 'edfapay', EDFAPAY_API_KEY: 'k',
       EDFAPAY_WEBHOOK_SECRET: 'w', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'c', OTP_SENDER: 'none',

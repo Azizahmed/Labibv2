@@ -18,7 +18,7 @@ import { subOf, teamOwnerId, teamSummary } from './views';
  * workspace: its people, seats, plan and computer are the team's as they always were (`TeamService`,
  * `BillingService`). What this adds:
  *  - **a join code**, `XXXX-XXXX` in an alphabet without look-alikes, one active per team, for JOIN_CODE_TTL_DAYS, with
- *    its link `<WEB_URL>/j/<code>`;
+ *    its link `<JOIN_URL>/j/<code>` (this server's own address unless JOIN_URL says otherwise);
  *  - **a request to join** made with the code, which the team's owner or an admin accepts (a member, on a free seat or
  *    one seat more at 75 SAR, by the billing's seat rules) or declines; nothing is sent either way, and an unanswered
  *    one lapses with its JOIN_CODE_TTL_DAYS;
@@ -85,7 +85,7 @@ export class TeamWorkspaceService {
   }
 
   private codeView(row: JoinCodeRow): CloudJoinCode {
-    return { code: row.code, link: `${this.ctx.config.webUrl}/j/${row.code}`, expiresAt: row.expiresAt };
+    return { code: row.code, link: `${this.ctx.config.joinUrl}/j/${row.code}`, expiresAt: row.expiresAt };
   }
 
   /* -------------------------------------------------------------- join codes */
@@ -110,8 +110,8 @@ export class TeamWorkspaceService {
 
   /**
    * `POST /v1/join`: ask to join by a code or its link. An invite to this person's email already waiting for the team
-   * lets them straight in (`joined`); otherwise the request waits for an admin (`pending`); asking again while one
-   * waits is the same request.
+   * lets them straight in (`joined`, with the team); otherwise the request waits for an admin (`pending`, with nothing
+   * about the team); asking again while one waits is the same request.
    */
   async join(account: AccountRow, input: string): Promise<CloudJoinResponse> {
     const code = parseJoinCode(input);
@@ -122,17 +122,17 @@ export class TeamWorkspaceService {
     const team = await this.ctx.repo.teams.get(row.teamId);
     if (!team || team.deletedAt || (await this.archived(team.id))) throw E.invalidCode();
     if (row.status !== 'active' || row.expiresAt <= now) throw E.expired();
-    const out = { team: { id: team.id, name: team.name } };
     if (await this.ctx.repo.teamMembers.get(`${team.id}:${account.id}`)) throw E.alreadyMember();
     const invite = await this.ctx.repo.teamInvites.one({ teamId: team.id, email: account.email, status: 'open', expiresAt: { gt: now } });
     if (invite) {
       await this.teams.acceptInvite(account, { inviteId: invite.id });
-      return { status: 'joined', ...out };
+      return { status: 'joined', team: { id: team.id, name: team.name } };
     }
     const waiting = await this.ctx.repo.joinRequests.one({ teamId: team.id, accountId: account.id, status: 'pending', expiresAt: { gt: now } });
     if (!waiting) await this.ctx.repo.joinRequests.insert({ id: newId('jr'), teamId: team.id, accountId: account.id, codeId: row.id, at: now, expiresAt: now + JOIN_TTL_MS, status: 'pending', answeredBy: null, answeredAt: null });
     this.ctx.log(`join request for team ${team.id}`);
-    return { status: 'pending', ...out };
+    // nothing about the team until an admin lets the person in: a code alone doesn't reveal whose workspace it is
+    return { status: 'pending' };
   }
 
   /** `GET /v1/teams/:id/join-requests` (admins): the requests waiting, oldest first (lapsed ones aren't listed) */

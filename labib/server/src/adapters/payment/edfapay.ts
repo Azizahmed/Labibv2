@@ -29,6 +29,13 @@ import {
  *  4. The documentation covers two API generations (v2 JSON with X-API-KEY, an older form-post one with a request hash). This is the v2 one.
  *  5. The webhook URL (`{PUBLIC_URL}/v1/webhooks/edfapay`) and the secret are set in EdfaPay's dashboard by the owner; no per-request notification URL is documented.
  *  6. A trial is "charge a small amount with saveCard": EdfaPay has no documented zero-amount card verification.
+ *
+ * VAT invoices (#44, the owner's decision 2026-12-01: EdfaPay calculates and issues them; Labib builds no ZATCA invoicing).
+ * Checked 2026-12-01: the webhook payload, the transaction status and initiate's answer have no invoice, receipt or ZATCA
+ * field (only `rrn`, a payment reference); initiate takes `issueDate`, `expireDate` and `customerDetails.taxNumber`. So
+ * there is nothing to store or link on the account page yet. For that, EdfaPay would need to give, per approved
+ * transaction, the invoice's URL or id (in the webhook, or from a documented `GET` by transactionId), and say whether it
+ * emails the customer the invoice itself. When it does, the URL goes in `PaymentRow.meta` and the account page links it.
  */
 export interface EdfaPayOptions { apiKey: string; webhookSecret: string; baseUrl?: string; fetch?: typeof fetch }
 
