@@ -9,15 +9,13 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
-import { VOICE_STT_ENGINES, voiceTtsVoice } from '@appubot/protocol';
-import { nabraInput, nabraPhonemes, phonemePieces } from '../src/core/voice/shared';
+import { VOICE_STT_ENGINES } from '@appubot/protocol';
 import { devScreensAllowed } from '../src/core/devOnly';
 import { hearingLanguage } from '../src/core/voice/phoneModels';
 import { engineInfo, loadVoice, models, native, readHere, setDebugWav, voiceStore } from '../src/platform/voice';
 import { AppText, Button, Header, Screen } from '../src/ui/kit';
 import { space } from '../src/ui/theme';
 
-const TEST_SENTENCE = 'مرحبا! كيف حالك اليوم؟ أنا لبيب، وأقدر أساعدك في شغلك.';
 /** read with the voice for each language, then heard back by the speech model (Kokoro for English once downloaded) */
 const ROUND_TRIP = {
   en: 'Good morning! I booked your meeting with the design team for 3 PM on Tuesday.',
@@ -54,21 +52,6 @@ function VoiceTest() {
         say(`stt ${l} ${Math.round(r.ms)} ms for ${Math.round(r.audioMs)} ms of audio (x${(r.audioMs / r.ms).toFixed(1)} real time): ${r.text}`);
       } catch (e) { say(`stt ${l} failed: ${String(e)}`); }
     }
-    const t = voiceTtsVoice(v.ttsModel, v.voice);
-    try {
-      const t0 = Date.now();
-      const w = await native.warmTts({ engine: t.engine, dir: models.dir(v.ttsModel), ...(t.variant ? { variant: t.variant } : {}) });
-      say(`tts load ${w.ms} ms (${Date.now() - t0} ms), ${w.sampleRate} Hz`);
-      const p0 = Date.now();
-      const sentences = await native.phonemize({ dataDir: `${models.dir(v.ttsModel)}/piper-phonemize`, text: nabraInput(TEST_SENTENCE), voice: 'ar' });
-      const pieces = phonemePieces(nabraPhonemes(sentences));
-      say(`phonemes ${Date.now() - p0} ms: ${pieces.join(' | ')}`);
-      const clip = await native.synthesize({ engine: t.engine, dir: models.dir(v.ttsModel), ...(t.variant ? { variant: t.variant } : {}), speakerId: t.speakerId, phonemes: pieces });
-      say(`tts ${Math.round(clip.ms ?? 0)} ms for ${clip.durationMs} ms of speech (x${(clip.durationMs / (clip.ms || 1)).toFixed(1)} real time)`);
-      await native.saveClip(clip.clip, `${dir}/nabra-phone.wav`);
-      say(`saved ${dir}/nabra-phone.wav`);
-      native.play(clip.clip);
-    } catch (e) { say(`tts failed: ${String(e)}`); }
     // each language read as a call reads it (its own voice: Kokoro for English once it's here), then heard back
     for (const [l, text] of [['en', ROUND_TRIP.en], ['ar', ROUND_TRIP.ar]] as const) {
       try {

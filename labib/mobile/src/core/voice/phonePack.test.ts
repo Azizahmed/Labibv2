@@ -10,24 +10,24 @@ import {
   type Net, type PackState,
 } from './phonePack';
 
-const ENGINE: PhoneEngine = { available: true, phonemizer: true, memoryBytes: 6e9 };
+const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9 };
 const WIFI: Net = { connected: true, metered: false, cellular: false, wifi: true };
 const MOBILE: Net = { connected: true, metered: true, cellular: true, wifi: false };
 const V = defaultPhoneVoice();
 const st = (phase: ModelState['phase'], have: number, total: number, error?: string): ModelState => ({ phase, have, total, used: have, partial: phase !== 'ready' && have > 0, ...(error ? { error } : {}) });
 
+/** Kokoro as the phone's own voice (English): the voice the phone itself can read with */
+const K: PhoneVoice = { ...V, ttsModel: 'kokoro-en', voice: 'af_heart' };
+
 describe('what the phone downloads after install', () => {
-  test('the default pack hears and reads Arabic and English: Nemotron, Nabra Saudi and Kokoro for English', () => {
+  test('the default pack only hears (Nemotron): Nabra Saudi reads on the computer, Arabic and English, so no Kokoro either', () => {
     const pack = phonePack(V, ENGINE);
-    expect(pack.map((x) => [x.id, x.role])).toEqual([['nemotron-3.5-asr', 'hearing'], ['nabra-saudi', 'voice'], ['kokoro-en', 'reader-en']]);
-    const total = pack.reduce((n, x) => n + x.bytes, 0);
-    expect(total).toBe(voiceSpecBytes(VOICE_MODEL_SPECS['nemotron-3.5-asr']) + voiceSpecBytes(VOICE_MODEL_SPECS['nabra-saudi']) + voiceSpecBytes(VOICE_MODEL_SPECS['kokoro-en']));
-    expect(total).toBeGreaterThan(1.3e9);
-    expect(total).toBeLessThan(1.5e9);
+    expect(pack.map((x) => [x.id, x.role])).toEqual([['nemotron-3.5-asr', 'hearing']]);
+    expect(pack.reduce((n, x) => n + x.bytes, 0)).toBe(voiceSpecBytes(VOICE_MODEL_SPECS['nemotron-3.5-asr']));
   });
 
   test('every file comes from a pinned Hugging Face revision (or a pinned npm version) and is checked by sha256', () => {
-    for (const it of phonePack(V, ENGINE)) {
+    for (const it of phonePack(K, ENGINE)) {
       const spec = VOICE_MODEL_SPECS[it.id];
       for (const f of spec.files) {
         expect(voiceFileUrl(spec, f)).toMatch(/^https:\/\/(huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/|cdn\.jsdelivr\.net\/npm\/[^/]+@\d)/);
@@ -36,28 +36,25 @@ describe('what the phone downloads after install', () => {
     }
   });
 
-  test('Nabra Saudi small and fast as the voice: it reads Arabic, Kokoro English, and the big one isn\'t downloaded', () => {
-    const small: PhoneVoice = { ...V, ttsModel: 'nabra-saudi-7m', voice: 'af_msa' };
-    expect(phonePack(small, ENGINE).map((x) => [x.id, x.role])).toEqual([['nemotron-3.5-asr', 'hearing'], ['nabra-saudi-7m', 'voice'], ['kokoro-en', 'reader-en']]);
-    const ready = (ids: string[]) => (id: VoiceModelId) => ids.includes(id);
-    expect(readerFor(small, 'ar', ENGINE, ready(['nabra-saudi-7m', 'kokoro-en']))).toEqual({ model: 'nabra-saudi-7m', voice: 'af_msa' });
-    expect(readerFor(small, 'en', ENGINE, ready(['nabra-saudi-7m', 'kokoro-en']))).toEqual({ model: 'kokoro-en', voice: 'af_heart' });
+  test('no Nabra model, and so no espeak-ng data, is ever downloaded to the phone (#37)', () => {
+    for (const ttsModel of ['nabra-saudi', 'nabra-saudi-7m', 'kokoro-en'] as const) {
+      const ids = phonePack({ ...V, ttsModel, voice: ttsModel === 'kokoro-en' ? 'af_heart' : 'af_msa' }, ENGINE).map((x) => x.id);
+      expect(ids.some((id) => id.startsWith('nabra'))).toBe(false);
+    }
   });
 
-  test('a voice that reads English needs an Arabic reader instead; one model is never listed twice', () => {
-    const kokoro: PhoneVoice = { ...V, ttsModel: 'kokoro-en', voice: 'af_heart' };
-    expect(phonePack(kokoro, ENGINE).map((x) => [x.id, x.role])).toEqual([['nemotron-3.5-asr', 'hearing'], ['kokoro-en', 'voice'], ['nabra-saudi', 'reader-ar']]);
+  test('Kokoro as the voice reads English on the phone; there is no Arabic reader to add', () => {
+    expect(phonePack(K, ENGINE).map((x) => [x.id, x.role])).toEqual([['nemotron-3.5-asr', 'hearing'], ['kokoro-en', 'voice']]);
   });
 
-  test('a model the phone can\'t run is left out: no phonemizer, no Nabra; no engine, nothing', () => {
-    expect(phonePack(V, { ...ENGINE, phonemizer: false }).map((x) => x.id)).toEqual(['nemotron-3.5-asr', 'kokoro-en']);
+  test('a model the phone can\'t run is left out; no engine, nothing', () => {
     expect(phonePack(V, null)).toEqual([]);
-    // Supertonic (not on phones yet) as the computer's voice: the readers do both languages
+    // Supertonic (not on phones yet) as the computer's voice: the computer reads
     expect(phonePack({ ...V, ttsModel: 'supertonic-3', voice: 'F1' }, ENGINE).map((x) => x.id)).toEqual(['nemotron-3.5-asr']);
   });
 
   test('a model the person deleted is not downloaded again by itself', () => {
-    expect(phonePack(V, ENGINE, ['kokoro-en']).map((x) => x.id)).toEqual(['nemotron-3.5-asr', 'nabra-saudi']);
+    expect(phonePack(K, ENGINE, ['kokoro-en']).map((x) => x.id)).toEqual(['nemotron-3.5-asr']);
   });
 });
 
@@ -76,17 +73,15 @@ describe('each piece is read in a voice for its language', () => {
 });
 
 describe('the pack as one download', () => {
-  const pack = phonePack(V, ENGINE);
-  const [a, b, c] = pack.map((x) => x.bytes) as [number, number, number];
+  const pack = phonePack(K, ENGINE);
+  const [a, b] = pack.map((x) => x.bytes) as [number, number];
   test('nothing there, part of it, running, failed, done', () => {
-    expect(packState(pack, () => undefined)).toMatchObject({ phase: 'none', have: 0, left: a + b + c, core: false });
-    const partial = packState(pack, (id) => (id === 'nemotron-3.5-asr' ? st('ready', a, a) : id === 'nabra-saudi' ? st('missing', 1000, b) : undefined));
-    expect(partial).toMatchObject({ phase: 'partial', have: a + 1000, left: b + c - 1000, core: false });
-    expect(packState(pack, (id) => (id === 'nabra-saudi' ? st('downloading', 5, b) : undefined)).phase).toBe('downloading');
-    expect(packState(pack, (id) => (id === 'kokoro-en' ? st('error', 0, c, 'network') : undefined))).toMatchObject({ phase: 'error', error: 'network' });
-    const core = packState(pack, (id) => (id === 'kokoro-en' ? st('missing', 0, c) : st('ready', id === 'nabra-saudi' ? b : a, id === 'nabra-saudi' ? b : a)));
-    expect(core).toMatchObject({ phase: 'partial', core: true, left: c });
-    expect(packState(pack, (id) => st('ready', 1, 1))).toMatchObject({ phase: 'ready', left: 0 });
+    expect(packState(pack, () => undefined)).toMatchObject({ phase: 'none', have: 0, left: a + b, core: false });
+    const partial = packState(pack, (id) => (id === 'nemotron-3.5-asr' ? st('ready', a, a) : id === 'kokoro-en' ? st('missing', 1000, b) : undefined));
+    expect(partial).toMatchObject({ phase: 'partial', have: a + 1000, left: b - 1000, core: false });
+    expect(packState(pack, (id) => (id === 'kokoro-en' ? st('downloading', 5, b) : undefined)).phase).toBe('downloading');
+    expect(packState(pack, (id) => (id === 'kokoro-en' ? st('error', 0, b, 'network') : undefined))).toMatchObject({ phase: 'error', error: 'network' });
+    expect(packState(pack, (id) => st('ready', 1, 1))).toMatchObject({ phase: 'ready', left: 0, core: true });
   });
 });
 

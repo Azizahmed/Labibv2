@@ -154,18 +154,21 @@ sha256, in the same folders (`<files>/voice-models/<dir>`, and the same `.ok` ma
 language and voice. When the computer's picks change the screen offers to follow. Until the phone's models are there
 it hears and reads through the computer (`voice.transcribe` / `voice.speak`) and says so.
 
-Today the phone runs the user's pair: **Nemotron 3.5 ASR** (speech to text, the "nemo-streaming" engine) and **Nabra
-Saudi** (voice `af_msa`, read from espeak-ng's phonemes), and **Kokoro** for English replies (Nabra reads Arabic only).
-Another model picked on the computer is shown as "not supported on phones yet" (`PHONE_MODELS`,
-src/core/voice/phoneModels.ts); the native module already has the desktop's other engines, untested on phones.
+Today the phone itself runs **Nemotron 3.5 ASR** (speech to text, the "nemo-streaming" engine) and **Kokoro** (English
+voice). **Nabra Saudi** (both sizes), the Arabic voice, reads through the paired computer: it needs espeak-ng's
+phonemes, and the app carries no espeak-ng (see below). With the user's pair (Nemotron hears, Nabra reads) the phone
+hears by itself and the computer reads every reply, Arabic and English, with its own Nabra or its cloud voice; Settings ›
+Voice says "Reads through your computer". Another model picked on the computer is shown as "not supported on phones
+yet" (`PHONE_MODELS`, src/core/voice/phoneModels.ts); the native module already has the desktop's other engines,
+untested on phones.
 
 ### No model in the app: downloaded after install
 
-The APK carries the speech engines (sherpa-onnx, onnxruntime, piper-phonemize) but no model, so it stays small. The
-phone's voice is one download (src/core/voice/phonePack.ts): the speech model, the voice, and a reader for whichever of
-Arabic and English the voice doesn't read (`READERS`: Nabra Saudi for Arabic, Kokoro for English), about 1.4 GB, every
-file from a pinned Hugging Face revision (Nabra's phonemizer from a pinned npm version on jsDelivr) and checked by
-sha256. Silero VAD (2.3 MB, Silero's own repository at its v5.1 commit, the desktop's file byte for byte) downloads the
+The APK carries the speech engines (sherpa-onnx, onnxruntime) but no model, so it stays small. The phone's voice is one
+download (src/core/voice/phonePack.ts): the speech model, the voice when the phone reads it, and a reader for whichever
+of Arabic and English that voice doesn't read and the phone can run (`READERS`). With the default pair that is Nemotron
+alone (682 MB); with Kokoro as the voice, Nemotron and Kokoro. Every file comes from a pinned Hugging Face revision and
+is checked by sha256. No Nabra model, and so none of espeak-ng's data, is downloaded to the phone. Silero VAD (2.3 MB, Silero's own repository at its v5.1 commit, the desktop's file byte for byte) downloads the
 first time the microphone opens, whichever side hears.
 
 - **Asked first.** The first call or dictation shows a sheet (src/ui/voice/VoiceSetup.tsx): why it downloads, each model
@@ -192,17 +195,21 @@ mostly the engines (onnxruntime 22 MB and sherpa-onnx 4.6 MB per ABI) and React 
 | Part | Where |
 |---|---|
 | The manifest (files, URLs, sha256, folders), `VOICE_STT_ENGINES`, `voiceTtsVoice` | `@appubot/protocol` `voiceModelFiles.ts`, shared with the desktop (not copied) |
-| sherpa-onnx 2.0.0 (the desktop's version) and piper-phonemize 1.6.1 (the desktop's espeak-ng) for Android | `modules/labib-voice` (Expo Modules, Kotlin): recognizers, voices, Silero VAD v5 (the desktop's own file, downloaded), 16 kHz capture with echo cancelling, playback with levels and ducking, audio focus, downloads that resume and check sha256 |
-| VAD, segmenter, hearing, turn detector, end of turn, barge-in, speakable pieces, Nabra's and Kokoro's text | the desktop's own files, imported by path (src/core/voice/shared.ts) |
+| sherpa-onnx 2.0.0 (the desktop's version, Apache-2.0; it has no espeak-ng) for Android | `modules/labib-voice` (Expo Modules, Kotlin): recognizers, voices, Silero VAD v5 (the desktop's own file, downloaded), 16 kHz capture with echo cancelling, playback with levels and ducking, audio focus, downloads that resume and check sha256 |
+| VAD, segmenter, hearing, turn detector, end of turn, barge-in, speakable pieces, Kokoro's text | the desktop's own files, imported by path (src/core/voice/shared.ts) |
 | The pack, its consent, resume and the reader per language; Silero VAD's pinned file | src/core/voice/phonePack.ts |
 | The call loop and the speaker queue | ported from the desktop (src/core/voice/call.ts, speaker.ts) |
 | The open cards rule (questions, forms, approvals on the call screen) | src/core/voice/voiceCards.ts (the desktop's `openCards`) |
 | Screens | app/voice/[id].tsx (call), app/voice-settings.tsx, ui/voice/DictateButton.tsx (the composer's mic), ui/voice/VoiceSetup.tsx (the first-use sheet, the download's line), app/voice-test.tsx (debug: also reads English and Arabic in their own voices and hears them back) |
 
-**espeak-ng is GPL-3.0.** The desktop downloads it with the Nabra model (piper-phonemize in WebAssembly); on Android the
-phonemizer is a native library, so piper-phonemize's JNI library ships in the APK (its espeak-ng data still comes with
-the model download). Decide whether that fits the app's licence before a store release. `PHONEMIZER=0` builds without it
-(Nabra then shows as not available).
+**No espeak-ng in the phone app.** espeak-ng is GPL-3.0, and on Android it would be a native library inside the APK
+(piper-phonemize's JNI library). The owner decided on 2026-12-01 to leave it out (Jadawel 1171 #37), so the APK holds no
+GPL code: no piper-phonemize, no espeak-ng, no `phonemize` in the native module. What stops working on the phone itself
+is Nabra Saudi (82M and small and fast 7M), the only voices that need espeak-ng's phonemes; they read through the
+computer instead (`computer-reads`). Hearing (Nemotron) and English reading (Kokoro) are unchanged. The desktop still
+downloads espeak-ng with its Nabra model. Two guards keep it out: `checkNoEspeak` in
+modules/labib-voice/android/build.gradle fails the build when a JNI library exports espeak-ng's functions, and
+src/core/voice/noEspeak.test.ts fails when the sources, the build script or the pack bring it back.
 
 ### Build the Android APK
 
@@ -214,7 +221,7 @@ adb install -r labib/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `android/` is generated by `expo prebuild` and not committed (Expo's CNG; app.config.js and plugins/ are the source).
-The first build fetches sherpa-onnx's and piper-phonemize's Android releases (pinned by sha256) into
+The first build fetches sherpa-onnx's Android release (pinned by sha256) into
 `modules/labib-voice/android/libs/`. `METRO=1` builds a debug APK that loads its JS from Metro instead.
 
 ### Trying voice on an emulator
@@ -223,14 +230,14 @@ An emulator has no voice to hear, so a debug build can take a WAV file as its mi
 
 ```sh
 adb push en.wav /data/local/tmp/ && adb shell "run-as sa.labib.app sh -c 'mkdir -p files/voice-test && cp /data/local/tmp/en.wav files/voice-test/'"
-adb shell am start -d 'labib://voice-test?run=1'                       # hears en.wav/ar.wav, reads Arabic, prints timings
+adb shell am start -d 'labib://voice-test?run=1'                       # hears en.wav/ar.wav, reads each language, prints timings
 adb shell am start -d 'labib://voice-test?mic=en&call=<bot id>'        # a call in which en.wav is what you say
 ```
 
 Measured on the x86_64 emulator (4 cores, 6 GB, 2026-11-29): Nemotron loads in 1.4 s and hears 7.2 s of English in
-1.5 s (4.8x real time) and 6.5 s of Arabic in 1.3 s (5.2x); Nabra loads in 0.9 s, phonemizes a sentence in 4 ms and reads
-3.6 s of Arabic in 0.8 s (4.6x). Both transcripts are the desktop's word for word (one Arabic word differs) and Nabra's
-reading is the desktop's length to the sample. Downloads: Nabra (328 MB) in about 30 s, Nemotron (682 MB) in about 55 s.
+1.5 s (4.8x real time) and 6.5 s of Arabic in 1.3 s (5.2x). Both transcripts are the desktop's word for word (one
+Arabic word differs). (Nabra on the phone, measured then at 0.9 s to load and 4.6x real time, was removed with
+espeak-ng on 2026-12-01.) Nemotron (682 MB) downloads in about 55 s.
 In a call the turn goes to the computer 30 to 60 ms after it is heard, and the first words are read about 1.1 to 1.5 s
 after that (with a fake agent that answers at once).
 
