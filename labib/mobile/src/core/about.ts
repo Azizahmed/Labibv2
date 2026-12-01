@@ -6,5 +6,5 @@ import { SITE } from '@labib/brand';
 import type { Lang } from './i18n';
 
 export function downloadPage(lang: Lang): string {
-  return `${SITE.web}/${lang === 'en' ? 'en/' : ''}#download`;
+  return `${SITE.web}/${lang === 'en' ? 'en/' : ''}download/`;
 }
