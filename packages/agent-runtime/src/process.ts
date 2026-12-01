@@ -304,6 +304,7 @@ export class AgentSession {
       });
     }
 
+    // LABIB: the Inspector's trace of an agent's ACP messages
     const raw = ndJsonStream(
       Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>,
       Readable.toWeb(child.stdout!.pipe(this.jsonLinesOnly())) as unknown as ReadableStream<Uint8Array>,

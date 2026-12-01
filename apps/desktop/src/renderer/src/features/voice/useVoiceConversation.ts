@@ -31,6 +31,7 @@ import { readiness } from './models';
 import { askedForVoice } from './DownloadNotice';
 import { activeVoiceRoute, currentVoiceRoute, followMacDownload, hearingGateway, readMacVoice, setActiveVoiceRoute, useMacVoice } from './macVoice';
 import { HERE, macReadiness, readsFromAfar, type VoiceRoute } from './voiceRoute';
+// LABIB: the window's memory is released after voice
 import { loadVad, preloadVad, scheduleReleaseVad } from './silero';
 import { firstClauseMin, speakableEnd, speakablePiece } from './speakable';
 import { readingLanguage, speaker, useReading } from './speech';
@@ -316,6 +317,7 @@ class Session {
         voiceLog('vad ready', { ms: Math.round(performance.now() - t0) });
       },
       (e: unknown) => {
+        // LABIB: the window's memory is released after voice
         if (this.vadFeed !== feed) return;
         voiceLog('vad unavailable', { message: errorMessage(e), fallback: 'loudness' });
         console.warn('[voice] the VAD couldn’t load; loudness decides what is speech', e);
@@ -776,6 +778,7 @@ class Session {
     this.reply = null;
     if (r) { r.clock?.close('ended'); voiceLog('reading stopped', { why: 'voice mode ended' }); speaker.stop(r.id); }
     this.closeMic();
+    // LABIB: the window's memory is released after voice
     scheduleReleaseVad();
     setActiveVoiceRoute(null);
     voiceLog('voice mode ended');
@@ -784,6 +787,7 @@ class Session {
 
 /** One phrase heard on this computer. */
 const hear = (pcm: Int16Array, timeoutMs = 60_000): Promise<string> =>
+  // LABIB: the window's memory is released after voice
   hearingGateway().call('voice.transcribe', { audio: toBase64(pcm), format: 'pcm16' }, { timeoutMs }).then((r) => { voiceNotice(r.notice, pushToast); /* LABIB */ return r.text; });
 
 const pcmMs = (pcm: Int16Array) => Math.round(pcm.length / 16);

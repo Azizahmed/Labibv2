@@ -549,6 +549,7 @@ export type ConnectTicketResponse = z.infer<typeof ConnectTicketResponseSchema>;
  * by itself: the one unused longest is removed (`replaced` in the answer), so nobody is locked out of their own
  * computer by devices they no longer have.
  */
+// LABIB: the Riyadh region (riyadh-1), and #20's pairing again
 export const CloudPairRequestSchema = z.object({
   device: CloudDeviceSchema, role: z.enum(['owner', 'full']).optional(), identity: z.string().min(1).max(120).optional(),
   /**
@@ -837,6 +838,7 @@ export const CloudHeartbeatSchema = z.object({
   logins: CloudTeamLogins.optional(),
   /** the fingerprint of the credit token it holds (`CloudCreditSettings.key`; '' for none): the answer carries the token when it differs */
   creditKey: z.string().max(64).optional(),
+  // LABIB: the Riyadh region (riyadh-1), and #20's pairing again
   /**
    * The devices actually paired on the computer, by the identity the backend knows them by (the `identity` a pairing was
    * made for) and when each was last seen: never a token. The backend keeps its pairing rows by this (when each was last
@@ -983,6 +985,7 @@ export const CloudConnectionSchema = z.object({
 });
 export type CloudConnection = z.infer<typeof CloudConnectionSchema>;
 
+// LABIB: the Riyadh region (riyadh-1), and #20's pairing again
 /** What `cloudAccount.pairPhone` answers: the link for the phone's QR and what the window shows beside it. */
 export const CloudPhonePairingSchema = z.object({
   /** `labib://pair?h=<host>&p=<port>&c=<code>&n=<name>&k=<key>&d=<id>`: one-time, short-lived, the same shape as a pairing on the Wi-Fi */

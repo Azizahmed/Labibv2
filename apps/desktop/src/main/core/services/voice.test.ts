@@ -228,6 +228,7 @@ describe('VoiceService', () => {
     await voice.speak({ text: 'Hello there.', voice: 'M3' });
     expect(engine.said.at(-1)).toMatchObject({ model: 'kokoro-en', voice: 'af_heart' });
     expect((await voice.warm()).tts).toBe(true);
+    // LABIB: Kokoro and Supertonic 3 moved to their fp32 models
     expect(engine.warmed).toContain('tts:kokoro-1.0-en');
   });
 
@@ -269,6 +270,7 @@ describe('VoiceService', () => {
     const voice = await boot({ models: ['parakeet-tdt-0.6b-v3', 'supertonic-3'] });
     expect(await voice.warm()).toEqual({ stt: true, tts: true });
     expect(engine.held).toEqual([VOICE_WARM_MS]);
+    // LABIB: Kokoro and Supertonic 3 moved to their fp32 models
     expect(engine.warmed.sort()).toEqual(['stt:parakeet-tdt-0.6b-v3-int8', 'tts:supertonic-3']);
   });
 
@@ -276,6 +278,7 @@ describe('VoiceService', () => {
     const voice = await boot({ models: ['parakeet-tdt-0.6b-v3', 'supertonic-3'] });
     // a phone that hears on its own: the voice is loaded, the 2 GB speech model left alone
     expect(await voice.warm('voice')).toEqual({ stt: false, tts: true });
+    // LABIB: Kokoro and Supertonic 3 moved to their fp32 models
     expect(engine.warmed).toEqual(['tts:supertonic-3']);
     // this Mac hearing for another computer's chat, which reads there
     engine.warmed = [];

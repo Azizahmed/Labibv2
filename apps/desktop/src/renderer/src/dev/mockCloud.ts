@@ -31,6 +31,7 @@ import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/u
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
+  // LABIB: the typed handler list needs Labib's routes (#14, #20)
   | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
@@ -84,6 +85,7 @@ const H_ = PLAN_MONTHLY_HALALAS;
 /** the four personal plans at the backend's prices (placeholders; the real ones come from the backend's catalog) */
 const CATALOG: CloudCatalog = {
   plans: [
+    // LABIB: the typed handler list needs Labib's routes (#14, #20)
     { id: 'starter', name: 'Starter', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: price(H_.starter, 'month'), yearly: price(H_.starter * 10, 'year') },
     { id: 'pro', name: 'Pro', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: price(H_.pro, 'month'), yearly: price(H_.pro * 10, 'year') },
     { id: 'max', name: 'Max', blurb: 'Many bots at once, heavy websites, long jobs and big files, all in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: price(H_.max, 'month'), yearly: price(H_.max * 10, 'year') },
@@ -95,6 +97,7 @@ const catalogPlan = (id: CloudPlanId) => CATALOG.plans.find((p) => p.id === id) 
 /** the Work plans: base (the first member included) + $20 per extra member (yearly 10×), 2–30 people, up to 5 / 15 / 30 */
 const work = (id: CloudWorkPlanId, name: string, blurb: string, base: number, shape: { cpu: number; memory: number; disk: number }, maxMembers: number) => ({
   id, name, blurb, shape, minMembers: 2, maxMembers,
+  // LABIB: the typed handler list needs Labib's routes (#14, #20)
   base: { monthly: price(H_[id], 'month'), yearly: price(H_[id] * 10, 'year') },
   perMember: { monthly: price(MEMBER_MONTHLY_HALALAS, 'month'), yearly: price(MEMBER_MONTHLY_HALALAS * 10, 'year') },
 });
@@ -482,6 +485,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
         hostName: 'Labib computer', role: 'owner' as const, pairedAt: Date.now() - DAY,
       } : null;
     },
+    // LABIB: the typed handler list needs Labib's routes (#14, #20)
     // the dev mock never revokes a link: nothing to forget
     'cloudAccount.forgetLink': () => ({ ok: true as const }),
     // `?vnc=ws://127.0.0.1:<port>/websockify`: a real screen port to stream from (renders of a live screen)

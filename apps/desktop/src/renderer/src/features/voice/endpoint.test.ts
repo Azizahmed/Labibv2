@@ -10,6 +10,7 @@ describe('endpoint', () => {
     expect(endsSentence('मुझे बताओ।')).toBe(true);
     expect(endsSentence('He said “go.”')).toBe(true);
     expect(endsSentence('Well…')).toBe(true);
+    // LABIB: covers the end of an Arabic sentence
     expect(endsSentence('كيف حالك؟')).toBe(true);
     expect(endsSentence('رتب لي الاجتماع.')).toBe(true);
     expect(endsSentence('خلني أفكر')).toBe(false);

@@ -121,6 +121,7 @@ export async function openExternalSafe(url: string): Promise<void> {
 export function registerIpc(core: Core): void {
   keepOutOfBrowser(core.ownerToken);
   registerVoiceBarIpc();
+  // LABIB: no Crisp support chat window (support is email); the folder picker can make a new folder
   ipcMain.handle('appubot:getGateway', () => ({
     url: `http://127.0.0.1:${core.gateway.port}`,
     token: core.ownerToken,

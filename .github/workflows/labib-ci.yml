@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - name: Edit budget (every change to AppuBot's files is registered or mechanical)
+      - name: Edit budget (every change to AppuBot's files is registered or mechanical, and every changed block is marked LABIB:)
         run: node labib/scripts/upstream-guard.mjs
       - name: Rebrand is complete
         run: node labib/scripts/rebrand.mjs --check

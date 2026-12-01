@@ -26,6 +26,7 @@ import { join } from 'node:path';
 import { FREE_AGENT_ID, isFreeAgent, type Provider } from '@appubot/protocol';
 import { providerLogin } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+// LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
 import { agentDirOf } from '../context';
 import { errMsg } from '../util';
 
@@ -71,6 +72,7 @@ export class FreeAgentService {
 
   /** where its files go, and whose `.local/bin` gets the link */
   installPaths(): { dir: string; home: string } {
+    // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
     return { dir: join(agentDirOf(this.ctx.paths), 'free-agent'), home: this.ctx.deps.homeDir ?? homedir() };
   }
 

@@ -6,6 +6,7 @@
  */
 import { Menu, app, shell, type MenuItemConstructorOptions } from 'electron';
 import { resetZoom, showMainWindow } from './window';
+// LABIB: no Crisp support chat (support is email to support@labib.bot)
 
 /**
  * No Reload in the app: Cmd/Ctrl+R reloaded the window like a web page (the chat blinked away and came back), which no

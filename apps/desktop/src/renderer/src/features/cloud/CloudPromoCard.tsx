@@ -129,6 +129,7 @@ export function CloudPromoCard() {
                 <span className="mt-2.5 flex items-center gap-2">
                   {/* the offer, as the app's own small secondary button (the whole card is the button): a white one
                       was the loudest thing in the sidebar */}
+                  {/* LABIB: Labib's change, registered in docs/UPSTREAM.md */}
                   <span className="ab-pill squircle inline-flex h-7 shrink-0 items-center gap-1 rounded-control-sm bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] text-[12.5px] leading-none font-semibold text-fg group-hover:bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)] pe-2 ps-2.5">
                     {cta}
                     <Icon icon={ArrowRight} size={13} className="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />

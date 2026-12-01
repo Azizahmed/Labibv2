@@ -156,6 +156,7 @@ export class ComputerService {
 
   /** the backend starting (`init`), until it is up or has failed */
   private starting: Promise<void> | null = null;
+  // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
   /** Windows/Linux: Cua's native driver is deferred at launch and loaded on first actual computer-use call */
   private deferred = false;
 
@@ -165,9 +166,11 @@ export class ComputerService {
 
   /**
    * Starts the backend (Cua, the native helper): at launch without holding up the window (core.start doesn't await
+   // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
    * it), and again from `requestPermissions` when none started. Calls while one is starting share it. On Windows and
    * Linux, loading Cua's native driver is deferred until the first computer-use call unless `eager` is set.
    */
+  // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
   init(o: { after?: Promise<unknown>; eager?: boolean } = {}): Promise<void> {
     if (!o.eager && !this.backend && !this.starting && this.shouldDefer()) {
       this.deferred = true;
@@ -194,6 +197,7 @@ export class ComputerService {
     return Promise.race([this.starting.catch(() => undefined), new Promise<void>((r) => { timer = setTimeout(r, maxMs); })]).finally(() => clearTimeout(timer));
   }
 
+  // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
   /** Materializes a deferred backend (Windows/Linux) or waits for an in-flight startup to finish. */
   private async ensureStarted(): Promise<void> {
     if (this.deferred) {
@@ -207,6 +211,7 @@ export class ComputerService {
     // macOS, Windows and Linux (computerUseSupported): elsewhere no backend starts and bots run without computer use.
     // Only macOS has the native helper, which makes focusing, launching and looking at windows quicker: elsewhere Cua
     // does all of it.
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     this.perms = { accessibility: false, screenRecording: false };
     const mac = process.platform === 'darwin';
     const importCua = this.importCua;
@@ -270,6 +275,7 @@ export class ComputerService {
     // the Input Monitoring grant (teach mode) is the native helper's to tell, and starting the helper takes ~0.15s:
     // nothing waits for it (the hello at launch, a bot's first step), its answer follows as a status of its own
     void this.refreshInputMonitoring().then(() => { if (this.perms.inputMonitoring !== undefined) this.emitStatus(); });
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     this.wireListeners();
   }
 
@@ -312,6 +318,7 @@ export class ComputerService {
 
   status(): ComputerStatus {
     return {
+      // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
       backend: this.backend?.name ?? (this.deferred ? 'cua-driver' : 'none'),
       available: !!this.backend || this.deferred,
       permissions: { ...this.perms },
@@ -415,6 +422,7 @@ export class ComputerService {
   }
 
   async refreshPermissions(): Promise<ComputerStatus> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     if (this.backend) {
       try { this.perms = await this.backend.permissions(); }
@@ -426,12 +434,14 @@ export class ComputerService {
   }
 
   async requestPermissions(): Promise<ComputerStatus> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     try {
       // macOS's grants (Windows and Linux have none to ask for: CuaBackend's own check says what is missing there)
       if (process.platform === 'darwin' && this.backend?.name === 'cua-driver' && this.ctx.deps.requestCuaPermissions) await this.ctx.deps.requestCuaPermissions();
       else if (this.backend) await this.backend.requestPermissions();
     } catch (e) { this.ctx.log.warn('requesting permissions failed', errMsg(e)); }
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     if (!this.backend) await this.init({ eager: true });
     return this.refreshPermissions();
   }
@@ -662,6 +672,7 @@ export class ComputerService {
 
   /** A device's own screenshot (`computer.screenshot`): the screen, re-encoded smaller for the trip (the bot's go through act). */
   async screenshot(maxWidth?: number, quality?: number): Promise<ComputerFrame> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     if (!this.backend) throw new RpcError('unavailable', unavailableMsg());
     const frame = await this.mutex.run(() => this.capture(undefined, undefined, undefined)).catch((e) => {
@@ -680,6 +691,7 @@ export class ComputerService {
   }
 
   async act(action: ComputerAction, threadId?: string): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
     const waited = await this.gate(threadId);
@@ -702,6 +714,7 @@ export class ComputerService {
    * about bots using the computer. No action event, no picture, no agent cursor: it is the user, not a bot.
    */
   async userAct(action: ComputerAction): Promise<{ text?: string }> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     const backend = this.backend;
     if (!backend) throw new RpcError('unavailable', unavailableMsg());
@@ -710,6 +723,7 @@ export class ComputerService {
 
   /** The window under a global screen point, named (teach mode's "in Chromium (“Gmail”)"); nothing where it can't tell. */
   async windowAtPoint(pt: { x: number; y: number }): Promise<{ app?: string; title?: string } | undefined> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     return this.backend?.windowAtPoint?.(pt).catch(() => undefined);
   }
@@ -726,6 +740,7 @@ export class ComputerService {
    * masked wherever the step is reported, and a failure's message kept free of it.
    */
   async typeSecret(action: ComputerAction, threadId: string): Promise<{ ok: boolean; text?: string }> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
     await this.gate(threadId);
@@ -749,6 +764,7 @@ export class ComputerService {
    * stays this bot's for the whole batch, so another bot's actions can't land in between.
    */
   async batch(steps: ComputerAction[], look: 'window' | 'picture' | 'none', threadId?: string): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
     const waited = await this.gate(threadId);
@@ -941,6 +957,7 @@ export class ComputerService {
 
   /** A bot's own screen going to sleep (its display stops): its backend ends, and `init` starts it again on the next use. */
   async sleep(): Promise<void> {
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     this.deferred = false;
     await this.whenReady(5000);
     for (const stop of this.gateStops.values()) stop();
@@ -953,6 +970,7 @@ export class ComputerService {
 
   async shutdown(): Promise<void> {
     // a backend still starting is stopped once it is up, not left running
+    // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     this.deferred = false;
     await this.whenReady(5000);
     this.control.shutdown();

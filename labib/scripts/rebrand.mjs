@@ -241,7 +241,7 @@ export function rebrandFile(path, bytes) {
 }
 
 function git(...a) {
-  return execFileSync('git', a, { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
+  return execFileSync('git', a, { cwd: ROOT, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 /** Paths registered in docs/UPSTREAM.md (Labib's hand-made changes to AppuBot's files). */

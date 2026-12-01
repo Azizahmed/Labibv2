@@ -9,13 +9,18 @@
  * marker on the line before a block, or a deletion marked where it was). The marker's comment form is the file's own:
  * `// LABIB:`, `{/* LABIB: … *\/}`, `# LABIB:` or `<!-- LABIB: -->`.
  *
- * Exempt: JSON files and lockfiles (they can't hold a comment), files Labib adds beside AppuBot's (all Labib's), deleted
- * files (their row says so), and pictures.
+ * A block inside a string or a template literal (a generated text, a prompt) is marked where that literal starts, as is
+ * one inside JSX text, where a comment would become part of the text (`markerLine`).
+ *
+ * Exempt: JSON files and lockfiles (they can't hold a comment), plain-text files with no comment form (NOTICE), files
+ * Labib adds beside AppuBot's (all Labib's), deleted files (their row says so), and pictures. A file Labib replaced
+ * whole says so once at its top: `LABIB: whole file` in its first five lines.
  *
  * Usage: node labib/scripts/marker-check.mjs [--base <ref>] [--list]   (exit 1 when a block has no marker)
  *   --list prints every unmarked block (path:line and its first changed line), not only the count per file.
  */
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,8 +28,53 @@ import { registeredPaths, rebrandFile, upstreamBytes, ROOT } from './rebrand.mjs
 
 /** how far from a block a marker may sit */
 export const NEAR = 3;
-const EXEMPT = /(\.json|\.lock|pnpm-lock\.yaml|\.png|\.jpe?g|\.gif|\.webp|\.ico|\.icns|\.bmp|\.tiff|\.svg|\.woff2?|\.ttf|\.car)$/i;
+const EXEMPT = /(^NOTICE$|^LICENSE$|\.json|\.lock|pnpm-lock\.yaml|\.png|\.jpe?g|\.gif|\.webp|\.ico|\.icns|\.bmp|\.tiff|\.svg|\.woff2?|\.ttf|\.car)$/i;
 const MARK = /LABIB:/;
+const WHOLE = /LABIB: whole file/;
+const ts = createRequire(join(ROOT, 'package.json'))('typescript');
+const CODE = /\.(ts|tsx|mts|mjs|js)$/;
+
+/**
+ * The line a marker for `line` (1-based) goes on, in a code file: `line` itself, or, when it starts inside a string, a
+ * template literal or JSX text (where a comment would become part of the text), the line where that literal starts.
+ * Also says whether the marker sits among JSX children (`{/* LABIB: … *\/}`) rather than code (`// LABIB: …`).
+ */
+export function markerLine(path, src, line) {
+  if (!CODE.test(path)) return { line, jsx: false };
+  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : path.endsWith('.js') || path.endsWith('.mjs') ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(path, src, ts.ScriptTarget.Latest, true, kind);
+  const lines = src.split('\n');
+  for (let guard = 0; guard < 50; guard++) {
+    const at = Math.min(Math.max(line, 1), lines.length);
+    const text = lines[at - 1] ?? '';
+    const off = sf.getPositionOfLineAndCharacter(at - 1, 0) + (text.length - text.trimStart().length);
+    let literal = null;
+    let jsx = false;
+    const visit = (n) => {
+      if (off < n.getFullStart() || off >= n.getEnd()) return;
+      const k = n.kind;
+      const isLit = k === ts.SyntaxKind.StringLiteral || k === ts.SyntaxKind.NoSubstitutionTemplateLiteral || k === ts.SyntaxKind.TemplateExpression || k === ts.SyntaxKind.RegularExpressionLiteral || k === ts.SyntaxKind.JsxText;
+      if (isLit && n.getStart(sf) < off && !literal) literal = n;
+      if (k === ts.SyntaxKind.JsxElement || k === ts.SyntaxKind.JsxFragment) {
+        const open = k === ts.SyntaxKind.JsxElement ? n.openingElement : n.openingFragment;
+        const close = k === ts.SyntaxKind.JsxElement ? n.closingElement : n.closingFragment;
+        // among its children: JSX; inside its opening tag's attributes: code; at its very start: its parent's say
+        if (off >= open.getEnd() && off <= close.getStart(sf)) jsx = true;
+        else if (off > open.getStart(sf) && off < open.getEnd()) jsx = false;
+      } else if (k === ts.SyntaxKind.JsxExpression || k === ts.SyntaxKind.JsxSelfClosingElement) {
+        // inside braces, or a self-closing tag's attributes: code
+        if (off > n.getStart(sf)) jsx = false;
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    if (!literal) return { line: at, jsx };
+    const start = sf.getLineAndCharacterOfPosition(literal.getStart(sf)).line + 1;
+    if (start >= at) return { line: at, jsx };
+    line = start;
+  }
+  return { line, jsx: false };
+}
 
 /** The changed blocks of `after` against `before`, as `{ start, count, added }` in `after`'s lines (1-based). */
 export function hunks(before, after) {
@@ -56,9 +106,10 @@ export function hunks(before, after) {
   }
 }
 
-/** Whether a block is marked: on an added line, or within NEAR lines of it in the current file. */
-export function marked(h, lines) {
+/** Whether a block is marked: on an added line, or within NEAR lines of it (or of the line its marker goes on). */
+export function marked(h, lines, anchor) {
   if (h.added.some((l) => MARK.test(l))) return true;
+  if (anchor !== undefined) for (let i = Math.max(1, anchor - NEAR); i <= Math.min(lines.length, anchor + NEAR); i++) if (MARK.test(lines[i - 1] ?? '')) return true;
   // a pure deletion's `start` is the line before it; an addition's block is start..start+count-1
   const first = h.count === 0 ? h.start : h.start;
   const last = h.count === 0 ? h.start + 1 : h.start + h.count - 1;
@@ -79,10 +130,12 @@ export function unmarkedBlocks(base = 'refs/heads/upstream') {
     const after = readFileSync(full, 'utf8');
     if (before === after) continue;
     const lines = after.split('\n');
+    if (lines.slice(0, 5).some((l) => WHOLE.test(l))) continue;
     for (const h of hunks(before, after)) {
       // a block whose only change is blank lines or whitespace is no change of meaning
       if (h.added.join('').trim() === h.removed.join('').trim()) continue;
-      if (!marked(h, lines)) out.push({ path, line: h.start, text: (h.added.find((l) => l.trim()) ?? `(removed) ${h.removed.find((l) => l.trim()) ?? ''}`).trim().slice(0, 120) });
+      const at = h.count === 0 ? h.start + 1 : h.start;
+      if (!marked(h, lines, markerLine(path, after, at).line)) out.push({ path, line: h.start, text: (h.added.find((l) => l.trim()) ?? `(removed) ${h.removed.find((l) => l.trim()) ?? ''}`).trim().slice(0, 120) });
     }
   }
   return out;

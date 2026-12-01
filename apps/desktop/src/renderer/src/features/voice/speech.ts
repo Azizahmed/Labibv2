@@ -78,6 +78,7 @@ const isLanguage = (x: string): x is SpeechLanguage => (SPEECH_LANGUAGES as read
  * voice isn't there yet: macVoice.ts).
  */
 let speakCall: typeof rpc = rpc;
+// LABIB: cloud voice's fallback line, and the voice chosen for the call
 /** the voice picked for the computer that reads (`readingVoice`); unset: the one on screen's */
 let pickedVoice: () => SpeechVoice | undefined = () => getState().settings?.voice.voice;
 export function readThrough(call: typeof rpc | null, voice?: () => SpeechVoice | undefined): void {
@@ -115,6 +116,7 @@ export class Speaker {
     const voice = o.voice ?? (o.botId ? undefined : pickedVoice());
     // more of a reading under way follows on from its last part; only a reading's first words are cut short
     const last = this.queue[this.queue.length - 1];
+    // LABIB: cloud voice's fallback line, and the voice chosen for the call
     for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) this.queue.push({ owner, text: part, language, ...(voice ? { voice } : {}), ...(o.live ? { live: true } : {}), ...(o.botId ? { botId: o.botId } : {}) /* LABIB */ });
     this.prefetch();
     void this.pump();

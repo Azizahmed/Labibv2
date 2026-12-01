@@ -253,6 +253,7 @@ export class PhoneStream {
 
   /** From READY: prove itself in time, and be let go when idle or when a request's body stalls. */
   private armDeadlines(): void {
+    // LABIB: #19 (Jadawel 1171): a phone reaches the cloud computer, and the log tells a refused pairing from a silent phone
     this.signInTimer = setTimeout(() => { this.signInTimer = null; if (!this.signedIn) this.drop(this.whyNotSignedIn()); }, this.times.signInMs);
     this.signInTimer.unref?.();
     const every = Math.max(10, Math.min(5_000, Math.min(this.times.idleMs, this.times.bodyMs) / 4));
@@ -380,6 +381,7 @@ export class PhoneStream {
       return;
     }
     const ws = new WebSocket(`ws://${this.base}${head.path}`, { headers: { [this.peerHeader]: this.ip, [STREAM_TAG_HEADER]: this.tag } });
+    // LABIB: #19 (Jadawel 1171): a phone reaches the cloud computer, and the log tells a refused pairing from a silent phone
     this.asked.sockets += 1;
     const s: PhoneSocket = { ws, parts: null, size: 0, greeted: false, paused: false };
     this.sockets.set(id, s);
@@ -388,6 +390,7 @@ export class PhoneStream {
     ws.on('message', (data: RawData) => this.guard(() => this.gatewayText(id, s, toU8(data))));
     ws.on('error', () => undefined);
     ws.on('close', (code: number, reason: Buffer) => this.guard(() => {
+      // LABIB: #19 (Jadawel 1171): a phone reaches the cloud computer, and the log tells a refused pairing from a silent phone
       if (!this.signedIn) this.asked.last = `socket closed ${code}${reason.length ? ` (${reason.toString('utf8').slice(0, 40)})` : ''}`;
       if (this.sockets.get(id) !== s) return;
       this.sockets.delete(id);
@@ -483,6 +486,7 @@ export class PhoneStream {
       this.send(Msg.HTTP_ERR, id, jsonBytes({ message: 'too many requests at once' }));
       return;
     }
+    // LABIB: #19 (Jadawel 1171): a phone reaches the cloud computer, and the log tells a refused pairing from a silent phone
     this.asked.requests += 1;
     this.requests.set(id, {
       head: { ...head, method }, abort: new AbortController(), started: false, ended: false, done: false,
@@ -563,6 +567,7 @@ export class PhoneStream {
       if (withBody) { init.body = this.bodyStream(id, r); init.duplex = 'half'; }
       const res = await fetch(`http://${this.base}${r.head.path}`, init);
       if (r.done) { await res.body?.cancel().catch(() => undefined); return; }
+      // LABIB: #19 (Jadawel 1171): a phone reaches the cloud computer, and the log tells a refused pairing from a silent phone
       this.asked.last = `${r.head.method} ${r.head.path.split('?')[0]} -> ${res.status}`;
       // fetch hands over a decoded body: with a content-encoding neither it nor the length describes what we send on
       const decoded = res.headers.has('content-encoding');

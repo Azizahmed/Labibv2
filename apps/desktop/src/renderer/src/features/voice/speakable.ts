@@ -5,6 +5,7 @@
 import { speechText } from '@appubot/chat-core';
 
 const FENCE = /^\s*(```+|~~~+)/;
+// LABIB: an Arabic reply starts speaking at its first sentence or comma
 /** a sentence's end followed by space (Arabic's `؟` and `۔` too); closing quotes, brackets and emphasis go with it */
 const SENTENCE_END = /[.!?…؟۔]+["'”’)\]*_`]*(?=\s)|[。！？]+/gu;
 /** a clause's end followed by space: a comma, semicolon or colon (Arabic's `،` and `؛` too), or a spaced dash */

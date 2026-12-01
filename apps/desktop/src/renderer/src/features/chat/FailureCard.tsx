@@ -3,18 +3,22 @@
 // `turnFailure.ts`): what went wrong in plain words, then the fixes for it right there: the chat's own model picker,
 // Try again (the same message once more), Sign in / Install (Settings › Agents), New thread. The agent's own words
 // sit under them, small, to read or copy. Only the chat's latest message offers the fixes: a failure further up is
+// LABIB: #9 (Jadawel 1171): the sign-in card, in both languages
 // history, and gets the words alone. A turn that stopped on a missing sign-in (the agent isn't signed in on that
 // computer: a moved bot's first message on a new cloud computer) says "Sign in to <agent> on <computer> to continue"
 // instead, in the interface's language, with the Sign in button that opens Settings › Agents (its own sign-in flows).
 import { useState } from 'react';
 import type { Message } from '@appubot/protocol';
+// LABIB: #9 (Jadawel 1171): the sign-in card, in both languages
 import { agentDisplayName, signInNeeded, turnFailure, type FailureFix } from '@appubot/chat-core';
 import { AlertTriangle, LogIn, RefreshCw, SquarePen } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { sendMessage, startThread } from '../../lib/actions';
+// LABIB: #9 (Jadawel 1171): the sign-in card, in both languages
 import { machineParams, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { ThreadModelPicker } from './ComposerBar';
+// LABIB: #9 (Jadawel 1171): the sign-in card, in both languages
 import { useCloudLink } from '../cloud/cloudClient';
 import { useScreenTitle } from '../cloud/DesktopView';
 
@@ -38,6 +42,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
   });
   const latest = useStore((s) => { const c = s.convo[msg.threadId]; return !!c && c.ids[c.ids.length - 1] === msg.id; });
   const [busy, setBusy] = useState(false);
+  // LABIB: #9 (Jadawel 1171): the sign-in card, in both languages
   const t = useT();
   // the computer the bot runs on, as its own name: "Sarthak’s Cloud Computer", or "this computer" on this one
   const remote = useCloudLink((c) => c.computer === 'cloud');
@@ -80,6 +85,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
           <div className="flex flex-wrap items-center gap-2">
             {buttons.map((fix, i) => {
               const variant = i === 0 ? 'primary' : 'secondary';
+              // LABIB: #9 (Jadawel 1171): the sign-in card, in both languages
               if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>{t('labib.signIn.retry')}</Button>;
               if (fix === 'agents') return <Button key={fix} size="sm" variant={variant} icon={LogIn} onClick={() => ui.openSettings('providers')}>{f.agentsLabel}</Button>;
               return <Button key={fix} size="sm" variant={variant} icon={SquarePen} onClick={() => void startThread(thread!.botId)}>New thread</Button>;

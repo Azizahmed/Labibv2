@@ -11,6 +11,7 @@ import type { Bot, SlashCommand, Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { call } from '../../lib/actions';
+// LABIB: #8 (Jadawel 1171): Arabic text reads right to left
 import { basename, firstStrongDir, mentionChoices, mentionQuery, openQuestion, sentBubble } from '@appubot/chat-core';
 import { isSendKey } from '../../lib/appearance';
 import { native } from '../../lib/native';
@@ -541,6 +542,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             ) : null}
             <textarea
               ref={ta}
+              // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
               // the draft reads in its own text's direction (an Arabic message in the English app, and the reverse)
               dir={firstStrongDir(text) ?? undefined}
               value={text}

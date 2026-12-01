@@ -10,6 +10,7 @@ import { AlertCircle, AlertTriangle, Check, Code, Copy, Info, Lightbulb, ShieldA
 import { CachedImg, Icon, cn } from '../../components/ui';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
+// LABIB: #8 (Jadawel 1171): Arabic text reads right to left
 import { MENTION_HREF, firstStrongDir, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
 import { MentionChip } from './MentionChip';
 import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/streaming';
@@ -50,6 +51,7 @@ const StreamingCtx = createContext(false);
 interface HastNode { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(hastText).join(''));
 
+// LABIB: #8 (Jadawel 1171): Arabic text reads right to left
 /**
  * A block's own reading direction, from its text like `dir="auto"` (first strong character), but decided here so every
  * block (a list and its items, a loose item's paragraph, a table and its cells) agrees with itself: code, inline or
@@ -101,6 +103,7 @@ function CodeBlock({ node }: { node?: HastNode }) {
   const drawn = diagram?.ok && !source ? diagram.svg : null;
   return (
     <CodeFrame
+      // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
       dir="ltr"
       code={code}
       label={fence || 'text'}
@@ -140,9 +143,11 @@ const ALERTS: Record<AlertKind, { label: string; icon: IconComponent }> = {
 function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: ReactNode } & Record<string, unknown>) {
   const kind = (rest['data-github-alert'] ?? node?.properties?.['data-github-alert'] ?? node?.properties?.dataGithubAlert) as AlertKind | undefined;
   const alert = kind ? ALERTS[kind] : undefined;
+  // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
   const dir = blockDir(node);
   if (!alert) return <blockquote dir={dir}>{children}</blockquote>;
   return (
+    // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
     <blockquote data-github-alert={kind} dir={dir}>
       <p className="markdown-alert-title"><Icon icon={alert.icon} size={15} />{alert.label}</p>
       {children}
@@ -163,6 +168,7 @@ const components: Components = {
   )),
   pre: ({ node }) => <CodeBlock node={node as HastNode | undefined} />,
   blockquote: ({ node, children, ...rest }) => <Blockquote node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
+  // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
   table: ({ node, children }) => <div className="chat-markdown-table"><table dir={blockDir(node as HastNode | undefined)}>{children}</table></div>,
   // every block reads in its own text's direction (an Arabic paragraph with a Latin word in it stays Arabic, right
   // aligned; an English one beside it stays left to right), whatever language the app is in

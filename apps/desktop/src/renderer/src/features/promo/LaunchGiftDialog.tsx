@@ -181,6 +181,7 @@ function TopBar({ promo, onClose }: { promo: PromoStatus; onClose?: () => void }
       <span className="text-copy font-medium text-fg">{LAUNCH_GIFT.eyebrow}</span>
       {ends ? <span className="ab-pill squircle rounded-[6px] bg-accent-soft px-2 py-0.5 text-note font-medium text-accent">{ends}</span> : null}
       <div className="flex-1" />
+      {/* LABIB: one close button, away from the window's own */}
       {onClose ? <CloseButton place="away" label={LAUNCH_GIFT.later} onClose={onClose} /> : null}
     </div>
   );

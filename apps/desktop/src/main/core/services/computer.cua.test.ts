@@ -97,6 +97,7 @@ describe('Cua backend', () => {
     ]);
   });
 
+  // LABIB: #21 (Jadawel 1171): Cua's text names the installed apps
   it('lists the installed apps too (Cua\'s text names only the running ones), with what open_app takes', async () => {
     const apps = [
       { name: 'Thunar File Manager', pid: 209, running: true, bundle_id: 'thunar' },

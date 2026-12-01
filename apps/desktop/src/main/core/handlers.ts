@@ -690,10 +690,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(p),
     'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(p.team),
     'cloudAccount.pair': (p) => s.cloudAccount.pair(p.team),
+    // LABIB: authority in code, not instructions (the Office manager, the built-in bot that can't be deleted), and Labib's methods
     'cloudAccount.pairPhone': (p) => s.cloudAccount.pairPhone(p.team, p.deviceId), // LABIB
     'cloudAccount.devices': (p) => s.cloudAccount.devices(p.team),
     'cloudAccount.removeDevice': (p) => s.cloudAccount.removeDevice(p.id, p.team),
     'cloudAccount.connection': (p) => s.cloudAccount.connection(p.team),
+    // LABIB: authority in code, not instructions (the Office manager, the built-in bot that can't be deleted), and Labib's methods
     'cloudAccount.forgetLink': (p) => s.cloudAccount.forgetLink(p.team), // LABIB
     'cloudAccount.cacheGet': (p) => s.cloudAccount.cacheGet(p.team),
     'cloudAccount.cacheSet': (p) => s.cloudAccount.cacheSet(p.team, p.data),

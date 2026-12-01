@@ -192,6 +192,7 @@ export function findRunningApp<T extends { name?: string; pid?: number; running?
 }
 
 const MAX_TEXT = 60_000;
+// LABIB: #21 (Jadawel 1171): Cua's text names the installed apps, so a bot sees the browser
 /** One app as Cua's `list_apps` describes it (its structured result). */
 export interface CuaApp { name?: string; pid?: number; running?: boolean; bundle_id?: string; launch_path?: string }
 

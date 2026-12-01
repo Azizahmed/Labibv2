@@ -11,6 +11,7 @@ import { MIN_WINDOW_SIZE, openingBounds, parseWindowState, type WindowState } fr
 let win: BrowserWindow | null = null;
 let quitting = false;
 
+// LABIB: less Chromium memory (renderer and GPU) while resting
 /** How long a hidden main window stays warm in RAM before its renderer is destroyed and recreated on next show. */
 export const HIDE_SUSPEND_MS = 2 * 60_000;
 
@@ -63,6 +64,7 @@ export function onWindowCreated(fn: (w: BrowserWindow) => void): () => void {
 }
 
 /** Permanent: only once a quit is confirmed (or the system is logging out); until then close just hides. */
+// LABIB: less Chromium memory (renderer and GPU) while resting
 export function markQuitting(): void { quitting = true; cancelSuspend(); }
 /** An update's install that didn't quit AppuBot after all (appUpdater.ts): closing the window hides it again, quitting asks. */
 export function unmarkQuitting(): void {
@@ -135,6 +137,7 @@ function readWindowState(): WindowState | null {
 }
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function saveWindowState(w: BrowserWindow): void {
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   if (isHeadless() || w.isDestroyed() || w.isMinimized() || w.isFullScreen()) return;
   try { writeFileSync(windowStateFile(), JSON.stringify({ bounds: w.getNormalBounds(), maximized: w.isMaximized() })); } catch { /* kept at the next change */ }
@@ -152,6 +155,7 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
   const here = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const opening = openingBounds(readWindowState(), screen.getAllDisplays().map((d) => d.workArea), here);
   startMaximized = opening.maximized;
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   const w = new BrowserWindow({
     ...opening.bounds,
     minWidth: MIN_WINDOW_SIZE.width,
@@ -182,16 +186,19 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
       spellcheck: true,
     },
   });
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   win = w;
   // Dev harness (APPUBOT_DEV_CAPTURE): keep test instances invisible and click-through so nobody types into them
   // by mistake; capturePage still renders the page.
   const headless = isHeadless();
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   w.once('ready-to-show', () => {
     if (win !== w || w.isDestroyed()) return;
     if (headless) { w.setOpacity(0); w.setIgnoreMouseEvents(true); w.showInactive(); }
     else if (!opts.hidden && !shownOnce.has(w)) { shownOnce.add(w); if (startMaximized) w.maximize(); w.show(); }
   });
   for (const change of ['resize', 'move', 'maximize', 'unmaximize'] as const) {
+    // LABIB: less Chromium memory (renderer and GPU) while resting
     w.on(change as 'resize', () => { if (win === w && shownOnce.has(w)) saveWindowStateSoon(w); });
   }
   w.on('hide', () => { if (win === w) armSuspend(w); });
@@ -200,9 +207,11 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     if (win === w && shownOnce.has(w)) saveWindowState(w);
     if (quitting) return;
     e.preventDefault();
+    // LABIB: less Chromium memory (renderer and GPU) while resting
     w.hide();
     if (process.platform !== 'darwin' && onHidden) { const fn = onHidden; onHidden = null; fn(); }
   });
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   w.on('closed', () => {
     if (win === w) {
       cancelSuspend();
@@ -211,18 +220,21 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     }
   });
   // Chromium keeps a zoom across launches (per origin): one left on the old ~110% default goes to 100%, once
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   w.webContents.once('did-finish-load', () => { if (win === w && !w.isDestroyed()) settleZoom(w); });
   // external links open in the browser, never in-app
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:|^mailto:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   w.webContents.on('will-navigate', (e, url) => {
     if (url !== w.webContents.getURL()) {
       e.preventDefault();
       if (/^https?:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
     }
   });
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   for (const fn of windowCreatedListeners) fn(w);
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   if (devUrl) void w.loadURL(devUrl);
@@ -236,6 +248,7 @@ const shownOnce = new WeakSet<BrowserWindow>();
 export function showMainWindow(): BrowserWindow {
   const w = createMainWindow();
   if (isHeadless()) return w;
+  // LABIB: less Chromium memory (renderer and GPU) while resting
   cancelSuspend();
   if (w.isMinimized()) w.restore();
   // a window started hidden (at login) that was left maximized is maximized the first time it shows, like one opened by hand

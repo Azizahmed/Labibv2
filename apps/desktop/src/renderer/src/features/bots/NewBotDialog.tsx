@@ -11,13 +11,16 @@
  * shapes, colours and the Generate and Image tabs (characters drawn
  * with AppuBot's robot visor) are not offered.
  *
+ // LABIB: a new bot gets a Labib face, through the bot wizard
  * Opened with a bot (`{ kind: 'new-bot', botId }`: the bot's menu in the sidebar, Details' "Edit step by step") it
  * edits that bot, its own skills read first. A new bot starts on Settings' choices for new bots (agent, model,
  * permissions; computer use on) and says hello in its first chat, asking what it still needs to know.
  */
+// LABIB: a new bot gets a Labib face, through the bot wizard
 import { useEffect, useState } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { randomBotName } from '@appubot/chat-core';
+// LABIB: a new bot gets a Labib face, through the bot wizard
 import { CURATED, avatarForBot, type AvatarStyle } from '@labib/avatar';
 import type { AgentPreset } from '@labib/ui/market';
 import {
@@ -36,9 +39,11 @@ import { skillKey } from '../skills/SkillsPanel';
 import { newBotForm, normalize } from './botForm';
 
 const botNames = () => getState().bots.map((b) => b.name);
+// LABIB: a new bot gets a Labib face, through the bot wizard
 /** a new bot starts on one of the curated faces (the ones that were looked at and kept), a new one each time */
 const curatedFace = (): AvatarStyle => ({ ...CURATED[Math.floor(Math.random() * CURATED.length)]! });
 
+// LABIB: a new bot gets a Labib face, through the bot wizard
 /** where a new bot's folder goes by default: "Labib Agents" in the home folder of the computer on screen */
 const folderPlace = () => ({ home: getState().system?.homeDir, taken: getState().bots.flatMap((b) => (b.folder ? [b.folder] : [])) });
 const freshWizard = (): WizardState => initialWizard('create', { name: randomBotName(botNames()), face: curatedFace(), instructions: '', skills: [], folder: '' }, 'look', folderPlace());
@@ -68,6 +73,7 @@ export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; 
   const t = useT();
   const providers = useStore((s) => s.providers);
   const settings = useStore((s) => s.settings);
+  // LABIB: a new bot gets a Labib face, through the bot wizard
   const editing = useStore((s) => (botId ? s.bots.find((b) => b.id === botId) : undefined));
   const remote = useCloudLink((c) => c.computer === 'cloud');
   const [state, setWizard] = useState<WizardState>(freshWizard);
@@ -76,9 +82,11 @@ export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; 
   const [error, setError] = useState<string | null>(null);
   const update = (f: (s: WizardState) => WizardState) => setWizard((s) => f(s));
 
+  // LABIB: a new bot gets a Labib face, through the bot wizard
   // a name and a face of its own each time it opens; an edit starts from the bot as it is, its skills read in
   useEffect(() => {
     if (!open) return;
+    // LABIB: a new bot gets a Labib face, through the bot wizard
     setBusy(false);
     setError(null);
     const bot = botId ? getState().bots.find((b) => b.id === botId) : undefined;
@@ -100,9 +108,11 @@ export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, botId, preset]);
 
+  // LABIB: a new bot gets a Labib face, through the bot wizard
   // the bot being edited was deleted meanwhile
   useEffect(() => { if (open && botId && !editing && !busy) onClose(); }, [open, botId, editing, busy, onClose]);
 
+  // LABIB: a new bot gets a Labib face, through the bot wizard
   const finish = async () => {
     const bad = firstProblemStep(state);
     if (bad) { update((s) => ({ ...goTo(s, bad), checked: true })); return; }
@@ -138,17 +148,20 @@ export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; 
     }
   };
 
+  // LABIB: a new bot gets a Labib face, through the bot wizard
   const foot = wizardFooter(state, busy);
   const unchanged = !!editing && foot.finish && !hasChanges(state);
   return (
     <Dialog
       open={open}
+      // LABIB: a new bot gets a Labib face, through the bot wizard
       onClose={busy ? () => undefined : onClose}
       size="md"
       className="w-[580px]"
       title={editing ? t('labib.wizard.title.edit', { name: editing.name }) : t('labib.wizard.title.create')}
       footer={(
         <>
+          {/* LABIB: a new bot gets a Labib face, through the bot wizard */}
           {foot.back ? <Button variant="ghost" onClick={() => update(goBack)} disabled={busy}>{t('labib.wizard.back')}</Button> : null}
           <Button
             variant="primary" loading={busy} disabled={unchanged || (loading && state.step === 'skills')}
@@ -159,6 +172,7 @@ export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; 
         </>
       )}
     >
+      {/* LABIB: a new bot gets a Labib face, through the bot wizard */}
       {/* Enter in the name goes on to the next step (in a skill's fields it stays: there is more to fill there) */}
       <form onSubmit={(e) => { e.preventDefault(); if (!busy && state.step === 'look') update(goNext); }}>
         <WizardBody

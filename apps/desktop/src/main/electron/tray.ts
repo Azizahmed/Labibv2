@@ -13,6 +13,7 @@ import type { Core } from '../core/app';
 import { drawGlyph } from './trayGlyph';
 import { appIconPath, mainWindow, showMainWindow } from './window';
 import { closeVoiceBar, onVoiceBarChange, openVoiceBar, voiceBarBot } from './voiceBar';
+// LABIB: no Crisp support chat (support is email to support@labib.bot)
 
 function trayIcon(): NativeImage {
   if (process.platform !== 'darwin') {

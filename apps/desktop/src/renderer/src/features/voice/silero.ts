@@ -1,5 +1,6 @@
 // Silero VAD v5 (MIT, snakers4/silero-vad; the .onnx as @ricky0123/vad-web ships it) on onnxruntime-web's wasm build,
 // single-threaded (no SharedArrayBuffer), in this window. Model and wasm are bundled as the app's own files and read
+// LABIB: the VAD's memory is released when a call ends
 // from there (no fetch leaves the computer), loaded on demand when voice mode opens and released after voice mode ends.
 // Frames are 512 samples at 16 kHz with the previous frame's last 64 in front and the LSTM state carried, as
 // silero-vad's own `OnnxWrapper` does. About 0.15 ms a frame.
@@ -11,9 +12,11 @@ import { VAD_FRAME, type VadModel } from './vad';
 const CONTEXT = 64;
 const RATE = 16_000;
 
+// LABIB: the VAD's memory is released when a call ends
 /** Grace period after voice mode ends before releasing the cached Silero VAD WASM session. */
 export const VAD_RELEASE_MS = 15_000;
 
+// LABIB: the VAD's memory is released when a call ends
 interface LoadedVad {
   create: () => VadModel;
   dispose: () => Promise<void>;
@@ -51,11 +54,13 @@ function ensureLoading(): Promise<LoadedVad> {
 
 /** A new Silero stream (each has its own state); the runtime and model load on demand. */
 export async function loadVad(): Promise<VadModel> {
+  // LABIB: the VAD's memory is released when a call ends
   return (await ensureLoading()).create();
 }
 
 /** Starts loading the runtime and model now (voice mode opening), so the mic has them when it opens. */
 export function preloadVad(): void {
+  // LABIB: the VAD's memory is released when a call ends
   ensureLoading().catch(() => undefined);
 }
 
@@ -108,6 +113,7 @@ async function bytes(url: string): Promise<ArrayBuffer> {
   });
 }
 
+// LABIB: the VAD's memory is released when a call ends
 async function load(prevRelease: Promise<void>, isReleased: () => boolean): Promise<LoadedVad> {
   const [ort, wasm, model] = await Promise.all([import('onnxruntime-web/wasm'), bytes(wasmUrl), bytes(modelUrl), prevRelease]);
   if (isReleased()) {
@@ -123,6 +129,7 @@ async function load(prevRelease: Promise<void>, isReleased: () => boolean): Prom
   ort.env.wasm.proxy = false;
   ort.env.wasm.wasmBinary = wasm;
   ort.env.logLevel = 'error';
+  // LABIB: the VAD's memory is released when a call ends
   let session: InferenceSession | null = null;
   try {
     session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
@@ -135,6 +142,7 @@ async function load(prevRelease: Promise<void>, isReleased: () => boolean): Prom
   // one session for every stream: runs never overlap (each stream runs its frames one at a time, one stream at a time)
   let queue: Promise<unknown> = Promise.resolve();
   const run = (feeds: InferenceSession.FeedsType) => {
+    // LABIB: the VAD's memory is released when a call ends
     if (isReleased() || !session) return Promise.reject(new Error('VAD session released'));
     const p = queue.then(() => {
       if (isReleased() || !session) throw new Error('VAD session released');
@@ -143,6 +151,7 @@ async function load(prevRelease: Promise<void>, isReleased: () => boolean): Prom
     queue = p.catch(() => undefined);
     return p;
   };
+  // LABIB: the VAD's memory is released when a call ends
   let disposing: Promise<void> | null = null;
   const dispose = (): Promise<void> => {
     if (disposing) return disposing;

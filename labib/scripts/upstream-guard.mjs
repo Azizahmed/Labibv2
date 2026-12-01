@@ -8,13 +8,17 @@
  *  - a file that is exactly the rebrand of its upstream version (rebrand.mjs) is mechanical: free;
  *  - any other changed, added or deleted path must be a row of UPSTREAM.md's register (`| \`path\` | ... |`).
  *
- * Usage: node labib/scripts/upstream-guard.mjs [--base <ref>]   (default ref: `refs/heads/upstream`, or LABIB_UPSTREAM_REF)
+ * It then runs marker-check.mjs: every changed block in a registered file carries a `LABIB:` marker (`--no-markers`
+ * skips that part).
+ *
+ * Usage: node labib/scripts/upstream-guard.mjs [--base <ref>] [--no-markers]   (default ref: `refs/heads/upstream`, or LABIB_UPSTREAM_REF)
  * Exit 0 when every change is accounted for, 1 when one is not, 2 when git fails.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { rebrandFile } from './rebrand.mjs';
+import { unmarkedBlocks } from './marker-check.mjs';
 
 const OWN_PREFIXES = ['labib/', 'apps/headless/', 'docs/'];
 const REGISTER = 'docs/UPSTREAM.md';
@@ -70,5 +74,15 @@ if (unregistered.length) {
   console.error(`upstream-guard: ${unregistered.length} change(s) to AppuBot's files are not in ${REGISTER}:`);
   for (const [p, s] of unregistered) console.error(`  ${s} ${p}`);
   process.exit(1);
+}
+if (!args.includes('--no-markers')) {
+  const blocks = unmarkedBlocks(base);
+  if (blocks.length) {
+    console.error(`upstream-guard: ${blocks.length} changed block(s) in registered AppuBot files have no LABIB: marker (node labib/scripts/marker-check.mjs --list):`);
+    for (const b of blocks.slice(0, 40)) console.error(`  ${b.path}:${b.line}  ${b.text}`);
+    if (blocks.length > 40) console.error(`  … and ${blocks.length - 40} more`);
+    process.exit(1);
+  }
+  console.log('upstream-guard: every changed block is marked LABIB:');
 }
 console.log('upstream-guard: ok');

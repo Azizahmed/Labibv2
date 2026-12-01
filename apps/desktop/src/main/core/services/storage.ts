@@ -10,6 +10,7 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Settings, StorageItem, StorageSummary } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+// LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
 import { agentDirOf } from '../context';
 import { errMsg } from '../util';
 import { CLOUD_FILES_DIR, cloudFilesSize, copyBytes, sweepCloudFiles } from './cloudFiles';
@@ -75,6 +76,7 @@ export class StorageService {
     const items = [
       await measure('files', filesDir, true),
       await measure('logs', logsDir, true),
+      // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
       await measure('voice', join(agentDirOf(this.ctx.paths), 'voice-models')),
       await measure('agents', join(agentDirOf(this.ctx.paths), 'agents')),
     ];

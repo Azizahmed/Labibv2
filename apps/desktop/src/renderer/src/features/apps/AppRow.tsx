@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/protocol';
+// LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference
 import { Check, ChevronDown, Plus, SlidersHorizontal, Trash2 } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
@@ -58,6 +59,7 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
 
   if (pending || starting || signingIn) {
     return (
+      // LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference
       <Tooltip label={pending || signingIn ? tr('labib.market.apps.connectingHint') : `${tr('labib.market.apps.connecting', { name: t.name })}…`}>
         <button type="button" aria-label={tr('labib.market.apps.connecting', { name: t.name })} className={cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
           <Spinner size={13} />
@@ -70,6 +72,7 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
       <Menu
         items={[
           // a second Gmail, a work calendar: Composio's page again, and the account in use stays the default
+          // LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference
           // the connected view: which bots use it, its accounts
           ...(listed ? [] : [{ label: tr('labib.market.apps.manage'), icon: SlidersHorizontal, onSelect: () => ui.openApps('connected') }]),
           ...(isDirectApp(t.slug) || t.authKind === 'none' ? [] : [{ label: tr('labib.market.apps.addAccount'), icon: Plus, onSelect: () => void startConnect(t) }]),
@@ -83,10 +86,12 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
             className={cn(
               'ab-pill squircle no-drag group/added inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
               // the word ends at the row's edge, like the pills above and below it
+              // LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference
               listed ? '-me-2 font-medium text-success' : 'text-success hover:text-fg',
             )}
           >
             {listed ? null : <Icon icon={Check} size={14} />}
+            {/* LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference */}
             {tr('labib.market.apps.connected')}
             {/* in the connected list its menu (Add another account, Disconnect) is the row's only control: the arrow always shows */}
             <Icon icon={ChevronDown} size={12} className="opacity-80" />
@@ -98,12 +103,14 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
   // Composio's no-sign-in apps are every bot's as they are; one on its own server is added first (it is the person's pick)
   if (t.authKind === 'none' && !isDirectApp(t.slug)) {
     return (
+      // LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference
       <Tooltip label={tr('labib.market.apps.readyHint')}>
         <span className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted"><Icon icon={Check} size={14} />{tr('labib.market.apps.ready')}</span>
       </Tooltip>
     );
   }
   // an expired or failed connection: sign in again
+  // LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference
   const label = tr(conns.length ? 'labib.market.apps.reconnect' : 'labib.market.apps.connect');
   return <button type="button" className={cn(PILL, 'ps-3 pe-3.5')} onClick={() => void startConnect(t)}>{conns.length ? null : <Icon icon={Plus} size={14} />}{label}</button>;
 }
@@ -113,6 +120,7 @@ export function AppRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppC
     <div className="flex min-w-0 items-center gap-3 py-2">
       <AppLogo toolkit={t} />
       <div className="min-w-0 flex-1">
+        {/* LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference */}
         <div className="truncate text-copy leading-5 font-medium text-fg [text-align:match-parent]" dir="auto">{t.name}</div>
         <div className="truncate text-copy leading-[18px] text-muted [text-align:match-parent]" dir="auto" title={t.description}>{t.description || t.slug}</div>
       </div>

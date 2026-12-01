@@ -132,6 +132,7 @@ export function readOptions(): MockOptions {
     updateState: (['downloading', 'ready'] as const).find((x) => x === q.get('update')),
     gift: q.get('gift') === '1' ? 'offer' : (['signedout', 'on', 'over'] as const).find((x) => x === q.get('gift')),
     computer: (['on-screen', 'background', 'waiting'] as const).find((x) => x === q.get('computer')),
+    // LABIB: the preview's Labib switches (cards, the Office manager)
     thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', /* LABIB */ 'cards', 'office'] as const).find((x) => x === q.get('thread')),
     longName: q.get('longname') === '1',
     followUps: Math.max(0, Math.min(4, Number(q.get('followups')) || 0)),
@@ -520,6 +521,7 @@ export function buildSeed(opts: MockOptions): Seed {
       voice: mockVoiceStatus(),
       ...(characters ? { characters } : {}),
       ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers, ...(prof ? [prof.provider] : [])]) }),
+    // LABIB: the preview's Labib switches (cards, the Office manager)
     })),
     messages,
   };

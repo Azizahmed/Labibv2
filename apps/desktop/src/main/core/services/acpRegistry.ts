@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { machineName, type Provider, type RegistryAgent } from '@appubot/protocol';
 import { getPathString, killTree, resolveExecutable, spawnCommand, withPath, type ProviderSpec } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
+// LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
 import { agentDirOf } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
 
@@ -340,6 +341,7 @@ export class AcpRegistryService {
 
   /** Download, check and unpack an agent's build; returns its command's absolute path. Older versions are removed. */
   private async installBinary(entry: Entry, b: z.infer<typeof Binary>): Promise<string> {
+    // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
     const root = join(agentDirOf(this.ctx.paths), 'agents', entry.id);
     const dir = join(root, entry.version);
     const inside = (base: string) => {
@@ -385,6 +387,7 @@ export class AcpRegistryService {
    */
   private async installPackage(entry: Entry, kind: 'npx' | 'uvx', spec: string): Promise<string> {
     const tool = kind === 'npx' ? 'npm' : 'uv';
+    // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
     const dir = join(agentDirOf(this.ctx.paths), 'agents', entry.id, entry.version);
     const name = packageName(spec);
     const find = () => (kind === 'npx' ? npmBin(join(dir, 'npm'), name, entry.id) : uvBin(join(dir, 'uv', 'bin'), name, entry.id));
@@ -419,6 +422,7 @@ export class AcpRegistryService {
 
   /** Remove the agent's other versions (best effort: a running one may hold its files on Windows). */
   private dropOldVersions(entry: Entry): void {
+    // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
     const root = join(agentDirOf(this.ctx.paths), 'agents', entry.id);
     let versions: string[] = [];
     try { versions = readdirSync(root); } catch { return; }

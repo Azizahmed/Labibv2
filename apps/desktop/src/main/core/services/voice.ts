@@ -4,6 +4,7 @@
  * the CPU through sherpa-onnx in host processes of their own
  * (`voiceHost`), on models downloaded once into `<dataDir>/voice-models` (`VOICE_MODELS`, sha256-checked). Nothing is
  * sent anywhere. Audio comes in as 16 kHz PCM, OGG/Opus (a Telegram voice note) or anything the desktop decodes
+ // LABIB: cloud voice (voiceCloud.ts) and agents' homes outside the core's data (B.4)
  * (`deps.decodeAudio`); replies go out as OGG/Opus (`audio/opus.ts`), or as WAV for a live conversation (read
  * with `TTS_LIVE_STEPS` model passes). `warm` loads both models ahead and keeps them loaded while a
  * conversation goes on (a lease the engine honours).
@@ -20,6 +21,7 @@ import {
 } from '@appubot/protocol';
 import { speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+// LABIB: cloud voice (voiceCloud.ts) and agents' homes outside the core's data (B.4)
 import { agentDirOf } from '../context';
 import { RpcError, errMsg } from '../util';
 import { durationMs, pcmToWav, resample, wavDecode } from '../audio/pcm';

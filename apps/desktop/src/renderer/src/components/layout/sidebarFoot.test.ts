@@ -45,6 +45,7 @@ describe('sidebar foot', async () => {
   // the Marketplace and the avatar last at its foot, under a short line; the list's own top strip has no buttons
   it('puts search, + and Hire a team at the rail\'s top, and the computer, the Marketplace and the avatar at its foot', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
+    // LABIB: the sidebar's buttons moved to the icon rail
     const html = render();
     const railEnd = html.indexOf('</nav>');
     const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');

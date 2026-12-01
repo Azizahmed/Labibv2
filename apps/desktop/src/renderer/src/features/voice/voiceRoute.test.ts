@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+// LABIB: the call reads with the chosen voice on another computer
 import { HERE, macNeeds, macReadiness, readingVoice, readsFromAfar, voiceRouteFor } from './voiceRoute';
 
 const model = (id: string, kind: 'stt' | 'tts', phase: VoiceModelStatus['phase']): VoiceModelStatus =>
@@ -51,6 +52,7 @@ describe('where voice runs', () => {
     expect(macReadiness({ hear: 'mac', speak: 'screen' }, mac('missing'), null)).toEqual({ state: 'missing' });
   });
 });
+// LABIB: the call reads with the chosen voice on another computer
 
 describe('the voice a reply is read in', () => {
   const set = (ttsModel: string, voice: string) => ({ voice: { sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel, voice, telegramVoiceReplies: true } }) as never;

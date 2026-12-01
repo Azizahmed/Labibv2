@@ -8,6 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+// LABIB: #14 and #20 (Jadawel 1171): pairing a phone and pairing again once when refused
 import { PAIRED_DEVICES_MAX, parsePairUrl } from '@appubot/protocol';
 import { join } from 'node:path';
 import { createCore, type Core } from '../app';
@@ -254,6 +255,7 @@ describe('the cloud account', () => {
     expect(now.filter((d) => d.platform === 'desktop').map((d) => d.id)).toEqual([r.deviceId]);
     expect(JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-device.json'), 'utf8')).id).toMatch(/^dev_/);
     // the backend hears the same id at every pairing, so it knows this Mac from a new device when the computer is full
+    // LABIB: #14 and #20 (Jadawel 1171): pairing a phone and pairing again once when refused
     const asked = fake.requests.filter((q) => q.path === '/computer/pair').map((q) => (q.body as { identity?: string }).identity).filter((id) => !id?.startsWith('ph_')); // (a phone's own pairings are another device)
     expect(asked.at(-1)).toMatch(/^dev_/);
     expect(asked.at(-1)).toBe(JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-device.json'), 'utf8')).id);

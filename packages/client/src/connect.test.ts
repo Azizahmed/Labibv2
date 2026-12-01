@@ -758,6 +758,7 @@ describe('direct sessions (the same Wi-Fi, no relay)', () => {
   });
 
   test('a Labib Cloud computer is reached by its public address over wss, and given minutes to wake', async () => {
+    // LABIB: Labib's computers' names (c.labib.bot), not AppuBot's agent37.app (#55)
     expect(cloudDirectUrl('https://ab12cd34ef.c.labib.bot')).toBe('wss://ab12cd34ef.c.labib.bot/secure');
     expect(cloudDirectUrl('https://x7.c.labib.bot/some/path')).toBe('wss://x7.c.labib.bot/secure');
     expect(cloudDirectUrl('http://127.0.0.1:7443')).toBe('ws://127.0.0.1:7443/secure');
@@ -772,6 +773,7 @@ describe('direct sessions (the same Wi-Fi, no relay)', () => {
     expect(s.label).toBe('https://ab12cd34ef.c.labib.bot');
     expect(w.transports[0]!.url).toBe('wss://ab12cd34ef.c.labib.bot/secure');
     await s.ready;
+    // LABIB: Labib's computers' names (c.labib.bot), not AppuBot's agent37.app (#55)
     expect(await checkHealth('https://ab12cd34ef.c.labib.bot', relayFetch(s))).toEqual({ ok: true, hostName: 'Studio' });
     expect(directSession({ url: 'wss://ab12cd34ef.c.labib.bot/secure', macKey: w.macKey, WebSocketImpl: w.WebSocketImpl, idleMs: 0 })).toBe(s);
     s.close();
@@ -779,6 +781,7 @@ describe('direct sessions (the same Wi-Fi, no relay)', () => {
     vi.useFakeTimers();
     try {
       const quiet = world({ direct: true, silent: true });
+      // LABIB: Labib's computers' names (c.labib.bot), not AppuBot's agent37.app (#55)
       const c = directSession({ url: 'wss://sleepy.c.labib.bot/secure', macKey: quiet.macKey, WebSocketImpl: quiet.WebSocketImpl, idleMs: 0 });
       const failed = c.ready.then(() => 'ready', (e: GatewayError) => e);
       await vi.advanceTimersByTimeAsync(CLOUD_READY_TIMEOUT_MS - 1000);

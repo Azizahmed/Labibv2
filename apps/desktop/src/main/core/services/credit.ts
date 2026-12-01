@@ -25,6 +25,7 @@ import { join } from 'node:path';
 import { APPUBOT_AI_BIG_MODEL, APPUBOT_AI_DEFAULT_MODEL, APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, PROMO_AGENT_NAME, PROMO_DEFAULT_MODEL, PROMO_PROFILE_NAME, creditModelAllowed, modelDisplayName, promoModelAllowed, type CloudCreditSettings, type CloudCreditStatus } from '@appubot/protocol';
 import type { ProviderSpec } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
+// LABIB: B.4: agents' folders outside the core's data, owned by their user
 import { agentDirOf, systemDirOf } from '../context';
 import { writeFileAtomic } from '../store';
 import { errMsg, RpcError } from '../util';
@@ -101,6 +102,7 @@ export class CreditService {
 
   /** the config folder the AppuBot AI profile runs with (`CLAUDE_CONFIG_DIR`): made 0700 */
   home(): string {
+    // LABIB: B.4: agents' folders outside the core's data, owned by their user
     const dir = join(agentDirOf(this.ctx.paths), 'profiles', 'claude-code', 'appubot-ai');
     try { mkdirSync(dir, { recursive: true, mode: 0o700 }); this.ctx.deps.agentOwn?.(dir); } catch { /* exists */ }
     return dir;

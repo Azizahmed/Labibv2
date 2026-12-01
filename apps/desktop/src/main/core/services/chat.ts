@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
+// LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
 import { AGENT_IMAGE_TYPES, agentDisplayName, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { AgentAuthError, elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
@@ -123,6 +124,7 @@ interface ThreadRun {
   openingNote?: { messageId: string; timer?: ReturnType<typeof setTimeout> };
   /** terminal output's throttled updates, by `<messageId>:<partIndex>` */
   termThrottle: Map<string, { last: number; timer: ReturnType<typeof setTimeout> | null; msg: Message; idx: number }>;
+  // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
   /** closes the agent session after inactivity so idle processes don't sit in RAM */
   idleTimer?: ReturnType<typeof setTimeout>;
 }
@@ -134,6 +136,7 @@ export interface TurnCompleted { threadId: string; message: Message; via: Via; s
 const CONFIG_OPS = new Set(['modes', 'models', 'efforts', 'fast', 'commands', 'mode_changed', 'title']);
 /** A bot's threads (Telegram chats aside) whose agents stay up: its current one and the one before; older ones are let go when idle. */
 export const LIVE_THREADS_PER_BOT = 2;
+// LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
 /** How long an idle agent session stays up before being closed (the next message resumes it via `acpSessionId`). */
 export const SESSION_IDLE_MS = 5 * 60_000;
 /** On desktop (without cloud `maxLiveSessions`), evict least-recently-active idle sessions once this many are live across all bots. */
@@ -159,6 +162,7 @@ const TERMINAL_MAX = 64 * 1024;
 const TERMINAL_INTERVAL_MS = 100;
 
 /** an attachment with sound in it (audio, or a video's track): `transcribe_audio` hears it */
+// LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
 /** An agent's own words for "you are not signed in" (a turn that failed with them is shown as a missing sign-in) */
 const SIGNED_OUT = /authentication (is )?required|not (logged|signed) in|please (log|sign) ?in|\/login\b|\bunauthori[sz]ed\b|\b401\b|invalid (api )?key|(oauth )?token (has )?(expired|is invalid)|invalid authentication credentials/i;
 const SOUND_EXT = /\.(ogg|oga|opus|m4a|mp3|wav|webm|aac|flac|mp4|mov)$/i;
@@ -221,6 +225,7 @@ export class ChatService {
   readonly hooks: RuntimeHooks;
   /** `OPENING_NOTE_AFTER_MS`, shorter in tests */
   openingNoteAfterMs = OPENING_NOTE_AFTER_MS;
+  // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
   /** overrides `SESSION_IDLE_MS` (tests) */
   sessionIdleMs: number | null = null;
   /** what devices sent lately, by their own ids (`clientId`) */
@@ -431,6 +436,7 @@ export class ChatService {
 
   private start(threadId: string, job: Job): void {
     const run = this.run(threadId);
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     if (this.closing) { run.queue.push(job); return; }
     if (!run.inflight) { void this.runTurn(run, job); return; }
@@ -594,6 +600,7 @@ export class ChatService {
       this.ctx.log.warn(`asking thread ${threadId} what to remember failed`, errMsg(e));
     }
     await this.trimSessions(botId);
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     if (run) this.armIdleTimer(run);
   }
 
@@ -607,6 +614,7 @@ export class ChatService {
     const sid = this.liveSession(run.threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
     if (!thread || !bot || !sid || run.inflight || run.queue.length || run.userTurns === 0 || this.ctx.s.appUpdate?.stopped) return;
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
@@ -729,6 +737,7 @@ export class ChatService {
   }
 
   private async runTurn(run: ThreadRun, job: Job): Promise<void> {
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     run.inflight = true;
     run.cancelled = false;
@@ -788,6 +797,7 @@ export class ChatService {
     } catch (e) {
       this.ctx.log.warn(`turn failed in thread ${run.threadId}`, errMsg(e));
       if (run.cancelled) this.finish(run, 'cancelled', 'cancelled');
+      // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       else this.finish(run, 'error', undefined, errMsg(e), this.signInProvider(run.threadId, e));
     } finally {
       run.inflight = false;
@@ -798,6 +808,7 @@ export class ChatService {
       const thread = this.ctx.s.threads.get(run.threadId);
       if (next && thread) void this.runTurn(run, next);
       else if (run.leaving && thread) void this.wrapUp(thread.id, thread.botId);
+      // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       else this.armIdleTimer(run);
     }
   }
@@ -896,6 +907,7 @@ export class ChatService {
     return null;
   }
 
+  // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
   /**
    * The agent a failed turn needs signed in, when that is what stopped it (the agent refusing to start a session or a
    * prompt for want of a login, or its own words saying so, as chat-core `failureKind` reads them); else undefined.
@@ -909,6 +921,7 @@ export class ChatService {
     const msg = run.agentMsg;
     if (!msg) return;
     this.flushTerminals(run);
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     // a turn that stopped on a missing sign-in says so plainly, to every client (the thread, a notification, a phone's
     // push) instead of the agent's own "Authentication required"; the part's `signIn` is the structured form, which a
     // client turns into its Sign in button, in the person's language
@@ -923,6 +936,7 @@ export class ChatService {
     const followUps = this.settleTail(run);
     if (status === 'complete' && followUps.length) msg.followUps = followUps;
     if (error) {
+      // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       msg.parts.push({ type: 'system', text: error, level: 'error', ...(signInProviderId ? { signIn: { providerId: signInProviderId } } : {}) });
       this.ctx.bus.emit('message.part', { threadId: msg.threadId, messageId: msg.id, partIndex: msg.parts.length - 1, part: msg.parts[msg.parts.length - 1]! });
       msg.error = error;
@@ -992,6 +1006,7 @@ export class ChatService {
 
   private warmThread(thread: Thread, bot: Bot): void {
     const run = this.run(thread.id);
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     if (run.inflight || run.opening) return;
     if (run.sessionId && this.ctx.runtime.getSession(run.sessionId)) {
       this.armIdleTimer(run);
@@ -1003,6 +1018,7 @@ export class ChatService {
   /** One session start at a time per chat: concurrent callers (a warm-up, the first turn) get the same one. */
   private ensureSession(run: ThreadRun, thread: Thread, bot: Bot): Promise<string> {
     if (run.opening) return run.opening;
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     const p = this.openSession(run, thread, bot).finally(() => {
       if (run.opening === p) run.opening = undefined;
@@ -1177,6 +1193,7 @@ export class ChatService {
   }
 
   private async makeRoomForSession(forRun: ThreadRun): Promise<void> {
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     const cloudCap = this.ctx.deps.cloud?.maxLiveSessions;
     const isCloud = cloudCap !== undefined;
     const cap = isCloud ? cloudCap : DESKTOP_MAX_LIVE_SESSIONS;
@@ -1190,14 +1207,17 @@ export class ChatService {
       .sort((a, b) => a.at - b.at);
     for (const { r } of idle) {
       if (live.length - (cap - 1) <= 0) break;
+      // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       if (r.inflight || r.queue.length || r.opening || r.leaving || !r.sessionId) continue;
       const sid = r.sessionId;
       this.ctx.log.info(`${isCloud ? 'cloud' : 'desktop'}: closing ${r.threadId}'s idle agent to stay within ${cap} sessions`);
       this.dropSession(r);
       await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
+      // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       const idx = live.indexOf(r);
       if (idx >= 0) live.splice(idx, 1);
     }
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     if (isCloud && live.length >= cap) throw new RpcError('busy', `Your cloud computer is already running ${cap} bots at once. Wait for one to finish, or stop it, and try again.`);
   }
 
@@ -1222,9 +1242,11 @@ export class ChatService {
   resumeAfterDrain(): void {
     this.closing = false;
     for (const run of this.runs.values()) {
+      // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       if (run.inflight) continue;
       const next = run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+      // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       else this.armIdleTimer(run);
     }
   }
@@ -1676,6 +1698,7 @@ export class ChatService {
     }
     const notes = this.reactionNotes.get(threadId);
     if (!notes?.length) return;
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
@@ -1707,6 +1730,7 @@ export class ChatService {
       if (keep) this.reactionNotes.set(threadId, [...notes, ...(this.reactionNotes.get(threadId) ?? [])].slice(-5));
       const next = this.closing ? undefined : run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+      // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       else this.armIdleTimer(run);
     }
   }
@@ -2093,6 +2117,7 @@ export class ChatService {
     // AppuBot is quitting: nothing queued starts now (an update restart picks it up afterwards)
     this.closing = true;
     for (const id of [...this.pending.keys()]) this.resolvePermission(id, null, 'shutdown');
+    // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     for (const r of this.runs.values()) {
       this.clearIdleTimer(r);
       this.dropSession(r);

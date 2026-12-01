@@ -28,6 +28,7 @@ afterAll(async () => {
   for (const r of roots) rmSync(r, { recursive: true, force: true });
 });
 
+// LABIB: Labib's computers' names (c.labib.bot), and team members' own agent profiles (contract 4B)
 const CLOUD: CoreDeps['cloud'] = { publicUrl: 'https://ab12cd34ef.c.labib.bot', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 };
 
 function makeCore(extra: Partial<CoreDeps> = {}): Core {
@@ -102,6 +103,7 @@ describe('the cloud peer policy', () => {
     expect(hostAllowed('gateway-ab12cd34ef.c.labib.bot:443', true)).toBe(true);
     expect(hostAllowed('ab12cd34ef.c.labib.bot')).toBe(false);
     expect(hostAllowed('evil.com', true)).toBe(false);
+    // LABIB: Labib's computers' names (c.labib.bot), and team members' own agent profiles (contract 4B)
     expect(hostAllowed('c.labib.bot.evil.com', true)).toBe(false);
     expect(hostAllowed('127.0.0.1:7443', true)).toBe(true);
   });
@@ -126,6 +128,7 @@ describe('a cloud gateway', () => {
     const core = makeCore();
     await core.start();
     expect(core.services.connect.wanted()).toBe(false);
+    // LABIB: Labib's computers' names (c.labib.bot), and team members' own agent profiles (contract 4B)
     expect(core.services.system.info().cloud).toEqual({ state: 'ok', publicUrl: 'https://ab12cd34ef.c.labib.bot' });
     const info = await core.services.devices.startPairing(120);
     expect(info.hosts).toEqual([{ host: '127.0.0.1', kind: 'loopback', port: core.gateway.port }]);
@@ -143,6 +146,7 @@ describe('a cloud gateway', () => {
     // the webhook path is open (Telegram proves itself with its secret); no such channel here
     expect((await fetch(`${base}/telegram/telegram`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(404);
     // the computer's own name is a valid Host, another name isn't
+    // LABIB: Labib's computers' names (c.labib.bot), and team members' own agent profiles (contract 4B)
     expect(await getWithHost(core.gateway.port, '/api/health', 'ab12cd34ef.c.labib.bot')).toBe(200);
     expect(await getWithHost(core.gateway.port, '/api/health', 'evil.com')).toBe(403);
     // the channel's replays are the phone's, route cloud; the relay's header is refused

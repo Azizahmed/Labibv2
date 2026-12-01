@@ -76,6 +76,7 @@ export interface CloudFakeOptions {
 
 const DAY = 86_400_000;
 /** the plans as the backend's config has them (placeholders in the shape of the backend's catalog; work plans' is the base) */
+// LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
 const PLANS: Record<CloudPlanId, { name: string; blurb: string; shape: CloudShape; rank: number; maxMembers?: number }> = {
   starter: { name: 'Starter', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, rank: 1 },
   pro: { name: 'Pro', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, rank: 2 },
@@ -92,6 +93,7 @@ const WORK_ORDER: CloudWorkPlanId[] = ['team', 'business', 'scale'];
 const FAKE_TRIAL_DAYS = 3;
 const sar = (halalas: number, interval: CloudPrice['interval']): CloudPrice => sarPrice(halalas, interval);
 const per = (interval: CloudInterval): CloudPrice['interval'] => (interval === 'yearly' ? 'year' : 'month');
+// LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
 const price = (plan: CloudPlanId, interval: CloudInterval): CloudPrice => sar(PLAN_MONTHLY_HALALAS[plan] * (interval === 'yearly' ? 10 : 1), per(interval));
 /** a team's price: base + (seats − 1) × per member (the first included) */
 const teamPrice = (plan: CloudPlanId, interval: CloudInterval, seats: number): CloudPrice => sar((PLAN_MONTHLY_HALALAS[plan] + MEMBER_MONTHLY_HALALAS * cloudPaidSeats(seats)) * (interval === 'yearly' ? 10 : 1), per(interval));
@@ -363,6 +365,7 @@ export class CloudFakeBackend {
         plans: WORK_ORDER.map((id) => ({
           id, name: PLANS[id].name, blurb: PLANS[id].blurb, shape: PLANS[id].shape,
           base: { monthly: price(id, 'monthly'), yearly: price(id, 'yearly') },
+          // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
           perMember: { monthly: sar(MEMBER_MONTHLY_HALALAS, 'month'), yearly: sar(MEMBER_MONTHLY_HALALAS * 10, 'year') },
           minMembers: CLOUD_TEAM_MEMBERS.min, maxMembers: PLANS[id].maxMembers!,
         })),
@@ -392,6 +395,7 @@ export class CloudFakeBackend {
       // half the old cycle credited against the new plan's price (the fake's proration)
       const credit = Math.round(price(this.currentPlan().plan, this.currentPlan().interval).amount * Math.max(0, (periodEnd - this.now()) / (30 * DAY)));
       const amount = Math.max(0, recurring.amount - credit);
+      // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
       return { kind, when: 'immediate', effectiveAt: this.now(), chargeNow: sar(amount, 'once'), recurring, shape };
     }
     return { kind, when: 'scheduled', effectiveAt: periodEnd, recurring, shape };
@@ -616,6 +620,7 @@ export class CloudFakeBackend {
     const t: FakeTeam = {
       id: `team_${randomBytes(4).toString('hex')}`, name: name?.trim() || 'My team', plan, interval, seats: members, scheduled: null,
       people: [{ id: ME, email: this.file.email ?? 'you@example.com', role: 'admin', since: now }], invites: [], computer: 'provisioning', shape: { ...PLANS[plan].shape }, cycleStart: now,
+      // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
       ...workspace,
     };
     this.later(3000, () => { this.teams.push(t); this.o.onChange?.(); });
@@ -804,6 +809,7 @@ export class CloudFakeBackend {
         const left = Math.max(0, (periodEnd - this.now()) / (periodEnd - t.cycleStart));
         // seats alone: the difference for the time left; a bigger plan: a new cycle less what's left of this one
         const amount = rankUp || yearUp ? Math.max(0, recurring.amount - Math.round(teamPrice(t.plan, t.interval, t.seats).amount * left)) : Math.round((recurring.amount - teamPrice(t.plan, t.interval, t.seats).amount) * left);
+        // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
         preview = { kind, when: 'immediate', effectiveAt: this.now(), chargeNow: sar(amount, 'once'), recurring, shape, seats };
       } else preview = { kind, when: 'scheduled', effectiveAt: periodEnd, recurring, shape, seats };
       if (rest.endsWith('/preview')) return this.json(200, preview);
