@@ -178,6 +178,7 @@ export function createCore(deps: CoreDeps): Core {
       s.chatChannels = deps.chatChannels?.(ctx);
       s.workspaces = deps.workspaces?.(ctx); // LABIB: workspaces (labib/packages/workspaces), once the default bots stand
       s.accounts = deps.accounts?.(ctx); // LABIB: the account pool (labib/packages/accounts), before any turn runs
+      s.tasks = deps.tasks?.(ctx); // LABIB: My tasks (labib/packages/tasks), in this workspace's data folder
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });

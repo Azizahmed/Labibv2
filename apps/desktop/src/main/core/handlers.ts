@@ -64,6 +64,8 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'settings.get', 'system.info', 'system.ping',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
+  // LABIB: My tasks: a limited member's own and the team's shared ones only (labib/packages/tasks decides which)
+  'tasks.list', 'tasks.add', 'tasks.update', 'tasks.remove',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
   'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget',
@@ -80,6 +82,9 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.ui',
   // LABIB: WebMCP: a bot's web pages and their tools (`CoreDeps.web`); the host checks the tab's chat and the user's Allow
   'agent.web',
+  // LABIB: My tasks (task_capture, task_list, task_update): a bot adds for the person and changes only its own, by its
+  // bot id in the core (labib/packages/tasks); never removes one
+  'tasks.list', 'tasks.add', 'tasks.update',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -228,6 +233,14 @@ function accountsOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['accounts']> {
 function accountsViewer(s: CoreCtx['s'], cx: CallCtx): { scope: string; emails: boolean; here: boolean } {
   return { scope: s.logins.scopeOfCall(cx), emails: cx.role === 'owner' || (cx.role === 'full' && !cx.member), here: cx.role === 'owner' && cx.deviceId === 'desktop' };
 }
+
+// LABIB: My tasks are Labib's (`CoreDeps.tasks`); a core without them says so. Who calls is the connection's role, its
+// team member and its agent session's bot, as the gateway knows them
+function tasksOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['tasks']> {
+  if (!s.tasks) throw new RpcError('unavailable', 'My tasks aren’t on this computer.');
+  return s.tasks;
+}
+const taskCaller = (cx: CallCtx) => ({ role: cx.role, ...(cx.member ? { member: cx.member } : {}), ...(cx.agent ? { agent: cx.agent } : {}) });
 
 // LABIB: learning from conversations is Labib's (`CoreDeps.learning`); a core without it says so
 function learningOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['learning']> {
@@ -382,6 +395,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'accounts.pool': (p) => accountsOf(s).setPool(p.providerId, p.on),
     'agents.tuning.get': (p) => accountsOf(s).tuning(p.providerId),
     'agents.tuning.set': (p) => accountsOf(s).setTuning(p.providerId, p.tuning),
+    // LABIB: My tasks (labib/packages/tasks); `checkRole` lets the roles in, the host decides which tasks by who calls
+    'tasks.list': (p, cx) => tasksOf(s).list(p, taskCaller(cx)),
+    'tasks.add': (p, cx) => tasksOf(s).add(p, taskCaller(cx)),
+    'tasks.update': (p, cx) => tasksOf(s).update(p, taskCaller(cx)),
+    'tasks.remove': (p, cx) => tasksOf(s).remove(p, taskCaller(cx)),
     'providers.profiles': () => s.providers.profiles(),
     'providers.addProfile': (p) => s.providers.addProfile(p),
     'vault.list': (_p, cx) => s.vault.list(scopeOf(cx)),
