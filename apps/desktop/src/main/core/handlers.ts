@@ -91,7 +91,15 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   // LABIB: and so is the Browser tab (the Labib browser's pages, laid over the window itself): no bot, no phone
   if (method.startsWith('web.') && !(cx.role === 'owner' && cx.deviceId === 'desktop')) deny();
   // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
-  if (method.startsWith('workspaces.') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
+  // (and so is copying a bot into another of them)
+  if ((method.startsWith('workspaces.') || method === 'bots.copyToWorkspace') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
+  // LABIB: the account pool (contract 4): read by the owner and a full device, a team's member included; changed by the
+  // owner (a team's admin pairs as one) and the owner's own phone, never by a team's member; no limited device, no bot
+  if (method.startsWith('accounts.') || method.startsWith('agents.tuning.')) {
+    if (cx.role !== 'owner' && cx.role !== 'full') deny();
+    if (cx.role === 'full' && cx.member && method !== 'accounts.list' && method !== 'agents.tuning.get') deny();
+    return;
+  }
   switch (cx.role) {
     case 'owner':
       if (isAgentMethod) deny();
@@ -189,6 +197,17 @@ function agentCtx(cx: CallCtx): AgentContext {
   return cx.agent;
 }
 
+// LABIB: the account pool is Labib's (`CoreDeps.accounts`); a core without it says so. Who asks: whose logins they work
+// with, whether they may see the accounts' emails (the owner, a team's admin, the owner's own phone; never a team's
+// member), and whether it is this computer's own window (a sign-in then opens here)
+function accountsOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['accounts']> {
+  if (!s.accounts) throw new RpcError('unavailable', 'Shared accounts aren’t available on this computer.');
+  return s.accounts;
+}
+function accountsViewer(s: CoreCtx['s'], cx: CallCtx): { scope: string; emails: boolean; here: boolean } {
+  return { scope: s.logins.scopeOfCall(cx), emails: cx.role === 'owner' || (cx.role === 'full' && !cx.member), here: cx.role === 'owner' && cx.deviceId === 'desktop' };
+}
+
 // LABIB: learning from conversations is Labib's (`CoreDeps.learning`); a core without it says so
 function learningOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['learning']> {
   if (!s.learning) throw new RpcError('unavailable', 'Learning from conversations isn’t on this computer.');
@@ -241,6 +260,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
+    'bots.copyToWorkspace': (p) => workspacesOf(s).copyBot(p), // LABIB: Copy to… another workspace (labib/packages/workspaces)
     'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, nameIfTaken: p.nameIfTaken /* LABIB: Copy to… */, ...(cx.member ? { member: cx.member } : {}) }),
     'bots.memory.get': (p) => s.bots.getMemory(p.id),
     'bots.memory.set': (p) => s.bots.setMemory(p.id, p.memory),
@@ -333,6 +353,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'providers.deviceLogin.code': (p) => s.deviceLogin.code(p.id, p.code),
     'providers.deviceLogin.cancel': (p) => s.deviceLogin.cancel(p.id),
     'providers.deviceLogin.finish': (p) => s.deviceLogin.finish(p.id, p.url),
+    // LABIB: the account pool (contract 4, `CoreDeps.accounts`); `checkRole` above decides who may call which
+    'accounts.list': (p, cx) => accountsOf(s).list(p.providerId, accountsViewer(s, cx)),
+    'accounts.add': (p, cx) => accountsOf(s).add(p, accountsViewer(s, cx)),
+    'accounts.remove': (p) => accountsOf(s).remove(p.id),
+    'accounts.rename': (p, cx) => accountsOf(s).rename(p.id, p.label, accountsViewer(s, cx)),
+    'accounts.pool': (p) => accountsOf(s).setPool(p.providerId, p.on),
+    'agents.tuning.get': (p) => accountsOf(s).tuning(p.providerId),
+    'agents.tuning.set': (p) => accountsOf(s).setTuning(p.providerId, p.tuning),
     'providers.profiles': () => s.providers.profiles(),
     'providers.addProfile': (p) => s.providers.addProfile(p),
     'vault.list': (_p, cx) => s.vault.list(scopeOf(cx)),
@@ -577,12 +605,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workspaces.delete': (p) => workspacesOf(s).delete(p),
     'workspaces.restore': (p) => workspacesOf(s).restore(p),
     'workspaces.switch': (p) => workspacesOf(s).switch(p),
-    // LABIB: STAND-INS (2B, so the window typechecks): joining and invites are 2C's, whose handlers replace these
-    'workspaces.invite': () => { throw new RpcError('unavailable', 'Invites aren’t on this computer yet.'); },
-    'workspaces.join': () => { throw new RpcError('unavailable', 'Joining a workspace isn’t on this computer yet.'); },
-    'workspaces.requests': () => { throw new RpcError('unavailable', 'Join requests aren’t on this computer yet.'); },
-    'workspaces.answer': () => { throw new RpcError('unavailable', 'Join requests aren’t on this computer yet.'); },
-    'workspaces.team': () => { throw new RpcError('unavailable', 'Team workspaces aren’t on this computer yet.'); },
+    // LABIB: team workspaces (labib/packages/workspaces); the owner's only, as above; the team's admins are the backend's to decide
+    'workspaces.invite': (p) => workspacesOf(s).invite(p),
+    'workspaces.join': (p) => workspacesOf(s).join(p),
+    'workspaces.requests': (p) => workspacesOf(s).requests(p),
+    'workspaces.answer': (p) => workspacesOf(s).answer(p),
+    'workspaces.team': (p) => workspacesOf(s).team(p),
 
     // LABIB: the developer Inspector (`CoreDeps.inspector`); only the computer's own window gets here (`checkRole`)
     'inspector.read': (p) => inspectorOf(s).read(p),

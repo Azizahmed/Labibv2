@@ -8,6 +8,9 @@ import { installWebMcp, type PageApi } from '../src/page';
 import { readTools, type PageTool } from '../src/registry';
 import type { CallOutcome, TabInfo, WebBounds, WebBrowser, WebNavAction } from '../src/host';
 import { siteOf } from '../src/permissions';
+import { pageTools, type PageOp, type PageRead } from '../src/outline';
+import { runAction, type ActOutcome, type PageAction, type PageDriver } from '../src/act';
+import { parseHtml, type MWindow } from './miniDom';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type FakeWindow = any;
@@ -59,7 +62,23 @@ export function runPageScript(api: PageApi, win: FakeWindow): string {
 
 export const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
-interface FakeTab { id: string; url: string; title: string; win: FakeWindow; tools: PageTool[]; listener?: (id: string, name: string, input: string) => void; pending: Map<string, (o: CallOutcome) => void>; waited: boolean; closed: boolean }
+/** the page tools' script as Electron runs it: from its text, in the page's (isolated) world */
+export const pageToolsFromText = new Function(`return (${pageTools.toString()})`)() as typeof pageTools;
+
+/** the real input of a browser, on a mini DOM page; `reaches: false` is input that never arrives (a stuck page) */
+export function domDriver(dom: MWindow, o: { reaches?: boolean } = {}): PageDriver {
+  const reaches = o.reaches ?? true;
+  return {
+    run: async (op: PageOp) => pageToolsFromText(op, dom),
+    click: async (x, y) => { if (reaches) dom.clickAt(x, y); },
+    insertText: async (text) => { if (reaches) dom.insertText(text); },
+    key: async (key) => { if (reaches) dom.key(key); },
+    pause: async () => { await tick(0); },
+    settle: async () => { await tick(0); },
+  };
+}
+
+interface FakeTab { id: string; url: string; title: string; win: FakeWindow; dom: MWindow; tools: PageTool[]; listener?: (id: string, name: string, input: string) => void; pending: Map<string, (o: CallOutcome) => void>; waited: boolean; closed: boolean }
 
 /** `pages[url]` builds the page: its title, and what its own scripts do (register tools) on the window */
 export type FakeSite = (win: FakeWindow) => { title: string };
@@ -73,6 +92,12 @@ export class FakeBrowser implements WebBrowser {
   navs: [string, WebNavAction][] = [];
   /** a tab's page is loading (the test sets it) */
   loading = new Set<string>();
+  /** the page tools: each address's HTML (else an empty page), whether real input reaches the page, and what ran */
+  html: Record<string, string> = {};
+  inputReaches = true;
+  acts: PageAction[] = [];
+  /** runs before each action (a test makes one hang or throw) */
+  beforeAct?: () => Promise<void> | void;
   private listeners: ((tabId: string) => void)[] = [];
   private next = 1;
   private told(id: string) { for (const fn of this.listeners) fn(id); }
@@ -84,8 +109,9 @@ export class FakeBrowser implements WebBrowser {
     const old = tabId ? this.tabs.get(tabId) : undefined;
     if (tabId && !old) throw new Error(`Tab ${tabId} is closed.`);
     const win = fakeWindow({ native: this.o.native, origin: siteOf(url) });
-    const tab: FakeTab = old ?? { id: String(this.next++), url, title: '', win, tools: [], pending: new Map(), waited: false, closed: false };
-    Object.assign(tab, { url, win, tools: [], waited: false });
+    const dom = parseHtml(this.html[url] ?? '<body></body>', url);
+    const tab: FakeTab = old ?? { id: String(this.next++), url, title: '', win, dom, tools: [], pending: new Map(), waited: false, closed: false };
+    Object.assign(tab, { url, win, dom, tools: [], waited: false });
     this.tabs.set(tab.id, tab);
     const api: PageApi = {
       tools: (json) => { tab.tools = readTools(json); },
@@ -164,5 +190,30 @@ export class FakeBrowser implements WebBrowser {
   }
 
   onChange(fn: (tabId: string) => void): void { this.listeners.push(fn); }
+
+  /** the page's DOM (the page tools' side of it) */
+  dom(tabId: string): MWindow { return this.tabs.get(tabId)!.dom; }
+
+  /** the page loads again: a new document, so the refs of the last read are stale */
+  reload(tabId: string): void {
+    const t = this.tabs.get(tabId)!;
+    t.dom = parseHtml(this.html[t.url] ?? '<body></body>', t.url);
+    this.told(tabId);
+  }
+
+  async read(tabId: string, o: { maxChars: number; maxItems: number }): Promise<PageRead> {
+    const t = this.tabs.get(tabId);
+    if (!t || t.closed) throw new Error(`Tab ${tabId} is closed.`);
+    return pageToolsFromText({ op: 'read', ...o }, t.dom);
+  }
+
+  async act(tabId: string, action: PageAction, o: { site: string }): Promise<ActOutcome> {
+    const t = this.tabs.get(tabId);
+    if (!t || t.closed) throw new Error(`Tab ${tabId} is closed.`);
+    if (siteOf(t.url) !== o.site) throw new Error('The page moved to another site, so nothing happened.');
+    this.acts.push(action);
+    await this.beforeAct?.();
+    return runAction(domDriver(t.dom, { reaches: this.inputReaches }), action);
+  }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

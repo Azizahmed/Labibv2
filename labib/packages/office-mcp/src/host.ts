@@ -8,11 +8,13 @@ import { existsSync } from 'node:fs';
 import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { pathKey, whichSync, type McpServerStdio } from '@appubot/agent-runtime';
 import { loadCatalogueFromDir } from '@labib/catalogue/node';
-import { auditLine, writeAudit } from './audit';
+import { auditLine, writeAudit, type AuditWhere } from './audit';
 import * as act from './act';
+import { isActing, NotOpen, otherWorkspaceOf, refuseElsewhere, workspacesWithBot } from './elsewhere';
 import { ensureManager } from './manager';
-import { conversations, overview, readConversation } from './read';
+import { conversations, lookUpBot, overview, readConversation } from './read';
 import { OFFICE_SERVER_NAME, OFFICE_TOOLS, OFFICE_WAIT_MS, isOfficeTool, type OfficeAnswer, type OfficeToolName } from './spec';
+import { currentWorkspace, fileView, findWorkspace, type OfficeWorkspaceItem, type OfficeWorkspaces, type ReadView } from './workspaces';
 import type { CallerContext, OfficeCore } from './core';
 
 /** The shape the core's `OfficeHost` asks for (apps/desktop/src/main/core/context.ts); the desktop's type-check holds them equal. */
@@ -30,6 +32,11 @@ export interface OfficeHostOptions {
   waitMs?: number;
   /** the catalogue `hire_team` reads (default Labib's own folder) */
   catalogue?: () => ReturnType<typeof loadCatalogueFromDir>;
+  /**
+   * The computer's workspaces (`@labib/workspaces`' `officeWorkspacesOf`), asked at each call: where the manager's copies
+   * and folder are, what the others hold, and the switch a card offers. Absent: one data set, nothing else to see.
+   */
+  workspaces?: () => OfficeWorkspaces | undefined;
 }
 
 /** packaged: `resources/bridge/office-mcp.mjs` beside `bridge.mjs`; development: `labib/packages/office-mcp/dist/office-mcp.mjs` */
@@ -137,17 +144,52 @@ export function defaultOfficeLauncher(): { command: string; env: Record<string, 
 }
 
 export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): OfficeHostApi {
-  const managerId = ensureManager(core);
+  const workspaces = () => o.workspaces?.();
+  const managerId = ensureManager(core, { workspaces: workspaces() });
   const waitMs = o.waitMs ?? OFFICE_WAIT_MS;
   let catalogue: ReturnType<typeof loadCatalogueFromDir> | undefined;
   const load = () => (catalogue ??= (o.catalogue ?? (() => loadCatalogueFromDir()))());
   const isManager = (botId: string) => botId === managerId;
+  const openId = (): string | undefined => currentWorkspace(workspaces())?.id;
 
-  async function run(tool: OfficeToolName, a: CallerContext, args: Record<string, unknown>): Promise<string> {
+  /** The workspace a read names, and what it reads there: the open one's services, or another's files (read only). */
+  function readIn(args: Record<string, unknown>, where: AuditWhere): { view: ReadView; item?: OfficeWorkspaceItem } {
+    const ws = workspaces();
+    const item = typeof args.workspace === 'string' && args.workspace.trim() ? findWorkspace(ws, args.workspace) : currentWorkspace(ws);
+    if (!item || item.current) return { view: core.s, ...(item ? { item } : {}) };
+    where.target = item.id;
+    if (item.kind === 'team') throw new Error(`"${item.name}" is a team workspace: it lives on its team's cloud computer, which this computer can't read.`);
+    const dir = ws?.dataDir(item.id);
+    if (!dir) throw new Error(`"${item.name}" has no files on this computer.`);
+    return { view: fileView(dir), item };
+  }
+
+  /** A bot that isn't in the open workspace but is in others: where to look for it instead. */
+  function botElsewhereHint(ref: string): string {
+    const ws = workspaces();
+    const holders = ws ? workspacesWithBot(ws, ref) : [];
+    return holders.length ? ` It is in ${holders.map((w) => `the workspace "${w.name}"`).join(' and ')}: pass that as workspace.` : '';
+  }
+
+  async function run(tool: OfficeToolName, a: CallerContext, args: Record<string, unknown>, where: AuditWhere): Promise<string> {
+    if (isActing(tool)) {
+      const ws = workspaces();
+      const other = otherWorkspaceOf(core, ws, args);
+      if (ws && other) { where.target = other.id; await refuseElsewhere(core, ws, a, tool, other); }
+    }
     switch (tool) {
-      case 'office_overview': return overview(core, managerId);
-      case 'office_conversations': return conversations(core, String(args.bot));
-      case 'office_read': return readConversation(core, String(args.conversation), args.last as number | undefined, args.before as string | undefined);
+      case 'office_overview': {
+        const { view, item } = readIn(args, where);
+        return overview(view, managerId, { providers: core.s.providers.list(), ...(item ? { workspace: item } : {}), ...(workspaces() ? { workspaces: workspaces()!.list() } : {}) });
+      }
+      case 'office_conversations': {
+        const { view } = readIn(args, where);
+        const ref = String(args.bot);
+        const bot = lookUpBot(view, ref);
+        if (!bot) throw new Error(`No bot "${ref}" here. office_overview lists them.${view === core.s && !args.workspace ? botElsewhereHint(ref) : ''}`);
+        return conversations(view, ref, bot);
+      }
+      case 'office_read': return readConversation(readIn(args, where).view, String(args.conversation), args.last as number | undefined, args.before as string | undefined);
       case 'office_message': return act.message(core, a, args, waitMs);
       case 'office_present': return act.present(core, a, String(args.markdown));
       case 'setting_list': return act.settingList(core);
@@ -167,32 +209,37 @@ export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): O
     isManager,
 
     refused(a, tool) {
-      writeAudit(core, auditLine(a, tool, 'refused: office_only'));
+      writeAudit(core, auditLine(a, tool, 'refused: office_only', undefined, { workspace: openId() }));
     },
 
     async call(a, tool, args) {
+      const where: AuditWhere = { workspace: openId() };
       // the core has already refused anyone else; this is the second lock
       if (!isManager(a.botId)) {
-        writeAudit(core, auditLine(a, tool, 'refused: office_only'));
+        writeAudit(core, auditLine(a, tool, 'refused: office_only', undefined, where));
         return { text: 'Only the Office manager may use the office tools.', isError: true };
       }
       if (!isOfficeTool(tool)) {
-        writeAudit(core, auditLine(a, tool, 'refused: unknown tool'));
+        writeAudit(core, auditLine(a, tool, 'refused: unknown tool', undefined, where));
         return { text: `There is no office tool "${tool}".`, isError: true };
       }
       const parsed = OFFICE_TOOLS[tool].input.safeParse(args);
       if (!parsed.success) {
         const why = parsed.error.issues.map((i) => `${i.path.join('.') || 'arguments'}: ${i.message}`).join('; ');
-        writeAudit(core, auditLine(a, tool, `refused: ${why}`, args));
+        writeAudit(core, auditLine(a, tool, `refused: ${why}`, args, where));
         return { text: `Error: ${why}`, isError: true };
       }
       try {
-        const text = await run(tool, a, parsed.data as Record<string, unknown>);
-        writeAudit(core, auditLine(a, tool, 'ok', parsed.data));
+        const text = await run(tool, a, parsed.data as Record<string, unknown>, where);
+        writeAudit(core, auditLine(a, tool, 'ok', parsed.data, where));
         return { text };
       } catch (e) {
+        if (e instanceof NotOpen) {
+          writeAudit(core, auditLine(a, tool, e.outcome, parsed.data, { ...where, target: e.target }));
+          return { text: e.text, isError: true };
+        }
         const why = e instanceof Error ? e.message : String(e);
-        writeAudit(core, auditLine(a, tool, `error: ${why}`, parsed.data));
+        writeAudit(core, auditLine(a, tool, `error: ${why}`, parsed.data, where));
         return { text: `Error: ${why}`, isError: true };
       }
     },

@@ -73,6 +73,16 @@ export function patternDots(pattern: number): [number, number][] {
   return dots;
 }
 
+/**
+ * What drawing a mark takes, for a screen with its own drawing (the phone's SVG, the copy dialog's tile): the tile's
+ * fill, the dots' ink, and which of the nine dots show, row by row from the top left.
+ */
+export function markPaint(m: Pick<Mark, 'colour' | 'pattern'>): { fill: string; ink: string; dots: boolean[] } {
+  const c = markColour(m);
+  const mask = MARK_PATTERNS[m.pattern]?.mask ?? MARK_PATTERNS[0]!.mask;
+  return { fill: c.fill, ink: c.ink, dots: Array.from({ length: 9 }, (_, i) => ((mask >> i) & 1) === 1) };
+}
+
 /** a mark's colour (the first one for an index out of range, as an old or hand-edited registry could hold) */
 export const markColour = (m: Pick<Mark, 'colour'>): MarkColour => MARK_COLOURS[m.colour] ?? MARK_COLOURS[0]!;
 

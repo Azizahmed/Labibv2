@@ -112,6 +112,9 @@ export interface PaymentMeta {
   change?: { plan: CloudPlanId; interval: CloudInterval; seats?: number };
   trial?: boolean;
   returnTo?: string;
+  /** a team made as a workspace: its mark; a team restored from its archive: its id (the same team comes back) */
+  mark?: { colour: number; pattern: number };
+  teamId?: string;
 }
 export interface PaymentRow {
   /** the order id we gave the provider (`ord_…`) */
@@ -205,5 +208,37 @@ export const relayRooms: TableDef<RelayRoomRow> = {
   index: [['computerId']],
 };
 
+/**
+ * A team as a workspace (protocol cloud.ts "team workspaces"): the mark it was made with, and its archive. A table of its
+ * own beside `teams`, because tables are made with CREATE TABLE IF NOT EXISTS: a column added to `teams` would never
+ * reach a database made before it. `id` is the team's id. Archived by its owner: the plan ends, the computer stops and is
+ * kept until `purgeAt` (six months), when the team is purged.
+ */
+export interface TeamSpaceRow { id: string; mark: { colour: number; pattern: number } | null; archivedAt: number | null; purgeAt: number | null; archivedBy: string | null }
+export const teamSpaces: TableDef<TeamSpaceRow> = {
+  name: 'team_spaces',
+  cols: { id: t(), mark: j(true), archivedAt: n(true), purgeAt: n(true), archivedBy: t(true) },
+};
+
+/** a team's join code (`XXXX-XXXX`, an alphabet without look-alikes): one active per team, for JOIN_CODE_TTL_DAYS */
+export interface JoinCodeRow { id: string; teamId: string; code: string; createdBy: string; since: number; expiresAt: number; status: 'active' | 'replaced' }
+export const joinCodes: TableDef<JoinCodeRow> = {
+  name: 'team_join_codes',
+  cols: { id: t(), teamId: t(), code: t(), createdBy: t(), since: n(), expiresAt: n(), status: t() },
+  unique: [['code']],
+  index: [['teamId']],
+};
+
+/** someone asked to join a team by its code: the owner or an admin accepts or declines; unanswered, it lapses */
+export interface JoinRequestRow {
+  id: string; teamId: string; accountId: string; codeId: string; at: number; expiresAt: number;
+  status: 'pending' | 'accepted' | 'declined'; answeredBy: string | null; answeredAt: number | null;
+}
+export const joinRequests: TableDef<JoinRequestRow> = {
+  name: 'team_join_requests',
+  cols: { id: t(), teamId: t(), accountId: t(), codeId: t(), at: n(), expiresAt: n(), status: t(), answeredBy: t(true), answeredAt: n(true) },
+  index: [['teamId'], ['accountId']],
+};
+
 export type { CloudBackup };
-export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms] as const;
+export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests] as const;

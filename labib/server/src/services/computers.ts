@@ -454,11 +454,16 @@ export class ComputerService {
     await enqueue(this.ctx, 'computer.resize', { computerId: c.id, shape: next }, { key: `resize:${c.id}` });
   }
 
-  /** the plan ended or went on hold: stop it (a job), keep it a day, then delete it */
-  async stopFor(o: Owner, to: 'on-hold' | 'export-only'): Promise<void> {
+  /**
+   * The plan ended or went on hold: stop it (a job), keep it a day (KEEP_DAYS_AFTER_END), then delete it. A team
+   * workspace its owner deleted is kept until its archive is purged instead (`keepUntil`, six months).
+   */
+  async stopFor(o: Owner, to: 'on-hold' | 'export-only', keepUntil?: number): Promise<void> {
     const c = await computerOf(this.ctx, o);
-    if (!c || c.state === to) return;
-    const exportUntil = this.ctx.clock() + this.ctx.config.KEEP_DAYS_AFTER_END * DAY;
+    if (!c || c.state === 'deleted' || (c.state === to && keepUntil === undefined)) return;
+    const exportUntil = keepUntil ?? this.ctx.clock() + this.ctx.config.KEEP_DAYS_AFTER_END * DAY;
+    // a longer keep replaces the deletion already queued for the day after a plan ended
+    if (keepUntil !== undefined) await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}`, status: 'queued' });
     await this.ctx.repo.computers.update(c.id, { exportUntil });
     await enqueue(this.ctx, 'computer.stop', { computerId: c.id, to }, { key: `stop:${c.id}:${to}` });
     await enqueue(this.ctx, 'computer.delete', { computerId: c.id }, { key: `delete:${c.id}`, runAt: exportUntil });

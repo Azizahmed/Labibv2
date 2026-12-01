@@ -45,6 +45,8 @@ const T = {
   inviteTitle: { ar: 'دعوة للانضمام إلى فريق', en: 'You are invited to a team' },
   inviteHelp: { ar: 'افتح لبيب لقبول الدعوة. سجّل الدخول بالبريد الذي وصلته عليه.', en: 'Open Labib to accept. Sign in with the email this was sent to.' },
   signOut: { ar: 'خروج', en: 'Sign out' },
+  joinTitle: { ar: 'انضم إلى مساحة عمل', en: 'Join a workspace' },
+  joinHelp: { ar: 'افتح لبيب، واختر «انضم إلى مساحة عمل»، واكتب هذا الرمز:', en: 'Open Labib, choose Join a workspace, and type this code:' },
   testPayTitle: { ar: 'دفع تجريبي', en: 'Test payment' },
   testPayNote: { ar: 'صفحة للتجربة فقط: لا يُخصم أي مبلغ ولا توجد بطاقة. تعمل خارج الإنتاج ولحسابات محددة فقط.', en: 'For testing only: nothing is charged and there is no card. It works outside production, for listed accounts only.' },
   testPayAmount: { ar: 'المبلغ', en: 'Amount' },

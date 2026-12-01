@@ -1,0 +1,29 @@
+{
+  "name": "@labib/accounts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared agent accounts (the account pool): an agent's sign-ins as accounts, the pool that picks each turn's account from the live plan limits, and Claude Code's cache and context settings.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/agent-runtime": "workspace:*",
+    "@appubot/chat-core": "workspace:*",
+    "@appubot/protocol": "workspace:*",
+    "@labib/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@appubot/client": "workspace:*",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.7",
+    "ws": "^8.22.0"
+  }
+}

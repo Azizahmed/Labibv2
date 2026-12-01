@@ -85,9 +85,10 @@ export async function joinWorkspace(bridge: WorkspacesBridge, code: string): Pro
   try {
     const r = await bridge.call('workspaces.join', { code });
     if (r.status === 'joined') {
-      const team = r.team ?? r.workspace?.team;
-      if (team) await bridge.openTeam(team);
-      return { status: 'joined', ...(r.workspace ? { name: workspaceName(r.workspace) } : {}) };
+      // `team` is the team's name (2C); its id, which its computer opens by, is the workspace's
+      if (r.workspace?.team) await bridge.openTeam(r.workspace.team);
+      const name = r.workspace ? workspaceName(r.workspace) : r.team;
+      return { status: 'joined', ...(name ? { name } : {}) };
     }
     return { status: 'pending' };
   } catch (e) {

@@ -24,6 +24,7 @@ import { COPY_BOT_AR, COPY_BOT_EN } from './copyBot/strings';
 import { BROWSER_AR, BROWSER_EN } from './browser/strings';
 import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './voiceCloud/strings';
 import { WORKSPACES_AR, WORKSPACES_EN } from './workspaces/strings';
+import { ACCOUNTS_AR, ACCOUNTS_EN } from './accounts/strings';
 
 type Table = Record<string, string>;
 
@@ -83,6 +84,7 @@ export const EN: Table = {
   ...VOICE_CLOUD_EN,
   // workspaces: the switcher, New workspace, Join a workspace, Settings › Workspace (workspaces/strings.ts)
   ...WORKSPACES_EN,
+  ...ACCOUNTS_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -250,6 +252,7 @@ export const AR: Table = {
   ...BROWSER_AR,
   ...VOICE_CLOUD_AR,
   ...WORKSPACES_AR,
+  ...ACCOUNTS_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

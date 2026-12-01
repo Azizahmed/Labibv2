@@ -16,6 +16,7 @@ import { CLOUD_SIGNED_IN_LINK, createIdentity, toBase64Url, verifyConnectTicket,
 import { CloudAccountService } from '../../../apps/desktop/src/main/core/services/cloudAccount';
 import type { CoreCtx } from '../../../apps/desktop/src/main/core/context';
 import { silentLogger } from '../../../apps/desktop/src/main/core/util';
+import { planGate, Registry, syncTeams, teamItemId } from '../../packages/workspaces/src';
 import { backendTokenFor } from '../src/context';
 import { harness, type Harness } from './helpers';
 
@@ -258,6 +259,60 @@ describe('CloudAccountService (the desktop’s account service) against the serv
       await expect(acc.checkout({ plan: 'pro', interval: 'monthly' })).rejects.toMatchObject({ code: 'signed_out' });
     } finally {
       acc.shutdown();
+    }
+  });
+
+  it('team workspaces: a team made as a workspace, its join code, a request accepted, the real plan gate, deleting it', async () => {
+    const service = (dir: string, opened: string[]) => new CloudAccountService({
+      deps: { hostName: 'Mac', version: '0', openExternal: (u: string) => { opened.push(u); }, windowHidden: () => false, log: silentLogger, cloudBackendUrl: base },
+      paths: { dataDir: join(root, dir) }, log: silentLogger, bus: { emit: () => undefined }, s: { notifications: { notify: () => undefined } }, gateway: { port: 0 },
+    } as unknown as CoreCtx);
+    mkdirSync(join(root, 'ws-alice'), { recursive: true });
+    mkdirSync(join(root, 'ws-bob'), { recursive: true });
+    const openedA: string[] = [];
+    const alice = service('ws-alice', openedA);
+    const bob = service('ws-bob', []);
+    try {
+      for (const [acc, email] of [[alice, 'alice-ws@studio.test'], [bob, 'bob-ws@else.test']] as const) {
+        const { url } = await acc.startSignIn();
+        await acc.finishSignIn(await browser(url, email));
+      }
+      // no plan yet: a workspace beyond Personal is refused by the account's own plan
+      expect(planGate(await alice.status(true))).toEqual({ allowed: false });
+      const made = await alice.teamWorkspace({ name: 'Studio', mark: { colour: 4, pattern: 7 } });
+      expect(made.status).toBe('checkout');
+      expect(openedA.at(-1)).toBe(made.checkoutUrl);
+      await h.pay(made.sessionId!);
+      const v = await until(() => alice.status(true), (x) => x.teams?.[0]?.computer?.state === 'running');
+      expect(v.teams![0]!.team).toMatchObject({ name: 'Studio', owner: true, mark: { colour: 4, pattern: 7 }, role: 'admin' });
+      expect(planGate(v)).toEqual({ allowed: true, basis: 'paid' });
+      const reg = new Registry(join(root, 'ws-alice', 'workspaces.json'));
+      expect(syncTeams(reg, v, Date.now())).toBe(true);
+      const teamId = v.teams![0]!.team.id;
+      expect(reg.get(teamItemId(teamId))).toMatchObject({ name: 'Studio', kind: 'team', mark: { colour: 4, pattern: 7 }, team: { id: teamId, owner: true } });
+      // the join code, asked for by link; the request accepted
+      const jc = await alice.joinCode(teamId);
+      expect(jc.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+      expect(await bob.join(jc.link)).toEqual({ status: 'pending', team: { id: teamId, name: 'Studio' } });
+      await expect(bob.join('ZZZZ-ZZZZ')).rejects.toMatchObject({ code: 'invalid_code' });
+      const { requests } = await alice.joinRequests(teamId);
+      expect(requests).toEqual([expect.objectContaining({ email: 'bob-ws@else.test' })]);
+      await alice.answerJoin(teamId, requests[0]!.id, true);
+      const bv = await bob.refresh();
+      expect(bv.teams?.map((t) => [t.team.name, t.team.role, t.team.owner])).toEqual([['Studio', 'member', false]]);
+      await expect(bob.join(jc.code)).rejects.toMatchObject({ code: 'already_member' });
+      // only the owner deletes it: archived six months, and it no longer counts as a plan
+      await expect(bob.archiveTeam(teamId)).rejects.toMatchObject({ code: 'not_admin' });
+      const ar = await alice.archiveTeam(teamId);
+      expect(ar.purgeAt).toBeGreaterThan(ar.archivedAt + 180 * 86_400_000);
+      const after = await alice.status(true);
+      expect(after.teams![0]!.team).toMatchObject({ archivedAt: ar.archivedAt, purgeAt: ar.purgeAt });
+      syncTeams(reg, after, Date.now());
+      expect(reg.get(teamItemId(teamId))).toMatchObject({ state: 'archived', archivedAt: ar.archivedAt });
+      expect(planGate(after)).toEqual({ allowed: false });
+    } finally {
+      alice.shutdown();
+      bob.shutdown();
     }
   });
 

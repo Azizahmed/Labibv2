@@ -20,6 +20,7 @@ import {
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
 import { CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -268,11 +269,10 @@ export const WorkspaceSchema = z.object({
   id: z.string(), name: z.string().min(1).max(60), kind: z.enum(['local', 'team']), mark: WorkspaceMarkSchema,
   state: z.enum(['active', 'archived']), current: z.boolean(), createdAt: z.number(), usedAt: z.number().optional(),
   archivedAt: z.number().optional(), muted: z.boolean().default(false),
-  // LABIB (2B): a team workspace's team id, which the window opens as that team's cloud computer
+  // LABIB: (team workspaces, 2C) a team workspace's team (`CloudTeamSummary.id`): the cloud computer the window points at
   team: z.string().optional(),
 });
 export type Workspace = z.infer<typeof WorkspaceSchema>;
-// LABIB: joining a team's workspace by code (2C owns this block; 2B carries a verbatim copy so the window typechecks)
 export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
@@ -369,6 +369,14 @@ export const Methods = {
   'bots.import': { params: z.object({ fileId: Id, /** the bot's name here (default: as it was) */ name: z.string().optional(), /** keep its routines running here (default on) */ routines: z.boolean().optional(),
     /** LABIB: the name to take when a bot here already has it ("Ada (copy)"; a number is added when that is taken too) */
     nameIfTaken: z.string().max(200).optional() }), result: BotImportResultSchema },
+  // LABIB: Copy to… another workspace on this computer (labib/packages/workspaces `copy.ts`, through `WorkspacesHost`): the
+  // bot is packed here (`bots.export`'s bundle) into that workspace's `pending-imports/`, and unpacked when it next opens,
+  // with its face, its working folder and `nameIfTaken`. `removeAfter`: it goes from here once the bundle is safely
+  // written. The owner's and a full phone's, as `workspaces.*` are (handlers.ts `checkRole`).
+  'bots.copyToWorkspace': {
+    params: z.object({ botId: Id, workspaceId: z.string(), include: BotExportIncludeSchema.optional(), removeAfter: z.boolean().default(false), nameIfTaken: z.string().max(200).optional() }),
+    result: z.object({ workspace: WorkspaceSchema, removed: z.boolean() }),
+  },
   /**
    * A bot's memory (MEMORY.md in its folder): what it keeps across its threads. Every new agent session starts with it
    * (the newest part when it is long, see `MEMORY_LOAD_MAX`).
@@ -593,6 +601,20 @@ export const Methods = {
    * one-time; the agent's PKCE secret never leaves this computer).
    */
   'providers.deviceLogin.finish': { params: z.object({ id: Id, url: z.string().trim().min(1).max(16_384) }), result: DeviceLoginSchema },
+  // LABIB: the account pool (contract 4, labib/packages/accounts, `CoreDeps.accounts`): an agent's accounts (its default
+  // sign-in and its profiles, up to `ACCOUNTS_MAX`), the pool's switch, and Claude Code's cache and context settings.
+  // Read by the owner and a full device; changed by the owner (a team's admin pairs as one) and the owner's own phone,
+  // never by a team's member, a limited device or a bot (handlers.ts `checkRole`). Emails only to those who may change.
+  'accounts.list': { params: z.object({ providerId: Id }), result: z.object({ accounts: z.array(AgentAccountSchema), pool: z.boolean(), max: z.number() }) },
+  /** a new profile folder, then its sign-in started (`providers.deviceLogin.start`, its own page here on this computer's window); `limit` at the 21st */
+  'accounts.add': { params: z.object({ providerId: Id, label: z.string().trim().max(60).optional() }), result: z.object({ account: AgentAccountSchema, login: DeviceLoginSchema.optional() }) },
+  /** a profile's account goes (its bots back on the default sign-in; its folder stays); the default sign-in can't */
+  'accounts.remove': { params: z.object({ id: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  'accounts.rename': { params: z.object({ id: z.string(), label: z.string().trim().min(1).max(60) }), result: AgentAccountSchema },
+  'accounts.pool': { params: z.object({ providerId: Id, on: z.boolean() }), result: z.object({ pool: z.boolean() }) },
+  'agents.tuning.get': { params: z.object({ providerId: Id }), result: AgentTuningSchema },
+  /** a key set to null goes back to Claude Code's default; running chats restart, resuming their conversation */
+  'agents.tuning.set': { params: z.object({ providerId: Id, tuning: z.object({ promptCacheTtl: AgentTuningSchema.shape.promptCacheTtl.unwrap().nullable(), autoCompact: z.boolean().nullable(), autoCompactWindow: AgentTuningSchema.shape.autoCompactWindow.unwrap().nullable(), compactBeforeExpiry: z.boolean().nullable() }).partial() }), result: AgentTuningSchema },
   /**
    * Profile folders on this Mac not added yet: Synara's Claude profiles (`~/.synara/userdata/provider-homes`) and
    * `~/.claude-*` / `~/.codex-*` folders that hold a config.
@@ -1126,7 +1148,6 @@ export const Methods = {
   'workspaces.delete': { params: z.object({ id: z.string() }), result: z.object({ outcome: z.enum(['deleted', 'archived']) }) },
   'workspaces.restore': { params: z.object({ id: z.string() }), result: WorkspaceSchema },
   'workspaces.switch': { params: z.object({ id: z.string(), force: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
-  // LABIB: joining and invites (2C owns this block; 2B carries a verbatim copy so the window typechecks)
   'workspaces.invite':   { params: z.object({ id: z.string() }), result: z.object({ code: z.string().regex(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/), link: z.string().url(), expiresAt: z.number() }) },
   'workspaces.join':     { params: z.object({ code: z.string().min(8).max(300) /* a code or the link */ }), result: z.object({ status: z.enum(['pending', 'joined']), workspace: WorkspaceSchema.optional(), team: z.string().optional() }) },
   'workspaces.requests': { params: z.object({ id: z.string() }), result: z.object({ requests: z.array(JoinRequestSchema) }) },
@@ -1360,6 +1381,8 @@ export const Events = {
   'web.tabs.changed': z.object({ botId: Id }),
   /** LABIB: the workspaces on this computer changed (made, renamed, marked, muted, archived, restored, deleted) */
   'workspaces.updated': z.object({ items: z.array(WorkspaceSchema) }),
+  // LABIB: an agent's accounts changed (added, removed, renamed, signed in, pooled, their bots or a skip): read `accounts.list` again
+  'accounts.updated': z.object({ providerId: Id }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;

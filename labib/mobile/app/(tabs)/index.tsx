@@ -2,16 +2,19 @@
  * Threads: every bot's threads in one list, the latest first, where the person gives work, watches it and approves it
  * (getstream.io/blog/build-grok-bot's Threads list, on Labib's own threads). Each row is the bot's face (a blue dot for
  * a reply not read yet, an amber one when it needs the person), its name and when, the thread's name and its latest
- * words. Pull down to refresh; + starts a new thread with a teammate.
+ * words. Pull down to refresh; + starts a new thread with a teammate. A long press on a row gives its bot's actions (its
+ * settings, and Copy to… another workspace: BotActionsSheet).
  */
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import type { Bot } from '@appubot/protocol';
 import { isConnected } from '../../src/core/conn';
 import { threadRows, type ThreadRow } from '../../src/core/team';
 import { refresh } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { startThread } from '../../src/platform/team';
+import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
 import { BotFace } from '../../src/ui/BotFace';
 import { ComputerPill } from '../../src/ui/ComputerPill';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -38,6 +41,7 @@ export default function Threads() {
   const [picking, setPicking] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [held, setHeld] = useState<Bot | null>(null);
 
   const rows = useMemo(() => threadRows(threads, bots, { unread, waiting: new Set(pending.map((p) => p.threadId)) }), [threads, bots, unread, pending]);
 
@@ -96,6 +100,7 @@ export default function Threads() {
                 accessibilityRole="button"
                 accessibilityLabel={`${item.bot.name}. ${item.title ? `${item.title}. ` : ''}${line}${item.unread ? `. ${t('bots.status.unread')}` : ''}`}
                 onPress={() => open(item)}
+                onLongPress={() => { haptics.press(); setHeld(item.bot); }}
                 style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surface2 }]}
               >
                 <View>
@@ -132,6 +137,7 @@ export default function Threads() {
         ))}
         {failed ? <AppText size="small" tone="danger">{t('threads.new.failed')}</AppText> : null}
       </Sheet>
+      <BotActionsSheet bot={held} onClose={() => setHeld(null)} onSettings={(id) => router.push({ pathname: '/bot-settings/[id]', params: { id } })} />
     </Screen>
   );
 }

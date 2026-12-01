@@ -12,11 +12,16 @@ import { PLANS, catalog, changeKind, periodAmount, periodLengthMs, planIsWork, p
 import { DAY, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
 import { computerOf, subOf, subscriptionView, type Owner } from './views';
+import { activateSpace } from './workspaces';
 
 const RENEWAL_RETRY_MS = 12 * 3_600_000;
 const PORTAL_TTL_MS = DAY;
 
 type Plan = { plan: CloudPlanId; interval: CloudInterval; seats?: number };
+/** what a team workspace adds to a Work plan's order (labib/packages/workspaces) */
+export interface WorkExtra { mark?: { colour: number; pattern: number }; teamId?: string }
+/** the team a Work plan's order makes (from the order, so a retried activation finds it) or brings back */
+export const teamIdOf = (pay: PaymentRow): string => pay.meta.teamId ?? `team_${pay.id.replace(/^ord_/, '')}`;
 
 export class BillingService {
   constructor(private ctx: Ctx, private computers: ComputerService) {}
@@ -38,10 +43,30 @@ export class BillingService {
   /* ---------------------------------------------------------------- checkout */
 
   /** `POST /v1/billing/checkout`: a hosted EdfaPay checkout for one plan. A Work plan makes a team (the buyer its first admin) once paid. */
-  async checkout(account: AccountRow, req: CloudCheckoutRequest): Promise<CloudCheckoutResponse> {
+  async checkout(account: AccountRow, req: CloudCheckoutRequest, extra: WorkExtra = {}): Promise<CloudCheckoutResponse> {
+    return this.hosted(account, await this.newOrder(account, req, extra));
+  }
+
+  /**
+   * A Work plan bought for a team workspace, or a team its owner archived bought again (`extra.teamId`): the same order
+   * and checkout as `checkout`, except that an order with nothing due (a free trial with no card charge) is activated at
+   * once instead of sending the person to a payment page for nothing.
+   */
+  async workCheckout(account: AccountRow, req: CloudCheckoutRequest, extra: WorkExtra): Promise<{ status: 'created'; teamId: string } | { status: 'checkout'; checkoutUrl: string; sessionId: string }> {
+    const order = await this.newOrder(account, req, extra);
+    if (order.amount === 0) {
+      await this.activate(order, { id: `free:${order.id}`, transactionId: `free_${order.id}`, orderId: order.id, status: 'approved', rawStatus: 'free', type: 'purchase', amountHalalas: 0 });
+      return { status: 'created', teamId: teamIdOf(order) };
+    }
+    const r = await this.hosted(account, order);
+    return { status: 'checkout', checkoutUrl: r.checkoutUrl, sessionId: r.sessionId };
+  }
+
+  private async newOrder(account: AccountRow, req: CloudCheckoutRequest, extra: WorkExtra): Promise<PaymentRow> {
     if (!this.ctx.config.SIGNUPS_OPEN) throw E.signupsClosed();
     if (!account.emailVerified) throw E.emailUnverified();
     const work = isWorkPlan(req.plan);
+    if (!work && (extra.mark || extra.teamId)) throw E.invalid('A team workspace is on a Work plan.');
     if (work) {
       const max = PLANS[req.plan].maxMembers ?? CLOUD_TEAM_MEMBERS.max;
       if (!req.members || req.members < CLOUD_TEAM_MEMBERS.min) throw E.invalid(`A team has at least ${CLOUD_TEAM_MEMBERS.min} members.`);
@@ -57,9 +82,15 @@ export class BillingService {
     const now = this.ctx.clock();
     const order: PaymentRow = {
       id: newId('ord'), subscriptionId: null, ownerKind: null, ownerId: null, accountId: account.id, purpose: 'checkout', amount, currency: 'SAR', status: 'pending', providerTxnId: null,
-      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial }, createdAt: now, updatedAt: now,
+      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial, ...(extra.mark ? { mark: extra.mark } : {}), ...(extra.teamId ? { teamId: extra.teamId } : {}) }, createdAt: now, updatedAt: now,
     };
     await this.ctx.repo.payments.insert(order);
+    return order;
+  }
+
+  private async hosted(account: AccountRow, order: PaymentRow): Promise<CloudCheckoutResponse> {
+    const trial = order.meta.trial === true;
+    const amount = order.amount;
     try {
       const s = await this.ctx.payments.createCheckout({
         orderId: order.id, amountHalalas: amount, currency: 'SAR', saveCard: true,
@@ -129,10 +160,12 @@ export class BillingService {
     let owner: Owner;
     let hostName = 'Labib Cloud';
     if (work) {
-      // the team's id comes from the order, so a retried activation finds the team it made
-      const teamId = `team_${pay.id.replace(/^ord_/, '')}`;
+      // the team's id comes from the order, so a retried activation finds the team it made (a restored team: its own)
+      const teamId = teamIdOf(pay);
       const team = (await this.ctx.repo.teams.get(teamId)) ?? await this.ctx.repo.teams.insert({ id: teamId, name: (m.teamName?.trim() || 'My team').slice(0, 60), logins: 'own', createdAt: now, deletedAt: null });
       if (!(await this.ctx.repo.teamMembers.get(`${team.id}:${account.id}`))) await this.ctx.repo.teamMembers.insert({ id: `${team.id}:${account.id}`, teamId: team.id, accountId: account.id, role: 'admin', since: now });
+      // a team workspace: its mark; a team bought again from its archive: the archive and its purge are called off
+      if (m.mark || m.teamId) await activateSpace(this.ctx, team.id, m.mark);
       owner = { kind: 'team', id: team.id };
       hostName = team.name;
     } else owner = { kind: 'account', id: account.id };

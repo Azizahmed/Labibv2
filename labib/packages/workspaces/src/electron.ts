@@ -11,6 +11,7 @@
 import { writeFileSync } from 'node:fs';
 import type { Core } from '../../../../apps/desktop/src/main/core/app';
 import type { CoreDeps, CorePaths } from '../../../../apps/desktop/src/main/core/context';
+import { officeWorkspacesOf, type OfficeWorkspacesView } from './office';
 import { pathsFor, registryFile } from './paths';
 import { PERSONAL_ID, Registry } from './registry';
 import { WorkspaceSwitcher, type SwitchInfo } from './switcher';
@@ -46,6 +47,11 @@ export function workspaceCore(make: (deps: CoreDeps) => Core, deps: CoreDeps): C
 
 /** the switch behind the app's core (tests and the coordinator's checks) */
 export function workspaceSwitcher(): WorkspaceSwitcher | null { return switcher; }
+
+/** What the Office manager sees of the workspaces (`OfficeHostOptions.workspaces`): none until the core is made. */
+export function officeWorkspaces(): OfficeWorkspacesView | undefined {
+  return switcher ? officeWorkspacesOf(switcher) : undefined;
+}
 
 /** The window follows the new core: its token is the one kept out of the browser, and the page loads afresh. */
 async function reconnectWindow(core: Core, info: SwitchInfo): Promise<void> {

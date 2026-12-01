@@ -40,6 +40,9 @@ Roles: the owner (desktop window) and a `full` phone. Refused to a `limited` dev
 - "Used" is stamped on a person's message on any channel, a bot made, a routine or a room changed. The default bot and the Office manager made at the first start, and the opening line of a chat the window opens, don't count.
 - `delete`: never used goes at once (folders and entry); used is archived (`archivedAt`); the current one is first switched to Personal. Archives purge after six calendar months unused, when a core starts and once a day.
 - `muted`: `NotificationsService.notify` sends no phone push and no system notification for the running workspace; the in-app toast stays.
+- The Office manager is the person's, not a workspace's (2E): one id and one folder (in Personal's bots folder), its state
+  and audit in `systemDir`, a copy of its record in each workspace's `bots.json`; it reads the other workspaces from their
+  files and acts only in the open one. See `docs/contracts/office-manager.md`, "One manager across workspaces".
 - Plan gate on `create`: a running plan of the person's own or a team's is required when the account can be read; signed out, offline or not read yet: allowed (logged).
 
 ## Seams in AppuBot's files
@@ -47,3 +50,30 @@ Roles: the owner (desktop window) and a `full` phone. Refused to a `limited` dev
 `CoreDeps.workspaces` / `Services.workspaces` / `WorkspacesHost` (`context.ts`), one line each in `app.ts` `start()`/`stop()`,
 `checkRole` and six handlers (`handlers.ts`), two lines in `notifications.ts`, `labibWorkspacePaths` in `resolvePaths()` and
 `labibWorkspaceCore(createCore, …)` in `index.ts`, one `case` in the renderer's `lib/events.ts`, and the preview's mock.
+
+## Team workspaces (2C, 2026-12-01)
+
+A team the person is on (the Labib account's `teams`) is a `kind: 'team'` item in the registry: id `teamItemId(teamId)`
+(`wt` and a hash), `team: { id, name, role, owner }`, no folder. The registry follows the account each time it is read
+(`cloudAccount.updated`, and once when a core starts): a team joined or made appears with the mark it was made with
+(or a free one when another workspace here wears it), a renamed team takes its new name (a name chosen here stays until
+then), one its owner deleted shows `archived`, one left, removed or purged goes, and signing out drops them all. The
+wire item carries `team` (the team's id), which is the cloud computer the window points at; `switch` still answers
+`unavailable` for a team item, because the window moves itself there without restarting the core.
+
+| Method | Params | Result | Refusals |
+|---|---|---|---|
+| `workspaces.invite` | `{ id }` (a team item) | `{ code, link, expiresAt }` | `invalid` (a local workspace), `not_admin`, `offline` |
+| `workspaces.join` | `{ code }` (the code or its link) | `{ status: 'pending' \| 'joined', workspace?, team? }` (`team`: its name) | `invalid_code`, `expired`, `already_member`, `offline` |
+| `workspaces.requests` | `{ id }` | `{ requests: [{ id, email, name?, at }] }` | `not_admin`, `offline` |
+| `workspaces.answer` | `{ id, requestId, approve }` | `{ ok: true }` | `not_admin`, `not_found` (answered or lapsed), `seat_limit`, `plan_limit`, `conflict` (card declined), `offline` |
+| `workspaces.team` | `{ name, mark }` | `{ status: 'created' \| 'checkout', workspace?, checkoutUrl? }` | `mark_taken`, `invalid`, `offline` |
+
+- `checkout`: the window opens nothing itself; the core's account service has already opened the checkout in the browser
+  (as billing does) and reads the account quickly until the payment lands, when the team appears.
+- `delete` on a team item: only its owner (`not_admin` otherwise); the backend archives it for six months (`outcome:
+  'archived'`). `restore` on an archived team item: only its owner; the team's plan is bought again through a checkout,
+  and the item turns active once the account reads it paid. A team's archive is never purged by this computer.
+- `offline` covers signed out, the backend out of reach, and a cloud computer (no account there).
+- The plan gate reads the account fresh (`status(true)`); an archived team's plan doesn't count; unreadable: allowed and
+  logged, as before. The backend's side is `docs/contracts/backend-api.md` §2.4.1.
