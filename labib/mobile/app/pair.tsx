@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { errorCode, errorKey, pairingDetail } from '../src/core/conn';
 import type { MessageKey } from '../src/core/i18n';
-import { isAbort, isPairLink, manualPairing, pairBack, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
+import { isAbort, isPairLink, manualPairing, pairBack, pairShown, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
 import { cloudAddress } from '../src/core/route';
 import { pairWith, hasComputer, type PairStep } from '../src/platform/app';
 import { haptics } from '../src/platform/haptics';
@@ -124,6 +124,7 @@ export default function Pair() {
 
   const working = phase.kind === 'working';
   const confirmCloud = phase.kind === 'confirm' && !!phase.info.connectKey && !!cloudAddress(phase.info);
+  const confirmShown = phase.kind === 'confirm' ? pairShown(phase.info) : null;
   const logo = scheme === 'dark' ? require('@labib/brand/assets/labib-logo-transparent.png') : require('../assets/brand/logo-on-light.png');
   const back = () => (router.canGoBack() ? router.back() : router.replace(paired ? '/' : '/welcome'));
 
@@ -191,7 +192,9 @@ export default function Pair() {
           {phase.kind === 'confirm' ? (
             <Card style={{ gap: space.md }}>
               {/* a cloud computer's link says so: the phone reaches it at its public address, end to end encrypted */}
-              <AppText weight="semibold" auto>{t(confirmCloud ? 'pair.confirm.cloud' : 'pair.confirm', { name: phase.info.hostName })}</AppText>
+              <AppText weight="semibold" auto>{t(confirmCloud ? 'pair.confirm.cloud' : 'pair.confirm', { name: confirmShown!.name })}</AppText>
+              {/* where the link really points: its name is only what the link says */}
+              <AppText size="small">{confirmShown!.where ? t('pair.confirm.where', { where: confirmShown!.where }) : t('pair.confirm.relay')}</AppText>
               <AppText size="small" tone="muted">{t(confirmCloud ? 'pair.confirm.cloud.hint' : 'pair.confirm.hint')}</AppText>
               <Button label={t('pair.confirm.go')} onPress={() => void run(phase.info)} />
               <Button variant="ghost" label={t('common.cancel')} onPress={() => setPhase({ kind: 'idle' })} />

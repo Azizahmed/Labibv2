@@ -13,23 +13,24 @@ import {
 export interface PhoneEngine {
   /** the native module is in this build (Android) */
   available: boolean;
-  /** piper-phonemize is in this build (Nabra Saudi can read) */
-  phonemizer: boolean;
   memoryBytes: number;
 }
 
 /**
- * The models the phone runs: the pair the user's computer uses (Nemotron 3.5 hears, Nabra Saudi reads, voice af_msa),
- * and Kokoro, which reads the English replies Nabra doesn't (core/voice/phonePack.ts).
+ * The models the phone runs: Nemotron 3.5 hears, and Kokoro reads English (core/voice/phonePack.ts). Nabra Saudi, the
+ * Arabic voice, needs espeak-ng's phonemes, and espeak-ng (GPL-3.0) is not in the phone app (the owner's decision,
+ * 2026-12-01, Jadawel 1171 #37): on the phone Nabra reads through the paired computer, its own voice or its cloud voice
+ * (`computer-reads`), as a model the phone can't run does.
  * The phone follows the computer's `settings.voice`, so another pair picked there later is offered too; until it is
  * added here (and tried on a phone) the phone says it isn't supported on phones yet.
  */
-export const PHONE_MODELS: readonly VoiceModelId[] = ['nemotron-3.5-asr', 'nabra-saudi', 'kokoro-en', 'nabra-saudi-7m'];
+export const PHONE_MODELS: readonly VoiceModelId[] = ['nemotron-3.5-asr', 'kokoro-en'];
 /** The Saudi voices the phone offers for Arabic (Settings › Voice): Nabra Saudi, and the same voice small and fast. */
 export const NABRA_MODELS = ['nabra-saudi', 'nabra-saudi-7m'] as const satisfies readonly VoiceTtsModelId[];
 export const isNabra = (id: string): boolean => (NABRA_MODELS as readonly string[]).includes(id);
 
-export type Unavailable = 'no-engine' | 'no-phonemizer' | 'not-on-phones';
+/** `computer-reads`: Nabra Saudi, read by the computer (no espeak-ng on the phone); `not-on-phones`: not offered here yet */
+export type Unavailable = 'no-engine' | 'computer-reads' | 'not-on-phones';
 export interface PhoneModel {
   info: VoiceModelInfo;
   /** the download (all its files) */
@@ -42,8 +43,8 @@ export function phoneModel(id: VoiceModelId, engine: PhoneEngine | null): PhoneM
   const info = findVoiceModel(id)!;
   const bytes = voiceSpecBytes(VOICE_MODEL_SPECS[id]);
   const unavailable: Unavailable | undefined = !engine?.available ? 'no-engine'
-    : !PHONE_MODELS.includes(id) ? 'not-on-phones'
-      : isNabra(id) && !engine.phonemizer ? 'no-phonemizer'
+    : isNabra(id) ? 'computer-reads'
+      : !PHONE_MODELS.includes(id) ? 'not-on-phones'
         : undefined;
   return { info, bytes, ...(unavailable ? { unavailable } : {}) };
 }
@@ -103,7 +104,7 @@ export function planFromComputer(c: ComputerVoice, current: PhoneVoice, engine: 
   return {
     voice,
     install: pair.filter((id) => !phoneModel(id, engine).unavailable),
-    unsupported: pair.filter((id) => phoneModel(id, engine).unavailable === 'not-on-phones'),
+    unsupported: pair.filter((id) => { const u = phoneModel(id, engine).unavailable; return u === 'not-on-phones' || u === 'computer-reads'; }),
   };
 }
 
@@ -126,7 +127,7 @@ export function sameVoice(phone: PhoneVoice, c: ComputerVoice | null, engine: Ph
   if (!c) return 'none';
   const plan = planFromComputer(c, phone, engine);
   const picks = (v: PhoneVoice) => [v.sttModel, v.language, v.ttsModel, v.voice].join('|');
-  // a model the phone can't run (no engine, no phonemizer) leaves something to do; one not on phones yet is the computer's part
+  // a phone with no engine leaves something to do; a model not on phones (or Nabra, which the computer reads) is the computer's part
   const runnable = plan.install.length + plan.unsupported.length === 2;
   if (picks(plan.voice) === picks(phone) && runnable && plan.install.every(ready)) return 'done';
   return followState(phone, c) === 'changed' ? 'changed' : 'offer';

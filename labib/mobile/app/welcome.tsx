@@ -27,7 +27,7 @@ export default function Welcome() {
         <View style={s.hero}>
           <Image
             source={scheme === 'dark' ? require('@labib/brand/assets/labib-logo-transparent.png') : require('../assets/brand/logo-on-light.png')}
-            style={s.logo} resizeMode="contain" accessibilityLabel="Labib"
+            style={s.logo} resizeMode="contain" accessibilityLabel={t('welcome.logo')}
           />
           <AppText weight="bold" size="hero" style={{ textAlign: 'center' }}>{t('welcome.title')}</AppText>
           <AppText tone="muted" size="lead" style={{ textAlign: 'center' }}>{t('welcome.body')}</AppText>

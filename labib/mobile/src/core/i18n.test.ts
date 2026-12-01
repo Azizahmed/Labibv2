@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { LANGS, interpolate, isRtl, missingKeys, resolveLang, translate, translatePlural } from './i18n';
+import { LANGS, interpolate, isRtl, localeTag, missingKeys, resolveLang, shortDate, translate, translatePlural } from './i18n';
+import { formatValue, numberFormat } from './cards';
 import { ar, en } from './strings';
 
 describe('the two languages', () => {
@@ -66,5 +67,39 @@ describe('words', () => {
   });
   test('a missing key reads as the key itself rather than nothing', () => {
     expect(translate('en', 'no.such.key' as never)).toBe('no.such.key');
+  });
+});
+
+describe('dates and numbers in Arabic: Latin digits, the Gregorian calendar', () => {
+  const dec1 = Date.UTC(2026, 11, 1, 12);
+  test('one locale tag for both languages', () => {
+    expect(localeTag('ar')).toBe('ar-SA-u-nu-latn-ca-gregory');
+    expect(localeTag('en')).toBe('en');
+  });
+
+  test('the team’s short date is 1 December, not the Hijri date in Arabic-Indic digits', () => {
+    const ar = shortDate(dec1, 'ar');
+    expect(ar).toMatch(/^1 ديسمبر$/);
+    expect(ar).not.toMatch(/[٠-٩]/);
+    expect(shortDate(dec1, 'en')).toBe('Dec 1');
+  });
+
+  test('cards’ dates and numbers use the same locale', () => {
+    expect(formatValue('2026-12-01', 'ar', 'date')).not.toMatch(/[٠-٩]|هـ/);
+    expect(formatValue('2026-12-01', 'ar', 'date')).toContain('2026');
+    expect(numberFormat('ar').format(1234)).not.toMatch(/[٠-٩]/);
+  });
+});
+
+describe('no promise of a notification until push works (#46)', () => {
+  test('outside the notification settings, no string says a notification will come', () => {
+    const promise = /you (will |’ll |'ll )?get a notification|you.ll be notified|we.ll notify|يصلك إشعار|ستصلك|سيصلك إشعار|نرسل لك إشعار/i;
+    const bad = [...Object.entries(en), ...Object.entries(ar)].filter(([k, v]) => !k.startsWith('settings.') && promise.test(v)).map(([k]) => k);
+    expect(bad).toEqual([]);
+  });
+
+  test('the approvals list says you see a request when you open the app', () => {
+    expect(translate('en', 'approvals.empty.body')).toContain('You’ll see it when you open the app.');
+    expect(translate('ar', 'approvals.empty.body')).toContain('وتراه حين تفتح التطبيق');
   });
 });

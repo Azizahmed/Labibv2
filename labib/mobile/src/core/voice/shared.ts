@@ -19,5 +19,4 @@ export { GRACE_MS, carefulHearing, endQuietMs, junkHeard, pcmPeakDb, tooQuiet } 
 export { DUCK_GAIN, VERIFY_PRE_MS, VoiceLevel, novelty, ownWords, verifyCutIn } from '../../../../../apps/desktop/src/renderer/src/features/voice/bargeIn';
 export { LEVEL_INTERVAL_MS, createLoudness, playbackLevel, stepLoudness, type LoudnessState } from '../../../../../apps/desktop/src/renderer/src/features/voice/levels';
 export { firstClauseMin, speakableEnd, speakablePiece } from '../../../../../apps/desktop/src/renderer/src/features/voice/speakable';
-export { NABRA_MAX_PHONEMES, nabraInput, nabraPhonemes, phonemePieces } from '../../../../../apps/desktop/src/main/core/services/nabraText';
 export { kokoroText } from '../../../../../apps/desktop/src/main/core/services/kokoroText';

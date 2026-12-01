@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import { GatewayError, type ProbeOptions, type RelaySession } from '@appubot/client';
 import { toBase64Url } from '@appubot/protocol';
-import { cloudAddress, findRoute, keyBytes, type RouteDeps } from './route';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cloudAddress, fileRequestUrl, findRoute, keyBytes, type RouteDeps } from './route';
 
 const KEY = toBase64Url(new Uint8Array(32).fill(9));
 const ROOM = 'abcdefghijklmnopqrstuvwxyz';
@@ -126,5 +128,27 @@ describe('a Labib cloud computer', () => {
     const { d } = deps({ probe: null });
     await expect(findRoute({ hosts: ['abc123.c.labib.bot'], port: 443 }, { deps: d })).rejects.toMatchObject({ code: 'unreachable' });
     expect(d.cloud).not.toHaveBeenCalled();
+  });
+});
+
+describe('reading a file the computer holds', () => {
+  test('the URL is the gateway’s own path on the route, with no token in it', () => {
+    expect(fileRequestUrl('http://192.168.1.20:7890', { url: '/files/f1' })).toBe('http://192.168.1.20:7890/files/f1');
+    expect(fileRequestUrl(`connect://${ROOM}`, '/pages/p?v=1')).toBe(`connect://${ROOM}/pages/p?v=1`);
+    expect(fileRequestUrl('http://10.0.0.5:7890/', '/files/a')).not.toContain('token');
+  });
+
+  test('anything that is not the gateway’s own path is refused', () => {
+    for (const bad of ['https://evil.com/x', '//evil.com/x', '/\\evil.com', '/..//evil.com', 'files/a']) {
+      expect(() => fileRequestUrl('http://10.0.0.5:7890', bad)).toThrow(GatewayError);
+    }
+  });
+
+  test('the phone never puts its token into a URL', () => {
+    const ROOT = join(__dirname, '..');
+    for (const f of ['platform/link.ts', 'platform/app.ts', 'platform/files.ts']) {
+      const text = readFileSync(join(ROOT, f), 'utf8');
+      expect(text, f).not.toMatch(/\.fileUrl\(|[?&]token=/);
+    }
   });
 });

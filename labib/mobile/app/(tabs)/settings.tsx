@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, ScrollView } from 'react-native';
+import { downloadPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, routeLabel } from '../../src/core/conn';
 import type { LangSetting } from '../../src/core/i18n';
@@ -31,7 +32,7 @@ const THEME_OPTIONS: { value: ThemeSetting; icon: IconName }[] = [
 
 export default function Settings() {
   const router = useRouter();
-  const { t, rtl } = useWords();
+  const { t, rtl, lang } = useWords();
   const { c } = useTheme();
   const settings = useApp((m) => m.settings);
   const computers = useApp((m) => m.computers);
@@ -120,7 +121,9 @@ export default function Settings() {
         </Section>
 
         <Section title={t('settings.about')}>
-          <Row icon="info" label={t('settings.version')} value={Constants.expoConfig?.version ?? ''} last />
+          <Row icon="info" label={t('settings.version')} value={Constants.expoConfig?.version ?? ''} />
+          {/* installed from an APK: nothing updates it by itself, so the site's download page is where a newer one is */}
+          <Row icon="external" label={t('settings.update')} value={t('settings.update.hint')} onPress={() => { void Linking.openURL(downloadPage(lang)); }} last trailing={chevron} />
         </Section>
 
         {computer ? <Button variant="danger" label={t('computers.unpair')} busy={busy} onPress={confirmUnpair} /> : null}

@@ -1,13 +1,11 @@
-// Labib's on-device voice (labib/mobile/modules/labib-voice): sherpa-onnx 2.0.0 (the desktop's version) runs the speech
-// models, piper-phonemize 1.6.1 (the desktop's version, the same espeak-ng) gives Nabra Saudi its phonemes.
+// Labib's on-device voice (labib/mobile/modules/labib-voice): sherpa-onnx 2.0.0 (the desktop's version, Apache-2.0)
+// runs the speech models. It comes from its official GitHub release, pinned by sha256, fetched once into `libs/`
+// (gitignored) when Gradle first configures this project. Only its classes and JNI libraries are taken: its C and C++
+// API libraries aren't used. sherpa-onnx 2 has no espeak-ng.
 //
-// Both come from their official GitHub releases, pinned by sha256, fetched once into `libs/` (gitignored) when Gradle
-// first configures this project. Only their classes and JNI libraries are taken: sherpa-onnx's C and C++ API
-// libraries aren't used, and piper-phonemize's bundled espeak-ng-data (19 MB) isn't shipped: the phone reads the copy
-// that downloads with the Nabra model, as the desktop does.
-//
-// `-PlabibVoicePhonemizer=false` (or LABIB_VOICE_PHONEMIZER=0) leaves piper-phonemize (GPL-3.0, espeak-ng) out of the
-// APK; Nabra Saudi then shows as not available on the phone.
+// No espeak-ng (GPL-3.0) and no piper-phonemize in the APK (the owner's decision, 2026-12-01, Jadawel 1171 #37): Nabra
+// Saudi, which needs espeak-ng's phonemes, reads through the paired computer. `checkNoEspeak` below fails the build if
+// a JNI library with espeak-ng's functions comes back; src/core/voice/noEspeak.test.ts checks these sources.
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
@@ -25,19 +23,6 @@ def SHERPA = [
   name: 'sherpa-onnx-2.0.0',
   libs: ['libsherpa-onnx-jni.so', 'libonnxruntime.so'],
 ]
-def PIPER = [
-  url: 'https://github.com/csukuangfj/piper-phonemize/releases/download/v1.6.1/piper-phonemize-1.6.1.aar',
-  sha256: 'e8cf1b31c85a199f3258144bc5c4c23b1ce942c3e5ed7fea7dd0d4227980e285',
-  name: 'piper-phonemize-1.6.1',
-  libs: ['libpiper-phonemize-jni.so'],
-]
-
-def phonemizerOn = {
-  def p = project.findProperty('labibVoicePhonemizer')
-  def e = System.getenv('LABIB_VOICE_PHONEMIZER')
-  return !(p == 'false' || e == '0' || e == 'false')
-}()
-
 def libsDir = new File(projectDir, 'libs')
 def jniOut = new File(libsDir, 'jniLibs')
 
@@ -80,8 +65,22 @@ def unpack = { Map lib ->
 }
 
 def sherpaJar = unpack(SHERPA)
-def piperJar = phonemizerOn ? unpack(PIPER) : null
-if (!phonemizerOn) PIPER.libs.each { n -> fileTree(jniOut).matching { include "**/${n}" }.each { it.delete() } }
+// a piper-phonemize library left in libs/ by an older build never reaches the APK
+fileTree(libsDir).matching { include '**/*piper*' }.each { it.delete() }
+
+/** espeak-ng's own functions: a JNI library that exports them carries espeak-ng (GPL-3.0) */
+def ESPEAK_SYMBOLS = ['espeak_Initialize', 'espeak_ng_Initialize', 'espeak_TextToPhonemes', 'espeak_SetVoiceByName']
+def checkNoEspeak = tasks.register('checkNoEspeak') {
+  description = 'Fails when a JNI library in this module carries espeak-ng (GPL-3.0)'
+  doLast {
+    fileTree(jniOut).matching { include '**/*.so' }.each { so ->
+      def text = new String(so.bytes, 'ISO-8859-1')
+      def found = ESPEAK_SYMBOLS.findAll { text.contains(it) }
+      if (so.name.contains('piper') || found) throw new GradleException("labib-voice: ${so} carries espeak-ng (${found ?: so.name}); the APK must not")
+    }
+  }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn checkNoEspeak }
 
 android {
   namespace 'sa.labib.voice'
@@ -89,20 +88,15 @@ android {
     versionCode 1
     versionName '0.1.0'
     consumerProguardFiles 'proguard-rules.pro'
-    buildConfigField 'boolean', 'PHONEMIZER', phonemizerOn ? 'true' : 'false'
   }
-  buildFeatures { buildConfig true }
   sourceSets {
     main {
       jniLibs.srcDirs += [jniOut]
       // no model is in the APK, Silero VAD included: the app downloads them after install (src/core/voice/phonePack.ts)
-      if (!phonemizerOn) java.excludes += ['**/Phonemizer.kt']
-      if (phonemizerOn) java.srcDirs += ['src/phonemizer/java']
     }
   }
 }
 
 dependencies {
   implementation files(sherpaJar)
-  if (piperJar != null) implementation files(piperJar)
 }

@@ -74,6 +74,7 @@ export interface CallDeps {
   /** the voice reads far away (the computer's): the first piece is longer */
   readsFar(): boolean;
   onState(s: CallState): void;
+  /** timing and state only: never the words heard or read (they are personal data) */
   log?(what: string, data?: Record<string, unknown>): void;
 }
 
@@ -146,7 +147,7 @@ export class Call {
         if (this.last && owner === this.last.messageId) this.last.played = true;
         const r = this.reply;
         if (!r || owner !== r.id) return;
-        this.log('reading', { text });
+        this.log('reading', { chars: text.length });
         if (this.speakError && this.s.error === this.speakError) this.set({ error: null });
         this.speakError = null;
         this.set({ phase: 'speaking', said: text });
@@ -231,7 +232,7 @@ export class Call {
     this.recording = this.micOpen;
     const h = this.micOpen
       ? new Hearing(
-        (pcm) => this.d.hear(pcm).then((text) => { this.log('heard', { ms: Math.round(pcm.length / 16), text }); return text; }),
+        (pcm) => this.d.hear(pcm).then((text) => { this.log('heard', { ms: Math.round(pcm.length / 16), chars: text.length }); return text; }),
         (text) => { if (this.alive && this.hearing === h) this.set({ heard: text }); },
         {
           quiet: (peak) => tooQuiet(peak, this.voiceLevel.db),
@@ -320,13 +321,13 @@ export class Call {
     if (!verdict || !live()) return;
     this.check = null;
     if (!verdict.cut) {
-      this.log('cut-in rejected', { text: verdict.text, why: verdict.reason });
+      this.log('cut-in rejected', { chars: verdict.text.length, why: verdict.reason });
       this.d.speaker.duck(false);
       this.newRecording();
       this.settle();
       return;
     }
-    this.log('cut-in', { text: verdict.text });
+    this.log('cut-in', { chars: verdict.text.length });
     this.verified = true;
     hearing.cutIn(this.d.now() - check.onset + VERIFY_PRE_MS);
     this.set({ heard: verdict.text, error: null });
@@ -381,13 +382,13 @@ export class Call {
       else if (hearing) {
         heard = await hearing.finish();
         text = heard.text.trim();
-        if (text && junkHeard(text, peak, voiceDb)) { this.log('turn dropped', { why: 'silence hallucination', text }); text = ''; }
+        if (text && junkHeard(text, peak, voiceDb)) { this.log('turn dropped', { why: 'silence hallucination', chars: text.length }); text = ''; }
       }
       if (!this.alive) return;
-      this.log('turn end', { ms: heard?.durationMs, parts: heard?.segments, text });
+      this.log('turn end', { ms: heard?.durationMs, parts: heard?.segments, chars: text.length });
       if (text && vet !== null) {
         const n = novelty(text, vet);
-        if (!ownWords(n)) { this.log('turn dropped', { why: 'the bot’s own words', text }); text = ''; }
+        if (!ownWords(n)) { this.log('turn dropped', { why: 'the bot’s own words', chars: text.length }); text = ''; }
       }
       const before = joined ? await joined.text : '';
       const full = joinSegments([before, text]);

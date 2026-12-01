@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Linking, StyleSheet, View } from 'react-native';
 import type { UiEvent } from '@labib/genui';
 import { cardTitle, cardView, dirOf, type CardPart } from '../../core/cards';
+import { errorKey } from '../../core/conn';
 import { sendCardEvent } from '../../platform/app';
 import { haptics } from '../../platform/haptics';
 import { useWords } from '../hooks';
@@ -59,7 +60,7 @@ export function BotCard({ part, threadId, messageId }: { part: CardPart; threadI
       setError(null);
     } catch (e) {
       haptics.error();
-      setError(t('card.couldNot', { error: e instanceof Error ? e.message : String(e) }));
+      setError(t('card.couldNot', { error: t(errorKey(e)) }));
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setError(null), ERROR_SHOWN_MS);
       throw e;

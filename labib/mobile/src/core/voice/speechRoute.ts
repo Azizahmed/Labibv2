@@ -32,7 +32,11 @@ export function routeFor(v: PhoneVoice, engine: PhoneEngine | null, ready: (id: 
   const away = v.where !== 'phone';
   const hear: Place | null = here(v.sttModel) ? 'phone' : away && computerHears(computer) ? 'computer' : null;
   const speak: Place | null = here(v.ttsModel) ? 'phone' : away && computerSpeaks(computer) ? 'computer' : null;
-  const why = !engine?.available ? 'no-engine' as const : !can(v.sttModel) || !can(v.ttsModel) ? 'unavailable' as const : (!ready(v.sttModel) || !ready(v.ttsModel)) ? 'not-downloaded' as const : undefined;
+  // a half that would run here once downloaded says so first (the download is offered), even when the other half can't
+  // run here at all (Nabra Saudi reads on the computer: no espeak-ng in the app)
+  const whyOf = (id: VoiceModelId) => (!can(id) ? 'unavailable' as const : !ready(id) ? 'not-downloaded' as const : undefined);
+  const waits = (hear !== 'phone' && whyOf(v.sttModel) === 'not-downloaded') || (speak !== 'phone' && whyOf(v.ttsModel) === 'not-downloaded');
+  const why = !engine?.available ? 'no-engine' as const : waits ? 'not-downloaded' as const : whyOf(v.sttModel) ?? whyOf(v.ttsModel);
   return { hear, speak, ...(why && (hear !== 'phone' || speak !== 'phone') ? { why } : {}) };
 }
 

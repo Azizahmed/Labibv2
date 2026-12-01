@@ -5,7 +5,7 @@ import {
   PHONE_MODELS, defaultPhoneVoice, downloadCheck, followState, modelSize, parsePhoneVoice, phoneModel, planFromComputer, sameVoice, type ComputerVoice, type PhoneEngine,
 } from './phoneModels';
 
-const ENGINE: PhoneEngine = { available: true, phonemizer: true, memoryBytes: 6e9 };
+const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9 };
 /** this computer's voice as the user set it up (~/.config/Labib/settings.json, 2026-11-29) */
 const COMPUTER: ComputerVoice = {
   computerId: 'pc_1', name: 'Aziz’s Mac',
@@ -37,19 +37,19 @@ describe('the manifest is shared, not copied', () => {
 });
 
 describe('the phone runs the computer’s pair', () => {
-  test('Nemotron and Nabra run, and Kokoro for English replies; the rest is not on phones yet', () => {
-    expect(PHONE_MODELS).toEqual(['nemotron-3.5-asr', 'nabra-saudi', 'kokoro-en', 'nabra-saudi-7m']);
-    expect(phoneModel('nabra-saudi-7m', ENGINE).unavailable).toBeUndefined();
+  test('Nemotron hears and Kokoro reads English here; Nabra reads on the computer (no espeak-ng, #37); the rest is not on phones yet', () => {
+    expect(PHONE_MODELS).toEqual(['nemotron-3.5-asr', 'kokoro-en']);
     expect(phoneModel('nemotron-3.5-asr', ENGINE).unavailable).toBeUndefined();
-    expect(phoneModel('nabra-saudi', ENGINE).unavailable).toBeUndefined();
+    expect(phoneModel('kokoro-en', ENGINE).unavailable).toBeUndefined();
+    expect(phoneModel('nabra-saudi', ENGINE).unavailable).toBe('computer-reads');
+    expect(phoneModel('nabra-saudi-7m', ENGINE).unavailable).toBe('computer-reads');
     expect(phoneModel('supertonic-3', ENGINE).unavailable).toBe('not-on-phones');
     expect(phoneModel('cohere-transcribe', ENGINE).unavailable).toBe('not-on-phones');
   });
 
-  test('without the native engine nothing runs here; without espeak-ng Nabra doesn’t', () => {
+  test('without the native engine nothing runs here', () => {
     expect(phoneModel('nemotron-3.5-asr', null).unavailable).toBe('no-engine');
-    expect(phoneModel('nabra-saudi', { ...ENGINE, phonemizer: false }).unavailable).toBe('no-phonemizer');
-    expect(phoneModel('nabra-saudi-7m', { ...ENGINE, phonemizer: false }).unavailable).toBe('no-phonemizer');
+    expect(phoneModel('nabra-saudi', null).unavailable).toBe('no-engine');
   });
 
   test('sizes are the manifest’s', () => {
@@ -63,21 +63,23 @@ describe('same as my computer', () => {
   test('the phone takes the computer’s models, language and voice, and installs only its pair', () => {
     const plan = planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE);
     expect(plan.voice).toMatchObject({ sttModel: 'nemotron-3.5-asr', language: 'auto', ttsModel: 'nabra-saudi', voice: 'af_msa', follows: { computerId: 'pc_1' } });
-    expect(plan.install).toEqual(['nemotron-3.5-asr', 'nabra-saudi']);
-    expect(plan.unsupported).toEqual([]);
+    // Nabra Saudi is the computer's part: it reads for the phone
+    expect(plan.install).toEqual(['nemotron-3.5-asr']);
+    expect(plan.unsupported).toEqual(['nabra-saudi']);
   });
 
   test('Nabra Saudi small and fast picked on the computer comes to the phone too', () => {
     const plan = planFromComputer({ ...COMPUTER, voice: { ...COMPUTER.voice, ttsModel: 'nabra-saudi-7m' } }, defaultPhoneVoice(), ENGINE);
     expect(plan.voice).toMatchObject({ ttsModel: 'nabra-saudi-7m', voice: 'af_msa' });
-    expect(plan.install).toEqual(['nemotron-3.5-asr', 'nabra-saudi-7m']);
+    expect(plan.install).toEqual(['nemotron-3.5-asr']);
+    expect(plan.unsupported).toEqual(['nabra-saudi-7m']);
   });
 
   test('a pair picked later on the computer is followed, and one the phone can’t run is named', () => {
     const plan = planFromComputer({ ...COMPUTER, voice: { sttModel: 'parakeet-unified-en', language: 'en', ttsModel: 'nabra-saudi', voice: 'af_msa' } }, defaultPhoneVoice(), ENGINE);
     expect(plan.voice.sttModel).toBe('parakeet-unified-en');
-    expect(plan.install).toEqual(['nabra-saudi']);
-    expect(plan.unsupported).toEqual(['parakeet-unified-en']);
+    expect(plan.install).toEqual([]);
+    expect(plan.unsupported).toEqual(['parakeet-unified-en', 'nabra-saudi']);
   });
 
   test('a model this build doesn’t know keeps the phone’s', () => {
@@ -113,8 +115,9 @@ describe('nothing left to do', () => {
     expect(sameVoice(planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE).voice, COMPUTER, ENGINE, both)).toBe('done');
   });
 
-  test('a model still to download: the button', () => {
-    expect(sameVoice(defaultPhoneVoice(), COMPUTER, ENGINE, onlyStt)).toBe('offer');
+  test('a model still to download: the button; Nabra is never one (the computer reads it)', () => {
+    expect(sameVoice(defaultPhoneVoice(), COMPUTER, ENGINE, onlyStt)).toBe('done');
+    expect(sameVoice(defaultPhoneVoice(), COMPUTER, ENGINE, () => false)).toBe('offer');
     expect(sameVoice(planFromComputer(COMPUTER, defaultPhoneVoice(), ENGINE).voice, COMPUTER, ENGINE, () => false)).toBe('offer');
   });
 
@@ -132,7 +135,6 @@ describe('nothing left to do', () => {
 
   test('a phone that can’t run the pair is never done; before the computer is known, nothing shows', () => {
     expect(sameVoice(defaultPhoneVoice(), COMPUTER, null, both)).toBe('offer');
-    expect(sameVoice(defaultPhoneVoice(), COMPUTER, { ...ENGINE, phonemizer: false }, both)).toBe('offer');
     expect(sameVoice(defaultPhoneVoice(), null, ENGINE, both)).toBe('none');
   });
 });
