@@ -251,8 +251,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   const appsOf = (cx: CallCtx) => s.composioFor(scopeOf(cx));
   /** the connected apps of the calling bot's person */
   const botApps = (cx: CallCtx) => s.composioFor(s.logins.scopeOfBotId(agentCtx(cx).botId));
-  // LABIB: MCP Apps' host, where the app gave one
-  const mcpApps = () => { if (!s.mcpApps) throw new RpcError('unsupported', 'Apps from connectors aren’t shown on this computer.'); return s.mcpApps; };
+  // LABIB: MCP Apps' host, where the app gave one; without it `unavailable`, as every Labib host
+  const mcpApps = () => { if (!s.mcpApps) throw new RpcError('unavailable', 'Apps from connectors aren’t shown on this computer.'); return s.mcpApps; };
   // LABIB: WebMCP's host, once made (`agent.web`); null: this app gives none
   let web: WebHost | null | undefined;
   // LABIB: the Browser tab's `web.*` ask the same host (made here if no bot has opened a page yet), or `unavailable`

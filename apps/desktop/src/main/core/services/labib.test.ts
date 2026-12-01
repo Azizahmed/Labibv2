@@ -273,3 +273,12 @@ describe('the folder a bot works in (Bot.folder)', () => {
     expect(renderAgentInstructions({ ...plain, folder: plain.workspace })).toBe(text);
   });
 });
+
+// LABIB: a Labib method whose host the app didn't give answers `unavailable`, as every Labib host does (Jadawel 1171 #51)
+describe('a Labib host the app didn’t give', () => {
+  it('MCP Apps: unavailable, not unsupported', async () => {
+    const { buildHandlers } = await import('../handlers');
+    const h = buildHandlers(core.ctx);
+    expect(() => h['mcpApps.view']({ appId: 'app_none' } as never, { role: 'owner', deviceId: 'desktop' })).toThrow(expect.objectContaining({ code: 'unavailable' }));
+  });
+});
