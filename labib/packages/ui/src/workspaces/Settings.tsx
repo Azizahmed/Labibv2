@@ -14,7 +14,7 @@ import { useWorkspacesUi, watchWorkspaces, type WorkspacesBridge, type Workspace
 import { Copy, Upload } from './icons';
 import { MarkPicker } from './MarkPicker';
 import { MarkOf } from './Switcher';
-import { archivedItems, deleteOutcome, refusal, shortDate, shownWorkspace, sixMonthsAfter, workspaceName } from './model';
+import { archivedItems, deleteOutcome, iso, refusal, shortDate, shownWorkspace, sixMonthsAfter, workspaceName } from './model';
 
 /** whether Settings shows the Workspace group (this computer has workspaces) */
 export function useWorkspacesShown(bridge: WorkspacesBridge): boolean {
@@ -74,7 +74,7 @@ function TeamAdmin({ kit, bridge, w }: { kit: WorkspacesKit; bridge: WorkspacesB
     try {
       await bridge.call('workspaces.answer', { id: w.id, requestId: r.id, approve });
       setRequests((list) => (list ?? []).filter((x) => x.id !== r.id));
-      if (approve) bridge.toast(t('labib.workspaces.accepted', { who: r.name || r.email }), 'success');
+      if (approve) bridge.toast(t('labib.workspaces.accepted', { who: iso(r.name || r.email) }), 'success');
     } catch (e) { bridge.toast(refusal(e, workspaceName(w)), 'error'); }
     setAnswering(null);
   };
@@ -208,7 +208,7 @@ export function WorkspaceGeneral({ kit, bridge }: { kit: WorkspacesKit; bridge: 
               title={<span className="lb-ws-row-title"><MarkOf bridge={bridge} w={a} size={18} label="" /><bdi>{workspaceName(a)}</bdi></span>}
               description={a.archivedAt ? t('labib.workspaces.archived.line', { date: shortDate(a.archivedAt, lang), purge: shortDate(sixMonthsAfter(a.usedAt && a.usedAt > a.archivedAt ? a.usedAt : a.archivedAt), lang) }) : undefined}
             >
-              <kit.Button variant="secondary" size="sm" onClick={() => void bridge.call('workspaces.restore', { id: a.id }).then(() => bridge.toast(t('labib.workspaces.restored', { name: workspaceName(a) }), 'success'), (e: unknown) => bridge.toast(refusal(e, workspaceName(a)), 'error'))}>{t('labib.workspaces.restore')}</kit.Button>
+              <kit.Button variant="secondary" size="sm" onClick={() => void bridge.call('workspaces.restore', { id: a.id }).then(() => bridge.toast(t('labib.workspaces.restored', { name: iso(workspaceName(a)) }), 'success'), (e: unknown) => bridge.toast(refusal(e, workspaceName(a)), 'error'))}>{t('labib.workspaces.restore')}</kit.Button>
             </kit.SettingRow>
           ))}
         </kit.SettingsGroup>

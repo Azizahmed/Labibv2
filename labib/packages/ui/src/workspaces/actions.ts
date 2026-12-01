@@ -7,7 +7,7 @@ import { t } from '@appubot/chat-core';
 import type { Workspace } from '@appubot/protocol';
 import type { Mark } from '@labib/workspaces/marks';
 import { setWorkspacesUi, workspacesUi, type WorkspacesBridge } from './host';
-import { busyNames, deleteOutcome, nameList, pickAction, refusal, workspaceName, type OnScreen } from './model';
+import { busyNames, deleteOutcome, iso, nameList, pickAction, refusal, workspaceName, type OnScreen } from './model';
 
 /** how long the window waits for its own reload after a switch before it gives up waiting (the real app) */
 const RELOAD_WAIT_MS = 20_000;
@@ -66,7 +66,7 @@ export async function createWorkspace(bridge: WorkspacesBridge, f: { name: strin
         bridge.toast(t('labib.workspaces.checkout'), 'info');
         return null;
       }
-      bridge.toast(t('labib.workspaces.teamCreated', { name }), 'success');
+      bridge.toast(t('labib.workspaces.teamCreated', { name: iso(name) }), 'success');
       if (r.workspace?.team) await bridge.openTeam(r.workspace.team);
       return null;
     }
@@ -100,7 +100,7 @@ export async function joinWorkspace(bridge: WorkspacesBridge, code: string): Pro
 export function deleteWorkspace(bridge: WorkspacesBridge, w: Workspace): void {
   const outcome = deleteOutcome(w);
   if (outcome === 'forbidden') return;
-  const name = workspaceName(w);
+  const name = iso(workspaceName(w));
   bridge.confirm({
     title: t('labib.workspaces.delete.title', { name }),
     body: t(outcome === 'now' ? 'labib.workspaces.delete.now' : outcome === 'team' ? 'labib.workspaces.delete.team' : 'labib.workspaces.delete.archive'),
@@ -126,7 +126,7 @@ export function deleteWorkspace(bridge: WorkspacesBridge, w: Workspace): void {
 export async function setMuted(bridge: WorkspacesBridge, w: Workspace, muted: boolean): Promise<void> {
   try {
     await bridge.call('workspaces.update', { id: w.id, muted });
-    bridge.toast(t(muted ? 'labib.workspaces.muted' : 'labib.workspaces.unmuted', { name: workspaceName(w) }), 'success');
+    bridge.toast(t(muted ? 'labib.workspaces.muted' : 'labib.workspaces.unmuted', { name: iso(workspaceName(w)) }), 'success');
   } catch (e) {
     bridge.toast(refusal(e, workspaceName(w)), 'error');
   }

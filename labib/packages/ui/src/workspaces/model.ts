@@ -91,8 +91,14 @@ export function busyNames(e: unknown): string[] | null {
   return names;
 }
 
-/** names in a run, in the interface's language ("Ada, Omar" / "Ada، Omar") */
-export const nameList = (names: readonly string[]): string => names.join(getLocale() === 'ar' ? '، ' : ', ');
+/**
+ * names in a run, in the interface's language ("Ada, Omar" / "Ada، Omar"), each one isolated (FSI … PDI) so a Latin name
+ * inside an Arabic sentence doesn't carry the punctuation after it to the wrong side
+ */
+export const nameList = (names: readonly string[]): string => names.map(iso).join(getLocale() === 'ar' ? '، ' : ', ');
+
+/** a name set apart from the sentence around it (FSI … PDI), so either script reads right inside the other */
+export function iso(name: string): string { return `\u2068${name}\u2069`; }
 
 /** what deleting this workspace does: Personal stays; a team's is archived by its backend; one never used goes at once */
 export type DeleteOutcome = 'forbidden' | 'now' | 'archive' | 'team';

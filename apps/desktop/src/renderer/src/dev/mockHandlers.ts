@@ -966,7 +966,7 @@ export function createHandlers(g: MockGateway): Handlers {
           if (w.current) return { ok: true as const };
           if (w.state === 'archived') throw new GatewayError('archived', 'That workspace is archived: restore it first.');
           if (w.kind !== 'local') throw new GatewayError('unavailable', 'A team workspace opens on its team’s computer.');
-          if (busy && !p.force) throw new GatewayError('busy', 'Ledger and Appu are in the middle of a turn.', { botIds: ['bot_ledger', 'bot_appu'], names: ['Ledger', 'Appu'] });
+          if (busy && !p.force) throw new GatewayError('busy', 'Ledger and Labib are in the middle of a turn.', { botIds: ['bot_ledger', 'bot_appu'], names: ['Ledger', 'Labib'] });
           busy = false;
           switchTo(w.id);
           return { ok: true as const };

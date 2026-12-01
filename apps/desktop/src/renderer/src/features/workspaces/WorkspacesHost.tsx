@@ -12,7 +12,7 @@ import { localGateway, uploadTo } from '../../lib/gateway';
 import { confirm } from '../../lib/actions';
 import { native } from '../../lib/native';
 import { IS_MAC } from '../../lib/platform';
-import { pushToast, ui } from '../../lib/store';
+import { pushToast, ui, useStore } from '../../lib/store';
 import { useLocale } from '../../lib/i18n';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { paywallStart, useCloud } from '../cloud/cloudAccount';
@@ -64,12 +64,22 @@ export const workspacesBridge: WorkspacesBridge = {
 const kitFor = (stripButton: string): WorkspacesKit => ({ Menu, Dialog, Button, Input, Switch, Tooltip, Spinner, SettingsGroup, SettingRow, stripButton });
 const SETTINGS_KIT = kitFor('');
 
+/** the strip's three round buttons (35px) and the two 11px gaps between them, and the gap before them */
+const STRIP_BUTTONS = 3 * 35 + 2 * 11 + 11;
+/** the narrowest the switcher gets: its mark alone in a round button */
+const MARK_ONLY = 35;
+
 /**
- * Where the switcher goes: in the top strip, except in Arabic on Windows and Linux, where the system's window buttons
- * sit over the strip's start and leave room for the strip's own buttons only; there it takes a row under the strip.
+ * Where the switcher goes: in the top strip while the room beside the strip's buttons holds at least its mark; else in
+ * a row under the strip. That is always so in Arabic on Windows and Linux (the system's window buttons sit over the
+ * strip's start), and on a Mac with the sidebar dragged narrow (the traffic lights keep 84px).
  */
 function useRowLayout(): boolean {
-  return useLocale() === 'ar' && !IS_MAC;
+  const ar = useLocale() === 'ar';
+  const width = useStore((s) => s.sidebarWidth);
+  if (ar && !IS_MAC) return true;
+  const start = IS_MAC && !ar ? 84 : 10;
+  return width - start - 10 - STRIP_BUTTONS < MARK_ONLY;
 }
 
 /** the switcher in the sidebar's top strip (nothing where it takes its own row) */

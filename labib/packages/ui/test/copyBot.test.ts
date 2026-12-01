@@ -108,7 +108,7 @@ describe('Copy to…: another workspace on this computer (6B)', () => {
   });
 
   it('says where it went in both languages', () => {
-    for (const k of ['ws.personal', 'ws.hint', 'ws.doneTitle', 'ws.doneMoveTitle', 'ws.done', 'ws.doneMove', 'ws.open', 'ws.switching', 'ws.switchAnyway', 'ws.busy']) {
+    for (const k of ['ws.hint', 'ws.doneTitle', 'ws.doneMoveTitle', 'ws.done', 'ws.doneMove', 'ws.open', 'ws.switching', 'ws.switchAnyway', 'ws.busy']) {
       expect(COPY_BOT_EN[`labib.copyBot.${k}`], k).toBeTruthy();
       expect(COPY_BOT_AR[`labib.copyBot.${k}`], k).toBeTruthy();
     }

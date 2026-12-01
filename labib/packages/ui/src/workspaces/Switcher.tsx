@@ -14,7 +14,7 @@ import { setWorkspacesUi, useWorkspacesUi, watchWorkspaces, type WorkspacesBridg
 import { Bell, BellOff, Check, ChevronsUpDown, CreditCard, Gear, Lock, LogIn, Plus, User, Users } from './icons';
 import { WorkspaceMark } from './Mark';
 import { MarkPicker } from './MarkPicker';
-import { joinInput, nameList, newFormProblem, shownWorkspace, suggestMark, switcherItems, workspaceName } from './model';
+import { iso, joinInput, nameList, newFormProblem, shownWorkspace, suggestMark, switcherItems, workspaceName } from './model';
 import './workspaces.css';
 
 /** the mark of a workspace with its logo where this window can show it */
@@ -73,7 +73,7 @@ export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: Work
     },
   ];
 
-  const aria = t('labib.workspaces.switcher', { name });
+  const aria = t('labib.workspaces.switcher', { name: iso(name) });
   const trigger = (props: TriggerProps) => (
     <>
       <button type="button" {...props} aria-label={aria} title={name} className="lb-ws-trigger ab-press no-drag">
@@ -143,7 +143,7 @@ export function SwitchingMoment({ kit, bridge, name, target }: { kit: Workspaces
         {target ? <MarkOf bridge={bridge} w={target} size={52} label="" /> : null}
         <div className="lb-ws-moment-title">
           <kit.Spinner size={15} className="lb-ws-muted" />
-          <span dir="auto">{t('labib.workspaces.switching', { name })}</span>
+          <span>{t('labib.workspaces.switching', { name: iso(name) })}</span>
         </div>
         <p className="lb-ws-p">{t('labib.workspaces.switchingHint')}</p>
       </div>
@@ -290,7 +290,7 @@ export function JoinDialog({ kit, bridge, onClose }: { kit: WorkspacesKit; bridg
             className={raw ? 'lb-ws-code' : undefined}
           />
           {error ? <p role="alert" className="lb-ws-error">{error}</p> : null}
-          <p className="lb-ws-p" style={{ fontSize: 12 }}>{t('labib.workspaces.join.beside', { current: shown ? workspaceName(shown) : t('labib.workspaces.personal') })}</p>
+          <p className="lb-ws-p" style={{ fontSize: 12 }}>{t('labib.workspaces.join.beside', { current: iso(shown ? workspaceName(shown) : t('labib.workspaces.personal')) })}</p>
         </form>
       )}
     </kit.Dialog>
