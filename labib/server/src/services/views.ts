@@ -47,16 +47,28 @@ export async function teamsOf(ctx: Ctx, accountId: string): Promise<{ team: Team
   return out;
 }
 
-export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'member'): Promise<CloudTeamSummary> {
+/** a team's owner: its first admin (who pays for it, `BillingService.payerOf`, and the only one who deletes it) */
+export async function teamOwnerId(ctx: Ctx, teamId: string): Promise<string | null> {
+  const first = (await ctx.repo.teamMembers.find({ teamId, role: 'admin' }, { orderBy: ['since', 'asc'], limit: 1 }))[0];
+  return first?.accountId ?? null;
+}
+
+export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'member', viewerId?: string): Promise<CloudTeamSummary> {
   const sub = await subOf(ctx, { kind: 'team', id: team.id });
   const comp = await computerOf(ctx, { kind: 'team', id: team.id });
   const members = await ctx.repo.teamMembers.count({ teamId: team.id });
   const status = accountStatus(sub, comp);
+  // as a workspace: its mark, its archive, and whether the person asking owns it
+  const space = await ctx.repo.teamSpaces.get(team.id);
+  const owner = viewerId && role === 'admin' ? (await teamOwnerId(ctx, team.id)) === viewerId : false;
   return {
     id: team.id, name: team.name, role, logins: team.logins, members,
     ...(sub && planIsWork(sub.plan) ? { plan: sub.plan, interval: sub.interval } : {}),
     ...(status ? { status } : {}),
     ...(sub?.seats ? { seats: sub.seats } : {}),
+    ...(viewerId ? { owner } : {}),
+    ...(space?.mark ? { mark: space.mark } : {}),
+    ...(space?.archivedAt ? { archivedAt: space.archivedAt, ...(space.purgeAt ? { purgeAt: space.purgeAt } : {}) } : {}),
   };
 }
 
@@ -75,7 +87,7 @@ export async function invitesForMe(ctx: Ctx, account: AccountRow): Promise<Cloud
 export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudAccount> {
   const sub = await subOf(ctx, { kind: 'account', id: account.id });
   const comp = await computerOf(ctx, { kind: 'account', id: account.id });
-  const teams = await Promise.all((await teamsOf(ctx, account.id)).map((t) => teamSummary(ctx, t.team, t.role)));
+  const teams = await Promise.all((await teamsOf(ctx, account.id)).map((t) => teamSummary(ctx, t.team, t.role, account.id)));
   const invites = await invitesForMe(ctx, account);
   const status = accountStatus(sub, comp, account);
   const ended = status === 'ended' || status === 'on_hold';
@@ -132,7 +144,7 @@ export async function teamView(ctx: Ctx, team: TeamRow, viewerId: string): Promi
   const members = await ctx.repo.teamMembers.find({ teamId: team.id }, { orderBy: ['since', 'asc'] });
   const me = members.find((m) => m.accountId === viewerId);
   const sub = await subOf(ctx, { kind: 'team', id: team.id });
-  const summary = await teamSummary(ctx, team, me?.role ?? 'member');
+  const summary = await teamSummary(ctx, team, me?.role ?? 'member', viewerId);
   const people: CloudTeamMember[] = [];
   for (const m of members) {
     const a = await ctx.repo.accounts.get(m.accountId);

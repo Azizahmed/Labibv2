@@ -24,6 +24,7 @@ import {
   type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
 import type { CloudPhonePairing } from '@appubot/protocol'; // LABIB
+import type { CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse } from '@appubot/protocol'; // LABIB: team workspaces
 import { PHONE_ID_RE, phonePairLink } from './phonePairing'; // LABIB
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type RelayTransportCtor } from '@appubot/client';
 import { cloudNoticeTitle, cloudOnlyInEffect, computerDisplayName, repairActive, workingClouds } from '@appubot/chat-core';
@@ -691,6 +692,42 @@ export class CloudAccountService {
     this.publish({ teams: (this.view.teams ?? []).filter((t) => t.team.id !== team) });
     void this.refresh().catch(() => undefined);
     return { ok: true };
+  }
+
+  /* ------------------------------------------- LABIB: team workspaces (labib/packages/workspaces) */
+
+  /** admins: the team's join code and link */
+  joinCode(team: string, rotate = false): Promise<CloudJoinCode> { return this.call(() => this.api.joinCode(team, rotate)); }
+  /** ask to join by a code or link; `joined` (an invite was waiting): the view is read again so the team is in it */
+  async join(code: string): Promise<CloudJoinResponse> {
+    const r = await this.call(() => this.api.join(code));
+    if (r.status === 'joined') await this.refresh().catch(() => undefined);
+    return r;
+  }
+  /** admins: the requests to join waiting */
+  joinRequests(team: string): Promise<CloudJoinRequests> { return this.call(() => this.api.joinRequests(team)); }
+  /** admins: accept or decline a request; the view follows (one more member, maybe one more seat) */
+  async answerJoin(team: string, requestId: string, approve: boolean): Promise<{ ok: true }> {
+    await this.call(() => this.api.answerJoinRequest(team, requestId, approve));
+    void this.refresh().catch(() => undefined);
+    return { ok: true };
+  }
+  /** a team made as a workspace: its checkout opens in the browser as billing's does, and the view is read quickly until it lands */
+  async teamWorkspace(req: CloudTeamWorkspaceRequest): Promise<CloudTeamWorkspaceResponse> { return this.afterWork(await this.call(() => this.api.teamWorkspace(req))); }
+  /** the owner: delete a team workspace (archived six months, then purged); the view follows */
+  async archiveTeam(team: string): Promise<{ archivedAt: number; purgeAt: number }> {
+    const r = await this.call(() => this.api.archiveTeam(team));
+    await this.refresh().catch(() => undefined);
+    return r;
+  }
+  /** the owner: buy an archived team back (a checkout, as `teamWorkspace`) */
+  async restoreTeam(team: string): Promise<CloudTeamWorkspaceResponse> { return this.afterWork(await this.call(() => this.api.restoreTeam(team))); }
+  private async afterWork(r: CloudTeamWorkspaceResponse): Promise<CloudTeamWorkspaceResponse> {
+    if (r.status === 'checkout' && r.checkoutUrl) {
+      if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
+      void this.afterCheckout().catch(() => undefined);
+    } else await this.refresh().catch(() => undefined);
+    return r;
   }
 
   /**

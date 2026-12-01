@@ -11,6 +11,11 @@ import {
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema,
   type CloudCreditSettings, type CloudPromo, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
 } from '@appubot/protocol';
+// LABIB: team workspaces (labib/packages/workspaces): join codes, join requests, a team made as a workspace, its archive
+import {
+  CloudJoinCodeSchema, CloudJoinRequestsSchema, CloudJoinResponseSchema, CloudTeamArchiveResponseSchema, CloudTeamWorkspaceResponseSchema,
+  type CloudJoinCode, type CloudJoinRequests, type CloudJoinResponse, type CloudTeamWorkspaceRequest, type CloudTeamWorkspaceResponse,
+} from '@appubot/protocol';
 
 /** how long `pair` may take: the backend wakes the computer and waits for its gateway before it asks for the code */
 export const CLOUD_PAIR_WAIT_MS = 240_000;
@@ -201,6 +206,22 @@ export class CloudApi {
   /** accept an invite: by its id (listed in `account().invites`) or the link's token */
   acceptInvite(by: { inviteId?: string; token?: string }): Promise<CloudTeam> { return this.call('POST', '/invites/accept', CloudTeamSchema, by); }
   declineInvite(inviteId: string): Promise<{ ok: true }> { return this.call('POST', '/invites/decline', okSchema, { inviteId }); }
+
+  // --- LABIB: team workspaces (docs/contracts/backend-api.md "Team workspaces") ---
+  /** admins: the team's one active join code and its link (`rotate`: a new one, the old one ends) */
+  joinCode(team: string, rotate = false): Promise<CloudJoinCode> { return this.call('POST', `/teams/${enc(team)}/join-code`, CloudJoinCodeSchema, rotate ? { rotate } : {}); }
+  /** ask to join a team by its code or link: `pending` until an admin answers, `joined` when an invite was waiting */
+  join(code: string): Promise<CloudJoinResponse> { return this.call('POST', '/join', CloudJoinResponseSchema, { code }); }
+  /** admins: the requests waiting, oldest first */
+  joinRequests(team: string): Promise<CloudJoinRequests> { return this.call('GET', `/teams/${enc(team)}/join-requests`, CloudJoinRequestsSchema); }
+  /** admins: accept (a member; one seat more when none is free) or decline (nothing is sent) */
+  answerJoinRequest(team: string, requestId: string, approve: boolean): Promise<{ ok: true }> { return this.call('POST', `/teams/${enc(team)}/join-requests/${enc(requestId)}`, okSchema, { approve }); }
+  /** a team made as a workspace: a Work plan's checkout (`created` when nothing was due) */
+  teamWorkspace(req: CloudTeamWorkspaceRequest): Promise<CloudTeamWorkspaceResponse> { return this.call('POST', '/workspaces/team', CloudTeamWorkspaceResponseSchema, req); }
+  /** the owner: delete a team workspace (its plan ends, its computer stops; purged at `purgeAt`) */
+  archiveTeam(team: string): Promise<{ archivedAt: number; purgeAt: number }> { return this.call('POST', `/teams/${enc(team)}/archive`, CloudTeamArchiveResponseSchema, {}); }
+  /** the owner: buy an archived team's plan again (a checkout), so it comes back as it was */
+  restoreTeam(team: string): Promise<CloudTeamWorkspaceResponse> { return this.call('POST', `/teams/${enc(team)}/restore`, CloudTeamWorkspaceResponseSchema, {}); }
 }
 
 const enc = encodeURIComponent;

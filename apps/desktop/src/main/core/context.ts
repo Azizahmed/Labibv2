@@ -253,8 +253,15 @@ export interface WorkspacesHost {
   create(p: MethodParams<'workspaces.create'>): Promise<MethodResult<'workspaces.create'>>;
   update(p: MethodParams<'workspaces.update'>): MethodResult<'workspaces.update'>;
   delete(p: MethodParams<'workspaces.delete'>): Promise<MethodResult<'workspaces.delete'>>;
-  restore(p: MethodParams<'workspaces.restore'>): MethodResult<'workspaces.restore'>;
+  // LABIB: (team workspaces) restoring a team's archive asks the backend, so it may answer later
+  restore(p: MethodParams<'workspaces.restore'>): MethodResult<'workspaces.restore'> | Promise<MethodResult<'workspaces.restore'>>;
   switch(p: MethodParams<'workspaces.switch'>): Promise<MethodResult<'workspaces.switch'>>;
+  // LABIB: team workspaces (through the Labib account): a join code, asking to join, the requests, answering, a new team
+  invite(p: MethodParams<'workspaces.invite'>): Promise<MethodResult<'workspaces.invite'>>;
+  join(p: MethodParams<'workspaces.join'>): Promise<MethodResult<'workspaces.join'>>;
+  requests(p: MethodParams<'workspaces.requests'>): Promise<MethodResult<'workspaces.requests'>>;
+  answer(p: MethodParams<'workspaces.answer'>): Promise<MethodResult<'workspaces.answer'>>;
+  team(p: MethodParams<'workspaces.team'>): Promise<MethodResult<'workspaces.team'>>;
   /** the workspace this core serves has its notifications muted */
   muted(): boolean;
   /** stops its timers (the core is stopping) */

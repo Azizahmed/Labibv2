@@ -11,7 +11,8 @@ import { MINUTE, errMessage } from '../util';
  *    (`computer.wake`),
  *  - stops one whose payment is on hold or whose plan ended (`computer.stop`) and deletes it a day later (`computer.delete`),
  *  - resizes after an upgrade, repairs, takes nightly copies, tells computers about removed devices and members,
- *  - renews subscriptions (`billing.renewals`) and watches CranL's credit (`provider.credit`).
+ *  - renews subscriptions (`billing.renewals`) and watches CranL's credit (`provider.credit`),
+ *  - purges a team workspace its owner deleted, six months on, unless it was bought again (`team.purge`).
  * Periodic work is queued under a key per time slot, so however many processes tick, a slot runs once.
  */
 interface Policy { maxAttempts: number; backoffMs: (attempt: number) => number; giveUp?: (j: JobRow, s: Services) => Promise<void> }
@@ -46,6 +47,7 @@ export class Worker {
         if (r === 'later') return { retryAt: this.s.ctx.clock() + 10 * MINUTE };
         break;
       }
+      case 'team.purge': await this.s.workspaces.runPurge(String(p.teamId)); break;
       case 'computers.sweep': await cs.sweep(); break;
       case 'billing.renewals': await this.s.billing.runRenewals(); break;
       case 'provider.credit': await this.checkCredit(); break;

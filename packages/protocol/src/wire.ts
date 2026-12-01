@@ -268,8 +268,11 @@ export const WorkspaceSchema = z.object({
   id: z.string(), name: z.string().min(1).max(60), kind: z.enum(['local', 'team']), mark: WorkspaceMarkSchema,
   state: z.enum(['active', 'archived']), current: z.boolean(), createdAt: z.number(), usedAt: z.number().optional(),
   archivedAt: z.number().optional(), muted: z.boolean().default(false),
+  // LABIB: (team workspaces, 2C) a team workspace's team (`CloudTeamSummary.id`): the cloud computer the window points at
+  team: z.string().optional(),
 });
 export type Workspace = z.infer<typeof WorkspaceSchema>;
+export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
 // its answer `recv`) or a moment of the session's life (`life`). `data` is the message as it passed, secrets redacted.
@@ -1122,6 +1125,11 @@ export const Methods = {
   'workspaces.delete': { params: z.object({ id: z.string() }), result: z.object({ outcome: z.enum(['deleted', 'archived']) }) },
   'workspaces.restore': { params: z.object({ id: z.string() }), result: WorkspaceSchema },
   'workspaces.switch': { params: z.object({ id: z.string(), force: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
+  'workspaces.invite':   { params: z.object({ id: z.string() }), result: z.object({ code: z.string().regex(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/), link: z.string().url(), expiresAt: z.number() }) },
+  'workspaces.join':     { params: z.object({ code: z.string().min(8).max(300) /* a code or the link */ }), result: z.object({ status: z.enum(['pending', 'joined']), workspace: WorkspaceSchema.optional(), team: z.string().optional() }) },
+  'workspaces.requests': { params: z.object({ id: z.string() }), result: z.object({ requests: z.array(JoinRequestSchema) }) },
+  'workspaces.answer':   { params: z.object({ id: z.string(), requestId: z.string(), approve: z.boolean() }), result: z.object({ ok: z.literal(true) }) },
+  'workspaces.team':     { params: z.object({ name: z.string().min(1).max(60), mark: WorkspaceMarkSchema }), result: z.object({ status: z.enum(['created', 'checkout']), workspace: WorkspaceSchema.optional(), checkoutUrl: z.string().url().optional() }) },
 
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come

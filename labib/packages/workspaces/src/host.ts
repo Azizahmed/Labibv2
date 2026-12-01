@@ -2,11 +2,12 @@
  * The core's side of workspaces (`CoreDeps.workspaces`, `WorkspacesHost` in apps/desktop/src/main/core/context.ts):
  * `workspaces.*` for the owner, the `workspaces.updated` event, whether the running workspace is muted, when it was
  * last used, and the purge of old archives. One host lives in each core; the switch itself (stopping this core and
- * starting another) is the controller's (`WorkspaceSwitcher`, ./switcher.ts).
+ * starting another) is the controller's (`WorkspaceSwitcher`, ./switcher.ts). Team workspaces (2C) come from the Labib
+ * account (./teams.ts): joining by code, the requests an admin answers, a team made as a workspace, and deleting one.
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MethodParams, MethodResult, Workspace } from '@appubot/protocol';
+import type { CloudAccountView, MethodParams, MethodResult, Workspace } from '@appubot/protocol';
 import type { CoreCtx, WorkspacesHost } from '../../../../apps/desktop/src/main/core/context';
 import { RpcError } from '../../../../apps/desktop/src/main/core/util';
 import { seedSettings } from './carry';
@@ -15,6 +16,7 @@ import { folderName, pathsFor, removeWorkspaceFolders, workspacesBotsRoot, type 
 import { planGate, type PlanView } from './plan';
 import { newWorkspaceId, PERSONAL_ID, WorkspaceError, type Registry, type WorkspaceItem } from './registry';
 import { deleteOutcome, PURGE_EVERY_MS, purgeDue } from './rules';
+import { syncTeams, teamItemId, teamRef, upsertTeam, type TeamAccount, type TeamRef } from './teams';
 
 /** what the host asks of whoever switches cores (`WorkspaceSwitcher`) */
 export interface WorkspaceController {
@@ -34,6 +36,8 @@ export interface WorkspacesHostOptions {
   now?: () => number;
   /** the Labib account's view, for the plan gate (default: the core's `cloudAccount`, when signed in) */
   planView?: () => Promise<PlanView | null>;
+  /** the Labib account, for team workspaces (default: the core's `cloudAccount`; null: none, as on a cloud computer) */
+  account?: () => TeamAccount | null;
 }
 
 /** a "used" stamp is written at most this often (the first one at once) */
@@ -42,11 +46,22 @@ const USED_EVERY_MS = 60_000;
 const PLAN_WAIT_MS = 4000;
 
 export function toWire(item: WorkspaceItem, current: string): Workspace {
+  const team = teamRef(item);
   return {
     id: item.id, name: item.name, kind: item.kind, mark: { ...item.mark }, state: item.state, current: item.id === current,
     createdAt: item.createdAt, ...(item.usedAt !== undefined ? { usedAt: item.usedAt } : {}),
     ...(item.archivedAt !== undefined ? { archivedAt: item.archivedAt } : {}), muted: item.muted === true,
+    ...(team ? { team: team.id } : {}),
   };
+}
+
+/** the account's refusals in the words of `workspaces.*`: signed out, offline or on a cloud computer are all `offline` */
+function teamErr(e: unknown): unknown {
+  const code = e instanceof RpcError ? e.code : undefined;
+  if (code === 'signed_out' || code === 'cloud_unreachable' || code === 'unsupported' || code === 'sign_in_required') {
+    return new RpcError('offline', 'Sign in to Labib (Settings › Account) to use team workspaces.');
+  }
+  return e;
 }
 
 /** the registry's refusals as the gateway's errors */
@@ -91,8 +106,26 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
     const acc = ctx.s.cloudAccount;
     if (!acc.isSignedIn()) return null;
     const timeout = new Promise<null>((r) => setTimeout(() => r(null), PLAN_WAIT_MS).unref?.());
-    return Promise.race([acc.status().catch(() => null), timeout]);
+    // the plan as the backend has it now (a read a few seconds old is shared), not the last launch's
+    return Promise.race([acc.status(true).catch(() => null), timeout]);
   });
+  /** the Labib account (the core's own: `CloudAccountService` has every call a team workspace makes) */
+  const anyAccount = (): TeamAccount | null => (o.account ? o.account() : ctx.s.cloudAccount ?? null);
+  const account = (): TeamAccount => {
+    const a = anyAccount();
+    if (!a || !a.isSignedIn()) throw new RpcError('offline', 'Sign in to Labib (Settings › Account) to use team workspaces.');
+    return a;
+  };
+  const viaAccount = async <T>(fn: (a: TeamAccount) => Promise<T>): Promise<T> => {
+    const a = account();
+    try { return await fn(a); } catch (e) { throw teamErr(e); }
+  };
+  /** a team workspace's team, or `invalid` for a workspace on this computer */
+  const teamOf = (id: string): TeamRef => {
+    const t = teamRef(rpc(() => reg.require(id)));
+    if (!t) throw new RpcError('invalid', 'That workspace is on this computer: only a team workspace has members.');
+    return t;
+  };
 
   const items = (): Workspace[] => reg.items().map((i) => toWire(i, reg.current));
   const changed = (): void => { try { ctx.bus.emit('workspaces.updated', { items: items() }); } catch (e) { ctx.log.warn('workspaces: telling the clients failed', String(e)); } };
@@ -114,7 +147,12 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
       if (first) { ctx.log.info(`workspaces: ${mine} is in use (${why})`); changed(); }
     } catch (e) { ctx.log.warn('workspaces: noting use failed', String(e)); }
   };
+  // ---- team workspaces: the registry follows the account each time it is read
+  const syncFrom = (view: CloudAccountView | null | undefined): void => {
+    try { if (syncTeams(reg, view, now())) changed(); } catch (e) { ctx.log.warn('workspaces: following the account’s teams failed', String(e)); }
+  };
   const offBus = ctx.bus.on(({ event, payload }) => {
+    if (event === 'cloudAccount.updated') { syncFrom(payload as CloudAccountView); return; }
     const p = payload as { id?: string; role?: string } | undefined;
     if (event === 'message.created' && p?.role === 'user') stampUsed('a message');
     else if (event === 'bot.updated' && p?.id && !knownBots.has(p.id)) { knownBots.add(p.id); stampUsed('a new bot'); }
@@ -125,7 +163,8 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
   const purge = (): void => {
     let any = false;
     for (const item of reg.items()) {
-      if (!purgeDue(item, now(), reg.current)) continue;
+      // a team's archive is purged by the backend, and the account then drops it
+      if (item.kind === 'team' || !purgeDue(item, now(), reg.current)) continue;
       try {
         removeWorkspaceFolders(ctl.personal, item);
         reg.remove(item.id);
@@ -137,6 +176,11 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
   };
   purge();
   const timer = setInterval(purge, PURGE_EVERY_MS);
+  // the account as this computer last knew it (a read it starts lands as `cloudAccount.updated`)
+  try {
+    const a = anyAccount();
+    if (a?.isSignedIn()) void a.status().then(syncFrom, () => undefined);
+  } catch { /* no account here */ }
   timer.unref?.();
 
   const notSwitching = (): void => { if (ctl.switching()) throw new RpcError('busy', 'Labib is already moving to another workspace.'); };
@@ -188,6 +232,15 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
 
     async delete(p: MethodParams<'workspaces.delete'>): Promise<MethodResult<'workspaces.delete'>> {
       const item = rpc(() => reg.require(p.id));
+      const team = teamRef(item);
+      if (team) {
+        // a team workspace: its owner deletes it for everyone (archived six months on the backend, then purged)
+        if (!team.owner) throw new RpcError('not_admin', 'Only the workspace’s owner can delete it.');
+        const r = await viaAccount((a) => a.archiveTeam(team.id));
+        reg.patch(item.id, { state: 'archived', archivedAt: r.archivedAt });
+        changed();
+        return { outcome: 'archived' };
+      }
       const outcome = deleteOutcome(item);
       if (outcome === 'forbidden') throw new RpcError('forbidden', 'Personal can’t be deleted.');
       const isCurrent = item.id === reg.current;
@@ -206,7 +259,16 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
       return { outcome };
     },
 
-    restore(p: MethodParams<'workspaces.restore'>): MethodResult<'workspaces.restore'> {
+    restore(p: MethodParams<'workspaces.restore'>): MethodResult<'workspaces.restore'> | Promise<MethodResult<'workspaces.restore'>> {
+      const team = teamRef(rpc(() => reg.require(p.id)));
+      if (team && reg.get(p.id)?.state === 'archived') {
+        // a team's archive comes back when its owner buys its plan again (the checkout opens in the browser)
+        if (!team.owner) throw new RpcError('not_admin', 'Only the workspace’s owner can bring it back.');
+        return viaAccount((a) => a.restoreTeam(team.id)).then((r) => {
+          if (r.status === 'created' && r.team && upsertTeam(reg, r.team, now())) changed();
+          return wire(p.id);
+        });
+      }
       return rpc(() => {
         const item = reg.require(p.id);
         if (item.state === 'archived') reg.patch(item.id, { state: 'active', archivedAt: undefined });
@@ -225,6 +287,52 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
       else refuseIfBusy(ctx);
       ctl.requestSwitch(item.id);
       return { ok: true };
+    },
+
+    async invite(p: MethodParams<'workspaces.invite'>): Promise<MethodResult<'workspaces.invite'>> {
+      const team = teamOf(p.id);
+      return viaAccount((a) => a.joinCode(team.id));
+    },
+
+    async join(p: MethodParams<'workspaces.join'>): Promise<MethodResult<'workspaces.join'>> {
+      const r = await viaAccount((a) => a.join(p.code));
+      if (r.status === 'joined') {
+        // an invite was waiting: the team is the person's now; the account was read again, so the registry follows it
+        syncFrom(await account().status().catch(() => null));
+        const item = reg.get(teamItemId(r.team.id));
+        return { status: 'joined', team: r.team.name, ...(item ? { workspace: toWire(item, reg.current) } : {}) };
+      }
+      return { status: 'pending', team: r.team.name };
+    },
+
+    async requests(p: MethodParams<'workspaces.requests'>): Promise<MethodResult<'workspaces.requests'>> {
+      const team = teamOf(p.id);
+      const r = await viaAccount((a) => a.joinRequests(team.id));
+      return { requests: r.requests.map((q) => ({ id: q.id, email: q.email, ...(q.name ? { name: q.name } : {}), at: q.at })) };
+    },
+
+    async answer(p: MethodParams<'workspaces.answer'>): Promise<MethodResult<'workspaces.answer'>> {
+      const team = teamOf(p.id);
+      await viaAccount((a) => a.answerJoin(team.id, p.requestId, p.approve));
+      return { ok: true };
+    },
+
+    async team(p: MethodParams<'workspaces.team'>): Promise<MethodResult<'workspaces.team'>> {
+      const name = cleanName(p.name);
+      if (!validMark(p.mark)) throw new RpcError('invalid', 'That isn’t a mark.');
+      if (markTaken(reg.items(), p.mark)) throw new RpcError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+      const r = await viaAccount((a) => a.teamWorkspace({ name, mark: { colour: p.mark.colour, pattern: p.mark.pattern } }));
+      if (r.status === 'checkout') {
+        if (!r.checkoutUrl) throw new RpcError('cloud_error', 'The checkout didn’t come back.');
+        // paid: the account's next read brings the team, and the registry follows it
+        return { status: 'checkout', checkoutUrl: r.checkoutUrl };
+      }
+      if (!r.team) return { status: 'created' };
+      if (upsertTeam(reg, r.team, now())) changed();
+      // the window's own logo stays on this computer
+      const id = teamItemId(r.team.id);
+      if (p.mark.logo) reg.patch(id, { mark: { ...reg.require(id).mark, logo: p.mark.logo } });
+      return { status: 'created', workspace: wire(id) };
     },
 
     muted: () => reg.get(mine)?.muted === true,
