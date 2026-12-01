@@ -597,6 +597,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/catalogue':
+        specifier: workspace:*
+        version: link:../catalogue
     devDependencies:
       '@appubot/agent-runtime':
         specifier: workspace:*

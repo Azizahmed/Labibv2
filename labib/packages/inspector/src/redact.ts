@@ -11,7 +11,9 @@
  *     `SOME_TOKEN=…` lines, `"password": "…"` inside JSON text, `?token=…` in links).
  *
  * Copies are also cut down to size: long texts (pictures' base64 among them), long lists and deep nesting.
+ * The by-value net is the one Labib's redactors share (`hideKnownSecrets`, @labib/catalogue).
  */
+import { hideKnownSecrets } from '@labib/catalogue';
 
 export const REDACTED = '[redacted]';
 
@@ -73,8 +75,7 @@ export function makeRedactor(secrets: Iterable<string | undefined | null> = [], 
   const lim = { ...DEFAULT_LIMITS, ...limits };
 
   const text = (s: string): string => {
-    let out = s;
-    for (const k of known) if (out.includes(k)) out = out.split(k).join(REDACTED);
+    let out = hideKnownSecrets(s, known, REDACTED, 6);
     for (const { re, to } of SHAPES) { re.lastIndex = 0; out = out.replace(re, to); }
     return out;
   };

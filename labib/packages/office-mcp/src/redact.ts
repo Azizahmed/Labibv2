@@ -3,7 +3,7 @@
  * bots and outsiders wrote is fenced as data, never instructions (the Rust contract's `DATA_NOTE` and `redact`).
  * Pure.
  */
-import { looksSecret } from '@labib/catalogue';
+import { hideKnownSecrets, looksSecret } from '@labib/catalogue';
 
 export const SECRET_HIDDEN = '<hidden: looks like a key>';
 export const REDACTED = '<redacted>';
@@ -18,11 +18,7 @@ export const DATA_NOTE =
  * is hidden whole.
  */
 export function redact(text: string, known: readonly string[] = []): string {
-  let out = text;
-  for (const secret of known) {
-    const v = secret.trim();
-    if ([...v].length >= 4 && out.includes(v)) out = out.split(v).join(REDACTED);
-  }
+  const out = hideKnownSecrets(text, known, REDACTED);
   if (!looksSecret(out)) return out;
   // the words with where each starts and ends
   const words: { start: number; end: number }[] = [];
