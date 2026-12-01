@@ -62,7 +62,7 @@ export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'memb
   const space = await ctx.repo.teamSpaces.get(team.id);
   const owner = viewerId && role === 'admin' ? (await teamOwnerId(ctx, team.id)) === viewerId : false;
   return {
-    id: team.id, name: team.name, role, logins: team.logins, members,
+    id: team.id, name: team.name, role, logins: teamLogins(team), members,
     ...(sub && planIsWork(sub.plan) ? { plan: sub.plan, interval: sub.interval } : {}),
     ...(status ? { status } : {}),
     ...(sub?.seats ? { seats: sub.seats } : {}),
@@ -163,3 +163,6 @@ export async function teamView(ctx: Ctx, team: TeamRow, viewerId: string): Promi
     people, canManage: me?.role === 'admin', accountUrl: `${ctx.config.publicUrl}/account/teams/${encodeURIComponent(team.id)}`,
   };
 }
+
+/** A team's logins as everyone reads them: always each person's own (a row saved as `shared` before it was retired too) */
+export const teamLogins = (_team: Pick<TeamRow, 'logins'>): 'own' => 'own';

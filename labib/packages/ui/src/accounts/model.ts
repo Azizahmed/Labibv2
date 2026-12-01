@@ -4,15 +4,15 @@
  * its limit bars), what Add and each `…` menu offer, Claude Code's cache and context settings as the page shows them,
  * and the sign-in's steps. Pure: AgentPage.tsx draws it, test/accounts.test.tsx checks it.
  */
-import { ACCOUNTS_MAX, providerBase, type AgentAccount, type AgentTuning, type AuthMethod, type Bot, type DeviceLogin, type LimitWindow, type Provider, type ProviderLimits } from '@appubot/protocol';
+import { ACCOUNTS_MAX, providerBase, type AccountsMember, type AccountsNotice, type AgentAccount, type AgentTuning, type AuthMethod, type Bot, type DeviceLogin, type LimitWindow, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { carriesOn, classifyWindowMinutes, limitTone, providerLogin, windowLeft, windowOut, type LimitTone } from '@appubot/chat-core';
 
 /** `t()` as the page uses it */
 export type Tr = (key: string, params?: Record<string, string>) => string;
 export type Lang = 'en' | 'ar';
 
-/** what `accounts.list` answers */
-export interface AccountsList { accounts: AgentAccount[]; pool: boolean; max: number }
+/** what `accounts.list` answers (a team's admin also gets the other members' sign-ins, and a one-time note) */
+export interface AccountsList { accounts: AgentAccount[]; pool: boolean; max: number; members?: AccountsMember[]; notice?: AccountsNotice | undefined }
 
 /* ---------- the header ---------- */
 

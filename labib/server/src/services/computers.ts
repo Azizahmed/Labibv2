@@ -14,7 +14,7 @@ import { DAY, MINUTE, errMessage, newId } from '../util';
 /** a computer gets its first nightly copy only once it is this old (and was made before today), and a nightly copy is not repeated within this gap */
 const NIGHTLY_MIN_AGE = 6 * 60 * MINUTE;
 const NIGHTLY_MIN_GAP = 12 * 60 * MINUTE;
-import { computerOf, computerView, subOf, type Owner } from './views';
+import { computerOf, computerView, subOf, teamLogins, type Owner } from './views';
 
 /** how long a pairing may wait for a sleeping computer (the client waits CLOUD_PAIR_WAIT_MS = 240 s for the answer) */
 const WAKE_WAIT_MS = 200_000;
@@ -520,7 +520,7 @@ export class ComputerService {
     const team = c.ownerKind === 'team' ? await this.ctx.repo.teams.get(c.ownerId) : null;
     const res = await this.ctx.control.bootstrap(this.target(c), {
       publicUrl: c.publicUrl!, backendUrl: this.ctx.config.publicUrl, hostName: c.hostName,
-      ...(owner?.timeZone ? { timeZone: owner.timeZone } : {}), ...(owner?.locale ? { locale: owner.locale } : {}), ...(team ? { logins: team.logins } : {}),
+      ...(owner?.timeZone ? { timeZone: owner.timeZone } : {}), ...(owner?.locale ? { locale: owner.locale } : {}), ...(team ? { logins: teamLogins(team) } : {}),
     });
     await this.ctx.repo.computers.update(c.id, { controlKey: res.key, ...(res.revision !== undefined ? { version: res.revision } : {}) });
     await this.ctx.control.state(this.target(c), { state: 'ok' }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));

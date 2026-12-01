@@ -277,12 +277,19 @@ export interface WorkspacesHost {
 // (`beforeTurn`, which may move the thread to another account: its session then starts afresh, primed with the
 // conversation), and what Claude Code's sessions get in their environment (its cache and context settings).
 // Absent (tests, an app that gave none): those methods answer `unavailable` and every turn runs where it is.
+// On a team's computer every account is one member's own: `mayUse` says which run in a login scope (`providers.list`
+// shows only those), `claim` makes a member's new profile theirs, and `ownThread` keeps every session off the others.
+export interface AccountsViewer { scope: string; emails: boolean; here?: boolean; admin?: boolean; member?: string }
 export interface AccountsHost {
-  list(providerId: string, viewer: { scope: string; emails: boolean }): MethodResult<'accounts.list'>;
-  add(p: MethodParams<'accounts.add'>, viewer: { scope: string; emails: boolean; here?: boolean }): Promise<MethodResult<'accounts.add'>>;
-  remove(id: string): Promise<{ ok: true }>;
-  rename(id: string, label: string, viewer: { scope: string; emails: boolean }): Promise<MethodResult<'accounts.rename'>>;
-  setPool(providerId: string, on: boolean): MethodResult<'accounts.pool'>;
+  list(providerId: string, viewer: AccountsViewer): MethodResult<'accounts.list'>;
+  add(p: MethodParams<'accounts.add'>, viewer: AccountsViewer): Promise<MethodResult<'accounts.add'>>;
+  remove(id: string, viewer: AccountsViewer): Promise<{ ok: true }>;
+  rename(id: string, label: string, viewer: AccountsViewer): Promise<MethodResult<'accounts.rename'>>;
+  setPool(providerId: string, on: boolean, viewer: AccountsViewer): MethodResult<'accounts.pool'>;
+  dismissNotice(notice: MethodParams<'accounts.dismissNotice'>['notice']): MethodResult<'accounts.dismissNotice'>;
+  mayUse(providerId: string, scope: string): boolean;
+  claim(providerId: string, memberId: string): void;
+  ownThread(thread: Thread, bot: Bot): Thread;
   tuning(providerId: string): MethodResult<'agents.tuning.get'>;
   setTuning(providerId: string, patch: MethodParams<'agents.tuning.set'>['tuning']): MethodResult<'agents.tuning.set'>;
   beforeTurn(thread: Thread, bot: Bot): Thread;

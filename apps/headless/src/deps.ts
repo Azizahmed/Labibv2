@@ -72,7 +72,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     importCua,
     // Slack, Discord, WhatsApp and Teams beside Telegram: the cloud computer has the public address WhatsApp and Teams need
     chatChannels: (ctx) => createChatChannels(ctx),
-    // shared agent accounts (contract 4): on a team's computer they are the computer's, its admin's to manage
+    // shared agent accounts (contract 4): on a team's computer each member's own, used only by that member's bots
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...o.override,
   };

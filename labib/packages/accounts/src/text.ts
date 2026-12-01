@@ -31,3 +31,6 @@ export function switchLine(lang: Lang, o: { to: string; from: string; reason: Sw
   if (o.reason === 'limit') return say(lang, 'labib.accounts.switched.limit', { to: o.to, from: o.from, window: windowWord(lang, o.window) });
   return say(lang, `labib.accounts.switched.${o.reason}`, { to: o.to, from: o.from });
 }
+
+/** The chat's line when its bot leaves an account that isn't its person's own: "Switched to Account 1: this bot uses only its owner’s own accounts". */
+export const notYoursLine = (lang: Lang, to: string): string => say(lang, 'labib.accounts.switched.notYours', { to });

@@ -2,3 +2,4 @@
 export { AgentPage, type AccountsBridge, type AccountsKit, type AgentPageProps } from './AgentPage';
 export { openAgentPage, useAgentPage } from './route';
 export * from './model';
+export { TeamLogins, type TeamLoginsProps } from './TeamLogins';

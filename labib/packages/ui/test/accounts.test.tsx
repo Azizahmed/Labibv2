@@ -14,7 +14,7 @@ import { installTranslations } from '../src/i18n';
 import { ACCOUNTS_AR, ACCOUNTS_EN } from '../src/accounts/strings';
 import {
   AgentPage, accountMenu, accountName, addState, agentStatus, agentUse, apiKeyMethod, clockText, facesOf, isReturnAddress, keySaved, limitBars,
-  openAgentPage, runtimeOf, signInStep, sizeText, skippedText, ttlPatch, tuningPatch, tuningView,
+  TeamLogins, openAgentPage, runtimeOf, signInStep, sizeText, skippedText, ttlPatch, tuningPatch, tuningView,
   type AccountsBridge, type AccountsKit, type AccountsList, type Tr,
 } from '../src/accounts';
 
@@ -272,17 +272,78 @@ describe('Settings › Agents › Claude Code', () => {
     expect(out).toMatch(/<button disabled="" title="20 accounts is the most an agent can have. Remove one to add another.">Add account<\/button>/);
   });
 
-  it('is read-only for a team’s member: no Add, no menus, no sign-in, no key or update buttons, settings shown as words', async () => {
+  it('lets a team’s member manage their own accounts and pool, and shows the computer’s settings as words (no key or update buttons)', async () => {
     setLocale('en');
-    const member = list({ accounts: ACCOUNTS.map(({ email: _e, ...a }) => ({ ...a, ...(a.n === 1 ? { label: 'Account 1', autoLabel: true } : {}) })) });
-    const out = render({ readOnly: true, list: member, tuning: { promptCacheTtl: '1h', autoCompactWindow: 300_000 } });
-    expect(out).toContain('Your team’s admins manage these accounts. Your agents use them.');
-    expect(out).not.toContain('@example');
-    for (const s of ['Add account', '<menu>', 'Paste key', 'Check for updates', '>Update<', 'radiogroup', '<select']) expect(out, s).not.toContain(s);
+    const out = render({ readOnly: true, tuning: { promptCacheTtl: '1h', autoCompactWindow: 300_000 } });
+    expect(out).toContain('These accounts are yours: only your agents use them, and nobody else on the team sees them.');
+    // their own accounts: Add, each one's menu, its email (it is theirs) and the pool's switch
+    for (const s of ['Add account', '<menu>', 'w***@example.org']) expect(out, s).toContain(s);
+    expect(out).toMatch(/<input[^>]*role="switch"[^>]*aria-label="Pool accounts"[^>]*checked=""/);
+    expect(out).not.toMatch(/<input[^>]*role="switch" disabled=""[^>]*aria-label="Pool accounts"/);
+    // the computer's own settings: shown, not changed
+    for (const s of ['Paste key', 'Check for updates', '>Update<', 'radiogroup', '<select']) expect(out, s).not.toContain(s);
     expect(out).toContain('300K tokens');
-    expect(out).toMatch(/<input[^>]*role="switch" disabled=""[^>]*aria-label="Pool accounts"[^>]*checked=""/);
     await arabic();
-    expect(render({ readOnly: true, list: member })).toContain('يدير مشرفو فريقك هذه الحسابات، ووكلاؤك يستخدمونها.');
+    expect(render({ readOnly: true })).toContain('هذه الحسابات لك: لا يستخدمها إلا وكلاؤك، ولا يراها أحد غيرك في الفريق.');
+    setLocale('en');
+  });
+
+  const MEMBERS = [
+    { memberId: 'acc_priya', email: 'priya@acme.test', signedIn: true, accounts: 2 },
+    { memberId: 'acc_dev', email: 'dev@acme.test', signedIn: false, accounts: 1 },
+  ];
+
+  it('shows a team’s admin the one-time note of a computer moved off shared logins, in English and in Arabic', async () => {
+    setLocale('en');
+    let out = render({ list: list({ members: MEMBERS, notice: 'movedToOwn' }) });
+    expect(out).toContain('data-notice="movedToOwn"');
+    expect(out).toContain('Each person now uses their own AI logins');
+    expect(out).toContain('each member’s agents use only that member’s own Claude, ChatGPT and other accounts');
+    expect(out).toContain('Got it');
+    await arabic();
+    out = render({ list: list({ members: MEMBERS, notice: 'movedToOwn' }) });
+    expect(out).toContain('صار كل شخص يستخدم حسابات الذكاء الاصطناعي الخاصة به');
+    expect(out).toContain('لا يستخدم وكلاء كل عضو إلا حساباته الخاصة في Claude وChatGPT وغيرهما');
+    expect(out).toContain('فهمت');
+    expect(out).not.toContain('labib.accounts.');
+    setLocale('en');
+    // closed (or never there): no note
+    expect(render({ list: list({ members: MEMBERS }) })).not.toContain('data-notice');
+  });
+
+  it('shows a team’s admin which members have signed in and how many accounts they have, never a login, in both languages', async () => {
+    setLocale('en');
+    let out = render({ list: list({ members: MEMBERS }) });
+    expect(out).toContain('Team members');
+    expect(out).toContain('You see who has signed in, never their logins.');
+    expect(out).toMatch(/data-member="acc_priya".*priya@acme\.test.*2 accounts.*Signed in/);
+    expect(out).toMatch(/data-member="acc_dev".*dev@acme\.test.*1 account<.*Not signed in/);
+    // no members list for anyone else (a member, or off a team's computer)
+    expect(render()).not.toContain('Team members');
+    await arabic();
+    out = render({ list: list({ members: MEMBERS }) });
+    expect(out).toContain('أعضاء الفريق');
+    expect(out).toContain('حسابان');
+    expect(out).toContain('حساب واحد');
+    expect(out).not.toContain('labib.accounts.');
+    setLocale('en');
+  });
+});
+
+describe('Settings › Team › AI sign-ins', () => {
+  const Group = ({ title, description, children }: { title?: string; description?: ReactNode; children: ReactNode }) => h('section', null, h('h3', null, title), h('p', null, description), children);
+  it('states each person’s own logins with no choice to make, in English and in Arabic', async () => {
+    setLocale('en');
+    let out = renderToStaticMarkup(h(TeamLogins, { SettingsGroup: Group }));
+    expect(out).toContain('AI sign-ins');
+    expect(out).toContain('Each person uses their own');
+    expect(out).toContain('Logins are never shared across a team');
+    for (const s of ['Shared', 'radio']) expect(out, s).not.toContain(s);
+    await arabic();
+    out = renderToStaticMarkup(h(TeamLogins, { SettingsGroup: Group }));
+    expect(out).toContain('كل شخص يستخدم حساباته');
+    expect(out).toContain('لا تُشارَك حسابات الدخول بين أعضاء الفريق أبدًا');
+    expect(out).not.toContain('labib.accounts.');
     setLocale('en');
   });
 });

@@ -250,9 +250,7 @@ describe('an owner device', () => {
     // the team's shared logins are the admins'; a profile of their own is the member's
     expect(await call('providers.deviceLogin.start', { id: 'claude-code' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     expect(await call('providers.clearKeys', { id: 'codex' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
-    // LABIB: on shared logins a Claude Code or Codex profile is the computer's account (contract 4B): another agent's is theirs
-    expect((await call('providers.clearKeys', { id: 'antigravity-acp@bob' })).error?.code).not.toBe('forbidden');
-    expect(await call('providers.clearKeys', { id: 'claude-code@bob' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect((await call('providers.clearKeys', { id: 'claude-code@bob' })).error?.code).not.toBe('forbidden');
     // removed from the team: the device is revoked and its socket closed
     expect(core.services.devices.revokeMember('acc_bob')).toBe(1);
     expect(core.services.devices.list().some((d) => d.id === deviceId)).toBe(false);

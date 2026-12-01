@@ -8,17 +8,17 @@
  *   ?accounts=1|claude   opens Settings › Agents on Claude Code's page
  *   ?accounts=codex      …on Codex's
  *   ?accounts=full       …on Claude Code's with 20 accounts (Add is off)
- * With `?cloud=team-member&on=cloud` the page is a team member's: read-only, names in place of emails.
+ * On a team's computer (`?cloud=team-admin&on=cloud` or `team-member`) every account is the viewer's own; an admin also
+ * sees which of the other members have signed in (never their logins) and the one-time note of a computer moved off the
+ * retired shared logins, until closed.
  * Every email here is an obvious fake, masked the way the computer masks them.
  */
-import { ACCOUNTS_MAX, type AgentAccount, type AgentTuning, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
+import { ACCOUNTS_MAX, type AccountsMember, type AgentAccount, type AgentTuning, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
 import { IDS } from './mockIds';
 import { mockCloudState } from './mockCloud';
-
-const withoutEmail = ({ email: _email, ...rest }: AgentAccount): AgentAccount => rest;
 
 export const mockAccountsOption = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('accounts'));
 
@@ -53,7 +53,7 @@ function seed(option: string | null): Record<string, Agent> {
 }
 
 export function createAccountsHandlers(g: MockGateway): Pick<Handlers,
-  'accounts.list' | 'accounts.add' | 'accounts.remove' | 'accounts.rename' | 'accounts.pool' | 'agents.tuning.get' | 'agents.tuning.set'> {
+  'accounts.list' | 'accounts.dismissNotice' | 'accounts.add' | 'accounts.remove' | 'accounts.rename' | 'accounts.pool' | 'agents.tuning.get' | 'agents.tuning.set'> {
   const option = mockAccountsOption();
   const db = seed(option);
   // the real Claude Code takes an API key as well as its subscription (agent-runtime `builtinKeyLogins`): its page's key row
@@ -87,13 +87,25 @@ export function createAccountsHandlers(g: MockGateway): Pick<Handlers,
     const acc = l.state === 'done' ? db[base]?.accounts.find((x) => x.id === l.id) : undefined;
     if (acc && !acc.signedIn) put({ ...acc, signedIn: true, email: `n${acc.n}***@example.com` });
   });
+  // a team's admin, on the team's computer: the other members' sign-ins (yes or no, never the login), and the note
+  let noticeOpen = true;
+  const members = (providerId: string): AccountsMember[] => [
+    { memberId: 'acc_priya', email: 'priya@acme.com', signedIn: true, accounts: providerId === 'codex' ? 1 : 2 },
+    { memberId: 'acc_dev', email: 'dev@acme.com', signedIn: false, accounts: 1 },
+  ];
   return {
     'accounts.list': (p) => {
       const a = agent(p.providerId);
-      // a team's member, on the team's computer, gets names, never emails (as the computer answers them)
-      const member = g.cloud && mockCloudState() === 'team-member';
-      const accounts = structuredClone(a.accounts).map((x) => (member ? { ...withoutEmail(x), ...(x.label === x.email ? { label: `Account ${x.n}`, autoLabel: true } : {}) } : x));
-      return { accounts, pool: a.pool, max: ACCOUNTS_MAX };
+      const admin = g.cloud && mockCloudState() === 'team-admin';
+      return {
+        accounts: structuredClone(a.accounts), pool: a.pool, max: ACCOUNTS_MAX,
+        ...(admin ? { members: members(p.providerId), ...(noticeOpen ? { notice: 'movedToOwn' as const } : {}) } : {}),
+      };
+    },
+    'accounts.dismissNotice': () => {
+      noticeOpen = false;
+      changed('claude-code');
+      return { ok: true };
     },
     'accounts.add': async (p) => {
       const a = agent(p.providerId);

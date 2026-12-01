@@ -20,7 +20,7 @@ import {
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
 import { CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
-import { AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
+import { AccountsMemberSchema, AccountsNoticeSchema, AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -606,9 +606,12 @@ export const Methods = {
   'providers.deviceLogin.finish': { params: z.object({ id: Id, url: z.string().trim().min(1).max(16_384) }), result: DeviceLoginSchema },
   // LABIB: the account pool (contract 4, labib/packages/accounts, `CoreDeps.accounts`): an agent's accounts (its default
   // sign-in and its profiles, up to `ACCOUNTS_MAX`), the pool's switch, and Claude Code's cache and context settings.
-  // Read by the owner and a full device; changed by the owner (a team's admin pairs as one) and the owner's own phone,
-  // never by a team's member, a limited device or a bot (handlers.ts `checkRole`). Emails only to those who may change.
-  'accounts.list': { params: z.object({ providerId: Id }), result: z.object({ accounts: z.array(AgentAccountSchema), pool: z.boolean(), max: z.number() }) },
+  // On a team's computer each member has accounts of their own (their scope's), which only their bots use: they add,
+  // rename, remove and pool them; an admin also sees which members have signed in (`members`), never their logins.
+  // Never a limited device or a bot (handlers.ts `checkRole`); Claude Code's settings stay the computer's owner's/admins'.
+  'accounts.list': { params: z.object({ providerId: Id }), result: z.object({ accounts: z.array(AgentAccountSchema), pool: z.boolean(), max: z.number(), members: z.array(AccountsMemberSchema).optional(), notice: AccountsNoticeSchema.optional() }) },
+  /** a team's admin closes the one-time note (`accounts.list` `notice`) */
+  'accounts.dismissNotice': { params: z.object({ notice: AccountsNoticeSchema }), result: z.object({ ok: z.literal(true) }) },
   /** a new profile folder, then its sign-in started (`providers.deviceLogin.start`, its own page here on this computer's window); `limit` at the 21st */
   'accounts.add': { params: z.object({ providerId: Id, label: z.string().trim().max(60).optional() }), result: z.object({ account: AgentAccountSchema, login: DeviceLoginSchema.optional() }) },
   /** a profile's account goes (its bots back on the default sign-in; its folder stays); the default sign-in can't */

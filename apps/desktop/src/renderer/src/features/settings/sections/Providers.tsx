@@ -43,7 +43,7 @@ const LABIB_ACCOUNTS_BRIDGE: AccountsBridge = {
   checkUpdates: () => checkUpdates(), update: (p) => updateProvider(p),
   ...(native().authRelay ? { catchRelay: (r) => native().authRelay!(r), cancelRelay: (port) => void native().authRelayCancel?.(port).catch(() => undefined) } : {}),
 };
-/** LABIB: a team's member, on the team's computer: the agent's page is read-only for them (the computer refuses changes too) */
+/** LABIB: a team's member, on the team's computer: their own accounts are theirs to manage; the computer's settings only show */
 function useTeamMember(): boolean {
   const team = useCloudLink((s) => (s.computer === 'cloud' ? s.team : undefined));
   return useCloud((s) => !!team && s.view?.teams?.find((x) => x.team.id === team)?.team.role === 'member');
