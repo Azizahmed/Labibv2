@@ -52,7 +52,7 @@ export function toWire(item: WorkspaceItem, current: string): Workspace {
     id: item.id, name: item.name, kind: item.kind, mark: { ...item.mark }, state: item.state, current: item.id === current,
     createdAt: item.createdAt, ...(item.usedAt !== undefined ? { usedAt: item.usedAt } : {}),
     ...(item.archivedAt !== undefined ? { archivedAt: item.archivedAt } : {}), muted: item.muted === true,
-    ...(team ? { team: team.id } : {}),
+    ...(team ? { team: team.id } : {}), ...(team?.url ? { teamUrl: team.url } : {}),
   };
 }
 

@@ -1,4 +1,4 @@
-/** Settings: the computer, light or dark, the language, notifications, and unpairing. */
+/** Settings: the computer, its workspace (read only, but for Mute), light or dark, the language, notifications, and unpairing. */
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -11,6 +11,10 @@ import { setLanguage, setPushPrefs, setTheme, unpair } from '../../src/platform/
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { Button, Dot, Header, Row, Screen, Section, Switch } from '../../src/ui/kit';
+import { MarkTile } from '../../src/ui/MarkTile';
+import { markLabel, useShown } from '../../src/ui/workspaceHooks';
+import { MuteRow } from '../../src/ui/WorkspaceSheet';
+import { PERSONAL_ID, workspaceName } from '../../src/core/workspaces';
 import { space, useTheme } from '../../src/ui/theme';
 
 const LANG_OPTIONS: { value: LangSetting; native: string }[] = [
@@ -35,6 +39,7 @@ export default function Settings() {
   const push = useApp((m) => m.push);
   const [busy, setBusy] = useState(false);
   const computer = activeComputer(computers);
+  const shown = useShown();
   const chevron = <Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={18} color={c.faint} />;
   const check = <Icon name="check" size={18} color={c.accentStrong} strokeWidth={2.4} />;
 
@@ -64,6 +69,19 @@ export default function Settings() {
           />
           <Row icon="link" label={t('computers.title')} onPress={() => router.push('/computers')} last trailing={chevron} />
         </Section>
+
+        {/* the workspace the computer serves, read only but for Mute: it is renamed or deleted on the computer */}
+        {shown.kind !== 'none' ? (
+          <Section title={t('ws.settings.title')} footer={t('ws.settings.footer')}>
+            <Row
+              label={workspaceName(shown.current, t('ws.personal'))}
+              value={shown.current.kind === 'team' ? t('ws.kind.team') : shown.current.id === PERSONAL_ID ? t('ws.kind.personal') : t('ws.kind.local', { computer: computer?.name ?? '' })}
+              trailing={<MarkTile mark={shown.current.mark} size={32} />}
+            />
+            <Row label={t('ws.mark')} value={markLabel(t, shown.current.mark)} last={shown.kind !== 'local'} />
+            {shown.kind === 'local' ? <MuteRow workspace={shown.current} inRow /> : null}
+          </Section>
+        ) : null}
 
         <Section title={t('settings.appearance')}>
           {THEME_OPTIONS.map((o, i) => (

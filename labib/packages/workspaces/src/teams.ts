@@ -25,8 +25,11 @@ export interface TeamAccount {
   restoreTeam(team: string): Promise<CloudTeamWorkspaceResponse>;
 }
 
-/** what a team item keeps (`WorkspaceItem.team`): the team's id, the name it last had there, and the person's place */
-export interface TeamRef { id: string; name: string; role: 'admin' | 'member'; owner: boolean }
+/**
+ * what a team item keeps (`WorkspaceItem.team`): the team's id, the name it last had there, and the person's place; and
+ * (2D) its computer's public address once the account has read it, so a phone can tell whether it is paired with it
+ */
+export interface TeamRef { id: string; name: string; role: 'admin' | 'member'; owner: boolean; url?: string }
 
 /** a team's workspace id: fixed for the team, in the registry's id alphabet (ids name folders; a team's never does) */
 export const teamItemId = (teamId: string): string => `wt${createHash('sha256').update(`team:${teamId}`).digest('hex').slice(0, 22)}`;
@@ -34,7 +37,10 @@ export const teamItemId = (teamId: string): string => `wt${createHash('sha256').
 export function teamRef(item: Pick<WorkspaceItem, 'kind' | 'team'>): TeamRef | null {
   const t = item.team;
   if (item.kind !== 'team' || !t || typeof t.id !== 'string') return null;
-  return { id: t.id, name: typeof t.name === 'string' ? t.name : '', role: t.role === 'admin' ? 'admin' : 'member', owner: t.owner === true };
+  return {
+    id: t.id, name: typeof t.name === 'string' ? t.name : '', role: t.role === 'admin' ? 'admin' : 'member', owner: t.owner === true,
+    ...(typeof t.url === 'string' && t.url ? { url: t.url } : {}),
+  };
 }
 
 const nameOf = (team: Pick<CloudTeamSummary, 'name'>): string => team.name.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Team';
@@ -48,11 +54,14 @@ function markFor(items: WorkspaceItem[], team: Pick<CloudTeamSummary, 'mark'>): 
 
 /**
  * One team into the registry: added when new, else its name (when the team's own changed: a local rename stays until
- * the team is renamed), its place and its archive brought up to date. Returns whether anything changed.
+ * the team is renamed), its place, its computer's address and its archive brought up to date. `url`: the team's
+ * computer's public address as the account read it (undefined: not read here, so the one kept stays). Returns whether
+ * anything changed.
  */
-export function upsertTeam(reg: Registry, team: CloudTeamSummary, now: number): boolean {
+export function upsertTeam(reg: Registry, team: CloudTeamSummary, now: number, url?: string): boolean {
   const id = teamItemId(team.id);
-  const ref: TeamRef = { id: team.id, name: team.name, role: team.role, owner: team.owner === true };
+  const kept = url ?? teamRef(reg.get(id) ?? { kind: 'local' })?.url;
+  const ref: TeamRef = { id: team.id, name: team.name, role: team.role, owner: team.owner === true, ...(kept ? { url: kept } : {}) };
   const archived = team.archivedAt !== undefined;
   const have = reg.get(id);
   if (!have) {
@@ -65,7 +74,7 @@ export function upsertTeam(reg: Registry, team: CloudTeamSummary, now: number): 
   const was = teamRef(have);
   const patch: Partial<WorkspaceItem> = {};
   if (was?.name !== ref.name) patch.name = nameOf(team);
-  if (!was || was.name !== ref.name || was.role !== ref.role || was.owner !== ref.owner || was.id !== ref.id) patch.team = { ...ref };
+  if (!was || was.name !== ref.name || was.role !== ref.role || was.owner !== ref.owner || was.id !== ref.id || was.url !== ref.url) patch.team = { ...ref };
   if (archived && (have.state !== 'archived' || have.archivedAt !== team.archivedAt)) Object.assign(patch, { state: 'archived', archivedAt: team.archivedAt });
   if (!archived && have.state === 'archived') Object.assign(patch, { state: 'active', archivedAt: undefined });
   if (!Object.keys(patch).length) return false;
@@ -89,7 +98,7 @@ export function syncTeams(reg: Registry, view: Pick<CloudAccountView, 'signedIn'
   const keep = new Set<string>();
   for (const t of view.teams) {
     keep.add(teamItemId(t.team.id));
-    if (upsertTeam(reg, t.team, now)) changed = true;
+    if (upsertTeam(reg, t.team, now, t.computer?.computer?.publicUrl)) changed = true;
   }
   for (const i of mine) {
     if (keep.has(i.id) || i.id === reg.current) continue;

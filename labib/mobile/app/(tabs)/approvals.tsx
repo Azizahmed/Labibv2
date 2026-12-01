@@ -7,6 +7,7 @@ import { ApprovalCard } from '../../src/ui/ApprovalCard';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Empty, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
+import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { space, useTheme } from '../../src/ui/theme';
 
 export default function Approvals() {
@@ -19,6 +20,7 @@ export default function Approvals() {
   return (
     <Screen>
       <Header title={t('tabs.approvals')} subtitle={list.length ? tn('approvals.waiting', list.length) : undefined} />
+      <WorkspaceBar />
       <StatusStrip />
       <FlatList
         data={list}

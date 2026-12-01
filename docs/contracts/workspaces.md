@@ -77,3 +77,24 @@ wire item carries `team` (the team's id), which is the cloud computer the window
 - `offline` covers signed out, the backend out of reach, and a cloud computer (no account there).
 - The plan gate reads the account fresh (`status(true)`); an archived team's plan doesn't count; unreadable: allowed and
   logged, as before. The backend's side is `docs/contracts/backend-api.md` §2.4.1.
+
+## The phone (2D, 2026-12-01)
+
+The phone (`labib/mobile`) is a screen onto one computer, so its switcher switches that whole computer. The model is
+`src/core/workspaces.ts`; the pill and sheet are `src/ui/WorkspacePill.tsx` and `src/ui/WorkspaceSheet.tsx`.
+
+- The phone reads `workspaces.list` on every hello and follows `workspaces.updated`. It keeps each paired computer's
+  last list (`labib.workspaces.v1` in app storage), so the pill shows at once. A computer that answers `unavailable`,
+  `unsupported`, `forbidden` (a limited phone) or `unknown_method` has none to show, and the switcher hides.
+- Switching: `workspaces.switch`; `busy` shows the bots' names (`data.names`) with Switch anyway (`force: true`). The
+  phone then shows "Switching to {name}…" until a hello arrives with another `bootId` than the one it had when it asked
+  (the core restarted), or 45 s pass. A line that drops as the switch answers counts as switching.
+- Team items: the wire item carries `teamUrl`, the team's computer's public address, once the account has read it
+  (`CloudAccountView.teams[].computer.computer.publicUrl`, kept in the registry's `team.url`). The phone opens a team
+  only when one of its paired computers has that address's host (a cloud computer's pairing host is its public
+  address's); otherwise it says to open it from the computer or pair the phone with the team's computer. On a team's
+  computer the phone shows that team, known from the person's own computer's list, and picking a local workspace takes
+  the phone back to that computer (then switches it when needed).
+- New workspace on the phone is Just me only (`workspaces.create` with `switchTo: false`, then the switch); a team
+  workspace is paid for, so it is made on the computer. Join and Mute work as on the computer. Settings › Workspace on
+  the phone is read only but for Mute.

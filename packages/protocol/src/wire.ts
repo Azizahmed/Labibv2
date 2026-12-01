@@ -271,6 +271,9 @@ export const WorkspaceSchema = z.object({
   archivedAt: z.number().optional(), muted: z.boolean().default(false),
   // LABIB: (team workspaces, 2C) a team workspace's team (`CloudTeamSummary.id`): the cloud computer the window points at
   team: z.string().optional(),
+  // LABIB: (the phone's switcher, 2D) a team workspace's computer's public address, once the account has read it: a phone
+  // opens the team there only when it is paired with that computer (its pairing's host is this address's)
+  teamUrl: z.string().optional(),
 });
 export type Workspace = z.infer<typeof WorkspaceSchema>;
 export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });

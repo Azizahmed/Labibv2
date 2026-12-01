@@ -254,6 +254,37 @@ describe('muting', () => {
   });
 });
 
+describe('a phone across a switch (2D)', () => {
+  it('is told the busy bots by name, and after Switch anyway comes back on a new run that lists the new workspace', async () => {
+    const owner = await client();
+    const phone = await client(phoneTok, 'phone-1');
+    const made = await phone.call('workspaces.create', { name: 'Phone side', mark: { colour: 9, pattern: 9 }, switchTo: false });
+    const ada = (await owner.call('bots.list', {})).find((b: { name: string }) => b.name === 'Ada')!;
+    const thread = sw.core.services.chat.startThread(ada.id);
+    sw.core.services.chat.send({ threadId: thread.id, text: 'a slow one' });
+    await until(() => sw.core.services.threads.get(thread.id)?.status === 'running');
+    // what the phone's switcher reads (labib/mobile src/core/workspaces.ts `busyNames`): `data.names`
+    await expect(phone.call('workspaces.switch', { id: made.id })).rejects.toMatchObject({ code: 'busy', data: { names: ['Ada'] } });
+
+    const before = phone.bootId;
+    expect(before).toBeTruthy();
+    const hellos: { bootId: string | null; resumed: boolean }[] = [];
+    phone.onAny((event) => { if ((event as string) === 'hello') hellos.push({ bootId: phone.bootId, resumed: phone.resumed }); });
+    const done = nextSwitch();
+    expect(await phone.call('workspaces.switch', { id: made.id, force: true })).toEqual({ ok: true });
+    await done;
+    // the phone's own socket comes back by itself, on the new core's run, and the stream starts over
+    await until(() => hellos.some((h) => h.bootId !== before), 15_000);
+    expect(hellos.find((h) => h.bootId !== before)).toMatchObject({ resumed: false });
+    const { items } = await phone.call('workspaces.list', {});
+    expect(items.find((w) => w.current)?.id).toBe(made.id);
+
+    const back = nextSwitch();
+    await phone.call('workspaces.switch', { id: 'personal', force: true });
+    await back;
+  });
+});
+
 it('reports the switch times', () => {
   // the numbers the report quotes (a fake agent runtime: the real app's stop adds the agents' own shutdown)
   console.log('workspace switches (ms):', switches.map((s) => `${s.from}→${s.to} total ${s.totalMs} (stop ${s.stopMs}, hand-over ${s.carryMs}, start ${s.startMs})`).join('; '));

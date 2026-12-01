@@ -9,6 +9,7 @@ import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Empty, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
+import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
 export default function Groups() {
@@ -27,6 +28,7 @@ export default function Groups() {
   return (
     <Screen>
       <Header title={t('tabs.groups')} />
+      <WorkspaceBar />
       <StatusStrip />
       <FlatList
         data={list}
