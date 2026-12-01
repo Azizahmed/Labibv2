@@ -1,13 +1,16 @@
 /**
  * Team: the bots as a grid of teammates (getstream.io/blog/build-grok-bot's Team grid): each one's face, name, job and
  * how it runs (its approval level), with a dot for a reply not read and one for a request waiting. A tap opens its
- * chat, a long press (or the gear) its settings; the last tile hires a bot from Labib's catalogue. The pinned bots sit
+ * chat, the gear its settings, a long press its actions (its settings, and Copy to… another workspace:
+ * BotActionsSheet); the last tile hires a bot from Labib's catalogue. The pinned bots sit
  * on top as the computer's sidebar has them: the Office manager first, a short row centred (`teamPinned`).
  */
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { buildRoster, type RosterRow } from '@appubot/chat-core';
+import type { Bot } from '@appubot/protocol';
+import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
 import { levelOf, teamPinned } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
@@ -39,6 +42,7 @@ export default function Team() {
   }, [bots, threads, unread, pending, managerId]);
 
   const settings = (id: string) => { haptics.press(); router.push({ pathname: '/bot-settings/[id]', params: { id } }); };
+  const [held, setHeld] = useState<Bot | null>(null);
 
   const botTile = ({ bot, presence, unread: dot }: RosterRow) => {
     const needs = presence === 'needs-you';
@@ -49,7 +53,7 @@ export default function Team() {
         accessibilityLabel={`${bot.name}. ${bot.job}`}
         accessibilityHint={t('team.settings', { name: bot.name })}
         onPress={() => { haptics.tick(); router.push({ pathname: '/bot/[id]', params: { id: bot.id } }); }}
-        onLongPress={() => settings(bot.id)}
+        onLongPress={() => { haptics.press(); setHeld(bot); }}
         style={({ pressed }) => [s.tile, pressed && { backgroundColor: c.surface2 }]}
       >
         <Pressable accessibilityRole="button" accessibilityLabel={t('team.settings', { name: bot.name })} hitSlop={10} onPress={() => settings(bot.id)} style={s.gear}>
@@ -102,6 +106,7 @@ export default function Team() {
           }}
         />
       )}
+      <BotActionsSheet bot={held} onClose={() => setHeld(null)} onSettings={settings} />
     </Screen>
   );
 }
