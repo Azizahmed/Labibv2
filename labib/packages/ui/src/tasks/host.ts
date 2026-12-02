@@ -3,8 +3,8 @@
  * app's actions (`bridge`), its tooltip (`kit`), and the small store the rail's icon and the page share. The calls go to
  * the computer on screen: on a team's cloud computer that is the team's list.
  */
-import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
-import type { Bot, MethodName, MethodParams, MethodResult, Task, TaskPatch } from '@appubot/protocol';
+import { useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react';
+import type { Bot, MethodName, MethodParams, MethodResult, Task, TaskPatch, TaskSyncState } from '@appubot/protocol';
 import { todayKey } from './model';
 
 export type TasksMethod = Extract<MethodName, `tasks.${string}`>;
@@ -21,10 +21,35 @@ export interface TasksBridge {
   toast(title: string, level?: 'success' | 'error' | 'info'): void;
   /** the app's confirmation dialog */
   confirm(o: { title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }): void;
+  /** the Apps page, where the person connects a calendar (calendar sync) */
+  openApps?(): void;
 }
 
+/** one row of the app's menu (apps/desktop's `components/ui/Menu`) */
+export interface TasksMenuItem {
+  label: string;
+  leading?: ReactNode;
+  onSelect: () => void;
+  current?: boolean;
+  hint?: ReactNode;
+}
+
+/**
+ * The app's own pieces My tasks draws with, so its pickers look like every other in Labib: the tooltip, the popover
+ * (a panel anchored to its trigger, closed by Escape or a click outside) and the menu (keyboard, focus, the current
+ * choice marked). `align: 'start'` is the trigger's left edge, so the pickers pass 'end' in Arabic to open toward the
+ * reading side.
+ */
 export interface TasksKit {
   Tooltip: ComponentType<{ label: ReactNode; children: ReactNode; side?: 'top' | 'bottom' | 'start' | 'end' }>;
+  Popover: ComponentType<{ open: boolean; onClose: () => void; anchor: RefObject<HTMLElement | null>; side?: 'top' | 'bottom'; align?: 'start' | 'end'; className?: string; label?: string; children: ReactNode }>;
+  Menu: ComponentType<{
+    trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
+    items: TasksMenuItem[];
+    align?: 'start' | 'end';
+    className?: string;
+    anchorClassName?: string;
+  }>;
 }
 
 export type TasksView = 'tasks' | 'schedule';
@@ -44,12 +69,14 @@ export interface TasksUi {
   schedule: { mode: 'month' | 'week'; anchor: string };
   /** today where the window runs (the badge and the dates follow midnight) */
   today: string;
+  /** calendar sync, when the person may change it (null: not theirs, or an older computer) */
+  sync: TaskSyncState | null;
 }
 type TaskStatusKey = Task['status'];
 
 const initial = (): TasksUi => ({
   items: [], loaded: false, unavailable: false, open: false, view: 'tasks', folded: [], collapsed: [],
-  schedule: { mode: 'month', anchor: todayKey() }, today: todayKey(),
+  schedule: { mode: 'month', anchor: todayKey() }, today: todayKey(), sync: null,
 });
 let state: TasksUi = initial();
 const listeners = new Set<() => void>();
@@ -77,10 +104,14 @@ export function reloadTasks(bridge: TasksBridge | null = bridgeNow): Promise<voi
   if (!bridge) return Promise.resolve();
   bridgeNow = bridge;
   if (reading) { again = true; return reading; }
-  reading = bridge.call('tasks.list', { dismissed: false }).then(
-    (r) => setTasksUi({ items: r.items, loaded: true, unavailable: false }),
-    (e: { code?: string }) => setTasksUi({ loaded: true, ...(e?.code === 'unavailable' || e?.code === 'method_not_found' ? { unavailable: true, items: [] } : {}) }),
-  ).finally(() => {
+  reading = Promise.all([
+    bridge.call('tasks.list', { dismissed: false }).then(
+      (r) => setTasksUi({ items: r.items, loaded: true, unavailable: false }),
+      (e: { code?: string }) => setTasksUi({ loaded: true, ...(e?.code === 'unavailable' || e?.code === 'method_not_found' ? { unavailable: true, items: [] } : {}) }),
+    ),
+    // only the person sees sync; a member, a limited device or an older computer is refused, and the switch hides
+    bridge.call('tasks.sync.get', {}).then((sync) => setTasksUi({ sync }), () => setTasksUi({ sync: null })),
+  ]).then(() => undefined).finally(() => {
     reading = null;
     if (again) { again = false; void reloadTasks(bridge); }
   });
@@ -130,6 +161,15 @@ export async function removeTask(bridge: TasksBridge, id: string, failed: string
   try {
     await bridge.call('tasks.remove', { id });
     void reloadTasks(bridge);
+  } catch {
+    bridge.toast(failed, 'error');
+  }
+}
+
+/** calendar sync on (a connected calendar's slug) or off (null); what the computer refuses is said, and nothing changes */
+export async function setTaskSync(bridge: TasksBridge, app: string | null, failed: string): Promise<void> {
+  try {
+    setTasksUi({ sync: await bridge.call('tasks.sync.set', { app }) });
   } catch {
     bridge.toast(failed, 'error');
   }

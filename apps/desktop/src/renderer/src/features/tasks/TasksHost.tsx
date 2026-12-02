@@ -5,7 +5,7 @@
 import { useEffect, type ComponentProps } from 'react';
 import { TasksPage, TasksRailButton, closeTasks, reloadTasks, tickToday, todayKey, useTasksUi, type TasksBridge, type TasksKit } from '@labib/ui/tasks';
 import { shownWorkspace, useWorkspacesUi, workspaceName } from '@labib/ui/workspaces';
-import { Tooltip } from '../../components/ui';
+import { Menu, Popover, Tooltip } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { confirm, openThread } from '../../lib/actions';
 import { pushToast, ui, useStore } from '../../lib/store';
@@ -24,9 +24,15 @@ export const tasksBridge: TasksBridge = {
   openChat: (threadId) => { closeTasks(); void openThread(threadId); },
   toast: (title, level = 'info') => pushToast({ title, level }),
   confirm,
+  openApps: () => { closeTasks(); ui.openApps(); },
 };
 
-const KIT: TasksKit = { Tooltip: Tooltip as unknown as TasksKit['Tooltip'] };
+// the app's own tooltip, popover and menu: My tasks' pickers look like every other picker in the app
+const KIT: TasksKit = {
+  Tooltip: Tooltip as unknown as TasksKit['Tooltip'],
+  Popover: Popover as unknown as TasksKit['Popover'],
+  Menu: Menu as unknown as TasksKit['Menu'],
+};
 
 // navigating anywhere else (a bot, a chat, a room, settings) leaves the page, as it leaves settings
 let wrapped = false;

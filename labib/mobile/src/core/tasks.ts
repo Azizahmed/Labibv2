@@ -4,7 +4,7 @@
  * calendar in Arabic too. Pure: the model (platform/app.ts) holds the list, the screen draws it.
  */
 import type { Task, TaskStatus } from '@appubot/protocol';
-import { addDays, dayKey, dueNowCount, fromDayKey } from '@labib/tasks';
+import { addDays, dayKey, dueNowCount, fromDayKey, timeWords } from '@labib/tasks';
 
 export { dayKey, dueNowCount };
 
@@ -43,14 +43,15 @@ export function withTask(items: readonly Task[], t: Task): Task[] {
   return items.some((x) => x.id === t.id) ? items.map((x) => (x.id === t.id ? t : x)) : [...items, t];
 }
 
-/** a due day in words, and whether it has passed for an open task */
+/** a due day in words with its time when it has one ("Tomorrow 5:00 PM", «غدًا 5:00 م»), and whether it has passed for an open task */
 export function dueLabel(t: Task, today: string, lang: 'en' | 'ar', words: { today: string; tomorrow: string; yesterday: string }): { text: string; overdue: boolean } | null {
   if (!t.due) return null;
   const overdue = t.status !== 'done' && t.due < today;
-  if (t.due === today) return { text: words.today, overdue };
-  if (t.due === addDays(today, 1)) return { text: words.tomorrow, overdue };
-  if (t.due === addDays(today, -1)) return { text: words.yesterday, overdue };
+  const at = t.time ? ` ${timeWords(t.time, lang)}` : '';
+  if (t.due === today) return { text: words.today + at, overdue };
+  if (t.due === addDays(today, 1)) return { text: words.tomorrow + at, overdue };
+  if (t.due === addDays(today, -1)) return { text: words.yesterday + at, overdue };
   const sameYear = t.due.slice(0, 4) === today.slice(0, 4);
   const text = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) }).format(fromDayKey(t.due));
-  return { text, overdue };
+  return { text: text + at, overdue };
 }

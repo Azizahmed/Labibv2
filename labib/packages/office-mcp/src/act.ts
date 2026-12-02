@@ -13,6 +13,7 @@ import { fence, hasHiddenChars, redact, clip, plain } from './redact';
 import { SETTING_KEYS, isSettingKey, type SettingDef } from './settings';
 import type { CallerContext, OfficeCore } from './core';
 import type { SafetyArea } from './spec';
+import { whenOf } from '@labib/tasks/bridge';
 
 type Args = Record<string, unknown>;
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -262,6 +263,8 @@ export function tasksList(core: OfficeCore, a: CallerContext, done: boolean): st
     state: t.status,
     priority: t.priority,
     ...(t.due ? { due: t.due } : {}),
+    ...(t.time ? { time: t.time } : {}),
+    ...(t.duration ? { minutes: t.duration } : {}),
     assignedTo: t.assignee.kind === 'bot' ? `bot: ${botName(t.assignee.id)}` : 'the person',
     ...(t.team ? { team: t.team } : {}),
     ...(t.parentId ? { subtaskOf: t.parentId } : {}),
@@ -280,6 +283,12 @@ export function taskCapture(core: OfficeCore, a: CallerContext, args: Args): str
     ...(str(args.notes) ? { notes: str(args.notes) } : {}),
     ...(args.priority ? { priority: args.priority as 'urgent' | 'high' | 'normal' | 'low' } : {}),
     ...(str(args.due) ? { due: str(args.due) } : {}),
+    ...whenOf({
+      ...(str(args.time) ? { time: str(args.time) } : {}),
+      ...(typeof args.minutes === 'number' ? { minutes: args.minutes } : {}),
+      ...(str(args.end) ? { end: str(args.end) } : {}),
+    }) as { time?: string; duration?: number },
   }, { role: 'agent', agent: a });
-  return `Added to the person's My tasks as captured by you (${t.id}), priority ${t.priority}${t.due ? `, due ${t.due}` : ''} as your suggestion. They keep or dismiss it; tell them in your reply.`;
+  const at = t.due ? `, due ${t.due}${t.time ? ` at ${t.time}${t.duration ? ` for ${t.duration} min` : ''}` : ''}` : '';
+  return `Added to the person's My tasks as captured by you (${t.id}), priority ${t.priority}${at} as your suggestion. They keep or dismiss it; tell them in your reply.`;
 }

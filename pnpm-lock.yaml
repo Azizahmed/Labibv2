@@ -62,6 +62,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../../labib/packages/genui
+      '@labib/tasks':
+        specifier: workspace:*
+        version: link:../../labib/packages/tasks
       '@labib/ui':
         specifier: workspace:*
         version: link:../../labib/packages/ui

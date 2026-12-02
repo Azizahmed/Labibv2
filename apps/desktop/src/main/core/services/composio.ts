@@ -980,6 +980,16 @@ export class ComposioService {
   }
 
   /**
+   * LABIB: one tool of one of the person's connected apps, run by the computer itself rather than a bot: My tasks' calendar
+   * sync (labib/packages/tasks `sync.ts`), which the person switched on. Their default account of that app is used.
+   */
+  async runForPerson(tool: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> { // LABIB: My tasks' sync
+    await this.listedOnce();
+    const r = await this.call('COMPOSIO_MULTI_EXECUTE_TOOL', { tools: [this.withAccount({ tool_slug: tool, arguments: args })], sync_response_to_workbench: false });
+    return r;
+  }
+
+  /**
    * Composio wouldn't run a tool because its app has several accounts and the call named none: one was connected
    * elsewhere since AppuBot last looked. It looks again and tells the bot the accounts; the next call names the default
    * itself.

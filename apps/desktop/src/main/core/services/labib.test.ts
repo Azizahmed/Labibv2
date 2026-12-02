@@ -153,6 +153,19 @@ describe('a bot from the bot wizard (instructions and skills given when it is ma
   });
 });
 
+describe('My tasks in every bot\'s instructions (finding #67)', () => {
+  it('a task, a reminder or a meeting goes to My tasks with its time, not to a calendar app', () => {
+    const text = renderAgentInstructions(BotSchema.parse({ id: 'b', slug: 'ada', name: 'Ada', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 }));
+    expect(text).toContain('`task_capture` / `task_list` / `task_update`');
+    expect(text).toMatch(/remind them of something, or to set \(schedule, book\) a meeting/);
+    expect(text).toContain("Don't reach for Google Calendar, Google Meet, Outlook or another calendar app");
+    expect(text).toContain('the time they said in `time`');
+    // among the Labib tools, before routines (which stay for what repeats)
+    expect(text.indexOf('`task_capture`')).toBeLessThan(text.indexOf('`create_routine`'));
+    expect(text.indexOf('`task_capture`')).toBeGreaterThan(text.indexOf('## Labib tools'));
+  });
+});
+
 describe('the folder a group works in (folder)', () => {
   it('is made when missing, kept, changed and cleared by an empty one; a path that isn\'t full is refused', () => {
     const dir = join(root, 'Labib Teams', 'Sales floor');

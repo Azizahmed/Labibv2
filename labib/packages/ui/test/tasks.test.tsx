@@ -12,8 +12,9 @@ import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core'
 import type { Bot, MethodName, Task } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
-  TasksPage, TasksRailButton, badgeText, changeTask, dueWords, groupTasks, monthGrid, openBlockers, previewTaskHandlers, resetTasksUi,
-  shiftAnchor, tasksUi, weekDays, weekdayNames, type TasksBridge, type TasksKit,
+  DateTimePanel, DueField, PriorityMenu, SyncButton, TasksPage, TasksRailButton, badgeText, changeTask, dueLabel, dueWords, groupTasks, layoutDay,
+  monthGrid, moveDay, openBlockers, previewTaskHandlers, resetTasksUi, setTaskSync, shiftAnchor, tasksByDay, tasksUi, timeAt, timeChoices, weekDays,
+  weekdayNames, HOUR_PX, type TasksBridge, type TasksKit,
 } from '../src/tasks';
 import { TASKS_AR, TASKS_EN } from '../src/tasks/strings';
 
@@ -36,7 +37,15 @@ const task = (o: Partial<Task> & Pick<Task, 'title'>): Task => ({
 const bot = (id: string, name: string): Bot => ({ id, name, slug: id, emoji: '🤖', color: '#2E8EFF', shape: 'circle' } as unknown as Bot);
 const BOTS = [bot('b_ledger', 'Ledger'), bot('b_appu', 'Appu')];
 
-const KIT: TasksKit = { Tooltip: ({ children }: { children: ReactNode }) => h('span', { className: 'tip' }, children) };
+/** a stand-in for the app's pieces: the popover drawn open in place (saying where it opens), the menu with its items listed */
+const popovers: { align?: string | undefined; label?: string | undefined }[] = [];
+const KIT: TasksKit = {
+  Tooltip: ({ children }: { children: ReactNode }) => h('span', { className: 'tip' }, children),
+  Popover: ({ open, align, label, children }) => { popovers.push({ align, label }); return open ? h('div', { role: 'dialog', 'data-align': align, 'aria-label': label }, children) : null; },
+  Menu: ({ trigger, items, align }) => h('span', { 'data-menu-align': align },
+    trigger({ onClick: () => {}, 'aria-expanded': false, 'aria-haspopup': 'menu' }),
+    h('span', { role: 'menu' }, items.map((it) => h('span', { key: it.label, role: 'menuitem', 'data-current': it.current ? '' : undefined }, it.leading, it.label)))),
+};
 function fakeBridge(answers: Partial<Record<MethodName, (p: unknown) => unknown>> = {}) {
   const calls: [string, unknown][] = [];
   const toasts: string[] = [];
@@ -224,7 +233,9 @@ describe('the preview', () => {
     const fail = (code: string, message: string) => Object.assign(new Error(message), { code });
     const ids = { appu: 'b_appu', ledger: 'b_ledger', office: 'b_office', officeChat: 'th_o', ledgerChat: 'th_l' };
     const en = previewTaskHandlers({ ids, lang: () => 'en', changed: () => {}, fail })['tasks.list']({ dismissed: false }).items;
-    expect(en.filter((x) => x.review === 'pending').map((x) => x.source.id)).toEqual(['b_office', 'b_ledger']);
+    expect(en.filter((x) => x.review === 'pending').map((x) => x.source.id)).toEqual(['b_office', 'b_ledger', 'b_ledger']);
+    // tasks with a time, and meetings with a length
+    expect(en.filter((x) => x.time).map((x) => [x.time, x.duration ?? null])).toEqual([['17:00', 60], ['10:30', null], ['09:00', 30], ['13:00', 90]]);
     expect(en.find((x) => x.source.id === 'b_office')!.suggested).toEqual(['priority', 'due']);
     const ar = previewTaskHandlers({ ids, lang: () => 'ar', changed: () => {}, fail })['tasks.list']({ dismissed: false }).items;
     expect(ar[0]!.title).toBe('حملة التواصل الاجتماعي');
@@ -238,5 +249,181 @@ describe('strings and direction', () => {
     for (const k of Object.keys(TASKS_EN)) expect(TASKS_AR[k], k).toBeTruthy();
     const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
     expect(css).not.toMatch(/(?:margin|padding|border)-(?:left|right)\b|\b(?:left|right):|text-align: (?:left|right)/);
+  });
+});
+
+describe('a day and a time (finding #68)', () => {
+  const words = { today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday' };
+  const ar = { today: 'اليوم', tomorrow: 'غدًا', yesterday: 'أمس' };
+
+  it('reads "Tomorrow 5:00 PM", and «غدًا 5:00 م» with Latin digits; a day alone stays the day', () => {
+    expect(dueLabel({ due: '2026-12-02', time: '17:00' }, TODAY, 'en', words)).toBe('Tomorrow 5:00 PM');
+    expect(dueLabel({ due: '2026-12-02', time: '17:00' }, TODAY, 'ar', ar)).toBe('غدًا 5:00 م');
+    expect(dueLabel({ due: '2026-12-02', time: '17:00' }, TODAY, 'en', words, '24h')).toBe('Tomorrow 17:00');
+    expect(dueLabel({ due: '2026-12-02' }, TODAY, 'en', words)).toBe('Tomorrow');
+    expect(dueLabel({ due: '2026-12-03', time: '09:30' }, TODAY, 'en', words)).toBe('3 Dec 9:30 AM');
+    expect(dueLabel({}, TODAY, 'en', words)).toBe('');
+  });
+
+  it('shows it in the list\'s Due column, in both languages', () => {
+    const meeting = task({ title: 'Meeting with Mohammed', due: '2026-12-02', time: '17:00', duration: 60 });
+    resetTasksUi({ items: [meeting], loaded: true, today: TODAY, open: true });
+    expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('<bdi>Tomorrow 5:00 PM</bdi>');
+    setLocale('ar');
+    expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('<bdi>غدًا 5:00 م</bdi>');
+  });
+
+  it('orders a day\'s tasks: the all-day ones first, then by their time', () => {
+    const a = task({ title: 'late', due: TODAY, time: '18:00' });
+    const b = task({ title: 'all day', due: TODAY, priority: 'low' });
+    const c = task({ title: 'early', due: TODAY, time: '08:15' });
+    expect(tasksByDay([a, b, c]).get(TODAY)!.map((x) => x.title)).toEqual(['all day', 'early', 'late']);
+  });
+});
+
+describe('the Schedule\'s hours (finding #68)', () => {
+  it('places a timed task at its hour for its length, half an hour when it has none, and shares the width when tasks overlap', () => {
+    const meet = task({ title: 'meet', due: TODAY, time: '17:00', duration: 60 });
+    const call = task({ title: 'call', due: TODAY, time: '17:30' });
+    const lunch = task({ title: 'lunch', due: TODAY, time: '12:00', duration: 90 });
+    const allDay = task({ title: 'all day', due: TODAY });
+    const placed = layoutDay([meet, call, lunch, allDay]);
+    expect(placed.map((p) => p.task.title)).toEqual(['lunch', 'meet', 'call']);
+    expect(placed[0]).toMatchObject({ top: 12 * HOUR_PX, height: 1.5 * HOUR_PX, lane: 0, lanes: 1 });
+    expect(placed[1]).toMatchObject({ top: 17 * HOUR_PX, height: HOUR_PX, lane: 0, lanes: 2 });
+    expect(placed[2]).toMatchObject({ top: 17.5 * HOUR_PX, height: HOUR_PX / 2, lane: 1, lanes: 2 });
+    // a meeting past midnight is cut at the day's end
+    const late = layoutDay([task({ title: 'late', due: TODAY, time: '23:30', duration: 120 })])[0]!;
+    expect(late.top + late.height).toBe(24 * HOUR_PX);
+  });
+
+  it('turns where a task is dropped into a time, to the quarter hour, inside the day', () => {
+    expect(timeAt(17 * HOUR_PX)).toBe('17:00');
+    expect(timeAt(9.4 * HOUR_PX)).toBe('09:30');
+    expect(timeAt(9.1 * HOUR_PX)).toBe('09:00');
+    expect(timeAt(-20)).toBe('00:00');
+    expect(timeAt(30 * HOUR_PX)).toBe('23:45');
+  });
+
+  it('draws the week with an "All day" row and the timed tasks as blocks at their hours, in both languages', () => {
+    const items = [task({ title: 'Meeting with Mohammed', due: '2026-12-02', time: '17:00', duration: 60 }), task({ title: 'Pay the bill', due: TODAY })];
+    for (const lang of ['en', 'ar'] as const) {
+      setLocale(lang);
+      resetTasksUi({ items, loaded: true, today: TODAY, open: true, view: 'schedule', schedule: { mode: 'week', anchor: TODAY } });
+      const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
+      expect(out).toContain(lang === 'ar' ? 'طوال اليوم' : 'All day');
+      expect(out).toContain(`top:${17 * HOUR_PX}px;height:${HOUR_PX}px`);
+      expect(out).toContain(lang === 'ar' ? '<bdi class="lb-tasks-blocktime">5:00 م · 1 س</bdi>' : '<bdi class="lb-tasks-blocktime">5:00 PM · 1 h</bdi>');
+      expect(out).toMatch(/class="lb-tasks-wkallday"[^>]*>.*Pay the bill/);
+      expect(out).not.toMatch(/[٠-٩]/);
+    }
+  });
+
+  it('shows the time before the title in the month', () => {
+    resetTasksUi({ items: [task({ title: 'Meeting', due: '2026-12-02', time: '17:00' })], loaded: true, today: TODAY, open: true, view: 'schedule', schedule: { mode: 'month', anchor: TODAY } });
+    expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('<bdi class="lb-tasks-chiptime">5:00 PM</bdi><span dir="auto">Meeting</span>');
+  });
+});
+
+describe('the pickers (finding #69)', () => {
+  it('the date and time panel: a month grid from Sunday, the day picked, a list of times with All day, and lengths once timed', () => {
+    const out = renderToStaticMarkup(h(DateTimePanel, { due: '2026-12-02', time: '17:00', duration: 60, today: TODAY, onChange: () => {}, onDone: () => {} }));
+    expect(out).toContain('role="grid"');
+    expect(out).toContain('December 2026');
+    expect(out).toMatch(/data-day="2026-12-02"[^>]*tabindex="0" aria-selected="true"/);
+    expect(out).toContain('data-today=""');
+    expect(out).toContain('role="listbox"');
+    expect(out).toMatch(/aria-selected="true"[^>]*data-time="17:00"/);
+    expect(out).toContain('>All day</button>');
+    expect(out).toContain('aria-label="Length"');
+    expect(out).toMatch(/aria-pressed="true"[^>]*><bdi>1 h<\/bdi>/);
+    expect(out).not.toContain('type="date"');
+    // with no time, no lengths
+    expect(renderToStaticMarkup(h(DateTimePanel, { due: '2026-12-02', today: TODAY, onChange: () => {}, onDone: () => {} }))).not.toContain('aria-label="Length"');
+  });
+
+  it('reads right to left in Arabic, with Latin digits, and opens toward the reading side', () => {
+    setLocale('ar');
+    const out = renderToStaticMarkup(h(DateTimePanel, { due: '2026-12-02', time: '17:00', today: TODAY, onChange: () => {}, onDone: () => {} }));
+    expect(out).toContain('dir="rtl"');
+    expect(out).toContain('ديسمبر 2026');
+    expect(out).toContain('<bdi>5:00 م</bdi>');
+    expect(out).toContain('طوال اليوم');
+    expect(out).not.toMatch(/[٠-٩]/);
+    popovers.length = 0;
+    renderToStaticMarkup(h(DueField, { task: { due: '2026-12-02', time: '17:00', status: 'todo' }, today: TODAY, kit: KIT, onChange: () => {} }));
+    expect(popovers.at(-1)).toEqual({ align: 'end', label: 'الاستحقاق' });
+    setLocale('en');
+    renderToStaticMarkup(h(DueField, { task: { due: '2026-12-02', status: 'todo' }, today: TODAY, kit: KIT, onChange: () => {} }));
+    expect(popovers.at(-1)!.align).toBe('start');
+  });
+
+  it('moves with the keys: a day, a week, a month, the week\'s ends, with the arrows following Arabic\'s direction', () => {
+    expect(moveDay('2026-12-02', 'ArrowRight', false)).toBe('2026-12-03');
+    expect(moveDay('2026-12-02', 'ArrowRight', true)).toBe('2026-12-01');
+    expect(moveDay('2026-12-02', 'ArrowLeft', true)).toBe('2026-12-03');
+    expect(moveDay('2026-12-02', 'ArrowDown', false)).toBe('2026-12-09');
+    expect(moveDay('2026-12-02', 'ArrowUp', true)).toBe('2026-11-25');
+    expect(moveDay('2026-12-02', 'Home', false)).toBe('2026-11-29');
+    expect(moveDay('2026-12-02', 'End', false)).toBe('2026-12-05');
+    expect(moveDay('2026-01-31', 'PageDown', false)).toBe('2026-02-28');
+    expect(moveDay('2026-12-02', 'PageUp', false)).toBe('2026-11-02');
+    expect(moveDay('2026-12-02', 'a', false)).toBeNull();
+    expect(timeChoices()).toHaveLength(48);
+    expect(timeChoices('17:20').indexOf('17:20')).toBe(timeChoices('17:20').indexOf('17:00') + 1);
+  });
+
+  it('the priority menu lists the four with their flags\' colours, the current one marked, opening toward the reading side', () => {
+    const out = renderToStaticMarkup(h(PriorityMenu, { priority: 'high', kit: KIT, onPick: () => {} }));
+    for (const p of ['urgent', 'high', 'normal', 'low']) expect(out).toContain(`data-priority="${p}"`);
+    expect(out).toMatch(/role="menuitem" data-current="">.*High/);
+    expect(out).toContain('data-menu-align="start"');
+    expect(out).not.toContain('<select');
+    setLocale('ar');
+    const ar = renderToStaticMarkup(h(PriorityMenu, { priority: 'urgent', kit: KIT, onPick: () => {} }));
+    expect(ar).toContain('data-menu-align="end"');
+    expect(ar).toContain('عاجلة');
+  });
+
+  it('the page has no native date input or select left', () => {
+    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true });
+    const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
+    expect(out).not.toContain('type="date"');
+    expect(out).not.toContain('<select');
+    expect(out).toContain('aria-haspopup="menu"');
+    expect(out).toContain('aria-haspopup="dialog"');
+  });
+});
+
+describe('calendar sync in the page (finding #67)', () => {
+  it('shows the switch only to the person, off by default, and on to the calendar they pick', async () => {
+    resetTasksUi({ items: [], loaded: true, today: TODAY, open: true });
+    expect(renderToStaticMarkup(h(SyncButton, { bridge: fakeBridge().bridge, kit: KIT }))).toBe('');
+    resetTasksUi({ sync: { app: null, apps: [{ slug: 'googlecalendar', name: 'Google Calendar' }] } });
+    expect(renderToStaticMarkup(h(SyncButton, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('Calendar sync: off');
+    const { bridge, calls } = fakeBridge({ 'tasks.sync.set': (p) => ({ app: (p as { app: string }).app, apps: [{ slug: 'googlecalendar', name: 'Google Calendar' }] }) });
+    await setTaskSync(bridge, 'googlecalendar', 'x');
+    expect(calls).toEqual([['tasks.sync.set', { app: 'googlecalendar' }]]);
+    expect(renderToStaticMarkup(h(SyncButton, { bridge, kit: KIT }))).toContain('Synced to Google Calendar');
+    setLocale('ar');
+    expect(renderToStaticMarkup(h(SyncButton, { bridge, kit: KIT }))).toContain('متزامنة مع Google Calendar');
+  });
+
+  it('a refused switch says so and changes nothing', async () => {
+    resetTasksUi({ sync: { app: null, apps: [] } });
+    const { bridge, toasts } = fakeBridge();
+    await setTaskSync(bridge, 'googlecalendar', 'Calendar sync didn’t change');
+    expect(toasts).toEqual(['Calendar sync didn’t change']);
+    expect(tasksUi().sync).toEqual({ app: null, apps: [] });
+  });
+});
+
+describe('the tabs\' icons (finding #70)', () => {
+  it('take the app\'s icon colour: no purple, no pink', () => {
+    const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
+    const tabs = css.split('\n').filter((l) => l.includes('.lb-tasks-tab'));
+    expect(tabs.join('\n')).not.toMatch(/#a855f7|#ec4899/i);
+    expect(css).toContain('.lb-tasks-tab svg { color: inherit; }');
+    expect(css).toMatch(/\.lb-tasks-tab \{[^}]*color: var\(--ab-muted\)/);
   });
 });

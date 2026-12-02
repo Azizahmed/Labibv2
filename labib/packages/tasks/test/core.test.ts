@@ -71,6 +71,20 @@ describe('roles (checkRole)', () => {
     expect(() => checkRole('tasks.update', {}, { role: 'agent', deviceId: 'a' })).not.toThrow();
     expect(() => checkRole('tasks.remove', {}, { role: 'agent', deviceId: 'a' })).toThrow(/not allowed/);
   });
+
+  it('calendar sync is never a bot\'s nor a limited device\'s; the window reaches it', async () => {
+    for (const m of ['tasks.sync.get', 'tasks.sync.set'] as const) {
+      expect(() => checkRole(m, {}, { role: 'agent', deviceId: 'a' })).toThrow(/not allowed/);
+      expect(() => checkRole(m, {}, { role: 'limited', deviceId: 'l' })).toThrow(/not allowed/);
+      expect(() => checkRole(m, {}, { role: 'owner', deviceId: 'o' })).not.toThrow();
+    }
+    const bot = await asAgent(core.services.bots.create({ name: 'Scheduler' }).id);
+    expect(await errCode(bot.call('tasks.sync.set', { app: 'googlecalendar' }))).toBe('forbidden');
+    const owner = await connect(core.ownerToken, 'owner-sync');
+    // no Apps sign-in in a test core: no calendar to sync to, and sync stays off
+    expect(await owner.call('tasks.sync.get', {})).toEqual({ app: null, apps: [] });
+    expect(await errCode(owner.call('tasks.sync.set', { app: 'googlecalendar' }))).toBe('invalid_params');
+  });
 });
 
 describe('a team computer, through the handlers (decision 1)', () => {

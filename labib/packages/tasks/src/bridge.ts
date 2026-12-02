@@ -6,14 +6,41 @@
 import type { Task } from '@appubot/protocol';
 import type { z } from 'zod';
 import { TASK_TOOLS, TASK_TOOL_NAMES, type TaskToolName } from './spec';
+import { lengthBetween, parseTime } from './dates';
 
 /** one gateway call (the bridge's `client.call`) */
 export type TasksCall = (method: 'tasks.list' | 'tasks.add' | 'tasks.update', params: Record<string, unknown>) => Promise<unknown>;
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
+/** a time the agent gave, as HH:MM, or why it isn't one */
+function readTime(raw: string, field: string): string {
+  const t = parseTime(raw);
+  if (!t) throw new Error(`\`${field}\` "${raw}" isn't a time of day: write it as "17:00".`);
+  return t;
+}
+
+/**
+ * The tool's `time`, `minutes` and `end` as the protocol keeps them (`time` HH:MM, `duration` minutes). `undefined`
+ * leaves a field as it is, null clears it (task_update).
+ */
+export function whenOf(a: { time?: string | null | undefined; minutes?: number | null | undefined; end?: string | undefined }): { time?: string | null; duration?: number | null } {
+  const out: { time?: string | null; duration?: number | null } = {};
+  if (a.time === null) out.time = null;
+  else if (a.time !== undefined) out.time = readTime(a.time, 'time');
+  if (a.minutes !== undefined) out.duration = a.minutes;
+  else if (a.end !== undefined) {
+    if (!out.time) throw new Error('`end` needs the start `time` with it.');
+    const d = lengthBetween(out.time, readTime(a.end, 'end'));
+    if (d === null) throw new Error('`end` is the same as the start `time`.');
+    out.duration = d;
+  }
+  return out;
+}
+
 const line = (t: Task): string => {
   const who = t.assignee.kind === 'bot' ? 'you' : 'the person';
-  const bits = [t.status, `for ${who}`, t.due ? `due ${t.due}` : '', t.review === 'pending' ? 'not yet kept by the person' : t.review === 'dismissed' ? 'dismissed by the person' : ''];
+  const at = t.due ? `due ${t.due}${t.time ? ` at ${t.time}${t.duration ? ` for ${t.duration} min` : ''}` : ''}` : '';
+  const bits = [t.status, `for ${who}`, at, t.review === 'pending' ? 'not yet kept by the person' : t.review === 'dismissed' ? 'dismissed by the person' : ''];
   return `- ${t.id}: ${t.title} (${bits.filter(Boolean).join(', ')})`;
 };
 
@@ -26,20 +53,22 @@ export async function runTaskTool(name: TaskToolName, args: Record<string, unkno
         title: a.title,
         ...(a.notes ? { notes: a.notes } : {}),
         ...(a.due ? { due: a.due } : {}),
+        ...whenOf(a),
         ...(a.for === 'me' ? { assignee: { kind: 'bot' }, ...(a.status ? { status: a.status } : {}) } : {}),
         ...(a.parent ? { parentId: a.parent } : {}),
       }) as Task;
+      const when = t.due ? `, ${t.due}${t.time ? ` at ${t.time}${t.duration ? ` for ${t.duration} min` : ''}` : ''}` : '';
       return t.assignee.kind === 'bot'
-        ? `Added to My tasks, assigned to you: ${t.id}. Update it with task_update as you go, and mark it done when it is.`
-        : `Added to the person's My tasks as captured by you (${t.id}); they keep or dismiss it. Mention it in your reply.`;
+        ? `Added to My tasks, assigned to you: ${t.id}${when}. Update it with task_update as you go, and mark it done when it is.`
+        : `Added to the person's My tasks as captured by you (${t.id}${when}); they keep or dismiss it. Mention it in your reply.`;
     }
     case 'task_list': {
       const { items } = await call('tasks.list', {}) as { items: Task[] };
       return items.length ? items.map(line).join('\n') : 'No tasks yet: none you captured, none assigned to you.';
     }
     case 'task_update': {
-      const { id, ...patch } = args as z.output<typeof TASK_TOOLS.task_update.input>;
-      const t = await call('tasks.update', { id, patch }) as Task;
+      const { id, time, minutes, end, ...rest } = args as z.output<typeof TASK_TOOLS.task_update.input>;
+      const t = await call('tasks.update', { id, patch: { ...rest, ...whenOf({ time, minutes, end }) } }) as Task;
       return `Updated: ${line(t).slice(2)}`;
     }
   }
