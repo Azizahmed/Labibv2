@@ -236,17 +236,33 @@ describe('drawn in English and in Arabic', () => {
       expect(out.match(/M20 6 9 17l-5-5/g)?.length).toBe(1);
     });
 
-    it(`${lang}: on the icon rail the switcher is the mark alone, no name or chevron beside it, the menu the same`, () => {
+    it(`${lang}: at the chats panel's top the switcher is a full-width button, the mark, the name and a chevron down, the menu the same`, () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);
-      const out = html(h(WorkspaceSwitcher, { kit, bridge: fakeBridge({}, { paid: true }).bridge, layout: 'rail' }));
-      expect(out).toContain('class="lb-ws lb-ws-rail"');
-      expect(out).toContain('class="lb-ws-railmark ab-press no-drag"');
+      const out = html(h(WorkspaceSwitcher, { kit, bridge: fakeBridge({}, { paid: true }).bridge, layout: 'panel' }));
+      expect(out).toContain('class="lb-ws lb-ws-panel"');
+      expect(out).toContain('class="lb-ws-trigger lb-ws-panelbtn ab-press no-drag"');
       expect(out).toContain(say('aria-label="Workspace: Personal"', 'aria-label="مساحة العمل: الشخصية"'));
-      expect(out).toContain('width="28"');
-      expect(out).not.toContain('lb-ws-name');
+      // the coloured letter mark, then the name, then a chevron pointing down (it does not mirror)
+      const btn = out.slice(out.indexOf('lb-ws-panelbtn'), out.indexOf('</button>'));
+      expect(btn).toContain('width="24"');
+      expect(text(btn)).toContain(say('Personal', 'الشخصية'));
+      expect(btn).toContain('m6 9 6 6 6-6');
+      expect(btn.indexOf('lb-ws-name')).toBeLessThan(btn.indexOf('m6 9 6 6 6-6'));
       expect(out).not.toContain('lb-ws-compact');
-      expect(text(out)).toContain(say('Workspace settings', 'إعدادات مساحة العمل'));
+      for (const item of say('Studio|Join a workspace|New workspace|Workspace settings', 'Studio|الانضمام إلى مساحة عمل|مساحة عمل جديدة|إعدادات مساحة العمل').split('|')) expect(text(out)).toContain(item);
+    });
+
+    it(`${lang}: with the chats panel closed the switcher draws no button, and its dialogs still show`, () => {
+      setLocale(lang);
+      resetWorkspacesUi(ITEMS);
+      const bridge = fakeBridge().bridge;
+      expect(html(h(WorkspaceSwitcher, { kit, bridge, layout: 'hidden' }))).toBe('<div></div>');
+      openJoin('K7QF-M2XR');
+      const out = html(h(WorkspaceSwitcher, { kit, bridge, layout: 'hidden' }));
+      expect(out).not.toContain('<button aria-label');
+      expect(out).toContain('role="dialog"');
+      expect(text(out)).toContain(say('Ask to join', 'اطلب الانضمام'));
     });
 
     it(`${lang}: New workspace has the name, who uses it, the mark with Shuffle, and Upgrade without a paid plan`, () => {

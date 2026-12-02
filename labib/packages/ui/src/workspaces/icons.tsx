@@ -11,6 +11,7 @@ function Svg({ size = 16, className, children, mirror }: { size?: number; classN
 
 type P = { size?: number; className?: string };
 export const ChevronsUpDown = (p: P) => <Svg {...p}><path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" /></Svg>;
+export const ChevronDown = (p: P) => <Svg {...p}><path d="m6 9 6 6 6-6" /></Svg>;
 export const Check = (p: P) => <Svg {...p}><path d="M20 6 9 17l-5-5" /></Svg>;
 export const Plus = (p: P) => <Svg {...p}><path d="M5 12h14" /><path d="M12 5v14" /></Svg>;
 export const LogIn = (p: P) => <Svg {...p} mirror><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="m10 17 5-5-5-5" /><path d="M15 12H3" /></Svg>;

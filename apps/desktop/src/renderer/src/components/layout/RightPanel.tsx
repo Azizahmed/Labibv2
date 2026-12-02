@@ -16,7 +16,7 @@ import { BrowserTab } from '../../features/bots/BrowserTab'; // LABIB: the Brows
 import { useBrowserTabLabel } from '@labib/ui/BrowserPanel'; // LABIB: its word, in the interface's language
 import { ResizeHandle } from './ResizeHandle';
 import { PanelTabs } from '../ui/PanelTabs';
-import { RAIL_WIDTH } from '@labib/ui/rail'; // LABIB: the icon rail's width, part of the sidebar's
+import { RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail's width, part of the sidebar's, and whether the chats panel beside it is open
 
 /** The top row: Threads, Computer (on your AppuBot computer or a team's its screen; on This Mac, what a cloud computer
  * gives, `ComputerPromo`, since watching this Mac from itself makes no sense) and Advanced, whose own row of the rest
@@ -102,7 +102,8 @@ export function RightPanel() {
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
   const open = wantOpen && (!inGroup || (tab === 'computer' && remote));
   const wanted = useStore((s) => s.rightWidth);
-  const sidebar = useStore((s) => s.sidebarWidth) + RAIL_WIDTH; // LABIB: the sidebar's icon rail sits beside the list (@labib/ui/rail)
+  const chatsOpen = useChatsPanelOpen(); // LABIB: the chats panel beside the rail closes from the rail (finding #73)
+  const sidebar = useStore((s) => (chatsOpen ? s.sidebarWidth : 0)) + RAIL_WIDTH; // LABIB: the sidebar's icon rail sits beside the list (@labib/ui/rail), the rail alone while the chats panel is closed
   // a narrow window: the panel gives way so the chat stays usable (the dragged width comes back as the window grows)
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);

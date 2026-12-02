@@ -1,6 +1,6 @@
 /**
- * The workspace switcher at the top of the sidebar: the shown workspace's mark and name and a chevron, or the mark
- * alone where the strip is narrow. Its menu lists the workspaces (a ✓ on the one showing, a badge on a team's), then
+ * The workspace switcher at the top of the chats panel beside the rail: the shown workspace's mark and name and a
+ * chevron, full width (findings #72, #73), or the mark alone where a strip is narrow. Its menu lists the workspaces (a ✓ on the one showing, a badge on a team's), then
  * Join a workspace and New workspace, then Workspace settings, Plan and Mute ›. It also draws the two dialogs, the busy
  * question and the switching moment, once per window.
  */
@@ -11,7 +11,7 @@ import type { Mark } from '@labib/workspaces/marks';
 import { useLang } from '../lang';
 import { createWorkspace, joinWorkspace, pickWorkspace, setMuted } from './actions';
 import { openJoin, setWorkspacesUi, useWorkspacesUi, watchWorkspaces, type WorkspacesBridge, type WorkspacesKit } from './host';
-import { Bell, BellOff, Check, ChevronsUpDown, CreditCard, Gear, Lock, LogIn, Plus, User, Users } from './icons';
+import { Bell, BellOff, Check, ChevronDown, ChevronsUpDown, CreditCard, Gear, Lock, LogIn, Plus, User, Users } from './icons';
 import { WorkspaceMark } from './Mark';
 import { MarkPicker } from './MarkPicker';
 import { iso, joinInput, nameList, newFormProblem, shownWorkspace, suggestMark, switcherItems, workspaceName } from './model';
@@ -29,10 +29,12 @@ const dim = (icon: ReactNode) => <span className="lb-ws-dim">{icon}</span>;
 /**
  * The switcher. `layout`: `strip` sits in the sidebar's top strip and shows the mark alone when the room left beside
  * the strip's buttons is narrow (a container query); `row` fills a row of its own (where the strip has no room: Arabic
- * on Windows and Linux, whose window buttons sit over the strip's start); `rail` is the mark alone, larger and with no
- * button around it, at the top of the sidebar's icon rail (the owner's reference, 2026-12-01).
+ * on Windows and Linux, whose window buttons sit over the strip's start); `panel` is a full-width button at the top of
+ * the chats panel beside the rail: the mark, the name and a chevron down, the way the menu opens (findings #72, #73;
+ * the rail's top is Labib's mark now). `hidden` draws no button, only the dialogs and the switching moment, for while
+ * the chats panel is closed: a join link or a switch still shows.
  */
-export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: WorkspacesKit; bridge: WorkspacesBridge; layout?: 'strip' | 'row' | 'rail' }) {
+export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: WorkspacesKit; bridge: WorkspacesBridge; layout?: 'strip' | 'row' | 'panel' | 'hidden' }) {
   useLang();
   const items = useWorkspacesUi((s) => s.items);
   const loaded = useWorkspacesUi((s) => s.loaded);
@@ -41,6 +43,7 @@ export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: Work
   useEffect(() => { void watchWorkspaces(bridge); }, [bridge]);
   const shown = shownWorkspace(items, on);
   if (!loaded || !shown) return null;
+  if (layout === 'hidden') return <WorkspaceDialogs kit={kit} bridge={bridge} />;
   const name = workspaceName(shown);
 
   const check = (w: Workspace): ReactNode => (
@@ -75,9 +78,12 @@ export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: Work
   ];
 
   const aria = t('labib.workspaces.switcher', { name: iso(name) });
-  const trigger = (props: TriggerProps) => layout === 'rail' ? (
-    <button type="button" {...props} aria-label={aria} title={name} className="lb-ws-railmark ab-press no-drag">
-      <MarkOf bridge={bridge} w={shown} size={28} label="" />
+  const trigger = (props: TriggerProps) => layout === 'panel' ? (
+    <button type="button" {...props} aria-label={aria} className="lb-ws-trigger lb-ws-panelbtn ab-press no-drag">
+      <MarkOf bridge={bridge} w={shown} size={24} label="" />
+      <span className="lb-ws-name" dir="auto">{name}</span>
+      {shown.muted ? dim(<BellOff size={13} />) : null}
+      {dim(<ChevronDown size={16} />)}
     </button>
   ) : (
     <>
