@@ -28,8 +28,8 @@ import { ResizeHandle } from './ResizeHandle';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
-import { WorkspaceRailSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the rail's top
-import { LabibRail, RAIL_BUTTON, RAIL_WIDTH } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start (the owner's reference, 2026-12-01)
+import { WorkspacePanelSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the chats panel's top (findings #72, #73)
+import { ChatsRailButton, LabibMark, LabibRail, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start: Labib's mark, the chats panel's toggle (findings #72, #73)
 import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 
@@ -511,6 +511,7 @@ export function Sidebar() {
   const unread = useStore((s) => s.unread);
   const pending = useStore((s) => s.pendingPermissions);
   const width = useStore((s) => s.sidebarWidth);
+  const chatsOpen = useChatsPanelOpen(); // LABIB: the chats panel beside the rail closes from the rail's chats icon (finding #73)
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   const conn = useStore((s) => s.conn);
@@ -544,15 +545,17 @@ export function Sidebar() {
 
   return (
     // LABIB: the icon rail at the sidebar's start (@labib/ui/rail, the owner's reference, 2026-12-01), the list beside it
-    // at its own width: the sidebar is the rail's width wider
-    <aside className="relative flex h-full shrink-0" style={{ width: width + RAIL_WIDTH }}>
-      {/* LABIB: top to bottom: the workspace's mark; search, + and Hire a team; a flexible space; a short line, the
+    // at its own width: the sidebar is the rail's width wider (LABIB: the rail alone while the chats panel is closed)
+    <aside className="relative flex h-full shrink-0" style={{ width: (chatsOpen ? width : 0) + RAIL_WIDTH }}>
+      {/* LABIB: top to bottom: Labib's mark; chats, search, + , Hire a team and My tasks; a flexible space; a short line, the
           computer picker, Connect apps (the Marketplace) and the person's avatar last (Usage and Settings in its menu) */}
       <LabibRail
         label={t('labib.rail.label')}
         mac={IS_MAC}
-        mark={<WorkspaceRailSlot />}
+        mark={<LabibMark />}
         top={<>
+          {/* LABIB: the chats panel's toggle, under the mark (finding #73): Hide chats / Show chats, ⌘B or Ctrl+B */}
+          <ChatsRailButton kit={{ Tooltip }} mac={IS_MAC} shortcut={shortcut('B')} controls="lb-chats-panel" className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`} side="end">
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
               <Icon icon={Search} size={16} />
@@ -579,10 +582,11 @@ export function Sidebar() {
           <AccountButton down={down} />
         </>}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* top strip: it drags the window. LABIB: its buttons and the workspace switcher moved to the icon rail, which
-            keeps clear of the traffic lights and the window's own buttons itself */}
-        <div className="drag h-16 shrink-0" />
+      {chatsOpen ? ( // LABIB: the chats panel, closed from the rail (finding #73)
+      <div id="lb-chats-panel" className="flex min-w-0 flex-1 flex-col">
+        {/* top strip: it drags the window. LABIB: its buttons moved to the icon rail; the workspace switcher is a full-width
+            button here ("Personal", findings #72, #73), under the window's own buttons in Arabic on Windows and Linux */}
+        <div className="drag lb-rail-panelbar"><WorkspacePanelSlot /></div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
@@ -624,8 +628,9 @@ export function Sidebar() {
         {/* LABIB: the foot's account, computer picker and Connect apps are on the icon rail's foot now */}
         <div className="h-2 shrink-0" />
       </div>
+      ) : <WorkspacePanelSlot hidden /> /* LABIB: closed, the workspace dialogs (a join link, a switch) still show */}
 
-      <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />
+      {chatsOpen ? /* LABIB: nothing to resize while the chats panel is closed */ <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} /> : null}
     </aside>
   );
 }

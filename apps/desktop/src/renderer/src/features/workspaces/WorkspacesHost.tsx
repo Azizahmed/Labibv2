@@ -1,5 +1,5 @@
-// LABIB: workspaces in the window (@labib/ui/workspaces): the switcher at the top of the sidebar's icon rail and Settings ›
-// Workspace, drawn with the app's own controls and reaching the app through this bridge. The calls go to this
+// LABIB: workspaces in the window (@labib/ui/workspaces): the switcher at the top of the chats panel beside the icon rail and
+// Settings › Workspace, drawn with the app's own controls and reaching the app through this bridge. The calls go to this
 // computer's own gateway, which keeps the registry whichever computer is on screen; a team workspace opens as that
 // team's cloud computer through the app's computer switch (the core doesn't restart).
 import { useMemo } from 'react';
@@ -63,11 +63,12 @@ const kitFor = (stripButton: string): WorkspacesKit => ({ Menu, Dialog, Button, 
 const SETTINGS_KIT = kitFor('');
 
 /**
- * The switcher at the top of the sidebar's icon rail (@labib/ui/rail): the shown workspace's mark alone, its name in
- * the menu, in every language and on every system (the rail keeps clear of the window's own buttons itself).
+ * The switcher at the top of the chats panel beside the icon rail (findings #72, #73): a full-width button with the
+ * shown workspace's mark, its name ("Personal") and a chevron; the rail's top is Labib's mark.
  */
-export function WorkspaceRailSlot() {
-  return <WorkspaceSwitcher kit={SETTINGS_KIT} bridge={workspacesBridge} layout="rail" />;
+export function WorkspacePanelSlot({ hidden = false }: { hidden?: boolean }) {
+  // hidden (the chats panel closed): no button, but a join link's dialog and the switching moment still show
+  return <WorkspaceSwitcher kit={SETTINGS_KIT} bridge={workspacesBridge} layout={hidden ? 'hidden' : 'panel'} />;
 }
 
 /** Settings › Workspace › General */
