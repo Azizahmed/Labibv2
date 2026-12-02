@@ -29,6 +29,7 @@ import { RAIL_AR, RAIL_EN } from './rail/strings';
 import { SUPPORT_AR, SUPPORT_EN } from './support/strings';
 import { CLOUD_PROMO_AR, CLOUD_PROMO_EN } from './cloudPromo/strings';
 import { TASKS_AR, TASKS_EN } from './tasks/strings';
+import { THEME_AR, THEME_EN } from './theme/strings';
 
 type Table = Record<string, string>;
 
@@ -93,6 +94,7 @@ export const EN: Table = {
   ...SUPPORT_EN,
   ...CLOUD_PROMO_EN,
   ...TASKS_EN,
+  ...THEME_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -268,6 +270,7 @@ export const AR: Table = {
   ...SUPPORT_AR,
   ...CLOUD_PROMO_AR,
   ...TASKS_AR,
+  ...THEME_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

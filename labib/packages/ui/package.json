@@ -35,7 +35,8 @@
     "./support": "./src/support/index.ts",
     "./cloudPromo": "./src/cloudPromo/index.ts",
     "./tasks": "./src/tasks/index.ts",
-    "./tasks/host": "./src/tasks/host.ts"
+    "./tasks/host": "./src/tasks/host.ts",
+    "./theme": "./src/theme/index.ts"
   },
   "sideEffects": [
     "*.css",

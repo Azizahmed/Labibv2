@@ -287,6 +287,14 @@ Ships in: the desktop app (`labib/packages/brand/assets/fonts`), the phone app a
 
 Licence: SIL Open Font License 1.1. Copyright © 2017 IBM Corp. with Reserved Font Name "Plex". Full text: `labib/packages/brand/assets/fonts/IBMPlexSansArabic-OFL.txt`.
 
+### Barlow Condensed
+
+https://github.com/jpt/barlow
+
+Ships in: the desktop app (`labib/packages/brand/assets/fonts`, SemiBold and Bold), the Labib theme's Latin display headings and its LABIB wordmark (drawn as outlines in `labib/packages/brand/assets/logo`).
+
+Licence: SIL Open Font License 1.1. Copyright 2017 The Barlow Project Authors. Full text: `labib/packages/brand/assets/fonts/BarlowCondensed-OFL.txt`.
+
 ### Geist
 
 https://github.com/vercel/geist-font (`@fontsource-variable/geist` 5.3.0)
