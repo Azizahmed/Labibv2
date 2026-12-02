@@ -1,0 +1,96 @@
+/**
+ * The Labib theme (Jadawel 1171 #71): the desktop's CSS carries the brand kit's tokens in light and dark, the logo
+ * reads LABIB (the owner's decision: the product name stays Labib), and the kit's fonts ship with their licence.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { LABIB_ACCENT, LABIB_TOKENS, isLabibThemeId, logoSvg, markSvg, wordmarkSvg, DEFAULT_LABIB_THEME } from './index';
+
+const pkg = join(__dirname, '..');
+const css = readFileSync(join(__dirname, 'labib-theme.css'), 'utf8');
+/** A rule's body by its exact selector. */
+const rule = (selector: string): string => {
+  const at = css.indexOf(`${selector} {`);
+  expect(at, selector).toBeGreaterThanOrEqual(0);
+  return css.slice(at, css.indexOf('}', at));
+};
+const prop = (body: string, name: string): string | undefined => new RegExp(`(?:^|[;\\s])${name}:\\s*([^;]+);`).exec(body)?.[1]?.trim();
+
+describe('the Labib theme’s CSS', () => {
+  const light = rule('html[data-labib-theme="labib"]');
+  const dark = rule('html[data-labib-theme="labib"].dark');
+
+  it('maps the kit’s colours onto the app’s tokens, light and dark', () => {
+    for (const [body, k] of [[light, LABIB_TOKENS.light], [dark, LABIB_TOKENS.dark]] as const) {
+      expect(prop(body, '--ab-fg')).toBe(k.ink);
+      expect(prop(body, '--ab-muted')).toBe(k.inkMuted);
+      expect(prop(body, '--ab-border')).toBe(k.line);
+      expect(prop(body, '--ab-primary')).toBe(k.moss);
+      expect(prop(body, '--ab-primary-fg')).toBe(k.onMoss);
+      expect(prop(body, '--ab-link')).toBe(k.sageDeep);
+      expect(prop(body, '--ab-ring')).toBe(k.sageDeep);
+      expect(prop(body, '--ab-success')).toBe(k.sageDeep);
+      expect(prop(body, '--ab-warning')).toBe(k.warning);
+      expect(prop(body, '--ab-danger')).toBe(k.danger);
+      expect(prop(body, '--ab-danger-soft')).toBe(k.dangerSoft);
+      expect(prop(body, '--lb-shadow-block')).toBe(`4px 4px 0 0 ${k.shadowInk}`);
+    }
+    expect(prop(light, '--ab-accent')).toBe(LABIB_ACCENT.light);
+    expect(prop(dark, '--ab-accent')).toBe(LABIB_ACCENT.dark);
+  });
+
+  it('puts the page on the logo’s cream (dark: the green-black ground), a chosen background tint still winning', () => {
+    expect(prop(light, '--ab-tone-page')).toBe(`var(--ab-bg-page-light, ${LABIB_TOKENS.light.surface})`);
+    expect(prop(light, '--ab-tone-raised')).toBe(`var(--ab-bg-raised-light, ${LABIB_TOKENS.light.surfaceRaised})`);
+    expect(prop(light, '--ab-tone-side')).toBe(`var(--ab-bg-side-light, ${LABIB_TOKENS.light.surfaceSunken})`);
+    expect(prop(dark, '--ab-tone-page')).toBe(`var(--ab-bg-page-dark, ${LABIB_TOKENS.dark.surface})`);
+    expect(prop(dark, '--ab-tone-side')).toBe(`var(--ab-bg-side-dark, ${LABIB_TOKENS.dark.surfaceSunken})`);
+  });
+
+  it('uses the kit’s corners and type', () => {
+    expect(prop(light, '--radius-card')).toBe('14px');
+    expect(prop(light, '--radius-control')).toBe('8px');
+    expect(prop(light, '--font-display')).toMatch(/^"Barlow Condensed", "Labib Plex"/);
+    expect(prop(light, '--font-sans')).toMatch(/^"Labib Plex"/);
+  });
+
+  it('applies only under the attribute, so the app’s own look stays the default', () => {
+    const outside = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@font-face\s*\{[^}]*\}/g, '');
+    for (const m of outside.matchAll(/(^|\})\s*([^{}]+)\{/g)) {
+      for (const sel of m[2]!.split(/,(?![^(]*\))/)) expect(sel.trim(), sel).toMatch(/^html\[data-labib-theme="labib"\]/);
+    }
+    expect(DEFAULT_LABIB_THEME).toBe('default');
+    expect(isLabibThemeId('labib')).toBe(true);
+    expect(isLabibThemeId('labeeb')).toBe(false);
+  });
+
+  it('loads Barlow Condensed for Latin only, from files shipped with their licence', () => {
+    for (const m of css.matchAll(/url\('\.\.\/([^']+)'\)/g)) expect(existsSync(join(pkg, m[1]!)), m[1]).toBe(true);
+    expect(css).toMatch(/font-family: 'Barlow Condensed'[^}]*unicode-range: U\+0000-024F/);
+    expect(readFileSync(join(pkg, 'assets/fonts/BarlowCondensed-OFL.txt'), 'utf8')).toMatch(/^Copyright 2017 The Barlow Project Authors[\s\S]*SIL OPEN FONT LICENSE Version 1\.1/);
+  });
+});
+
+describe('the logo', () => {
+  it('reads LABIB, never the kit’s spelling, in the SVGs a person sees', () => {
+    for (const svg of [markSvg, wordmarkSvg, logoSvg]) {
+      expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+" role="img" aria-label="LABIB"><title>LABIB<\/title>/);
+      expect(svg).not.toMatch(/labeeb/i);
+    }
+    const files = readdirSync(join(pkg, 'assets/logo'));
+    expect(files.sort()).toEqual(['labib-logo.svg', 'labib-mark.svg', 'labib-wordmark.svg']);
+    for (const f of files) expect(readFileSync(join(pkg, 'assets/logo', f), 'utf8').trim()).toBe({ 'labib-logo.svg': logoSvg, 'labib-mark.svg': markSvg, 'labib-wordmark.svg': wordmarkSvg }[f]);
+  });
+
+  it('draws the mark in the kit’s full colour, and the word as outlines (no font needed)', () => {
+    expect(markSvg).toContain('fill="#779878"');
+    expect(markSvg).toContain('fill="#5e6d5a"');
+    expect(markSvg).toContain('fill="#f2efe1"');
+    expect(logoSvg).toContain('fill="#627060"');
+    expect(logoSvg).not.toContain('<text');
+    // the lockup is the mark, unchanged, then the word: five letters as one path
+    expect(logoSvg).toContain(markSvg.replace(/^<svg[^>]*><title>LABIB<\/title>/, '').replace(/<\/svg>$/, ''));
+    expect((wordmarkSvg.match(/<path /g) ?? []).length).toBe(1);
+  });
+});

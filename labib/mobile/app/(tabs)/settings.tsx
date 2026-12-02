@@ -1,4 +1,4 @@
-/** Settings: the computer, its workspace (read only, but for Mute), light or dark, the language, notifications, and unpairing. */
+/** Settings: the computer, its workspace (read only, but for Mute), light or dark, the theme, the language, notifications, and unpairing. */
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -7,8 +7,8 @@ import { downloadPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, routeLabel } from '../../src/core/conn';
 import type { LangSetting } from '../../src/core/i18n';
-import type { ThemeSetting } from '../../src/core/theme';
-import { setLanguage, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
+import { LOOKS, type ThemeSetting } from '../../src/core/theme';
+import { setLanguage, setLook, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { Button, Dot, Header, Row, Screen, Section, Switch } from '../../src/ui/kit';
@@ -92,6 +92,19 @@ export default function Settings() {
               onPress={() => { void setTheme(o.value); }}
               last={i === THEME_OPTIONS.length - 1}
               trailing={settings.theme === o.value ? check : null}
+            />
+          ))}
+        </Section>
+
+        {/* the app's own look or the Labib theme (the brand kit's cream and greens), light or dark as chosen above */}
+        <Section title={t('settings.look')} footer={t('settings.look.footer')}>
+          {LOOKS.map((look, i) => (
+            <Row
+              key={look} icon={look === 'labib' ? 'sparkle' : 'grid'}
+              label={t(look === 'labib' ? 'settings.look.labib' : 'settings.look.default')}
+              onPress={() => { void setLook(look); }}
+              last={i === LOOKS.length - 1}
+              trailing={settings.look === look ? check : null}
             />
           ))}
         </Section>

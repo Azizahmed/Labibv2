@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { appearanceOverride, chartColor, DARK, familyFor, hasArabic, isThemeSetting, LIGHT, lineFor, paletteOf, resolveScheme, startsArabic } from './theme';
+import { LABIB_ACCENT, LABIB_TOKENS } from '@labib/brand';
+import { appearanceOverride, chartColor, DARK, familyFor, hasArabic, isThemeSetting, LABIB_DARK, LABIB_LIGHT, LIGHT, lineFor, paletteOf, resolveScheme, startsArabic } from './theme';
 
 describe('light or dark', () => {
   test('a chosen scheme is itself, whatever the phone says', () => {
@@ -53,6 +54,39 @@ describe('the desktop’s tokens', () => {
     expect(paletteOf('light').bg).toBe('#fdfdfd');
     expect(chartColor(LIGHT, 0)).toBe(LIGHT.chart[0]);
     expect(chartColor(LIGHT, 7)).toBe(LIGHT.chart[1]);
+  });
+});
+
+describe('the Labib theme (finding #71)', () => {
+  const css = readFileSync(join(__dirname, '../../../packages/brand/src/labib-theme.css'), 'utf8');
+  const block = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf('}', css.indexOf(`${selector} {`)));
+  const value = (src: string, name: string) => new RegExp(`--ab-${name}:\\s*([^;]+);`).exec(src)?.[1]?.trim();
+
+  test('the default look stays the app’s own, in both schemes', () => {
+    expect(paletteOf('light')).toBe(LIGHT);
+    expect(paletteOf('dark', 'default')).toBe(DARK);
+  });
+  test('the Labib theme is the brand kit’s cream and greens, light and dark', () => {
+    expect(paletteOf('light', 'labib')).toBe(LABIB_LIGHT);
+    expect(paletteOf('dark', 'labib')).toBe(LABIB_DARK);
+    expect(LABIB_LIGHT.bg).toBe(LABIB_TOKENS.light.surface);
+    expect(LABIB_DARK.bg).toBe(LABIB_TOKENS.dark.surface);
+    expect(LABIB_LIGHT.primary).toBe('#627060');
+    expect(LABIB_DARK.statusBar).toBe('light');
+  });
+  test('the phone draws the same colours as the desktop’s Labib theme', () => {
+    for (const [p, sel] of [[LABIB_LIGHT, 'html[data-labib-theme="labib"]'], [LABIB_DARK, 'html[data-labib-theme="labib"].dark']] as const) {
+      const b = block(sel);
+      expect(value(b, 'fg')).toBe(p.fg);
+      expect(value(b, 'muted')).toBe(p.muted);
+      expect(value(b, 'accent')).toBe(p.accent);
+      expect(value(b, 'primary')).toBe(p.primary);
+      expect(value(b, 'primary-fg')).toBe(p.primaryFg);
+      expect(value(b, 'link')).toBe(p.link);
+      expect(value(b, 'danger')).toBe(p.danger);
+      expect(value(b, 'border')).toBe(p.border);
+    }
+    expect(LABIB_DARK.accent).toBe(LABIB_ACCENT.dark);
   });
 });
 
