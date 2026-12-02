@@ -6,13 +6,13 @@
  * Dismiss until the person decides.
  */
 import { t, tn } from '@appubot/chat-core';
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { Bot, Task, TaskPriority, TaskStatus } from '@appubot/protocol';
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { Bot, Task, TaskStatus } from '@appubot/protocol';
 import { BotAvatar } from '../BotAvatar';
-import { useLang } from '../lang';
 import { addTask, changeTask, removeTask, setTasksUi, tasksUi, useTasksUi, type TasksBridge, type TasksKit } from './host';
-import { Blocked, Chat, Check, ChevronDown, ChevronEnd, CircleCheck, CircleDashed, Clock, Flag, Plus, Sparkles, Subtasks, Trash, User, Users } from './icons';
-import { PRIORITIES, STATUSES, countNodes, dueWords, groupTasks, openBlockers, type TaskNode } from './model';
+import { Blocked, Chat, Check, ChevronDown, ChevronEnd, CircleCheck, CircleDashed, Clock, Plus, Sparkles, Subtasks, Trash, User, Users } from './icons';
+import { AssigneeMenu, DueField, PriorityMenu } from './Pickers';
+import { STATUSES, countNodes, groupTasks, openBlockers, type TaskNode } from './model';
 
 const failed = () => t('labib.tasks.failed');
 
@@ -38,18 +38,6 @@ function InlineText({ value, label, onSave, className, placeholder }: { value: s
       onChange={(e) => setDraft(e.target.value)} onBlur={() => done(true)}
       onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); }}
     />
-  );
-}
-
-/** a value picked from a list: drawn as `children`, the native list laid over it (keyboard and screen readers included) */
-function Picker({ label, value, options, onPick, children }: { label: string; value: string; options: { value: string; label: string }[]; onPick: (v: string) => void; children: ReactNode }) {
-  return (
-    <span className="lb-tasks-picker">
-      {children}
-      <select aria-label={label} value={value} onChange={(e) => onPick(e.target.value)}>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    </span>
   );
 }
 
@@ -80,32 +68,19 @@ export function StatusPill({ status, count }: { status: TaskStatus; count?: numb
   );
 }
 
-export function PriorityFlag({ priority }: { priority: TaskPriority }) {
-  return (
-    <span className="lb-tasks-priority" data-priority={priority}>
-      <Flag size={14} />
-      <span>{t(`labib.tasks.priority.${priority}`)}</span>
-    </span>
-  );
-}
-
 function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub }: {
   node: TaskNode; depth: number; bridge: TasksBridge; kit: TasksKit; bots: readonly Bot[]; teamName: string; today: string; onAddSub: (parent: Task) => void;
 }) {
-  const lang = useLang();
   const task = node.task;
   const items = useTasksUi((s) => s.items);
   const collapsed = useTasksUi((s) => s.collapsed.includes(task.id));
-  const dueRef = useRef<HTMLInputElement>(null);
   const blockers = openBlockers(task, items);
   const subCount = countNodes(node.children);
   const captor = task.source.kind === 'bot' ? bots.find((b) => b.id === task.source.id) : undefined;
   const captorName = captor?.name ?? (task.source.kind === 'bot' ? t('labib.tasks.nobody') : '');
   const done = task.status === 'done';
   const change = (patch: Parameters<typeof changeTask>[2]) => void changeTask(bridge, task.id, patch, failed()).catch(() => undefined);
-  const overdue = !done && !!task.due && task.due < today;
   const toggleSubs = () => setTasksUi({ collapsed: collapsed ? tasksUi().collapsed.filter((x) => x !== task.id) : [...tasksUi().collapsed, task.id] });
-  const assigneeValue = task.assignee.kind === 'bot' ? `bot:${task.assignee.id}` : `person:${task.assignee.id ?? ''}`;
   const team = task.team ?? teamName;
 
   return (
@@ -170,38 +145,20 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub }: {
           </span>
         </div>
         <div role="cell" className="lb-tasks-cell">
-          <Picker
-            label={t('labib.tasks.col.assignee')} value={assigneeValue}
-            options={[
-              { value: `person:${task.assignee.kind === 'person' ? task.assignee.id ?? '' : ''}`, label: task.assignee.kind === 'person' && task.assignee.id ? t('labib.tasks.member') : t('labib.tasks.me') },
-              ...bots.map((b) => ({ value: `bot:${b.id}`, label: b.name })),
-            ]}
-            onPick={(v) => {
-              const [kind, id] = v.split(':') as ['person' | 'bot', string];
-              change({ assignee: { kind, ...(id ? { id } : {}) } });
-            }}
-          >
+          <AssigneeMenu task={task} bots={bots} kit={kit} onPick={(assignee) => change({ assignee })}>
             <Assignee task={task} bots={bots} />
-          </Picker>
+          </AssigneeMenu>
         </div>
         <div role="cell" className="lb-tasks-cell">
-          <Picker label={t('labib.tasks.col.priority')} value={task.priority} options={PRIORITIES.map((p) => ({ value: p, label: t(`labib.tasks.priority.${p}`) }))} onPick={(v) => change({ priority: v as TaskPriority })}>
-            <PriorityFlag priority={task.priority} />
+          <PriorityMenu priority={task.priority} kit={kit} onPick={(priority) => change({ priority })}>
             {task.suggested.includes('priority') ? <span className="lb-tasks-ai" title={t('labib.tasks.suggested', { bot: captorName })}><Sparkles size={11} /></span> : null}
-          </Picker>
+          </PriorityMenu>
         </div>
         <div role="cell" className="lb-tasks-cell">
-          <span className="lb-tasks-picker">
-            <button
-              type="button" className="lb-tasks-due" data-overdue={overdue ? '' : undefined}
-              aria-label={`${t('labib.tasks.col.due')}: ${task.due ? dueWords(task.due, today, lang, { today: t('labib.tasks.today'), tomorrow: t('labib.tasks.tomorrow'), yesterday: t('labib.tasks.yesterday') }) : t('labib.tasks.noDue')}`}
-              onClick={() => { const el = dueRef.current; if (el) { try { el.showPicker(); } catch { el.focus(); } } }}
-            >
-              {task.due ? dueWords(task.due, today, lang, { today: t('labib.tasks.today'), tomorrow: t('labib.tasks.tomorrow'), yesterday: t('labib.tasks.yesterday') }) : <span className="lb-tasks-muted">{t('labib.tasks.noDue')}</span>}
-              {task.suggested.includes('due') ? <span className="lb-tasks-ai" title={t('labib.tasks.suggested', { bot: captorName })}><Sparkles size={11} /></span> : null}
-            </button>
-            <input ref={dueRef} type="date" tabIndex={-1} aria-hidden className="lb-tasks-date" value={task.due ?? ''} onChange={(e) => change({ due: e.target.value || null })} />
-          </span>
+          <DueField
+            task={task} today={today} kit={kit} onChange={(p) => change(p)}
+            suggestedBy={task.suggested.includes('due') ? <span className="lb-tasks-ai" title={t('labib.tasks.suggested', { bot: captorName })}><Sparkles size={11} /></span> : null}
+          />
         </div>
         <div role="cell" className="lb-tasks-cell">
           <InlineText value={task.team ?? ''} placeholder={team} label={t('labib.tasks.col.team')} onSave={(v) => change({ team: v || null })} className="lb-tasks-team" />

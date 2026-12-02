@@ -281,6 +281,13 @@ export type Workspace = z.infer<typeof WorkspaceSchema>;
 // bot (`id`: its id). `owner` is whose task it is on a team's computer (absent: the computer's own person); `shared`
 // shows it to every member. A task a bot captured carries `review` (`pending` until the person keeps or dismisses it);
 // `suggested` marks what the Office manager suggested (a priority, a due date). Dates are the day alone (YYYY-MM-DD).
+// LABIB: a due day may carry a time (`time`, HH:MM on the computer's clock) and a meeting its length (`duration`, in
+// minutes); a task with neither is all day, as every task was before. `calendar` is the event a synced task was copied
+// to (labib/packages/tasks `sync.ts`), set by the computer alone.
+export const TaskTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const TaskDurationSchema = z.number().int().min(5).max(1440);
+export const TaskCalendarLinkSchema = z.object({ app: z.string().min(1).max(80), eventId: z.string().min(1).max(1024), url: z.string().max(2048).optional(), sig: z.string().max(2048).optional() });
+export type TaskCalendarLink = z.infer<typeof TaskCalendarLinkSchema>;
 export const TaskStatusSchema = z.enum(['todo', 'in_progress', 'done']);
 export type TaskStatus = z.infer<typeof TaskStatusSchema>;
 export const TaskPrioritySchema = z.enum(['urgent', 'high', 'normal', 'low']);
@@ -295,6 +302,8 @@ export const TaskSchema = z.object({
   status: TaskStatusSchema,
   priority: TaskPrioritySchema,
   due: TaskDateSchema.optional(),
+  time: TaskTimeSchema.optional(), // LABIB: the due day's time and a meeting's length (above)
+  duration: TaskDurationSchema.optional(),
   start: TaskDateSchema.optional(),
   assignee: TaskWhoSchema,
   owner: z.string().optional(),
@@ -308,6 +317,7 @@ export const TaskSchema = z.object({
   createdAt: Timestamp,
   updatedAt: Timestamp,
   doneAt: Timestamp.optional(),
+  calendar: TaskCalendarLinkSchema.optional(), // LABIB: the calendar event it is synced to
 });
 export type Task = z.infer<typeof TaskSchema>;
 /** what `tasks.add` takes (a bot's call is narrowed further in the core: labib/packages/tasks `rules.ts`) */
@@ -317,6 +327,8 @@ export const TaskInputSchema = z.object({
   status: TaskStatusSchema.optional(),
   priority: TaskPrioritySchema.optional(),
   due: TaskDateSchema.optional(),
+  time: TaskTimeSchema.optional(), // LABIB: the due day's time and a meeting's length
+  duration: TaskDurationSchema.optional(),
   start: TaskDateSchema.optional(),
   assignee: TaskWhoSchema.optional(),
   shared: z.boolean().optional(),
@@ -331,6 +343,8 @@ export const TaskPatchSchema = z.object({
   status: TaskStatusSchema.optional(),
   priority: TaskPrioritySchema.optional(),
   due: TaskDateSchema.nullable().optional(),
+  time: TaskTimeSchema.nullable().optional(), // LABIB: the due day's time and a meeting's length (null clears)
+  duration: TaskDurationSchema.nullable().optional(),
   start: TaskDateSchema.nullable().optional(),
   assignee: TaskWhoSchema.optional(),
   shared: z.boolean().optional(),
@@ -340,6 +354,13 @@ export const TaskPatchSchema = z.object({
   review: z.enum(['kept', 'dismissed']).optional(),
 });
 export type TaskPatch = z.infer<typeof TaskPatchSchema>;
+// LABIB: My tasks' calendar sync (labib/packages/tasks `sync.ts`), see `tasks.sync.*`
+export const TaskSyncStateSchema = z.object({
+  app: z.string().nullable(),
+  apps: z.array(z.object({ slug: z.string(), name: z.string() })),
+  error: z.string().optional(),
+});
+export type TaskSyncState = z.infer<typeof TaskSyncStateSchema>;
 export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
@@ -1236,6 +1257,10 @@ export const Methods = {
   'tasks.add': { params: TaskInputSchema, result: TaskSchema },
   'tasks.update': { params: z.object({ id: Id, patch: TaskPatchSchema }), result: TaskSchema },
   'tasks.remove': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), removed: z.number().int() }) },
+  // LABIB: My tasks' calendar sync, the person's alone (off by default): `app` the connected calendar timed tasks are
+  // copied to, null when off; `apps` the calendars connected in Apps that it can use; `error` the last copy that failed
+  'tasks.sync.get': { params: z.object({}).default({}), result: TaskSyncStateSchema },
+  'tasks.sync.set': { params: z.object({ app: z.string().min(1).max(80).nullable() }), result: TaskSyncStateSchema },
 
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come

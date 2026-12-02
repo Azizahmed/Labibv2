@@ -2,7 +2,7 @@
  * The task book: every task of one workspace, and the only place they change. Pure (no files): the host (host.ts)
  * gives it what was on disk and writes what it hands to `onChange`; the window's preview runs the same book in memory.
  */
-import type { Task, TaskPatch, TaskWho } from '@appubot/protocol';
+import type { Task, TaskCalendarLink, TaskPatch, TaskWho } from '@appubot/protocol';
 import { canSee, checkChange, checkRemove, TaskError, type TaskViewer } from './rules';
 
 /** what `tasks.add` takes */
@@ -12,6 +12,10 @@ export interface TaskInput {
   status?: Task['status'];
   priority?: Task['priority'];
   due?: string;
+  /** the due day's time, HH:MM (needs `due`) */
+  time?: string;
+  /** a meeting's length in minutes (needs `time`) */
+  duration?: number;
   start?: string;
   assignee?: TaskWho;
   shared?: boolean;
@@ -58,6 +62,8 @@ export class TaskBook {
   }
 
   add(input: TaskInput, v: TaskViewer, from: CaptureFrom = {}): Task {
+    checkWhen(input.due, input.time, input.duration);
+    const when = { ...(input.due ? { due: input.due } : {}), ...(input.due && input.time ? { time: input.time } : {}), ...(input.due && input.time && input.duration ? { duration: input.duration } : {}) };
     const now = this.now();
     const parent = input.parentId ? this.get(input.parentId, v) : undefined;
     const blockedBy = this.visibleIds(input.blockedBy ?? [], v);
@@ -78,7 +84,7 @@ export class TaskBook {
         notes: input.notes ?? '',
         status: self && input.status ? input.status : 'todo',
         priority: (v.manager || self) && input.priority ? input.priority : 'normal',
-        ...(input.due ? { due: input.due } : {}),
+        ...when,
         ...(self && input.start ? { start: input.start } : {}),
         assignee: self ? { kind: 'bot', id: v.botId } : { kind: 'person', ...(v.member ? { id: v.member } : {}) },
         ...(parent?.owner ?? v.member ? { owner: parent?.owner ?? v.member } : {}),
@@ -104,7 +110,7 @@ export class TaskBook {
         notes: input.notes ?? '',
         status: input.status ?? 'todo',
         priority: input.priority ?? 'normal',
-        ...(input.due ? { due: input.due } : {}),
+        ...when,
         ...(input.start ? { start: input.start } : {}),
         assignee,
         ...(owner ? { owner } : {}),
@@ -133,6 +139,12 @@ export class TaskBook {
     if (patch.notes !== undefined) next.notes = patch.notes;
     if (patch.priority !== undefined) { next.priority = patch.priority; next.suggested = next.suggested.filter((s) => s !== 'priority'); }
     if (patch.due !== undefined) { setOrClear(next, 'due', patch.due); next.suggested = next.suggested.filter((s) => s !== 'due'); }
+    // a day taken away takes its time and length with it; a time taken away, the length
+    if (patch.time !== undefined) { if (patch.time === null || patch.time === '') delete next.time; else next.time = patch.time; }
+    if (patch.duration !== undefined) { if (patch.duration === null) delete next.duration; else next.duration = patch.duration; }
+    if (!next.due) { delete next.time; delete next.duration; }
+    if (!next.time) delete next.duration;
+    if ((patch.time && !next.due) || (patch.duration && !next.time)) checkWhen(next.due, patch.time ?? next.time, patch.duration ?? undefined);
     if (patch.start !== undefined) setOrClear(next, 'start', patch.start);
     if (patch.team !== undefined) setOrClear(next, 'team', patch.team);
     if (patch.shared !== undefined) next.shared = patch.shared;
@@ -158,6 +170,20 @@ export class TaskBook {
     this.items = this.items.map((x) => (x.id === id ? next : x));
     this.changed();
     return next;
+  }
+
+  /**
+   * The computer's own note of the calendar event a task is synced to (sync.ts): no one's change, so no rights are
+   * checked and the task's `updatedAt` stays. null takes the link away.
+   */
+  link(id: string, calendar: TaskCalendarLink | null): void {
+    const t = this.items.find((x) => x.id === id);
+    if (!t) return;
+    const next: Task = { ...t };
+    if (calendar) next.calendar = calendar;
+    else delete next.calendar;
+    this.items = this.items.map((x) => (x.id === id ? next : x));
+    this.changed();
   }
 
   /** removes a task with its subtasks, and takes them out of what others wait on; answers how many went */
@@ -189,6 +215,12 @@ export class TaskBook {
   }
 
   private changed(): void { this.o.onChange?.(this.all()); }
+}
+
+/** a time needs a day, and a length a time */
+function checkWhen(due: string | undefined, time: string | undefined, duration: number | undefined): void {
+  if (time && !due) throw new TaskError('invalid_params', 'A time needs a day: give `due` (YYYY-MM-DD) with `time`.');
+  if (duration && !time) throw new TaskError('invalid_params', 'A length needs a start time: give `time` with it.');
 }
 
 function setOrClear<K extends 'due' | 'start' | 'team'>(t: Task, k: K, v: string | null): void {

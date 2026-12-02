@@ -52,7 +52,7 @@ export function canSee(t: Task, v: TaskViewer): boolean {
 }
 
 /** what a bot may change on a task of its own: its words, its state, its dates; never who it is for, or Keep/Dismiss */
-const BOT_FIELDS: ReadonlySet<keyof TaskPatch> = new Set(['title', 'notes', 'status', 'priority', 'due', 'start', 'blockedBy']);
+const BOT_FIELDS: ReadonlySet<keyof TaskPatch> = new Set(['title', 'notes', 'status', 'priority', 'due', 'time', 'duration', 'start', 'blockedBy']);
 
 /** Throws unless `v` may make this change to `t`. */
 export function checkChange(t: Task, patch: TaskPatch, v: TaskViewer): void {

@@ -24,6 +24,7 @@
   "dependencies": {
     "@labib/avatar": "workspace:*",
     "@labib/genui": "workspace:*",
+    "@labib/tasks": "workspace:*",
     "@labib/ui": "workspace:*",
     "@labib/wiring": "workspace:*",
     "@agentclientprotocol/claude-agent-acp": "^0.89.1",

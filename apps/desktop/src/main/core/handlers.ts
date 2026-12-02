@@ -404,6 +404,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'tasks.add': (p, cx) => tasksOf(s).add(p, taskCaller(cx)),
     'tasks.update': (p, cx) => tasksOf(s).update(p, taskCaller(cx)),
     'tasks.remove': (p, cx) => tasksOf(s).remove(p, taskCaller(cx)),
+    // LABIB: My tasks' calendar sync: not a bot's nor a limited device's (`checkRole`); the host lets only the person in
+    'tasks.sync.get': (_p, cx) => tasksOf(s).syncGet(taskCaller(cx)),
+    'tasks.sync.set': (p, cx) => tasksOf(s).syncSet(p, taskCaller(cx)),
     'providers.profiles': () => s.providers.profiles(),
     // LABIB: a team member's new profile is their own (labib/packages/accounts): no one else's bot runs on it
     'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },

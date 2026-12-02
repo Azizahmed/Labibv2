@@ -49,7 +49,7 @@ export interface OfficeCore {
     /** My tasks (`CoreDeps.tasks`, @labib/tasks), asked as the manager's own session: the host knows it is the manager by its id */
     tasks?: {
       list(p: { dismissed: boolean }, who: { role: 'agent'; agent: CallerContext }): { items: Task[] };
-      add(p: { title: string; notes?: string; priority?: Task['priority']; due?: string }, who: { role: 'agent'; agent: CallerContext }): Task;
+      add(p: { title: string; notes?: string; priority?: Task['priority']; due?: string; time?: string; duration?: number }, who: { role: 'agent'; agent: CallerContext }): Task;
     };
   };
 }

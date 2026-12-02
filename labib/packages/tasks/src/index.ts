@@ -5,5 +5,6 @@
  */
 export { TaskBook, type TaskInput, type TaskBookOptions, type CaptureFrom } from './book';
 export { canSee, checkChange, checkRemove, assignedToBot, capturedBy, TaskError, PERSON_VIAS, type TaskViewer } from './rules';
-export { dayKey, fromDayKey, addDays, isDueNow, dueNowCount } from './dates';
-export { TASK_TOOLS, TASK_TOOL_NAMES, type TaskToolName } from './spec';
+export { dayKey, fromDayKey, addDays, isDueNow, dueNowCount, parseTime, minutesOf, timeOf, lengthBetween, timeWords, durationWords, TIME_RE } from './dates';
+export { TASK_TOOLS, TASK_TOOL_NAMES, TASKS_DEFAULT, TASKS_INSTRUCTION, type TaskToolName } from './spec';
+export { createCalendarSync, wantsEvent, eventSig, eventOf, eventEnd, DEFAULT_EVENT_MINUTES, type CalendarEvent, type TaskCalendar, type CalendarSync } from './sync';

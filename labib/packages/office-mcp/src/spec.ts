@@ -6,6 +6,7 @@
  * key or a vault value (docs/contracts/office-manager.md section 5). The test `office.safety.test.ts` holds that.
  */
 import { z } from 'zod';
+import { TASKS_DEFAULT } from '@labib/tasks';
 
 /** The MCP server's name: the agent sees the tools as `mcp__labib-office__<tool>`. */
 export const OFFICE_SERVER_NAME = 'labib-office';
@@ -169,12 +170,15 @@ export const OFFICE_TOOLS = {
     { readOnly: true },
   ),
   office_task_capture: tool(
-    'Add a task to the person\'s My tasks when a conversation shows something they need to do ("send the contract by Thursday"), with the priority and due day you suggest. It shows as captured by you, linked to this chat, with your priority and day marked as suggestions, and the person keeps or dismisses it. It changes nothing else.',
+    `Add a task to the person's My tasks (their tasks and schedule in Labib) when a conversation shows something they need to do ("send the contract by Thursday"), or when they ask you for a task, a reminder or a meeting, with the priority and due day you suggest. ${TASKS_DEFAULT} Give the time they said in \`time\` and a meeting's length in \`minutes\` (or its end in \`end\`), and keep the time out of the title. It shows as captured by you, linked to this chat, with your priority and day marked as suggestions, and the person keeps or dismisses it. It changes nothing else.`,
     {
-      title: z.string().trim().min(1).max(300).describe("The task, short, in the person's language"),
+      title: z.string().trim().min(1).max(300).describe("The task, short, in the person's language, without the day or time"),
       notes: z.string().max(4000).optional().describe('Where it came from, who, what is needed'),
       priority: z.enum(['urgent', 'high', 'normal', 'low']).optional().describe('The priority you suggest'),
-      due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('The due day you suggest, YYYY-MM-DD'),
+      due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('The due day you suggest, YYYY-MM-DD. Needed with `time`'),
+      time: z.string().trim().min(1).max(40).optional().describe('The time of day, if the person said one: "17:00" (24-hour). "5 pm" and «5 العصر» are read too'),
+      minutes: z.number().int().min(5).max(1440).optional().describe('How long it takes, in minutes (a meeting: 30, 60…). Needs `time`'),
+      end: z.string().trim().min(1).max(40).optional().describe('Or when it ends, instead of `minutes`: "18:00"'),
     },
     {},
   ),

@@ -305,6 +305,9 @@ export interface TasksHost {
   add(p: MethodParams<'tasks.add'>, who: TaskCaller): MethodResult<'tasks.add'>;
   update(p: MethodParams<'tasks.update'>, who: TaskCaller): MethodResult<'tasks.update'>;
   remove(p: MethodParams<'tasks.remove'>, who: TaskCaller): MethodResult<'tasks.remove'>;
+  // LABIB: the calendar timed tasks are copied to (off by default), the person's alone
+  syncGet(who: TaskCaller): Promise<MethodResult<'tasks.sync.get'>>;
+  syncSet(p: MethodParams<'tasks.sync.set'>, who: TaskCaller): Promise<MethodResult<'tasks.sync.set'>>;
 }
 /** LABIB: who calls `tasks.*`, as the core knows it */
 export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; member?: string; agent?: { botId: string; threadId: string } }

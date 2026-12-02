@@ -8,6 +8,7 @@ import { CloseButton } from '../CloseButton';
 import { closeTasks, setTasksUi, useTasksUi, type TasksBridge, type TasksKit, type TasksView } from './host';
 import { CalendarIcon, ListChecks } from './icons';
 import { TaskList } from './List';
+import { SyncButton } from './Pickers';
 import { Schedule } from './Schedule';
 import './tasks.css';
 
@@ -44,6 +45,7 @@ export function TasksPage({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit 
               <Icon size={15} />{t(`labib.tasks.view.${id}`)}
             </button>
           ))}
+          <SyncButton bridge={bridge} kit={kit} />
         </div>
       </header>
       <div className="lb-tasks-body" role="tabpanel">

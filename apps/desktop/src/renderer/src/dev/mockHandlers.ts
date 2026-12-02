@@ -997,6 +997,7 @@ export function createHandlers(g: MockGateway): Handlers {
       changed: () => g.emit('tasks.changed', { at: Date.now() }),
       fail: (code, message) => new GatewayError(code, message),
       empty: typeof location !== 'undefined' && new URLSearchParams(location.search).get('tasks') === 'empty',
+      calendars: !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('calendar') === 'none'), // LABIB: `?calendar=none`: no calendar connected for sync
     }),
     // LABIB: the developer Inspector keeps nothing in the preview
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
