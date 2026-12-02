@@ -4,7 +4,8 @@
  * languages. The chats icon under the mark closes and opens the chats panel, and the choice is kept (findings #72, #73).
  */
 import { createElement as h, type ReactElement, type ReactNode } from 'react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { markSvg } from '@labib/brand';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -13,6 +14,7 @@ import {
   CHATS_PANEL_KEY, ChatsRailButton, LabibMark, LabibRail, RAIL_BUTTON, RAIL_WIDTH, chatsPanelOpen, isChatsPanelShortcut, reloadChatsPanel,
   setChatsPanelOpen, toggleChatsPanel,
 } from '../src/rail';
+import { MARK_URL } from '../src/rail/Mark';
 import { RAIL_AR, RAIL_EN } from '../src/rail/strings';
 import { installTranslations } from '../src/i18n';
 
@@ -82,11 +84,22 @@ describe('Labib\'s mark at the rail\'s top', () => {
   it('is the brand kit\'s mark, a picture with no word and no button', () => {
     setLocale('en');
     const out = renderToStaticMarkup(h(LabibMark));
-    expect(out).toMatch(/<img src="[^"]*labib-mark\.png" width="32" height="32" alt="Labib" draggable="false" class="lb-rail-logo"\/>$/);
+    expect(out).toMatch(/^<img src="data:image\/svg\+xml;charset=utf-8,[^"]+" width="32" height="32" alt="Labib" draggable="false" class="lb-rail-logo"\/>$/);
     expect(out).not.toContain('<button');
-    // the file is in the brand package, under a labib-* name
-    const png = readFileSync(join(__dirname, '../../brand/assets/labib-mark.png'));
-    expect(png.subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('is drawn from the Labib theme\'s markSvg, the same vector as the brand\'s logo file, not the temporary PNG', () => {
+    const src = decodeURIComponent(MARK_URL.slice(MARK_URL.indexOf(',') + 1));
+    expect(src).toBe(markSvg);
+    expect(src).toBe(readFileSync(join(__dirname, '../../brand/assets/logo/labib-mark.svg'), 'utf8').trim());
+    expect(existsSync(join(__dirname, '../../brand/assets/labib-mark.png'))).toBe(false);
+  });
+
+  it('keeps its alt text in Arabic', () => {
+    installTranslations();
+    setLocale('ar');
+    expect(renderToStaticMarkup(h(LabibMark))).toContain('alt="لبيب"');
+    setLocale('en');
   });
 });
 

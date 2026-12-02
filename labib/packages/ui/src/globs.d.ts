@@ -5,9 +5,3 @@
 interface ImportMeta {
   glob<T = unknown>(pattern: string, options: { query: string; import: string; eager: true }): Record<string, T>;
 }
-
-/** a picture imported for its URL, as the bundler (Vite) gives it; the app's type-check reads `vite/client`'s instead */
-declare module '*.png' {
-  const url: string;
-  export default url;
-}

@@ -51,7 +51,7 @@ describe('sidebar foot', async () => {
     const railEnd = html.indexOf('</nav>');
     const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');
     expect(top!.match(/<button/g)?.length).toBe(5); // LABIB: chats (findings #72, #73) first, My tasks («مهامي») after Hire a team
-    expect(top).toMatch(/class="lb-rail-mark"><img [^>]*labib-mark\.png/); // LABIB: Labib's mark, not the workspace's
+    expect(top).toMatch(/class="lb-rail-mark"><img src="data:image\/svg\+xml;[^"]*" [^>]*alt="Labib"/); // LABIB: Labib's mark (the theme's markSvg), not the workspace's
     const order = [...top!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
     expect(order.slice(0, 2)).toEqual(['Hide chats', 'Search']); // LABIB: chats directly under the mark
     expect(top).toContain('aria-label="Search"');
