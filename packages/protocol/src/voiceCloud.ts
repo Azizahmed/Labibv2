@@ -6,15 +6,16 @@
  * model, and the result's `notice` says so. A bot may have a voice of its own (`Bot.voice`).
  */
 import { z } from 'zod';
-export const CLOUD_VOICE_KINDS = ['elevenlabs', 'fish', 'openai'] as const; // openai = any OpenAI-compatible audio API
+// openai = any OpenAI-compatible audio API; google = Google's Gemini Live API (a WebSocket, a Google AI Studio key)
+export const CLOUD_VOICE_KINDS = ['elevenlabs', 'fish', 'openai', 'google'] as const;
 export const CloudVoiceKind = z.enum(CLOUD_VOICE_KINDS);
 export const CloudVoiceProviderSchema = z.object({
   id: z.string().min(1).max(64),
   kind: CloudVoiceKind,
   name: z.string().min(1).max(60),
   baseUrl: z.string().url().optional(),       // required for openai; optional override for the others
-  sttModel: z.string().max(120).optional(),   // e.g. scribe_v1, whisper-1
-  ttsModel: z.string().max(120).optional(),   // e.g. eleven_multilingual_v2, speech-1.6, tts-1
+  sttModel: z.string().max(120).optional(),   // e.g. scribe_v1, whisper-1, a Gemini Live model
+  ttsModel: z.string().max(120).optional(),   // e.g. eleven_multilingual_v2, speech-1.6, tts-1, a Gemini Live model
   voice: z.string().max(200).optional(),      // the provider's voice id
   hasKey: z.boolean().default(false),         // the key itself lives in the Vault, never here
 });
@@ -25,6 +26,8 @@ export const CloudVoiceSettingsSchema = z.object({
   tts: z.string().optional(),    // a provider id, or absent = this computer's own model
   noticeSeen: z.boolean().default(false), // the "your voice leaves this computer" line was shown
 }).default({ providers: [], noticeSeen: false });
+/** why a provider failed (a key refused, no quota, not served in this region, …): the window says it in its own language */
+export const CloudVoiceFailure = z.enum(['network', 'auth', 'quota', 'server', 'timeout', 'rejected', 'setup', 'reply', 'region']);
 export const BotVoiceSchema = z.object({ provider: z.string().optional(), voice: z.string().max(200) }); // provider absent = local model's voice
 export const CloudVoiceInfoSchema = z.object({ id: z.string(), name: z.string(), languages: z.array(z.string()).optional(), preview: z.string().url().optional() });
 

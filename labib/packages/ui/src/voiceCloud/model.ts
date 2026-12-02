@@ -3,6 +3,7 @@
  * what Save sends), the line a Test leaves, when the one-time privacy line comes first, and the choices of a bot's Voice
  * row. The key is write-only: a form never starts with one, and only a key typed now is sent.
  */
+import { t } from '@appubot/chat-core';
 import {
   CLOUD_VOICE_KINDS, CloudVoiceSettingsSchema, findVoiceModel,
   type Bot, type CloudVoiceProvider, type MethodParams, type MethodResult, type Settings,
@@ -24,7 +25,47 @@ export const KIND_HINTS: Record<CloudVoiceKind, { sttModel: string; ttsModel: st
   fish: { sttModel: '', ttsModel: 'speech-1.6', voice: '', baseUrl: 'https://api.fish.audio', lists: true },
   // the OpenAI audio API has no list of voices: the voice is typed
   openai: { sttModel: 'whisper-1', ttsModel: 'tts-1', voice: 'alloy', baseUrl: 'https://api.openai.com/v1', lists: false },
+  // Google's Gemini Live API: the models the core uses when these are empty (voiceCloud/google.ts), and its prebuilt voices
+  google: { sttModel: 'gemini-3.5-transcribe-live', ttsModel: 'gemini-4-live', voice: 'Kore', baseUrl: 'https://generativelanguage.googleapis.com', lists: true },
 };
+
+/** Google Live's curated prebuilt voices and the style Google gives each (`labib.voiceCloud.style.*` says it in either language) */
+export const GOOGLE_VOICE_STYLES: Readonly<Record<string, string>> = {
+  Zephyr: 'Bright', Puck: 'Upbeat', Charon: 'Informative', Kore: 'Firm', Fenrir: 'Excitable', Leda: 'Youthful', Orus: 'Firm',
+  Aoede: 'Breezy', Callirrhoe: 'Easy-going', Autonoe: 'Bright', Enceladus: 'Breathy', Iapetus: 'Clear', Umbriel: 'Easy-going',
+  Algieba: 'Smooth', Despina: 'Smooth', Erinome: 'Clear', Algenib: 'Gravelly', Rasalgethi: 'Informative', Laomedeia: 'Upbeat',
+  Achernar: 'Soft', Alnilam: 'Firm', Schedar: 'Even', Gacrux: 'Mature', Pulcherrima: 'Forward', Achird: 'Friendly',
+  Zubenelgenubi: 'Casual', Vindemiatrix: 'Gentle', Sadachbia: 'Lively', Sadaltager: 'Knowledgeable', Sulafat: 'Warm',
+};
+
+/** A voice as a list shows it: a Google voice with its style in the interface's language ("Kore · حازم"), else its name. */
+export function voiceLabel(kind: CloudVoiceKind, v: { id: string; name: string }, tr: (key: string, params?: Record<string, string>) => string): string {
+  const style = kind === 'google' ? GOOGLE_VOICE_STYLES[v.id] : undefined;
+  return style ? tr('labib.voiceCloud.voiceStyle', { voice: v.name, style: tr(`labib.voiceCloud.style.${style}`) }) : v.name;
+}
+
+/**
+ * A voice heard before it is picked: its own preview file when the provider's list has one (ElevenLabs, Fish Audio),
+ * else a short phrase the provider reads in it (`voice.cloud.preview`: Google Live's voices have no file). Answers
+ * whether something played.
+ */
+export async function previewVoice(o: {
+  id: string; voice: string; list: CloudVoiceInfo[] | undefined;
+  preview: (p: MethodParams<'voice.cloud.preview'>) => Promise<MethodResult<'voice.cloud.preview'> | undefined>;
+  play: (src: string) => Promise<void>;
+}): Promise<boolean> {
+  let src = o.voice ? o.list?.find((v) => v.id === o.voice)?.preview : undefined;
+  if (!src) {
+    const r = await o.preview({ id: o.id, ...(o.voice ? { voice: o.voice } : {}) });
+    if (r) src = `data:${r.mimeType};base64,${r.audio}`;
+  }
+  if (!src) return false;
+  await o.play(src);
+  return true;
+}
+
+/** Whether a voice can be heard before it is picked: the provider is saved (with its key, where it needs one). */
+export const canListen = (f: Pick<ProviderForm, 'isNew' | 'hasKey' | 'kind'>): boolean => !f.isNew && (f.hasKey || f.kind === 'openai');
 
 export const NAME_MAX = 60;
 export const KEY_MAX = 500;
@@ -136,6 +177,8 @@ export const keyPlaceholder = (f: ProviderForm): string => (f.hasKey ? 'labib.vo
 
 /** The line under a provider after Test: what works, or why it didn't. */
 export function testLine(r: CloudTestResult): { key: string; params?: Record<string, string>; ok: boolean } {
+  // why it failed, in the window's language, then the provider's own words
+  if (!r.ok && r.why && r.error) return { key: 'labib.voiceCloud.test.failWhy', params: { why: t(`labib.voiceCloud.why.${r.why}`), error: r.error }, ok: false };
   if (!r.ok) return r.error ? { key: 'labib.voiceCloud.test.fail', params: { error: r.error }, ok: false } : { key: 'labib.voiceCloud.test.failBare', ok: false };
   if (r.stt && r.tts) return { key: 'labib.voiceCloud.test.both', ok: true };
   if (r.stt && r.tts === false) return { key: 'labib.voiceCloud.test.stt', ok: true };
@@ -206,7 +249,7 @@ export function botVoiceGroups(o: {
   for (const p of cloudOf(o.voice).providers) {
     const list = o.lists[p.id];
     const options = list?.length
-      ? list.map((v) => ({ value: `cloud:${p.id}:${v.id}`, label: v.name }))
+      ? list.map((v) => ({ value: `cloud:${p.id}:${v.id}`, label: voiceLabel(p.kind, v, o.tr) }))
       : p.voice ? [{ value: `cloud:${p.id}:${p.voice}`, label: p.voice }] : [];
     // its list still loading: the bot's own pick from it is shown by its id meanwhile
     if (list === undefined && o.bot?.provider === p.id && o.bot.voice && !options.some((x) => x.value === botVoiceValue(o.bot))) {

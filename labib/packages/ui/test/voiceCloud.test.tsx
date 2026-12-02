@@ -12,6 +12,7 @@ import { installTranslations } from '../src/i18n';
 import {
   BotVoiceRow, CloudVoicesSettings, EMPTY_CLOUD, createNoticeGate, botVoiceFromValue, botVoiceGroups, botVoiceValue, cloudOf, emptyForm,
   formFromProvider, formOk, keyPlaceholder, needsNotice, newProviderId, saveParams, switchKind, testLine, useParams, validateForm,
+  GOOGLE_VOICE_STYLES, KIND_HINTS, canListen, previewVoice, voiceLabel,
   type BotVoiceKit, type CloudVoiceSettings, type CloudVoicesBridge, type CloudVoicesKit, type ProviderForm,
 } from '../src/voiceCloud';
 
@@ -302,5 +303,130 @@ describe('the fallback line the core asks for (voiceCloudNotice)', () => {
     expect(voiceCloudNotice('en', { provider: 'My voice', kind: 'tts', why: 'auth' })).toBe('My voice couldn’t read this (the key was refused), so this computer’s voice read it.');
     expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'stt', why: 'network' })).toBe('تعذّر على My voice سماع هذا (لا اتصال)، فسمعه هذا الكمبيوتر.');
     expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'tts', why: 'timeout', alsoFailed: true })).toBe('تعذّر على My voice قراءة هذا (لم يُجب خلال 15 ثانية).');
+  });
+});
+
+/* ---------- Google Live ---------- */
+
+const googleLive: CloudVoiceProvider = { id: 'google-1', kind: 'google', name: 'Google Live', voice: 'Kore', hasKey: true };
+const googleVoices = [{ id: 'Kore', name: 'Kore' }, { id: 'Puck', name: 'Puck' }, { id: 'Najm', name: 'Najm', languages: ['ar-SA'] }];
+
+describe('Google Live in the window', () => {
+  it('is a kind like the others: a key is needed, the models and voice default to Google’s current ones', () => {
+    setLocale('en');
+    expect(validateForm(form({ kind: 'google', name: 'Google Live' })).key).toBe('labib.voiceCloud.err.key');
+    expect(validateForm(form({ kind: 'google', name: 'Google Live', key: FAKE_KEY }))).toEqual({});
+    expect(KIND_HINTS.google).toEqual({ sttModel: 'gemini-3.5-transcribe-live', ttsModel: 'gemini-4-live', voice: 'Kore', baseUrl: 'https://generativelanguage.googleapis.com', lists: true });
+    expect(switchKind(form({ name: 'Fish Audio' }), 'google', tr).name).toBe('Google Live');
+    // the model a person types is what Save sends
+    expect(saveParams(form({ kind: 'google', name: 'Google Live', key: FAKE_KEY, ttsModel: ' gemini-3.8-live ' })).provider.ttsModel).toBe('gemini-3.8-live');
+    expect(Object.keys(GOOGLE_VOICE_STYLES)).toHaveLength(30);
+  });
+
+  it('says a voice with its style in either language', async () => {
+    setLocale('en');
+    expect(voiceLabel('google', { id: 'Kore', name: 'Kore' }, tr)).toBe('Kore · Firm');
+    expect(voiceLabel('google', { id: 'Najm', name: 'Najm' }, tr)).toBe('Najm');
+    expect(voiceLabel('elevenlabs', { id: 'Kore', name: 'Kore' }, tr)).toBe('Kore');
+    await arabic();
+    expect(voiceLabel('google', { id: 'Kore', name: 'Kore' }, tr)).toBe('Kore · حازم');
+    expect(voiceLabel('google', { id: 'Sulafat', name: 'Sulafat' }, tr)).toBe('Sulafat · دافئ');
+    setLocale('en');
+  });
+
+  it('plays a voice before it is picked: a provider’s own file, else a phrase it reads', async () => {
+    const played: string[] = [];
+    const asked: unknown[] = [];
+    const play = async (src: string) => { played.push(src); };
+    const preview = async (p: unknown) => { asked.push(p); return { audio: 'UklGRg==', mimeType: 'audio/wav' as const, durationMs: 600 }; };
+    // Google's voices have no file: the provider reads a phrase in the voice
+    expect(await previewVoice({ id: 'google-1', voice: 'Puck', list: googleVoices, preview, play })).toBe(true);
+    expect(asked).toEqual([{ id: 'google-1', voice: 'Puck' }]);
+    expect(played).toEqual(['data:audio/wav;base64,UklGRg==']);
+    // no voice picked: the provider's own
+    await previewVoice({ id: 'google-1', voice: '', list: googleVoices, preview, play });
+    expect(asked[1]).toEqual({ id: 'google-1' });
+    // a voice with a preview file plays it, and asks the provider nothing
+    await previewVoice({ id: 'eleven-1', voice: 'v1', list: [{ id: 'v1', name: 'Rachel', preview: 'https://example.com/p.mp3' }], preview, play });
+    expect(asked).toHaveLength(2);
+    expect(played.at(-1)).toBe('https://example.com/p.mp3');
+    // a preview that failed (the app's toast said why) plays nothing
+    expect(await previewVoice({ id: 'google-1', voice: 'Kore', list: undefined, preview: async () => undefined, play })).toBe(false);
+    expect(played).toHaveLength(3);
+    // only a saved provider with its key can be heard
+    expect(canListen({ isNew: true, hasKey: false, kind: 'google' })).toBe(false);
+    expect(canListen({ isNew: false, hasKey: false, kind: 'google' })).toBe(false);
+    expect(canListen({ isNew: false, hasKey: true, kind: 'google' })).toBe(true);
+  });
+
+  it('says why a Test failed in the window’s language, then Google’s words', async () => {
+    setLocale('en');
+    const fail = { ok: false, error: '1007: API key not valid. Please pass a valid API key.', why: 'auth' as const };
+    const en = testLine(fail);
+    expect(t(en.key, en.params)).toBe('It didn’t work: the key was refused. (1007: API key not valid. Please pass a valid API key.)');
+    expect(t(...((l) => [l.key, l.params] as const)(testLine({ ok: false, error: 'User location is not supported for the API use.', why: 'region' })))).toBe('It didn’t work: it isn’t offered in this country or region. (User location is not supported for the API use.)');
+    await arabic();
+    const ar = testLine({ ok: false, error: 'You exceeded your current quota.', why: 'quota' });
+    expect(t(ar.key, ar.params)).toBe('لم ينجح: نفد الرصيد أو بلغ حد الطلبات. (You exceeded your current quota.)');
+    const net = testLine({ ok: false, error: 'Couldn’t reach generativelanguage.googleapis.com.', why: 'network' });
+    expect(t(net.key, net.params)).toMatch(/^لم ينجح: لا اتصال\./);
+    setLocale('en');
+  });
+
+  it('draws Settings › Voice with Google Live chosen, in English', () => {
+    setLocale('en');
+    const c: CloudVoiceSettings = { providers: [googleLive], stt: 'google-1', tts: 'google-1', noticeSeen: true };
+    const list = render(c);
+    expect(list).toContain('Google Live');
+    expect(list).toContain('Hears');
+    expect(list).toContain('Speaks');
+    expect(list).toContain('<option value="google-1" selected="">Google Live</option>');
+    const out = render(c, { form: formFromProvider(googleLive), lists: { 'google-1': googleVoices } });
+    expect(out).toContain('<option value="Kore" selected="">Kore · Firm</option>');
+    expect(out).toContain('<option value="Puck">Puck · Upbeat</option>');
+    expect(out).toContain('<option value="Najm">Najm</option>');
+    expect(out).toContain('aria-label="Listen to Kore · Firm"');
+    expect(out).toContain('>Listen</button>');
+    expect(out).toContain('Arabic is read in Modern Standard Arabic, and hearing finds the language by itself.');
+    expect(out).toMatch(/placeholder="gemini-4-live"/);
+    expect(out).toMatch(/placeholder="gemini-3.5-transcribe-live"/);
+    expect(out).toContain('Leave it empty to use Google Live’s own address.');
+    // a new Google Live: how to get the key, and Listen only once it is saved
+    const add = render(EMPTY_CLOUD, { form: form({ kind: 'google', name: 'Google Live' }) });
+    expect(add).toContain('<option value="google" selected="">Google Live</option>');
+    expect(add).toContain('Use an API key from Google AI Studio');
+    expect(add).toContain('Save the key, then listen to a voice before you pick it.');
+    expect(add).not.toContain('>Listen</button>');
+  });
+
+  it('draws Settings › Voice with Google Live chosen, in Arabic', async () => {
+    await arabic();
+    const c: CloudVoiceSettings = { providers: [googleLive], stt: 'google-1', tts: 'google-1', noticeSeen: true };
+    const out = render(c, { form: formFromProvider(googleLive), lists: { 'google-1': googleVoices } });
+    expect(out).toContain('<option value="Kore" selected="">Kore · حازم</option>');
+    expect(out).toContain('aria-label="استمع إلى Kore · حازم"');
+    expect(out).toContain('>استمع</button>');
+    expect(out).toContain('يُقرأ النص العربي بالفصحى، ويتعرّف السمع على اللغة بنفسه.');
+    expect(out).toContain('اتركه فارغًا لاستخدام عنوان Google Live نفسه.');
+    const add = render(EMPTY_CLOUD, { form: form({ kind: 'google', name: 'Google Live' }) });
+    expect(add).toContain('واجهة Gemini Live من Google');
+    expect(add).not.toMatch(/Listen|Arabic is read|Google AI Studio \(aistudio/);
+    setLocale('en');
+  });
+
+  it('the bot’s Voice row lists Google Live’s voices with their style', () => {
+    setLocale('en');
+    const out = renderToStaticMarkup(h(BotVoiceRow, {
+      kit: { Row: ({ label, children }: { label: string; children: ReactNode }) => h('div', null, h('span', null, label), children), Select: kit.Select },
+      bridge: { voices: async () => undefined }, bot: { id: 'bot_1', name: 'Ledger', voice: { provider: 'google-1', voice: 'Puck' } } as unknown as Bot,
+      voice: voice({ providers: [googleLive], tts: 'google-1', noticeSeen: true }), onSave: () => undefined, initialLists: { 'google-1': googleVoices },
+    }));
+    expect(out).toContain('<optgroup label="Google Live"><option value="cloud:google-1:Kore">Kore · Firm</option><option value="cloud:google-1:Puck" selected="">Puck · Upbeat</option>');
+  });
+
+  it('the fallback line names the region when Google doesn’t serve it, in English and Arabic', async () => {
+    const { voiceCloudNotice } = await import('../src/voiceCloud/notice');
+    expect(voiceCloudNotice('en', { provider: 'Google Live', kind: 'tts', why: 'region' })).toBe('Google Live couldn’t read this (it isn’t offered in this country or region), so this computer’s voice read it.');
+    expect(voiceCloudNotice('ar', { provider: 'Google Live', kind: 'stt', why: 'region' })).toBe('تعذّر على Google Live سماع هذا (الخدمة غير متاحة في هذا البلد أو المنطقة)، فسمعه هذا الكمبيوتر.');
   });
 });

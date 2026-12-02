@@ -11,17 +11,31 @@ import { CLOUD_VOICE_KINDS, type CloudVoiceProvider, type MethodParams, type Met
 import { useLang } from '../lang';
 import { CloseButton } from '../CloseButton';
 import {
-  KIND_HINTS, directionChoices, emptyForm, formFromProvider, formOk, keyPlaceholder, kindName, needsNotice, saveParams,
-  switchKind, testLine, useParams, validateForm,
+  KIND_HINTS, canListen, directionChoices, emptyForm, formFromProvider, formOk, keyPlaceholder, kindName, needsNotice, saveParams,
+  switchKind, testLine, useParams, validateForm, voiceLabel, previewVoice,
   type CloudVoiceInfo, type CloudVoiceKind, type CloudVoiceSettings, type FormErrors, type FormField, type ProviderForm,
 } from './model';
 
-type CloudMethod = 'voice.cloud.save' | 'voice.cloud.delete' | 'voice.cloud.test' | 'voice.cloud.voices' | 'voice.cloud.use';
+type CloudMethod = 'voice.cloud.save' | 'voice.cloud.delete' | 'voice.cloud.test' | 'voice.cloud.voices' | 'voice.cloud.use' | 'voice.cloud.preview';
 
 export interface CloudVoicesBridge {
   /** a call with the app's error toast (undefined when it failed) */
   call<M extends CloudMethod>(method: M, params: MethodParams<M>, opts?: { errorTitle?: string; success?: string }): Promise<MethodResult<M> | undefined>;
   confirm(o: { title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }): void;
+  /** plays a voice's preview (an address, or a `data:` WAV); the window's own `Audio` when not given. Resolves when it ends. */
+  play?(src: string): Promise<void>;
+}
+
+/** a sound played to its end (or until it can't play) */
+function playAudio(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const a = new Audio(src);
+      a.onended = () => resolve();
+      a.onerror = () => resolve();
+      void a.play().catch(() => resolve());
+    } catch { resolve(); }
+  });
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the app's own components, whose prop types live there */
@@ -62,39 +76,70 @@ function Field({ kit, id, label, hint, error, children }: { kit: CloudVoicesKit;
   );
 }
 
-/** The voice: picked from the provider's list (once its key is saved) or typed. */
-function VoiceField({ kit, id, form, set, list, error }: {
+/** The Listen button beside the voice: the voice heard before it is picked (Google Live's voices have no preview file). */
+function ListenButton({ kit, form, list, onListen, listening }: {
+  kit: CloudVoicesKit; form: ProviderForm; list: CloudVoiceInfo[] | undefined; onListen: (voice: string) => void; listening: boolean;
+}) {
+  const voice = form.voice.trim() || KIND_HINTS[form.kind].voice;
+  const info = list?.find((v) => v.id === voice);
+  const name = info ? voiceLabel(form.kind, info, tr) : voice || t('labib.voiceCloud.voiceDefault');
+  return (
+    <kit.Button type="button" size="sm" variant="secondary" className="shrink-0" loading={listening} disabled={listening}
+      aria-label={t('labib.voiceCloud.listenLabel', { voice: name })} onClick={() => onListen(form.voice.trim())}>
+      {listening ? t('labib.voiceCloud.listening') : t('labib.voiceCloud.listen')}
+    </kit.Button>
+  );
+}
+
+/** The voice: picked from the provider's list (once its key is saved) or typed, with Listen beside it once it can be heard. */
+function VoiceField({ kit, id, form, set, list, error, onListen, listening }: {
   kit: CloudVoicesKit; id: string; form: ProviderForm; set: (v: string) => void; list: CloudVoiceInfo[] | undefined; error?: string;
+  onListen?: (voice: string) => void; listening?: boolean;
 }) {
   const lists = KIND_HINTS[form.kind].lists && !form.isNew && form.hasKey;
   const [typing, setTyping] = useState(false);
   const inList = !form.voice || !!list?.some((v) => v.id === form.voice);
+  const listen = onListen && canListen(form) ? <ListenButton kit={kit} form={form} list={list} onListen={onListen} listening={!!listening} /> : null;
+  // under Google Live's voice, how its Arabic is read and heard
+  const arabic = form.kind === 'google' ? t('labib.voiceCloud.googleArabic') : undefined;
   if (lists && list?.length && inList && !typing) {
     return (
-      <Field kit={kit} id={id} label={t('labib.voiceCloud.voice')} {...(error ? { error } : {})}>
-        <kit.Select id={id} value={form.voice} onChange={(e: { target: { value: string } }) => (e.target.value === TYPE_VOICE ? setTyping(true) : set(e.target.value))}>
-          <option value="">{t('labib.voiceCloud.voiceDefault')}</option>
-          {list.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          <option value={TYPE_VOICE}>{t('labib.voiceCloud.voiceType')}</option>
-        </kit.Select>
+      <Field kit={kit} id={id} label={t('labib.voiceCloud.voice')} {...(arabic ? { hint: arabic } : {})} {...(error ? { error } : {})}>
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <kit.Select id={id} value={form.voice} onChange={(e: { target: { value: string } }) => (e.target.value === TYPE_VOICE ? setTyping(true) : set(e.target.value))}>
+              <option value="">{t('labib.voiceCloud.voiceDefault')}</option>
+              {list.map((v) => <option key={v.id} value={v.id}>{voiceLabel(form.kind, v, tr)}</option>)}
+              <option value={TYPE_VOICE}>{t('labib.voiceCloud.voiceType')}</option>
+            </kit.Select>
+          </div>
+          {listen}
+        </div>
       </Field>
     );
   }
-  const hint = lists ? (list === undefined ? t('labib.voiceCloud.voiceLoading') : undefined)
-    : KIND_HINTS[form.kind].lists ? t('labib.voiceCloud.voiceSaveFirst') : t('labib.voiceCloud.voiceNoList');
+  const hint = lists ? (list === undefined ? t('labib.voiceCloud.voiceLoading') : arabic)
+    : KIND_HINTS[form.kind].lists ? (form.kind === 'google' ? `${t('labib.voiceCloud.listenSaveFirst')} ${arabic}` : t('labib.voiceCloud.voiceSaveFirst')) : t('labib.voiceCloud.voiceNoList');
   return (
     <Field kit={kit} id={id} label={t('labib.voiceCloud.voice')} {...(hint ? { hint } : {})} {...(error ? { error } : {})}>
-      <kit.Input id={id} {...codeField(form.voice)} spellCheck={false} autoComplete="off" value={form.voice}
-        placeholder={KIND_HINTS[form.kind].voice || t('labib.voiceCloud.voiceId')} aria-invalid={error ? true : undefined}
-        onChange={(e: { target: { value: string } }) => set(e.target.value)} />
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <kit.Input id={id} {...codeField(form.voice)} spellCheck={false} autoComplete="off" value={form.voice}
+            placeholder={KIND_HINTS[form.kind].voice || t('labib.voiceCloud.voiceId')} aria-invalid={error ? true : undefined}
+            onChange={(e: { target: { value: string } }) => set(e.target.value)} />
+        </div>
+        {listen}
+      </div>
     </Field>
   );
 }
 
 /** Adding or editing a provider: kind (when new), name, address, key, models, voice; Save, and the one ✕ (or Esc) to close it. */
-export function ProviderFormView({ kit, form, onChange, onSave, onCancel, saving, tried, list }: {
+export function ProviderFormView({ kit, form, onChange, onSave, onCancel, saving, tried, list, onListen, listening }: {
   kit: CloudVoicesKit; form: ProviderForm; onChange: (f: ProviderForm) => void; onSave: () => void; onCancel: () => void;
   saving: boolean; tried: boolean; list: CloudVoiceInfo[] | undefined;
+  /** plays a voice before it is picked (a saved provider) */
+  onListen?: (voice: string) => void; listening?: boolean;
 }) {
   const base = useId();
   const errors: FormErrors = tried ? validateForm(form) : {};
@@ -118,7 +163,7 @@ export function ProviderFormView({ kit, form, onChange, onSave, onCancel, saving
         <CloseButton onClose={onCancel} />
       </div>
       {form.isNew ? (
-        <Field kit={kit} id={`${base}-kind`} label={t('labib.voiceCloud.kind')} {...(form.kind === 'openai' ? { hint: t('labib.voiceCloud.kind.openaiHint') } : {})}>
+        <Field kit={kit} id={`${base}-kind`} label={t('labib.voiceCloud.kind')} {...(form.kind === 'openai' ? { hint: t('labib.voiceCloud.kind.openaiHint') } : form.kind === 'google' ? { hint: t('labib.voiceCloud.kind.googleHint') } : {})}>
           <kit.Select id={`${base}-kind`} value={form.kind} onChange={(e: { target: { value: string } }) => onChange(switchKind(form, e.target.value as CloudVoiceKind, tr))}>
             {CLOUD_VOICE_KINDS.map((k) => <option key={k} value={k}>{kindName(k, tr)}</option>)}
           </kit.Select>
@@ -144,7 +189,8 @@ export function ProviderFormView({ kit, form, onChange, onSave, onCancel, saving
         {/* one hint for the pair */}
         <span className={kit.rowDescription}>{t('labib.voiceCloud.modelHint')}</span>
       </div>
-      <VoiceField kit={kit} id={`${base}-voice`} form={form} list={list} set={(voice) => onChange({ ...form, voice })} {...err('voice')} />
+      <VoiceField kit={kit} id={`${base}-voice`} form={form} list={list} set={(voice) => onChange({ ...form, voice })} {...err('voice')}
+        {...(onListen ? { onListen, listening: !!listening } : {})} />
       <div className="flex items-center justify-end gap-2">
         <kit.Button type="submit" variant="primary" size="sm" loading={saving} disabled={saving || (tried && !formOk(form))}>{t('labib.voiceCloud.save')}</kit.Button>
       </div>
@@ -208,6 +254,7 @@ export function CloudVoicesSettings({ kit, bridge, cloud: given, initial }: {
   const [tests, setTests] = useState<Record<string, TestState>>(initial?.tests ?? {});
   const [notice, setNotice] = useState<{ dir: Dir; id: string } | null>(initial?.notice ?? null);
   const [lists, setLists] = useState<Record<string, CloudVoiceInfo[]>>(initial?.lists ?? {});
+  const [listening, setListening] = useState(false);
 
   // the voices of the provider being edited, once its key is saved and it has a list
   const listFor = form && !form.isNew && form.hasKey && KIND_HINTS[form.kind].lists ? form.id : null;
@@ -256,6 +303,18 @@ export function CloudVoicesSettings({ kit, bridge, cloud: given, initial }: {
     const next = await bridge.call('voice.cloud.use', useParams(cloud, dir, pick), { errorTitle: t('labib.voiceCloud.useError') });
     if (next) setAnswered(next);
   };
+  /** a voice heard before it is picked: its own preview file when the provider has one, else a phrase read by the provider */
+  const listen = async (id: string, voice: string) => {
+    setListening(true);
+    try {
+      await previewVoice({
+        id, voice, list: lists[id], play: bridge.play ?? playAudio,
+        preview: (p) => bridge.call('voice.cloud.preview', p, { errorTitle: t('labib.voiceCloud.listenError') }),
+      });
+    } finally {
+      setListening(false);
+    }
+  };
   const choose = (dir: Dir, value: string) => {
     const pick = value || null;
     if (needsNotice(cloud, pick)) setNotice({ dir, id: pick! });
@@ -279,7 +338,8 @@ export function CloudVoicesSettings({ kit, bridge, cloud: given, initial }: {
   return (
     <kit.SettingsGroup title={t('labib.voiceCloud.group')} description={t('labib.voiceCloud.groupDesc')}>
       {cloud.providers.map((p) => (form && !form.isNew && form.id === p.id
-        ? <ProviderFormView key={p.id} kit={kit} form={form} onChange={setForm} onSave={() => void save()} onCancel={() => open(null)} saving={saving} tried={tried} list={lists[p.id]} />
+        ? <ProviderFormView key={p.id} kit={kit} form={form} onChange={setForm} onSave={() => void save()} onCancel={() => open(null)} saving={saving} tried={tried} list={lists[p.id]}
+            onListen={(voice) => void listen(p.id, voice)} listening={listening} />
         : <ProviderRow key={p.id} kit={kit} p={p} cloud={cloud} test={tests[p.id]} onTest={() => void test(p.id)} onEdit={() => open(formFromProvider(p))} onRemove={() => remove(p)} />))}
       {!cloud.providers.length && !form ? <div className={cx(kit.row, kit.rowDescription)}>{t('labib.voiceCloud.empty')}</div> : null}
       {form?.isNew

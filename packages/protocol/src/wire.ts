@@ -19,7 +19,7 @@ import {
 } from './carry';
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
-import { CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { CloudVoiceFailure, CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
 import { AccountsMemberSchema, AccountsNoticeSchema, AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
 
 /**
@@ -1357,9 +1357,11 @@ export const Methods = {
   // hears and which one speaks. The owner's, on the computer or a full phone; a key is typed on the computer only.
   'voice.cloud.save':   { params: z.object({ provider: CloudVoiceProviderSchema.omit({ hasKey: true }), key: z.string().min(1).max(500).optional() }), result: CloudVoiceProviderSchema },
   'voice.cloud.delete': { params: z.object({ id: z.string() }), result: z.object({ ok: z.literal(true) }) },
-  'voice.cloud.test':   { params: z.object({ id: z.string() }), result: z.object({ ok: z.boolean(), stt: z.boolean().optional(), tts: z.boolean().optional(), error: z.string().optional() }) },
+  'voice.cloud.test':   { params: z.object({ id: z.string() }), result: z.object({ ok: z.boolean(), stt: z.boolean().optional(), tts: z.boolean().optional(), error: z.string().optional(), /* LABIB: what kind of failure, for the window to say in its language */ why: CloudVoiceFailure.optional() }) },
   'voice.cloud.voices': { params: z.object({ id: z.string() }), result: z.object({ voices: z.array(CloudVoiceInfoSchema) }) },
   'voice.cloud.use':    { params: z.object({ stt: z.string().nullable().optional(), tts: z.string().nullable().optional(), noticeSeen: z.boolean().optional() }), result: CloudVoiceSettingsSchema },
+  // LABIB: a voice heard before it is picked: a short phrase read by a saved provider in `voice` (WAV), for a voice with no preview of its own (Google Live's)
+  'voice.cloud.preview': { params: z.object({ id: z.string(), voice: z.string().max(200).optional(), language: SpeechLanguage.optional() }), result: z.object({ audio: z.string(), mimeType: z.literal('audio/wav'), durationMs: z.number() }) },
 
   /* settings & system */
   'settings.get': { params: Empty, result: SettingsSchema },

@@ -777,6 +777,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'voice.cloud.test': (p) => s.voice.cloud.test(p.id),
     'voice.cloud.voices': (p) => s.voice.cloud.voices(p.id),
     'voice.cloud.use': (p) => s.voice.cloud.use(p),
+    'voice.cloud.preview': (p) => s.voice.cloud.preview(p), // LABIB: a voice heard before it is picked
     'voice.speak': async (p) => {
       const o = { text: p.text, language: p.language, voice: p.voice, live: p.live, /* LABIB: its own voice */ botId: p.botId };
       const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language, /* LABIB: the cloud provider failed */ ...(r.notice ? { notice: r.notice } : {}) });
