@@ -5,6 +5,8 @@
  * Light or dark follows the phone unless the person picks one in Settings. Pure: the screens read it through ui/theme.ts.
  */
 
+import { DEFAULT_LABIB_THEME, LABIB_ACCENT, LABIB_ATTENTION, LABIB_THEMES, LABIB_TOKENS, isLabibThemeId, type LabibThemeId } from '@labib/brand';
+
 export type Scheme = 'light' | 'dark';
 /** What the person chose: follow the phone, or one of the two. */
 export type ThemeSetting = 'auto' | Scheme;
@@ -150,7 +152,64 @@ export const DARK: Palette = {
   statusBar: 'light',
 };
 
-export const paletteOf = (scheme: Scheme): Palette => (scheme === 'dark' ? DARK : LIGHT);
+/* ---------- the Labib theme ---------- */
+
+/**
+ * The phone's look, as on the desktop (finding #71): the app's own (`default`, as it has always been, and the default)
+ * or the Labib theme, the owner's brand kit (`@labib/brand` labibTheme.ts, the same values as the desktop's
+ * labib-theme.css). Settings › Theme; light and dark stay the choice above it and work in either.
+ */
+export type Look = LabibThemeId;
+export const LOOKS: readonly Look[] = LABIB_THEMES;
+export const DEFAULT_LOOK: Look = DEFAULT_LABIB_THEME;
+export const isLook = isLabibThemeId;
+
+const kit = (scheme: Scheme): Palette => {
+  const k = LABIB_TOKENS[scheme];
+  const dark = scheme === 'dark';
+  const ink = dark ? '238,235,221' : '38,44,36';
+  return {
+    bg: k.surface,
+    side: k.surfaceSunken,
+    raised: k.surfaceRaised,
+    surface2: `rgba(${ink},${dark ? 0.06 : 0.05})`,
+    surface3: `rgba(${ink},${dark ? 0.1 : 0.09})`,
+    fg: k.ink,
+    fg2: `rgba(${ink},0.82)`,
+    muted: k.inkMuted,
+    faint: `rgba(${ink},0.4)`,
+    border: k.line,
+    borderSubtle: `rgba(${ink},${dark ? 0.05 : 0.07})`,
+    hairline: k.line,
+    primary: k.moss,
+    primaryFg: k.onMoss,
+    // the accent the desktop draws under white words: moss in light, a deeper sage in dark
+    accent: LABIB_ACCENT[scheme],
+    accentStrong: k.sageDeep,
+    accentSoft: k.sageSoft,
+    onAccent: '#ffffff',
+    link: k.sageDeep,
+    success: k.sageDeep,
+    successSoft: k.sageSoft,
+    warning: k.warning,
+    warningSoft: k.warningSoft,
+    attention: LABIB_ATTENTION[scheme],
+    danger: k.danger,
+    dangerSoft: k.dangerSoft,
+    codeBg: `rgba(${ink},${dark ? 0.035 : 0.05})`,
+    agentBubble: `rgba(${ink},${dark ? 0.06 : 0.065})`,
+    unread: k.info,
+    chart: [k.moss, k.info, k.warning, k.danger, k.sage, k.lineStrong],
+    shadow: dark ? '#000000' : k.ink,
+    statusBar: dark ? 'light' : 'dark',
+  };
+};
+export const LABIB_LIGHT: Palette = kit('light');
+export const LABIB_DARK: Palette = kit('dark');
+
+/** A scheme's colours in a look: the app's own unless the person chose the Labib theme. */
+export const paletteOf = (scheme: Scheme, look: Look = DEFAULT_LOOK): Palette =>
+  look === 'labib' ? (scheme === 'dark' ? LABIB_DARK : LABIB_LIGHT) : (scheme === 'dark' ? DARK : LIGHT);
 
 /** A series' colour on a chart: the six of the scheme, round again past six. */
 export const chartColor = (p: Pick<Palette, 'chart'>, i: number): string => p.chart[((i % p.chart.length) + p.chart.length) % p.chart.length]!;
