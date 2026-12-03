@@ -172,8 +172,8 @@ importers:
         specifier: ^3.5.1
         version: 3.5.1
       electron:
-        specifier: ^44.7.0
-        version: 44.7.0(supports-color@10.2.2)
+        specifier: ^45.6.0
+        version: 45.6.0(supports-color@10.2.2)
       electron-builder:
         specifier: ^26.18.0
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@10.2.2)
@@ -598,8 +598,8 @@ importers:
         specifier: ^24.19.2
         version: 24.19.2
       electron:
-        specifier: ^44.7.0
-        version: 44.7.0(supports-color@10.2.2)
+        specifier: ^45.6.0
+        version: 45.6.0(supports-color@10.2.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -840,8 +840,8 @@ importers:
         specifier: ^8.18.2
         version: 8.18.2
       electron:
-        specifier: ^44.7.0
-        version: 44.7.0(supports-color@10.2.2)
+        specifier: ^45.6.0
+        version: 45.6.0(supports-color@10.2.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -4243,8 +4243,8 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@44.7.0:
-    resolution: {integrity: sha512-aUq9/zLAAFYc+a9gy6cd0C3Y/N/RmovLCD8TV8LhIzNhuND6HEgsu96jJz9cbAxvckSPv+Trf2PKEjktoZgFkw==}
+  electron@45.6.0:
+    resolution: {integrity: sha512-VdYIieKa8Ym/xH5PSaxguULWw1UA8MI9/EJO3h7H/JkUMNKAPhHoeEj4E/qEleexDBADoyhLcvpJ/KKdZ0LBBg==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -10487,7 +10487,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@44.7.0(supports-color@10.2.2):
+  electron@45.6.0(supports-color@10.2.2):
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.1.0(supports-color@10.2.2)
