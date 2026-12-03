@@ -1,6 +1,6 @@
 /**
  * A long press on a bot (Threads, the Team grid): its actions in a sheet, Bot settings and Copy to… (6B). Copy to… lists
- * the computer's other workspaces, each with its mark, and copies the bot with the core's own `bots.copyToWorkspace`, the
+ * the computer's other workspaces, each by its name, and copies the bot with the core's own `bots.copyToWorkspace`, the
  * same call the computer's window makes: it waits in that workspace and arrives when it next opens. Copying to a cloud
  * computer stays on the computer's window, which alone carries a bot between computers: one line says so.
  */
@@ -17,7 +17,6 @@ import { BotFace } from './BotFace';
 import { useApp, useWords } from './hooks';
 import { Icon } from './Icon';
 import { AppText, Button, Switch } from './kit';
-import { MarkTile } from './MarkTile';
 import { Sheet } from './Sheet';
 import { makeStyles, radius, space, useTheme } from './theme';
 
@@ -98,7 +97,6 @@ export function BotActionsSheet({ bot, onClose, onSettings }: { bot: Bot | null;
                 const on = picked === w.id;
                 return (
                   <Pressable key={w.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={workspaceLabel(w, personal)} disabled={busy} onPress={() => { haptics.tick(); setPicked(w.id); }} style={({ pressed }) => [s.pick, on && { borderColor: c.accent, backgroundColor: c.accentSoft }, pressed && { opacity: 0.8 }]}>
-                    <MarkTile mark={w.mark} />
                     <AppText weight="semibold" auto numberOfLines={1} style={{ flex: 1 }}>{workspaceLabel(w, personal)}</AppText>
                     {on ? <Icon name="check" size={18} color={c.accentStrong} strokeWidth={2.4} /> : null}
                   </Pressable>
@@ -125,10 +123,7 @@ export function BotActionsSheet({ bot, onClose, onSettings }: { bot: Bot | null;
 
       {bot && stage === 'done' && done ? (
         <View style={{ gap: space.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <MarkTile mark={done.workspace.mark} />
-            <AppText style={{ flex: 1 }}>{t(done.removed ? 'copy.doneMove' : 'copy.done', { workspace: workspaceLabel(done.workspace, personal) })}</AppText>
-          </View>
+          <AppText>{t(done.removed ? 'copy.doneMove' : 'copy.done', { workspace: workspaceLabel(done.workspace, personal) })}</AppText>
           <Button label={t('common.done')} onPress={onClose} />
         </View>
       ) : null}

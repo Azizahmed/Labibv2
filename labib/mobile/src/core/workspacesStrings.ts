@@ -1,8 +1,8 @@
 /**
  * Workspaces on the phone (2D): the switcher at the top of the main screens, its sheet (Join a workspace, New
  * workspace, Mute, the busy question), the switching moment and Settings › Workspace. In English and Arabic, joined into
- * strings.ts's tables, so i18n.test.ts holds the two languages to the same keys. The colours' and patterns' names are
- * the window's (`labib.workspaces.colour.*` in @labib/ui), said here for a mark's spoken label.
+ * strings.ts's tables, so i18n.test.ts holds the two languages to the same keys. A workspace shows as its name alone
+ * (finding #75), so there are no mark, colour or Shuffle words here.
  */
 export const workspacesEn = {
   'ws.personal': 'Personal',
@@ -37,21 +37,10 @@ export const workspacesEn = {
   'ws.who': 'Who uses it',
   'ws.who.me': 'Just me',
   'ws.who.teamLine': 'A team workspace is paid for, so it’s made on your computer.',
-  'ws.mark': 'Mark',
-  'ws.mark.colour': 'Colour',
-  'ws.mark.pattern': 'Pattern',
-  'ws.mark.label': '{colour}, {pattern}',
-  'ws.mark.taken': 'Another workspace wears this mark',
-  'ws.shuffle': 'Shuffle',
+  'ws.mark.full': 'The computer holds as many workspaces as it can.',
   'ws.create': 'Create',
-  'ws.colour.amber': 'Amber', 'ws.colour.rust': 'Rust', 'ws.colour.gold': 'Gold', 'ws.colour.night': 'Night',
-  'ws.colour.palm': 'Palm', 'ws.colour.oasis': 'Oasis', 'ws.colour.sky': 'Sky', 'ws.colour.indigo': 'Indigo',
-  'ws.colour.date': 'Date', 'ws.colour.rose': 'Rose', 'ws.colour.sand': 'Sand', 'ws.colour.slate': 'Slate',
-  'ws.pattern.diamond': 'Diamond', 'ws.pattern.grid': 'Grid', 'ws.pattern.cross': 'Cross', 'ws.pattern.plus': 'Plus',
-  'ws.pattern.corners': 'Corners', 'ws.pattern.ring': 'Ring', 'ws.pattern.diagonal': 'Diagonal', 'ws.pattern.bars': 'Bars',
-  'ws.pattern.columns': 'Columns', 'ws.pattern.triangle': 'Triangle', 'ws.pattern.line': 'Line', 'ws.pattern.cup': 'Cup',
   // refusals
-  'ws.error.mark_taken': 'Another workspace on the computer wears that mark. Pick another, or Shuffle.',
+  'ws.error.mark_taken': 'Another workspace was made on the computer at the same moment. Try again.',
   'ws.error.plan_required': 'A workspace beside Personal needs a paid plan. Choose one on your computer.',
   'ws.error.invalid': 'That name can’t be used. Try a shorter one.',
   'ws.error.archived': '{name} is archived. Restore it in the computer’s Workspace settings first.',
@@ -100,20 +89,9 @@ export const workspacesAr: Record<keyof typeof workspacesEn, string> = {
   'ws.who': 'من يستخدمها',
   'ws.who.me': 'أنا فقط',
   'ws.who.teamLine': 'مساحة الفريق مدفوعة، لذا تُنشأ من كمبيوترك.',
-  'ws.mark': 'الشارة',
-  'ws.mark.colour': 'اللون',
-  'ws.mark.pattern': 'النقش',
-  'ws.mark.label': '{colour}، {pattern}',
-  'ws.mark.taken': 'مساحة عمل أخرى تحمل هذه الشارة',
-  'ws.shuffle': 'عشوائي',
+  'ws.mark.full': 'يحمل الكمبيوتر أكبر عدد ممكن من مساحات العمل.',
   'ws.create': 'إنشاء',
-  'ws.colour.amber': 'كهرماني', 'ws.colour.rust': 'صدئي', 'ws.colour.gold': 'ذهبي', 'ws.colour.night': 'ليلي',
-  'ws.colour.palm': 'نخلي', 'ws.colour.oasis': 'واحي', 'ws.colour.sky': 'سماوي', 'ws.colour.indigo': 'نيلي',
-  'ws.colour.date': 'تمري', 'ws.colour.rose': 'وردي', 'ws.colour.sand': 'رملي', 'ws.colour.slate': 'رصاصي',
-  'ws.pattern.diamond': 'معيّن', 'ws.pattern.grid': 'شبكة', 'ws.pattern.cross': 'تقاطع', 'ws.pattern.plus': 'زائد',
-  'ws.pattern.corners': 'زوايا', 'ws.pattern.ring': 'حلقة', 'ws.pattern.diagonal': 'قُطر', 'ws.pattern.bars': 'شريطان',
-  'ws.pattern.columns': 'عمودان', 'ws.pattern.triangle': 'مثلّث', 'ws.pattern.line': 'خط', 'ws.pattern.cup': 'كأس',
-  'ws.error.mark_taken': 'مساحة عمل أخرى على الكمبيوتر تحمل هذه الشارة. اختر غيرها، أو اضغط عشوائي.',
+  'ws.error.mark_taken': 'أُنشئت مساحة عمل أخرى على الكمبيوتر في اللحظة نفسها. حاول مرة أخرى.',
   'ws.error.plan_required': 'أي مساحة عمل بجانب الشخصية تحتاج إلى خطة مدفوعة. اخترها من كمبيوترك.',
   'ws.error.invalid': 'لا يمكن استخدام هذا الاسم. جرّب اسمًا أقصر.',
   'ws.error.archived': '{name} مؤرشفة. استعدها أولًا من إعدادات مساحة العمل على الكمبيوتر.',

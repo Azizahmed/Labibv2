@@ -23,9 +23,3 @@ export const PHONE_COPY_DEFAULTS: Readonly<PhoneCopyChoices> = Object.freeze({ r
 export function copyParams(c: PhoneCopyChoices, botId: string, workspaceId: string, nameIfTaken: string): MethodParams<'bots.copyToWorkspace'> {
   return { botId, workspaceId, include: { memory: true, skills: true, files: true, routines: c.routines, chats: c.chats }, removeAfter: c.removeAfter, nameIfTaken };
 }
-
-/**
- * How a workspace's mark is drawn: its colour's fill and ink, and its pattern's dots on a 3×3 grid, from the one
- * source the computer's window draws from too (`@labib/workspaces/marks`).
- */
-export { markPaint } from '@labib/workspaces/marks';

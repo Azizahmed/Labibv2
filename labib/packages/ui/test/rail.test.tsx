@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import {
-  CHATS_PANEL_KEY, ChatsRailButton, LabibMark, LabibRail, RAIL_BUTTON, RAIL_WIDTH, chatsPanelOpen, isChatsPanelShortcut, reloadChatsPanel,
+  CHATS_PANEL_KEY, ChatsRailButton, PanelToggleButton, LabibMark, LabibRail, RAIL_BUTTON, RAIL_WIDTH, chatsPanelOpen, isChatsPanelShortcut, reloadChatsPanel,
   setChatsPanelOpen, toggleChatsPanel,
 } from '../src/rail';
 import { MARK_URL } from '../src/rail/Mark';
@@ -103,14 +103,14 @@ describe('Labib\'s mark at the rail\'s top', () => {
   });
 });
 
-describe('the chats icon under the mark', () => {
+describe('the panel toggle under the mark (finding #76: no longer the chats icon)', () => {
   const store = new Map<string, string>();
   beforeAll(() => {
     (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } };
     (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} };
   });
   const tooltip = ({ label, children }: { label: ReactNode; children: ReactElement }) => h('span', { 'data-tip': '' }, h('em', null, label), children);
-  const button = () => renderToStaticMarkup(h(ChatsRailButton, { kit: { Tooltip: tooltip }, shortcut: 'Ctrl+B', controls: 'lb-chats-panel', className: RAIL_BUTTON }));
+  const button = () => renderToStaticMarkup(h(PanelToggleButton, { kit: { Tooltip: tooltip }, shortcut: 'Ctrl+B', controls: 'lb-chats-panel', className: RAIL_BUTTON }));
 
   it('closes and opens the panel, and keeps the choice for the next start', () => {
     store.clear();
@@ -135,6 +135,10 @@ describe('the chats icon under the mark', () => {
     expect(out).toContain('aria-expanded="true"');
     expect(out).toContain('aria-controls="lb-chats-panel"');
     expect(out).toContain('<em>Hide chats <bdi dir="ltr">Ctrl+B</bdi></em>');
+    // a sidebar icon (a rectangle, its divider on the start side, flipped in Arabic), not the speech bubble
+    expect(out).toContain('<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lb-rail-flip"');
+    expect(out).toContain('<path d="M9 3v18"></path>');
+    expect(out).not.toContain('M21 15a2 2 0 0 1-2 2H7l-4 4V5');
     setChatsPanelOpen(false);
     out = button();
     expect(out).toContain('aria-label="Show chats"');
@@ -157,5 +161,30 @@ describe('the chats icon under the mark', () => {
     expect(isChatsPanelShortcut(k({ ctrlKey: true, shiftKey: true }), false)).toBe(false);
     expect(isChatsPanelShortcut(k({ ctrlKey: true, key: 'k', code: 'KeyK' }), false)).toBe(false);
     expect(isChatsPanelShortcut(k({}), false)).toBe(false);
+  });
+});
+
+describe('the chats icon under the panel toggle (finding #76)', () => {
+  const tooltip = ({ label, children }: { label: ReactNode; children: ReactElement }) => h('span', { 'data-tip': '' }, h('em', null, label), children);
+  const button = (active: boolean, onOpen = () => {}) => renderToStaticMarkup(h(ChatsRailButton, { kit: { Tooltip: tooltip }, active, onOpen, className: RAIL_BUTTON }));
+
+  it('says Chats in English and «المحادثات» in Arabic, a speech bubble, and toggles nothing', async () => {
+    setLocale('en');
+    setChatsPanelOpen(true);
+    const out = button(false);
+    expect(out).toContain('<em>Chats</em>');
+    expect(out).toContain('aria-label="Chats"');
+    expect(out).toContain('M21 15a2 2 0 0 1-2 2H7l-4 4V5');
+    expect(out).not.toContain('aria-expanded');
+    expect(out).not.toContain('aria-controls');
+    setLocale('ar');
+    await vi.waitFor(() => expect(button(false)).toContain('aria-label="المحادثات"'));
+    setLocale('en');
+  });
+
+  it('shows as active while the chat is on screen', () => {
+    expect(button(true)).toMatch(/aria-pressed="true" data-open=""/);
+    expect(button(false)).toContain('aria-pressed="false"');
+    expect(button(false)).not.toContain('data-open');
   });
 });

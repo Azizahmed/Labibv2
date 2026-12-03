@@ -7,8 +7,8 @@
  * - "Remove it from here after copying" makes it a move;
  * - a name taken there becomes "<name> (copy)" (the importer applies `nameIfTaken`, in the window's language);
  * - sign-ins, Vault keys, connected apps and Telegram never go, and the dialog lists them to set up again.
- * Destinations are typed (`CopyDestination`). Other workspaces on this computer (6B) are a kind of their own, each with
- * its mark: one call to this computer (`bots.copyToWorkspace`) leaves the bot in that workspace's `pending-imports/`, and
+ * Destinations are typed (`CopyDestination`). Other workspaces on this computer (6B) are a kind of their own, each by its
+ * name alone: one call to this computer (`bots.copyToWorkspace`) leaves the bot in that workspace's `pending-imports/`, and
  * it arrives when that workspace next opens; "Open {workspace}" switches to it (`workspaces.switch`).
  */
 import { useEffect, useState } from 'react';
@@ -16,7 +16,7 @@ import { transferLimit, type BotImportResult, type Workspace } from '@appubot/pr
 import { GatewayError } from '@appubot/client';
 import { bytes } from '@appubot/chat-core';
 import {
-  ALWAYS_GOES, COPY_DEFAULTS, MarkTile, computerDestinations, copyImport, copyInclude, copyToWorkspaceParams, destinationId, destinationLabel,
+  ALWAYS_GOES, COPY_DEFAULTS, computerDestinations, copyImport, copyInclude, copyToWorkspaceParams, destinationId, destinationLabel,
   staysFor, workspaceDestinations, workspaceName, type CopyChoices, type CopyDestination,
 } from '@labib/ui/copyBot';
 import { sizeRefusalText } from '../transfer/transferPlan';
@@ -191,7 +191,7 @@ export function CopyBotDialog() {
             <BotAvatar bot={bot} size={36} still />
             <span className="flex min-w-0 flex-col">
               <bdi className="truncate font-medium text-fg">{bot.name}</bdi>
-              <span className="flex items-center gap-1.5 text-note text-muted"><MarkTile mark={wsDone.workspace.mark} size={14} /><bdi className="truncate">{wsName}</bdi></span>
+              <span className="flex items-center gap-1.5 text-note text-muted"><bdi className="truncate">{wsName}</bdi></span>
             </span>
           </div>
         ) : null}
@@ -252,7 +252,7 @@ export function CopyBotDialog() {
               return (
                 <label key={destinationId(d)} className={cn('flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5', ROW_HOVER, ROW_PRESS)}>
                   <input type="radio" name="copy-target" checked={!!to && destinationId(to) === destinationId(d)} disabled={busy} onChange={() => setPicked(destinationId(d))} />
-                  {d.kind === 'workspace' ? <MarkTile mark={d.workspace.mark} size={16} /> : <Icon icon={d.team ? Users : Monitor} size={14} className="text-muted" />}
+                  {d.kind === 'workspace' ? null : <Icon icon={d.team ? Users : Monitor} size={14} className="text-muted" />}
                   <bdi className="text-fg">{label}</bdi>
                   {hint ? <span className="text-note text-muted">{hint}</span> : null}
                 </label>

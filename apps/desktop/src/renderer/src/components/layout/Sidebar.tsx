@@ -29,7 +29,8 @@ import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
 import { WorkspacePanelSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the chats panel's top (findings #72, #73)
-import { ChatsRailButton, LabibMark, LabibRail, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start: Labib's mark, the chats panel's toggle (findings #72, #73)
+import { LabibMark, LabibRail, PanelToggleButton, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start: Labib's mark, the chats panel's toggle (findings #72, #73, #76)
+import { ChatsRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76)
 import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 
@@ -547,15 +548,17 @@ export function Sidebar() {
     // LABIB: the icon rail at the sidebar's start (@labib/ui/rail, the owner's reference, 2026-12-01), the list beside it
     // at its own width: the sidebar is the rail's width wider (LABIB: the rail alone while the chats panel is closed)
     <aside className="relative flex h-full shrink-0" style={{ width: (chatsOpen ? width : 0) + RAIL_WIDTH }}>
-      {/* LABIB: top to bottom: Labib's mark; chats, search, + , Hire a team and My tasks; a flexible space; a short line, the
+      {/* LABIB: top to bottom: Labib's mark; the panel toggle, chats, search, + , Hire a team and My tasks; a flexible space; a short line, the
           computer picker, Connect apps (the Marketplace) and the person's avatar last (Usage and Settings in its menu) */}
       <LabibRail
         label={t('labib.rail.label')}
         mac={IS_MAC}
         mark={<LabibMark />}
         top={<>
-          {/* LABIB: the chats panel's toggle, under the mark (finding #73): Hide chats / Show chats, ⌘B or Ctrl+B */}
-          <ChatsRailButton kit={{ Tooltip }} mac={IS_MAC} shortcut={shortcut('B')} controls="lb-chats-panel" className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
+          {/* LABIB: the chats panel's toggle, under the mark (findings #73, #76): Hide chats / Show chats, ⌘B or Ctrl+B */}
+          <PanelToggleButton kit={{ Tooltip }} mac={IS_MAC} shortcut={shortcut('B')} controls="lb-chats-panel" className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
+          {/* LABIB: Chats: back to the chats and the last conversation from any page, active while the chat shows (#76) */}
+          <ChatsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`} side="end">
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
               <Icon icon={Search} size={16} />

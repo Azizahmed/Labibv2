@@ -1,6 +1,6 @@
 /**
- * The workspace switcher at the top of the main screens (2D): a pill under the tab's title with the workspace's mark,
- * its name and a chevron, beside the computer's pill on Threads. A tap opens the sheet (WorkspaceSheet.tsx). While the
+ * The workspace switcher at the top of the main screens (2D): a pill under the tab's title with the workspace's name
+ * and a chevron (no mark: finding #75), beside the computer's pill on Threads. A tap opens the sheet (WorkspaceSheet.tsx). While the
  * computer moves to another workspace it says "Switching to {name}…" until the computer comes back on its new run.
  * A computer with no workspaces to show (an older one, a phone that can only look) shows nothing here.
  */
@@ -11,7 +11,6 @@ import { haptics } from '../platform/haptics';
 import { useApp, useWords } from './hooks';
 import { Icon } from './Icon';
 import { AppText } from './kit';
-import { MarkTile } from './MarkTile';
 import { useShown } from './workspaceHooks';
 import { WorkspaceSheet } from './WorkspaceSheet';
 import { makeStyles, radius, space, useTheme } from './theme';
@@ -36,7 +35,7 @@ export function WorkspacePill() {
         hitSlop={8}
         style={({ pressed }) => [s.pill, pressed && { opacity: 0.7 }]}
       >
-        {switching ? <ActivityIndicator size="small" color={c.muted} /> : shown.kind !== 'none' ? <MarkTile mark={shown.current.mark} size={18} /> : null}
+        {switching ? <ActivityIndicator size="small" color={c.muted} /> : null}
         <AppText size="small" weight="medium" tone="fg2" numberOfLines={1} auto style={{ flexShrink: 1 }}>{label}</AppText>
         {switching ? null : <Icon name="chevron-down" size={14} color={c.muted} />}
       </Pressable>

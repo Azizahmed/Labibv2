@@ -3,9 +3,9 @@ import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core'
 import type { Workspace } from '@appubot/protocol';
 import {
   ALWAYS_GOES, COPY_DEFAULTS, OPTIONAL_PARTS, STAYS, computerDestinations, copyImport, copyInclude, copyToWorkspaceParams,
-  destinationId, destinationLabel, markPaint, staysFor, workspaceDestinations, workspaceName,
+  destinationId, destinationLabel, staysFor, workspaceDestinations, workspaceName,
 } from '../src/copyBot';
-import { MARK_COLOURS } from '@labib/workspaces/marks';
+import * as copyBot from '../src/copyBot';
 import { COPY_BOT_AR, COPY_BOT_EN } from '../src/copyBot/strings';
 import { installTranslations } from '../src/i18n';
 
@@ -101,10 +101,8 @@ describe('Copy to…: another workspace on this computer (6B)', () => {
     expect(copyToWorkspaceParams({ ...COPY_DEFAULTS, removeAfter: true, chats: true }, { id: 'bot_1', name: 'Ada' }, 'personal', tt)).toMatchObject({ removeAfter: true, include: { chats: true } });
   });
 
-  it('draws the marks from the one source every screen uses (@labib/workspaces/marks)', () => {
-    expect(new Set(Array.from({ length: 12 }, (_, p) => markPaint({ colour: 0, pattern: p }).dots.join())).size).toBe(12);
-    expect(new Set(Array.from({ length: 12 }, (_, c) => markPaint({ colour: c, pattern: 0 }).fill)).size).toBe(12);
-    expect(markPaint({ colour: 0, pattern: 0 })).toEqual({ fill: MARK_COLOURS[0]!.fill, ink: MARK_COLOURS[0]!.ink, dots: [false, true, false, true, false, true, false, true, false] });
+  it('lists a workspace by its name alone, with no mark to draw (finding #75)', () => {
+    for (const gone of ['markPaint', 'MarkTile']) expect(copyBot, gone).not.toHaveProperty(gone);
   });
 
   it('says where it went in both languages', () => {

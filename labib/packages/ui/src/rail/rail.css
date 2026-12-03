@@ -19,6 +19,9 @@ html[dir='rtl'][data-platform='win32'] .lb-rail, html[dir='rtl'][data-platform='
 
 .lb-rail-mark:empty { display: none; }
 .lb-rail-mark { display: grid; place-items: center; margin-block-end: 14px; }
+/* an icon whose sides mean something (the panel toggle's divider sits on the start side) */
+.lb-rail-flip { transform: none; }
+html[dir='rtl'] .lb-rail-flip { transform: scaleX(-1); }
 /* Labib's mark: a picture, not a button; the rail around it drags the window */
 .lb-rail-logo { display: block; border-radius: 8px; user-select: none; pointer-events: none; }
 .lb-rail-group { display: flex; flex-direction: column; align-items: center; gap: 6px; }

@@ -1,14 +1,14 @@
 /*
- * Workspaces in the window (Switcher.tsx, MarkPicker.tsx, Settings.tsx). Plain CSS on AppuBot's tokens (`--ab-*`),
- * logical properties only, so it reads right to left in Arabic with no second set of rules. Codes and links are set
- * left to right in the markup. Marks never mirror.
+ * Workspaces in the window (Switcher.tsx, Settings.tsx). Plain CSS on AppuBot's tokens (`--ab-*`), logical properties
+ * only, so it reads right to left in Arabic with no second set of rules. Codes and links are set left to right in the
+ * markup. A workspace shows as its name alone (finding #75).
  */
 .lb-ws { min-width: 0; container-type: inline-size; }
 .lb-ws-strip { flex: 1 1 0%; }
 .lb-ws-row { width: 100%; }
 .lb-ws-anchor { display: flex; width: 100%; min-width: 0; }
 
-/* the trigger: the mark, the name and a chevron; in a narrow strip, the mark alone in a round button */
+/* the trigger: the name and a chevron */
 .lb-ws-trigger {
   display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 35px;
   padding-inline: 6px; border-radius: 10px; color: var(--ab-fg); text-align: start; outline: none;
@@ -18,13 +18,8 @@
 .lb-ws-trigger:focus-visible { box-shadow: inset 0 0 0 2px var(--ab-ring); }
 .lb-ws-name { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; font-weight: 600; }
 .lb-ws-dim { flex-shrink: 0; display: inline-flex; color: var(--ab-muted); }
-.lb-ws-compact { display: none; }
-@container (max-width: 92px) {
-  .lb-ws-strip .lb-ws-trigger { display: none; }
-  .lb-ws-strip .lb-ws-compact { display: block; }
-}
 
-/* the chats panel's top: a full-width raised button, the mark, the name and a chevron down */
+/* the chats panel's top: a full-width raised button, the name and a chevron down */
 .lb-ws-panel { width: 100%; container-type: normal; }
 .lb-ws-panelbtn {
   height: 44px; gap: 10px; padding-inline: 10px 12px; border-radius: 12px; -webkit-app-region: no-drag;
@@ -63,14 +58,6 @@
 .lb-ws-error { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ab-danger); }
 .lb-ws-footer-error { margin: 0; margin-inline-end: auto; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--ab-danger); }
 .lb-ws-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.lb-ws-preview {
-  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
-  background: color-mix(in srgb, var(--ab-fg) 4%, transparent);
-}
-.lb-ws-preview-text { display: flex; min-width: 0; flex-direction: column; }
-.lb-ws-preview-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ab-fg); }
-.lb-ws-preview-name[data-empty] { color: var(--ab-muted); }
-.lb-ws-preview-kind { font-size: 12px; color: var(--ab-muted); }
 
 /* who uses it: two choices side by side */
 .lb-ws-who { display: flex; gap: 8px; }
@@ -96,28 +83,6 @@
   background: color-mix(in srgb, var(--ab-accent) 10%, transparent);
 }
 
-/* the mark picker */
-.lb-ws-picker { display: flex; flex-direction: column; gap: 14px; }
-.lb-ws-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.lb-ws-patterns { display: flex; flex-wrap: wrap; gap: 6px; }
-.lb-ws-option {
-  position: relative; display: grid; flex-shrink: 0; place-items: center; padding: 0; border: 0; border-radius: 9px;
-  background: transparent; outline: none; cursor: pointer;
-}
-.lb-ws-option:focus-visible { box-shadow: 0 0 0 2px var(--ab-ring); }
-.lb-ws-option[aria-checked='true'] { box-shadow: 0 0 0 2px var(--ab-content), 0 0 0 4px var(--ab-fg); }
-.lb-ws-option:disabled { cursor: not-allowed; }
-.lb-ws-swatch { width: 24px; height: 24px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 14%, transparent); }
-.lb-ws-swatch:disabled { opacity: .3; }
-.lb-ws-pattern { width: 32px; height: 32px; }
-.lb-ws-pattern:disabled > span:first-child { opacity: .25; filter: grayscale(1); }
-/* a pattern another workspace wears in this colour: struck through, the way a sold-out option reads */
-.lb-ws-strike {
-  pointer-events: none; position: absolute; inset-inline: 4px; top: 50%; height: 1.5px; border-radius: 2px;
-  background: var(--ab-fg); opacity: .6; transform: rotate(-45deg);
-}
-.lb-ws-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-
 /* Settings › Workspace */
 .lb-ws-nav-heading {
   display: flex; height: 28px; min-width: 0; align-items: center; gap: 8px; padding-inline: 9px;
@@ -125,11 +90,6 @@
 }
 .lb-ws-nav-heading > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-ws-value { font-size: 14px; color: var(--ab-muted); }
-.lb-ws-mark-card { display: flex; flex-direction: column; gap: 16px; padding: 14px 13px; }
-@media (min-width: 640px) { .lb-ws-mark-card { flex-direction: row; align-items: flex-start; gap: 24px; } }
-.lb-ws-mark-big { display: flex; flex-shrink: 0; flex-direction: column; align-items: center; gap: 8px; padding-top: 4px; }
-.lb-ws-mark-big > span:last-child { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--ab-fg); }
-.lb-ws-grow { min-width: 0; flex: 1 1 0%; }
 .lb-ws-copy-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--ab-muted); user-select: text; }
 .lb-ws-copy-value[data-big] { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; font-size: 17px; font-weight: 600; color: var(--ab-fg); }
 .lb-ws-row-title { display: flex; min-width: 0; align-items: center; gap: 8px; }

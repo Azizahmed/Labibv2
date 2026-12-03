@@ -1,37 +1,28 @@
 /**
- * The workspace switcher at the top of the chats panel beside the rail: the shown workspace's mark and name and a
- * chevron, full width (findings #72, #73), or the mark alone where a strip is narrow. Its menu lists the workspaces (a ✓ on the one showing, a badge on a team's), then
+ * The workspace switcher at the top of the chats panel beside the rail: the shown workspace's name and a chevron, full
+ * width (findings #72, #73), and no picture of the workspace at all (finding #75: the owner's word). Its menu lists the
+ * workspaces by name (a ✓ on the one showing, a badge on a team's), then
  * Join a workspace and New workspace, then Workspace settings, Plan and Mute ›. It also draws the two dialogs, the busy
  * question and the switching moment, once per window.
  */
 import { t } from '@appubot/chat-core';
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import type { Workspace } from '@appubot/protocol';
-import type { Mark } from '@labib/workspaces/marks';
 import { useLang } from '../lang';
 import { createWorkspace, joinWorkspace, pickWorkspace, setMuted } from './actions';
 import { openJoin, setWorkspacesUi, useWorkspacesUi, watchWorkspaces, type WorkspacesBridge, type WorkspacesKit } from './host';
 import { Bell, BellOff, Check, ChevronDown, ChevronsUpDown, CreditCard, Gear, Lock, LogIn, Plus, User, Users } from './icons';
-import { WorkspaceMark } from './Mark';
-import { MarkPicker } from './MarkPicker';
 import { iso, joinInput, nameList, newFormProblem, shownWorkspace, suggestMark, switcherItems, workspaceName } from './model';
 import './workspaces.css';
-
-/** the mark of a workspace with its logo where this window can show it */
-export function MarkOf({ bridge, w, size, label }: { bridge: WorkspacesBridge; w: Workspace; size: number; label?: string }) {
-  const url = w.mark.logo ? bridge.logoUrl(w.mark.logo) : null;
-  return <WorkspaceMark mark={w.mark} size={size} logoUrl={url} {...(label !== undefined ? { label } : {})} />;
-}
 
 type TriggerProps = { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' };
 const dim = (icon: ReactNode) => <span className="lb-ws-dim">{icon}</span>;
 
 /**
- * The switcher. `layout`: `strip` sits in the sidebar's top strip and shows the mark alone when the room left beside
- * the strip's buttons is narrow (a container query); `row` fills a row of its own (where the strip has no room: Arabic
- * on Windows and Linux, whose window buttons sit over the strip's start); `panel` is a full-width button at the top of
- * the chats panel beside the rail: the mark, the name and a chevron down, the way the menu opens (findings #72, #73;
- * the rail's top is Labib's mark now). `hidden` draws no button, only the dialogs and the switching moment, for while
+ * The switcher. `layout`: `strip` sits in the sidebar's top strip; `row` fills a row of its own (where the strip has
+ * no room: Arabic on Windows and Linux, whose window buttons sit over the strip's start); `panel` is a full-width button
+ * at the top of the chats panel beside the rail: the name and a chevron down, the way the menu opens (findings #72,
+ * #73, #75; the rail's top is Labib's mark now). `hidden` draws no button, only the dialogs and the switching moment, for while
  * the chats panel is closed: a join link or a switch still shows.
  */
 export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: WorkspacesKit; bridge: WorkspacesBridge; layout?: 'strip' | 'row' | 'panel' | 'hidden' }) {
@@ -55,7 +46,6 @@ export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: Work
   const menu = [
     ...switcherItems(items).map((w) => ({
       label: workspaceName(w),
-      leading: <MarkOf bridge={bridge} w={w} size={20} label="" />,
       hint: check(w),
       current: w.id === shown.id,
       onSelect: () => void pickWorkspace(bridge, w, on),
@@ -80,28 +70,16 @@ export function WorkspaceSwitcher({ kit, bridge, layout = 'strip' }: { kit: Work
   const aria = t('labib.workspaces.switcher', { name: iso(name) });
   const trigger = (props: TriggerProps) => layout === 'panel' ? (
     <button type="button" {...props} aria-label={aria} className="lb-ws-trigger lb-ws-panelbtn ab-press no-drag">
-      <MarkOf bridge={bridge} w={shown} size={24} label="" />
       <span className="lb-ws-name" dir="auto">{name}</span>
       {shown.muted ? dim(<BellOff size={13} />) : null}
       {dim(<ChevronDown size={16} />)}
     </button>
   ) : (
-    <>
-      <button type="button" {...props} aria-label={aria} title={name} className="lb-ws-trigger ab-press no-drag">
-        <MarkOf bridge={bridge} w={shown} size={22} label="" />
-        <span className="lb-ws-name" dir="auto">{name}</span>
-        {shown.muted ? dim(<BellOff size={13} />) : null}
-        {dim(<ChevronsUpDown size={14} />)}
-      </button>
-      {/* the narrow strip: the mark alone, in a round button like its neighbours */}
-      {layout === 'strip' ? (
-        <span className="lb-ws-compact">
-          <button type="button" {...props} aria-label={aria} title={name} className={kit.stripButton}>
-            <MarkOf bridge={bridge} w={shown} size={22} label="" />
-          </button>
-        </span>
-      ) : null}
-    </>
+    <button type="button" {...props} aria-label={aria} title={name} className="lb-ws-trigger ab-press no-drag">
+      <span className="lb-ws-name" dir="auto">{name}</span>
+      {shown.muted ? dim(<BellOff size={13} />) : null}
+      {dim(<ChevronsUpDown size={14} />)}
+    </button>
   );
 
   return (
@@ -118,8 +96,6 @@ function WorkspaceDialogs({ kit, bridge }: { kit: WorkspacesKit; bridge: Workspa
   const dialog = useWorkspacesUi((s) => s.dialog);
   const busy = useWorkspacesUi((s) => s.busy);
   const switching = useWorkspacesUi((s) => s.switching);
-  const items = useWorkspacesUi((s) => s.items);
-  const target = switching ? items.find((w) => workspaceName(w) === switching) : undefined;
   const on = bridge.useOnScreen();
   const close = () => setWorkspacesUi({ dialog: null, joinCode: null });
   return (
@@ -141,17 +117,16 @@ function WorkspaceDialogs({ kit, bridge }: { kit: WorkspacesKit; bridge: Workspa
           )}
         />
       ) : null}
-      {switching ? <SwitchingMoment kit={kit} name={switching} target={target} bridge={bridge} /> : null}
+      {switching ? <SwitchingMoment kit={kit} name={switching} /> : null}
     </>
   );
 }
 
 /** "Switching to Studio…" over the whole window until it reloads on that workspace */
-export function SwitchingMoment({ kit, bridge, name, target }: { kit: WorkspacesKit; bridge: WorkspacesBridge; name: string; target?: Workspace | undefined }) {
+export function SwitchingMoment({ kit, name }: { kit: WorkspacesKit; name: string }) {
   return (
     <div role="status" aria-live="polite" className="lb-ws-moment">
       <div className="lb-ws-moment-card">
-        {target ? <MarkOf bridge={bridge} w={target} size={52} label="" /> : null}
         <div className="lb-ws-moment-title">
           <kit.Spinner size={15} className="lb-ws-muted" />
           <span>{t('labib.workspaces.switching', { name: iso(name) })}</span>
@@ -179,10 +154,10 @@ export function NewWorkspaceDialog({ kit, bridge, onClose }: { kit: WorkspacesKi
   const items = useWorkspacesUi((s) => s.items);
   const on = bridge.useOnScreen();
   const plan = bridge.usePlan();
-  const first = useMemo(() => suggestMark(items), []); // eslint-disable-line react-hooks/exhaustive-deps -- one suggestion per opening
   const [name, setName] = useState('');
   const [who, setWho] = useState<'me' | 'team'>('me');
-  const [mark, setMark] = useState<Mark>(first);
+  // the registry still keeps a mark per workspace (on disk and on the wire); nothing shows it, so a free one goes unseen
+  const mark = useMemo(() => suggestMark(items), [items]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = useId();
@@ -211,14 +186,6 @@ export function NewWorkspaceDialog({ kit, bridge, onClose }: { kit: WorkspacesKi
       )}
     >
       <form className="lb-ws-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        {/* the preview: the mark as it will show in the switcher, with the name */}
-        <div className="lb-ws-preview">
-          <WorkspaceMark mark={mark} size={40} />
-          <div className="lb-ws-preview-text">
-            <span dir="auto" className="lb-ws-preview-name" data-empty={name.trim() ? undefined : ''}>{name.trim() || t('labib.workspaces.new.title')}</span>
-            <span className="lb-ws-preview-kind">{who === 'team' ? t('labib.workspaces.kind.team') : t('labib.workspaces.kind.local')}</span>
-          </div>
-        </div>
         <div className="lb-ws-field">
           <label htmlFor={`${id}-name`} className="lb-ws-label">{t('labib.workspaces.name')}</label>
           <kit.Input id={`${id}-name`} autoFocus dir="auto" maxLength={60} value={name} placeholder={t('labib.workspaces.namePlaceholder')} onChange={(e: { target: { value: string } }) => setName(e.target.value)} />
@@ -236,10 +203,7 @@ export function NewWorkspaceDialog({ kit, bridge, onClose }: { kit: WorkspacesKi
             </div>
           ) : null}
         </div>
-        <div className="lb-ws-field">
-          <span className="lb-ws-label">{t('labib.workspaces.mark')}</span>
-          <MarkPicker kit={kit} value={mark} onChange={setMark} others={items} />
-        </div>
+        {problem === 'mark' ? <p role="alert" className="lb-ws-error">{t('labib.workspaces.mark.full')}</p> : null}
       </form>
     </kit.Dialog>
   );

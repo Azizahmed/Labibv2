@@ -33,10 +33,6 @@ export interface WorkspacesBridge {
   openSettings(): void;
   /** an address in the browser (a checkout) */
   openUrl(url: string): void;
-  /** a picture stored on this computer as a file; its id */
-  uploadLogo(file: File): Promise<string>;
-  /** where the window can show a stored file, or null */
-  logoUrl(id: string): string | null;
   copy(text: string): void;
   toast(title: string, level?: 'success' | 'error' | 'info', body?: string): void;
   /** the app's confirmation dialog */
@@ -56,8 +52,6 @@ export interface WorkspacesKit {
   Spinner: ComponentType<{ size?: number; className?: string }>;
   SettingsGroup: ComponentType<{ title?: string; description?: ReactNode; action?: ReactNode; bare?: boolean; children: ReactNode }>;
   SettingRow: ComponentType<{ title: ReactNode; description?: ReactNode; children?: ReactNode; controlClassName?: string }>;
-  /** the strip's round button classes (Sidebar's STRIP_BUTTON + RAISED), so the compact switcher matches its neighbours */
-  stripButton: string;
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

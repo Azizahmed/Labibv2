@@ -41,19 +41,19 @@ describe('sidebar foot', async () => {
     expect(render()).toContain('aria-label="Settings"');
   });
 
-  // LABIB: the icon rail (the owner's reference, 2026-12-01): Labib's mark, then chats, search, +, Hire a team and My tasks at
+  // LABIB: the icon rail (the owner's reference, 2026-12-01): Labib's mark, then the panel toggle, chats (#76), search, +, Hire a team and My tasks at
   // its top (findings #72, #73); the computer picker, the Marketplace and the avatar last at its foot, under a short line; the
   // list's own top strip has only the workspace button (none here: no workspaces in this test)
-  it('puts Labib\'s mark, chats, search, +, Hire a team and My tasks at the rail\'s top, and the computer, the Marketplace and the avatar at its foot', () => {
+  it('puts Labib\'s mark, the panel toggle, chats, search, +, Hire a team and My tasks at the rail\'s top, and the computer, the Marketplace and the avatar at its foot', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     // LABIB: the sidebar's buttons moved to the icon rail
     const html = render();
     const railEnd = html.indexOf('</nav>');
     const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');
-    expect(top!.match(/<button/g)?.length).toBe(5); // LABIB: chats (findings #72, #73) first, My tasks («مهامي») after Hire a team
+    expect(top!.match(/<button/g)?.length).toBe(6); // LABIB: the panel toggle and Chats first (findings #72, #73, #76), My tasks («مهامي») after Hire a team
     expect(top).toMatch(/class="lb-rail-mark"><img src="data:image\/svg\+xml;[^"]*" [^>]*alt="Labib"/); // LABIB: Labib's mark (the theme's markSvg), not the workspace's
     const order = [...top!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
-    expect(order.slice(0, 2)).toEqual(['Hide chats', 'Search']); // LABIB: chats directly under the mark
+    expect(order.slice(0, 3)).toEqual(['Hide chats', 'Chats', 'Search']); // LABIB: the panel toggle under the mark, then Chats (#76)
     expect(top).toContain('aria-label="Search"');
     expect(top).toMatch(/aria-label="(Hire a team|labib\.hire\.open)"/);
     expect(top).toMatch(/aria-label="(My tasks|labib\.tasks\.rail)[^"]*"/); // LABIB: My tasks, its badge's count in its name

@@ -1,16 +1,11 @@
 /**
- * The rail's chats icon, directly under the Labib mark (finding #73): a speech bubble that closes and opens the chats
- * panel beside the rail. Its tooltip says what a click does ("Hide chats" / "Show chats"), with the shortcut.
+ * The rail's chats icon, under the panel toggle (finding #76): a speech bubble that takes the person back to the chats
+ * from anywhere (My tasks, Settings, the Marketplace, Hire a team), to the conversation last open, and opens the chats
+ * panel if it was hidden. It shows as active while the chat is what the window shows. What leaving a page takes is
+ * the app's (`onOpen`); this is the button.
  */
 import { t } from '@appubot/chat-core';
-import { useEffect, type ComponentType, type ReactElement, type ReactNode } from 'react';
-import { isChatsPanelShortcut, toggleChatsPanel, useChatsPanelOpen } from './chats';
-
-export interface ChatsButtonKit {
-  /** the app's tooltip, round the one button (whose props the app's tooltip adds to: `any`) */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  Tooltip: ComponentType<{ label: ReactNode; children: ReactElement<any>; side?: 'end' }>;
-}
+import type { RailButtonKit } from './PanelToggle';
 
 /** a speech bubble with two lines of text (Lucide's message-square-text); it does not mirror: nothing in it points */
 export const ChatBubble = ({ size = 17 }: { size?: number }) => (
@@ -21,38 +16,23 @@ export const ChatBubble = ({ size = 17 }: { size?: number }) => (
   </svg>
 );
 
-/** the tooltip's words: what a click does now */
-export const chatsButtonLabel = (open: boolean): string => t(open ? 'labib.rail.chats.hide' : 'labib.rail.chats.show');
-
-export function ChatsRailButton({ kit, className, shortcut, mac = false, controls }: {
-  kit: ChatsButtonKit;
+export function ChatsRailButton({ kit, active, onOpen, className }: {
+  kit: RailButtonKit;
+  /** the chat (a bot's conversation or a room) is what the window shows */
+  active: boolean;
+  /** back to the chats: leave the page on screen, open the panel, show the last conversation */
+  onOpen: () => void;
   className?: string;
-  /** the shortcut as this system writes it (⌘B, Ctrl+B), shown in the tooltip; the key works without it */
-  shortcut?: string;
-  /** a Mac: ⌘ rather than Ctrl */
-  mac?: boolean;
-  /** the panel's element id, for `aria-controls` */
-  controls?: string;
 }) {
-  const open = useChatsPanelOpen();
-  useEffect(() => {
-    const fn = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat || !isChatsPanelShortcut(e, mac)) return;
-      e.preventDefault();
-      toggleChatsPanel();
-    };
-    window.addEventListener('keydown', fn);
-    return () => window.removeEventListener('keydown', fn);
-  }, [mac]);
-  const label = chatsButtonLabel(open);
+  const label = t('labib.rail.chats');
   return (
-    <kit.Tooltip label={shortcut ? <>{label} <bdi dir="ltr">{shortcut}</bdi></> : label} side="end">
+    <kit.Tooltip label={label} side="end">
       <button
         type="button"
         aria-label={label}
-        aria-expanded={open}
-        {...(controls ? { 'aria-controls': controls } : {})}
-        onClick={toggleChatsPanel}
+        aria-pressed={active}
+        {...(active ? { 'data-open': '' } : {})}
+        onClick={onOpen}
         className={['lb-rail-chats', className ?? ''].join(' ').trim()}
       >
         <ChatBubble />

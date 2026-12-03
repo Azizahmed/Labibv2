@@ -1,19 +1,16 @@
 /**
- * Settings › Workspace: the nav's group heading (the shown workspace's mark and name) and its General page: the name,
- * the kind, who uses it, the mark (colours, patterns, Upload logo, Shuffle), muting, the invite and the join requests
- * for a team's admins, the archived workspaces with Restore, and the danger zone. Drawn with the settings page's own
- * parts (`kit`).
+ * Settings › Workspace: the nav's group heading (the shown workspace's name) and its General page: the name, the kind,
+ * who uses it, muting, the invite and the join requests for a team's admins, the archived workspaces with Restore, and
+ * the danger zone. A workspace shows as its name alone, with no mark to pick (finding #75). Drawn with the settings
+ * page's own parts (`kit`).
  */
 import { t, tn } from '@appubot/chat-core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MethodResult, Workspace } from '@appubot/protocol';
-import type { Mark } from '@labib/workspaces/marks';
 import { useLang } from '../lang';
 import { deleteWorkspace, setMuted } from './actions';
 import { useWorkspacesUi, watchWorkspaces, type WorkspacesBridge, type WorkspacesKit } from './host';
-import { Copy, Upload } from './icons';
-import { MarkPicker } from './MarkPicker';
-import { MarkOf } from './Switcher';
+import { Copy } from './icons';
 import { archivedItems, deleteOutcome, iso, refusal, shortDate, shownWorkspace, sixMonthsAfter, workspaceName } from './model';
 
 /** whether Settings shows the Workspace group (this computer has workspaces) */
@@ -22,7 +19,7 @@ export function useWorkspacesShown(bridge: WorkspacesBridge): boolean {
   return useWorkspacesUi((s) => s.loaded && s.items.length > 0);
 }
 
-/** the nav's group heading: the workspace's mark and name */
+/** the nav's group heading: the workspace's name */
 export function WorkspaceNavHeading({ bridge }: { bridge: WorkspacesBridge }) {
   useLang();
   const items = useWorkspacesUi((s) => s.items);
@@ -30,7 +27,6 @@ export function WorkspaceNavHeading({ bridge }: { bridge: WorkspacesBridge }) {
   if (!shown) return null;
   return (
     <div className="lb-ws-nav-heading">
-      <MarkOf bridge={bridge} w={shown} size={16} label="" />
       <span dir="auto">{workspaceName(shown)}</span>
     </div>
   );
@@ -118,8 +114,6 @@ export function WorkspaceGeneral({ kit, bridge }: { kit: WorkspacesKit; bridge: 
   const team = bridge.useTeam(w?.kind === 'team' ? w.team : undefined);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
   // a different workspace on screen: the draft starts again
   useEffect(() => { setDraft(null); }, [w?.id]);
   if (!w) return null;
@@ -132,16 +126,6 @@ export function WorkspaceGeneral({ kit, bridge }: { kit: WorkspacesKit; bridge: 
     setSaving(true);
     try { await bridge.call('workspaces.update', { id: w.id, name: value.trim() }); setDraft(null); bridge.toast(t('labib.workspaces.saved'), 'success'); } catch (e) { bridge.toast(refusal(e, name), 'error'); }
     setSaving(false);
-  };
-  const setMark = async (mark: Mark) => {
-    try { await bridge.call('workspaces.update', { id: w.id, mark }); } catch (e) { bridge.toast(refusal(e, name), 'error'); }
-  };
-  const upload = async (f: File | undefined) => {
-    if (!f) return;
-    setUploading(true);
-    try { const logo = await bridge.uploadLogo(f); await setMark({ colour: w.mark.colour, pattern: w.mark.pattern, logo }); } catch { bridge.toast(t('labib.workspaces.logo.failed'), 'error'); }
-    setUploading(false);
-    if (file.current) file.current.value = '';
   };
   const archived = archivedItems(items);
   const outcome = deleteOutcome(w);
@@ -167,31 +151,6 @@ export function WorkspaceGeneral({ kit, bridge }: { kit: WorkspacesKit; bridge: 
         </kit.SettingRow>
       </kit.SettingsGroup>
 
-      <kit.SettingsGroup title={t('labib.workspaces.mark')} description={t('labib.workspaces.markHint')}>
-        <div className="lb-ws-mark-card">
-          <div className="lb-ws-mark-big">
-            <MarkOf bridge={bridge} w={w} size={56} />
-            <span dir="auto">{name}</span>
-          </div>
-          <div className="lb-ws-grow">
-            <MarkPicker
-              kit={kit}
-              value={w.mark}
-              onChange={(m) => void setMark(m)}
-              others={items}
-              exceptId={w.id}
-              extra={(
-                <>
-                  <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={(e) => void upload(e.target.files?.[0])} />
-                  <kit.Button variant="secondary" size="sm" loading={uploading} onClick={() => file.current?.click()}><Upload size={14} />{t('labib.workspaces.logo.upload')}</kit.Button>
-                  {w.mark.logo ? <kit.Button variant="ghost" size="sm" onClick={() => void setMark({ colour: w.mark.colour, pattern: w.mark.pattern })}>{t('labib.workspaces.logo.remove')}</kit.Button> : null}
-                </>
-              )}
-            />
-          </div>
-        </div>
-      </kit.SettingsGroup>
-
       <kit.SettingsGroup title={t('labib.workspaces.notifications')}>
         <kit.SettingRow title={t('labib.workspaces.mute')} description={t('labib.workspaces.muteHint')}>
           <kit.Switch checked={w.muted} label={t('labib.workspaces.mute')} onChange={(v) => void setMuted(bridge, w, v)} />
@@ -205,7 +164,7 @@ export function WorkspaceGeneral({ kit, bridge }: { kit: WorkspacesKit; bridge: 
           {archived.map((a) => (
             <kit.SettingRow
               key={a.id}
-              title={<span className="lb-ws-row-title"><MarkOf bridge={bridge} w={a} size={18} label="" /><bdi>{workspaceName(a)}</bdi></span>}
+              title={<span className="lb-ws-row-title"><bdi>{workspaceName(a)}</bdi></span>}
               description={a.archivedAt ? t('labib.workspaces.archived.line', { date: shortDate(a.archivedAt, lang), purge: shortDate(sixMonthsAfter(a.usedAt && a.usedAt > a.archivedAt ? a.usedAt : a.archivedAt), lang) }) : undefined}
             >
               <kit.Button variant="secondary" size="sm" onClick={() => void bridge.call('workspaces.restore', { id: a.id }).then(() => bridge.toast(t('labib.workspaces.restored', { name: iso(workspaceName(a)) }), 'success'), (e: unknown) => bridge.toast(refusal(e, workspaceName(a)), 'error'))}>{t('labib.workspaces.restore')}</kit.Button>
