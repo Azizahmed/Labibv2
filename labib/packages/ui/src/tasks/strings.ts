@@ -93,6 +93,16 @@ export const TASKS_EN: Table = {
   'labib.tasks.sync.error': 'The last change didn’t reach your calendar. It is tried again when the task changes.',
   'labib.tasks.sync.oneWay': 'One way for now: changes made in the calendar don’t come back to My tasks.',
   'labib.tasks.sync.failed': 'Calendar sync didn’t change',
+  'labib.tasks.layout': 'Layout',
+  'labib.tasks.layout.board': 'Board',
+  'labib.tasks.layout.list': 'List',
+  'labib.tasks.col.status': 'Status',
+  'labib.tasks.setStatus': 'Status of “{title}”: {status}. Change it',
+  'labib.tasks.cardLabel': '{title}, {status}',
+  'labib.tasks.boardHint': 'Drag a card to another column to change its status, or use its status menu. On a selected card, the arrow keys move it.',
+  'labib.tasks.movedTo': 'Moved “{title}” to {status}',
+  'labib.tasks.subtaskOf': 'Under “{title}”',
+  'labib.tasks.dropHere': 'Drop a card here',
 };
 
 export const TASKS_AR: Table = {
@@ -203,4 +213,14 @@ export const TASKS_AR: Table = {
   'labib.tasks.sync.error': 'لم يصل آخر تغيير إلى تقويمك. وتُعاد المحاولة حين تتغير المهمة.',
   'labib.tasks.sync.oneWay': 'في اتجاه واحد حاليًا: ما تغيّره في التقويم لا يعود إلى «مهامي».',
   'labib.tasks.sync.failed': 'لم تتغير مزامنة التقويم',
+  'labib.tasks.layout': 'شكل العرض',
+  'labib.tasks.layout.board': 'لوحة',
+  'labib.tasks.layout.list': 'قائمة',
+  'labib.tasks.col.status': 'الحالة',
+  'labib.tasks.setStatus': 'حالة «{title}»: {status}. غيّرها',
+  'labib.tasks.cardLabel': '{title}، {status}',
+  'labib.tasks.boardHint': 'اسحب البطاقة إلى عمود آخر لتغيّر حالتها، أو استخدم قائمة حالتها. وحين تحدد بطاقة تنقلها مفاتيح الأسهم.',
+  'labib.tasks.movedTo': 'نُقلت «{title}» إلى «{status}»',
+  'labib.tasks.subtaskOf': 'ضمن «{title}»',
+  'labib.tasks.dropHere': 'أفلت بطاقة هنا',
 };

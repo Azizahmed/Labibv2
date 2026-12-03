@@ -12,7 +12,8 @@ import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core'
 import type { Bot, MethodName, Task } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
-  DateTimePanel, DueField, PriorityMenu, SyncButton, TasksPage, TasksRailButton, badgeText, changeTask, dueLabel, dueWords, groupTasks, layoutDay,
+  DateTimePanel, DueField, PriorityMenu, StatusMenu, SyncButton, TaskBoard, TaskList, TasksPage, LAYOUT_KEY, TASK_DRAG_TYPE, boardColumns, dropTask, moveTask,
+  setTasksLayout, statusByKey, type TasksMenuItem, TasksRailButton, badgeText, changeTask, dueLabel, dueWords, groupTasks, layoutDay,
   monthGrid, moveDay, openBlockers, previewTaskHandlers, resetTasksUi, setTaskSync, shiftAnchor, tasksByDay, tasksUi, timeAt, timeChoices, weekDays,
   weekdayNames, HOUR_PX, type TasksBridge, type TasksKit,
 } from '../src/tasks';
@@ -173,7 +174,7 @@ describe('the page', () => {
   const page = () => renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
 
   it('has the Tasks and Schedule views and no Gantt (the next round), and the reference\'s columns', () => {
-    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true });
+    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = page();
     expect(out).toContain('My tasks');
     expect(out.match(/role="tab"/g)).toHaveLength(2);
@@ -186,7 +187,7 @@ describe('the page', () => {
   });
 
   it('shows subtasks with their count, the blocked mark, a bot\'s face, and a capture with its link and Keep or Dismiss', () => {
-    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true });
+    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = page();
     expect(out).toContain('aria-label="1 subtask"');
     expect(out).toContain('Waiting on 1 task: Competitor benchmarking');
@@ -201,7 +202,7 @@ describe('the page', () => {
 
   it('reads in Arabic', () => {
     setLocale('ar');
-    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true });
+    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = page();
     for (const s of ['مهامي', 'المهام', 'الجدول', 'الاسم', 'المسؤول', 'الأولوية', 'الاستحقاق', 'الفريق', 'للتنفيذ', 'قيد التنفيذ', 'منجزة', 'التقطها Ledger', 'افتح المحادثة', 'أبقِها', 'تجاهلها', 'أضف مهمة', 'اليوم', 'عاجلة']) expect(out, s).toContain(s);
     expect(out).not.toMatch(/[٠-٩]/);
@@ -267,7 +268,7 @@ describe('a day and a time (finding #68)', () => {
 
   it('shows it in the list\'s Due column, in both languages', () => {
     const meeting = task({ title: 'Meeting with Mohammed', due: '2026-12-02', time: '17:00', duration: 60 });
-    resetTasksUi({ items: [meeting], loaded: true, today: TODAY, open: true });
+    resetTasksUi({ items: [meeting], loaded: true, today: TODAY, open: true, layout: 'list' });
     expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('<bdi>Tomorrow 5:00 PM</bdi>');
     setLocale('ar');
     expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('<bdi>غدًا 5:00 م</bdi>');
@@ -386,7 +387,7 @@ describe('the pickers (finding #69)', () => {
   });
 
   it('the page has no native date input or select left', () => {
-    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true });
+    resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
     expect(out).not.toContain('type="date"');
     expect(out).not.toContain('<select');
@@ -425,5 +426,156 @@ describe('the tabs\' icons (finding #70)', () => {
     expect(tabs.join('\n')).not.toMatch(/#a855f7|#ec4899/i);
     expect(css).toContain('.lb-tasks-tab svg { color: inherit; }');
     expect(css).toMatch(/\.lb-tasks-tab \{[^}]*color: var\(--ab-muted\)/);
+  });
+});
+
+
+describe('In progress: the board, the drop, the status menu and the keys', () => {
+  /** a kit whose menus keep their items by the trigger's label, so a test picks from one as a person would */
+  function pickingKit() {
+    const menus = new Map<string, TasksMenuItem[]>();
+    const kit: TasksKit = {
+      ...KIT,
+      Menu: ({ trigger, items }) => {
+        const el = trigger({ onClick: () => {}, 'aria-expanded': false, 'aria-haspopup': 'menu' }) as { props: { 'aria-label'?: string } };
+        menus.set(el.props['aria-label'] ?? '', items);
+        return h('span', null, el as unknown as ReactNode);
+      },
+    };
+    return { kit, menus };
+  }
+  const updated = (calls: [string, unknown][]) => calls.filter(([m]) => m === 'tasks.update').map(([, p]) => p);
+  const answerUpdate = (items: () => Task[]) => ({ 'tasks.update': (p: unknown) => { const { id, patch } = p as { id: string; patch: Partial<Task> }; return { ...items().find((x) => x.id === id)!, ...patch }; } });
+
+  it('puts each task in its state\'s column, To do, In progress and Done from the start side, subtasks with their parent named', () => {
+    const items = sample();
+    const cols = boardColumns(items);
+    expect(cols.todo.map((x) => x.title)).toEqual(['Landing page', 'Pay the electricity bill', 'Renew the Istimara', 'Book flights']);
+    expect(cols.in_progress.map((x) => x.title)).toEqual(['Competitor benchmarking', 'Brand positioning', 'Market research']);
+    expect(cols.done.map((x) => x.title)).toEqual(['Website assets']);
+    for (const lang of ['en', 'ar'] as const) {
+      setLocale(lang);
+      resetTasksUi({ items, loaded: true, today: TODAY, open: true });
+      const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
+      // the board is the Tasks tab's first layout; the columns are in reading order (the grid puts the first at the start side)
+      expect([...out.matchAll(/class="lb-tasks-col" data-status="(\w+)"/g)].map((m) => m[1])).toEqual(['todo', 'in_progress', 'done']);
+      expect(out).toMatch(/aria-pressed="true" data-layout="board"/);
+      expect(out.match(/class="lb-tasks-card"/g)).toHaveLength(items.length);
+      expect(out.match(/draggable="true"/g)).toHaveLength(items.length);
+      expect(out).toContain(lang === 'ar' ? 'ضمن «Website assets»' : 'Under “Website assets”');
+      expect(out).toContain(lang === 'ar' ? 'Brand positioning، قيد التنفيذ' : 'Brand positioning, In progress');
+      for (const w of lang === 'ar' ? ['لوحة', 'قائمة', 'للتنفيذ', 'قيد التنفيذ', 'منجزة', 'اسحب البطاقة'] : ['Board', 'List', 'To do', 'In progress', 'Done', 'Drag a card']) expect(out, w).toContain(w);
+      expect(out).not.toMatch(/[٠-٩]/);
+    }
+    const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
+    expect(css).toMatch(/\.lb-tasks-board \{[^}]*display: grid; grid-template-columns: repeat\(3/);
+    expect(css).not.toMatch(/\.lb-tasks-(?:board|col) \{[^}]*(?<!-)direction:/);
+  });
+
+  it('a card dropped on In progress moves there at once and is kept by the computer; a refusal puts it back and says so', async () => {
+    const items = sample();
+    const bill = items.find((x) => x.title === 'Pay the electricity bill')!;
+    resetTasksUi({ items, loaded: true, today: TODAY });
+    const { bridge, calls } = fakeBridge(answerUpdate(() => items));
+    const data = { getData: (type: string) => (type === TASK_DRAG_TYPE ? bill.id : '') };
+    const moving = dropTask(bridge, data, 'in_progress', 'That didn’t save');
+    expect(tasksUi().items.find((x) => x.id === bill.id)!.status).toBe('in_progress');
+    expect(await moving).toBe(true);
+    expect(updated(calls)).toEqual([{ id: bill.id, patch: { status: 'in_progress' } }]);
+    // dropped on its own column, or something that isn't a card: nothing is sent
+    expect(await dropTask(bridge, data, 'in_progress', 'x')).toBe(false);
+    expect(await dropTask(bridge, { getData: () => '' }, 'done', 'x')).toBe(false);
+    expect(updated(calls)).toHaveLength(1);
+
+    const refusing = fakeBridge();
+    expect(await dropTask(refusing.bridge, data, 'done', 'That didn’t save')).toBe(false);
+    expect(tasksUi().items.find((x) => x.id === bill.id)!.status).toBe('in_progress');
+    expect(refusing.toasts).toEqual(['That didn’t save']);
+  });
+
+  it('the status menu on a card and on a list row sets the state, the current one marked', async () => {
+    const items = sample();
+    const late = items.find((x) => x.title === 'Renew the Istimara')!;
+    for (const layout of ['board', 'list'] as const) {
+      resetTasksUi({ items, loaded: true, today: TODAY, open: true, layout });
+      const { bridge, calls } = fakeBridge(answerUpdate(() => items));
+      const { kit, menus } = pickingKit();
+      renderToStaticMarkup(h(layout === 'board' ? TaskBoard : TaskList, { bridge, kit }));
+      const menu = menus.get('Status of “Renew the Istimara”: To do. Change it')!;
+      expect(menu.map((x) => x.label), layout).toEqual(['To do', 'In progress', 'Done']);
+      expect(menu.map((x) => !!x.current)).toEqual([true, false, false]);
+      menu[0]!.onSelect();
+      menu[1]!.onSelect();
+      await vi.waitFor(() => expect(updated(calls)).toEqual([{ id: late.id, patch: { status: 'in_progress' } }]));
+      expect(tasksUi().items.find((x) => x.id === late.id)!.status).toBe('in_progress');
+    }
+    setLocale('ar');
+    resetTasksUi({ items: [late], loaded: true, today: TODAY });
+    const { kit, menus } = pickingKit();
+    renderToStaticMarkup(h(StatusMenu, { task: { ...late, status: 'in_progress' }, kit, onPick: () => {} }));
+    expect([...menus.keys()]).toEqual(['حالة «Renew the Istimara»: قيد التنفيذ. غيّرها']);
+    expect(menus.values().next().value!.map((x) => x.label)).toEqual(['للتنفيذ', 'قيد التنفيذ', 'منجزة']);
+  });
+
+  it('the arrow keys move a card to the next or previous column in the reading direction; Home and End to the ends', () => {
+    expect(statusByKey('todo', 'ArrowRight', false)).toBe('in_progress');
+    expect(statusByKey('in_progress', 'ArrowLeft', false)).toBe('todo');
+    expect(statusByKey('todo', 'ArrowLeft', false)).toBeNull();
+    expect(statusByKey('done', 'ArrowRight', false)).toBeNull();
+    // in Arabic To do is on the right: ← goes on to In progress
+    expect(statusByKey('todo', 'ArrowLeft', true)).toBe('in_progress');
+    expect(statusByKey('in_progress', 'ArrowRight', true)).toBe('todo');
+    expect(statusByKey('todo', 'End', true)).toBe('done');
+    expect(statusByKey('done', 'Home', false)).toBe('todo');
+    expect(statusByKey('todo', 'Enter', false)).toBeNull();
+  });
+
+  it('moveTask leaves a task already in that state alone', async () => {
+    const items = sample();
+    resetTasksUi({ items, loaded: true });
+    const { bridge, calls } = fakeBridge(answerUpdate(() => items));
+    expect(await moveTask(bridge, items[0]!.id, 'done', 'x')).toBe(false);
+    expect(await moveTask(bridge, 'nope', 'done', 'x')).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it('remembers Board or List in this window, and opens on the board when nothing is kept (or storage is refused)', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } });
+    try {
+      resetTasksUi();
+      expect(tasksUi().layout).toBe('board');
+      setTasksLayout('list');
+      expect(kept.get(LAYOUT_KEY)).toBe('list');
+      resetTasksUi();
+      expect(tasksUi().layout).toBe('list');
+      resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true });
+      expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('role="columnheader"');
+      vi.stubGlobal('localStorage', { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } });
+      resetTasksUi();
+      expect(tasksUi().layout).toBe('board');
+      setTasksLayout('list');
+      expect(tasksUi().layout).toBe('list');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a task in progress says so on the Schedule too: a clock before its title and its state in the tooltip', () => {
+    for (const lang of ['en', 'ar'] as const) {
+      setLocale(lang);
+      const started = task({ title: 'Write the brief', status: 'in_progress', due: TODAY });
+      const timed = task({ title: 'Stand-up', status: 'in_progress', due: TODAY, time: '09:00', duration: 30 });
+      const open = task({ title: 'Call the bank', due: TODAY });
+      for (const mode of ['month', 'week'] as const) {
+        resetTasksUi({ items: [started, timed, open], loaded: true, today: TODAY, open: true, view: 'schedule', schedule: { mode, anchor: TODAY } });
+        const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
+        const word = lang === 'ar' ? 'قيد التنفيذ' : 'In progress';
+        expect(out).toContain(`title="${word} · Write the brief"`);
+        expect(out).toContain('title="Call the bank"');
+        expect(out).toMatch(new RegExp(`data-status="in_progress" role="img" aria-label="${word}"`));
+        if (mode === 'week') expect(out).toMatch(/class="lb-tasks-block"[^>]*data-status="in_progress"[^>]*title="[^"]*Stand-up"/);
+      }
+    }
   });
 });

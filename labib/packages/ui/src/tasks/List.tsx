@@ -2,16 +2,16 @@
  * My tasks › Tasks: the reference's list (builds/features/shots/my-tasks-reference.png). Three groups, To do, In
  * progress and Done, that fold and show their counts; columns Name, Assignee, Priority, Due and Team; subtasks under
  * their task with a count beside its name; a red mark on a task that waits on another; an "Add task" row in each group;
- * editing in place; and, on a task a bot captured, the line naming it with a link back to the conversation and Keep or
- * Dismiss until the person decides.
+ * editing in place; a status menu on each row (To do, In progress, Done) beside its tick; and, on a task a bot
+ * captured, the line naming it with a link back to the conversation and Keep or Dismiss until the person decides.
  */
 import { t, tn } from '@appubot/chat-core';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Bot, Task, TaskStatus } from '@appubot/protocol';
 import { BotAvatar } from '../BotAvatar';
-import { addTask, changeTask, removeTask, setTasksUi, tasksUi, useTasksUi, type TasksBridge, type TasksKit } from './host';
+import { addTask, changeTask, moveTask, removeTask, setTasksUi, tasksUi, useTasksUi, type TasksBridge, type TasksKit } from './host';
 import { Blocked, Chat, Check, ChevronDown, ChevronEnd, CircleCheck, CircleDashed, Clock, NotesIcon, Plus, Sparkles, Subtasks, Trash, User, Users } from './icons';
-import { AssigneeMenu, DueField, PriorityMenu } from './Pickers';
+import { AssigneeMenu, DueField, PriorityMenu, StatusMenu } from './Pickers';
 import { STATUSES, countNodes, groupTasks, openBlockers, type TaskNode } from './model';
 
 const failed = () => t('labib.tasks.failed');
@@ -149,6 +149,10 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub }: {
             ) : null}
           </div>
           <span className="lb-tasks-rowacts">
+            {/* the state without the check's tick: To do, In progress or Done */}
+            <kit.Tooltip label={t('labib.tasks.col.status')}>
+              <span className="lb-tasks-actwrap"><StatusMenu task={task} kit={kit} className="lb-tasks-act" onPick={(status) => void moveTask(bridge, task.id, status, failed()).catch(() => undefined)} /></span>
+            </kit.Tooltip>
             <kit.Tooltip label={t('labib.tasks.addSubtask')}>
               <button type="button" className="lb-tasks-act" aria-label={t('labib.tasks.addSubtask')} onClick={() => onAddSub(task)}><Plus size={14} /></button>
             </kit.Tooltip>

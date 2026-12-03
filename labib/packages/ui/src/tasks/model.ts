@@ -33,6 +33,25 @@ export function groupTasks(items: readonly Task[]): Record<TaskStatus, TaskNode[
   return out;
 }
 
+/**
+ * The board's three columns: every task under its own state (a subtask too, with its parent named on its card), in the
+ * order they were made, as the list keeps them. The order within a column isn't kept anywhere: a team's shared list
+ * would need one order for everyone, so the cards stay in the list's order.
+ */
+export function boardColumns(items: readonly Task[]): Record<TaskStatus, Task[]> {
+  const out: Record<TaskStatus, Task[]> = { todo: [], in_progress: [], done: [] };
+  for (const t of items) out[t.status].push(t);
+  return out;
+}
+
+/** the state an arrow key moves a card to, following the reading direction (in Arabic ← goes on to the next column) */
+export function statusByKey(status: TaskStatus, key: string, rtl: boolean): TaskStatus | null {
+  const step = key === 'ArrowRight' ? (rtl ? -1 : 1) : key === 'ArrowLeft' ? (rtl ? 1 : -1) : key === 'Home' ? -9 : key === 'End' ? 9 : 0;
+  if (!step) return null;
+  const at = Math.min(Math.max(STATUSES.indexOf(status) + step, 0), STATUSES.length - 1);
+  return STATUSES[at] === status ? null : STATUSES[at]!;
+}
+
 /** how many tasks a group holds, subtasks included */
 export const countNodes = (nodes: readonly TaskNode[]): number => nodes.reduce((n, x) => n + 1 + countNodes(x.children), 0);
 

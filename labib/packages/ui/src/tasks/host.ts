@@ -4,7 +4,7 @@
  * the computer on screen: on a team's cloud computer that is the team's list.
  */
 import { useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react';
-import type { Bot, MethodName, MethodParams, MethodResult, Task, TaskPatch, TaskSyncState } from '@appubot/protocol';
+import type { Bot, MethodName, MethodParams, MethodResult, Task, TaskPatch, TaskStatus, TaskSyncState } from '@appubot/protocol';
 import { todayKey } from './model';
 
 export type TasksMethod = Extract<MethodName, `tasks.${string}`>;
@@ -55,6 +55,8 @@ export interface TasksKit {
 }
 
 export type TasksView = 'tasks' | 'schedule' | 'notes';
+/** how the Tasks tab draws them: the board (a column per state, cards dragged between them) or the list */
+export type TasksLayout = 'board' | 'list';
 
 export interface TasksUi {
   items: Task[];
@@ -64,6 +66,8 @@ export interface TasksUi {
   /** the page is in the main area */
   open: boolean;
   view: TasksView;
+  /** the Tasks tab's layout, remembered in this window (`LAYOUT_KEY`) */
+  layout: TasksLayout;
   /** the groups folded away */
   folded: TaskStatusKey[];
   /** the tasks whose subtasks are hidden */
@@ -78,8 +82,14 @@ export interface TasksUi {
 }
 type TaskStatusKey = Task['status'];
 
+/** where the window remembers the layout picked (this window's own storage; nothing reaches the computer) */
+export const LAYOUT_KEY = 'labib.tasks.layout';
+function storedLayout(): TasksLayout {
+  try { return globalThis.localStorage?.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'board'; } catch { return 'board'; }
+}
+
 const initial = (): TasksUi => ({
-  items: [], loaded: false, unavailable: false, open: false, view: 'tasks', folded: [], collapsed: [],
+  items: [], loaded: false, unavailable: false, open: false, view: 'tasks', layout: storedLayout(), folded: [], collapsed: [],
   schedule: { mode: 'month', anchor: todayKey() }, today: todayKey(), sync: null, flash: null,
 });
 let state: TasksUi = initial();
@@ -93,6 +103,13 @@ export const tasksUi = (): TasksUi => state;
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export function useTasksUi<T>(pick: (s: TasksUi) => T): T {
   return useSyncExternalStore(subscribe, () => pick(state), () => pick(state));
+}
+
+/** the board or the list, kept for the next time the page opens */
+export function setTasksLayout(layout: TasksLayout): void {
+  if (layout === state.layout) return;
+  setTasksUi({ layout });
+  try { globalThis.localStorage?.setItem(LAYOUT_KEY, layout); } catch { /* not kept: the board next time */ }
 }
 
 export const openTasks = (view?: TasksView): void => setTasksUi({ open: true, ...(view ? { view } : {}) });
@@ -162,6 +179,25 @@ export async function changeTask(bridge: TasksBridge, id: string, patch: TaskPat
     void reloadTasks(bridge);
     throw e;
   }
+}
+
+/**
+ * A task moved to another state (a card dropped on a column, the status menu, the arrow keys): shown at once and kept
+ * by the computer, which decides who may (only the assignee or an admin moves a person's task on a team's computer); a
+ * refusal puts it back and says so. False when there was nothing to move: no such task, or it is already there.
+ */
+export async function moveTask(bridge: TasksBridge, id: string, status: TaskStatus, failed: string): Promise<boolean> {
+  const task = state.items.find((x) => x.id === id);
+  if (!task || task.status === status) return false;
+  await changeTask(bridge, id, { status }, failed);
+  return true;
+}
+
+/** where a card was let go: the task it carries (`TASK_DRAG_TYPE`) to the column's state */
+export const TASK_DRAG_TYPE = 'application/x-labib-task';
+export function dropTask(bridge: TasksBridge, data: Pick<DataTransfer, 'getData'>, status: TaskStatus, failed: string): Promise<boolean> {
+  const id = data.getData(TASK_DRAG_TYPE);
+  return id ? moveTask(bridge, id, status, failed).catch(() => false) : Promise.resolve(false);
 }
 
 export async function addTask(bridge: TasksBridge, input: MethodParams<'tasks.add'>, failed: string): Promise<Task | null> {

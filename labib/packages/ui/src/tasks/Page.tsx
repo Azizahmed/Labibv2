@@ -2,13 +2,16 @@
  * The My tasks page («مهامي»), in the main area where the chat usually is: its title, the view tabs Tasks · Schedule ·
  * Notes (Gantt comes in the next round: the owner's decision 5), and the view. The one ✕ closes it (and Escape).
  * Notes (the owner's gonote, with its CodeMirror editor) is loaded the first time its tab opens, never before.
+ * Tasks is a board (a column per state, cards dragged between them) or the list, by the Board | List switch beside the
+ * tabs; the window remembers the one picked.
  */
 import { t } from '@appubot/chat-core';
 import { lazy, Suspense, useEffect } from 'react';
 import type { NotesBridge } from '../notes/host';
 import { CloseButton } from '../CloseButton';
-import { closeTasks, setTasksUi, useTasksUi, type TasksBridge, type TasksKit, type TasksView } from './host';
-import { CalendarIcon, ListChecks, NotesIcon } from './icons';
+import { closeTasks, setTasksLayout, setTasksUi, useTasksUi, type TasksBridge, type TasksKit, type TasksLayout, type TasksView } from './host';
+import { BoardIcon, CalendarIcon, ListChecks, ListIcon, NotesIcon } from './icons';
+import { TaskBoard } from './Board';
 import { TaskList } from './List';
 import { SyncButton } from './Pickers';
 import { Schedule } from './Schedule';
@@ -20,10 +23,16 @@ const VIEWS: { id: TasksView; icon: typeof ListChecks }[] = [
   { id: 'notes', icon: NotesIcon },
 ];
 
+const LAYOUTS: { id: TasksLayout; icon: typeof ListChecks }[] = [
+  { id: 'board', icon: BoardIcon },
+  { id: 'list', icon: ListIcon },
+];
+
 const NotesView = lazy(() => import('../notes/View'));
 
 export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: TasksKit; notes?: NotesBridge }) {
   const view = useTasksUi((s) => s.view);
+  const layout = useTasksUi((s) => s.layout);
   const loaded = useTasksUi((s) => s.loaded);
   const unavailable = useTasksUi((s) => s.unavailable);
   useEffect(() => {
@@ -50,6 +59,13 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
               <Icon size={15} />{t(`labib.tasks.view.${id}`)}
             </button>
           ))}
+          {view === 'tasks' ? (
+            <div className="lb-tasks-seg lb-tasks-layout" role="group" aria-label={t('labib.tasks.layout')}>
+              {LAYOUTS.map(({ id, icon: Icon }) => (
+                <button key={id} type="button" aria-pressed={layout === id} data-layout={id} onClick={() => setTasksLayout(id)}><Icon size={14} />{t(`labib.tasks.layout.${id}`)}</button>
+              ))}
+            </div>
+          ) : null}
           {view !== 'notes' ? <SyncButton bridge={bridge} kit={kit} /> : null}
         </div>
       </header>
@@ -58,6 +74,7 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
           : unavailable ? <p className="lb-tasks-empty">{t('labib.tasks.unavailable')}</p>
           : !loaded ? <p className="lb-tasks-empty">{t('labib.tasks.loading')}</p>
           : view === 'schedule' ? <Schedule bridge={bridge} />
+          : layout === 'board' ? <TaskBoard bridge={bridge} kit={kit} />
           : <TaskList bridge={bridge} kit={kit} />}
       </div>
     </div>

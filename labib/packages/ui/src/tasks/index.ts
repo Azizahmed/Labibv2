@@ -2,7 +2,8 @@
 export { TasksPage } from './Page';
 export { TasksRailButton, badgeText } from './Rail';
 export { TaskList, Assignee, StatusPill } from './List';
-export { DateTimePanel, DueField, PriorityFlag, PriorityMenu, AssigneeMenu, SyncButton, type DuePatch } from './Pickers';
+export { DateTimePanel, DueField, PriorityFlag, PriorityMenu, AssigneeMenu, StatusIcon, StatusMenu, SyncButton, type DuePatch } from './Pickers';
+export { TaskBoard } from './Board';
 export { Schedule } from './Schedule';
 export { previewTaskHandlers } from './preview';
 export * from './host';
