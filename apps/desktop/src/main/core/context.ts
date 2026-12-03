@@ -311,6 +311,16 @@ export interface TasksHost {
 }
 /** LABIB: who calls `tasks.*`, as the core knows it */
 export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; member?: string; agent?: { botId: string; threadId: string } }
+// LABIB: Notes (labib/packages/notes), given by the app (`CoreDeps.notes`): the person's notes in this workspace's data
+// folder, and who may see and change which (the caller's role, team member, bot id and the turn's origin, `who`, the
+// same caller as My tasks'). Absent (tests, an app that gave none): `notes.*` answers `unavailable`.
+export interface NotesHost {
+  list(p: MethodParams<'notes.list'>, who: TaskCaller): MethodResult<'notes.list'>;
+  get(p: MethodParams<'notes.get'>, who: TaskCaller): MethodResult<'notes.get'>;
+  add(p: MethodParams<'notes.add'>, who: TaskCaller): MethodResult<'notes.add'>;
+  update(p: MethodParams<'notes.update'>, who: TaskCaller): MethodResult<'notes.update'>;
+  remove(p: MethodParams<'notes.remove'>, who: TaskCaller): MethodResult<'notes.remove'>;
+}
 
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
@@ -342,6 +352,8 @@ export interface CoreDeps {
   accounts?: (ctx: CoreCtx) => AccountsHost;
   // LABIB: My tasks (`TasksHost`), made once the core's services stand
   tasks?: (ctx: CoreCtx) => TasksHost;
+  // LABIB: Notes (`NotesHost`), made once the core's services stand
+  notes?: (ctx: CoreCtx) => NotesHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -608,6 +620,8 @@ export interface Services {
   accounts?: AccountsHost;
   // LABIB: My tasks (`CoreDeps.tasks`); absent where the app gave none
   tasks?: TasksHost;
+  // LABIB: Notes (`CoreDeps.notes`); absent where the app gave none
+  notes?: NotesHost;
 }
 
 export interface CoreCtx {

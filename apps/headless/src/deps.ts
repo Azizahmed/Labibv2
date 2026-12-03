@@ -16,6 +16,7 @@ import { genuiFromCore } from '@labib/genui/host';
 import { createChatChannels } from '@labib/channels';
 import { createAccountsHost } from '@labib/accounts';
 import { createTasksHost } from '@labib/tasks/host';
+import { createNotesHost } from '@labib/notes/host';
 import { RpcError } from '../../desktop/src/main/core/util';
 
 export interface BuildOptions {
@@ -77,6 +78,8 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // My tasks (@labib/tasks): on a team's computer each member sees their own and the team's shared ones, admins all
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, admins all
+    notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...o.override,
   };
 }

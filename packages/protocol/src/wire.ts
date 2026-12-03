@@ -361,6 +361,38 @@ export const TaskSyncStateSchema = z.object({
   error: z.string().optional(),
 });
 export type TaskSyncState = z.infer<typeof TaskSyncStateSchema>;
+// LABIB: Notes (labib/packages/notes, from the owner's gonote): Markdown notes kept on the computer in each workspace's
+// data folder (one `.md` file per note), never on the backend. `owner` is whose note it is on a team's computer (absent:
+// the computer's own person) and `shared` shows it to every member; `source` is who made it (a bot's note is marked as
+// the bot's). Images and files in a note are the computer's own files (`/files/<id>`, the gateway's upload).
+export const NOTE_BODY_MAX = 1_000_000;
+export const NoteTagSchema = z.string().trim().min(1).max(40);
+export const NoteSchema = z.object({
+  id: Id,
+  title: z.string().max(300),
+  body: z.string().max(NOTE_BODY_MAX),
+  tags: z.array(NoteTagSchema).max(30).default([]),
+  owner: z.string().optional(),
+  shared: z.boolean().default(false),
+  pinned: z.boolean().default(false),
+  source: TaskWhoSchema.extend({ threadId: Id.optional() }),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+});
+export type Note = z.infer<typeof NoteSchema>;
+/** a note in the list: no body, its first words (`preview`) and its first picture (`image`, a `/files/<id>` or a link) */
+export const NoteSummarySchema = NoteSchema.omit({ body: true }).extend({ preview: z.string().max(400), image: z.string().max(2048).optional() });
+export type NoteSummary = z.infer<typeof NoteSummarySchema>;
+export const NoteInputSchema = z.object({
+  title: z.string().trim().max(300).optional(),
+  body: z.string().max(NOTE_BODY_MAX).optional(),
+  tags: z.array(NoteTagSchema).max(30).optional(),
+  shared: z.boolean().optional(),
+  pinned: z.boolean().optional(),
+});
+export type NoteInput = z.infer<typeof NoteInputSchema>;
+export const NotePatchSchema = NoteInputSchema;
+export type NotePatch = z.infer<typeof NotePatchSchema>;
 export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
@@ -1261,6 +1293,19 @@ export const Methods = {
   // copied to, null when off; `apps` the calendars connected in Apps that it can use; `error` the last copy that failed
   'tasks.sync.get': { params: z.object({}).default({}), result: TaskSyncStateSchema },
   'tasks.sync.set': { params: z.object({ app: z.string().min(1).max(80).nullable() }), result: TaskSyncStateSchema },
+  // LABIB: Notes (labib/packages/notes, `CoreDeps.notes`). Who sees and changes what is decided in the core by the
+  // caller's role, team member id and bot id (labib/packages/notes `rules.ts`): a member sees their own notes and the
+  // shared ones, an admin everyone's; a bot sees the notes of the member it runs for, makes notes marked as its own,
+  // changes one only in a turn the person started, and never removes one. `query` searches titles, words and tags
+  // (Arabic letters folded), `tag` keeps one tag's notes.
+  'notes.list': { params: z.object({ query: z.string().max(200).optional(), tag: NoteTagSchema.optional() }).default({}), result: z.object({ items: z.array(NoteSummarySchema), tags: z.array(z.string()) }) },
+  'notes.get': { params: z.object({ id: Id }), result: NoteSchema },
+  'notes.add': { params: NoteInputSchema.default({}), result: NoteSchema },
+  // `base`: the note's `updatedAt` the screen's edit starts from. When the note has changed since (another screen saved
+  // first), the write is refused with `conflict` and nothing changes: the screen reads the note again. A bot's tools
+  // send none and write over the latest text, which they read first.
+  'notes.update': { params: z.object({ id: Id, patch: NotePatchSchema, base: Timestamp.optional() }), result: NoteSchema },
+  'notes.remove': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
 
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come
@@ -1496,6 +1541,9 @@ export const Events = {
   // LABIB: My tasks changed (added, edited, ticked off, kept, dismissed, removed): read `tasks.list` again. Carries no
   // task, so a team member's window never hears another member's private one
   'tasks.changed': z.object({ at: Timestamp }),
+  // LABIB: Notes changed (made, edited, removed): read `notes.list` again, and the open note when `id` is it. Carries no
+  // words, so a team member's window never hears another member's private note
+  'notes.changed': z.object({ at: Timestamp, id: Id.optional() }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;

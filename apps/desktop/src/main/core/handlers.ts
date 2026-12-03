@@ -68,6 +68,8 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
   // LABIB: My tasks: a limited member's own and the team's shared ones only (labib/packages/tasks decides which)
   'tasks.list', 'tasks.add', 'tasks.update', 'tasks.remove',
+  // LABIB: Notes: a limited member's own and the shared ones only (labib/packages/notes decides which)
+  'notes.list', 'notes.get', 'notes.add', 'notes.update', 'notes.remove',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
   'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget',
@@ -87,6 +89,9 @@ const AGENT_ALLOWED = new Set<MethodName>([
   // LABIB: My tasks (task_capture, task_list, task_update): a bot adds for the person and changes only its own, by its
   // bot id in the core (labib/packages/tasks); never removes one
   'tasks.list', 'tasks.add', 'tasks.update',
+  // LABIB: Notes (note_list, note_read, note_create, note_update): a bot reads its member's notes, makes its own, changes
+  // one only in a turn the person started, by its bot id in the core (labib/packages/notes); never removes one
+  'notes.list', 'notes.get', 'notes.add', 'notes.update',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -242,6 +247,11 @@ function accountsViewer(s: CoreCtx['s'], cx: CallCtx): AccountsViewer {
 function tasksOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['tasks']> {
   if (!s.tasks) throw new RpcError('unavailable', 'My tasks aren’t on this computer.');
   return s.tasks;
+}
+// LABIB: Notes are Labib's (`CoreDeps.notes`); a core without them says so. The caller is My tasks' (`taskCaller`)
+function notesOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['notes']> {
+  if (!s.notes) throw new RpcError('unavailable', 'Notes aren’t on this computer.');
+  return s.notes;
 }
 const taskCaller = (cx: CallCtx) => ({ role: cx.role, ...(cx.member ? { member: cx.member } : {}), ...(cx.agent ? { agent: cx.agent } : {}) });
 
@@ -407,6 +417,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // LABIB: My tasks' calendar sync: not a bot's nor a limited device's (`checkRole`); the host lets only the person in
     'tasks.sync.get': (_p, cx) => tasksOf(s).syncGet(taskCaller(cx)),
     'tasks.sync.set': (p, cx) => tasksOf(s).syncSet(p, taskCaller(cx)),
+    // LABIB: Notes (labib/packages/notes); `checkRole` lets the roles in, the host decides which notes by who calls
+    'notes.list': (p, cx) => notesOf(s).list(p, taskCaller(cx)),
+    'notes.get': (p, cx) => notesOf(s).get(p, taskCaller(cx)),
+    'notes.add': (p, cx) => notesOf(s).add(p, taskCaller(cx)),
+    'notes.update': (p, cx) => notesOf(s).update(p, taskCaller(cx)),
+    'notes.remove': (p, cx) => notesOf(s).remove(p, taskCaller(cx)),
     'providers.profiles': () => s.providers.profiles(),
     // LABIB: a team member's new profile is their own (labib/packages/accounts): no one else's bot runs on it
     'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },

@@ -1,0 +1,31 @@
+{
+  "name": "@labib/notes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Notes: the person's Markdown notes (from the owner's gonote), kept on the computer as one .md file per note in each workspace's data folder, with the rules for who sees and changes what (a team's members, its admins, the bots) and the bots' note tools.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./bridge": "./src/bridge.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/protocol": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@appubot/agent-runtime": "workspace:*",
+    "@appubot/client": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
+  }
+}
