@@ -6,7 +6,7 @@
  *
  * The phone's own cipher (expo-crypto) only runs on a phone: time it there.
  */
-import { chacha20poly1305 } from '@noble/ciphers/chacha';
+import { chacha20poly1305 } from '@noble/ciphers/chacha.js';
 import { CHANNEL_CHUNK, Msg, RELAY_HEADER, acceptHello, createIdentity, jsChannelCipher, nodeChannelCipher, phoneHandshake, type SyncChannelCipher } from '../src/index';
 
 const kb = Number(process.argv[2] ?? 200);

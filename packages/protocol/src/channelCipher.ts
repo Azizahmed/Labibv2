@@ -12,7 +12,7 @@
  * The channel sends no nonce: each direction has its own key, and a message's nonce is its number in that direction
  * (`channelNonce`), so a nonce never repeats under one key.
  */
-import { gcm } from '@noble/ciphers/aes';
+import { gcm } from '@noble/ciphers/aes.js';
 
 /** The GCM tag's length: all 16 bytes go with every sealed message. */
 export const CHANNEL_TAG = 16;
