@@ -18,7 +18,9 @@ day's time, `HH:MM` on the computer's clock, only with `due`), `duration` (a mee
 by team member id or none for the computer's own person, or a bot by id), `owner` (whose it is on a team's computer),
 `shared` (the team's), `team` (a label), `parentId` (a subtask), `blockedBy` (ids it waits on), `source` (a person, or the
 bot that captured it with its `threadId`), `review` (`pending` · `kept` · `dismissed`, captured tasks only), `suggested`
-(what the Office manager suggested: `priority`, `due`), `createdAt`, `updatedAt`, `doneAt`.
+(what the Office manager suggested: `priority`, `due`), `createdAt`, `updatedAt`, `doneAt`, `note` (the note a checklist
+line was sent from with Notes' Send to Tasks: the task opens it; `tasks.add` takes it from a person only, a bot's is
+dropped).
 
 ## Methods and event
 
