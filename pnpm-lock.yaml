@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@babel/parser':
-        specifier: ^7.29.15
-        version: 7.29.15
+        specifier: ^8.1.5
+        version: 8.1.5
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -31,7 +31,7 @@ importers:
     dependencies:
       '@agentclientprotocol/claude-agent-acp':
         specifier: ^0.114.0
-        version: 0.114.0(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))
+        version: 0.114.0(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7))
       '@agentclientprotocol/codex-acp':
         specifier: ^2.13.0
         version: 2.13.0
@@ -76,13 +76,13 @@ importers:
         version: link:../../labib/packages/wiring
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
-        version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7)
+        version: 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)
       '@novnc/novnc':
         specifier: 1.7.0
         version: 1.7.0
       '@trycua/cua-driver':
-        specifier: ^0.35.4
-        version: 0.35.4
+        specifier: ^0.73.0
+        version: 0.73.0
       croner:
         specifier: ^11.0.1
         version: 11.0.1
@@ -127,8 +127,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@composio/core':
-        specifier: ^0.22.0
-        version: 0.22.0(ws@8.23.1)(zod@4.6.7)
+        specifier: ^0.33.0
+        version: 0.33.0(ws@8.23.1)(zod@4.6.7)
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0
@@ -221,23 +221,23 @@ importers:
         version: 5.1.0(@types/react@19.3.3)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     optionalDependencies:
       '@trycua/cua-driver-darwin-arm64':
-        specifier: 0.35.4
-        version: 0.35.4
+        specifier: 0.73.0
+        version: 0.73.0
       '@trycua/cua-driver-darwin-x64':
-        specifier: 0.35.4
-        version: 0.35.4
+        specifier: 0.73.0
+        version: 0.73.0
       '@trycua/cua-driver-linux-arm64-gnu':
-        specifier: 0.35.4
-        version: 0.35.4
+        specifier: 0.73.0
+        version: 0.73.0
       '@trycua/cua-driver-linux-x64-gnu':
-        specifier: 0.35.4
-        version: 0.35.4
+        specifier: 0.73.0
+        version: 0.73.0
       '@trycua/cua-driver-win32-arm64-msvc':
-        specifier: 0.35.4
-        version: 0.35.4
+        specifier: 0.73.0
+        version: 0.73.0
       '@trycua/cua-driver-win32-x64-msvc':
-        specifier: 0.35.4
-        version: 0.35.4
+        specifier: 0.73.0
+        version: 0.73.0
       sherpa-onnx-darwin-arm64:
         specifier: 2.0.3
         version: 2.0.3
@@ -701,7 +701,7 @@ importers:
         version: link:../catalogue
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
-        version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7)
+        version: 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)
       ws:
         specifier: ^8.23.1
         version: 8.23.1
@@ -825,7 +825,7 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
-        version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7)
+        version: 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1010,7 +1010,7 @@ importers:
     dependencies:
       '@agentclientprotocol/claude-agent-acp':
         specifier: ^0.114.0
-        version: 0.114.0(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))
+        version: 0.114.0(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7))
       '@agentclientprotocol/codex-acp':
         specifier: ^2.13.0
         version: 2.13.0
@@ -1073,7 +1073,7 @@ importers:
         version: link:../../labib/packages/webmcp
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
-        version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7)
+        version: 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)
       ws:
         specifier: ^8.23.1
         version: 8.23.1
@@ -1311,13 +1311,17 @@ packages:
     resolution: {integrity: sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helper-string-parser@7.29.7':
-    resolution: {integrity: sha512-Pb5ijPrZ89GDH8223L4UP8i6QApWxs04RbPQJTeWDV0/keR2E36MeKnyr6LYmUUvqRRI+Iv87SuF1W6ErINzYw==}
-    engines: {node: '>=6.9.0'}
+  '@babel/helper-string-parser@8.1.5':
+    resolution: {integrity: sha512-Bum324sUteUXxK0d5sAEyeuXxevfBamn+SmZL6PCD9dn7qq7kjItMBIPl4Eh2lrg/Geuzncz/VSb4gAh5EmDVA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-validator-identifier@7.29.7':
     resolution: {integrity: sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg==}
     engines: {node: '>=6.9.0'}
+
+  '@babel/helper-validator-identifier@8.1.5':
+    resolution: {integrity: sha512-NRlPW1cWEuh3BRjDsro0vFFjKyqRKP4Xkan1CDcYu5igr4mXgnQ3xjWRTBl7gXyEX3UUvZl1MBbPPdqsTvPflg==}
+    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-validator-option@7.29.7':
     resolution: {integrity: sha512-N9ZErrD+yW5geCDtBqnOoxmR8+tNKiGuxKlDpuJxfsqpa2dFcexaziGAE/qoHLiDDreVNMupxGmSoNlyvsA3gw==}
@@ -1336,9 +1340,9 @@ packages:
     engines: {node: '>=6.0.0'}
     hasBin: true
 
-  '@babel/parser@7.29.9':
-    resolution: {integrity: sha512-CjXrNHTnvqBVqHgdBysY3vk2T8tpJHb5/RMeHJBTyVa9xgugCB0CJTx/3oO8RV2QRQP391RWpB7D6hLjm8V9uA==}
-    engines: {node: '>=6.0.0'}
+  '@babel/parser@8.1.5':
+    resolution: {integrity: sha512-pP3FUZPDnwLHcOIRwVV18efLXxgU/b8NeRTqV/MEzKVNS4L+YmYZCFZfhTK+bG5L0WXRzbPabt12PnmVo18GgQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
     hasBin: true
 
   '@babel/plugin-proposal-decorators@7.29.7':
@@ -1622,15 +1626,15 @@ packages:
     resolution: {integrity: sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/types@7.29.8':
-    resolution: {integrity: sha512-Vj1jF3cPfxg7OAfoI7QnVKLoILlm2JF9pnVHrX8qx7AHMiYWT+NDAA7jChlNgRS4WTLc/fD1lXLmPixluj+3Gg==}
-    engines: {node: '>=6.9.0'}
+  '@babel/types@8.1.5':
+    resolution: {integrity: sha512-mhkINmhKZEvtLntIA9t/ZT1x+1ESsywcPqoJz8gYfJLyn7R4MPiJrXTWb0u6dC0l3ztVmZTUirvs6GpIRq1StQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@braintree/sanitize-url@7.1.2':
     resolution: {integrity: sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA==}
 
-  '@cfworker/json-schema@4.1.1':
-    resolution: {integrity: sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og==}
+  '@cfworker/json-schema@4.1.7':
+    resolution: {integrity: sha512-X/SpuO5UlfOsqkKSBKSlBUjp7oO22MspkhhqeaoU8aKOF6m8SR5Lue0kX/jujURN4xEvHa0ntWA2V3/DmXqN6w==}
 
   '@chevrotain/cst-dts-gen@13.2.0':
     resolution: {integrity: sha512-bA9dvWlhAUcHkNwU+8w9yiUxJPlj/Lm3VqS7MD+NbIR/7LmpNLuK/AWNFdCo/T3SK5ND0/UHf3IJvl/Jn/i6yg==}
@@ -1647,18 +1651,23 @@ packages:
   '@chevrotain/utils@13.2.0':
     resolution: {integrity: sha512-SzKYY68rseOrb9KILVzPsl6SjkQtdWw01SRGB5aCVI5kFcHltQsOYV3JB0Ffst72DgkvHCyDQ0NLwxtmCCf97Q==}
 
-  '@composio/client@2.0.0-rc.8':
-    resolution: {integrity: sha512-0C0Flmblx0Y3i6iGUY/MvST4aNXn3xEmPEA4wqZd3acm9x6u61/0i1LXCgBzFTTZEveK8YBFRu8Lpo/SMZwAFQ==}
+  '@composio/client@2.1.36':
+    resolution: {integrity: sha512-wb9Z5jUvgVWmAh95RI2pzvdOLj9EjsjBttbYGsS8uhsY2n2qLXe5paeCw77lqUu7gMjMx0hUQMgytBMky7FSWA==}
     engines: {node: '>=22'}
+    peerDependencies:
+      effect: '*'
+    peerDependenciesMeta:
+      effect:
+        optional: true
 
-  '@composio/core@0.22.0':
-    resolution: {integrity: sha512-Inc7/yqhRQTfvU3km/VwSpewwJ9O/5mnC2FjSPDp56MfEdUfx61rwoi6+pancTUhHsHic5qe0lB4C2rHd7iioA==}
+  '@composio/core@0.33.0':
+    resolution: {integrity: sha512-XlUQ1vVDx0wCQgHDH3EH0FUwZso0pADAtUb2ge0ffcakqyoKIfeHpWVVguHQ6h88nDWXnFs+MOKEWI3GiDcCVA==}
     engines: {node: '>=22.22.3'}
     peerDependencies:
       zod: '>=3.25.76 <5'
 
-  '@composio/json-schema-to-zod@0.3.3':
-    resolution: {integrity: sha512-QmgYo4IeK5/34Iqo1jSx6fSnLEyL++07FlW5Y6SfGFOhyb5htnY+vZPjs/tL8puJYhiEU7FV7kXdu5EAQoGrSA==}
+  '@composio/json-schema-to-zod@0.4.3':
+    resolution: {integrity: sha512-Eb2gKNPqK8+xr2IbEoHLZ3oIlQZn9BT6m/pfN+Z0yBhsWKIn8f6icG2yUbvE/dwnA++SAiW8Y/3nXlLnYCTqOQ==}
     engines: {node: '>=22.22.3'}
     peerDependencies:
       zod: '>=3.25.76 <5'
@@ -2922,40 +2931,40 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@trycua/cua-driver-darwin-arm64@0.35.4':
-    resolution: {integrity: sha512-doeQBsYdqmCoI3Phcm4mvZiHQJ/ChD5uaDc8/KPxmYBSB+mqnfuDST7KuTUbW8g/R7HK1tmq+WbHeebsj16cJw==}
+  '@trycua/cua-driver-darwin-arm64@0.73.0':
+    resolution: {integrity: sha512-mB5mzCvnnN8Y2PoIndrs5ydbpJQmW/ZieEe/S1RmcC0k1FpWWkA9qDNoi2uvagF7GgkhWvJf4QhzBR+Ji8eNjQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@trycua/cua-driver-darwin-x64@0.35.4':
-    resolution: {integrity: sha512-YFLOZPXVAptn9eK9VlILeOZp5RUOsMiJ3boFsdaK4aM/uJhrMu3o11brA4VUMaVw1Onr5/lfhp5guUYlrQ62kg==}
+  '@trycua/cua-driver-darwin-x64@0.73.0':
+    resolution: {integrity: sha512-uXFiU3Bm0WhExV0rDTfie9jib/w9iDeZAoCELVwpHEpJr320zH53dPwmkvyNGK7fihADXM9eDsduzxNrD+iRsQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@trycua/cua-driver-linux-arm64-gnu@0.35.4':
-    resolution: {integrity: sha512-3oncq4+P9wMv41Zj2kQekwfxJUiIcy6sSjwLMMnn4LCBM33ZJ0XP3d/ewh3SMR4qKlJbCu6buLPL4xeA91VWKw==}
+  '@trycua/cua-driver-linux-arm64-gnu@0.73.0':
+    resolution: {integrity: sha512-1liFtOqlunIfwDOV5NKY5cCVRfxBPFrvJnSDtX04V6HZb2PI3NqrfgMTzT1/LXu4i5T4ur5htjc3G0N0mlZkJQ==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@trycua/cua-driver-linux-x64-gnu@0.35.4':
-    resolution: {integrity: sha512-3U1/+ufqaL3d/4GK03Sdm+Vvr1Z1M7qpUCLXz/wG7tRh3tXCWw2cU8L7Ljg+aMVKUHY3LNLLfpAm9gzFFaqncA==}
+  '@trycua/cua-driver-linux-x64-gnu@0.73.0':
+    resolution: {integrity: sha512-Q4NjnvMnyO4YXx8ozAdtRMevg43zvP/AAbx0Livy3HdB80GHbABJU92AQp6wRHPVdTmpLAU6WV9mrUZqid3Mxw==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@trycua/cua-driver-win32-arm64-msvc@0.35.4':
-    resolution: {integrity: sha512-R/ZOKc0gGNPJilR33VGZh5xr04wGTxzK+05KZpeMmhmTlodkO8W0JYJkABK/+nPwtk2m+TJykcblDIxhfCdyrA==}
+  '@trycua/cua-driver-win32-arm64-msvc@0.73.0':
+    resolution: {integrity: sha512-02Pnl2MZydbAm0+iNLkbHH0DhXL7rQyxM4g6/Eb3t4WOLV+zTirAfYA/vkBnIEG3vNd+m586JjzSXrQO2bwKng==}
     cpu: [arm64]
     os: [win32]
 
-  '@trycua/cua-driver-win32-x64-msvc@0.35.4':
-    resolution: {integrity: sha512-4zLj2UsuwHiCHjB5kNlWqG1BO/47GT243eX3VUqL0vkHV/NHCHQLZIJ8P5uuO1paAorNoEKhBLoMdrH1mrwfzg==}
+  '@trycua/cua-driver-win32-x64-msvc@0.73.0':
+    resolution: {integrity: sha512-filEwXV5qx91s01w+UWbptI5PY/F+YrjDS//bqyjtnFQqi7l6az0vZo+y2C0ndBwGz3CJmRoLRJKV0Amvzspng==}
     cpu: [x64]
     os: [win32]
 
-  '@trycua/cua-driver@0.35.4':
-    resolution: {integrity: sha512-Y9zErCenWGquU8r08GIB0fA8pj21XCfnAo2bsnaCMGVWl34zS7PM4LxeEyklWa77HWmxm9ytloGQ3O3YmA9R3A==}
+  '@trycua/cua-driver@0.73.0':
+    resolution: {integrity: sha512-o8+SukdDJBIy5cmJn77/IvrCtlhqBUgnRXkiWuyas2h0HRAMLyWvqA+y9eJjX973UNrjsnEwHVNH73HoX1YJqQ==}
 
   '@turbo/darwin-64@2.11.13':
     resolution: {integrity: sha512-5IT29i4j55E5O66+la7L8Y46ut7dFaNZqrgUIYYNtcpMt9Ql7aYnSQb/6tZ+prE2AfX1RBCAtRJE41txS2rG3w==}
@@ -5824,13 +5833,14 @@ packages:
     resolution: {integrity: sha512-7x81NCL719oNbsq/3mh+hVrAWmFuEYUqrq/Iw3kUzH8ReypT9QQ0BLoJS7/G9k6N81XjW4qHWtjWwe/9eLy1EQ==}
     engines: {node: '>=12'}
 
-  openai@7.32.0:
-    resolution: {integrity: sha512-avqxu/jl1gsVBCBgFNPr9sTh+wZppQphuhhFy1zEvAJxEaJ4t0ery6hZdOT9kws/EcNTARoQcZs2IT3bliE1SA==}
+  openai@7.68.0:
+    resolution: {integrity: sha512-39mz1phfi3O0VplxCnHXHnW7BE+yhcveF7RsLEn9s5zEXdhoknrxd56xErTNVj7NbBsuzPIM1YYCUY6zj+a8OQ==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
       '@smithy/hash-node': '>=4.3.0 <5'
       '@smithy/signature-v4': '>=5.4.0 <6'
+      google-auth-library: '>=9.15.1 <12'
       undici: '>=5 <9'
       ws: ^8.21.0
       zod: ^3.25 || ^4.0
@@ -5840,6 +5850,8 @@ packages:
       '@smithy/hash-node':
         optional: true
       '@smithy/signature-v4':
+        optional: true
+      google-auth-library:
         optional: true
       undici:
         optional: true
@@ -6105,6 +6117,10 @@ packages:
   raw-body@3.0.2:
     resolution: {integrity: sha512-K5zQjDllxWkf7Z5xJdV0/B0WTNqx6vxG70zJE4N0kBs4LovmEYWJzQGxC9bS9RAKu3bgM40lrd5zoLJ12MQ5BA==}
     engines: {node: '>= 0.10'}
+
+  re2js@2.10.0:
+    resolution: {integrity: sha512-/P6FNnLbHjXJMRF1dPoZoVTyHvFcuVhbDpzml9DPMlbeErYlZ18GueAaG9GhYhAm/9AN7i7Y6crmDrLX0DeJ4Q==}
+    engines: {node: '>=20.0.0'}
 
   react-devtools-core@6.1.5:
     resolution: {integrity: sha512-ePrwPfxAnB+7hgnEr8vpKxL9cmnp7F322t8oqcPshbIQQhDKgFDW4tjhF2wjVbdXF9O/nyuy3sQWd9JGpiLPvA==}
@@ -6384,6 +6400,11 @@ packages:
 
   semver@7.8.5:
     resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+    engines: {node: '>=10'}
+    hasBin: true
+
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -6767,6 +6788,10 @@ packages:
 
   undici@7.30.0:
     resolution: {integrity: sha512-dkrQXeHSaoamnItlYbmzG0wFYrM0ZwDxCIg0A7aKjTyyhh9svRzCNFEzV+Vm05/yehjCzjDZ31KXfGEjYSztDQ==}
+    engines: {node: '>=20.18.1'}
+
+  undici@7.30.3:
+    resolution: {integrity: sha512-Zlb+QdzEW3+j3Yt5GyAycC7nFHhrGQaZhK0C65WWslTvEh11sN3G5EkBkboFt+dcNZEGSFuK3XoDSq6YqmXo5Q==}
     engines: {node: '>=20.18.1'}
 
   unicode-canonical-property-names-ecmascript@2.0.1:
@@ -7155,10 +7180,10 @@ snapshots:
     optionalDependencies:
       typescript: 7.0.2
 
-  '@agentclientprotocol/claude-agent-acp@0.114.0(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))':
+  '@agentclientprotocol/claude-agent-acp@0.114.0(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7))':
     dependencies:
       '@agentclientprotocol/sdk': 2.12.0(zod@4.6.7)
-      '@anthropic-ai/claude-agent-sdk': 0.3.333(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(zod@4.6.7)
+      '@anthropic-ai/claude-agent-sdk': 0.3.333(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7))(zod@4.6.7)
       diff: 9.0.0
       zod: 4.6.7
     transitivePeerDependencies:
@@ -7211,10 +7236,10 @@ snapshots:
   '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.333':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk@0.3.333(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(zod@4.6.7)':
+  '@anthropic-ai/claude-agent-sdk@0.3.333(@anthropic-ai/sdk@0.133.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@anthropic-ai/sdk': 0.133.0(zod@4.6.7)
-      '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7)
+      '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.333
@@ -7371,9 +7396,11 @@ snapshots:
 
   '@babel/helper-string-parser@7.29.15': {}
 
-  '@babel/helper-string-parser@7.29.7': {}
+  '@babel/helper-string-parser@8.1.5': {}
 
   '@babel/helper-validator-identifier@7.29.7': {}
+
+  '@babel/helper-validator-identifier@8.1.5': {}
 
   '@babel/helper-validator-option@7.29.7': {}
 
@@ -7394,9 +7421,9 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.15
 
-  '@babel/parser@7.29.9':
+  '@babel/parser@8.1.5':
     dependencies:
-      '@babel/types': 7.29.15
+      '@babel/types': 8.1.5
 
   '@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
@@ -7736,14 +7763,14 @@ snapshots:
       '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@babel/types@7.29.8':
+  '@babel/types@8.1.5':
     dependencies:
-      '@babel/helper-string-parser': 7.29.7
-      '@babel/helper-validator-identifier': 7.29.7
+      '@babel/helper-string-parser': 8.1.5
+      '@babel/helper-validator-identifier': 8.1.5
 
   '@braintree/sanitize-url@7.1.2': {}
 
-  '@cfworker/json-schema@4.1.1': {}
+  '@cfworker/json-schema@4.1.7': {}
 
   '@chevrotain/cst-dts-gen@13.2.0':
     dependencies:
@@ -7760,31 +7787,34 @@ snapshots:
 
   '@chevrotain/utils@13.2.0': {}
 
-  '@composio/client@2.0.0-rc.8': {}
+  '@composio/client@2.1.36': {}
 
-  '@composio/core@0.22.0(ws@8.23.1)(zod@4.6.7)':
+  '@composio/core@0.33.0(ws@8.23.1)(zod@4.6.7)':
     dependencies:
-      '@composio/client': 2.0.0-rc.8
-      '@composio/json-schema-to-zod': 0.3.3(zod@4.6.7)
+      '@composio/client': 2.1.36
+      '@composio/json-schema-to-zod': 0.4.3(zod@4.6.7)
       '@types/json-schema': 7.0.15
       is-fs-case-sensitive: 2.0.0
-      openai: 7.32.0(undici@7.30.0)(ws@8.23.1)(zod@4.6.7)
+      openai: 7.68.0(undici@7.30.3)(ws@8.23.1)(zod@4.6.7)
       picocolors: 1.1.1
       pusher-js: 8.6.0
-      semver: 7.8.5
-      undici: 7.30.0
+      semver: 7.8.6
+      undici: 7.30.3
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
       - '@smithy/signature-v4'
+      - effect
+      - google-auth-library
       - ws
 
-  '@composio/json-schema-to-zod@0.3.3(zod@4.6.7)':
+  '@composio/json-schema-to-zod@0.4.3(zod@4.6.7)':
     dependencies:
-      '@cfworker/json-schema': 4.1.1
+      '@cfworker/json-schema': 4.1.7
       dequal: 2.0.3
+      re2js: 2.10.0
       zod: 4.6.7
 
   '@electron-internal/extract-zip@1.0.5': {}
@@ -8449,7 +8479,7 @@ snapshots:
     dependencies:
       '@chevrotain/types': 13.2.0
 
-  '@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7)':
+  '@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 1.19.19(hono@4.13.13)
       ajv: 8.20.0
@@ -8469,7 +8499,7 @@ snapshots:
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     optionalDependencies:
-      '@cfworker/json-schema': 4.1.1
+      '@cfworker/json-schema': 4.1.7
     transitivePeerDependencies:
       - supports-color
 
@@ -8782,7 +8812,7 @@ snapshots:
   '@react-native/codegen@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))':
     dependencies:
       '@babel/core': 7.29.7(supports-color@10.2.2)
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.15
       flow-parser: 0.327.0
       invariant: 2.2.4
       nullthrows: 1.1.1
@@ -9090,35 +9120,35 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 8.4.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@trycua/cua-driver-darwin-arm64@0.35.4':
+  '@trycua/cua-driver-darwin-arm64@0.73.0':
     optional: true
 
-  '@trycua/cua-driver-darwin-x64@0.35.4':
+  '@trycua/cua-driver-darwin-x64@0.73.0':
     optional: true
 
-  '@trycua/cua-driver-linux-arm64-gnu@0.35.4':
+  '@trycua/cua-driver-linux-arm64-gnu@0.73.0':
     optional: true
 
-  '@trycua/cua-driver-linux-x64-gnu@0.35.4':
+  '@trycua/cua-driver-linux-x64-gnu@0.73.0':
     optional: true
 
-  '@trycua/cua-driver-win32-arm64-msvc@0.35.4':
+  '@trycua/cua-driver-win32-arm64-msvc@0.73.0':
     optional: true
 
-  '@trycua/cua-driver-win32-x64-msvc@0.35.4':
+  '@trycua/cua-driver-win32-x64-msvc@0.73.0':
     optional: true
 
-  '@trycua/cua-driver@0.35.4':
+  '@trycua/cua-driver@0.73.0':
     dependencies:
       '@ubjs/core': 0.31.0-3
       '@ubjs/node': 0.31.0-3
     optionalDependencies:
-      '@trycua/cua-driver-darwin-arm64': 0.35.4
-      '@trycua/cua-driver-darwin-x64': 0.35.4
-      '@trycua/cua-driver-linux-arm64-gnu': 0.35.4
-      '@trycua/cua-driver-linux-x64-gnu': 0.35.4
-      '@trycua/cua-driver-win32-arm64-msvc': 0.35.4
-      '@trycua/cua-driver-win32-x64-msvc': 0.35.4
+      '@trycua/cua-driver-darwin-arm64': 0.73.0
+      '@trycua/cua-driver-darwin-x64': 0.73.0
+      '@trycua/cua-driver-linux-arm64-gnu': 0.73.0
+      '@trycua/cua-driver-linux-x64-gnu': 0.73.0
+      '@trycua/cua-driver-win32-arm64-msvc': 0.73.0
+      '@trycua/cua-driver-win32-x64-msvc': 0.73.0
 
   '@turbo/darwin-64@2.11.13':
     optional: true
@@ -11960,7 +11990,7 @@ snapshots:
     dependencies:
       '@babel/core': 7.29.7(supports-color@10.2.2)
       '@babel/traverse': 7.29.10(supports-color@10.2.2)
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.15
       flow-enums-runtime: 0.0.6
       invariant: 2.2.4
       metro-symbolicate: 0.87.3(supports-color@10.2.2)
@@ -12590,9 +12620,9 @@ snapshots:
       is-docker: 2.2.1
       is-wsl: 2.2.0
 
-  openai@7.32.0(undici@7.30.0)(ws@8.23.1)(zod@4.6.7):
+  openai@7.68.0(undici@7.30.3)(ws@8.23.1)(zod@4.6.7):
     optionalDependencies:
-      undici: 7.30.0
+      undici: 7.30.3
       ws: 8.23.1
       zod: 4.6.7
 
@@ -12852,6 +12882,8 @@ snapshots:
       http-errors: 2.0.1
       iconv-lite: 0.7.3
       unpipe: 1.0.0
+
+  re2js@2.10.0: {}
 
   react-devtools-core@6.1.5:
     dependencies:
@@ -13258,6 +13290,8 @@ snapshots:
 
   semver@7.8.5: {}
 
+  semver@7.8.6: {}
+
   send@0.19.2(supports-color@10.2.2):
     dependencies:
       debug: 2.6.9(supports-color@10.2.2)
@@ -13661,7 +13695,10 @@ snapshots:
 
   undici@6.29.0: {}
 
-  undici@7.30.0: {}
+  undici@7.30.0:
+    optional: true
+
+  undici@7.30.3: {}
 
   unicode-canonical-property-names-ecmascript@2.0.1: {}
 

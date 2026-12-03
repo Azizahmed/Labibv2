@@ -42,3 +42,16 @@ minimumReleaseAgeExclude:
   - expo-router@58.0.34
   - expo-server@58.1.1
   - expo@58.1.1
+  - '@babel/helper-string-parser@8.1.5'
+  - '@babel/helper-validator-identifier@8.1.5'
+  - '@babel/parser@8.1.5'
+  - '@babel/types@8.1.5'
+  - '@composio/core@0.33.0'
+  - '@composio/json-schema-to-zod@0.4.3'
+  - '@trycua/cua-driver-darwin-arm64@0.73.0'
+  - '@trycua/cua-driver-darwin-x64@0.73.0'
+  - '@trycua/cua-driver-linux-arm64-gnu@0.73.0'
+  - '@trycua/cua-driver-linux-x64-gnu@0.73.0'
+  - '@trycua/cua-driver-win32-arm64-msvc@0.73.0'
+  - '@trycua/cua-driver-win32-x64-msvc@0.73.0'
+  - '@trycua/cua-driver@0.73.0'
