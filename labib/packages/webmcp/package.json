@@ -24,7 +24,7 @@
     "@appubot/protocol": "workspace:*",
     "@types/ws": "^8.18.2",
     "electron": "^44.7.0",
-    "typescript": "^5.9.0",
+    "typescript": "^7.0.2",
     "vitest": "^3.2.7",
     "ws": "^8.23.1"
   }

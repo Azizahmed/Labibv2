@@ -10,7 +10,18 @@
     ".": "./src/index.ts",
     "./electron": "./src/electron.ts"
   },
-  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run" },
-  "dependencies": { "@appubot/protocol": "workspace:*" },
-  "devDependencies": { "@noble/curves": "^1.9.0", "@types/node": "^24.19.2", "electron": "^44.7.0", "typescript": "^5.9.0", "vitest": "^3.2.7" }
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@noble/curves": "^1.9.0",
+    "@types/node": "^24.19.2",
+    "electron": "^44.7.0",
+    "typescript": "^7.0.2",
+    "vitest": "^3.2.7"
+  }
 }

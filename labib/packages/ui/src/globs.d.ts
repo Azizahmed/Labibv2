@@ -5,3 +5,5 @@
 interface ImportMeta {
   glob<T = unknown>(pattern: string, options: { query: string; import: string; eager: true }): Record<string, T>;
 }
+
+declare module '*.css';

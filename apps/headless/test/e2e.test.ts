@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { WebSocket } from 'ws';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CloudApi, GatewayClient, cloudDirectUrl, closeRelaySessions, directSession, parseSignedInLink, pathOfUrl, relayFetch, startPkce } from '@appubot/client';
+import { CloudApi, GatewayClient, cloudDirectUrl, closeRelaySessions, directSession, parseSignedInLink, pathOfUrl, relayFetch, startPkce, type RelayTransportCtor } from '@appubot/client';
 import { CLOUD_SIGNED_IN_LINK, fromBase64Url, type CloudConnection, type Message } from '@appubot/protocol';
 import { cloudOnlyInEffect, cloudOnlyOffered, cloudPhase, hasComputer, workingClouds } from '@appubot/chat-core';
 import { CloudAccountService } from '../../desktop/src/main/core/services/cloudAccount';
@@ -114,7 +114,7 @@ async function signedInApi(email: string): Promise<CloudApi> {
 
 /** the window's second gateway client, as `cloudClient.ts` makes it, over the channel straight to the computer */
 async function connect(info: CloudConnection): Promise<{ client: GatewayClient; fetch: typeof fetch; close(): void }> {
-  const session = () => directSession({ url: cloudDirectUrl(info.publicUrl), macKey: fromBase64Url(info.key)!, cloud: true, WebSocketImpl: ws() });
+  const session = () => directSession({ url: cloudDirectUrl(info.publicUrl), macKey: fromBase64Url(info.key)!, cloud: true, WebSocketImpl: relayWs() });
   const client = new GatewayClient({
     baseUrl: info.publicUrl, token: info.token, device: { id: info.deviceId, name: 'Aziz’s Mac', platform: 'desktop', appVersion: '1.0.0' },
     WebSocketImpl: ws(), openSocket: (u) => session().openSocket(pathOfUrl(u)), connectTimeoutMs: 20_000, callTimeoutMs: 30_000,
@@ -124,6 +124,7 @@ async function connect(info: CloudConnection): Promise<{ client: GatewayClient; 
   return { client, fetch: relayFetch(session), close: () => { client.close(); session().close(); } };
 }
 const ws = (): typeof globalThis.WebSocket => WebSocket as unknown as typeof globalThis.WebSocket;
+const relayWs = (): RelayTransportCtor => WebSocket as unknown as RelayTransportCtor;
 
 /** the names in a zip's central directory (the export writes entries with data descriptors: only the directory at the end is complete) */
 function zipNames(zip: Buffer): string[] {
@@ -291,7 +292,7 @@ describe('a person buys a Labib computer and uses it from the app', () => {
     const answer = await until(async () => {
       const c = new GatewayClient({
         baseUrl: info.publicUrl, token: info.token, device: { id: info.deviceId, name: 'Aziz’s Mac', platform: 'desktop', appVersion: '1.0.0' }, WebSocketImpl: ws(),
-        openSocket: (u) => directSession({ url: cloudDirectUrl(info.publicUrl), macKey: fromBase64Url(info.key)!, cloud: true, WebSocketImpl: ws() }).openSocket(pathOfUrl(u)), connectTimeoutMs: 5000,
+        openSocket: (u) => directSession({ url: cloudDirectUrl(info.publicUrl), macKey: fromBase64Url(info.key)!, cloud: true, WebSocketImpl: relayWs() }).openSocket(pathOfUrl(u)), connectTimeoutMs: 5000,
       });
       c.connect();
       const end = Date.now() + 8000; // a loaded machine: the channel can take seconds to open
