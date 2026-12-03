@@ -364,3 +364,11 @@ https://github.com/k2-fsa/sherpa-onnx and https://github.com/microsoft/onnxrunti
 Ships in: the desktop app (the `sherpa-onnx-*` npm packages, whose licences are also in the built app's THIRD_PARTY_NOTICES.txt) and the phone app (`labib/mobile/modules/labib-voice`: sherpa-onnx 2.0.0's Android library, with ONNX Runtime inside it), for hearing and speaking on the device.
 
 Licence: sherpa-onnx is Apache-2.0 (Copyright Xiaomi Corporation and the k2-fsa authors; full text https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE). ONNX Runtime is MIT (Copyright (c) Microsoft Corporation; full text https://github.com/microsoft/onnxruntime/blob/main/LICENSE).
+
+### Lucide icons
+
+https://github.com/lucide-icons/lucide
+
+Ships in: the desktop app (`labib/packages/ui/src/notes/editor/icons.ts`), the shapes of the Notes editor's slash-menu and callout icons, as the owner's gonote drew them.
+
+Licence: ISC. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022. Full text: https://github.com/lucide-icons/lucide/blob/main/LICENSE

@@ -2,13 +2,20 @@
 // area where the chat usually is, drawn with the app's own tooltip and reaching the app through this bridge. The calls
 // go to the computer on screen (`rpc`): on a team's cloud computer that is the team's list. The list is read again on
 // `tasks.changed` (lib/events.ts), on every connection and on a switch of computer.
-import { useEffect, type ComponentProps } from 'react';
+// Notes (@labib/ui/notes, the owner's gonote) is the page's third tab: the same computer keeps the notes, and nothing
+// of them is read (nor its editor loaded) until the tab first opens.
+import { useEffect, useRef, type ComponentProps } from 'react';
+import { notesChanged, notesComputerChanged, type NotesBridge } from '@labib/ui/notes/host';
 import { TasksPage, TasksRailButton, closeTasks, reloadTasks, tickToday, todayKey, useTasksUi, type TasksBridge, type TasksKit } from '@labib/ui/tasks';
 import { shownWorkspace, useWorkspacesUi, workspaceName } from '@labib/ui/workspaces';
 import { Menu, Popover, Tooltip } from '../../components/ui';
-import { rpc } from '../../lib/gateway';
-import { confirm, openThread } from '../../lib/actions';
-import { pushToast, ui, useStore } from '../../lib/store';
+import { fileUrl, linkTarget, rpc, upload } from '../../lib/gateway';
+import { confirm, openBot, openThread } from '../../lib/actions';
+import { getState, pushToast, ui, useStore } from '../../lib/store';
+import { isLocalId } from '../../lib/outbox';
+import { native } from '../../lib/native';
+import { openFileById } from '../../lib/openFile';
+import { drafts } from '../chat/attachments';
 import { useCloudLink } from '../cloud/cloudClient';
 
 export const tasksBridge: TasksBridge = {
@@ -25,6 +32,28 @@ export const tasksBridge: TasksBridge = {
   toast: (title, level = 'info') => pushToast({ title, level }),
   confirm,
   openApps: () => { closeTasks(); ui.openApps(); },
+};
+
+export const notesBridge: NotesBridge = {
+  call: (method, params) => rpc(method, params),
+  useBots: () => useStore((s) => s.bots),
+  toast: (title, level = 'info') => pushToast({ title, level }),
+  confirm,
+  upload: async (file) => { const f = await upload(file, file.name); return { url: f.url, name: f.name, mimeType: f.mimeType }; },
+  fileUrl: (src) => fileUrl(src),
+  // a web address in the browser; one of the computer's files in its own app, never as a (tokened) gateway URL
+  openLink: (href) => {
+    const to = linkTarget(href);
+    if (to && 'url' in to) void native().openExternal(to.url);
+    else if (to) openFileById(to.fileId, href);
+  },
+  // Ask AI: the bot's chat, with the note's words waiting in its composer for the person's own question
+  askBot: (botId, text) => {
+    closeTasks();
+    openBot(botId);
+    const tid = getState().selectedThreadId;
+    drafts.set(tid && !isLocalId(tid) ? `thread:${tid}` : `bot:${botId}`, text);
+  },
 };
 
 // the app's own tooltip, popover and menu: My tasks' pickers look like every other picker in the app
@@ -52,6 +81,12 @@ export function TasksRailSlot({ className }: { className?: string }) {
   const team = useCloudLink((s) => s.team);
   useEffect(() => { leaveOnNavigation(); }, []);
   useEffect(() => { if (conn === 'connected') void reloadTasks(tasksBridge); }, [conn, computer, team]);
+  // Notes, once opened: a reconnect reads them again, another computer (or team) starts them afresh
+  const where = useRef(`${computer}:${team ?? ''}`);
+  useEffect(() => {
+    const now = `${computer}:${team ?? ''}`;
+    if (now !== where.current) { where.current = now; notesComputerChanged(); } else if (conn === 'connected') notesChanged({});
+  }, [conn, computer, team]);
   // the badge follows midnight
   useEffect(() => {
     const id = setInterval(() => tickToday(todayKey()), 60_000);
@@ -67,7 +102,7 @@ export const useTasksOpen = (): boolean => useTasksUi((s) => s.open);
 export function TasksMain(props: Partial<ComponentProps<typeof TasksPage>>) {
   return (
     <div className="flex min-h-0 flex-1">
-      <TasksPage bridge={tasksBridge} kit={KIT} {...props} />
+      <TasksPage bridge={tasksBridge} kit={KIT} notes={notesBridge} {...props} />
     </div>
   );
 }

@@ -257,3 +257,4 @@ button.lb-tasks-meta { cursor: pointer; }
 .lb-sync-none .lb-dtp-done { margin-inline-start: 0; }
 .lb-sync-error { margin: 0; color: var(--ab-danger, #e5484d); font-size: 12px; }
 .lb-sync-note { margin: 0; font-size: 11px; color: var(--ab-muted); }
+.lb-tasks-body[data-view='notes'] { overflow: hidden; display: flex; flex-direction: column; }
