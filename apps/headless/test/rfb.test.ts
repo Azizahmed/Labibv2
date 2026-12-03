@@ -40,7 +40,7 @@ async function fakeXvnc(w: number, h: number, first: () => Buffer, opts: { secur
     let buf = Buffer.alloc(0);
     fake.send = (b) => s.write(b);
     s.on('data', (d) => {
-      buf = Buffer.concat([buf, d]);
+      buf = Buffer.concat([buf, typeof d === 'string' ? Buffer.from(d) : d]);
       for (;;) {
         if (step === 0) { if (buf.length < 12) return; buf = buf.subarray(12); s.write(Buffer.from(opts.secure ? [1, 2] : [1, 1])); step = 1; continue; }
         if (step === 1) {

@@ -40,7 +40,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@novnc/novnc": "1.7.0",
     "@trycua/cua-driver": "^0.35.4",
-    "croner": "^10.0.0",
+    "croner": "^11.0.1",
     "electron-updater": "^6.8.11",
     "figma-squircle": "^1.1.0",
     "flubber": "^0.4.2",

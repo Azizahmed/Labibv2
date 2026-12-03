@@ -26,7 +26,7 @@
     "@appubot/chat-core": "workspace:*",
     "@appubot/client": "workspace:*",
     "@hono/node-server": "^2.1.11",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.18.0",
     "esbuild": "^0.28.2",
     "hono": "^4.13.23",

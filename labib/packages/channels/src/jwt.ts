@@ -5,8 +5,10 @@
  * and endorsed for the channel when the key says which it may sign for. The `serviceurl` claim is what replies may
  * go to (the activity's own `serviceUrl` must match it).
  */
-import { createPublicKey, verify, type JsonWebKey } from 'node:crypto';
+import { createPublicKey, verify, type JsonWebKeyInput } from 'node:crypto';
 import { ChannelError } from './types';
+
+type JsonWebKey = JsonWebKeyInput['key'];
 
 export const BOT_FRAMEWORK_OPENID = 'https://login.botframework.com/v1/.well-known/openidconfiguration';
 export const BOT_FRAMEWORK_ISSUER = 'https://api.botframework.com';
