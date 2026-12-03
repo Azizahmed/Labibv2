@@ -14,7 +14,8 @@ import { readChecklistLine } from '@labib/notes';
 import { installTranslations } from '../src/i18n';
 import { TaskList, previewTaskHandlers, resetTasksUi, setTasksUi, showTask, tasksUi, type TasksBridge, type TasksKit } from '../src/tasks';
 import { markSentLater, notesUi, previewNoteHandlers, reloadNotes, resetNotesUi, selectNote, showNote, type NotesBridge } from '../src/notes';
-import { sendableLines, sendingField, sendLinesToTasks, type SendDeps } from '../src/notes/editor/send';
+import { selectedLines, sendableLines, sendingField, sendLinesToTasks, type SendDeps } from '../src/notes/editor/send';
+import { sentNotice } from '../src/notes/View';
 import { NOTES_AR, NOTES_EN } from '../src/notes/strings';
 
 beforeAll(async () => {
@@ -66,11 +67,33 @@ const deps = (c: ReturnType<typeof computer>, noteId: string): SendDeps => ({
 });
 
 describe('Send to Tasks', () => {
+  it('a line already in Tasks is not sent again, and the answer names its task', async () => {
+    const c = computer();
+    const view = editorOn('- [ ] Call the bank <!-- task:task_old -->\n- plain', 8);
+    // the bar and Ctrl+Shift+Enter hand over every line the cursor touches, sent or not
+    expect(selectedLines(view.state)).toEqual([1]);
+    expect(sendableLines(view.state)).toEqual([]);
+    expect(await sendLinesToTasks(view, selectedLines(view.state), deps(c, 'note_1'))).toEqual({ sent: 0, failed: 0, already: ['task_old'] });
+    expect(c.adds).toHaveLength(0);
+  });
+
+  it('a selection mixing sent and unsent lines sends the unsent ones and counts the sent ones', async () => {
+    const c = computer();
+    const doc = '- [ ] One <!-- task:task_a -->\n- [ ] Two\n- plain\n- [ ] Three\n- [x] Four <!-- task:task_b -->';
+    const view = editorOn(doc);
+    view.dispatch({ selection: EditorSelection.range(3, doc.length) });
+    expect(selectedLines(view.state)).toEqual([1, 2, 3, 4, 5]);
+    expect(await sendLinesToTasks(view, selectedLines(view.state), deps(c, 'note_1'))).toEqual({ sent: 2, failed: 0, already: ['task_a', 'task_b'] });
+    expect(c.adds.map((x) => x.title)).toEqual(['Two', 'Three']);
+    // again: nothing left to send, all four are there
+    expect((await sendLinesToTasks(view, selectedLines(view.state), deps(c, 'note_1'))).already).toHaveLength(4);
+  });
+
   it('a line makes one task of the person\'s, titled from its words and linked to the note; the line keeps the mark', async () => {
     const c = computer();
     const note = c.notes['notes.add']({ title: 'Shop', body: '- [ ] Buy **milk**\n- [ ] Bread' });
     const view = editorOn(note.body);
-    expect(await sendLinesToTasks(view, [1], deps(c, note.id))).toEqual({ sent: 1, failed: 0 });
+    expect(await sendLinesToTasks(view, [1], deps(c, note.id))).toEqual({ sent: 1, failed: 0, already: [] });
     const [task] = c.tasks['tasks.list']({ dismissed: false }).items;
     expect(task).toMatchObject({ title: 'Buy milk', note: note.id, status: 'todo', source: { kind: 'person' }, assignee: { kind: 'person' } });
     expect(view.state.doc.line(1).text).toBe(`- [ ] Buy **milk** <!-- task:${task!.id} -->`);
@@ -82,7 +105,7 @@ describe('Send to Tasks', () => {
     const view = editorOn('- [ ] Call the bank');
     const [a, b] = await Promise.all([sendLinesToTasks(view, [1], deps(c, 'note_1')), sendLinesToTasks(view, [1], deps(c, 'note_1'))]);
     expect(a.sent + b.sent).toBe(1);
-    expect(await sendLinesToTasks(view, [1], deps(c, 'note_1'))).toEqual({ sent: 0, failed: 0 });
+    expect(await sendLinesToTasks(view, [1], deps(c, 'note_1'))).toEqual({ sent: 0, failed: 0, already: [view.state.doc.line(1).text.match(/task:(\w+)/)![1]] });
     expect(c.adds).toHaveLength(1);
     expect(sendableLines(view.state)).toEqual([]);
   });
@@ -114,7 +137,7 @@ describe('Send to Tasks', () => {
     const c = computer();
     const view = editorOn('- [ ] Nope');
     const r = await sendLinesToTasks(view, [1], { ...deps(c, 'note_1'), add: async () => { throw fail('forbidden', 'no'); } });
-    expect(r).toEqual({ sent: 0, failed: 1 });
+    expect(r).toEqual({ sent: 0, failed: 1, already: [] });
     expect(view.state.doc.toString()).toBe('- [ ] Nope');
     expect(sendableLines(view.state)).toEqual([1]);
   });
@@ -176,6 +199,37 @@ describe('between the two tabs', () => {
     c.notes['notes.remove']({ id: note.id });
     await selectNote(c.bridge, null);
     expect(await showNote(c.bridge, note.id)).toBe(false);
+  });
+
+  it('says what happened: already in Tasks (with Open the task), how many were there, in English and Arabic', async () => {
+    const said: { title: string; level?: string; action?: string }[] = [];
+    const opened: string[] = [];
+    const bridge = { toast: (title: string, level?: 'success' | 'error' | 'info', action?: { label: string; onClick: () => void }) => { said.push({ title, level, action: action?.label }); action?.onClick(); } };
+    const say = (sent: number, already: number, failed = 0) => { said.length = 0; sentNotice({ sent, failed, already: Array.from({ length: already }, (_x, i) => `task_${i}`) }, bridge, (id) => opened.push(id)); return said.map((x) => x.title); };
+
+    expect(say(0, 1)).toEqual(['This line is already in Tasks.']);
+    expect(said[0]).toMatchObject({ level: 'info', action: 'Open the task' });
+    expect(opened).toEqual(['task_0']);
+    expect(say(2, 1)).toEqual(['Sent to Tasks. 1 line was already there.']);
+    expect(say(1, 3)).toEqual(['Sent to Tasks. 3 lines were already there.']);
+    expect(say(0, 4)).toEqual(['All 4 lines are already in Tasks.']);
+    expect(said[0]!.action).toBeUndefined();
+    expect(say(2, 0)).toEqual(['Sent to Tasks']);
+    expect(say(0, 0)).toEqual(['Put the cursor on a checklist line, or select several, to send them to Tasks.']);
+    expect(say(1, 1, 1)).toEqual(['Sent to Tasks. 1 line was already there.', 'Couldn’t send it to Tasks']);
+
+    setLocale('ar');
+    await vi.waitFor(() => expect(t('labib.notes.alreadyInTasks')).toBe('هذا البند في المهام بالفعل.'));
+    expect(say(0, 1)).toEqual(['هذا البند في المهام بالفعل.']);
+    expect(said[0]!.action).toBe('افتح المهمة');
+    // the Arabic plural forms (one, two, few, many, other)
+    expect(say(1, 1)).toEqual(['أُرسلت إلى المهام، وكان بند واحد فيها بالفعل.']);
+    expect(say(1, 2)).toEqual(['أُرسلت إلى المهام، وكان بندان فيها بالفعل.']);
+    expect(say(1, 3)).toEqual(['أُرسلت إلى المهام، وكانت 3 بنود فيها بالفعل.']);
+    expect(say(1, 11)).toEqual(['أُرسلت إلى المهام، وكان 11 بندًا فيها بالفعل.']);
+    expect(say(1, 100)).toEqual(['أُرسلت إلى المهام، وكان 100 بند فيها بالفعل.']);
+    expect(say(0, 2)).toEqual(['البندان كلاهما في المهام بالفعل.']);
+    expect(say(0, 5)).toEqual(['البنود الـ5 كلها في المهام بالفعل.']);
   });
 
   it('the words, in English and Arabic', () => {

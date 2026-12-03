@@ -13,7 +13,7 @@ import { shownWorkspace, useWorkspacesUi, workspaceName } from '@labib/ui/worksp
 import { Menu, Popover, Tooltip } from '../../components/ui';
 import { fileUrl, linkTarget, rpc, upload } from '../../lib/gateway';
 import { confirm, openBot, openThread } from '../../lib/actions';
-import { getState, pushToast, ui, useStore } from '../../lib/store';
+import { dismissToast, getState, pushToast, ui, useStore } from '../../lib/store';
 import { isLocalId } from '../../lib/outbox';
 import { native } from '../../lib/native';
 import { openFileById } from '../../lib/openFile';
@@ -44,7 +44,12 @@ export const tasksBridge: TasksBridge = {
 export const notesBridge: NotesBridge = {
   call: (method, params) => rpc(method, params),
   useBots: () => useStore((s) => s.bots),
-  toast: (title, level = 'info') => pushToast({ title, level }),
+  // Send to Tasks on a line already sent carries Open the task
+  toast: (title, level = 'info', action) => {
+    if (!action) { pushToast({ title, level }); return; }
+    const id = `notes-${Date.now().toString(36)}`;
+    pushToast({ id, title, level, actions: [{ label: action.label, onClick: () => { dismissToast(id); action.onClick(); } }] });
+  },
   confirm,
   upload: async (file) => { const f = await upload(file, file.name); return { url: f.url, name: f.name, mimeType: f.mimeType }; },
   fileUrl: (src) => fileUrl(src),

@@ -6,7 +6,7 @@
  * so CodeMirror costs nothing until then. A checklist line goes to Tasks from its own button, the bar's Send to Tasks
  * or Ctrl+Shift+Enter (editor/send.ts), once, and keeps an In Tasks mark that opens its task.
  */
-import { t } from '@appubot/chat-core';
+import { t, tn } from '@appubot/chat-core';
 import { startCompletion } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
 import type { NoteSummary } from '@appubot/protocol';
@@ -18,7 +18,7 @@ import { NoteEditor } from './editor/Editor';
 import { insertLink, markdownForFile, toggleLines, toggleWrap, type LineKind, type Wrap } from './editor/commands';
 import { iconSvg, type IconName } from './editor/icons';
 import type { NotesEditorConfig } from './editor/config';
-import { sendableLines, sendLinesToTasks } from './editor/send';
+import { selectedLines, sendLinesToTasks, type SendResult } from './editor/send';
 import {
   editNote, flushNote, markSentLater, newNote, reloadNotes, removeNote, selectNote, setNoteFlags, setNotesFilter, setNotesQuery, setNotesWords, shownNotes, useNotesUi,
   type NotesBridge, type NotesFilter,
@@ -148,6 +148,19 @@ function ToolButton({ icon, label, onClick, kit, children }: { icon?: IconName; 
   );
 }
 
+/**
+ * What Send to Tasks says once it is done: sent (and how many of the lines were in Tasks already), failed, or nothing
+ * sent, either because the line is in Tasks already (with Open the task when it is one) or because no checklist line was
+ * there to send.
+ */
+export function sentNotice({ sent, failed, already }: SendResult, bridge: Pick<NotesBridge, 'toast'>, openTask: (taskId: string) => void): void {
+  if (sent) bridge.toast(already.length ? tn('labib.notes.sentSomeAlready', already.length) : t('labib.notes.sentToTasks'), 'success');
+  else if (already.length === 1) bridge.toast(t('labib.notes.alreadyInTasks'), 'info', { label: t('labib.notes.openTask'), onClick: () => openTask(already[0]!) });
+  else if (already.length) bridge.toast(tn('labib.notes.allInTasks', already.length), 'info');
+  if (failed) bridge.toast(t('labib.notes.sendFailed'), 'error');
+  if (!sent && !failed && !already.length) bridge.toast(t('labib.notes.sendNone'), 'info');
+}
+
 function NotePane({ bridge, kit }: { bridge: NotesBridge; kit: TasksKit }) {
   const lang = useLang();
   const open = useNotesUi((s) => s.open);
@@ -182,34 +195,33 @@ function NotePane({ bridge, kit }: { bridge: NotesBridge; kit: TasksKit }) {
     })();
   };
 
-  const config: NotesEditorConfig = useMemo(() => ({
-    t: (k, p) => t(k, p),
-    fileUrl: (s) => bridge.fileUrl(s),
-    openLink: (h) => bridge.openLink(h),
-    askAi: (_v, selection) => setAsking(selection),
-    attach: (v, kind) => {
-      fileInput.current = { kind, view: v };
-      if (picker.current) { picker.current.accept = kind === 'image' ? 'image/*' : ''; picker.current.click(); }
-    },
-    // each line one task of the person's, titled from its words, linked back to this note; then marked In Tasks
-    sendToTasks: (v, lines) => {
-      const id = noteId.current;
-      if (!id) return;
-      void sendLinesToTasks(v, lines, {
-        add: (title, done) => bridge.addTask({ title, note: id, ...(done ? { status: 'done' as const } : {}) }),
-        markLater: (index, title, taskId) => markSentLater(bridge, id, index, title, taskId),
-        sendingLabel: t('labib.notes.sending'),
-      }).then(({ sent, failed }) => {
-        if (sent) bridge.toast(t('labib.notes.sentToTasks'), 'success');
-        if (failed) bridge.toast(t('labib.notes.sendFailed'), 'error');
-        if (!sent && !failed) bridge.toast(t('labib.notes.sendNone'), 'info');
-      });
-    },
-    openTask: (taskId) => {
+  const config: NotesEditorConfig = useMemo(() => {
+    const openTask = (taskId: string) => {
       void flushNote(bridge);
       if (!showTask(taskId)) bridge.toast(t('labib.notes.taskGone'), 'info');
-    },
-  }), [bridge]);
+    };
+    return {
+      t: (k, p) => t(k, p),
+      fileUrl: (s) => bridge.fileUrl(s),
+      openLink: (h) => bridge.openLink(h),
+      askAi: (_v, selection) => setAsking(selection),
+      attach: (v, kind) => {
+        fileInput.current = { kind, view: v };
+        if (picker.current) { picker.current.accept = kind === 'image' ? 'image/*' : ''; picker.current.click(); }
+      },
+      // each line one task of the person's, titled from its words, linked back to this note; then marked In Tasks
+      sendToTasks: (v, lines) => {
+        const id = noteId.current;
+        if (!id) return;
+        void sendLinesToTasks(v, lines, {
+          add: (title, done) => bridge.addTask({ title, note: id, ...(done ? { status: 'done' as const } : {}) }),
+          markLater: (index, title, taskId) => markSentLater(bridge, id, index, title, taskId),
+          sendingLabel: t('labib.notes.sending'),
+        }).then((r) => sentNotice(r, bridge, openTask));
+      },
+      openTask,
+    };
+  }, [bridge]);
 
   if (!open) return <p className="lb-tasks-empty">{t('labib.notes.loading')}</p>;
   const title = open.title || t('labib.notes.untitled');
@@ -304,7 +316,7 @@ function NotePane({ bridge, kit }: { bridge: NotesBridge; kit: TasksKit }) {
         <ToolButton kit={kit} icon="list" label={t('labib.notes.fmt.bullet')} onClick={lines('bullet')} />
         <ToolButton kit={kit} icon="listOrdered" label={t('labib.notes.fmt.numbered')} onClick={lines('numbered')} />
         <ToolButton kit={kit} icon="checklist" label={t('labib.notes.fmt.checklist')} onClick={lines('checklist')} />
-        <ToolButton kit={kit} icon="listPlus" label={t('labib.notes.sendToTasksHint')} onClick={run((v) => config.sendToTasks(v, sendableLines(v.state)))} />
+        <ToolButton kit={kit} icon="listPlus" label={t('labib.notes.sendToTasksHint')} onClick={run((v) => config.sendToTasks(v, selectedLines(v.state)))} />
         <ToolButton kit={kit} icon="quote" label={t('labib.notes.fmt.quote')} onClick={lines('quote')} />
         <span className="lb-notes-sep" aria-hidden />
         <ToolButton kit={kit} icon="image" label={t('labib.notes.fmt.image')} onClick={run((v) => config.attach(v, 'image'))} />

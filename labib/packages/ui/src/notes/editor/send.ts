@@ -56,6 +56,17 @@ function positionOf(state: EditorState, token: string): number | null {
   return at;
 }
 
+/** every line (numbers from 1) the selection touches, in order: what the bar's Send to Tasks and Ctrl+Shift+Enter hand
+ * to `sendLinesToTasks`, which sends the ones it can and counts the ones already in Tasks */
+export function selectedLines(state: EditorState, ranges: readonly SelectionRange[] = state.selection.ranges): number[] {
+  const out = new Set<number>();
+  for (const r of ranges) {
+    const b = state.doc.lineAt(r.to).number;
+    for (let n = state.doc.lineAt(r.from).number; n <= b; n++) out.add(n);
+  }
+  return [...out].sort((x, y) => x - y);
+}
+
 /** the checklist lines (numbers from 1) the selection touches that can be sent: with words, not sent, not being sent */
 export function sendableLines(state: EditorState, ranges: readonly SelectionRange[] = state.selection.ranges): number[] {
   const open = new Set(checklistLines(state.doc.toString()).filter((c) => !c.taskId && c.title).map((c) => c.index + 1));
@@ -110,20 +121,26 @@ export interface SendDeps {
   sendingLabel: string;
 }
 
-export interface SendResult { sent: number; failed: number }
+/** how many went and failed, and the tasks of the lines asked for that were already in Tasks (one per line, in order) */
+export interface SendResult { sent: number; failed: number; already: string[] }
 
 let seq = 0;
 
-/** sends these lines (numbers from 1), one task each, in the note's order; answers how many went and how many failed */
+/**
+ * sends these lines (numbers from 1), one task each, in the note's order; other lines are left. Answers how many went
+ * and how many failed, and which of the lines were already in Tasks (so the window can say so rather than nothing).
+ */
 export async function sendLinesToTasks(view: EditorView, lines: readonly number[], deps: SendDeps): Promise<SendResult> {
   const { doc } = view.state;
-  const items = lines.flatMap((n) => {
+  const already: string[] = [];
+  const items = [...new Set(lines)].sort((x, y) => x - y).flatMap((n) => {
     if (n < 1 || n > doc.lines) return [];
     const l = doc.line(n);
     const c = readChecklistLine(l.text, n - 1);
-    return c && !c.taskId && c.title && !isSending(view.state, l.from, l.to) ? [{ c, token: `send${++seq}`, pos: l.to }] : [];
+    if (c?.taskId) { already.push(c.taskId); return []; }
+    return c && c.title && !isSending(view.state, l.from, l.to) ? [{ c, token: `send${++seq}`, pos: l.to }] : [];
   });
-  if (!items.length) return { sent: 0, failed: 0 };
+  if (!items.length) return { sent: 0, failed: 0, already };
   view.dispatch({ effects: items.map((it) => startSending.of({ token: it.token, pos: it.pos, label: deps.sendingLabel })) });
   let sent = 0;
   let failed = 0;
@@ -150,5 +167,5 @@ export async function sendLinesToTasks(view: EditorView, lines: readonly number[
     const end = line.from + line.text.replace(/[ \t]+$/, '').length;
     view.dispatch({ changes: { from: end, to: line.to, insert: taskMark(task.id) }, effects: stopSending.of(it.token), userEvent: 'input.task' });
   }
-  return { sent, failed };
+  return { sent, failed, already };
 }
