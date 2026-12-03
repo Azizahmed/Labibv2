@@ -36,6 +36,7 @@ export const tasksEn = {
   'tasks.empty.body': 'Add one above, or ask a bot to keep track of something for you.',
   'tasks.unavailable': 'This computer can’t keep tasks yet. Update Labib on it.',
   'tasks.failed': 'That didn’t save',
+  'tasks.setStatus': 'Status of “{title}”: {status}. Change it',
 } as const;
 
 export const tasksAr: Record<string, string> = {
@@ -84,4 +85,5 @@ export const tasksAr: Record<string, string> = {
   'tasks.empty.body': 'أضف مهمة من الأعلى، أو اطلب من بوت أن يتابع لك أمرًا.',
   'tasks.unavailable': 'هذا الكمبيوتر لا يحفظ المهام بعد. حدّث لبيب عليه.',
   'tasks.failed': 'لم يُحفظ ذلك',
+  'tasks.setStatus': 'حالة «{title}»: {status}. غيّرها',
 };

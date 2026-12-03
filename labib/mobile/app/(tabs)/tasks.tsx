@@ -1,13 +1,14 @@
 /**
  * My tasks («مهامي») on the phone: the desktop's list in its three groups (To do, In progress, Done), which fold and show
- * their counts, subtasks under their task; add a task, tick one off, and Keep or Dismiss one a bot captured. The
+ * their counts, subtasks under their task; add a task, tick one off, set it To do, In progress or Done from its status
+ * action (the ⋯ on its row, or a long press: a sheet of the three), and Keep or Dismiss one a bot captured. The
  * Schedule stays on the computer for now. Pull down to read the list again. A switch at the top turns to Notes
  * («الملاحظات», src/ui/NotesList.tsx), read from the computer only once the person turns to them.
  */
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, View } from 'react-native';
 import type { Task, TaskStatus } from '@appubot/protocol';
-import { dayKey, dueLabel, dueNowCount, taskSections, type TaskLine } from '../../src/core/tasks';
+import { dayKey, dueLabel, dueNowCount, statusChange, statusChoices, taskSections, type TaskLine } from '../../src/core/tasks';
 import { addPhoneTask, changePhoneTask, loadTasks } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
@@ -17,6 +18,7 @@ import { AppText, Button, Chip, Empty, Field, Header, Screen } from '../../src/u
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { NotesList } from '../../src/ui/NotesList';
+import { Sheet } from '../../src/ui/Sheet';
 import { makeStyles, space, useTheme } from '../../src/ui/theme';
 
 const PRIORITY_INK = { urgent: '#e5484d', high: '#f5a524', normal: '#3e63dd', low: '#8b8d98' } as const;
@@ -33,6 +35,8 @@ export default function Tasks() {
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
   const [side, setSide] = useState<'tasks' | 'notes'>('tasks');
+  /** the task whose status sheet is open */
+  const [stating, setStating] = useState<Task | null>(null);
   const today = dayKey(new Date());
   const due = dueNowCount(tasks.items, today);
   const sections = useMemo(() => (tasks.items.length ? taskSections(tasks.items) : []).map((x) => ({ ...x, data: folded.includes(x.status) ? [] : x.lines, count: x.lines.length })), [tasks.items, folded]);
@@ -66,7 +70,7 @@ export default function Tasks() {
         >
           {done ? <Icon name="check" size={13} color="#fff" strokeWidth={3} /> : null}
         </Pressable>
-        <View style={{ flex: 1, gap: 3 }}>
+        <Pressable style={{ flex: 1, gap: 3 }} onLongPress={() => { haptics.tick(); setStating(task); }} delayLongPress={350} accessible={false}>
           <AppText auto weight="medium" numberOfLines={2} style={done ? { color: c.muted, textDecorationLine: 'line-through' } : undefined}>{task.title}</AppText>
           <View style={s.meta}>
             <Icon name="flag" size={12} color={PRIORITY_INK[task.priority]} filled />
@@ -76,6 +80,12 @@ export default function Tasks() {
             {item.blocked ? <AppText size="note" style={{ color: c.danger }}>· {tn('tasks.blocked', item.blocked)}</AppText> : null}
             {mine ? <AppText size="note" tone="muted" numberOfLines={1}>· {t('tasks.byBot', { bot: mine.name })}</AppText> : null}
           </View>
+          {task.status === 'in_progress' ? (
+            <View style={s.meta}>
+              <Icon name="clock" size={12} color={STATUS_INK.in_progress} />
+              <AppText size="note" weight="medium" style={{ color: STATUS_INK.in_progress }}>{t('tasks.status.in_progress')}</AppText>
+            </View>
+          ) : null}
           {task.source.kind === 'bot' ? (
             <View style={s.captured}>
               {captor ? <BotFace bot={captor} size={16} /> : null}
@@ -88,8 +98,14 @@ export default function Tasks() {
               ) : null}
             </View>
           ) : null}
-        </View>
+        </Pressable>
         {mine ? <BotFace bot={mine} size={26} /> : null}
+        <Pressable
+          accessibilityRole="button" hitSlop={10} onPress={() => { haptics.tick(); setStating(task); }} style={s.more}
+          accessibilityLabel={t('tasks.setStatus', { title: task.title, status: t(`tasks.status.${task.status}`) })}
+        >
+          <Icon name="more" size={18} color={c.muted} strokeWidth={2.4} />
+        </Pressable>
       </View>
     );
   };
@@ -135,6 +151,27 @@ export default function Tasks() {
           renderItem={row}
         />
       )}
+      <Sheet open={!!stating} onClose={() => setStating(null)} title={stating?.title ?? ''}>
+        {stating ? (
+          <View style={{ gap: space.xs }} accessibilityRole="radiogroup">
+            {statusChoices(stating).map(({ status, current }) => (
+              <Pressable
+                key={status} accessibilityRole="radio" accessibilityState={{ checked: current }} accessibilityLabel={t(`tasks.status.${status}`)}
+                onPress={() => {
+                  const next = statusChange(stating, status);
+                  setStating(null);
+                  if (next) void change(stating.id, next);
+                }}
+                style={({ pressed }) => [s.state, pressed && { backgroundColor: c.surface2 }]}
+              >
+                <View style={[s.dot, { backgroundColor: STATUS_INK[status] }]} />
+                <AppText weight={current ? 'semibold' : 'medium'} style={{ flex: 1 }}>{t(`tasks.status.${status}`)}</AppText>
+                {current ? <Icon name="check" size={18} color={c.accent} strokeWidth={2.4} /> : null}
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </Sheet>
     </Screen>
   );
 }
@@ -149,4 +186,7 @@ const useStyles = makeStyles((th) => ({
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
   captured: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   review: { flexDirection: 'row', gap: space.sm, marginStart: 'auto' },
+  more: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginTop: -3 },
+  state: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingHorizontal: space.md, borderRadius: 12 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
 }));
