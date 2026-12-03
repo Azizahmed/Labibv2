@@ -3,14 +3,19 @@
  * quotes, code blocks, and bold / code / links inside a line. Anything else stays as the text it is. No HTML, nothing executed:
  * a block is data for the screen to draw.
  */
+import { TASK_MARK_RE } from '@labib/notes';
+
 export type Inline = { kind: 'text' | 'bold' | 'italic' | 'code'; text: string } | { kind: 'link'; text: string; url: string };
 
 export type Block =
   | { kind: 'paragraph'; inline: Inline[] }
   | { kind: 'heading'; level: 1 | 2 | 3; inline: Inline[] }
   | { kind: 'bullet'; inline: Inline[] }
-  /** a checklist's item (`- [ ]`, `- [x]`), as a note keeps it */
-  | { kind: 'check'; done: boolean; inline: Inline[] }
+  /**
+   * a checklist's item (`- [ ]`, `- [x]`), as a note keeps it: `line` is its line in the text (Send to Tasks marks it),
+   * `task` the task it was sent as (`<!-- task:<id> -->`, never drawn as words)
+   */
+  | { kind: 'check'; done: boolean; inline: Inline[]; line: number; task?: string }
   | { kind: 'number'; n: number; inline: Inline[] }
   | { kind: 'quote'; inline: Inline[] }
   | { kind: 'code'; text: string; lang: string }
@@ -64,7 +69,13 @@ export function blocks(markdown: string): Block[] {
     if (heading) { flush(); out.push({ kind: 'heading', level: Math.min(3, heading[1]!.length) as 1 | 2 | 3, inline: inline(heading[2]!.trim()) }); continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push({ kind: 'rule' }); continue; }
     const check = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line);
-    if (check) { flush(); out.push({ kind: 'check', done: check[1] !== ' ', inline: inline(check[2]!) }); continue; }
+    if (check) {
+      flush();
+      const sent = TASK_MARK_RE.exec(check[2]!);
+      const words = sent ? `${check[2]!.slice(0, sent.index)}${check[2]!.slice(sent.index + sent[0].length)}`.trim() : check[2]!;
+      out.push({ kind: 'check', done: check[1] !== ' ', inline: inline(words), line: i, ...(sent ? { task: sent[1]! } : {}) });
+      continue;
+    }
     const bullet = /^\s*[-*+]\s+(.*)$/.exec(line);
     if (bullet) { flush(); out.push({ kind: 'bullet', inline: inline(bullet[1]!) }); continue; }
     const number = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);

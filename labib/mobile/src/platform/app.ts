@@ -704,10 +704,13 @@ export async function loadTasks(): Promise<void> {
   }
 }
 
-/** A new task of the person's, in a group (To do by default). Answers the task, or null when the computer refused. */
-export async function addPhoneTask(title: string, status: TaskStatus = 'todo'): Promise<Task | null> {
+/**
+ * A new task of the person's, in a group (To do by default); `note`: the note a checklist line was sent from (Send to
+ * Tasks). Answers the task, or null when the computer refused.
+ */
+export async function addPhoneTask(title: string, status: TaskStatus = 'todo', note?: string): Promise<Task | null> {
   try {
-    const t = await callComputer('tasks.add', { title, status });
+    const t = await callComputer('tasks.add', { title, status, ...(note ? { note } : {}) });
     patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, t) } }));
     return t;
   } catch {

@@ -1,6 +1,9 @@
-/** A bot's words (Markdown) drawn with the blocks core/markdownLite.ts reads: no HTML, links open in the browser. */
+/**
+ * A bot's words (Markdown) drawn with the blocks core/markdownLite.ts reads: no HTML, links open in the browser. A
+ * note's checklist (`checks`) also offers Send to Tasks on each line not sent yet, and shows In Tasks on a sent one.
+ */
 import { useMemo } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
 import { blocks, type Block, type Inline } from '../core/markdownLite';
 import type { TypeRole } from '../core/theme';
 import { Icon } from './Icon';
@@ -8,6 +11,14 @@ import { AppText } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 interface Look { size: TypeRole; color?: string }
+
+/** a note's checklist lines: Send to Tasks (by the line's place in the text), the lines being sent, the words */
+export interface ChecklistActions {
+  send: (line: number) => void;
+  sending: readonly number[];
+  sendLabel: (title: string) => string;
+  inTasks: string;
+}
 
 function Spans({ items, look }: { items: Inline[]; look: Look }) {
   const s = useStyles();
@@ -27,7 +38,7 @@ function Spans({ items, look }: { items: Inline[]; look: Look }) {
 
 const plain = (items: Inline[]) => items.map((x) => x.text).join('');
 
-function BlockView({ b, look }: { b: Block; look: Look }) {
+function BlockView({ b, look, checks }: { b: Block; look: Look; checks?: ChecklistActions | undefined }) {
   const s = useStyles();
   const { c } = useTheme();
   const ink = look.color ? { color: look.color } : undefined;
@@ -41,6 +52,15 @@ function BlockView({ b, look }: { b: Block; look: Look }) {
           {b.done ? <Icon name="check" size={12} color={c.onAccent} strokeWidth={3} /> : null}
         </View>
         <AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink, b.done ? { color: c.muted, textDecorationLine: 'line-through' } : null]}><Spans items={b.inline} look={look} /></AppText>
+        {b.task && checks ? (
+          <View style={[s.pill, { borderColor: c.accent }]}><Icon name="tasks" size={12} color={c.accent} /><AppText size="note" style={{ color: c.accent }}>{checks.inTasks}</AppText></View>
+        ) : checks && plain(b.inline).trim() ? (
+          checks.sending.includes(b.line) ? <ActivityIndicator size="small" color={c.muted} style={s.sending} /> : (
+            <Pressable accessibilityRole="button" accessibilityLabel={checks.sendLabel(plain(b.inline).trim())} hitSlop={8} onPress={() => checks.send(b.line)} style={[s.pill, { borderColor: c.border }]}>
+              <Icon name="tasks" size={12} color={c.muted} />
+            </Pressable>
+          )
+        ) : null}
       </View>
     );
     case 'number': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>{b.n}.</AppText><AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
@@ -57,16 +77,18 @@ function BlockView({ b, look }: { b: Block; look: Look }) {
 }
 
 /** `size`: the text's role (the chat's bubbles read at body size); `color`: words on a coloured bubble (yours). */
-export function Markdown({ text, size = 'body', color }: { text: string; size?: TypeRole; color?: string }) {
+export function Markdown({ text, size = 'body', color, checks }: { text: string; size?: TypeRole; color?: string; checks?: ChecklistActions }) {
   const list = useMemo(() => blocks(text), [text]);
   const look = useMemo(() => ({ size, ...(color ? { color } : {}) }), [size, color]);
-  return <View style={{ gap: space.sm }}>{list.map((b, i) => <BlockView key={i} b={b} look={look} />)}</View>;
+  return <View style={{ gap: space.sm }}>{list.map((b, i) => <BlockView key={i} b={b} look={look} checks={checks} />)}</View>;
 }
 
 const useStyles = makeStyles((t) => ({
   inlineCode: { fontFamily: t.font.mono, backgroundColor: t.c.codeBg, fontSize: 14 },
   mono: { fontFamily: t.font.mono },
   item: { flexDirection: 'row', gap: space.sm },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 2, paddingHorizontal: 7, height: 24, borderRadius: 12, borderWidth: 1 },
+  sending: { alignSelf: 'flex-start', marginTop: 4 },
   box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.6, alignItems: 'center', justifyContent: 'center', marginTop: 3 },
   quote: { borderStartWidth: 3, borderStartColor: t.c.border, paddingStart: space.md },
   code: { backgroundColor: t.c.codeBg, borderRadius: radius.sm, padding: space.md },

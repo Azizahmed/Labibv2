@@ -2,13 +2,15 @@
  * One note on the phone: read as Markdown, Edit to change its title and words, Save. The save carries the time the note
  * was read at, so when another screen (the computer's window, another phone, a bot) saved first, the computer refuses,
  * the newer note shows, and the person's own words stay below to copy instead of being lost or writing over it.
+ * While it is read, each checklist line not sent yet has Send to Tasks: a task of the person's, once, and the line keeps
+ * an In Tasks mark (core/notes.ts `sendLine`). One way only: ticking either side later changes only that side.
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 import type { Note } from '@appubot/protocol';
-import { noteTitle } from '../../src/core/notes';
-import { openPhoneNote, removePhoneNote, savePhoneNote } from '../../src/platform/app';
+import { noteTitle, sendLine } from '../../src/core/notes';
+import { addPhoneTask, openPhoneNote, removePhoneNote, savePhoneNote } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -30,6 +32,8 @@ export default function NoteScreen() {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [mine, setMine] = useState<string | null>(null);
+  const [sending, setSending] = useState<number[]>([]);
+  const [sendSays, setSendSays] = useState<'sent' | 'failed' | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -51,6 +55,19 @@ export default function NoteScreen() {
       return;
     }
     setFailed(true);
+  };
+  // Send to Tasks: one checklist line made into a task, then the note saved with the line's In Tasks mark
+  const send = async (line: number) => {
+    if (!note || sending.includes(line)) return;
+    setSending((x) => [...x, line]);
+    setSendSays(null);
+    const r = await sendLine(note, line, {
+      add: (title, done) => addPhoneTask(title, done ? 'done' : 'todo', note.id),
+      save: (b, base) => savePhoneNote(note.id, { title: note.title, body: b }, base),
+    });
+    setSending((x) => x.filter((n) => n !== line));
+    if (r.note) { setNote(r.note); setTitle(r.note.title); setBody(r.note.body); }
+    if (r.ok) { haptics.tick(); setSendSays('sent'); } else if (r.reason !== 'sent') setSendSays('failed');
   };
   const remove = () => {
     if (!note) return;
@@ -88,6 +105,11 @@ export default function NoteScreen() {
             </Card>
           ) : null}
           {failed ? <AppText size="small" style={{ color: c.danger }}>{t('notes.failed')}</AppText> : null}
+          {sendSays ? (
+            <AppText size="small" accessibilityLiveRegion="polite" style={{ color: sendSays === 'failed' ? c.danger : c.muted }}>
+              {sendSays === 'failed' ? t('notes.sendFailed') : t('notes.sentToTasks')}
+            </AppText>
+          ) : null}
           {note.source.kind === 'bot' ? (
             <View style={s.by}>
               {bot ? <BotFace bot={bot} size={18} /> : null}
@@ -102,7 +124,12 @@ export default function NoteScreen() {
           ) : (
             <>
               {note.title ? <AppText auto own size="title" weight="bold">{note.title}</AppText> : null}
-              {note.body ? <Markdown text={note.body} /> : <AppText tone="muted">{t('notes.bodyPlaceholder')}</AppText>}
+              {note.body ? (
+                <Markdown
+                  text={note.body}
+                  checks={{ send: (line) => void send(line), sending, sendLabel: (title) => t('notes.sendToTasksLine', { title }), inTasks: t('notes.inTasks') }}
+                />
+              ) : <AppText tone="muted">{t('notes.bodyPlaceholder')}</AppText>}
             </>
           )}
         </ScrollView>

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { Note, NoteSummary } from '@appubot/protocol';
-import { emptyNotes, noteTitle, withNote } from './notes';
+import type { Note, NoteSummary, Task } from '@appubot/protocol';
+import { emptyNotes, noteTitle, sendLine, withNote, type NoteSave } from './notes';
 import { translate } from './i18n';
 
 const note = (o: Partial<Note> & Pick<Note, 'id'>): Note => ({
@@ -33,5 +33,51 @@ describe('Notes on the phone', () => {
     expect(translate('en', 'notes.tab')).toBe('Notes');
     expect(translate('ar', 'notes.tab')).toBe('الملاحظات');
     expect(translate('ar', 'notes.conflict')).toContain('جهاز آخر');
+  });
+});
+
+describe('Send to Tasks on the phone', () => {
+  const task = (id: string, title: string): Task => ({ id, title, notes: '', status: 'todo', priority: 'normal', assignee: { kind: 'person' }, shared: false, blockedBy: [], source: { kind: 'person' }, suggested: [], createdAt: 1, updatedAt: 1 });
+  const io = (o: { conflictFirst?: Note } = {}) => {
+    const added: [string, boolean][] = [];
+    const saved: [string, number][] = [];
+    let conflict = o.conflictFirst;
+    return {
+      added, saved,
+      add: async (title: string, done: boolean) => { added.push([title, done]); return task(`task_${added.length}`, title); },
+      save: async (body: string, base: number): Promise<NoteSave> => {
+        saved.push([body, base]);
+        if (conflict) { const c = conflict; conflict = undefined; return { ok: false, conflict: c }; }
+        return { ok: true, note: note({ id: 'note_1', body, updatedAt: base + 1 }) };
+      },
+    };
+  };
+
+  test('a line makes one task and is saved with its mark, from the copy read', async () => {
+    const x = io();
+    const r = await sendLine(note({ id: 'note_1', body: '# Shop\n- [ ] Buy **milk**', updatedAt: 7 }), 1, x);
+    expect(x.added).toEqual([['Buy milk', false]]);
+    expect(x.saved).toEqual([['# Shop\n- [ ] Buy **milk** <!-- task:task_1 -->', 7]]);
+    expect(r).toMatchObject({ ok: true });
+  });
+
+  test('a line already sent is not sent again', async () => {
+    const x = io();
+    expect(await sendLine(note({ id: 'note_1', body: '- [ ] Buy milk <!-- task:task_1 -->' }), 0, x)).toEqual({ ok: false, reason: 'sent' });
+    expect(x.added).toEqual([]);
+  });
+
+  test('another screen saved first: the mark goes on the same item in the newer note', async () => {
+    const newer = note({ id: 'note_1', body: 'Added on the desktop\n- [ ] Buy milk', updatedAt: 20 });
+    const x = io({ conflictFirst: newer });
+    const r = await sendLine(note({ id: 'note_1', body: '- [ ] Buy milk', updatedAt: 7 }), 0, x);
+    expect(x.saved.at(-1)).toEqual(['Added on the desktop\n- [ ] Buy milk <!-- task:task_1 -->', 20]);
+    expect(r.ok).toBe(true);
+    expect(x.added).toHaveLength(1);
+  });
+
+  test('the Send to Tasks words in Arabic', () => {
+    expect(translate('ar', 'notes.sendToTasks')).toBe('أرسل إلى المهام');
+    expect(translate('ar', 'notes.inTasks')).toBe('في المهام');
   });
 });
