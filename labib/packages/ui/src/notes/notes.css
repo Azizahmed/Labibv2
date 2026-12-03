@@ -5,6 +5,8 @@
 .lb-notes { display: flex; min-height: 0; height: 100%; gap: 0; margin-inline: -16px; margin-block: -6px -32px; }
 .lb-notes-icon { display: inline-flex; flex-shrink: 0; }
 .lb-notes-icon svg { display: block; }
+/* an icon that points along the line (editor/icons.ts MIRRORED_ICONS) turns round in Arabic, as My tasks' arrows do */
+html[dir='rtl'] .lb-notes-flip { transform: scaleX(-1); }
 
 /* the list, on the start side */
 .lb-notes-side { display: flex; flex-direction: column; width: 320px; flex-shrink: 0; min-height: 0; border-inline-end: 1px solid var(--ab-border-subtle, var(--ab-border)); }

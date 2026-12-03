@@ -67,6 +67,8 @@ interface CardProps {
 }
 
 function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: CardProps) {
+  // LABIB: in Arabic the deck is on the window's left (its end side), so it comes in, and is swiped out, to the left
+  const out = document.documentElement.dir === 'rtl' ? -1 : 1;
   // the timer runs only while the deck isn't hovered, and goes on from where it stopped
   const left = useRef<number>(LIFE_MS[t.level]);
   useEffect(() => {
@@ -103,22 +105,22 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
   return (
     <motion.div
       // T3 Code's toast: in from the window's right edge, out the same way, fading
-      initial={{ x: 'calc(100% + 16px)' }}
+      initial={{ x: `calc(${out} * (100% + 16px))` }}
       animate={{
         opacity: index >= SHOWN && !expanded ? 0 : 1,
         x: 0,
         y,
         scale: expanded ? 1 : 1 - Math.min(index, SHOWN - 1) * 0.05,
       }}
-      exit={{ opacity: 0, x: 'calc(100% + 16px)' }}
+      exit={{ opacity: 0, x: `calc(${out} * (100% + 16px))` }}
       transition={{ duration: 0.5, ease: EASE_OUT }}
       drag="x"
       dragConstraints={{ left: 0, right: 0 }}
-      dragElastic={{ left: 0.05, right: 0.9 }}
+      dragElastic={out < 0 ? { left: 0.9, right: 0.05 } : { left: 0.05, right: 0.9 }}
       dragSnapToOrigin
       onDragStart={() => { dragged.current = true; }}
       onDragEnd={(_, info) => {
-        if (info.offset.x > 90 || info.velocity.x > 600) close();
+        if (info.offset.x * out > 90 || info.velocity.x * out > 600) close();
         setTimeout(() => { dragged.current = false; }, 0);
       }}
       // the deck is the live region (aria-live); a card that opens its thread takes focus and Enter like a button
@@ -204,8 +206,10 @@ export function Toaster() {
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       // past the cards' own height so moving between them doesn't fold the deck
-      style={{ height: height + (hover ? 12 : 0) }}
-      className="fixed top-16 right-4 z-[90] w-[360px]"
+      // LABIB: on the end side (the left in Arabic, away from the rail), and under a page's own head where it is taller
+      // than the chat's (My tasks' tab row: @labib/ui tasks.css sets --lb-toast-top)
+      style={{ height: height + (hover ? 12 : 0), top: 'var(--lb-toast-top, 4rem)' }}
+      className="fixed end-4 z-[90] w-[360px]"
     >
       <AnimatePresence initial={false}>
         {placed.map(({ t, i, y }) => (

@@ -18,7 +18,7 @@ import { blockField, blockRefresher, directionPlugin, focusTracker, livePreviewP
 import { slashCompletion, slashOptionRender, slashTooltipClass } from './slash';
 import { editorConfig, type NotesEditorConfig } from './config';
 import { insertLink, toggleWrap } from './commands';
-import { sendableLines, sendingField, sendLifecycle, taskMarkAtoms } from './send';
+import { selectedLines, sendingField, sendLifecycle, taskMarkAtoms } from './send';
 
 const highlight = HighlightStyle.define([
   { tag: tg.heading, fontWeight: '650' },
@@ -130,7 +130,7 @@ export function NoteEditor(props: NoteEditorProps & { addFiles: (view: EditorVie
         { key: 'Mod-k', run: (v) => { v.dispatch(insertLink(v.state)); return true; } },
         { key: 'Mod-j', run: askAi },
         // Send to Tasks: the checklist lines the cursor or the selection is on
-        { key: 'Mod-Shift-Enter', run: (v) => { cfg.sendToTasks(v, sendableLines(v.state)); return true; } },
+        { key: 'Mod-Shift-Enter', run: (v) => { cfg.sendToTasks(v, selectedLines(v.state)); return true; } },
         ...closeBracketsKeymap, ...markdownKeymap, ...completionKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap,
       ]),
       // what the person (or a toolbar button) changed; text read again from the computer isn't a change to save

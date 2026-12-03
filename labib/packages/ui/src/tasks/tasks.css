@@ -7,6 +7,9 @@
 html[dir='rtl'] .lb-tasks-flip { transform: scaleX(-1); }
 .lb-tasks-muted { color: var(--ab-muted); }
 
+/* while the page is open, the window's notices (the app's Toaster, top end) sit under its head, clear of the tab row */
+html:has(.lb-tasks-head) { --lb-toast-top: 112px; }
+
 /* the head: the title, the ✕, the view tabs */
 .lb-tasks-head { flex-shrink: 0; padding-inline: 24px; padding-block-start: 18px; border-block-end: 1px solid var(--ab-border-subtle, var(--ab-border)); -webkit-app-region: drag; }
 .lb-tasks-head button { -webkit-app-region: no-drag; }

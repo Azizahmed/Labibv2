@@ -18,7 +18,8 @@ export interface NotesBridge {
   call<M extends NotesMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>>;
   /** the window's bots: Ask AI's choice, and the name on a bot's note */
   useBots(): readonly Bot[];
-  toast(title: string, level?: 'success' | 'error' | 'info'): void;
+  /** a notice; `action` is a button on it (Send to Tasks' Open the task) */
+  toast(title: string, level?: 'success' | 'error' | 'info', action?: { label: string; onClick: () => void }): void;
   confirm(o: { title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }): void;
   /** a file the person added, kept on the computer (the gateway's upload): its `/files/<id>` address */
   upload(file: File): Promise<{ url: string; name: string; mimeType: string }>;

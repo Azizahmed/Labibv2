@@ -2,8 +2,8 @@
  * The editor's icons as SVG text, for the parts CodeMirror draws outside React (the slash menu's rows, the callouts'
  * labels): Lucide's shapes on a 24-unit grid, stroked in the text colour, as the rest of My tasks draws them.
  */
-const svg = (paths: string, size = 16): string =>
-  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+const svg = (paths: string, size = 16, mirror = false): string =>
+  `<svg aria-hidden="true"${mirror ? ' class="lb-notes-flip"' : ''} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 
 export const ICON_PATHS = {
   sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
@@ -44,7 +44,11 @@ export const ICON_PATHS = {
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;
-export const iconSvg = (name: IconName, size = 16): string => svg(ICON_PATHS[name], size);
+
+/** the icons that point along the line (Send to Tasks' list with its + at the end): mirrored in Arabic (notes.css) */
+export const MIRRORED_ICONS: ReadonlySet<IconName> = new Set<IconName>(['listPlus']);
+
+export const iconSvg = (name: IconName, size = 16): string => svg(ICON_PATHS[name], size, MIRRORED_ICONS.has(name));
 
 /** the callout kinds Labib names and draws (`> [!tip]`); any other kind reads as a note */
 export const CALLOUT_ICON: Record<string, IconName> = {

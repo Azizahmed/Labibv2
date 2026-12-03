@@ -251,6 +251,18 @@ describe('strings and direction', () => {
     const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
     expect(css).not.toMatch(/(?:margin|padding|border)-(?:left|right)\b|\b(?:left|right):|text-align: (?:left|right)/);
   });
+
+  it('keeps the window\'s notices off the tab row and the rail: under the head, on the end side (left in Arabic)', () => {
+    const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
+    // the head is 103px tall (title, then the tabs); the app's Toaster reads this, 4rem elsewhere
+    expect(css).toContain('html:has(.lb-tasks-head) { --lb-toast-top: 112px; }');
+    const toaster = readFileSync(join(__dirname, '../../../../apps/desktop/src/renderer/src/features/notifications/Toaster.tsx'), 'utf8');
+    expect(toaster).toContain("top: 'var(--lb-toast-top, 4rem)'");
+    expect(toaster).toMatch(/className="fixed end-4 /);
+    expect(toaster).not.toMatch(/\bright-4\b/);
+    // it comes in from, and is swiped out to, the side it sits on
+    expect(toaster).toContain("document.documentElement.dir === 'rtl' ? -1 : 1");
+  });
 });
 
 describe('a day and a time (finding #68)', () => {
