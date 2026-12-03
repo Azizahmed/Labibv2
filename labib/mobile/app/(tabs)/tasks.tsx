@@ -1,7 +1,8 @@
 /**
  * My tasks («مهامي») on the phone: the desktop's list in its three groups (To do, In progress, Done), which fold and show
  * their counts, subtasks under their task; add a task, tick one off, and Keep or Dismiss one a bot captured. The
- * Schedule stays on the computer for now. Pull down to read the list again.
+ * Schedule stays on the computer for now. Pull down to read the list again. A switch at the top turns to Notes
+ * («الملاحظات», src/ui/NotesList.tsx), read from the computer only once the person turns to them.
  */
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, View } from 'react-native';
@@ -12,9 +13,10 @@ import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
-import { AppText, Button, Empty, Field, Header, Screen } from '../../src/ui/kit';
+import { AppText, Button, Chip, Empty, Field, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { WorkspaceBar } from '../../src/ui/WorkspacePill';
+import { NotesList } from '../../src/ui/NotesList';
 import { makeStyles, space, useTheme } from '../../src/ui/theme';
 
 const PRIORITY_INK = { urgent: '#e5484d', high: '#f5a524', normal: '#3e63dd', low: '#8b8d98' } as const;
@@ -30,6 +32,7 @@ export default function Tasks() {
   const [draft, setDraft] = useState('');
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
+  const [side, setSide] = useState<'tasks' | 'notes'>('tasks');
   const today = dayKey(new Date());
   const due = dueNowCount(tasks.items, today);
   const sections = useMemo(() => (tasks.items.length ? taskSections(tasks.items) : []).map((x) => ({ ...x, data: folded.includes(x.status) ? [] : x.lines, count: x.lines.length })), [tasks.items, folded]);
@@ -93,10 +96,14 @@ export default function Tasks() {
 
   return (
     <Screen>
-      <Header title={t('tasks.title')} subtitle={due ? tn('tasks.due', due) : undefined} />
+      <Header title={side === 'notes' ? t('notes.title') : t('tasks.title')} subtitle={side === 'tasks' && due ? tn('tasks.due', due) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
-      {tasks.unavailable ? <Empty icon="tasks" title={t('tasks.title')} body={t('tasks.unavailable')} /> : (
+      <View style={s.switch} accessibilityRole="radiogroup" accessibilityLabel={t('notes.switch')}>
+        <Chip label={t('tasks.title')} on={side === 'tasks'} onPress={() => setSide('tasks')} />
+        <Chip label={t('notes.tab')} on={side === 'notes'} onPress={() => setSide('notes')} />
+      </View>
+      {side === 'notes' ? <NotesList /> : tasks.unavailable ? <Empty icon="tasks" title={t('tasks.title')} body={t('tasks.unavailable')} /> : (
         <SectionList
           sections={sections}
           keyExtractor={(x) => x.task.id}
@@ -133,6 +140,7 @@ export default function Tasks() {
 }
 
 const useStyles = makeStyles((th) => ({
+  switch: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
   add: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
   group: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
   pill: { borderRadius: 6, paddingHorizontal: 9, paddingVertical: 3 },

@@ -1,6 +1,6 @@
 /**
- * A small reader for what a bot writes (Markdown), enough for a phone chat: paragraphs, headings, lists, quotes, code
- * blocks, and bold / code / links inside a line. Anything else stays as the text it is. No HTML, nothing executed:
+ * A small reader for what a bot writes (Markdown), enough for a phone chat: paragraphs, headings, lists, checklists,
+ * quotes, code blocks, and bold / code / links inside a line. Anything else stays as the text it is. No HTML, nothing executed:
  * a block is data for the screen to draw.
  */
 export type Inline = { kind: 'text' | 'bold' | 'italic' | 'code'; text: string } | { kind: 'link'; text: string; url: string };
@@ -9,6 +9,8 @@ export type Block =
   | { kind: 'paragraph'; inline: Inline[] }
   | { kind: 'heading'; level: 1 | 2 | 3; inline: Inline[] }
   | { kind: 'bullet'; inline: Inline[] }
+  /** a checklist's item (`- [ ]`, `- [x]`), as a note keeps it */
+  | { kind: 'check'; done: boolean; inline: Inline[] }
   | { kind: 'number'; n: number; inline: Inline[] }
   | { kind: 'quote'; inline: Inline[] }
   | { kind: 'code'; text: string; lang: string }
@@ -61,11 +63,16 @@ export function blocks(markdown: string): Block[] {
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
     if (heading) { flush(); out.push({ kind: 'heading', level: Math.min(3, heading[1]!.length) as 1 | 2 | 3, inline: inline(heading[2]!.trim()) }); continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push({ kind: 'rule' }); continue; }
+    const check = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line);
+    if (check) { flush(); out.push({ kind: 'check', done: check[1] !== ' ', inline: inline(check[2]!) }); continue; }
     const bullet = /^\s*[-*+]\s+(.*)$/.exec(line);
     if (bullet) { flush(); out.push({ kind: 'bullet', inline: inline(bullet[1]!) }); continue; }
     const number = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
     if (number) { flush(); out.push({ kind: 'number', n: Number(number[1]), inline: inline(number[2]!) }); continue; }
     const quote = /^\s*>\s?(.*)$/.exec(line);
+    // a callout's head (`> [!tip] Decision`, as notes write them) reads as its title in bold
+    const callout = quote && /^\[!\w+\][+-]?\s*(.*)$/.exec(quote[1]!);
+    if (callout) { flush(); out.push({ kind: 'quote', inline: callout[1] ? [{ kind: 'bold', text: callout[1] }] : [] }); continue; }
     if (quote) { flush(); out.push({ kind: 'quote', inline: inline(quote[1]!) }); continue; }
     para.push(line.trim());
   }
