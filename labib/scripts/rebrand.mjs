@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(here, '..', '..');
 const require = createRequire(join(ROOT, 'package.json'));
-const ts = require('typescript');
+const babelParser = require('@babel/parser');
 
 const BRAND = 'labib/packages/brand/assets';
 const SITE = 'labib.azoz.cloud';
@@ -92,8 +92,10 @@ const FILE_TEXT_RULES = {
 
 /** Code files: rewrite string literals, template pieces and JSX text only. */
 function rebrandCode(path, src) {
-  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : path.endsWith('.ts') || path.endsWith('.mts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  const sf = ts.createSourceFile(path, src, ts.ScriptTarget.Latest, false, kind);
+  const plugins = ['decorators-legacy'];
+  if (path.endsWith('.ts') || path.endsWith('.tsx') || path.endsWith('.mts')) plugins.push('typescript');
+  if (path.endsWith('.tsx') || path.endsWith('.jsx')) plugins.push('jsx');
+  const ast = babelParser.parse(src, { sourceType: 'unambiguous', errorRecovery: true, plugins });
   const edits = [];
   const literal = (start, end) => {
     const text = src.slice(start, end);
@@ -103,25 +105,32 @@ function rebrandCode(path, src) {
     if (next !== text) edits.push([start, end, next]);
   };
   const visit = (node) => {
-    switch (node.kind) {
-      case ts.SyntaxKind.StringLiteral:
-      case ts.SyntaxKind.NoSubstitutionTemplateLiteral:
-      case ts.SyntaxKind.RegularExpressionLiteral:
-      case ts.SyntaxKind.JsxText:
-        literal(node.getStart(sf), node.getEnd());
+    if (!node || typeof node !== 'object') return;
+    switch (node.type) {
+      case 'StringLiteral':
+      case 'DirectiveLiteral':
+      case 'RegExpLiteral':
+      case 'JSXText':
+        if (typeof node.start === 'number' && typeof node.end === 'number') literal(node.start, node.end);
         return;
-      case ts.SyntaxKind.TemplateExpression:
-        literal(node.head.getStart(sf), node.head.getEnd());
-        for (const span of node.templateSpans) {
-          visit(span.expression);
-          literal(span.literal.getStart(sf), span.literal.getEnd());
+      case 'TemplateLiteral':
+        for (const q of node.quasis ?? []) {
+          if (typeof q.start === 'number' && typeof q.end === 'number') literal(q.start, q.end);
         }
+        for (const expr of node.expressions ?? []) visit(expr);
         return;
       default:
-        ts.forEachChild(node, visit);
+        for (const [k, v] of Object.entries(node)) {
+          if (k === 'loc' || k === 'start' || k === 'end' || k === 'tokens' || k === 'comments' || k === 'extra') continue;
+          if (Array.isArray(v)) {
+            for (const item of v) if (item && typeof item.type === 'string') visit(item);
+          } else if (v && typeof v.type === 'string') {
+            visit(v);
+          }
+        }
     }
   };
-  visit(sf);
+  visit(ast.program);
   if (!edits.length) return src;
   let out = '';
   let at = 0;
