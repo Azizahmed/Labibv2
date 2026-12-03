@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@appubot/protocol": "workspace:*",
-    "ws": "^8.22.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@appubot/client": "workspace:*",

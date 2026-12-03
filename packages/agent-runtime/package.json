@@ -17,7 +17,7 @@
     "@agentclientprotocol/codex-acp": "^2.2.2",
     "@agentclientprotocol/sdk": "^1.8.0",
     "@appubot/protocol": "workspace:*",
-    "zod": "^4.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "typescript": "^5.9.0"

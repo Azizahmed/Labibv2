@@ -14,13 +14,13 @@
   },
   "dependencies": {
     "marked": "16.4.2",
-    "next": "16.4.6",
+    "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/node": "^22",
-    "@types/react": "^19",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19",
     "typescript": "^5",
     "vitest": "3.2.4"
