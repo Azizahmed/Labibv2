@@ -67,9 +67,9 @@ describe('teams on the cloud account', () => {
     expect(v.teams![0]).toMatchObject({
       paired: false,
       team: { id: 'team_acme', canManage: true, used: 3, maxMembers: 5, people: expect.arrayContaining([expect.objectContaining({ email: 'carol@acme.test', status: 'invited' }), expect.objectContaining({ you: true, role: 'admin' })]) },
-      computer: { state: 'running', team: { id: 'team_acme', name: 'Acme' }, plan: { id: 'team', seats: 3, kind: 'work', price: { display: '$89' } }, computer: { hostName: 'Acme' } },
+      computer: { state: 'running', team: { id: 'team_acme', name: 'Acme' }, plan: { id: 'team', seats: 3, kind: 'work', price: { display: 'SAR 349' } /* LABIB: SAR */ }, computer: { hostName: 'Acme' } },
     });
-    expect(v.catalog?.work?.plans.map((p) => [p.id, p.base.monthly?.display, p.perMember.monthly?.display, p.maxMembers])).toEqual([['team', '$49', '$20', 5], ['business', '$79', '$20', 15], ['scale', '$109', '$20', 30]]);
+    expect(v.catalog?.work?.plans.map((p) => [p.id, p.base.monthly?.display, p.perMember.monthly?.display, p.maxMembers])).toEqual([['team', 'SAR 199', 'SAR 75', 5], ['business', 'SAR 299', 'SAR 75', 15], ['scale', 'SAR 409', 'SAR 75', 30]]); // LABIB: Labib's SAR prices
   });
 
   it('keeps the team rules: a free seat to invite, seats within the plan, more seats at once and fewer at the renewal', async () => {

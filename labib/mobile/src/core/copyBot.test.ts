@@ -1,7 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { Workspace } from '@appubot/protocol';
-import { PHONE_COPY_DEFAULTS, copyParams, copyTargets, markPaint, workspaceLabel } from './copyBot';
-import { MARK_COLOURS } from '@labib/workspaces/marks';
+import * as copyBot from './copyBot';
+import { PHONE_COPY_DEFAULTS, copyParams, copyTargets, workspaceLabel } from './copyBot';
 import { translate } from './i18n';
 
 const ws = (over: Partial<Workspace>): Workspace => ({ id: 'wstudio123', name: 'Studio', kind: 'local', mark: { colour: 4, pattern: 7 }, state: 'active', current: false, createdAt: 1, muted: false, ...over });
@@ -32,8 +34,18 @@ describe('Copy to… on the phone', () => {
     expect(translate('ar', 'copy.cloudLine')).toMatch(/نافذة الكمبيوتر/);
   });
 
-  test('draws the marks as the computer’s window does', () => {
-    expect(markPaint({ colour: 4, pattern: 0 })).toMatchObject({ fill: MARK_COLOURS[4]!.fill, ink: MARK_COLOURS[4]!.ink });
-    expect(markPaint({ colour: 0, pattern: 0 }).dots.filter(Boolean)).toHaveLength(4);
+  test('shows a workspace by its name alone, with no mark, wherever one appears (finding #75)', () => {
+    const root = join(__dirname, '..', '..');
+    expect(existsSync(join(root, 'src/ui/MarkTile.tsx'))).toBe(false);
+    expect(copyBot).not.toHaveProperty('markPaint');
+    for (const f of ['src/ui/WorkspacePill.tsx', 'src/ui/WorkspaceSheet.tsx', 'src/ui/BotActionsSheet.tsx', 'app/(tabs)/settings.tsx']) {
+      const text = readFileSync(join(root, f), 'utf8');
+      expect(text, f).not.toMatch(/MarkTile|markPaint|markLabel|ws\.colour\.|ws\.shuffle/);
+    }
+    // the colour names, Shuffle and the "Mark" row are gone in both languages; a full computer still says why
+    expect(translate('en', 'ws.mark.full')).toMatch(/as many workspaces/);
+    expect(translate('ar', 'ws.mark.full')).toMatch(/مساحات العمل/);
+    expect(translate('en', 'ws.error.mark_taken')).not.toMatch(/Shuffle|mark/);
+    expect(translate('ar', 'ws.error.mark_taken')).not.toMatch(/عشوائي|الشارة/);
   });
 });

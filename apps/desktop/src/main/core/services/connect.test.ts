@@ -424,6 +424,7 @@ describe('Labib Connect', () => {
     expect(core2.services.connect.info().state).toBe('up');
   });
 
+  // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
   it('time this app lost to being busy is not held against the relay: no drop, a fresh ping, and a line in the log', async () => {
     const relay = await newRelay();
     const lines: string[] = [];

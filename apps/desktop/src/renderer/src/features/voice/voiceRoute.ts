@@ -36,6 +36,7 @@ export function voiceRouteFor(o: {
   return { hear: 'mac', speak: reads ? 'screen' : 'mac' };
 }
 
+// LABIB: the call reads with the chosen voice when this computer reads for another
 /**
  * The voice a reply is read in: the one picked in Settings › Voice. When this Mac reads for another computer on screen,
  * that pick holds where this Mac reads with the same voice model; otherwise this Mac's own pick (its model has other

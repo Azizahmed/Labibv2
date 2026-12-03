@@ -37,6 +37,7 @@ export class LoginsService {
   /** the scope's folder under the data folder (`''`: the data folder itself), made 0700 */
   dirOf(scope: LoginScope): string {
     if (!scope) return this.ctx.paths.dataDir;
+    // LABIB: B.4: agents' folders outside the core's data, owned by their user
     const dir = join(this.ctx.paths.dataDir, 'members', this.slug(scope));
     this.ensureDir(dir);
     return dir;
@@ -44,10 +45,11 @@ export class LoginsService {
   /** the home folder the scope's agents run with (`LoginEnv.loginHome`); none for the computer's own */
   homeOf(scope: LoginScope): string | undefined {
     if (!scope) return undefined;
-    // Labib: with a folder of the agents' own (`CorePaths.agentDir`) the home goes there, apart from the scope's keys
+    // LABIB: with a folder of the agents' own (`CorePaths.agentDir`) the home goes there, apart from the scope's keys
     const agents = this.ctx.paths.agentDir;
     const home = agents ? join(agents, 'members', this.slug(scope), 'home') : join(this.dirOf(scope), 'home');
     this.ensureDir(home);
+    // LABIB: B.4: agents' folders outside the core's data, owned by their user
     if (agents) this.ctx.deps.agentOwn?.(home);
     return home;
   }
@@ -69,6 +71,7 @@ export class LoginsService {
     return botLoginsText(mode, bot.memberId ? { email: email || bot.memberId } : undefined);
   }
 
+  // LABIB: B.4: agents' folders outside the core's data, owned by their user
   private slug(scope: LoginScope): string { return scope.replace(/^member:/, '').replace(/[^A-Za-z0-9_-]/g, '_'); }
 
   private ensureDir(dir: string): void {

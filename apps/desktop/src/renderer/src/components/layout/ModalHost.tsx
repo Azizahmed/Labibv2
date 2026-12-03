@@ -99,6 +99,7 @@ export function ModalHost() {
   const close = ui.closeModal;
   return (
     <>
+      {/* LABIB: Labib's dialogs (hire a team, copy a bot, workspaces) */}
       <OnceOpened open={modal?.kind === 'new-bot'}><NewBotDialog open={modal?.kind === 'new-bot'} onClose={close} botId={modal?.kind === 'new-bot' ? modal.botId : undefined} preset={modal?.kind === 'new-bot' ? modal.preset : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'teach'}><TeachDialog open={modal?.kind === 'teach'} onClose={close} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'skill'}><SkillDialog open={modal?.kind === 'skill'} onClose={close} botId={modal?.kind === 'skill' ? modal.botId : ''} name={modal?.kind === 'skill' ? modal.name : undefined} /></OnceOpened>

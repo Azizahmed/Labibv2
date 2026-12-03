@@ -190,12 +190,13 @@ describe('state, prepare and locale', () => {
     expect((await control(h, 'POST', '/state', { state: 'asleep' })).status).toBe(400);
   });
 
-  it('applies the logins setting of a team’s computer', async () => {
+  it('applies the logins setting of a team’s computer: always each person’s own (shared logins are retired)', async () => {
     const h = await makeHeadless();
     await control(h, 'POST', '/state', { state: 'ok', logins: 'shared' });
-    expect(h.core.ctx.s.system.cloudLogins()).toBe('shared');
+    expect(h.core.ctx.s.system.cloudLogins()).toBe('own');
+    expect(h.core.ctx.s.system.loginsWereShared()).toBe(true);
     await control(h, 'POST', '/state', { state: 'ok' });
-    expect(h.core.ctx.s.system.cloudLogins()).toBe('shared');
+    expect(h.core.ctx.s.system.cloudLogins()).toBe('own');
   });
 
   it('prepares to stop: nothing running is nothing to wait for, the routines pause, and a state of ok undoes it', async () => {

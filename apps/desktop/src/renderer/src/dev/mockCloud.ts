@@ -26,10 +26,12 @@ import { GatewayError } from '../lib/gateway';
 import { fixStart, paywallStart } from '../features/cloud/cloudAccount';
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
+import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/ui/cloudPromo'; // LABIB: Labib's SAR prices
 
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
+  // LABIB: the typed handler list needs Labib's routes (#14, #20)
   | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
@@ -77,14 +79,17 @@ export const mockOpenComputerMenu = (): boolean => q().get('menu') === 'computer
 const H = 3600;
 const DAY = 86_400_000;
 
-const price = (cents: number, interval: 'month' | 'year') => ({ amount: cents, currency: 'USD', display: `$${cents / 100}`, interval, taxInclusive: false });
+// LABIB: Labib's prices, SAR with VAT, from @labib/brand's copy of the backend's table (labib/server/src/plans.ts)
+const price = (halalas: number, interval: 'month' | 'year') => sarPrice(halalas, interval);
+const H_ = PLAN_MONTHLY_HALALAS;
 /** the four personal plans at the backend's prices (placeholders; the real ones come from the backend's catalog) */
 const CATALOG: CloudCatalog = {
   plans: [
-    { id: 'starter', name: 'Starter', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: price(1900, 'month'), yearly: price(19000, 'year') },
-    { id: 'pro', name: 'Pro', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: price(4900, 'month'), yearly: price(49000, 'year') },
-    { id: 'max', name: 'Max', blurb: 'Many bots at once, heavy websites, long jobs and big files, all in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: price(7900, 'month'), yearly: price(79000, 'year') },
-    { id: 'ultra', name: 'Ultra', blurb: 'The biggest computer in the cloud, for bots that never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: price(10900, 'month'), yearly: price(109000, 'year') },
+    // LABIB: the typed handler list needs Labib's routes (#14, #20)
+    { id: 'starter', name: 'Starter', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: price(H_.starter, 'month'), yearly: price(H_.starter * 10, 'year') },
+    { id: 'pro', name: 'Pro', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: price(H_.pro, 'month'), yearly: price(H_.pro * 10, 'year') },
+    { id: 'max', name: 'Max', blurb: 'Many bots at once, heavy websites, long jobs and big files, all in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: price(H_.max, 'month'), yearly: price(H_.max * 10, 'year') },
+    { id: 'ultra', name: 'Ultra', blurb: 'The biggest computer in the cloud, for bots that never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: price(H_.ultra, 'month'), yearly: price(H_.ultra * 10, 'year') },
   ],
   asOf: Date.now(),
 };
@@ -92,8 +97,9 @@ const catalogPlan = (id: CloudPlanId) => CATALOG.plans.find((p) => p.id === id) 
 /** the Work plans: base (the first member included) + $20 per extra member (yearly 10×), 2–30 people, up to 5 / 15 / 30 */
 const work = (id: CloudWorkPlanId, name: string, blurb: string, base: number, shape: { cpu: number; memory: number; disk: number }, maxMembers: number) => ({
   id, name, blurb, shape, minMembers: 2, maxMembers,
-  base: { monthly: price(base * 100, 'month'), yearly: price(base * 1000, 'year') },
-  perMember: { monthly: price(2000, 'month'), yearly: price(20000, 'year') },
+  // LABIB: the typed handler list needs Labib's routes (#14, #20)
+  base: { monthly: price(H_[id], 'month'), yearly: price(H_[id] * 10, 'year') },
+  perMember: { monthly: price(MEMBER_MONTHLY_HALALAS, 'month'), yearly: price(MEMBER_MONTHLY_HALALAS * 10, 'year') },
 });
 CATALOG.work = {
   plans: [
@@ -319,7 +325,7 @@ function teamChange(t: MockTeam, p: { plan: CloudPlanId; interval: CloudInterval
   if (seats < team.used) throw new GatewayError('seat_limit', `${team.used} people are on the team or invited: remove someone or take an invite back first.`);
   const rank = (id: CloudPlanId) => ['team', 'business', 'scale'].indexOf(id);
   const up = rank(p.plan) > rank(team.plan!) || (p.plan === team.plan && p.interval === team.interval && seats > (team.seats ?? 0)) || (p.interval === 'yearly' && team.interval === 'monthly');
-  const recurring = { amount: plan.base[p.interval]!.amount + plan.perMember[p.interval]!.amount * (seats - 1), currency: 'USD', display: `$${(plan.base[p.interval]!.amount + plan.perMember[p.interval]!.amount * (seats - 1)) / 100}`, interval: p.interval === 'yearly' ? 'year' as const : 'month' as const, taxInclusive: false };
+  const recurring = { ...sarPrice(plan.base[p.interval]!.amount + plan.perMember[p.interval]!.amount * (seats - 1), 'month'), /* LABIB: SAR */ interval: p.interval === 'yearly' ? 'year' as const : 'month' as const };
   const added = Math.max(0, seats - (team.seats ?? 0));
   return {
     kind: up ? 'upgrade' : 'downgrade', when: up ? 'immediate' : 'scheduled',
@@ -479,6 +485,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
         hostName: 'Labib computer', role: 'owner' as const, pairedAt: Date.now() - DAY,
       } : null;
     },
+    // LABIB: the typed handler list needs Labib's routes (#14, #20)
     // the dev mock never revokes a link: nothing to forget
     'cloudAccount.forgetLink': () => ({ ok: true as const }),
     // `?vnc=ws://127.0.0.1:<port>/websockify`: a real screen port to stream from (renders of a live screen)

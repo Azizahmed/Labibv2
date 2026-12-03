@@ -549,6 +549,7 @@ export type ConnectTicketResponse = z.infer<typeof ConnectTicketResponseSchema>;
  * by itself: the one unused longest is removed (`replaced` in the answer), so nobody is locked out of their own
  * computer by devices they no longer have.
  */
+// LABIB: the Riyadh region (riyadh-1), and #20's pairing again
 export const CloudPairRequestSchema = z.object({
   device: CloudDeviceSchema, role: z.enum(['owner', 'full']).optional(), identity: z.string().min(1).max(120).optional(),
   /**
@@ -584,7 +585,8 @@ export const CloudDesktopLinkSchema = z.object({
 export type CloudDesktopLink = z.infer<typeof CloudDesktopLinkSchema>;
 
 /** what the backend keeps of a notice: the bot's name and the kind, never text (§5.8 item 8) */
-export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you']);
+// LABIB: `credit_low`: the backend's own warning that the compute provider's credit runs low, on Labib's operator accounts only
+export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you', 'credit_low']);
 export const CloudNoticeSchema = z.object({ seq: z.number().int().positive(), at: Ms, bot: z.string().max(80), kind: CloudNoticeKind, threadId: z.string().optional() });
 export type CloudNotice = z.infer<typeof CloudNoticeSchema>;
 /** `GET /v1/computer/notices?after=<seq>` */
@@ -781,7 +783,8 @@ export type CloudJoinCode = z.infer<typeof CloudJoinCodeSchema>;
 /** `POST /v1/join`: ask to join by a code or its link */
 export const CloudJoinRequestSchema = z.object({ code: z.string().min(8).max(300) });
 /** `pending`: an admin answers; `joined`: an invite to this person's email was waiting, so they are on the team now */
-export const CloudJoinResponseSchema = z.object({ status: z.enum(['pending', 'joined']), team: z.object({ id: z.string(), name: z.string() }) });
+// LABIB: the team is named only once the person is in (`joined`); a pending request learns nothing about whose workspace the code opens
+export const CloudJoinResponseSchema = z.object({ status: z.enum(['pending', 'joined']), team: z.object({ id: z.string(), name: z.string() }).optional() });
 export type CloudJoinResponse = z.infer<typeof CloudJoinResponseSchema>;
 /** `GET /v1/teams/:id/join-requests` (admins): the requests waiting, oldest first */
 export const CloudJoinRequestItemSchema = z.object({ id: z.string(), email: Email, name: z.string().optional(), at: Ms, expiresAt: Ms });
@@ -837,6 +840,7 @@ export const CloudHeartbeatSchema = z.object({
   logins: CloudTeamLogins.optional(),
   /** the fingerprint of the credit token it holds (`CloudCreditSettings.key`; '' for none): the answer carries the token when it differs */
   creditKey: z.string().max(64).optional(),
+  // LABIB: the Riyadh region (riyadh-1), and #20's pairing again
   /**
    * The devices actually paired on the computer, by the identity the backend knows them by (the `identity` a pairing was
    * made for) and when each was last seen: never a token. The backend keeps its pairing rows by this (when each was last
@@ -983,6 +987,7 @@ export const CloudConnectionSchema = z.object({
 });
 export type CloudConnection = z.infer<typeof CloudConnectionSchema>;
 
+// LABIB: the Riyadh region (riyadh-1), and #20's pairing again
 /** What `cloudAccount.pairPhone` answers: the link for the phone's QR and what the window shows beside it. */
 export const CloudPhonePairingSchema = z.object({
   /** `labib://pair?h=<host>&p=<port>&c=<code>&n=<name>&k=<key>&d=<id>`: one-time, short-lived, the same shape as a pairing on the Wi-Fi */

@@ -1,18 +1,18 @@
-/** Settings: the computer, its workspace (read only, but for Mute), light or dark, the language, notifications, and unpairing. */
+/** Settings: the computer, its workspace (read only, but for Mute), light or dark, the theme, the language, notifications, and unpairing. */
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, ScrollView } from 'react-native';
+import { downloadPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, routeLabel } from '../../src/core/conn';
 import type { LangSetting } from '../../src/core/i18n';
-import type { ThemeSetting } from '../../src/core/theme';
-import { setLanguage, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
+import { LOOKS, type ThemeSetting } from '../../src/core/theme';
+import { setLanguage, setLook, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { Button, Dot, Header, Row, Screen, Section, Switch } from '../../src/ui/kit';
-import { MarkTile } from '../../src/ui/MarkTile';
-import { markLabel, useShown } from '../../src/ui/workspaceHooks';
+import { useShown } from '../../src/ui/workspaceHooks';
 import { MuteRow } from '../../src/ui/WorkspaceSheet';
 import { PERSONAL_ID, workspaceName } from '../../src/core/workspaces';
 import { space, useTheme } from '../../src/ui/theme';
@@ -31,7 +31,7 @@ const THEME_OPTIONS: { value: ThemeSetting; icon: IconName }[] = [
 
 export default function Settings() {
   const router = useRouter();
-  const { t, rtl } = useWords();
+  const { t, rtl, lang } = useWords();
   const { c } = useTheme();
   const settings = useApp((m) => m.settings);
   const computers = useApp((m) => m.computers);
@@ -76,9 +76,8 @@ export default function Settings() {
             <Row
               label={workspaceName(shown.current, t('ws.personal'))}
               value={shown.current.kind === 'team' ? t('ws.kind.team') : shown.current.id === PERSONAL_ID ? t('ws.kind.personal') : t('ws.kind.local', { computer: computer?.name ?? '' })}
-              trailing={<MarkTile mark={shown.current.mark} size={32} />}
+              last={shown.kind !== 'local'}
             />
-            <Row label={t('ws.mark')} value={markLabel(t, shown.current.mark)} last={shown.kind !== 'local'} />
             {shown.kind === 'local' ? <MuteRow workspace={shown.current} inRow /> : null}
           </Section>
         ) : null}
@@ -91,6 +90,19 @@ export default function Settings() {
               onPress={() => { void setTheme(o.value); }}
               last={i === THEME_OPTIONS.length - 1}
               trailing={settings.theme === o.value ? check : null}
+            />
+          ))}
+        </Section>
+
+        {/* the app's own look or the Labib theme (the brand kit's cream and greens), light or dark as chosen above */}
+        <Section title={t('settings.look')} footer={t('settings.look.footer')}>
+          {LOOKS.map((look, i) => (
+            <Row
+              key={look} icon={look === 'labib' ? 'sparkle' : 'grid'}
+              label={t(look === 'labib' ? 'settings.look.labib' : 'settings.look.default')}
+              onPress={() => { void setLook(look); }}
+              last={i === LOOKS.length - 1}
+              trailing={settings.look === look ? check : null}
             />
           ))}
         </Section>
@@ -120,7 +132,9 @@ export default function Settings() {
         </Section>
 
         <Section title={t('settings.about')}>
-          <Row icon="info" label={t('settings.version')} value={Constants.expoConfig?.version ?? ''} last />
+          <Row icon="info" label={t('settings.version')} value={Constants.expoConfig?.version ?? ''} />
+          {/* installed from an APK: nothing updates it by itself, so the site's download page is where a newer one is */}
+          <Row icon="external" label={t('settings.update')} value={t('settings.update.hint')} onPress={() => { void Linking.openURL(downloadPage(lang)); }} last trailing={chevron} />
         </Section>
 
         {computer ? <Button variant="danger" label={t('computers.unpair')} busy={busy} onPress={confirmUnpair} /> : null}

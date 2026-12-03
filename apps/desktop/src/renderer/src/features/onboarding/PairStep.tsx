@@ -5,6 +5,7 @@ import { Button, Card, Icon, Spinner, cn } from '../../components/ui';
 import { PhoneAppCodes } from '../settings/PhoneApps';
 import { MACHINE } from '../../lib/platform';
 import { useStore } from '../../lib/store';
+// LABIB: #14 (Jadawel 1171): pairing a phone
 import { useT } from '../../lib/i18n'; // LABIB
 import { countdown, usePairingSession } from '../settings/PairingView';
 import { PairSignIn } from '../settings/PairSignIn';
@@ -16,6 +17,7 @@ import { StepShell } from './StepShell';
  * goes on without; Settings › Devices pairs any time. Once a phone pairs, the code turns into a check.
  */
 export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+  // LABIB: #14 (Jadawel 1171): pairing a phone
   const { pairing, qr, loading, regenerate, remaining, expired, connected, needsSignIn, remote } = usePairingSession();
   const t = useT(); // LABIB
   const tailscale = useStore((s) => s.system?.tailscale);
@@ -72,6 +74,7 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             {connected ? <span>Your phone can reach your bots now.</span>
               : pairing && !expired ? (
                 <>
+                  {/* LABIB: #14 (Jadawel 1171): pairing a phone */}
                   {remote ? null : <><span className="selectable font-mono text-copy font-medium tracking-[.12em] text-fg" aria-label={`Pairing code ${code}`}>{code.slice(0, 3)} {code.slice(3)}</span>
                   <span aria-hidden>·</span></>}
                   <span className="tabular-nums">{countdown(remaining)}</span>
@@ -91,6 +94,7 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             </Step>
             <Step n={2} done={!!connected} title={<>Open it and tap <b className="font-semibold">Pair</b></>} />
             <Step n={3} done={!!connected} title="Scan this code">
+              {/* LABIB: #14 (Jadawel 1171): pairing a phone */}
               {remote ? null : <div className="mt-0.5 text-ui text-muted">or type the six digits under it</div>}
             </Step>
           </ol>

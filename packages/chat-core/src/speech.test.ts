@@ -46,6 +46,7 @@ describe('speechChunks', () => {
   });
   it('keeps a short text whole', () => {
     expect(speechChunks('Hello there.')).toEqual(['Hello there.']);
+  // LABIB: covers splitting Arabic text for speech
   });
   it('cuts a long Arabic sentence at its comma, and leaves its question mark alone', () => {
     const s = 'تمام، رتبت لك الاجتماع يوم الأحد الساعة عشرة الصبح مع الفريق كله، وأرسلت الدعوة لكل واحد فيهم على الإيميل.';

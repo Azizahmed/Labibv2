@@ -3,7 +3,7 @@
  * (apps/desktop/src/main/core) does not import it back. The app's `CoreCtx` satisfies this; the desktop's type-check
  * is where that is held (apps/desktop/src/main/index.ts hands the host its `CoreCtx`).
  */
-import type { Bot, Group, Message, MethodParams, MethodResult, Part, PermissionRequest, Provider, Routine, Settings, Thread } from '@appubot/protocol';
+import type { Bot, Group, Message, MethodParams, MethodResult, Part, PermissionRequest, Provider, Routine, Settings, Task, Thread } from '@appubot/protocol';
 
 /** The agent session a call comes from: the bot behind the token, and the thread it runs in. */
 export interface CallerContext { threadId: string; botId: string }
@@ -13,7 +13,7 @@ export interface CardOutcome { answer: string; declined?: boolean }
 
 export interface OfficeCore {
   /** `systemDir`: the computer's own folder, shared by every workspace (default `dataDir`): the manager's state and audit */
-  paths: { dataDir: string; systemDir?: string; botsRoot: string };
+  paths: { dataDir: string; systemDir?: string; botsRoot: string; /** the bridge's file: packaged, the catalogue sits beside its folder */ bridgePath?: string };
   /** the open workspace's bot list, written directly only to give it the manager's record (its one id and folder) */
   store: { bots: { get(): Bot[]; update(fn: (v: Bot[]) => Bot[] | void): Bot[] } };
   deps: { systemLanguage?: () => string | undefined; showApp?: (threadId?: string) => void };
@@ -46,5 +46,10 @@ export interface OfficeCore {
     routines: { list(): Routine[] };
     providers: { list(): Provider[] };
     skills: { save(botId: string, name: string, description: string, body: string): unknown };
+    /** My tasks (`CoreDeps.tasks`, @labib/tasks), asked as the manager's own session: the host knows it is the manager by its id */
+    tasks?: {
+      list(p: { dismissed: boolean }, who: { role: 'agent'; agent: CallerContext }): { items: Task[] };
+      add(p: { title: string; notes?: string; priority?: Task['priority']; due?: string; time?: string; duration?: number }, who: { role: 'agent'; agent: CallerContext }): Task;
+    };
   };
 }

@@ -36,6 +36,7 @@ function setup(hearText = 'What is two plus two?') {
   const states: CallState[] = [];
   const heard: number[] = [];
   const sent: string[] = [];
+  const logs: string[] = [];
   const messages = new Map<string, Message>();
   const { voice, made } = fakeVoice();
   const speaker = new Speaker(voice);
@@ -58,6 +59,7 @@ function setup(hearText = 'What is two plus two?') {
     hearsWhole: () => false,
     readsFar: () => false,
     onState: (s) => states.push(s),
+    log: (what, data) => logs.push(`${what} ${JSON.stringify(data ?? {})}`),
   };
   const call = new Call(deps, 'b1', 't1');
   const feed = async (speech: boolean, ms: number) => {
@@ -71,7 +73,7 @@ function setup(hearText = 'What is two plus two?') {
   const feedWith = async (make: (i: number) => MicChunk, ms: number) => {
     for (let i = 0; i < Math.round(ms / 64); i++) { clock += 64; onChunk?.(make(i)); await tick(); }
   };
-  return { call, feed, feedWith, states, heard, sent, messages, made, phase: () => call.state.phase };
+  return { call, feed, feedWith, states, heard, sent, logs, messages, made, phase: () => call.state.phase };
 }
 
 describe('a call on the phone (the desktop’s voice mode loop)', () => {
@@ -109,6 +111,24 @@ describe('a call on the phone (the desktop’s voice mode loop)', () => {
     expect(t.made.every((p) => p.botId === 'b1')).toBe(true);
     // all read: it listens again
     expect(t.phase()).toBe('listening');
+    t.call.end();
+  });
+
+  test('the call logs timing and state, never what the person said or what the bot read', async () => {
+    const t = setup('My account number is 12345');
+    await t.call.start();
+    await t.feed(false, 500);
+    await t.feed(true, 1800);
+    await t.feed(false, 2500);
+    expect(t.sent).toEqual(['My account number is 12345']);
+    t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'complete', parts: [{ type: 'text', text: 'Your balance is 900 riyals.' }], createdAt: 2 } as Message);
+    t.call.onConvo();
+    await t.feed(false, 300);
+    expect(t.made.map((p) => p.text).join(' ')).toContain('balance');
+    const all = t.logs.join('\n');
+    expect(t.logs.some((l) => l.startsWith('turn end'))).toBe(true);
+    expect(t.logs.some((l) => l.startsWith('reading'))).toBe(true);
+    expect(all).not.toMatch(/account number|12345|balance|riyals|"text"/);
     t.call.end();
   });
 

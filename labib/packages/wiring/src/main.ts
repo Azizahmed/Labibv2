@@ -9,7 +9,8 @@
  * web page and uses the tools it offers; made on a bot's first `web_*` call or the Browser tab's first `web.*`, and
  * given the main window, where the Browser tab lays a page), the chat channels beside Telegram
  * (`chatChannels`: Slack, Discord, WhatsApp, Teams), and shared agent accounts (`accounts`, @labib/accounts: an
- * agent's sign-ins as accounts, the pool that picks each turn's account, Claude Code's cache and context settings).
+ * agent's sign-ins as accounts, the pool that picks each turn's account, Claude Code's cache and context settings), and
+ * My tasks (`tasks`, @labib/tasks: the person's tasks in the workspace's data folder).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -32,7 +33,7 @@ import { join } from 'node:path';
 import type { CoreCtx, GatewayEdge, InspectorHost, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { createMcpAppsHost, type McpAppsCore, type McpAppsHostApi } from '@labib/mcp-apps/host';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
-import { createOfficeHost, type OfficeCore, type OfficeHostApi } from '@labib/office-mcp';
+import { createOfficeHost, type OfficeHostApi } from '@labib/office-mcp';
 import { genuiFromCore, type GenuiHostApi } from '@labib/genui/host';
 import { createLearningHost, type LearningCore, type LearningHostApi } from '@labib/learning';
 import { RpcError } from '../../../../apps/desktop/src/main/core/util';
@@ -41,6 +42,7 @@ import { createWebMcpHost, langOf, type WebCore, type WebMcpHostApi } from '@lab
 import { createElectronBrowser } from '@labib/webmcp/electron';
 import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
 import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@labib/accounts';
+import { createTasksHost, type TasksCore, type TasksHostApi } from '@labib/tasks/host';
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import type { Resting } from '@labib/hibernate/electron';
@@ -60,7 +62,7 @@ export interface LabibMainOverrides {
   /** live view's pictures of the computer's screen (`CoreDeps.liveScreen`), phase 7 */
   liveScreen?: () => ScreenSource | null;
   /** the Office manager's host (`CoreDeps.office`): its built-in bot, its tools, its audit */
-  office?: (ctx: OfficeCore) => OfficeHostApi;
+  office?: (ctx: CoreCtx) => OfficeHostApi;
   /** the host of a bot's cards (`CoreDeps.genui`): show_component and the user's clicks and edits on them */
   genui?: (ctx: Parameters<typeof genuiFromCore>[0]) => GenuiHostApi;
   /** learning from conversations (`CoreDeps.learning`): signals, the reflection, the learned items, `learning.*` */
@@ -77,6 +79,8 @@ export interface LabibMainOverrides {
   chatChannels?: (ctx: ChannelsCore) => ChatChannelsService;
   /** shared agent accounts, the account pool (`CoreDeps.accounts`, @labib/accounts, contract 4) */
   accounts?: (ctx: AccountsCore) => AccountsHostApi;
+  /** My tasks (`CoreDeps.tasks`, @labib/tasks): the person's tasks in the workspace's data folder, `tasks.*` */
+  tasks?: (ctx: TasksCore) => TasksHostApi;
 }
 
 export interface LabibVmOptions {
@@ -124,7 +128,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
   // made with the core's services (`mcpApps`), asked by the gateway from its first request (`edge`)
   let apps: McpAppsHostApi | undefined;
   return {
-    office: (ctx) => createOfficeHost(ctx, { workspaces: officeWorkspaces }),
+    office: (ctx) => createOfficeHost(ctx, { workspaces: officeWorkspaces, secrets: () => knownSecrets(ctx) }),
     genui: (ctx) => genuiFromCore(ctx),
     learning: (ctx) => createLearningHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     inspector: (ctx) => stampInspector(createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) })),
@@ -146,6 +150,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     },
     chatChannels: (ctx) => createChatChannels(ctx),
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

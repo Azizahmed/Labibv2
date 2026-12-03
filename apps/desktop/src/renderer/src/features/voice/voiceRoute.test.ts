@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+// LABIB: the call reads with the chosen voice on another computer
 import { HERE, macNeeds, macReadiness, readingVoice, readsFromAfar, voiceRouteFor } from './voiceRoute';
 
 const model = (id: string, kind: 'stt' | 'tts', phase: VoiceModelStatus['phase']): VoiceModelStatus =>
@@ -18,7 +19,7 @@ describe('where voice runs', () => {
     expect(voiceRouteFor({ remote: false, screen: null, screenSettings: null, mac: null }).hear).toBeNull();
   });
 
-  it('an Labib computer on screen: this Mac hears, and that computer reads once its voice is there', () => {
+  it('a Labib computer on screen: this Mac hears, and that computer reads once its voice is there', () => {
     expect(voiceRouteFor({ remote: true, screen: cloud('ready'), screenSettings: null, mac: mac() })).toEqual({ hear: 'mac', speak: 'screen' });
     // its voice still downloading, or a computer from before it spoke: this Mac reads too
     expect(voiceRouteFor({ remote: true, screen: cloud('downloading'), screenSettings: null, mac: mac() })).toEqual({ hear: 'mac', speak: 'mac' });
@@ -51,6 +52,7 @@ describe('where voice runs', () => {
     expect(macReadiness({ hear: 'mac', speak: 'screen' }, mac('missing'), null)).toEqual({ state: 'missing' });
   });
 });
+// LABIB: the call reads with the chosen voice on another computer
 
 describe('the voice a reply is read in', () => {
   const set = (ttsModel: string, voice: string) => ({ voice: { sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel, voice, telegramVoiceReplies: true } }) as never;

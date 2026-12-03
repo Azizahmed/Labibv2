@@ -42,6 +42,30 @@ export const AgentAccountSchema = z.object({
 export type AgentAccount = z.infer<typeof AgentAccountSchema>;
 
 /**
+ * On a team's computer every account is one member's own (the owner's decision, 2026-12-01): a member's bots run only
+ * on that member's sign-ins, and the pool rotates only among them. What a team's admin sees of the other members: whether
+ * each has signed in, and how many accounts they have; never a login's email or name.
+ */
+export const AccountsMemberSchema = z.object({
+  /** the team member (`Bot.memberId`) */
+  memberId: Id,
+  /** the member's own Labib email, as the computer knows them from their paired devices (not the agent's login) */
+  email: z.string(),
+  /** at least one of their accounts of this agent is signed in */
+  signedIn: z.boolean(),
+  /** how many accounts of this agent they have, the default sign-in included */
+  accounts: z.number().int().min(0),
+});
+export type AccountsMember = z.infer<typeof AccountsMemberSchema>;
+
+/**
+ * A one-time note for a team's admin: `movedToOwn`, the computer was on the retired shared logins (`logins: shared`)
+ * and now runs every member's bots on that member's own sign-ins. Shown until an admin dismisses it.
+ */
+export const AccountsNoticeSchema = z.enum(['movedToOwn']);
+export type AccountsNotice = z.infer<typeof AccountsNoticeSchema>;
+
+/**
  * Claude Code's cache and context settings Labib can really set, each as an environment variable of the sessions it
  * starts (so the person's own `~/.claude/settings.json` is never touched). Absent: Claude Code's own default. Sources:
  * https://code.claude.com/docs/en/prompt-caching.md (Cache lifetime), https://code.claude.com/docs/en/env-vars.md,

@@ -1,14 +1,14 @@
 /**
- * The workspace switcher's sheet (2D): the computer's workspaces, each with its mark, a ✓ on the one on screen and a
- * badge on a team's; Join a workspace (a code or a link); New workspace (Just me: a team's is paid for, so it is made on
- * the computer, which one line says); and Mute for the one on screen. Picking one moves the whole computer
+ * The workspace switcher's sheet (2D): the computer's workspaces, each by its name alone (finding #75), a ✓ on the one
+ * on screen and a badge on a team's; Join a workspace (a code or a link); New workspace (Just me: a team's is paid for,
+ * so it is made on the computer, which one line says); and Mute for the one on screen. Picking one moves the whole computer
  * (`workspaces.switch`); a bot mid-turn makes that a question, named, with Switch anyway. A team's workspace opens on its
  * team's computer when this phone is paired with it, else one line says how to reach it.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import type { Workspace } from '@appubot/protocol';
-import { MARK_COLOURS, MARK_PATTERNS, freeMark, markTaken, type Mark } from '@labib/workspaces/marks';
+import { freeMark } from '@labib/workspaces/marks';
 import type { MessageKey } from '../core/i18n';
 import { iso, joinInput, knownRefusal, nameList, newProblem, switcherItems, teamComputer, workspaceName } from '../core/workspaces';
 import { createWorkspace, joinWorkspace, pickWorkspace, setWorkspaceMuted, type PickResult } from '../platform/app';
@@ -16,9 +16,8 @@ import { haptics } from '../platform/haptics';
 import { useApp, useWords } from './hooks';
 import { Icon, type IconName } from './Icon';
 import { AppText, Button, Chip, Field, Pill, Switch } from './kit';
-import { MarkTile } from './MarkTile';
 import { Sheet } from './Sheet';
-import { markLabel, useShown } from './workspaceHooks';
+import { useShown } from './workspaceHooks';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 type Stage = 'list' | 'join' | 'new';
@@ -84,7 +83,6 @@ export function WorkspaceSheet({ open, onClose }: { open: boolean; onClose: () =
                   onPress={() => { void pick(w); }}
                   style={({ pressed }) => [s.item, on && { borderColor: c.accent, backgroundColor: c.accentSoft }, pressed && { opacity: 0.8 }]}
                 >
-                  <MarkTile mark={w.mark} size={32} />
                   <AppText weight="semibold" auto numberOfLines={1} style={{ flexShrink: 1 }}>{nameOf(w)}</AppText>
                   {w.kind === 'team' ? <Pill label={t('ws.teamBadge')} tone="muted" /> : null}
                   <View style={{ flex: 1 }} />
@@ -235,10 +233,9 @@ function NewStage({ items, computer, onBack, refusal, onResult }: {
   onResult: (r: PickResult, made?: Workspace) => void;
 }) {
   const { t } = useWords();
-  const s = useStyles();
-  const first = useMemo(() => freeMark(items) ?? { colour: 0, pattern: 0 }, [items]);
   const [name, setName] = useState('');
-  const [mark, setMark] = useState<Mark>(first);
+  // the registry still keeps a mark per workspace (on disk and on the wire); nothing shows it, so a free one goes unseen
+  const mark = useMemo(() => freeMark(items) ?? { colour: 0, pattern: 0 }, [items]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
   const problem = newProblem(name, mark, items);
@@ -256,8 +253,6 @@ function NewStage({ items, computer, onBack, refusal, onResult }: {
     }
   };
 
-  const shuffle = () => { const m = freeMark(items); if (m) { haptics.tick(); setMark(m); } };
-
   return (
     <View style={{ gap: space.md }}>
       <AppText size="small" tone="muted">{t('ws.new.lead', { computer: iso(computer) })}</AppText>
@@ -270,52 +265,11 @@ function NewStage({ items, computer, onBack, refusal, onResult }: {
         <View style={{ flexDirection: 'row' }}><Chip label={t('ws.who.me')} on onPress={() => undefined} /></View>
         <AppText size="note" tone="muted">{t('ws.who.teamLine')}</AppText>
       </View>
-      <View style={{ gap: space.sm }}>
-        <AppText size="small" weight="semibold" tone="muted">{t('ws.mark')}</AppText>
-        <View style={s.preview} accessible accessibilityLabel={`${name.trim() || t('ws.namePlaceholder')}. ${markLabel(t, mark)}`}>
-          <MarkTile mark={mark} size={44} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText weight="semibold" auto numberOfLines={1}>{name.trim() || t('ws.new')}</AppText>
-            <AppText size="note" tone="muted" numberOfLines={1}>{markLabel(t, mark)}</AppText>
-          </View>
-          <Button size="sm" variant="secondary" icon="refresh" label={t('ws.shuffle')} onPress={shuffle} />
-        </View>
-        <AppText size="note" tone="muted">{t('ws.mark.colour')}</AppText>
-        <View style={s.swatches}>
-          {MARK_COLOURS.map((col, i) => {
-            const m = { colour: i, pattern: mark.pattern };
-            return <Swatch key={col.id} mark={m} on={mark.colour === i} taken={markTaken(items, m)} label={t(`ws.colour.${col.id}` as MessageKey)} onPress={() => setMark({ ...mark, colour: i })} />;
-          })}
-        </View>
-        <AppText size="note" tone="muted">{t('ws.mark.pattern')}</AppText>
-        <View style={s.swatches}>
-          {MARK_PATTERNS.map((p, i) => {
-            const m = { colour: mark.colour, pattern: i };
-            return <Swatch key={p.id} mark={m} on={mark.pattern === i} taken={markTaken(items, m)} label={t(`ws.pattern.${p.id}` as MessageKey)} onPress={() => setMark({ ...mark, pattern: i })} />;
-          })}
-        </View>
-        {problem === 'mark' ? <AppText size="note" tone="danger">{t('ws.mark.taken')}</AppText> : null}
-      </View>
+      {problem === 'mark' ? <AppText size="note" tone="danger">{t('ws.mark.full')}</AppText> : null}
       {failed ? <AppText size="small" tone="danger">{failed}</AppText> : null}
       <Button label={t('ws.create')} busy={busy} disabled={!!problem} onPress={() => { void create(); }} />
       <Button variant="ghost" label={t('common.back')} onPress={onBack} disabled={busy} />
     </View>
-  );
-}
-
-/** one colour or pattern to pick: the mark it would make, ringed when picked, faded when another workspace wears it */
-function Swatch({ mark, on, taken, label, onPress }: { mark: Pick<Mark, 'colour' | 'pattern'>; on: boolean; taken: boolean; label: string; onPress: () => void }) {
-  const { c } = useTheme();
-  const s = useStyles();
-  return (
-    <Pressable
-      accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on, disabled: taken && !on }}
-      onPress={() => { haptics.tick(); onPress(); }}
-      hitSlop={4}
-      style={({ pressed }) => [s.swatch, on && { borderColor: c.accent }, { opacity: taken && !on ? 0.3 : pressed ? 0.7 : 1 }]}
-    >
-      <MarkTile mark={mark} size={30} />
-    </Pressable>
   );
 }
 
@@ -324,7 +278,4 @@ const useStyles = makeStyles((t) => ({
   action: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm, minHeight: 52, borderRadius: radius.card },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm, minHeight: 56 },
   notice: { gap: space.sm, padding: space.md, borderRadius: radius.controlLg, backgroundColor: t.c.surface2 },
-  preview: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.card, backgroundColor: t.c.surface2 },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  swatch: { padding: 3, borderRadius: radius.control + 2, borderWidth: 2, borderColor: 'transparent' },
 }));

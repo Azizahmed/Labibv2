@@ -17,7 +17,7 @@ import { ModelStore, type ModelFs, type ModelState } from '../core/voice/modelSt
 import { defaultPhoneVoice, hearingLanguage, parsePhoneVoice, planFromComputer, type ComputerVoice, type PhoneEngine, type PhoneVoice } from '../core/voice/phoneModels';
 import { activeComputer } from '../core/computers';
 import { routeFor, type MicPermission, type Route } from '../core/voice/speechRoute';
-import { Hearing, kokoroText, nabraInput, nabraPhonemes, phonemePieces } from '../core/voice/shared';
+import { Hearing, kokoroText } from '../core/voice/shared';
 import { Speaker, type Part, type SpeakerVoice } from '../core/voice/speaker';
 import { fromBase64Pcm, toBase64Pcm } from '../core/voice/pcm';
 import {
@@ -36,7 +36,7 @@ const TTS_STEPS = 8;
 export const native = LabibVoice;
 const info: VoiceInfo | null = (() => { try { return native?.info() ?? null; } catch { return null; } })();
 export const engineInfo = info;
-export const phoneEngine: PhoneEngine | null = info ? { available: info.available, phonemizer: !!info.phonemizer, memoryBytes: info.memoryBytes } : null;
+export const phoneEngine: PhoneEngine | null = info ? { available: info.available, memoryBytes: info.memoryBytes } : null;
 
 /* ---------- the models ---------- */
 
@@ -428,18 +428,14 @@ async function makeHere(part: Part): Promise<{ clip: number; durationMs: number 
   const dir = models.dir(ttsModel);
   engine.tts = ttsModel;
   const base = { engine: t.engine, dir, ...(t.variant ? { variant: t.variant } : {}), speakerId: t.speakerId };
-  if (t.engine === 'nabra') {
-    const sentences = await native!.phonemize({ dataDir: `${dir}/piper-phonemize`, text: nabraInput(part.text), voice: 'ar' });
-    const pieces = phonemePieces(nabraPhonemes(sentences));
-    if (!pieces.length) throw new Error('nothing to read');
-    return native!.synthesize({ ...base, phonemes: pieces });
-  }
+  // Nabra needs espeak-ng's phonemes, which the app doesn't carry: the computer reads it (phoneModels.ts `computer-reads`)
+  if (t.engine === 'nabra') throw new Error('Nabra Saudi reads on the computer');
   if (t.engine === 'kokoro') {
     const text = await kokoroReading(dir, t.variant, part.text);
     if (!text.trim()) throw new Error('nothing to read');
     return native!.synthesize({ ...base, text, language: 'en' });
   }
-  // Supertonic isn't offered on phones yet (core/voice/phoneModels.ts `PHONE_MODELS`)
+  // Nabra (no espeak-ng in the app) and Supertonic aren't read on phones (core/voice/phoneModels.ts `PHONE_MODELS`)
   return native!.synthesize({ ...base, text: part.text, language: part.language, numSteps: TTS_STEPS });
 }
 

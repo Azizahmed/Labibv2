@@ -1,5 +1,5 @@
 import {
-  ControlBootstrapResponseSchema, ControlPairingResponseSchema, ControlPrepareResponseSchema,
+  ControlBootstrapResponseSchema, ControlDevicesRestoreResponseSchema, ControlDevicesSnapshotSchema, ControlPairingResponseSchema, ControlPrepareResponseSchema, type ControlDevicesSnapshot,
 } from '@appubot/protocol';
 import { E } from '../../errors';
 import type { ComputerControl, ControlTarget } from './types';
@@ -9,7 +9,8 @@ import type { ComputerControl, ControlTarget } from './types';
  * (protocol `cloud.ts`, section 5.7; `CloudDeps.controlToken` in apps/desktop/src/main/core/context.ts: "what the backend
  * must send the control API (`Authorization: Bearer`)").
  *
- * Documented by schema in the protocol: bootstrap, pairing, state, prepare, locale, members/revoke, members/role.
+ * Documented by schema in the protocol: bootstrap, pairing, state, prepare, locale, members/revoke, members/role,
+ * devices/save, devices/restore.
  * ASSUMED (no schema exists): `POST /control/devices/revoke {id}` and `POST /control/desktop {ttlSec}` -> `{websocketUrl}`.
  * The computer side (`apps/headless`, phase 6) must serve them; the closed-source AppuBot one did, in some form.
  * A sleeping sandbox wakes on the request, so callers wake it first and wait.
@@ -43,6 +44,8 @@ export class HttpControl implements ComputerControl {
   async revokeMember(c: ControlTarget, memberId: string) { await this.post(c, '/members/revoke', { memberId }); }
   async memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full') { await this.post(c, '/members/role', { memberId, role }); }
   async revokeDevice(c: ControlTarget, deviceId: string) { await this.post(c, '/devices/revoke', { id: deviceId }); }
+  async saveDevices(c: ControlTarget) { return ControlDevicesSnapshotSchema.parse(await this.post(c, '/devices/save', {})); }
+  async restoreDevices(c: ControlTarget, snapshot: ControlDevicesSnapshot) { return ControlDevicesRestoreResponseSchema.parse(await this.post(c, '/devices/restore', { snapshot })); }
   async desktop(c: ControlTarget, ttlSeconds: number) {
     const r = (await this.post(c, '/desktop', { ttlSec: ttlSeconds })) as { websocketUrl?: string; pageUrl?: string };
     if (!r.websocketUrl) throw E.providerError('the computer gave no desktop link');

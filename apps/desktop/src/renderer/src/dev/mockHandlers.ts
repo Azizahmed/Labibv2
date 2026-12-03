@@ -24,6 +24,8 @@ import { mockUsageSummary } from './mockUsage';
 import { mockLimits } from './mockLimits';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 import { createAccountsHandlers } from './mockAccounts'; // LABIB: shared agent accounts in the preview
+import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
+import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
 let mockChatChannels: ChatChannel[] = []; // LABIB: the preview's other chat channels
@@ -813,7 +815,7 @@ export function createHandlers(g: MockGateway): Handlers {
     // mock's settings; a key is only remembered as `hasKey`, never kept. `?voicecloud=1` starts with ElevenLabs (key
     // saved, speaking) and an OpenAI-compatible server, the privacy line already seen; `?voicecloud=new` with the same two
     // saved, nothing picked yet and the privacy line not seen. A provider named "…fail…" fails its test.
-    ...((): Pick<Handlers, 'voice.cloud.save' | 'voice.cloud.delete' | 'voice.cloud.test' | 'voice.cloud.voices' | 'voice.cloud.use'> => {
+    ...((): Pick<Handlers, 'voice.cloud.save' | 'voice.cloud.delete' | 'voice.cloud.test' | 'voice.cloud.voices' | 'voice.cloud.use' | 'voice.cloud.preview'> => {
       type Cloud = NonNullable<typeof g.db.settings.voice.cloud>;
       const cloud = (): Cloud => g.db.settings.voice.cloud ?? { providers: [], noticeSeen: false };
       const put = (next: Cloud): Cloud => {
@@ -832,6 +834,13 @@ export function createHandlers(g: MockGateway): Handlers {
           ...(seed === '1' ? { tts: 'eleven-1', noticeSeen: true } : { noticeSeen: false }),
         });
       }
+      // LABIB: `?voicecloud=google` starts with Google Live (key saved) hearing and speaking in Kore, the privacy line seen
+      if (seed === 'google' && !cloud().providers.length) {
+        put({
+          providers: [{ id: 'google-1', kind: 'google', name: 'Google Live', voice: 'Kore', hasKey: true }],
+          stt: 'google-1', tts: 'google-1', noticeSeen: true,
+        });
+      }
       const VOICES: Record<string, { id: string; name: string; languages?: string[] }[]> = {
         elevenlabs: [
           { id: 'mock-voice-rachel', name: 'Rachel', languages: ['en', 'ar'] },
@@ -840,6 +849,9 @@ export function createHandlers(g: MockGateway): Handlers {
         ],
         fish: [{ id: 'mock-fish-1', name: 'Saudi narrator', languages: ['ar'] }, { id: 'mock-fish-2', name: 'Calm English', languages: ['en'] }],
         openai: [],
+        // LABIB: a few of Google Live's prebuilt voices (the core lists all 30, voiceCloud/google.ts)
+        // (named as the core names them: the window adds each one's style in its own language)
+        google: ['Kore', 'Puck', 'Charon', 'Aoede', 'Zephyr', 'Sulafat'].map((id) => ({ id, name: id })),
       };
       return {
         'voice.cloud.save': (p) => {
@@ -865,6 +877,8 @@ export function createHandlers(g: MockGateway): Handlers {
           return { ok: true, stt: x.kind !== 'openai' || !!x.sttModel, tts: x.kind !== 'openai' || !!x.ttsModel };
         },
         'voice.cloud.voices': (p) => ({ voices: VOICES[provider(p.id).kind] ?? [] }),
+        // LABIB: a voice heard before it is picked: a short rising tone stands in for the provider's phrase
+        'voice.cloud.preview': (p) => { provider(p.id); return { audio: mockToneWav(), mimeType: 'audio/wav' as const, durationMs: 600 }; },
         'voice.cloud.use': (p) => {
           const c = { ...cloud() };
           for (const k of ['stt', 'tts'] as const) {
@@ -877,13 +891,7 @@ export function createHandlers(g: MockGateway): Handlers {
         },
       };
     })(),
-    // LABIB: cloud voice by API (contract 3). Minimal stand-ins from the core's side (3A) so the table is whole; the
-    // Cloud voices section's real preview data (providers, voices, test results) is 3B's and replaces this block.
-    'voice.cloud.save': (p) => ({ ...p.provider, hasKey: !!p.key }),
-    'voice.cloud.delete': () => OK,
-    'voice.cloud.test': () => ({ ok: true, stt: true, tts: true }),
-    'voice.cloud.voices': () => ({ voices: [] }),
-    'voice.cloud.use': () => g.db.settings.voice.cloud ?? { providers: [], noticeSeen: false },
+    // LABIB: (the core's stand-ins for `voice.cloud.*` that stood here came after the block above and overrode it: gone, so the preview's voices list)
     // LABIB: shared agent accounts (contract 4): Claude Code's three accounts (one passed over, the pool on) and Codex's
     // one, with sign-in, rename, remove, the pool and Claude Code's settings (dev/mockAccounts.ts; `?accounts=1` opens the page)
     ...createAccountsHandlers(g),
@@ -986,6 +994,17 @@ export function createHandlers(g: MockGateway): Handlers {
         },
       };
     })(),
+    // LABIB: My tasks (@labib/tasks' own book, in memory) in the preview: the reference's list, in the window's language,
+    // with a task the Office manager captured (`?office=…`; Appu without it) and one Ledger did, both waiting for Keep or
+    // Dismiss; `?tasks=empty` starts with none
+    ...previewTaskHandlers({
+      ids: { appu: IDS.appu, ledger: IDS.ledger, office: typeof location !== 'undefined' && new URLSearchParams(location.search).has('office') ? OFFICE_ID : IDS.appu, officeChat: IDS.main, ledgerChat: IDS.ledgerChat },
+      lang: () => { try { return localStorage.getItem('appubot:language') ?? 'en'; } catch { return 'en'; } },
+      changed: () => g.emit('tasks.changed', { at: Date.now() }),
+      fail: (code, message) => new GatewayError(code, message),
+      empty: typeof location !== 'undefined' && new URLSearchParams(location.search).get('tasks') === 'empty',
+      calendars: !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('calendar') === 'none'), // LABIB: `?calendar=none`: no calendar connected for sync
+    }),
     // LABIB: the developer Inspector keeps nothing in the preview
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
@@ -1243,3 +1262,18 @@ let mockLink: MacLinkStatus = {
   links: [{ id: 'lnk_mock', name: 'Ada’s Cloud Computer', createdAt: Date.now() - 3 * 86_400_000, lastUsedAt: Date.now() - 40 * 60_000, lastSavedAt: Date.now() - 38 * 60_000, lastSavedName: 'launch-article.md' }],
 };
 let mockMacFiles: MacFilesStatus = { linked: { linkId: 'lnk_mock', name: 'Ada’s MacBook Pro', since: Date.now() - 3 * 86_400_000 } };
+
+/** LABIB: 0.6 s of a soft rising tone as a 16 kHz WAV, base64 (the preview's stand-in for a provider's spoken phrase) */
+function mockToneWav(): string {
+  const rate = 16_000;
+  const n = Math.round(rate * 0.6);
+  const bytes = new Uint8Array(44 + n * 2);
+  const v = new DataView(bytes.buffer);
+  const text = (at: number, s: string) => { for (let i = 0; i < s.length; i++) bytes[at + i] = s.charCodeAt(i); };
+  text(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * (330 + 220 * i / n) * i) / rate) * 6000 * Math.min(1, (n - i) / 800)), true);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}

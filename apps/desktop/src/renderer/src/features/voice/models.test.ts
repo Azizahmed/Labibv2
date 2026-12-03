@@ -27,6 +27,7 @@ describe('voice models', () => {
   it('weighs progress by size, with what is ready counted as done', () => {
     const r = readiness(status((id) => (id === 'supertonic-3' ? { phase: 'ready' } : { phase: 'downloading', progress: 0.5 })), settings);
     expect(r.state).toBe('downloading');
+    // LABIB: Supertonic 3's real size after the fp32 move
     const p = (670_478_772 * 0.5 + 398_863_908) / (670_478_772 + 398_863_908);
     expect(r.state === 'downloading' && r.progress).toBeCloseTo(p, 6);
     expect(downloadProgress(status(() => ({})).models)).toBeNull();

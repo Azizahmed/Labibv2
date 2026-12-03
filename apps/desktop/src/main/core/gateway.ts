@@ -38,11 +38,12 @@ import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, M
 import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
-import { buildHandlers, buildSnapshot, checkHiddenTurn, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
+import { buildHandlers, buildSnapshot, checkHiddenTurn, checkOwnAccount /* LABIB: #59 a member's own AI logins */, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
 import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
 import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
 import { isLoopback, isTailscaleIp, normalizeIp } from './services/tailscale';
+import { isComputerHost } from '@appubot/client'; // LABIB: Labib's cloud computers' names (@labib/brand)
 import { FRAME_TIERS, addRtt, newLink, nextTier, type LinkState } from './liveFrames';
 import { controlKey, liveModeFor, type Watcher } from './services/liveView';
 import { STREAM_TAG_HEADER } from './services/connect';
@@ -238,9 +239,9 @@ export function hostAllowed(host: string | undefined, cloud = false): boolean {
   if (!host || !HOST_RE.test(host)) return false;
   const name = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase();
   if (host.startsWith('[')) return isIP(name) === 6;
-  // an AppuBot Cloud computer is named by its public port's address, `<slug>.agent37.app`
-  // LABIB: Labib's computers are CranL sandboxes, `<port>-<id>.sandbox.cranl.net`, or containers on Labib's hosts, `<id>.c.labib.bot`
-  if (cloud && /\.(agent37\.app|sandbox\.cranl\.net|c\.labib\.bot)$/.test(name)) return true;
+  // LABIB: a Labib cloud computer is named by its public port's address (@labib/brand `isComputerHost`: `<id>.c.labib.bot`
+  // or a CranL sandbox), never AppuBot's agent37.app
+  if (cloud && isComputerHost(name)) return true;
   return isIP(name) === 4 || !name.includes('.') || /\.(ts\.net|local|lan|home\.arpa|internal)$/.test(name);
 }
 
@@ -878,12 +879,11 @@ export class Gateway {
     const cx: CallCtx = {
       role: conn.role, deviceId: conn.deviceId, agent: conn.agent, host: conn.host, conn: conn.watcher,
       ...(conn.member ? { member: conn.member } : {}),
-      // LABIB: whose logins a member's call reaches (`own`: theirs), for the account pool's rule in `checkRole` (contract 4B)
-      ...(conn.member && this.ctx.s.logins.own() ? { ownLogins: true } : {}),
       ...(conn.isPairedDevice ? { presence: (foreground: boolean, desk?: boolean) => { conn.foreground = foreground; conn.desk = !!desk; conn.presenceAt = Date.now(); } } : {}),
     };
     try {
       checkRole(m, p.data.params, cx);
+      checkOwnAccount(m, p.data.params, cx, this.ctx.s); // LABIB: a team member reaches only their own sign-ins (labib/packages/accounts)
       checkHiddenTurn(m, cx, (threadId) => this.ctx.s.chat.isHiddenTurn(threadId));
       checkWorking(m, this.ctx.s.appUpdate.stopped);
       // someone is using AppuBot: a downloaded update holds its restart for a while

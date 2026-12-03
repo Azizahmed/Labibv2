@@ -44,11 +44,12 @@ describe('join codes', () => {
     expect(parseJoinCode('K7QF-M2X')).toBeNull();
   });
 
-  it('one active code per team, for admins only, with its link on the site; Rotate replaces it', async () => {
+  it('one active code per team, for admins only, with its link on this server; Rotate replaces it', async () => {
     const h = await harness();
     const { alice, id } = await acme(h);
     const a = await code(h, alice, id);
-    expect(a.link).toBe(`https://web.test/j/${a.code}`);
+    // on this server's own address (it serves /j/<code>), not the static site
+    expect(a.link).toBe(`https://api.test/j/${a.code}`);
     expect(a.expiresAt - h.now()).toBeGreaterThan(7 * DAY - 60_000);
     // asked again: the same code
     expect((await code(h, alice, id)).code).toBe(a.code);
@@ -80,7 +81,9 @@ describe('asking to join', () => {
     const bob = await h.signIn('bob@else.test');
     const mails = h.mail.invites.length;
     const r = CloudJoinResponseSchema.parse((await ask(h, bob, link.toLowerCase().replace(`/j/${c.toLowerCase()}`, `/j/${c}`))).json);
-    expect(r).toEqual({ status: 'pending', team: { id, name: 'Acme' } });
+    // nothing about the team before an admin lets bob in
+    expect(r).toEqual({ status: 'pending' });
+    expect(JSON.stringify((await ask(h, bob, c)).json)).not.toContain('Acme');
     // asking again is the same request
     await ask(h, bob, c.toLowerCase());
     const list = await requests(h, alice, id);

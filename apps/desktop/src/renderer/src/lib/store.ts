@@ -203,10 +203,7 @@ export interface AppState {
   quitPrompt: { id: number; working: number } | null;
   toasts: Toast[];
   nativeDark: boolean;
-  /** the support chat widget is open (features/support: its bubble at the bottom right expands into Crisp's chat) */
-  supportOpen: boolean;
-  /** replies waiting in the collapsed support chat (main reads them from Crisp's page) */
-  supportUnread: number;
+  // LABIB: no Crisp support chat widget, so no open or unread state for it
   /**
    * Voice mode is on for this bot's chat (features/voice): its panel sits above the composer. `threadId` is null until
    * the bot's first spoken message makes its thread. Showing another bot or thread, settings or Apps ends it.
@@ -312,7 +309,7 @@ const initial: AppState = {
   selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
   settingsSection: null, settingsTarget: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
-  supportOpen: false, supportUnread: 0, voiceMode: null,
+  voiceMode: null, // LABIB: no Crisp support chat widget
 };
 
 export const useStore = create<AppState>()(() => initial);

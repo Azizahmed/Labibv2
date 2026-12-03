@@ -6,8 +6,8 @@ import {
 } from '@appubot/chat-core';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
-import { native } from '../../lib/native';
-import { openSupport } from '../support/support';
+import { t } from '@appubot/chat-core';
+import { emailSupport } from '../support/support'; // LABIB: support is email only (no Crisp chat), its label through t()
 import { paywallStart } from './cloudAccount';
 import { SOLD_OUT_TEXT } from './names';
 
@@ -249,8 +249,8 @@ function CustomCell() {
       blurb={CUSTOM_CARD.blurb}
       cta={(
         <div className="pw-cta-stack">
-          <button type="button" className="pw-btn" data-primary onClick={() => openSupport()}>{CUSTOM_CARD.talk}</button>
-          <button type="button" className="pw-btn" onClick={() => void native().openExternal('mailto:support@labib.azoz.cloud')}>{CUSTOM_CARD.email}</button>
+          {/* LABIB: one way to reach Labib's team: email, in place of Crisp's chat */}
+          <button type="button" className="pw-btn" data-primary onClick={emailSupport}>{t('labib.support.email')}</button>
         </div>
       )}
       rows={CUSTOM_CARD.rows}

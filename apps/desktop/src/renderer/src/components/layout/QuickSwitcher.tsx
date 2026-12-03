@@ -1,9 +1,9 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type Thread } from '@appubot/protocol';
-import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
+import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
 import { openBot, openThread, startThread, updateBot } from '../../lib/actions';
-import { buildRoster, effortsFor, messageRawText, threadTitle, timeAgo } from '@appubot/chat-core';
+import { buildRoster, effortsFor, messageRawText, t, threadTitle, timeAgo } from '@appubot/chat-core'; // LABIB: t for the support entry
 import { COMPUTER_USE, TEACH, shortcut } from '../../lib/platform';
 import { getState, macSettingsOf, ui, useStore } from '../../lib/store';
 import { setThreadEffort, setThreadModel } from '../../lib/choices';
@@ -12,7 +12,7 @@ import { SETTINGS_PAGES } from '../../features/settings/nav';
 import { settingRows as settingSearchRows } from '../../features/settings/settingsSearch';
 import { updateSettings } from '../../features/settings/sections/shared';
 import { openFind } from '../../features/chat/ThreadSearch';
-import { emailSupport, openSupport } from '../../features/support/support';
+import { SUPPORT_EMAIL, emailSupport } from '../../features/support/support'; // LABIB: support is email
 import { startVoice } from '../../features/voice/useVoiceConversation';
 import { currentVoiceRoute } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
@@ -156,8 +156,8 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     }, undefined, 'computer use mode')] : []),
     ...page('theme', 'Theme…', 'appearance dark light mode colour color'),
     // found by what people type when they need help, not only by the label
-    a('support', MessageCircle, 'Support: chat with Sarthak', () => openSupport(), undefined, 'help contact feedback bug problem question'),
-    a('email-support', Mail, 'Support: email support@labib.azoz.cloud', emailSupport, undefined, 'help contact feedback bug problem mail'),
+    // LABIB: support is email only (no Crisp chat), its label in the window's language
+    a('email-support', Mail, t('labib.support.find', { email: SUPPORT_EMAIL }), emailSupport, undefined, 'help contact feedback bug problem question mail support دعم مساعدة'),
     a('whats-new', Sparkles, 'What’s new', openWhatsNew, undefined, 'changelog release notes'),
     a('update', RefreshCw, 'Check for updates', () => void macCall('system.checkForUpdate', {}, { errorTitle: 'Could not check for updates' }), undefined, 'upgrade version'),
     a('settings', Settings, 'Settings', () => ui.openSettings(), shortcut(','), 'preferences options'),

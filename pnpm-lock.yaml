@@ -62,6 +62,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../../labib/packages/genui
+      '@labib/tasks':
+        specifier: workspace:*
+        version: link:../../labib/packages/tasks
       '@labib/ui':
         specifier: workspace:*
         version: link:../../labib/packages/ui
@@ -138,6 +141,9 @@ importers:
       '@hugeicons/react':
         specifier: ^1.1.10
         version: 1.1.10(react@19.3.0)
+      '@labib/office-mcp':
+        specifier: workspace:*
+        version: link:../../labib/packages/office-mcp
       '@tailwindcss/vite':
         specifier: ^4.3.0
         version: 4.3.3(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
@@ -262,6 +268,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../../labib/packages/genui
+      '@labib/tasks':
+        specifier: workspace:*
+        version: link:../../labib/packages/tasks
       jpeg-js:
         specifier: ^0.4.4
         version: 0.4.4
@@ -357,6 +366,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../packages/genui
+      '@labib/tasks':
+        specifier: workspace:*
+        version: link:../packages/tasks
       '@labib/workspaces':
         specifier: workspace:*
         version: link:../packages/workspaces
@@ -522,6 +534,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
       ws:
         specifier: ^8.22.0
         version: 8.22.0
@@ -594,6 +609,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/catalogue':
+        specifier: workspace:*
+        version: link:../catalogue
     devDependencies:
       '@appubot/agent-runtime':
         specifier: workspace:*
@@ -688,6 +706,9 @@ importers:
         specifier: ^4.1.0
         version: 4.6.6
     devDependencies:
+      '@labib/tasks':
+        specifier: workspace:*
+        version: link:../tasks
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
@@ -701,6 +722,37 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
+  labib/packages/tasks:
+    dependencies:
+      '@appubot/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.6
+    devDependencies:
+      '@appubot/agent-runtime':
+        specifier: workspace:*
+        version: link:../../../packages/agent-runtime
+      '@appubot/client':
+        specifier: workspace:*
+        version: link:../../../packages/client
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      ws:
+        specifier: ^8.22.0
+        version: 8.22.0
+
   labib/packages/ui:
     dependencies:
       '@appubot/chat-core':
@@ -712,6 +764,9 @@ importers:
       '@labib/avatar':
         specifier: workspace:*
         version: link:../avatar
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@labib/catalogue':
         specifier: workspace:*
         version: link:../catalogue
@@ -721,6 +776,9 @@ importers:
       '@labib/mcp-apps':
         specifier: workspace:*
         version: link:../mcp-apps
+      '@labib/tasks':
+        specifier: workspace:*
+        version: link:../tasks
       '@labib/workspaces':
         specifier: workspace:*
         version: link:../workspaces
@@ -820,6 +878,9 @@ importers:
       '@labib/office-mcp':
         specifier: workspace:*
         version: link:../office-mcp
+      '@labib/tasks':
+        specifier: workspace:*
+        version: link:../tasks
       '@labib/ui':
         specifier: workspace:*
         version: link:../ui
@@ -916,6 +977,9 @@ importers:
       pg:
         specifier: ^8.13.0
         version: 8.23.1
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       zod:
         specifier: ^4.1.0
         version: 4.6.6
@@ -932,9 +996,6 @@ importers:
       '@types/pg':
         specifier: ^8.11.0
         version: 8.23.1
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       typescript:
         specifier: ^5.9.0
         version: 5.9.3
@@ -979,6 +1040,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@labib/brand':
+        specifier: workspace:*
+        version: link:../../labib/packages/brand
       zod:
         specifier: ^4.1.0
         version: 4.6.6
@@ -998,6 +1062,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../../labib/packages/genui
+      '@labib/tasks':
+        specifier: workspace:*
+        version: link:../../labib/packages/tasks
       '@labib/webmcp':
         specifier: workspace:*
         version: link:../../labib/packages/webmcp

@@ -225,6 +225,7 @@ export class ChannelsService {
 
   async stop(markStopped = true): Promise<void> {
     await Promise.all([...this.runners.values()].map((r) => r.stop(markStopped)));
+    // LABIB: Labib's other chat channels start and stop with Telegram, and get what the bot sends mid-turn
     await this.ctx.s.chatChannels?.stop(markStopped).catch((e) => this.ctx.log.warn('chat channels stop failed', errMsg(e))); // LABIB
   }
 
@@ -281,6 +282,7 @@ export class ChannelsService {
    */
   async afterWake(why: string): Promise<void> {
     telegramAgent.destroy();
+    // LABIB: Labib's other chat channels start and stop with Telegram, and get what the bot sends mid-turn
     void this.ctx.s.chatChannels?.afterWake(why).catch((e) => this.ctx.log.warn(`chat channels: after ${why}`, errMsg(e))); // LABIB
     await Promise.all(this.all().filter((c) => c.enabled && c.token).map(async (c) => {
       const r = this.runner(c.id);

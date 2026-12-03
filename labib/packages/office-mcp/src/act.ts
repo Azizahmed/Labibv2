@@ -5,13 +5,15 @@
  */
 import { currentChat, type MethodParams } from '@appubot/protocol';
 import { HireFailed, descriptionOf, langFor, planTeam, runHire, titleOf, type Catalogue, type GatewayCall, type Lang } from '@labib/catalogue';
-import { askPerson, refusal } from './cards';
+import { askPerson, managerName, refusal } from './cards';
+import { CARD_TEXT } from './cardText';
 import { officeLang } from './manager';
 import { findBot, modeWord } from './read';
 import { fence, hasHiddenChars, redact, clip, plain } from './redact';
-import { SETTING_KEYS, isSettingKey } from './settings';
+import { SETTING_KEYS, isSettingKey, type SettingDef } from './settings';
 import type { CallerContext, OfficeCore } from './core';
 import type { SafetyArea } from './spec';
+import { whenOf } from '@labib/tasks/bridge';
 
 type Args = Record<string, unknown>;
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -72,7 +74,11 @@ export async function settingSuggest(core: OfficeCore, a: CallerContext, args: A
   const { shown, patch } = def.parse(args.value, { providers: core.s.providers.list() });
   const was = def.current(settings);
   if (was === shown) return `${key} is already ${shown}.`;
-  const d = await askPerson(core, a, `${core.s.bots.get(a.botId)?.name ?? 'The Office manager'} suggests a change to a setting:`, [`• ${key}: ${shown} (now ${was})`, '', def.describe]);
+  const lang = officeLang(core);
+  const say = CARD_TEXT[lang];
+  const ar = def.ar as SettingDef['ar'];
+  const word = (v: string) => (lang === 'ar' ? ar.words?.[v] ?? v : v);
+  const d = await askPerson(core, a, say.setting(managerName(core, a, lang)), [say.settingLine(lang === 'ar' ? ar.label : key, word(shown), word(was)), '', lang === 'ar' ? ar.describe : def.describe]);
   if (d !== 'allowed') return refusal(d, key);
   core.s.settings.update(patch);
   return `Done: ${key} is now ${shown}.`;
@@ -97,19 +103,21 @@ export async function safetyMode(core: OfficeCore, a: CallerContext, args: Args)
   if (FULL_ACCESS_WORDS.test(mode)) throw new Error('Full access is only ever turned on by the person themselves, in the agent\'s settings. The only mode you can suggest is "auto" (Approve for me).');
   if (!['auto', 'approve for me', 'approve-for-me'].includes(mode)) throw new Error('The only approval mode you can suggest is "auto" (Approve for me).');
   const who = str(args.bot).trim();
-  const proposer = core.s.bots.get(a.botId)?.name ?? 'The Office manager';
+  const lang = officeLang(core);
+  const say = CARD_TEXT[lang];
+  const proposer = managerName(core, a, lang);
   if (['default', 'new bots', 'defaults'].includes(who.toLowerCase())) {
     const s = core.s.settings.get();
     const was = modeWord(s.defaultProviderId, s.defaultModeId);
     if (was === 'auto') return 'New bots already start on Approve for me.';
-    const d = await askPerson(core, a, `${proposer} suggests a safety change:`, ['• New bots start on: Approve for me (now Full access)']);
+    const d = await askPerson(core, a, say.safety(proposer), [say.newBotsAuto]);
     if (d !== 'allowed') return refusal(d, "the mode new bots start on");
     core.s.settings.update({ defaultModeId: 'auto' });
     return 'Done: new bots start on Approve for me.';
   }
   const bot = findBot(core.s, who);
   if (modeWord(bot.providerId, bot.modeId) === 'auto') return `${bot.name} is already on Approve for me.`;
-  const d = await askPerson(core, a, `${proposer} suggests a safety change:`, [`• ${bot.name}'s approval mode: Approve for me (now Full access)`]);
+  const d = await askPerson(core, a, say.safety(proposer), [say.botAuto(bot.name)]);
   if (d !== 'allowed') return refusal(d, `${bot.name}'s approval mode`);
   // the bot may have been deleted while the card waited: a stale card changes nothing
   if (!core.s.bots.get(bot.id)) return `${bot.name} is gone: nothing was changed.`;
@@ -117,16 +125,12 @@ export async function safetyMode(core: OfficeCore, a: CallerContext, args: Args)
   return `Done: ${bot.name} is on Approve for me.`;
 }
 
-const PAGES: Record<SafetyArea, string> = {
-  providers: "the providers page (an engine's keys and sign-ins)",
-  vault: 'the Vault page (passwords and cards the agents may use)',
-  storage: 'the storage page (what Labib keeps, and clearing it)',
-  updates: "Labib's updates",
-  phone: 'the phone page (the paired devices)',
-};
+/** the page's name in the manager's answer (its card names it in the person's language) */
+const PAGES: Record<SafetyArea, string> = CARD_TEXT.en.pages;
 
 export async function safetyOpen(core: OfficeCore, a: CallerContext, area: SafetyArea): Promise<string> {
-  const d = await askPerson(core, a, `${core.s.bots.get(a.botId)?.name ?? 'The Office manager'} asks you to open a settings page:`, [`• ${PAGES[area]}`, '', 'Whatever is typed there, you type: the Office manager never sees it.']);
+  const say = CARD_TEXT[officeLang(core)];
+  const d = await askPerson(core, a, say.openPage(managerName(core, a)), [`• ${say.pages[area]}`, '', say.openPageNote]);
   if (d !== 'allowed') return refusal(d, 'the page');
   core.deps.showApp?.(a.threadId);
   return `The person agreed: Labib is in front. Tell them to open Settings, ${PAGES[area]}. You cannot type or see anything there: it is theirs.`;
@@ -167,9 +171,9 @@ export async function hireTeam(core: OfficeCore, a: CallerContext, args: Args, l
   const lines = [
     `• ${plan.title}`, `  ${plan.description}`, '',
     ...plan.bots.map((b) => `• ${b.name}: ${b.role}${b.skills.length ? ` (${b.skills.map((s) => s.id).join(', ')})` : ''}`),
-    ...(plan.group ? ['', `• A room: ${plan.group.name}`] : []),
+    ...(plan.group ? ['', CARD_TEXT[officeLang(core)].room(plan.group.name)] : []),
   ];
-  const d = await askPerson(core, a, `${core.s.bots.get(a.botId)?.name ?? 'The Office manager'} wants to hire a team:`, lines);
+  const d = await askPerson(core, a, CARD_TEXT[officeLang(core)].hire(managerName(core, a)), lines);
   if (d !== 'allowed') return refusal(d, 'the team');
   try {
     const hired = await runHire({ bots: plan.bots, group: plan.group }, hireCall(core), core.s.settings.get().defaultProviderId);
@@ -212,30 +216,79 @@ export async function updateBot(core: OfficeCore, a: CallerContext, args: Args):
   const bot = findBot(core.s, str(args.bot));
   const patch: MethodParams<'bots.update'>['patch'] = {};
   const rows: string[] = [];
-  const none = (t: string | undefined) => t?.trim() || '(none)';
-  if (typeof args.name === 'string' && args.name.trim() && args.name.trim() !== bot.name) { patch.name = args.name.trim(); rows.push(`• Name: ${patch.name} (was ${bot.name})`); }
-  if (typeof args.job === 'string' && args.job !== bot.job) { patch.job = args.job; rows.push(`• Job: ${none(args.job)} (was ${none(bot.job)})`); }
-  if (typeof args.instructions === 'string' && args.instructions !== bot.instructions) { patch.instructions = args.instructions; rows.push(`• Instructions: ${none(args.instructions)} (was ${none(bot.instructions)})`); }
-  if (typeof args.color === 'string' && args.color !== bot.color) { patch.color = args.color; rows.push(`• Colour: ${args.color} (was ${bot.color})`); }
-  if (typeof args.pinned === 'boolean' && args.pinned !== bot.pinned) { patch.pinned = args.pinned; rows.push(`• Pinned: ${args.pinned ? 'yes' : 'no'}`); }
+  const say = CARD_TEXT[officeLang(core)];
+  const none = (t: string | undefined) => t?.trim() || say.none;
+  if (typeof args.name === 'string' && args.name.trim() && args.name.trim() !== bot.name) { patch.name = args.name.trim(); rows.push(say.rows.name(patch.name, bot.name)); }
+  if (typeof args.job === 'string' && args.job !== bot.job) { patch.job = args.job; rows.push(say.rows.job(none(args.job), none(bot.job))); }
+  if (typeof args.instructions === 'string' && args.instructions !== bot.instructions) { patch.instructions = args.instructions; rows.push(say.rows.instructions(none(args.instructions), none(bot.instructions))); }
+  if (typeof args.color === 'string' && args.color !== bot.color) { patch.color = args.color; rows.push(say.rows.color(args.color, bot.color)); }
+  if (typeof args.pinned === 'boolean' && args.pinned !== bot.pinned) { patch.pinned = args.pinned; rows.push(say.pinned(args.pinned)); }
   const chat = currentChat(core.s.threads.list({ botId: bot.id, limit: 100_000 }), bot.id);
   if (typeof args.effort === 'string' && args.effort !== bot.effort) {
     const efforts = chat?.efforts ?? [];
     if (efforts.length && !efforts.some((e) => e.id === args.effort)) throw new Error(`No effort "${args.effort}". Efforts: ${efforts.map((e) => e.id).join(', ')}`);
-    patch.effort = args.effort; rows.push(`• Effort: ${args.effort} (was ${bot.effort})`);
+    patch.effort = args.effort; rows.push(say.rows.effort(args.effort, bot.effort));
   }
   if (typeof args.model_id === 'string' && args.model_id !== (bot.modelId ?? '')) {
     const models = chat?.models ?? [];
     if (args.model_id && !models.some((m) => m.id === args.model_id)) {
       throw new Error(models.length ? `${bot.name}'s engine has no model "${args.model_id}". Its models: ${models.map((m) => m.id).join(', ')}` : `${bot.name}'s engine has not listed its models yet`);
     }
-    patch.modelId = args.model_id; rows.push(`• Model: ${args.model_id || "(the engine's own)"} (was ${bot.modelId ?? "the engine's own"})`);
+    patch.modelId = args.model_id; rows.push(say.rows.model(args.model_id || `(${say.engineOwn})`, bot.modelId ?? say.engineOwn));
   }
   if (!rows.length) return `Nothing to change for ${bot.name}.`;
-  const d = await askPerson(core, a, `${core.s.bots.get(a.botId)?.name ?? 'The Office manager'} wants to change ${bot.name}:`, rows.map((r) => clip(r, 600)));
+  const d = await askPerson(core, a, say.change(managerName(core, a), bot.name), rows.map((r) => clip(r, 600)));
   if (d !== 'allowed') return refusal(d, bot.name);
   if (!core.s.bots.get(bot.id)) return `${bot.name} is gone: nothing was changed.`;
   core.s.bots.update(bot.id, patch);
   return `Done: ${bot.name} changed (${Object.keys(patch).join(', ')}).`;
 }
 
+
+/* ------------------------------------------------------------------ My tasks */
+
+/** the core's tasks, or why there are none (a computer without My tasks) */
+function tasksOf(core: OfficeCore): NonNullable<OfficeCore['s']['tasks']> {
+  if (!core.s.tasks) throw new Error('My tasks aren’t on this computer.');
+  return core.s.tasks;
+}
+
+/** The person's My tasks as data: what the bots wrote in them is fenced like any other words from elsewhere. */
+export function tasksList(core: OfficeCore, a: CallerContext, done: boolean): string {
+  const items = tasksOf(core).list({ dismissed: false }, { role: 'agent', agent: a }).items.filter((t) => done || t.status !== 'done');
+  const botName = (id?: string) => (id ? core.s.bots.get(id)?.name ?? id : undefined);
+  const rows = items.map((t) => ({
+    id: t.id,
+    title: clip(redact(plain(t.title)), 300),
+    state: t.status,
+    priority: t.priority,
+    ...(t.due ? { due: t.due } : {}),
+    ...(t.time ? { time: t.time } : {}),
+    ...(t.duration ? { minutes: t.duration } : {}),
+    assignedTo: t.assignee.kind === 'bot' ? `bot: ${botName(t.assignee.id)}` : 'the person',
+    ...(t.team ? { team: t.team } : {}),
+    ...(t.parentId ? { subtaskOf: t.parentId } : {}),
+    ...(t.blockedBy.length ? { waitsOn: t.blockedBy } : {}),
+    ...(t.source.kind === 'bot' ? { capturedBy: botName(t.source.id), kept: t.review === 'kept' } : {}),
+  }));
+  return fence('tasks', JSON.stringify({ count: rows.length, tasks: rows }, null, 2));
+}
+
+/** A task for the person from a conversation, with the priority and day the manager suggests (decision 4). */
+export function taskCapture(core: OfficeCore, a: CallerContext, args: Args): string {
+  const title = str(args.title).trim();
+  if (hasHiddenChars(title) || hasHiddenChars(str(args.notes))) throw new Error('The task has hidden or direction-changing characters.');
+  const t = tasksOf(core).add({
+    title,
+    ...(str(args.notes) ? { notes: str(args.notes) } : {}),
+    ...(args.priority ? { priority: args.priority as 'urgent' | 'high' | 'normal' | 'low' } : {}),
+    ...(str(args.due) ? { due: str(args.due) } : {}),
+    ...whenOf({
+      ...(str(args.time) ? { time: str(args.time) } : {}),
+      ...(typeof args.minutes === 'number' ? { minutes: args.minutes } : {}),
+      ...(str(args.end) ? { end: str(args.end) } : {}),
+    }) as { time?: string; duration?: number },
+  }, { role: 'agent', agent: a });
+  const at = t.due ? `, due ${t.due}${t.time ? ` at ${t.time}${t.duration ? ` for ${t.duration} min` : ''}` : ''}` : '';
+  return `Added to the person's My tasks as captured by you (${t.id}), priority ${t.priority}${at} as your suggestion. They keep or dismiss it; tell them in your reply.`;
+}

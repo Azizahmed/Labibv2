@@ -58,6 +58,7 @@ export interface ConnectDeps {
   /** heartbeat timings (default PING_MS, PING_TIMEOUT_MS, PROBE_MS) */
   pingMs?: number;
   pingTimeoutMs?: number;
+  // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
   /** a heartbeat look this much later than due counts as the app having been busy (default STALL_MS) */
   stallMs?: number;
   probeMs?: number;
@@ -71,6 +72,7 @@ export interface ConnectDeps {
   stream?: { helloMs?: number; signInMs?: number; idleMs?: number; bodyMs?: number };
 }
 
+// LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
 /**
  * a PING to the relay this often; it echoes each one. Well inside the relay's own beat (20 s: a socket that says
  * nothing through several of them is ended), and each one is a data frame, which an edge proxy in front of the relay
@@ -87,6 +89,7 @@ const PROBE_MS = 12_000;
 /** how often the heartbeat looks; a look this much later than due means timers stood still (the computer slept) */
 const TICK_MS = 5_000;
 const SLEPT_MS = 30_000;
+// LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
 /**
  * a look this much later than due, but short of a sleep: this app's main process was busy (or the machine stalled)
  * and could not answer the relay meanwhile. That says nothing about the relay, so the ping that went unanswered
@@ -174,6 +177,7 @@ export class ConnectService {
   private probe: ReturnType<typeof setTimeout> | null = null;
   /** when the oldest ping the relay hasn't answered went (0: it has answered everything; any message counts) */
   private awaiting = 0;
+  // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
   /** when the relay socket became ready (0: it isn't), and when it last said anything: what a drop is logged with */
   private upAt = 0;
   private lastRxAt = 0;
@@ -443,6 +447,7 @@ export class ConnectService {
     ws.on('message', (data: RawData, isBinary: boolean) => {
       if (this.sock !== ws) return;
       this.awaiting = 0; // the relay is there
+      // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
       this.lastRxAt = Date.now();
       try {
         if (isBinary) this.onFrame(toU8(data));
@@ -470,6 +475,7 @@ export class ConnectService {
     } else if (msg.t === 'ready') {
       this.attempt = 0;
       this.lastError = undefined;
+      // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
       this.upAt = this.lastRxAt = Date.now();
       this.startHeartbeat(ws);
       this.ctx.log.info(`connect: up, room ${msg.room ?? '?'}`);
@@ -540,6 +546,7 @@ export class ConnectService {
     }
     const held = Date.now() < this.heldUntil;
     const wasUp = this.st.state === 'up';
+    // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
     // what the close says, and for how long the socket had been up and quiet: tells the relay ending it (a code and a
     // reason), the edge or the network (1006, nothing), and this app (nothing heard for as long as it was busy) apart
     const now = Date.now();
@@ -574,6 +581,7 @@ export class ConnectService {
     this.echoes = false;
     const pingMs = this.ctx.deps.connect?.pingMs ?? PING_MS;
     const timeoutMs = this.ctx.deps.connect?.pingTimeoutMs ?? PING_TIMEOUT_MS;
+    // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
     const tickMs = Math.min(TICK_MS, Math.max(10, pingMs / 4));
     const stallMs = this.ctx.deps.connect?.stallMs ?? STALL_MS;
     let last = Date.now();
@@ -582,6 +590,7 @@ export class ConnectService {
     this.heartbeat = setInterval(() => {
       if (this.sock !== ws) return;
       const now = Date.now();
+      // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
       const gap = now - last;
       const slept = gap > SLEPT_MS;
       const stalled = !slept && gap - tickMs > stallMs;
@@ -589,6 +598,7 @@ export class ConnectService {
       if (slept) {
         this.awaiting = 0; // a ping from before the sleep says nothing
         this.check(ws, 'woke from sleep');
+      // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
       } else if (stalled) {
         // this app did not run for a while: its own pings went out late and the relay's echoes were read late. Start
         // the count again with a ping now, rather than blame the relay for the time this app lost
@@ -598,11 +608,13 @@ export class ConnectService {
         this.ping();
       } else if (this.echoes && this.awaiting && now - this.awaiting > timeoutMs) {
         this.lost(ws, 'the relay stopped answering');
+      // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
       } else if (now - pinged >= pingMs - tickMs / 2) {
         // a little early is fine: a tick that comes a few ms short of the period must not push the ping a whole tick on
         pinged = now;
         this.ping();
       }
+    // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds
     }, tickMs);
     this.heartbeat.unref?.();
   }

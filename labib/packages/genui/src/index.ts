@@ -9,4 +9,5 @@ export * from './ops';
 export * from './text';
 export * from './money';
 export * from './card';
+export * from './words';
 export { sampleCards } from './samples';

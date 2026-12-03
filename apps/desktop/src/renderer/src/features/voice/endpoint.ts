@@ -24,6 +24,7 @@ export const HUSH_ABS_DB = -35;
 /** after a turn is sent, speech this soon (before the reply makes a sound) continues it */
 export const GRACE_MS = 1500;
 
+// LABIB: an Arabic question ends the turn sooner
 /** The text ends a sentence: `.?!।॥…`, Arabic's `؟` and `۔`, maybe followed by a closing quote or bracket. */
 export function endsSentence(text: string): boolean {
   return /[.?!।॥…。？！؟۔]["'”’»)\]]*\s*$/u.test(text);

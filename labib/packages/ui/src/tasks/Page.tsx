@@ -1,0 +1,59 @@
+/**
+ * The My tasks page («مهامي»), in the main area where the chat usually is: its title, the view tabs Tasks · Schedule
+ * (Gantt comes in the next round: the owner's decision 5), and the view. The one ✕ closes it (and Escape).
+ */
+import { t } from '@appubot/chat-core';
+import { useEffect } from 'react';
+import { CloseButton } from '../CloseButton';
+import { closeTasks, setTasksUi, useTasksUi, type TasksBridge, type TasksKit, type TasksView } from './host';
+import { CalendarIcon, ListChecks } from './icons';
+import { TaskList } from './List';
+import { SyncButton } from './Pickers';
+import { Schedule } from './Schedule';
+import './tasks.css';
+
+const VIEWS: { id: TasksView; icon: typeof ListChecks }[] = [
+  { id: 'tasks', icon: ListChecks },
+  { id: 'schedule', icon: CalendarIcon },
+];
+
+export function TasksPage({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit }) {
+  const view = useTasksUi((s) => s.view);
+  const loaded = useTasksUi((s) => s.loaded);
+  const unavailable = useTasksUi((s) => s.unavailable);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA')) return;
+      closeTasks();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div className="lb-tasks">
+      <header className="lb-tasks-head">
+        <div className="lb-tasks-headrow2">
+          <h1 className="lb-tasks-h1"><span className="lb-tasks-logo"><ListChecks size={15} /></span>{t('labib.tasks.title')}</h1>
+          <CloseButton onClose={closeTasks} label={t('labib.tasks.close')} />
+        </div>
+        <div className="lb-tasks-tabs" role="tablist" aria-label={t('labib.tasks.views')}>
+          {VIEWS.map(({ id, icon: Icon }) => (
+            <button key={id} type="button" role="tab" aria-selected={view === id} data-view={id} className="lb-tasks-tab" onClick={() => setTasksUi({ view: id })}>
+              <Icon size={15} />{t(`labib.tasks.view.${id}`)}
+            </button>
+          ))}
+          <SyncButton bridge={bridge} kit={kit} />
+        </div>
+      </header>
+      <div className="lb-tasks-body" role="tabpanel">
+        {unavailable ? <p className="lb-tasks-empty">{t('labib.tasks.unavailable')}</p>
+          : !loaded ? <p className="lb-tasks-empty">{t('labib.tasks.loading')}</p>
+          : view === 'schedule' ? <Schedule bridge={bridge} />
+          : <TaskList bridge={bridge} kit={kit} />}
+      </div>
+    </div>
+  );
+}

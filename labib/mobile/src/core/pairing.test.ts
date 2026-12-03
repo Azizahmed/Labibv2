@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
+import { translate } from './i18n';
 import { buildPairUrl, toBase64Url } from '@appubot/protocol';
-import { fetchWithSignal, isAbort, isPairLink, manualPairing, pairBack, pairLinkFromParams, parseAddress, parsePairingText } from './pairing';
+import { fetchWithSignal, isAbort, isPairLink, manualPairing, pairBack, pairLinkFromParams, parseAddress, parsePairingText, pairShown } from './pairing';
 
 const key = toBase64Url(new Uint8Array(32).fill(7));
 const room = 'abcdefghijklmnopqrstuvwxyz';
@@ -157,5 +158,45 @@ describe('a pairing link reaching the app while it runs (it opened nothing when 
     expect(isPairLink('https://labib.sa/pair')).toBe(false);
     expect(isPairLink(null)).toBe(false);
     expect(isPairLink(undefined)).toBe(false);
+  });
+});
+
+describe('a pairing link’s confirm step shows where it points (#61)', () => {
+  const info = (hosts: string[], hostName = 'My laptop') => ({ hosts, port: 7890, code: '123456', hostName });
+
+  test('the addresses the link names, isolated left to right, under its name', () => {
+    expect(pairShown(info(['192.168.1.20', 'my-pc.tail1.ts.net']))).toEqual({ name: 'My laptop', where: '\u2066192.168.1.20, my-pc.tail1.ts.net\u2069' });
+    expect(pairShown(info(['abc123.c.labib.bot'], 'Cloud')).where).toBe('\u2066abc123.c.labib.bot\u2069');
+    expect(pairShown(info(['10.0.0.1', '10.0.0.2', '10.0.0.3', '10.0.0.4'])).where).toBe('\u206610.0.0.1, 10.0.0.2, 10.0.0.3, …\u2069');
+  });
+
+  test('a link with no address reaches the computer only through Labib Connect', () => {
+    expect(pairShown(info([])).where).toBeNull();
+  });
+
+  test('direction and control characters a link hides in its name or address are dropped', () => {
+    const shown = pairShown(info(['203.0.113.9\u202e', '\u2066evil\u2069'], 'My \u202elaptop\u0007'));
+    expect(shown.name).toBe('My laptop');
+    expect(shown.where).toBe('\u2066203.0.113.9, evil\u2069');
+    expect(pairShown(info([], '\u202e')).name).toBe('Labib');
+  });
+
+  test('the words say where in both languages', () => {
+    const where = pairShown(info(['192.168.1.20'])).where!;
+    expect(translate('en', 'pair.confirm.where', { where })).toBe('The link points to \u2066192.168.1.20\u2069.');
+    expect(translate('ar', 'pair.confirm.where', { where })).toBe('يشير الرابط إلى \u2066192.168.1.20\u2069.');
+    expect(translate('ar', 'pair.confirm.relay')).toContain('اتصال لبيب');
+  });
+});
+
+describe('the pairing link holds what buildPairUrl’s doc says, and nothing else (#61)', () => {
+  test('labib://pair with h, p, c, n, then r only beside k; no token', () => {
+    const q = new URL(link.replace('labib://', 'https://x/')).searchParams;
+    expect(link.startsWith('labib://pair?')).toBe(true);
+    expect([...q.keys()]).toEqual(['h', 'p', 'c', 'n', 'r', 'k']);
+    expect(q.get('h')).toBe('192.168.1.5,100.64.0.9');
+    const noKey = buildPairUrl({ hosts: [], port: 7890, code: '123456', hostName: 'Mac', connectId: room });
+    expect([...new URL(noKey.replace('labib://', 'https://x/')).searchParams.keys()]).toEqual(['h', 'p', 'c', 'n']);
+    expect(link).not.toMatch(/token|secret/i);
   });
 });

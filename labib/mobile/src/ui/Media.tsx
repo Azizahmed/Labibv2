@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import type { FileAttachment } from '@appubot/protocol';
 import type { Picture } from '../core/chatView';
+import { errorCode } from '../core/conn';
+import type { MessageKey } from '../core/i18n';
 import { localFile, openFile } from '../platform/files';
 import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
@@ -86,13 +88,13 @@ export function FileTile({ file, title }: { file: FileAttachment; title?: string
   const { c } = useTheme();
   const s = useStyles();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<MessageKey | null>(null);
   const ext = (file.name.split('.').pop() ?? '').slice(0, 4).toUpperCase();
   const open = async () => {
     haptics.tick();
     setBusy(true);
-    setFailed(false);
-    try { await openFile(file); } catch { setFailed(true); haptics.error(); }
+    setFailed(null);
+    try { await openFile(file); } catch (e) { setFailed(errorCode(e) === 'no_opener' ? 'err.no_opener' : 'chat.file.failed'); haptics.error(); }
     setBusy(false);
   };
   return (
@@ -103,7 +105,7 @@ export function FileTile({ file, title }: { file: FileAttachment; title?: string
       </View>
       <View style={{ flex: 1, gap: 1 }}>
         <AppText size="small" weight="medium" auto numberOfLines={1}>{title ?? file.name}</AppText>
-        <AppText size="note" tone={failed ? 'danger' : 'muted'} numberOfLines={2}>{failed ? t('chat.file.failed') : busy ? t('chat.file.opening') : file.size ? sizeText(file.size, lang) : file.name}</AppText>
+        <AppText size="note" tone={failed ? 'danger' : 'muted'} numberOfLines={2}>{failed ? t(failed) : busy ? t('chat.file.opening') : file.size ? sizeText(file.size, lang) : file.name}</AppText>
       </View>
       {busy ? <ActivityIndicator size="small" color={c.muted} /> : <Icon name="external" size={16} color={c.muted} />}
     </Pressable>

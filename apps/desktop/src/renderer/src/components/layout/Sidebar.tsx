@@ -2,7 +2,8 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview, threadTitle } from '@appubot/chat-core';
-import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
+// LABIB: Hire a team beside +, the bot wizard, and the icon rail with Usage and Settings in the account menu
+import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, LogOut, Mail, Pencil, Pin, Plus, Search, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -19,7 +20,7 @@ import { UpdateRow } from '../../features/update/UpdateRow';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { forgetCloud, useCloudLink } from '../../features/cloud/cloudClient';
 import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
-import { emailSupport, openSupport } from '../../features/support/support';
+import { emailSupport } from '../../features/support/support'; // LABIB: support is email only
 import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
 import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
@@ -27,9 +28,11 @@ import { ResizeHandle } from './ResizeHandle';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
-import { WorkspaceRailSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the rail's top
-import { LabibRail, RAIL_BUTTON, RAIL_WIDTH } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start (the owner's reference, 2026-12-01)
+import { WorkspacePanelSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the chats panel's top (findings #72, #73)
+import { LabibMark, LabibRail, PanelToggleButton, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start: Labib's mark, the chats panel's toggle (findings #72, #73, #76)
+import { ChatsRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76)
 import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
+import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -467,10 +470,7 @@ function AccountButton({ down }: { down: boolean }) {
     ...planRows,
     ...(planRows.length ? ['separator' as const] : []),
     { label: 'Get Labib for mobile', icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
-    { label: 'Support', icon: Headset, onSelect: () => {}, items: [
-      { label: 'Chat with us', icon: MessageCircle, onSelect: openSupport },
-      { label: 'Email us', icon: Mail, onSelect: emailSupport },
-    ] },
+    { label: t('labib.support.email'), icon: Mail, onSelect: emailSupport }, // LABIB: support is email only (no Crisp chat)
     { label: t('settings.page.usage'), icon: SettingsChart, onSelect: () => ui.openSettings('usage') }, // LABIB: Usage, beside Settings (the owner, 2026-12-01)
     { label: t('common.settings'), icon: Settings, hint: <span dir="ltr" className="text-note text-muted">{shortcut(',')}</span> /* LABIB: the shortcut reads left to right in Arabic too */, onSelect: () => ui.openSettings() },
     ...(view?.signedIn ? ['separator' as const, { label: 'Log out', icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
@@ -512,6 +512,7 @@ export function Sidebar() {
   const unread = useStore((s) => s.unread);
   const pending = useStore((s) => s.pendingPermissions);
   const width = useStore((s) => s.sidebarWidth);
+  const chatsOpen = useChatsPanelOpen(); // LABIB: the chats panel beside the rail closes from the rail's chats icon (finding #73)
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   const conn = useStore((s) => s.conn);
@@ -545,15 +546,19 @@ export function Sidebar() {
 
   return (
     // LABIB: the icon rail at the sidebar's start (@labib/ui/rail, the owner's reference, 2026-12-01), the list beside it
-    // at its own width: the sidebar is the rail's width wider
-    <aside className="relative flex h-full shrink-0" style={{ width: width + RAIL_WIDTH }}>
-      {/* LABIB: top to bottom: the workspace's mark; search, + and Hire a team; a flexible space; a short line, the
+    // at its own width: the sidebar is the rail's width wider (LABIB: the rail alone while the chats panel is closed)
+    <aside className="relative flex h-full shrink-0" style={{ width: (chatsOpen ? width : 0) + RAIL_WIDTH }}>
+      {/* LABIB: top to bottom: Labib's mark; the panel toggle, chats, search, + , Hire a team and My tasks; a flexible space; a short line, the
           computer picker, Connect apps (the Marketplace) and the person's avatar last (Usage and Settings in its menu) */}
       <LabibRail
         label={t('labib.rail.label')}
         mac={IS_MAC}
-        mark={<WorkspaceRailSlot />}
+        mark={<LabibMark />}
         top={<>
+          {/* LABIB: the chats panel's toggle, under the mark (findings #73, #76): Hide chats / Show chats, ⌘B or Ctrl+B */}
+          <PanelToggleButton kit={{ Tooltip }} mac={IS_MAC} shortcut={shortcut('B')} controls="lb-chats-panel" className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
+          {/* LABIB: Chats: back to the chats and the last conversation from any page, active while the chat shows (#76) */}
+          <ChatsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`} side="end">
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
               <Icon icon={Search} size={16} />
@@ -571,6 +576,8 @@ export function Sidebar() {
               <Icon icon={Users} size={17} />
             </button>
           </Tooltip>
+          {/* LABIB: My tasks («مهامي»): the page in the main area; its badge counts open tasks due today or overdue */}
+          <TasksRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
         </>}
         bottom={<>
           <span className="lb-rail-plain"><ComputerMenu /></span>
@@ -578,10 +585,11 @@ export function Sidebar() {
           <AccountButton down={down} />
         </>}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* top strip: it drags the window. LABIB: its buttons and the workspace switcher moved to the icon rail, which
-            keeps clear of the traffic lights and the window's own buttons itself */}
-        <div className="drag h-16 shrink-0" />
+      {chatsOpen ? ( // LABIB: the chats panel, closed from the rail (finding #73)
+      <div id="lb-chats-panel" className="flex min-w-0 flex-1 flex-col">
+        {/* top strip: it drags the window. LABIB: its buttons moved to the icon rail; the workspace switcher is a full-width
+            button here ("Personal", findings #72, #73), under the window's own buttons in Arabic on Windows and Linux */}
+        <div className="drag lb-rail-panelbar"><WorkspacePanelSlot /></div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
@@ -593,6 +601,7 @@ export function Sidebar() {
                 <li key={x.bot.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}>
                   <BotTile bot={x.bot} selected={selectedGroupId === null && x.bot.id === selectedBotId} unread={x.unread} presence={x.presence} />
                 </li>
+              // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Usage and Settings in the account menu
               ) : (
                 <li key={x.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}><GroupPinTile group={x} selected={x.id === selectedGroupId} /></li>
               ))}
@@ -622,8 +631,9 @@ export function Sidebar() {
         {/* LABIB: the foot's account, computer picker and Connect apps are on the icon rail's foot now */}
         <div className="h-2 shrink-0" />
       </div>
+      ) : <WorkspacePanelSlot hidden /> /* LABIB: closed, the workspace dialogs (a join link, a switch) still show */}
 
-      <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />
+      {chatsOpen ? /* LABIB: nothing to resize while the chats panel is closed */ <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} /> : null}
     </aside>
   );
 }

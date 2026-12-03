@@ -43,7 +43,7 @@ export default function VoiceCall() {
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { t, rtl } = useWords();
+  const { t } = useWords();
   const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
   const s = useCall();
   const reading = useReading();
@@ -144,7 +144,8 @@ export default function VoiceCall() {
       <KeyboardFrame>
         {bot ? <CallCanvas bot={bot} threadId={s.threadId} tint={tint} /> : <View style={{ flex: 1 }} />}
 
-        <View style={[styles.controls, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        {/* `Screen` sets the direction, so a plain row already starts on the reading side in Arabic */}
+        <View style={styles.controls}>
           <Pressable accessibilityRole="button" accessibilityLabel={s.muted ? t('voice.unmute') : t('voice.mute')} accessibilityState={{ selected: s.muted }} onPress={() => muteCall(!s.muted)} style={[styles.round, { backgroundColor: s.muted ? c.fg : c.raised }]}>
             <VoiceIcon name={s.muted ? 'mic-off' : 'mic'} size={26} color={s.muted ? c.bg : c.fg} />
           </Pressable>
@@ -164,6 +165,6 @@ const useStyles = makeStyles(({ c }) => ({
   caption: { minHeight: 44, justifyContent: 'center', paddingBottom: space.sm },
   notice: { backgroundColor: c.raised, borderRadius: radius.card, padding: space.md, gap: space.sm, marginBottom: space.sm },
   noticeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  controls: { justifyContent: 'center', gap: space.xxl, paddingVertical: space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+  controls: { flexDirection: 'row', justifyContent: 'center', gap: space.xxl, paddingVertical: space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
   round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
 }));

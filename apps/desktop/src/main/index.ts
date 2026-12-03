@@ -20,6 +20,7 @@ import { createCore, type Core } from './core/app';
 import type { CorePaths, ImageCodec } from './core/context';
 import type { VoiceRuntime } from './core/services/voice';
 import { linuxSessionProblem } from './core/services/inputRecorder';
+// LABIB: the main process's one Labib seam (@labib/wiring/main), resting when idle and workspaces
 import { excludeReportNetwork } from './core/services/nativeInstall';
 import { errMsg } from './core/util';
 import { agentCursorSupported, createAgentCursorHost } from './electron/agentCursor';
@@ -40,10 +41,12 @@ import { voiceBarBot } from './electron/voiceBar';
 import { loginItem, notificationAccess, openedAtLogin, requestNotifications } from './electron/systemAccess';
 import { createTray } from './electron/tray';
 import { computerName, onComputerName } from './electron/computerName';
+// LABIB: the main process's one Labib seam (@labib/wiring/main), resting when idle and workspaces
 import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, onWindowCreated, showMainWindow } from './electron/window';
 import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
+// LABIB: the main process's one Labib seam (@labib/wiring/main), resting when idle and workspaces
 // Started from a menu, or from a terminal since closed, Labib's stdout/stderr lead nowhere: a log line written there
 // (going offline logs warnings) fails with EPIPE, and with no listener Electron shows that as a crash dialog. Logs
 // still reach the log file (electron/logger.ts), so drop the console's write errors.
@@ -113,6 +116,7 @@ function resolvePaths(): CorePaths {
     // beside main's own bundle (out/main); packaged it is unpacked from app.asar (electron-builder.yml asarUnpack), so
     // the Electron-as-Node child reads it from a real file
     voiceHostPath: unpacked(join(__dirname, 'voiceHost.js')),
+  // LABIB: the main process's one Labib seam (@labib/wiring/main), resting when idle and workspaces
   });
 }
 
@@ -176,6 +180,7 @@ const jpegCodec: ImageCodec = {
 };
 
 async function main(): Promise<void> {
+  // LABIB: the main process's one Labib seam (@labib/wiring/main), resting when idle and workspaces
   // On macOS, Cua starts at launch to check system permissions (~0.1s to load), so preload it while Electron gets
   // ready. On Windows and Linux, ComputerService defers loading Cua's native driver until first computer-use call.
   if (process.platform === 'darwin') importCua('').catch(() => undefined);
@@ -368,6 +373,7 @@ async function main(): Promise<void> {
   // Windows logoff or shutdown: Electron sends no before-quit and Windows ends the process shortly, so the window may
   // close for real and what is waiting to be saved is written now
   if (process.platform === 'win32') {
+    // LABIB: the main process's one Labib seam (@labib/wiring/main), resting when idle and workspaces
     onWindowCreated((w) => {
       w.on('session-end', () => {
         markQuitting();

@@ -12,6 +12,7 @@ import { Image, Pressable, View, type ViewStyle } from 'react-native';
 import { asText, buttonAction, evalValue, getAt, resolvePath, setAt, templateOf, type A2uiComponent, type A2uiSurface } from '@labib/genui';
 import { cardEvents } from '../../core/cards';
 import { parseDateValue } from '../../core/forms';
+import { localeTag } from '../../core/i18n';
 import { haptics } from '../../platform/haptics';
 import { Icon, type IconName } from '../Icon';
 import { AppText, Button, Chip, Field, IconButton } from '../kit';
@@ -42,7 +43,7 @@ const WRITE_DELAY_MS = 500;
 
 export function A2uiCard({ p }: { p: A2uiSurface }) {
   const env = useCardEnv();
-  const locale = env.lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en';
+  const locale = localeTag(env.lang);
   // what the person changed here and the computer's copy doesn't hold yet, by pointer
   const [local, setLocal] = useState<Record<string, unknown>>({});
   const pending = useRef(new Map<string, { value: unknown; timer: ReturnType<typeof setTimeout> | null }>());

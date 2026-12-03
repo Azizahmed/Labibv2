@@ -8,17 +8,7 @@ const api: AppuBotDesktopApi = {
   openExternal: (url) => ipcRenderer.invoke('appubot:openExternal', url),
   authRelay: (req) => ipcRenderer.invoke('appubot:authRelay', req),
   authRelayCancel: (port) => ipcRenderer.invoke('appubot:authRelayCancel', port),
-  supportPanel: (state) => ipcRenderer.send('appubot:supportPanel', state),
-  onSupportToggle: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, to: { open: boolean }) => cb(to);
-    ipcRenderer.on('appubot:supportToggle', h);
-    return () => ipcRenderer.off('appubot:supportToggle', h);
-  },
-  onSupportUnread: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, u: { count: number }) => cb(u);
-    ipcRenderer.on('appubot:supportUnread', h);
-    return () => ipcRenderer.off('appubot:supportUnread', h);
-  },
+  // LABIB: no Crisp support chat panel (support is email to Labib's own address)
   showInFolder: (p) => ipcRenderer.invoke('appubot:showInFolder', p),
   openNotices: () => ipcRenderer.invoke('appubot:openNotices'),
   remoteFile: (req) => ipcRenderer.invoke('appubot:remoteFile', req),

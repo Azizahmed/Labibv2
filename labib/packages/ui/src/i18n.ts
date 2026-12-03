@@ -26,6 +26,10 @@ import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './voiceCloud/strings';
 import { WORKSPACES_AR, WORKSPACES_EN } from './workspaces/strings';
 import { ACCOUNTS_AR, ACCOUNTS_EN } from './accounts/strings';
 import { RAIL_AR, RAIL_EN } from './rail/strings';
+import { SUPPORT_AR, SUPPORT_EN } from './support/strings';
+import { CLOUD_PROMO_AR, CLOUD_PROMO_EN } from './cloudPromo/strings';
+import { TASKS_AR, TASKS_EN } from './tasks/strings';
+import { THEME_AR, THEME_EN } from './theme/strings';
 
 type Table = Record<string, string>;
 
@@ -87,6 +91,10 @@ export const EN: Table = {
   ...WORKSPACES_EN,
   ...ACCOUNTS_EN,
   ...RAIL_EN,
+  ...SUPPORT_EN,
+  ...CLOUD_PROMO_EN,
+  ...TASKS_EN,
+  ...THEME_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -158,7 +166,10 @@ export const EN: Table = {
   'labib.signIn.body': '{bot} can’t answer until {agent} is signed in.',
   'labib.signIn.action': 'Sign in',
   'labib.signIn.retry': 'Try again',
+  'labib.cloud.creditLow.title': 'Cloud computer credit is running low',
+  'labib.cloud.creditLow.body': 'The cloud provider’s prepaid credit will run out soon. Top it up so customers’ computers keep running.',
   'labib.signIn.thisAgent': 'its agent',
+  'labib.billing.portalNote': 'These open Labib’s secure billing page in your browser.',
   // pairing a phone with a cloud computer (Settings › Devices, onboarding): the QR carries the computer's own address and key
   'labib.pair.cloud.description': 'Pair your phone with this cloud computer.',
   'labib.pair.cloud.steps': 'Open Labib on your phone, tap Pair, and scan this code.',
@@ -256,6 +267,10 @@ export const AR: Table = {
   ...WORKSPACES_AR,
   ...ACCOUNTS_AR,
   ...RAIL_AR,
+  ...SUPPORT_AR,
+  ...CLOUD_PROMO_AR,
+  ...TASKS_AR,
+  ...THEME_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',
@@ -327,7 +342,10 @@ export const AR: Table = {
   'labib.signIn.body': 'لا يستطيع {bot} الرد قبل تسجيل الدخول إلى {agent}.',
   'labib.signIn.action': 'تسجيل الدخول',
   'labib.signIn.retry': 'حاول مرة أخرى',
+  'labib.cloud.creditLow.title': 'رصيد الأجهزة السحابية يوشك على النفاد',
+  'labib.cloud.creditLow.body': 'رصيد مزوّد الأجهزة السحابية المدفوع مسبقًا سينفد قريبًا. اشحنه لتبقى أجهزة العملاء تعمل.',
   'labib.signIn.thisAgent': 'وكيله',
+  'labib.billing.portalNote': 'تفتح هذه الأزرار صفحة الفوترة الآمنة في لبيب داخل متصفحك.',
   'labib.pair.cloud.description': 'اقرن هاتفك بهذا الكمبيوتر السحابي.',
   'labib.pair.cloud.steps': 'افتح لبيب على هاتفك، واضغط اقتران، ثم امسح هذا الرمز.',
   'labib.pair.cloud.reach': 'يصل هاتفك إلى هذا الكمبيوتر السحابي من أي مكان، بتشفير من طرف إلى طرف.',

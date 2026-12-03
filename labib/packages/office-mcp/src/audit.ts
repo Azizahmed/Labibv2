@@ -28,16 +28,21 @@ export interface AuditLine {
 
 export interface AuditWhere { workspace?: string; target?: string }
 
-export function auditLine(a: { botId: string; threadId: string }, tool: string, outcome: string, args?: unknown, where: AuditWhere = {}): AuditLine {
+/**
+ * One line of the audit. `known`: the secrets the computer knows (the Vault's values, agents' keys, tokens), hidden by
+ * value wherever they appear; the arguments and the outcome (an error's words can quote what a call carried) both go
+ * through the same redaction.
+ */
+export function auditLine(a: { botId: string; threadId: string }, tool: string, outcome: string, args?: unknown, where: AuditWhere = {}, known: readonly string[] = []): AuditLine {
   let shown: string | undefined;
   if (args !== undefined) {
-    try { shown = clip(redact(JSON.stringify(args)), 400); } catch { shown = undefined; }
+    try { shown = clip(redact(JSON.stringify(args), known), 400); } catch { shown = undefined; }
   }
   return {
     at: new Date().toISOString(), botId: a.botId, threadId: a.threadId,
     ...(where.workspace ? { workspace: clip(where.workspace, 64) } : {}),
     ...(where.target && where.target !== where.workspace ? { target: clip(where.target, 64) } : {}),
-    tool: clip(tool, 64), outcome: clip(outcome, 300), ...(shown ? { args: shown } : {}),
+    tool: clip(tool, 64), outcome: clip(redact(outcome, known), 300), ...(shown ? { args: shown } : {}),
   };
 }
 

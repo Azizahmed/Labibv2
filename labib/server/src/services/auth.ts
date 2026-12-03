@@ -1,9 +1,12 @@
 import type { CloudDevice } from '@appubot/protocol';
+import { redirectMatches } from '../config';
 import type { Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, SessionRow } from '../db/tables';
 import { E } from '../errors';
-import { DAY, MINUTE, hmacHex, newId, newOtpCode, newToken, safeEqual, sha256b64url, sha256hex } from '../util';
+import type { GoogleClaims } from '../adapters/google';
+import { DAY, MINUTE, hmacHex, newId, newOtpCode, newToken, openPayload, safeEqual, sha256b64url, sha256hex, signPayload } from '../util';
+import { dummyHash, hashPassword, passwordProblem, PASSWORD_MIN, verifyPassword } from './passwords';
 
 export const SESSION_TTL_MS = 90 * DAY;
 export const OTP_TTL_MS = 10 * MINUTE;
@@ -13,6 +16,13 @@ const OTP_PER_WINDOW = 5;
 const OTP_WINDOW_MS = 15 * MINUTE;
 const RESEND_MS = 30_000;
 const GRANT_TTL_MS = 5 * MINUTE;
+export const RESET_TTL_MS = 30 * MINUTE;
+
+const WEAK: Record<'short' | 'long' | 'common', string> = {
+  short: `Use at least ${PASSWORD_MIN} characters.`,
+  long: 'That password is too long.',
+  common: 'That password is too easy to guess. Choose another.',
+};
 
 export interface Identifier { kind: 'email' | 'phone'; value: string }
 
@@ -36,14 +46,15 @@ export class AuthService {
 
   private codeHash(identifier: string, code: string): string { return hmacHex(this.ctx.config.serverSecret, `otp:${identifier}:${code}`); }
 
-  /** Is `redirect` a place a sign-in may return to (the apps' deep links, Expo's)? */
+  /** Is `redirect` a place a sign-in may return to (the app's deep link; outside production one Expo dev host)? */
   redirectAllowed(redirect: string): boolean {
-    return redirect.length <= 400 && this.ctx.config.allowedRedirects.some((p) => redirect.startsWith(p));
+    return redirectMatches(this.ctx.config.allowedRedirects, redirect);
   }
 
   /**
    * Send a one-time code. The answer never says whether the address has an account (no way to probe for customers);
-   * a phone number that no account has simply gets nothing: an account is born from an email.
+   * a phone number that no account has simply gets nothing: an account is born from an email. With sign-ups closed a
+   * new email still gets its code, and only the person who proves it with that code is told sign-ups are closed.
    */
   async requestOtp(raw: string): Promise<{ sent: true; ttlSeconds: number }> {
     const id = parseIdentifier(raw);
@@ -53,7 +64,6 @@ export class AuthService {
     if (recent[0] && now - recent[0].createdAt < RESEND_MS) throw E.rateLimited(Math.ceil((RESEND_MS - (now - recent[0].createdAt)) / 1000), 'Wait a few seconds before asking for another code.');
     if (recent.length >= OTP_PER_WINDOW) throw E.rateLimited(Math.ceil((recent[recent.length - 1]!.createdAt + OTP_WINDOW_MS - now) / 1000), 'Too many codes asked for. Try again in a few minutes.');
     const known = id.kind === 'email' ? await this.ctx.repo.accounts.one({ email: id.value }) : await this.ctx.repo.accounts.one({ phone: id.value });
-    if (!known && id.kind === 'email' && !this.ctx.config.SIGNUPS_OPEN) throw E.signupsClosed();
     const code = newOtpCode();
     await this.ctx.repo.otps.insert({
       id: newId('otp'), identifier: id.value, channel: id.kind === 'email' ? 'email' : 'sms', codeHash: this.codeHash(id.value, code), createdAt: now, expiresAt: now + OTP_TTL_MS, attempts: 0, consumedAt: null,
@@ -69,13 +79,13 @@ export class AuthService {
     if (!id || !/^\d{6}$/.test(code.trim())) throw E.invalid('That code isn’t right.');
     const now = this.ctx.clock();
     const open = (await this.ctx.repo.otps.find({ identifier: id.value, consumedAt: null, expiresAt: { gt: now } }, { orderBy: ['createdAt', 'desc'] }))[0];
-    if (!open || open.attempts >= OTP_MAX_ATTEMPTS) throw E.invalid('That code has expired. Ask for a new one.');
+    // the attempt is counted before the code is compared, in one step in the database: parallel guesses can't share a count
+    const taken = open ? await this.ctx.repo.takeOtpAttempt(open.id, OTP_MAX_ATTEMPTS) : undefined;
+    if (!open || !taken) throw E.invalid('That code has expired. Ask for a new one.');
     const ok = safeEqual(open.codeHash, this.codeHash(id.value, code.trim()));
-    if (!ok) {
-      await this.ctx.repo.otps.update(open.id, { attempts: open.attempts + 1 });
-      throw E.invalid('That code isn’t right.');
-    }
-    await this.ctx.repo.otps.update(open.id, { consumedAt: now });
+    if (!ok) throw E.invalid('That code isn’t right.');
+    // used once: of two right guesses at the same moment only one signs in
+    if (!(await this.ctx.repo.consumeOtp(open.id, now))) throw E.invalid('That code has expired. Ask for a new one.');
     let account = id.kind === 'email' ? await this.ctx.repo.accounts.one({ email: id.value }) : await this.ctx.repo.accounts.one({ phone: id.value });
     if (!account) {
       if (id.kind !== 'email') throw E.invalid('That code isn’t right.');
@@ -89,6 +99,123 @@ export class AuthService {
     if (!account || account.deletedAt) throw E.unauthorized('This account is closed.');
     if (account.suspended) throw E.suspended('This account is suspended; contact support.');
     return account;
+  }
+
+  /* -------------------------------------------- email and password (docs: #31, the owner's decision) */
+
+  private email(raw: string): string {
+    const id = parseIdentifier(raw);
+    if (!id || id.kind !== 'email') throw E.badEmail();
+    return id.value;
+  }
+  private check(account: AccountRow): AccountRow {
+    if (account.deletedAt) throw E.badCredentials();
+    if (account.suspended) throw E.suspended('This account is suspended; contact support.');
+    return account;
+  }
+
+  /**
+   * Sign in with an email and a password. A wrong email and a wrong password get the same answer, after the same work
+   * (an email with no password is checked against a dummy hash).
+   */
+  async signInPassword(rawEmail: string, password: string): Promise<AccountRow> {
+    const email = this.email(rawEmail);
+    const account = await this.ctx.repo.accounts.one({ email });
+    const row = account ? await this.ctx.repo.passwords.get(account.id) : undefined;
+    const ok = await verifyPassword(password, row?.hash ?? (await dummyHash()));
+    if (!account || !row || !ok) throw E.badCredentials();
+    return this.check(account);
+  }
+
+  /**
+   * A new account with an email and a password. Its email is not verified (nothing is sent yet), so Google signing in
+   * with that email later takes the account over from the password (`googleSignIn`). An email that has an account already
+   * is a sign-in: the right password signs in, any other gets the sign-in's answer.
+   */
+  async signUpPassword(rawEmail: string, password: string, name?: string | null): Promise<AccountRow> {
+    const email = this.email(rawEmail);
+    if (!this.ctx.config.SIGNUPS_OPEN) throw E.signupsClosed();
+    const weak = passwordProblem(password, email);
+    if (weak) throw E.weakPassword(WEAK[weak]);
+    if (await this.ctx.repo.accounts.one({ email })) return this.signInPassword(email, password);
+    const now = this.ctx.clock();
+    const row: AccountRow = { id: newId('acc'), email, phone: null, name: name?.trim().slice(0, 120) || null, createdAt: now, emailVerified: false, timeZone: null, locale: null, suspended: false, deletedAt: null };
+    const hash = await hashPassword(password);
+    try { await this.ctx.repo.accounts.insert(row); } catch (e) {
+      if (e instanceof UniqueViolation) return this.signInPassword(email, password);
+      throw e;
+    }
+    await this.ctx.repo.passwords.insert({ id: row.id, hash, updatedAt: now });
+    return row;
+  }
+
+  /**
+   * Google said who this is. Its account id finds the account it signed in before; otherwise its verified email finds an
+   * account with that email, which is linked to it; otherwise a new account is made (sign-ups open). An account whose
+   * email was never verified (made with a password) has its password removed and its sessions ended when Google links
+   * it: whoever chose that password couldn't prove the email, and Google's owner just did.
+   */
+  async googleSignIn(c: GoogleClaims): Promise<AccountRow> {
+    if (!c.emailVerified) throw E.unauthorized('Your Google account’s email isn’t verified.');
+    const now = this.ctx.clock();
+    const idRow = await this.ctx.repo.identities.get(`google:${c.sub}`);
+    if (idRow) {
+      const a = await this.ctx.repo.accounts.get(idRow.accountId);
+      if (a && !a.deletedAt) return this.check(a);
+    }
+    const email = c.email.toLowerCase();
+    let account = await this.ctx.repo.accounts.one({ email });
+    if (account && account.deletedAt) throw E.unauthorized('This account is closed.');
+    if (!account) {
+      if (!this.ctx.config.SIGNUPS_OPEN) throw E.signupsClosed();
+      const row: AccountRow = { id: newId('acc'), email, phone: null, name: c.name, createdAt: now, emailVerified: true, timeZone: null, locale: null, suspended: false, deletedAt: null };
+      try { account = await this.ctx.repo.accounts.insert(row); } catch (e) {
+        if (!(e instanceof UniqueViolation)) throw e;
+        account = (await this.ctx.repo.accounts.one({ email }))!;
+      }
+    } else if (!account.emailVerified) {
+      await this.ctx.repo.passwords.delete(account.id);
+      for (const s of await this.ctx.repo.sessions.find({ accountId: account.id, revokedAt: null })) await this.ctx.repo.sessions.update(s.id, { revokedAt: now });
+      account = (await this.ctx.repo.accounts.update(account.id, { emailVerified: true }))!;
+      this.ctx.log(`google: account ${account.id} linked by its verified email; its unverified password and sessions were removed`);
+    }
+    if (idRow) await this.ctx.repo.identities.delete(idRow.id);
+    await this.ctx.repo.identities.insert({ id: `google:${c.sub}`, accountId: account.id, provider: 'google', subject: c.sub, email, createdAt: now }).catch((e) => { if (!(e instanceof UniqueViolation)) throw e; });
+    return this.check(account);
+  }
+
+  /**
+   * Forgot the password: with a reset mailer, a link (signed, 30 minutes, good once: it names the hash it replaces) goes to
+   * an email that has an account; nothing is said either way. Without one (today), the page points to support.
+   */
+  async requestPasswordReset(rawEmail: string, linkBase: string): Promise<void> {
+    const email = this.email(rawEmail);
+    if (!this.ctx.resetMailer.configured) return;
+    const account = await this.ctx.repo.accounts.one({ email });
+    if (!account || account.deletedAt) return;
+    const pw = await this.ctx.repo.passwords.get(account.id);
+    const t = signPayload(this.ctx.config.serverSecret, { k: 'reset', a: account.id, h: pw ? sha256hex(pw.hash).slice(0, 16) : '', e: this.ctx.clock() + RESET_TTL_MS });
+    await this.ctx.resetMailer.sendReset({ to: email, link: `${linkBase}/reset-password?t=${encodeURIComponent(t)}`, ttlMinutes: RESET_TTL_MS / MINUTE });
+  }
+
+  /** a reset link's new password: the link must be fresh and unused; every session of the account ends */
+  async resetPassword(token: string, password: string): Promise<AccountRow> {
+    const p = openPayload<{ k: string; a: string; h: string; e: number }>(this.ctx.config.serverSecret, token);
+    const bad = () => E.unauthorized('This reset link has expired or was used. Ask for a new one.');
+    if (!p || p.k !== 'reset' || p.e < this.ctx.clock()) throw bad();
+    const account = await this.ctx.repo.accounts.get(p.a);
+    if (!account || account.deletedAt) throw bad();
+    const pw = await this.ctx.repo.passwords.get(account.id);
+    if ((pw ? sha256hex(pw.hash).slice(0, 16) : '') !== p.h) throw bad();
+    const weak = passwordProblem(password, account.email);
+    if (weak) throw E.weakPassword(WEAK[weak]);
+    const now = this.ctx.clock();
+    const hash = await hashPassword(password);
+    if (pw) await this.ctx.repo.passwords.update(account.id, { hash, updatedAt: now });
+    else await this.ctx.repo.passwords.insert({ id: account.id, hash, updatedAt: now });
+    for (const s of await this.ctx.repo.sessions.find({ accountId: account.id, revokedAt: null })) await this.ctx.repo.sessions.update(s.id, { revokedAt: now });
+    // the link went to this email: it is proved now
+    return (await this.ctx.repo.accounts.update(account.id, { emailVerified: true }))!;
   }
 
   /** attach a verified phone number to an account (a later sign-in by SMS): the number is proved by a code sent to it */

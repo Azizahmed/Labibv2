@@ -4,7 +4,8 @@
  * big it is, whether it is on Wi-Fi and how much room is free, and goes on through the paired computer meanwhile.
  *
  * - The pack: the speech model the phone hears with, the voice it reads with, and a reader for whichever of Arabic and
- *   English that voice doesn't read (`READERS`: Nabra Saudi for Arabic, Kokoro for English), each once.
+ *   English that voice doesn't read (`READERS`: Nabra Saudi for Arabic, Kokoro for English), each once, of those the
+ *   phone runs. Nabra Saudi isn't one (no espeak-ng in the app): with it picked, the computer reads.
  * - Reading: a reply's piece in Arabic or English goes to a voice that reads that language when one is downloaded,
  *   else to the main voice (which then reads it as best it can, as the desktop does).
  * - Consent: asked once; "use my computer" is remembered (Settings › Voice still offers the download), closing the
@@ -42,7 +43,8 @@ export function phonePack(v: PhoneVoice, engine: PhoneEngine | null, skip: reado
   };
   add(v.sttModel, 'hearing');
   add(v.ttsModel, 'voice');
-  for (const l of PACK_LANGUAGES) if (!reads(v.ttsModel, l)) add(READERS[l], `reader-${l}`);
+  // readers only beside a voice the phone reads with: when the computer reads (Nabra), it reads both languages
+  if (!phoneModel(v.ttsModel, engine).unavailable) for (const l of PACK_LANGUAGES) if (!reads(v.ttsModel, l)) add(READERS[l], `reader-${l}`);
   return out;
 }
 

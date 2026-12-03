@@ -12,6 +12,7 @@ import { Mic, MicOff, X } from '../../components/ui/icons';
 import { Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { useStore } from '../../lib/store';
+// LABIB: what the agent builds during a call shows under its face
 import { percent, readiness } from './models';
 import { activeVoiceRoute, useMacVoice } from './macVoice';
 import { macReadiness } from './voiceRoute';
@@ -107,6 +108,7 @@ export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: P
               <div className="h-full rounded-full bg-fg/60 transition-[width] duration-300" style={{ width: percent(downloading) }} />
             </div>
           </div>
+        // LABIB: what the agent builds during a call shows under its face
         ) : null}
         {v.phase === 'error' || v.error ? (
           <div className="flex max-w-[36rem] flex-col items-center justify-center gap-2 text-center">
@@ -147,11 +149,13 @@ export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: P
 
       {/* the controls */}
       <div className="relative flex w-full max-w-[46rem] shrink-0 flex-col items-center gap-3">
+        {/* LABIB: what the agent builds during a call shows under its face */}
         <p className={cn('h-4 text-note text-muted/80 transition-opacity duration-200', speaking ? 'opacity-100' : 'opacity-0')} aria-hidden={!speaking}>
           {t('labib.call.tapToInterrupt')}
         </p>
         <div className="flex items-center justify-center gap-5">
           <Round
+            // LABIB: what the agent builds during a call shows under its face
             label={v.muted ? t('labib.call.unmute') : t('labib.call.mute')}
             onClick={() => v.setMuted(!v.muted)}
             disabled={v.phase === 'error'}
@@ -159,6 +163,7 @@ export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: P
           >
             <Icon icon={v.muted ? MicOff : Mic} size={22} />
           </Round>
+          {/* LABIB: what the agent builds during a call shows under its face */}
           <Round label={t('labib.call.end')} onClick={v.end} className="bg-surface-2 text-fg hover:bg-surface-3">
             <Icon icon={X} size={22} />
           </Round>

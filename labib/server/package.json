@@ -9,7 +9,8 @@
     "start": "tsx --env-file-if-exists=.env src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "migrate": "tsx src/db/migrate.ts"
+    "migrate": "tsx src/db/migrate.ts",
+    "refund": "tsx --env-file-if-exists=.env src/admin/refund.ts"
   },
   "dependencies": {
     "@appubot/protocol": "workspace:*",
@@ -17,6 +18,7 @@
     "@labib/brand": "workspace:*",
     "hono": "^4.6.0",
     "pg": "^8.13.0",
+    "tsx": "^4.23.15",
     "zod": "^4.1.0"
   },
   "devDependencies": {
@@ -24,7 +26,6 @@
     "@labib/hostd": "workspace:*",
     "@types/node": "^24.19.2",
     "@types/pg": "^8.11.0",
-    "tsx": "^4.23.15",
     "typescript": "^5.9.0",
     "vitest": "^3.2.7"
   }

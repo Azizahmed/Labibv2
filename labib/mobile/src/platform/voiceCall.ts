@@ -10,6 +10,7 @@ import { isConnected } from '../core/conn';
 import { createStore } from '../core/observable';
 import { carefulHearing } from '../core/voice/shared';
 import { readyToHear } from '../core/voice/speechRoute';
+import { createVoiceLog } from '../core/voice/voiceLog';
 import { callComputer, model, sendToBot } from './app';
 import {
   computerFallback, currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
@@ -24,15 +25,10 @@ export const callStore = createStore<CallState & { botId: string | null; threadI
   ...CALL_IDLE, botId: null, threadId: null, where: { hear: null, speak: null }, fallback: { hear: null, speak: null },
 });
 
-/** what happened, for the screen's debug line and logcat */
-const voiceLog: string[] = [];
-export const callLog = (): readonly string[] => voiceLog;
-function log(what: string, data?: Record<string, unknown>): void {
-  const line = `${new Date().toISOString().slice(11, 23)} ${what}${data ? ` ${JSON.stringify(data)}` : ''}`;
-  voiceLog.push(line);
-  if (voiceLog.length > 200) voiceLog.shift();
-  console.log(`[voice] ${line}`);
-}
+/** what happened, for logcat: timing and state only, and only in development builds (never the words of the call) */
+const voiceLog = createVoiceLog({ dev: __DEV__, print: (line) => console.log(line) });
+export const callLog = (): readonly string[] => voiceLog.lines();
+const log = (what: string, data?: Record<string, unknown>): void => voiceLog.log(what, data);
 
 let call: Call | null = null;
 let unwatch: (() => void) | null = null;

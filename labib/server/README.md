@@ -31,7 +31,7 @@ cp labib/server/.env.example labib/server/.env # then fill it (see below)
 pnpm --filter @labib/server dev                # API + worker, on :8080, with the fakes if you left them on
 ```
 
-With `MEMORY_DB=1`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake` and `OTP_SENDER=dev` it runs with no outside service: sign-in codes are printed in the log,
+With `MEMORY_DB=1`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake` and `OTP_SENDER=dev` it runs with no outside service: sign up with an email and a password, or use the one-time code printed in the log,
 and there is no way to pay (the fake gateway has no page; the tests play the webhook). Point a desktop build at it with `cloudBackendUrl`.
 
 ```sh
@@ -50,15 +50,22 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | Variable | What it is |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string. The tables are created at start (idempotent) |
-| `SERVER_SECRET` | >= 32 chars. HMAC key for one-time codes, portal links and the tokens computers use against this backend and the backend uses against computers |
+| `SERVER_SECRET` | >= 32 chars. HMAC key for one-time codes, portal links and the tokens computers use against this backend and the backend uses against computers. Production refuses to start without it; elsewhere an unset one becomes a random secret for that process (with a warning), so links and tokens stop working on restart |
 | `CONNECT_TICKET_SECRET_HEX` | 64 hex chars (an Ed25519 secret). Relay passes are signed with it; the relay is given its public key (`pnpm --filter @labib/relay public-key` prints it) |
 | `RELAY_TOKEN` | >= 32 chars, the secret the relay shows at `POST /v1/relay/wake` (the relay's `BACKEND_TOKEN`). Unset: that route is closed and a paused computer is not woken by a phone joining the relay |
 | `PAYMENT_PROVIDER=edfapay`, `EDFAPAY_API_KEY`, `EDFAPAY_WEBHOOK_SECRET` | the EdfaPay merchant API key, and the webhook secret you set in its dashboard |
 | `COMPUTE_PROVIDER=cranl`, `CRANL_API_KEY`, `CRANL_PROJECT_ID`, `CRANL_IMAGE` | a CranL API key (scopes `sandboxes:read`, `sandboxes:write`, `billing:spend`; set a monthly spend cap on it), the project in `riyadh-1`, the computer's Docker image |
-| `OTP_SENDER` | `dev` only logs codes. **No real email or SMS sender is written yet**: production fails to start on `dev`, and `none` makes sign-in fail loudly until one is added (`adapters/messaging`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google (OpenID Connect, code + PKCE). Register `{PUBLIC_URL}/auth/google/callback` as the redirect URI. Both or neither; without them the button isn't shown |
+| `SUPPORT_EMAIL` | default `support@labib.bot`: the forgot-password page says to write there while no reset email can be sent (`PasswordResetMailer` in `adapters/messaging` is where a real one plugs in) |
+| `OTP_SENDER` | the one-time sign-in code, **development only**: `dev` (the default outside production) logs codes and serves the code routes; `none` (the default in production, and the only value it takes) removes them. People sign in with Google or an email and a password |
 
-Also: `PUBLIC_URL` / `WEB_URL` (default the brand's `SITE.api` and `SITE.web`), `APP_SCHEME`, `ALLOWED_REDIRECTS`, `CRANL_WEBHOOK_SECRET`, `COMPUTER_PORT`, `COMPUTER_IMAGE_REVISION`, `TRIAL_DAYS`,
-`IDLE_MINUTES`, `KEEP_DAYS_AFTER_END`, `GRACE_DAYS`, the rate limits, `RUN_WORKER`, `TRUST_PROXY` (read the client address from `X-Forwarded-For`; default on in production only).
+| `ALLOWED_REDIRECTS` | where a browser sign-in may return to. Default and the only value production takes: `labib://cloud/signed-in`. Outside production an Expo dev client can be added with its exact host: `exp://192.168.1.5:8081/--/cloud/signed-in` |
+| `TRUST_PROXY` | how many proxies in front append to `X-Forwarded-For` (CranL: 1). The client address is read that many entries from the right, as the relay does; default 1 in production, 0 (the socket) elsewhere |
+| `JOIN_URL` | the origin of join and invite links (`/j/<code>`, `/invite`). Default: `PUBLIC_URL`, since this server serves both |
+| `ALERT_ACCOUNTS` | Labib's operator accounts (emails): their own computers get a `credit_low` notice, at most once a day, when the compute provider's prepaid credit runs low. Customers never see it |
+
+Also: `PUBLIC_URL` / `WEB_URL` (default the brand's `SITE.api` and `SITE.web`), `APP_SCHEME`, `CRANL_WEBHOOK_SECRET`, `COMPUTER_PORT`, `COMPUTER_IMAGE_REVISION`, `TRIAL_DAYS`,
+`IDLE_MINUTES`, `KEEP_DAYS_AFTER_END`, `GRACE_DAYS`, the rate limits, `RUN_WORKER`.
 
 Things you set up by hand at the providers:
 
@@ -97,5 +104,5 @@ On host1: `/srv/labib/hostd-deploy` (compose), nginx sites `/etc/nginx/http.d/20
 
 Real: every route of the contract except the ones below; the EdfaPay and CranL adapters (written from their public docs, **never run against the live services**: see the assumptions in the headers of `edfapay.ts` and `cranl.ts` and section 8 of the contract); the Postgres repository (tested against Postgres 17).
 
-Not done: a real email/SMS sender; ZATCA e-invoicing; EdfaPay's older hash-signed API (this is the v2 JSON one); account deletion; an admin panel (refunds and suspensions are service methods).
+Not done: a reset-password email sender (the page points to support); VAT invoices come from EdfaPay (the owner's decision), but its API returns no invoice or receipt link to show on the account page yet (`adapters/payment/edfapay.ts`, "VAT invoices"); EdfaPay's older hash-signed API (this is the v2 JSON one); account deletion; an admin panel (refunds and suspensions are service methods).
 Transactions: each repository call is atomic, a flow across several is not (a webhook that fails halfway forgets its delivery so the gateway's retry redoes it; the steps are written to be repeatable).

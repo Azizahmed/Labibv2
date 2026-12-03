@@ -8,9 +8,11 @@ import { z } from 'zod';
  */
 
 export const VOICE_STT_MODEL_IDS = [
+  // LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
   'parakeet-unified-en', 'cohere-transcribe', 'cohere-transcribe-arabic', 'whisper-turbo', 'parakeet-tdt-0.6b-v2', 'parakeet-tdt-0.6b-v3',
   'qwen3-asr-0.6b', 'sensevoice-small', 'bark-3.0-plus', 'bark-3.0-clean', 'nemotron-3.5-asr', 'indicconformer-hi',
 ] as const;
+// LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
 export const VOICE_TTS_MODEL_IDS = ['supertonic-3', 'kokoro-en', 'nabra-saudi', 'nabra-saudi-7m'] as const;
 export const VoiceSttModelId = z.enum(VOICE_STT_MODEL_IDS);
 export type VoiceSttModelId = z.infer<typeof VoiceSttModelId>;
@@ -61,6 +63,7 @@ export interface VoiceModelInfo {
   kind: 'stt' | 'tts';
   /** the product name, not translated */
   name: string;
+  // LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
   /** its name in Arabic, where the Arabic interface shows one (`voiceModelName`) */
   nameAr?: string;
   /** a short label beside the name: "Recommended" */
@@ -112,6 +115,7 @@ export const KOKORO_VOICES: readonly (readonly [number, string, string])[] = [
   [21, 'bf_emma', 'British, female'], [20, 'bf_alice', 'British, female'], [22, 'bf_isabella', 'British, female'], [23, 'bf_lily', 'British, female'],
   [26, 'bm_george', 'British, male'], [24, 'bm_daniel', 'British, male'], [25, 'bm_fable', 'British, male'], [27, 'bm_lewis', 'British, male'],
 ];
+// LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
 /**
  * Nabra-Saudi's voice: its own (`af_msa`), the one speaker it was trained on. Kokoro's voices mixed into it (Michael,
  * George, Daniel, Onyx, Heart, Emma; 2026-11-29) either sounded like it or read worse, and went.
@@ -120,6 +124,7 @@ export const NABRA_VOICES: readonly SpeechVoiceInfo[] = [{ id: 'af_msa', name: '
 const kokoroVoices: SpeechVoiceInfo[] = KOKORO_VOICES.map(([, id, about]) => ({ id, name: id.slice(3, 4).toUpperCase() + id.slice(4), about }));
 
 const COHERE_LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'vi', 'zh'] as const;
+// LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
 /** Cohere Transcribe Arabic: Arabic (MSA and the dialects) and English, told which (it can't find the language itself) */
 const COHERE_ARABIC_LANGUAGES = ['ar', 'en'] as const;
 const SENSEVOICE_LANGUAGES = ['zh', 'yue', 'en', 'ja', 'ko'] as const;
@@ -128,6 +133,7 @@ const NEMOTRON_LANGUAGES = ['en', 'ar', 'bg', 'cs', 'da', 'de', 'es', 'et', 'fi'
 
 const NVIDIA_OPEN = 'NVIDIA Open Model License';
 
+// LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
 /** the download size of Nabra-Saudi's files (`VOICE_MODEL_SPECS['nabra-saudi']`) */
 const NABRA_SAUDI_BYTES = 328_123_904;
 /** the download size of Nabra-Saudi-7M's files (`VOICE_MODEL_SPECS['nabra-saudi-7m']`) */
@@ -137,6 +143,7 @@ const NABRA_SAUDI_7M_BYTES = 32_931_926;
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
   { id: 'parakeet-unified-en', kind: 'stt', name: 'Parakeet Unified English', tag: 'Recommended', bytes: 663_043_117, about: 'NVIDIA’s newest English model: fast and accurate, with punctuation.', speaks: 'English', english: true, wait: 'Under 1 s', credit: { by: 'NVIDIA', license: NVIDIA_OPEN, url: 'https://huggingface.co/nvidia/parakeet-unified-en-0.6b' } },
   { id: 'cohere-transcribe', kind: 'stt', name: 'Cohere Transcribe', tag: 'Fewest wrong words', bytes: 2_888_052_036, about: 'The fewest wrong words of these, in 14 languages. A big download.', speaks: '14 languages', english: true, languages: COHERE_LANGUAGES, wait: '2 s', wer: 6.72, credit: { by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-03-2026' } },
+  // LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
   { id: 'cohere-transcribe-arabic', kind: 'stt', name: 'Cohere Transcribe Arabic', tag: 'Best for Arabic', bytes: 2_886_817_777, about: 'Arabic, Gulf, Najdi, Hijazi and Egyptian among its dialects, and Arabic mixed with English. A big download.', speaks: 'Arabic and English', english: true, languages: COHERE_ARABIC_LANGUAGES, wait: '2 s', credit: { by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026', note: 'Converted for sherpa-onnx by alkaoudabdullah (int8)' } },
   { id: 'whisper-turbo', kind: 'stt', name: 'Whisper large-v3 turbo', bytes: 1_036_613_791, about: 'About 100 languages, Bengali, Tamil and Urdu among them. Slower than the others.', speaks: 'About 100 languages', english: true, languages: WHISPER_PICKS, autoLanguage: true, anyLanguage: true, wait: '2 s', wer: 8.68, hearsWhole: true, slow: true, credit: { by: 'OpenAI', license: 'MIT', url: 'https://huggingface.co/openai/whisper-large-v3-turbo' } },
   { id: 'parakeet-tdt-0.6b-v2', kind: 'stt', name: 'Parakeet v2', bytes: 661_190_513, about: 'The English model before Parakeet Unified.', speaks: 'English', english: true, wait: 'Under 1 s', wer: 6.91, credit: { by: 'NVIDIA', license: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2' } },
@@ -148,6 +155,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
   { id: 'nemotron-3.5-asr', kind: 'stt', name: 'Nemotron 3.5 ASR', bytes: 682_215_474, about: 'NVIDIA’s streaming model, in 28 languages.', speaks: '28 languages', english: true, languages: NEMOTRON_LANGUAGES, autoLanguage: true, wait: 'Under 1 s', wer: 10.85, credit: { by: 'NVIDIA', license: 'OpenMDW 1.1', url: 'https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b' } },
   { id: 'indicconformer-hi', kind: 'stt', name: 'IndicConformer Hindi', bytes: 197_663_198, about: 'Hindi and Hinglish, fast and accurate (English words come out in Devanagari). Made for Indian speech by AI4Bharat.', speaks: 'Hindi', english: false, wait: 'Under 1 s', hearsWhole: true, credit: { by: 'AI4Bharat', license: 'MIT', url: 'https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual' } },
 
+  // LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
   { id: 'supertonic-3', kind: 'tts', name: 'Supertonic 3', tag: 'Recommended', bytes: 398_863_908, about: 'Reads replies in 31 languages, English and Hindi among them.', speaks: '31 languages', english: true, voices: supertonicVoices, reads: SPEECH_LANGUAGES, credit: { by: 'Supertone', license: 'OpenRAIL-M', url: 'https://huggingface.co/Supertone/supertonic-3' } },
   { id: 'kokoro-en', kind: 'tts', name: 'Kokoro', bytes: 366_097_081, about: 'Natural English voices, American and British. It may skip a name it has never seen.', speaks: 'English', english: true, voices: kokoroVoices, reads: ['en'], credit: { by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M' } },
   { id: 'nabra-saudi', kind: 'tts', name: 'Nabra Saudi', nameAr: 'نبرة سعودي', tag: 'Saudi Arabic', bytes: NABRA_SAUDI_BYTES, about: 'A natural Saudi voice for Arabic replies, made for the dialect as people write it. It reads English words in them too.', speaks: 'Arabic (Saudi)', english: false, voices: NABRA_VOICES, reads: ['ar'], credit: { by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'Exported for sherpa-onnx; reads through espeak-ng (GPL-3.0, piper-phonemize), downloaded with it' } },
@@ -159,6 +167,7 @@ export const voiceModelInfo = (id: VoiceModelId): VoiceModelInfo => VOICE_MODELS
 /** a model this build knows, or undefined (a newer computer's) */
 export const findVoiceModel = (id: string): VoiceModelInfo | undefined => VOICE_MODELS.find((m) => m.id === id);
 
+// LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
 /** a model's name in the interface's language: its Arabic name in Arabic where it has one, else its product name */
 export const voiceModelName = (info: Pick<VoiceModelInfo, 'name' | 'nameAr'>, lang: string): string => (lang === 'ar' && info.nameAr) || info.name;
 

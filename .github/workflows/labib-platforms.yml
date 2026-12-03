@@ -23,13 +23,16 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: labib-vz (Swift)
         working-directory: labib/vmd/macos/labib-vz
         run: |
           swift build -c release
           swift test
-      - uses: dtolnay/rust-toolchain@stable
+      # pinned by commit, so the toolchain is named here (the action reads it from its ref otherwise)
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-12-01
+        with:
+          toolchain: stable
       - name: labib-vmd (cargo test)
         working-directory: labib/vmd
         run: cargo test --locked
@@ -38,8 +41,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # pinned by commit, so the toolchain is named here (the action reads it from its ref otherwise)
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-12-01
+        with:
+          toolchain: stable
       - name: labib-vmd (cargo test)
         working-directory: labib/vmd
         run: cargo test --locked

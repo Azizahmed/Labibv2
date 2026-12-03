@@ -243,7 +243,7 @@ describe('removing someone offers to drop their seat (the team-admin mock)', asy
     const team = v.teams![0]!.team;
     const o = seatDropOffer(team, v.catalog?.work?.plans ?? null);
     expect(o).toMatchObject({ offer: true, from: team.seats, to: team.seats! - 1 });
-    expect(o.text).toMatch(new RegExp(`^${team.seats} → ${team.seats! - 1} seats: \\$\\d+ a month from `));
+    expect(o.text).toMatch(new RegExp(`^${team.seats} → ${team.seats! - 1} seats: \\d+ SAR a month from `)); // LABIB: the mock's SAR prices
     expect(seatDropOffer({ ...team, seats: 2, used: 2, scheduledSeats: undefined, subscription: { ...team.subscription!, seats: 2, scheduledChange: undefined } }, null).offer).toBe(false);
   });
 });
@@ -254,9 +254,9 @@ describe('plan cards (Billing and Team)', async () => {
   it('reads a team’s price as its parts and a plan’s yearly saving', () => {
     const view = mockCloudView('personal-team');
     const team = view.teams![0]!.team;
-    expect(v.seatsBreakdown(view, team)).toMatch(/^\$49 \+ \d extra seats? × \$20$/);
-    expect(v.seatsBreakdown(view, { ...team, seats: 1 })).toBe('$49, one seat');
-    expect(v.yearlySaving(view, 'pro')).toBe('$98');
+    expect(v.seatsBreakdown(view, team)).toMatch(/^SAR 199 \+ \d extra seats? × SAR 75$/); // LABIB: the mock's SAR prices
+    expect(v.seatsBreakdown(view, { ...team, seats: 1 })).toBe('SAR 199, one seat');
+    expect(v.yearlySaving(view, 'pro')).toBe('398 SAR'); // LABIB: the mock's SAR prices
   });
   it('says the status, the credit and the free seats', () => {
     expect(v.planStatus('past-due')).toEqual({ label: 'Payment failed', tone: 'danger' });

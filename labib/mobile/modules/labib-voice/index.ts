@@ -1,8 +1,9 @@
 /**
  * The phone's own speech (`LabibVoice`, android/src/main/java/sa/labib/voice): sherpa-onnx 2.0.0 hears and reads,
- * Silero VAD v5 tells speech, piper-phonemize gives Nabra its phonemes, and the models' files download with resume
- * and sha256. Android only: elsewhere (iOS, Expo Go, the web) `LabibVoice` is null and the app hears and reads through
- * the paired computer instead (`voice.transcribe` / `voice.speak`).
+ * Silero VAD v5 tells speech, and the models' files download with resume and sha256. No espeak-ng (GPL-3.0) and no
+ * piper-phonemize: Nabra Saudi, which needs their phonemes, reads through the paired computer. Android only: elsewhere
+ * (iOS, Expo Go, the web) `LabibVoice` is null and the app hears and reads through the paired computer instead
+ * (`voice.transcribe` / `voice.speak`).
  */
 import { requireOptionalNativeModule } from 'expo';
 
@@ -10,9 +11,6 @@ export interface VoiceInfo {
   available: boolean;
   sherpaOnnx: string | null;
   onnxruntime: string | null;
-  /** piper-phonemize's version; null when this build has no phonemizer (Nabra can't read) */
-  phonemizer: string | null;
-  phonemizerError: string | null;
   abi: string | null;
   cores: number;
   threads: number;
@@ -52,7 +50,6 @@ export interface LabibVoiceNative {
 
   warmTts(o: { engine: string; dir: string; variant?: string }): Promise<{ ms: number; sampleRate: number }>;
   synthesize(o: { engine: string; dir: string; variant?: string; speakerId: number; text?: string; language?: string; numSteps?: number; phonemes?: string[] }): Promise<Clip>;
-  phonemize(o: { dataDir: string; text: string; voice?: string }): Promise<string[]>;
   knownWords(o: { dir: string; variant?: string; words: string[] }): Promise<boolean[]>;
   clipFromWav(base64: string): Promise<Clip>;
   saveClip(clip: number, path: string): Promise<string>;

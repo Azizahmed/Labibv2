@@ -14,6 +14,7 @@ import { animatedBackgroundTitle, backgroundTitle, chatShowsTitle, clockTitle, c
 import { Slider } from '../Slider';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented } from './shared';
+import { ThemeTiles } from '@labib/ui/theme'; // LABIB: the Labib theme beside the default look (labib/packages/ui/src/theme)
 
 type Theme = Settings['theme'];
 
@@ -140,6 +141,11 @@ export function AppearanceSection() {
 
   return (
     <div className="space-y-6">
+      {/* LABIB: Theme, the app's default look or the Labib theme (the brand kit), above light and dark, which work in each */}
+      <SettingsGroup title={t('labib.theme.title')} description={t('labib.theme.desc')} bare>
+        <ThemeTiles dark={dark} />
+      </SettingsGroup>
+
       <SettingsGroup title={colorSchemeTitle()} description={t('appearance.colorScheme.desc', machineParams())} bare>
         <div className="pt-1"><SchemeTiles value={scheme} background={prefs.background} /></div>
       </SettingsGroup>

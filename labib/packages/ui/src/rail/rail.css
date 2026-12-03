@@ -19,6 +19,11 @@ html[dir='rtl'][data-platform='win32'] .lb-rail, html[dir='rtl'][data-platform='
 
 .lb-rail-mark:empty { display: none; }
 .lb-rail-mark { display: grid; place-items: center; margin-block-end: 14px; }
+/* an icon whose sides mean something (the panel toggle's divider sits on the start side) */
+.lb-rail-flip { transform: none; }
+html[dir='rtl'] .lb-rail-flip { transform: scaleX(-1); }
+/* Labib's mark: a picture, not a button; the rail around it drags the window */
+.lb-rail-logo { display: block; border-radius: 8px; user-select: none; pointer-events: none; }
 .lb-rail-group { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .lb-rail-space { flex: 1 1 0%; min-height: 16px; }
 .lb-rail-foot { gap: 8px; }
@@ -48,3 +53,16 @@ html[dir='rtl'][data-platform='win32'] .lb-rail, html[dir='rtl'][data-platform='
 
 /* the avatar's menu: rows start where the reading does (the app's menu sets them left-aligned) */
 .lb-rail-menu [role='menuitem'] { text-align: start; }
+
+/*
+ * The chats panel's top beside the rail (finding #72): the workspace button ("Personal"), full width. It drags the
+ * window around the button. In Arabic on Windows and Linux the window's own buttons (wider than the rail) sit over the
+ * panel's top too, so the button goes under them.
+ */
+.lb-rail-panelbar {
+  display: flex; align-items: center; flex-shrink: 0; min-height: 64px; padding: 10px 10px 6px;
+  -webkit-app-region: drag;
+}
+html[dir='rtl'][data-platform='win32'] .lb-rail-panelbar, html[dir='rtl'][data-platform='linux'] .lb-rail-panelbar {
+  padding-block-start: calc(6px + env(titlebar-area-height, 0px));
+}

@@ -98,6 +98,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
   }, [id, onClose]);
 
   return (
+    // LABIB: one close button everywhere, never under or beside the window's own
     <div className="fixed inset-0 z-50 flex items-center justify-center px-6 py-[var(--lb-modal-gap,24px)]">
       <div className={cn('absolute inset-0', MODAL_BACKDROP)} onMouseDown={onClose} />
       <div
@@ -109,6 +110,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
         aria-label={title ? undefined : label}
         aria-describedby={description ? `${id}-description` : undefined}
         tabIndex={-1}
+        // LABIB: one close button everywhere, never under or beside the window's own
         className={cn(MODAL_SURFACE, 'no-drag relative flex max-h-[calc(100vh-2*var(--lb-modal-gap,24px))] flex-col overflow-hidden outline-none', sizes[size], className)}
       >
         {title || !hideClose ? (
@@ -119,6 +121,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
               {description ? <p id={`${id}-description`} className="mt-1 text-copy leading-normal text-muted">{description}</p> : null}
             </div>
             {headerAction}
+            {/* LABIB: one close button everywhere, never under or beside the window's own */}
             {!hideClose ? <CloseButton onClose={onClose} className="-mt-1 -me-2.5" /> : null}
           </div>
         ) : null}

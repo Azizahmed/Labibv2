@@ -5,6 +5,8 @@ import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
 import { settingsFromServer } from './choices';
 import { endsNothingNewRun } from '@appubot/chat-core';
+import { t } from './i18n'; // LABIB: the operator's low-credit toast, in the window's language
+import { reloadTasks as labibTasksChanged } from '@labib/ui/tasks/host'; // LABIB: My tasks read their list again on `tasks.changed`
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -355,7 +357,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     /* ---------- AppuBot Cloud: the Mac's account (features/cloud keeps it; main raises the notices) ---------- */
     case 'cloudAccount.updated':
+      return;
     case 'cloudAccount.notice':
+      // LABIB: the backend's low-credit warning, only ever on Labib's operator accounts (ALERT_ACCOUNTS)
+      if ((payload as P<'cloudAccount.notice'>).kind === 'credit_low') pushToast({ title: t('labib.cloud.creditLow.title'), body: t('labib.cloud.creditLow.body'), level: 'warning' });
       return;
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */
     case 'provider.login':
@@ -364,6 +369,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'web.tabs.changed':
     // LABIB: the workspaces changed (labib/packages/workspaces): the switcher keeps them itself (@labib/ui, wave 2)
     case 'workspaces.updated':
+      return;
+    // LABIB: My tasks changed on the computer on screen: the page and the rail's badge read the list again (@labib/ui/tasks)
+    case 'tasks.changed':
+      void labibTasksChanged();
       return;
     // LABIB: an agent's accounts changed (contract 4): its page reads `accounts.list` again itself
     case 'accounts.updated':

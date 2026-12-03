@@ -45,7 +45,7 @@ function Mark({ ui, bot }: { ui: ChannelPlatformUi; bot?: Bot }) {
   return (
     <span className="relative shrink-0">
       <span aria-hidden style={{ width: 36, height: 36, borderRadius: 10, background: ui.color, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 17 }}>{ui.letter}</span>
-      {bot ? <span className="absolute -right-1 -bottom-1 rounded-full bg-surface p-px"><BotAvatar bot={bot} size={16} still /></span> : null}
+      {bot ? <span className="absolute -end-1 -bottom-1 rounded-full bg-surface p-px"><BotAvatar bot={bot} size={16} still /></span> : null}
     </span>
   );
 }

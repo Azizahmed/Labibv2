@@ -13,7 +13,7 @@ export const FIX_TITLE = 'Fix your computer';
 export const FIX_DESCRIPTION = 'If your Labib computer is slow, stuck or won’t answer. Each one pauses your bots first and brings everything back paired, so nothing needs setting up again.';
 /** the word Reset's confirmation asks to be typed */
 export const RESET_CONFIRM_WORD = 'reset';
-export const FIX_SUPPORT_NOTE = 'If it still won’t work, write to support@labib.azoz.cloud.';
+export const FIX_SUPPORT_NOTE = 'If it still won’t work, write to support@labib.bot.';
 /** the unreachable state's suggestion */
 export const UNREACHABLE_FIX_HINT = 'Still not answering? Update it, or Recover it if that doesn’t help.';
 

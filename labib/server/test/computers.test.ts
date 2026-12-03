@@ -4,6 +4,7 @@ import {
   CloudAccessLogSchema, CloudBackupListSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudHeartbeatResponseSchema, CloudNoticesSchema, CloudPairResponseSchema, CloudPairedDevicesSchema,
   CloudRepairResponseSchema, ConnectTicketResponseSchema, PAIRED_DEVICES_MAX, createIdentity, parsePairUrl, roomIdForPublicKey, toBase64Url, verifyConnectTicket, connectTicketPublicKey,
 } from '@appubot/protocol';
+import type { Sandbox } from '../src/adapters/compute/types';
 import { backendTokenFor } from '../src/context';
 import { MINUTE } from '../src/util';
 import { harness, SECRET, subscribe, type Harness } from './helpers';
@@ -373,7 +374,51 @@ describe('stopping and the plan’s edges', () => {
   });
 });
 
+describe('the size the app shows', () => {
+  it('is what the machine really has after an upgrade: a disk that couldn’t grow stays its real size', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    // a host that resizes CPU and memory live but keeps the disk it made (labib-hostd: a volume's quota is set when made)
+    const orig = h.compute.resize.bind(h.compute);
+    h.compute.resize = async (id, shape): Promise<Sandbox> => { await orig(id, shape); return { id, status: 'running', publicUrl: 'https://x.test', size: { cpu: shape.cpu, memory: shape.memory, disk: 12 } }; };
+    expect((await h.call('POST', '/v1/billing/change-plan', { token, body: { plan: 'pro', interval: 'monthly' } })).status).toBe(200);
+    await h.work();
+    expect((await view(h, token)).computer!.shape).toEqual({ cpu: 4, memory: 8, disk: 12 });
+  });
+});
+
 describe('fix your computer', () => {
+  it('keeps paired phones: their list is read before the copy is put back and merged in after', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    await h.ctx.compute.createBackup([...h.compute.boxes.keys()][0]!, 'nightly');
+    h.control.calls.length = 0;
+    await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'recover' } });
+    await h.work();
+    expect((await view(h, token)).repair).toMatchObject({ state: 'done' });
+    const order = h.control.calls.map((c) => c.call);
+    expect(order.indexOf('saveDevices')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('saveDevices')).toBeLessThan(order.indexOf('bootstrap'));
+    expect(order.indexOf('restoreDevices')).toBeGreaterThan(order.indexOf('bootstrap'));
+    expect(h.control.calls.find((c) => c.call === 'restoreDevices')!.arg).toEqual(h.control.devices);
+    // the save came before the rebuild and the restore of the copy
+    expect(h.compute.calls.lastIndexOf('restoreBackup')).toBeGreaterThan(-1);
+  });
+
+  it('still repairs a computer that can’t list its devices, and says a phone may need pairing again', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    await h.ctx.compute.createBackup([...h.compute.boxes.keys()][0]!, 'nightly');
+    h.control.calls.length = 0;
+    h.control.saveDevices = async () => { throw new Error('not answering'); };
+    await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'recover' } });
+    await h.work();
+    const r = (await view(h, token)).repair!;
+    expect(r).toMatchObject({ state: 'done' });
+    expect(r.notes.join(' ')).toContain('may need pairing again');
+    expect(h.control.calls.map((c) => c.call)).not.toContain('restoreDevices');
+  });
+
   it('updates when behind, says so when up to date, and walks through the steps', async () => {
     const h = await harness({ COMPUTER_IMAGE_REVISION: '4' });
     const { token } = await subscribe(h);

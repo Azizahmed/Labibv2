@@ -8,7 +8,6 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { withAndroidManifest } = require('expo/config-plugins');
 
 const NAVY = '#192732';
 const GOLD = '#E8B868';
@@ -24,18 +23,6 @@ const fileFor = (envName, fallback) => {
 };
 const googleServicesFile = fileFor('GOOGLE_SERVICES_JSON', './google-services.json');
 const iosServicesFile = fileFor('GOOGLE_SERVICE_INFO_PLIST', './GoogleService-Info.plist');
-
-/**
- * The phone reaches a computer on the same Wi-Fi (or over Tailscale) at its own address, with plain `http://` and
- * `ws://`: what goes over them is the end-to-end encrypted channel (X25519 and AES-256-GCM, the computer's key pinned
- * from the QR), so the transport needn't be TLS, and a computer's address has no certificate to give. Android blocks
- * plain traffic in release builds unless the app says so (debug builds always allow it, which hid this).
- */
-const withLocalNetwork = (config) => withAndroidManifest(config, (c) => {
-  const app = c.modResults.manifest.application?.[0];
-  if (app) app.$['android:usesCleartextTraffic'] = 'true';
-  return c;
-});
 
 /** @type {import('expo/config').ExpoConfig} */
 module.exports = {
@@ -76,7 +63,8 @@ module.exports = {
     blockedPermissions: ['android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.SYSTEM_ALERT_WINDOW'],
   },
   plugins: [
-    withLocalNetwork,
+    // plain http/ws only for the computer on the local network; Labib's servers TLS-only (plugins/networkSecurity.js)
+    './plugins/withLocalNetwork',
     'expo-router',
     'expo-secure-store',
     'expo-localization',

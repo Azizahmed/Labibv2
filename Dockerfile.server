@@ -6,9 +6,10 @@ ENV NODE_ENV=production
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 RUN corepack enable
 WORKDIR /app
-# the whole workspace (the lockfile lists every project); only the server and what it needs is installed
+# the whole workspace (the lockfile lists every project); only the server and what it needs at run time is installed:
+# no test or build tools (tsx, which runs it, is one of the server's dependencies)
 COPY . .
-RUN pnpm install --frozen-lockfile --filter "@labib/server..." --prod=false
+RUN pnpm install --frozen-lockfile --filter "@labib/server..." --prod
 USER node
 EXPOSE 8080
 CMD ["labib/server/node_modules/.bin/tsx", "labib/server/src/main.ts"]

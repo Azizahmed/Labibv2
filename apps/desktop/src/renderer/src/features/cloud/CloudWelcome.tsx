@@ -132,6 +132,7 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
       <div className="drag relative flex h-16 shrink-0 items-center justify-center">
         <div className={cn('absolute top-5', IS_MAC ? 'left-[97px]' : 'left-16')}><Logo size={24} /></div>
         <Progress at={at + 1} of={steps.length} />
+        {/* LABIB: one close button, away from the window's own */}
         <CloseButton place="corner" disabled={busy} onClose={onClose} />
       </div>
       <AnimatePresence mode="wait" custom={dir} initial={false}>

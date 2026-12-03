@@ -124,6 +124,3 @@ export function copyImport(c: CopyChoices, name: string, t: T): { routines?: fal
 export function copyToWorkspaceParams(c: CopyChoices, bot: { id: string; name: string }, workspaceId: string, t: T): MethodParams<'bots.copyToWorkspace'> {
   return { botId: bot.id, workspaceId, include: copyInclude(c), removeAfter: c.removeAfter, nameIfTaken: t('labib.copyBot.nameIfTaken', { name: bot.name }) };
 }
-
-/** How a workspace's mark is drawn here: from the one source every screen draws from (`@labib/workspaces/marks`). */
-export { markPaint } from '@labib/workspaces/marks';

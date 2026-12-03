@@ -1,5 +1,5 @@
-// LABIB: workspaces in the window (@labib/ui/workspaces): the switcher at the top of the sidebar's icon rail and Settings ›
-// Workspace, drawn with the app's own controls and reaching the app through this bridge. The calls go to this
+// LABIB: workspaces in the window (@labib/ui/workspaces): the switcher at the top of the chats panel beside the icon rail and
+// Settings › Workspace, drawn with the app's own controls and reaching the app through this bridge. The calls go to this
 // computer's own gateway, which keeps the registry whichever computer is on screen; a team workspace opens as that
 // team's cloud computer through the app's computer switch (the core doesn't restart).
 import { useMemo } from 'react';
@@ -8,7 +8,7 @@ import {
 } from '@labib/ui/workspaces';
 import { Button, Dialog, Input, Menu, Spinner, Switch, Tooltip } from '../../components/ui';
 import { SettingRow, SettingsGroup } from '../settings/sections/shared';
-import { localGateway, uploadTo } from '../../lib/gateway';
+import { localGateway } from '../../lib/gateway';
 import { confirm } from '../../lib/actions';
 import { native } from '../../lib/native';
 import { pushToast, ui } from '../../lib/store';
@@ -51,23 +51,22 @@ export const workspacesBridge: WorkspacesBridge = {
   openTeamMembers: () => ui.openSettings('team'),
   openSettings: () => ui.openSettings('workspace'),
   openUrl: (url) => { void native().openExternal(url); },
-  uploadLogo: (file) => uploadTo(localGateway(), file, file.name).then((f) => f.id),
-  logoUrl: (id) => localGateway().fileUrl({ url: `/files/${id}` }) || null,
   copy: (text) => { void navigator.clipboard?.writeText(text).catch(() => {}); },
   toast: (title, level = 'info', body) => { pushToast({ title, level, ...(body ? { body } : {}) }); },
   confirm,
   reloadsOnSwitch: !PREVIEW,
 };
 
-const kitFor = (stripButton: string): WorkspacesKit => ({ Menu, Dialog, Button, Input, Switch, Tooltip, Spinner, SettingsGroup, SettingRow, stripButton });
-const SETTINGS_KIT = kitFor('');
+const SETTINGS_KIT: WorkspacesKit = { Menu, Dialog, Button, Input, Switch, Tooltip, Spinner, SettingsGroup, SettingRow };
 
 /**
- * The switcher at the top of the sidebar's icon rail (@labib/ui/rail): the shown workspace's mark alone, its name in
- * the menu, in every language and on every system (the rail keeps clear of the window's own buttons itself).
+ * The switcher at the top of the chats panel beside the icon rail (findings #72, #73): a full-width button with the
+ * shown workspace's name ("Personal") and a chevron, and no picture of the workspace (finding #75); the rail's top is
+ * Labib's mark.
  */
-export function WorkspaceRailSlot() {
-  return <WorkspaceSwitcher kit={SETTINGS_KIT} bridge={workspacesBridge} layout="rail" />;
+export function WorkspacePanelSlot({ hidden = false }: { hidden?: boolean }) {
+  // hidden (the chats panel closed): no button, but a join link's dialog and the switching moment still show
+  return <WorkspaceSwitcher kit={SETTINGS_KIT} bridge={workspacesBridge} layout={hidden ? 'hidden' : 'panel'} />;
 }
 
 /** Settings › Workspace › General */
@@ -75,7 +74,7 @@ export function WorkspaceSettingsSection() {
   return <WorkspaceGeneral kit={SETTINGS_KIT} bridge={workspacesBridge} />;
 }
 
-/** the nav's Workspace heading: the shown workspace's mark and name */
+/** the nav's Workspace heading: the shown workspace's name */
 export function WorkspaceSettingsHeading() {
   return <WorkspaceNavHeading bridge={workspacesBridge} />;
 }

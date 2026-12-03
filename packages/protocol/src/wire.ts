@@ -19,8 +19,8 @@ import {
 } from './carry';
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
-import { CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
-import { AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
+import { CloudVoiceFailure, CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { AccountsMemberSchema, AccountsNoticeSchema, AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -276,6 +276,91 @@ export const WorkspaceSchema = z.object({
   teamUrl: z.string().optional(),
 });
 export type Workspace = z.infer<typeof WorkspaceSchema>;
+// LABIB: My tasks (labib/packages/tasks): the person's tasks, kept on the computer in each workspace's data folder and
+// never on the backend. `assignee`/`source` name a person (`id`: a team member; absent: the computer's own person) or a
+// bot (`id`: its id). `owner` is whose task it is on a team's computer (absent: the computer's own person); `shared`
+// shows it to every member. A task a bot captured carries `review` (`pending` until the person keeps or dismisses it);
+// `suggested` marks what the Office manager suggested (a priority, a due date). Dates are the day alone (YYYY-MM-DD).
+// LABIB: a due day may carry a time (`time`, HH:MM on the computer's clock) and a meeting its length (`duration`, in
+// minutes); a task with neither is all day, as every task was before. `calendar` is the event a synced task was copied
+// to (labib/packages/tasks `sync.ts`), set by the computer alone.
+export const TaskTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const TaskDurationSchema = z.number().int().min(5).max(1440);
+export const TaskCalendarLinkSchema = z.object({ app: z.string().min(1).max(80), eventId: z.string().min(1).max(1024), url: z.string().max(2048).optional(), sig: z.string().max(2048).optional() });
+export type TaskCalendarLink = z.infer<typeof TaskCalendarLinkSchema>;
+export const TaskStatusSchema = z.enum(['todo', 'in_progress', 'done']);
+export type TaskStatus = z.infer<typeof TaskStatusSchema>;
+export const TaskPrioritySchema = z.enum(['urgent', 'high', 'normal', 'low']);
+export type TaskPriority = z.infer<typeof TaskPrioritySchema>;
+export const TaskDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const TaskWhoSchema = z.object({ kind: z.enum(['person', 'bot']), id: z.string().min(1).max(200).optional() });
+export type TaskWho = z.infer<typeof TaskWhoSchema>;
+export const TaskSchema = z.object({
+  id: Id,
+  title: z.string().min(1).max(300),
+  notes: z.string().max(4000).default(''),
+  status: TaskStatusSchema,
+  priority: TaskPrioritySchema,
+  due: TaskDateSchema.optional(),
+  time: TaskTimeSchema.optional(), // LABIB: the due day's time and a meeting's length (above)
+  duration: TaskDurationSchema.optional(),
+  start: TaskDateSchema.optional(),
+  assignee: TaskWhoSchema,
+  owner: z.string().optional(),
+  shared: z.boolean().default(false),
+  team: z.string().max(60).optional(),
+  parentId: Id.optional(),
+  blockedBy: z.array(Id).default([]),
+  source: TaskWhoSchema.extend({ threadId: Id.optional() }),
+  review: z.enum(['pending', 'kept', 'dismissed']).optional(),
+  suggested: z.array(z.enum(['priority', 'due'])).default([]),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+  doneAt: Timestamp.optional(),
+  calendar: TaskCalendarLinkSchema.optional(), // LABIB: the calendar event it is synced to
+});
+export type Task = z.infer<typeof TaskSchema>;
+/** what `tasks.add` takes (a bot's call is narrowed further in the core: labib/packages/tasks `rules.ts`) */
+export const TaskInputSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  notes: z.string().max(4000).optional(),
+  status: TaskStatusSchema.optional(),
+  priority: TaskPrioritySchema.optional(),
+  due: TaskDateSchema.optional(),
+  time: TaskTimeSchema.optional(), // LABIB: the due day's time and a meeting's length
+  duration: TaskDurationSchema.optional(),
+  start: TaskDateSchema.optional(),
+  assignee: TaskWhoSchema.optional(),
+  shared: z.boolean().optional(),
+  team: z.string().max(60).optional(),
+  parentId: Id.optional(),
+  blockedBy: z.array(Id).max(50).optional(),
+});
+/** what `tasks.update` changes: `null` clears a date, the team or the parent */
+export const TaskPatchSchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  notes: z.string().max(4000).optional(),
+  status: TaskStatusSchema.optional(),
+  priority: TaskPrioritySchema.optional(),
+  due: TaskDateSchema.nullable().optional(),
+  time: TaskTimeSchema.nullable().optional(), // LABIB: the due day's time and a meeting's length (null clears)
+  duration: TaskDurationSchema.nullable().optional(),
+  start: TaskDateSchema.nullable().optional(),
+  assignee: TaskWhoSchema.optional(),
+  shared: z.boolean().optional(),
+  team: z.string().max(60).nullable().optional(),
+  parentId: Id.nullable().optional(),
+  blockedBy: z.array(Id).max(50).optional(),
+  review: z.enum(['kept', 'dismissed']).optional(),
+});
+export type TaskPatch = z.infer<typeof TaskPatchSchema>;
+// LABIB: My tasks' calendar sync (labib/packages/tasks `sync.ts`), see `tasks.sync.*`
+export const TaskSyncStateSchema = z.object({
+  app: z.string().nullable(),
+  apps: z.array(z.object({ slug: z.string(), name: z.string() })),
+  error: z.string().optional(),
+});
+export type TaskSyncState = z.infer<typeof TaskSyncStateSchema>;
 export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
@@ -606,9 +691,12 @@ export const Methods = {
   'providers.deviceLogin.finish': { params: z.object({ id: Id, url: z.string().trim().min(1).max(16_384) }), result: DeviceLoginSchema },
   // LABIB: the account pool (contract 4, labib/packages/accounts, `CoreDeps.accounts`): an agent's accounts (its default
   // sign-in and its profiles, up to `ACCOUNTS_MAX`), the pool's switch, and Claude Code's cache and context settings.
-  // Read by the owner and a full device; changed by the owner (a team's admin pairs as one) and the owner's own phone,
-  // never by a team's member, a limited device or a bot (handlers.ts `checkRole`). Emails only to those who may change.
-  'accounts.list': { params: z.object({ providerId: Id }), result: z.object({ accounts: z.array(AgentAccountSchema), pool: z.boolean(), max: z.number() }) },
+  // On a team's computer each member has accounts of their own (their scope's), which only their bots use: they add,
+  // rename, remove and pool them; an admin also sees which members have signed in (`members`), never their logins.
+  // Never a limited device or a bot (handlers.ts `checkRole`); Claude Code's settings stay the computer's owner's/admins'.
+  'accounts.list': { params: z.object({ providerId: Id }), result: z.object({ accounts: z.array(AgentAccountSchema), pool: z.boolean(), max: z.number(), members: z.array(AccountsMemberSchema).optional(), notice: AccountsNoticeSchema.optional() }) },
+  /** a team's admin closes the one-time note (`accounts.list` `notice`) */
+  'accounts.dismissNotice': { params: z.object({ notice: AccountsNoticeSchema }), result: z.object({ ok: z.literal(true) }) },
   /** a new profile folder, then its sign-in started (`providers.deviceLogin.start`, its own page here on this computer's window); `limit` at the 21st */
   'accounts.add': { params: z.object({ providerId: Id, label: z.string().trim().max(60).optional() }), result: z.object({ account: AgentAccountSchema, login: DeviceLoginSchema.optional() }) },
   /** a profile's account goes (its bots back on the default sign-in; its folder stays); the default sign-in can't */
@@ -1160,6 +1248,19 @@ export const Methods = {
   'workspaces.requests': { params: z.object({ id: z.string() }), result: z.object({ requests: z.array(JoinRequestSchema) }) },
   'workspaces.answer':   { params: z.object({ id: z.string(), requestId: z.string(), approve: z.boolean() }), result: z.object({ ok: z.literal(true) }) },
   'workspaces.team':     { params: z.object({ name: z.string().min(1).max(60), mark: WorkspaceMarkSchema }), result: z.object({ status: z.enum(['created', 'checkout']), workspace: WorkspaceSchema.optional(), checkoutUrl: z.string().url().optional() }) },
+  // LABIB: My tasks (labib/packages/tasks, `CoreDeps.tasks`). Who sees and changes what is decided in the core by the
+  // caller's role, team member id and bot id (handlers.ts `checkRole`, labib/packages/tasks `rules.ts`), never by text:
+  // a member sees their own tasks and the team's shared ones, an admin everyone's; a bot adds tasks for the person
+  // (captured, kept or dismissed by them) and changes only tasks assigned to itself; only a person removes one.
+  // `dismissed`: also list dismissed captures.
+  'tasks.list': { params: z.object({ dismissed: z.boolean().default(false) }).default({ dismissed: false }), result: z.object({ items: z.array(TaskSchema) }) },
+  'tasks.add': { params: TaskInputSchema, result: TaskSchema },
+  'tasks.update': { params: z.object({ id: Id, patch: TaskPatchSchema }), result: TaskSchema },
+  'tasks.remove': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), removed: z.number().int() }) },
+  // LABIB: My tasks' calendar sync, the person's alone (off by default): `app` the connected calendar timed tasks are
+  // copied to, null when off; `apps` the calendars connected in Apps that it can use; `error` the last copy that failed
+  'tasks.sync.get': { params: z.object({}).default({}), result: TaskSyncStateSchema },
+  'tasks.sync.set': { params: z.object({ app: z.string().min(1).max(80).nullable() }), result: TaskSyncStateSchema },
 
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come
@@ -1256,9 +1357,11 @@ export const Methods = {
   // hears and which one speaks. The owner's, on the computer or a full phone; a key is typed on the computer only.
   'voice.cloud.save':   { params: z.object({ provider: CloudVoiceProviderSchema.omit({ hasKey: true }), key: z.string().min(1).max(500).optional() }), result: CloudVoiceProviderSchema },
   'voice.cloud.delete': { params: z.object({ id: z.string() }), result: z.object({ ok: z.literal(true) }) },
-  'voice.cloud.test':   { params: z.object({ id: z.string() }), result: z.object({ ok: z.boolean(), stt: z.boolean().optional(), tts: z.boolean().optional(), error: z.string().optional() }) },
+  'voice.cloud.test':   { params: z.object({ id: z.string() }), result: z.object({ ok: z.boolean(), stt: z.boolean().optional(), tts: z.boolean().optional(), error: z.string().optional(), /* LABIB: what kind of failure, for the window to say in its language */ why: CloudVoiceFailure.optional() }) },
   'voice.cloud.voices': { params: z.object({ id: z.string() }), result: z.object({ voices: z.array(CloudVoiceInfoSchema) }) },
   'voice.cloud.use':    { params: z.object({ stt: z.string().nullable().optional(), tts: z.string().nullable().optional(), noticeSeen: z.boolean().optional() }), result: CloudVoiceSettingsSchema },
+  // LABIB: a voice heard before it is picked: a short phrase read by a saved provider in `voice` (WAV), for a voice with no preview of its own (Google Live's)
+  'voice.cloud.preview': { params: z.object({ id: z.string(), voice: z.string().max(200).optional(), language: SpeechLanguage.optional() }), result: z.object({ audio: z.string(), mimeType: z.literal('audio/wav'), durationMs: z.number() }) },
 
   /* settings & system */
   'settings.get': { params: Empty, result: SettingsSchema },
@@ -1390,6 +1493,9 @@ export const Events = {
   'workspaces.updated': z.object({ items: z.array(WorkspaceSchema) }),
   // LABIB: an agent's accounts changed (added, removed, renamed, signed in, pooled, their bots or a skip): read `accounts.list` again
   'accounts.updated': z.object({ providerId: Id }),
+  // LABIB: My tasks changed (added, edited, ticked off, kept, dismissed, removed): read `tasks.list` again. Carries no
+  // task, so a team member's window never hears another member's private one
+  'tasks.changed': z.object({ at: Timestamp }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;
@@ -1434,7 +1540,14 @@ export interface PairUrlInfo {
   /** AppuBot Connect room (`r`), only while Connect is on, and only with the key */
   connectId?: string;
 }
-/** Build the QR payload: appubot://pair?h=<host1,host2>&p=<port>&c=<code>&n=<hostName>[&r=<room>][&k=<key>] */
+// LABIB: the doc says what the link holds, as built (labib://, `h` always, `r` only beside `k`, no token)
+/**
+ * The pairing link the QR holds: `labib://pair?h=<addresses, comma-separated>&p=<port>&c=<pairing code>&n=<computer's
+ * name>[&r=<Connect room>][&k=<public key>]`. `h` is always written (empty for a computer reached only through
+ * Connect); `r` only when `k` is there too. No token or secret: `c` is the six-digit pairing code the computer shows,
+ * which expires (30 s to an hour) and allows a few tries; `k` is the computer's X25519 public key (base64url), which the
+ * phone pins. Anyone who sees the link while the code lasts can pair, so it is shown only on the computer's screen.
+ */
 export function buildPairUrl(info: PairUrlInfo): string {
   const q = new URLSearchParams({ h: info.hosts.join(','), p: String(info.port), c: info.code, n: info.hostName });
   if (info.connectId && info.connectKey) q.set('r', info.connectId);

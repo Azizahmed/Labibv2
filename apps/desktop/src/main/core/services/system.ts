@@ -22,6 +22,11 @@ export class SystemService {
   /** an AppuBot Cloud computer's state (`SystemInfo.cloud`), as the backend set it last; absent elsewhere */
   private cloud: CloudStateFile | null = null;
   private cloudListeners = new Set<(info: CloudInfo, prev: CloudInfo | undefined) => void>();
+  // LABIB: shared logins are retired (the owner's decision, 2026-12-01): a team's computer always sorts logins by person,
+  // and one that was set to shared says so once to its admins (labib/packages/accounts `settle`)
+  private wasShared = false;
+  private ownLogins(l: CloudTeamLogins): CloudTeamLogins { if (l === 'shared') this.wasShared = true; return 'own'; }
+  loginsWereShared(): boolean { return this.wasShared; }
 
   constructor(private ctx: CoreCtx) {
     if (ctx.deps.cloud) this.cloud = this.readCloudState();
@@ -37,7 +42,7 @@ export class SystemService {
       const raw = JSON.parse(readFileSync(this.cloudStatePath(), 'utf8')) as Partial<CloudStateFile>;
       // a file from the hour-limit days ('out-of-hours') is read as `ok`: plans have no limit any more
       if (raw.state === 'ok' || raw.state === 'on-hold' || raw.state === 'export-only') {
-        return { state: raw.state, ...(typeof raw.resetsAt === 'number' ? { resetsAt: raw.resetsAt } : {}), ...(raw.logins === 'own' || raw.logins === 'shared' ? { logins: raw.logins } : {}), at: typeof raw.at === 'number' ? raw.at : Date.now() };
+        return { state: raw.state, ...(typeof raw.resetsAt === 'number' ? { resetsAt: raw.resetsAt } : {}), ...(raw.logins === 'own' || raw.logins === 'shared' ? { logins: this.ownLogins(raw.logins) /* LABIB: shared reads as own */ } : {}), at: typeof raw.at === 'number' ? raw.at : Date.now() };
       }
     } catch { /* none yet */ }
     return { state: 'ok', at: Date.now() };
@@ -78,11 +83,11 @@ export class SystemService {
    * and to the services that pause on it (`onCloudState`: chat, routines, channels). Only on a cloud computer.
    */
   setCloudState(next: { state: CloudState; resetsAt?: number; logins?: CloudTeamLogins; credit?: CloudCreditSettings }): CloudInfo {
-    if (!this.ctx.deps.cloud) throw new RpcError('unsupported', 'Not an Labib Cloud computer');
+    if (!this.ctx.deps.cloud) throw new RpcError('unsupported', 'Not a Labib Cloud computer');
     const prev = this.cloudInfo();
     // the included credit rides along (§6.13): kept by its own service, which offers or takes away the AppuBot AI agent
     if (next.credit) this.ctx.s.credit?.apply(next.credit);
-    const logins = next.logins ?? this.cloud?.logins;
+    const logins = next.logins ? this.ownLogins(next.logins) : this.cloud?.logins; // LABIB: shared reads as own
     this.cloud = { state: next.state, ...(next.resetsAt !== undefined ? { resetsAt: next.resetsAt } : {}), ...(logins ? { logins } : {}), at: Date.now() };
     try { writeFileAtomic(this.cloudStatePath(), JSON.stringify(this.cloud), 0o600); } catch (e) { this.ctx.log.warn('saving the cloud state failed', errMsg(e)); }
     const info = this.cloudInfo()!;

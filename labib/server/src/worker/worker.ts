@@ -56,12 +56,16 @@ export class Worker {
     return 'done';
   }
 
-  /** CranL's prepaid credit: shout (log at warn) well before it runs out (PLAN.md, 5.5) */
-  private async checkCredit(): Promise<void> {
+  /**
+   * The compute provider's prepaid credit: shout well before it runs out (PLAN.md, 5.5). The log line, and a
+   * `credit_low` notice on the operators' own computers (`ALERT_ACCOUNTS`, at most once a day), which their apps show.
+   */
+  async checkCredit(): Promise<void> {
     const c = await this.s.ctx.compute.credit?.();
     if (!c) return;
     if ((c.hoursLeft !== null && c.hoursLeft < 72) || (c.balanceUsd !== null && c.balanceUsd < 10)) {
       this.s.ctx.log(`ALERT: ${this.s.ctx.compute.name} credit is low (balance ${c.balanceUsd ?? '?'} USD, about ${c.hoursLeft ?? '?'} hours left at the current rate). Top it up.`);
+      await this.s.computers.operatorNotice('credit_low').catch((e) => this.s.ctx.log(`credit notice failed: ${errMessage(e)}`));
     }
   }
 

@@ -28,10 +28,11 @@ private class VoiceException(code: String, message: String) : CodedException(cod
 
 /**
  * `LabibVoice`: the phone's own speech, as the desktop's voice host and voice mode do it (apps/desktop/.../voiceHostCore.ts,
- * features/voice): sherpa-onnx 2.0.0 hears (each engine of the catalogue) and reads (Supertonic, Kokoro, Nabra through
- * piper-phonemize's espeak-ng), Silero VAD v5 says what is speech, and the model files download here with resume and
- * sha256. Hearing and reading each run on a thread of their own (so dictation never waits behind a reading), one model
- * loaded on each. JS (src/platform/voice.ts) drives it; the logic that can be pure is there.
+ * features/voice): sherpa-onnx 2.0.0 hears (each engine of the catalogue) and reads (Supertonic, Kokoro; Nabra only from
+ * phonemes it is given), Silero VAD v5 says what is speech, and the model files download here with resume and sha256.
+ * The app carries no espeak-ng (GPL-3.0) and no piper-phonemize, so Nabra Saudi reads on the computer (the owner's
+ * decision, 2026-12-01). Hearing and reading each run on a thread of their own (so dictation never waits behind a
+ * reading), one model loaded on each. JS (src/platform/voice.ts) drives it; the logic that can be pure is there.
  */
 class LabibVoiceModule : Module() {
   private val context: Context get() = appContext.reactContext ?: throw VoiceException("ERR_NO_CONTEXT", "no context")
@@ -117,13 +118,10 @@ class LabibVoiceModule : Module() {
       val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
       val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
       val sherpa = try { VersionInfo.version } catch (t: Throwable) { null }
-      val phonemes = Phonemes.get()
       mapOf(
         "available" to (sherpa != null),
         "sherpaOnnx" to sherpa,
         "onnxruntime" to (try { VersionInfo.onnxruntimeVersion } catch (t: Throwable) { null }),
-        "phonemizer" to (phonemes?.let { try { it.version } catch (t: Throwable) { null } }),
-        "phonemizerError" to Phonemes.error,
         "abi" to Build.SUPPORTED_ABIS.firstOrNull(),
         "cores" to Runtime.getRuntime().availableProcessors(),
         "threads" to threads,
@@ -260,14 +258,6 @@ class LabibVoiceModule : Module() {
         val audio = if (pieces != null) tts.speakPhonemes(dir, variant, pieces, speakerId)
           else tts.speak(engine, dir, variant, o["text"] as String, (o["language"] as String?) ?: "en", speakerId, ((o["numSteps"] as Number?) ?: 8).toInt())
         keepClip(audio) + mapOf("ms" to (SystemClock.elapsedRealtime() - t0).toDouble())
-      }
-    }
-
-    /** espeak-ng's phonemes of a text (Nabra), one string per sentence */
-    AsyncFunction("phonemize") { o: Map<String, Any?>, promise: Promise ->
-      runOn(ttsExec, promise, "ERR_PHONEMIZER") {
-        val p = Phonemes.get() ?: throw VoiceException("ERR_NO_PHONEMIZER", Phonemes.error ?: "no phonemizer in this build")
-        p.phonemize(o["dataDir"] as String, o["text"] as String, (o["voice"] as String?) ?: "ar") ?: emptyList<String>()
       }
     }
 

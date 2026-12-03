@@ -8,18 +8,18 @@
  * key came with the QR), and the token the computer answers with is kept in the secure store.
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
-import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type MethodParams, type MethodResult, type Thread, type Workspace } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
   EMPTY_COMPUTERS, activeComputer, addComputer, canAdd, computerFrom, noteRoute, removeComputer, setActive, sameComputer,
   type Computer, type ComputersFile,
 } from '../core/computers';
-import { errorCode, isConnected, isTransient, type Conn } from '../core/conn';
+import { codedError, errorCode, isConnected, isTransient, type Conn } from '../core/conn';
 import { applyLanguage, isRtl, resolveLang, translate, type Lang, type LangSetting } from '../core/i18n';
 import { cardAhead, cardCall, type CardPart } from '../core/cards';
 import type { FormValues } from '../core/forms';
-import type { ThemeSetting } from '../core/theme';
+import type { Look, ThemeSetting } from '../core/theme';
 import type { UiEvent } from '@labib/genui';
 import { pushRegistration, supportsPush } from '../core/push';
 import { fetchWithSignal, pairingDevice, type PairInfo } from '../core/pairing';
@@ -34,6 +34,7 @@ import {
   type Shown, type Switching, type WorkspacesModel,
 } from '../core/workspaces';
 import type { Mark } from '@labib/workspaces/marks';
+import { emptyTasks, withTask, type PhoneTasks } from '../core/tasks';
 import { ComputerLink } from './link';
 import { ensurePush, type PushAvailability } from './push';
 import * as storage from './storage';
@@ -53,6 +54,8 @@ export interface Model {
   push: PushAvailability | { state: 'unknown' };
   /** the paired computers' workspaces and a switch under way (core/workspaces.ts) */
   workspaces: WorkspacesModel;
+  /** My tasks on the computer on screen (core/tasks.ts) */
+  tasks: PhoneTasks;
 }
 
 export const model = createStore<Model>({
@@ -66,6 +69,7 @@ export const model = createStore<Model>({
   failedSends: {},
   push: { state: 'unknown' },
   workspaces: emptyWorkspaces(),
+  tasks: emptyTasks(),
 });
 
 const patch = (f: (m: Model) => Partial<Model>) => model.set((m) => ({ ...m, ...f(m) }));
@@ -99,7 +103,7 @@ async function connect(c: Computer): Promise<void> {
   link?.stop();
   link = null;
   endSwitching();
-  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' } }));
+  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: emptyTasks() }));
   const token = await storage.getToken(c.id);
   if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); return; }
   const device = await storage.deviceIdentity();
@@ -109,6 +113,8 @@ async function connect(c: Computer): Promise<void> {
       if (link !== l) return;
       // the computer's workspaces changed (made, renamed, muted, archived): the switcher's list follows
       if (event === 'workspaces.updated') setWorkspaces(c.id, (payload as { items: Workspace[] }).items);
+      // My tasks changed on the computer (from its window, another phone or a bot): read the list again
+      if (event === 'tasks.changed') void loadTasks();
       onEvent(event, payload);
     },
     onHello: (info) => { if (link === l) void onHello(info, l, c.id); },
@@ -160,6 +166,7 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   // a switch under way ends once the new workspace list arrives on the new run (avoids flashing the old name)
   const doneSwitch = resynced(model.get().workspaces.switching, info);
   void loadWorkspaces(l, computerId).finally(() => { if (doneSwitch) endSwitching(); });
+  void loadTasks();
   const open = model.get().openThreadId;
   // the stream broke and could not be continued: what is on screen may have missed events
   if (!info.resumed && open) void loadHistory(open, { fresh: true });
@@ -257,6 +264,13 @@ export async function setLanguage(setting: LangSetting): Promise<{ lang: Lang; r
 /** Light, dark, or like the phone (the screens follow at once: ui/theme.ts). */
 export async function setTheme(theme: ThemeSetting): Promise<void> {
   const settings = { ...model.get().settings, theme };
+  patch(() => ({ settings }));
+  await storage.saveSettings(settings);
+}
+
+/** The Labib theme or the app's own look: the screens repaint at once, and it is kept for the next start. */
+export async function setLook(look: Look): Promise<void> {
+  const settings = { ...model.get().settings, look };
   patch(() => ({ settings }));
   await storage.saveSettings(settings);
 }
@@ -452,9 +466,6 @@ export async function stopGroup(groupId: string): Promise<void> {
   await link?.call('groups.stop', { id: groupId }).catch(() => undefined);
 }
 
-/** URL of a file the computer holds (an image the bot sent), token included. */
-export const fileUrl = (file: Parameters<ComputerLink['fileUrl']>[0]): string | null => link?.fileUrl(file) ?? null;
-
 /** A file the computer holds, read through the connection (platform/files.ts keeps it on the phone). */
 export function fetchFileBytes(file: Parameters<ComputerLink['fetchBytes']>[0]): Promise<{ bytes: Uint8Array; type: string }> {
   if (!link) return Promise.reject(Object.assign(new Error('Not connected'), { code: 'not_connected' }));
@@ -623,12 +634,12 @@ export async function refresh(): Promise<void> {
 /**
  * What the person did on a bot's card (`chat.ui`): a tick, an added or removed item and a typed value show at once
  * (the card as the computer will make it, @labib/genui's `cardAfterEvent`); the computer's own copy replaces it when
- * it comes, and a refusal puts the card back. A button press starts a turn: nothing shows ahead of it. Throws the
- * computer's words when it refuses.
+ * it comes, and a refusal puts the card back. A button press starts a turn: nothing shows ahead of it. Throws a coded
+ * error when offline or refused; the card says it by its code (`errorKey`).
  */
 export async function sendCardEvent(threadId: string, messageId: string, part: CardPart, ev: UiEvent): Promise<void> {
   const l = link;
-  if (!l) throw new Error('Not connected to your computer');
+  if (!l) throw codedError('not_connected');
   const ahead = cardAhead(part, ev);
   if (ahead) patchData((d) => putCardPart(d, threadId, messageId, ahead));
   try {
@@ -670,3 +681,46 @@ export async function undoLearned(id: string): Promise<boolean> {
 }
 
 export type { Message };
+
+/* ---------- My tasks ---------- */
+
+/** The computer's list again (what this phone may see of it: on a team's computer, the member's own and the shared). */
+export async function loadTasks(): Promise<void> {
+  const l = link;
+  if (!l) return;
+  try {
+    const { items } = await l.call('tasks.list', { dismissed: false });
+    if (link === l) patch(() => ({ tasks: { items, loaded: true, unavailable: false } }));
+  } catch (e) {
+    const code = errorCode(e);
+    if (link === l) patch((m) => ({ tasks: { ...m.tasks, loaded: true, ...(code === 'unavailable' || code === 'method_not_found' ? { unavailable: true, items: [] } : {}) } }));
+  }
+}
+
+/** A new task of the person's, in a group (To do by default). Answers the task, or null when the computer refused. */
+export async function addPhoneTask(title: string, status: TaskStatus = 'todo'): Promise<Task | null> {
+  try {
+    const t = await callComputer('tasks.add', { title, status });
+    patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, t) } }));
+    return t;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tick a task off (or back), Keep or Dismiss a captured one: shown at once; a refusal puts it back and answers false
+ * (only the person it is assigned to ticks off a person's task: the computer decides).
+ */
+export async function changePhoneTask(id: string, change: Pick<TaskPatch, 'status' | 'review'>): Promise<boolean> {
+  const before = model.get().tasks.items.find((x) => x.id === id);
+  if (before) patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, { ...before, ...change }) } }));
+  try {
+    const t = await callComputer('tasks.update', { id, patch: change });
+    patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, t) } }));
+    return true;
+  } catch {
+    if (before) patch((m) => ({ tasks: { ...m.tasks, items: m.tasks.items.some((x) => x.id === id) ? m.tasks.items.map((x) => (x.id === id ? before : x)) : [...m.tasks.items, before] } }));
+    return false;
+  }
+}

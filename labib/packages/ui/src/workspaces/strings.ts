@@ -4,34 +4,7 @@
  */
 type Table = Record<string, string>;
 
-const COLOURS_EN: Table = {
-  'labib.workspaces.colour.amber': 'Amber', 'labib.workspaces.colour.rust': 'Rust', 'labib.workspaces.colour.gold': 'Gold',
-  'labib.workspaces.colour.night': 'Night', 'labib.workspaces.colour.palm': 'Palm', 'labib.workspaces.colour.oasis': 'Oasis',
-  'labib.workspaces.colour.sky': 'Sky', 'labib.workspaces.colour.indigo': 'Indigo', 'labib.workspaces.colour.date': 'Date',
-  'labib.workspaces.colour.rose': 'Rose', 'labib.workspaces.colour.sand': 'Sand', 'labib.workspaces.colour.slate': 'Slate',
-};
-const COLOURS_AR: Table = {
-  'labib.workspaces.colour.amber': 'كهرماني', 'labib.workspaces.colour.rust': 'صدئي', 'labib.workspaces.colour.gold': 'ذهبي',
-  'labib.workspaces.colour.night': 'ليلي', 'labib.workspaces.colour.palm': 'نخلي', 'labib.workspaces.colour.oasis': 'واحي',
-  'labib.workspaces.colour.sky': 'سماوي', 'labib.workspaces.colour.indigo': 'نيلي', 'labib.workspaces.colour.date': 'تمري',
-  'labib.workspaces.colour.rose': 'وردي', 'labib.workspaces.colour.sand': 'رملي', 'labib.workspaces.colour.slate': 'رصاصي',
-};
-const PATTERNS_EN: Table = {
-  'labib.workspaces.pattern.diamond': 'Diamond', 'labib.workspaces.pattern.grid': 'Grid', 'labib.workspaces.pattern.cross': 'Cross',
-  'labib.workspaces.pattern.plus': 'Plus', 'labib.workspaces.pattern.corners': 'Corners', 'labib.workspaces.pattern.ring': 'Ring',
-  'labib.workspaces.pattern.diagonal': 'Diagonal', 'labib.workspaces.pattern.bars': 'Bars', 'labib.workspaces.pattern.columns': 'Columns',
-  'labib.workspaces.pattern.triangle': 'Triangle', 'labib.workspaces.pattern.line': 'Line', 'labib.workspaces.pattern.cup': 'Cup',
-};
-const PATTERNS_AR: Table = {
-  'labib.workspaces.pattern.diamond': 'معيّن', 'labib.workspaces.pattern.grid': 'شبكة', 'labib.workspaces.pattern.cross': 'تقاطع',
-  'labib.workspaces.pattern.plus': 'زائد', 'labib.workspaces.pattern.corners': 'زوايا', 'labib.workspaces.pattern.ring': 'حلقة',
-  'labib.workspaces.pattern.diagonal': 'قُطر', 'labib.workspaces.pattern.bars': 'شريطان', 'labib.workspaces.pattern.columns': 'عمودان',
-  'labib.workspaces.pattern.triangle': 'مثلّث', 'labib.workspaces.pattern.line': 'خط', 'labib.workspaces.pattern.cup': 'كأس',
-};
-
 export const WORKSPACES_EN: Table = {
-  ...COLOURS_EN,
-  ...PATTERNS_EN,
   'labib.workspaces.personal': 'Personal',
   // the switcher and its menu
   'labib.workspaces.switcher': 'Workspace: {name}',
@@ -65,13 +38,7 @@ export const WORKSPACES_EN: Table = {
   'labib.workspaces.who.teamHint': 'On a cloud computer your teammates reach too.',
   'labib.workspaces.who.teamLocked': 'Team workspaces need a paid plan.',
   'labib.workspaces.upgrade': 'Upgrade',
-  'labib.workspaces.mark': 'Mark',
-  'labib.workspaces.mark.colour': 'Colour',
-  'labib.workspaces.mark.pattern': 'Pattern',
-  'labib.workspaces.mark.label': '{colour}, {pattern}',
-  'labib.workspaces.mark.taken': 'Another workspace wears this mark',
-  'labib.workspaces.mark.full': 'Every mark is taken.',
-  'labib.workspaces.shuffle': 'Shuffle',
+  'labib.workspaces.mark.full': 'This computer holds as many workspaces as it can.',
   'labib.workspaces.create': 'Create',
   'labib.workspaces.checkout': 'Finish paying in your browser. The team workspace shows up here once it’s done.',
   'labib.workspaces.teamCreated': '{name} is ready for your team',
@@ -86,7 +53,7 @@ export const WORKSPACES_EN: Table = {
   'labib.workspaces.join.joined': 'You’re in {name}.',
   'labib.workspaces.join.done': 'Done',
   // refusals
-  'labib.workspaces.error.mark_taken': 'Another workspace on this computer wears that mark. Pick another, or Shuffle.',
+  'labib.workspaces.error.mark_taken': 'Another workspace was made on this computer at the same moment. Try again.',
   'labib.workspaces.error.plan_required': 'A workspace beside Personal needs a paid plan.',
   'labib.workspaces.error.invalid': 'That name can’t be used. Try a shorter one.',
   'labib.workspaces.error.archived': '{name} is archived. Restore it in Workspace settings first.',
@@ -101,7 +68,7 @@ export const WORKSPACES_EN: Table = {
   'labib.workspaces.error.other': 'That didn’t work: {message}',
   // Settings › Workspace › General
   'labib.workspaces.settings.nav': 'General',
-  'labib.workspaces.settings.desc': 'This workspace’s name, mark and people',
+  'labib.workspaces.settings.desc': 'This workspace’s name and people',
   'labib.workspaces.settings.group': 'Workspace',
   'labib.workspaces.nameHint': 'Shown in the switcher, banners and invites.',
   'labib.workspaces.save': 'Save',
@@ -117,10 +84,6 @@ export const WORKSPACES_EN: Table = {
   'labib.workspaces.members_one': '{count} person',
   'labib.workspaces.members_other': '{count} people',
   'labib.workspaces.teamMembers': 'Team members',
-  'labib.workspaces.markHint': 'No two workspaces on this computer wear the same mark.',
-  'labib.workspaces.logo.upload': 'Upload logo',
-  'labib.workspaces.logo.remove': 'Remove logo',
-  'labib.workspaces.logo.failed': 'Couldn’t upload the logo',
   'labib.workspaces.notifications': 'Notifications',
   'labib.workspaces.mute': 'Mute this workspace',
   'labib.workspaces.muteHint': 'No phone or system notifications from it. The window still shows them.',
@@ -158,8 +121,6 @@ export const WORKSPACES_EN: Table = {
 };
 
 export const WORKSPACES_AR: Table = {
-  ...COLOURS_AR,
-  ...PATTERNS_AR,
   'labib.workspaces.personal': 'الشخصية',
   'labib.workspaces.switcher': 'مساحة العمل: {name}',
   'labib.workspaces.teamBadge': 'فريق',
@@ -190,13 +151,7 @@ export const WORKSPACES_AR: Table = {
   'labib.workspaces.who.teamHint': 'على كمبيوتر سحابي يصل إليه زملاؤك أيضًا.',
   'labib.workspaces.who.teamLocked': 'مساحات الفريق تحتاج إلى خطة مدفوعة.',
   'labib.workspaces.upgrade': 'ترقية',
-  'labib.workspaces.mark': 'الشارة',
-  'labib.workspaces.mark.colour': 'اللون',
-  'labib.workspaces.mark.pattern': 'النقش',
-  'labib.workspaces.mark.label': '{colour}، {pattern}',
-  'labib.workspaces.mark.taken': 'مساحة عمل أخرى تحمل هذه الشارة',
-  'labib.workspaces.mark.full': 'كل الشارات مأخوذة.',
-  'labib.workspaces.shuffle': 'عشوائي',
+  'labib.workspaces.mark.full': 'يحمل هذا الكمبيوتر أكبر عدد ممكن من مساحات العمل.',
   'labib.workspaces.create': 'إنشاء',
   'labib.workspaces.checkout': 'أكمل الدفع في متصفحك، وستظهر مساحة الفريق هنا حين ينتهي.',
   'labib.workspaces.teamCreated': '{name} جاهزة لفريقك',
@@ -209,7 +164,7 @@ export const WORKSPACES_AR: Table = {
   'labib.workspaces.join.pending': 'أُرسل طلبك. ستدخل حين يقبله أحد المشرفين.',
   'labib.workspaces.join.joined': 'انضممت إلى {name}.',
   'labib.workspaces.join.done': 'تم',
-  'labib.workspaces.error.mark_taken': 'مساحة عمل أخرى على هذا الكمبيوتر تحمل هذه الشارة. اختر غيرها، أو اضغط عشوائي.',
+  'labib.workspaces.error.mark_taken': 'أُنشئت مساحة عمل أخرى على هذا الكمبيوتر في اللحظة نفسها. حاول مرة أخرى.',
   'labib.workspaces.error.plan_required': 'أي مساحة عمل بجانب الشخصية تحتاج إلى خطة مدفوعة.',
   'labib.workspaces.error.invalid': 'لا يمكن استخدام هذا الاسم. جرّب اسمًا أقصر.',
   'labib.workspaces.error.archived': '{name} مؤرشفة. استعدها من إعدادات مساحة العمل أولًا.',
@@ -223,7 +178,7 @@ export const WORKSPACES_AR: Table = {
   'labib.workspaces.error.desktop_only': 'افعل هذا من لبيب على كمبيوترك، فكل ما ينفق مالًا أو يؤرشف فريقًا يُفعل هناك.',
   'labib.workspaces.error.other': 'لم ينجح ذلك: {message}',
   'labib.workspaces.settings.nav': 'عام',
-  'labib.workspaces.settings.desc': 'اسم مساحة العمل وشارتها ومن يستخدمها',
+  'labib.workspaces.settings.desc': 'اسم مساحة العمل ومن يستخدمها',
   'labib.workspaces.settings.group': 'مساحة العمل',
   'labib.workspaces.nameHint': 'يظهر في المبدّل واللافتات والدعوات.',
   'labib.workspaces.save': 'حفظ',
@@ -243,10 +198,6 @@ export const WORKSPACES_AR: Table = {
   'labib.workspaces.members_many': '{count} شخصًا',
   'labib.workspaces.members_other': '{count} شخص',
   'labib.workspaces.teamMembers': 'أعضاء الفريق',
-  'labib.workspaces.markHint': 'لا تحمل مساحتا عمل على هذا الكمبيوتر الشارة نفسها.',
-  'labib.workspaces.logo.upload': 'رفع شعار',
-  'labib.workspaces.logo.remove': 'إزالة الشعار',
-  'labib.workspaces.logo.failed': 'تعذّر رفع الشعار',
   'labib.workspaces.notifications': 'الإشعارات',
   'labib.workspaces.mute': 'كتم مساحة العمل هذه',
   'labib.workspaces.muteHint': 'لا إشعارات منها على الهاتف أو النظام، وتبقى ظاهرة في النافذة.',

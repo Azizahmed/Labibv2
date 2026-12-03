@@ -204,10 +204,12 @@ export class VoiceModelsStore {
   }
 }
 
+// LABIB: the models' file list is shared with the phone
 class ChecksumError extends Error {
   constructor(name: string) { super(`${name} doesn't match its checksum`); this.name = 'ChecksumError'; }
 }
 
+// LABIB: the models' file list is shared with the phone
 async function hashFile(file: string, signal: AbortSignal): Promise<string> {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(file, { signal })) hash.update(chunk as Buffer);

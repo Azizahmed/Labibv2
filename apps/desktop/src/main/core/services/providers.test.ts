@@ -7,6 +7,7 @@ import { createCore, type Core } from '../app';
 import { buildHandlers, checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
+// LABIB: covers the lighter start (unused agents aren't launched)
 import { CHOICES_TTL_MS } from './providers';
 
 let core: Core;
@@ -137,6 +138,7 @@ describe('login status', () => {
     await h['providers.upsert']({ id: 'qwen', name: 'My Qwen', command: '/opt/qwen/bin/qwen', enabled: true }, phone);
   });
 });
+// LABIB: covers the lighter start (unused agents aren't launched)
 
 describe('warmChoices', () => {
   it('only warms installed enabled providers used by at least one bot, and respects the longer TTL', async () => {

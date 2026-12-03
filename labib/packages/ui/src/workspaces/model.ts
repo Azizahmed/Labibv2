@@ -6,7 +6,7 @@
  */
 import { getLocale, t } from '@appubot/chat-core';
 import type { Workspace } from '@appubot/protocol';
-import { MARK_COLOURS, MARK_PATTERNS, freeMark, markColour, markTaken, type Mark } from '@labib/workspaces/marks';
+import { freeMark, markColour, markTaken, type Mark } from '@labib/workspaces/marks';
 
 export const PERSONAL_ID = 'personal';
 
@@ -123,14 +123,10 @@ export function shortDate(at: number, lang: 'en' | 'ar'): string {
   return new Date(at).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** a mark's spoken name ("Amber, Diamond") */
-export function markLabel(m: Pick<Mark, 'colour' | 'pattern'>): string {
-  const colour = MARK_COLOURS[m.colour]?.id ?? MARK_COLOURS[0]!.id;
-  const pattern = MARK_PATTERNS[m.pattern]?.id ?? MARK_PATTERNS[0]!.id;
-  return t('labib.workspaces.mark.label', { colour: t(`labib.workspaces.colour.${colour}`), pattern: t(`labib.workspaces.pattern.${pattern}`) });
-}
-
-/** a new workspace's first mark: a free one, the same each time the dialog opens until the list changes */
+/**
+ * a new workspace's mark: a free one. The registry still keeps a mark per workspace (colour and slot, unique on this
+ * computer); nothing draws it since finding #75, so it is chosen here and never shown
+ */
 export function suggestMark(items: readonly Workspace[], random: () => number = Math.random): Mark {
   return freeMark(items, random) ?? { colour: 0, pattern: 0 };
 }

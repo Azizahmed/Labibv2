@@ -98,6 +98,7 @@ export interface CorePaths {
    * computer's gateway). Default `dataDir`.
    */
   systemDir?: string;
+  // LABIB: Labib's hosts (CoreDeps seam): the core asks the host and never imports Labib's code
   /**
    * Labib: the agents' own folders (their programs, sign-in homes, profiles, scratch, the login link catcher, the speech
    * models), apart from `dataDir` on a computer whose agents run as a user of their own that cannot read the core's
@@ -276,18 +277,40 @@ export interface WorkspacesHost {
 // (`beforeTurn`, which may move the thread to another account: its session then starts afresh, primed with the
 // conversation), and what Claude Code's sessions get in their environment (its cache and context settings).
 // Absent (tests, an app that gave none): those methods answer `unavailable` and every turn runs where it is.
+// On a team's computer every account is one member's own: `mayUse` says which run in a login scope (`providers.list`
+// shows only those), `claim` makes a member's new profile theirs, and `ownThread` keeps every session off the others.
+export interface AccountsViewer { scope: string; emails: boolean; here?: boolean; admin?: boolean; member?: string }
 export interface AccountsHost {
-  list(providerId: string, viewer: { scope: string; emails: boolean }): MethodResult<'accounts.list'>;
-  add(p: MethodParams<'accounts.add'>, viewer: { scope: string; emails: boolean; here?: boolean }): Promise<MethodResult<'accounts.add'>>;
-  remove(id: string): Promise<{ ok: true }>;
-  rename(id: string, label: string, viewer: { scope: string; emails: boolean }): Promise<MethodResult<'accounts.rename'>>;
-  setPool(providerId: string, on: boolean): MethodResult<'accounts.pool'>;
+  list(providerId: string, viewer: AccountsViewer): MethodResult<'accounts.list'>;
+  add(p: MethodParams<'accounts.add'>, viewer: AccountsViewer): Promise<MethodResult<'accounts.add'>>;
+  remove(id: string, viewer: AccountsViewer): Promise<{ ok: true }>;
+  rename(id: string, label: string, viewer: AccountsViewer): Promise<MethodResult<'accounts.rename'>>;
+  setPool(providerId: string, on: boolean, viewer: AccountsViewer): MethodResult<'accounts.pool'>;
+  dismissNotice(notice: MethodParams<'accounts.dismissNotice'>['notice']): MethodResult<'accounts.dismissNotice'>;
+  mayUse(providerId: string, scope: string): boolean;
+  claim(providerId: string, memberId: string): void;
+  ownThread(thread: Thread, bot: Bot): Thread;
   tuning(providerId: string): MethodResult<'agents.tuning.get'>;
   setTuning(providerId: string, patch: MethodParams<'agents.tuning.set'>['tuning']): MethodResult<'agents.tuning.set'>;
   beforeTurn(thread: Thread, bot: Bot): Thread;
   sessionEnv(providerId: string): Record<string, string>;
   stop(): void;
 }
+
+// LABIB: My tasks (labib/packages/tasks), given by the app (`CoreDeps.tasks`): the person's tasks in this workspace's
+// data folder, and who may see and change which (from the caller's role, team member and bot id, `who`). Absent (tests,
+// an app that gave none): `tasks.*` answers `unavailable`.
+export interface TasksHost {
+  list(p: MethodParams<'tasks.list'>, who: TaskCaller): MethodResult<'tasks.list'>;
+  add(p: MethodParams<'tasks.add'>, who: TaskCaller): MethodResult<'tasks.add'>;
+  update(p: MethodParams<'tasks.update'>, who: TaskCaller): MethodResult<'tasks.update'>;
+  remove(p: MethodParams<'tasks.remove'>, who: TaskCaller): MethodResult<'tasks.remove'>;
+  // LABIB: the calendar timed tasks are copied to (off by default), the person's alone
+  syncGet(who: TaskCaller): Promise<MethodResult<'tasks.sync.get'>>;
+  syncSet(p: MethodParams<'tasks.sync.set'>, who: TaskCaller): Promise<MethodResult<'tasks.sync.set'>>;
+}
+/** LABIB: who calls `tasks.*`, as the core knows it */
+export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; member?: string; agent?: { botId: string; threadId: string } }
 
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
@@ -317,6 +340,8 @@ export interface CoreDeps {
   workspaces?: (ctx: CoreCtx) => WorkspacesHost;
   // LABIB: the account pool (`AccountsHost`), made once the core's services stand
   accounts?: (ctx: CoreCtx) => AccountsHost;
+  // LABIB: My tasks (`TasksHost`), made once the core's services stand
+  tasks?: (ctx: CoreCtx) => TasksHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -359,6 +384,7 @@ export interface CoreDeps {
   packageRunner?: Partial<PackageRunner>;
   /** override the home folder searched for agent profiles (`~/.claude-*`, Synara's) and for the agents' logs Usage reads (tests) */
   homeDir?: string;
+  // LABIB: Labib's hosts (CoreDeps seam): the core asks the host and never imports Labib's code
   /**
    * Labib: on a computer whose agents run as a user of their own, hands a file or folder the core made for them (with a
    * mode that leaves others out) to that user. Absent elsewhere.
@@ -580,6 +606,8 @@ export interface Services {
   workspaces?: WorkspacesHost;
   // LABIB: the account pool (`CoreDeps.accounts`); absent where the app gave none
   accounts?: AccountsHost;
+  // LABIB: My tasks (`CoreDeps.tasks`); absent where the app gave none
+  tasks?: TasksHost;
 }
 
 export interface CoreCtx {
@@ -600,5 +628,5 @@ export interface CoreCtx {
 export const SYSTEM_FILES = ['devices.json', 'connect.json', 'sent-ids.json', 'cloud-state.json', 'cloud-credit.json', 'version-policy.json'] as const;
 /** where the computer's own state goes: `paths.systemDir`, else the data folder */
 export function systemDirOf(paths: CorePaths): string { return paths.systemDir ?? paths.dataDir; }
-/** Labib: where the agents' own folders go (`CorePaths.agentDir`) */
+// LABIB: where the agents' own folders go (`CorePaths.agentDir`)
 export function agentDirOf(paths: CorePaths): string { return paths.agentDir ?? paths.dataDir; }

@@ -4,7 +4,7 @@
  * The core's side is small and marked `// LABIB:` (docs/UPSTREAM.md): `agent.office` refuses every bot but the manager.
  */
 export * from './spec';
-export { createOfficeHost, defaultServerPath, type OfficeHostApi, type OfficeHostOptions } from './host';
+export { createOfficeHost, defaultCatalogueDir, defaultServerPath, type OfficeHostApi, type OfficeHostOptions } from './host';
 export { ensureManager, MANAGER_FILE, MANAGER_NAME, managerInstructions, officeLang, officeStateDir, SET_ASIDE_SUFFIX } from './manager';
 export { AUDIT_FILE, type AuditLine } from './audit';
 export { fileView, type OfficeWorkspaceItem, type OfficeWorkspaces, type ReadView } from './workspaces';

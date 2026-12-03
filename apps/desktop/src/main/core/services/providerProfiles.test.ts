@@ -157,8 +157,7 @@ describe('profiles as agents', () => {
   });
 
   it('a team member on a shared cloud computer signs in only agent profiles of their own, never the team’s logins', () => {
-    // LABIB: logins sorted by person (`own`); on shared ones a Claude Code or Codex profile is the computer's account (below)
-    const member = { role: 'full' as const, deviceId: 'phone', member: 'acc_bob', ownLogins: true };
+    const member = { role: 'full' as const, deviceId: 'phone', member: 'acc_bob' };
     // their own profile: add it, sign it in, its keys, rename it, remove it
     expect(() => checkRole('providers.addProfile', { of: 'claude-code', name: 'Bob' }, member)).not.toThrow();
     for (const m of ['providers.deviceLogin.start', 'providers.deviceLogin.code', 'providers.deviceLogin.cancel', 'providers.authenticate', 'providers.logout', 'providers.renameProfile', 'providers.delete'] as const) {
@@ -170,12 +169,6 @@ describe('profiles as agents', () => {
     expect(() => checkRole('providers.clearKeys', { id: 'claude-code@bob' }, member)).not.toThrow();
     expect(() => checkRole('providers.setKeys', { id: 'claude-code', methodId: 'claude-token', values: { CLAUDE_CODE_OAUTH_TOKEN: 't' } }, member)).toThrow(/not allowed/);
     expect(() => checkRole('providers.clearKeys', { id: 'codex' }, member)).toThrow(/not allowed/);
-    // LABIB: on shared logins a Claude Code or Codex profile is one of the computer's accounts, its admins' (contract 4B);
-    // another agent's profile stays the member's own
-    const shared = { role: 'full' as const, deviceId: 'phone', member: 'acc_bob' };
-    expect(() => checkRole('providers.addProfile', { of: 'claude-code', name: 'Bob' }, shared)).toThrow(/not allowed/);
-    expect(() => checkRole('providers.deviceLogin.start', { id: 'claude-code@bob' }, shared)).toThrow(/not allowed/);
-    expect(() => checkRole('providers.deviceLogin.start', { id: 'antigravity-acp@bob' }, shared)).not.toThrow();
     // the rest is a full device's as before (no Vault secrets, no gateway settings)
     expect(() => checkRole('vault.reveal', { id: 'v', field: 'password' }, member)).toThrow(/not allowed/);
     expect(() => checkRole('chat.send', { botId: 'b', text: 'hi' }, member)).not.toThrow();

@@ -195,7 +195,7 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
     async create(p: MethodParams<'workspaces.create'>): Promise<MethodResult<'workspaces.create'>> {
       const name = cleanName(p.name);
       if (!validMark(p.mark)) throw new RpcError('invalid', 'That isn’t a mark.');
-      if (markTaken(reg.items(), p.mark)) throw new RpcError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+      if (markTaken(reg.items(), p.mark)) throw new RpcError('mark_taken', 'Another workspace on this computer already wears that mark.');
       const gate = planGate(await planView().catch(() => null));
       if (!gate.allowed) throw new RpcError('plan_required', 'A workspace beyond Personal needs a paid plan.');
       if (gate.basis === 'unknown') ctx.log.info('workspaces: no plan could be read (signed out or offline): allowed on this computer');
@@ -224,7 +224,7 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
         if (p.name !== undefined) patch.name = cleanName(p.name);
         if (p.mark) {
           if (!validMark(p.mark)) throw new RpcError('invalid', 'That isn’t a mark.');
-          if (markTaken(reg.items(), p.mark, item.id)) throw new RpcError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+          if (markTaken(reg.items(), p.mark, item.id)) throw new RpcError('mark_taken', 'Another workspace on this computer already wears that mark.');
           patch.mark = { ...p.mark };
         }
         if (p.muted !== undefined) patch.muted = p.muted ? true : undefined;
@@ -301,13 +301,14 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
 
     async join(p: MethodParams<'workspaces.join'>): Promise<MethodResult<'workspaces.join'>> {
       const r = await viaAccount((a) => a.join(p.code));
-      if (r.status === 'joined') {
+      if (r.status === 'joined' && r.team) {
         // an invite was waiting: the team is the person's now; the account was read again, so the registry follows it
         syncFrom(await account().status().catch(() => null));
         const item = reg.get(teamItemId(r.team.id));
         return { status: 'joined', team: r.team.name, ...(item ? { workspace: toWire(item, reg.current) } : {}) };
       }
-      return { status: 'pending', team: r.team.name };
+      // a request waiting for an admin: the backend says nothing about the team until it is accepted
+      return { status: r.status === 'joined' ? 'joined' : 'pending' };
     },
 
     async requests(p: MethodParams<'workspaces.requests'>): Promise<MethodResult<'workspaces.requests'>> {
@@ -325,7 +326,7 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
     async team(p: MethodParams<'workspaces.team'>): Promise<MethodResult<'workspaces.team'>> {
       const name = cleanName(p.name);
       if (!validMark(p.mark)) throw new RpcError('invalid', 'That isn’t a mark.');
-      if (markTaken(reg.items(), p.mark)) throw new RpcError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
+      if (markTaken(reg.items(), p.mark)) throw new RpcError('mark_taken', 'Another workspace on this computer already wears that mark.');
       const r = await viaAccount((a) => a.teamWorkspace({ name, mark: { colour: p.mark.colour, pattern: p.mark.pattern } }));
       if (r.status === 'checkout') {
         if (!r.checkoutUrl) throw new RpcError('cloud_error', 'The checkout didn’t come back.');

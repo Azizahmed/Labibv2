@@ -24,6 +24,7 @@
   "dependencies": {
     "@labib/avatar": "workspace:*",
     "@labib/genui": "workspace:*",
+    "@labib/tasks": "workspace:*",
     "@labib/ui": "workspace:*",
     "@labib/wiring": "workspace:*",
     "@agentclientprotocol/claude-agent-acp": "^0.89.1",
@@ -56,6 +57,7 @@
   },
   "devDependencies": {
     "@composio/core": "^0.22.0",
+    "@labib/office-mcp": "workspace:*",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/instrument-sans": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

@@ -114,7 +114,7 @@ describe('OpenCode with nothing signed in', () => {
 });
 
 describe('who starts on OpenCode', () => {
-  it('an Labib Cloud computer: the default for new bots, and bots never talked to move; one in use stays', async () => {
+  it('a Labib Cloud computer: the default for new bots, and bots never talked to move; one in use stays', async () => {
     const r = await rig({ cloud: true });
     const s = r.core.services;
     const used = s.bots.create({ name: 'Busy', providerId: 'claude-code' });

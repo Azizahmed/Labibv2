@@ -7,7 +7,7 @@ import { getState, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { TeachBanner } from '../../features/skills/TeachBanner';
-import { SupportWidget } from '../../features/support/SupportWidget';
+// LABIB: no Crisp support chat widget (support is email to Labib's own address)
 import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
 import { useAgentUpdateNotices } from '../../features/providers/agentUpdates';
 import { ReconnectBanner } from './Connection';
@@ -22,6 +22,7 @@ import { CloudSyncStrip } from '../../features/cloud/CloudSyncStrip';
 import { markOnce } from '../../lib/perfMarks';
 import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
+import { TasksMain, useTasksOpen } from '../../features/tasks/TasksHost'; // LABIB: My tasks' page in the main area
 
 function useShortcuts(): void {
   const cmd = (e: KeyboardEvent) => e.metaKey || e.ctrlKey;
@@ -79,6 +80,7 @@ function SettingsHost() {
 export function MainLayout() {
   const selectedThreadId = useStore((s) => s.selectedThreadId);
   const groupOpen = useStore((s) => s.selectedGroupId !== null);
+  const tasksOpen = useTasksOpen(); // LABIB: My tasks (@labib/ui/tasks) takes the chat's place while it is open
   useShortcuts();
   useReadTracking();
   useWhatsNewAutoOpen();
@@ -122,6 +124,8 @@ export function MainLayout() {
           <TeachBanner />
           {cloudWaiting ? (
             <CloudPane />
+          ) : tasksOpen ? (
+            <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">
               <GroupView />
@@ -137,7 +141,7 @@ export function MainLayout() {
       <SettingsHost />
       <DesktopView />
       <MoveBotDialog />
-      <SupportWidget />
+      {/* LABIB: no Crisp support chat widget here */}
     </div>
   );
 }

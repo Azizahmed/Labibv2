@@ -11,18 +11,33 @@ import { DockerError, type ContainerInspect, type ContainerSpec, type Docker } f
  */
 
 export type Status = 'creating' | 'running' | 'paused' | 'stopped' | 'failed';
-export interface ComputerView { id: string; status: Status; publicUrl: string; cpu: number; memoryMb: number }
+/** `diskGb`: the disk quota its volume was made with (null: no limit, DISK_LIMIT=none or a computer made before) */
+export interface ComputerView { id: string; status: Status; publicUrl: string; cpu: number; memoryMb: number; diskGb: number | null }
 export interface Backup { id: string; kind: 'nightly' | 'manual'; createdAt: number; sizeBytes: number }
-export interface CreateRequest { idempotencyKey: string; cpu: number; memoryMb: number; port: number; env: Record<string, string> }
+export interface CreateRequest { idempotencyKey: string; cpu: number; memoryMb: number; /** the plan's disk (GB); omitted by an older backend: MAX_DISK_GB */ diskGb?: number; port: number; env: Record<string, string> }
 
 export class HostdError extends Error {
   constructor(readonly status: 400 | 404 | 409 | 422 | 500 | 503, readonly code: string, message: string) { super(message); this.name = 'HostdError'; }
 }
 
-const LABEL = { computer: 'labib.computer', port: 'labib.port', gateway: 'labib.gateway', idem: 'labib.idem', job: 'labib.job' } as const;
+const LABEL = { computer: 'labib.computer', port: 'labib.port', gateway: 'labib.gateway', idem: 'labib.idem', job: 'labib.job', disk: 'labib.disk' } as const;
 const ID_RE = /^[a-z][a-z0-9]{11}$/;
 const BACKUP_RE = /^(nightly|manual)-(\d{8}T\d{6})(\d{3})?$/;
 const ENV_KEY_RE = /^LABIB_[A-Z0-9_]{1,60}$/;
+
+/**
+ * The only Linux capabilities a computer keeps (every other one is dropped): what `labib-computer start` needs as root to
+ * set the machine up and hand each service its user (labib/images/computer/labib-computer):
+ *  - CHOWN, FOWNER, DAC_OVERRIDE: give /data's folders to labib and labib-core and set their ACLs;
+ *  - SETUID, SETGID, SETPCAP: `setpriv` starts every service as labib or labib-core, with a bounding set of only the core's
+ *    six (setuid, setgid, kill, dac_override, chown, fowner);
+ *  - KILL: the core stops the agents' programs (another user's).
+ */
+export const COMPUTER_CAPS: readonly string[] = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'SETPCAP', 'KILL'];
+/** what a backup or restore job (tar as root on the volume, no network) keeps: read anything, and put owners and modes back */
+export const JOB_CAPS: readonly string[] = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID'];
+/** the network option that stops containers on one bridge from reaching each other */
+export const ICC_OPTION = 'com.docker.network.bridge.enable_icc';
 
 /** after a wake on a knock fails (the host short of memory, the computer not answering), knocks wait this long before another try */
 export const KNOCK_RETRY_MS = 30_000;
@@ -30,10 +45,11 @@ export const KNOCK_RETRY_MS = 30_000;
 /**
  * The requests that wake a sleeping computer when they knock on its address: the apps' end-to-end channel (`/secure`, which
  * the desktop and the phone open straight to `https://<id>.c.labib.bot`) and Telegram's webhook deliveries (`/telegram/…`,
- * apps/desktop/src/main/core/services/telegramRunner.ts). AppuBot's clients take it that opening these wakes the computer,
- * as Agent37's and CranL's public addresses do; anything else (a scanner asking for `/` or `/favicon.ico`) leaves it asleep.
+ * apps/desktop/src/main/core/services/telegramRunner.ts) and the other chat channels' (`/hooks/<platform>/<channel>`:
+ * WhatsApp and Teams, gateway.ts `CHAT_HOOKS_PATH`). AppuBot's clients take it that opening these wakes the computer, as
+ * Agent37's and CranL's public addresses do; anything else (a scanner asking for `/` or `/favicon.ico`) leaves it asleep.
  */
-export function wakesFor(path: string): boolean { return path === '/secure' || path.startsWith('/telegram/'); }
+export function wakesFor(path: string): boolean { return path === '/secure' || path.startsWith('/telegram/') || /^\/hooks\/[a-z]+\/[^/]+/.test(path); }
 
 /** what a knock on a computer's address found: `waking` (a start is under way), or why it does not wake */
 export type Knock = 'waking' | 'asleep' | 'stopped' | 'not_ready' | 'unknown';
@@ -159,23 +175,52 @@ export class Hostd {
   private view(id: string, i: ContainerInspect, status?: Status): ComputerView {
     const s = i.State.Status;
     const mapped: Status = s === 'running' || s === 'restarting' ? 'running' : s === 'created' ? 'creating' : s === 'dead' ? 'failed' : 'stopped';
-    return { id, status: status ?? mapped, publicUrl: this.publicUrl(id), cpu: (i.HostConfig.NanoCpus ?? 0) / 1e9, memoryMb: Math.round((i.HostConfig.Memory ?? 0) / 1048576) };
+    const disk = Number(i.Config.Labels?.[LABEL.disk] ?? 0);
+    return {
+      id, status: status ?? mapped, publicUrl: this.publicUrl(id), cpu: (i.HostConfig.NanoCpus ?? 0) / 1e9, memoryMb: Math.round((i.HostConfig.Memory ?? 0) / 1048576),
+      diskGb: Number.isInteger(disk) && disk > 0 ? disk : null,
+    };
   }
 
-  /** the request cut down to this host's hard limits */
+  /**
+   * The size asked for, exactly: a computer is its plan's size (labib/server/src/plans.ts). Above one of this host's
+   * safety caps it is refused, never cut down, so what the app shows is what the computer has.
+   */
   private limits(cpu: number, memoryMb: number): { cpu: number; memoryMb: number } {
     if (!(cpu > 0) || !(memoryMb > 0)) throw new HostdError(400, 'invalid', 'cpu and memoryMb must be positive.');
-    return { cpu: Math.min(cpu, this.c.MAX_CPUS), memoryMb: Math.max(256, Math.min(Math.round(memoryMb), this.c.MAX_MEMORY_MB)) };
+    const mem = Math.max(256, Math.round(memoryMb));
+    if (cpu > this.c.MAX_CPUS || mem > this.c.MAX_MEMORY_MB) {
+      throw new HostdError(409, 'too_big', `This host gives a computer at most ${this.c.MAX_CPUS} CPU and ${this.c.MAX_MEMORY_MB} MB (MAX_CPUS, MAX_MEMORY_MB); ${cpu} CPU and ${mem} MB were asked for.`);
+    }
+    return { cpu, memoryMb: mem };
+  }
+  /** the disk quota a new computer gets (GB), or null with DISK_LIMIT=none */
+  private disk(asked: number | undefined): number | null {
+    if (this.c.DISK_LIMIT === 'none') return null;
+    const gb = asked ?? this.c.MAX_DISK_GB;
+    if (!Number.isInteger(gb) || gb < 1) throw new HostdError(400, 'invalid', 'diskGb must be a whole number of GB.');
+    if (gb > this.c.MAX_DISK_GB) throw new HostdError(409, 'too_big', `This host gives a computer at most ${this.c.MAX_DISK_GB} GB of disk (MAX_DISK_GB); ${gb} GB was asked for.`);
+    return gb;
+  }
+  /** Docker's refusal of a volume quota, made clear */
+  private quotaError(e: unknown): unknown {
+    return e instanceof DockerError && /quota/i.test(e.message)
+      ? new HostdError(503, 'no_disk_quota', 'Docker can\'t limit a computer\'s disk here: its data root needs XFS mounted with pquota (labib/hostd/README.md, "Disk"). DISK_LIMIT=none runs without a limit (development hosts).')
+      : e;
   }
 
   private async computers() {
     return (await this.docker.listContainers(LABEL.computer)).filter((x) => ID_RE.test(x.Labels[LABEL.computer] ?? ''));
   }
 
-  private async waitReady(id: string, gateway: number): Promise<void> {
+  /**
+   * Wait until the computer's gateway answers. hostd runs on the host's network (it is on no Docker network the computers
+   * share), so it asks the gateway on the computer's own 127.0.0.1 port, as nginx does.
+   */
+  private async waitReady(id: string, port: number): Promise<void> {
     const deadline = this.now() + this.c.READY_TIMEOUT_SECONDS * 1000;
     while (this.now() < deadline) {
-      if (await this.probe(`http://${this.name(id)}:${gateway}/api/health`)) return;
+      if (await this.probe(`http://127.0.0.1:${port}/api/health`)) return;
       const i = await this.docker.inspect(this.name(id));
       if (i && !i.State.Running && i.State.Status !== 'restarting' && i.State.Status !== 'created') {
         throw new HostdError(500, 'start_failed', `The computer stopped while starting (exit code ${i.State.ExitCode}).`);
@@ -208,20 +253,48 @@ export class Hostd {
     await rename(tmp, this.c.MAP_FILE);
   }
 
-  private spec(id: string, port: number, gateway: number, env: Record<string, string>, idem: string, cpu: number, memoryMb: number): ContainerSpec {
+  private spec(id: string, port: number, gateway: number, env: Record<string, string>, idem: string, cpu: number, memoryMb: number, diskGb: number | null): ContainerSpec {
     const memory = memoryMb * 1048576;
     return {
       Image: this.c.IMAGE,
-      Env: Object.entries({ ...env, LABIB_CLOUD_PORT: String(gateway), LABIB_CLOUD_PUBLIC_URL: this.publicUrl(id) }).map(([k, v]) => `${k}=${v}`),
-      Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem },
+      Env: Object.entries({
+        ...env, LABIB_CLOUD_PORT: String(gateway), LABIB_CLOUD_PUBLIC_URL: this.publicUrl(id),
+        ...(this.c.CHROMIUM_NO_SANDBOX === '1' ? { LABIB_CHROMIUM_NO_SANDBOX: '1' } : {}),
+      }).map(([k, v]) => `${k}=${v}`),
+      Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem, ...(diskGb ? { [LABEL.disk]: String(diskGb) } : {}) },
       ExposedPorts: { [`${gateway}/tcp`]: {} },
       HostConfig: {
         Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data' }],
         PortBindings: { [`${gateway}/tcp`]: [{ HostIp: '127.0.0.1', HostPort: String(port) }] },
         NanoCpus: Math.round(cpu * 1e9), Memory: memory, MemorySwap: memory, PidsLimit: this.c.PIDS_LIMIT, ShmSize: this.c.SHM_MB * 1048576,
         NetworkMode: this.c.NETWORK, RestartPolicy: { Name: 'unless-stopped' }, SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [], Init: true,
+        Runtime: this.c.HOSTD_RUNTIME, CapDrop: ['ALL'], CapAdd: [...COMPUTER_CAPS],
       },
     };
+  }
+
+  /**
+   * Before a computer is made or made again: the runtime is installed and the network keeps computers apart. A runtime
+   * hostd can't see (the proxy hides /info) is checked by Docker itself at create (`runtimeError`).
+   */
+  private async ready(): Promise<void> {
+    const rt = this.c.HOSTD_RUNTIME;
+    const runtimes = await this.docker.runtimes();
+    if (runtimes && rt !== 'runc' && !(rt in runtimes)) throw this.noRuntime();
+    const net = await this.docker.network(this.c.NETWORK);
+    if (!net) {
+      await this.docker.createNetwork(this.c.NETWORK, { [ICC_OPTION]: 'false' }, { 'labib.network': 'computers' });
+      this.log(`made the network ${this.c.NETWORK} (computers can't reach each other on it)`);
+    } else if (net.Options[ICC_OPTION] !== 'false') {
+      throw new HostdError(503, 'network_shared', `The Docker network ${this.c.NETWORK} lets computers reach each other. Set NETWORK to a new name (hostd makes it isolated) or recreate it with -o ${ICC_OPTION}=false (README, "Isolation").`);
+    }
+  }
+  private noRuntime(): HostdError {
+    return new HostdError(503, 'no_runtime', `The OCI runtime "${this.c.HOSTD_RUNTIME}" (HOSTD_RUNTIME) is not installed on this host. Install gVisor (labib/hostd/README.md, "gVisor"), or set HOSTD_RUNTIME=runc on a development host only.`);
+  }
+  /** Docker's own answer to a runtime it doesn't know, made clear */
+  private runtimeError(e: unknown): unknown {
+    return e instanceof DockerError && /runtime/i.test(e.message) && /unknown|invalid|not found/i.test(e.message) ? this.noRuntime() : e;
   }
 
   /* -------------------------------------------------------------- the API */
@@ -267,13 +340,18 @@ export class Hostd {
       for (let p = this.c.PORT_FIRST; p <= this.c.PORT_LAST; p++) if (!used.has(p)) { port = p; break; }
       if (!port) throw new HostdError(409, 'host_full', 'No free port is left on this host.');
       const { cpu, memoryMb } = this.limits(req.cpu, req.memoryMb);
+      const diskGb = this.disk(req.diskGb);
+      await this.ready();
       const id = `c${randomBytes(8).toString('hex').slice(0, 11)}`;
       return this.serial(id, async () => {
-        await this.docker.createVolume(this.volume(id), { [LABEL.computer]: id });
         try {
-          await this.docker.create(this.name(id), this.spec(id, port, req.port, env, idem, cpu, memoryMb));
+          // the disk: an XFS project quota on the computer's volume (Docker's local driver, `size`)
+          await this.docker.createVolume(this.volume(id), { [LABEL.computer]: id, ...(diskGb ? { [LABEL.disk]: String(diskGb) } : {}) }, diskGb ? { size: `${diskGb}G` } : {});
+        } catch (e) { throw this.quotaError(e); }
+        try {
+          await this.docker.create(this.name(id), this.spec(id, port, req.port, env, idem, cpu, memoryMb, diskGb)).catch((e) => { throw this.runtimeError(e); });
           await this.docker.start(this.name(id));
-          await this.waitReady(id, req.port);
+          await this.waitReady(id, port);
         } catch (e) {
           this.log(`create ${id}: ${(e as Error).message}; removing it`);
           await this.docker.remove(this.name(id)).catch(() => undefined);
@@ -282,7 +360,7 @@ export class Hostd {
         }
         await this.writeMap();
         const reachable = this.c.PUBLIC_TIMEOUT_SECONDS > 0 ? await this.waitPublic(id) : true;
-        this.log(`created ${id} (port ${port}, ${cpu} CPU, ${memoryMb} MB)${reachable ? '' : '; its public address did not answer yet'}`);
+        this.log(`created ${id} (port ${port}, ${cpu} CPU, ${memoryMb} MB, ${diskGb ? `${diskGb} GB disk` : 'no disk limit'})${reachable ? '' : '; its public address did not answer yet'}`);
         return this.view(id, await this.must(id));
       });
     });
@@ -306,7 +384,7 @@ export class Hostd {
         }
         await this.docker.start(this.name(id));
       }
-      await this.waitReady(id, Number(i.Config.Labels?.[LABEL.gateway]));
+      await this.waitReady(id, Number(i.Config.Labels?.[LABEL.port]));
       await this.markAsleep(id, false);
       return this.view(id, await this.must(id));
     });
@@ -376,13 +454,20 @@ export class Hostd {
     });
   }
 
-  resize(id: string, cpu: number, memoryMb: number): Promise<ComputerView> {
+  /**
+   * New CPU and memory, live. The disk can't grow through Docker (a volume's quota is set when it is made): the answer
+   * keeps saying the disk the computer really has, so the backend shows that, and growing it is a step on the host
+   * (README, "Disk").
+   */
+  resize(id: string, cpu: number, memoryMb: number, diskGb?: number): Promise<ComputerView> {
     return this.serial(id, async () => {
       await this.must(id);
       const l = this.limits(cpu, memoryMb);
       const memory = l.memoryMb * 1048576;
       await this.docker.update(this.name(id), { NanoCpus: Math.round(l.cpu * 1e9), Memory: memory, MemorySwap: memory });
-      return this.view(id, await this.must(id));
+      const v = this.view(id, await this.must(id));
+      if (diskGb !== undefined && v.diskGb !== null && diskGb > v.diskGb) this.log(`resize ${id}: ${diskGb} GB of disk asked for; it stays ${v.diskGb} GB until it is grown on the host (README, "Disk")`);
+      return v;
     });
   }
 
@@ -396,10 +481,13 @@ export class Hostd {
       const gateway = Number(labels[LABEL.gateway]);
       const cpu = (i.HostConfig.NanoCpus ?? 1e9) / 1e9;
       const memoryMb = Math.round((i.HostConfig.Memory ?? 2048 * 1048576) / 1048576);
+      // the new container gets this host's isolation (runtime, network, capabilities): a computer made before it moves over here
+      await this.ready();
       await this.docker.remove(this.name(id));
-      await this.docker.create(this.name(id), this.spec(id, port, gateway, env, labels[LABEL.idem] ?? '', cpu, memoryMb));
+      const disk = Number(labels[LABEL.disk] ?? 0);
+      await this.docker.create(this.name(id), this.spec(id, port, gateway, env, labels[LABEL.idem] ?? '', cpu, memoryMb, disk > 0 ? disk : null)).catch((e) => { throw this.runtimeError(e); });
       await this.docker.start(this.name(id));
-      await this.waitReady(id, gateway);
+      await this.waitReady(id, port);
       await this.markAsleep(id, false);
       this.log(`rebuilt ${id} from ${this.c.IMAGE}`);
       return this.view(id, await this.must(id));
@@ -419,6 +507,7 @@ export class Hostd {
       HostConfig: {
         Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data', ReadOnly: readOnly }, { Type: 'bind', Source: this.backupDir(id), Target: '/backups' }],
         NetworkMode: 'none', Memory: 512 * 1048576, MemorySwap: 512 * 1048576, NanoCpus: 5e8, SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [],
+        Runtime: this.c.HOSTD_RUNTIME, CapDrop: ['ALL'], CapAdd: [...JOB_CAPS],
       },
     });
     try {
@@ -522,7 +611,7 @@ export class Hostd {
       await this.job(id, `find /data -mindepth 1 -delete && tar -xzf /backups/${backupId}.tar.gz -C /data`, false);
       if (wasRunning) {
         await this.docker.start(this.name(id));
-        await this.waitReady(id, Number(i.Config.Labels?.[LABEL.gateway]));
+        await this.waitReady(id, Number(i.Config.Labels?.[LABEL.port]));
         await this.markAsleep(id, false);
       }
       this.log(`restored ${id} from ${backupId}`);

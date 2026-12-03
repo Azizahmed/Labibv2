@@ -28,4 +28,6 @@ RUN /opt/labib-setup/setup.sh $([ "$WITH_VOXL" = 1 ] || echo --no-voxl) && rm -r
 COPY --from=headless /out /opt/labib/headless
 ENV LABIB_VOXL_PORT=7900
 EXPOSE 7900 3000
-CMD ["bash", "-c", "labib-computer start && tail -F /var/log/labib/*.log"]
+# start needs root once (folders, owners, each service's user); what stays in the foreground then is not root
+# (labib-computer follow). A USER line isn't possible: the start itself must hand out the users.
+CMD ["bash", "-c", "labib-computer start && exec labib-computer follow"]

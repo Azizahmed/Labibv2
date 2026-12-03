@@ -222,6 +222,7 @@ export class AgentCursorController {
     if (key !== this.drawn) {
       this.drawn = key;
       this.mood = 'rest';
+      // LABIB: the brand: the agent cursor wears the bot's Labib face, not AppuBot's robot
       this.host!.show({ figure, color: bot.color, seed: motionSeed(bot.id), face, chief: bot.chief });
     }
     return true;

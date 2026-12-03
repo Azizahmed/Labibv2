@@ -127,11 +127,11 @@ describe('accounts', () => {
   it('removes an account: its bots go back to the default sign-in, its folder stays; the default one can’t go', async () => {
     const pinned = core.services.bots.create({ name: 'Pinned', providerId: 'claude-code@account-4' } as Parameters<typeof core.services.bots.create>[0]);
     expect(host.list('claude-code', owner).accounts.find((a) => a.id === 'claude-code@account-4')!.usedBy).toContain(pinned.id);
-    await host.remove('claude-code@account-4');
+    await host.remove('claude-code@account-4', owner);
     expect(core.services.bots.get(pinned.id)!.providerId).toBe('claude-code');
     expect(existsSync(join(root, 'data', 'profiles', 'claude-code', 'account-4'))).toBe(true);
     expect(host.list('claude-code', owner).accounts.map((a) => a.id)).toEqual(['claude-code', 'claude-code@work', 'claude-code@team-signs-in']);
-    await expect(host.remove('claude-code')).rejects.toMatchObject({ code: 'invalid_params' });
+    await expect(host.remove('claude-code', owner)).rejects.toMatchObject({ code: 'invalid_params' });
     core.services.bots.delete(pinned.id);
   });
 
@@ -166,7 +166,7 @@ describe('the pool', () => {
   });
 
   it('keeps a chat on its account while it is below 90%', async () => {
-    host.setPool('claude-code', true);
+    host.setPool('claude-code', true, owner);
     snapshots = [snap('claude-code', 50, 1), snap('claude-code@work', 0, 2), snap('claude-code@team-signs-in', 0, 3)];
     expect(await say(bot, 'second question')).toBe('complete');
     expect(core.services.threads.chatFor(bot.id).providerId).toBe('claude-code');
@@ -216,7 +216,7 @@ describe('the pool', () => {
   });
 
   it('brings the chat back to the default sign-in once the pool is off', async () => {
-    host.setPool('claude-code', false);
+    host.setPool('claude-code', false, owner);
     expect(await say(bot, 'fifth question')).toBe('complete');
     expect(core.services.threads.chatFor(bot.id).providerId).toBe('claude-code');
   });
@@ -227,27 +227,27 @@ describe('who may do what', () => {
   const reads = ['accounts.list', 'agents.tuning.get'] as const;
   const changes = ['accounts.add', 'accounts.remove', 'accounts.rename', 'accounts.pool', 'agents.tuning.set'] as const;
 
-  it('lets the owner, a team’s admin and the owner’s phone read and change; a team’s member only read; no limited device, no bot', () => {
-    for (const m of [...reads, ...changes]) {
+  it('lets the owner, a team’s admin and the owner’s phone read and change; a team’s member their own accounts but not Claude Code’s settings or the admins’ note; no limited device, no bot', () => {
+    for (const m of [...reads, ...changes, 'accounts.dismissNotice'] as const) {
       expect(() => checkRole(m, {}, as('owner'))).not.toThrow();
       expect(() => checkRole(m, {}, as('owner', { deviceId: 'phone', member: 'admin1' }))).not.toThrow();
       expect(() => checkRole(m, {}, as('full'))).not.toThrow();
       expect(() => checkRole(m, {}, as('limited'))).toThrow(/not allowed/);
       expect(() => checkRole(m, {}, as('agent', { agent: { threadId: 't', botId: 'b' } }))).toThrow(/not allowed/);
     }
-    for (const m of reads) expect(() => checkRole(m, {}, as('full', { member: 'm1' }))).not.toThrow();
-    for (const m of changes) expect(() => checkRole(m, {}, as('full', { member: 'm1' }))).toThrow(/not allowed/);
+    for (const m of [...reads, 'accounts.add', 'accounts.remove', 'accounts.rename', 'accounts.pool'] as const) expect(() => checkRole(m, {}, as('full', { member: 'm1' }))).not.toThrow();
+    for (const m of ['agents.tuning.set', 'accounts.dismissNotice'] as const) expect(() => checkRole(m, {}, as('full', { member: 'm1' }))).toThrow(/not allowed/);
   });
 
-  it('shows emails to the owner, a team’s admin and the owner’s phone, and only names to a team’s member', async () => {
+  it('shows the emails of the accounts each one sees, which off a team’s computer are the computer’s own', async () => {
     const h = buildHandlers(core.ctx);
     const emails = async (cx: CallCtx) => (await h['accounts.list']({ providerId: 'claude-code' }, cx)).accounts.map((a) => a.email);
     expect(await emails(as('owner'))).toContain('f***@example.com');
     expect(await emails(as('full'))).toContain('f***@example.com');
-    expect(await emails(as('owner', { deviceId: 'phone', member: 'admin1' }))).toContain('f***@example.com');
-    const member = await h['accounts.list']({ providerId: 'claude-code' }, as('full', { member: 'm1' }));
-    expect(member.accounts.every((a) => a.email === undefined)).toBe(true);
-    expect(member.accounts.some((a) => a.label.includes('@'))).toBe(false);
+    // no team here: no other members to list, no note
+    const list = await h['accounts.list']({ providerId: 'claude-code' }, as('owner'));
+    expect(list.members).toBeUndefined();
+    expect(list.notice).toBeUndefined();
   });
 });
 

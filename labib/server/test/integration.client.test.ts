@@ -180,7 +180,9 @@ describe('CloudApi (packages/client) against the server', () => {
     await alice.setMemberRole(id, bobMember.id, 'admin');
     await alice.renameTeam(id, 'Acme Co');
     expect((await bob.team(id)).name).toBe('Acme Co');
-    await alice.setTeamLogins(id, 'shared');
+    // shared logins are retired (2026-12-01): refused; each person's own stays
+    await expect(alice.setTeamLogins(id, 'shared')).rejects.toMatchObject({ code: 'invalid_request' });
+    expect((await alice.setTeamLogins(id, 'own')).logins).toBe('own');
     await expect(alice.leaveTeam(id)).resolves.toEqual({ ok: true });
     await expect(alice.team(id)).rejects.toMatchObject({ code: 'not_found' });
     await expect(bob.removeMember(id, bobMember.id)).rejects.toMatchObject({ code: 'last_admin' });
@@ -293,7 +295,7 @@ describe('CloudAccountService (the desktop’s account service) against the serv
       // the join code, asked for by link; the request accepted
       const jc = await alice.joinCode(teamId);
       expect(jc.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-      expect(await bob.join(jc.link)).toEqual({ status: 'pending', team: { id: teamId, name: 'Studio' } });
+      expect(await bob.join(jc.link)).toEqual({ status: 'pending' });
       await expect(bob.join('ZZZZ-ZZZZ')).rejects.toMatchObject({ code: 'invalid_code' });
       const { requests } = await alice.joinRequests(teamId);
       expect(requests).toEqual([expect.objectContaining({ email: 'bob-ws@else.test' })]);

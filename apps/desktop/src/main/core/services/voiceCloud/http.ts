@@ -10,7 +10,8 @@ import { wavDecode } from '../../audio/pcm';
 /** how long a provider may stay silent (no answer, or no more of it) before it counts as failed */
 export const CLOUD_TIMEOUT_MS = 15_000;
 
-export type CloudFailure = 'network' | 'auth' | 'quota' | 'server' | 'timeout' | 'rejected' | 'setup' | 'reply';
+// LABIB: `region`: the provider doesn't serve this country or region (Google Live says so in words)
+export type CloudFailure = 'network' | 'auth' | 'quota' | 'server' | 'timeout' | 'rejected' | 'setup' | 'reply' | 'region';
 
 /** a provider's failure: `kind` for the fallback's words, `message` safe to log and to show (no key in it) */
 export class CloudVoiceError extends Error {
@@ -42,13 +43,18 @@ export function urlOf(base: string, path: string): string {
 }
 
 /** the provider's message, short and without the key */
-function scrub(text: string, key: string): string {
+export function scrub(text: string, key: string): string {
   let t = text.replace(/\s+/g, ' ').trim();
   if (key) t = t.split(key).join('•••');
   // anything that still looks like a bearer token or an API key goes too
   t = t.replace(/\b(sk|xi|fa)[-_][A-Za-z0-9_-]{8,}/g, '•••');
+  // and a Google API key (`AIza…`), and a key left in an address (`?key=…`)
+  t = t.replace(/\bAIza[A-Za-z0-9_-]{8,}/g, '•••').replace(/([?&]key=)[^&\s"']+/gi, '$1•••');
   return t.length > 160 ? `${t.slice(0, 157)}…` : t;
 }
+
+/** a provider saying it doesn't serve this place (Google: "User location is not supported for the API use.") */
+export const REGION = /location is not supported|not (?:available|supported) in your (?:country|region)|unsupported (?:country|region|location)/i;
 
 /** what a provider's error body says, when it says it plainly (`detail.message`, `detail`, `message`, `error.message`) */
 function reason(body: string): string {
@@ -113,7 +119,7 @@ export async function request(c: CloudCall, url: string, init: { method: 'GET' |
     if (!res.ok) {
       const said = scrub(reason(new TextDecoder().decode(bytes.subarray(0, 4000))), c.key);
       const s = res.status;
-      const kind: CloudFailure = s === 401 || s === 403 ? 'auth' : s === 402 || s === 429 ? 'quota' : s >= 500 ? 'server' : 'rejected';
+      const kind: CloudFailure = REGION.test(said) ? 'region' : s === 401 || s === 403 ? 'auth' : s === 402 || s === 429 ? 'quota' : s >= 500 ? 'server' : 'rejected';
       throw new CloudVoiceError(kind, `${s}${said ? `: ${said}` : ''}`, s);
     }
     return bytes;

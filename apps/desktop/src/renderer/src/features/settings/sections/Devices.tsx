@@ -7,6 +7,7 @@ import { call, confirm } from '../../../lib/actions';
 import { optimisticCall } from '../../../lib/optimistic';
 import { timeAgo } from '@appubot/chat-core';
 import { useNow } from '../../../lib/hooks';
+// LABIB: Labib's change, registered in docs/UPSTREAM.md
 import { useT } from '../../../lib/i18n'; // LABIB
 import { native } from '../../../lib/native';
 import { MACHINE, THIS_MACHINE } from '../../../lib/platform';
@@ -197,6 +198,7 @@ export function DevicesSection() {
   const devices = useStore((s) => s.devices);
   // a remote computer's devices are paired through the account; its Connect, Wi-Fi and Tailscale settings don't apply
   const computer = useThisComputer();
+  // LABIB: Labib's change, registered in docs/UPSTREAM.md
   const t = useT(); // LABIB
   const now = useNow(30_000);
   const [selfId, setSelfId] = useState<string | null>(null);
@@ -216,6 +218,7 @@ export function DevicesSection() {
     <div className="space-y-6">
       <SettingsGroup
         title="Paired devices"
+        // LABIB: Labib's change, registered in docs/UPSTREAM.md
         description={computer.remote ? t('labib.pair.cloud.devices') : 'Phones and computers that can talk to your bots over Tailscale or your local network.'}
         action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>Pair a phone</Button>}
       >
@@ -224,6 +227,7 @@ export function DevicesSection() {
           <EmptyState
             icon={Smartphone}
             title="No phones paired yet"
+            // LABIB: Labib's change, registered in docs/UPSTREAM.md
             body={computer.remote ? t('labib.pair.cloud.none') : 'Pair the Labib app on your phone to chat with your bots, approve actions and watch live from anywhere.'}
             action={<Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>Pair a phone</Button>}
           />

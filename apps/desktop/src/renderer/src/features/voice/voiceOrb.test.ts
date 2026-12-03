@@ -10,10 +10,5 @@ describe('the voice orb', () => {
     // LABIB: the orb sits small at the top of the call, over its canvas of cards
     expect(read('features/voice/VoiceView.tsx')).toContain("'--orb': 'clamp(76px, 15vh, 124px)'");
   });
-
-  it('has the bottom of the window to itself: there is no support bubble, only the panel the account menu opens', () => {
-    const widget = read('features/support/SupportWidget.tsx');
-    expect(widget).not.toContain('<button');
-    expect(widget).toContain('<AnimatePresence>\n      {open ? (');
-  });
+  // LABIB: no support chat widget at all (features/support/SupportWidget.tsx is gone), so nothing to hold to
 });

@@ -7,10 +7,12 @@
  * app code but this, so nothing here imports beyond node:*.
  */
 import { readFileSync } from 'node:fs';
+// LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { kokoroText } from './kokoroText';
+// LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 import { nabraInput, nabraPhonemes, phonemePieces } from './nabraText';
 
 /**
@@ -19,6 +21,7 @@ import { nabraInput, nabraPhonemes, phonemePieces } from './nabraText';
  * online recognizer, each recording fed whole.
  */
 export type SttEngine = 'nemo-transducer' | 'nemo-ctc' | 'whisper' | 'cohere' | 'qwen3' | 'sense-voice' | 'nemo-streaming';
+// LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 /**
  * How a voice model runs; `variant` picks a part of it (Kokoro's British lexicon). Nabra-Saudi is a Kokoro model read
  * from espeak-ng's phonemes (`nabraText.ts`), not from a lexicon.
@@ -78,6 +81,7 @@ export const WHISPER_MAX_SEC = 29.5;
 
 /** the longest piece the other attention models (Cohere, Qwen3-ASR, SenseVoice) read in one pass */
 export const LONG_PART_SEC = 25;
+// LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 /**
  * Cohere Transcribe stops early on its own too: Arabic came back without its last word or two in half of FLEURS'
  * sentences (2026-11-29, Cohere Transcribe Arabic: 10.3% words wrong, 3.3% with this). Each part gets silence after
@@ -95,16 +99,19 @@ export function whisperPad(n: number, rate = STT_RATE): number {
   const max = Math.max(0, Math.floor(WHISPER_MAX_SEC * rate) - n);
   return Math.min(max, Math.max(Math.round(WHISPER_PAD_SEC * rate), Math.round(n * WHISPER_PAD_RATIO)));
 }
+// LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 /** the silence after a Cohere part of `n` samples */
 export function coherePad(n: number, rate = STT_RATE): number {
   const max = Math.max(0, Math.floor(COHERE_MAX_SEC * rate) - n);
   return Math.min(max, Math.max(Math.round(WHISPER_PAD_SEC * rate), Math.round(n * COHERE_PAD_RATIO)));
 }
 /**
+ // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
  * Supertonic's denoising passes: 8, a live conversation's too. 5 came about 35% sooner (Apple silicon, 4 threads: 606 →
  * 392 ms a sentence), but sounded rough in Arabic (2026-11-29, UTMOS on three replies: 2.8 at 5, 3.4 at 8, 3.4 at 12).
  */
 export const TTS_STEPS = 8;
+// LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 export const TTS_LIVE_STEPS = 8;
 
 export function dlopenAddon(path: string): SherpaAddon {
@@ -147,6 +154,7 @@ export function quietCuts(samples: ArrayLike<number>, rate: number, maxSec = WHI
   return cuts;
 }
 
+// LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 /** espeak-ng's phonemes, one string per sentence (piper-phonemize's `phonemizeToString`) */
 export type Phonemizer = (text: string, voice: string) => string[] | null;
 
@@ -164,6 +172,7 @@ interface Loaded { key: string; kind: 'stt' | 'tts'; handle: unknown; engine?: S
 export interface VoiceHostCoreOptions {
   /** default: `process.dlopen` */
   loadAddon?: (path: string) => SherpaAddon;
+  // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
   /** default: `loadPhonemizer` (tests: a fake) */
   loadPhonemizer?: (dir: string) => Phonemizer;
   numThreads?: number;
@@ -174,11 +183,13 @@ export class VoiceHostCore {
   private loaded: Loaded | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private loadAddon: (path: string) => SherpaAddon;
+  // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
   private loadPhonemizer: (dir: string) => Phonemizer;
   private threads: number;
 
   constructor(o: VoiceHostCoreOptions = {}) {
     this.loadAddon = o.loadAddon ?? dlopenAddon;
+    // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
     this.loadPhonemizer = o.loadPhonemizer ?? loadPhonemizer;
     this.threads = o.numThreads ?? Math.max(1, Math.min(4, availableParallelism()));
   }
@@ -290,6 +301,7 @@ export class VoiceHostCore {
     switch (engine) {
       case 'kokoro':
         // sherpa-onnx 2 reads Kokoro through its lexicon only (no espeak-ng): American or British pronunciations
+        // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
         // its fp32 model: the int8 one sounded rougher (UTMOS 3.8 against 4.4, the original 4.5) and read 2.4x slower here
         return { kokoro: { model: join(dir, 'model.onnx'), voices: join(dir, 'voices.bin'), tokens: join(dir, 'tokens.txt'), lexicon: join(dir, variant === 'gb' ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt') } };
       case 'nabra':
@@ -298,6 +310,7 @@ export class VoiceHostCore {
       default:
         return {
           supertonic: {
+            // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
             durationPredictor: join(dir, 'duration_predictor.onnx'),
             textEncoder: join(dir, 'text_encoder.onnx'),
             vectorEstimator: join(dir, 'vector_estimator.onnx'),
@@ -319,6 +332,7 @@ export class VoiceHostCore {
     const sampleRate = await as('model-load-failed', () => addon.getOfflineTtsSampleRate(handle));
     // Kokoro skips the words its lexicon lacks: the host rewrites text with the words it has (kokoroText)
     const known = engine === 'kokoro' ? await as('model-load-failed', () => lexiconWords(join(dir, variant === 'gb' ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt'))) : undefined;
+    // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
     const phonemize = engine === 'nabra' ? await as('model-load-failed', () => this.loadPhonemizer(join(dir, PHONEMIZER_DIR))) : undefined;
     this.loaded = { key, kind: 'tts', handle, sampleRate, ...(known ? { known } : {}), ...(phonemize ? { phonemize } : {}) };
     return this.loaded;
@@ -346,6 +360,7 @@ export class VoiceHostCore {
       }
     } else if (req.engine === 'cohere' || req.engine === 'qwen3' || req.engine === 'sense-voice') {
       let start = 0;
+      // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
       for (const cut of [...quietCuts(samples, STT_RATE, LONG_PART_SEC), samples.length]) {
         if (req.engine === 'cohere') {
           const part = new Float32Array(cut - start + coherePad(cut - start));
@@ -396,6 +411,7 @@ export class VoiceHostCore {
     const generationConfig = engine === 'supertonic'
       ? { sid: req.speakerId, speed: 1, numSteps: req.numSteps ?? TTS_STEPS, extra: { lang: req.language } }
       : { sid: req.speakerId, speed: 1 };
+    // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
     if (tts.phonemize) return this.speakPhonemes(addon, tts, tts.phonemize, req);
     return as('inference-failed', async () => {
       const known = tts.known;
@@ -408,6 +424,7 @@ export class VoiceHostCore {
       return { pcm16: toInt16(out.samples), sampleRate: out.sampleRate || tts.sampleRate || 44_100 };
     });
   }
+  // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 
   /** Nabra: the text as espeak-ng's Arabic phonemes (it reads English words in it as English), read piece by piece */
   private speakPhonemes(addon: SherpaAddon, tts: Loaded, phonemize: Phonemizer, req: Extract<HostRequest, { type: 'speak' }>): Promise<{ pcm16: Int16Array; sampleRate: number }> {

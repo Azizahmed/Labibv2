@@ -1,5 +1,6 @@
 /** Pieces the team screens share: how long ago, a bot's approval level as a pill and as a choice. */
 import { Pressable, View } from 'react-native';
+import { shortDate } from '../core/i18n';
 import { agoParts, LEVELS, type Level } from '../core/team';
 import { haptics } from '../platform/haptics';
 import type { Words } from './hooks';
@@ -11,9 +12,7 @@ import { makeStyles, radius, space, useTheme } from './theme';
 /** How long ago, short, in the app's words. */
 export function agoText(ts: number, w: Pick<Words, 't' | 'lang'>): string {
   const a = agoParts(ts);
-  if (a.unit === 'date') {
-    try { return new Date(ts).toLocaleDateString(w.lang === 'ar' ? 'ar-SA' : 'en-GB', { day: 'numeric', month: 'short' }); } catch { return ''; }
-  }
+  if (a.unit === 'date') return shortDate(ts, w.lang);
   if (a.unit === 'now') return w.t('ago.now');
   return w.t(a.unit === 'min' ? 'ago.min' : a.unit === 'h' ? 'ago.h' : 'ago.d', { n: a.n });
 }

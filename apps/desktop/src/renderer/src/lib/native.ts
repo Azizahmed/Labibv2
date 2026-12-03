@@ -10,9 +10,7 @@ const fallback: AppuBotDesktopApi = {
   platform: (['win32', 'linux'] as const).find((p) => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('platform') === p) ?? 'darwin',
   version: '0.0.0-dev',
   openExternal: async (url) => { window.open(url, '_blank', 'noopener'); },
-  supportPanel: () => undefined,
-  onSupportToggle: () => () => undefined,
-  onSupportUnread: () => () => undefined,
+  // LABIB: no Crisp support chat panel
   showInFolder: async () => undefined,
   openNotices: async () => false,
   pickFiles: async () => [],

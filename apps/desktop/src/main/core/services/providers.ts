@@ -9,6 +9,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, DEFAULT_EFFORTS, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
 import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, type SessionInfo, withBuiltinLogins } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
+// LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
 import { agentDirOf } from '../context';
 import { findProfiles, profileSlug } from './providerProfiles';
 import { quietInstall } from './cloudInstall';
@@ -25,6 +26,7 @@ const NO_CAPS = { loadSession: false, image: false, audio: false, embeddedContex
 const LOGIN_POLL_MS = 3000;
 const LOGIN_WATCH_MS = 5 * 60_000;
 /** how long models read from a session of the agent's own are reused */
+// LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
 export const CHOICES_TTL_MS = 7 * 24 * 60 * 60_000;
 /** what a kept list was read with: lists from before (Claude Code without the older versions) are read again */
 const CHOICES_VERSION = 3;
@@ -51,6 +53,7 @@ export class ProvidersService {
   /** the last lists read per agent, kept on disk (`provider-choices.json`) so the pickers have them at once, even after a restart */
   private saved: Record<string, { at: number; v?: number } & MethodResult<'providers.choices'>> | null = null;
   private warmTimer: ReturnType<typeof setTimeout> | null = null;
+  // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
   private warmStopped = false;
   /** keys saved for agents' logins (API keys), by login scope (`LoginsService`: `''` the computer's own `agent-keys.json`, a team member's their own), provider id and variable */
   private keys = new Map<string, Record<string, Record<string, string>>>();
@@ -280,18 +283,22 @@ export class ProvidersService {
   }
 
   /**
+   // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
    * A little after launch, read the lists of installed agents currently used by at least one bot that have none yet
    * (or only old ones), one at a time, so pickers show them at once without spawning unused CLIs at startup.
    */
   warmChoices(delayMs = 20_000): void {
     if (this.warmTimer) return;
+    // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
     this.warmStopped = false;
     this.warmTimer = setTimeout(() => {
       this.warmTimer = null;
       void (async () => {
+        // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
         const used = new Set(this.ctx.s.bots.list().map((b) => b.providerId));
         if (!used.size) return;
         const threads = this.ctx.s.threads.list({ limit: 10_000 });
+        // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
         for (const p of this.list().filter((x) => x.installed && x.enabled && used.has(x.id))) {
           if (this.warmStopped) break;
           if (agentChoices(threads, p.id).models.length) continue;
@@ -305,12 +312,14 @@ export class ProvidersService {
   }
 
   stopWarm(): void {
+    // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
     this.warmStopped = true;
     if (this.warmTimer) clearTimeout(this.warmTimer);
     this.warmTimer = null;
   }
 
   private async readChoices(id: string): Promise<MethodResult<'providers.choices'>> {
+    // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
     const cwd = join(agentDirOf(this.ctx.paths), 'agent-probe');
     mkdirSync(cwd, { recursive: true });
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -343,6 +352,8 @@ export class ProvidersService {
   list(scope = ''): Provider[] {
     let specs: ProviderSpec[] = [];
     try { specs = this.ctx.runtime.getProviders(); } catch (e) { this.ctx.log.error('runtime.getProviders failed', errMsg(e)); }
+    // LABIB: a team member's view holds only their own profiles: another member's sign-ins are never theirs to pick (labib/packages/accounts)
+    if (scope) specs = specs.filter((s) => this.ctx.s.accounts?.mayUse(s.id, scope) !== false);
     return specs.map((s) => this.toProvider(s, scope));
   }
 
@@ -598,6 +609,7 @@ export class ProvidersService {
       this.writeJson('agent-auth.json', seen);
     }
     // a registry agent's own download goes with it
+    // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
     if (custom.registry && custom.command.startsWith(join(agentDirOf(this.ctx.paths), 'agents', custom.registry.id))) {
       rmSync(join(agentDirOf(this.ctx.paths), 'agents', custom.registry.id), { recursive: true, force: true });
     }
@@ -648,6 +660,7 @@ export class ProvidersService {
       if (dupe) throw new RpcError('invalid_params', `That folder is already the profile “${dupe.profile!.name}”`);
       source = findProfiles(this.homeDir()).find((f) => real(f.home) === real(home))?.source ?? 'folder';
     } else {
+      // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
       home = join(agentDirOf(this.ctx.paths), 'profiles', p.of, slug);
       mkdirSync(home, { recursive: true, mode: 0o700 });
       this.ctx.deps.agentOwn?.(home);
@@ -820,6 +833,7 @@ export class ProvidersService {
 
   /** where AppuBot keeps the programs it downloads for an agent (OpenCode's: `FreeAgentService.installPaths`) */
   nativeDir(agent: string): string {
+    // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
     return join(agentDirOf(this.ctx.paths), 'agents', agent);
   }
 
@@ -871,6 +885,7 @@ export class ProvidersService {
   }
 
   shutdown(): void {
+    // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
     this.stopWarm();
     for (const stop of [...this.watches.values()]) stop();
   }

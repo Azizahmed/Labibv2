@@ -6,7 +6,7 @@
  */
 import { Menu, app, shell, type MenuItemConstructorOptions } from 'electron';
 import { resetZoom, showMainWindow } from './window';
-import { openSupportChat } from './supportChat';
+// LABIB: no Crisp support chat (support is email to support@labib.bot)
 
 /**
  * No Reload in the app: Cmd/Ctrl+R reloaded the window like a web page (the chat blinked away and came back), which no
@@ -29,8 +29,8 @@ const VIEW_MENU: MenuItemConstructorOptions = {
 const HELP_MENU: MenuItemConstructorOptions = {
   role: 'help',
   submenu: [
-    { label: 'Chat with Sarthak', click: () => { openSupportChat(); } },
-    { label: 'Email support@labib.azoz.cloud', click: () => void shell.openExternal('mailto:support@labib.azoz.cloud') },
+    // LABIB: no Crisp support chat (it went to AppuBot's inbox): support is email only
+    { label: 'Email support@labib.bot', click: () => void shell.openExternal('mailto:support@labib.bot') },
     { type: 'separator' },
     { label: 'Agent Client Protocol', click: () => void shell.openExternal('https://agentclientprotocol.com') },
   ],

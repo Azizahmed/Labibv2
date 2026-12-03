@@ -41,6 +41,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
           open ? 'bg-[color-mix(in_srgb,var(--ab-fg)_9%,transparent)]' : 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]',
         )}
       >
+        {/* LABIB: Labib's face picker */}
         {/* the highlight is the avatar's own outline, a few px out (LookTile's ring): faint under the pointer,
             darker while its picker is open or it has the keyboard; no pencil and no tile behind it */}
         <FaceRing
@@ -56,6 +57,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={`${bot.name}’s look`} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
+          {/* LABIB: Labib's face picker */}
           <FacePicker value={faceOf({ bot })} onChange={pick} />
         </div>
       </Popover>

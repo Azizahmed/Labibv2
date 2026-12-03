@@ -76,6 +76,7 @@ export function turnFailure(error: string | undefined, who: { botName: string; a
       return { ...base, title: `${who.botName} couldn’t finish`, body: detail ? '' : 'Something went wrong on the way.', fixes: [...retry, 'model'] };
   }
 }
+// LABIB: #9 (Jadawel 1171): the sign-in failure
 
 /**
  * Whether a failed turn stopped on a missing sign-in, and for which agent: the note the computer marked

@@ -1,4 +1,5 @@
 /** Builds the stdio MCP server spec the ACP agent launches: the AppuBot MCP bridge (bridge.mjs). */
+// LABIB: less memory for the MCP bridge processes
 import { execFileSync } from 'node:child_process';
 import { posix, win32 } from 'node:path';
 import { pathKey, whichSync, type McpServerStdio } from '@appubot/agent-runtime';
@@ -27,6 +28,7 @@ export interface BridgeOptions {
   macFiles?: string;
   /** an AppuBot Cloud computer: the computer tools name the apps its image has (`APPUBOT_CLOUD=1`) */
   cloud?: boolean;
+  // LABIB: less memory for the MCP bridge processes
   launcher?: BridgeLauncher;
 }
 
@@ -52,6 +54,7 @@ export function parseNodeMajor(versionOutput: string): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
+// LABIB: less memory for the MCP bridge processes
 function commonNodeDirs(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
   if (platform === 'win32') {
     const pf = env.ProgramFiles ?? env.PROGRAMFILES;

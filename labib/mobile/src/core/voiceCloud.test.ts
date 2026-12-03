@@ -32,4 +32,13 @@ describe('the computer’s cloud voice on the phone', () => {
     expect(providerLabel({ name: 'Studio server', kind: 'openai' }, en)).toBe('Studio server (OpenAI-compatible)');
     expect(providerLabel({ name: 'Studio server', kind: 'openai' }, ar)).toBe('Studio server (متوافق مع OpenAI)');
   });
+
+  test('Google Live on the computer reads the same way, in both languages', () => {
+    const google = [{ id: 'google-1', kind: 'google' as const, name: 'Google Live', voice: 'Kore', hasKey: true }];
+    const c = computerCloud({ providers: google, stt: 'google-1', tts: 'google-1', noticeSeen: true });
+    expect(c).toEqual({ hearing: { name: 'Google Live', kind: 'google' }, speaking: { name: 'Google Live', kind: 'google' } });
+    expect(computerCloudLines(c, 'Mac mini', en)).toEqual(['Hearing: Google Live', 'Speaking: Google Live']);
+    expect(computerCloudLines(c, 'Mac mini', ar)).toEqual(['السمع: Google Live', 'النطق: Google Live']);
+    expect(providerLabel({ name: 'My Gemini', kind: 'google' }, ar)).toBe('My Gemini (Google Live)');
+  });
 });

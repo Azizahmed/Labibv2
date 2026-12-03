@@ -3,6 +3,7 @@ import type { ComputerAction, ComputerTarget } from '@appubot/protocol';
 import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowSnapshot } from './computerBackend';
+// LABIB: #21 (Jadawel 1171): Cua's text names the installed apps, so a bot sees the browser
 import { NEEDS_WINDOW_HINT, clampText, cuaModifier, formatAppList, type CuaApp, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
 
 /* =================================================================== Cua backend */
@@ -732,6 +733,7 @@ export class CuaBackend implements ComputerBackend {
         return { text: clampText(s?.text ?? r.text) };
       }
       case 'other': {
+        // LABIB: #21 (Jadawel 1171): Cua's text names the installed apps, so a bot sees the browser
         if (d.cmd === 'list_apps') {
           const r = await this.call('list_apps');
           const apps = this.structured<{ apps?: CuaApp[] }>(r)?.apps;

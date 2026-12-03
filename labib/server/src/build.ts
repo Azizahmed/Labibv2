@@ -4,7 +4,8 @@ import { CranlProvider } from './adapters/compute/cranl';
 import { HttpControl } from './adapters/compute/control';
 import { HostProvider } from './adapters/compute/host';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
-import { DevMessenger, UnconfiguredMessenger } from './adapters/messaging';
+import { DevMessenger, NoResetMailer, UnconfiguredMessenger } from './adapters/messaging';
+import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
 import type { Config } from './config';
@@ -18,7 +19,7 @@ import { Worker } from './worker/worker';
 export interface Built { app: Hono<any>; services: Services; worker: Worker; ctx: Ctx; close(): Promise<void> }
 
 /** Wire the configured adapters (or the ones a test passes in) into the context, services, HTTP app and worker. */
-export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; trustProxy?: boolean } = {}): Promise<Built> {
+export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; trustProxy?: number } = {}): Promise<Built> {
   const repo = over.repo ?? (config.DATABASE_URL ? await pgRepo(config.DATABASE_URL) : memoryRepo());
   const log = over.log ?? ((l: string) => console.log(`${new Date().toISOString()} ${l}`));
   const ctx: Ctx = {
@@ -33,6 +34,8 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       : new FakeComputerProvider(),
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
     messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger(),
+    resetMailer: new NoResetMailer(),
+    google: config.google ? new GoogleOidc(config.google) : null,
     connectTicketSecret: config.CONNECT_TICKET_SECRET_HEX
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))
       // development: a stable key derived from the server secret, so tickets survive a restart
@@ -40,7 +43,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
     ...over,
   };
   const services = createServices(ctx);
-  const app = createApp(services, { trustProxy: over.trustProxy ?? false });
+  const app = createApp(services, { trustProxy: over.trustProxy ?? config.trustProxy });
   const worker = new Worker(services);
   return { app, services, worker, ctx, close: async () => { worker.stop(); await repo.close(); } };
 }

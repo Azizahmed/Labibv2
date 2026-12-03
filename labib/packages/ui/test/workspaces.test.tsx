@@ -11,7 +11,7 @@ import type { MethodName, Workspace } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
   JoinDialog, NewWorkspaceDialog, SwitchingMoment, WorkspaceGeneral, WorkspaceNavHeading, WorkspaceSwitcher, busyNames, createWorkspace,
-  deleteOutcome, joinInput, joinWorkspace, newFormProblem, openJoin, patternFor, pickAction, pickWorkspace, refusal, resetWorkspacesUi, shownWorkspace,
+  deleteOutcome, joinInput, joinWorkspace, newFormProblem, openJoin, pickAction, pickWorkspace, refusal, resetWorkspacesUi, shownWorkspace,
   sixMonthsAfter, switcherItems, workspaceName, workspacesUi, type WorkspacesBridge, type WorkspacesKit,
 } from '../src/workspaces';
 
@@ -47,8 +47,6 @@ function fakeBridge(answers: Partial<Record<MethodName, (p: unknown) => unknown>
     openTeamMembers: (team) => { did.push(`members:${team}`); },
     openSettings: () => { did.push('settings'); },
     openUrl: (url) => { did.push(`url:${url}`); },
-    uploadLogo: async () => 'file_logo',
-    logoUrl: (id) => `/files/${id}`,
     copy: (text) => { did.push(`copy:${text}`); },
     toast: (title, level) => { did.push(`toast:${level}:${title}`); },
     confirm: (c) => { did.push(`confirm:${c.title}|${c.body}|${c.confirmLabel}`); },
@@ -59,9 +57,9 @@ function fakeBridge(answers: Partial<Record<MethodName, (p: unknown) => unknown>
 
 /** the app's controls, as plain elements: enough to see what each part draws */
 const kit: WorkspacesKit = {
-  Menu: ({ trigger, items }: { trigger: (p: object) => ReactNode; items: ({ label: string; hint?: ReactNode; items?: { label: string }[] } | 'separator')[] }) =>
+  Menu: ({ trigger, items }: { trigger: (p: object) => ReactNode; items: ({ label: string; leading?: ReactNode; hint?: ReactNode; items?: { label: string }[] } | 'separator')[] }) =>
     h('div', { 'data-menu': '' }, trigger({ onClick: () => {}, 'aria-expanded': false, 'aria-haspopup': 'menu' }),
-      items.map((i, n) => (i === 'separator' ? h('hr', { key: n }) : h('div', { key: n, role: 'menuitem' }, i.label, i.hint ?? null, (i.items ?? []).map((s) => h('i', { key: s.label }, s.label)))))),
+      items.map((i, n) => (i === 'separator' ? h('hr', { key: n }) : h('div', { key: n, role: 'menuitem' }, i.leading ?? null, i.label, i.hint ?? null, (i.items ?? []).map((s) => h('i', { key: s.label }, s.label)))))),
   Dialog: ({ title, description, children, footer }: { title?: ReactNode; description?: ReactNode; children?: ReactNode; footer?: ReactNode }) => h('section', { role: 'dialog' }, h('h2', null, title), description ? h('p', null, description) : null, children, footer),
   Button: ({ children, disabled }: { children?: ReactNode; disabled?: boolean }) => h('button', { disabled }, children),
   Input: (p: Record<string, unknown>) => h('input', { placeholder: p.placeholder as string, defaultValue: p.value as string, dir: p.dir as string }),
@@ -70,7 +68,6 @@ const kit: WorkspacesKit = {
   Spinner: () => h('span', null, '…'),
   SettingsGroup: ({ title, description, children }) => h('section', null, title ? h('h2', null, title) : null, description ? h('p', null, description) : null, children),
   SettingRow: ({ title, description, children }) => h('div', { className: 'row' }, h('h3', null, title), description ? h('p', null, description) : null, children),
-  stripButton: 'strip',
 };
 /** the markup, without the isolates set round names (the tests read the words) */
 const html = (el: ReactNode): string => renderToStaticMarkup(h('div', null, el)).replace(/[\u2068\u2069]/g, '');
@@ -212,9 +209,6 @@ describe('switching, making and joining', () => {
     expect(newFormProblem({ name: 'X', who: 'me', mark: studio.mark }, ITEMS, false)).toBe('mark');
     expect(newFormProblem({ name: 'X', who: 'team', mark: { colour: 1, pattern: 1 } }, ITEMS, false)).toBe('plan');
     expect(newFormProblem({ name: 'X', who: 'team', mark: { colour: 1, pattern: 1 } }, ITEMS, true)).toBeNull();
-    // a colour keeps the pattern where it is free there, else moves to the first free one
-    expect(patternFor(5, 7, ITEMS)).toBe(0);
-    expect(patternFor(5, 7, ITEMS, 'wstudio123')).toBe(7);
   });
 });
 
@@ -234,26 +228,53 @@ describe('drawn in English and in Arabic', () => {
       expect(words).not.toContain('Wedding');
       // one ✓, on the one showing
       expect(out.match(/M20 6 9 17l-5-5/g)?.length).toBe(1);
+      // each workspace in the list is its name alone, with nothing before it (finding #75)
+      const rows = [...out.matchAll(/<div role="menuitem">(.*?)<\/div>/g)].map((m) => m[1]!);
+      const studioRow = rows.find((r) => r.includes('Studio'))!;
+      expect(studioRow.startsWith('Studio')).toBe(true);
+      expect(rows.find((r) => r.startsWith(say('Personal', 'الشخصية')))).toBeTruthy();
+      expect(out).not.toMatch(/lb-ws-mark|<img/);
     });
 
-    it(`${lang}: on the icon rail the switcher is the mark alone, no name or chevron beside it, the menu the same`, () => {
+    it(`${lang}: at the chats panel's top the switcher is a full-width button with only the name and a chevron down, the menu the same`, () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);
-      const out = html(h(WorkspaceSwitcher, { kit, bridge: fakeBridge({}, { paid: true }).bridge, layout: 'rail' }));
-      expect(out).toContain('class="lb-ws lb-ws-rail"');
-      expect(out).toContain('class="lb-ws-railmark ab-press no-drag"');
+      const out = html(h(WorkspaceSwitcher, { kit, bridge: fakeBridge({}, { paid: true }).bridge, layout: 'panel' }));
+      expect(out).toContain('class="lb-ws lb-ws-panel"');
+      expect(out).toContain('class="lb-ws-trigger lb-ws-panelbtn ab-press no-drag"');
       expect(out).toContain(say('aria-label="Workspace: Personal"', 'aria-label="مساحة العمل: الشخصية"'));
-      expect(out).toContain('width="28"');
-      expect(out).not.toContain('lb-ws-name');
+      // the name first, then a chevron pointing down (it does not mirror), and no icon at all for the workspace: not the
+      // dots, not a coloured initial, not a logo (finding #75, the owner's word)
+      const btn = out.slice(out.indexOf('lb-ws-panelbtn'), out.indexOf('</button>'));
+      expect(btn).toMatch(new RegExp(`^lb-ws-panelbtn ab-press no-drag"><span class="lb-ws-name" dir="auto">${say('Personal', 'الشخصية')}</span><span class="lb-ws-dim"><svg`));
+      expect(btn.match(/<svg/g)?.length).toBe(1);
+      expect(btn).toContain('m6 9 6 6 6-6');
+      expect(btn).not.toMatch(/lb-ws-mark|<img|<circle|aria-hidden="true" class="lb-ws/);
       expect(out).not.toContain('lb-ws-compact');
-      expect(text(out)).toContain(say('Workspace settings', 'إعدادات مساحة العمل'));
+      for (const item of say('Studio|Join a workspace|New workspace|Workspace settings', 'Studio|الانضمام إلى مساحة عمل|مساحة عمل جديدة|إعدادات مساحة العمل').split('|')) expect(text(out)).toContain(item);
     });
 
-    it(`${lang}: New workspace has the name, who uses it, the mark with Shuffle, and Upgrade without a paid plan`, () => {
+    it(`${lang}: with the chats panel closed the switcher draws no button, and its dialogs still show`, () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);
-      const words = text(html(h(NewWorkspaceDialog, { kit, bridge: fakeBridge().bridge, onClose: () => {} })));
-      for (const item of say('New workspace|Its own agents, memory, keys and rooms.|Name|Who uses it|Just me|Team|Mark|Colour|Pattern|Shuffle|Create', 'مساحة عمل جديدة|لها وكلاؤها وذاكرتها ومفاتيحها وغرفها.|الاسم|من يستخدمها|أنا فقط|فريق|الشارة|اللون|النقش|عشوائي|إنشاء').split('|')) expect(words).toContain(item);
+      const bridge = fakeBridge().bridge;
+      expect(html(h(WorkspaceSwitcher, { kit, bridge, layout: 'hidden' }))).toBe('<div></div>');
+      openJoin('K7QF-M2XR');
+      const out = html(h(WorkspaceSwitcher, { kit, bridge, layout: 'hidden' }));
+      expect(out).not.toContain('<button aria-label');
+      expect(out).toContain('role="dialog"');
+      expect(text(out)).toContain(say('Ask to join', 'اطلب الانضمام'));
+    });
+
+    it(`${lang}: New workspace has the name, who uses it, and Upgrade without a paid plan; no mark to pick`, () => {
+      setLocale(lang);
+      resetWorkspacesUi(ITEMS);
+      const out = html(h(NewWorkspaceDialog, { kit, bridge: fakeBridge().bridge, onClose: () => {} }));
+      const words = text(out);
+      for (const item of say('New workspace|Its own agents, memory, keys and rooms.|Name|Who uses it|Just me|Team|Create', 'مساحة عمل جديدة|لها وكلاؤها وذاكرتها ومفاتيحها وغرفها.|الاسم|من يستخدمها|أنا فقط|فريق|إنشاء').split('|')) expect(words).toContain(item);
+      // no mark, colours, Shuffle or pattern to pick, and no preview tile (finding #75); a free mark is sent unseen
+      for (const gone of say('Mark|Colour|Shuffle|Pattern', 'الشارة|اللون|عشوائي|النقش').split('|')) expect(words, gone).not.toContain(gone);
+      expect(out).not.toMatch(/lb-ws-mark|lb-ws-preview|lb-ws-swatch|role="radiogroup" aria-label="(Colour|اللون)"/);
       // one close button: the dialog's ✕ (and Esc), no Cancel in the footer
       expect(words).not.toContain(say('Cancel', 'إلغاء'));
       expect(words).not.toMatch(/Business|Its own name/);
@@ -282,15 +303,20 @@ describe('drawn in English and in Arabic', () => {
       expect(workspacesUi()).toMatchObject({ dialog: 'join', joinCode: null });
     });
 
-    it(`${lang}: Settings › Workspace on Personal: its kind, just you, the mark, mute, the archive and why it can’t be deleted`, () => {
+    it(`${lang}: Settings › Workspace on Personal: its kind, just you, mute, the archive and why it can’t be deleted`, () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);
       const out = html(h(WorkspaceGeneral, { kit, bridge: fakeBridge().bridge }));
       const words = text(out);
       for (const item of say(
-        'Name|Kind|Personal is the workspace Labib has always had.|Just you|Upload logo|Shuffle|Mute this workspace|Archived workspaces|Wedding|Restore|Danger zone|Personal can’t be deleted',
-        'الاسم|النوع|الشخصية هي مساحة العمل التي كانت في لبيب دائمًا.|أنت فقط|رفع شعار|عشوائي|كتم مساحة العمل هذه|مساحات العمل المؤرشفة|Wedding|استعادة|منطقة الخطر|لا يمكن حذف الشخصية',
+        'Name|Kind|Personal is the workspace Labib has always had.|Just you|Mute this workspace|Archived workspaces|Wedding|Restore|Danger zone|Personal can’t be deleted',
+        'الاسم|النوع|الشخصية هي مساحة العمل التي كانت في لبيب دائمًا.|أنت فقط|كتم مساحة العمل هذه|مساحات العمل المؤرشفة|Wedding|استعادة|منطقة الخطر|لا يمكن حذف الشخصية',
       ).split('|')) expect(words, item).toContain(item);
+      // no Mark group (no tile, colours, Shuffle or logo), and the archived rows and the nav heading are names alone (#75)
+      for (const gone of say('Mark|Upload logo|Remove logo|Shuffle', 'الشارة|رفع شعار|إزالة الشعار|عشوائي').split('|')) expect(words, gone).not.toContain(gone);
+      expect(out).not.toMatch(/lb-ws-mark|<img|type="file"/);
+      expect(out).toContain('<span class="lb-ws-row-title"><bdi>Wedding</bdi></span>');
+      expect(html(h(WorkspaceNavHeading, { bridge: fakeBridge().bridge }))).toBe(`<div><div class="lb-ws-nav-heading"><span dir="auto">${say('Personal', 'الشخصية')}</span></div></div>`);
       // Personal's Delete is there but off; no invite for a workspace that isn't a team's
       expect(out).toMatch(/<button disabled="">[^<]*(Delete workspace|حذف مساحة العمل)/);
       expect(words).not.toContain(say('Join requests', 'طلبات الانضمام'));
@@ -309,7 +335,9 @@ describe('drawn in English and in Arabic', () => {
 
     it(`${lang}: the switching moment names where it goes`, () => {
       setLocale(lang);
-      const words = text(html(h(SwitchingMoment, { kit, bridge: fakeBridge().bridge, name: 'Studio', target: studio })));
+      const out = html(h(SwitchingMoment, { kit, name: 'Studio' }));
+      const words = text(out);
+      expect(out).not.toMatch(/lb-ws-mark|<img/);
       expect(words).toContain(say('Switching to Studio…', 'جارٍ الانتقال إلى Studio…'));
       expect(words).toContain(say('your phones follow', 'وتتبعه هواتفك'));
     });

@@ -3,10 +3,12 @@ import type { VoiceModelId, VoiceStatus } from '@appubot/protocol';
 import { defaultPhoneVoice, type PhoneEngine } from './phoneModels';
 import { computerHears, computerSpeaks, readyToHear, routeFor, type MicPermission, type Route } from './speechRoute';
 
-const ENGINE: PhoneEngine = { available: true, phonemizer: true, memoryBytes: 6e9 };
-const PHONE = defaultPhoneVoice();
+const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9 };
+/** a voice the phone reads with itself (Kokoro, English): Nabra Saudi, the default, reads on the computer (#37) */
+const PHONE = { ...defaultPhoneVoice(), ttsModel: 'kokoro-en' as const, voice: 'af_heart' };
+const NABRA = defaultPhoneVoice();
 const none = () => false;
-const both = (id: VoiceModelId) => id === 'nemotron-3.5-asr' || id === 'nabra-saudi';
+const both = (id: VoiceModelId) => id === 'nemotron-3.5-asr' || id === 'kokoro-en';
 
 const model = (id: string, kind: 'stt' | 'tts', phase: 'ready' | 'missing') => ({ id, kind, name: id, bytes: 1, phase, progress: null, message: null }) as VoiceStatus['models'][number];
 /** a computer that runs the models, with these downloaded */
@@ -20,6 +22,15 @@ const computer = (o: { supported?: boolean; speaks?: boolean; stt?: boolean; tts
 describe('where speech runs', () => {
   test('on the phone once both its models are there', () => {
     expect(routeFor(PHONE, ENGINE, both, computer())).toEqual({ hear: 'phone', speak: 'phone' });
+  });
+
+  test('Nabra Saudi (no espeak-ng in the app) reads on the computer while the phone hears; no download is asked for', () => {
+    const heard = (id: VoiceModelId) => id === 'nemotron-3.5-asr';
+    expect(routeFor(NABRA, ENGINE, heard, computer())).toEqual({ hear: 'phone', speak: 'computer', why: 'unavailable' });
+    // before the hearing model is here, its download is still offered
+    expect(routeFor(NABRA, ENGINE, none, computer())).toEqual({ hear: 'computer', speak: 'computer', why: 'not-downloaded' });
+    // a computer that can't read: the call hears, and nothing reads
+    expect(routeFor(NABRA, ENGINE, heard, computer({ tts: false }))).toMatchObject({ hear: 'phone', speak: null });
   });
 
   test('through the computer while the phone’s models aren’t downloaded, when it hears', () => {

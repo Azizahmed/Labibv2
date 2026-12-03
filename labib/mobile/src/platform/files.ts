@@ -8,6 +8,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { FileAttachment } from '@appubot/protocol';
 import { fetchFileBytes } from './app';
+import { codedError } from '../core/conn';
 
 const held = new Map<string, Promise<string>>();
 
@@ -54,5 +55,5 @@ export async function openFile(file: Pick<FileAttachment, 'id' | 'name' | 'url' 
     }
   } catch { /* the share sheet then */ }
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: file.mimeType || undefined, dialogTitle: file.name });
-  else throw new Error('Nothing on this phone opens this file');
+  else throw codedError('no_opener');
 }

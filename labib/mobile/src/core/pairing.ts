@@ -121,6 +121,23 @@ export function manualPairing(address: string, code: string): PairParse {
   return { ok: true, info: { hosts: [where.host], port: where.port, code: digits, hostName: where.host } };
 }
 
+/** control and direction characters a link could hide in a name or an address to make it read as another */
+const HIDDEN = /[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+/** left-to-right isolate: an address inside an Arabic sentence keeps its own order (the phone's `<bdi>`) */
+const ltr = (s: string): string => `\u2066${s}\u2069`;
+
+/**
+ * What a pairing link's confirm step shows: the computer's name as the link gives it, and where the link really points,
+ * so a link named "My laptop" that points somewhere else says so. `where` is the addresses it names (up to three, the
+ * rest as "…"), or null when it reaches the computer only through Labib Connect.
+ */
+export function pairShown(info: PairInfo): { name: string; where: string | null } {
+  const clean = (s: string, max: number) => s.replace(HIDDEN, '').trim().slice(0, max);
+  const hosts = info.hosts.map((h) => clean(h, 64)).filter(Boolean);
+  const where = hosts.length ? ltr(hosts.slice(0, 3).join(', ') + (hosts.length > 3 ? ', …' : '')) : null;
+  return { name: clean(info.hostName, 80) || 'Labib', where };
+}
+
 /** Whether pairing with this has to go through the encrypted channel (a key is pinned), or can only be plain. */
 export function isEncrypted(info: PairUrlInfo): boolean {
   return !!info.connectKey;
@@ -131,7 +148,10 @@ export function canPairPlain(host: string): boolean {
   return hostKind(host) !== 'lan';
 }
 
-/** The link again (what the QR holds), e.g. to show or log a parsed pairing without its key. */
+/**
+ * The link again, as the QR holds it (protocol `buildPairUrl`): addresses, port, pairing code, name, and the key and
+ * room when there are, plus `&d=<device id>` for a cloud computer's link. It holds the live pairing code: never log it.
+ */
 export const pairLink = (info: PairInfo): string => buildPairUrl(info) + (info.deviceId ? `&d=${info.deviceId}` : '');
 
 /**

@@ -46,6 +46,16 @@ export class MemoryTable<T extends { id: string }> implements Table<T> {
     this.rows.set(id, next);
     return clone(next);
   }
+  /** change one row by what it holds now, with no await in between (the memory repository's atomic update); `null`: no change */
+  async mutate(id: string, f: (row: T) => Partial<T> | null): Promise<T | undefined> {
+    const cur = this.rows.get(id);
+    const patch = cur ? f(clone(cur)) : null;
+    if (!cur || !patch) return undefined;
+    const next = { ...cur, ...clone(patch), id } as T;
+    this.checkUnique(next, id);
+    this.rows.set(id, next);
+    return clone(next);
+  }
   async delete(id: string): Promise<boolean> { return this.rows.delete(id); }
   async deleteWhere(where: Where<T>): Promise<number> {
     let n = 0;

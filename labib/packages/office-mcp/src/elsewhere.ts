@@ -6,6 +6,7 @@
  * for them: the manager is asked again in that workspace.
  */
 import type { CallerContext, OfficeCore } from './core';
+import { managerName } from './cards';
 import { officeLang } from './manager';
 import { lookUpBot } from './read';
 import { botsIn, currentWorkspace, findWorkspace, type OfficeWorkspaceItem, type OfficeWorkspaces } from './workspaces';
@@ -85,7 +86,7 @@ export async function refuseElsewhere(core: OfficeCore, ws: OfficeWorkspaces, a:
   }
   const lang = officeLang(core);
   const open = currentWorkspace(ws);
-  const manager = core.s.bots.get(a.botId)?.name ?? (lang === 'ar' ? 'مدير المكتب' : 'The Office manager');
+  const manager = managerName(core, a, lang);
   const card = CARD[lang](manager, shownName(target, lang), open ? shownName(open, lang) : '', WHAT[tool][lang]);
   const o = await core.s.agentBridge.open(a, { question: card.question, options: [card.yes, card.no] }, 600);
   const yes = !!o && !o.declined && o.answer.trim() === card.yes;

@@ -28,6 +28,7 @@ import { PROFILE_HOME_ENV, providerBase, type Provider, type ProviderLimits } fr
 import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
 import { applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+// LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
 import { agentDirOf } from '../context';
 import { writeFileAtomic } from '../store';
 import { errMsg } from '../util';
@@ -263,6 +264,7 @@ export class LimitsService {
       if (!spec) return fail('the agent is not set up');
       const base = kindOf(spec);
       const env = await this.envFor(spec, scope);
+      // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
       const cwd = join(agentDirOf(this.ctx.paths), 'agent-probe');
       const now = () => Date.now();
       const unavailable = (message: string, source: ProviderLimits['source']) => this.put(key, { limits: { providerId, status: 'unavailable', message, windows: [], updatedAt: now(), source }, fetchedAt: startedAt });
@@ -346,6 +348,7 @@ export class LimitsService {
    * gets its text, its permission requests are refused), closed after the answer: Antigravity's `/usage`.
    */
   private async sidePrompt(providerId: string, scope: LoginScope, text: string, timeoutMs: number): Promise<string> {
+    // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
     const cwd = join(agentDirOf(this.ctx.paths), 'agent-probe');
     mkdirSync(cwd, { recursive: true });
     let timer: ReturnType<typeof setTimeout> | undefined;

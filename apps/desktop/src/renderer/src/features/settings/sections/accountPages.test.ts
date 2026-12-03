@@ -74,8 +74,9 @@ describe('account pages', async () => {
     expect(raw).not.toMatch(/alt="Labib"/); // a cloud tile on the person's own computer, not the app icon
     expect(paid).toContain('Acme');
     expect(paid).toContain('Change plan');
-    expect(paid).toMatch(/\$49 \/ month/);
-    expect(paid).toMatch(/\$49 \+ \d extra seats × \$20/);
+    // LABIB: the mock's SAR prices
+    expect(paid).toMatch(/SAR 199 \/ month/);
+    expect(paid).toMatch(/SAR 199 \+ \d extra seats × SAR 75/);
     expect(paid).toMatch(/\d of \d used/);
     expect(paid).toMatch(/\$\d+ of \$\d+ used/);
     expect(paid).toContain('Payment method');
@@ -149,13 +150,14 @@ describe('account pages', async () => {
   it('Team: people, AI sign-ins for admins, the plan line', () => {
     const admin = render('team-admin', TeamSection);
     expect(admin).toContain('People');
-    expect(admin).toContain('AI sign-ins');
+    // LABIB: AI sign-ins are each person's own (shared logins are retired): one card, no choice (@labib/ui TeamLogins)
+    expect(admin).toContain('data-team-logins="own"');
     expect(admin).toContain('Invite people');
     expect(admin).toContain('Change seats');
     expect(admin).toContain('Danger zone');
     expect(admin).toContain('Cancel team plan');
     expect(admin).toContain('Pending');
-    expect(admin).toContain('role="radiogroup"');
+    expect(admin).not.toContain('role="radiogroup"'); // LABIB: no Own/Shared choice any more
     // a member: the same team, read-only (the mock keeps one team for the whole run)
     const v = mockCloudView('team-admin');
     const asMember = { ...v, teams: v.teams!.map((t) => ({ ...t, team: { ...t.team, role: 'member' as const, canManage: false } })) };
@@ -165,6 +167,6 @@ describe('account pages', async () => {
     expect(member).not.toContain('Change seats');
     expect(member).not.toContain('Cancel team plan');
     expect(member).toContain('Leave team');
-    expect(member).toContain('An admin chooses this for the team.');
+    expect(member).toContain('data-team-logins="own"'); // LABIB: the same card for a member
   });
 });

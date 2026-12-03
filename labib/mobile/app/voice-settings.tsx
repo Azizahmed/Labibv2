@@ -21,6 +21,7 @@ import {
 import { PackStatus, roleKey, useVoiceSetup } from '../src/ui/voice/VoiceSetup';
 import { translate } from '../src/core/i18n';
 import { computerCloudLines } from '../src/core/voiceCloud';
+import { devScreensAllowed } from '../src/core/devOnly';
 import { Icon } from '../src/ui/Icon';
 import { useWords } from '../src/ui/hooks';
 import { AppText, Button, Card, Header, Pill, Screen } from '../src/ui/kit';
@@ -282,7 +283,7 @@ export default function VoiceSettings() {
         {v.space ? <AppText size="note" tone="faint" auto>{t('vs.space', { free: size(v.space.free), used: size(used) })}</AppText> : null}
         {used > 0 ? <Button variant="danger" label={t('vpack.deleteAll')} onPress={confirmDeleteAll} /> : null}
 
-        {engineInfo?.debug ? (
+        {devScreensAllowed({ dev: __DEV__, nativeDebug: engineInfo?.debug }) ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/voice-test')} style={styles.debug}>
             <VoiceIcon name="play" size={16} color={c.muted} />
             <AppText size="small" tone="muted">{t('vs.debug')} · {t('vs.debug.open')}</AppText>
