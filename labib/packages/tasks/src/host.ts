@@ -10,7 +10,7 @@
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { TaskSchema, type MethodParams, type MethodResult, type Task } from '@appubot/protocol';
+import { TaskSchema, TaskStatusSchema, type MethodParams, type MethodResult, type Task } from '@appubot/protocol';
 import { TaskBook } from './book';
 import { appCalendar, connectedCalendars, type ConnectedApps } from './calendar';
 import { dayKey } from './dates';
@@ -75,12 +75,24 @@ export function readTaskFile(file: string): { items: Task[]; sync: TaskFileSync;
   if (!existsSync(file)) return none;
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as { version?: number; items?: unknown[]; sync?: { app?: unknown } };
-    const items = (raw.items ?? []).flatMap((x) => { const r = TaskSchema.safeParse(x); return r.success ? [r.data] : []; });
+    const items = (raw.items ?? []).flatMap((x) => { const r = TaskSchema.safeParse(withStatus(x)); return r.success ? [r.data] : []; });
     const app = typeof raw.sync?.app === 'string' && raw.sync.app ? raw.sync.app : null;
     return { items, sync: { app }, version: typeof raw.version === 'number' ? raw.version : 1 };
   } catch {
     return none;
   }
+}
+
+/**
+ * A task as it was kept, with a state the book knows: To do, In progress or Done. A task kept without one, or with a
+ * state this Labib doesn't know (an older or a newer list), reads as Done when it was finished (`doneAt`) and To do
+ * otherwise, rather than being lost; the next write keeps that state.
+ */
+export function withStatus(x: unknown): unknown {
+  if (!x || typeof x !== 'object') return x;
+  const t = x as { status?: unknown; doneAt?: unknown };
+  if (TaskStatusSchema.safeParse(t.status).success) return x;
+  return { ...t, status: typeof t.doneAt === 'number' ? 'done' : 'todo' };
 }
 
 /** the tasks on disk */
