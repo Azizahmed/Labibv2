@@ -9,11 +9,13 @@ import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
 import { Readable, Transform, Writable } from 'node:stream';
 import {
-  ClientSideConnection,
+  AGENT_METHODS,
+  CLIENT_METHODS,
   PROTOCOL_VERSION,
+  client,
   ndJsonStream,
   type AuthMethod,
-  type Client,
+  type ClientConnection,
   type ContentBlock,
   type CreateElicitationRequest,
   type CreateElicitationResponse,
@@ -39,7 +41,7 @@ import {
   type WriteTextFileResponse,
   type AnyMessage, // LABIB: the Inspector's tap (`tapStream`)
   type Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   AUTH_REQUIRED_CODE,
   AgentAuthError,
@@ -195,7 +197,7 @@ export class AgentSession {
   readonly info: SessionInfo;
   readonly assembler = new TurnAssembler();
   private child?: ChildProcess;
-  private conn?: ClientSideConnection;
+  private conn?: ClientConnection;
   private terminals: TerminalManager;
   private replaying = false;
   private closing = false;
@@ -311,7 +313,7 @@ export class AgentSession {
     );
     // LABIB: the developer Inspector's tap (`CreateSessionOptions.trace`), only when one is given
     const stream = this.opts.trace ? tapStream(raw, this.opts.trace) : raw;
-    this.conn = new ClientSideConnection(() => this.makeClient(), stream);
+    this.conn = this.makeClient().connect(stream);
 
     const exitedEarly = this.exitPromise.then(({ code, signal }) => {
       throw new AgentProcessError(
@@ -324,7 +326,7 @@ export class AgentSession {
     this.guard = <T>(p: Promise<T>, ms: number, what: string) => Promise.race([withTimeout(p, ms, what, () => this.silentSuffix()), spawnError, exitedEarly]);
 
     const init = await this.guard(
-      this.conn.initialize({
+      this.conn.agent.request(AGENT_METHODS.initialize, {
         protocolVersion: PROTOCOL_VERSION,
         clientCapabilities: {
           fs: { readTextFile: true, writeTextFile: true },
@@ -416,7 +418,7 @@ export class AgentSession {
           this.replaying = true;
           try {
             const res = await this.guard(
-              this.conn!.loadSession({ sessionId: this.opts.resumeSessionId, cwd: this.opts.cwd, mcpServers, ...meta }),
+              this.conn!.agent.request(AGENT_METHODS.session_load, { sessionId: this.opts.resumeSessionId, cwd: this.opts.cwd, mcpServers, ...meta }),
               SESSION_TIMEOUT_MS,
               'session/load',
             );
@@ -430,14 +432,14 @@ export class AgentSession {
           // an agent that can pick a session up but not replay it: it goes on where it was, without its history
           this.info.id = this.opts.resumeSessionId;
           const res = await this.guard(
-            this.conn!.resumeSession({ sessionId: this.opts.resumeSessionId, cwd: this.opts.cwd, mcpServers, ...meta }),
+            this.conn!.agent.request(AGENT_METHODS.session_resume, { sessionId: this.opts.resumeSessionId, cwd: this.opts.cwd, mcpServers, ...meta }),
             SESSION_TIMEOUT_MS,
             'session/resume',
           );
           modes = res?.modes;
           configOptions = res?.configOptions;
         } else {
-          const res = await this.guard(this.conn!.newSession({ cwd: this.opts.cwd, mcpServers, ...meta }), SESSION_TIMEOUT_MS, 'session/new');
+          const res = await this.guard(this.conn!.agent.request(AGENT_METHODS.session_new, { cwd: this.opts.cwd, mcpServers, ...meta }), SESSION_TIMEOUT_MS, 'session/new');
           this.info.id = res.sessionId;
           modes = res.modes;
           configOptions = res.configOptions;
@@ -579,28 +581,27 @@ export class AgentSession {
 
   /* ---------------- ACP Client implementation ---------------- */
 
-  private makeClient(): Client {
-    return {
-      sessionUpdate: (params: SessionNotification) => this.onSessionUpdate(params),
-      requestPermission: (params) => this.onRequestPermission(params),
-      createElicitation: (params) => this.onElicitation(params),
-      readTextFile: (params) => this.readTextFile(params),
-      writeTextFile: (params) => this.writeTextFile(params),
-      createTerminal: (params: CreateTerminalRequest): CreateTerminalResponse => this.terminals.create(params),
-      terminalOutput: (params: TerminalOutputRequest): TerminalOutputResponse => this.terminals.output(params.terminalId),
-      waitForTerminalExit: (params: WaitForTerminalExitRequest): Promise<WaitForTerminalExitResponse> => this.terminals.waitForExit(params.terminalId),
-      killTerminal: (params: KillTerminalRequest) => {
+  private makeClient() {
+    return client()
+      .onNotification(CLIENT_METHODS.session_update, ({ params }) => this.onSessionUpdate(params))
+      .onRequest(CLIENT_METHODS.session_request_permission, ({ params }) => this.onRequestPermission(params))
+      .onRequest(CLIENT_METHODS.elicitation_create, ({ params }) => this.onElicitation(params))
+      .onRequest(CLIENT_METHODS.fs_read_text_file, ({ params }) => this.readTextFile(params))
+      .onRequest(CLIENT_METHODS.fs_write_text_file, ({ params }) => this.writeTextFile(params))
+      .onRequest(CLIENT_METHODS.terminal_create, ({ params }: { params: CreateTerminalRequest }): CreateTerminalResponse => this.terminals.create(params))
+      .onRequest(CLIENT_METHODS.terminal_output, ({ params }: { params: TerminalOutputRequest }): TerminalOutputResponse => this.terminals.output(params.terminalId))
+      .onRequest(CLIENT_METHODS.terminal_wait_for_exit, ({ params }: { params: WaitForTerminalExitRequest }): Promise<WaitForTerminalExitResponse> => this.terminals.waitForExit(params.terminalId))
+      .onRequest(CLIENT_METHODS.terminal_kill, ({ params }: { params: KillTerminalRequest }) => {
         this.terminals.kill(params.terminalId);
         return {};
-      },
-      releaseTerminal: (params: ReleaseTerminalRequest) => {
+      })
+      .onRequest(CLIENT_METHODS.terminal_release, ({ params }: { params: ReleaseTerminalRequest }) => {
         this.terminals.release(params.terminalId);
         return {};
-      },
-      extNotification: (method: string, params: Record<string, unknown>) => {
-        this.hooks.log('debug', `[${this.spec.id}] ext notification ${method}`, params);
-      },
-    };
+      })
+      .onNotification('*', ({ method, params }) => {
+        this.hooks.log('debug', `[${this.spec.id}] ext notification ${method}`, params as Record<string, unknown> | undefined);
+      });
   }
 
   private onSessionUpdate(params: SessionNotification): void {
@@ -787,7 +788,7 @@ export class AgentSession {
     });
     exited.catch(() => undefined);
     try {
-      const res = await Promise.race([this.conn!.prompt({ sessionId: this.info.id, prompt: toAcpBlocks(blocks) }), exited]);
+      const res = await Promise.race([this.conn!.agent.request(AGENT_METHODS.session_prompt, { sessionId: this.info.id, prompt: toAcpBlocks(blocks) }), exited]);
       const result: PromptResult = { stopReason: res.stopReason };
       if (res.usage) {
         result.usage = { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens, totalTokens: res.usage.totalTokens };
@@ -825,7 +826,7 @@ export class AgentSession {
   async extMethod(method: string, params: Record<string, unknown>, timeoutMs = EXT_METHOD_TIMEOUT_MS): Promise<unknown> {
     try {
       await this.connect();
-      return await this.guard(this.conn!.extMethod(method, params), timeoutMs, method);
+      return await this.guard(this.conn!.agent.request(method, params), timeoutMs, method);
     } finally {
       await this.close(false);
     }
@@ -836,7 +837,7 @@ export class AgentSession {
     const steering = (this.init?._meta as { steering?: { supported?: unknown } } | undefined)?.steering;
     if (steering?.supported !== true || this.info.state !== 'prompting' || !this.conn || this.exited) return false;
     try {
-      const res = (await this.conn.extMethod(STEER_METHOD, {
+      const res = (await this.conn.agent.request(STEER_METHOD, {
         sessionId: this.info.id,
         prompt: toAcpBlocks(blocks),
         // an idle agent hands the message back instead of starting a turn of its own nobody would wait for
@@ -858,7 +859,7 @@ export class AgentSession {
     this.promptCancelled = true;
     for (const c of [...this.pendingPermissionCancels]) c();
     try {
-      await this.conn.cancel({ sessionId: this.info.id });
+      await this.conn.agent.notify(AGENT_METHODS.session_cancel, { sessionId: this.info.id });
     } catch (err) {
       this.hooks.log('warn', `[${this.spec.id}] cancel failed: ${errorMessage(err)}`);
     }
@@ -881,12 +882,12 @@ export class AgentSession {
   /** Put the agent on one of its own modes (`modes`: the ones it reported). */
   private async switchMode(modeId: string, modes: SessionMode[]): Promise<void> {
     if (this.nativeModes && modes.some((m) => m.id === modeId)) {
-      await this.conn!.setSessionMode({ sessionId: this.info.id, modeId });
+      await this.conn!.agent.request(AGENT_METHODS.session_set_mode, { sessionId: this.info.id, modeId });
     } else if (this.modeConfigId) {
-      const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.modeConfigId, value: modeId });
+      const res = await this.conn!.agent.request(AGENT_METHODS.session_set_config_option, { sessionId: this.info.id, configId: this.modeConfigId, value: modeId });
       this.applyConfigOptions(res.configOptions);
     } else if (this.nativeModes) {
-      await this.conn!.setSessionMode({ sessionId: this.info.id, modeId });
+      await this.conn!.agent.request(AGENT_METHODS.session_set_mode, { sessionId: this.info.id, modeId });
     } else {
       throw new Error(`${this.spec.name} does not support session modes`);
     }
@@ -910,7 +911,7 @@ export class AgentSession {
     }
     if (this.creditOnly && !creditModelAllowed(modelId)) throw new Error(`Labib AI runs ${CREDIT_MODELS_TEXT} only`);
     if (!this.modelConfigId) throw new Error(`${this.spec.name} does not expose model selection`);
-    const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.modelConfigId, value: modelId });
+    const res = await this.conn!.agent.request(AGENT_METHODS.session_set_config_option, { sessionId: this.info.id, configId: this.modelConfigId, value: modelId });
     this.applyConfigOptions(res?.configOptions);
     this.info.currentModelId = modelId;
     this.emitState();
@@ -931,7 +932,7 @@ export class AgentSession {
     this.signingIn = true;
     try {
       await this.connect();
-      await this.guard(this.conn!.authenticate({ methodId }), timeoutMs, 'authenticate');
+      await this.guard(this.conn!.agent.request(AGENT_METHODS.authenticate, { methodId }), timeoutMs, 'authenticate');
     } finally {
       await this.close(false);
     }
@@ -942,7 +943,7 @@ export class AgentSession {
     try {
       const init = await this.connect();
       if (!init.agentCapabilities?.auth?.logout) return false;
-      await this.guard(this.conn!.logout({}), timeoutMs, 'logout');
+      await this.guard(this.conn!.agent.request(AGENT_METHODS.logout, {}), timeoutMs, 'logout');
       return true;
     } finally {
       await this.close(false);
@@ -952,7 +953,7 @@ export class AgentSession {
   async setEffort(effortId: string): Promise<SessionInfo> {
     this.ensureUsable();
     if (!this.effortConfigId) throw new Error(`${this.spec.name} offers no reasoning effort for this model`);
-    const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.effortConfigId, value: effortId });
+    const res = await this.conn!.agent.request(AGENT_METHODS.session_set_config_option, { sessionId: this.info.id, configId: this.effortConfigId, value: effortId });
     this.applyConfigOptions(res?.configOptions);
     this.info.currentEffortId = effortId;
     this.emitState();
@@ -963,7 +964,8 @@ export class AgentSession {
     this.ensureUsable();
     if (this.creditOnly && enabled) throw new Error('Labib AI has no fast mode');
     if (!this.fastConfigId) throw new Error(`${this.spec.name} offers no fast mode for this model`);
-    const res = await this.conn!.setSessionConfigOption(
+    const res = await this.conn!.agent.request(
+      AGENT_METHODS.session_set_config_option,
       this.fastKind === 'boolean'
         ? { sessionId: this.info.id, configId: this.fastConfigId, type: 'boolean', value: enabled }
         : { sessionId: this.info.id, configId: this.fastConfigId, value: enabled ? 'on' : 'off' },

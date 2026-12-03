@@ -2,7 +2,7 @@
  * Pure normalization of ACP `session/update` payloads into AppuBot `TurnOp`s.
  * No I/O; unit-tested in normalize.test.ts.
  */
-import type { ContentBlock, SessionConfigOption, SessionUpdate, ToolCallContent, ToolCallUpdate } from '@agentclientprotocol/sdk';
+import type { ContentBlock, SessionConfigOption, SessionUpdate, ToolCallContent, ToolCallUpdate } from '@agentclientprotocol/sdk/unstable';
 import { tidyModels, type Part, type SessionMode, type SessionModel, type SlashCommand, type ToolContent } from '@appubot/protocol';
 import type { ClaudeRateLimitInfo, TurnOp } from './types';
 

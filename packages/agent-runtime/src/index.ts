@@ -3,7 +3,7 @@
  */
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
-import type { AuthMethod, InitializeResponse } from '@agentclientprotocol/sdk';
+import type { AuthMethod, InitializeResponse } from '@agentclientprotocol/sdk/unstable';
 import { AgentAuthError, ProviderNotInstalledError, SessionNotFoundError, errorMessage } from './errors';
 import { getPathEntries, getPathString, resolveExecutable, setExtraPath } from './path';
 import { AgentSession, authMethodInfos, type SpawnSpec } from './process';

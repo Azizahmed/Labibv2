@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SessionUpdate } from '@agentclientprotocol/sdk';
+import type { SessionUpdate } from '@agentclientprotocol/sdk/unstable';
 import { TurnAssembler, bridgeToolName, extractConfig, friendlyToolTitle, mapToolKind } from './normalize';
 import type { TurnOp } from './types';
 
