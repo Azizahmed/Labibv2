@@ -7,7 +7,7 @@
  */
 import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './strings';
 
-export type VoiceCloudFailure = 'network' | 'auth' | 'quota' | 'server' | 'timeout' | 'rejected' | 'setup' | 'reply';
+export type VoiceCloudFailure = 'network' | 'auth' | 'quota' | 'server' | 'timeout' | 'rejected' | 'setup' | 'reply' | 'region';
 
 const fill = (s: string, p: Record<string, string>): string => s.replace(/\{(\w+)\}/g, (m, k: string) => p[k] ?? m);
 

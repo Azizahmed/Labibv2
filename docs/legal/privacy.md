@@ -56,7 +56,7 @@
 - **مزوّدو الذكاء الاصطناعي** الذين تربطهم (مثل Anthropic أو OpenAI): ما يرسله وكلاؤك إليهم يخضع لسياساتهم، وبحساباتك أنت.
 - **التطبيقات التي تربطها** (مثل Gmail أو Slack عبر Composio): بموافقتك، ولكل وكيل على حدة.
 - **Telegram**: إن ربطت وكلاءك بـ Telegram، تمر رسائلك معهم عبره وفق سياسته.
-- **نماذج الصوت**: عند تشغيل الصوت ينزّل التطبيق نماذج الكلام من مواقع عامة (Hugging Face وGitHub)، فيرى المضيف عنوان IP الخاص بك. يُعالَج صوتك على جهازك أو كمبيوترك، إلا إذا اخترت خدمة صوت سحابية (مثل ElevenLabs أو Fish Audio أو OpenAI) بمفتاحك، فيُرسل إليها ما يُقال.
+- **نماذج الصوت**: عند تشغيل الصوت ينزّل التطبيق نماذج الكلام من مواقع عامة (Hugging Face وGitHub)، فيرى المضيف عنوان IP الخاص بك. يُعالَج صوتك على جهازك أو كمبيوترك، إلا إذا اخترت خدمة صوت سحابية (مثل ElevenLabs أو Fish Audio أو OpenAI أو Google Live، أي واجهة Gemini Live من Google) بمفتاحك، فيُرسل إليها ما يُقال.
 
 ## 8. نقل البيانات خارج المملكة
 خوادمنا الأساسية في الرياض. أما Hostinger ومزوّدو الذكاء الاصطناعي وGoogle وTelegram ومضيفو نماذج الصوت فقد يعالجون البيانات خارج المملكة. لا ننقل بياناتك خارجها إلا وفق ما يسمح به النظام ولائحة نقل البيانات خارج المملكة، وأنت من يختار مزوّدي الذكاء الاصطناعي والتطبيقات التي تربطها.
@@ -137,7 +137,7 @@ We also use your IP address to protect the service from abuse (rate limiting).
 - **The AI providers you connect** (such as Anthropic or OpenAI): what your agents send them is under their policies, on your own accounts.
 - **The apps you connect** (such as Gmail or Slack through Composio): with your consent, per agent.
 - **Telegram**: if you connect your agents to Telegram, your messages with them pass through it under its policy.
-- **Voice models**: when you turn voice on, the app downloads speech models from public hosts (Hugging Face and GitHub), which see your IP address. Your voice is processed on your device or your computer, unless you choose a cloud voice service (such as ElevenLabs, Fish Audio or OpenAI) with your own key, which then receives what is spoken.
+- **Voice models**: when you turn voice on, the app downloads speech models from public hosts (Hugging Face and GitHub), which see your IP address. Your voice is processed on your device or your computer, unless you choose a cloud voice service (such as ElevenLabs, Fish Audio, OpenAI or Google Live, Google's Gemini Live API) with your own key, which then receives what is spoken.
 
 ## 8. Transfers outside the Kingdom
 Our main servers are in Riyadh. Hostinger, AI providers, Google, Telegram and the voice-model hosts may process data outside the Kingdom. We transfer your data abroad only as the PDPL and its regulation on transfers allow, and you choose the AI providers and apps you connect.
