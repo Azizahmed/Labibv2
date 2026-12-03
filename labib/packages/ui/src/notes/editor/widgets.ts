@@ -38,6 +38,63 @@ export class CheckboxWidget extends WidgetType {
   ignoreEvent(): boolean { return true; }
 }
 
+/**
+ * Send to Tasks at a checklist line's end: a small button the line shows while the pointer is over it (or the cursor is
+ * in it). It sends that line, or every checklist line of the selection when the line is part of one.
+ */
+export class SendTaskWidget extends WidgetType {
+  constructor(readonly line: number) { super(); }
+  eq(o: SendTaskWidget): boolean { return o.line === this.line; }
+  toDOM(view: EditorView): HTMLElement {
+    const cfg = view.state.facet(editorConfig);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cm-send-task';
+    const label = cfg.t('labib.notes.sendToTasks');
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = `${iconSvg('listPlus', 13)}<span>${escapeHtml(label)}</span>`;
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      const line = view.state.doc.line(Math.min(this.line, view.state.doc.lines));
+      const sel = view.state.selection.main;
+      // a selection over several lines that takes this one in: each of its lines
+      const lines = !sel.empty && sel.from <= line.to && sel.to >= line.from ? rangeLines(view, sel.from, sel.to) : [this.line];
+      cfg.sendToTasks(view, lines);
+    });
+    return b;
+  }
+  ignoreEvent(): boolean { return true; }
+}
+
+const rangeLines = (view: EditorView, from: number, to: number): number[] => {
+  const a = view.state.doc.lineAt(from).number;
+  const b = view.state.doc.lineAt(to).number;
+  return Array.from({ length: b - a + 1 }, (_x, i) => a + i);
+};
+
+/** a sent line's mark (`<!-- task:<id> -->`, drawn): In Tasks, which opens the task */
+export class InTasksWidget extends WidgetType {
+  constructor(readonly taskId: string) { super(); }
+  eq(o: InTasksWidget): boolean { return o.taskId === this.taskId; }
+  toDOM(view: EditorView): HTMLElement {
+    const cfg = view.state.facet(editorConfig);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cm-in-tasks';
+    b.dataset.task = this.taskId;
+    b.innerHTML = `${iconSvg('listChecks', 12)}<span>${escapeHtml(cfg.t('labib.notes.inTasks'))}</span>`;
+    b.title = cfg.t('labib.notes.openTask');
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', (e) => { e.preventDefault(); cfg.openTask(this.taskId); });
+    return b;
+  }
+  ignoreEvent(): boolean { return true; }
+}
+
+const escapeHtml = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
 export class BulletWidget extends WidgetType {
   constructor(readonly depth: number) { super(); }
   eq(o: BulletWidget): boolean { return o.depth === this.depth; }

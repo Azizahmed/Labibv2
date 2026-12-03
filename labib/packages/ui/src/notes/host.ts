@@ -8,7 +8,8 @@
  * editor reads the newer text and says so, and nothing is written over.
  */
 import { useSyncExternalStore } from 'react';
-import type { Bot, MethodName, MethodParams, MethodResult, Note, NotePatch, NoteSummary } from '@appubot/protocol';
+import type { Bot, MethodName, MethodParams, MethodResult, Note, NotePatch, NoteSummary, Task } from '@appubot/protocol';
+import { markSent } from '@labib/notes';
 
 export type NotesMethod = Extract<MethodName, `notes.${string}`>;
 
@@ -27,6 +28,8 @@ export interface NotesBridge {
   openLink(href: string): void;
   /** Ask AI: the bot's chat opens with `text` waiting in its composer for the person's question */
   askBot(botId: string, text: string): void;
+  /** Send to Tasks: a task of the person's on the computer on screen (`tasks.add`, as My tasks adds one); throws its refusal */
+  addTask(input: MethodParams<'tasks.add'>): Promise<Task>;
 }
 
 /** what the list shows: every note, the pinned ones, or one tag's */
@@ -220,6 +223,26 @@ export async function removeNote(bridge: NotesBridge, id: string, failed: string
   } catch {
     bridge.toast(failed, 'error');
   }
+}
+
+/** a task's link back to its note: that note opened (on the Notes tab); false when it is gone or not this person's */
+export async function showNote(bridge: NotesBridge, id: string): Promise<boolean> {
+  await selectNote(bridge, id);
+  return state.selected === id && state.open?.id === id;
+}
+
+/**
+ * Send to Tasks finished after the person left the note: the mark is written into the note as the computer keeps it,
+ * from the copy just read (`base`), so nothing typed elsewhere is written over.
+ */
+export async function markSentLater(bridge: NotesBridge, noteId: string, index: number, title: string, taskId: string): Promise<void> {
+  await flushNote(bridge);
+  const n = await bridge.call('notes.get', { id: noteId });
+  const body = markSent(n.body, index, title, taskId);
+  if (body === null) return;
+  const saved = await bridge.call('notes.update', { id: noteId, patch: { body }, base: n.updatedAt });
+  bases.set(noteId, saved.updatedAt);
+  if (state.open?.id === noteId && !draft) setNotesUi({ open: saved, docKey: `${noteId}:${saved.updatedAt}` });
 }
 
 export function setNotesQuery(query: string): void { setNotesUi({ query }); }

@@ -1,7 +1,7 @@
 /**
  * What the editor's widgets take from the window, as one CodeMirror facet: the words they show (in the window's
  * language), where a note's picture or file is fetched from (the computer's `/files/<id>`, through the app's own
- * tokened address), and what a click on a link, Ask AI or Attach does.
+ * tokened address), and what a click on a link, Ask AI, Attach, Send to Tasks or an In Tasks mark does.
  */
 import { Facet } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
@@ -17,8 +17,12 @@ export interface NotesEditorConfig {
   askAi: (view: EditorView, selection: string) => void;
   /** a picture (`image`) or any file (`file`) to add where the cursor is */
   attach: (view: EditorView, kind: 'image' | 'file') => void;
+  /** Send to Tasks: these checklist lines (numbers from 1) each made into a task of the person's (send.ts) */
+  sendToTasks: (view: EditorView, lines: number[]) => void;
+  /** a sent line's In Tasks mark: the task, on the Tasks tab */
+  openTask: (taskId: string) => void;
 }
 
 export const editorConfig = Facet.define<NotesEditorConfig, NotesEditorConfig>({
-  combine: (v) => v[0] ?? { t: (k) => k, fileUrl: () => '', openLink: () => undefined, askAi: () => undefined, attach: () => undefined },
+  combine: (v) => v[0] ?? { t: (k) => k, fileUrl: () => '', openLink: () => undefined, askAi: () => undefined, attach: () => undefined, sendToTasks: () => undefined, openTask: () => undefined },
 });

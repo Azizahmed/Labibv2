@@ -23,6 +23,8 @@ export interface TasksBridge {
   confirm(o: { title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }): void;
   /** the Apps page, where the person connects a calendar (calendar sync) */
   openApps?(): void;
+  /** a task sent from a note (Notes' Send to Tasks): the Notes tab on that note */
+  openNote?(noteId: string): void;
 }
 
 /** one row of the app's menu (apps/desktop's `components/ui/Menu`) */
@@ -71,12 +73,14 @@ export interface TasksUi {
   today: string;
   /** calendar sync, when the person may change it (null: not theirs, or an older computer) */
   sync: TaskSyncState | null;
+  /** the task just opened from elsewhere (a note's In Tasks): brought into view and lit for a moment */
+  flash: string | null;
 }
 type TaskStatusKey = Task['status'];
 
 const initial = (): TasksUi => ({
   items: [], loaded: false, unavailable: false, open: false, view: 'tasks', folded: [], collapsed: [],
-  schedule: { mode: 'month', anchor: todayKey() }, today: todayKey(), sync: null,
+  schedule: { mode: 'month', anchor: todayKey() }, today: todayKey(), sync: null, flash: null,
 });
 let state: TasksUi = initial();
 const listeners = new Set<() => void>();
@@ -94,6 +98,20 @@ export function useTasksUi<T>(pick: (s: TasksUi) => T): T {
 export const openTasks = (view?: TasksView): void => setTasksUi({ open: true, ...(view ? { view } : {}) });
 export const closeTasks = (): void => { if (state.open) setTasksUi({ open: false }); };
 export const toggleTasks = (): void => setTasksUi({ open: !state.open });
+
+/**
+ * A task opened from elsewhere (a note's In Tasks mark): the Tasks tab, its group unfolded and its parents open, the row
+ * brought into view and lit. False when the list doesn't have it (removed, or not this person's).
+ */
+export function showTask(id: string): boolean {
+  const task = state.items.find((x) => x.id === id);
+  if (!task) return false;
+  const up: Task[] = [];
+  for (let p = task.parentId; p;) { const t = state.items.find((x) => x.id === p); if (!t || up.includes(t)) break; up.push(t); p = t.parentId; }
+  const statuses = new Set([task.status, ...up.map((t) => t.status)]);
+  setTasksUi({ open: true, view: 'tasks', flash: id, folded: state.folded.filter((s) => !statuses.has(s)), collapsed: state.collapsed.filter((c) => !up.some((t) => t.id === c)) });
+  return true;
+}
 
 let bridgeNow: TasksBridge | null = null;
 let reading: Promise<void> | null = null;

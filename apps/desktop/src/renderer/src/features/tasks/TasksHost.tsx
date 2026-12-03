@@ -3,10 +3,12 @@
 // go to the computer on screen (`rpc`): on a team's cloud computer that is the team's list. The list is read again on
 // `tasks.changed` (lib/events.ts), on every connection and on a switch of computer.
 // Notes (@labib/ui/notes, the owner's gonote) is the page's third tab: the same computer keeps the notes, and nothing
-// of them is read (nor its editor loaded) until the tab first opens.
+// of them is read (nor its editor loaded) until the tab first opens. A note's checklist line goes to Tasks with Send to
+// Tasks (`tasks.add`, as the list adds one); the task's Open its note comes back to the Notes tab on that note.
 import { useEffect, useRef, type ComponentProps } from 'react';
-import { notesChanged, notesComputerChanged, type NotesBridge } from '@labib/ui/notes/host';
-import { TasksPage, TasksRailButton, closeTasks, reloadTasks, tickToday, todayKey, useTasksUi, type TasksBridge, type TasksKit } from '@labib/ui/tasks';
+import { t } from '@appubot/chat-core';
+import { notesChanged, notesComputerChanged, showNote, type NotesBridge } from '@labib/ui/notes/host';
+import { TasksPage, TasksRailButton, closeTasks, reloadTasks, setTasksUi, tickToday, todayKey, useTasksUi, type TasksBridge, type TasksKit } from '@labib/ui/tasks';
 import { shownWorkspace, useWorkspacesUi, workspaceName } from '@labib/ui/workspaces';
 import { Menu, Popover, Tooltip } from '../../components/ui';
 import { fileUrl, linkTarget, rpc, upload } from '../../lib/gateway';
@@ -32,6 +34,11 @@ export const tasksBridge: TasksBridge = {
   toast: (title, level = 'info') => pushToast({ title, level }),
   confirm,
   openApps: () => { closeTasks(); ui.openApps(); },
+  // a task sent from a note: the Notes tab on that note (the note's own rules decide whether this person may read it)
+  openNote: (noteId) => {
+    setTasksUi({ view: 'notes' });
+    void showNote(notesBridge, noteId).then((ok) => { if (!ok) pushToast({ title: t('labib.notes.noteGone'), level: 'info' }); });
+  },
 };
 
 export const notesBridge: NotesBridge = {
@@ -54,6 +61,8 @@ export const notesBridge: NotesBridge = {
     const tid = getState().selectedThreadId;
     drafts.set(tid && !isLocalId(tid) ? `thread:${tid}` : `bot:${botId}`, text);
   },
+  // Send to Tasks: the same call the list's Add task makes; `tasks.changed` brings the list up to date
+  addTask: (input) => rpc('tasks.add', input),
 };
 
 // the app's own tooltip, popover and menu: My tasks' pickers look like every other picker in the app
