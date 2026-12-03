@@ -9,7 +9,7 @@
 *آخر تحديث: 1 ديسمبر 2026.*
 
 ## 1. من نحن
-لبيب خدمة تقدمها [الاسم النظامي للمنشأة]، سجل تجاري رقم [رقم السجل التجاري]، الرقم الضريبي [الرقم الضريبي]، وعنوانها [العنوان الوطني] ("لبيب" أو "نحن"). للتواصل: support@labib.bot.
+لبيب خدمة تقدمها Code92، سجل تجاري رقم [رقم السجل التجاري]، الرقم الضريبي [الرقم الضريبي]، وعنوانها [العنوان الوطني] ("لبيب" أو "نحن"). للتواصل: support@labib.bot.
 
 باستخدامك تطبيق لبيب أو تطبيق الجوال أو الكمبيوتر السحابي أو هذا الموقع فإنك توافق على هذه الشروط، وعلى [سياسة الخصوصية](privacy.md) و[سياسة الإلغاء والاسترجاع](refunds.md) و[سياسة الاستخدام المقبول](acceptable-use.md).
 
@@ -88,7 +88,7 @@ support@labib.bot
 *Last updated: 1 December 2026. The Arabic text prevails if the two differ.*
 
 ## 1. Who we are
-Labib is provided by [legal entity name], CR number [CR number], VAT number [VAT number], at [address] ("Labib" or "we"). Contact: support@labib.bot.
+Labib is provided by Code92, CR number [CR number], VAT number [VAT number], at [address] ("Labib" or "we"). Contact: support@labib.bot.
 
 By using the Labib app, the phone app, a cloud computer or this website, you agree to these terms, to the [privacy policy](privacy.md), the [refund policy](refunds.md) and the [acceptable use policy](acceptable-use.md).
 

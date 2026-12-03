@@ -11,7 +11,7 @@
 *آخر تحديث: 1 ديسمبر 2026. وفق نظام حماية البيانات الشخصية ولائحته التنفيذية.*
 
 ## 1. من نحن
-جهة التحكم في بياناتك هي [الاسم النظامي للمنشأة]، سجل تجاري رقم [رقم السجل التجاري]، الرقم الضريبي [الرقم الضريبي]، وعنوانها [العنوان الوطني]. للتواصل في كل ما يخص بياناتك: support@labib.bot.
+جهة التحكم في بياناتك هي Code92، سجل تجاري رقم [رقم السجل التجاري]، الرقم الضريبي [الرقم الضريبي]، وعنوانها [العنوان الوطني]. للتواصل في كل ما يخص بياناتك: support@labib.bot.
 
 ## 2. المبدأ: بياناتك على الكمبيوتر الذي يعمل عليه وكلاؤك
 صُمم لبيب بحيث تبقى محادثاتك وذاكرة وكلائك وملفاتك على الكمبيوتر الذي يعمل عليه الوكلاء: جهازك، أو كمبيوترك السحابي المخصص لك. **خوادمنا لا تخزن محادثاتك ولا ذاكرة وكلائك ولا ملفاتك.**
@@ -92,7 +92,7 @@ support@labib.bot
 *Last updated: 1 December 2026. Under the Saudi Personal Data Protection Law (PDPL) and its regulations. The Arabic text prevails if the two differ.*
 
 ## 1. Who we are
-The controller of your data is [legal entity name], CR number [CR number], VAT number [VAT number], at [address]. For anything about your data: support@labib.bot.
+The controller of your data is Code92, CR number [CR number], VAT number [VAT number], at [address]. For anything about your data: support@labib.bot.
 
 ## 2. The principle: your data stays on the computer your agents run on
 Labib is built so that your chats, your agents' memory and your files stay on the computer the agents run on: yours, or your own cloud computer. **Our servers do not store your chats, your agents' memory or your files.**
