@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeConnectTicket, roomIdForPublicKey, toBase64Url } from '@appubot/protocol';
-import { ed25519 } from '@noble/curves/ed25519';
+import { ed25519 } from '@noble/curves/ed25519.js';
 import { PASS_LEAD_MS, ROUTINE_LEAD_MS, buildWakePlan, gatherWake } from './plan';
 import { Activity, coreBusy, type RestCore } from './signals';
 

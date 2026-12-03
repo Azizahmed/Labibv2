@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Minimal ACP agent over stdio for tests. Uses the SDK's AgentSideConnection.
-import { AgentSideConnection, PROTOCOL_VERSION, RequestError, ndJsonStream } from '@agentclientprotocol/sdk';
+import { AGENT_METHODS, CLIENT_METHODS, PROTOCOL_VERSION, RequestError, agent, ndJsonStream } from '@agentclientprotocol/sdk/unstable';
 import { spawn } from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
 
@@ -154,7 +154,7 @@ class FakeAgent {
   }
 
   update(sessionId, update) {
-    return this.conn.sessionUpdate({ sessionId, update });
+    return this.conn.notify(CLIENT_METHODS.session_update, { sessionId, update });
   }
 
   async cancel(params) {
@@ -173,7 +173,7 @@ class FakeAgent {
     }
 
     if (text === 'question') {
-      const res = await this.conn.requestPermission({
+      const res = await this.conn.request(CLIENT_METHODS.session_request_permission, {
         sessionId: sid,
         toolCall: { toolCallId: 'interaction_1', title: 'Which one?' },
         options: [{ optionId: '1', name: 'Red', kind: 'allow_once' }, { optionId: '2', name: 'Blue', kind: 'allow_once' }],
@@ -191,7 +191,7 @@ class FakeAgent {
         return { stopReason: 'cancelled' };
       }
       const fruit = { type: 'string', title: 'Fruit', description: 'Which fruit do you like best?', oneOf: [{ const: 'apple', title: 'Apple', description: 'Crisp' }, { const: 'banana', title: 'Banana' }] };
-      const res = await this.conn.createElicitation({
+      const res = await this.conn.request(CLIENT_METHODS.elicitation_create, {
         mode: 'form', sessionId: sid, toolCallId: 'q1', message: 'Questions',
         requestedSchema: {
           type: 'object',
@@ -221,7 +221,7 @@ class FakeAgent {
 
     if (text === 'cancel-permission') {
       await this.update(sid, { sessionUpdate: 'tool_call', toolCallId: 'p1', title: 'Dangerous', kind: 'delete', status: 'pending' });
-      const res = await this.conn.requestPermission({
+      const res = await this.conn.request(CLIENT_METHODS.session_request_permission, {
         sessionId: sid,
         toolCall: { toolCallId: 'p1' },
         options: [
@@ -263,8 +263,8 @@ class FakeAgent {
 
     if (text === 'fs') {
       const path = `${s.cwd}/note.txt`;
-      await this.conn.writeTextFile({ sessionId: sid, path, content: 'line1\nline2\nline3' });
-      const r = await this.conn.readTextFile({ sessionId: sid, path, line: 2, limit: 1 });
+      await this.conn.request(CLIENT_METHODS.fs_write_text_file, { sessionId: sid, path, content: 'line1\nline2\nline3' });
+      const r = await this.conn.request(CLIENT_METHODS.fs_read_text_file, { sessionId: sid, path, line: 2, limit: 1 });
       await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `read:${r.content}` } });
       return { stopReason: 'end_turn' };
     }
@@ -282,7 +282,7 @@ class FakeAgent {
       locations: [{ path: `${s.cwd}/a.txt` }],
       rawInput: { path: `${s.cwd}/a.txt` },
     });
-    const perm = await this.conn.requestPermission({
+    const perm = await this.conn.request(CLIENT_METHODS.session_request_permission, {
       sessionId: sid,
       toolCall: {
         toolCallId: 'call_1',
@@ -303,4 +303,18 @@ class FakeAgent {
 
 if (!process.env.FAKE_QUIET) process.stderr.write('fake-agent: started\n');
 const stream = ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin));
-new AgentSideConnection((conn) => new FakeAgent(conn), stream);
+let impl;
+agent()
+  .onConnect((conn) => { impl = new FakeAgent(conn.client); })
+  .onRequest(AGENT_METHODS.initialize, ({ params }) => impl.initialize(params))
+  .onRequest(AGENT_METHODS.session_new, ({ params }) => impl.newSession(params))
+  .onRequest(AGENT_METHODS.session_load, ({ params }) => impl.loadSession(params))
+  .onRequest(AGENT_METHODS.session_resume, ({ params }) => impl.resumeSession(params))
+  .onRequest(AGENT_METHODS.logout, () => impl.logout())
+  .onRequest(AGENT_METHODS.authenticate, ({ params }) => impl.authenticate(params))
+  .onRequest(AGENT_METHODS.session_set_mode, ({ params }) => impl.setSessionMode(params))
+  .onRequest(AGENT_METHODS.session_set_config_option, ({ params }) => impl.setSessionConfigOption(params))
+  .onNotification(AGENT_METHODS.session_cancel, ({ params }) => impl.cancel(params))
+  .onRequest(AGENT_METHODS.session_prompt, ({ params }) => impl.prompt(params))
+  .onRequest('*', ({ method, params }) => impl.extMethod(method, params))
+  .connect(stream);

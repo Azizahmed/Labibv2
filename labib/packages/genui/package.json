@@ -17,14 +17,14 @@
   },
   "dependencies": {
     "@appubot/protocol": "workspace:*",
-    "zod": "^4.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "typescript": "^5.9.0",
-    "vitest": "^3.2.7",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
     "@appubot/client": "workspace:*",
     "@types/ws": "^8.18.2",
-    "ws": "^8.22.0"
+    "ws": "^8.23.1"
   }
 }

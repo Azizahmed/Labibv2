@@ -31,7 +31,7 @@ export const NEAR = 3;
 const EXEMPT = /(^NOTICE$|^LICENSE$|\.json|\.lock|pnpm-lock\.yaml|\.png|\.jpe?g|\.gif|\.webp|\.ico|\.icns|\.bmp|\.tiff|\.svg|\.woff2?|\.ttf|\.car)$/i;
 const MARK = /LABIB:/;
 const WHOLE = /LABIB: whole file/;
-const ts = createRequire(join(ROOT, 'package.json'))('typescript');
+const babelParser = createRequire(join(ROOT, 'package.json'))('@babel/parser');
 const CODE = /\.(ts|tsx|mts|mjs|js)$/;
 
 /**
@@ -41,35 +41,67 @@ const CODE = /\.(ts|tsx|mts|mjs|js)$/;
  */
 export function markerLine(path, src, line) {
   if (!CODE.test(path)) return { line, jsx: false };
-  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : path.endsWith('.js') || path.endsWith('.mjs') ? ts.ScriptKind.JS : ts.ScriptKind.TS;
-  const sf = ts.createSourceFile(path, src, ts.ScriptTarget.Latest, true, kind);
+  const plugins = ['decorators-legacy'];
+  if (path.endsWith('.ts') || path.endsWith('.tsx') || path.endsWith('.mts')) plugins.push('typescript');
+  if (path.endsWith('.tsx') || path.endsWith('.jsx')) plugins.push('jsx');
+  const ast = babelParser.parse(src, { sourceType: 'unambiguous', errorRecovery: true, plugins });
   const lines = src.split('\n');
+  const lineStarts = [0];
+  for (let i = 0; i < lines.length - 1; i++) lineStarts.push(lineStarts[i] + lines[i].length + 1);
+  const lineOf = (pos) => {
+    let lo = 0;
+    let hi = lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (lineStarts[mid] <= pos) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
   for (let guard = 0; guard < 50; guard++) {
     const at = Math.min(Math.max(line, 1), lines.length);
     const text = lines[at - 1] ?? '';
-    const off = sf.getPositionOfLineAndCharacter(at - 1, 0) + (text.length - text.trimStart().length);
+    const off = lineStarts[at - 1] + (text.length - text.trimStart().length);
     let literal = null;
     let jsx = false;
     const visit = (n) => {
-      if (off < n.getFullStart() || off >= n.getEnd()) return;
-      const k = n.kind;
-      const isLit = k === ts.SyntaxKind.StringLiteral || k === ts.SyntaxKind.NoSubstitutionTemplateLiteral || k === ts.SyntaxKind.TemplateExpression || k === ts.SyntaxKind.RegularExpressionLiteral || k === ts.SyntaxKind.JsxText;
-      if (isLit && n.getStart(sf) < off && !literal) literal = n;
-      if (k === ts.SyntaxKind.JsxElement || k === ts.SyntaxKind.JsxFragment) {
-        const open = k === ts.SyntaxKind.JsxElement ? n.openingElement : n.openingFragment;
-        const close = k === ts.SyntaxKind.JsxElement ? n.closingElement : n.closingFragment;
-        // among its children: JSX; inside its opening tag's attributes: code; at its very start: its parent's say
-        if (off >= open.getEnd() && off <= close.getStart(sf)) jsx = true;
-        else if (off > open.getStart(sf) && off < open.getEnd()) jsx = false;
-      } else if (k === ts.SyntaxKind.JsxExpression || k === ts.SyntaxKind.JsxSelfClosingElement) {
-        // inside braces, or a self-closing tag's attributes: code
-        if (off > n.getStart(sf)) jsx = false;
+      if (!n || typeof n !== 'object') return;
+      if (typeof n.start === 'number' && typeof n.end === 'number' && (off < n.start || off >= n.end)) return;
+      const t = n.type;
+      const isLit = t === 'StringLiteral' || t === 'DirectiveLiteral' || t === 'TemplateLiteral' || t === 'RegExpLiteral' || t === 'JSXText';
+      if (isLit && n.start < off && !literal) literal = n;
+      if (t === 'JSXElement') {
+        if (n.closingElement) {
+          const open = n.openingElement;
+          const close = n.closingElement;
+          // among its children: JSX; inside its opening tag's attributes: code; at its very start: its parent's say
+          if (off >= open.end && off <= close.start) jsx = true;
+          else if (off > open.start && off < open.end) jsx = false;
+        } else if (off > n.start) {
+          // a self-closing tag's attributes: code
+          jsx = false;
+        }
+      } else if (t === 'JSXFragment') {
+        const open = n.openingFragment;
+        const close = n.closingFragment;
+        if (off >= open.end && off <= close.start) jsx = true;
+        else if (off > open.start && off < open.end) jsx = false;
+      } else if (t === 'JSXExpressionContainer' || t === 'JSXSpreadChild') {
+        // inside braces: code
+        if (off > n.start) jsx = false;
       }
-      ts.forEachChild(n, visit);
+      for (const [k, v] of Object.entries(n)) {
+        if (k === 'loc' || k === 'start' || k === 'end' || k === 'tokens' || k === 'comments' || k === 'extra') continue;
+        if (Array.isArray(v)) {
+          for (const item of v) if (item && typeof item.type === 'string') visit(item);
+        } else if (v && typeof v.type === 'string') {
+          visit(v);
+        }
+      }
     };
-    visit(sf);
+    visit(ast.program);
     if (!literal) return { line: at, jsx };
-    const start = sf.getLineAndCharacterOfPosition(literal.getStart(sf)).line + 1;
+    const start = lineOf(literal.start);
     if (start >= at) return { line: at, jsx };
     line = start;
   }

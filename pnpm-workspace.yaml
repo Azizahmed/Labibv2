@@ -29,3 +29,29 @@ minimumReleaseAgeExclude:
   - sherpa-onnx-linux-arm64@2.0.0
   - sherpa-onnx-linux-x64@2.0.0
   - sherpa-onnx-win-x64@2.0.0
+  - '@expo/cli@58.1.23'
+  - '@expo/metro-config@58.0.25'
+  - '@expo/metro-file-map@58.0.8'
+  - '@expo/metro-runtime@58.0.18'
+  - '@expo/router-server@58.0.25'
+  - babel-preset-expo@58.0.28
+  - dompurify@3.5.1
+  - expo-file-system@58.0.16
+  - expo-modules-core@58.2.1
+  - expo-notifications@58.1.11
+  - expo-router@58.0.34
+  - expo-server@58.1.1
+  - expo@58.1.1
+  - '@babel/helper-string-parser@8.1.5'
+  - '@babel/helper-validator-identifier@8.1.5'
+  - '@babel/parser@8.1.5'
+  - '@babel/types@8.1.5'
+  - '@composio/core@0.33.0'
+  - '@composio/json-schema-to-zod@0.4.3'
+  - '@trycua/cua-driver-darwin-arm64@0.73.0'
+  - '@trycua/cua-driver-darwin-x64@0.73.0'
+  - '@trycua/cua-driver-linux-arm64-gnu@0.73.0'
+  - '@trycua/cua-driver-linux-x64-gnu@0.73.0'
+  - '@trycua/cua-driver-win32-arm64-msvc@0.73.0'
+  - '@trycua/cua-driver-win32-x64-msvc@0.73.0'
+  - '@trycua/cua-driver@0.73.0'

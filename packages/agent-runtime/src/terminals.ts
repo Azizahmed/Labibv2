@@ -11,7 +11,7 @@ import type {
   CreateTerminalResponse,
   TerminalOutputResponse,
   WaitForTerminalExitResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 
 export const DEFAULT_OUTPUT_BYTE_LIMIT = 1024 * 1024;
 

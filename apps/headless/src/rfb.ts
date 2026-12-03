@@ -125,7 +125,7 @@ export class RfbScreen implements ScreenSource {
     const sock = (this.o.connect ?? ((p, h) => netConnect(p, h)))(this.o.port, this.o.host ?? '127.0.0.1');
     this.sock = sock;
     const reader = new ByteReader();
-    sock.on('data', (d) => reader.push(d));
+    sock.on('data', (d) => reader.push(typeof d === 'string' ? Buffer.from(d) : d));
     const dead = (e?: Error): void => {
       reader.fail(e ?? new Error('the screen connection closed'));
       if (this.sock === sock) { this.sock = null; this.ready = null; }

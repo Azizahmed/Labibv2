@@ -1,6 +1,11 @@
 import { createDecipheriv } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { ed25519, x25519 } from '@noble/curves/ed25519';
+import { ed25519, x25519 } from '@noble/curves/ed25519.js';
+
+vi.mock('@noble/curves/ed25519.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@noble/curves/ed25519.js')>();
+  return { ...actual, x25519: { ...actual.x25519 } };
+});
 import { jsChannelCipher, localChannelCipher, nodeChannelCipher, type ChannelCipher } from './channelCipher';
 import {
   CHANNEL_CHUNK,
