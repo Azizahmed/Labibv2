@@ -8,8 +8,8 @@ export type IconName =
   | 'clock' | 'star' | 'lock' | 'external' | 'chevron-down' | 'chevron-up' | 'alert' | 'sparkle' | 'qr' | 'keyboard' | 'help' | 'minus' | 'phone'
   // the team screens
   | 'grid' | 'puzzle' | 'repeat' | 'trash' | 'play' | 'search' | 'gear' | 'threads'
-  // My tasks: the tab, a priority's flag
-  | 'tasks' | 'flag';
+  // My tasks: the tab, a priority's flag, a task's status action
+  | 'tasks' | 'flag' | 'more';
 
 export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: ColorValue; strokeWidth?: number; /** drawn filled in its colour (a lit star) */ filled?: boolean }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
@@ -73,6 +73,9 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, fille
       {name === 'keyboard' && (<><Rect {...p} x={2} y={6} width={20} height={12} rx={2} /><Line {...p} x1={6} y1={10} x2={6.01} y2={10} /><Line {...p} x1={10} y1={10} x2={10.01} y2={10} /><Line {...p} x1={14} y1={10} x2={14.01} y2={10} /><Line {...p} x1={18} y1={10} x2={18.01} y2={10} /><Line {...p} x1={8} y1={14} x2={16} y2={14} /></>)}
       {name === 'help' && (<><Circle {...p} cx={12} cy={12} r={10} /><Path {...p} d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><Line {...p} x1={12} y1={17} x2={12.01} y2={17} /></>)}
       {name === 'minus' && <Line {...p} x1={5} y1={12} x2={19} y2={12} />}
+      {name === 'more' && (<>
+        <Circle {...p} cx={5} cy={12} r={1} /><Circle {...p} cx={12} cy={12} r={1} /><Circle {...p} cx={19} cy={12} r={1} />
+      </>)}
       {name === 'phone' && (<><Rect {...p} x={5} y={2} width={14} height={20} rx={2} /><Line {...p} x1={12} y1={18} x2={12.01} y2={18} /></>)}
       {name === 'tool' && <Path {...p} d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />}
       {name === 'grid' && (<><Rect {...p} x={3} y={3} width={7} height={7} rx={2} /><Rect {...p} x={14} y={3} width={7} height={7} rx={2} /><Rect {...p} x={3} y={14} width={7} height={7} rx={2} /><Rect {...p} x={14} y={14} width={7} height={7} rx={2} /></>)}

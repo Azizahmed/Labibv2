@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Task } from '@appubot/protocol';
-import { dueLabel, dueNowCount, taskSections, withTask } from './tasks';
+import { dueLabel, dueNowCount, statusChange, statusChoices, taskSections, withTask } from './tasks';
 import { translate, translatePlural } from './i18n';
 
 let n = 0;
@@ -30,6 +30,17 @@ describe('My tasks on the phone', () => {
       task({ title: 'late', due: '2026-11-29' }), task({ title: 'today', due: TODAY }), task({ title: 'later', due: '2026-12-05' }),
       task({ title: 'done', due: TODAY, status: 'done' }), task({ title: 'bot', due: TODAY, assignee: { kind: 'bot', id: 'b' } }),
     ], TODAY)).toBe(2);
+  });
+
+  test('the status action offers To do, In progress and Done with the task\'s own marked, and sends only a change', () => {
+    const a = task({ title: 'a' });
+    expect(statusChoices(a)).toEqual([{ status: 'todo', current: true }, { status: 'in_progress', current: false }, { status: 'done', current: false }]);
+    expect(statusChange(a, 'in_progress')).toEqual({ status: 'in_progress' });
+    expect(statusChange(a, 'todo')).toBeNull();
+    const started = withTask([a], { ...a, status: 'in_progress' });
+    expect(taskSections(started).find((x) => x.status === 'in_progress')!.lines.map((l) => l.task.title)).toEqual(['a']);
+    expect(translate('ar', 'tasks.status.in_progress')).toBe('قيد التنفيذ');
+    expect(translate('en', 'tasks.setStatus', { title: 'a', status: 'To do' })).toBe('Status of “a”: To do. Change it');
   });
 
   test('a dismissed capture leaves the list; a changed one takes its place', () => {

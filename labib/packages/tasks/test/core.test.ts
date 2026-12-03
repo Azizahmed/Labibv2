@@ -123,6 +123,11 @@ describe('bots, by their agent token', () => {
     const own = await runTaskTool('task_capture', { title: 'Draft the reply', for: 'me', status: 'in_progress' }, call);
     expect(own).toMatch(/assigned to you/);
     const id = /: (task_\w+)/.exec(own)?.[1] ?? '';
+    expect(await runTaskTool('task_update', { id, status: 'todo' }, call)).toMatch(/\(todo, for you/);
+    expect(await runTaskTool('task_update', { id, status: 'in_progress' }, call)).toMatch(/\(in_progress, for you/);
+    expect((await bot.call('tasks.list', {})).items.find((x) => x.id === id)?.status).toBe('in_progress');
+    // the person's task stays theirs to start
+    expect(await errCode(bot.call('tasks.update', { id: captured.id, patch: { status: 'in_progress' } }))).toBe('forbidden');
     expect(await runTaskTool('task_update', { id, status: 'done' }, call)).toMatch(/done/);
     const listed = await runTaskTool('task_list', {}, call);
     expect(listed).toContain('Sign the lease');
@@ -145,6 +150,9 @@ describe('the window', () => {
     const heard = new Promise<number>((resolve) => { const off = owner.onAny((e, p) => { if (e === 'tasks.changed') { off(); resolve((p as { at: number }).at); } }); });
     const t = await owner.call('tasks.add', { title: 'Call the bank', priority: 'urgent' });
     expect(await heard).toBeGreaterThan(0);
+    const started = await owner.call('tasks.update', { id: t.id, patch: { status: 'in_progress' } });
+    expect(started.status).toBe('in_progress');
+    expect(JSON.parse(readFileSync(join(root, 'data', TASKS_FILE), 'utf8')).items.find((x: Task) => x.id === t.id).status).toBe('in_progress');
     const kept = await owner.call('tasks.update', { id: t.id, patch: { status: 'done' } });
     expect(kept.status).toBe('done');
     const file = join(root, 'data', TASKS_FILE);

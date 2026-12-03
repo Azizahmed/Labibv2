@@ -8,20 +8,22 @@
  *   a task onto an hour gives it that day and time (to the quarter hour); onto "All day", the day alone.
  * - Dragging a task onto "No date" clears its date.
  *
+ * A task in progress carries a clock before its title, and its state in the tooltip.
+ *
  * The grid follows the reading direction, so in Arabic Sunday is on the right and the arrows point the other way.
  */
 import { t, tn } from '@appubot/chat-core';
 import { useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { Task, TaskPatch } from '@appubot/protocol';
 import { useLang } from '../lang';
-import { changeTask, setTasksUi, useTasksUi, type TasksBridge } from './host';
-import { ChevronEnd, ChevronStart } from './icons';
+import { TASK_DRAG_TYPE, changeTask, setTasksUi, useTasksUi, type TasksBridge } from './host';
+import { ChevronEnd, ChevronStart, Clock } from './icons';
 import {
   HOUR_PX, clockStyle, dayNumber, durationWords, layoutDay, longDay, minutesOf, monthGrid, monthTitle, shiftAnchor, tasksByDay, timeAt, timeWords,
   weekDays, weekdayNames,
 } from './model';
 
-const DRAG_TYPE = 'application/x-labib-task';
+const DRAG_TYPE = TASK_DRAG_TYPE;
 /** how many chips a month's day shows before "+n more" */
 const MONTH_CHIPS = 3;
 /** the hour the week opens scrolled to when nothing is earlier */
@@ -29,14 +31,19 @@ const WEEK_FROM_HOUR = 7;
 /** where in the block the pointer took it, so a drop puts the block's top where the block's top is (px) */
 let grabOffset = 0;
 
+/** a task in progress says so on its chip or block: a clock before its title, and its state in the tooltip */
+const started = (task: Task): boolean => task.status === 'in_progress';
+const stateTip = (task: Task, text: string): string => (started(task) ? `${t('labib.tasks.status.in_progress')} · ${text}` : text);
+
 function Chip({ task, onDragStart, withTime }: { task: Task; onDragStart: (e: DragEvent, id: string) => void; withTime?: boolean }) {
   const lang = useLang();
   const at = withTime && task.time ? timeWords(task.time, lang, clockStyle()) : '';
   return (
     <div
-      className="lb-tasks-chip" draggable data-priority={task.priority} data-done={task.status === 'done' ? '' : undefined}
-      data-pending={task.review === 'pending' ? '' : undefined} title={at ? `${at} ${task.title}` : task.title} onDragStart={(e) => onDragStart(e, task.id)}
+      className="lb-tasks-chip" draggable data-priority={task.priority} data-status={task.status} data-done={task.status === 'done' ? '' : undefined}
+      data-pending={task.review === 'pending' ? '' : undefined} title={stateTip(task, at ? `${at} ${task.title}` : task.title)} onDragStart={(e) => onDragStart(e, task.id)}
     >
+      {started(task) ? <span className="lb-tasks-stateicon" data-status="in_progress" role="img" aria-label={t('labib.tasks.status.in_progress')}><Clock size={11} /></span> : null}
       {at ? <bdi className="lb-tasks-chiptime">{at}</bdi> : null}
       <span dir="auto">{task.title}</span>
     </div>
@@ -53,12 +60,15 @@ function Block({ task, top, height, lane, lanes, onDragStart }: { task: Task; to
   const short = height < 34;
   return (
     <div
-      className="lb-tasks-block" draggable data-priority={task.priority} data-done={task.status === 'done' ? '' : undefined}
-      data-pending={task.review === 'pending' ? '' : undefined} data-short={short ? '' : undefined} title={`${span} ${task.title}`}
+      className="lb-tasks-block" draggable data-priority={task.priority} data-status={task.status} data-done={task.status === 'done' ? '' : undefined}
+      data-pending={task.review === 'pending' ? '' : undefined} data-short={short ? '' : undefined} title={stateTip(task, `${span} ${task.title}`)}
       style={{ top, height, insetInlineStart: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
       onDragStart={(e) => { grabOffset = e.clientY - e.currentTarget.getBoundingClientRect().top; onDragStart(e, task.id); }}
     >
-      <span dir="auto" className="lb-tasks-blocktitle">{task.title}</span>
+      <span className="lb-tasks-blockline">
+        {started(task) ? <span className="lb-tasks-stateicon" data-status="in_progress" role="img" aria-label={t('labib.tasks.status.in_progress')}><Clock size={11} /></span> : null}
+        <span dir="auto" className="lb-tasks-blocktitle">{task.title}</span>
+      </span>
       <bdi className="lb-tasks-blocktime">{short ? from : span}</bdi>
     </div>
   );

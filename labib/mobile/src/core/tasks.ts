@@ -37,6 +37,15 @@ export function taskSections(items: readonly Task[]): { status: TaskStatus; line
   });
 }
 
+/**
+ * The status action on a task (its sheet): the three states, the task's own marked. A choice of its own state changes
+ * nothing; another is the change sent to the computer, which decides who may (`tasks.update`).
+ */
+export function statusChoices(t: Pick<Task, 'status'>): { status: TaskStatus; current: boolean }[] {
+  return STATUSES.map((status) => ({ status, current: status === t.status }));
+}
+export const statusChange = (t: Pick<Task, 'status'>, status: TaskStatus): { status: TaskStatus } | null => (status === t.status ? null : { status });
+
 /** the list with this task as the computer now has it (a dismissed one leaves) */
 export function withTask(items: readonly Task[], t: Task): Task[] {
   if (t.review === 'dismissed') return items.filter((x) => x.id !== t.id);

@@ -30,6 +30,36 @@ describe('the task book', () => {
     expect(b.list(owner)).toEqual([]);
   });
 
+  it('moves a task between To do, In progress and Done, with the day it was done only while it is', () => {
+    const b = book();
+    const t = b.add({ title: 'Write the brief' }, owner);
+    const started = b.update(t.id, { status: 'in_progress' }, owner);
+    expect(started.status).toBe('in_progress');
+    expect(started.doneAt).toBeUndefined();
+    expect(b.list(owner)[0]!.status).toBe('in_progress');
+    expect(b.update(t.id, { status: 'done' }, owner).doneAt).toBe(1_000);
+    const back = b.update(t.id, { status: 'in_progress' }, owner);
+    expect(back).toMatchObject({ status: 'in_progress' });
+    expect(back.doneAt).toBeUndefined();
+    expect(b.add({ title: 'Already going', status: 'in_progress' }, owner).status).toBe('in_progress');
+  });
+
+  it('on a team\'s computer, only the assignee (or an admin) starts a person\'s task, as they alone tick it off', () => {
+    const b = book();
+    const shared = b.add({ title: 'Team task', shared: true, assignee: { kind: 'person', id: 'm_sara' } }, sara);
+    expect(code(() => b.update(shared.id, { status: 'in_progress' }, omar))).toBe('forbidden');
+    expect(b.update(shared.id, { status: 'in_progress' }, sara).status).toBe('in_progress');
+    expect(b.update(shared.id, { status: 'todo' }, admin).status).toBe('todo');
+  });
+
+  it('a bot starts its own task, never the person\'s', () => {
+    const b = book();
+    const own = b.add({ title: 'Research', assignee: { kind: 'bot' } }, bot('b_r'));
+    expect(b.update(own.id, { status: 'in_progress' }, bot('b_r')).status).toBe('in_progress');
+    const theirs = b.add({ title: 'Sign' }, owner);
+    expect(code(() => b.update(theirs.id, { status: 'in_progress' }, bot('b_r', { manager: true })))).toBe('forbidden');
+  });
+
   it('keeps subtasks under their parent, refuses a loop, and removes them with it', () => {
     const b = book();
     const p = b.add({ title: 'Website', team: 'Design' }, owner);

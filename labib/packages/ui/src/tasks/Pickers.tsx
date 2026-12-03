@@ -6,13 +6,13 @@
  */
 import { t } from '@appubot/chat-core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { Bot, Task, TaskPriority } from '@appubot/protocol';
+import type { Bot, Task, TaskPriority, TaskStatus } from '@appubot/protocol';
 import { BotAvatar } from '../BotAvatar';
 import { useLang } from '../lang';
 import { setTaskSync, useTasksUi, type TasksBridge, type TasksKit } from './host';
-import { CalendarIcon, Check, ChevronEnd, ChevronStart, Flag, RefreshCw, User } from './icons';
+import { CalendarIcon, Check, ChevronEnd, ChevronStart, CircleCheck, CircleDashed, Clock, Flag, RefreshCw, User } from './icons';
 import {
-  DURATIONS, PRIORITIES, clockStyle, dayNumber, dueLabel, durationWords, longDay, monthGrid, monthTitle, moveDay, shiftAnchor, timeChoices,
+  DURATIONS, PRIORITIES, STATUSES, clockStyle, dayNumber, dueLabel, durationWords, longDay, monthGrid, monthTitle, moveDay, shiftAnchor, timeChoices,
   timeWords, weekdayNames,
 } from './model';
 
@@ -157,6 +157,40 @@ export function DueField({ task, today, kit, onChange, suggestedBy }: {
         <DateTimePanel due={task.due} time={task.time} duration={task.duration} today={today} onChange={onChange} onDone={() => setOpen(false)} />
       </kit.Popover>
     </span>
+  );
+}
+
+/** a state's own mark: a dashed ring (To do), a clock (In progress), a ticked ring (Done), in the state's colour */
+export function StatusIcon({ status, size = 15 }: { status: TaskStatus; size?: number }) {
+  const Icon = status === 'done' ? CircleCheck : status === 'in_progress' ? Clock : CircleDashed;
+  return <span className="lb-tasks-stateicon" data-status={status}><Icon size={size} /></span>;
+}
+
+/**
+ * The status menu: To do, In progress or Done, the current one marked. The way to move a task without dragging it (a
+ * keyboard, a screen reader): the app's menu opens with Enter or Space and the arrow keys pick.
+ */
+export function StatusMenu({ task, kit, onPick, children, className }: { task: Task; kit: TasksKit; onPick: (s: TaskStatus) => void; children?: ReactNode; className?: string }) {
+  const lang = useLang();
+  return (
+    <kit.Menu
+      align={alignFor(lang)} className="lb-tasks-menu" anchorClassName="lb-tasks-menuanchor"
+      trigger={(props) => (
+        <button
+          type="button" className={`lb-tasks-pickbtn lb-tasks-statusbtn ${className ?? ''}`} data-status={task.status}
+          aria-label={t('labib.tasks.setStatus', { title: task.title, status: t(`labib.tasks.status.${task.status}`) })} {...props}
+        >
+          {children ?? <StatusIcon status={task.status} />}
+        </button>
+      )}
+      items={STATUSES.map((st) => ({
+        label: t(`labib.tasks.status.${st}`),
+        leading: <StatusIcon status={st} />,
+        current: st === task.status,
+        hint: st === task.status ? <Check size={14} /> : undefined,
+        onSelect: () => { if (st !== task.status) onPick(st); },
+      }))}
+    />
   );
 }
 
