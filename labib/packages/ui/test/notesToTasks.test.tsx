@@ -3,6 +3,7 @@
  * computer runs), once; the line then keeps an In Tasks mark in its Markdown, which survives the note being read
  * again; the task opens its note, and the mark opens the task. One way only: ticking either side leaves the other.
  */
+import { readFileSync } from 'node:fs';
 import { createElement as h, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -15,7 +16,8 @@ import { installTranslations } from '../src/i18n';
 import { TaskList, previewTaskHandlers, resetTasksUi, setTasksUi, showTask, tasksUi, type TasksBridge, type TasksKit } from '../src/tasks';
 import { markSentLater, notesUi, previewNoteHandlers, reloadNotes, resetNotesUi, selectNote, showNote, type NotesBridge } from '../src/notes';
 import { selectedLines, sendableLines, sendingField, sendLinesToTasks, type SendDeps } from '../src/notes/editor/send';
-import { sentNotice } from '../src/notes/View';
+import { iconSvg, MIRRORED_ICONS } from '../src/notes/editor/icons';
+import { Icon, sentNotice } from '../src/notes/View';
 import { NOTES_AR, NOTES_EN } from '../src/notes/strings';
 
 beforeAll(async () => {
@@ -230,6 +232,17 @@ describe('between the two tabs', () => {
     expect(say(1, 100)).toEqual(['أُرسلت إلى المهام، وكان 100 بند فيها بالفعل.']);
     expect(say(0, 2)).toEqual(['البندان كلاهما في المهام بالفعل.']);
     expect(say(0, 5)).toEqual(['البنود الـ5 كلها في المهام بالفعل.']);
+  });
+
+  it('Send to Tasks\' icon (the bar\'s and the line\'s button) turns round in Arabic; icons with no direction do not', () => {
+    expect([...MIRRORED_ICONS]).toEqual(['listPlus']);
+    expect(iconSvg('listPlus', 13)).toContain('class="lb-notes-flip"');
+    expect(iconSvg('bold')).not.toContain('lb-notes-flip');
+    expect(renderToStaticMarkup(h(Icon, { name: 'listPlus' }))).toContain('lb-notes-flip');
+    const css = readFileSync(new URL('../src/notes/notes.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/html\[dir='rtl'\] \.lb-notes-flip \{ transform: scaleX\(-1\); \}/);
+    // the line's own button draws the same icon
+    expect(readFileSync(new URL('../src/notes/editor/widgets.ts', import.meta.url), 'utf8')).toContain("iconSvg('listPlus', 13)");
   });
 
   it('the words, in English and Arabic', () => {
