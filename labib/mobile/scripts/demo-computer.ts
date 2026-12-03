@@ -19,7 +19,7 @@
  * - the phone's "Teach as a routine": a skill saved for the bot (`routine-…`), shown in its settings
  * - anything else: a short Markdown reply
  * A line typed into this terminal is sent to the bot's chat as you (say "expenses" while a call is on, from here).
- * A second bot ("Ledger") and a group are there for the lists. Ctrl+C stops it; its data is in a temporary folder.
+ * A second bot ("Ledger") and a group are there for the lists; My tasks and Notes have a few of the person's and one Ledger wrote. Ctrl+C stops it; its data is in a temporary folder.
  */
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,6 +30,7 @@ import { sampleCards } from '@labib/genui';
 import { genuiFromCore } from '@labib/genui/host';
 import { addDays, dayKey } from '@labib/tasks';
 import { createTasksHost } from '@labib/tasks/host';
+import { createNotesHost } from '@labib/notes/host';
 import { createCore } from '../../../apps/desktop/src/main/core/app';
 import { FakeRuntime } from '../../../apps/desktop/src/main/core/testing/fakeRuntime';
 import { RpcError, silentLogger } from '../../../apps/desktop/src/main/core/util';
@@ -57,6 +58,8 @@ const core = createCore({
   genui: (ctx) => genuiFromCore(ctx),
   // My tasks, as the desktop has them (the Tasks tab)
   tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+  // Notes, as the desktop keeps them (the Tasks tab's Notes side)
+  notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
 });
 
 async function connect(token: string, id: string): Promise<GatewayClient> {
@@ -104,7 +107,21 @@ async function main(): Promise<void> {
     if (ledgerBot) {
       const ledger = await connect(core.ctx.auth.issueAgentToken({ botId: ledgerBot.id, threadId: core.services.threads.chatFor(ledgerBot.id).id }), 'demo-ledger');
       await ledger.call('tasks.add', { title: ar ? 'سداد فاتورة الكهرباء' : 'Pay the electricity bill', due: today });
+      // Notes: one Ledger wrote from its chat
+      await ledger.call('notes.add', ar
+        ? { title: 'ملخص: أسعار المنافسين', body: 'قارنتُ خمسة منافسين:\n\n- اثنان يحاسبان لكل مستخدم\n- ثلاثة يحاسبون لكل وكيل\n\nالوسيط **120 ريالًا** شهريًا.', tags: ['بحث'] }
+        : { title: 'Summary: competitor prices', body: 'I compared five competitors:\n\n- Two charge per seat\n- Three charge per bot\n\nThe median is **120 SAR** a month.', tags: ['Research'] });
     }
+    // Notes: a few of the person's, one in the other language
+    await owner.call('notes.add', ar
+      ? { title: 'Client call notes', body: '## Points\n- The client wants a full Arabic version\n- [ ] Send the proposal before Sunday', tags: ['اجتماع'] }
+      : { title: 'ملاحظات الاجتماع مع العميل', body: '## النقاط\n- طلب العميل نسخة عربية كاملة\n- [ ] إرسال العرض قبل الأحد', tags: ['Meeting'] });
+    await owner.call('notes.add', ar
+      ? { title: 'أفكار للموقع', body: 'صفحة رئيسية أوضح:\n\n1. جملة واحدة عمّا يفعله لبيب\n2. مقطع قصير لوكيل يعمل\n3. الأسعار بالريال', tags: ['أفكار'] }
+      : { title: 'Ideas for the website', body: 'A cleaner landing page:\n\n1. One sentence on what Labib does\n2. A short video of a bot at work\n3. Prices in SAR', tags: ['Ideas'] });
+    await owner.call('notes.add', ar
+      ? { title: 'اجتماع الفريق — مراجعة الميزانية', body: '## البنود\n- [x] أرقام الربع الأول\n- [ ] مصروفات التسويق\n- [ ] خطة التوظيف\n\n**التالي:** ترسل نورة الجدول المعدّل يوم *الخميس*.', tags: ['اجتماع'], pinned: true }
+      : { title: 'Team meeting — budget review', body: '## Agenda\n- [x] Q1 numbers\n- [ ] Marketing spend\n- [ ] Hiring plan\n\n**Next:** Noura sends the revised sheet by *Thursday*.', tags: ['Meeting'], pinned: true });
   }
 
   runtime.reply = async (text) => {

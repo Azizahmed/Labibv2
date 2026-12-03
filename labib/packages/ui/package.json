@@ -36,6 +36,8 @@
     "./cloudPromo": "./src/cloudPromo/index.ts",
     "./tasks": "./src/tasks/index.ts",
     "./tasks/host": "./src/tasks/host.ts",
+    "./notes": "./src/notes/index.ts",
+    "./notes/host": "./src/notes/host.ts",
     "./theme": "./src/theme/index.ts"
   },
   "sideEffects": [
@@ -50,13 +52,25 @@
   "dependencies": {
     "@appubot/chat-core": "workspace:*",
     "@appubot/protocol": "workspace:*",
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@labib/avatar": "workspace:*",
     "@labib/brand": "workspace:*",
     "@labib/catalogue": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/mcp-apps": "workspace:*",
+    "@labib/notes": "workspace:*",
     "@labib/tasks": "workspace:*",
-    "@labib/workspaces": "workspace:*"
+    "@labib/workspaces": "workspace:*",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
+    "katex": "^0.19.1"
   },
   "peerDependencies": {
     "react": ">=18",

@@ -7,6 +7,7 @@ import { settingsFromServer } from './choices';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t } from './i18n'; // LABIB: the operator's low-credit toast, in the window's language
 import { reloadTasks as labibTasksChanged } from '@labib/ui/tasks/host'; // LABIB: My tasks read their list again on `tasks.changed`
+import { notesChanged as labibNotesChanged } from '@labib/ui/notes/host'; // Notes read again on `notes.changed`, once their tab was opened
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -373,6 +374,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     // LABIB: My tasks changed on the computer on screen: the page and the rail's badge read the list again (@labib/ui/tasks)
     case 'tasks.changed':
       void labibTasksChanged();
+      return;
+    // Notes changed on the computer on screen (made, edited, removed here or on another screen): the list, and the open
+    // note when it is the one and nothing typed here waits (@labib/ui/notes)
+    case 'notes.changed':
+      labibNotesChanged(payload as P<'notes.changed'>);
       return;
     // LABIB: an agent's accounts changed (contract 4): its page reads `accounts.list` again itself
     case 'accounts.updated':

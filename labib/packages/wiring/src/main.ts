@@ -10,7 +10,8 @@
  * given the main window, where the Browser tab lays a page), the chat channels beside Telegram
  * (`chatChannels`: Slack, Discord, WhatsApp, Teams), and shared agent accounts (`accounts`, @labib/accounts: an
  * agent's sign-ins as accounts, the pool that picks each turn's account, Claude Code's cache and context settings), and
- * My tasks (`tasks`, @labib/tasks: the person's tasks in the workspace's data folder).
+ * My tasks (`tasks`, @labib/tasks: the person's tasks in the workspace's data folder), and Notes (`notes`, @labib/notes:
+ * the person's Markdown notes, one file each in the workspace's data folder).
  * apps/desktop/src/main/index.ts spreads this into `createCore` with one `// LABIB:` line (registered in
  * docs/UPSTREAM.md).
  *
@@ -43,6 +44,7 @@ import { createElectronBrowser } from '@labib/webmcp/electron';
 import { createChatChannels, type ChannelsCore, type ChatChannelsService } from '@labib/channels';
 import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@labib/accounts';
 import { createTasksHost, type TasksCore, type TasksHostApi } from '@labib/tasks/host';
+import { createNotesHost, type NotesCore, type NotesHostApi } from '@labib/notes/host';
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import type { Resting } from '@labib/hibernate/electron';
@@ -81,6 +83,8 @@ export interface LabibMainOverrides {
   accounts?: (ctx: AccountsCore) => AccountsHostApi;
   /** My tasks (`CoreDeps.tasks`, @labib/tasks): the person's tasks in the workspace's data folder, `tasks.*` */
   tasks?: (ctx: TasksCore) => TasksHostApi;
+  /** Notes (`CoreDeps.notes`, @labib/notes): the person's notes in the workspace's data folder, `notes.*` */
+  notes?: (ctx: NotesCore) => NotesHostApi;
 }
 
 export interface LabibVmOptions {
@@ -151,6 +155,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     chatChannels: (ctx) => createChatChannels(ctx),
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

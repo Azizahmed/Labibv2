@@ -52,7 +52,7 @@ export interface TasksKit {
   }>;
 }
 
-export type TasksView = 'tasks' | 'schedule';
+export type TasksView = 'tasks' | 'schedule' | 'notes';
 
 export interface TasksUi {
   items: Task[];

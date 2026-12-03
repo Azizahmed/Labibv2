@@ -8,7 +8,7 @@
  * key came with the QR), and the token the computer answers with is kept in the secure store.
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
-import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
@@ -35,6 +35,7 @@ import {
 } from '../core/workspaces';
 import type { Mark } from '@labib/workspaces/marks';
 import { emptyTasks, withTask, type PhoneTasks } from '../core/tasks';
+import { emptyNotes, withNote, type NoteSave, type PhoneNotes } from '../core/notes';
 import { ComputerLink } from './link';
 import { ensurePush, type PushAvailability } from './push';
 import * as storage from './storage';
@@ -56,6 +57,8 @@ export interface Model {
   workspaces: WorkspacesModel;
   /** My tasks on the computer on screen (core/tasks.ts) */
   tasks: PhoneTasks;
+  /** Notes on the computer on screen (core/notes.ts): read once the person opens them */
+  notes: PhoneNotes;
 }
 
 export const model = createStore<Model>({
@@ -70,6 +73,7 @@ export const model = createStore<Model>({
   push: { state: 'unknown' },
   workspaces: emptyWorkspaces(),
   tasks: emptyTasks(),
+  notes: emptyNotes(),
 });
 
 const patch = (f: (m: Model) => Partial<Model>) => model.set((m) => ({ ...m, ...f(m) }));
@@ -103,7 +107,7 @@ async function connect(c: Computer): Promise<void> {
   link?.stop();
   link = null;
   endSwitching();
-  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: emptyTasks() }));
+  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: emptyTasks(), notes: emptyNotes() }));
   const token = await storage.getToken(c.id);
   if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); return; }
   const device = await storage.deviceIdentity();
@@ -115,6 +119,8 @@ async function connect(c: Computer): Promise<void> {
       if (event === 'workspaces.updated') setWorkspaces(c.id, (payload as { items: Workspace[] }).items);
       // My tasks changed on the computer (from its window, another phone or a bot): read the list again
       if (event === 'tasks.changed') void loadTasks();
+      // Notes changed on the computer (its window, another phone, a bot): the list again, once the person opened Notes
+      if (event === 'notes.changed' && model.get().notes.opened) void loadNotes();
       onEvent(event, payload);
     },
     onHello: (info) => { if (link === l) void onHello(info, l, c.id); },
@@ -167,6 +173,7 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   const doneSwitch = resynced(model.get().workspaces.switching, info);
   void loadWorkspaces(l, computerId).finally(() => { if (doneSwitch) endSwitching(); });
   void loadTasks();
+  if (model.get().notes.opened) void loadNotes();
   const open = model.get().openThreadId;
   // the stream broke and could not be continued: what is on screen may have missed events
   if (!info.resumed && open) void loadHistory(open, { fresh: true });
@@ -721,6 +728,68 @@ export async function changePhoneTask(id: string, change: Pick<TaskPatch, 'statu
     return true;
   } catch {
     if (before) patch((m) => ({ tasks: { ...m.tasks, items: m.tasks.items.some((x) => x.id === id) ? m.tasks.items.map((x) => (x.id === id ? before : x)) : [...m.tasks.items, before] } }));
+    return false;
+  }
+}
+
+/* ---------- Notes ---------- */
+
+/** The computer's notes again (what this phone may see: on a team's computer, the member's own and the shared), with the search on screen. */
+export async function loadNotes(query: string = model.get().notes.query): Promise<void> {
+  // opened even with no link yet: the reconnect (onHello) reads it then
+  patch((m) => ({ notes: { ...m.notes, query, opened: true } }));
+  const l = link;
+  if (!l) return;
+  try {
+    const { items } = await l.call('notes.list', query.trim() ? { query: query.trim() } : {});
+    if (link === l && model.get().notes.query === query) patch((m) => ({ notes: { ...m.notes, items, loaded: true, unavailable: false } }));
+  } catch (e) {
+    const code = errorCode(e);
+    // an older computer has no Notes; any other failure (the link dropped) keeps what was on screen, and a reconnect reads again
+    if (link === l && (code === 'unavailable' || code === 'method_not_found')) patch((m) => ({ notes: { ...m.notes, loaded: true, unavailable: true, items: [] } }));
+  }
+}
+
+/** One note in full, or null when it is gone (or the computer refused). */
+export async function openPhoneNote(id: string): Promise<Note | null> {
+  try { return await callComputer('notes.get', { id }); } catch { return null; }
+}
+
+/** A new, empty note of the person's. */
+export async function addPhoneNote(): Promise<Note | null> {
+  try {
+    const n = await callComputer('notes.add', { title: '', body: '' });
+    patch((m) => ({ notes: { ...m.notes, items: withNote(m.notes.items, n) } }));
+    return n;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Save the note's title and words, from the copy read at `base` (its `updatedAt`). Another screen saved first: the
+ * computer refuses (`conflict`) and the newer note comes back, so nothing is written over.
+ */
+export async function savePhoneNote(id: string, change: { title: string; body: string }, base: number): Promise<NoteSave> {
+  try {
+    const n = await callComputer('notes.update', { id, patch: change, base });
+    patch((m) => ({ notes: { ...m.notes, items: withNote(m.notes.items, n) } }));
+    return { ok: true, note: n };
+  } catch (e) {
+    if (errorCode(e) === 'conflict') {
+      const newer = await openPhoneNote(id);
+      if (newer) return { ok: false, conflict: newer };
+    }
+    return { ok: false };
+  }
+}
+
+export async function removePhoneNote(id: string): Promise<boolean> {
+  try {
+    await callComputer('notes.remove', { id });
+    patch((m) => ({ notes: { ...m.notes, items: m.notes.items.filter((x) => x.id !== id) } }));
+    return true;
+  } catch {
     return false;
   }
 }

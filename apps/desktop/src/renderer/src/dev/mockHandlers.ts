@@ -25,6 +25,7 @@ import { mockLimits } from './mockLimits';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 import { createAccountsHandlers } from './mockAccounts'; // LABIB: shared agent accounts in the preview
 import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
+import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
@@ -1004,6 +1005,16 @@ export function createHandlers(g: MockGateway): Handlers {
       fail: (code, message) => new GatewayError(code, message),
       empty: typeof location !== 'undefined' && new URLSearchParams(location.search).get('tasks') === 'empty',
       calendars: !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('calendar') === 'none'), // LABIB: `?calendar=none`: no calendar connected for sync
+    }),
+    // Notes (@labib/notes' own book, in memory) in the preview: a meeting, ideas, a table with code and math, a note in
+    // the other language and one Ledger made; `?notes=empty` starts with none, `?notes=long` adds a long note
+    ...previewNoteHandlers({
+      botId: IDS.ledger, botChat: IDS.ledgerChat,
+      lang: () => { try { return localStorage.getItem('appubot:language') ?? 'en'; } catch { return 'en'; } },
+      changed: (id) => g.emit('notes.changed', { at: Date.now(), id }),
+      fail: (code, message) => new GatewayError(code, message),
+      empty: typeof location !== 'undefined' && new URLSearchParams(location.search).get('notes') === 'empty',
+      long: typeof location !== 'undefined' && new URLSearchParams(location.search).get('notes') === 'long',
     }),
     // LABIB: the developer Inspector keeps nothing in the preview
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),

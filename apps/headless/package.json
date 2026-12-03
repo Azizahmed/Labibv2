@@ -16,6 +16,7 @@
     "@labib/accounts": "workspace:*",
     "@labib/channels": "workspace:*",
     "@labib/genui": "workspace:*",
+    "@labib/notes": "workspace:*",
     "@labib/tasks": "workspace:*",
     "jpeg-js": "^0.4.4",
     "ws": "^8.23.1",

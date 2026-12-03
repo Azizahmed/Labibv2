@@ -1,12 +1,14 @@
 /**
- * The My tasks page («مهامي»), in the main area where the chat usually is: its title, the view tabs Tasks · Schedule
- * (Gantt comes in the next round: the owner's decision 5), and the view. The one ✕ closes it (and Escape).
+ * The My tasks page («مهامي»), in the main area where the chat usually is: its title, the view tabs Tasks · Schedule ·
+ * Notes (Gantt comes in the next round: the owner's decision 5), and the view. The one ✕ closes it (and Escape).
+ * Notes (the owner's gonote, with its CodeMirror editor) is loaded the first time its tab opens, never before.
  */
 import { t } from '@appubot/chat-core';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
+import type { NotesBridge } from '../notes/host';
 import { CloseButton } from '../CloseButton';
 import { closeTasks, setTasksUi, useTasksUi, type TasksBridge, type TasksKit, type TasksView } from './host';
-import { CalendarIcon, ListChecks } from './icons';
+import { CalendarIcon, ListChecks, NotesIcon } from './icons';
 import { TaskList } from './List';
 import { SyncButton } from './Pickers';
 import { Schedule } from './Schedule';
@@ -15,9 +17,12 @@ import './tasks.css';
 const VIEWS: { id: TasksView; icon: typeof ListChecks }[] = [
   { id: 'tasks', icon: ListChecks },
   { id: 'schedule', icon: CalendarIcon },
+  { id: 'notes', icon: NotesIcon },
 ];
 
-export function TasksPage({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit }) {
+const NotesView = lazy(() => import('../notes/View'));
+
+export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: TasksKit; notes?: NotesBridge }) {
   const view = useTasksUi((s) => s.view);
   const loaded = useTasksUi((s) => s.loaded);
   const unavailable = useTasksUi((s) => s.unavailable);
@@ -25,7 +30,7 @@ export function TasksPage({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA')) return;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return; // a note being written keeps its Escape
       closeTasks();
     };
     window.addEventListener('keydown', onKey);
@@ -40,16 +45,17 @@ export function TasksPage({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit 
           <CloseButton onClose={closeTasks} label={t('labib.tasks.close')} />
         </div>
         <div className="lb-tasks-tabs" role="tablist" aria-label={t('labib.tasks.views')}>
-          {VIEWS.map(({ id, icon: Icon }) => (
+          {VIEWS.filter((v) => v.id !== 'notes' || notes).map(({ id, icon: Icon }) => (
             <button key={id} type="button" role="tab" aria-selected={view === id} data-view={id} className="lb-tasks-tab" onClick={() => setTasksUi({ view: id })}>
               <Icon size={15} />{t(`labib.tasks.view.${id}`)}
             </button>
           ))}
-          <SyncButton bridge={bridge} kit={kit} />
+          {view !== 'notes' ? <SyncButton bridge={bridge} kit={kit} /> : null}
         </div>
       </header>
-      <div className="lb-tasks-body" role="tabpanel">
-        {unavailable ? <p className="lb-tasks-empty">{t('labib.tasks.unavailable')}</p>
+      <div className="lb-tasks-body" role="tabpanel" {...(view === 'notes' ? { 'data-view': 'notes' } : {})}>
+        {view === 'notes' && notes ? <Suspense fallback={<p className="lb-tasks-empty">{t('labib.notes.loading')}</p>}><NotesView bridge={notes} kit={kit} /></Suspense>
+          : unavailable ? <p className="lb-tasks-empty">{t('labib.tasks.unavailable')}</p>
           : !loaded ? <p className="lb-tasks-empty">{t('labib.tasks.loading')}</p>
           : view === 'schedule' ? <Schedule bridge={bridge} />
           : <TaskList bridge={bridge} kit={kit} />}

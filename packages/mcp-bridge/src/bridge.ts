@@ -19,6 +19,7 @@ import { addConnectorTools } from './connectorTools';
 import { registerGenuiTools } from '@labib/genui/bridge';
 import { addWebTools } from '@labib/webmcp/bridge'; // LABIB: WebMCP's tools (labib/packages/webmcp)
 import { registerTaskTools } from '@labib/tasks/bridge'; // LABIB: My tasks' tools (task_capture, task_list, task_update)
+import { registerNoteTools } from '@labib/notes/bridge'; // LABIB: Notes' tools (note_list, note_read, note_create, note_update)
 
 const url = process.env.APPUBOT_GATEWAY_URL ?? 'http://127.0.0.1:7890';
 const token = process.env.APPUBOT_TOKEN ?? '';
@@ -128,6 +129,8 @@ registerGenuiTools(
 );
 // LABIB: My tasks (labib/packages/tasks): each tool one `tasks.*` call; the core decides by this session's bot id
 registerTaskTools((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
+// LABIB: Notes (labib/packages/notes): each tool one or two `notes.*` calls; the core decides by this session's bot id
+registerNoteTools((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
 server.registerTool('start_goal', { description: U.start_goal.description, inputSchema: U.start_goal.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async ({ objective, max_turns, hours }) => {
   try {
     await waitConnected();

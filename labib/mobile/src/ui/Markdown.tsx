@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { blocks, type Block, type Inline } from '../core/markdownLite';
 import type { TypeRole } from '../core/theme';
+import { Icon } from './Icon';
 import { AppText } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
@@ -34,6 +35,14 @@ function BlockView({ b, look }: { b: Block; look: Look }) {
     case 'paragraph': return <AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
     case 'heading': return <AppText auto own selectable weight="semibold" size={b.level === 1 ? 'heading' : look.size} fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
     case 'bullet': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>•</AppText><AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+    case 'check': return (
+      <View style={s.item}>
+        <View accessibilityRole="checkbox" accessibilityState={{ checked: b.done }} style={[s.box, b.done ? { backgroundColor: c.accent, borderColor: c.accent } : { borderColor: c.faint }]}>
+          {b.done ? <Icon name="check" size={12} color={c.onAccent} strokeWidth={3} /> : null}
+        </View>
+        <AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink, b.done ? { color: c.muted, textDecorationLine: 'line-through' } : null]}><Spans items={b.inline} look={look} /></AppText>
+      </View>
+    );
     case 'number': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>{b.n}.</AppText><AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
     case 'quote': return <View style={s.quote}><AppText size={look.size} auto selectable tone="fg2" fontText={plain(b.inline)}><Spans items={b.inline} look={look} /></AppText></View>;
     case 'rule': return <View style={{ height: 1, backgroundColor: c.border }} />;
@@ -58,6 +67,7 @@ const useStyles = makeStyles((t) => ({
   inlineCode: { fontFamily: t.font.mono, backgroundColor: t.c.codeBg, fontSize: 14 },
   mono: { fontFamily: t.font.mono },
   item: { flexDirection: 'row', gap: space.sm },
+  box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.6, alignItems: 'center', justifyContent: 'center', marginTop: 3 },
   quote: { borderStartWidth: 3, borderStartColor: t.c.border, paddingStart: space.md },
   code: { backgroundColor: t.c.codeBg, borderRadius: radius.sm, padding: space.md },
 }));

@@ -20,6 +20,7 @@
     "@labib/learning": "workspace:*",
     "@labib/mcp-apps": "workspace:*",
     "@labib/office-mcp": "workspace:*",
+    "@labib/notes": "workspace:*",
     "@labib/tasks": "workspace:*",
     "@labib/ui": "workspace:*",
     "@labib/vm-client": "workspace:*",

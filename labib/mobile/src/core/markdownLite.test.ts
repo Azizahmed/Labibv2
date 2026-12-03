@@ -33,4 +33,12 @@ describe('blocks', () => {
   test('HTML is only text', () => {
     expect(blocks('<script>alert(1)</script>')).toEqual([{ kind: 'paragraph', inline: [{ kind: 'text', text: '<script>alert(1)</script>' }] }]);
   });
+
+  test('a checklist: ticked and open items, apart from plain bullets', () => {
+    expect(blocks('- [x] Q1 numbers\n- [ ] أرقام التسويق\n- plain').map((x) => (x.kind === 'check' ? `check:${x.done}` : x.kind))).toEqual(['check:true', 'check:false', 'bullet']);
+  });
+
+  test('a callout\'s head reads as its title', () => {
+    expect(blocks('> [!tip] Decision\n> Keep it.')).toEqual([{ kind: 'quote', inline: [{ kind: 'bold', text: 'Decision' }] }, { kind: 'quote', inline: [{ kind: 'text', text: 'Keep it.' }] }]);
+  });
 });
