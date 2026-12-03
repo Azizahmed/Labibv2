@@ -3,7 +3,8 @@
  * gonote): the list on the start side (search, All notes / Pinned / a tag, New note; each note's title, first words,
  * date, picture and tags) and the open note on the other (its title, tags, pin, share and delete, the Markdown editor
  * with its slash menu, and the formatting bar at its foot). Loaded on the tab's first opening only (Page.tsx `lazy`),
- * so CodeMirror costs nothing until then.
+ * so CodeMirror costs nothing until then. A checklist line goes to Tasks from its own button, the bar's Send to Tasks
+ * or Ctrl+Shift+Enter (editor/send.ts), once, and keeps an In Tasks mark that opens its task.
  */
 import { t } from '@appubot/chat-core';
 import { startCompletion } from '@codemirror/autocomplete';
@@ -11,14 +12,15 @@ import type { EditorView } from '@codemirror/view';
 import type { NoteSummary } from '@appubot/protocol';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLang } from '../lang';
-import type { TasksKit } from '../tasks/host';
+import { showTask, type TasksKit } from '../tasks/host';
 import { clockStyle, dateLocale, timeWords } from '../tasks/model';
 import { NoteEditor } from './editor/Editor';
 import { insertLink, markdownForFile, toggleLines, toggleWrap, type LineKind, type Wrap } from './editor/commands';
 import { iconSvg, type IconName } from './editor/icons';
 import type { NotesEditorConfig } from './editor/config';
+import { sendableLines, sendLinesToTasks } from './editor/send';
 import {
-  editNote, flushNote, newNote, reloadNotes, removeNote, selectNote, setNoteFlags, setNotesFilter, setNotesQuery, setNotesWords, shownNotes, useNotesUi,
+  editNote, flushNote, markSentLater, newNote, reloadNotes, removeNote, selectNote, setNoteFlags, setNotesFilter, setNotesQuery, setNotesWords, shownNotes, useNotesUi,
   type NotesBridge, type NotesFilter,
 } from './host';
 import './notes.css';
@@ -159,6 +161,9 @@ function NotePane({ bridge, kit }: { bridge: NotesBridge; kit: TasksKit }) {
   const titleRef = useRef<HTMLInputElement>(null);
   const fileInput = useRef<{ kind: 'image' | 'file'; view: EditorView } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  // the open note's id, for Send to Tasks (the pane is the one note's: Notes keys it by the note)
+  const noteId = useRef(open?.id);
+  if (open?.id) noteId.current = open.id;
 
   // a new note starts at its title
   useEffect(() => { if (open && !open.title && !open.body) titleRef.current?.focus(); }, [open?.id]);
@@ -185,6 +190,24 @@ function NotePane({ bridge, kit }: { bridge: NotesBridge; kit: TasksKit }) {
     attach: (v, kind) => {
       fileInput.current = { kind, view: v };
       if (picker.current) { picker.current.accept = kind === 'image' ? 'image/*' : ''; picker.current.click(); }
+    },
+    // each line one task of the person's, titled from its words, linked back to this note; then marked In Tasks
+    sendToTasks: (v, lines) => {
+      const id = noteId.current;
+      if (!id) return;
+      void sendLinesToTasks(v, lines, {
+        add: (title, done) => bridge.addTask({ title, note: id, ...(done ? { status: 'done' as const } : {}) }),
+        markLater: (index, title, taskId) => markSentLater(bridge, id, index, title, taskId),
+        sendingLabel: t('labib.notes.sending'),
+      }).then(({ sent, failed }) => {
+        if (sent) bridge.toast(t('labib.notes.sentToTasks'), 'success');
+        if (failed) bridge.toast(t('labib.notes.sendFailed'), 'error');
+        if (!sent && !failed) bridge.toast(t('labib.notes.sendNone'), 'info');
+      });
+    },
+    openTask: (taskId) => {
+      void flushNote(bridge);
+      if (!showTask(taskId)) bridge.toast(t('labib.notes.taskGone'), 'info');
     },
   }), [bridge]);
 
@@ -281,6 +304,7 @@ function NotePane({ bridge, kit }: { bridge: NotesBridge; kit: TasksKit }) {
         <ToolButton kit={kit} icon="list" label={t('labib.notes.fmt.bullet')} onClick={lines('bullet')} />
         <ToolButton kit={kit} icon="listOrdered" label={t('labib.notes.fmt.numbered')} onClick={lines('numbered')} />
         <ToolButton kit={kit} icon="checklist" label={t('labib.notes.fmt.checklist')} onClick={lines('checklist')} />
+        <ToolButton kit={kit} icon="listPlus" label={t('labib.notes.sendToTasksHint')} onClick={run((v) => config.sendToTasks(v, sendableLines(v.state)))} />
         <ToolButton kit={kit} icon="quote" label={t('labib.notes.fmt.quote')} onClick={lines('quote')} />
         <span className="lb-notes-sep" aria-hidden />
         <ToolButton kit={kit} icon="image" label={t('labib.notes.fmt.image')} onClick={run((v) => config.attach(v, 'image'))} />

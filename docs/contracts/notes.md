@@ -51,6 +51,28 @@ update, so a routine's or another bot's turn is refused. No bot tool removes a n
 The Notes tab loads only when first opened (`React.lazy`: CodeMirror, the editor and KaTeX stay out of the window until
 then). Ask AI opens the chosen bot's chat with the note or the selection already in the composer.
 
+## Send to Tasks
+
+A checklist line (`- [ ] …`) becomes a task of the person's, by their choice only: the button at the line's end (shown
+while the pointer is over it), the bar's Send to Tasks, or Ctrl+Shift+Enter (⌘⇧↩), on the line or on every checklist
+line of a selection; on the phone, the small button beside each line while the note is read. The task is made with
+`tasks.add {title, note}` by the person's own connection, so it is theirs under My tasks' usual team rules (a ticked line
+makes a done task). Then the line ends in an HTML comment carrying the task's id:
+
+```markdown
+- [ ] Call the bank <!-- task:task_mfx2k01a9c -->
+```
+
+Why this form: it lives in the note's Markdown, so it survives a reload, the phone, a bot's read and write and a copy to
+another Markdown app; Markdown readers draw nothing for a comment, so the line reads as written anywhere else, in any
+language, with no stray link words; and it sits after the words, so editing them keeps it. The editor draws it as In
+Tasks, which opens the task on the Tasks tab; a line with it is never sent again. The task's Open its note comes back to
+the Notes tab on that note.
+
+One way only: the task takes the line's words and tick when it is sent. Ticking the task or the line afterwards, or
+editing either, does not change the other. No note text makes a task on its own: a bot that reads a note sees the
+comment as text, and makes tasks only with its own task tools, under their rules.
+
 ## Not in this round
 
 HTML embed, Whiteboard, Record meeting, in-place AI rewrite (Keep / Discard) and the spreadsheet table grid. Edits made

@@ -151,4 +151,14 @@ describe('the window', () => {
     expect(readFileSync(file, 'utf8')).toContain('Call the bank');
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o077).toBe(0);
   });
+
+  it('a task sent from a note keeps the note it opens, through the gateway and in the file; a bot\'s link is dropped', async () => {
+    const owner = await connect(core.ownerToken, 'owner-window-note');
+    const t = await owner.call('tasks.add', { title: 'Buy milk', note: 'note_shop' });
+    expect(t.note).toBe('note_shop');
+    expect((await owner.call('tasks.list', {})).items.find((x) => x.id === t.id)?.note).toBe('note_shop');
+    expect(JSON.parse(readFileSync(join(root, 'data', TASKS_FILE), 'utf8')).items.find((x: Task) => x.id === t.id).note).toBe('note_shop');
+    const bot = await asAgent(core.services.bots.create({ name: 'Linker' }).id);
+    expect((await bot.call('tasks.add', { title: 'Captured', note: 'note_shop' })).note).toBeUndefined();
+  });
 });

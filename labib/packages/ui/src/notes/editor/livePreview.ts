@@ -1,7 +1,8 @@
 /**
  * Live preview (from the owner's gonote, src/editor/livePreview.ts): the note is Markdown, and its marks are hidden
  * everywhere but the line (or span) being edited, so it reads as a page and stays a plain file. Every line also picks
- * its own direction from its first letter: an Arabic line reads right to left beside an English one.
+ * its own direction from its first letter: an Arabic line reads right to left beside an English one. A checklist line
+ * offers Send to Tasks at its end, and a sent one shows In Tasks there (send.ts).
  */
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { StateEffect, StateField, RangeSetBuilder, type EditorState, type Range } from '@codemirror/state';
@@ -9,7 +10,9 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { editorConfig } from './config';
 import { blockDir, firstStrongDir } from './dir';
-import { BulletWidget, CalloutLabelWidget, CheckboxWidget, CodeHeaderWidget, FileWidget, HrWidget, ImageWidget, MathWidget, TableWidget } from './widgets';
+import { TASK_MARK_RE } from '@labib/notes';
+import { isSending } from './send';
+import { BulletWidget, CalloutLabelWidget, CheckboxWidget, CodeHeaderWidget, FileWidget, HrWidget, ImageWidget, InTasksWidget, MathWidget, SendTaskWidget, TableWidget } from './widgets';
 
 /* ------------------------------------------------------------------ direction (always on) */
 
@@ -179,6 +182,13 @@ function buildPreview(view: EditorView): DecorationSet {
                 decos.push(Decoration.replace({ widget: new CheckboxWidget(done, marker.from) }).range(marker.from, marker.to));
                 if (done) decos.push(lineCls('cm-task-done').range(lineStart));
                 decos.push(lineCls('cm-task-line').range(lineStart));
+                // Send to Tasks: a sent line's mark drawn as In Tasks (always: it is never typed by hand); an unsent one's button
+                const line = doc.lineAt(marker.from);
+                const sent = TASK_MARK_RE.exec(line.text);
+                if (sent) decos.push(Decoration.replace({ widget: new InTasksWidget(sent[1]!) }).range(line.from + sent.index, line.from + sent.index + sent[0].length));
+                else if (line.text.slice(marker.to - line.from).trim() && !isSending(state, line.from, line.to)) {
+                  decos.push(Decoration.widget({ widget: new SendTaskWidget(line.number), side: 1 }).range(line.to));
+                }
               }
             } else if (mark && /[-*+]/.test(doc.sliceString(mark.from, mark.to))) {
               decos.push(Decoration.replace({ widget: new BulletWidget(listDepth(node)) }).range(mark.from, mark.to));

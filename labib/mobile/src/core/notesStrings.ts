@@ -27,6 +27,11 @@ export const notesEn = {
   'notes.deleteBody': 'The note leaves the list. Its file is kept in the computer’s notes trash folder.',
   'notes.gone': 'This note was deleted.',
   'notes.loading': 'Loading…',
+  'notes.sendToTasks': 'Send to Tasks',
+  'notes.sendToTasksLine': 'Send “{title}” to Tasks',
+  'notes.inTasks': 'In Tasks',
+  'notes.sentToTasks': 'Sent to Tasks',
+  'notes.sendFailed': 'Couldn’t send it to Tasks. Try again.',
 };
 
 export const notesAr: Record<keyof typeof notesEn, string> = {
@@ -54,4 +59,9 @@ export const notesAr: Record<keyof typeof notesEn, string> = {
   'notes.deleteBody': 'تختفي الملاحظة من القائمة، ويبقى ملفها في سلة الملاحظات على الكمبيوتر.',
   'notes.gone': 'حُذفت هذه الملاحظة.',
   'notes.loading': 'جارٍ التحميل…',
+  'notes.sendToTasks': 'أرسل إلى المهام',
+  'notes.sendToTasksLine': 'أرسل «{title}» إلى المهام',
+  'notes.inTasks': 'في المهام',
+  'notes.sentToTasks': 'أُرسلت إلى المهام',
+  'notes.sendFailed': 'تعذّر الإرسال إلى المهام. حاول مرة أخرى.',
 };

@@ -18,6 +18,7 @@ import { blockField, blockRefresher, directionPlugin, focusTracker, livePreviewP
 import { slashCompletion, slashOptionRender, slashTooltipClass } from './slash';
 import { editorConfig, type NotesEditorConfig } from './config';
 import { insertLink, toggleWrap } from './commands';
+import { sendableLines, sendingField, sendLifecycle, taskMarkAtoms } from './send';
 
 const highlight = HighlightStyle.define([
   { tag: tg.heading, fontWeight: '650' },
@@ -89,6 +90,8 @@ export function NoteEditor(props: NoteEditorProps & { addFiles: (view: EditorVie
       openLink: (h) => latest.current.config.openLink(h),
       askAi: (v, sel) => latest.current.config.askAi(v, sel),
       attach: (v, kind) => latest.current.config.attach(v, kind),
+      sendToTasks: (v, lines) => latest.current.config.sendToTasks(v, lines),
+      openTask: (id) => latest.current.config.openTask(id),
     };
     const askAi = (view: EditorView) => {
       const r = view.state.selection.main;
@@ -114,6 +117,9 @@ export function NoteEditor(props: NoteEditorProps & { addFiles: (view: EditorVie
       blockField,
       blockRefresher,
       focusTracker,
+      sendingField,
+      sendLifecycle,
+      taskMarkAtoms,
       autocompletion({ override: [slashCompletion], icons: false, addToOptions: slashOptionRender, tooltipClass: slashTooltipClass, closeOnBlur: true }),
       fileHandlers(() => ({ ...cfg, addFiles: (v, f, at) => latest.current.addFiles(v, f, at) })),
       keymap.of([
@@ -123,6 +129,8 @@ export function NoteEditor(props: NoteEditorProps & { addFiles: (view: EditorVie
         { key: 'Mod-Shift-x', run: (v) => { v.dispatch(toggleWrap(v.state, 'strike')); return true; } },
         { key: 'Mod-k', run: (v) => { v.dispatch(insertLink(v.state)); return true; } },
         { key: 'Mod-j', run: askAi },
+        // Send to Tasks: the checklist lines the cursor or the selection is on
+        { key: 'Mod-Shift-Enter', run: (v) => { cfg.sendToTasks(v, sendableLines(v.state)); return true; } },
         ...closeBracketsKeymap, ...markdownKeymap, ...completionKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap,
       ]),
       // what the person (or a toolbar button) changed; text read again from the computer isn't a change to save

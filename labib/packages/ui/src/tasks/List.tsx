@@ -6,11 +6,11 @@
  * Dismiss until the person decides.
  */
 import { t, tn } from '@appubot/chat-core';
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Bot, Task, TaskStatus } from '@appubot/protocol';
 import { BotAvatar } from '../BotAvatar';
 import { addTask, changeTask, removeTask, setTasksUi, tasksUi, useTasksUi, type TasksBridge, type TasksKit } from './host';
-import { Blocked, Chat, Check, ChevronDown, ChevronEnd, CircleCheck, CircleDashed, Clock, Plus, Sparkles, Subtasks, Trash, User, Users } from './icons';
+import { Blocked, Chat, Check, ChevronDown, ChevronEnd, CircleCheck, CircleDashed, Clock, NotesIcon, Plus, Sparkles, Subtasks, Trash, User, Users } from './icons';
 import { AssigneeMenu, DueField, PriorityMenu } from './Pickers';
 import { STATUSES, countNodes, groupTasks, openBlockers, type TaskNode } from './model';
 
@@ -82,10 +82,19 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub }: {
   const change = (patch: Parameters<typeof changeTask>[2]) => void changeTask(bridge, task.id, patch, failed()).catch(() => undefined);
   const toggleSubs = () => setTasksUi({ collapsed: collapsed ? tasksUi().collapsed.filter((x) => x !== task.id) : [...tasksUi().collapsed, task.id] });
   const team = task.team ?? teamName;
+  // opened from a note's In Tasks: brought into view and lit for a moment
+  const flash = useTasksUi((s) => s.flash === task.id);
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!flash) return;
+    rowRef.current?.scrollIntoView?.({ block: 'center' });
+    const id = setTimeout(() => { if (tasksUi().flash === task.id) setTasksUi({ flash: null }); }, 2400);
+    return () => clearTimeout(id);
+  }, [flash, task.id]);
 
   return (
     <>
-      <div role="row" className="lb-tasks-row" data-done={done ? '' : undefined} data-pending={task.review === 'pending' ? '' : undefined} style={{ ['--depth' as string]: depth }}>
+      <div ref={rowRef} role="row" className="lb-tasks-row" data-flash={flash ? '' : undefined} data-done={done ? '' : undefined} data-pending={task.review === 'pending' ? '' : undefined} style={{ ['--depth' as string]: depth }}>
         <div role="cell" className="lb-tasks-cell lb-tasks-name">
           {subCount ? (
             <button type="button" className="lb-tasks-twist" aria-expanded={!collapsed} aria-label={collapsed ? t('labib.tasks.showSubtasks') : t('labib.tasks.hideSubtasks')} onClick={toggleSubs}>
@@ -129,6 +138,13 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub }: {
                     <button type="button" className="lb-tasks-dismiss" onClick={() => change({ review: 'dismissed' })}>{t('labib.tasks.dismiss')}</button>
                   </span>
                 ) : null}
+              </div>
+            ) : null}
+            {task.note && bridge.openNote ? (
+              <div className="lb-tasks-captured">
+                <button type="button" className="lb-tasks-link" onClick={() => bridge.openNote!(task.note!)}>
+                  <NotesIcon size={12} />{t('labib.tasks.openNote')}
+                </button>
               </div>
             ) : null}
           </div>

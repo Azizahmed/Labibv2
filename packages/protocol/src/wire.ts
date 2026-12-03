@@ -318,6 +318,7 @@ export const TaskSchema = z.object({
   updatedAt: Timestamp,
   doneAt: Timestamp.optional(),
   calendar: TaskCalendarLinkSchema.optional(), // LABIB: the calendar event it is synced to
+  note: Id.optional(), // LABIB: the note it was sent from (Notes' Send to Tasks): the task opens it
 });
 export type Task = z.infer<typeof TaskSchema>;
 /** what `tasks.add` takes (a bot's call is narrowed further in the core: labib/packages/tasks `rules.ts`) */
@@ -335,6 +336,7 @@ export const TaskInputSchema = z.object({
   team: z.string().max(60).optional(),
   parentId: Id.optional(),
   blockedBy: z.array(Id).max(50).optional(),
+  note: Id.optional(), // LABIB: the note a checklist line was sent from (a person's call only: a bot's is not carried)
 });
 /** what `tasks.update` changes: `null` clears a date, the team or the parent */
 export const TaskPatchSchema = z.object({

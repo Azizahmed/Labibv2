@@ -53,6 +53,7 @@ function bookBridge(o: { empty?: boolean } = {}) {
     fileUrl: (s) => `http://computer${s}?token=x`,
     openLink: () => {},
     askBot: () => {},
+    addTask: async () => { throw Object.assign(new Error('no'), { code: 'forbidden' }); },
   };
   return { bridge, calls, toasts, handlers };
 }

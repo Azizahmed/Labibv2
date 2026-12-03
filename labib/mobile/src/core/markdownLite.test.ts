@@ -34,6 +34,12 @@ describe('blocks', () => {
     expect(blocks('<script>alert(1)</script>')).toEqual([{ kind: 'paragraph', inline: [{ kind: 'text', text: '<script>alert(1)</script>' }] }]);
   });
 
+  test('a checklist item keeps its line, and a sent one its task, without the mark among its words', () => {
+    const b = blocks('# Shop\n- [ ] Buy milk <!-- task:task_1 -->\n- [ ] Bread');
+    expect(b[1]).toEqual({ kind: 'check', done: false, inline: [{ kind: 'text', text: 'Buy milk' }], line: 1, task: 'task_1' });
+    expect(b[2]).toEqual({ kind: 'check', done: false, inline: [{ kind: 'text', text: 'Bread' }], line: 2 });
+  });
+
   test('a checklist: ticked and open items, apart from plain bullets', () => {
     expect(blocks('- [x] Q1 numbers\n- [ ] أرقام التسويق\n- plain').map((x) => (x.kind === 'check' ? `check:${x.done}` : x.kind))).toEqual(['check:true', 'check:false', 'bullet']);
   });

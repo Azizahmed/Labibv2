@@ -29,6 +29,7 @@ html[dir='rtl'] .lb-tasks-flip { transform: scaleX(-1); }
 .lb-tasks-table { --lb-tasks-cols: minmax(220px, 1fr) 96px 130px 168px 130px; min-width: 748px; }
 .lb-tasks-row { display: grid; grid-template-columns: var(--lb-tasks-cols); align-items: center; min-height: 46px; border-block-end: 1px solid var(--ab-border-subtle, var(--ab-border)); }
 .lb-tasks-row:hover { background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
+.lb-tasks-row[data-flash] { background: color-mix(in srgb, var(--ab-accent) 14%, transparent); transition: background 600ms ease; }
 .lb-tasks-headrow { min-height: 38px; color: var(--ab-muted); font-size: 13px; }
 .lb-tasks-headrow:hover { background: none; }
 .lb-tasks-cell { display: flex; align-items: center; min-width: 0; padding-inline: 8px; gap: 6px; }

@@ -161,6 +161,20 @@ describe('bots (decisions 2 and 6)', () => {
   });
 });
 
+describe('a task sent from a note (Notes\' Send to Tasks)', () => {
+  it('keeps the note it came from, owned by the member who sent it under the usual team rules', () => {
+    const b = book();
+    const t = b.add({ title: 'Call the bank', note: 'note_1' }, sara);
+    expect(t).toMatchObject({ note: 'note_1', owner: 'm_sara', shared: false, assignee: { kind: 'person', id: 'm_sara' }, source: { kind: 'person', id: 'm_sara' } });
+    expect(b.list(omar)).toEqual([]);
+    expect(b.add({ title: 'No note' }, owner).note).toBeUndefined();
+  });
+
+  it('a bot\'s call does not carry a note link', () => {
+    expect(book().add({ title: 'Captured', note: 'note_1' }, bot('bot_a')).note).toBeUndefined();
+  });
+});
+
 describe('days', () => {
   it('counts open tasks of the person due today or overdue (the rail badge)', () => {
     const b = book();

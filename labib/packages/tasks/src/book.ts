@@ -22,6 +22,8 @@ export interface TaskInput {
   team?: string;
   parentId?: string;
   blockedBy?: string[];
+  /** the note a checklist line was sent from (Notes' Send to Tasks); a person's only */
+  note?: string;
 }
 
 export interface TaskBookOptions {
@@ -123,6 +125,7 @@ export class TaskBook {
         createdAt: now,
         updatedAt: now,
         ...(input.status === 'done' ? { doneAt: now } : {}),
+        ...(input.note ? { note: input.note } : {}),
       };
     }
     this.items = [...this.items, task];
