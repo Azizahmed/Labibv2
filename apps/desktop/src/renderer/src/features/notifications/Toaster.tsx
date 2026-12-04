@@ -20,7 +20,7 @@ import { openThread } from '../../lib/actions';
 import { dismissToast, pushToast, ui, useStore, type Toast } from '../../lib/store';
 import { openGroupChat } from '../groups/groups';
 import { EASE_OUT } from '../../lib/motion';
-import { announcement, Countdown, isNoticeShortcut } from '@labib/ui/notices'; // LABIB: the countdown, the region's words, Alt+T
+import { announcement, closesOnOpen, Countdown, deckFocus, isNoticeShortcut, type DeckFocusEvent } from '@labib/ui/notices'; // LABIB: the countdown, the region's words, Alt+T, what a click and focus do
 import { t as tr } from '../../lib/i18n';
 
 const LEVEL = {
@@ -121,7 +121,8 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight, reduc
     // a group's room (and the thread in it that asked or answered)
     if (t.groupId) { ui.selectGroup(t.groupId); if (t.groupChatId) void openGroupChat(t.groupId, t.groupChatId); }
     else if (t.threadId) void openThread(t.threadId);
-    dismissToast(t.id);
+    // LABIB: a countdown's card stays with its Undo in sight: closing it would leave the action to run unseen
+    if (closesOnOpen(t)) dismissToast(t.id);
   };
 
   return (
@@ -218,6 +219,7 @@ export function Toaster() {
   const [hover, setHover] = useState(false);
   // LABIB: focus in the deck holds it open and its timers, as hovering does (Alt+T, Tab)
   const [focused, setFocused] = useState(false);
+  const focus = useRef((e: DeckFocusEvent) => setFocused((held) => deckFocus(held, e))).current;
   const reduced = !!useReducedMotion();
   const deck = useRef<HTMLDivElement>(null);
   const said = useLiveRegion(toasts);
@@ -227,12 +229,15 @@ export function Toaster() {
     back.current = null;
     if (to?.isConnected) to.focus();
     else (document.activeElement as HTMLElement | null)?.blur();
-    setFocused(false);
+    focus({ type: 'escape' });
   }).current;
   const [heights, setHeights] = useState<Record<string, number>>({});
   const onHeight = useRef((id: string, h: number) => setHeights((m) => (m[id] === h ? m : { ...m, [id]: h }))).current;
 
-  useEffect(() => { if (!toasts.length) { setHover(false); setFocused(false); } }, [toasts.length]);
+  useEffect(() => { if (!toasts.length) { setHover(false); focus({ type: 'empty' }); } }, [toasts.length, focus]);
+  // LABIB: a focused button that goes with its card's change (Undo turning busy) takes focus with it, and Chromium
+  // says nothing (no focusout for a removed element): look again where focus is whenever the notices change
+  useEffect(() => { focus({ type: 'changed', inside: !!deck.current?.contains(document.activeElement) }); }, [toasts, focus]);
   const open = hover || focused;
   usePreview();
   useSamePreview(); // LABIB
@@ -260,8 +265,8 @@ export function Toaster() {
       aria-label={tr('labib.notices.region')}
       aria-keyshortcuts="Alt+T"
       aria-description={tr('labib.notices.shortcut')}
-      onFocus={() => setFocused(true)}
-      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
+      onFocus={(e) => focus({ type: 'in', keyboard: focusVisible(e.target) })}
+      onBlur={(e) => focus({ type: 'out', inside: e.currentTarget.contains(e.relatedTarget as Node | null) })}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       // past the cards' own height so moving between them doesn't fold the deck
@@ -304,6 +309,11 @@ function useLiveRegion(toasts: Toast[]): { polite: string; assertive: string } {
     return () => clearTimeout(timer);
   }, [toasts]);
   return said;
+}
+
+/** LABIB: focus that shows its ring (Tab, Alt+T), not a click's: only that holds the deck open after the mouse leaves. */
+function focusVisible(el: Element): boolean {
+  try { return el.matches(':focus-visible'); } catch { return true; }
 }
 
 /** LABIB: Alt+T moves focus to the newest notice; where it was is kept for Esc to go back to. */
