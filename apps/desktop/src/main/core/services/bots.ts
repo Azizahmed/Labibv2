@@ -6,7 +6,7 @@ import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
 // LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
 import { isAbsolute, join, resolve } from 'node:path';
-import { BOT_COLORS, BotSchema, BotShape, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, slugify, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
+import { BOT_COLORS, BotSchema, BotShape, botFolderName, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
   MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, appendMemory, capMemory, cleanEntry, forgetInMemory, memoryIsEmpty,
   FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, replaceInMemory,
@@ -322,7 +322,8 @@ export class BotsService {
   }
 
   private uniqueSlug(name: string, exceptId?: string): string {
-    const base = slugify(name);
+    // LABIB: Arabic names get a readable folder (رائد -> raed) instead of `bot`, `bot-2`, …; only new bots are named here
+    const base = botFolderName(name);
     const taken = new Set(this.list().filter((b) => b.id !== exceptId).map((b) => b.slug));
     let slug = base;
     for (let i = 2; taken.has(slug) || (!exceptId && existsSync(join(this.ctx.paths.botsRoot, slug)) && this.isForeignDir(slug)); i++) slug = `${base}-${i}`;
