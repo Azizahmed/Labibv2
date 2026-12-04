@@ -9,7 +9,10 @@ import { useRemoteComputer } from '../cloud/remoteFiles';
 import { getState, selectSelectedBot, selectSelectedThread, useStore } from '../../lib/store';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
-import { MEMORY_CAP_LABEL, memoryStats } from '@appubot/chat-core';
+import { MEMORY_CAP_LABEL, firstStrongDir, memoryStats } from '@appubot/chat-core';
+// LABIB: the tab in the interface's language (labib.ft.mem.*), the count and size each kept whole
+import { t, tn } from '../../lib/i18n';
+import { iso, showInWords } from '@labib/ui/appWords';
 import { MarkdownEditor } from '../../components/ui/MarkdownEditor';
 import { LearnedList } from '@labib/ui/learning'; // LABIB: what the bot learned on its own, and its switch (labib/packages/ui)
 
@@ -52,7 +55,7 @@ export function MemoryPanel() {
     const seq = ++loadSeq.current;
     if (!quiet) setLoading(true);
     const from = activeComputer();
-    const res = await call('bots.memory.get', { id }, { errorTitle: 'Could not load memory' });
+    const res = await call('bots.memory.get', { id }, { errorTitle: t('labib.ft.mem.loadFailed') /* LABIB: Arabic */ });
     if (seq !== loadSeq.current) return;
     setLoading(false);
     if (!res || (quiet && editing.current)) return;
@@ -90,7 +93,7 @@ export function MemoryPanel() {
     const id = botId;
     queue(async () => {
       const from = activeComputer();
-      const res = await call('bots.memory.set', { id, memory: value }, { errorTitle: 'Could not save memory' });
+      const res = await call('bots.memory.set', { id, memory: value }, { errorTitle: t('labib.ft.mem.saveFailed') /* LABIB: Arabic */ });
       if (res && from === 'cloud') remember(memoryKey(id), { memory: value, path: (getState().remembered[memoryKey(id)]?.value as KeptMemory | undefined)?.path ?? '' }, from);
       if (res && shown.current === id) setSaved(value);
     });
@@ -99,27 +102,34 @@ export function MemoryPanel() {
   if (!bot) {
     return (
       <div className="flex h-full flex-col">
-        <EmptyState icon={Brain} title="No bot selected" body="Pick a bot to see what it remembers." className="flex-1" />
+        {/* LABIB: Arabic */}
+        <EmptyState icon={Brain} title={t('labib.ft.mem.noBot')} body={t('labib.ft.mem.noBotBody')} className="flex-1" />
       </div>
     );
   }
 
+  // LABIB: the text runs in its own direction (an English MEMORY.md stays left to right in an Arabic window), as a code view does
+  const placeholder = t('labib.ft.mem.placeholder', { name: bot.name });
+  const textDir = firstStrongDir(draft) ?? firstStrongDir(placeholder) ?? 'ltr';
   return (
     <div className="flex h-full flex-col">
       {stats.overCap ? (
-        <p className="px-4 pb-2.5 text-note leading-snug text-warning">It is long: a new thread loads only the newest {MEMORY_CAP_LABEL} (and the lines at the top).</p>
+        <p className="px-4 pb-2.5 text-note leading-snug text-warning">{t('labib.ft.mem.long', { size: iso(MEMORY_CAP_LABEL) }) /* LABIB: Arabic */}</p>
       ) : null}
 
       <div className="relative flex min-h-0 flex-1 flex-col px-4">
         {loading ? (
           <div className="flex flex-1 items-center justify-center text-muted"><Spinner size={18} /></div>
         ) : !ready ? (
+          // LABIB: Arabic
           <EmptyState
-            icon={Brain} title="Couldn’t load the memory" className="flex-1"
-            body={`${bot.name}’s memory is safe on the computer. Nothing is changed until it can be read.`}
-            action={<Button size="sm" variant="secondary" onClick={() => void load(bot.id)}>Try again</Button>}
+            icon={Brain} title={t('labib.ft.mem.couldntLoad')} className="flex-1"
+            body={t('labib.ft.mem.safe', { name: iso(bot.name) })}
+            action={<Button size="sm" variant="secondary" onClick={() => void load(bot.id)}>{t('labib.ft.mem.tryAgain')}</Button>}
           />
         ) : (
+          // LABIB: in the text's own direction (`textDir`), its label and placeholder in the interface's language
+          <div dir={textDir} className="flex min-h-0 flex-1 flex-col">
           <MarkdownEditor
             value={draft}
             onChange={edit}
@@ -128,10 +138,12 @@ export function MemoryPanel() {
             }}
             label="MEMORY.md"
             accent={bot.color}
-            ariaLabel={`${bot.name} memory`}
-            placeholder={`# Memory - ${bot.name}\n\n- Facts ${bot.name} should keep in mind in every thread.`}
+            ariaLabel={t('labib.ft.mem.aria', { name: bot.name }) /* LABIB: in the interface's language */}
+            placeholder={placeholder}
             className="min-h-0 flex-1"
           />
+          {/* LABIB: the editor's direction follows what it holds */}
+          </div>
         )}
       </div>
 
@@ -139,15 +151,17 @@ export function MemoryPanel() {
       {ready && !remote ? <div className="px-4 pt-2"><LearnedList botId={bot.id} botName={bot.name} call={call} onChanged={() => { if (!editing.current) void load(bot.id, true); }} /></div> : null}
 
       <div className="flex h-11 shrink-0 items-center gap-2 px-4">
-        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted select-text" title={path}>
+        {/* LABIB: a path reads left to right */}
+        <span dir="ltr" className="min-w-0 flex-1 truncate text-start font-mono text-[11px] text-muted select-text" title={path}>
           {path || ' '}
         </span>
-        {busy ? <span role="status" className="shrink-0 text-[11px] text-muted">Saving…</span>
-          : !loading && !stats.empty ? <span className="shrink-0 text-[11px] tabular-nums text-muted">{stats.entries} entr{stats.entries === 1 ? 'y' : 'ies'} · {stats.size}</span> : null}
+        {/* LABIB: Arabic; the count says its noun, the size is kept whole ("3 entries · 491 B" read right to left) */}
+        {busy ? <span role="status" className="shrink-0 text-[11px] text-muted">{t('labib.ft.mem.saving')}</span>
+          : !loading && !stats.empty ? <span className="shrink-0 text-[11px] tabular-nums text-muted">{tn('labib.ft.mem.entries', stats.entries)} · {iso(stats.size)}</span> : null}
         {/* a remote computer's memory file isn't in this Mac's Finder */}
         {path && !remote ? (
-          <Tooltip label={SHOW_IN_FOLDER}>
-            <Button variant="ghost" size="icon-sm" icon={FolderSearch} aria-label={SHOW_IN_FOLDER} onClick={() => void native().showInFolder(path)} />
+          <Tooltip label={showInWords(SHOW_IN_FOLDER) /* LABIB: Arabic */}>
+            <Button variant="ghost" size="icon-sm" icon={FolderSearch} aria-label={showInWords(SHOW_IN_FOLDER)} onClick={() => void native().showInFolder(path)} />
           </Tooltip>
         ) : null}
       </div>

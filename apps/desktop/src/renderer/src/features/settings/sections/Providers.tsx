@@ -18,7 +18,7 @@ import { AddProfileRow, FoundProfileRow, PROFILE_ROW, shortPath, useFoundProfile
 import { ACP_REGISTRY, PROFILE_HOME_ENV } from '@appubot/protocol';
 import { TailscaleSettingRow } from '../TailscaleSettingRow';
 import { settingAnchorId } from '../nav';
-import { CLOUD_AGENTS_NOTE } from '../../cloud/CloudAgentLogin';
+import { cloudAgentsNote } from '../../cloud/CloudAgentLogin'; // LABIB: the note in the interface's language
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
 // LABIB: an agent's own page (contract 4B, @labib/ui accounts): its accounts and pool, key, version, cache and context
 import { AgentPage, openAgentPage, useAgentPage, type AccountsBridge, type AccountsKit } from '@labib/ui/accounts';
@@ -323,7 +323,7 @@ export function ProvidersSection() {
       <SettingsGroup
         bare
         title="Agents"
-        description={onCloud ? CLOUD_AGENTS_NOTE : st('prov.desc', hereWords()) /* LABIB: in the interface's language */}
+        description={onCloud ? cloudAgentsNote() : st('prov.desc', hereWords()) /* LABIB: in the interface's language */}
         action={
           <div className="flex items-center gap-2">
             <Button id={settingAnchorId('Add custom')} size="xs" variant="outline" icon={Plus} className="scroll-mt-24" onClick={() => setDialog('menu')}>

@@ -12,6 +12,7 @@
  * `installTranslations()` is called once, from the window seam (`@labib/wiring/renderer`).
  */
 import { GENUI_AR, GENUI_EN } from './genui/strings';
+import { FEATURE_WORDS_AR, FEATURE_WORDS_EN } from './words/features';
 import { addTranslations, en, getLocale, hasTranslations, onLocaleChange, type Messages } from '@appubot/chat-core';
 import { CHANNELS_AR, CHANNELS_EN } from './chatChannelsText';
 import { REST_AR, REST_EN } from './restText';
@@ -79,6 +80,7 @@ export const EN: Table = {
   'labib.screen.hd': 'HD view',
   'labib.screen.hdHint': 'Watch and use this computer in high definition (voxl), in your browser',
   ...SHAPES_EN,
+  ...FEATURE_WORDS_EN,
   ...EXPR_EN,
   ...GENUI_EN,
   // Settings › Channels: Slack, Discord, WhatsApp, Teams
@@ -281,6 +283,7 @@ export const AR: Table = {
   'labib.screen.hd': 'عرض عالي الدقة',
   'labib.screen.hdHint': 'شاهد هذا الكمبيوتر واستخدمه بدقة عالية (voxl) في متصفحك',
   ...SHAPES_AR,
+  ...FEATURE_WORDS_AR,
   ...EXPR_AR,
   ...GENUI_AR,
   ...CHANNELS_AR,

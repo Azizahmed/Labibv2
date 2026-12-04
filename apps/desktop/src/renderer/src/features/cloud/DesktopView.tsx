@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { WATCHING_KEEPS_AWAKE, controlNote, controlPill, computerDisplayName } from '@appubot/chat-core';
+import { WATCHING_KEEPS_AWAKE, controlNote, controlPill, getLocale } from '@appubot/chat-core';
+// LABIB: the viewer's words, its pill and the computer's name in the interface's language (ar-features)
+import { computerWords } from '@labib/ui/accountPages';
+import { iso } from '@labib/ui/appWords';
+import { controlNoteWords, controlPillWords, screenLineWords } from './screenWords';
 import { Eye, Hand, RotateCw } from '../../components/ui/icons';
 import { t } from '@appubot/chat-core'; // LABIB: the HD view button's words (Labib's strings, @labib/ui/i18n)
 import { native } from '../../lib/native'; // LABIB: the HD view opens in the browser
@@ -73,8 +77,15 @@ export function ScreenSurface({ slot, className, active = true }: { slot: 'previ
 export function useScreenTitle(team: string | undefined): string {
   return useCloud((s) => {
     const t = team ? s.view?.teams?.find((x) => x.team.id === team) : undefined;
-    return t ? computerDisplayName({ team: t.team.name }) : computerDisplayName({ person: s.view?.account?.name });
+    // LABIB: in the interface's language
+    return t ? computerWords({ team: t.team.name }) : computerWords({ person: s.view?.account?.name });
   });
+}
+
+/** LABIB: Teach's "Show it on your Labib computer", in the interface's language */
+function showOnWords(title: string): string {
+  if (getLocale() === 'ar') return t('labib.ft.scr.showOn', { computer: iso(title) });
+  return `Show it on ${title === 'Your Labib computer' ? 'your Labib computer' : title}`;
 }
 
 export function DesktopView() {
@@ -108,7 +119,7 @@ export function DesktopView() {
           key="desktop"
           role="dialog"
           aria-modal="true"
-          aria-label={teach ? `Show it on ${title === 'Your Labib computer' ? 'your Labib computer' : title}` : title}
+          aria-label={teach ? showOnWords(title) : title /* LABIB: in the interface's language */}
           initial={reveal ? { opacity: 0.6, clipPath: reveal } : { opacity: 0 }}
           animate={reveal ? { opacity: 1, clipPath: 'inset(0px 0px 0px 0px round 0px)' } : { opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -208,7 +219,9 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
   };
 
   const live = phase === 'connected';
-  const pill = controlPill({ control, mine, canControl: live, deadline, now });
+  // LABIB: the pill and its line in the interface's language
+  const enPill = controlPill({ control, mine, canControl: live, deadline, now });
+  const pill = controlPillWords(enPill, control?.name);
   const onPill = () => {
     const kind = pill.action?.kind;
     if (kind === 'take') takeControl();
@@ -216,13 +229,15 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
     else if (kind === 'give') giveBack();
   };
   const busy = phase === 'idle' || phase === 'linking' || phase === 'connecting' || phase === 'waking';
+  // LABIB: said in the interface's language (labib.ft.scr.*), English as AppuBot had it
+  const ar = getLocale() === 'ar';
   const note = [
-    controlNote(pill) ?? (live ? 'Take control to sign in somewhere or solve a check for a bot; your bots wait meanwhile.' : undefined),
-    teach
-      ? 'Take control and do the task once; the bot watches and writes the skill when you stop.'
-      : signIn
-        ? `Finish signing in to ${signIn} here: it waits for you on the screen (press Enter in its window, or sign in in the browser it opens). Give control back when you’re done.`
-        : `${WATCHING_KEEPS_AWAKE} while this is open; it sleeps again once you leave.`,
+    controlNoteWords(enPill, controlNote(enPill)) ?? (live ? (ar ? t('labib.ft.scr.noteLive') : 'Take control to sign in somewhere or solve a check for a bot; your bots wait meanwhile.') : undefined),
+    teach // LABIB: each line in Arabic too
+      ? (ar ? t('labib.ft.scr.noteTeach') : 'Take control and do the task once; the bot watches and writes the skill when you stop.')
+      : signIn // LABIB
+        ? (ar ? t('labib.ft.scr.noteSignIn', { name: iso(signIn) }) : `Finish signing in to ${signIn} here: it waits for you on the screen (press Enter in its window, or sign in in the browser it opens). Give control back when you’re done.`)
+        : (ar ? t('labib.ft.scr.noteAwake') : `${WATCHING_KEEPS_AWAKE} while this is open; it sleeps again once you leave.`),
   ].filter(Boolean).join(' ');
 
   return (
@@ -257,7 +272,8 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
           {phase === 'reconnecting' ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
               <span className="ab-pill squircle flex items-center gap-2 rounded-control border border-white/10 bg-black/70 px-3 py-1.5 text-note text-white/80 backdrop-blur" role="status">
-                <Spinner size={12} /> Reconnecting…
+                {/* LABIB: in the interface's language */}
+                <Spinner size={12} /> {t('labib.ft.scr.reconnecting')}
               </span>
             </div>
           ) : null}
@@ -265,12 +281,14 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
             <div className={cn('absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-copy text-white/70', lastFrame && 'bg-black/55')} role="status">
               {busy ? <Spinner size={18} /> : null}
               <span className="max-w-[420px]">
-                {phase === 'waking' ? 'Waking up…'
-                  : busy ? 'Connecting…'
-                    : phase === 'paused' ? 'Paused after a while without you, so it can sleep.'
-                      : why || 'Its screen didn’t open.'}
+                {/* LABIB: in the interface's language; a reason it was given as it came */}
+                {phase === 'waking' ? t('labib.ft.scr.waking')
+                  : busy ? t('labib.ft.scr.connecting')
+                    : phase === 'paused' ? t('labib.ft.scr.pausedLine')
+                      : why ? screenLineWords(why) : t('labib.ft.scr.didntOpen')}
               </span>
-              {!busy ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={retryScreen}>{phase === 'paused' ? 'Keep watching' : 'Try again'}</Button> : null}
+              {/* LABIB: in the interface's language (ar-features) */}
+              {!busy ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={retryScreen}>{phase === 'paused' ? t('labib.ft.scr.keepWatching') : t('labib.ft.cloud.tryAgain')}</Button> : null}
             </div>
           ) : null}
         </div>
@@ -280,11 +298,12 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
           {live || phase === 'reconnecting' ? (
             <div
               role="group"
-              aria-label="Watching or in control"
+              aria-label={t('labib.ft.scr.controlGroup')} // LABIB: in the interface's language
               title={note}
-              className="ab-pill squircle flex h-10 max-w-full items-center gap-1 rounded-pop border border-white/[0.08] bg-[#1f1f1f] py-1 pr-1 pl-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+              className="ab-pill squircle flex h-10 max-w-full items-center gap-1 rounded-pop border border-white/[0.08] bg-[#1f1f1f] py-1 pe-1 ps-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
             >
-              <span className={cn('flex min-w-0 items-center gap-2 pr-2 text-copy', pill.mode === 'mine' ? 'text-white' : 'text-white/55')}>
+              {/* LABIB: logical sides, so the pill reads the right way in Arabic */}
+              <span className={cn('flex min-w-0 items-center gap-2 pe-2 text-copy', pill.mode === 'mine' ? 'text-white' : 'text-white/55')}>
                 <Icon icon={pill.mode === 'mine' ? Hand : Eye} size={16} className="shrink-0" />
                 <span className="truncate tabular-nums">{pill.label}</span>
               </span>

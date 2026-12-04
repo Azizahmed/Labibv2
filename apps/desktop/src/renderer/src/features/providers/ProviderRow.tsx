@@ -14,6 +14,7 @@ import { useCloudLink } from '../cloud/cloudClient';
 // LABIB: an agent's Install and Log in in the window's language (labib.agent.*: setup's AI step shows them too)
 import { t } from '@appubot/chat-core';
 import { authMethodWords, iso } from '@labib/ui/onboarding';
+import { loginViewWords } from './loginWords'; // LABIB: the status badge in the interface's language
 
 export { ProviderLogo, ProviderMark } from './providerLogos';
 
@@ -31,7 +32,7 @@ export async function refreshProviders(ids?: string[], signIn = false): Promise<
  * "Installed" when the login can't be told, "Error".
  */
 export function ProviderStatusBadge({ provider, className }: { provider: Provider; className?: string }) {
-  const v = providerLogin(provider);
+  const v = loginViewWords(providerLogin(provider)); // LABIB: in the interface's language (labib.ft.login.*)
   const text = v.kind === 'logged_in' && v.detail ? `${v.label} · ${v.detail}` : v.label;
   return (
     <Badge tone={v.tone} className={cn('min-w-0', className)}>

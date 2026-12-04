@@ -5,7 +5,9 @@
  * from Settings › Agents. It reads what the cloud computer itself says (`SystemInfo.cloud.credit`, fresh every
  * heartbeat), never the token.
  */
-import { creditNotice, isAppubotAi } from '@appubot/chat-core';
+// LABIB: the notice and its button in the interface's language (ar-features)
+import { isAppubotAi, t } from '@appubot/chat-core';
+import { creditNoticeWords } from './noticeWords';
 import { Sparkles } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
 import { NoticeCard } from '../chat/NoticeCard';
@@ -28,10 +30,10 @@ export function CreditNotice({ providerId }: { providerId: string | undefined })
   const credit = useCredit(providerId);
   const now = useNow();
   if (!credit || !(credit.exhausted || credit.ended)) return null;
-  const { title, detail } = creditNotice(credit, now);
+  const { title, detail } = creditNoticeWords(credit, now); // LABIB
   return (
     <NoticeCard tone="attention" icon={Sparkles} title={title} detail={detail}>
-      <Button size="sm" variant="primary" onClick={() => ui.openSettings('providers')}>Use your own account</Button>
+      <Button size="sm" variant="primary" onClick={() => ui.openSettings('providers')}>{t('labib.ft.notice.ownAccount')}</Button>
     </NoticeCard>
   );
 }

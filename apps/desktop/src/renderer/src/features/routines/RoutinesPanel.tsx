@@ -5,80 +5,81 @@ import { Button, EmptyState, Icon, Menu, Spinner, Switch, cn } from '../../compo
 import { PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
 import { call, confirm, openThread } from '../../lib/actions';
 import { optimisticCall } from '../../lib/optimistic';
-import { cronToHuman, timeAgo, timeUntil } from '@appubot/chat-core';
+// LABIB: the tab in the interface's language (labib.ft.rt.*): the schedule, the row's line and the empty state
+import { t } from '../../lib/i18n';
+import { cronWords, routineExamples, routineLineWords } from './routineWords';
 import { useNow } from '../../lib/hooks';
 import { byId, pushToast, selectSelectedBot, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 
-const EXAMPLES = [
-  'Every weekday at 9:00: summarise unread email',
-  'Every Monday: reconcile last week’s receipts',
-  'Every hour: check the build and notify me if it fails',
-];
+// LABIB: the examples are routineWords' `routineExamples()`, in the interface's language
 
 export async function runRoutineNow(r: Routine): Promise<void> {
-  const thread = await call('routines.runNow', { id: r.id }, { errorTitle: 'Could not run routine' });
+  // LABIB: in the interface's language
+  const thread = await call('routines.runNow', { id: r.id }, { errorTitle: t('labib.ft.rt.runFailed') });
   if (!thread) return;
   setState((s) => ({ threads: upsertBy(s.threads, thread, byId) }));
-  pushToast({ title: `Running “${r.name}”`, level: 'info', threadId: thread.id });
+  pushToast({ title: t('labib.ft.rt.running', { name: r.name }), level: 'info', threadId: thread.id });
   await openThread(thread.id);
 }
 
 function RoutineRow({ r, now }: { r: Routine; now: number }) {
   const toggle = (enabled: boolean) => {
     void optimisticCall('routines.update', { id: r.id, patch: { enabled } }, [{ kind: 'patch', coll: 'routines', id: r.id, fields: { enabled } }], {
-      errorTitle: 'Could not update routine', answered: (x) => ({ coll: 'routines', entity: x }),
+      errorTitle: t('labib.ft.rt.updateFailed') /* LABIB: Arabic */, answered: (x) => ({ coll: 'routines', entity: x }),
     });
   };
 
+  // LABIB: in the interface's language
   const remove = () =>
     confirm({
-      title: `Delete “${r.name}”?`,
-      body: 'It will stop running. Past chats it started are kept.',
-      confirmLabel: 'Delete routine',
+      title: t('labib.ft.rt.deleteTitle', { name: r.name }),
+      body: t('labib.ft.rt.deleteBody'),
+      confirmLabel: t('labib.ft.rt.deleteConfirm'),
       danger: true,
       onConfirm: () => {
-        void optimisticCall('routines.delete', { id: r.id }, [{ kind: 'remove', coll: 'routines', id: r.id }], { errorTitle: 'Could not delete routine' });
+        void optimisticCall('routines.delete', { id: r.id }, [{ kind: 'remove', coll: 'routines', id: r.id }], { errorTitle: t('labib.ft.rt.deleteFailed') });
       },
     });
 
-  const last = timeAgo(r.lastRunAt, now);
-  const lastLabel = last ? (last === 'now' ? 'just now' : /^\d+[mhd]$/.test(last) ? `${last} ago` : last) : 'never';
+  // LABIB: the row's line ("Next in 5m · Last 2h ago · Notifies you") is routineWords' `routineLineWords`
 
   return (
     <div className={cn('group/row flex items-start gap-2.5 rounded-row px-2 py-2', ROW_HOVER)}>
       <button
         type="button"
         onClick={() => ui.openModal({ kind: 'routine', routineId: r.id })}
-        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-row text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-row text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
       >
         <span className={cn('ab-pill mt-px flex size-7 shrink-0 items-center justify-center rounded-[8px]', r.enabled ? 'bg-surface-2 text-fg-2' : 'bg-surface-2 text-muted')}>
           <Icon icon={r.deliverTo === 'notify' ? Bell : CalendarClock} size={15} />
         </span>
         <span className={cn('min-w-0 flex-1', !r.enabled && 'opacity-60')}>
           <span className="block truncate text-copy font-medium text-fg">{r.name}</span>
-          <span className="block truncate text-note text-fg-2">{cronToHuman(r.schedule)}</span>
+          {/* LABIB: the schedule and the line in the interface's language, logical alignment */}
+          <span className="block truncate text-note text-fg-2">{cronWords(r.schedule)}</span>
           <span className="mt-0.5 block truncate text-note text-muted">
-            {r.enabled ? <>Next {timeUntil(r.nextRunAt, now)}</> : 'Paused'} · Last {lastLabel} · {r.deliverTo === 'notify' ? 'Notifies you' : 'Stays in chat'}
+            {routineLineWords(r, now)}
           </span>
         </span>
       </button>
       <div className="flex shrink-0 items-center gap-0.5 pt-0.5">
-        <Switch checked={r.enabled} onChange={(v) => toggle(v)} label={`${r.enabled ? 'Pause' : 'Resume'} ${r.name}`} />
+        {/* LABIB: Arabic labels, logical margin */}
+        <Switch checked={r.enabled} onChange={(v) => toggle(v)} label={t(r.enabled ? 'labib.ft.rt.pause' : 'labib.ft.rt.resume', { name: r.name })} />
         <Menu
           trigger={(p) => (
             <Button
-              variant="ghost" size="icon-xs" icon={MoreHorizontal} aria-label={`${r.name} options`} aria-haspopup="menu"
-              aria-expanded={p['aria-expanded']} onClick={p.onClick} className="ml-1"
+              variant="ghost" size="icon-xs" icon={MoreHorizontal} aria-label={t('labib.ft.rt.options', { name: r.name })} aria-haspopup="menu"
+              aria-expanded={p['aria-expanded']} onClick={p.onClick} className="ms-1"
             />
           )}
           items={[
-            { label: 'Run now', icon: Play, onSelect: () => void runRoutineNow(r) },
-            { label: 'Edit', icon: Pencil, onSelect: () => ui.openModal({ kind: 'routine', routineId: r.id }) },
-            ...(r.lastThreadId ? [{ label: 'Open in chat', icon: MessageSquare, onSelect: () => void openThread(r.lastThreadId!) }] : []),
+            { label: t('labib.ft.rt.runNow'), icon: Play, onSelect: () => void runRoutineNow(r) },
+            { label: t('labib.ft.rt.edit'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'routine', routineId: r.id }) },
+            ...(r.lastThreadId ? [{ label: t('labib.ft.rt.openInChat'), icon: MessageSquare, onSelect: () => void openThread(r.lastThreadId!) }] : []),
             'separator',
-            { label: 'Delete', icon: Trash2, danger: true, onSelect: remove },
+            { label: t('labib.ft.rt.delete'), icon: Trash2, danger: true, onSelect: remove },
           ]}
         />
       </div>
@@ -99,7 +100,7 @@ export function RoutinesPanel() {
     let alive = true;
     setLoading(true);
     const from = activeComputer();
-    void call('routines.list', {}, { errorTitle: 'Could not load routines' }).then((list) => {
+    void call('routines.list', {}, { errorTitle: t('labib.ft.rt.loadFailed') /* LABIB: Arabic */ }).then((list) => {
       if (!alive) return;
       setLoading(false);
       if (list) { setState({ routines: list }); remember('loaded:routines', true, from); }
@@ -115,7 +116,8 @@ export function RoutinesPanel() {
   if (!bot) {
     return (
       <div className="flex h-full flex-col">
-        <EmptyState icon={CalendarClock} title="No bot selected" body="Pick a bot to see its routines." className="flex-1" />
+        {/* LABIB: Arabic */}
+        <EmptyState icon={CalendarClock} title={t('labib.ft.rt.noBot')} body={t('labib.ft.rt.noBotBody')} className="flex-1" />
       </div>
     );
   }
@@ -123,27 +125,28 @@ export function RoutinesPanel() {
   return (
     <div className="flex h-full flex-col">
       <PanelHeader
-        actions={routines.length > 0 ? <Button variant="secondary" size="sm" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>New</Button> : null}
+        actions={routines.length > 0 ? <Button variant="secondary" size="sm" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>{t('labib.ft.rt.new') /* LABIB: Arabic */}</Button> : null}
       />
       <div className="flex-1 overflow-y-auto px-2.5 pb-4">
         {routines.length === 0 ? (
           loading && !readBefore ? (
             <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div>
           ) : (
+            // LABIB: the empty state in the interface's language, logical alignment
             <EmptyState
               icon={CalendarClock}
-              title="No routines yet"
+              title={t('labib.ft.rt.none')}
               body={
                 <div className="flex flex-col gap-3">
-                  <span>Routines run a prompt on a schedule, even when you’re away. For example:</span>
-                  <ul className="flex flex-col gap-1 text-left">
-                    {EXAMPLES.map((ex) => (
+                  <span>{t('labib.ft.rt.noneBody')}</span>
+                  <ul className="flex flex-col gap-1 text-start">
+                    {routineExamples().map((ex) => (
                       <li key={ex} className="rounded-card px-3 py-2 text-note text-fg-2 shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">{ex}</li>
                     ))}
                   </ul>
                 </div>
               }
-              action={<Button size="sm" variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>New routine</Button>}
+              action={<Button size="sm" variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>{t('labib.ft.rt.newRoutine') /* LABIB: Arabic */}</Button>}
             />
           )
         ) : (

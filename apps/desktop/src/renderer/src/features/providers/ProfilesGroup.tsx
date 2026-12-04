@@ -17,10 +17,14 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { CloudSignInDialog } from '../cloud/CloudAgentLogin';
 import { deviceSignIn } from '@appubot/chat-core';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE } from '../settings/sections/shared';
+// LABIB: the rows in the interface's language (labib.ft.pf.*), names kept whole, logical indent
+import { t } from '../../lib/i18n';
+import { iso } from '@labib/ui/appWords';
 
-const SOURCE_LABEL: Record<FoundProfile['source'], string> = { synara: 'Synara', folder: 'Folder' };
+// LABIB: a source's label is `labib.ft.pf.source.<source>`
+const sourceLabel = (s: FoundProfile['source']): string => t(`labib.ft.pf.source.${s}`);
 /** a profile row: indented under its agent */
-export const PROFILE_ROW = cn(SETTINGS_ROW, 'pl-9');
+export const PROFILE_ROW = cn(SETTINGS_ROW, 'ps-9'); // LABIB: ps
 
 /** `~` for the home folder in a path shown to the user. */
 export function shortPath(path: string, home?: string): string {
@@ -37,7 +41,7 @@ export function useFoundProfiles(): FoundProfile[] {
   const [found, setFound] = useState<FoundProfile[]>([]);
   useEffect(() => {
     let live = true;
-    void call('providers.profiles', {}, { errorTitle: 'Could not look for profiles' }).then((r) => { if (live && r) setFound(r.found); });
+    void call('providers.profiles', {}, { errorTitle: t('labib.ft.pf.lookFailed') /* LABIB: Arabic */ }).then((r) => { if (live && r) setFound(r.found); });
     return () => { live = false; };
   }, [profileCount]);
   return found;
@@ -53,21 +57,22 @@ export function FoundProfileRow({ found: f, base }: { found: FoundProfile; base:
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <span className={cn('max-w-[55%] shrink-0 truncate text-fg-2', SETTINGS_ROW_TITLE)} title={f.name}>{f.name}</span>
-          <Badge tone="neutral" className="shrink-0">{SOURCE_LABEL[f.source]}</Badge>
-          <span className="min-w-0 truncate text-note text-muted">Not added</span>
+          {/* LABIB: Arabic; the path kept whole */}
+          <Badge tone="neutral" className="shrink-0">{sourceLabel(f.source)}</Badge>
+          <span className="min-w-0 truncate text-note text-muted">{t('labib.ft.pf.notAdded')}</span>
         </div>
-        <p className={cn('selectable mt-0.5 truncate font-mono text-note', SETTINGS_ROW_DESCRIPTION)} title={f.home}>{shortPath(f.home, home)}</p>
+        <p className={cn('selectable mt-0.5 truncate font-mono text-note', SETTINGS_ROW_DESCRIPTION)} title={f.home}>{iso(shortPath(f.home, home))}</p>
       </div>
       <Button
         size="xs" variant="outline" icon={Plus} loading={busy}
         onClick={async () => {
           setBusy(true);
-          const p = await call('providers.addProfile', { of: f.of, name: f.name, home: f.home }, { errorTitle: `Could not add ${f.name}`, success: `Added ${base.name} · ${f.name}` });
+          const p = await call('providers.addProfile', { of: f.of, name: f.name, home: f.home }, { errorTitle: t('labib.ft.pf.addFailed', { name: iso(f.name) }), success: t('labib.ft.pf.added', { agent: iso(base.name), name: iso(f.name) }) }); // LABIB: Arabic
           setBusy(false);
           if (p) added(p);
         }}
       >
-        Add
+        {t('labib.ft.pf.add') /* LABIB: Arabic */}
       </Button>
     </div>
   );
@@ -85,13 +90,14 @@ export function AddProfileRow({ base }: { base: Provider }) {
     const n = name.trim();
     if (!n) return;
     setBusy(true);
-    const p = await call('providers.addProfile', { of: base.id, name: n }, { errorTitle: 'Could not add the profile' });
+    const p = await call('providers.addProfile', { of: base.id, name: n }, { errorTitle: t('labib.ft.pf.addProfileFailed') /* LABIB: Arabic */ });
     if (p) {
       added(p);
       if (onCloud && deviceSignIn(p)) setSignIn(p);
       else {
-        const r = await call('providers.authenticate', { id: p.id }, { errorTitle: `Could not log in to ${p.name}` });
-        if (r) pushToast({ title: r.ok ? `Log in to ${p.name}` : 'Finish logging in', body: r.message, level: 'info' });
+        // LABIB: Arabic (the agent's sign-in words, as its row says them)
+        const r = await call('providers.authenticate', { id: p.id }, { errorTitle: t('labib.ft.pf.logInFailed', { name: iso(p.name) }) });
+        if (r) pushToast({ title: r.ok ? t('labib.agent.logInTitle', { name: iso(p.name) }) : t('labib.agent.finishLogIn'), body: r.message, level: 'info' });
       }
       setName('');
       setOpen(false);
@@ -107,13 +113,14 @@ export function AddProfileRow({ base }: { base: Provider }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn(PROFILE_ROW, 'flex w-full items-center gap-3 text-left text-copy text-muted hover:bg-fg/2 hover:text-fg')}
+        className={cn(PROFILE_ROW, 'flex w-full items-center gap-3 text-start text-copy text-muted hover:bg-fg/2 hover:text-fg')}
       >
         <span className="ab-pill flex size-7 shrink-0 items-center justify-center rounded-[10px] border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_22%,transparent)]">
           <Icon icon={Plus} size={14} />
         </span>
-        <span className="shrink-0">Add {base.name} profile</span>
-        <span className="min-w-0 truncate text-note text-muted/70">another account, with its own login</span>
+        {/* LABIB: Arabic, text-start */}
+        <span className="shrink-0">{t('labib.ft.pf.addProfile', { name: iso(base.name) })}</span>
+        <span className="min-w-0 truncate text-note text-muted/70">{t('labib.ft.pf.another')}</span>
       </button>
       </>
     );
@@ -122,14 +129,15 @@ export function AddProfileRow({ base }: { base: Provider }) {
     <form className={cn(PROFILE_ROW, 'flex items-center gap-2')} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <ProviderMark provider={base} size={28} />
       <Input
-        value={name} autoFocus maxLength={40} placeholder="Profile name, e.g. Work" aria-label="Profile name" className="min-w-0 flex-1"
+        // LABIB: Arabic
+        value={name} autoFocus dir="auto" maxLength={40} placeholder={t('labib.ft.pf.namePlaceholder')} aria-label={t('labib.ft.pf.nameLabel')} className="min-w-0 flex-1"
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); setName(''); } }}
       />
-      <Button type="submit" size="xs" variant="secondary" icon={Plus} disabled={!name.trim()} loading={busy} title={base.builtin ? `Adds the profile, then opens its login in ${TERMINAL}` : 'Adds the profile, then opens its login'}>
-        Add and log in
+      <Button type="submit" size="xs" variant="secondary" icon={Plus} disabled={!name.trim()} loading={busy} title={base.builtin ? t('labib.ft.pf.addsIn', { terminal: iso(TERMINAL) }) : t('labib.ft.pf.adds')}>
+        {t('labib.ft.pf.addLogIn') /* LABIB: Arabic */}
       </Button>
-      <Button size="icon-sm" variant="ghost" icon={X} aria-label="Cancel" onClick={() => { setOpen(false); setName(''); }} />
+      <Button size="icon-sm" variant="ghost" icon={X} aria-label={t('labib.ft.pf.cancel')} onClick={() => { setOpen(false); setName(''); }} />
     </form>
   );
 }

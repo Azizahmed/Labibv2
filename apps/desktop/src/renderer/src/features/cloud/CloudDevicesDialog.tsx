@@ -10,12 +10,14 @@ import { Button, Dialog, Icon, Spinner, cn } from '../../components/ui';
 import { SettingsCard, SETTINGS_ROW } from '../../components/ui/SettingsCard';
 import { Laptop, Smartphone } from '../../components/ui/icons';
 import { errorMessage } from '../../lib/gateway';
-import { THIS_MACHINE } from '../../lib/platform';
+// LABIB: said in the interface's language (labib.ft.cloud.*), this computer as Labib says it (ar-features)
+import { t } from '@appubot/chat-core';
+import { thisMachineWords } from './thisComputer';
 import { pushToast, ui, type Modal } from '../../lib/store';
 import { cloudCall } from './cloudAccount';
 import { switchComputer } from './cloudClient';
 import { deviceRows, devicesFullLine } from './devicesFull';
-import { YOUR_COMPUTER_CAP, teamComputerLong } from './names';
+import { teamComputerLong } from './names';
 
 type DevicesModal = Extract<Modal, { kind: 'cloud-devices' }>;
 
@@ -48,7 +50,7 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
       await cloudCall('cloudAccount.removeDevice', { id, ...(team ? { team } : {}) }, { timeoutMs: 250_000 });
     } catch (e) {
       setRemoving(null);
-      pushToast({ title: 'Couldn’t remove it', body: errorMessage(e), level: 'error' });
+      pushToast({ title: t('labib.ft.cloud.removeFailed'), body: errorMessage(e), level: 'error' });
       return;
     }
     ui.closeModal();
@@ -56,29 +58,31 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
     void switchComputer('cloud', team);
   };
 
-  const computer = team ? teamComputerLong(m?.teamName) : YOUR_COMPUTER_CAP;
+  // LABIB: in the interface's language
+  const computer = team ? teamComputerLong(m?.teamName) : t('labib.acct.yourComputerCap');
+  const machine = thisMachineWords();
   const rows = list ? deviceRows(list.devices, Date.now()) : [];
   return (
     <Dialog
       open={!!modal}
       onClose={ui.closeModal}
       size="md"
-      title={`Remove a device to connect ${THIS_MACHINE}`}
-      description={list ? devicesFullLine(list.devices.length, list.max, computer, THIS_MACHINE) : undefined}
-      footer={<Button variant="ghost" onClick={ui.closeModal}>Not now</Button>}
+      title={t('labib.ft.cloud.devTitle', { machine })}
+      description={list ? devicesFullLine(list.devices.length, list.max, computer, machine) : undefined}
+      footer={<Button variant="ghost" onClick={ui.closeModal}>{t('labib.ft.cloud.notNow')}</Button>}
     >
       {failed ? (
         <div className="space-y-3">
           <p className="text-copy leading-relaxed text-fg-2">{m?.message}</p>
-          <p className="text-ui leading-relaxed text-muted">Its devices couldn’t be read from here: {failed}</p>
-          <Button variant="secondary" size="sm" onClick={() => setRound((n) => n + 1)}>Try again</Button>
+          <p className="text-ui leading-relaxed text-muted">{t('labib.ft.cloud.devUnread', { error: failed })}</p>
+          <Button variant="secondary" size="sm" onClick={() => setRound((n) => n + 1)}>{t('labib.ft.cloud.tryAgain')}</Button>
         </div>
       ) : !list ? (
-        <div className="flex items-center gap-2.5 py-6 text-copy text-muted"><Spinner size={14} /> Reading its devices…</div>
+        <div className="flex items-center gap-2.5 py-6 text-copy text-muted"><Spinner size={14} /> {t('labib.ft.cloud.reading')}</div>
       ) : rows.length === 0 ? (
         <div className="space-y-3">
-          <p className="text-copy leading-relaxed text-fg-2">Nothing is paired with it any more.</p>
-          <Button variant="primary" size="sm" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>Connect {THIS_MACHINE}</Button>
+          <p className="text-copy leading-relaxed text-fg-2">{t('labib.ft.cloud.nonePaired')}</p>
+          <Button variant="primary" size="sm" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>{t('labib.ft.cloud.connect', { machine })}</Button>
         </div>
       ) : (
         <SettingsCard>
@@ -88,10 +92,10 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
                 <Icon icon={d.kind === 'phone' ? Smartphone : Laptop} size={18} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-copy font-semibold tracking-ui text-fg">{d.name}</div>
+                <div className="truncate text-start text-copy font-semibold tracking-ui text-fg" dir="auto">{d.name}</div>
                 <div className={cn('text-ui', d.stale ? 'text-warning' : 'text-muted')}>{d.seen}</div>
               </div>
-              <Button variant="secondary" size="sm" loading={removing === d.id} disabled={!!removing && removing !== d.id} onClick={() => void remove(d.id)}>Remove</Button>
+              <Button variant="secondary" size="sm" loading={removing === d.id} disabled={!!removing && removing !== d.id} onClick={() => void remove(d.id)}>{t('labib.ft.cloud.remove')}</Button>
             </div>
           ))}
         </SettingsCard>

@@ -13,6 +13,10 @@ import { updateBot } from '../../lib/actions';
 import { faceOf } from '@labib/ui/BotAvatar'; // LABIB: the look picker is Labib's face picker (labib/packages/ui), not AppuBot's shapes and characters
 import { FacePicker } from '@labib/ui/FacePicker';
 import { FaceRing } from '@labib/ui/FaceRing'; // LABIB: the round ring around the face (AppuBot dropped OutlineRing)
+// LABIB: the hero's words in the interface's language (labib.ft.bot.*, ar-features)
+import { t } from '@appubot/chat-core';
+import { iso } from '@labib/ui/appWords';
+import { jobWords } from '@labib/ui/chatWords'; // the first bot's job, as the chat's rows say it
 
 const NAME_MAX = 60;
 const JOB_MAX = 120;
@@ -25,7 +29,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
   useEffect(() => { setOpen(false); setCheer(undefined); }, [bot.id]);
   // LABIB: the highlight is a plain round ring (the face has no AppuBot body to follow), and a pick saves the bot's face
   const pick = (avatarStyle: ReturnType<typeof faceOf>) => {
-    void updateBot(bot, { avatarStyle }, { errorTitle: 'Could not change the look' });
+    void updateBot(bot, { avatarStyle }, { errorTitle: t('labib.ft.bot.lookFailed') });
     setCheer((n) => (n ?? 0) + 1);
   };
   return (
@@ -33,7 +37,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={`Change ${bot.name}’s look`}
+        aria-label={t('labib.ft.bot.changeLook', { name: iso(bot.name) }) /* LABIB: in the interface's language */}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
@@ -55,7 +59,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
         />
         <BotAvatar bot={bot} size={72} mood={working ? 'working' : 'rest'} cheerKey={cheer} className="ab-bot-calm" />
       </button>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={`${bot.name}’s look`} className="squircle w-[348px] rounded-card">
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('labib.ft.bot.look', { name: iso(bot.name) })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
           {/* LABIB: Labib's face picker */}
           <FacePicker value={faceOf({ bot })} onChange={pick} />
@@ -114,7 +118,7 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
     <button
       type="button"
       onClick={start}
-      aria-label={`${label}: ${value || placeholder || ''}. Change`}
+      aria-label={t('labib.ft.bot.field', { label, value: value || placeholder || '' }) /* LABIB: in the interface's language */}
       className={cn('no-drag squircle min-h-7 max-w-full rounded-control-sm px-2 py-0.5 text-center outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', className)}
     >
       {value ? <span className="line-clamp-2 [overflow-wrap:anywhere]">{value}</span> : <span className="text-muted/70">{placeholder}</span>}
@@ -130,19 +134,19 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
         <InlineField
           key={`name:${bot.id}`}
           value={bot.name}
-          label="Name"
+          label={t('labib.ft.bot.name') /* LABIB: in the interface's language */}
           max={NAME_MAX}
           required
-          onSave={(name) => void updateBot(bot, { name }, { errorTitle: 'Could not rename the bot' })}
+          onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('labib.ft.bot.renameFailed') }) /* LABIB: in the interface's language */}
           className="font-display text-title font-medium tracking-heading text-fg"
         />
         <InlineField
           key={`job:${bot.id}`}
-          value={bot.job ?? ''}
-          placeholder="Add what it does"
-          label="Job"
+          value={jobWords(bot.job ?? '') /* LABIB: in the interface's language */}
+          placeholder={t('labib.ft.bot.addJob')}
+          label={t('labib.ft.bot.job')}
           max={JOB_MAX}
-          onSave={(job) => void updateBot(bot, { job }, { errorTitle: 'Could not save the job' })}
+          onSave={(job) => void updateBot(bot, { job }, { errorTitle: t('labib.ft.bot.jobFailed') }) /* LABIB: in the interface's language */}
           className="text-ui leading-snug text-muted"
         />
       </div>

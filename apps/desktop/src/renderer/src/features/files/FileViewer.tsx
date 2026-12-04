@@ -19,6 +19,9 @@ import { seedOf } from '../voice/VoiceNote';
 import { PageViewerBody } from '../chat/PagePart';
 import { ClipPlayer } from './ClipPlayer';
 import { downloadRemoteFile, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
+// LABIB: the viewer in the interface's language (labib.ft.files.*)
+import { t } from '../../lib/i18n';
+import { showInWords } from '@labib/ui/appWords';
 
 export const useFileViewer = create<{ file: FileAttachment | null }>(() => ({ file: null }));
 export const closeFileViewer = (): void => useFileViewer.setState({ file: null });
@@ -51,12 +54,13 @@ function useText(src: string, on: boolean): { text: string | null; failed: boole
 function Table({ text, tab }: { text: string; tab: boolean }) {
   const rows = parseCsv(text, tab ? '\t' : undefined).filter((r) => r.some((c) => c.trim()));
   const [head, ...body] = rows;
-  if (!head) return <p className="px-5 py-10 text-center text-ui text-muted">This file is empty.</p>;
+  if (!head) return <p className="px-5 py-10 text-center text-ui text-muted">{t('labib.ft.files.empty') /* LABIB: Arabic */}</p>;
   return (
-    <div className="overflow-auto px-5 py-4">
+    // LABIB: a table's own text decides its direction
+    <div dir="auto" className="overflow-auto px-5 py-4">
       <table className="w-full border-collapse text-ui tabular-nums">
         <thead>
-          <tr>{head.map((c, i) => <th key={i} className="border-b border-border px-2.5 py-1.5 text-left text-note font-medium whitespace-nowrap text-muted">{c}</th>)}</tr>
+          <tr>{head.map((c, i) => <th key={i} className="border-b border-border px-2.5 py-1.5 text-start text-note font-medium whitespace-nowrap text-muted">{c}</th>)}</tr>
         </thead>
         <tbody>
           {body.slice(0, ROWS_MAX).map((r, i) => (
@@ -64,7 +68,8 @@ function Table({ text, tab }: { text: string; tab: boolean }) {
           ))}
         </tbody>
       </table>
-      {body.length > ROWS_MAX ? <p className="pt-3 text-note text-muted">The first {ROWS_MAX} of {body.length} rows. Open it in its app for the rest.</p> : null}
+      {/* LABIB: Arabic */}
+      {body.length > ROWS_MAX ? <p className="pt-3 text-note text-muted">{t('labib.ft.files.firstRows', { shown: ROWS_MAX, total: body.length })}</p> : null}
     </div>
   );
 }
@@ -78,13 +83,14 @@ function Body({ f, kind }: { f: FileAttachment; kind: ViewKind }) {
   if (!src || (words && text === null && !failed)) {
     return <div className="flex h-60 items-center justify-center text-muted"><Spinner size={16} /></div>;
   }
-  if (failed) return <p className="px-5 py-10 text-center text-ui text-muted">This file couldn’t be read here. Open it in its app instead.</p>;
+  if (failed) return <p className="px-5 py-10 text-center text-ui text-muted">{t('labib.ft.files.unreadable') /* LABIB: Arabic */}</p>;
   if (kind === 'image') return <div className="flex max-h-[calc(100vh-11rem)] items-center justify-center overflow-auto bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] p-4"><img src={src} alt={f.name} className="max-h-[calc(100vh-14rem)] max-w-full rounded-control object-contain" /></div>;
   if (kind === 'video') return <ClipPlayer src={src} shapeKey={f.id} autoPlay className="max-h-[calc(100vh-11rem)] rounded-none" />;
-  if (kind === 'audio') return <div className="px-5 py-8"><RareVoiceNote src={src} duration={1} seed={seedOf(f.id)} bars={48} aria-label={`Play ${f.name}`} className="w-full" /></div>;
+  if (kind === 'audio') return <div className="px-5 py-8"><RareVoiceNote src={src} duration={1} seed={seedOf(f.id)} bars={48} aria-label={t('labib.ft.files.play', { name: f.name }) /* LABIB: Arabic */} className="w-full" /></div>;
   if (kind === 'markdown') return <div className="max-h-[calc(100vh-11rem)] overflow-y-auto px-6 py-5"><ChatMarkdown text={text ?? ''} /></div>;
   if (kind === 'table') return <div className="max-h-[calc(100vh-11rem)] overflow-auto"><Table text={text ?? ''} tab={/\.tsv$/i.test(f.name)} /></div>;
-  return <pre className="selectable max-h-[calc(100vh-11rem)] overflow-auto px-5 py-4 font-mono text-[12.5px] leading-[1.55] break-words whitespace-pre-wrap text-fg">{text}</pre>;
+  // LABIB: text and code keep their own direction
+  return <pre dir="auto" className="selectable max-h-[calc(100vh-11rem)] overflow-auto px-5 py-4 font-mono text-[12.5px] leading-[1.55] break-words whitespace-pre-wrap text-fg">{text}</pre>;
 }
 
 /** The app's one file viewer (mounted once, in ModalHost). */
@@ -101,10 +107,11 @@ export function FileViewer() {
       bodyClassName="p-0!"
       footer={file ? (
         <>
+          {/* LABIB: Arabic */}
           {remote
-            ? <Button size="sm" variant="ghost" icon={Download} onClick={() => void downloadRemoteFile(file)}>Download</Button>
-            : file.path ? <Button size="sm" variant="ghost" icon={FolderSearch} onClick={() => void native().showInFolder(file.path!)}>{SHOW_IN_FOLDER}</Button> : null}
-          <Button size="sm" variant="secondary" icon={ExternalLink} onClick={() => openFile(file)}>Open in its app</Button>
+            ? <Button size="sm" variant="ghost" icon={Download} onClick={() => void downloadRemoteFile(file)}>{t('labib.ft.files.download')}</Button>
+            : file.path ? <Button size="sm" variant="ghost" icon={FolderSearch} onClick={() => void native().showInFolder(file.path!)}>{showInWords(SHOW_IN_FOLDER)}</Button> : null}
+          <Button size="sm" variant="secondary" icon={ExternalLink} onClick={() => openFile(file)}>{t('labib.ft.files.openInApp')}</Button>
         </>
       ) : null}
     >

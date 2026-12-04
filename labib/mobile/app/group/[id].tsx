@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { roomRows } from '../../src/core/chatView';
+import { groupNoteWords } from '../../src/core/groupNotes';
 import { isConnected } from '../../src/core/conn';
 import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app';
 import { RoomView } from '../../src/ui/Bubbles';
@@ -18,7 +19,7 @@ const NONE: never[] = [];
 
 export default function GroupRoom() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, tn } = useWords();
+  const { t, tn, lang } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const group = useApp((m) => m.data.groups.find((g) => g.id === id));
@@ -35,7 +36,8 @@ export default function GroupRoom() {
     if (id && connected) void loadGroupHistory(id, chatId, { fresh: true });
   }, [id, chatId, connected]);
 
-  const rows = useMemo(() => roomRows(messages, t('chat.you')).reverse(), [messages, t]);
+  // LABIB: the core's own notes in the room ("Goal paused: …", "Stopped.") in the app's language, as on the desktop
+  const rows = useMemo(() => roomRows(messages, t('chat.you')).map((r) => (r.author === 'system' ? { ...r, text: groupNoteWords(r.text, lang) } : r)).reverse(), [messages, t, lang]);
   const busy = (group?.working.length ?? 0) > 0;
   const members = useMemo(() => (group?.botIds ?? []).slice(0, 3).flatMap((b) => bots.find((x) => x.id === b) ?? []), [group, bots]);
 

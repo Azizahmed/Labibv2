@@ -2,19 +2,17 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Routine } from '@appubot/protocol';
 import { Button, CardRow, Dialog, FIELD_HINT, FIELD_LABEL, Field, Input, Select, SettingsCard, Switch, Textarea, TimePicker, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
-import { SHORT_DAYS, cronToHuman, cronToSpec, parseTimeValue, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
+import { cronToSpec, parseTimeValue, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
-import { useThisComputer } from '../cloud/thisComputer';
+import { computerPhrase, useThisComputer } from '../cloud/thisComputer';
+// LABIB: the dialog in the interface's language (labib.ft.rt.*), the schedule in words from routineWords
+import { t } from '../../lib/i18n';
+import { cronWords } from './routineWords';
+import { iso } from '@labib/ui/appWords';
 
 type Freq = ScheduleSpec['kind'];
-const FREQS: { id: Freq; label: string }[] = [
-  { id: 'hourly', label: 'Every hour' },
-  { id: 'daily', label: 'Every day' },
-  { id: 'weekdays', label: 'Weekdays' },
-  { id: 'days', label: 'On certain days' },
-  { id: 'monthly', label: 'Monthly' },
-  { id: 'custom', label: 'Advanced (cron)' },
-];
+// LABIB: each label is `labib.ft.rt.freq.<id>`
+const FREQS: { id: Freq }[] = [{ id: 'hourly' }, { id: 'daily' }, { id: 'weekdays' }, { id: 'days' }, { id: 'monthly' }, { id: 'custom' }];
 
 /** Loose shape check for a 5/6-field cron expression. */
 function looksLikeCron(expr: string): boolean {
@@ -80,7 +78,7 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
 
   const schedule = cronOf(sched) ?? '';
   const cronOk = !!schedule;
-  const human = cronOk ? cronToHuman(schedule) : '';
+  const human = cronOk ? cronWords(schedule) : ''; // LABIB: in the interface's language
   const valid = name.trim().length > 0 && prompt.trim().length > 0 && cronOk && (!isNew || !!getState().selectedBotId);
 
   const submit = async (e?: FormEvent) => {
@@ -92,9 +90,10 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
     if (isNew) {
       const botId = getState().selectedBotId;
       if (!botId) { setSaving(false); return; }
-      res = await call('routines.create', { botId, ...fields }, { errorTitle: 'Could not create routine', success: 'Routine created' });
+      // LABIB: in the interface's language
+      res = await call('routines.create', { botId, ...fields }, { errorTitle: t('labib.ft.rt.createFailed'), success: t('labib.ft.rt.created') });
     } else {
-      res = await call('routines.update', { id: routineId, patch: fields }, { errorTitle: 'Could not save routine', success: 'Routine saved' });
+      res = await call('routines.update', { id: routineId, patch: fields }, { errorTitle: t('labib.ft.rt.saveFailed'), success: t('labib.ft.rt.saved') });
     }
     setSaving(false);
     if (!res) return;
@@ -108,63 +107,67 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
       open={open}
       onClose={onClose}
       size="md"
-      title={isNew ? 'New routine' : 'Edit routine'}
-      description={botName ? `${botName} will run this prompt on schedule.` : undefined}
+      // LABIB: in the interface's language
+      title={t(isNew ? 'labib.ft.rt.newRoutine' : 'labib.ft.rt.editTitle')}
+      description={botName ? t('labib.ft.rt.willRun', { bot: botName }) : undefined}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{t('labib.ft.rt.cancel')}</Button>
           <Button variant="primary" loading={saving} disabled={!valid} onClick={() => void submit()}>
-            {isNew ? 'Create routine' : 'Save'}
+            {t(isNew ? 'labib.ft.rt.create' : 'labib.ft.rt.save')}
           </Button>
         </>
       }
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-        <Field label="Name">
-          <Input autoFocus data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Morning inbox summary" maxLength={80} />
+        {/* LABIB: the fields in the interface's language; what is typed reads in its own direction */}
+        <Field label={t('labib.ft.rt.name')}>
+          <Input autoFocus data-autofocus dir="auto" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('labib.ft.rt.namePlaceholder')} maxLength={80} />
         </Field>
-        <Field label="Prompt" hint="Written as if you were asking in chat.">
+        <Field label={t('labib.ft.rt.prompt')} hint={t('labib.ft.rt.promptHint')}>
           <Textarea
+            dir="auto"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             minRows={4}
             maxHeight={220}
-            placeholder="Summarise my unread email from the last day. Flag anything that needs a reply today."
+            placeholder={t('labib.ft.rt.promptPlaceholder')}
           />
         </Field>
 
         <div className="flex flex-col gap-2.5">
-          <span className={FIELD_LABEL}>Schedule</span>
+          {/* LABIB: the schedule's words in the interface's language */}
+          <span className={FIELD_LABEL}>{t('labib.ft.rt.schedule')}</span>
           <div className="flex flex-wrap items-center gap-2">
-            <Select aria-label="How often" className="w-44" value={sched.freq} onChange={(e) => {
+            <Select aria-label={t('labib.ft.rt.howOften')} className="w-44" value={sched.freq} onChange={(e) => {
               const freq = e.target.value as Freq;
               // switching to Advanced starts from what was picked, so it's a small edit rather than a blank field
               patchSched(freq === 'custom' ? { freq, cron: schedule || sched.cron } : { freq });
             }}>
-              {FREQS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+              {FREQS.map((f) => <option key={f.id} value={f.id}>{t(`labib.ft.rt.freq.${f.id}`)}</option>)}
             </Select>
             {sched.freq === 'hourly' ? (
               <label className="flex items-center gap-2 text-copy text-fg-2">
-                at minute
-                <Select aria-label="Minute past the hour" className="w-24" value={String(sched.minute)} onChange={(e) => patchSched({ minute: Number(e.target.value) })}>
-                  {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => <option key={m} value={m}>:{String(m).padStart(2, '0')}</option>)}
+                {t('labib.ft.rt.atMinute') /* LABIB: Arabic */}
+                <Select aria-label={t('labib.ft.rt.minutePast')} className="w-24" value={String(sched.minute)} onChange={(e) => patchSched({ minute: Number(e.target.value) })}>
+                  {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => <option key={m} value={m}>{iso(`:${String(m).padStart(2, '0')}`) /* LABIB: kept whole right to left */}</option>)}
                 </Select>
               </label>
             ) : sched.freq !== 'custom' ? (
               <label className="flex items-center gap-2 text-copy text-fg-2">
-                at
-                <TimePicker aria-label="Time" value={sched.time} onChange={(time) => patchSched({ time })} />
+                {t('labib.ft.rt.at') /* LABIB: Arabic */}
+                <TimePicker aria-label={t('labib.ft.rt.time')} value={sched.time} onChange={(time) => patchSched({ time })} />
               </label>
             ) : null}
             {sched.freq === 'monthly' ? (
               <label className="flex items-center gap-2 text-copy text-fg-2">
-                on day
-                <Input type="number" min={1} max={31} aria-label="Day of the month" value={sched.day} onChange={(e) => patchSched({ day: Number(e.target.value) || 1 })} className="w-20 tabular-nums" />
+                {t('labib.ft.rt.onDay') /* LABIB: Arabic */}
+                <Input type="number" min={1} max={31} aria-label={t('labib.ft.rt.dayOfMonth')} value={sched.day} onChange={(e) => patchSched({ day: Number(e.target.value) || 1 })} className="w-20 tabular-nums" />
               </label>
             ) : null}
           </div>
           {sched.freq === 'days' ? (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Days">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('labib.ft.rt.days') /* LABIB: Arabic */}>
               {/* Monday first, as a week reads */}
               {[1, 2, 3, 4, 5, 6, 0].map((d) => {
                 const on = sched.days.includes(d);
@@ -178,7 +181,7 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
                     onClick={() => patchSched({ days: on ? sched.days.filter((x) => x !== d) : [...sched.days, d] })}
                     className="min-w-12"
                   >
-                    {SHORT_DAYS[d]}
+                    {t(`labib.ft.dayShort.${d}`) /* LABIB: the day in the interface's language */}
                   </Button>
                 );
               })}
@@ -190,29 +193,32 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
               onChange={(e) => patchSched({ cron: e.target.value })}
               placeholder="0 18 * * 5"
               spellCheck={false}
-              aria-label="Cron expression"
+              aria-label={t('labib.ft.rt.cronLabel') /* LABIB: Arabic; the expression reads left to right */}
+              dir="ltr"
               aria-invalid={!cronOk}
               className="font-mono text-copy"
             />
           ) : null}
           <span className={cn(FIELD_HINT, !cronOk && 'text-danger')}>
+            {/* LABIB: in the interface's language */}
             {cronOk
-              ? `${human}, in ${computer.of} time.`
-              : sched.freq === 'days' ? 'Pick at least one day.'
-                : sched.freq === 'custom' ? 'Five fields: minute hour day-of-month month day-of-week.'
-                  : 'Pick a time.'}
+              ? t('labib.ft.rt.inTime', { when: human, computer: computerPhrase(computer) })
+              : sched.freq === 'days' ? t('labib.ft.rt.pickDay')
+                : sched.freq === 'custom' ? t('labib.ft.rt.cronHint')
+                  : t('labib.ft.rt.pickTime')}
           </span>
         </div>
 
         <SettingsCard>
-          <CardRow title="Deliver results" description="Where its answer goes when it runs.">
-            <Select fit aria-label="Deliver results" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value === 'thread' ? 'thread' : 'notify')}>
-              <option value="notify">Notify me with a summary</option>
-              <option value="thread">Just keep it in the chat</option>
+          {/* LABIB: in the interface's language */}
+          <CardRow title={t('labib.ft.rt.deliver')} description={t('labib.ft.rt.deliverHint')}>
+            <Select fit aria-label={t('labib.ft.rt.deliver')} value={deliverTo} onChange={(e) => setDeliverTo(e.target.value === 'thread' ? 'thread' : 'notify')}>
+              <option value="notify">{t('labib.ft.rt.deliverNotify')}</option>
+              <option value="thread">{t('labib.ft.rt.deliverThread')}</option>
             </Select>
           </CardRow>
-          <CardRow title="Enabled" description="Off keeps the routine without running it.">
-            <Switch checked={enabled} onChange={setEnabled} label="Enabled" />
+          <CardRow title={t('labib.ft.rt.enabled')} description={t('labib.ft.rt.enabledHint')}>
+            <Switch checked={enabled} onChange={setEnabled} label={t('labib.ft.rt.enabled')} />
           </CardRow>
         </SettingsCard>
         <button type="submit" hidden aria-hidden tabIndex={-1} />

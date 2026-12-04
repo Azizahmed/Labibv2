@@ -296,16 +296,16 @@ function TabStrip({ active, children }: { active: string; children: ReactNode })
   const ARROW = 'absolute top-1.5 bottom-0 z-10 flex w-9 items-center opacity-0 transition-opacity duration-150 group-hover/tabs:opacity-100 focus-visible:opacity-100';
   return (
     <div className="group/tabs hairline-b relative shrink-0">
-      <div ref={row} role="tablist" aria-label="Agents" onScroll={measure} className="flex items-stretch gap-0.5 overflow-x-auto px-1.5 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={row} role="tablist" aria-label={t('labib.ft.mp.agents') /* LABIB: in the interface's language */} onScroll={measure} className="flex items-stretch gap-0.5 overflow-x-auto px-1.5 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {children}
       </div>
       {more.left ? (
-        <button type="button" aria-label="Scroll agents left" onClick={() => scroll(-1)} className={cn(ARROW, 'left-0 justify-start bg-[linear-gradient(to_right,var(--ab-popover)_55%,transparent)] pl-1')}>
+        <button type="button" aria-label={t('labib.ft.mp.scrollLeft') /* LABIB */} onClick={() => scroll(-1)} className={cn(ARROW, 'left-0 justify-start bg-[linear-gradient(to_right,var(--ab-popover)_55%,transparent)] pl-1')}>
           <span className="flex size-6 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg"><Icon icon={ChevronLeft} size={14} /></span>
         </button>
       ) : null}
       {more.right ? (
-        <button type="button" aria-label="Scroll agents right" onClick={() => scroll(1)} className={cn(ARROW, 'right-0 justify-end bg-[linear-gradient(to_left,var(--ab-popover)_55%,transparent)] pr-1')}>
+        <button type="button" aria-label={t('labib.ft.mp.scrollRight') /* LABIB */} onClick={() => scroll(1)} className={cn(ARROW, 'right-0 justify-end bg-[linear-gradient(to_left,var(--ab-popover)_55%,transparent)] pr-1')}>
           <span className="flex size-6 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg"><Icon icon={ChevronRight} size={14} /></span>
         </button>
       ) : null}
@@ -572,7 +572,7 @@ export function ModelPicker({
         </div>
 
         {/* one fixed height, whatever the tab, the plan line, the search or the loading: the panel never jumps */}
-        <div ref={list} role="listbox" aria-label="Models" className={cn(hasPlanLine ? 'h-[214px]' : 'h-[244px]', 'min-h-0 overflow-y-auto overscroll-contain px-1.5 pb-1.5')}>
+        <div ref={list} role="listbox" aria-label={t('labib.ft.mp.models') /* LABIB: in the interface's language */} className={cn(hasPlanLine ? 'h-[214px]' : 'h-[244px]', 'min-h-0 overflow-y-auto overscroll-contain px-1.5 pb-1.5')}>
           {rows.map((r, i) => {
             const fav = favorites.includes(r.key);
             const cur = isCurrent(r);

@@ -38,6 +38,7 @@
     "./serverWords": "./src/serverWords/index.ts",
     "./appWords": "./src/appWords/index.ts",
     "./chatWords": "./src/chatWords/index.ts",
+    "./groupNotes": "./src/words/groupNotes.ts",
     "./chatWordsCore": "./src/chatWords/core.ts",
     "./tasks": "./src/tasks/index.ts",
     "./tasks/host": "./src/tasks/host.ts",
