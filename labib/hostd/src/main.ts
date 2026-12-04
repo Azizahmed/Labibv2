@@ -28,6 +28,7 @@ const hostd = new Hostd(config, { docker, memAvailableMb: () => memAvailableMb()
 try {
   const runtimes = await docker.runtimes();
   if (runtimes && config.HOSTD_RUNTIME !== 'runc' && !(config.HOSTD_RUNTIME in runtimes)) stamp(`WARNING: the OCI runtime ${config.HOSTD_RUNTIME} (HOSTD_RUNTIME) is not installed; creating computers will fail until gVisor is (README, "gVisor")`);
+  if (runtimes && config.HOSTD_JOB_RUNTIME && config.HOSTD_JOB_RUNTIME !== 'runc' && !(config.HOSTD_JOB_RUNTIME in runtimes)) stamp(`WARNING: the OCI runtime ${config.HOSTD_JOB_RUNTIME} (HOSTD_JOB_RUNTIME) is not installed; backups will fail until it is (README, "gVisor")`);
   if (config.HOSTD_RUNTIME === 'runc') stamp('WARNING: HOSTD_RUNTIME=runc: computers run without gVisor (development hosts only)');
   const net = await docker.network(config.NETWORK);
   if (net && net.Options['com.docker.network.bridge.enable_icc'] !== 'false') stamp(`WARNING: the Docker network ${config.NETWORK} lets computers reach each other; creating computers will fail (README, "Isolation")`);

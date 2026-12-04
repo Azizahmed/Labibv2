@@ -4,7 +4,7 @@
  * `LABIB_CLOUD_BACKEND_URL`, `LABIB_CLOUD_BACKEND_TOKEN`, `LABIB_CLOUD_PORT`).
  */
 import { homedir } from 'node:os';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export class ConfigError extends Error {}
@@ -55,7 +55,7 @@ export interface HeadlessConfig {
    * network groups and the egress and proved them (`/run/labib/net-ready`), and the agents run as their own user.
    * Off, nothing changes: agents run with the user's own group and the Full-access warning says what isn't held.
    */
-  netHold?: { socketPath: string };
+  netHold?: { socketPath: string; /** the egress's group (`labib-net`), given the socket so the egress may connect */ group?: number };
 }
 
 const HELP = `labib-headless: Labib's core on a cloud computer, without a window.
@@ -82,6 +82,7 @@ deleted, how the image's start script hands them over without leaving them in th
   LABIB_AGENT_USER           run every program this core starts as this user, through setpriv (the image sets it)
   LABIB_NET_READY            the file whose presence turns the network hold on (default /run/labib/net-ready)
   LABIB_EGRESS_SOCKET        where the network hold's egress reaches the core (default /run/labib/egress.sock)
+  LABIB_EGRESS_GROUP         the egress's group, which may open that socket (default: labib-net's, from /etc/group)
 `;
 
 export const usage = (): string => HELP;
@@ -148,6 +149,22 @@ export function parseConfig(argv: string[], env: Record<string, string | undefin
     heartbeatMs: int(env.LABIB_HEARTBEAT_MS, 'LABIB_HEARTBEAT_MS', 60_000, 50),
     wakeReason: env.LABIB_WAKE_REASON ?? 'boot',
     quiet: argv.includes('--quiet') || env.LABIB_QUIET === '1',
-    ...(agentUser && existsSync(env.LABIB_NET_READY || '/run/labib/net-ready') ? { netHold: { socketPath: resolve(env.LABIB_EGRESS_SOCKET || '/run/labib/egress.sock') } } : {}),
+    ...(agentUser && existsSync(env.LABIB_NET_READY || '/run/labib/net-ready') ? { netHold: netHoldConfig(env) } : {}),
   };
+}
+
+/** A group's id from the group file, if it has one. */
+export function groupId(name: string, groupFile = '/etc/group'): number | undefined {
+  try {
+    for (const line of readFileSync(groupFile, 'utf8').split('\n')) {
+      const [n, , id] = line.split(':');
+      if (n === name && id && /^\d+$/.test(id)) return Number(id);
+    }
+  } catch { /* no group file */ }
+  return undefined;
+}
+
+function netHoldConfig(env: Record<string, string | undefined>): NonNullable<HeadlessConfig['netHold']> {
+  const group = env.LABIB_EGRESS_GROUP ? int(env.LABIB_EGRESS_GROUP, 'LABIB_EGRESS_GROUP', 0) : groupId('labib-net');
+  return { socketPath: resolve(env.LABIB_EGRESS_SOCKET || '/run/labib/egress.sock'), ...(group !== undefined ? { group } : {}) };
 }

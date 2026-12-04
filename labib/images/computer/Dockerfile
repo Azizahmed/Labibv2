@@ -17,15 +17,29 @@ COPY . .
 RUN pnpm install --frozen-lockfile \
  && node apps/headless/scripts/pack.mjs --out /out --install
 
-# --- stage 2: the machine
+# --- stage 2: the network hold's egress (labib/vmd/crates/labib-egress), one small static-ish binary, and the rules it reads
+# (labib/packages/outward/net-rules.json, built into it and also installed beside it)
+FROM rust:1-bookworm AS egress
+WORKDIR /repo
+COPY labib/vmd labib/vmd
+COPY labib/packages/outward/net-rules.json labib/packages/outward/net-rules.json
+RUN cd labib/vmd && cargo build --locked --release -p labib-egress \
+ && install -D -m 0755 target/release/labib-egress /out/labib-egress \
+ && install -m 0644 /repo/labib/packages/outward/net-rules.json /out/net-rules.json
+
+# --- stage 3: the machine
 FROM debian:trixie-slim
 ARG WITH_VOXL=1
 # voxl's compile jobs (empty: one per core); 1 on a small host that runs other services keeps the build's memory low
 ARG LABIB_CARGO_JOBS=
-COPY labib/images/computer/setup.sh labib/images/computer/labib-computer /opt/labib-setup/
+COPY labib/images/computer/setup.sh labib/images/computer/labib-computer labib/images/computer/labib-net-rules /opt/labib-setup/
 RUN /opt/labib-setup/setup.sh $([ "$WITH_VOXL" = 1 ] || echo --no-voxl) && rm -rf /var/lib/apt/lists/* /root/.cargo/registry /root/.rustup
 # labib-vm-guest comes with the local computer (phase 7); the headless core is here
 COPY --from=headless /out /opt/labib/headless
+# the network hold (docs/design/network-hold.md): the egress runs as labib-net; labib-computer start writes the rules and
+# turns the hold on only after its self-test passes, which needs gVisor's NET_ADMIN and NET_RAW (hostd gives them under runsc)
+COPY --from=egress /out/labib-egress /opt/labib/bin/labib-egress
+COPY --from=egress /out/net-rules.json /opt/labib/net-rules.json
 ENV LABIB_VOXL_PORT=7900
 EXPOSE 7900 3000
 # start needs root once (folders, owners, each service's user); what stays in the foreground then is not root

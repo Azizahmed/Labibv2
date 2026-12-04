@@ -219,7 +219,43 @@ check "the egress's log has holds, without hosts or paths" "hold " "$(cat $W/out
 leak=$(grep -E 'api\.github\.com|/repos/|acme|10\.99\.0\.1|mail\.example' $W/out/egress.log | head -3)
 same "the egress's log names no host, path or repository" "" "$leak"
 
+# --- the image's start script (labib/images/computer/labib-computer net) ---------------------------------------------------
+# Its own users and groups by name, its own paths (/opt/labib, /run/labib, /var/log/labib), as a computer has them.
+kill $EGRESS 2>/dev/null
+{ echo 'root:x:0:0::/root:/bin/sh'; echo 'labib:x:1000:1000::/data/home:/bin/sh'; echo 'labib-core:x:999:999::/data/core:/usr/sbin/nologin'
+  echo 'labib-net:x:4000:4000::/nonexistent:/usr/sbin/nologin'; } > $W/passwd
+{ echo 'root:x:0:'; echo 'labib:x:1000:'; echo 'labib-core:x:999:'; echo 'labib-net:x:4000:'
+  for n in $(seq 0 63); do printf 'labib-n%02d:x:%d:\n' "$n" $((3000 + n)); done; } > $W/group
+echo 'nameserver 10.99.0.1' > $W/resolv.conf
+mount --bind $W/passwd /etc/passwd && mount --bind $W/group /etc/group
+for d in /opt /run /var/log; do mount -t tmpfs tmpfs $d || echo "FAIL could not mount a tmpfs on $d"; done
+# the egress asks the resolver /etc/resolv.conf names: often a link into /run (systemd-resolved), now an empty tmpfs
+r=$(readlink -m /etc/resolv.conf)
+case $r in /run/*) mkdir -p "$(dirname "$r")" && cp $W/resolv.conf "$r" ;; *) mount --bind $W/resolv.conf /etc/resolv.conf ;; esac
+mkdir -p /opt/labib/bin
+cp $W/labib-egress $W/labib-net-rules /opt/labib/bin/ && cp "$ROOT/labib/packages/outward/net-rules.json" /opt/labib/
+cp "$ROOT/labib/images/computer/labib-computer" /opt/labib/bin/ && chmod 755 /opt/labib /opt/labib/bin /opt/labib/bin/*
+LC="env PATH=/opt/labib/bin:$PATH /opt/labib/bin/labib-computer"
+o=$($LC net 2>&1)
+check "the start script: rules, egress as labib-net, 64 groups' self-test, then net-ready" "network hold: on (64 session groups" "$o"
+same "the start script: net-ready written" "yes" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
+same "the start script: the egress runs as labib-net" "4000" "$(ps -o uid= -C labib-egress | tr -d ' ' | sort -u)"
+same "the start script: the egress has no capabilities" "0000000000000000" "$(awk '/CapEff/{print $2}' /proc/$(pgrep -x labib-egress | head -1)/status)"
+check "the start script: a session's DNS reaches the started egress" "ANSWERS 1 10.99.0.1" "$(as_session 20 python3 -I $W/client.py dns 10.99.0.1 mail.example.test 1)"
+kill -9 "$(pgrep -x labib-egress | head -1)"
+for _ in $(seq 40); do curl -fs -m 1 http://127.0.0.1:3199/health >/dev/null && break; sleep 0.1; done
+check "the start script: a killed egress starts again by itself" '"ok":true' "$(curl -s -m 2 http://127.0.0.1:3199/health)"
+check "the start script: stop ends the egress and its loop" "egress: stopped" "$($LC stop 2>&1)"
+sleep 0.3
+same "the start script: no egress left" "" "$(pgrep -x labib-egress)"
+o=$(LABIB_IPTABLES=false $LC net 2>&1)
+check "the start script: rules that can't be written leave the hold off (no NET_ADMIN, runc)" "network hold: off, the rules could not be written" "$o"
+same "the start script: no net-ready then" "no" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
+o=$(LABIB_NET_HOLD=0 $LC net 2>&1)
+check "the start script: LABIB_NET_HOLD=0 turns it off" "network hold: off (LABIB_NET_HOLD=0)" "$o"
+
 kill $PIDS $EGRESS 2>/dev/null
+cp -r /var/log/labib/. $W/out/start-logs/ 2>/dev/null || { mkdir -p $W/out/start-logs && cp -r /var/log/labib/. $W/out/start-logs/; }
 cp -r $W/out/. "$OUT/" 2>/dev/null
 echo "INFO fails: $FAILS"
 [ "$FAILS" = 0 ]

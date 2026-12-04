@@ -2,6 +2,7 @@
 # Starts and stops what a Labib computer runs, without systemd (a container or a sandbox may not have it):
 #   - Xvnc on display :1 (localhost only) with an Xfce session, the agents' screen;
 #   - voxl streaming display :1 on 127.0.0.1 (the headless core forwards it through the relay; never exposed raw);
+#   - the network hold's egress (docs/design/network-hold.md), as labib-net, when the host lets the rules be written;
 #   - Labib's headless core (apps/headless), when installed at /opt/labib/headless.
 # Two users (docs/DEV-PLAN.md, B.4): the screen, voxl and every program the core starts (agents, terminals, sign-ins,
 # installs) run as `labib`, with no capabilities; the core runs as `labib-core`, its data in /data/core (0700), with six
@@ -11,6 +12,7 @@
 #   labib-computer follow             the container's foreground: the logs, as an unprivileged user (Dockerfile CMD)
 #   labib-computer prepare            the folders, their owners and the agents' default ACL (start does it first)
 #   labib-computer as-core <cmd...>   run a command the way the core runs (tests)
+#   labib-computer net                the network hold again: its rules, the egress and the self-test (start does it)
 set -euo pipefail
 LOG=/var/log/labib
 RUN=/run/labib
@@ -22,10 +24,16 @@ VOXL_PORT=${LABIB_VOXL_PORT:-7900}
 BUS="unix:path=$RUN/bus"
 CORE_CAPS=+setuid,+setgid,+kill,+dac_override,+chown,+fowner
 ENV_COMMON=(HOME=/data/home DISPLAY=":$DISPLAY_NUM" XDG_RUNTIME_DIR="$RUN" DBUS_SESSION_BUS_ADDRESS="$BUS" LANG="${LANG:-C.UTF-8}" PATH="$PATH")
-AS_LABIB=(setpriv --reuid=labib --regid=labib --init-groups --inh-caps=-all --ambient-caps=-all --no-new-privs -- env -i "${ENV_COMMON[@]}" USER=labib LOGNAME=labib)
+# (the network capabilities gVisor's netstack needs for the rules leave every service's bounding set: only start's root has them)
+AS_LABIB=(setpriv --reuid=labib --regid=labib --init-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-net_admin,-net_raw --no-new-privs -- env -i "${ENV_COMMON[@]}" USER=labib LOGNAME=labib)
 # the core: its user, its six capabilities (kept across exec as ambient ones), a bounding set of just those six, and the
 # agents' home as HOME (where the agents keep their sign-ins and logs, which the core reads)
 AS_CORE=(setpriv --reuid=labib-core --regid=labib-core --init-groups --inh-caps="$CORE_CAPS" --ambient-caps="$CORE_CAPS" --bounding-set=-all,"$CORE_CAPS" -- env -i "${ENV_COMMON[@]}" LABIB_AGENT_USER=labib USER=labib-core LOGNAME=labib-core)
+# the network hold's egress: its own user, no capabilities, nothing of the agents' or the core's to read
+AS_NET=(setpriv --reuid=labib-net --regid=labib-net --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8)
+EGRESS=/opt/labib/bin/labib-egress
+NET_FIRST_PORT=3200
+mapfile -t NET_GROUPS < <(for n in $(seq 0 63); do printf 'labib-n%02d\n' "$n"; done)
 mkdir -p "$RUN" "$LOG"; chown labib:labib "$RUN" "$LOG"
 
 prepare() {
@@ -69,6 +77,46 @@ clear_stale() {
   echo "$boot" > "$RUN/boot"
 }
 
+# The network hold (docs/design/network-hold.md, §3): the rules send each agent session's TCP and DNS to the egress, the
+# egress starts as labib-net (and starts again if it stops), and a self-test proves it from the sessions' side: a program
+# in each of the 64 groups must reach the egress's canary and its resolver and have other UDP refused, and the person's
+# and the core's own programs must not. Only then does /run/labib/net-ready say so, and the core (which reads it when it
+# starts) holds the agents' network sends. A host that can't write the rules (no gVisor, so no NET_ADMIN and NET_RAW:
+# labib-hostd gives them under runsc only) or a failed test leaves it off, and the app says what isn't held.
+net_start() {
+  rm -f "$RUN/net-ready"
+  if [ "${LABIB_NET_HOLD:-1}" != 1 ]; then echo "network hold: off (LABIB_NET_HOLD=${LABIB_NET_HOLD})"; return 0; fi
+  if [ ! -x "$EGRESS" ] || ! id labib-net >/dev/null 2>&1; then echo "network hold: not installed, off"; return 0; fi
+  local out
+  if ! out=$(labib-net-rules apply "$NET_FIRST_PORT" "${NET_GROUPS[@]}" 2>&1); then
+    echo "network hold: off, the rules could not be written (a host without gVisor's NET_ADMIN and NET_RAW): $(printf '%s' "$out" | tail -n 1)"
+    return 0
+  fi
+  # the loop is the egress's own user too: nothing stays root; a TERM (stop) ends the egress and the loop
+  spawn egress "${AS_NET[@]}" bash -c 'trap "kill \$p 2>/dev/null; exit 0" TERM INT; while :; do "$0" serve --rules /opt/labib/net-rules.json & p=$!; wait $p; sleep 1; done' "$EGRESS"
+  local _ n g failed=""
+  for _ in $(seq 50); do curl -fsS --max-time 1 http://127.0.0.1:3199/health >/dev/null 2>&1 && break; sleep 0.1; done
+  local t; t=$(mktemp -d)
+  for n in "${!NET_GROUPS[@]}"; do
+    g=${NET_GROUPS[$n]}
+    setpriv --reuid=labib --regid="$g" --groups=labib --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- \
+      "$EGRESS" probe --want "$g" >"$t/$g" 2>&1 &
+  done
+  wait
+  for g in "${NET_GROUPS[@]}"; do grep -q "probe $g: ok" "$t/$g" || failed="$failed $g ($(head -c 200 "$t/$g"))"; done
+  rm -rf "$t"
+  "${AS_LABIB[@]}" "$EGRESS" probe --want none --timeout-ms 500 >/dev/null 2>&1 || failed="$failed person"
+  "${AS_CORE[@]}" "$EGRESS" probe --want none --timeout-ms 500 >/dev/null 2>&1 || failed="$failed core"
+  if [ -n "$failed" ]; then
+    echo "network hold: off, the self-test failed for:$failed"
+    if running egress; then kill "$(cat "$RUN/egress.pid")" 2>/dev/null || true; fi
+    rm -f "$RUN/egress.pid"
+    return 0
+  fi
+  touch "$RUN/net-ready"
+  echo "network hold: on (64 session groups, egress self-test passed)"
+}
+
 start() {
   clear_stale
   prepare
@@ -84,6 +132,7 @@ start() {
   # voxl's own sign-in is off: it listens on 127.0.0.1 only, and its one door is the headless core's /screen/ proxy,
   # which takes a signed link (apps/headless/src/screen.ts)
   if command -v voxl >/dev/null; then spawn voxl "${AS_LABIB[@]}" voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace --enable-basic-auth=false; fi
+  net_start
   if [ -x /opt/labib/headless/bin/labib-headless ]; then
     spawn headless "${AS_CORE[@]}" LABIB_ENV_FILE="$(labib_env_file)" /opt/labib/headless/bin/labib-headless --data /data/core/.labib --agents /data/home/.labib --bots /workspace
   else
@@ -92,13 +141,13 @@ start() {
 }
 
 stop() {
-  for name in headless voxl desktop bus xvnc; do
+  for name in headless voxl desktop bus xvnc egress; do
     if running "$name"; then kill "$(cat "$RUN/$name.pid")" 2>/dev/null || true; echo "$name: stopped"; fi
     rm -f "$RUN/$name.pid"
   done
 }
 
-status() { for name in xvnc bus desktop voxl headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }
+status() { for name in xvnc bus desktop voxl egress headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }
 
 # What the container keeps in the foreground once everything has started: the logs, followed by an unprivileged user with
 # no capabilities and no way to gain any, so the long-lived process the container's init waits on isn't root. (The tiny
@@ -110,9 +159,10 @@ follow() {
 case "${1:-}" in
   start) start ;;
   prepare) prepare ;;
+  net) net_start ;;
   as-core) shift; exec "${AS_CORE[@]}" "$@" ;;
   stop) stop ;;
   status) status ;;
   follow) follow ;;
-  *) echo "usage: labib-computer start|stop|status|prepare|follow|as-core <cmd...>" >&2; exit 2 ;;
+  *) echo "usage: labib-computer start|stop|status|prepare|net|follow|as-core <cmd...>" >&2; exit 2 ;;
 esac

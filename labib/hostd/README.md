@@ -45,7 +45,8 @@ watchdog stops every running computer when the host falls under it.
 |---|---|---|
 | `HOSTD_TOKEN` | — | required, 32+ characters; the same value is this host's `token` in the backend's `COMPUTE_HOSTS` |
 | `KNOCK_TOKEN` | — | required, 32+ characters; nginx sends it with a knock (`/etc/nginx/labib/knock-token.conf`, below) |
-| `HOSTD_RUNTIME` | `runsc` | the OCI runtime of the computers and their backup jobs: gVisor. A runtime Docker doesn't have refuses creates (`503 no_runtime`); `runc` only on a development host |
+| `HOSTD_RUNTIME` | `runsc` | the OCI runtime of the computers and their backup jobs: gVisor. A runtime Docker doesn't have refuses creates (`503 no_runtime`); `runc` only on a development host. `runsc-net` (gVisor with `--net-raw`, "gVisor" below) turns the agents' network hold on |
+| `HOSTD_JOB_RUNTIME` | the computers' | the runtime of backup and restore jobs when it should differ: `runsc` while the computers run under `runsc-net` |
 | `CHROMIUM_NO_SANDBOX` | 0 | 1: Chromium on the computers runs with `--no-sandbox`. A fallback for a host without gVisor only |
 | `IMAGE` | `labib-computer:latest` | the computer image, local to the host (the backend cannot pick another) |
 | `MAX_COMPUTERS`, `MAX_CPUS`, `MAX_MEMORY_MB`, `MAX_DISK_GB` | 1, 4, 32768, 80 | safety caps (the largest plan); above one a request is refused, not shrunk |
@@ -116,8 +117,11 @@ Each computer is a stranger to the host and to the other computers:
 
 - **gVisor** (`HOSTD_RUNTIME=runsc`): the computer's programs talk to gVisor's own kernel, not the host's.
 - **Capabilities:** `CapDrop: ALL`, then only `COMPUTER_CAPS` (`src/hostd.ts`): CHOWN, DAC_OVERRIDE, FOWNER, SETUID,
-  SETGID, SETPCAP and KILL, which `labib-computer start` needs to hand each service its user. Backup jobs keep only
-  CHOWN, DAC_OVERRIDE, FOWNER and FSETID, with no network. Both run with `no-new-privileges`.
+  SETGID, SETPCAP and KILL, which `labib-computer start` needs to hand each service its user. Under gVisor only, also
+  NET_ADMIN and NET_RAW (`NET_CAPS`): the start writes the agents' network hold rules with them on gVisor's own netstack
+  (docs/design/network-hold.md) and drops them from every service. Never under `runc`, where they would act on the
+  host kernel's network: there the hold stays off and the app says what isn't held. Backup jobs keep only CHOWN,
+  DAC_OVERRIDE, FOWNER and FSETID, with no network. Both run with `no-new-privileges`.
 - **Network:** the computers' bridge has inter-container traffic off (`com.docker.network.bridge.enable_icc=false`), so a
   computer reaches the internet and nothing else on the bridge. hostd is on no Docker network at all: it runs on the host's
   network on 127.0.0.1 and checks a computer's health on its 127.0.0.1 port, as nginx does.
@@ -159,28 +163,39 @@ is not built yet.
 
 ## gVisor (host1: install by hand, once)
 
-host1 is Alpine on a KVM VPS. gVisor's `runsc` is one static binary and needs no KVM of its own (its default platform,
-`systrap`, runs anywhere). Docker learns new runtimes on a reload, so Docker is not restarted.
+host1 is Alpine on a KVM VPS. gVisor's `runsc` needs no KVM of its own (its default platform, `systrap`, runs anywhere).
+Releases ship as one `gvisor.tar.bz2` holding `runsc`, `containerd-shim-runsc-v1` and a `gvisor-bin/` folder of sidecar
+binaries that must stay next to `runsc` (the old per-file `releases/release/latest/<arch>/runsc` links now answer 404).
+Docker learns new runtimes on a reload, so Docker is not restarted. Two runtimes: `runsc` for backup jobs, and
+`runsc-net`, the same gVisor with `--net-raw`, for the computers: the network hold's rules (iptables on gVisor's
+netstack) need that flag as well as NET_ADMIN and NET_RAW, which hostd gives a computer under gVisor only.
 
 ```sh
-ARCH=$(uname -m)   # x86_64
-URL=https://storage.googleapis.com/gvisor/releases/release/latest/${ARCH}
-cd /tmp && wget -q ${URL}/runsc ${URL}/runsc.sha512 ${URL}/containerd-shim-runsc-v1 ${URL}/containerd-shim-runsc-v1.sha512
-sha512sum -c runsc.sha512 -c containerd-shim-runsc-v1.sha512          # both: OK
-install -m 0755 runsc containerd-shim-runsc-v1 /usr/local/bin/
-runsc install                                                          # adds "runtimes": {"runsc": ...} to /etc/docker/daemon.json
+REL=20261130.0; ARCH=$(uname -m)   # a dated release (https://gvisor.dev/docs/user_guide/install/), x86_64
+URL=https://storage.googleapis.com/gvisor/releases/release/$REL/$ARCH
+cd /tmp && wget -q $URL/gvisor.tar.bz2 $URL/gvisor.tar.bz2.sha512
+sha512sum -c gvisor.tar.bz2.sha512                                     # gvisor.tar.bz2: OK
+mkdir -p /opt/gvisor && tar xjf gvisor.tar.bz2 -C /opt/gvisor           # runsc keeps its gvisor-bin/ sidecars beside it
+ln -sf /opt/gvisor/containerd-shim-runsc-v1 /usr/local/bin/containerd-shim-runsc-v1
+/opt/gvisor/runsc install                                              # adds "runsc" to /etc/docker/daemon.json
+/opt/gvisor/runsc install --runtime=runsc-net -- --net-raw             # adds "runsc-net", runtimeArgs ["--net-raw"]
 cat /etc/docker/daemon.json                                            # check the other settings there are untouched
 kill -HUP "$(pidof dockerd)"                                           # reload: runtimes are read again, nothing restarts
-docker info --format '{{json .Runtimes}}'                              # lists runsc
+docker info --format '{{json .Runtimes}}'                              # lists runsc and runsc-net
 docker run --rm --runtime=runsc alpine dmesg | head -3                 # "Starting gVisor..."
 ```
 
-Then let hostd see it: `HOSTD_RUNTIME` is `runsc` by default, and the proxy answers `/info` (`INFO: 1` in
-`deploy/compose.yml`), so a missing runtime is reported at start and refused at create. Chromium on the computers then
-runs with its own sandbox (labib/images/computer/setup.sh); `CHROMIUM_NO_SANDBOX=1` exists only for a host without gVisor.
+Then let hostd use them: `HOSTD_RUNTIME=runsc-net` and `HOSTD_JOB_RUNTIME=runsc` (with the default `HOSTD_RUNTIME=runsc`
+computers still run under gVisor, and the network hold stays off: its rules can't be written without `--net-raw`). The
+proxy answers `/info` (`INFO: 1` in `deploy/compose.yml`), so a missing runtime is reported at start and refused at
+create. Chromium on the computers then runs with its own sandbox (labib/images/computer/setup.sh);
+`CHROMIUM_NO_SANDBOX=1` exists only for a host without gVisor. A computer made before the change gets the new runtime
+and capabilities when it is rebuilt (`POST /v1/computers/<id>/rebuild`); `labib-computer start`'s log then says
+"network hold: on".
 
-Undo: remove the `runsc` entry from `/etc/docker/daemon.json`, `kill -HUP "$(pidof dockerd)"`, and set
-`HOSTD_RUNTIME=runc` (computers then run without gVisor: not for customers).
+Undo: set `HOSTD_RUNTIME=runsc` (the hold goes off at each computer's next rebuild), or remove the entries from
+`/etc/docker/daemon.json`, `kill -HUP "$(pidof dockerd)"`, and set `HOSTD_RUNTIME=runc` (computers then run without
+gVisor: not for customers).
 
 ## Test
 

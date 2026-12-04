@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOutwardGate, type OutwardHold, type OutwardSettled } from '@labib/outward';
 import type { AgentRuntime, CreateSessionOptions, SessionInfo } from '@appubot/agent-runtime';
 import { NET_LEASE_ENV, SETPRIV, asUser, forkAsUser, resolveNetLeases, sessionGroup, setprivArgs, shellAsUser } from '../src/agentUser';
-import { parseConfig } from '../src/config';
+import { groupId, parseConfig } from '../src/config';
 import { GidPool, NetPoolFull, Tickets, TICKET_MS, chatFor, leaseSessions, liveSessionGroups, readHold, startNetHold, type NetHoldHost, type NetLease } from '../src/netHold';
 
 describe('a session\'s programs run in its own group', () => {
@@ -435,9 +435,24 @@ describe('the network hold is off unless the computer proved it', () => {
       const ready = join(dir, 'net-ready');
       expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready }, '/x').netHold).toBeUndefined();
       writeFileSync(ready, '');
-      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready }, '/x').netHold).toEqual({ socketPath: '/run/labib/egress.sock' });
+      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready }, '/x').netHold).toMatchObject({ socketPath: '/run/labib/egress.sock' });
       expect(parseConfig(args, { ...env, LABIB_NET_READY: ready }, '/x').netHold).toBeUndefined();
-      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_SOCKET: '/run/x.sock' }, '/x').netHold).toEqual({ socketPath: '/run/x.sock' });
+      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_SOCKET: '/run/x.sock' }, '/x').netHold).toMatchObject({ socketPath: '/run/x.sock' });
+      // the egress runs as labib-net: the socket is given its group, or the egress could not connect and every send would be refused
+      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_GROUP: '998' }, '/x').netHold).toEqual({ socketPath: '/run/labib/egress.sock', group: 998 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('finds the egress\'s group in the group file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nh-group-'));
+    try {
+      const file = join(dir, 'group');
+      writeFileSync(file, 'root:x:0:\nlabib:x:1000:\nlabib-net:x:998:\nlabib-n00:x:3000:\n');
+      expect(groupId('labib-net', file)).toBe(998);
+      expect(groupId('labib-n01', file)).toBeUndefined();
+      expect(groupId('labib-net', join(dir, 'none'))).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

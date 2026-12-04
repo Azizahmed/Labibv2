@@ -26,6 +26,11 @@ const EnvSchema = z.object({
    */
   HOSTD_RUNTIME: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,40}$/).default('runsc'),
   /**
+   * the runtime of backup and restore jobs, when not the computers' own: plain `runsc` while the computers run under
+   * `runsc-net` (gVisor with `--net-raw`, which the network hold's rules need; README, "gVisor")
+   */
+  HOSTD_JOB_RUNTIME: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,40}$/).optional(),
+  /**
    * 1: Chromium on the computers runs with --no-sandbox. Only a fallback for a host without gVisor, where the container
    * can't make the namespaces Chromium's sandbox needs; off by default (labib/images/computer/setup.sh)
    */
