@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp } from '../ui/icons';
 import { Icon, Kbd } from '../ui';
 import { splitByRanges, type SearchRange } from './paletteSearch';
+import { t as say } from '../../lib/i18n'; // LABIB: the footer in the interface's language
 
 /** a rounded rectangle, the palette's corners less the list's 8px (22 − 8 = 14), darker while pressed */
 export const PALETTE_ROW = 'squircle flex min-h-9 w-full items-center gap-2.5 rounded-pop px-2 py-1.5 text-left outline-none active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
@@ -39,7 +40,7 @@ export function PaletteFooter({ verb, escKeys, escLabel }: { verb?: string; escK
       <span className="flex items-center gap-1.5">
         <Kbd className={FOOTER_KEY}><Icon icon={ArrowUp} size={11} /></Kbd>
         <Kbd className={FOOTER_KEY}><Icon icon={ArrowDown} size={11} /></Kbd>
-        Navigate
+        {say('labib.app.c.navigate') /* LABIB: Arabic */}
       </span>
       {verb ? <span className="flex items-center gap-1.5"><Kbd className={FOOTER_KEY}>↵</Kbd>{verb}</span> : null}
       <span className="flex items-center gap-1.5">{escKeys.map((k) => <Kbd key={k} className={FOOTER_KEY}>{k}</Kbd>)}{escLabel}</span>

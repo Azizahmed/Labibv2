@@ -17,6 +17,7 @@ import { useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
  * loaded, `GROW` at a time, then loads older pages */
@@ -55,9 +56,9 @@ export function Separator({ label }: { label: string }) {
  */
 export function NewDivider() {
   return (
-    <div role="separator" aria-label="New" className="chat-new mt-3 mb-3 flex items-center gap-3 px-1">
+    <div role="separator" aria-label={say('labib.app.c.newLine') /* LABIB: Arabic */} className="chat-new mt-3 mb-3 flex items-center gap-3 px-1">
       <span aria-hidden className="h-px flex-1 bg-accent/45" />
-      <span className="shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent">NEW</span>
+      <span className="shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent">{say('labib.app.c.newCaps')}</span>
       <span aria-hidden className="h-px flex-1 bg-accent/45" />
     </div>
   );
@@ -546,7 +547,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         <button
           type="button"
           onClick={onJump}
-          aria-label="Scroll to bottom"
+          aria-label={say('labib.app.c.toBottom') /* LABIB: Arabic */}
           aria-hidden={!showJump}
           tabIndex={showJump ? 0 : -1}
           className={cn(

@@ -13,6 +13,8 @@ import { rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
 import { selectSelectedBot, upsertThreads, useStore } from '../../lib/store';
 import { ThreadRow } from './ThreadSwitcher';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 
 export function ThreadsPanel() {
   const bot = useStore(selectSelectedBot);
@@ -34,7 +36,7 @@ export function ThreadsPanel() {
     rpc('threads.list', { botId, limit: 200 }).then((list) => upsertThreads(list)).catch(() => undefined);
   }, [botId]);
 
-  if (!bot) return <EmptyState title="No bot" body="Pick a bot to see its threads." />;
+  if (!bot) return <EmptyState title={say('labib.app.c.noBot') /* LABIB: Arabic */} body={say('labib.app.c.pickBot')} />;
   const newThread = async () => {
     if (starting) return;
     setStarting(true);
@@ -44,11 +46,11 @@ export function ThreadsPanel() {
 
   return (
     <div className="flex h-full flex-col">
-      <PanelHeader actions={<Button variant="secondary" size="sm" icon={SquarePen} loading={starting} onClick={() => void newThread()}>New thread</Button>} />
+      <PanelHeader actions={<Button variant="secondary" size="sm" icon={SquarePen} loading={starting} onClick={() => void newThread()}>{say('labib.app.c.newThread') /* LABIB: Arabic */}</Button>} />
       {/* room under the last row for the support bubble in the window's corner */}
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24">
         {threads.length ? (
-          <div role="listbox" aria-label={`${bot.name}’s threads`}>
+          <div role="listbox" aria-label={say('labib.app.c.threadsOf', { name: bot.name }) /* LABIB: Arabic */}>
             {threads.map((t) => (
               <ThreadRow
                 key={t.id}
@@ -64,7 +66,7 @@ export function ThreadsPanel() {
             ))}
           </div>
         ) : (
-          <EmptyState icon={MessageSquare} title="No threads yet" body={`Your first message to ${bot.name} starts one.`} />
+          <EmptyState icon={MessageSquare} title={say('labib.app.c.noThreads')} body={say('labib.app.c.firstMessage', { name: iso(bot.name) }) /* LABIB: Arabic */} />
         )}
       </div>
     </div>

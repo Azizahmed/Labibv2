@@ -7,7 +7,7 @@
  */
 import { isLocalId, messageRawText, sentenceText, splitFileLines, toolSentence, withoutNoReply, groupAuthorName, type ToolCallPart } from '@appubot/chat-core';
 import type { FileAttachment, GroupMessage, Message, Part } from '@appubot/protocol';
-import { refusalWords } from '@labib/outward';
+import { refusalWords, toolLineText } from '@labib/outward';
 
 export interface Step {
   id: string;
@@ -233,6 +233,15 @@ export const liveStep = (steps: readonly Step[]): Step | undefined => [...steps]
  * refusals (the cloud computer's network hold full, its bots at once; @labib/outward refusals.ts), else the agent's
  * words as they came.
  */
+/**
+ * A step's line in the app's language: chat-core writes it in English ("Ran npm test"); in Arabic its verb is said as the
+ * window says it (@labib/outward toolVerbs.ts), the command or path kept in its own order. A verb Labib doesn't know
+ * keeps its English line.
+ */
+export function stepWords(text: string, lang: 'ar' | 'en'): string {
+  return toolLineText(text, lang);
+}
+
 export function failedWords(error: string, lang: 'ar' | 'en'): string {
   return refusalWords(error, lang);
 }

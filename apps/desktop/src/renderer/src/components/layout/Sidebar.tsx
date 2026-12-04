@@ -1,4 +1,4 @@
-import { useT } from '../../lib/i18n';
+import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, threadTitle } from '@appubot/chat-core';
@@ -37,6 +37,7 @@ import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB:
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 import { PlusMenu } from '../../features/rail/PlusMenu'; // LABIB: the + beside the workspace switcher: Search, New agent, Hire a team
 import { startConnect } from '../../features/apps/appsData'; // LABIB: a hired ready agent's missing apps, connected the Apps way
+import { listWords } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -148,7 +149,7 @@ function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
             <span className={ROW_NAME}>{group.name}</span>
           </span>
           <span className={cn(ROW_PREVIEW, PREVIEW_INK)}>
-            {working.length ? `${working.join(', ')} working…` : group.lastMessagePreview || `${members.map((b) => b.name).join(', ') || 'No bots yet'}`}
+            {working.length ? say('labib.app.c.working', { names: listWords(working) }) : group.lastMessagePreview || (members.length ? listWords(members.map((b) => b.name)) : say('labib.app.c.noBotsYet')) /* LABIB: Arabic */}
           </span>
         </span>
       </button>
@@ -165,7 +166,7 @@ function GroupRowMenu({ group, className }: { group: Group; className?: string }
   return (
     <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 right-1.5 -translate-y-1/2')}>
       <Menu
-        trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={`Actions for ${group.name}`} data-group-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
+        trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={say('labib.app.c.actionsFor', { name: group.name }) /* LABIB: Arabic */} data-group-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
         items={[
           ...(pins ? [{ label: group.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => void updateGroup(group.id, { pinned: !group.pinned }) }, 'separator' as const] : []),
           { label: 'Edit group', icon: Pencil, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) },
@@ -339,7 +340,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
           ref={input}
           value={draft}
           maxLength={120}
-          aria-label="Thread name"
+          aria-label={say('labib.app.c.threadName') /* LABIB: Arabic */}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={save}
           onKeyDown={(e) => {
@@ -409,7 +410,7 @@ function BotThreads({ bot }: { bot: Bot }) {
   // line up with the bot's name (54px in); rows hover inside the line, quieter than the bot row's own fill
   const ROW = 'no-drag ml-1.5 flex h-7 w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-row pr-2 pl-[21px] text-left text-ui leading-normal outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
   return (
-    <ul className="mt-0.5 mb-2 ml-[26px] flex flex-col border-l border-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" aria-label={`${bot.name}'s threads`}>
+    <ul className="mt-0.5 mb-2 ms-[26px] flex flex-col border-s border-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" aria-label={say('labib.app.c.threadsOf', { name: bot.name }) /* LABIB: Arabic */}>
       {threads.slice(0, shown).map((t) => {
         const onScreen = t.id === onScreenId;
         const isUnread = !!unread[t.id];
@@ -424,7 +425,7 @@ function BotThreads({ bot }: { bot: Bot }) {
       {threads.length > shown ? (
         <li>
           <button type="button" onClick={() => setShown((n) => n + THREADS_MORE)} className={cn(ROW, 'text-muted/80 hover:text-fg-2')}>
-            Show {Math.min(THREADS_MORE, threads.length - shown)} more
+            {say('labib.app.c.showMore', { n: Math.min(THREADS_MORE, threads.length - shown) }) /* LABIB: Arabic */}
           </button>
         </li>
       ) : null}

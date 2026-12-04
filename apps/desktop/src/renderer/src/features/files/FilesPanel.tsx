@@ -280,7 +280,7 @@ function Section({ sec, count, children }: { sec: (typeof SECTIONS)[number]; cou
         <span className="ab-pill flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-surface-2 text-fg-2"><Icon icon={sec.icon} size={16} /></span>
         <span className="min-w-0 flex-1 truncate text-copy font-medium text-fg">{sec.label}</span>
         <span className="shrink-0 text-ui text-muted tabular-nums">{count}</span>
-        <Icon icon={ChevronRight} size={15} className={cn('shrink-0 text-muted transition-transform duration-200 ease-rare', open && 'rotate-90')} />
+        <Icon icon={ChevronRight} size={15} className={cn('shrink-0 text-muted transition-transform duration-200 ease-rare', open && 'rotate-90 rtl:-rotate-90')} />
       </button>
       {open ? <div className="pt-1 pl-1">{children}</div> : null}
     </section>

@@ -1,4 +1,4 @@
-import { useT } from '../../lib/i18n';
+import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
 // Prompt composer (Synara's chat composer, MIT; behaviour from Akeru's BotPromptComposer): a raised glass pill with
 // + at the left (it attaches files, nothing else), the editor (one line, growing with the draft) and at the right the
 // mic (dictation: what you say is added to the draft) and the round button: send, voice mode while the draft is empty
@@ -148,7 +148,7 @@ function Tile({ onRemove, label, children }: { onRemove: () => void; label: stri
   return (
     <div className="group/tile relative size-16 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-2" title={label}>
       {children}
-      <button type="button" aria-label={`Remove ${label}`} onClick={onRemove} className="ab-pill absolute top-1 right-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm hover:text-fg">
+      <button type="button" aria-label={say('labib.app.c.remove', { what: label }) /* LABIB: Arabic */} onClick={onRemove} className="ab-pill absolute top-1 right-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm hover:text-fg">
         <Icon icon={X} size={11} />
       </button>
     </div>
@@ -514,7 +514,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
                 {quotes.map((q) => (
                   <div key={q} className="group/quote flex items-start gap-2 rounded-control border-l-2 border-[var(--ab-accent)] bg-surface-2 py-1.5 pr-1.5 pl-2.5">
                     <p className="line-clamp-2 min-w-0 flex-1 text-ui leading-snug text-fg-2">{q}</p>
-                    <button type="button" aria-label="Remove quote" onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:text-fg">
+                    <button type="button" aria-label={say('labib.app.c.removeQuote') /* LABIB: Arabic */} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:text-fg">
                       <Icon icon={X} size={11} />
                     </button>
                   </div>
@@ -524,7 +524,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             {images.length || paths.length || files.length ? (
               <div className="mt-1 mb-2 flex flex-wrap gap-2">
                 {images.map((im) => (
-                  <Tile key={im.id} label="image" onRemove={() => setImages((c) => c.filter((x) => x.id !== im.id))}>
+                  <Tile key={im.id} label={say('labib.app.c.image') /* LABIB: Arabic */} onRemove={() => setImages((c) => c.filter((x) => x.id !== im.id))}>
                     <img src={im.preview} alt="" className="size-full object-cover" />
                   </Tile>
                 ))}

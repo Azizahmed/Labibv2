@@ -11,8 +11,8 @@ import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync'
 import { useStore } from '../../lib/store';
 import { DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
-import { toolMetaWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
-import { t } from '../../lib/i18n';
+import { groupSummaryWords, sentenceWords, toolMetaWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
+import { t, tn } from '../../lib/i18n';
 import { ChatMarkdown } from './Markdown';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
 import {
@@ -49,7 +49,7 @@ function IconBox({ icon, className }: { icon: IconComponent; className?: string 
 
 /** The sentence of a call: the verb carries the tense, commands sit in a mono chip. */
 function Sentence({ part, running }: { part: ToolCallPart; running: boolean }) {
-  const s = toolSentence(part, running);
+  const s = sentenceWords(toolSentence(part, running)); // LABIB: in the interface's language
   return (
     <>
       {s.verb}
@@ -98,7 +98,7 @@ function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType
         const content = (
           <>
             <IconBox icon={PenLine} className={FILE_TONE} />
-            <span className={cn('shrink-0 text-copy', FILE_TONE)}>Edited</span>
+            <span className={cn('shrink-0 text-copy', FILE_TONE)}>{sentenceWords({ verb: 'Edited' }).verb /* LABIB: Arabic */}</span>
             <span className={cn('max-w-[28rem] truncate text-copy underline-offset-2 group-hover/file-row:underline group-focus-visible/file-row:underline', FILE_TONE)}>{basename(f.path)}</span>
             {f.added || f.removed ? <span className="shrink-0 text-copy whitespace-nowrap tabular-nums"><DiffStat added={f.added} removed={f.removed} /></span> : null}
             {i === files.length - 1 && meta ? <span className={cn('shrink-0 text-copy', FILE_TONE)}><MetaTail meta={meta} /></span> : null}
@@ -129,7 +129,7 @@ export const ToolRow = memo(function ToolRow({ part, settled, interrupted, ended
         <p className={cn('truncate text-copy leading-5', TONE)}>
           <span><Sentence part={part} running={running} /></span>
           <MetaTail meta={meta} />
-          {awaiting ? <span className="text-warning"> · needs your approval</span> : null}
+          {awaiting ? <span className="text-warning"> · {t('labib.app.tool.needsApproval') /* LABIB: Arabic */}</span> : null}
         </p>
       </div>
     </>
@@ -163,8 +163,9 @@ export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, f
   // a multi-file edit wears a count, so its own file rows still belong behind the line
   const children = newest && newestFiles <= 1 ? tools.slice(0, -1) : tools;
   let label: ReactNode;
-  if (newest) label = newestFiles > 1 ? `Edited ${newestFiles} files` : <Sentence part={newest} running={isRunning(newest, settled)} />;
-  else label = <>{summary.label}{summary.failed ? <>, <span className="text-danger">{summary.failed} failed</span></> : null}</>;
+  // LABIB: in the interface's language
+  if (newest) label = newestFiles > 1 ? t('labib.app.tool.editedFiles', { files: tn('labib.app.obj.file', newestFiles) }) : <Sentence part={newest} running={isRunning(newest, settled)} />;
+  else label = <>{groupSummaryWords(summary.label)}{summary.failed ? <>{t('labib.app.list.comma')}<span className="text-danger">{tn('labib.app.tool.failed', summary.failed)}</span></> : null}</>;
   return (
     <div>
       <button

@@ -3,7 +3,9 @@
 // Resume / Stop while it runs or waits, and Dismiss to put a finished one away. A group's room shows its thread's goal
 // the same way (`unit: 'messages'`, its own actions).
 import type { Goal, Thread } from '@appubot/protocol';
-import { goalStatusLine, type GoalUnit } from '@appubot/chat-core';
+import type { GoalUnit } from '@appubot/chat-core';
+import { goalStatusWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
+import { t } from '../../lib/i18n';
 import { Target } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
 import { call } from '../../lib/actions';
@@ -15,7 +17,7 @@ type GoalAction = 'pause' | 'resume' | 'stop' | 'clear';
 /** A bot's goal in its chat. */
 export function GoalBar({ thread }: { thread: Thread }) {
   if (!thread.goal) return null;
-  return <GoalCard goal={thread.goal} onAct={(action) => void call('threads.goal', { id: thread.id, action }, { errorTitle: 'Couldn’t change the goal' })} />;
+  return <GoalCard goal={thread.goal} onAct={(action) => void call('threads.goal', { id: thread.id, action }, { errorTitle: t('labib.app.goal.changeFailed') /* LABIB: Arabic */ })} />;
 }
 
 /** A goal and its controls, wherever it runs. */
@@ -23,7 +25,7 @@ export function GoalCard({ goal, unit = 'turns', onAct }: { goal: Goal; unit?: G
   const now = useNow(goal.status === 'active' ? 1000 : 30_000);
   const act = onAct;
   const running = goal.status === 'active';
-  const status = goalStatusLine(goal, now, unit);
+  const status = goalStatusWords(goal, now, unit); // LABIB: in the interface's language
   const detail = goal.status === 'blocked' && goal.note ? `${status}: ${goal.note}` : goal.status === 'done' && goal.note ? `${status} · ${goal.note}` : status;
   return (
     <NoticeCard
@@ -33,18 +35,19 @@ export function GoalCard({ goal, unit = 'turns', onAct }: { goal: Goal; unit?: G
       title={goal.objective}
       detail={<div className="mt-0.5 truncate" title={detail}>{detail}</div>}
     >
+      {/* LABIB: in the interface's language */}
       {running ? (
         <>
-          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('pause')}>Pause</Button>
-          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('stop')}>Stop</Button>
+          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('pause')}>{t('labib.app.goal.pause')}</Button>
+          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('stop')}>{t('labib.app.goal.stop')}</Button>
         </>
       ) : goal.status === 'paused' || goal.status === 'blocked' ? (
         <>
-          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('clear')}>Drop it</Button>
-          <Button size="sm" variant="primary" onClick={() => act('resume')}>Resume</Button>
+          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('clear')}>{t('labib.app.goal.drop')}</Button>
+          <Button size="sm" variant="primary" onClick={() => act('resume')}>{t('labib.app.goal.resume')}</Button>
         </>
       ) : (
-        <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('clear')}>Dismiss</Button>
+        <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('clear')}>{t('labib.app.goal.dismiss')}</Button>
       )}
     </NoticeCard>
   );

@@ -16,6 +16,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Copy } from '../ui/icons';
 import { cn } from '../ui/cn';
 import './codeBlock.css';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 const TAP_SPRING = { type: 'spring', stiffness: 500, damping: 30 } as const;
 const SWAP_SPRING = { type: 'spring', duration: 0.3, bounce: 0 } as const;
@@ -73,7 +74,7 @@ export const CodeCopyButton = memo(function CodeCopyButton({ code: codeRef, floa
     <motion.button
       type="button"
       data-slot="code-block-copy"
-      aria-label={copied ? 'Copied' : 'Copy code'}
+      aria-label={copied ? say('labib.app.c.copied') : say('labib.app.c.copyCode') /* LABIB: Arabic */}
       onClick={() => void copy()}
       whileTap={reduceMotion ? undefined : { scale: 0.9 }}
       transition={TAP_SPRING}
@@ -140,7 +141,7 @@ export function CodeFrame({ code, label, showLineNumbers = true, wrap = false, a
       <div
         data-slot="code-block-viewport"
         role="region"
-        aria-label={`${label} code`}
+        aria-label={say('labib.app.c.codeOf', { label }) /* LABIB: Arabic */}
         tabIndex={0}
         className="min-h-0 flex-1 overflow-auto py-3 outline-none focus-visible:ring-2 focus-visible:ring-(--cb-accent)/40"
       >

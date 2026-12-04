@@ -15,6 +15,7 @@ import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode 
 import { getSvgPath } from 'figma-squircle';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { cn } from '../ui/cn';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 export type ToastType = 'default' | 'success' | 'error' | 'warning' | 'info' | 'loading';
 
@@ -187,7 +188,7 @@ export function ToastClose({ className, ...props }: ComponentProps<'button'>) {
   return (
     <button
       type="button"
-      aria-label="Dismiss"
+      aria-label={say('labib.app.c.dismiss') /* LABIB: Arabic */}
       data-slot="toast-close"
       {...props}
       // LABIB: on the corner toward the window's middle in Arabic too (the deck is on the left there)

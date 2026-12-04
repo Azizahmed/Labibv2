@@ -8,9 +8,12 @@
 import { useEffect } from 'react';
 import type { Provider } from '@appubot/protocol';
 import {
-  AGENT_UPDATE_FIRST_DELAY_MS, AGENT_UPDATE_SNOOZE_MS, agentUpdateNotice, agentUpdateOffers, agentUpdatesToAnnounce, liveSnoozes,
+  AGENT_UPDATE_FIRST_DELAY_MS, AGENT_UPDATE_SNOOZE_MS, agentUpdateOffers, agentUpdatesToAnnounce, liveSnoozes,
   type AgentUpdateOffer, type AgentUpdateSnoozes,
 } from '@appubot/chat-core';
+// LABIB: the notice in the interface's language (chat-core `agentUpdateNotice`'s words, said by @labib/ui)
+import { agentUpdateWords as agentUpdateNotice } from '@labib/ui/appWords';
+import { t } from '../../lib/i18n';
 import { activeComputer, errorMessage, onActiveComputer, rpc } from '../../lib/gateway';
 import { dismissToast, pushToast, toastPromise, ui, updateToast, useStore } from '../../lib/store'; // LABIB: toastPromise
 
@@ -58,7 +61,8 @@ function showOffer(offer: AgentUpdateOffer): void {
   seen.set(offer.id, offer.to);
   pushToast({
     id: toastId(offer.id), ...agentUpdateNotice(offer, 'offer'), level: 'info', agentId: offer.id, sticky: true,
-    actions: [{ label: 'Update', primary: true, onClick: () => void runFromNotice(offer) }, { label: 'Not now', onClick: () => closeOffer(offer) }],
+    // LABIB: in the interface's language
+    actions: [{ label: t('labib.app.agentUpdate.update'), primary: true, onClick: () => void runFromNotice(offer) }, { label: t('labib.app.agentUpdate.notNow'), onClick: () => closeOffer(offer) }],
     onClose: () => closeOffer(offer, false),
   });
 }
@@ -82,7 +86,8 @@ async function runFromNotice(offer: AgentUpdateOffer): Promise<void> {
         ? { ...agentUpdateNotice(offer, 'done', r.message), level: 'success', agentId: offer.id }
         : {
             ...agentUpdateNotice(offer, 'failed', updateFailureText(r)), level: 'warning', agentId: offer.id, sticky: true,
-            actions: [{ label: 'Try again', primary: true, onClick: () => void runFromNotice(offer) }, { label: 'Agents settings', onClick: () => { dismissToast(id); stage.delete(offer.id); ui.openSettings('providers'); } }],
+            // LABIB: in the interface's language
+            actions: [{ label: t('labib.app.agentUpdate.tryAgain'), primary: true, onClick: () => void runFromNotice(offer) }, { label: t('labib.app.agentUpdate.settings'), onClick: () => { dismissToast(id); stage.delete(offer.id); ui.openSettings('providers'); } }],
             onClose: () => { stage.delete(offer.id); },
           }),
       error: () => ({ title: '', level: 'error' }),
@@ -90,6 +95,7 @@ async function runFromNotice(offer: AgentUpdateOffer): Promise<void> {
   );
   if (r.ok) stage.delete(offer.id);
   else stage.set(offer.id, 'failed');
+  // LABIB: the outcome is toastPromise's card (above), not a second one
 }
 
 /** Take down offers that no longer stand (installed elsewhere, the agent turned off, another computer on screen). */
@@ -119,7 +125,7 @@ export function useAgentUpdateNotices(): void {
     withdraw(new Set(offers.map((o) => o.id)));
     // Settings' Update (or the bridge) started one: the notice follows it
     for (const p of providers) {
-      if (stage.get(p.id) === 'offer' && p.update?.running) updateToast(toastId(p.id), { title: `Updating ${p.name}…`, busy: true, actions: [] });
+      if (stage.get(p.id) === 'offer' && p.update?.running) updateToast(toastId(p.id), { title: agentUpdateNotice({ id: p.id, name: p.name, to: '' }, 'updating').title, busy: true, actions: [] }); // LABIB: Arabic
     }
     const raise = () => {
       if (activeComputer() !== 'local') return;

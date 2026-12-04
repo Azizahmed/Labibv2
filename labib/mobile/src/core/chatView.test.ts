@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { GroupMessage, Message, Part } from '@appubot/protocol';
-import { blocksOf, durationText, failedWords, isBusy, isPictureFile, liveStep, roomRows, rowOf, rowsOf, spotIn, stepsTally, workedFor } from './chatView';
+import { blocksOf, durationText, failedWords, isBusy, isPictureFile, liveStep, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, workedFor } from './chatView';
 
 const msg = (id: string, role: Message['role'], parts: Part[], over: Partial<Message> = {}): Message => ({ id, threadId: 't1', role, parts, status: 'complete', via: 'desktop', createdAt: 1, updatedAt: 1, ...over });
 const text = (t: string): Part => ({ type: 'text', text: t });
@@ -175,6 +175,12 @@ describe('the work, folded', () => {
   test('the step that runs now', () => {
     expect(liveStep([{ id: 'a', text: 'A', status: 'done' }, { id: 'b', text: 'B', status: 'running' }])?.id).toBe('b');
     expect(liveStep([{ id: 'a', text: 'A', status: 'done' }])).toBeUndefined();
+  });
+  test('a step says its verb in Arabic, the command kept in its own order (as the window does)', () => {
+    expect(stepWords('Ran npm test', 'ar')).toBe('شغّل \u2068npm test\u2069');
+    expect(stepWords('Read a file', 'ar')).toBe('قرأ ملفًا');
+    expect(stepWords('Ran npm test', 'en')).toBe('Ran npm test');
+    expect(stepWords('Rang the bell', 'ar')).toBe('Rang the bell');
   });
   test('a run of bubbles joins at its corners', () => {
     expect([0, 1, 2].map((i) => spotIn(i, 3))).toEqual(['first', 'middle', 'last']);

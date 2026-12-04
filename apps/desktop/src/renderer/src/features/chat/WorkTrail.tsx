@@ -33,8 +33,8 @@ import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync'
 import { useStore } from '../../lib/store';
 import { DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
-import { t as tr, useT } from '../../lib/i18n'; // LABIB: the live line's words
-import { turnHeaderWords } from '@labib/ui/appWords'; // LABIB: the settled header too
+import { t as tr, tn as trn, useT } from '../../lib/i18n'; // LABIB: the live line's words
+import { sentenceWords, toolMetaWords, turnHeaderWords, workSummaryWords } from '@labib/ui/appWords'; // LABIB: the settled header too, and the trail's sentences
 import { ChatMarkdown } from './Markdown';
 import { PlanChecklist } from './Notices';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
@@ -65,7 +65,7 @@ function KindIcon({ kind, className }: { kind: WorkGroupKind; className?: string
 }
 
 function Chevron({ open, className }: { open?: boolean; className?: string }) {
-  return <Icon icon={ChevronRight} size={14} className={cn('wt-icon size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-90', className)} />;
+  return <Icon icon={ChevronRight} size={14} className={cn('wt-icon size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-90 rtl:-rotate-90', className)} />;
 }
 
 /* ---------- the fold ---------- */
@@ -325,7 +325,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
   const state = toolState(part, opts);
   const failed = state === 'rejected';
   const awaiting = !!opts.awaiting?.has(part.toolCallId);
-  const s = trailSentence(part, running);
+  const s = sentenceWords(trailSentence(part, running)); // LABIB: in the interface's language
   const files = part.kind === 'edit' ? editedFiles(part) : [];
   const added = files.reduce((n, f) => n + f.added, 0);
   const removed = files.reduce((n, f) => n + f.removed, 0);
@@ -347,8 +347,8 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
         )
       ) : null}
       {added || removed ? <span className="shrink-0 text-note"><DiffStat added={added} removed={removed} /></span> : null}
-      {awaiting ? <span className="shrink-0 text-note text-warning">needs your approval</span> : null}
-      {meta?.tone === 'cancelled' ? <span className="wt-dim shrink-0 text-note">{meta.text}</span> : null}
+      {awaiting ? <span className="shrink-0 text-note text-warning">{tr('labib.app.tool.needsApproval') /* LABIB: Arabic */}</span> : null}
+      {meta?.tone === 'cancelled' ? <span className="wt-dim shrink-0 text-note">{toolMetaWords(meta.text) /* LABIB: Arabic */}</span> : null}
       {failed ? <Icon icon={X} size={14} className="wt-fail size-3.5 shrink-0" /> : null}
     </span>
   );
@@ -393,7 +393,7 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
   useEffect(() => { for (const s of steps) seen.current?.add(s.index); }, [steps]);
   const turnFor = useStepQueue();
   const kind = workKind(steps);
-  const title = workSummaryLine(steps, active);
+  const title = workSummaryWords(workSummaryLine(steps, active)); // LABIB: in the interface's language
   const failed = failedCount(steps, opts);
   const streamingIndex = opts.settled ? -1 : lastIndex;
 
@@ -419,7 +419,7 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
       <button
         type="button"
         aria-expanded={open}
-        aria-label={open ? `Hide the steps for ${title}` : `Show the steps for ${title}`}
+        aria-label={tr(open ? 'labib.app.tool.hideSteps' : 'labib.app.tool.showSteps', { title }) /* LABIB: Arabic */}
         onClick={() => setOverride(!open)}
         className={cn('group', ROW, 'w-full text-start')}
       >
@@ -430,7 +430,7 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
           <Chevron open={open} className="absolute opacity-0 group-hover:opacity-100" />
         </span>
         {label}
-        {failed ? <span className="wt-fail shrink-0 text-copy">· {failed} failed</span> : null}
+        {failed ? <span className="wt-fail shrink-0 text-copy">· {trn('labib.app.tool.failed', failed) /* LABIB: Arabic */}</span> : null}
       </button>
       <div className="wt-phase-body" data-open={open}>
         {open ? (

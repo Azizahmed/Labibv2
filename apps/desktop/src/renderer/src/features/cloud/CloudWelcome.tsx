@@ -31,11 +31,11 @@ import { IS_MAC, MACHINE } from '../../lib/platform';
 import { ui, useStore, type Modal } from '../../lib/store';
 import { MIRROR_ARROW, StepShell } from '../onboarding/StepShell'; // LABIB: forward arrows turn in right to left
 import { PhoneAppCodes } from '../settings/PhoneApps';
-import { estimateBytes, findClash, summaryText, trimmedText, worthBringing, type BotPick, type ItemState, type PlanItem } from '../transfer/transferPlan';
+import { estimateBytes, findClash, worthBringing, type BotPick, type ItemState, type PlanItem } from '../transfer/transferPlan';
+import { heldWords, problemWords, summaryWords, trimmedWords as sharedTrimmedWords } from '../transfer/transferWords'; // LABIB: Arabic
 // LABIB: the welcome in the interface's language (labib.app.cw.*), names and sizes kept whole
 import { iso, listWords } from '@labib/ui/appWords';
 import { machinePhrase } from '@labib/ui/onboarding';
-import { getLocale } from '@appubot/chat-core';
 import { t as tr, tn as trn } from '../../lib/i18n';
 import { GroupMembers } from '../transfer/GroupMembers';
 import { useTransfer, type Transfer } from '../transfer/useTransfer';
@@ -78,55 +78,8 @@ const size = (n: number) => bytes(n) || '0 B';
 // LABIB: in the interface's language
 const yourMachine = () => machinePhrase('your', MACHINE);
 const thisMachine = () => machinePhrase('this', MACHINE);
-const ar = () => getLocale() === 'ar';
-/** transferPlan's `mb`: "203 MB", "1.2 GB" */
-const mbOf = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1024 ** 2))} MB`);
-
-/** why a part of a bot stays behind for its size (transferPlan `trimmedText`), in the interface's language */
-function trimmedWords(item: ExportableBot, pick: BotPick, limit: number): string | null {
-  if (!ar()) return trimmedText(item, pick, limit, { target: tr('labib.app.cw.yourCloud'), machine: MACHINE });
-  const off = (pick.trimmed ?? []).filter((p) => !pick.include[p]);
-  if (!off.length) return null;
-  const words = off.map((p) => tr(p === 'chats' ? 'labib.app.cw.chatHistory' : 'labib.app.cw.filesSize', { size: iso(mbOf(item[p].bytes)) }));
-  const what = words.length === 1 ? words[0]! : tr('labib.app.cw.and', { a: words[0]!, b: words[1]! });
-  const key = off.length === 1 && off[0] === 'chats' ? 'labib.app.cw.trimmed' : 'labib.app.cw.trimmedMany';
-  return tr(key, { what, this: thisMachine(), name: iso(item.bot.name), target: tr('labib.app.cw.yourCloud'), size: iso(mbOf(limit)) });
-}
-
-/** a group the run can't make (transferPlan's `held`), in the interface's language */
-function heldWords(text: string): string {
-  if (!ar()) return text;
-  if (text === 'It has no bots to bring.') return tr('labib.app.cw.noBots');
-  const m = /^None of its bots will be there: bring (.+) with it\.$/.exec(text);
-  return m ? tr('labib.app.cw.noneThere', { names: listWords(m[1]!.split(/, | or /), 'or') }) : text;
-}
-
-/** a reason the run can't start yet (transferPlan's `problems`), in the interface's language */
-function problemWords(text: string): string {
-  if (!ar()) return text;
-  if (text === 'Skills live in bots there: pick a bot to bring, or give them to the bots already there.') return tr('labib.app.cw.skillsNeedBot');
-  const m = /^(.+) is too big to send at once \((.+), (.+) at most\): leave out its (\w+)\.$/.exec(text);
-  return m ? tr('labib.app.cw.tooBig', { name: iso(m[1]!), size: iso(m[2]!), limit: iso(m[3]!), part: tr(`labib.app.cw.part.${m[4]}`) }) : text;
-}
-
-/** the end of a run (transferPlan `summaryText`: "3 bots came over, 1 skipped"), in the interface's language */
-function summaryWords(items: PlanItem[], states: Record<string, ItemState | undefined>): string {
-  if (!ar()) return summaryText(items, states);
-  let came = 0, skipped = 0, failed = 0, groups = 0, skillsDone = false;
-  for (const i of items) {
-    const st = states[i.key];
-    if (i.kind === 'skills') { skillsDone = st?.status === 'done'; if (st?.status === 'failed') failed++; continue; }
-    if (i.kind === 'group') { if (st?.status === 'done') groups++; else if (st?.status === 'failed') failed++; continue; }
-    if (st?.status === 'done') came++;
-    else if (st?.status === 'skipped') skipped++;
-    else if (st?.status === 'failed') failed++;
-  }
-  const parts = [groups ? tr('labib.app.cw.cameOverGroups', { bots: plural(came, 'bot'), groups: plural(groups, 'group') }) : trn('labib.app.cw.cameOver', came)];
-  if (skillsDone) parts.push(tr('labib.app.cw.skillsAdded'));
-  if (skipped) parts.push(tr('labib.app.cw.skippedN', { n: skipped }));
-  if (failed) parts.push(tr('labib.app.cw.failedN', { n: failed }));
-  return parts.join('، ');
-}
+// LABIB: transferPlan's words in the interface's language, shared with Settings › Transfer (transfer/transferWords.ts)
+const trimmedWords = (item: ExportableBot, pick: BotPick, limit: number) => sharedTrimmedWords(item, pick, limit, tr('labib.app.cw.yourCloud'));
 const figureOf = (item: ExportableBot) => (item.character ? { body: item.character.body, face: item.character.face } : item.bot.shape);
 
 export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-welcome' }> | null }) {
