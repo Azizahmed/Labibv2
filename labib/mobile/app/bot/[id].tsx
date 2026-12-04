@@ -14,6 +14,7 @@ import { isConnected } from '../../src/core/conn';
 import { loadHistory, openThread, sendToBot, stopTurn } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { ApprovalCard } from '../../src/ui/ApprovalCard';
+import { OutwardCard } from '../../src/ui/OutwardCard';
 import { RowView } from '../../src/ui/Bubbles';
 import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
@@ -62,6 +63,9 @@ export default function BotChat() {
   const busy = isBusy(messages);
   const asking = useMemo(() => !!openQuestion(messages), [messages]);
   const waiting = useMemo(() => cards(pending.filter((p) => p.threadId === threadId), bots), [pending, threadId, bots]);
+  // this chat's outward actions counting down with Undo, above what waits for an answer
+  const outwardAll = useApp((m) => m.data.outward);
+  const outward = useMemo(() => outwardAll.filter((o) => o.threadId === threadId), [outwardAll, threadId]);
 
   // the bot's face and name: a tap opens its settings and plugins (app/bot-settings/[id].tsx)
   const head = (
@@ -110,7 +114,7 @@ export default function BotChat() {
           data={rows}
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.lg, flexGrow: 1 }}
-          ListHeaderComponent={waiting.length ? <View style={{ gap: space.md }}>{waiting.map((w) => <ApprovalCard key={w.id} card={w} bot={bot} />)}</View> : undefined}
+          ListHeaderComponent={waiting.length || outward.length ? <View style={{ gap: space.md }}>{outward.map((o) => <OutwardCard key={o.id} item={o} bot={bot} />)}{waiting.map((w) => <ApprovalCard key={w.id} card={w} bot={bot} />)}</View> : undefined}
           ListFooterComponent={chat?.loading ? <ActivityIndicator style={{ padding: space.lg }} color={c.muted} /> : undefined}
           onEndReachedThreshold={0.4}
           onEndReached={() => { if (threadId && chat?.loaded && chat.hasMore) void loadHistory(threadId); }}

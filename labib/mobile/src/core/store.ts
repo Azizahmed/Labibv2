@@ -7,6 +7,7 @@
  * The transcript rules are the protocol's and chat-core's (`applyDelta`, `setPart`, `compareMessages`, the send
  * queue's local copies); this module is only the glue that applies them to a list of messages.
  */
+import { heard, settle, type OutwardItem } from './outward';
 import {
   applyDelta, groupChatOf, groupChats, messagePreview, setPart,
   type Bot, type EventName, type EventPayload, type Group, type GroupMessage, type Message, type PermissionRequest, type Snapshot, type SystemInfo, type Thread,
@@ -39,11 +40,13 @@ export interface Data {
   groupChats: Record<string, ChatState>;
   /** threads with a reply the person has not looked at */
   unread: Record<string, true>;
+  /** a bot's outward actions counting down with Undo, and for a moment what became of them (core/outward.ts) */
+  outward: OutwardItem[];
 }
 
 export const emptyData = (): Data => ({
   hydrated: false, bots: [], threads: [], groups: [], pending: [], system: null,
-  messages: {}, chats: {}, groupMessages: {}, groupChats: {}, unread: {},
+  messages: {}, chats: {}, groupMessages: {}, groupChats: {}, unread: {}, outward: [],
 });
 
 type P<E extends EventName> = EventPayload<E>;
@@ -192,6 +195,10 @@ export function applyEvent(d: Data, event: EventName | 'hello', payload: unknown
 
     case 'permission.requested': return { ...d, pending: upsert(d.pending, payload as P<'permission.requested'>) };
     case 'permission.resolved': return { ...d, pending: without(d.pending, (payload as P<'permission.resolved'>).id) };
+
+    // a bot's outward action started its countdown on the computer, and how it ended (core/outward.ts)
+    case 'outward.pending': return { ...d, outward: upsert(d.outward, heard(payload as P<'outward.pending'>, Date.now())) };
+    case 'outward.settled': return { ...d, outward: settle(d.outward, payload as P<'outward.settled'>) };
 
     case 'group.updated': return { ...d, groups: upsert(d.groups, payload as P<'group.updated'>) };
     case 'group.removed': {

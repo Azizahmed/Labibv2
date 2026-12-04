@@ -8,6 +8,7 @@
  * key came with the QR), and the token the computer answers with is kept in the secure store.
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
+import { heard, OUTWARD_RESULT_MS } from '../core/outward';
 import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
@@ -139,6 +140,42 @@ function onEvent(event: EventName | 'hello', payload: unknown): void {
     return data === m.data ? m : { ...m, data };
   });
   if (event === 'hello') learnAddresses();
+  // what became of an outward action shows for a moment, then its card goes
+  if (event === 'outward.settled') { const id = (payload as { id: string }).id; setTimeout(() => dropOutward(id), OUTWARD_RESULT_MS); }
+}
+
+function dropOutward(id: string): void {
+  patchData((d) => ({ ...d, outward: d.outward.filter((x) => x.id !== id) }));
+}
+
+/** What is counting down on the computer now (a phone that just connected); a computer from before has none. */
+async function loadOutward(l: ComputerLink): Promise<void> {
+  try {
+    const { items } = await l.call('outward.list');
+    if (link !== l) return;
+    const now = Date.now();
+    patchData((d) => ({ ...d, outward: [...items.map((h) => heard(h, now)), ...d.outward.filter((x) => x.outcome && !items.some((h) => h.id === x.id))] }));
+  } catch { /* none to show */ }
+}
+
+/**
+ * The person's Undo on a bot's outward action. The computer's `outward.settled` says how it ended; when it had
+ * already gone, the card says it was too late. Resolves false when the computer couldn't be reached.
+ */
+export async function undoOutward(id: string): Promise<boolean> {
+  if (!link) return false;
+  patchData((d) => ({ ...d, outward: d.outward.map((x) => (x.id === id ? { ...x, undoing: true } : x)) }));
+  try {
+    const { undone } = await link.call('outward.undo', { id });
+    if (!undone) {
+      patchData((d) => ({ ...d, outward: d.outward.map((x) => (x.id === id && !x.outcome ? { ...x, outcome: 'tooLate' as const, undoing: false } : x)) }));
+      setTimeout(() => dropOutward(id), OUTWARD_RESULT_MS);
+    }
+    return true;
+  } catch {
+    patchData((d) => ({ ...d, outward: d.outward.map((x) => (x.id === id ? { ...x, undoing: false } : x)) }));
+    return false;
+  }
 }
 
 /** The hello's addresses for this computer join the saved ones (the Wi-Fi address may have changed since pairing). */
@@ -173,6 +210,7 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   const doneSwitch = resynced(model.get().workspaces.switching, info);
   void loadWorkspaces(l, computerId).finally(() => { if (doneSwitch) endSwitching(); });
   void loadTasks();
+  void loadOutward(l);
   if (model.get().notes.opened) void loadNotes();
   const open = model.get().openThreadId;
   // the stream broke and could not be continued: what is on screen may have missed events
