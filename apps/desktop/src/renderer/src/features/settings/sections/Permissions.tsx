@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import { Bell } from '../../../components/ui/icons';
 import { Icon, cn } from '../../../components/ui';
-import { COMPUTER_USE, IS_MAC, PLATFORM, THIS_MACHINE } from '../../../lib/platform';
+import { COMPUTER_USE, IS_MAC, PLATFORM } from '../../../lib/platform';
+// LABIB: the page in both languages
+import { t } from '@appubot/chat-core';
+import { machineParams } from '../../../lib/i18n';
 import { macSettingsOf, useStore } from '../../../lib/store';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { CheckAgain, PermissionEnd, PermissionRows, refreshComputerStatus } from '../../computer/PermissionRows';
@@ -36,8 +39,8 @@ export function usePermissionsNeeded(): boolean {
   const lacks = useCloudLacks();
   return (computer && !lacks.permissions) || notifications;
 }
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
 
-const NOTIFY_WHY = 'Lets Labib tell you when a bot finishes, needs approval, or asks you something.';
 
 function NotificationRow() {
   const access = useNotificationAccess();
@@ -48,15 +51,17 @@ function NotificationRow() {
       <div className={cn('flex items-center gap-3', SETTINGS_ROW)}>
         <Icon icon={Bell} size={17} className={cn('shrink-0', ok || access === 'unknown' || !wanted ? 'text-fg-2' : 'text-warning')} />
         <div className="min-w-0 flex-1">
-          <div className="text-copy font-medium text-fg">Notifications</div>
+          <div className="text-copy font-medium text-fg">{t('labib.perm.notifications')}</div>
           <div className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>
-            {!wanted ? 'Turned off in Settings › General.' : access === 'unknown' ? `${NOTIFY_WHY} ${THIS_MACHINE.replace(/^./, (c) => c.toUpperCase())} doesn’t say whether they show.` : NOTIFY_WHY}
+            {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+            {!wanted ? t('labib.perm.notify.off') : access === 'unknown' ? `${t('labib.perm.notify.why')} ${t('labib.perm.notify.unknown', machineParams()).replace(/^./, (c) => c.toUpperCase())}` : t('labib.perm.notify.why')}
           </div>
         </div>
         {ok ? <PermissionEnd state="ok" />
-          : access === 'unknown' ? <PermissionEnd state="info" label="Can’t tell" />
-            : PLATFORM === 'linux' ? <PermissionEnd state="missing" label="Off" />
-              : <PermissionEnd state="missing" title="Notifications" action={access === 'not-asked' ? 'Allow' : 'Open'} onAction={() => void turnOnNotifications()} />}
+          // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+          : access === 'unknown' ? <PermissionEnd state="info" label={t('labib.perm.cantTell')} />
+            : PLATFORM === 'linux' ? <PermissionEnd state="missing" label={t('labib.perm.off')} />
+              : <PermissionEnd state="missing" title={t('labib.perm.notifications')} action={t(access === 'not-asked' ? 'labib.perm.allow' : 'labib.perm.open')} onAction={() => void turnOnNotifications()} />}
       </div>
     </div>
   );
@@ -70,29 +75,33 @@ export function PermissionsGroup() {
   const lacks = useCloudLacks();
   useEffect(() => { void refreshComputerStatus(); }, []);
 
-  const description = !needed ? 'Everything Labib needs is allowed.'
-    : !COMPUTER_USE || lacks.permissions ? 'What Labib needs to tell you when bots finish or need you.'
-      : IS_MAC ? 'Accessibility and Screen Recording let bots see and use your apps; notifications tell you when they finish or need you. Input Monitoring is only for Teach mode.'
-        : PLATFORM === 'win32' ? 'Bots use your apps through Windows UI Automation and see them through screen capture (nothing to grant), and notifications tell you when they finish or need you.'
-          : 'Bots use your apps through the accessibility bus (AT-SPI) and see them through X11 screen capture (nothing to grant), and notifications tell you when they finish or need you.';
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const description = t(!needed ? 'labib.perm.allAllowed'
+    : !COMPUTER_USE || lacks.permissions ? 'labib.perm.notifyOnly'
+      : IS_MAC ? 'labib.perm.mac'
+        : PLATFORM === 'win32' ? 'labib.perm.win'
+          : 'labib.perm.linux');
   // two titled groups, like every other page: what bots reach the computer through, then notifications (the one
   // group, with the page's line, where computer use doesn't exist)
   if (!COMPUTER_USE || lacks.permissions) {
     return (
-      <SettingsGroup title="Notifications" description={description} action={<CheckAgain />} bare>
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      <SettingsGroup title={t('labib.perm.notifications')} anchor="Notifications" description={description} action={<CheckAgain />} bare>
         <NotificationRow />
       </SettingsGroup>
     );
   }
   return (
     <>
-      <SettingsGroup title="Computer use" description={description} action={<CheckAgain />} bare>
+      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+      <SettingsGroup title={t('labib.perm.computerUse')} anchor="Computer use" description={description} action={<CheckAgain />} bare>
         <PermissionRows settings />
         {computerMissing && IS_MAC ? (
-          <p className="px-4 text-note leading-snug text-muted">Screen Recording takes effect after Labib restarts; macOS offers to do it.</p>
+          <p className="px-4 text-note leading-snug text-muted">{t('labib.perm.restartNote')}</p>
         ) : null}
       </SettingsGroup>
-      <SettingsGroup title="Notifications" bare>
+      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+      <SettingsGroup title={t('labib.perm.notifications')} anchor="Notifications" bare>
         <NotificationRow />
       </SettingsGroup>
     </>

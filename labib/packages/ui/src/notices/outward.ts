@@ -3,8 +3,9 @@
  * the bot's face, what it is about to do, the seconds left and Undo; when it settles, the same card says what became
  * of it (sent, undone, stopped, failed). The window hands in its notice store and its gateway (`OutwardNoticesHost`).
  */
-import { t } from '@appubot/chat-core';
+import { getLocale, t } from '@appubot/chat-core';
 import type { EventPayload } from '@appubot/protocol';
+import { actionLabel } from '@labib/outward';
 
 type Hold = EventPayload<'outward.pending'>;
 type Settled = EventPayload<'outward.settled'>;
@@ -34,6 +35,17 @@ export interface OutwardNoticesHost {
 
 export const outwardNoticeId = (holdId: string): string => `outward:${holdId}`;
 
+/**
+ * What it runs, as the person reads it: in Arabic from its parts (`Gmail · إرسال بريد إلكتروني`, labib/packages/outward
+ * `actionLabel`); in English, and from a computer too old to send the parts, the core's own words (`Gmail · send email`).
+ */
+export function holdLabels(h: Pick<Hold, 'labels' | 'actions'>, lang: string = getLocale()): string[] {
+  return lang === 'ar' && h.actions?.length ? h.actions.map((a) => actionLabel(a, 'ar')) : h.labels;
+}
+
+/** Arabic lists take its own comma. */
+const listComma = (): string => (getLocale() === 'ar' ? '، ' : ', ');
+
 /** Seconds left, rounded up, so it never shows 0 while it still waits. */
 export function secondsLeft(endsAt: number, now: number): number {
   return Math.max(0, Math.ceil((endsAt - now) / 1000));
@@ -43,7 +55,7 @@ export function secondsLeft(endsAt: number, now: number): number {
 export function pendingNotice(h: Hold, botName: string | undefined, now: number, onUndo: () => void): OutwardNotice {
   return {
     title: t(`labib.outward.pending.${h.kind}`, { bot: botName || t('labib.outward.aBot') }),
-    body: h.labels.join(', '),
+    body: holdLabels(h).join(listComma()),
     level: 'info',
     threadId: h.threadId,
     sticky: true,
@@ -55,7 +67,7 @@ export function pendingNotice(h: Hold, botName: string | undefined, now: number,
 
 /** What became of it, in the same card. An error stays until closed; the rest go on their usual timer. */
 export function settledNotice(s: Settled, labels: readonly string[] | undefined): OutwardNotice {
-  const what = labels?.length ? labels.join(', ') : undefined;
+  const what = labels?.length ? labels.join(listComma()) : undefined;
   const base = { threadId: s.threadId, sticky: false, busy: false, countdown: undefined, actions: undefined } as const;
   switch (s.outcome) {
     case 'done': return { ...base, title: t(`labib.outward.done.${s.kind}`), body: what, level: 'success' };
@@ -76,13 +88,13 @@ export function createOutwardNotices(host: OutwardNoticesHost): OutwardNotices {
   const now = host.now ?? Date.now;
   const labels = new Map<string, string[]>();
   const show = (h: Hold) => {
-    labels.set(h.id, h.labels);
+    labels.set(h.id, holdLabels(h));
     const id = outwardNoticeId(h.id);
     const undo = () => {
       // the spinner holds the card until the computer says how it ended (`outward.settled`)
       host.update(id, { ...pendingNotice(h, host.botName(h.botId), now(), undo), busy: true, countdown: undefined });
       void host.undo(h.id).then(
-        (undone) => { if (!undone) host.update(id, { ...settledNotice({ ...h, outcome: 'done' }, h.labels), title: t('labib.outward.tooLate') }); },
+        (undone) => { if (!undone) host.update(id, { ...settledNotice({ ...h, outcome: 'done' }, holdLabels(h)), title: t('labib.outward.tooLate') }); },
         // the gateway didn't answer: Undo is offered again while there is time
         () => { if (now() < endsAt) { const at = now(); host.update(id, pendingNotice({ ...h, leftMs: endsAt - at }, host.botName(h.botId), at, undo)); } },
       );

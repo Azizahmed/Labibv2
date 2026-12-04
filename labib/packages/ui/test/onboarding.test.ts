@@ -46,7 +46,7 @@ describe('first-run setup in Arabic', () => {
     const keys = new Set<string>();
     for (const f of FILES) {
       const src = readFileSync(f, 'utf8');
-      for (const m of src.matchAll(/'(labib\.(?:setup|perm|agent|signInRow|paywall|cloudPane)\.[\w.-]+)'/g)) keys.add(m[1]!);
+      for (const m of src.matchAll(/'(labib\.(?:setup|perm|agent|signInRow|acct|pw|cloudPane)\.[\w.-]+)'/g)) keys.add(m[1]!);
     }
     expect(keys.size).toBeGreaterThan(100);
     // a plural key is named without its form: tn() adds _one/_other

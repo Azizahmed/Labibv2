@@ -6,8 +6,11 @@
  */
 import type { ReactNode } from 'react';
 import type { LimitWindow, ProviderLimits } from '@appubot/protocol';
-import { backInText, limitLeftText, modelLimitText, planLine, resetText, shortPlanName, updatedAgoText, windowLeft, windowModelsText, windowOut, limitTone, carriesOn, type LimitTone, type ModelLimits, type ModelRef } from '@appubot/chat-core';
+import { limitLeftText, modelLimitText, planLine, resetText, shortPlanName, updatedAgoText, windowLeft, windowModelsText, windowOut, limitTone, carriesOn, type LimitTone, type ModelLimits, type ModelRef } from '@appubot/chat-core';
 import { RefreshCw } from '../../components/ui/icons';
+// LABIB: a window's row (Settings › Usage, the picker's hover card) in the interface's language
+import { t } from '@appubot/chat-core';
+import { backInWords, leftWords, resetWords, windowLabelWords, windowModelsWords } from '@labib/ui/accountPages';
 import { Icon, cn } from '../../components/ui';
 
 export const TONE_TEXT: Record<LimitTone, string> = { ok: 'text-muted', low: 'text-attention', out: 'text-danger', extra: 'text-attention' };
@@ -19,7 +22,8 @@ export function LimitMeter({ left, tone, className, style }: { left: number; ton
   const pct = Math.max(0, Math.min(100, left));
   return (
     <span aria-hidden className={cn('relative inline-block h-1 w-6 shrink-0 overflow-hidden rounded-full', TRACK, className)} style={style}>
-      <span className={cn('absolute inset-y-0 left-0 rounded-full', TONE_FILL[tone])} style={{ width: `${pct}%`, minWidth: pct > 0 ? 2 : 0 }} />
+      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+      <span className={cn('absolute inset-y-0 start-0 rounded-full', TONE_FILL[tone])} style={{ width: `${pct}%`, minWidth: pct > 0 ? 2 : 0 }} />
     </span>
   );
 }
@@ -77,15 +81,18 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
   const left = windowLeft(w, now);
   const out = windowOut(w, now);
   const tone = limitTone(left, out, carriesOn(limits));
-  const reset = out && !carriesOn(limits) ? backInText(w.resetsAt, now) : resetText(w.resetsAt, now);
-  const who = models ? windowModelsText(w, models) : undefined;
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const reset = out && !carriesOn(limits) ? backInWords(w.resetsAt, now) : resetWords(w.resetsAt, now); // LABIB
+  const who = models ? windowModelsWords(windowModelsText(w, models)) : undefined; // LABIB
+  const label = windowLabelWords(w.label); // LABIB
   if (compact) {
     return (
       <div className={cn('flex flex-col gap-1 py-1.5', !card && 'px-4 py-2.5')}>
         <div className="flex items-center gap-2 text-note">
-          <span className="min-w-0 flex-1 truncate text-fg">{w.label}</span>
-          {tight ? <span className="ab-pill shrink-0 rounded-[5px] bg-attention/15 px-1 text-[10px] text-attention">tightest</span> : null}
-          <span className={cn('shrink-0 tabular-nums', tone === 'ok' ? 'text-fg-2' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? 'Extra usage' : 'Used up') : limitLeftText(left)}</span>
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          <span className="min-w-0 flex-1 truncate text-fg">{label}</span>
+          {tight ? <span className="ab-pill shrink-0 rounded-[5px] bg-attention/15 px-1 text-[10px] text-attention">{t('labib.usage.tightest')}</span> : null}
+          <span className={cn('shrink-0 tabular-nums', tone === 'ok' ? 'text-fg-2' : TONE_TEXT[tone])}>{out ? t(tone === 'extra' ? 'labib.usage.extraUsage' : 'labib.usage.usedUp') : leftWords(left)}</span>
         </div>
         <LimitMeter left={out ? 0 : left} tone={tone} className="h-[3px] w-full" />
         {reset ? <div className="text-[11px] text-muted">{reset}</div> : null}
@@ -96,15 +103,17 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
     <div className="grid grid-cols-[minmax(7rem,1.1fr)_minmax(0,2fr)_6.5rem_minmax(8rem,1fr)] items-center gap-4 px-4 py-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2 text-copy font-medium text-fg">
-          <span className="truncate">{w.label}</span>
-          {tone === 'low' ? <span className="ab-pill shrink-0 rounded-md bg-attention/15 px-1.5 text-[11px] font-normal text-attention">Low</span> : null}
-          {out ? <span className={cn('ab-pill shrink-0 rounded-md px-1.5 text-[11px] font-normal', tone === 'extra' ? 'bg-attention/15 text-attention' : 'bg-danger/15 text-danger')}>{tone === 'extra' ? 'Extra usage' : 'Used up'}</span> : null}
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          <span className="truncate">{label}</span>
+          {tone === 'low' ? <span className="ab-pill shrink-0 rounded-md bg-attention/15 px-1.5 text-[11px] font-normal text-attention">{t('labib.usage.low')}</span> : null}
+          {out ? <span className={cn('ab-pill shrink-0 rounded-md px-1.5 text-[11px] font-normal', tone === 'extra' ? 'bg-attention/15 text-attention' : 'bg-danger/15 text-danger')}>{t(tone === 'extra' ? 'labib.usage.extraUsage' : 'labib.usage.usedUp')}</span> : null}
         </div>
         {who ? <div className="truncate text-note text-muted">{who}</div> : null}
       </div>
       <LimitMeter left={out ? 0 : left} tone={tone} className="h-1.5 w-full" />
-      <span className={cn('text-right text-copy whitespace-nowrap tabular-nums', tone === 'ok' ? 'text-fg' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? 'Billed' : backInText(w.resetsAt, now)) : limitLeftText(left)}</span>
-      <span className="truncate text-right text-note text-muted tabular-nums">{out && tone !== 'extra' ? '' : reset}</span>
+      {/* LABIB: the numbers keep to the row's end in either direction (was text-right) */}
+      <span className={cn('text-end text-copy whitespace-nowrap tabular-nums', tone === 'ok' ? 'text-fg' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? t('labib.usage.billed') : backInWords(w.resetsAt, now)) : leftWords(left)}</span>
+      <span className="truncate text-end text-note text-muted tabular-nums">{out && tone !== 'extra' ? '' : reset}</span>
     </div>
   );
 }

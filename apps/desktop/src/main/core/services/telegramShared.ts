@@ -96,4 +96,9 @@ export interface TelegramTurn {
   spoken?: boolean;
   /** what went out mid-turn and is still sending: the reply waits for it, so it lands after */
   sending?: Promise<void>;
+  /**
+   * LABIB: the turn came from a group, supergroup or channel (its title, '' without one): people other than the person
+   * read what the bot sends there, so each of its messages waits the countdown with Undo (`TelegramRunner.goesOut`)
+   */
+  room?: string;
 }

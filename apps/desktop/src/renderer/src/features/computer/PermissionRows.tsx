@@ -5,14 +5,14 @@ import { call } from '../../lib/actions';
 import { IS_MAC, PLATFORM } from '../../lib/platform';
 import { setState, useStore } from '../../lib/store';
 import { refreshNotificationAccess } from '../notifications/access';
-// LABIB: these rows in the window's language (labib.perm.*): setup's Permissions step and Settings show them
-import { t } from '@appubot/chat-core';
 import { ROW_DIVIDERS, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION } from '../settings/sections/shared';
+// LABIB: the rows in both languages; `title`, `why` and `fix` below are Labib's keys, read with t() as the rows draw
+import { t } from '@appubot/chat-core';
 
 type Pane = 'accessibility' | 'screen_recording' | 'input_monitoring';
 type Key = 'accessibility' | 'screenRecording' | 'inputMonitoring';
-/** `title` and `why` are string keys, read when the row is drawn so a language change shows at once */
 const ROWS: { key: Key; pane: Pane; title: string; why: string; icon: typeof Accessibility; optional?: boolean }[] = [
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   { key: 'accessibility', pane: 'accessibility', title: 'labib.perm.accessibility', why: 'labib.perm.accessibility.why', icon: Accessibility },
   { key: 'screenRecording', pane: 'screen_recording', title: 'labib.perm.screenRecording', why: 'labib.perm.screenRecording.why', icon: MonitorUp },
   { key: 'inputMonitoring', pane: 'input_monitoring', title: 'labib.perm.inputMonitoring', why: 'labib.perm.inputMonitoring.why', icon: Keyboard, optional: true },
@@ -24,10 +24,11 @@ const ROWS: { key: Key; pane: Pane; title: string; why: string; icon: typeof Acc
  */
 const REACH_ROWS: { key: 'accessibility' | 'screenRecording'; title: string; why: string; fix: string; icon: typeof Accessibility }[] = PLATFORM === 'win32' ? [
   { key: 'accessibility', title: 'labib.perm.uiAutomation', why: 'labib.perm.accessibility.why', fix: 'labib.perm.uiAutomation.fix', icon: Accessibility },
-  { key: 'screenRecording', title: 'labib.perm.capture', why: 'labib.perm.capture.why', fix: 'labib.perm.capture.fixWindows', icon: MonitorUp },
+  { key: 'screenRecording', title: 'labib.perm.screenCapture', why: 'labib.perm.screenCapture.why', fix: 'labib.perm.screenCapture.fixWin', icon: MonitorUp },
 ] : [
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   { key: 'accessibility', title: 'labib.perm.atspi', why: 'labib.perm.accessibility.why', fix: 'labib.perm.atspi.fix', icon: Accessibility },
-  { key: 'screenRecording', title: 'labib.perm.capture', why: 'labib.perm.capture.why', fix: 'labib.perm.capture.fixLinux', icon: MonitorUp },
+  { key: 'screenRecording', title: 'labib.perm.screenCapture', why: 'labib.perm.screenCapture.why', fix: 'labib.perm.screenCapture.fixLinux', icon: MonitorUp },
 ];
 
 /** Re-checks the grants (the core asks macOS again), so a permission given in System Settings shows at once. */
@@ -56,6 +57,7 @@ export function useComputerAccessMissing(): boolean {
  * badges, no white Grant, no second Open Settings): what is given reads "✓ Allowed" quietly; what is missing is
  * "Allow ›", in the warning colour unless it's optional. Also Settings › Permissions' notifications row.
  */
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
 export function PermissionEnd({ state, label = t('labib.perm.allowed'), action, onAction, busy, optional, title }: {
   state: 'ok' | 'missing' | 'info';
   /** what an `ok` or `info` row says */
@@ -81,12 +83,14 @@ export function PermissionEnd({ state, label = t('labib.perm.allowed'), action, 
       disabled={busy}
       aria-label={title ? `${title}: ${action ?? t('labib.perm.allow')}` : undefined}
       className={cn(
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
         'ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-60',
         optional ? 'text-fg-2' : 'text-warning',
       )}
     >
       {busy ? <Spinner size={13} /> : !optional ? <Icon icon={AlertCircle} size={14} className="shrink-0" /> : null}
       {action ?? t('labib.perm.allow')}
+      {/* LABIB: the chevron points along the reading direction */}
       <Icon icon={ChevronRight} size={13} className="shrink-0 opacity-70 rtl:-scale-x-100" />
     </button>
   );
@@ -100,6 +104,7 @@ export function CheckAgain() {
       size="xs" variant="ghost" icon={RefreshCw} loading={busy}
       onClick={async () => { setBusy(true); await Promise.all([refreshComputerStatus(), refreshNotificationAccess()]); setBusy(false); }}
     >
+      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
       {t('labib.perm.checkAgain')}
     </Button>
   );
@@ -142,6 +147,7 @@ export function PermissionRows({ className, dense, settings }: {
                   <div className="text-copy font-medium text-fg">{t(r.title)}</div>
                   {!dense ? <div className={why}>{t(ok ? r.why : r.fix)}</div> : null}
                 </div>
+                {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
                 <PermissionEnd state={ok ? 'ok' : 'missing'} label={t(ok ? 'labib.perm.working' : 'labib.perm.notWorking')} />
               </div>
             );
@@ -157,6 +163,7 @@ export function PermissionRows({ className, dense, settings }: {
     if (pane === 'input_monitoring') {
       await call('computer.openSettings', { pane });
     } else {
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
       const s = await call('computer.requestPermissions', {}, { errorTitle: t('labib.perm.requestFailed') });
       if (s) setState({ computer: s });
       if (!s || !s.permissions[key]) await call('computer.openSettings', { pane });
@@ -177,12 +184,14 @@ export function PermissionRows({ className, dense, settings }: {
               <RowIcon icon={r.icon} tone={ok ? 'ok' : r.optional ? 'quiet' : 'missing'} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-copy font-medium text-fg">
+                  {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
                   {t(r.title)}
                   {r.optional && !ok ? <span className="text-note font-normal text-muted">{t('labib.perm.optional')}</span> : null}
                 </div>
                 {!dense ? <div className={why}>{t(r.why)}</div> : null}
               </div>
               <PermissionEnd
+                // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
                 state={ok ? 'ok' : 'missing'} optional={r.optional} title={t(r.title)}
                 action={t(unknown ? 'labib.perm.open' : 'labib.perm.allow')} busy={busy === r.pane} onAction={() => void grant(r.pane, r.key)}
               />

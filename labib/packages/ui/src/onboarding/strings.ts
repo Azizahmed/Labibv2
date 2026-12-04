@@ -1,7 +1,8 @@
 /**
- * First-run setup (AppuBot's `features/onboarding`, `labib.setup.*`), and the shared pieces it shows: the permission
- * rows (`labib.perm.*`), an agent's Install and Log in buttons (`labib.agent.*`), the sign-in row and the phone app
- * codes. Spread into i18n.ts.
+ * First-run setup (AppuBot's `features/onboarding`, `labib.setup.*`), and the shared pieces it shows: an agent's
+ * Install and Log in buttons (`labib.agent.*`), pairing a phone while signed out, the phone app codes and the cloud pane.
+ * The permission rows, the sign-in row and the plan cards it shows are Settings' (accountPages/strings.ts). Spread into
+ * i18n.ts.
  *
  * `{machine}` is a whole phrase the caller makes with `machinePhrase` ("this Mac", "your PC"; هذا الجهاز, جهازك), since
  * Arabic says the computer differently in each place; names, prices and apps come in isolated (`iso`).
@@ -228,40 +229,11 @@ export const ONBOARDING_EN: Table = {
   'labib.setup.done.briefingPrompt': 'Every weekday at 9am, send me the top five tech stories.',
   'labib.setup.done.cloudLine': 'Want them working with {machine} shut? A cloud computer keeps them going.',
 
-  // the sign-in row (pairing a phone signed out, Settings)
-  'labib.signInRow.title': 'Sign in to Labib',
-  'labib.signInRow.waiting': 'Finish signing in in your browser',
-  'labib.signInRow.line': 'With Google, Apple or your email, in your browser. Bots on this computer never need an account.',
-  'labib.signInRow.waitingLine': 'Continue with Google, Apple or your email there. Labib comes back here by itself.',
-  'labib.signInRow.signIn': 'Sign in',
-  'labib.signInRow.again': 'Open again',
+  // pairing a phone while signed out (PairSignIn; the sign-in row itself is Settings' `labib.acct.signIn.*`)
   'labib.signInRow.pairTitle': 'Sign in to pair a phone',
   'labib.signInRow.pairLine': 'Phones connect to {machine} only when both are signed in to Labib, on the same Wi-Fi, over Tailscale or from anywhere. Your bots keep working on {machine} either way.',
   'labib.signInRow.pairWith': 'With Google, Apple or your email, in your browser. The pairing code shows up here once you’re back.',
 
-  // the permission rows (setup on Windows and Linux, Settings › Permissions)
-  'labib.perm.accessibility': 'Accessibility',
-  'labib.perm.accessibility.why': 'Lets Labib click, type and read buttons in your apps, the same way you would.',
-  'labib.perm.screenRecording': 'Screen Recording',
-  'labib.perm.screenRecording.why': 'Lets Labib see the screen so it knows where things are. Frames stay on this Mac unless you open Live view.',
-  'labib.perm.inputMonitoring': 'Input Monitoring',
-  'labib.perm.inputMonitoring.why': 'Lets Teach mode follow your keystrokes while you show Labib a task.',
-  'labib.perm.uiAutomation': 'UI Automation',
-  'labib.perm.uiAutomation.fix': 'Windows UI Automation isn’t answering. Apps running as administrator can’t be used by Labib.',
-  'labib.perm.capture': 'Screen capture',
-  'labib.perm.capture.why': 'Lets Labib see the screen so it knows where things are.',
-  'labib.perm.capture.fixWindows': 'Windows screen capture isn’t working right now.',
-  'labib.perm.atspi': 'Accessibility bus (AT-SPI)',
-  'labib.perm.atspi.fix': 'The accessibility bus isn’t answering: make sure at-spi2-core is installed and accessibility support is on in your desktop’s settings, then sign out and back in.',
-  'labib.perm.capture.fixLinux': 'Labib sees windows through X11: sign in to an X11 session (on Wayland only apps running through XWayland can be seen).',
-  'labib.perm.working': 'Working',
-  'labib.perm.notWorking': 'Not working',
-  'labib.perm.allowed': 'Allowed',
-  'labib.perm.allow': 'Allow',
-  'labib.perm.open': 'Open',
-  'labib.perm.optional': 'Optional',
-  'labib.perm.checkAgain': 'Check again',
-  'labib.perm.requestFailed': 'Could not request permission',
 
   // an agent's own buttons (setup's AI step, Settings › Agents)
   'labib.agent.logIn': 'Log in',
@@ -509,39 +481,9 @@ export const ONBOARDING_AR: Table = {
   'labib.setup.done.briefing': 'موجز الصباح',
   'labib.setup.done.briefingPrompt': 'في كل يوم عمل عند التاسعة صباحًا، أرسل إليّ أهم خمسة أخبار تقنية.',
   'labib.setup.done.cloudLine': 'تريدهم أن يعملوا حتى حين يكون {machine} مغلقًا؟ الكمبيوتر السحابي يبقيهم يعملون.',
-
-  'labib.signInRow.title': 'سجّل الدخول إلى لبيب',
-  'labib.signInRow.waiting': 'أكمِل تسجيل الدخول في متصفحك',
-  'labib.signInRow.line': 'عبر Google أو Apple أو بريدك، في متصفحك. ولا يحتاج الوكلاء على هذا الكمبيوتر إلى حساب أبدًا.',
-  'labib.signInRow.waitingLine': 'تابِع هناك عبر Google أو Apple أو بريدك، وسيعود لبيب إلى هنا من تلقاء نفسه.',
-  'labib.signInRow.signIn': 'تسجيل الدخول',
-  'labib.signInRow.again': 'افتح مجددًا',
   'labib.signInRow.pairTitle': 'سجّل الدخول لتقرن جوالًا',
   'labib.signInRow.pairLine': 'لا يتصل الجوال مع {machine} إلا حين يكون كلاهما مسجّلًا الدخول في لبيب، على شبكة Wi-Fi نفسها أو عبر Tailscale أو من أي مكان. ويستمر وكلاؤك في العمل على {machine} في كل الأحوال.',
   'labib.signInRow.pairWith': 'عبر Google أو Apple أو بريدك، في متصفحك. سيظهر رمز الاقتران هنا حين تعود.',
-
-  'labib.perm.accessibility': 'تسهيلات الاستخدام',
-  'labib.perm.accessibility.why': 'ليتمكن لبيب من النقر والكتابة وقراءة الأزرار في تطبيقاتك، كما تفعل أنت.',
-  'labib.perm.screenRecording': 'تسجيل الشاشة',
-  'labib.perm.screenRecording.why': 'ليرى لبيب الشاشة فيعرف أماكن الأشياء. تبقى اللقطات على هذا الجهاز ما لم تفتح العرض المباشر.',
-  'labib.perm.inputMonitoring': 'مراقبة الإدخال',
-  'labib.perm.inputMonitoring.why': 'ليتابع وضع التعليم ضغطات مفاتيحك وأنت تُري لبيب مهمة.',
-  'labib.perm.uiAutomation': 'UI Automation',
-  'labib.perm.uiAutomation.fix': 'لا تستجيب UI Automation في Windows، ولا يستطيع لبيب استخدام التطبيقات التي تعمل بصلاحيات المسؤول.',
-  'labib.perm.capture': 'التقاط الشاشة',
-  'labib.perm.capture.why': 'ليرى لبيب الشاشة فيعرف أماكن الأشياء.',
-  'labib.perm.capture.fixWindows': 'التقاط الشاشة في Windows لا يعمل الآن.',
-  'labib.perm.atspi': 'ناقل تسهيلات الاستخدام (AT-SPI)',
-  'labib.perm.atspi.fix': 'ناقل تسهيلات الاستخدام لا يستجيب: تأكّد من تثبيت at-spi2-core وتفعيل دعم تسهيلات الاستخدام في إعدادات سطح المكتب، ثم سجّل الخروج وادخل من جديد.',
-  'labib.perm.capture.fixLinux': 'يرى لبيب النوافذ عبر X11: ادخل بجلسة X11 (في Wayland لا تظهر إلا التطبيقات التي تعمل عبر XWayland).',
-  'labib.perm.working': 'يعمل',
-  'labib.perm.notWorking': 'لا يعمل',
-  'labib.perm.allowed': 'مسموح',
-  'labib.perm.allow': 'اسمح',
-  'labib.perm.open': 'افتح',
-  'labib.perm.optional': 'اختياري',
-  'labib.perm.checkAgain': 'تحقّق مجددًا',
-  'labib.perm.requestFailed': 'تعذّر طلب الإذن',
 
   'labib.agent.logIn': 'تسجيل الدخول',
   'labib.agent.install': 'تثبيت',

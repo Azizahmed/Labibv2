@@ -256,7 +256,7 @@ describe('plan cards (Billing and Team)', async () => {
     const team = view.teams![0]!.team;
     expect(v.seatsBreakdown(view, team)).toMatch(/^SAR 199 \+ \d extra seats? × SAR 75$/); // LABIB: the mock's SAR prices
     expect(v.seatsBreakdown(view, { ...team, seats: 1 })).toBe('SAR 199, one seat');
-    expect(v.yearlySaving(view, 'pro')).toBe('398 SAR'); // LABIB: the mock's SAR prices
+    expect(v.yearlySaving(view, 'pro')).toBe('SAR 398'); // LABIB: SAR written as the catalog writes it ("SAR 199")
   });
   it('says the status, the credit and the free seats', () => {
     expect(v.planStatus('past-due')).toEqual({ label: 'Payment failed', tone: 'danger' });

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { newId, providerBase, slugify, type MethodParams, type MethodResult, type ModelEndpoint } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
+import { OPENCODE_BASH_RULES } from '@labib/outward'; // LABIB: outward shell commands ask first
 
 interface StoredEndpoint extends Omit<ModelEndpoint, 'keySaved'> {
   apiKey?: string;
@@ -69,7 +70,10 @@ export function openCodeConfig(endpoints: StoredEndpoint[], version?: string): s
   const codeModeOnly = /^v?2\.[01]\./.test(version ?? '');
   return JSON.stringify({
     $schema: 'https://opencode.ai/config.json',
-    ...(codeModeOnly ? {} : { permission: { execute: 'deny' } }),
+    // LABIB: OpenCode asks before a shell command that sends, posts, pays or deletes, so the core can hold it with the
+    // countdown and Undo (labib/packages/outward `OPENCODE_BASH_RULES`, ChatService `onPermission`); this inline config
+    // comes after the user's and the project's own files, which a bot can write
+    permission: { ...(codeModeOnly ? {} : { execute: 'deny' }), bash: OPENCODE_BASH_RULES },
     ...(endpoints.length ? { provider } : {}),
   });
 }

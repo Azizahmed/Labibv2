@@ -83,6 +83,9 @@ export interface CreateSessionOptions extends LoginEnv {
   // LABIB: the developer Inspector (labib/packages/inspector) sees the session's raw ACP traffic
   /** every JSON-RPC message of this session as it passes (`send`: to the agent); it must not change them, and a throw is ignored */
   trace?: AcpTrace;
+  // LABIB: shell commands that send, post, pay or delete (labib/packages/outward `CLAUDE_ASK_RULES`)
+  /** Claude Code permission `ask` rules added to the settings its adapter gets: it asks before these in any mode */
+  claudeAsk?: readonly string[];
 }
 
 // LABIB: see `CreateSessionOptions.trace`

@@ -12,13 +12,18 @@ export {
 } from '../../../components/ui';
 
 /** A labelled group of settings: section label (+ optional action and blurb) above a card. */
-export function SettingsGroup({ title, description, action, children, className, bare }: {
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+export function SettingsGroup({ title, description, action, children, className, bare, anchor }: {
   title?: string; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
   /** render children without the card (they bring their own) */
   bare?: boolean;
+  /** LABIB: the English title the search lands on (nav.ts), when the title shown is in the interface's language */
+  anchor?: string;
 }) {
+  const at = anchor ?? title; // LABIB
   return (
-    <section id={title ? settingAnchorId(title) : undefined} className={cn('flex scroll-mt-24 flex-col gap-[9px] not-first:mt-7', className)}>
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <section id={at ? settingAnchorId(at) : undefined} className={cn('flex scroll-mt-24 flex-col gap-[9px] not-first:mt-7', className)}>
       {title ? (
         <div className="flex min-h-4 items-end justify-between gap-4 px-[13px]">
           <h2 className={SETTINGS_SECTION_TITLE}>{title}</h2>

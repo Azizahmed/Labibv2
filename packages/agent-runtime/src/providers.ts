@@ -291,11 +291,13 @@ export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.Pro
  * gets Synara's model catalog as extra picker rows (protocol `claudeSessionSettings`), so it lists the older versions
  * too, not only each family's newest (AppuBot AI: only the Sonnet and Haiku ones).
  */
-export function providerSessionMeta(spec: ProviderSpec): Record<string, unknown> | undefined {
+export function providerSessionMeta(spec: ProviderSpec, ask?: readonly string[]): Record<string, unknown> | undefined {
   if (providerBase(spec.id) !== 'claude-code') return undefined;
   // AppuBot AI (the launch bonus) pays for Sonnet and Haiku only: the older Fable and Opus rows aren't added
   const settings = spec.id === APPUBOT_AI_PROVIDER_ID ? claudeSessionSettings(creditModelAllowed) : claudeSessionSettings();
-  return { claudeCode: { options: { settings } } };
+  // LABIB: ask rules (`CreateSessionOptions.claudeAsk`) in this programmatic tier, above any settings file a bot can
+  // write; Claude Code asks for an ask rule's command even in Bypass permissions, so the core sees it before it runs
+  return { claudeCode: { options: { settings: ask?.length ? { ...settings, permissions: { ask: [...ask] } } : settings } } };
 }
 
 /** Default interactive login command per provider (used when the agent did not advertise terminal auth). */

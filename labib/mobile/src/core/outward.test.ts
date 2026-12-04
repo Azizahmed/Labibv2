@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { applyEvent, emptyData } from './store';
 import { translate } from './i18n';
-import { heard, left, outwardView, settle, undoneLine } from './outward';
+import { heard, holdWhat, left, outwardView, settle, undoneLine } from './outward';
 
 const hold = { id: 'h1', threadId: 't1', botId: 'b1', kind: 'send' as const, tools: ['GMAIL_SEND_EMAIL'], labels: ['Gmail · send email'], createdAt: 0, delayMs: 8000, leftMs: 6000 };
 
@@ -40,5 +40,15 @@ describe('a bot’s outward action on the phone', () => {
     const undone = outwardView({ ...item, kind: 'pay', outcome: 'undone' }, 'Rasikh');
     expect([translate('en', undone.title.key), translate('ar', undoneLine({ kind: 'pay' }))]).toEqual(['Undone', 'لم يُدفع شيء.']);
     expect(translate('en', outwardView({ ...item, outcome: 'tooLate' }, 'R').title.key)).toBe('Too late to undo: it has already gone');
+  });
+
+  test('says what it runs in Arabic from its parts, and in the computer’s words from an older computer', () => {
+    const parts = { ...hold, labels: ['Gmail · send email', 'Telegram · send message (Sales team)'], actions: [{ app: 'Gmail', verb: 'send', object: 'email' }, { app: 'Telegram', verb: 'send', object: 'message', to: 'Sales team' }] };
+    const plain = (s: string) => s.replace(/\u2068|\u2069/g, '');
+    expect(plain(holdWhat(parts, 'ar'))).toBe('Gmail · إرسال بريد إلكتروني، Telegram · إرسال رسالة (Sales team)');
+    expect(holdWhat(parts, 'en')).toBe('Gmail · send email, Telegram · send message (Sales team)');
+    expect(plain(outwardView(heard(parts, 0), 'Rasikh', 'ar').what)).toBe('Gmail · إرسال بريد إلكتروني، Telegram · إرسال رسالة (Sales team)');
+    // a computer from before the parts: its English words, in Arabic too
+    expect(holdWhat(hold, 'ar')).toBe('Gmail · send email');
   });
 });
