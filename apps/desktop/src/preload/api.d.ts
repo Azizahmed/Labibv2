@@ -47,6 +47,8 @@ export interface AppuBotDesktopApi {
    * dark; main puts the buttons on them (@labib/ui `titleBar`). Optional: a preload from before.
    */
   titleBar?(colors: { color: string; symbolColor: string; dark: boolean }): void;
+  // LABIB: the window's language (`en`, `ar`), so main says a bot's question as a notification in it. Optional: a preload from before.
+  language?(lang: string): void;
   /** Opens Terminal.app running a command (used for provider login flows). */
   openTerminal(command: string): Promise<void>;
   openSystemSettings(pane: 'accessibility' | 'screen_recording' | 'input_monitoring' | 'microphone'): Promise<void>;

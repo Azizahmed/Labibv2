@@ -48,6 +48,7 @@ import { createNotesHost, type NotesCore, type NotesHostApi } from '@labib/notes
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import { readReport, rememberTitleBar, restoreTitleBar, serialiseTitleBar } from '@labib/ui/titleBarColors';
+import { setWindowLanguage, windowLanguage } from '@labib/ui/chatWordsCore';
 import type { Resting } from '@labib/hibernate/electron';
 // workspaces (labib/packages/workspaces): index.ts's `resolvePaths()` returns `labibWorkspacePaths(...)`, and the core is
 // made through `labibWorkspaceCore(createCore, deps)`, the stand-in that follows an in-process switch between workspaces
@@ -221,6 +222,27 @@ let resting: Resting | null = null;
 
 /** The file beside the window's own state that keeps the window buttons' last colours, one pair per scheme. */
 const TITLE_BAR_FILE = 'title-bar.json';
+/** the window's language as it last said it, for the core's own notifications at the next launch */
+const LANGUAGE_FILE = 'window-language.txt';
+
+/**
+ * The window's language for what main says by itself (a bot's question as a system notification, @labib/ui
+ * chatWordsCore `questionTitle`): the window reports it (`labib:language`, the preload's `language`) at start and on
+ * each change; main keeps it, and in a file so a launch that starts hidden still speaks it. Never throws.
+ */
+async function syncLanguage(core: { ctx: CoreCtx }): Promise<void> {
+  try {
+    const { app, ipcMain } = await import('electron');
+    const file = join(app.getPath('userData'), LANGUAGE_FILE);
+    try { setWindowLanguage(readFileSync(file, 'utf8').trim()); } catch { /* none yet: English until the window says */ }
+    ipcMain.on('labib:language', (_e, lang: unknown) => {
+      if (!setWindowLanguage(lang)) return;
+      try { writeFileSync(file, windowLanguage()); } catch { /* kept in memory */ }
+    });
+  } catch (e) {
+    core.ctx.log.warn('language: could not follow the window', e instanceof Error ? e.message : String(e));
+  }
+}
 const TITLE_BAR_SAVE_MS = 1500;
 
 /**
@@ -268,6 +290,7 @@ async function syncTitleBar(core: { ctx: CoreCtx }): Promise<void> {
  */
 export async function labibBeforeStart(core: { ctx: CoreCtx }): Promise<void> {
   await syncTitleBar(core);
+  await syncLanguage(core);
   try {
     // Electron's side is loaded here, never with this module: the core's tests import the overrides under Node
     const [{ app }, { startResting }, { appIconPath, isQuitting, mainWindow, markQuitting, onWindowCreated }, { voiceBarBot }] = await Promise.all([

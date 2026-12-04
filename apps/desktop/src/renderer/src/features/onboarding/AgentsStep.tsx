@@ -4,6 +4,7 @@ import { providerLogin, t as tr, tn } from '@appubot/chat-core';
 import { iso, machinePhrase } from '@labib/ui/onboarding'; // LABIB: setup in the window's language (labib.setup.*)
 // LABIB: a sign-in's plan ("No account needed", "API key") in the window's language, and the first bot named in it
 import { firstBotName, planWords, setupBot } from '@labib/ui/appWords';
+import { firstBotJob } from '@labib/ui/chatWords'; // LABIB: the first bot's job line in Arabic on an Arabic first run
 import { useT } from '../../lib/i18n';
 import { MIRROR_ARROW } from './StepShell';
 import { ArrowRight, ChevronDown, RefreshCw } from '../../components/ui/icons';
@@ -71,7 +72,9 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
     const { bots, system } = getState();
     const first = setupBot(bots, system?.officeManagerId);
     const name = firstBotName(bots, system?.officeManagerId);
-    if (first && name) await call('bots.update', { id: first.id, patch: { name } }, { errorTitle: t('labib.setup.couldNotSave') });
+    // LABIB: with its job line in Arabic too while it is still the core's (chatWords round)
+    const job = name ? firstBotJob(first?.job) : undefined;
+    if (first && name) await call('bots.update', { id: first.id, patch: { name, ...(job ? { job } : {}) } }, { errorTitle: t('labib.setup.couldNotSave') });
     onNext();
   };
 
@@ -98,7 +101,8 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
       const { bots, system } = getState();
       const first = setupBot(bots, system?.officeManagerId);
       const name = firstBotName(bots, system?.officeManagerId);
-      if (first && (first.providerId !== selected.id || name)) await call('bots.update', { id: first.id, patch: { ...(first.providerId !== selected.id ? { providerId: selected.id } : {}), ...(name ? { name } : {}) } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
+      const job = name ? firstBotJob(first?.job) : undefined; // LABIB: its job line in Arabic too (chatWords round)
+      if (first && (first.providerId !== selected.id || name)) await call('bots.update', { id: first.id, patch: { ...(first.providerId !== selected.id ? { providerId: selected.id } : {}), ...(name ? { name } : {}), ...(job ? { job } : {}) } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
       onNext();
     } finally {
       setSaving(false);

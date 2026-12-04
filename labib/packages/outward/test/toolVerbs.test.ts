@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
-import { TOOL_VERBS, toolLineText, toolSentenceText } from '../src';
+import { describe, expect, it, test } from 'vitest';
+import { TOOL_VERBS, toolLineText, toolPhraseText, toolSentenceText } from '../src';
 
 const ISO = (s: string) => `⁨${s}⁩`;
 
@@ -26,5 +26,33 @@ describe('a tool call’s sentence in Arabic (the window and the phone say the s
     expect(toolLineText('Reading', 'ar')).toBe('يقرأ');
     expect(toolLineText('Ran npm test', 'en')).toBe('Ran npm test');
     expect(toolLineText('Rang the bell', 'ar')).toBe('Rang the bell');
+  });
+});
+
+describe('whole sentences the verb table could not say (release check a3af6a0, leftovers)', () => {
+  const ar = (line: string) => toolLineText(line, 'ar').replace(/[⁨⁩]/g, '');
+  it('say a computer action in Arabic, its coordinates, keys, text and app kept whole', () => {
+    expect(ar('Clicked (120, 300) in Safari')).toBe('نقر (120, 300) في Safari');
+    expect(ar('Double-clicking (5, 6)')).toBe('ينقر نقرًا مزدوجًا (5, 6)');
+    expect(ar('Scrolled down (10, 20)')).toBe('مرّر للأسفل (10, 20)');
+    expect(ar('Dragged (1, 2) → (3, 4)')).toBe('سحب (1, 2) → (3, 4)');
+    expect(ar('Moved the pointer (3, 4)')).toBe('حرّك المؤشر (3, 4)');
+    expect(ar('Typed “hello” in Notes')).toBe('كتب “hello” في Notes');
+    expect(ar('Pressed ⌘C')).toBe('ضغط ⌘C');
+    expect(ar('Opened Safari')).toBe('فتح Safari');
+    expect(ar('Opening an app')).toBe('يفتح تطبيقًا');
+    expect(ar('Read Safari’s controls')).toBe('قرأ عناصر Safari');
+  });
+  it('say a bot’s change of itself or another bot', () => {
+    expect(ar('Updated its name and job')).toBe('حدّث اسمه ووظيفته');
+    expect(ar('Updating a bot’s look')).toBe('يحدّث المظهر لوكيل');
+    expect(toolSentenceText({ verb: 'Updated its', object: 'name, look and instructions' }, 'ar')).toBe('حدّث اسمه، مظهره وتعليماته');
+  });
+  it('leave the verb table’s own sentences and English as they were', () => {
+    expect(ar('Looked at a bot')).toBe('اطّلع على وكيل');
+    expect(ar('Read report.md')).toBe('قرأ report.md');
+    expect(ar('Moved a.txt → b.txt')).toBe('نقل a.txt → b.txt');
+    expect(toolLineText('Clicked (1, 2)', 'en')).toBe('Clicked (1, 2)');
+    expect(toolPhraseText('Clicked (1, 2)', undefined, 'en')).toBeUndefined();
   });
 });

@@ -25,6 +25,7 @@ const api: AppuBotDesktopApi = {
   getNativeTheme: () => ipcRenderer.invoke('appubot:getNativeTheme'),
   windowControl: (a) => ipcRenderer.send('appubot:windowControl', a),
   titleBar: (c) => ipcRenderer.send('labib:titleBar', c), // LABIB: the window buttons on the theme's colour (@labib/ui titleBar)
+  language: (lang) => ipcRenderer.send('labib:language', lang), // LABIB: the window's language, for main's own notifications
   openTerminal: (cmd) => ipcRenderer.invoke('appubot:openTerminal', cmd),
   openSystemSettings: (pane) => ipcRenderer.invoke('appubot:openSystemSettings', pane),
   requestMicrophone: () => ipcRenderer.invoke('appubot:requestMicrophone'),

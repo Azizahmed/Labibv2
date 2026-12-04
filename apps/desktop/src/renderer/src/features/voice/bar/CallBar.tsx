@@ -14,6 +14,11 @@ import { micDeviceId } from '../audio';
 import { readingLanguage, speaker as reader, useReading } from '../speech';
 import { endVoice, replyText, setVoiceInput, setVoiceMuted, useVoiceState, type VoicePhase } from '../useVoiceConversation';
 import css from './CallBar.module.css';
+// LABIB: the call bar's words, its voices and efforts in the interface's language (labib.chat.call.*)
+import { getLocale } from '@appubot/chat-core';
+import { effortWords } from '@labib/ui/appWords';
+import { voiceNameWords } from '@labib/ui/chatWords';
+import { t as say, useLocale } from '../../../lib/i18n';
 
 type Panel = 'transcript' | 'settings';
 type Said = { id: string; mine: boolean; text: string };
@@ -22,14 +27,15 @@ type Said = { id: string; mine: boolean; text: string };
 const SAMPLE = 'callbar-sample';
 const METER_BARS = 21;
 
+// LABIB: keys, said when drawn (labib.chat.call.*)
 const STATUS: Record<VoicePhase, string> = {
-  starting: 'Connecting…',
-  listening: 'Listening',
-  transcribing: 'Catching that…',
-  thinking: 'Thinking…',
-  speaking: 'Speaking',
-  offline: 'Reconnecting…',
-  error: 'Call trouble',
+  starting: 'labib.chat.call.connecting',
+  listening: 'labib.chat.call.listening',
+  transcribing: 'labib.chat.call.catching',
+  thinking: 'labib.chat.call.thinking',
+  speaking: 'labib.chat.call.speaking',
+  offline: 'labib.chat.call.reconnecting',
+  error: 'labib.chat.call.trouble',
 };
 
 function clock(ms: number): string {
@@ -38,9 +44,10 @@ function clock(ms: number): string {
 }
 
 function languageLabel(code: string): string {
-  if (code === 'auto') return 'Auto-detect';
+  if (code === 'auto') return say('labib.chat.call.autoDetect'); // LABIB: Arabic
   try {
-    return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) ?? code;
+    // LABIB: the language's name in the interface's language, not the system's
+    return new Intl.DisplayNames([getLocale() === 'ar' ? 'ar' : navigator.language || 'en'], { type: 'language' }).of(code) ?? code;
   } catch {
     return code;
   }
@@ -56,8 +63,8 @@ function useMicrophones(): { id: string; name: string }[] {
       devices.enumerateDevices().then((all) => {
         const named = all
           .filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
-          .map((d, i) => ({ id: d.deviceId, name: d.label || `Microphone ${i + 1}` }));
-        setMics([{ id: 'default', name: 'System default' }, ...named]);
+          .map((d, i) => ({ id: d.deviceId, name: d.label || `${say('labib.chat.call.microphone')} ${i + 1}` }));
+        setMics([{ id: 'default', name: say('labib.chat.call.systemMic') }, ...named]); // LABIB: Arabic
       }, () => undefined);
     void read();
     devices.addEventListener('devicechange', read);
@@ -163,50 +170,50 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
   const tts = pickedModel('tts', voice);
   const voices = findVoiceModel(tts)?.voices ?? [];
   const picked = voiceFor(tts, voice.voice);
-  const pickedName = voices.find((v) => v.id === picked)?.name ?? picked;
+  const pickedName = voiceNameWords(voices.find((v) => v.id === picked)?.name ?? picked); // LABIB: «صوت نسائي 1» in Arabic
   const efforts = thread?.efforts ?? [];
   const languages = languageChoices(voice.sttModel);
 
   return (
     <div className="flex flex-col gap-3 px-3.5 py-3">
       {voices.length ? (
-        <Row label="Voice">
+        <Row label={say('labib.chat.call.voice')}>
           <div className="flex items-center gap-1.5">
-            <Select className="min-w-0 flex-1" aria-label="Voice" value={picked} onChange={(e) => { if (e.target.value !== voice.voice) save({ voice: e.target.value }); }}>
+            <Select className="min-w-0 flex-1" aria-label={say('labib.chat.call.voice')} value={picked} onChange={(e) => { if (e.target.value !== voice.voice) save({ voice: e.target.value }); }}>
               {voices.map((v) => (
-                <option key={v.id} value={v.id}>{v.about ? `${v.name} · ${v.about}` : v.name}</option>
+                <option key={v.id} value={v.id}>{v.about ? `${voiceNameWords(v.name)} · ${v.about}` : voiceNameWords(v.name)}</option>
               ))}
             </Select>
             <Button
               size="icon"
               icon={sample.playing === picked ? Stop : Play}
-              aria-label={sample.playing === picked ? `Stop ${pickedName}'s sample` : `Hear ${pickedName}`}
-              title={sample.playing === picked ? 'Stop sample' : 'Hear this voice'}
+              aria-label={sample.playing === picked ? say('labib.chat.call.stopSample', { name: pickedName }) : say('labib.chat.call.hear', { name: pickedName })}
+              title={say(sample.playing === picked ? 'labib.chat.call.stopSampleShort' : 'labib.chat.call.hearThis')}
               onClick={() => sample.toggle(picked)}
             />
           </div>
         </Row>
       ) : null}
       {thread && efforts.length > 1 ? (
-        <Row label="Reasoning effort">
+        <Row label={say('labib.chat.call.effort')}>
           <SettingsSegmented
-            label="Reasoning effort"
+            label={say('labib.chat.call.effort')}
             value={thread.effortId ?? bot.effort ?? efforts[0]!.id}
-            options={efforts.map((e) => ({ value: e.id, label: e.name }))}
+            options={efforts.map((e) => ({ value: e.id, label: effortWords(e) }))}
             onChange={(id) => { if (id !== thread.effortId) void setThreadEffort(thread, id); }}
           />
         </Row>
       ) : null}
       {languages.length ? (
-        <Row label="Language">
-          <Select aria-label="Language" value={shownLanguage(voice)} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
+        <Row label={say('labib.chat.call.language')}>
+          <Select aria-label={say('labib.chat.call.language')} value={shownLanguage(voice)} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
             {languages.map((l) => <option key={l} value={l}>{languageLabel(l)}</option>)}
           </Select>
         </Row>
       ) : null}
       {mics.length ? (
-        <Row label="Microphone">
-          <Select aria-label="Microphone" value={mic} onChange={(e) => { setMic(e.target.value); setVoiceInput(e.target.value === 'default' ? null : e.target.value); }}>
+        <Row label={say('labib.chat.call.microphone')}>
+          <Select aria-label={say('labib.chat.call.microphone')} value={mic} onChange={(e) => { setMic(e.target.value); setVoiceInput(e.target.value === 'default' ? null : e.target.value); }}>
             {mics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </Select>
         </Row>
@@ -225,10 +232,10 @@ function CallTranscript({ said, botName }: { said: Said[]; botName: string }) {
     <div ref={box} className="flex max-h-[240px] flex-col gap-2.5 overflow-y-auto overscroll-contain px-3.5 py-3" aria-live="polite">
       {said.length ? said.map((x) => (
         <div key={x.id} className={cn('flex flex-col gap-0.5', x.id === 'heard' && 'opacity-60')}>
-          <span className="text-note font-semibold text-muted">{x.mine ? 'You' : botName}</span>
-          <p className="whitespace-pre-wrap text-ui leading-snug text-fg">{x.text}</p>
+          <span className="text-note font-semibold text-muted">{x.mine ? say('labib.chat.call.you') : botName}</span>
+          <p dir="auto" className="whitespace-pre-wrap text-ui leading-snug text-fg">{x.text}</p>
         </div>
-      )) : <p className="py-5 text-center text-note text-muted">Nothing said yet.</p>}
+      )) : <p className="py-5 text-center text-note text-muted">{say('labib.chat.call.nothingYet') /* LABIB: Arabic */}</p>}
     </div>
   );
 }
@@ -296,10 +303,11 @@ export function CallBar({
 
   const toggle = (p: Panel) => setPanel((open) => (open === p ? null : p));
   const mood = needsYou ? 'needs-you' : phase === 'thinking' || phase === 'transcribing' ? 'working' : 'rest';
-  const status = muted && phase === 'listening' ? 'Muted' : STATUS[phase];
+  useLocale(); // LABIB: drawn again in the new language
+  const status = say(muted && phase === 'listening' ? 'labib.chat.call.muted' : STATUS[phase]);
 
   return (
-    <section data-call-hit="" aria-label={`Voice call with ${bot.name}`} className={cn(css.card, leaving && css.leaving)}>
+    <section data-call-hit="" aria-label={say('labib.call.region', { name: bot.name }) /* LABIB: Arabic */} className={cn(css.card, leaving && css.leaving)}>
       <header className="flex items-center gap-2.5 px-3.5 pt-3.5">
         <BotAvatar bot={bot} size={36} mood={mood} />
         <div className="min-w-0 flex-1">
@@ -322,30 +330,30 @@ export function CallBar({
           size="icon"
           variant={muted ? 'primary' : 'secondary'}
           icon={muted ? MicOff : Mic}
-          aria-label={muted ? 'Unmute' : 'Mute'}
+          aria-label={say(muted ? 'labib.call.unmute' : 'labib.call.mute')}
           aria-pressed={muted}
-          title={muted ? 'Unmute' : 'Mute'}
+          title={say(muted ? 'labib.call.unmute' : 'labib.call.mute')}
           onClick={() => setVoiceMuted(!muted)}
         />
         <Button
           size="icon"
           variant={panel === 'transcript' ? 'primary' : 'secondary'}
           icon={ScrollText}
-          aria-label="Transcript"
+          aria-label={say('labib.chat.call.transcript')}
           aria-expanded={panel === 'transcript'}
-          title="Transcript"
+          title={say('labib.chat.call.transcript')}
           onClick={() => toggle('transcript')}
         />
         <Button
           size="icon"
           variant={panel === 'settings' ? 'primary' : 'secondary'}
           icon={SettingsIcon}
-          aria-label="Call settings"
+          aria-label={say('labib.chat.call.settings')}
           aria-expanded={panel === 'settings'}
-          title="Settings"
+          title={say('labib.chat.call.settingsShort')}
           onClick={() => toggle('settings')}
         />
-        <Button className="ml-auto" variant="danger" icon={PhoneOff} onClick={hangUp}>End</Button>
+        <Button className="ms-auto" variant="danger" icon={PhoneOff} onClick={hangUp}>{say('labib.chat.call.end') /* LABIB: Arabic, logical margin */}</Button>
       </footer>
     </section>
   );

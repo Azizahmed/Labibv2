@@ -10,8 +10,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FormField, FormValue, Part } from '@appubot/protocol';
 import { appOn, isDirectApp } from '@appubot/protocol';
 import {
-  activeSlugs, appCardState, appCardText, fileValue, fileValueName, formAnswerRows, formChangeRows, formDeclinedText, formDeclineLabel, formEyebrow, formProblems,
-  codeLength, formSubmitLabel, formTitle, initialFormValues, ratingMax, TELEGRAM_CARD_STEPS, cronToHuman, type FormValues,
+  activeSlugs, appCardState, fileValue, fileValueName, formAnswerRows, formChangeRows, formProblems,
+  codeLength, formTitle, initialFormValues, ratingMax, type FormValues, // LABIB: the card's words from @labib/ui/chatWords
 } from '@appubot/chat-core';
 import type { FormChange } from '@appubot/protocol';
 import { ArrowRight, CalendarClock, Check, Contact, Target, CreditCard, FileText, KeyRound, LockKeyhole, Paperclip, Plug, Send, ShieldCheck, Star, X } from '../../components/ui/icons';
@@ -27,6 +27,9 @@ import { useStore } from '../../lib/store';
 import { AppLogo } from '../apps/AppRow';
 import { loadConnections, setAppOn, signIn, startConnect, useAppsLive, useAppsUi } from '../apps/appsData';
 import { onCloud } from '../apps/cloudApps';
+// LABIB: the card's words, and the core's (labels, rows, answer lines, schedules), in the interface's language (labib.chat.*)
+import { answerLineWords, appCardWords, coreWords, cronWords, declineWords, declinedWords, eyebrowWords, fieldWords, formTitleWords, rowWords, submitWords, telegramStepsWords } from '@labib/ui/chatWords';
+import { t, useLocale } from '../../lib/i18n';
 
 type QuestionPart = Extract<Part, { type: 'question' }>;
 
@@ -38,7 +41,7 @@ interface Sent { values: FormValues; savedName?: string; declined?: boolean }
 function Label({ field, htmlFor }: { field: FormField; htmlFor: string }) {
   return (
     <label htmlFor={htmlFor} className="text-ui font-medium text-fg">
-      {field.label}
+      {coreWords(field.label) /* LABIB: the core's labels in Arabic */}
       {field.required ? <span className="text-muted"> *</span> : null}
     </label>
   );
@@ -77,7 +80,7 @@ function FileInput({ field, id, value, onChange, invalid, disabled }: { field: F
   const [problem, setProblem] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const remote = onCloud();
-  const filters = field.accept?.length ? [{ name: 'Files', extensions: field.accept.map((e) => e.replace(/^\./, '')) }] : undefined;
+  const filters = field.accept?.length ? [{ name: t('labib.chat.form.files'), extensions: field.accept.map((e) => e.replace(/^\./, '')) }] : undefined;
   const pick = async () => {
     setProblem(null);
     if (!remote) {
@@ -100,12 +103,12 @@ function FileInput({ field, id, value, onChange, invalid, disabled }: { field: F
     <div className="flex min-w-0 items-center gap-2">
       <Button type="button" id={id} size="sm" variant="secondary" loading={busy} disabled={disabled} onClick={() => void pick()} aria-invalid={invalid || undefined}>
         <Icon icon={Paperclip} size={14} />
-        {value ? 'Change' : field.placeholder ?? 'Choose a file…'}
+        {value ? t('labib.chat.form.change') : field.placeholder ?? t('labib.chat.form.chooseFile') /* LABIB: Arabic */}
       </Button>
       {value ? (
         <span className="flex min-w-0 items-center gap-1 text-ui text-fg">
           <span className="truncate" title={value}>{fileValueName(value)}</span>
-          <button type="button" aria-label="Remove file" disabled={disabled} onClick={() => onChange('')} className="ab-pill grid size-5 shrink-0 place-items-center rounded-md text-muted hover:text-fg"><Icon icon={X} size={12} /></button>
+          <button type="button" aria-label={t('labib.chat.form.removeFile')} disabled={disabled} onClick={() => onChange('')} className="ab-pill grid size-5 shrink-0 place-items-center rounded-md text-muted hover:text-fg"><Icon icon={X} size={12} /></button>
         </span>
       ) : null}
       {problem ? <span className="text-note text-danger">{problem}</span> : null}
@@ -128,7 +131,7 @@ function RatingInput({ field, id, value, onChange, disabled }: { field: FormFiel
           type="button"
           role="radio"
           aria-checked={n === i}
-          aria-label={`${i} of ${max}`}
+          aria-label={t('labib.chat.form.rating', { n: i, max }) /* LABIB: Arabic */}
           disabled={disabled}
           onMouseEnter={() => setHover(i)}
           onClick={() => onChange(n === i ? '' : String(i))}
@@ -137,7 +140,7 @@ function RatingInput({ field, id, value, onChange, disabled }: { field: FormFiel
           <Icon icon={Star} size={18} className={i <= lit ? 'fill-current' : undefined} />
         </button>
       ))}
-      {n ? <span className="ml-1.5 text-note tabular-nums text-muted">{n} of {max}</span> : null}
+      {n ? <span className="ms-1.5 text-note tabular-nums text-muted">{t('labib.chat.form.rating', { n, max }) /* LABIB: Arabic */}</span> : null}
     </div>
   );
 }
@@ -161,20 +164,20 @@ function FieldInput({ field, id, value, onChange, invalid, disabled }: { field: 
     case 'longtext':
       return <textarea {...common} rows={3} value={text} onChange={(e) => onChange(e.target.value)} className={cn(FIELD_CLASS, 'resize-none rounded-control-lg px-3 py-2.5 leading-relaxed [field-sizing:content] max-h-48')} />;
     case 'toggle':
-      return <Switch checked={value === true} onChange={onChange} disabled={disabled} label={field.label} />;
+      return <Switch checked={value === true} onChange={onChange} disabled={disabled} label={coreWords(field.label)} />;
     case 'choice':
       if (field.options.length > 5) {
         return (
           <Select id={id} value={text} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-            <option value="">{field.placeholder ?? 'Choose…'}</option>
-            {field.options.map((o) => <option key={o} value={o}>{o}</option>)}
+            <option value="">{field.placeholder ?? t('labib.chat.form.choose') /* LABIB: Arabic */}</option>
+            {field.options.map((o) => <option key={o} value={o}>{coreWords(o)}</option>)}
           </Select>
         );
       }
       return (
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={id}>
           {field.options.map((o) => (
-            <Chip key={o} on={text === o} disabled={disabled} onClick={() => onChange(text === o ? '' : o)}>{o}</Chip>
+            <Chip key={o} on={text === o} disabled={disabled} onClick={() => onChange(text === o ? '' : o)}>{coreWords(o) /* LABIB: the core's choices in Arabic, the value unchanged */}</Chip>
           ))}
         </div>
       );
@@ -183,7 +186,7 @@ function FieldInput({ field, id, value, onChange, invalid, disabled }: { field: 
       return (
         <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={id}>
           {field.options.map((o) => (
-            <Chip key={o} on={list.includes(o)} disabled={disabled} check onClick={() => onChange(list.includes(o) ? list.filter((x) => x !== o) : [...list, o])}>{o}</Chip>
+            <Chip key={o} on={list.includes(o)} disabled={disabled} check onClick={() => onChange(list.includes(o) ? list.filter((x) => x !== o) : [...list, o])}>{coreWords(o) /* LABIB: Arabic */}</Chip>
           ))}
         </div>
       );
@@ -220,10 +223,10 @@ function ChangeRows({ rows, compact }: { rows: FormChange[]; compact?: boolean }
   if (!rows.length) return null;
   return (
     <dl className={cn('flex flex-col overflow-hidden rounded-card bg-surface-2', compact ? 'divide-y divide-border/60' : 'divide-y divide-border/60')}>
-      {rows.map((r) => (
+      {rows.map((row) => rowWords(row) /* LABIB: the core’s rows in Arabic */).map((r) => (
         <div key={r.label} className={cn('grid gap-x-3 px-3.5', compact ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] py-1.5' : 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] py-2')}>
           <dt className="flex min-w-0 items-center gap-1.5 text-ui text-muted">
-            {r.grants ? <Icon icon={ShieldCheck} size={13} className="shrink-0 text-[var(--ab-accent)]" aria-label="Grants more" /> : null}
+            {r.grants ? <Icon icon={ShieldCheck} size={13} className="shrink-0 text-[var(--ab-accent)]" aria-label={t('labib.chat.form.grants')} /> : null}
             <span className="truncate">{r.label}</span>
           </dt>
           <dd className="flex min-w-0 flex-col gap-0.5 text-copy">
@@ -231,7 +234,7 @@ function ChangeRows({ rows, compact }: { rows: FormChange[]; compact?: boolean }
               <span className="max-h-16 min-w-0 overflow-y-auto break-words whitespace-pre-wrap text-muted line-through decoration-muted/60">{r.was}</span>
             ) : null}
             <span className="flex min-w-0 items-start gap-1.5">
-              {r.was !== undefined ? <Icon icon={ArrowRight} size={12} className="mt-1 shrink-0 text-muted" aria-label="becomes" /> : null}
+              {r.was !== undefined ? <Icon icon={ArrowRight} size={12} className="mt-1 shrink-0 text-muted" aria-label={t('labib.chat.form.becomes')} /> : null}
               <span className={cn('min-w-0 flex-1 overflow-y-auto break-words font-medium whitespace-pre-wrap text-fg', compact ? 'max-h-20' : 'max-h-40')}>{r.value}</span>
             </span>
           </dd>
@@ -251,23 +254,24 @@ function BotCardHead({ part, botName, expired, name, setName, problem, disabled 
     <div className="flex items-start gap-3">
       <BotAvatar bot={look} shape={look ? undefined : b.shape} color={look ? undefined : b.color} size={40} mood="rest" cheer={false} className="mt-0.5 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-note text-muted">{formEyebrow(form, botName, expired)}</span>
+        <span className="text-note text-muted">{eyebrowWords(form, botName, expired) /* LABIB: Arabic */}</span>
         {setName ? (
           <div className="flex flex-col gap-1">
-            <label htmlFor={id} className="sr-only">Name</label>
+            <label htmlFor={id} className="sr-only">{t('labib.chat.form.name')}</label>
             <input
               id={id}
               value={name ?? ''}
               disabled={disabled}
               onChange={(e) => setName(e.target.value)}
               aria-invalid={!!problem || undefined}
-              placeholder="Name"
+              placeholder={t('labib.chat.form.name')}
+              dir="auto"
               className={cn(FIELD_CLASS, FIELD_SHAPE, 'max-w-64 font-semibold')}
             />
-            {problem ? <span className="text-note text-danger">{problem}</span> : null}
+            {problem ? <span className="text-note text-danger">{coreWords(problem)}</span> : null}
           </div>
-        ) : <span className="text-copy leading-snug font-semibold text-fg">{formTitle(part)}</span>}
-        {b.action === 'create' && b.job?.trim() ? <span className="text-ui leading-snug text-muted">{b.job.trim()}</span> : null}
+        ) : <span dir="auto" className="text-copy leading-snug font-semibold text-fg">{formTitle(part)}</span>}
+        {b.action === 'create' && b.job?.trim() ? <span dir="auto" className="text-ui leading-snug text-muted">{b.job.trim()}</span> : null}
       </div>
     </div>
   );
@@ -284,8 +288,9 @@ function AnsweredForm({ part, sent, botColor }: { part: QuestionPart; sent: Sent
   const values = part.values ?? sent?.values ?? {};
   if (form.kind === 'form') {
     const rows = declined ? [] : formAnswerRows(form.fields, values);
-    const answer = declined ? formDeclinedText(form) : rows.length ? rows.map((r) => `${r.label}: ${r.value}`).join('\n') : 'Sent';
-    return <AnsweredExchange ask={formTitle(part)} answer={answer} botColor={botColor} />;
+    // LABIB: in the interface's language
+    const answer = declined ? declinedWords(form) : rows.length ? rows.map((r) => `${coreWords(r.label)}: ${r.value}`).join('\n') : t('labib.chat.form.sent');
+    return <AnsweredExchange ask={formTitleWords(formTitle(part), form)} answer={answer} botColor={botColor} />;
   }
   const savedName = sent?.savedName ?? form.vault?.saved.find((s) => s.id === part.savedId)?.name;
   // what it was about: the bot, the routine, the goal, what was turned down
@@ -294,15 +299,17 @@ function AnsweredForm({ part, sent, botColor }: { part: QuestionPart; sent: Sent
       : form.kind === 'goal' ? ((values.objective as string | undefined)?.trim() || form.fields.find((f) => f.id === 'objective')?.value)
         : form.kind === 'app' ? form.app?.name
           : form.kind === 'telegram' ? 'Telegram'
-            : 'the Vault';
+            : t('labib.chat.form.theVault'); // LABIB: Arabic
+  // LABIB: the core's answer line ("Allowed: up to 3 turns") and the card's own in the interface's language
   const said = part.answer?.trim().replace(/\s*\n+\s*/g, ' ');
-  const text = declined ? `${formDeclinedText(form)}${about ? ` · ${about}` : ''}`
-    : form.kind === 'vault' ? (said ?? (savedName ? `Chose “${savedName}” from the Vault` : 'Saved to the Vault'))
-      : form.kind === 'app' ? (said ?? `Connected ${form.app?.name ?? ''}`.trim())
-        : form.kind === 'telegram' ? (said ?? 'Connected')
+  const shown = said === undefined ? undefined : answerLineWords(said);
+  const text = declined ? (about ? t('labib.chat.form.declinedAbout', { head: declinedWords(form), about }) : declinedWords(form))
+    : form.kind === 'vault' ? (shown ?? (savedName ? t('labib.chat.form.chose', { name: savedName }) : t('labib.chat.form.saved')))
+      : form.kind === 'app' ? (shown ?? (form.app?.name ? t('labib.chat.form.connectedApp', { app: form.app.name }) : t('labib.chat.form.connectedDone')))
+        : form.kind === 'telegram' ? (shown ?? t('labib.chat.form.connectedDone'))
           // the computer's own words name what was allowed ("Allowed: Weekly digest, every Thursday at 17:00"); anything
           // else (an older computer, an answer in words) is said here
-          : said && /^allowed\b.{3,}/i.test(said) ? said : `Allowed${about ? ` · ${about}` : ''}`;
+          : said && shown && /^allowed\b.{3,}/i.test(said) ? shown : about ? t('labib.chat.form.allowedAbout', { about }) : t('labib.chat.form.allowed');
   return <AnsweredLine declined={declined} text={text} />;
 }
 
@@ -329,7 +336,7 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
   };
   const state = appCardState(live);
   const pending = !!apps?.pending.includes(app.slug);
-  const text = appCardText(state, app.name, botName);
+  const text = appCardWords(state, app.name, botName); // LABIB: Arabic
   const act = async () => {
     setProblem(null);
     setWorking(true);
@@ -345,23 +352,23 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
       <div className="flex items-start gap-3">
         <AppLogo toolkit={app} size={40} />
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-note text-muted">{formEyebrow(part.form!, botName, expired)}</span>
+          <span className="text-note text-muted">{eyebrowWords(part.form!, botName, expired) /* LABIB: Arabic */}</span>
           <span className="text-copy leading-snug font-semibold text-fg">{app.name}</span>
-          {app.reason ? <span className="text-ui leading-snug text-muted">{app.reason}</span> : null}
+          {app.reason ? <span dir="auto" className="text-ui leading-snug text-muted">{app.reason}</span> : null}
         </div>
       </div>
-      <p className="text-ui leading-snug text-muted">{pending ? `Finish signing in to ${app.name} in your browser…` : text.line}</p>
+      <p className="text-ui leading-snug text-muted">{pending ? t('labib.chat.form.finishSignIn', { app: app.name }) : text.line}</p>
       {problem ? <p className="text-note text-danger" role="alert">{problem}</p> : null}
-      {expired ? <p className="text-note text-muted">This ended without an answer.</p> : (
+      {expired ? <p className="text-note text-muted">{t('labib.chat.form.expired') /* LABIB: Arabic */}</p> : (
         <div className="flex items-center gap-2 pt-0.5">
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
             <Icon icon={Plug} size={13} className="shrink-0" />
-            <span className="min-w-0">You can turn it off for {botName} any time.</span>
+            <span className="min-w-0">{t('labib.chat.form.turnOff', { bot: botName })}</span>
           </span>
-          <Button type="button" variant="ghost" size="sm" onClick={onDecline} loading={busy} disabled={busy || working}>Decline</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onDecline} loading={busy} disabled={busy || working}>{t('labib.chat.form.decline')}</Button>
           {state === 'ready'
-            ? <span className="flex items-center gap-1 text-ui font-medium text-fg"><Icon icon={Check} size={14} /> Connected</span>
-            : <Button type="button" variant="primary" size="sm" onClick={() => void act()} loading={working} disabled={busy || (state === 'turn-on' && !bot)}>{pending ? 'Open the page again' : text.button}</Button>}
+            ? <span className="flex items-center gap-1 text-ui font-medium text-fg"><Icon icon={Check} size={14} /> {t('labib.chat.form.connected')}</span>
+            : <Button type="button" variant="primary" size="sm" onClick={() => void act()} loading={working} disabled={busy || (state === 'turn-on' && !bot)}>{pending ? t('labib.chat.form.openAgain') : text.button}</Button>}
         </div>
       )}
     </>
@@ -370,6 +377,7 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
 
 /** `expired`: the turn ended without an answer, so the card no longer goes anywhere. `botId`: the card's bot (an app card switches its apps). */
 export function FormCard({ part, botName, botId, botColor, expired }: { part: QuestionPart; botName: string; botId?: string; botColor?: string; expired: boolean }) {
+  useLocale(); // LABIB: drawn again in the new language
   const form = part.form!;
   const vault = form.kind === 'vault' ? form.vault : undefined;
   const [values, setValues] = useState<FormValues>(() => initialFormValues(form.fields));
@@ -400,7 +408,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
   const send = async () => {
     if (disabled) return;
     if (mode === 'saved' && vault) {
-      if (!picked) { setError('Pick one, or add a new one.'); return; }
+      if (!picked) { setError(t('labib.chat.form.pickOne')); return; }
       setBusy('send');
       const r = await answerForm(part.questionId, {}, { savedId: picked });
       setBusy(null);
@@ -458,10 +466,10 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
           <div className="flex items-start gap-3">
             <span className="ab-pill mt-0.5 grid size-8 shrink-0 place-items-center rounded-control-lg bg-surface-2 text-fg"><Icon icon={VaultIcon} size={16} /></span>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-note text-muted">{formEyebrow(form, botName, expired)}</span>
-              <span className="block max-h-40 overflow-y-auto text-copy leading-snug font-semibold whitespace-pre-wrap break-words text-fg">{formTitle(part)}</span>
-              {reason ? <span className="text-ui leading-snug text-muted">{reason}</span> : null}
-              {form.kind === 'routine' && form.routine && !routineUpdate ? <span className="text-note text-muted">Proposed: {cronToHuman(form.routine.schedule)}</span> : null}
+              <span className="text-note text-muted">{eyebrowWords(form, botName, expired) /* LABIB: Arabic */}</span>
+              <span dir="auto" className="block max-h-40 overflow-y-auto text-copy leading-snug font-semibold whitespace-pre-wrap break-words text-fg">{formTitleWords(formTitle(part), form)}</span>
+              {reason ? <span dir="auto" className="text-ui leading-snug text-muted">{reason}</span> : null}
+              {form.kind === 'routine' && form.routine && !routineUpdate ? <span className="text-note text-muted">{t('labib.chat.form.proposed', { schedule: cronWords(form.routine.schedule) })}</span> : null}
             </div>
           </div>
         )}
@@ -469,12 +477,12 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
 
         {form.kind === 'telegram' ? (
           <ol className="flex flex-col gap-1 rounded-card bg-surface-2 px-3.5 py-2.5 text-ui text-muted">
-            {TELEGRAM_CARD_STEPS.map((step, i) => <li key={step} className="flex gap-2"><span className="tabular-nums text-fg">{i + 1}.</span><span>{step}</span></li>)}
+            {telegramStepsWords().map((step, i) => <li key={i} className="flex gap-2"><span className="tabular-nums text-fg">{i + 1}.</span><span>{step}</span></li>)}
           </ol>
         ) : null}
         {form.kind === 'routine' && form.routine && !routineUpdate ? (
-          <blockquote className="max-h-32 overflow-y-auto rounded-card border-l-2 border-border bg-surface-2 px-3.5 py-2.5 text-ui leading-snug whitespace-pre-wrap text-fg">
-            <span className="mb-1 block text-note text-muted">It will send {botName} this, on its own:</span>
+          <blockquote dir="auto" className="max-h-32 overflow-y-auto rounded-card border-s-2 border-border bg-surface-2 px-3.5 py-2.5 text-ui leading-snug whitespace-pre-wrap text-fg">
+            <span className="mb-1 block text-note text-muted">{t('labib.chat.form.willSend', { bot: botName }) /* LABIB: Arabic */}</span>
             {form.routine.prompt}
           </blockquote>
         ) : null}
@@ -491,7 +499,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
                 onClick={() => { setMode(m); setError(null); }}
                 className={cn('ab-pill squircle h-6 rounded-[6px] px-3', mode === m ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
               >
-                {m === 'saved' ? `Use one you saved (${vault.saved.length})` : 'Add a new one'}
+                {m === 'saved' ? t('labib.chat.form.useSaved', { count: vault.saved.length }) : t('labib.chat.form.addNew') /* LABIB: Arabic */}
               </button>
             ))}
           </div>
@@ -506,7 +514,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
                 aria-pressed={picked === s.id}
                 disabled={disabled}
                 onClick={() => { setPicked(s.id); setError(null); }}
-                className="gen-choice ab-press squircle flex w-full items-center gap-3 rounded-card bg-surface-2 px-3 py-2.5 text-left enabled:hover:bg-surface-3"
+                className="gen-choice ab-press squircle flex w-full items-center gap-3 rounded-card bg-surface-2 px-3 py-2.5 text-start enabled:hover:bg-surface-3"
               >
                 <span aria-hidden className="gen-mark" data-checked={picked === s.id || undefined}><span className="gen-mark-dot" /></span>
                 <span className="flex min-w-0 flex-col">
@@ -518,7 +526,8 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
           </div>
         ) : (
           <div className={cn('grid grid-cols-1 gap-3', ((isBot && form.fields.every((f) => f.id === 'name')) || (routineUpdate && !adjusting && !Object.keys(problems).length)) && 'hidden')}>
-            {form.fields.filter((f) => !(isBot && f.id === 'name')).map((f) => {
+            {form.fields.filter((f) => !(isBot && f.id === 'name')).map((raw) => {
+              const f = fieldWords(raw); // LABIB: the core's label and hint in Arabic
               const id = `${part.questionId}-${f.id}`;
               const problem = tried || serverProblems[f.id] ? problems[f.id] : undefined;
               const inline = f.type === 'toggle';
@@ -526,7 +535,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
                 <div key={f.id} className={cn('flex gap-1.5', inline ? 'items-center justify-between' : 'flex-col')}>
                   <Label field={f} htmlFor={id} />
                   <FieldInput field={f} id={id} value={values[f.id]} onChange={(v) => set(f.id, v)} invalid={!!problem} disabled={disabled} />
-                  {problem ? <span className="text-note text-danger">{problem}</span> : f.hint ? <span className="text-note text-muted">{f.hint}</span> : null}
+                  {problem ? <span className="text-note text-danger">{coreWords(problem)}</span> : f.hint ? <span className="text-note text-muted">{f.hint}</span> : null}
                 </div>
               );
             })}
@@ -534,35 +543,35 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
         )}
 
         {routineUpdate && !adjusting && !expired && form.fields.length ? (
-          <button type="button" onClick={() => setAdjusting(true)} className="self-start text-ui font-medium text-fg underline-offset-2 hover:underline">Adjust the schedule…</button>
+          <button type="button" onClick={() => setAdjusting(true)} className="self-start text-ui font-medium text-fg underline-offset-2 hover:underline">{t('labib.chat.form.adjust')}</button>
         ) : null}
         {error ? <p className="text-note text-danger" role="alert">{error}</p> : null}
-        {expired ? <p className="text-note text-muted">This ended without an answer.</p> : (
+        {expired ? <p className="text-note text-muted">{t('labib.chat.form.expired') /* LABIB: Arabic */}</p> : (
           <div className="flex items-center gap-2 pt-0.5">
             {vault ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
                 <Icon icon={ShieldCheck} size={13} className="shrink-0" />
-                <span className="min-w-0">{mode === 'saved' ? `${botName} may use it in this chat, without seeing its secrets.` : `Goes straight into your Vault. ${botName} never sees it.`}</span>
+                <span className="min-w-0">{mode === 'saved' ? t('labib.chat.form.mayUse', { bot: botName }) : t('labib.chat.form.intoVault', { bot: botName })}</span>
               </span>
             ) : form.kind === 'telegram' ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
                 <Icon icon={ShieldCheck} size={13} className="shrink-0" />
-                <span className="min-w-0">The token stays on this computer. {botName} never sees it.</span>
+                <span className="min-w-0">{t('labib.chat.form.tokenStays', { bot: botName })}</span>
               </span>
             ) : form.kind === 'routine' ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
                 <Icon icon={CalendarClock} size={13} className="shrink-0" />
-                <span className="min-w-0">Runs on its own until you turn it off in Routines.</span>
+                <span className="min-w-0">{t('labib.chat.form.routineNote')}</span>
               </span>
             ) : isBot ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
                 <Icon icon={ShieldCheck} size={13} className="shrink-0" />
-                <span className="min-w-0">{form.bot!.action === 'create' ? 'You can change or delete it any time in its settings.' : 'You can change it back any time in its settings.'}</span>
+                <span className="min-w-0">{t(form.bot!.action === 'create' ? 'labib.chat.form.botCreateNote' : 'labib.chat.form.botChangeNote')}</span>
               </span>
             ) : <span className="flex-1" />}
-            <Button type="button" variant="ghost" size="sm" onClick={() => void decline()} loading={busy === 'decline'} disabled={disabled}>{formDeclineLabel(form)}</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void decline()} loading={busy === 'decline'} disabled={disabled}>{declineWords(form) /* LABIB: Arabic */}</Button>
             <Button type="submit" variant="primary" size="sm" loading={busy === 'send'} disabled={disabled}>
-              {vault && mode === 'saved' ? 'Use this one' : formSubmitLabel(form)}
+              {vault && mode === 'saved' ? t('labib.chat.form.useThis') : submitWords(form) /* LABIB: Arabic */}
             </Button>
           </div>
         )}

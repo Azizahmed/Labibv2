@@ -8,6 +8,7 @@ import { cn } from '../../components/ui';
 import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { useCloudFiles } from '../cloud/cloudClient';
 import { useFileSrc } from '../cloud/remoteFiles';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 export type VoicePart = Extract<Part, { type: 'voice' }>;
 
@@ -45,8 +46,8 @@ export function VoiceNote({ part, color, className }: {
       size="sm"
       accent={color}
       onError={() => setFailed(true)}
-      aria-label={part.kind === 'reply' ? 'Voice reply' : 'Voice message'}
-      title={failed ? 'This recording can’t be played' : part.transcript}
+      aria-label={say(part.kind === 'reply' ? 'labib.chat.voiceNote.reply' : 'labib.chat.voiceNote.message') /* LABIB: Arabic */}
+      title={failed ? say('labib.chat.voiceNote.broken') : part.transcript}
       className={cn('w-[264px] max-w-full', className)}
     />
   );

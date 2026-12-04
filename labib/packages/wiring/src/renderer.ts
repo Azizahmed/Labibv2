@@ -11,6 +11,7 @@ import { installTranslations } from '@labib/ui/i18n';
 import { mountHire } from '@labib/ui/mount';
 import { applyLabibTheme } from '@labib/ui/theme';
 import { watchTitleBar } from '@labib/ui/titleBar';
+import { watchWindowLanguage } from '@labib/ui/chatWords';
 
 // Labib's English and Arabic strings join AppuBot's `t()`, and the Hire a team overlay gets its root (it opens from the
 // sidebar's button: apps/desktop/src/renderer/src/components/layout/Sidebar.tsx)
@@ -21,6 +22,14 @@ applyLabibTheme();
 // Windows and Linux: the window buttons sit on the colour painted under them and in its ink, in either look and scheme,
 // and follow every change at once (macOS draws its traffic lights on the glass; a browser preview has no buttons)
 startTitleBar();
+// the window's language, for what main says by itself (a bot's question as a system notification)
+startLanguage();
+
+function startLanguage(): void {
+  const send = (globalThis as { appubot?: { language?: (lang: string) => void } }).appubot?.language;
+  if (!send) return;
+  watchWindowLanguage(send);
+}
 
 function startTitleBar(): void {
   const bridge = (globalThis as { appubot?: { platform?: string; titleBar?: (c: { color: string; symbolColor: string; dark: boolean }) => void } }).appubot;

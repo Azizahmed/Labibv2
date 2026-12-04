@@ -6,6 +6,7 @@ import { memo } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { Users } from '../../components/ui/icons';
 import { BotAvatar, Icon, MENU_ITEM, ROW_ON, ROW_PRESS, cn } from '../../components/ui';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 /** one row: a bot, or everyone in a group room */
 export type MentionItem = { kind: 'bot'; bot: Bot } | { kind: 'everyone' };
@@ -18,7 +19,7 @@ export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick
   return (
     <div
       role="listbox"
-      aria-label="Mention a bot"
+      aria-label={say('labib.chat.mention.menu')}
       style={{ left: at.left, bottom: at.bottom }}
       className="glass-popover absolute z-20 max-h-[min(318px,50vh)] w-max max-w-[280px] min-w-[200px] overflow-y-auto overscroll-contain rounded-pop p-1.5"
     >
@@ -34,7 +35,8 @@ export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick
           className={cn(MENU_ITEM, 'text-fg', ROW_PRESS, i === active && ROW_ON)}
         >
           {it.kind === 'bot' ? <BotAvatar bot={it.bot} size={16} still /> : <Icon icon={Users} size={16} className="text-muted" />}
-          <span className="flex-1 truncate">Ask {mentionName(it)}</span>
+          {/* LABIB: in the interface's language; @everyone is still put in the message as written */}
+          <span className="flex-1 truncate">{say('labib.chat.mention.ask', { name: it.kind === 'bot' ? it.bot.name : say('labib.chat.mention.everyone') })}</span>
         </button>
       ))}
     </div>

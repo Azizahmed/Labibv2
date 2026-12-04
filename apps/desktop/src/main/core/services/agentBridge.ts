@@ -10,6 +10,7 @@ import type { CoreCtx } from '../context';
 import { mimeFromName, notFound, RpcError } from '../util';
 import { cleanBotName } from './bots';
 import { validateCron } from './routines';
+import { questionTitle } from '@labib/ui/chatWordsCore'; // LABIB: a question's notification in the window's language
 
 /** Images a page may build in: each, and all together. */
 const PAGE_IMAGE_MAX = 8 * 1024 * 1024;
@@ -106,12 +107,7 @@ export class AgentBridgeService {
     const questionId = newId('q');
     const part: QuestionPart = { type: 'question', questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}) };
     const { messageId, partIndex } = this.ctx.s.chat.appendPart(a.threadId, part);
-    const what = q.form?.kind === 'vault' ? 'needs something from your Vault'
-      : q.form?.kind === 'app' ? `needs ${q.form.app?.name ?? 'an app'}`
-        : q.form?.kind === 'telegram' ? 'wants to connect Telegram'
-          : q.form?.kind === 'routine' ? (q.form.routine?.action === 'update' ? 'proposes a change to a routine' : 'proposes a routine')
-            : q.form?.kind === 'bot' ? (q.form.bot?.action === 'create' ? 'wants to make a new bot' : 'wants to change a bot')
-              : q.form ? 'needs a few details' : 'has a question';
+    // LABIB: what the notification says ("Ada has a question", "Ada needs Gmail"…) is @labib/ui chatWordsCore `questionTitle`
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.finish(questionId, null), Math.max(5, Math.min(timeoutSec, 3600)) * 1000);
       this.questions.set(questionId, { threadId: a.threadId, messageId, partIndex, part, resolve, timer, onSubmit });
@@ -119,7 +115,7 @@ export class AgentBridgeService {
       this.ctx.s.chat.setWaiting(a.threadId, true);
       this.ctx.bus.emit('question.asked', { threadId: a.threadId, messageId, questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}) });
       this.ctx.s.notifications.notify({
-        title: `${bot.name} ${what}`, body: q.question, threadId: a.threadId, level: 'warning', kind: 'question',
+        title: questionTitle(bot.name, q.form) /* LABIB: in the window's language */, body: q.question, threadId: a.threadId, level: 'warning', kind: 'question',
         push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: q.question },
       });
     });

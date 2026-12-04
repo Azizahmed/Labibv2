@@ -94,7 +94,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
             })}
           </div>
         ) : null}
-        {f.detail ? <p className="selectable line-clamp-3 text-note leading-snug break-words text-[color-mix(in_srgb,var(--ab-fg)_42%,transparent)]" title={f.detail}>{f.detail}</p> : null}
+        {f.detail ? <p dir="auto" /* LABIB: the agent's English keeps its period at its end */ className="selectable line-clamp-3 text-note leading-snug break-words text-[color-mix(in_srgb,var(--ab-fg)_42%,transparent)]" title={f.detail}>{f.detail}</p> : null}
       </div>
     </section>
   );

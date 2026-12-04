@@ -59,6 +59,11 @@ export interface SuggestionFacts {
   cloudOffer?: boolean;
   /** the bot's memory has something in it */
   memory?: boolean;
+  /**
+   * LABIB: a pill's words in the window's language (undefined keeps the English): what it reads, and for an ask what
+   * is sent, so an Arabic window sends the Arabic it shows and what was already asked in Arabic isn't offered again
+   */
+  say?: (id: SuggestionId, botName: string) => string | undefined;
 }
 
 export const SUGGESTIONS_MAX = 5;
@@ -70,8 +75,8 @@ const MAIL_OR_CALENDAR = ['gmail', 'outlook', 'googlecalendar'];
 
 /** Every suggestion that fits these facts, asks first, in a fixed order. */
 export function eligibleSuggestions(f: SuggestionFacts): Suggestion[] {
-  const ask = (id: SuggestionId, label: string): Suggestion => ({ id, kind: 'ask', label });
-  const setup = (id: SuggestionId, label: string): Suggestion => ({ id, kind: 'setup', label });
+  const ask = (id: SuggestionId, label: string): Suggestion => ({ id, kind: 'ask', label: f.say?.(id, f.botName) ?? label }); // LABIB: `say`
+  const setup = (id: SuggestionId, label: string): Suggestion => ({ id, kind: 'setup', label: f.say?.(id, f.botName) ?? label }); // LABIB: `say`
   const apps = new Set(f.apps ?? []);
   const connected = f.connected ?? f.apps;
   const out: Suggestion[] = [];

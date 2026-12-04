@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { MessageSquare } from '../../components/ui/icons';
 import { Icon } from '../../components/ui';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 export const QUOTE_EVENT = 'appubot:quote';
 export interface QuoteRequest { threadId: string; text: string }
@@ -56,7 +57,7 @@ export function QuoteSelection({ threadId }: { threadId: string }) {
       className="glass-popover no-drag fixed z-30 flex h-8 -translate-x-1/2 -translate-y-full items-center gap-1.5 ab-pill squircle rounded-control px-3 text-ui font-semibold tracking-ui text-fg hover:bg-surface-2"
     >
       <Icon icon={MessageSquare} size={14} className="text-fg-2" />
-      Quote
+      {say('labib.chat.quote') /* LABIB: Arabic */}
     </button>
   );
 }
