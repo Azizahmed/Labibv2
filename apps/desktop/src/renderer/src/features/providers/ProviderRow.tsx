@@ -11,6 +11,9 @@ import { pushToast, setState } from '../../lib/store';
 import { KeysDialog } from './KeysDialog';
 import { CloudLoginButton, CloudSignInDialog, SignInDialog } from '../cloud/CloudAgentLogin';
 import { useCloudLink } from '../cloud/cloudClient';
+// LABIB: an agent's Install and Log in in the window's language (labib.agent.*: setup's AI step shows them too)
+import { t } from '@appubot/chat-core';
+import { iso } from '@labib/ui/onboarding';
 
 export { ProviderLogo, ProviderMark } from './providerLogos';
 
@@ -60,19 +63,19 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
   const install = async () => {
     setBusy('install');
     // on an AppuBot Cloud computer the install runs there and the call ends when it is done (a minute or two)
-    const r = await call('providers.install', { id: p.id }, { errorTitle: `Could not install ${p.name}`, timeoutMs: 15 * 60_000 });
+    const r = await call('providers.install', { id: p.id }, { errorTitle: t('labib.agent.installFailed', { name: iso(p.name) }), timeoutMs: 15 * 60_000 });
     if (r && onCloud && r.ok && deviceSignIn(p)) { await refreshProviders([p.id]); setSignIn(true); }
-    else if (r && r.terminal) pushToast({ title: `Installing ${p.name}`, body: r.output.slice(-240) || `Follow the steps in ${TERMINAL}, then Refresh.`, level: 'info' });
+    else if (r && r.terminal) pushToast({ title: t('labib.agent.installingTitle', { name: iso(p.name) }), body: r.output.slice(-240) || t('labib.agent.installSteps', { terminal: iso(TERMINAL) }), level: 'info' });
     // installed by AppuBot itself (its own download or its maker's installer): the row reads "Not logged in" now
-    else if (r) pushToast({ title: r.ok ? `${p.name} is installed` : `${p.name} didn't install`, body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
+    else if (r) pushToast({ title: t(r.ok ? 'labib.agent.installedNow' : 'labib.agent.notInstalledNow', { name: iso(p.name) }), body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
     setBusy(null);
   };
   const login = async (m: AuthMethod | undefined = methods[0]) => {
     if (m?.vars?.length) return setKeysFor(m);
     if (signsInHere(p, m)) return setHereFor({ method: m });
     setBusy('auth');
-    const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: `Could not log in to ${p.name}` });
-    if (r) pushToast({ title: r.ok ? `Log in to ${p.name}` : 'Finish logging in', body: r.message ?? `Complete the login in ${TERMINAL} or your browser, then Refresh.`, level: 'info' });
+    const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: t('labib.agent.logInFailed', { name: iso(p.name) }) });
+    if (r) pushToast({ title: r.ok ? t('labib.agent.logInTitle', { name: iso(p.name) }) : t('labib.agent.finishLogIn'), body: r.message ?? t('labib.agent.logInSteps', { terminal: iso(TERMINAL) }), level: 'info' });
     setBusy(null);
   };
   const logout = () =>
@@ -107,17 +110,17 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
     <Menu
       className="min-w-[220px]"
       items={loginItems}
-      trigger={(t) => <Button {...t} size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'}>Log in</Button>}
+      trigger={(tr) => <Button {...tr} size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'}>{t('labib.agent.logIn')}</Button>}
     />
   ) : (
-    <Button size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'} onClick={() => void login()}>Log in</Button>
+    <Button size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'} onClick={() => void login()}>{t('labib.agent.logIn')}</Button>
   );
 
   return (
     <div className={cn('flex min-w-0 items-center gap-1.5', className)}>
       {signIn ? <CloudSignInDialog provider={p} onClose={() => setSignIn(false)} /> : null}
       {v.kind === 'not_installed' ? (
-        <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{p.installing ? 'Installing…' : onCloud && deviceSignIn(p) ? 'Install and log in' : 'Install'}</Button>
+        <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{t(p.installing ? 'labib.agent.installing' : onCloud && deviceSignIn(p) ? 'labib.agent.installAndLogIn' : 'labib.agent.install')}</Button>
       ) : v.login === 'primary' ? loginButton('secondary') : null}
       {v.login === 'secondary' ? loginButton('ghost') : null}
       {v.kind === 'logged_in' && !compact ? (
@@ -134,7 +137,7 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
       ) : null}
       {!compact ? (
         <Button
-          size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={`Check ${p.name} again`} title="Check again"
+          size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={t('labib.agent.checkName', { name: p.name })} title={t('labib.agent.checkAgain')}
           loading={busy === 'refresh'}
           onClick={async () => { setBusy('refresh'); await refreshProviders([p.id], !p.auth && !p.builtin); setBusy(null); }}
         />

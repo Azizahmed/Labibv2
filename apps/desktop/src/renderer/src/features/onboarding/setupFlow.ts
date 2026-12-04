@@ -5,6 +5,7 @@
  * a phone, and done). The phone app lays the same choice out the same way (Home › "Give your bots a computer").
  */
 import type { CloudAccountView } from '@appubot/protocol';
+import type { CloudPhase } from '@appubot/chat-core';
 import { computerDisplayName } from '@appubot/chat-core';
 import { canWork, cloudPhase, hasComputer, ownComputerName, phaseWords, teamAsView } from '../cloud/cloudView';
 
@@ -51,7 +52,7 @@ export type CloudStage =
   /** a computer to open: their own first, else a team's */
   | { kind: 'ready'; team?: string; name: string }
   /** theirs, but it can't be opened (payment on hold, a review, a plan that ended): what to do is in Billing */
-  | { kind: 'held'; label: string; line: string };
+  | { kind: 'held'; label: string; line: string; /** LABIB: which, for its words in Arabic */ phase: CloudPhase };
 
 export function cloudStage(v: CloudAccountView | null | undefined, now = Date.now()): CloudStage {
   if (!v) return { kind: 'loading' };
@@ -71,7 +72,7 @@ export function cloudStage(v: CloudAccountView | null | undefined, now = Date.no
     return phase === 'sold-out' && !invites.length ? { kind: 'sold-out' } : { kind: 'plans', invites };
   }
   const w = phaseWords(phase, v, now);
-  return { kind: 'held', label: w.label, line: w.line };
+  return { kind: 'held', label: w.label, line: w.line, phase };
 }
 
 /**

@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Provider } from '@appubot/protocol';
-import { providerLogin } from '@appubot/chat-core';
+import { providerLogin, t as tr, tn } from '@appubot/chat-core';
+import { iso, machinePhrase } from '@labib/ui/onboarding'; // LABIB: setup in the window's language (labib.setup.*)
+import { useT } from '../../lib/i18n';
+import { MIRROR_ARROW } from './StepShell';
 import { ArrowRight, ChevronDown, RefreshCw } from '../../components/ui/icons';
 import { Button, Icon, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
-import { THIS_MACHINE } from '../../lib/platform';
+import { MACHINE } from '../../lib/platform';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
 import { ProviderActions, ProviderMark, refreshProviders } from '../providers/ProviderRow';
 import { StepShell } from './StepShell';
 import { TaskCheck } from '../../components/rare/TaskCheck';
 
-/** what each agent runs on, in a few words */
-const HINTS: Record<string, string> = {
-  'claude-code': 'Your Claude plan',
-  codex: 'Your ChatGPT plan',
-  cursor: 'Your Cursor account',
-  grok: 'Your Grok account',
-  copilot: 'Your GitHub Copilot plan',
-  opencode: 'Free models, no account needed',
-};
+/** what each agent runs on, in a few words (LABIB: `labib.setup.agents.hint.<id>`) */
+const HINTS = new Set(['claude-code', 'codex', 'cursor', 'grok', 'copilot', 'opencode']);
+const hintOf = (id: string): string | undefined => (HINTS.has(id) ? tr(`labib.setup.agents.hint.${id}`) : undefined);
 /**
  * always shown; the others once they are on this computer (or behind "More agents"). OpenCode leads: it needs no
  * account, AppuBot installs it by itself (core `freeAgent.ts`) and a new setup starts on it
@@ -45,6 +42,7 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
   const [more, setMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
+  const t = useT(); // LABIB
 
   const list = providers.filter((p) => !p.profile).sort((a, b) => order(a) - order(b));
   const shown = list.filter((p) => MAIN.includes(p.id) || providerLogin(p).kind !== 'not_installed' || more);
@@ -73,18 +71,18 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
         const res = await call('providers.upsert', {
           id: selected.id, name: selected.name, description: selected.description, command: selected.command, args: selected.args,
           env: selected.env, icon: selected.icon, enabled: true, installHint: selected.installHint,
-        }, { errorTitle: `Could not turn on ${selected.name}` });
+        }, { errorTitle: t('labib.setup.agents.turnOnFailed', { name: iso(selected.name) }) });
         if (!res) return;
         setState((s) => ({ providers: upsertBy(s.providers, res, byId) }));
       }
       if (selected.id !== defaultId) {
-        const s = await call('settings.update', { defaultProviderId: selected.id, defaultModelId: '' }, { errorTitle: 'Could not save' });
+        const s = await call('settings.update', { defaultProviderId: selected.id, defaultModelId: '' }, { errorTitle: t('labib.setup.couldNotSave') });
         if (!s) return;
         setState({ settings: s });
       }
       // the bot setup made rides along (it hasn't talked yet, so nothing is lost)
       const first = getState().bots[0];
-      if (first && first.providerId !== selected.id) await call('bots.update', { id: first.id, patch: { providerId: selected.id } }, { errorTitle: `Could not move ${first.name}` });
+      if (first && first.providerId !== selected.id) await call('bots.update', { id: first.id, patch: { providerId: selected.id } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
       onNext();
     } finally {
       setSaving(false);
@@ -93,13 +91,13 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
 
   return (
     <StepShell
-      title="Choose your AI"
-      body="Your bots run on an AI app you already use, with your own plan. Nothing extra to pay."
+      title={t('labib.setup.agents.title')}
+      body={t('labib.setup.agents.body')}
       onBack={onBack}
       actions={
         <>
-          {!selected ? <Button size="lg" variant="ghost" onClick={onNext}>Skip for now</Button> : null}
-          <Button size="lg" variant="primary" iconRight={ArrowRight} loading={saving} disabled={!selected} onClick={() => void proceed()}>Continue</Button>
+          {!selected ? <Button size="lg" variant="ghost" onClick={onNext}>{t('labib.setup.skip')}</Button> : null}
+          <Button size="lg" variant="primary" iconRight={ArrowRight} loading={saving} disabled={!selected} onClick={() => void proceed()} className={MIRROR_ARROW}>{t('labib.setup.continue')}</Button>
         </>
       }
     >
@@ -108,11 +106,11 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
           <AgentCard key={p.id} provider={p} selected={selected?.id === p.id} onPick={() => setPicked(p.id)} />
         ))}
       </div>
-      {!list.length ? <div className="py-8 text-center text-copy text-muted">Looking for AI apps on {THIS_MACHINE}…</div> : null}
+      {!list.length ? <div className="py-8 text-center text-copy text-muted">{t('labib.setup.agents.looking', { machine: machinePhrase('this', MACHINE) })}</div> : null}
       <div className="mt-4 flex items-center justify-center gap-1 text-ui text-muted">
         {hidden > 0 ? (
           <button type="button" onClick={() => setMore(true)} className="ab-pill squircle flex items-center gap-1 rounded-control-sm px-2 py-1 hover:text-fg">
-            {hidden} more <Icon icon={ChevronDown} size={13} />
+            {tn('labib.setup.agents.more', hidden)} <Icon icon={ChevronDown} size={13} />
           </button>
         ) : null}
         {hidden > 0 ? <span aria-hidden>·</span> : null}
@@ -122,7 +120,7 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
           className="ab-pill squircle flex items-center gap-1 rounded-control-sm px-2 py-1 hover:text-fg disabled:opacity-60"
         >
           <Icon icon={RefreshCw} size={12} className={cn(checking && 'animate-spin')} />
-          {checking ? 'Checking…' : 'Check again'}
+          {checking ? t('labib.setup.agents.checking') : t('labib.setup.agents.checkAgain')}
         </button>
       </div>
     </StepShell>
@@ -132,11 +130,12 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
 function AgentCard({ provider: p, selected, onPick }: { provider: Provider; selected: boolean; onPick: () => void }) {
   const v = providerLogin(p);
   const ok = usable(p);
-  const status = v.kind === 'logged_in' ? ['Ready', p.auth?.plan].filter(Boolean).join(' · ')
-    : v.kind === 'unknown' ? 'Installed'
-      : v.kind === 'logged_out' ? 'Not signed in'
-        : v.kind === 'error' ? 'Couldn’t start'
-          : 'Not installed';
+  const t = useT(); // LABIB
+  const status = v.kind === 'logged_in' ? [t('labib.setup.agents.ready'), p.auth?.plan].filter(Boolean).join(' · ')
+    : v.kind === 'unknown' ? t('labib.setup.agents.installed')
+      : v.kind === 'logged_out' ? t('labib.setup.agents.signedOut')
+        : v.kind === 'error' ? t('labib.setup.agents.error')
+          : t('labib.setup.agents.notInstalled');
   return (
     <div
       role={ok ? 'radio' : undefined}
@@ -145,7 +144,7 @@ function AgentCard({ provider: p, selected, onPick }: { provider: Provider; sele
       onClick={ok ? onPick : undefined}
       onKeyDown={ok ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined}
       className={cn(
-        'glass-raised squircle flex min-h-[72px] items-center gap-3.5 rounded-[16px] px-4 py-3 text-left transition-[background-color,box-shadow] duration-150',
+        'glass-raised squircle flex min-h-[72px] items-center gap-3.5 rounded-[16px] px-4 py-3 text-start transition-[background-color,box-shadow] duration-150',
         ok && 'cursor-pointer hover:bg-surface-2',
         selected && '!border-transparent !bg-[color-mix(in_srgb,var(--ab-accent)_7%,var(--ab-surface))] shadow-[0_0_0_1.5px_var(--ab-accent)]',
         'focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
@@ -155,11 +154,11 @@ function AgentCard({ provider: p, selected, onPick }: { provider: Provider; sele
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-copy font-medium text-fg">{p.name}</span>
-          {p.id === 'claude-code' ? <span className="ab-pill rounded-[5px] bg-surface-2 px-2 py-px text-[11px] font-medium text-fg-2">Recommended</span> : null}
+          {p.id === 'claude-code' ? <span className="ab-pill rounded-[5px] bg-surface-2 px-2 py-px text-[11px] font-medium text-fg-2">{t('labib.setup.recommended')}</span> : null}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-note">
           <span className={cn('size-1.5 shrink-0 rounded-full', ok ? 'bg-success' : v.kind === 'logged_out' ? 'bg-attention' : 'bg-surface-3')} />
-          <span className={cn('truncate', ok ? 'text-fg-2' : 'text-muted')} title={p.lastError ?? HINTS[p.id] ?? p.description}>{status}</span>
+          <span className={cn('truncate', ok ? 'text-fg-2' : 'text-muted')} title={p.lastError ?? hintOf(p.id) ?? p.description}>{status}</span>
         </div>
       </div>
       {ok ? (

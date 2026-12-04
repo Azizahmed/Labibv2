@@ -6,6 +6,9 @@ import { BotAvatar, Button } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
 import { useStore } from '../../lib/store';
 import { EASE_OUT } from '../../lib/motion';
+import { useT } from '../../lib/i18n'; // LABIB: setup in the window's language
+import { machinePhrase } from '@labib/ui/onboarding';
+import { MIRROR_ARROW } from './StepShell';
 
 
 /** the crew around AppuBot's own bot: a few of the looks a bot can have, smaller and further out */
@@ -42,6 +45,7 @@ const reveal = (delay: number) => ({
  */
 export function Welcome({ onNext }: { onNext: () => void }) {
   const appu = useStore((s) => s.bots[0]);
+  const t = useT(); // LABIB
   // the bot cheers once it has landed
   const [cheer, setCheer] = useState(0);
   useEffect(() => {
@@ -62,13 +66,13 @@ export function Welcome({ onNext }: { onNext: () => void }) {
           </Standing>
         </div>
         <motion.h1 {...reveal(0.35)} className="mt-9 font-display text-[46px] leading-[1.05] font-medium tracking-display text-fg">
-          Meet Labib
+          {t('labib.setup.welcome.title')}
         </motion.h1>
         <motion.p {...reveal(0.45)} className="mt-3 text-title leading-relaxed text-fg-2">
-          Give a bot a job. It gets it done on a computer of its own, or on your {MACHINE}.
+          {t('labib.setup.welcome.body', { machine: machinePhrase('your', MACHINE) })}
         </motion.p>
         <motion.div {...reveal(0.55)} className="mt-10 flex flex-col items-center gap-3">
-          <Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onNext} className="min-w-[180px]" autoFocus>Get started</Button>
+          <Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onNext} className={`min-w-[180px] ${MIRROR_ARROW}`} autoFocus>{t('labib.setup.welcome.start')}</Button>
         </motion.div>
       </div>
     </div>

@@ -34,6 +34,8 @@
     "./rail": "./src/rail/index.ts",
     "./support": "./src/support/index.ts",
     "./cloudPromo": "./src/cloudPromo/index.ts",
+    "./onboarding": "./src/onboarding/index.ts",
+    "./paywall": "./src/paywall/index.ts",
     "./tasks": "./src/tasks/index.ts",
     "./tasks/host": "./src/tasks/host.ts",
     "./notes": "./src/notes/index.ts",

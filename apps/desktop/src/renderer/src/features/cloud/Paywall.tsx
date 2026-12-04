@@ -10,6 +10,9 @@ import { t } from '@appubot/chat-core';
 import { emailSupport } from '../support/support'; // LABIB: support is email only (no Crisp chat), its label through t()
 import { paywallStart } from './cloudAccount';
 import { SOLD_OUT_TEXT } from './names';
+// LABIB: chat-core writes every line of the cards in English (shared with the phone and the backend's page); `pt`
+// says each one in the window's language (labib/packages/ui/src/paywall, whose test runs every line through it)
+import { paywallText as pt } from '@labib/ui/paywall';
 
 /**
  * The plan cards (Settings › Billing): THE paywall, appubot.com's plan cards, drawn from
@@ -39,9 +42,16 @@ export function usePlanChoice(start: { kind?: PaywallKind; interval?: CloudInter
   return { kind, setKind, interval, setInterval, members, setMembers: (n) => setMembersRaw(clampMembers(n)) };
 }
 
+/**
+ * LABIB: the site's CSS is written for English (`text-align:left`, the saving's `margin-left`); in an Arabic window
+ * the cards start at the right like the rest of the app. Kept here, not in chat-core, which the backend's page shares.
+ */
+const RTL = '[dir="rtl"] .pw{text-align:start}[dir="rtl"] .pw-save{margin-left:0;margin-inline-start:4px}';
+
 /** the shared stylesheet, once: the site's paywall CSS with the app's light/dark, and the face */
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}`;
+${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}
+${RTL}`;
 
 export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel }: {
   view: CloudAccountView;
@@ -73,22 +83,22 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
       <style>{STYLE}</style>
       <div className="pw-controls">
         {v.showKinds ? (
-          <Segmented label="Plans for" value={v.kind} onChange={choice.setKind} options={(['personal', 'work'] as const).map((k) => ({ value: k, label: PAYWALL_KIND_LABELS[k] }))} />
+          <Segmented label={pt('Plans for')} value={v.kind} onChange={choice.setKind} options={(['personal', 'work'] as const).map((k) => ({ value: k, label: pt(PAYWALL_KIND_LABELS[k]) }))} />
         ) : <span />}
         <div className="pw-controls-end">
           {v.showStepper ? (
-            <div className="pw-members" role="group" aria-label="People">
-              <button type="button" aria-label="One person fewer" disabled={v.people <= v.stepper.min} onClick={() => setPeople(v.people - 1)}><Icon name="minus" /></button>
-              <output aria-live="off">{stepperText(v.people)}</output>
-              <button type="button" aria-label="One person more" disabled={v.people >= v.stepper.max} onClick={() => setPeople(v.people + 1)}><Icon name="plus" /></button>
+            <div className="pw-members" role="group" aria-label={pt('People')}>
+              <button type="button" aria-label={pt('One person fewer')} disabled={v.people <= v.stepper.min} onClick={() => setPeople(v.people - 1)}><Icon name="minus" /></button>
+              <output aria-live="off">{pt(stepperText(v.people))}</output>
+              <button type="button" aria-label={pt('One person more')} disabled={v.people >= v.stepper.max} onClick={() => setPeople(v.people + 1)}><Icon name="plus" /></button>
             </div>
           ) : null}
           {v.intervals.length > 1 ? (
             <Segmented
-              label="Billing"
+              label={pt('Billing')}
               value={v.interval}
               onChange={choice.setInterval}
-              options={v.intervals.map((i) => ({ value: i, label: i === 'yearly' ? <>{PAYWALL_INTERVAL_LABELS[i]} <span className="pw-save">{YEARLY_SAVING}</span></> : PAYWALL_INTERVAL_LABELS[i] }))}
+              options={v.intervals.map((i) => ({ value: i, label: i === 'yearly' ? <>{pt(PAYWALL_INTERVAL_LABELS[i])} <span className="pw-save">{pt(YEARLY_SAVING)}</span></> : pt(PAYWALL_INTERVAL_LABELS[i]) }))}
             />
           ) : null}
         </div>
@@ -101,10 +111,10 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
               key={c.id}
               name={c.name}
               where="cloud"
-              specLabel={PAYWALL_SPEC_LABEL[v.kind]}
+              specLabel={pt(PAYWALL_SPEC_LABEL[v.kind])}
               highlight={c.highlight}
               off={c.off}
-              badge={c.badge ? <span className="pw-badge" data-tone={c.badge.tone}>{c.badge.text}</span> : null}
+              badge={c.badge ? <span className="pw-badge" data-tone={c.badge.tone}>{pt(c.badge.text)}</span> : null}
               price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} />}
               blurb={c.blurb}
               cta={(
@@ -114,10 +124,10 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
                   data-primary={c.button.primary || undefined}
                   disabled={c.button.disabled || loadingId === c.id}
                   aria-busy={loadingId === c.id || undefined}
-                  aria-label={c.button.aria}
+                  aria-label={pt(c.button.aria)}
                   onClick={() => onPick(c, v.interval, v.members)}
                 >
-                  {c.button.label}
+                  {pt(c.button.label)}
                 </button>
               )}
               rows={c.rows}
@@ -128,7 +138,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
       </div>
 
       {v.free ? <FreeCard onPick={onFree} label={freeLabel} /> : null}
-      {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{SOLD_OUT_TEXT}</p> : null}
+      {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{pt(SOLD_OUT_TEXT)}</p> : null}
     </div>
   );
 }
@@ -181,11 +191,11 @@ function Price({ price, per, struck, sub, forever }: { price: string; per?: stri
   return (
     <>
       <div className="pw-price" data-forever={forever || undefined}>
-        {struck ? <span className="pw-struck" aria-hidden="true">{struck}</span> : null}
-        <span className="pw-amount">{price}</span>
-        {per ? <span className="pw-per">{per}</span> : null}
+        {struck ? <span className="pw-struck" aria-hidden="true">{pt(struck)}</span> : null}
+        <span className="pw-amount">{pt(price)}</span>
+        {per ? <span className="pw-per">{pt(per)}</span> : null}
       </div>
-      <p className="pw-sub">{sub}</p>
+      <p className="pw-sub">{pt(sub)}</p>
     </>
   );
 }
@@ -196,20 +206,20 @@ function Cell({ name, badge, where, specLabel, highlight, off, price, blurb, cta
 }) {
   const w = PAYWALL_WHERE[where];
   return (
-    <article className="pw-cell" data-highlight={highlight || undefined} data-off={off || undefined} aria-label={`${name} plan`}>
+    <article className="pw-cell" data-highlight={highlight || undefined} data-off={off || undefined} aria-label={pt(`${name} plan`)}>
       <div className="pw-head">
-        <h3>{name}</h3>
+        <h3>{pt(name)}</h3>
         <span className="pw-tags">
           {badge}
-          <span role="img" aria-label={w.label} title={w.label} className="pw-where"><Icon name={w.icon} /></span>
+          <span role="img" aria-label={pt(w.label)} title={pt(w.label)} className="pw-where"><Icon name={w.icon} /></span>
         </span>
       </div>
       {price}
-      <p className="pw-blurb">{blurb}</p>
+      <p className="pw-blurb">{pt(blurb)}</p>
       <div className="pw-cta">{cta}</div>
       {specLabel ? <p className="pw-spec">{specLabel}</p> : null}
       <ul className="pw-rows" data-top={specLabel ? undefined : ''}>
-        {rows.map((r) => <li key={r.text}><Icon name={r.icon} />{r.text}</li>)}
+        {rows.map((r) => <li key={r.text}><Icon name={r.icon} />{pt(r.text)}</li>)}
       </ul>
     </article>
   );
@@ -219,22 +229,22 @@ function Cell({ name, badge, where, specLabel, highlight, off, price, blurb, cta
 function FreeCard({ onPick, label }: { onPick?: () => void; label?: string }) {
   const w = PAYWALL_WHERE.own;
   return (
-    <section className="pw-free" aria-label={`${FREE_CARD.name} plan`}>
+    <section className="pw-free" aria-label={pt(`${FREE_CARD.name} plan`)}>
       <div>
         <div className="pw-head">
-          <h3>{FREE_CARD.name}</h3>
+          <h3>{pt(FREE_CARD.name)}</h3>
           <span className="pw-tags">
-            <span className="pw-badge">Current plan</span>
-            <span role="img" aria-label={w.label} title={w.label} className="pw-where"><Icon name={w.icon} /></span>
+            <span className="pw-badge">{pt('Current plan')}</span>
+            <span role="img" aria-label={pt(w.label)} title={pt(w.label)} className="pw-where"><Icon name={w.icon} /></span>
           </span>
         </div>
         <Price price={FREE_CARD.price} per={FREE_CARD.per} sub={FREE_CARD.sub} forever />
-        <p className="pw-blurb">{FREE_CARD.blurb}</p>
+        <p className="pw-blurb">{pt(FREE_CARD.blurb)}</p>
       </div>
       <ul className="pw-rows">
-        {FREE_CARD.rows.map((r) => <li key={r.text}><Icon name={r.icon} />{r.text}</li>)}
+        {FREE_CARD.rows.map((r) => <li key={r.text}><Icon name={r.icon} />{pt(r.text)}</li>)}
       </ul>
-      <div className="pw-free-cta"><button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : 'Your plan'}</button></div>
+      <div className="pw-free-cta"><button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : pt('Your plan')}</button></div>
     </section>
   );
 }

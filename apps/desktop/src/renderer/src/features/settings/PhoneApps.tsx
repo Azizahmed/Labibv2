@@ -9,6 +9,9 @@ import { useEffect, useState } from 'react';
 // LABIB: Labib's phone app isn't in the stores yet, so no store badges (Aziz's decision, 2026-11-28)
 import { ANDROID_APP_URL, IOS_APP_URL, PHONE_DOWNLOAD_URL, PHONE_IN_STORES } from '../../lib/links';
 import { native } from '../../lib/native';
+// LABIB: the codes' spoken names in the window's language (setup's phone step shows them)
+import { getLocale, t } from '@appubot/chat-core';
+import { iso } from '@labib/ui/onboarding';
 import { Dialog, cn } from '../../components/ui';
 import appStoreBadge from '../../assets/store-badges/app-store.svg';
 import googlePlayBadge from '../../assets/store-badges/google-play.png';
@@ -39,7 +42,7 @@ function PhoneAppCode({ url, device, via, on, size }: { url: string; device: str
       type="button"
       onClick={() => void native().openExternal(url)}
       title={`${device}: ${url}`}
-      aria-label={`Get Labib for ${device} on ${on}`}
+      aria-label={t('labib.setup.pair.store', { device: iso(device), store: getLocale() === 'ar' ? iso(via) : on })}
       className="group flex flex-col items-center gap-1.5 rounded-card p-1.5 text-center hover:bg-[var(--ab-ink-tint)]"
     >
       <span className="flex items-center justify-center rounded-[10px] bg-white p-1.5 shadow-[0_0_0_.5px_rgba(0,0,0,.14)]" style={{ width: size + 12, height: size + 12 }}>

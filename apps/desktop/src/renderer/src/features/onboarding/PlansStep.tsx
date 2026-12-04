@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { CloudInterval, CloudPlanId } from '@appubot/protocol';
-import { SETUP_COMPUTER, withMachine } from '@appubot/chat-core';
+// LABIB: setup in the window's language (labib.setup.*)
+import { iso, machinePhrase } from '@labib/ui/onboarding';
+import { useT } from '../../lib/i18n';
 import { Button, Spinner } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
 import { acceptInvite, busyKey, buyCloud, loadCloud, useCloud } from '../cloud/cloudAccount';
@@ -27,6 +29,7 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
   const view = useCloud((s) => s.view);
   const busy = useCloud((s) => s.busy);
   const choice = usePlanChoice();
+  const t = useT(); // LABIB
   const [asking, setAsking] = useState<string | null>(null);
   // the plans are public: read them once here if the account hasn't been yet
   const [failed, setFailed] = useState(false);
@@ -45,12 +48,12 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
     onPicked(chosen);
   };
   const invites = stage.kind === 'plans' ? stage.invites : [];
-  const own = withMachine(SETUP_COMPUTER.own, MACHINE);
+  const own = t('labib.setup.useOwn', { machine: machinePhrase('this', MACHINE) });
 
   return (
     <StepShell
-      title="Pick their computer"
-      body="Every plan is a computer of their own in the cloud, on day and night. Change or cancel any time."
+      title={t('labib.setup.plans.title')}
+      body={t('labib.setup.plans.body')}
       width="xl" tight
       onBack={onBack}
       actions={<Button size="lg" variant="ghost" onClick={onOwn}>{own}</Button>}
@@ -59,10 +62,10 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
         <div key={i.id} className="mx-auto mb-4 flex w-full max-w-[640px] items-center gap-3 squircle rounded-card bg-surface px-4 py-3 shadow-raised">
           <TeamTile name={i.teamName} size={36} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-copy font-medium text-fg">You’re invited to {i.teamName}</div>
-            <div className="truncate text-ui text-muted">Join to use its cloud computer. Nothing to pay.</div>
+            <div className="truncate text-copy font-medium text-fg">{t('labib.setup.plans.invited', { team: iso(i.teamName) })}</div>
+            <div className="truncate text-ui text-muted">{t('labib.setup.plans.invitedLine')}</div>
           </div>
-          <Button size="md" variant="primary" loading={!!busy[busyKey(`accept-${i.id}`)]} onClick={() => void acceptInvite(i.id)}>Join {i.teamName}</Button>
+          <Button size="md" variant="primary" loading={!!busy[busyKey(`accept-${i.id}`)]} onClick={() => void acceptInvite(i.id)}>{t('labib.setup.plans.join', { team: iso(i.teamName) })}</Button>
         </div>
       ))}
       {view ? (
@@ -77,8 +80,8 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
         <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 text-center">
           {failed ? (
             <>
-              <p className="text-copy text-fg-2">The plans couldn’t be loaded. Check your connection and try again.</p>
-              <Button size="md" variant="secondary" onClick={() => { setFailed(false); void loadCloud(true).then((v) => { if (!v) setFailed(true); }); }}>Try again</Button>
+              <p className="text-copy text-fg-2">{t('labib.setup.plans.failed')}</p>
+              <Button size="md" variant="secondary" onClick={() => { setFailed(false); void loadCloud(true).then((v) => { if (!v) setFailed(true); }); }}>{t('labib.setup.tryAgain')}</Button>
             </>
           ) : <Spinner size={18} className="text-muted" />}
         </div>

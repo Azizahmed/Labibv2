@@ -10,7 +10,8 @@ import { useT } from '../../lib/i18n'; // LABIB
 import { countdown, usePairingSession } from '../settings/PairingView';
 import { PairSignIn } from '../settings/PairSignIn';
 import { loadSystemInfo } from '../settings/TailscaleSettingRow';
-import { StepShell } from './StepShell';
+import { MIRROR_ARROW, StepShell } from './StepShell';
+import { machinePhrase } from '@labib/ui/onboarding'; // LABIB: setup in the window's language (labib.setup.pair.*)
 
 /**
  * Pair a phone: the pairing QR big, the code under it, and three plain steps (get the app, tap Pair, scan). Later
@@ -26,21 +27,21 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
   const code = pairing?.code ?? '';
 
   const reach = remote ? t('labib.pair.cloud.reach') // LABIB: a cloud computer
-    : pairing?.connectId ? 'Encrypted end to end. Works at home and away.'
-    : tailscale?.running ? 'Works on the same Wi-Fi, and away through Tailscale.'
-      : `Works while your phone is on the same Wi-Fi as this ${MACHINE}.`;
+    : pairing?.connectId ? t('labib.setup.pair.e2e')
+    : tailscale?.running ? t('labib.setup.pair.tailscale')
+      : t('labib.setup.pair.wifi', { machine: machinePhrase('this', MACHINE) });
 
   return (
     <StepShell
-      title="Take your bots with you"
-      body="Chat, approve and watch them work from your phone."
+      title={t('labib.setup.pair.title')}
+      body={t('labib.setup.pair.body')}
       onBack={onBack}
-      note={connected ? undefined : 'Pair any time in Settings › Devices'}
+      note={connected ? undefined : t('labib.setup.pair.note')}
       actions={connected
-        ? <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onNext} autoFocus>Continue</Button>
-        : <Button size="lg" variant="secondary" onClick={onNext}>Later</Button>}
+        ? <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onNext} className={MIRROR_ARROW} autoFocus>{t('labib.setup.continue')}</Button>
+        : <Button size="lg" variant="secondary" onClick={onNext}>{t('labib.setup.later')}</Button>}
     >
-      {needsSignIn ? <PairSignIn className="mx-auto max-w-[560px] text-left" /> : (
+      {needsSignIn ? <PairSignIn className="mx-auto max-w-[560px] text-start" /> : (
       <div className="mx-auto grid max-w-[680px] grid-cols-1 items-center gap-10 min-[760px]:grid-cols-[272px_minmax(0,1fr)]">
         {/* the code */}
         <Card className="!rounded-[22px] mx-auto flex w-[272px] flex-col items-center px-5 pt-5 pb-4">
@@ -51,51 +52,52 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             >
               <span className="flex size-16 items-center justify-center rounded-full bg-success text-white"><Icon icon={Check} size={30} strokeWidth={2.4} /></span>
               <div>
-                <div className="text-lead font-medium text-fg">Paired</div>
+                <div className="text-lead font-medium text-fg">{t('labib.setup.pair.paired')}</div>
                 <div className="mt-0.5 flex items-center justify-center gap-1.5 text-ui text-muted"><Icon icon={Smartphone} size={14} />{connected.name}</div>
               </div>
             </motion.div>
           ) : (
             <div className="relative flex size-[232px] items-center justify-center rounded-[14px] bg-white p-2 shadow-[0_0_0_.5px_rgba(0,0,0,.12)]">
               {qr && pairing ? (
-                <img src={qr} alt="Pairing QR code" width={216} height={216} draggable={false} className={cn('size-[216px] transition-[filter,opacity] duration-200', expired && 'opacity-20 blur-[3px]')} />
+                <img src={qr} alt={t('labib.setup.pair.qr')} width={216} height={216} draggable={false} className={cn('size-[216px] transition-[filter,opacity] duration-200', expired && 'opacity-20 blur-[3px]')} />
               ) : (
                 <Spinner size={20} className="text-[#999]" />
               )}
               {expired ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                  <span className="text-ui font-medium text-[#3d3d3d]">Code expired</span>
-                  <Button size="sm" variant="primary" icon={RefreshCw} loading={loading} onClick={() => void regenerate()} className="!bg-[#0d0d0d] !text-white">New code</Button>
+                  <span className="text-ui font-medium text-[#3d3d3d]">{t('labib.setup.pair.expired')}</span>
+                  <Button size="sm" variant="primary" icon={RefreshCw} loading={loading} onClick={() => void regenerate()} className="!bg-[#0d0d0d] !text-white">{t('labib.setup.pair.newCode')}</Button>
                 </div>
               ) : null}
             </div>
           )}
           <div className="mt-3.5 flex h-5 items-center gap-1.5 text-note text-muted">
-            {connected ? <span>Your phone can reach your bots now.</span>
+            {connected ? <span>{t('labib.setup.pair.reachNow')}</span>
               : pairing && !expired ? (
                 <>
                   {/* LABIB: #14 (Jadawel 1171): pairing a phone */}
-                  {remote ? null : <><span className="selectable font-mono text-copy font-medium tracking-[.12em] text-fg" aria-label={`Pairing code ${code}`}>{code.slice(0, 3)} {code.slice(3)}</span>
+                  {/* LABIB: the code and the time left read left to right in Arabic too: "123 456" would otherwise show as "456 123" */}
+                  {remote ? null : <><span dir="ltr" className="selectable font-mono text-copy font-medium tracking-[.12em] text-fg" aria-label={t('labib.setup.pair.code', { code })}>{code.slice(0, 3)} {code.slice(3)}</span>
                   <span aria-hidden>·</span></>}
-                  <span className="tabular-nums">{countdown(remaining)}</span>
+                  <span dir="ltr" className="tabular-nums">{countdown(remaining)}</span>
                 </>
               ) : !pairing && !loading ? (
-                <button type="button" onClick={() => void regenerate()} className="underline underline-offset-2 hover:text-fg">Make a code</button>
-              ) : expired ? <span>This code can’t be used anymore.</span> : <span>Making a code…</span>}
+                <button type="button" onClick={() => void regenerate()} className="underline underline-offset-2 hover:text-fg">{t('labib.setup.pair.make')}</button>
+              ) : expired ? <span>{t('labib.setup.pair.used')}</span> : <span>{t('labib.setup.pair.making')}</span>}
           </div>
         </Card>
 
         {/* how */}
         <div className="flex flex-col">
           <ol className="flex flex-col gap-5">
-            <Step n={1} done={!!connected} title="Get Labib on your phone">
-              <div className="mt-0.5 text-ui text-muted">Point your phone’s camera at one of these</div>
+            <Step n={1} done={!!connected} title={t('labib.setup.pair.get')}>
+              <div className="mt-0.5 text-ui text-muted">{t('labib.setup.pair.point')}</div>
               <PhoneAppCodes size={72} className="mt-2 justify-start" />
             </Step>
-            <Step n={2} done={!!connected} title={<>Open it and tap <b className="font-semibold">Pair</b></>} />
-            <Step n={3} done={!!connected} title="Scan this code">
+            <Step n={2} done={!!connected} title={<OpenAndTap />} />
+            <Step n={3} done={!!connected} title={t('labib.setup.pair.scan')}>
               {/* LABIB: #14 (Jadawel 1171): pairing a phone */}
-              {remote ? null : <div className="mt-0.5 text-ui text-muted">or type the six digits under it</div>}
+              {remote ? null : <div className="mt-0.5 text-ui text-muted">{t('labib.setup.pair.digits')}</div>}
             </Step>
           </ol>
           <div className="mt-7 flex items-start gap-2 text-note leading-snug text-muted">
@@ -107,6 +109,14 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
       )}
     </StepShell>
   );
+}
+
+/** LABIB: "Open it and tap **Pair**", the button's name in bold where each language puts it */
+function OpenAndTap() {
+  const t = useT();
+  const word = t('labib.setup.pair.pairWord');
+  const [before, after = ''] = t('labib.setup.pair.tap', { pair: '§' }).split('§');
+  return <>{before}<b className="font-semibold">{word}</b>{after}</>;
 }
 
 function Step({ n, title, done, children }: { n: number; title: ReactNode; done: boolean; children?: ReactNode }) {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { cloudCacheKey, trialDaysOf } from '@appubot/chat-core';
+import { cloudCacheKey, isRtl, trialDaysOf } from '@appubot/chat-core';
 import { Logo, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { activeComputer, localGateway } from '../../lib/gateway';
@@ -22,6 +22,8 @@ import { PlansStep, type PlanPick } from './PlansStep';
 import { cloudOffered, cloudStage, knownStep, pathOf, stepsFor, type OnboardingStep } from './setupFlow';
 import { Welcome } from './Welcome';
 import { EASE_OUT } from '../../lib/motion';
+import { useLocale, useT } from '../../lib/i18n'; // LABIB: setup in the window's language
+import { priceText } from '@labib/ui/cloudPromo';
 
 export type { OnboardingStep };
 
@@ -69,6 +71,7 @@ export function Onboarding() {
   const [finishing, setFinishing] = useState(false);
   const [opening, setOpening] = useState(false);
   const [pick, setPick] = useState<PlanPick | null>(PREVIEW_PICK);
+  const t = useT(); // LABIB
   // the step on screen stays in the list, so the account arriving never pulls it away
   const offer = cloudOffered(supported, view) || step === 'computer' || pathOf(step) === 'cloud';
   const steps = useMemo(() => stepsFor(pathOf(step), { offer, permissions: COMPUTER_USE }), [step, offer]);
@@ -90,7 +93,7 @@ export function Onboarding() {
 
   const finish = async (): Promise<boolean> => {
     setFinishing(true);
-    const s = await call('settings.update', { onboarded: true }, { errorTitle: 'Could not save' });
+    const s = await call('settings.update', { onboarded: true }, { errorTitle: t('labib.setup.couldNotSave') });
     setFinishing(false);
     if (!s) return false;
     try { localStorage.removeItem(STEP_KEY); } catch { /* no storage */ }
@@ -113,10 +116,14 @@ export function Onboarding() {
     setOpening(false);
   };
 
-  const cheapest = useMemo(() => (view?.catalog?.plans ?? [])
+  // LABIB: the price as the window's language says it (`priceText`: "89 ر.س" in Arabic)
+  const locale = useLocale();
+  const cheapestPrice = useMemo(() => (view?.catalog?.plans ?? [])
     .map((p) => p.monthly)
     .filter((p): p is NonNullable<typeof p> => !!p)
-    .sort((a, b) => a.amount - b.amount)[0]?.display, [view]);
+    .sort((a, b) => a.amount - b.amount)[0], [view]);
+  const slide = isRtl(locale) ? -dir : dir;
+  const cheapest = useMemo(() => (cheapestPrice ? priceText(cheapestPrice, locale) : undefined), [cheapestPrice, locale]);
   // a first plan starts with the free trial: the buttons and the lines under them say so
   const trialDays = trialDaysOf(view?.catalog, view?.signedIn ? (view.account ?? {}) : null);
   const onPath = pathOf(step) !== null;
@@ -131,9 +138,10 @@ export function Onboarding() {
         {/* the steps of the path taken: before the choice there is no telling how many */}
         {onPath || (!offer && step !== 'welcome') ? <Progress at={i} of={steps.length - 1} /> : null}
       </div>
-      <AnimatePresence mode="wait" custom={dir} initial={false}>
+      {/* LABIB: right to left, the next step comes in from the left */}
+      <AnimatePresence mode="wait" custom={slide} initial={false}>
         <motion.div
-          key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit"
+          key={step} custom={slide} variants={SLIDE} initial="enter" animate="center" exit="exit"
           className="flex min-h-0 flex-1 flex-col"
         >
           {step === 'welcome' ? <Welcome onNext={next} /> : null}
@@ -174,11 +182,12 @@ export function Onboarding() {
 
 /** Steps after the welcome as segments, filled up to this one. */
 function Progress({ at, of }: { at: number; of: number }) {
+  const t = useT(); // LABIB
   return (
-    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={of} aria-valuenow={at} aria-label={`Step ${at} of ${of}`}>
+    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={of} aria-valuenow={at} aria-label={t('labib.setup.progress', { at, of })}>
       {Array.from({ length: of }, (_, k) => (
         <span key={k} className="h-[3px] w-7 overflow-hidden rounded-full bg-surface-3">
-          <span className={cn('block h-full origin-left rounded-full bg-fg transition-transform duration-500 ease-reveal', k < at ? 'scale-x-100' : 'scale-x-0')} />
+          <span className={cn('block h-full origin-left rtl:origin-right rounded-full bg-fg transition-transform duration-500 ease-reveal', k < at ? 'scale-x-100' : 'scale-x-0')} />
         </span>
       ))}
     </div>

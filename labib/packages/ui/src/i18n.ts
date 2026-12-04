@@ -34,6 +34,8 @@ import { NOTES_AR, NOTES_EN } from './notes/strings';
 import { THEME_AR, THEME_EN } from './theme/strings';
 import { SETTINGS_GROUPS_AR, SETTINGS_GROUPS_EN } from './settingsGroups/strings';
 import { LIBRARY_AR, LIBRARY_EN } from './library/strings';
+import { ONBOARDING_AR, ONBOARDING_EN } from './onboarding/strings';
+import { PAYWALL_AR, PAYWALL_EN } from './paywall/strings';
 
 type Table = Record<string, string>;
 
@@ -104,6 +106,9 @@ export const EN: Table = {
   // Settings' four sections and their tab row
   ...SETTINGS_GROUPS_EN,
   ...LIBRARY_EN,
+  // first-run setup and what it shows (permission rows, an agent's buttons, the sign-in row), and the plan cards
+  ...ONBOARDING_EN,
+  ...PAYWALL_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -284,6 +289,8 @@ export const AR: Table = {
   ...THEME_AR,
   ...SETTINGS_GROUPS_AR,
   ...LIBRARY_AR,
+  ...ONBOARDING_AR,
+  ...PAYWALL_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',
