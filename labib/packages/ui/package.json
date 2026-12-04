@@ -41,7 +41,8 @@
     "./theme": "./src/theme/index.ts",
     "./settingsGroups": "./src/settingsGroups/index.ts",
     "./agentHealth": "./src/agentHealth/index.ts",
-    "./notices": "./src/notices/index.ts"
+    "./notices": "./src/notices/index.ts",
+    "./accountPages": "./src/accountPages/index.ts"
   },
   "sideEffects": [
     "*.css",

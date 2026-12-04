@@ -1,9 +1,14 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  CUSTOM_CARD, FREE_CARD, PAYWALL_INTERVAL_LABELS, PAYWALL_KIND_LABELS, PAYWALL_SPEC_LABEL, PAYWALL_WHERE,
-  YEARLY_SAVING, clampMembers, paywallCss, paywallIconPaths, paywallView, stepPeople, stepperText, trialDaysOf,
+  PAYWALL_WHERE, clampMembers, getLocale, paywallCss, paywallIconPaths, paywallView, stepPeople, trialDaysOf,
   type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PaywallWhere, type PlanRow,
 } from '@appubot/chat-core';
+// LABIB: the plan cards in the interface's language; chat-core's English is shared with the phone and the site, so
+// Arabic is said by @labib/ui (English comes back exactly as chat-core wrote it)
+import {
+  customCardWords, freeCardWords, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, paywallViewWords,
+  paywallWhereWords,
+} from '@labib/ui/accountPages';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
 import { t } from '@appubot/chat-core';
@@ -60,7 +65,8 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
 }) {
   // a first plan starts with the free trial: a signed-in person's own (none once they've had a plan), else the catalog's
   const trialDays = trialDaysOf(view.catalog, view.signedIn ? (view.account ?? {}) : null);
-  const v = paywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays });
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const v = paywallViewWords(paywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays })); // LABIB
   const bounds = view.catalog?.work?.members ?? CLOUD_TEAM_MEMBERS;
   const setPeople = (n: number) => {
     const next = stepPeople(mode, v.kind, n, bounds);
@@ -73,22 +79,25 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
       <style>{STYLE}</style>
       <div className="pw-controls">
         {v.showKinds ? (
-          <Segmented label="Plans for" value={v.kind} onChange={choice.setKind} options={(['personal', 'work'] as const).map((k) => ({ value: k, label: PAYWALL_KIND_LABELS[k] }))} />
+          // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+          <Segmented label={t('labib.pw.plansFor')} value={v.kind} onChange={choice.setKind} options={(['personal', 'work'] as const).map((k) => ({ value: k, label: paywallKindWords(k) }))} />
         ) : <span />}
         <div className="pw-controls-end">
           {v.showStepper ? (
-            <div className="pw-members" role="group" aria-label="People">
-              <button type="button" aria-label="One person fewer" disabled={v.people <= v.stepper.min} onClick={() => setPeople(v.people - 1)}><Icon name="minus" /></button>
-              <output aria-live="off">{stepperText(v.people)}</output>
-              <button type="button" aria-label="One person more" disabled={v.people >= v.stepper.max} onClick={() => setPeople(v.people + 1)}><Icon name="plus" /></button>
+            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+            <div className="pw-members" role="group" aria-label={t('labib.pw.people')}>
+              <button type="button" aria-label={t('labib.pw.fewer')} disabled={v.people <= v.stepper.min} onClick={() => setPeople(v.people - 1)}><Icon name="minus" /></button>
+              <output aria-live="off">{paywallPeopleWords(v.people)}</output>
+              <button type="button" aria-label={t('labib.pw.more')} disabled={v.people >= v.stepper.max} onClick={() => setPeople(v.people + 1)}><Icon name="plus" /></button>
             </div>
           ) : null}
           {v.intervals.length > 1 ? (
             <Segmented
-              label="Billing"
+              label={t('labib.pw.billing')}
               value={v.interval}
               onChange={choice.setInterval}
-              options={v.intervals.map((i) => ({ value: i, label: i === 'yearly' ? <>{PAYWALL_INTERVAL_LABELS[i]} <span className="pw-save">{YEARLY_SAVING}</span></> : PAYWALL_INTERVAL_LABELS[i] }))}
+              // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+              options={v.intervals.map((i) => ({ value: i, label: i === 'yearly' ? <>{paywallIntervalWords(i)} <span className="pw-save">{t('labib.pw.saving')}</span></> : paywallIntervalWords(i) }))}
             />
           ) : null}
         </div>
@@ -101,7 +110,8 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
               key={c.id}
               name={c.name}
               where="cloud"
-              specLabel={PAYWALL_SPEC_LABEL[v.kind]}
+              // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+              specLabel={paywallSpecWords(v.kind)}
               highlight={c.highlight}
               off={c.off}
               badge={c.badge ? <span className="pw-badge" data-tone={c.badge.tone}>{c.badge.text}</span> : null}
@@ -128,7 +138,8 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
       </div>
 
       {v.free ? <FreeCard onPick={onFree} label={freeLabel} /> : null}
-      {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{SOLD_OUT_TEXT}</p> : null}
+      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+      {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{getLocale() === 'ar' ? t('labib.pw.soldOut') : SOLD_OUT_TEXT}</p> : null}
     </div>
   );
 }
@@ -194,9 +205,10 @@ function Cell({ name, badge, where, specLabel, highlight, off, price, blurb, cta
   name: string; badge?: ReactNode; where: PaywallWhere; specLabel?: string; highlight?: boolean; off?: boolean;
   price: ReactNode; blurb: string; cta: ReactNode; rows: PlanRow[];
 }) {
-  const w = PAYWALL_WHERE[where];
+  const w = { ...PAYWALL_WHERE[where], label: paywallWhereWords(where) }; // LABIB
   return (
-    <article className="pw-cell" data-highlight={highlight || undefined} data-off={off || undefined} aria-label={`${name} plan`}>
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <article className="pw-cell" data-highlight={highlight || undefined} data-off={off || undefined} aria-label={t('labib.pw.planAria', { name })}>
       <div className="pw-head">
         <h3>{name}</h3>
         <span className="pw-tags">
@@ -217,14 +229,17 @@ function Cell({ name, badge, where, specLabel, highlight, off, price, blurb, cta
 
 /** Free, as a wide card under the plans: bots on this computer, no account or card. The person's plan until they pick another. */
 function FreeCard({ onPick, label }: { onPick?: () => void; label?: string }) {
-  const w = PAYWALL_WHERE.own;
+  const w = { ...PAYWALL_WHERE.own, label: paywallWhereWords('own') }; // LABIB
+  const FREE_CARD = freeCardWords(); // LABIB
   return (
-    <section className="pw-free" aria-label={`${FREE_CARD.name} plan`}>
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <section className="pw-free" aria-label={t('labib.pw.planAria', { name: FREE_CARD.name })}>
       <div>
         <div className="pw-head">
           <h3>{FREE_CARD.name}</h3>
           <span className="pw-tags">
-            <span className="pw-badge">Current plan</span>
+            {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+            <span className="pw-badge">{t('labib.pw.current')}</span>
             <span role="img" aria-label={w.label} title={w.label} className="pw-where"><Icon name={w.icon} /></span>
           </span>
         </div>
@@ -234,13 +249,16 @@ function FreeCard({ onPick, label }: { onPick?: () => void; label?: string }) {
       <ul className="pw-rows">
         {FREE_CARD.rows.map((r) => <li key={r.text}><Icon name={r.icon} />{r.text}</li>)}
       </ul>
-      <div className="pw-free-cta"><button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : 'Your plan'}</button></div>
+      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+      <div className="pw-free-cta"><button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : t('labib.pw.yours')}</button></div>
     </section>
   );
 }
 
 /** Custom: bigger or unusual teams, priced in a conversation. */
 function CustomCell() {
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const CUSTOM_CARD = customCardWords(); // LABIB
   return (
     <Cell
       name={CUSTOM_CARD.name}

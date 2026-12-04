@@ -3,6 +3,7 @@ import { LogIn } from '../../components/ui/icons';
 import { Button, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, cn } from '../../components/ui';
 import { ACCOUNT_YOU_TITLE, settingAnchorId } from '../settings/nav';
 import { signInToCloud, useCloud } from './cloudAccount';
+import { t } from '@appubot/chat-core'; // LABIB: the row in both languages
 
 /** The row's search anchor (Settings › Account while signed out). */
 const ANCHOR = settingAnchorId(ACCOUNT_YOU_TITLE);
@@ -30,11 +31,12 @@ export function CloudSignIn({ className, description }: { className?: string; de
   return (
     <div id={ANCHOR} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8', className)}>
       <div className="min-w-0 flex-1 space-y-1">
-        <h3 className={SETTINGS_ROW_TITLE}>{waiting ? 'Finish signing in in your browser' : 'Sign in to Labib'}</h3>
+        <h3 className={SETTINGS_ROW_TITLE}>{t(waiting ? 'labib.acct.signIn.waiting' : 'labib.acct.signIn.title')}</h3>
         <p className={SETTINGS_ROW_DESCRIPTION}>
           {waiting
-            ? 'Continue with Google, Apple or your email there. Labib comes back here by itself.'
-            : description ?? 'With Google, Apple or your email, in your browser. Bots on this computer never need an account.'}
+            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+            ? t('labib.acct.signIn.waitingLine')
+            : description ?? t('labib.acct.signIn.line')}
         </p>
         {error && !waiting ? <p className="selectable text-note leading-normal text-danger">{error}</p> : null}
       </div>
@@ -45,7 +47,8 @@ export function CloudSignIn({ className, description }: { className?: string; de
         loading={busy}
         onClick={async () => { const r = await signInToCloud(); if (r) setWaiting(true); }}
       >
-        {waiting ? 'Open again' : 'Sign in'}
+        {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+        {t(waiting ? 'labib.acct.signIn.again' : 'labib.acct.signIn.action')}
       </Button>
     </div>
   );

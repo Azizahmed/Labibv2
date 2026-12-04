@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { computerDisplayName } from '@appubot/chat-core';
+// LABIB: the Team tab in the interface's language
+import { t as tr } from '@appubot/chat-core';
+import { computerWords } from '@labib/ui/accountPages';
 import { SettingsSegmented } from '../../../components/ui';
 import { loadTeam, useCloud } from '../../cloud/cloudAccount';
 import { DangerGroup, InviteDialog, PeopleGroup, SeatsDialog, TeamHeader } from '../../cloud/CloudTeams';
@@ -30,12 +32,14 @@ export function TeamSection() {
   useEffect(() => { if (t) void loadTeam(t.team.id); }, [t?.team.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!view) return <SectionLoading />;
-  if (!t) return <SettingsEmptyState>You’re not on a team. Work plans are in Billing.</SettingsEmptyState>;
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  if (!t) return <SettingsEmptyState>{tr('labib.team.notOnTeam')}</SettingsEmptyState>;
   const admin = t.team.canManage;
   return (
     <div className="space-y-8">
       {teams.length > 1 ? (
-        <SettingsSegmented label="Team" value={t.team.id} onChange={setPicked} options={teams.map((x) => ({ value: x.team.id, label: computerDisplayName({ team: x.team.name }) }))} />
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        <SettingsSegmented label={tr('labib.team.picker')} value={t.team.id} onChange={setPicked} options={teams.map((x) => ({ value: x.team.id, label: computerWords({ team: x.team.name }) }))} />
       ) : null}
       <TeamHeader view={view} t={t} onInvite={() => setInviting(true)} onSeats={() => setSeats(true)} />
       <PeopleGroup view={view} t={t} />

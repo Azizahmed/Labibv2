@@ -34,6 +34,7 @@ import { NOTES_AR, NOTES_EN } from './notes/strings';
 import { THEME_AR, THEME_EN } from './theme/strings';
 import { SETTINGS_GROUPS_AR, SETTINGS_GROUPS_EN } from './settingsGroups/strings';
 import { LIBRARY_AR, LIBRARY_EN } from './library/strings';
+import { ACCOUNT_PAGES_AR, ACCOUNT_PAGES_EN } from './accountPages/strings';
 
 type Table = Record<string, string>;
 
@@ -104,6 +105,8 @@ export const EN: Table = {
   // Settings' four sections and their tab row
   ...SETTINGS_GROUPS_EN,
   ...LIBRARY_EN,
+  // Settings › Account and management: Account, Billing, Usage, Permissions, Team (accountPages/strings.ts)
+  ...ACCOUNT_PAGES_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -284,6 +287,7 @@ export const AR: Table = {
   ...THEME_AR,
   ...SETTINGS_GROUPS_AR,
   ...LIBRARY_AR,
+  ...ACCOUNT_PAGES_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',
