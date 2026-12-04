@@ -1,0 +1,16 @@
+/*
+ * Settings' tab row, drawn as My tasks' (Tasks · Schedule · Notes: tasks.css): muted words on no fill, the open tab in
+ * the text colour over a 2px line. Logical properties only, so it runs right to left in Arabic.
+ */
+.lb-settings-tabs {
+  display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 4px; margin-block-start: 10px;
+  border-block-end: 1px solid var(--st-divider, var(--ab-border));
+}
+.lb-settings-tab {
+  display: inline-flex; align-items: center; gap: 7px; padding-block: 8px 10px; padding-inline: 6px; margin-inline-end: 10px;
+  margin-block-end: -1px; border: 0; border-block-end: 2px solid transparent; background: none; color: var(--ab-muted);
+  font: inherit; font-size: 14px; font-weight: 550; white-space: nowrap; cursor: pointer;
+}
+.lb-settings-tab:hover { color: var(--ab-fg); }
+.lb-settings-tab[aria-selected='true'] { color: var(--ab-fg); border-block-end-color: var(--ab-fg); }
+.lb-settings-tab:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 2px; border-radius: 4px; }

@@ -38,7 +38,8 @@
     "./tasks/host": "./src/tasks/host.ts",
     "./notes": "./src/notes/index.ts",
     "./notes/host": "./src/notes/host.ts",
-    "./theme": "./src/theme/index.ts"
+    "./theme": "./src/theme/index.ts",
+    "./settingsGroups": "./src/settingsGroups/index.ts"
   },
   "sideEffects": [
     "*.css",

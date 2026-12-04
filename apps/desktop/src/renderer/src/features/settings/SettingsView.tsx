@@ -7,7 +7,14 @@ import './settings.css';
 import { Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { ui, useStore, type SettingsSection } from '../../lib/store';
-import { SETTINGS_NAV_ITEMS, transferTitle, settingsPage } from './nav';
+import { SHOW_COMPUTER_SETTINGS, transferTitle, settingsPage } from './nav';
+// LABIB: Settings in four sections, each a page with its pages as tabs across the top (@labib/ui/settingsGroups)
+import {
+  SETTINGS_GROUPS, SETTINGS_TAB_PANEL, SettingsTabs, rememberSettingsTab, settingsGroupEntry, settingsGroupLabel, settingsGroupOf, settingsTabId,
+  type SettingsGroupId,
+} from '@labib/ui/settingsGroups';
+import { SettingsBlocks, SettingsGear, SettingsUser } from './settingsIcons';
+import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
 import { shortcut } from '../../lib/platform';
@@ -40,7 +47,7 @@ import { useMacName } from '../../lib/macName';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useCloud } from '../cloud/cloudAccount';
 // LABIB: Settings › Workspace (@labib/ui/workspaces): its page, its heading and whether this computer has workspaces
-import { WorkspaceSettingsHeading, WorkspaceSettingsSection, useWorkspaceSettingsShown } from '../workspaces/WorkspacesHost';
+import { WorkspaceSettingsSection, useWorkspaceSettingsShown } from '../workspaces/WorkspacesHost';
 
 /*
  * Settings is a centred overlay over the dimmed app, about 898×700, drawn as the reference's Settings is (the owner's call
@@ -80,10 +87,17 @@ const PAGES: Record<SettingsSection, ComponentType> = {
  * fill under the pointer, and the chosen or pressed one the darker fill, in place.
  */
 const NAV_ROW =
-  'no-drag relative flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-left text-[15px] leading-5 text-fg select-none outline-none ' +
+  // LABIB: at least 32px, and a section's name may take a second line
+  'no-drag relative flex min-h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] py-1.5 text-start text-[15px] leading-5 text-fg select-none outline-none ' +
   'focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] focus-visible:ring-inset';
 const NAV_ROW_IDLE = 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]';
 const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
+
+// LABIB: the sections' icons in the menu (Lucide's, as the pages had)
+const GROUP_ICONS: Record<SettingsGroupId, LucideIcon> = { general: SettingsGear, account: SettingsUser, agents: SettingsBlocks, integrations: AppsAdd };
+
+/** LABIB: whether a page is a tab here: shown, and Computer use only where it exists (a link to it still opens it) */
+const tabShown = (id: SettingsSection, shown: (id: SettingsSection) => boolean): boolean => shown(id) && (id !== 'computer' || SHOW_COMPUTER_SETTINGS);
 
 /** Which pages show here: Voice on a cloud computer only once it reads aloud, no Account/Billing without the account service, Team only on a team. */
 function useShownPages(): (id: SettingsSection) => boolean {
@@ -114,26 +128,25 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   const shown = useShownPages();
   const searching = query.trim().length > 0;
 
-  // one list, no headings (the owner's call 2026-11-14, "rm grouping in settings"): the rows keep the order nav.ts
-  // lists them in (account, AI, connections, the computer, the app), a little space between one group and the next
-  const items = SETTINGS_NAV_ITEMS.filter((r) => shown(r.id));
+  // LABIB: four rows, one per section (the owner's ask 2026-12-04); a row opens its section on the tab last open in it
+  const group = settingsGroupOf(active)?.id ?? 'general';
   const rows = (
     <ul className="flex flex-col gap-0.5">
-      {items.map((r, i) => {
-        const on = !searching && r.id === active;
+      {SETTINGS_GROUPS.map(({ id }) => {
+        const on = !searching && id === group; // LABIB: the open section's row
         return (
-          <li key={r.id} className={cn(i > 0 && items[i - 1]!.group !== r.group && 'mt-2.5')}>
-            {/* LABIB: the Workspace group is headed by the workspace's mark and name */}
-            {r.group === 'workspace' && items[i - 1]?.group !== 'workspace' ? <WorkspaceSettingsHeading /> : null}
+          <li key={id}>
+            {/* LABIB: a section's row, its icon and name (two lines at most), Permissions' dot on Account & administration */}
             <button
               type="button"
               aria-current={on ? 'page' : undefined}
               className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
-              onClick={() => { setQuery(''); ui.openSettings(r.id); }}
+              // LABIB: the section opens on its last tab
+              onClick={() => { setQuery(''); ui.openSettings(settingsGroupEntry(id, (p) => tabShown(p as SettingsSection, shown)) as SettingsSection); }}
             >
-              <Icon icon={r.icon} size={16} className="shrink-0" />
-              <span className="truncate">{r.label}</span>
-              {r.id === 'permissions' && permissionsNeeded ? <span aria-label={t('settings.needsAttention')} className="ml-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
+              <Icon icon={GROUP_ICONS[id]} size={16} className="shrink-0" />
+              <span className="min-w-0 flex-1 text-start">{settingsGroupLabel(id)}</span>
+              {id === 'account' && permissionsNeeded ? <span aria-label={t('settings.needsAttention')} className="ms-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
             </button>
           </li>
         );
@@ -141,8 +154,9 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
     </ul>
   );
 
+  // LABIB: 216px wide (was 197px), for the sections' longer names
   return (
-    <nav aria-label={t('settings.nav.aria')} className="flex w-[197px] shrink-0 flex-col border-e border-[var(--st-divider)]">
+    <nav aria-label={t('settings.nav.aria')} className="flex w-[216px] shrink-0 flex-col border-e border-[var(--st-divider)]">
       {/* the top: the search field, always there (the owner's call 2026-11-27: "like command K but for it"), a nav
           row's size and shape with a hairline round it */}
       <div className="shrink-0 px-3 pt-[17px] pb-2">
@@ -226,17 +240,35 @@ function SettingsResults({ results, at, setAt, onPick }: {
   );
 }
 
-/** The section's page: its title and line (✕ sits at the overlay's top right), then its settings scrolling below them. */
+/**
+ * LABIB: the section's page: its name (✕ sits at the overlay's top end) and its pages as tabs across the top (the
+ * owner's ask 2026-12-04), then the open tab's settings scrolling below them.
+ */
 function SettingsContent() {
   const t = useT();
+  const shown = useShownPages(); // LABIB: which tabs show here
   const section = useStore((s) => s.settingsSection) ?? 'general';
   const target = useStore((s) => s.settingsTarget);
   const onCloud = useCloudLink((c) => c.computer === 'cloud');
-  const page = settingsPage(section);
-  const Page = PAGES[section];
+  const Page = PAGES[section]; // LABIB: the page alone (its title is the section's now)
   const scroller = useRef<HTMLDivElement>(null);
   const macName = useMacName();
-  const title = section === 'transfer' ? transferTitle(macName) : page.label;
+  // LABIB: the section this page is a tab of, its tabs that show here (the open one always), and the tab kept as the
+  // section's last
+  const group = settingsGroupOf(section) ?? SETTINGS_GROUPS[0]!;
+  const permissionsNeeded = usePermissionsNeeded();
+  const tabs = group.tabs.filter((id) => id === section || tabShown(id as SettingsSection, shown)).map((id) => {
+    const p = settingsPage(id as SettingsSection);
+    return {
+      id,
+      // the workspace's own page is "General" in its old group; here it is the Workspace tab
+      label: id === 'workspace' ? t('labib.workspaces.settings.group') : p.label,
+      // Transfer's names the Mac the bots come from ("Transfer from Sarthak’s MacBook Pro")
+      title: id === 'transfer' ? transferTitle(macName) : id === 'general' && onCloud ? t('settings.page.general.desc.cloud') : p.description,
+      after: id === 'permissions' && permissionsNeeded ? <span aria-label={t('settings.needsAttention')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : undefined,
+    };
+  });
+  useEffect(() => { rememberSettingsTab(section); }, [section]);
 
   // each section starts at the top
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [section]);
@@ -257,17 +289,19 @@ function SettingsContent() {
 
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* a header row above the scroller, so ✕ never sits on the scrollbar or a card: the page's title and line on the
-          content's left edge (the same gutter as the scroller below, so they line up), ✕ level with the title */}
-      <div className="relative mr-1.5 shrink-0 overflow-hidden pt-8 [scrollbar-gutter:stable]">
-        <header className="mx-auto flex w-full max-w-4xl flex-col pr-14 pl-[45px]">
-          {/* the title alone, as the reference's pages have it (each page's line stays its tooltip and the search's) */}
-          <h1 title={section === 'general' && onCloud ? t('settings.page.general.desc.cloud') : page.description} className="text-[20px] leading-6 font-medium text-fg">{title}</h1>
+      {/* LABIB: logical paddings and the tab row. A header row above the scroller, so ✕ never sits on the scrollbar or a card: the section's name and its tabs on
+          the content's start edge (the same gutter as the scroller below, so they line up), ✕ level with the name */}
+      <div className="relative me-1.5 shrink-0 overflow-hidden pt-8 [scrollbar-gutter:stable]">
+        <header className="mx-auto flex w-full max-w-4xl flex-col ps-[45px] pe-14">
+          {/* LABIB: the section's name; each page's line stays its tab's tooltip and the search's */}
+          <h1 className="text-[20px] leading-6 font-medium text-fg">{settingsGroupLabel(group.id)}</h1>
+          <SettingsTabs section={settingsGroupLabel(group.id)} tabs={tabs} value={section} onChange={(id) => ui.openSettings(id as SettingsSection)} />
         </header>
       </div>
-      {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's */}
-      <div ref={scroller} tabIndex={-1} className="mr-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
-        <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[27px] pr-4 pb-9 pl-8">
+      {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's (LABIB: the
+          tab's panel, logical paddings) */}
+      <div ref={scroller} id={SETTINGS_TAB_PANEL} role="tabpanel" aria-labelledby={settingsTabId(section)} tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
+        <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[22px] ps-8 pe-4 pb-9">
           <Page key={section} />
         </div>
       </div>

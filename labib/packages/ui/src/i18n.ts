@@ -31,6 +31,7 @@ import { CLOUD_PROMO_AR, CLOUD_PROMO_EN } from './cloudPromo/strings';
 import { TASKS_AR, TASKS_EN } from './tasks/strings';
 import { NOTES_AR, NOTES_EN } from './notes/strings';
 import { THEME_AR, THEME_EN } from './theme/strings';
+import { SETTINGS_GROUPS_AR, SETTINGS_GROUPS_EN } from './settingsGroups/strings';
 
 type Table = Record<string, string>;
 
@@ -97,6 +98,8 @@ export const EN: Table = {
   ...TASKS_EN,
   ...NOTES_EN,
   ...THEME_EN,
+  // Settings' four sections and their tab row
+  ...SETTINGS_GROUPS_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -274,6 +277,7 @@ export const AR: Table = {
   ...TASKS_AR,
   ...NOTES_AR,
   ...THEME_AR,
+  ...SETTINGS_GROUPS_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',
