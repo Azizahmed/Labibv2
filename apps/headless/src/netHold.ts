@@ -11,17 +11,21 @@
  *   group with no lease is refused (`unattributed`), and a core that is stopped or silent leaves the egress refusing.
  * - **Tickets.** A Claude Code or OpenCode command that already waited its countdown gives its session a one-shot ticket
  *   for a minute, so the request it makes doesn't raise a second card (§9.1).
+ * - **Level 2's trust** (§3.2, phase 3). Where the egress made Labib's certificate (`bundle.pem` in its folder), each
+ *   agent session's environment points its programs' roots at it (`netTrustEnv`), and its git reaches GitHub over
+ *   HTTPS instead of SSH (§9.5), so a push is told from a fetch. Nothing else trusts it: not the
+ *   system, not Chromium, not the person's terminals.
  *
  * What it never does: write a request's path, query, headers or body anywhere. The egress sends none of them; the card's
  * words come from the rule's label, and the log has the hold's id, the group, the rule and how it ended.
  */
 import { randomBytes } from 'node:crypto';
-import { chmodSync, chownSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, chownSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { AgentRuntime } from '@appubot/agent-runtime';
 import {
-  ACTION_OBJECTS, ACTION_VERBS, NET_GID_POOL, OUTWARD_KINDS, actionLabel, commandOutward, refusalText, isSessionGid, sessionGid, ticketHosts,
+  ACTION_OBJECTS, ACTION_VERBS, NET_GID_POOL, NET_GIT_HTTPS, OUTWARD_KINDS, actionLabel, commandOutward, refusalText, isSessionGid, sessionGid, ticketHosts,
   type OutwardAction, type OutwardGate, type OutwardKind, type OutwardSpec,
 } from '@labib/outward';
 import type { NetHoldHost } from '../../desktop/src/main/core/context';
@@ -130,11 +134,49 @@ export function liveSessionGroups(proc = '/proc', groupFile = '/etc/group'): Set
   return live;
 }
 
+/** Where the egress writes Labib's certificate for agent sessions (`ca.pem`, and `bundle.pem`: the system's roots and it). */
+export const NET_CA_DIR = '/run/labib-net';
+
+/**
+ * What an agent session's environment gets where level 2 is on (§3.2): every root-store variable the spike found its
+ * tools read (curl, git's GnuTLS, Python's requests, Node built by nodejs.org, pip, Cargo, Deno, the AWS CLI), and git's
+ * own settings through its environment (`GIT_CONFIG_COUNT`, after any the session already has) so `git@github.com:o/r`
+ * and `ssh://git@github.com/o/r` go over HTTPS (§9.5). Never written to a file, never given to the person's terminals.
+ */
+export function netTrustEnv(dir: string, env: Record<string, string | undefined> = {}): Record<string, string> {
+  const bundle = join(dir, 'bundle.pem');
+  const out: Record<string, string> = {
+    SSL_CERT_FILE: bundle, CURL_CA_BUNDLE: bundle, REQUESTS_CA_BUNDLE: bundle, GIT_SSL_CAINFO: bundle, PIP_CERT: bundle,
+    CARGO_HTTP_CAINFO: bundle, DENO_CERT: bundle, AWS_CA_BUNDLE: bundle,
+    // Node adds these to its own roots (the image's Node ignores SSL_CERT_FILE)
+    NODE_EXTRA_CA_CERTS: join(dir, 'ca.pem'),
+  };
+  const had = Number(env.GIT_CONFIG_COUNT);
+  let n = Number.isInteger(had) && had > 0 && had < 1000 ? had : 0;
+  for (const host of NET_GIT_HTTPS) {
+    for (const from of [`git@${host}:`, `ssh://git@${host}/`]) {
+      out[`GIT_CONFIG_KEY_${n}`] = `url.https://${host}/.insteadOf`;
+      out[`GIT_CONFIG_VALUE_${n}`] = from;
+      n++;
+    }
+  }
+  out.GIT_CONFIG_COUNT = String(n);
+  return out;
+}
+
+/** `netTrustEnv` for a new session while the egress's certificate is there, else nothing (level 2 off: trust nothing new). */
+export function netTrust(dir: string): (env: Record<string, string | undefined>) => Record<string, string> | undefined {
+  return (env) => (existsSync(join(dir, 'bundle.pem')) ? netTrustEnv(dir, env) : undefined);
+}
+
 /**
  * The agent runtime with every session's programs in a group of its own: the lease key goes in the session's
  * environment (its terminals inherit it in the core, never in the agent), and the lease closes with the session.
+ * `trust`: level 2's environment for a new session (`netTrust`), while the egress has its certificate.
  */
-export function leaseSessions(rt: AgentRuntime, pool: GidPool, log?: Log): AgentRuntime & { sweepSessions(): void } {
+export function leaseSessions(
+  rt: AgentRuntime, pool: GidPool, log?: Log, trust?: (env: Record<string, string | undefined>) => Record<string, string> | undefined,
+): AgentRuntime & { sweepSessions(): void } {
   const bySession = new Map<string, string>();
   const end = (sessionId: string) => {
     const gid = bySession.get(sessionId);
@@ -147,7 +189,8 @@ export function leaseSessions(rt: AgentRuntime, pool: GidPool, log?: Log): Agent
     async createSession(o) {
       const lease = pool.lease({ threadId: o.env?.APPUBOT_THREAD_ID, botId: o.env?.APPUBOT_BOT_ID, providerId: o.providerId });
       try {
-        const info = await rt.createSession({ ...o, env: { ...o.env, [NET_LEASE_ENV]: lease.key } });
+        const env = { ...o.env, ...trust?.(o.env ?? {}), [NET_LEASE_ENV]: lease.key };
+        const info = await rt.createSession({ ...o, env });
         if (bySession.has(info.id)) pool.close(lease.gid); // a session still up, handed back: it keeps its own group
         else {
           lease.sessionId = info.id;
