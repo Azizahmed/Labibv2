@@ -4,14 +4,18 @@
  * stand-in for the person: when a card appears, it reads `<dir>/mode` and presses Undo (`undo`), stops the turn
  * (`stop`), or lets the countdown run out (`go`). Every card and how it settled go to `<dir>/cards.jsonl`.
  *
- *   tsx fake-core.ts <dir> <socket> <egress group id>
+ * It also writes `<dir>/session.env`: what an agent session's environment gets where level 2 is on (`netTrustEnv`, the
+ * real one), for the test's programs to run with.
+ *
+ *   tsx fake-core.ts <dir> <socket> <egress group id> <level 2's certificate folder>
  */
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { createOutwardGate, isSessionGid } from '../../../../packages/outward/src/index';
-import { createEgressServer, Tickets } from '../../../../../apps/headless/src/netHold';
+import { createEgressServer, netTrustEnv, Tickets } from '../../../../../apps/headless/src/netHold';
 
-const [dir, socketPath, group] = process.argv.slice(2);
-if (!dir || !socketPath || !group) throw new Error('usage: fake-core.ts <dir> <socket> <egress group id>');
+const [dir, socketPath, group, caDir] = process.argv.slice(2);
+if (!dir || !socketPath || !group || !caDir) throw new Error('usage: fake-core.ts <dir> <socket> <egress group id> <certificate folder>');
+writeFileSync(`${dir}/session.env`, Object.entries(netTrustEnv(caDir)).map(([k, v]) => `${k}=${v}\n`).join(''));
 const cards = `${dir}/cards.jsonl`;
 const write = (m: Record<string, unknown>) => appendFileSync(cards, `${JSON.stringify(m)}\n`);
 const log = (level: string) => (m: string, meta?: unknown) => appendFileSync(`${dir}/core.log`, `${level} ${m}${meta === undefined ? '' : ` ${JSON.stringify(meta)}`}\n`);

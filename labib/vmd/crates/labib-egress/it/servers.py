@@ -2,7 +2,8 @@
 
   servers.py smtp <port> <dir>     an SMTP sink: each message that reaches DATA's end adds a line to <dir>/smtp.<port>
   servers.py github <dir>          a fake GitHub on port 80: each POST adds its path to <dir>/github.log; GET answers []
-  servers.py tls <dir>             a sink on 443: each connection that sends a ClientHello adds a line to <dir>/tls.log
+  servers.py tls <dir> <address>   a sink on <address>:443: each connection that sends a ClientHello adds a line to <dir>/tls.log
+  servers.py ssh <dir>             an SSH stand-in on port 22: says its version, and each client that answers adds a line to <dir>/ssh.log
   servers.py dns                   a resolver on 53/udp: A answers 10.99.0.1, HTTPS answers with an HTTPS record
   servers.py idle                  port 8080: takes connections and keeps them open (the memory check)
 
@@ -87,10 +88,10 @@ def github(d):
     Both(("::", 80), H).serve_forever()
 
 
-def tls(d):
+def tls(d, address):
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind((HOST, 443))
+    s.bind((address, 443))
     s.listen(64)
     while True:
         c, _ = s.accept()
@@ -102,6 +103,18 @@ def tls(d):
         except OSError:
             pass
         c.close()
+
+
+def ssh(d):
+    class H(socketserver.StreamRequestHandler):
+        def handle(self):
+            self.wfile.write(b"SSH-2.0-sink\r\n")
+            line = self.rfile.readline()
+            if line.startswith(b"SSH-"):
+                append(os.path.join(d, "ssh.log"), "client")
+
+    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    socketserver.ThreadingTCPServer((HOST, 22), H).serve_forever()
 
 
 def dns():
@@ -142,7 +155,9 @@ if __name__ == "__main__":
     elif what == "github":
         github(sys.argv[2])
     elif what == "tls":
-        tls(sys.argv[2])
+        tls(sys.argv[2], sys.argv[3])
+    elif what == "ssh":
+        ssh(sys.argv[2])
     elif what == "dns":
         dns()
     elif what == "idle":

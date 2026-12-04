@@ -9,7 +9,7 @@ import desktopPackage from '../../desktop/package.json';
 import type { Logger } from '../../desktop/src/main/core/util';
 import type { HeadlessConfig } from './config';
 import { giveToAgentUser, resolveNetLeases } from './agentUser';
-import { GidPool, leaseSessions, startNetHold } from './netHold';
+import { GidPool, leaseSessions, netTrust, startNetHold } from './netHold';
 import { SECRET_ENV, agentBin } from './env';
 import type { LocaleState } from './locale';
 import { xvncScreen } from './rfb';
@@ -56,7 +56,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     // the runtime's folder holds only the agents' own (their sign-in homes, scratch, the browser catcher)
     runtime: (hooks) => {
       const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] });
-      return pool ? (leased = leaseSessions(rt, pool, o.log)) : rt;
+      return pool ? (leased = leaseSessions(rt, pool, o.log, netTrust(cfg.netHold!.caDir))) : rt;
     },
     homeDir: cfg.home,
     ...(cfg.agentUser ? { agentOwn: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}),

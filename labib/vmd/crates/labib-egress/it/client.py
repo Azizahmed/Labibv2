@@ -5,6 +5,7 @@
   client.py dns <server> <name> <type>    one query: ANSWERS <n> <addresses>
   client.py udp <host> <port>             a connected UDP send and receive: DATA, TIMEOUT, or ERR <errno>
   client.py idle <host> <port> <n> <s>    open n connections and keep them <s> seconds: OPEN <n>
+  client.py ssh <host> <port>             an SSH client's first words: the server's version line, or RESET / ERR
 """
 import errno
 import smtplib
@@ -92,5 +93,17 @@ def idle(host, port, n, secs):
     time.sleep(float(secs))
 
 
+def ssh(host, port):
+    try:
+        with socket.create_connection((host, int(port)), timeout=20) as s:
+            s.sendall(b"SSH-2.0-OpenSSH_9.9 test\r\n")
+            s.settimeout(20)
+            print(s.recv(200).decode(errors="replace").strip() or "CLOSED")
+    except ConnectionResetError:
+        print("RESET")
+    except OSError as e:
+        print("ERR %s %s" % (type(e).__name__, e))
+
+
 if __name__ == "__main__":
-    {"smtp": smtp, "tls": tls, "dns": dns, "udp": udp, "idle": idle}[sys.argv[1]](*sys.argv[2:])
+    {"smtp": smtp, "tls": tls, "dns": dns, "udp": udp, "idle": idle, "ssh": ssh}[sys.argv[1]](*sys.argv[2:])

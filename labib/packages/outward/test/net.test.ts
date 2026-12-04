@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  ACTION_OBJECTS, ACTION_VERBS, NET_ANSWER_HEADER, NET_DESTINATIONS, NET_NEVER, NET_SERVICES, actionLabel, createOutwardGate, graphqlOperation, isSessionGid,
+  ACTION_OBJECTS, ACTION_VERBS, NET_ANSWER_HEADER, NET_DESTINATIONS, NET_GIT_HTTPS, NET_NEVER, NET_SERVICES, actionLabel, createOutwardGate, graphqlOperation, isSessionGid,
   netAnswer, netMatch, netRulesData, netSpec, neverTouched, notRunText, pathParts, sessionGid, ticketHosts, type NetRequest, type OutwardHold, type OutwardSettled,
 } from '../src/index';
 
@@ -124,6 +124,22 @@ describe('the first list: method and path to kind and label', () => {
 
   it('holds a listed service whole when the program refuses Labib\'s certificate', () => {
     expect(netMatch({ host: 'api.github.com', port: 443, gid, whole: true })).toMatchObject({ hold: true, level: 1, rule: 'github.connection', kind: 'send' });
+  });
+
+  it('holds what is left of git over SSH to GitHub, GitLab and Bitbucket whole, and leaves their HTTPS to level 2 (§9.5)', () => {
+    const ssh = netMatch({ host: 'github.com', port: 22, gid });
+    expect(ssh).toMatchObject({ hold: true, level: 1, rule: 'git.ssh' });
+    if (!ssh.hold) throw new Error('not held');
+    expect(actionLabel(ssh.action)).toBe('Git over SSH · send request (github.com)');
+    expect(actionLabel(ssh.action, 'ar')).toBe('⁨Git over SSH⁩ · إرسال طلب (⁨github.com⁩)');
+    expect(netMatch({ host: 'ssh.github.com', port: 443, gid })).toMatchObject({ hold: true, rule: 'git.ssh-alt' });
+    expect(netMatch({ host: 'altssh.gitlab.com', port: 443, gid })).toMatchObject({ hold: true, rule: 'git.ssh-alt' });
+    // the same hosts over HTTPS: a TLS connection is not held whole (its requests are decided one by one)
+    expect(netMatch({ host: 'github.com', port: 443, gid })).toEqual({ hold: false, why: 'pass' });
+    expect(netMatch({ host: 'gitlab.com', port: 443, gid })).toEqual({ hold: false, why: 'pass' });
+    // only hosts whose HTTPS pushes level 2 reads: a rewrite elsewhere would turn a held SSH push into an unheld one
+    expect(NET_GIT_HTTPS).toEqual(['github.com']);
+    for (const host of NET_GIT_HTTPS) expect(NET_SERVICES.some((s) => s.hosts.includes(host) && s.rules.some((r) => r.paths.some((p) => p.endsWith('/git-receive-pack'))))).toBe(true);
   });
 
   it('says it was held at the network, with the rule as its tool name', () => {
@@ -368,6 +384,28 @@ function netCases() {
     { host: 'hooks.slack.com', port: 443, gid: 'labib' },
     { host: 'hooks.slack.com', port: 443, gid: 'labib-n64' },
     { host: '[fd99::1]:587', gid, port: 587 },
+    { host: 'github.com', port: 22, gid },
+    { host: 'ssh.github.com', port: 443, gid },
+    { host: 'gitlab.com', port: 443, gid },
+    req('github.com', 'POST', '/acme/site.git/git-receive-pack', { whole: true }),
+  ];
+  const bodies = [
+    '{"query":"query { viewer { login } }"}',
+    '{"query":"{ viewer { login } }","variables":{}}',
+    '{"query":"mutation($i: CreateIssueInput!) { createIssue(input: $i) { issue { id } } }"}',
+    '{"query":"\\n  mutation AddComment { addComment }"}',
+    '{"query":"query A { a } mutation B { b }","operationName":"B"}',
+    '[{"query":"query { a }"},{"query":"mutation { b }"}]',
+    '{"query":"subscription { x }"}',
+    '{"id":"persisted-123"}',
+    `{"query":"query { ${'a '.repeat(3000)} }"}`,
+    '{"query":"query { mutations }"}',
+    '{"query":"query { a(x: \\"mutation\\") }"}',
+    '{"query" : "# mutation\\nquery { a }"}',
+    '{"query":"#c\\n{ a }"}',
+    '{"query":"query { a }", "query":"subscription { b }"}',
+    '{"query":"subscription S { a }"} {"query":"subscription { b }"}',
+    '',
   ];
   return {
     match: inputs.map((i) => {
@@ -378,5 +416,6 @@ function netCases() {
       { outcome, kind: 'send', labels: ['SMTP · send email (mail.example.com)'] },
       { outcome, kind: 'post', labels: ['GitHub · create issue (acme/site)', 'GitHub · push commits'] },
     ]).map((c) => ({ ...c, ...netAnswer(c.kind as 'send' | 'post', c.outcome, c.labels) })),
+    graphql: bodies.map((body) => ({ body, op: graphqlOperation(body) })),
   };
 }
