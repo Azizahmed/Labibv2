@@ -83,7 +83,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     c.header('x-content-type-options', 'nosniff');
     c.header('referrer-policy', 'no-referrer');
     if (!c.req.path.startsWith('/v1/')) {
-      c.header('content-security-policy', `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
+      // img-src data: only: the tab's icon is Labib's mark inlined as a data URL (pages.ts layout); nothing is fetched
+      c.header('content-security-policy', `default-src 'none'; img-src data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
       c.header('cache-control', 'no-store');
     } else c.header('cache-control', 'no-store');
   });

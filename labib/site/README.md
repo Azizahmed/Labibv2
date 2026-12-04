@@ -18,7 +18,7 @@ pnpm dev                          # http://localhost:3000 while editing
 ```
 
 The output is **`labib/site/out/`** (git-ignored): one `index.html` per page (`/pricing/index.html`,
-`/en/legal/terms/index.html`…), `404.html`, `_next/` (scripts and CSS) and `brand/` (the owl, the logo and IBM Plex
+`/en/legal/terms/index.html`…), `404.html`, `_next/` (scripts and CSS) and `brand/` (the mark, its favicons, the logo and IBM Plex
 Sans Arabic, copied from `labib/packages/brand` by `scripts/brand-assets.mjs`). Copy the whole folder to the web root.
 
 ## Where the content comes from

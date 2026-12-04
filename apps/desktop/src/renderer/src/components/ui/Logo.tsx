@@ -1,7 +1,11 @@
 import { APP_MARK, APP_MARK_VISOR_TRANSFORM, appMarkEyePath, appMarkEyeWidth } from '@appubot/chat-core';
 import appIcon from '../../assets/app-icon.png';
 
-/** AppuBot's app icon (the orange bot; `scripts/make-icon.mjs` renders it from the Icon Composer bundle). */
+/**
+ * LABIB: the app's logo inside it, the original look's owl tile (labib/packages/brand/assets/icons/logo-original-512.png).
+ * It is no longer the app icon: that is Labib's mark for everyone (the owner's decision, 2026-12-04), while what the app
+ * shows inside stays with the look, so this picture did not change with it.
+ */
 export function Logo({ size = 40, className }: { size?: number; className?: string }) {
   return <img src={appIcon} width={size} height={size} alt="Labib" draggable={false} className={className} />;
 }

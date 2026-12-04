@@ -3,33 +3,28 @@
  * with the bots talked to last (a voice call from the menu bar, `voiceBar.ts`; More Bots for the rest, End Call during
  * one), Open AppuBot, Quick Settings (pause computer use, work in the background, keep awake), Settings…, About,
  * Feedback & Support (the support chat widget, email, What's New, the site), Restart to Update once one is downloaded and Quit
- * (asks only while a bot is working). Shortcuts are shown, not registered (the app menu owns ⌘Q). On macOS the icon is the logo's bot as a template glyph
- * (`trayGlyph.ts`); elsewhere it is the app icon, which a dark or light taskbar both show (a black template glyph would
- * vanish on a dark one).
+ * (asks only while a bot is working). Shortcuts are shown, not registered (the app menu owns ⌘Q). LABIB: on macOS the icon is
+ * Labib's mark as a template glyph (`trayGlyph.ts`); elsewhere it is the mark in its own colours, drawn at each size the
+ * taskbar asks for, which a dark or light taskbar both show (a black template glyph would vanish on a dark one).
  */
 import { Menu, Tray, app, nativeImage, shell, type MenuItemConstructorOptions, type NativeImage } from 'electron';
 import { computerUseSupported, machineName, type EventName, type PowerStatus } from '@appubot/protocol';
 import type { Core } from '../core/app';
-import { drawGlyph } from './trayGlyph';
-import { appIconPath, mainWindow, showMainWindow } from './window';
+import { drawGlyph, drawMark } from './trayGlyph';
+import { mainWindow, showMainWindow } from './window';
 import { closeVoiceBar, onVoiceBarChange, openVoiceBar, voiceBarBot } from './voiceBar';
 // LABIB: no Crisp support chat (support is email to support@labib.bot)
 
 function trayIcon(): NativeImage {
+  // LABIB: Windows and Linux: the mark in colour, each size drawn on its own pixels rather than the app icon shrunk
   if (process.platform !== 'darwin') {
-    const icon = nativeImage.createFromPath(appIconPath());
-    if (!icon.isEmpty()) {
-      // Linux tray hosts scale it themselves; Windows takes a 16px image (and a sharper one on high-DPI screens)
-      if (process.platform !== 'win32') return icon.resize({ width: 64, height: 64, quality: 'best' });
-      const img = nativeImage.createEmpty();
-      for (const scaleFactor of [1, 1.5, 2]) {
-        const px = Math.round(16 * scaleFactor);
-        img.addRepresentation({ scaleFactor, width: px, height: px, dataURL: icon.resize({ width: px, height: px, quality: 'best' }).toDataURL() });
-      }
-      return img;
-    }
+    // Linux tray hosts scale it themselves (a 22 to 24 px slot); Windows takes 16 px, and more on high-DPI screens
+    const sizes: [scale: number, px: number][] = process.platform === 'win32' ? [[1, 16], [1.25, 20], [1.5, 24], [2, 32]] : [[1, 32], [2, 64]];
+    const img = nativeImage.createEmpty();
+    for (const [scaleFactor, px] of sizes) img.addRepresentation({ scaleFactor, width: px, height: px, buffer: drawMark(px) });
+    return img;
   }
-  // the logo's bot as a template glyph, 18pt like the system's own menu bar icons
+  // the mark as a template glyph, 18pt like the system's own menu bar icons
   const img = nativeImage.createFromBitmap(drawGlyph(18), { width: 18, height: 18, scaleFactor: 1 });
   img.addRepresentation({ scaleFactor: 2, width: 36, height: 36, buffer: drawGlyph(36) });
   img.setTemplateImage(true);
