@@ -17,6 +17,7 @@ import { startVoice } from '../../features/voice/useVoiceConversation';
 import { currentVoiceRoute } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
+import { plusActions } from '../../features/rail/PlusMenu'; // LABIB: New agent and Hire a team, the + menu's own actions
 import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
@@ -140,7 +141,11 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
   return [
     ...(botId ? [a('new-thread', SquarePen, 'New thread', () => void startThread(botId), shortcut('N'))] : []),
     ...page('new-thread', 'New thread with…', 'chat start'),
-    a('new-bot', Plus, 'New bot', () => ui.openModal({ kind: 'new-bot' }), undefined, 'create add agent'),
+    // LABIB: New agent and Hire a team, as the + beside the workspace switcher has them (features/rail/PlusMenu), so both
+    // are here while the chats panel and its + are hidden; found by their words in English and in Arabic either way (the
+    // Arabic with and without its marks: the search keeps a shadda or tanween as typed)
+    a('new-bot', Plus, t('labib.rail.newAgent'), () => plusActions.newAgent(), undefined, 'new create add agent bot وكيل جديد أنشئ أضف روبوت'),
+    a('hire', Users, t('labib.hire.open'), () => plusActions.hire(), undefined, 'hire team teams gallery ready-made وظّف فريقًا وظف توظيف فريق فرق'),
     ...(botId && voice ? [a('voice', AudioLines, 'Talk to this bot', () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
     ...(s.selectedThreadId ? [a('find', Search, 'Find in chat', openFind, shortcut('F'), 'search')] : []),
     ...page('model', 'Switch model…', 'agent llm'),
@@ -164,6 +169,23 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     ...page('settings', 'Open a settings page…', 'preferences options'),
   ];
 }
+
+/** how well a folded query matches a row in the root search: its name, then what else finds it */
+const rowMatch = (n: string, r: Row, typos: boolean) => matchFields(n, [{ value: r.label, weight: 1, midWord: !!r.midWord }, ...(r.find ?? [])], { typos });
+
+/** LABIB: the Actions rows a query finds, best first, as the root search ranks them (tests) */
+export function findActions(query: string): { key: string; label: string; run?: () => void }[] {
+  const n = foldQuery(query);
+  const botId = getState().selectedBotId;
+  return rankGroups([{ group: 'actions', items: actions(botId, pages(botId)) }], (r, typos) => rowMatch(n, r, typos))
+    .flatMap(({ ranked }) => ranked.map(({ item }) => item));
+}
+
+/** LABIB: the Actions rows listed with no query (tests) */
+export const listedActions = (): { key: string; label: string; icon?: LucideIcon; run?: () => void }[] => {
+  const botId = getState().selectedBotId;
+  return actions(botId, pages(botId));
+};
 
 /** Settings' pages and the settings on them, as rows the search finds (the list without a query shows none). */
 function settingRows(): Row[] {
@@ -299,7 +321,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
         { group: { id: 'actions', label: 'Actions', limit: Infinity }, items: [...actionRows, ...nestedRows] },
         { group: { id: 'settings', label: 'Settings', limit: SETTINGS_LIMIT }, items: settingRows() },
       ],
-      (r, typos) => matchFields(n, [{ value: r.label, weight: 1, midWord: !!r.midWord }, ...(r.find ?? [])], { typos }),
+      (r, typos) => rowMatch(n, r, typos), // LABIB: the scorer shared with findActions (paletteActions.test.ts)
       (r) => ({ pickedAt: pickedFor(picks, r.key, n), usedAt: r.time ?? 0 }),
     );
     const out: Group[] = ranked.map(({ group, ranked: rows }) => ({
