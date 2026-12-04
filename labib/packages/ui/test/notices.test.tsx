@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { installTranslations } from '../src/i18n';
 import {
-  announcement, Countdown, createOutwardNotices, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
+  announcement, closesOnOpen, Countdown, createOutwardNotices, deckFocus, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
   undoChoices, undoLabel, type NoticeLike, type OutwardNotice,
 } from '../src/notices';
 
@@ -159,5 +159,32 @@ describe('the Undo setting', () => {
     await arabic();
     expect(undoLabel(8)).toBe('8 ثوانٍ');
     expect(undoLabel(30)).toBe('30 ثانية');
+  });
+});
+
+describe('the deck answers a click and focus without losing a countdown', () => {
+  it('opens a counting-down notice’s chat and keeps its card, so Undo stays in sight', () => {
+    expect(closesOnOpen({ countdown: { endsAt: 9000, totalMs: 8000 } })).toBe(false);
+    // once it has settled (or any other notice), opening it closes it as before
+    expect(closesOnOpen({})).toBe(true);
+    expect(closesOnOpen({ countdown: undefined })).toBe(true);
+  });
+
+  it('lets go of the deck when the focused Undo goes with its card, so later notices time out again', () => {
+    let held = deckFocus(false, { type: 'in', keyboard: true });
+    expect(held).toBe(true);
+    // Undo turned busy: React removed the focused button, and no focusout came
+    held = deckFocus(held, { type: 'changed', inside: false });
+    expect(held).toBe(false);
+    // focus still on a card in the deck: it holds
+    expect(deckFocus(true, { type: 'changed', inside: true })).toBe(true);
+  });
+
+  it('holds the deck for keyboard focus only, not a click’s', () => {
+    expect(deckFocus(false, { type: 'in', keyboard: false })).toBe(false);
+    expect(deckFocus(true, { type: 'out', inside: true })).toBe(true);
+    expect(deckFocus(true, { type: 'out', inside: false })).toBe(false);
+    expect(deckFocus(true, { type: 'escape' })).toBe(false);
+    expect(deckFocus(true, { type: 'empty' })).toBe(false);
   });
 });
