@@ -295,7 +295,7 @@ export function botLoginsText(logins: CloudTeamLogins, owner?: { email: string }
 }
 
 /**
- * A team's tile colour, from its name (the tile wears AppuBot's mark on it, `APP_MARK`): the same team, the same colour
+ * A team's tile colour, from its name (LABIB: the tile wears Labib's logo on it, the renderer's `LogoMark`): the same team, the same colour
  * on the desktop and the phone. No orange, red or amber: those would read as the app's own orange.
  */
 export const TEAM_TINTS = ['#3a6ff7', '#14a37f', '#8f5cf6', '#2b9bd8', '#c2417a', '#5856d6', '#5f6f84'] as const;

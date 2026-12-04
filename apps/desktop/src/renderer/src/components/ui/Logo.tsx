@@ -1,30 +1,23 @@
-import { APP_MARK, APP_MARK_VISOR_TRANSFORM, appMarkEyePath, appMarkEyeWidth } from '@appubot/chat-core';
-import appIcon from '../../assets/app-icon.png';
+// LABIB: Labib's logo inside the app follows the look picked in Settings › Appearance (@labib/ui/theme `ThemedLogo`): the
+// Labib theme's mark, or the original look's owl. The app icon is the mark for everyone (the owner, 2026-12-04). AppuBot's
+// marks (its icon's visor and eyes, chat-core `APP_MARK`) are its trademark and are no longer drawn here.
+import { ThemedLogo } from '@labib/ui/theme';
+import owlTile from '../../assets/app-icon.png';
+import owl from '../../assets/labib-owl.png';
 
-/**
- * LABIB: the app's logo inside it, the original look's owl tile (labib/packages/brand/assets/icons/logo-original-512.png).
- * It is no longer the app icon: that is Labib's mark for everyone (the owner's decision, 2026-12-04), while what the app
- * shows inside stays with the look, so this picture did not change with it.
- */
+/** Labib's logo: the mark (Labib theme) or the owl's tile (the original look, labib/packages/brand logo-original-512.png). */
 export function Logo({ size = 40, className }: { size?: number; className?: string }) {
-  return <img src={appIcon} width={size} height={size} alt="Labib" draggable={false} className={className} />;
+  return <ThemedLogo size={size} original={owlTile} className={className} />;
 }
 
 /**
- * The app icon's face alone (chat-core `APP_MARK`: the dark visor and the cream happy eyes, placed as on the icon), drawn
- * edge to edge over whatever fill sits behind it: a team's tile wears it on the team's colour. Vector, so it stays crisp
- * at any size; under 24 px the eyes are drawn a little bolder.
+ * LABIB: the logo alone, set inside whatever fill sits behind it: a team's tile wears it on the team's colour. The mark
+ * (Labib theme) carries its own sage and cream; the original look's owl stands without its navy tile.
  */
 export function LogoMark({ size = 40, className }: { size?: number; className?: string }) {
-  const { visor } = APP_MARK;
   return (
-    <svg viewBox={`0 0 ${APP_MARK.size} ${APP_MARK.size}`} width={size} height={size} className={className} aria-hidden>
-      <g transform={APP_MARK_VISOR_TRANSFORM}>
-        <rect x={-visor.w / 2} y={-visor.h / 2} width={visor.w} height={visor.h} rx={visor.h / 2} fill={visor.color} />
-        <g fill="none" stroke={APP_MARK.eyeColor} strokeWidth={appMarkEyeWidth(size)} strokeLinecap="round">
-          {APP_MARK.eyes.map((e) => <path key={e.x} d={appMarkEyePath(e)} />)}
-        </g>
-      </g>
-    </svg>
+    <span aria-hidden className={`flex size-full items-center justify-center ${className ?? ''}`}>
+      <ThemedLogo size={Math.round(size * 0.66)} original={owl} decorative />
+    </span>
   );
 }

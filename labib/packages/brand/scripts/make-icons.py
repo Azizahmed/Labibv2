@@ -16,8 +16,8 @@ Writes assets/icons/:
                            the site's tab icon and the icon iOS puts on the home screen
   installerHeader.bmp, installerSidebar.bmp, background.tiff
                            the Windows installer's pictures and the macOS .dmg window
-  logo-original-512.png, cloud-promo.webp
-                           the original look's in-app logo and cloud picture (the owl), not icons
+  logo-original-512.png, owl-original-512.png, cloud-promo.webp
+                           the original look's in-app logo (the owl's tile, and the owl alone) and cloud picture, not icons
 
 Usage: python3 labib/packages/brand/scripts/make-icons.py   (needs Pillow; nothing else)
 Then copy them where the app takes them (labib/scripts/rebrand.mjs PICTURES lists each; the brand test checks them).
@@ -160,6 +160,13 @@ def original_look() -> None:
     bird = owl()
     # the app's in-app logo in the original look (apps/desktop/src/renderer/src/assets/app-icon.png)
     tile(512, bird).save(os.path.join(OUT, 'logo-original-512.png'))
+    # the owl alone on transparent, for where the logo sits on a colour of its own (a team's tile,
+    # apps/desktop/src/renderer/src/assets/labib-owl.png)
+    scale = 512 / max(bird.size)
+    alone = bird.resize((round(bird.width * scale), round(bird.height * scale)), Image.LANCZOS)
+    square = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
+    square.alpha_composite(alone, ((512 - alone.width) // 2, (512 - alone.height) // 2))
+    square.save(os.path.join(OUT, 'owl-original-512.png'), optimize=True)
     # the cloud picture (880x360) in place of AppuBot's (not licensed to us: AppuBot's NOTICE)
     promo = Image.new('RGBA', (880, 360), NAVY + (255,))
     for i in range(6):
