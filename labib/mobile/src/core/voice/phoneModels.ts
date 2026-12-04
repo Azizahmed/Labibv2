@@ -4,6 +4,8 @@
  * voice, downloaded from the same pinned files (same sha256) into the same folders. Pure.
  */
 import type { ComputerCloud } from '../voiceCloud';
+import { translate, translatePlural, type Lang } from '../i18n';
+import type { MessageKey } from '../strings';
 import {
   VOICE_MODEL_SPECS, findVoiceModel, isSttModel, isTtsModel, sttLanguageFor, voiceFor, voiceSpecBytes,
   type VoiceModelId, type VoiceModelInfo, type VoiceSttModelId, type VoiceTtsModelId,
@@ -168,4 +170,18 @@ export const SPACE_MARGIN_BYTES = 500e6;
 /** Whether a download fits, and whether it asks first (mobile data). */
 export function downloadCheck(o: { bytesLeft: number; free: number; metered: boolean; cellular: boolean }): { fits: boolean; askFirst: boolean } {
   return { fits: o.free >= o.bytesLeft + SPACE_MARGIN_BYTES, askFirst: (o.metered || o.cellular) && o.bytesLeft >= BIG_ON_MOBILE_BYTES };
+}
+
+/**
+ * Which languages a model speaks (protocol's English `speaks`: "English", "14 languages", "About 100 languages"), in
+ * the phone's language, as Settings › Voice says it on the desktop. One Labib doesn't know yet stays as it came.
+ */
+export function speaksWords(speaks: string, lang: Lang): string {
+  if (lang === 'en') return speaks;
+  const n = /^(\d+) languages$/.exec(speaks);
+  if (n) return translatePlural(lang, 'vs.speaks.langs', Number(n[1]));
+  if (speaks === 'About 100 languages') return translate(lang, 'vs.speaks.about100');
+  const key = `vs.speaks.${speaks}` as MessageKey;
+  const said = translate(lang, key);
+  return said === key ? speaks : said;
 }

@@ -5,28 +5,31 @@ import type { ConnectStatus, Device, NetRoute } from '@appubot/protocol';
 import { Badge, Button, EmptyState, Icon, Input, StatusDot, Switch, cn, type BadgeTone } from '../../../components/ui';
 import { call, confirm } from '../../../lib/actions';
 import { optimisticCall } from '../../../lib/optimistic';
-import { timeAgo } from '@appubot/chat-core';
 import { useNow } from '../../../lib/hooks';
 // LABIB: Labib's change, registered in docs/UPSTREAM.md
-import { useT } from '../../../lib/i18n'; // LABIB
+import { useT } from '../../../lib/i18n'; // LABIB: in the interface's language
 import { native } from '../../../lib/native';
-import { MACHINE, THIS_MACHINE } from '../../../lib/platform';
 import { setState, ui, useStore } from '../../../lib/store';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup, updateSettings } from './shared';
 import { TailscaleGuide } from '../TailscaleGuide';
 import { useThisComputer } from '../../cloud/thisComputer';
 import { settingAnchorId } from '../nav';
+// LABIB: the page in the interface's language (labib.set.dev.*, العربية 6)
+import { here, keep, st, thisMachineCap, titleWords } from '../settingsWords';
+import { agoWords } from '@labib/ui/appWords';
+import { t as say } from '../../../lib/i18n';
 
 const PLATFORM_ICON: Partial<Record<Device['platform'], LucideIcon>> = {
   ios: Smartphone, android: Smartphone, desktop: Laptop, web: Globe, cli: Terminal,
 };
 /** How a device reaches this Mac (its latest connection). */
-const ROUTE_LABEL: Record<NetRoute, string> = { tailscale: 'Tailscale', lan: 'local network', local: THIS_MACHINE, connect: 'Labib Connect', cloud: 'the internet' };
+// LABIB: said when drawn, in the interface's language
+const routeLabel = (r: NetRoute): string => (r === 'lan' ? st('dev.route.lan') : r === 'cloud' ? st('dev.route.cloud') : r === 'local' ? here().thisMachine : r === 'connect' ? 'Labib Connect' : 'Tailscale');
 
-const ROLE: Record<Device['role'], { label: string; tone: BadgeTone }> = {
-  owner: { label: 'Owner', tone: 'accent' },
-  full: { label: 'Full access', tone: 'indigo' },
-  limited: { label: 'Limited', tone: 'neutral' },
+const ROLE: Record<Device['role'], { readonly label: string; tone: BadgeTone }> = {
+  owner: { get label() { return st('dev.role.owner'); }, tone: 'accent' },
+  full: { get label() { return st('dev.role.full'); }, tone: 'indigo' },
+  limited: { get label() { return st('dev.role.limited'); }, tone: 'neutral' },
 };
 
 function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; now: number }) {
@@ -39,19 +42,21 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
     // the new name shows at once; a refusal puts the old one back
     setEditing(false);
     const res = await optimisticCall('devices.rename', { id: d.id, name: next }, [{ kind: 'patch', coll: 'devices', id: d.id, fields: { name: next } }], {
-      errorTitle: 'Could not rename device', answered: (x) => ({ coll: 'devices', entity: x }),
+      errorTitle: st('dev.couldNotRename'), answered /* LABIB: in the interface's language */: (x) => ({ coll: 'devices', entity: x }),
     });
     if (!res) setName(d.name);
   };
 
   const revoke = () =>
     confirm({
-      title: `Revoke ${d.name}?`,
-      body: 'This device will be disconnected immediately and will need to pair again to reach your bots.',
-      confirmLabel: 'Revoke',
+      // LABIB: in the interface's language
+      title: st('dev.revokeQ', { name: keep(d.name) }),
+      body: st('dev.revokeBody'),
+      confirmLabel: st('dev.revoke'),
       danger: true,
       onConfirm: () => {
-        void optimisticCall('devices.revoke', { id: d.id }, [{ kind: 'remove', coll: 'devices', id: d.id }], { errorTitle: 'Could not revoke device' });
+        // LABIB: in the interface's language (العربية 6)
+        void optimisticCall('devices.revoke', { id: d.id }, [{ kind: 'remove', coll: 'devices', id: d.id }], { errorTitle: st('dev.couldNotRevoke') });
       },
     });
 
@@ -62,52 +67,58 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
   const mobileOn = useStore((s) => s.settings?.notifications.mobile ?? true);
   const setNotifications = (on: boolean) => {
     void optimisticCall('devices.setNotifications', { id: d.id, on }, [{ kind: 'patch', coll: 'devices', id: d.id, fields: { pushOn: on, pushOff: on ? undefined : true } }], {
-      errorTitle: 'Could not change notifications', answered: (x) => ({ coll: 'devices', entity: x }),
+      errorTitle: st('dev.couldNotNotify'), answered /* LABIB: in the interface's language */: (x) => ({ coll: 'devices', entity: x }),
     });
   };
 
-  const seen = d.online ? 'Online now' : d.lastSeenAt ? (timeAgo(d.lastSeenAt, now) === 'now' ? 'Seen just now' : `Seen ${timeAgo(d.lastSeenAt, now)} ago`) : 'Never connected';
+  // LABIB: in the interface's language ("Seen 4m ago": شوهد منذ 4 د)
+  const seen = d.online ? st('dev.onlineNow') : d.lastSeenAt ? st('dev.seen', { ago: agoWords(d.lastSeenAt, now) }) : st('dev.never');
   const meta = [d.tailscaleUser, d.lastIp].filter(Boolean).join(' · ');
-  const via = d.route && d.route !== 'local' ? `${d.online ? 'via' : 'last via'} ${ROUTE_LABEL[d.route]}` : null;
+  const via = d.route && d.route !== 'local' ? st(d.online ? 'dev.via' : 'dev.lastVia', { route: routeLabel(d.route) }) : null;
 
   return (
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       <div className="relative ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
         <Icon icon={PLATFORM_ICON[d.platform] ?? MonitorSmartphone} size={18} />
-        <StatusDot tone={d.online ? 'online' : 'idle'} className="absolute -right-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--ab-bg)]" title={d.online ? 'Online' : 'Offline'} />
+        {/* LABIB: in the interface's language, on the corner the row ends */}
+        <StatusDot tone={d.online ? 'online' : 'idle'} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--ab-bg)]" title={st(d.online ? 'dev.online' : 'dev.offline')} />
       </div>
       <div className="min-w-0 flex-1">
         {editing ? (
           <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-            <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="h-8 max-w-64 text-copy" aria-label="Device name" />
-            <Button type="submit" size="icon-sm" variant="ghost" icon={Check} aria-label="Save name" />
-            <Button size="icon-sm" variant="ghost" icon={X} aria-label="Cancel" onClick={() => { setEditing(false); setName(d.name); }} />
+            {/* LABIB: in the interface's language */}
+            <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="h-8 max-w-64 text-copy" aria-label={st('dev.name')} dir="auto" />
+            <Button type="submit" size="icon-sm" variant="ghost" icon={Check} aria-label={st('dev.saveName')} />
+            <Button size="icon-sm" variant="ghost" icon={X} aria-label={say('common.cancel')} onClick={() => { setEditing(false); setName(d.name); }} />
           </form>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{d.name}</span>
             <Badge tone={ROLE[d.role].tone}>{ROLE[d.role].label}</Badge>
-            {self ? <Badge tone="neutral">This {MACHINE}</Badge> : null}
+            {self ? <Badge tone="neutral">{thisMachineCap() /* LABIB: in the interface's language */}</Badge> : null}
           </div>
         )}
         <div className={cn('mt-0.5 flex flex-wrap items-center gap-x-2', SETTINGS_ROW_DESCRIPTION)}>
           <span>{seen}</span>
-          {via ? <span title={d.route === 'lan' ? `Same Wi-Fi as ${THIS_MACHINE}, without Tailscale` : 'Over your private Tailscale network'}>{via}</span> : null}
-          {d.appVersion && !self ? <span title="The Labib version it ran when it last connected">Labib {d.appVersion}</span> : null}
-          {meta ? <span className="selectable font-mono text-note">{meta}</span> : null}
-          {phone && !self && !pushSetUp ? <span title="Turn them on in Labib on the phone: Settings › Notifications">Notifications not set up</span> : null}
+          {/* LABIB: in the interface's language; addresses kept whole */}
+          {via ? <span title={d.route === 'lan' ? st('dev.sameWifiTip', here()) : st('dev.tailscaleTip')}>{via}</span> : null}
+          {d.appVersion && !self ? <span title={st('dev.versionTip')}>{st('dev.version', { version: keep(d.appVersion) })}</span> : null}
+          {meta ? <bdi className="selectable font-mono text-note">{meta}</bdi> : null}
+          {phone && !self && !pushSetUp ? <span title={st('dev.pushTip')}>{st('dev.pushNotSet')}</span> : null}
         </div>
       </div>
       {!editing ? (
         <div className="flex shrink-0 items-center gap-1">
           {phone && !self && pushSetUp ? (
-            <label className="mr-2 flex items-center gap-2 text-ui text-fg-2" title={mobileOn ? 'Notifications on this phone when a bot finishes, needs you or fails, also with Labib closed there' : 'Phone notifications are off in Settings › General'}>
-              Notifications
-              <Switch label={`Notifications on ${d.name}`} checked={!d.pushOff && mobileOn} disabled={!mobileOn} onChange={(on) => void setNotifications(on)} />
+            // LABIB: in the interface's language, the gap on the side the switch ends
+            <label className="me-2 flex items-center gap-2 text-ui text-fg-2" title={st(mobileOn ? 'dev.pushOnTip' : 'dev.pushOffTip')}>
+              {st('dev.notifications')}
+              <Switch label={st('dev.notificationsOn', { name: keep(d.name) })} checked={!d.pushOff && mobileOn} disabled={!mobileOn} onChange={(on) => void setNotifications(on)} />
             </label>
           ) : null}
-          <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={`Rename ${d.name}`} title="Rename" onClick={() => { setName(d.name); setEditing(true); }} />
-          {!self ? <Button size="sm" variant="danger" onClick={revoke}>Revoke</Button> : null}
+          {/* LABIB: in the interface's language */}
+          <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={st('renameName', { name: keep(d.name) })} title={st('rename')} onClick={() => { setName(d.name); setEditing(true); }} />
+          {!self ? <Button size="sm" variant="danger" onClick={revoke}>{st('dev.revoke')}</Button> : null}
         </div>
       ) : null}
     </div>
@@ -116,14 +127,16 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
 
 /** What AppuBot Connect's state means, in the row's words. */
 function connectDescription(c: ConnectStatus | undefined, enabled: boolean, paired: boolean): string {
-  if (!enabled) return `Off. Phones reach ${THIS_MACHINE} only over Tailscale or the same Wi-Fi.`;
-  if (!paired) return 'Starts when you pair a phone: reach this computer from anywhere, no Tailscale needed, encrypted end to end.';
+  // LABIB: in the interface's language
+  if (!enabled) return st('dev.connect.off', here());
+  if (!paired) return st('dev.connect.unpaired');
   switch (c?.state) {
-    case 'up': return 'Phones reach this computer from anywhere. Everything is encrypted between your phone and this computer.';
-    case 'starting': return 'Connecting…';
-    case 'down': return 'Lost the connection to Labib Connect. Trying again by itself.';
-    case 'error': return c.error ?? 'Something went wrong.';
-    default: return 'Starting…';
+    // LABIB: in the interface's language (العربية 6)
+    case 'up': return st('dev.connect.up');
+    case 'starting': return st('dev.connect.connecting');
+    case 'down': return st('dev.connect.down');
+    case 'error': return c.error ?? st('somethingWrong');
+    default: return st('dev.connect.starting');
   }
 }
 
@@ -135,33 +148,37 @@ function ConnectRow() {
   const [busy, setBusy] = useState(false);
   const setOn = async (on: boolean) => {
     setBusy(true);
-    const res = await call('connect.set', { enabled: on }, { errorTitle: on ? 'Could not turn on Labib Connect' : 'Could not turn off Labib Connect' });
+    const res = await call('connect.set', { enabled: on }, { errorTitle: st(on ? 'dev.connect.couldNotOn' : 'dev.connect.couldNotOff') }); // LABIB: in the interface's language
     setBusy(false);
     if (res) setState((s) => (s.system ? { system: { ...s.system, connect: res } } : {}));
   };
   const reset = () =>
     confirm({
-      title: 'Get a new key?',
-      body: `${THIS_MACHINE}’s current Labib Connect key stops working at once. Paired phones learn the new one when they next connect over Tailscale; otherwise pair them again.`,
-      confirmLabel: 'New key',
+      // LABIB: in the interface's language
+      title: st('dev.connect.newKeyQ'),
+      body: st('dev.connect.newKeyBody', { computer: thisMachineCap() }),
+      confirmLabel: st('dev.connect.newKey'),
       onConfirm: async () => {
-        const res = await call('connect.reset', {}, { errorTitle: 'Could not reset Labib Connect' });
+        // LABIB: in the interface's language (العربية 6)
+        const res = await call('connect.reset', {}, { errorTitle: st('dev.connect.couldNotReset') });
         if (res) setState((s) => (s.system ? { system: { ...s.system, connect: res } } : {}));
       },
     });
   const tone: BadgeTone = status?.state === 'up' ? 'success' : status?.state === 'error' ? 'danger' : status?.state === 'down' ? 'warning' : 'neutral';
-  const label = !enabled ? null : status?.state === 'up' ? 'Connected' : status?.state === 'error' ? 'Problem' : status?.state === 'down' ? 'Reconnecting' : status?.state === 'off' ? (paired ? 'Starting' : null) : 'Connecting';
+  // LABIB: in the interface's language
+  const label = !enabled ? null : st(status?.state === 'up' ? 'dev.connect.connected' : status?.state === 'error' ? 'dev.connect.problem' : status?.state === 'down' ? 'dev.connect.reconnecting' : status?.state === 'off' ? 'dev.connect.startingBadge' : 'dev.connect.connectingBadge');
+  const shown = status?.state === 'off' && !paired ? null : label;
   return (
     <div id={settingAnchorId('Labib Connect')} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className={SETTINGS_ROW_TITLE}>Labib Connect</h3>
-          {label ? <Badge tone={tone}>{label}</Badge> : null}
+          {shown ? <Badge tone={tone}>{shown}</Badge> : null /* LABIB: in the interface's language */}
         </div>
         <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{connectDescription(status, enabled, paired)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {enabled && status?.connectId && status.state !== 'off' ? <Button size="xs" variant="ghost" onClick={reset}>New key</Button> : null}
+        {enabled && status?.connectId && status.state !== 'off' ? <Button size="xs" variant="ghost" onClick={reset}>{st('dev.connect.newKey') /* LABIB: in the interface's language */}</Button> : null}
         <Switch label="Labib Connect" checked={enabled} disabled={busy} onChange={(on) => void setOn(on)} />
       </div>
     </div>
@@ -175,15 +192,15 @@ function ConnectionGroup() {
   return (
     <SettingsGroup
       title="Connection"
-      description={`Your phone tries every way to reach ${THIS_MACHINE} and uses whichever works: the Wi-Fi you share, Tailscale, or Labib Connect from anywhere.`}
+      description={st('dev.connectionDesc', here()) /* LABIB: in the interface's language */}
     >
       <ConnectRow />
       <SettingRow
         title="Same Wi-Fi without Tailscale"
-        description={`Paired phones on ${THIS_MACHINE}’s network connect directly, encrypted end to end, even with Tailscale off. They still need their pairing. Turn off to allow Tailscale only.`}
+        description={st('dev.sameWifiDesc', here()) /* LABIB: in the interface's language */}
       >
         <Switch
-          label="Same Wi-Fi without Tailscale"
+          label={titleWords('Same Wi-Fi without Tailscale') /* LABIB: in the interface's language */}
           checked={gateway.allowLan}
           disabled={gateway.bind !== 'tailscale'}
           onChange={(allowLan) => void updateSettings({ gateway: { ...gateway, allowLan } })}
@@ -199,7 +216,7 @@ export function DevicesSection() {
   // a remote computer's devices are paired through the account; its Connect, Wi-Fi and Tailscale settings don't apply
   const computer = useThisComputer();
   // LABIB: Labib's change, registered in docs/UPSTREAM.md
-  const t = useT(); // LABIB
+  const t = useT(); // LABIB: in the interface's language
   const now = useNow(30_000);
   const [selfId, setSelfId] = useState<string | null>(null);
 
@@ -219,22 +236,22 @@ export function DevicesSection() {
       <SettingsGroup
         title="Paired devices"
         // LABIB: Labib's change, registered in docs/UPSTREAM.md
-        description={computer.remote ? t('labib.pair.cloud.devices') : 'Phones and computers that can talk to your bots over Tailscale or your local network.'}
-        action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>Pair a phone</Button>}
+        description={computer.remote ? t('labib.pair.cloud.devices') : st('dev.desc')}
+        action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{st('pairPhone')}</Button>}
       >
         {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}
         {!others.length ? (
           <EmptyState
             icon={Smartphone}
-            title="No phones paired yet"
+            title={st('dev.noPhones') /* LABIB: in the interface's language */}
             // LABIB: Labib's change, registered in docs/UPSTREAM.md
-            body={computer.remote ? t('labib.pair.cloud.none') : 'Pair the Labib app on your phone to chat with your bots, approve actions and watch live from anywhere.'}
-            action={<Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>Pair a phone</Button>}
+            body={computer.remote ? t('labib.pair.cloud.none') : st('dev.noPhonesBody')}
+            action={<Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{st('pairPhone')}</Button>}
           />
         ) : null}
         {!others.length ? (
           <div className="flex flex-col items-center gap-1 px-4 pb-4">
-            <div className="text-note text-muted">Get the app: point your phone’s camera at one of these</div>
+            <div className="text-note text-muted">{st('dev.getApp') /* LABIB: in the interface's language */}</div>
             <PhoneAppCodes size={64} />
           </div>
         ) : null}

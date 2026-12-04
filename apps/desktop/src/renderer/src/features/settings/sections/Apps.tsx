@@ -6,6 +6,7 @@ import { signOut, useAppsLive, useAppsUi, useConnectedApps } from '../../apps/ap
 import { DISCONNECT_APPS_TITLE } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsCard, SettingsGroup } from './shared';
 import { ConnectorsGroup } from './Connectors';
+import { keep, st, stn } from '../settingsWords'; // LABIB: in the interface's language (العربية 6)
 
 /**
  * Settings › Apps: how many apps are connected and the way to them, and Disconnect all apps. It never names the
@@ -24,21 +25,23 @@ export function AppsSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title="Connected apps" description="Choose which bots use each app." bare>
+      <SettingsGroup title="Connected apps" description={st('apps.desc')} bare>{/* LABIB: in the interface's language */}
         <SettingsCard>
           {total ? (
             <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
               <AppLogoStack toolkits={connected.toolkits} ring="var(--ab-surface)" />
               <div className="min-w-0 flex-1">
-                <h3 className={SETTINGS_ROW_TITLE}>{total} {total === 1 ? 'app' : 'apps'}</h3>
-                <p className={cn('truncate', SETTINGS_ROW_DESCRIPTION)}>{connected.toolkits.map((t) => (working.includes(t.slug) ? t.name : `${t.name} (signed out)`)).join(', ')}</p>
+                {/* LABIB: in the interface's language, with Arabic's plurals */}
+                <h3 className={SETTINGS_ROW_TITLE}>{stn('apps.count', total)}</h3>
+                <p className={cn('truncate', SETTINGS_ROW_DESCRIPTION)}>{connected.toolkits.map((t) => (working.includes(t.slug) ? keep(t.name) : st('apps.signedOut', { name: keep(t.name) }))).join(st('imp.comma'))}</p>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => ui.openApps('connected')}>Manage</Button>
+              <Button size="sm" variant="secondary" onClick={() => ui.openApps('connected')}>{st('manage') /* LABIB: in the interface's language */}</Button>
             </div>
           ) : (
             <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
-              <p className={cn('min-w-0 flex-1', SETTINGS_ROW_DESCRIPTION)}>No apps connected yet. Connect Gmail, Slack, GitHub and more.</p>
-              <Button size="sm" variant="secondary" onClick={() => ui.openApps()}>Connect apps</Button>
+              {/* LABIB: in the interface's language */}
+              <p className={cn('min-w-0 flex-1', SETTINGS_ROW_DESCRIPTION)}>{st('apps.none')}</p>
+              <Button size="sm" variant="secondary" onClick={() => ui.openApps()}>{st('apps.connect')}</Button>
             </div>
           )}
           {/* the apps can't be reached, or their sign-in ended: said here too, not only in the Connect apps popup */}
@@ -48,8 +51,9 @@ export function AppsSection() {
 
       {signedIn ? (
         <SettingsCard>
-          <SettingRow title={DISCONNECT_APPS_TITLE} description="Your bots lose access to every connected app until you connect one again.">
-            <Button size="sm" variant="ghost" onClick={signOut}>Disconnect all</Button>
+          {/* LABIB: in the interface's language */}
+          <SettingRow title={DISCONNECT_APPS_TITLE} description={st('apps.disconnectDesc')}>
+            <Button size="sm" variant="ghost" onClick={signOut}>{st('apps.disconnectAll')}</Button>
           </SettingRow>
         </SettingsCard>
       ) : null}

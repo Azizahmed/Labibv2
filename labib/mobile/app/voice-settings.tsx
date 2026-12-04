@@ -13,7 +13,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { findVoiceModel, voiceFor, voiceModelName, type VoiceModelId } from '@appubot/protocol';
 import type { ModelState } from '../src/core/voice/modelStore';
-import { NABRA_MODELS, downloadCheck, isNabra, modelSize, phoneModel, planFromComputer, sameVoice, type PhoneVoice } from '../src/core/voice/phoneModels';
+import { NABRA_MODELS, downloadCheck, isNabra, modelSize, phoneModel, planFromComputer, sameVoice, speaksWords, type PhoneVoice } from '../src/core/voice/phoneModels';
 import {
   cancelModel, currentRoute, downloadModel, engineInfo, fullPack, loadVoice, models, networkNow, phoneEngine, playSample,
   refreshComputerSetup, refreshSpace, removeAllModels, removeModel, setPhoneVoice, useComputerVoice, usedBytes, voiceStore,
@@ -80,7 +80,7 @@ function ModelRow({ id, label, state }: { id: VoiceModelId; label: string; state
         <AppText weight="semibold" style={{ flex: 1 }}>{name}</AppText>
         <AppText size="small" tone="muted">{size(m.bytes)}</AppText>
       </View>
-      <AppText size="small" tone="muted">{m.info.speaks} · {t('vs.credit', { by: m.info.credit.by, license: m.info.credit.license })}</AppText>
+      <AppText size="small" tone="muted">{speaksWords(m.info.speaks, lang)} · {t('vs.credit', { by: m.info.credit.by, license: m.info.credit.license })}</AppText>
       {m.unavailable ? <Pill tone="danger" label={t(`vs.unavailable.${m.unavailable}` as never)} /> : s.phase === 'ready' ? (
         <View style={{ gap: space.sm }}>
           <View style={styles.titleRow}><Icon name="check" size={16} color={c.success} /><AppText size="small" style={{ color: c.success }}>{t('vs.ready')} · {size(s.used || m.bytes)}</AppText></View>

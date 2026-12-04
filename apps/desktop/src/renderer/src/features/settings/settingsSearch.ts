@@ -4,7 +4,7 @@ import type { LucideIcon } from '../../components/ui/icons';
 import { foldQuery, matchFields, rankGroups, type SearchField, type SearchRange } from '../../components/layout/paletteSearch';
 import type { SettingsSection } from '../../lib/store';
 import { SETTINGS_PAGES, SETTINGS_SEARCH_ENTRIES, settingAnchorId, settingsPage } from './nav';
-import { navTitleWords } from '@labib/ui/appWords'; // LABIB: the titles in the interface's language
+import { titleWords as navTitleWords } from './settingsWords'; // LABIB: the titles in the interface's language (العربية 6: Settings' own too)
 
 export interface SettingRow {
   /** `tab:<page>` or `setting:<page>:<title>` */

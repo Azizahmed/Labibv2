@@ -32,6 +32,7 @@ import { CLOUD_PROMO_AR, CLOUD_PROMO_EN } from './cloudPromo/strings';
 import { TASKS_AR, TASKS_EN } from './tasks/strings';
 import { NOTES_AR, NOTES_EN } from './notes/strings';
 import { THEME_AR, THEME_EN } from './theme/strings';
+import { SETTINGS_WORDS_AR, SETTINGS_WORDS_EN } from './words/settings'; // Settings and the Vault (العربية 6)
 import { SETTINGS_GROUPS_AR, SETTINGS_GROUPS_EN } from './settingsGroups/strings';
 import { LIBRARY_AR, LIBRARY_EN } from './library/strings';
 import { ONBOARDING_AR, ONBOARDING_EN } from './onboarding/strings';
@@ -108,6 +109,7 @@ export const EN: Table = {
   ...TASKS_EN,
   ...NOTES_EN,
   ...THEME_EN,
+  ...SETTINGS_WORDS_EN,
   // Settings' four sections and their tab row
   ...SETTINGS_GROUPS_EN,
   ...LIBRARY_EN,
@@ -300,6 +302,7 @@ export const AR: Table = {
   ...TASKS_AR,
   ...NOTES_AR,
   ...THEME_AR,
+  ...SETTINGS_WORDS_AR,
   ...SETTINGS_GROUPS_AR,
   ...LIBRARY_AR,
   ...ONBOARDING_AR,

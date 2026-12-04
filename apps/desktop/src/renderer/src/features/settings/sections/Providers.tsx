@@ -6,7 +6,7 @@ import { Badge, Button, Icon, Input, Switch, cn } from '../../../components/ui';
 import { call, confirm, toastCallError } from '../../../lib/actions';
 import { updateAgent, updateFailureText, type AgentUpdateResult } from '../../providers/agentUpdates';
 import { optimisticCall } from '../../../lib/optimistic';
-import { THIS_MACHINE } from '../../../lib/platform';
+// LABIB: this computer's name comes from settingsWords' here(), in the interface's language
 import { native } from '../../../lib/native';
 import { byId, pushToast, setState, upsertBy, useStore } from '../../../lib/store';
 import { ProviderActions, ProviderMark, ProviderStatusBadge, refreshProviders } from '../../providers/ProviderRow';
@@ -31,6 +31,8 @@ import { gateway } from '../../../lib/gateway';
 import { t } from '../../../lib/i18n';
 import { useCloudLink } from '../../cloud/cloudClient';
 import { useCloud } from '../../cloud/cloudAccount';
+// LABIB: the page in the interface's language (labib.set.prov.*, العربية 6)
+import { dateWords, here as hereWords, keep, st, stn } from '../settingsWords';
 
 // LABIB: what the agent's page draws with, and how it reaches the computer on screen
 const LABIB_ACCOUNTS_KIT: AccountsKit = {
@@ -62,20 +64,22 @@ function upsertParams(p: Provider, patch: Partial<Provider> = {}) {
 
 async function setEnabled(p: Provider, enabled: boolean): Promise<void> {
   await optimisticCall('providers.upsert', upsertParams(p, { enabled }), [{ kind: 'patch', coll: 'providers', id: p.id, fields: { enabled } }], {
-    errorTitle: `Could not update ${p.name}`, answered: (x) => ({ coll: 'providers', entity: x }),
+    errorTitle: st('couldNotUpdate', { name: keep(p.name) }), answered /* LABIB: in the interface's language */: (x) => ({ coll: 'providers', entity: x }),
   });
 }
 
 function removeProvider(p: Provider, baseName?: string): void {
   confirm({
-    title: `Remove ${p.name}?`,
+    // LABIB: in the interface's language
+    title: st('prov.removeQ', { name: keep(p.name) }),
     body: p.profile
-      ? `Bots on this profile go back to ${baseName ?? 'the agent'}'s usual account. Its folder and login stay on ${THIS_MACHINE}, so you can add it again.`
-      : 'Bots using this agent will need a different provider before they can run again.',
-    confirmLabel: 'Remove',
+      ? st('prov.removeProfile', { agent: baseName ? keep(baseName) : st('prov.theAgent'), ...hereWords() })
+      : st('prov.removeBody'),
+    confirmLabel: st('remove'),
     danger: true,
     onConfirm: async () => {
-      const res = await call('providers.delete', { id: p.id }, { errorTitle: `Could not remove ${p.name}`, success: `Removed ${p.name}` });
+      // LABIB: in the interface's language (العربية 6)
+      const res = await call('providers.delete', { id: p.id }, { errorTitle: st('couldNotRemove', { name: keep(p.name) }), success: st('removed', { name: keep(p.name) }) });
       if (res) setState((s) => ({ providers: s.providers.filter((x) => x.id !== p.id) }));
     },
   });
@@ -83,27 +87,30 @@ function removeProvider(p: Provider, baseName?: string): void {
 
 /** Look for newer versions of every agent (npm, Homebrew, the ACP registry); says what it found. */
 async function checkUpdates(): Promise<void> {
-  const list = await call('providers.checkUpdates', {}, { errorTitle: 'Could not check for updates' });
+  const list = await call('providers.checkUpdates', {}, { errorTitle: st('couldNotCheck') }); // LABIB: in the interface's language
   if (!list) return;
   setState({ providers: list });
   const out = list.filter((p) => p.updateAvailable);
   const failed = list.find((p) => p.update?.error);
+  // LABIB: in the interface's language
   pushToast(out.length
-    ? { title: out.length === 1 ? `An update for ${out[0]!.name} is available` : `${out.length} agent updates are available`, level: 'info' }
+    ? { title: out.length === 1 ? st('prov.updateFor', { name: keep(out[0]!.name) }) : stn('prov.updates', out.length), level: 'info' }
     : failed
-      ? { title: 'Could not check every agent', body: `${failed.name}: ${failed.update!.error}`, level: 'warning' }
-      : { title: 'Your agents are up to date', level: 'success' });
+      // LABIB: in the interface's language (العربية 6)
+      ? { title: st('prov.notEvery'), body: `${failed.name}: ${failed.update!.error}`, level: 'warning' }
+      : { title: st('prov.upToDate'), level: 'success' });
 }
 
 /** Update an agent to its newest version (`providers.update` waits for the install, which can take minutes). */
 async function updateProvider(p: Provider): Promise<void> {
   let r: AgentUpdateResult;
-  try { r = await updateAgent(p); } catch (e) { toastCallError(e, `Could not update ${p.name}`); return; }
+  try { r = await updateAgent(p); } catch (e) { toastCallError(e, st('couldNotUpdate', { name: keep(p.name) })); return; } // LABIB: in the interface's language
   // the agent's own update notice, when it's up, already tells the outcome
   if (useStore.getState().toasts.some((t) => t.id === `agent-update:${p.id}`)) return;
+  // LABIB: in the interface's language
   pushToast(r.ok
-    ? { title: `Updated ${p.name}`, body: r.message, level: 'success' }
-    : { title: `Could not update ${p.name}`, body: updateFailureText(r), level: r.message && !r.output ? 'warning' : 'error' });
+    ? { title: st('prov.updated', { name: keep(p.name) }), body: r.message, level: 'success' }
+    : { title: st('couldNotUpdate', { name: keep(p.name) }), body: updateFailureText(r), level: r.message && !r.output ? 'warning' : 'error' });
 }
 
 /**
@@ -122,10 +129,12 @@ function UpdateLine({ provider: p, newer }: { provider: Provider; newer: { from?
   const manual = !p.registry && !p.update?.via;
   return (
     <div className="mt-1.5 flex min-w-0 items-center gap-2">
-      <Badge tone="accent" dot className="shrink-0">{running ? 'Updating…' : 'Update available'}</Badge>
-      <span className="shrink-0 font-mono text-note text-fg-2">{newer.from ? `v${newer.from} → ` : ''}v{newer.to}</span>
+      {/* LABIB: in the interface's language; the versions read left to right */}
+      <Badge tone="accent" dot className="shrink-0">{running ? st('prov.updating') : st('prov.updateAvailable')}</Badge>
+      <span dir="ltr" className="shrink-0 font-mono text-note text-fg-2">{newer.from ? `v${newer.from} → ` : ''}v{newer.to}</span>
       <span className="min-w-0 truncate text-note text-muted" title={p.update?.via}>
-        {manual ? 'Update it the way you installed it' : p.registry ? 'from the ACP registry' : <>with <span className="font-mono text-note">{p.update?.via}</span></>}
+        {/* LABIB: in the interface's language (العربية 6) */}
+        {manual ? st('prov.manual') : p.registry ? st('prov.fromRegistry') : st('prov.with', { via: keep(p.update?.via ?? '') })}
       </span>
     </div>
   );
@@ -133,19 +142,19 @@ function UpdateLine({ provider: p, newer }: { provider: Provider; newer: { from?
 
 /** A profile's name, edited in place (Enter saves, Escape cancels). */
 function RenameProfile({ provider: p, onDone }: { provider: Provider; onDone: () => void }) {
-  const current = p.profile?.name ?? p.profileName ?? 'Main';
+  const current = p.profile?.name ?? p.profileName ?? st('prov.main'); // LABIB: in the interface's language
   const [name, setName] = useState(current);
   const save = async () => {
     const n = name.trim();
     if (n && n !== current) {
-      const res = await call('providers.renameProfile', { id: p.id, name: n }, { errorTitle: 'Could not rename the profile' });
+      const res = await call('providers.renameProfile', { id: p.id, name: n }, { errorTitle: st('prov.couldNotRename') }); // LABIB: in the interface's language
       if (res) setState((s) => ({ providers: upsertBy(s.providers, res, byId) }));
     }
     onDone();
   };
   return (
     <Input
-      value={name} autoFocus maxLength={40} aria-label="Profile name" className="h-7 w-48 text-copy"
+      value={name} autoFocus maxLength={40} aria-label={st('prov.profileName') /* LABIB: in the interface's language */} dir="auto" className="h-7 w-48 text-copy"
       onChange={(e) => setName(e.target.value)}
       onBlur={() => void save()}
       onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') onDone(); }}
@@ -166,7 +175,7 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
   // the CLI's own version when the update check read it (a built-in's `version` is its bundled ACP adapter's)
   const shownVersion = p.update?.current ?? p.version;
   const versionTitle = p.update?.current && p.version && p.version !== p.update.current && !p.registry
-    ? `${p.name} v${p.update.current} · ACP adapter v${p.version}` : shownVersion ? `v${shownVersion}` : undefined;
+    ? st('prov.versions', { name: p.name, cli: p.update.current, adapter: p.version }) /* LABIB: in the interface's language */ : shownVersion ? `v${shownVersion}` : undefined;
   const missing = providerLogin(p).kind === 'not_installed';
   const command = [p.command, ...p.args].join(' ');
   return (
@@ -177,10 +186,11 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {renaming ? <RenameProfile provider={p} onDone={() => setRenaming(false)} /> : <span className={cn('max-w-full min-w-0 truncate', SETTINGS_ROW_TITLE)} title={p.name}>
             {p.profile ? p.profile.name : p.name}
-            {hasProfiles ? <span className="font-normal text-fg-2"> · {p.profileName ?? 'Main'}</span> : null}
+            {hasProfiles ? <span className="font-normal text-fg-2"> · {p.profileName ?? st('prov.main') /* LABIB: in the interface's language */}</span> : null}
           </span>}
           {shownVersion && !p.profile ? <span className="max-w-[9rem] shrink-0 truncate font-mono text-note text-muted" title={versionTitle}>v{shownVersion}</span> : null}
-          {p.profile ? <Badge tone="neutral" className="shrink-0">{p.profile.source === 'synara' ? 'Synara' : 'Profile'}</Badge> : p.registry ? <Badge tone="neutral">ACP registry</Badge> : !p.builtin ? <Badge tone="neutral">Custom</Badge> : null}
+          {/* LABIB: in the interface's language */}
+          {p.profile ? <Badge tone="neutral" className="shrink-0">{p.profile.source === 'synara' ? 'Synara' : st('prov.profile')}</Badge> : p.registry ? <Badge tone="neutral">{st('prov.registry')}</Badge> : !p.builtin ? <Badge tone="neutral">{st('prov.custom')}</Badge> : null}
           <ProviderStatusBadge provider={p} />
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-0.5">
@@ -193,8 +203,8 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
             type="button"
             onClick={() => setShowCommand((v) => !v)}
             aria-expanded={showCommand}
-            aria-label={showCommand ? 'Hide command' : 'Show command'}
-            title={showCommand ? 'Hide command' : 'Show command'}
+            aria-label={showCommand ? st('prov.hideCommand') : st('prov.showCommand') /* LABIB: in the interface's language */}
+            title={showCommand ? st('prov.hideCommand') : st('prov.showCommand')}
             className="ab-pill inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
           >
             {/* LABIB: the chevron turns the logical way in right to left */}
@@ -202,15 +212,17 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
           </button>}
         </div>
         {showCommand ? (
-          <p className="selectable mt-1 truncate font-mono text-note text-muted" title={command}>{command}</p>
+          // LABIB: in the interface's language (العربية 6)
+          <p dir="ltr" className="selectable mt-1 truncate text-start font-mono text-note text-muted" title={command}>{command}</p>
         ) : null}
         {missing && p.installHint ? (
           <p className="selectable ab-pill squircle mt-1.5 truncate rounded-control-sm bg-surface-2 px-2.5 py-1.5 font-mono text-note text-fg-2" title={p.installHint}>{p.installHint}</p>
         ) : null}
         {missing && p.installNeeds === 'node' ? (
           <p className="mt-1.5 text-ui leading-snug text-warning">
-            Needs Node.js, which isn’t on {THIS_MACHINE}.{' '}
-            <button type="button" className="text-fg-2 underline underline-offset-2 hover:text-fg" onClick={() => void native().openExternal(NODE_DOWNLOAD)}>Get Node.js</button>
+            {/* LABIB: in the interface's language */}
+            {st('prov.needsNode', hereWords())}{' '}
+            <button type="button" className="text-fg-2 underline underline-offset-2 hover:text-fg" onClick={() => void native().openExternal(NODE_DOWNLOAD)}>{st('prov.getNode')}</button>
           </p>
         ) : null}
         {newer ? <UpdateLine provider={p} newer={newer} /> : null}
@@ -225,19 +237,22 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
             title={`${newer!.from ? `v${newer!.from} → ` : ''}v${newer!.to}`}
             onClick={async () => { setUpdating(true); await updateProvider(p); setUpdating(false); }}
           >
-            Update
+            {st('prov.update') /* LABIB: in the interface's language */}
           </Button>
         ) : null}
         {/* LABIB: Claude Code's and Codex's own page: their accounts, the pool, key, version, cache and context */}
         {isPoolAgent(p.id) ? <Button size="xs" variant="outline" title={t('labib.accounts.openTitle', { agent: p.name })} onClick={() => openAgentPage(p.id)}>{t('labib.accounts.open')}</Button> : null}
         <ProviderActions provider={p} />
         {p.profile || hasProfiles ? (
-          <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={`Rename ${p.name}${hasProfiles ? ' profile' : ''}`} title="Rename" onClick={() => setRenaming(true)} />
+          // LABIB: in the interface's language
+          <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={st(hasProfiles ? 'prov.renameProfile' : 'renameName', { name: keep(p.name) })} title={st('rename')} onClick={() => setRenaming(true)} />
         ) : null}
         {!p.builtin ? (
-          <Button size="icon-sm" variant="danger" icon={Trash2} aria-label={`Remove ${p.name}`} title="Remove" onClick={() => removeProvider(p, baseName)} />
+          // LABIB: in the interface's language (العربية 6)
+          <Button size="icon-sm" variant="danger" icon={Trash2} aria-label={st('removeName', { name: keep(p.name) })} title={st('remove')} onClick={() => removeProvider(p, baseName)} />
         ) : null}
-        <Switch label={`Enable ${p.name}`} checked={p.enabled} onChange={(v) => void setEnabled(p, v)} />
+        {/* LABIB: in the interface's language (العربية 6) */}
+        <Switch label={st('prov.enable', { name: keep(p.name) })} checked={p.enabled} onChange={(v) => void setEnabled(p, v)} />
       </div>
     </div>
   );
@@ -245,13 +260,13 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
 
 /** Asked in place by the row's own bin (Rare UI's delete button). Bots on one of its models go back to OpenCode's default. */
 async function removeEndpoint(e: ModelEndpoint): Promise<void> {
-  const res = await call('endpoints.delete', { id: e.id }, { errorTitle: `Could not remove ${e.name}`, success: `Removed ${e.name}` });
+  const res = await call('endpoints.delete', { id: e.id }, { errorTitle: st('couldNotRemove', { name: keep(e.name) }), success: st('removed', { name: keep(e.name) }) }); // LABIB: in the interface's language
   if (res) await Promise.all([reloadEndpoints(), refreshProviders()]);
 }
 
 /** A custom model server: name, address and models, with Edit and Remove. */
 function EndpointItem({ endpoint: e, onEdit }: { endpoint: ModelEndpoint; onEdit: () => void }) {
-  const models = e.models.length === 1 ? e.models[0]! : `${e.models.length} models`;
+  const models = e.models.length === 1 ? e.models[0]! : stn('prov.models', e.models.length); // LABIB: in the interface's language
   return (
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-2">
@@ -263,11 +278,12 @@ function EndpointItem({ endpoint: e, onEdit }: { endpoint: ModelEndpoint; onEdit
           <Badge tone="neutral" className="shrink-0">OpenCode</Badge>
         </div>
         <p className={cn('mt-0.5 truncate', SETTINGS_ROW_DESCRIPTION)} title={e.models.join(', ')}>
-          <span className="font-mono text-note">{e.baseUrl}</span> · {models}
+          <bdi className="font-mono text-note">{e.baseUrl}</bdi> · {models /* LABIB: the address kept whole */}
         </p>
       </div>
-      <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={`Edit ${e.name}`} title="Edit" onClick={onEdit} />
-      <DeleteButton label={`Remove ${e.name}`} onConfirm={() => void removeEndpoint(e)} />
+      {/* LABIB: in the interface's language */}
+      <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={st('editName', { name: keep(e.name) })} title={st('edit')} onClick={onEdit} />
+      <DeleteButton label={st('removeName', { name: keep(e.name) })} onConfirm={() => void removeEndpoint(e)} />
     </div>
   );
 }
@@ -307,24 +323,24 @@ export function ProvidersSection() {
       <SettingsGroup
         bare
         title="Agents"
-        description={onCloud ? CLOUD_AGENTS_NOTE : `The coding agents your bots run on. Each one uses its own login on ${THIS_MACHINE}.`}
+        description={onCloud ? CLOUD_AGENTS_NOTE : st('prov.desc', hereWords()) /* LABIB: in the interface's language */}
         action={
           <div className="flex items-center gap-2">
             <Button id={settingAnchorId('Add custom')} size="xs" variant="outline" icon={Plus} className="scroll-mt-24" onClick={() => setDialog('menu')}>
-              Add custom
+              {st('prov.addCustom') /* LABIB: in the interface's language */}
             </Button>
             <Button
               size="xs" variant="outline" icon={ArrowUp} loading={checking}
-              title={lastCheck ? `Last checked ${new Date(lastCheck).toLocaleString()}` : undefined}
+              title={lastCheck ? st('prov.lastChecked', { when: dateWords(new Date(lastCheck), { dateStyle: 'medium', timeStyle: 'short' }) }) : undefined}
               onClick={async () => { setChecking(true); await checkUpdates(); setChecking(false); }}
             >
-              Check for updates
+              {st('checkUpdates') /* LABIB: in the interface's language */}
             </Button>
             <Button
               size="xs" variant="outline" icon={RefreshCw} loading={refreshing}
               onClick={async () => { setRefreshing(true); await refreshProviders(); setRefreshing(false); }}
             >
-              Refresh all
+              {st('prov.refreshAll') /* LABIB: in the interface's language */}
             </Button>
           </div>
         }
@@ -346,7 +362,7 @@ export function ProvidersSection() {
             ))}
           </SettingsCard>
         ) : (
-          <SettingsEmptyState>Refresh to detect installed agents.</SettingsEmptyState>
+          <SettingsEmptyState>{st('prov.empty') /* LABIB: in the interface's language */}</SettingsEmptyState>
         )}
       </SettingsGroup>
 
@@ -356,7 +372,7 @@ export function ProvidersSection() {
         <SettingsGroup
           bare
           title="Custom models"
-          description="Model servers OpenCode runs your bots on. Their models are in OpenCode's model list."
+          description={st('prov.customDesc') /* LABIB: in the interface's language */}
         >
           <SettingsCard>
             {endpoints.map((e) => <EndpointItem key={e.id} endpoint={e} onEdit={() => setDialog({ kind: 'endpoint', type: e.kind, edit: e })} />)}
@@ -365,7 +381,7 @@ export function ProvidersSection() {
       ) : null}
 
       {onCloud ? null : (
-        <SettingsGroup title="Services" description={`Tailscale lets your phone reach ${THIS_MACHINE} from anywhere.`}>
+        <SettingsGroup title="Services" description={st('prov.servicesDesc', hereWords()) /* LABIB: in the interface's language */}>
           <TailscaleSettingRow />
         </SettingsGroup>
       )}
