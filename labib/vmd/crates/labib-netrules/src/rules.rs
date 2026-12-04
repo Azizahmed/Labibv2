@@ -473,6 +473,28 @@ impl Rules {
         self.services.iter().any(|s| s.hosts.contains(&h))
     }
 
+    /// Every service's hosts: what Labib's certificate authority may sign
+    /// for, and nothing else (§3.2).
+    pub fn service_hosts(&self) -> Vec<String> {
+        let mut h: Vec<String> = self
+            .services
+            .iter()
+            .flat_map(|s| s.hosts.iter().cloned())
+            .filter(|h| !host_in(h, &self.never.hosts))
+            .collect();
+        h.sort();
+        h.dedup();
+        h
+    }
+
+    /// Whether a held rule's request is decided by its GraphQL body.
+    pub fn reads_graphql(&self, rule: &str) -> bool {
+        self.services
+            .iter()
+            .flat_map(|s| &s.rules)
+            .any(|r| r.id == rule && r.body.as_deref() == Some("graphql"))
+    }
+
     fn destination(&self, host: &str, port: Option<u16>, list: &[Destination]) -> Option<Verdict> {
         for d in list {
             if let Some(hosts) = &d.hosts {

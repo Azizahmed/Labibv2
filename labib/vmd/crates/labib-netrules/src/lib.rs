@@ -14,6 +14,8 @@
 //! - [`tls`]: the server name in a TLS ClientHello (no decryption), and how a
 //!   client's refusal of a certificate looks on the wire.
 //! - [`http`]: an HTTP/1.x request head (plain HTTP and the proxy's `CONNECT`).
+//! - [`graphql`]: which GraphQL operation a body is, from its first 4 KB
+//!   (level 2, GitHub's `/graphql`), the keyword only.
 //! - [`dns`]: just enough of a DNS message to answer, strip `HTTPS` and
 //!   `SVCB`, and note which name gave which address.
 //!
@@ -21,6 +23,7 @@
 //! logged, and the rules' labels come from fixed words.
 
 pub mod dns;
+pub mod graphql;
 pub mod host;
 pub mod http;
 pub mod rules;

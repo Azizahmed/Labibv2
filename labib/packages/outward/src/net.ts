@@ -213,7 +213,19 @@ export const NET_DESTINATIONS: readonly NetDestination[] = [
   { id: 'postmark', app: 'Postmark', hosts: ['api.postmarkapp.com'], kind: 'send', verb: 'send', object: 'email' },
   { id: 'resend', app: 'Resend', hosts: ['api.resend.com'], kind: 'send', verb: 'send', object: 'email' },
   { id: 'fcm', app: 'Firebase', hosts: ['fcm.googleapis.com'], kind: 'send', verb: 'send', object: 'message' },
+  // git over SSH (§9.5, accepted): a session's git is told to reach GitHub over HTTPS instead (`NET_GIT_HTTPS`), where
+  // a push is told from a fetch; what still comes on port 22 (or GitHub's and GitLab's SSH on 443) waits whole
+  { id: 'git.ssh', app: 'Git over SSH', hosts: ['github.com', 'gitlab.com', 'bitbucket.org'], ports: [22], kind: 'post', verb: 'send', object: 'request', to: '{host}' },
+  { id: 'git.ssh-alt', app: 'Git over SSH', hosts: ['ssh.github.com', 'altssh.gitlab.com', 'altssh.bitbucket.org'], kind: 'post', verb: 'send', object: 'request', to: '{host}' },
 ];
+
+/**
+ * The git hosts whose SSH remotes a session's git reaches over HTTPS (§9.5): `git@github.com:o/r` and
+ * `ssh://git@github.com/o/r` become `https://github.com/o/r`, so a push reaches level 2 as `git-receive-pack` and a
+ * fetch passes. Given to git through its environment (`GIT_CONFIG_COUNT`), never written to a file. Only hosts with
+ * level 2 push rules (`github-git`): GitLab's and Bitbucket's HTTPS isn't read, so their SSH stays, held whole.
+ */
+export const NET_GIT_HTTPS: readonly string[] = ['github.com'];
 
 /** What the egress saw: the destination always; the method and path at level 2 only. */
 export interface NetRequest {
