@@ -5,7 +5,7 @@ import { Check, Copy, ExternalLink, KeyRound, LogIn, Monitor, Terminal } from '.
 import { Button, Dialog, FIELD_HINT, Field, Input, Menu, Spinner, type ButtonVariant, type MenuItem } from '../../components/ui';
 import { errorMessage, gateway, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
-import { MACHINE, TERMINAL, THIS_MACHINE } from '../../lib/platform';
+import { TERMINAL } from '../../lib/platform'; // LABIB: this computer's name comes from thisMachineWords
 import { pushToast, setState, useStore } from '../../lib/store';
 import { ProviderMark } from '../providers/providerLogos';
 import { cloudClientIfAny, useCloudLink } from './cloudClient';
@@ -358,8 +358,7 @@ export function CloudSignInDialog({ provider, onClose }: { provider: Provider; o
 }
 
 /** What the cloud's Agents page says above its list (LABIB: in the interface's language, read at each draw). */
-export const cloudAgentsNote = (): string =>
-  getLocale() === 'ar' ? t('labib.ft.login.cloudNote', { machine: thisMachineWords(), here: thisMachineWords() }) : `These agents run on your Labib computer and sign in with your own accounts, as on ${THIS_MACHINE}. Logins made on this ${MACHINE} don’t carry over.`;
+export const cloudAgentsNote = (): string => t('labib.ft.login.cloudNote', { machine: thisMachineWords(), here: thisMachineWords() });
 
 /**
  * One press for an AI on the cloud computer: installs it first where it is missing (the
