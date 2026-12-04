@@ -956,13 +956,21 @@ export class ComposioService {
     return { text: parts.join('\n\n') };
   }
 
-  /** Run tools (up to 50, in parallel), each of one of this bot's apps. */
-  async execute(botId: string, p: MethodParams<'agent.apps.execute'>): Promise<{ text: string; isError: boolean }> {
+  /**
+   * Refuses a tool of an app this bot doesn't have. LABIB: also asked before an outward action's countdown
+   * (labib/packages/outward), so a refused one is refused at once rather than after the wait.
+   */
+  async checkTools(botId: string, p: Pick<MethodParams<'agent.apps.execute'>, 'tools'>): Promise<void> {
     // LABIB: the 2046-app directory is read lazily, not into memory at start
     if (this.auth()) await loadDirectory();
     const apps = new Set(this.allowedFor(botId));
     const bad = p.tools.find((t) => !apps.has(this.toolkitOf(t.tool_slug) ?? ''));
     if (bad) throw new RpcError('forbidden', this.refused(this.toolkitOf(bad.tool_slug), bad.tool_slug));
+  }
+
+  /** Run tools (up to 50, in parallel), each of one of this bot's apps. */
+  async execute(botId: string, p: MethodParams<'agent.apps.execute'>): Promise<{ text: string; isError: boolean }> {
+    await this.checkTools(botId, p);
     const own = p.tools.filter((t) => this.direct.appOfTool(t.tool_slug));
     // right after launch the accounts may not be listed yet: a call then would name none, and Composio would pick
     if (own.length < p.tools.length) await this.listedOnce();

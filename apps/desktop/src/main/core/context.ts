@@ -1,5 +1,6 @@
 /** Shared types for the core: injected dependencies and the service registry. */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { OutwardGate } from '@labib/outward'; // LABIB: outward actions' countdown
 import type { Duplex } from 'node:stream';
 import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime'; // LABIB: AcpTrace (InspectorHost)
 import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost, ChatChannelsHost)
@@ -352,6 +353,8 @@ export interface CoreDeps {
   accounts?: (ctx: CoreCtx) => AccountsHost;
   // LABIB: My tasks (`TasksHost`), made once the core's services stand
   tasks?: (ctx: CoreCtx) => TasksHost;
+  /** LABIB: how long outward actions wait, in place of `settings.undoSeconds` (tests) */
+  undoDelayMs?: number;
   // LABIB: Notes (`NotesHost`), made once the core's services stand
   notes?: (ctx: CoreCtx) => NotesHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
@@ -622,6 +625,8 @@ export interface Services {
   tasks?: TasksHost;
   // LABIB: Notes (`CoreDeps.notes`); absent where the app gave none
   notes?: NotesHost;
+  // LABIB: the countdown with Undo a bot's outward actions wait through (labib/packages/outward); always there
+  outward: OutwardGate;
 }
 
 export interface CoreCtx {

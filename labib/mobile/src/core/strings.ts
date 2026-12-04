@@ -10,6 +10,7 @@ import { copyBotAr, copyBotEn } from './copyBotStrings';
 import { workspacesAr, workspacesEn } from './workspacesStrings';
 import { tasksAr, tasksEn } from './tasksStrings';
 import { notesAr, notesEn } from './notesStrings';
+import { outwardAr, outwardEn } from './outwardStrings';
 
 export const en = {
   // voice: a call, dictation, Settings > Voice (voiceStrings.ts)
@@ -24,6 +25,8 @@ export const en = {
   ...tasksEn,
   // Notes: beside My tasks in the Tasks tab (notesStrings.ts)
   ...notesEn,
+  // a bot's outward action counting down with Undo (outwardStrings.ts)
+  ...outwardEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
   ...teamEn,
   'common.back': 'Back',
@@ -352,6 +355,7 @@ export const ar: Record<string, string> = {
   ...workspacesAr,
   ...tasksAr,
   ...notesAr,
+  ...outwardAr,
   ...teamAr,
   'common.back': 'رجوع',
   'common.cancel': 'إلغاء',

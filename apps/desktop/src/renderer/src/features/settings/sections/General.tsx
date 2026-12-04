@@ -15,6 +15,7 @@ import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { useThisComputer } from '../../cloud/thisComputer';
 // LABIB: resting when idle (labib/packages/hibernate), this computer's own setting, drawn with these settings parts
 import { RestGroup } from '@labib/ui/RestSetting';
+import { UndoSettingRow } from '@labib/ui/notices'; // LABIB: outward actions' time to undo
 
 /** The "Chat shows" switch is hidden for now: chats show answers only (the Mac moves saved settings back to it). */
 const SHOW_CHAT_VIEW = false;
@@ -165,6 +166,8 @@ export function GeneralSection() {
             onChange={(defaultModeId) => void updateSettings({ defaultModeId })}
           />
         </SettingRow>
+        {/* LABIB: how long a bot's outward actions wait with Undo, the computer's own (labib/packages/outward) */}
+        <UndoSettingRow kit={{ SettingRow, Select }} seconds={settings.undoSeconds ?? 8} onChange={(undoSeconds) => void updateSettings({ undoSeconds })} />
       </SettingsGroup>
 
       {/* the cloud computer never sleeps on its own terms: no power or lid settings there */}

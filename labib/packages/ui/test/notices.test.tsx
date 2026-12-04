@@ -1,0 +1,163 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
+import { installTranslations } from '../src/i18n';
+import {
+  announcement, Countdown, createOutwardNotices, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
+  undoChoices, undoLabel, type NoticeLike, type OutwardNotice,
+} from '../src/notices';
+
+beforeAll(() => {
+  installTranslations();
+  addTranslations(TRANSLATIONS);
+});
+afterEach(() => { setLocale('en'); });
+/** Labib's Arabic joins the table once Arabic is picked (i18n.ts) */
+async function arabic(): Promise<void> {
+  setLocale('ar');
+  await vi.waitFor(() => expect(t('labib.outward.undo')).toBe('تراجع'));
+}
+
+const n = (over: Partial<NoticeLike> & { id: string }): NoticeLike => ({ title: 'Saved', level: 'success', ts: 1, ...over });
+
+describe('one notice updates in place', () => {
+  it('lets a quick notice from the same source take the card on screen, keeping its id', () => {
+    const list = [n({ id: 'a', threadId: 't1', title: 'Appu replied' }), n({ id: 'b', title: 'Copied' })];
+    const r = placeNotice(list, n({ id: 'c', threadId: 't1', title: 'Appu replied again', ts: 2 }));
+    expect(r.id).toBe('a');
+    expect(r.list.map((x) => [x.id, x.title])).toEqual([['b', 'Copied'], ['a', 'Appu replied again']]);
+  });
+
+  it('keeps errors and notices with buttons on their own', () => {
+    const list = [n({ id: 'a', threadId: 't1' })];
+    expect(placeNotice(list, n({ id: 'e', threadId: 't1', level: 'error' })).list).toHaveLength(2);
+    expect(placeNotice(list, n({ id: 'x', threadId: 't1', actions: [{}] })).list).toHaveLength(2);
+    // nor does a quick one take over an error, or a countdown
+    expect(placeNotice([n({ id: 'e', threadId: 't1', level: 'error' })], n({ id: 'q', threadId: 't1' })).list).toHaveLength(2);
+    expect(placeNotice([n({ id: 'o', threadId: 't1', countdown: {} })], n({ id: 'q', threadId: 't1' })).list).toHaveLength(2);
+  });
+
+  it('reads the source from what the notice says, else its chat, room, agent or words', () => {
+    expect(sourceOf({ source: 'voice', threadId: 't', title: 'x' })).toBe('voice');
+    expect(sourceOf({ threadId: 't', title: 'x' })).toBe('thread:t');
+    expect(sourceOf({ groupId: 'g', title: 'x' })).toBe('group:g');
+    expect(sourceOf({ agentId: 'codex', title: 'x' })).toBe('agent:codex');
+    expect(sourceOf({ title: 'Copied' })).toBe('title:Copied');
+    // the same words twice: one card
+    expect(placeNotice([n({ id: 'a', title: 'Copied' })], n({ id: 'b', title: 'Copied' })).list).toHaveLength(1);
+    expect(isQuick(n({ id: 'a', busy: true }))).toBe(false);
+  });
+
+  it('renews a notice given again by its id at the front, and holds five at most', () => {
+    const list = [n({ id: 'a', title: 'one' }), n({ id: 'b', title: 'two', level: 'error' })];
+    expect(placeNotice(list, n({ id: 'a', title: 'one, again', level: 'warning' })).list.map((x) => x.id)).toEqual(['b', 'a']);
+    let deck: NoticeLike[] = [];
+    for (let i = 0; i < 7; i++) deck = placeNotice(deck, n({ id: `e${i}`, level: 'error' })).list;
+    expect(deck.map((x) => x.id)).toEqual(['e2', 'e3', 'e4', 'e5', 'e6']);
+  });
+});
+
+describe('a bot’s outward action on the notices', () => {
+  const hold = { id: 'h1', threadId: 't1', botId: 'b1', kind: 'send' as const, tools: ['GMAIL_SEND_EMAIL'], labels: ['Gmail · send email'], createdAt: 0, delayMs: 8000, leftMs: 8000 };
+
+  function host(undone = true) {
+    const cards = new Map<string, OutwardNotice>();
+    const h = {
+      cards,
+      push: vi.fn((id: string, c: OutwardNotice) => { cards.set(id, c); }),
+      update: vi.fn((id: string, c: OutwardNotice) => { if (!cards.has(id)) return false; cards.set(id, c); return true; }),
+      undo: vi.fn(async () => undone),
+      botName: () => 'Rasikh',
+      now: () => 1000,
+    };
+    return h;
+  }
+
+  it('counts down with Undo, then turns into what became of it in the same card', () => {
+    const h = host();
+    const o = createOutwardNotices(h);
+    o.pending(hold);
+    const card = h.cards.get(outwardNoticeId('h1'))!;
+    expect(card).toMatchObject({ title: 'Rasikh is about to send', body: 'Gmail · send email', sticky: true, threadId: 't1', countdown: { endsAt: 9000, totalMs: 8000 } });
+    expect(card.actions!.map((a) => a.label)).toEqual(['Undo']);
+    o.settled({ id: 'h1', threadId: 't1', botId: 'b1', kind: 'send', outcome: 'done' });
+    expect(h.push).toHaveBeenCalledOnce();
+    expect(h.cards.get(outwardNoticeId('h1'))).toMatchObject({ title: 'Sent', body: 'Gmail · send email', level: 'success', sticky: false, countdown: undefined, actions: undefined });
+  });
+
+  it('sends Undo to the computer and says when it was too late', async () => {
+    const h = host(false);
+    const o = createOutwardNotices(h);
+    o.pending(hold);
+    h.cards.get(outwardNoticeId('h1'))!.actions![0]!.onClick();
+    expect(h.undo).toHaveBeenCalledWith('h1');
+    expect(h.cards.get(outwardNoticeId('h1'))).toMatchObject({ busy: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(h.cards.get(outwardNoticeId('h1'))!.title).toBe('Too late to undo: it has already gone');
+  });
+
+  it('says what an Undo kept from happening, in Arabic too', async () => {
+    await arabic();
+    const h = host();
+    const o = createOutwardNotices(h);
+    o.pending({ ...hold, kind: 'pay' });
+    expect(h.cards.get(outwardNoticeId('h1'))!.title).toBe('Rasikh على وشك الدفع');
+    expect(h.cards.get(outwardNoticeId('h1'))!.actions![0]!.label).toBe('تراجع');
+    o.settled({ id: 'h1', threadId: 't1', botId: 'b1', kind: 'pay', outcome: 'undone' });
+    expect(h.cards.get(outwardNoticeId('h1'))).toMatchObject({ title: 'تم التراجع', body: 'لم يُدفع شيء.' });
+  });
+
+  it('keeps a failed one as an error, and shows again what was counting down on connecting', () => {
+    const h = host();
+    const o = createOutwardNotices(h);
+    o.resume([{ ...hold, leftMs: 3000 }]);
+    expect(h.cards.get(outwardNoticeId('h1'))!.countdown).toEqual({ endsAt: 4000, totalMs: 8000 });
+    o.settled({ id: 'h1', threadId: 't1', botId: 'b1', kind: 'send', outcome: 'failed' });
+    expect(h.cards.get(outwardNoticeId('h1'))).toMatchObject({ level: 'error', title: 'It didn’t go through' });
+  });
+
+  it('rounds the seconds left up', () => {
+    expect(secondsLeft(8000, 0)).toBe(8);
+    expect(secondsLeft(8000, 7999)).toBe(1);
+    expect(secondsLeft(8000, 9000)).toBe(0);
+  });
+});
+
+describe('the countdown bar', () => {
+  it('fills from the line’s start edge, so it reads right to left in Arabic, with the seconds left for screen readers', async () => {
+    const html = renderToStaticMarkup(<Countdown endsAt={5000} totalMs={8000} now={() => 1000} />);
+    expect(html).toContain('inset-inline-start:0');
+    expect(html).toContain('width:50%');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-valuenow="4"');
+    expect(html).toContain('Seconds left to undo: 4');
+    await arabic();
+    expect(renderToStaticMarkup(<Countdown endsAt={5000} totalMs={8000} now={() => 1000} />)).toContain('4 ث');
+  });
+});
+
+describe('notices for the keyboard and screen readers', () => {
+  it('takes Alt+T whatever the keyboard types for T', () => {
+    expect(isNoticeShortcut({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, code: 'KeyT' })).toBe(true);
+    expect(isNoticeShortcut({ altKey: true, ctrlKey: true, metaKey: false, shiftKey: false, code: 'KeyT' })).toBe(false);
+    expect(isNoticeShortcut({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, code: 'KeyT' })).toBe(false);
+  });
+
+  it('reads a notice as its title and its line', () => {
+    expect(announcement({ title: 'Sent', body: 'Gmail · send email' })).toBe('Sent. Gmail · send email');
+    expect(announcement({ title: 'Copied' })).toBe('Copied');
+  });
+});
+
+describe('the Undo setting', () => {
+  it('offers the usual lengths and the one saved, in both languages', async () => {
+    expect(undoChoices(8)).toEqual([3, 5, 8, 10, 15, 30]);
+    expect(undoChoices(12)).toEqual([3, 5, 8, 10, 12, 15, 30]);
+    expect(undoLabel(8)).toBe('8 seconds');
+    expect(undoLabel(12)).toBe('12 s');
+    await arabic();
+    expect(undoLabel(8)).toBe('8 ثوانٍ');
+    expect(undoLabel(30)).toBe('30 ثانية');
+  });
+});

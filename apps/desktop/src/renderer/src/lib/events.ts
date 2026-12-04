@@ -1,4 +1,5 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
+import { updateToast } from './store'; // LABIB: the outward action's card turns into its outcome
 import { FRAME_RING, arriveMessage, byId, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, threadOnScreen, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
@@ -8,8 +9,18 @@ import { endsNothingNewRun } from '@appubot/chat-core';
 import { t } from './i18n'; // LABIB: the operator's low-credit toast, in the window's language
 import { reloadTasks as labibTasksChanged } from '@labib/ui/tasks/host'; // LABIB: My tasks read their list again on `tasks.changed`
 import { notesChanged as labibNotesChanged } from '@labib/ui/notes/host'; // Notes read again on `notes.changed`, once their tab was opened
+import { createOutwardNotices } from '@labib/ui/notices'; // LABIB: a bot's outward action counting down with Undo
+import { rpc } from './gateway';
 
 type P<E extends EventName> = EventPayload<E>;
+
+// LABIB: a bot's outward action (labib/packages/outward) counting down with Undo, then what became of it, in one card
+const outwardNotices = createOutwardNotices({
+  push: (id, n) => { pushToast({ ...n, id }); },
+  update: (id, n) => updateToast(id, n),
+  undo: async (id) => (await rpc('outward.undo', { id })).undone,
+  botName: (botId) => getState().bots.find((b) => b.id === botId)?.name,
+});
 
 function stub(threadId: string, messageId: string): () => Message {
   const now = Date.now();
@@ -49,6 +60,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       hydrate(payload as Snapshot);
       // settings picks still on their way stay on top (lib/choices.ts)
       settingsFromServer((payload as Snapshot).settings);
+      // LABIB: what is counting down on this computer now (the window opened, or came back, mid-countdown)
+      // (no gateway yet, as in a test: `rpc` throws at once)
+      void Promise.resolve().then(() => rpc('outward.list')).then((r) => outwardNotices.resume(r.items), () => undefined);
       return;
 
     /* ---------- bots ---------- */
@@ -382,6 +396,13 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     // LABIB: an agent's accounts changed (contract 4): its page reads `accounts.list` again itself
     case 'accounts.updated':
+      return;
+    // LABIB: a bot's outward action started its countdown, and how it ended (@labib/ui/notices)
+    case 'outward.pending':
+      outwardNotices.pending(payload as P<'outward.pending'>);
+      return;
+    case 'outward.settled':
+      outwardNotices.settled(payload as P<'outward.settled'>);
       return;
 
     default: {

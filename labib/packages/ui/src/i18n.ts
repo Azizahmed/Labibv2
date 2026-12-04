@@ -15,6 +15,7 @@ import { GENUI_AR, GENUI_EN } from './genui/strings';
 import { addTranslations, en, getLocale, hasTranslations, onLocaleChange, type Messages } from '@appubot/chat-core';
 import { CHANNELS_AR, CHANNELS_EN } from './chatChannelsText';
 import { REST_AR, REST_EN } from './restText';
+import { NOTICES_AR, NOTICES_EN } from './notices/strings';
 import { WIZARD_AR, WIZARD_EN } from './botWizard/strings';
 import { TEAM_AR, TEAM_EN } from './teamWizardText';
 import { FOLDER_AR, FOLDER_EN } from './folderText';
@@ -75,6 +76,7 @@ export const EN: Table = {
   // Settings › Channels: Slack, Discord, WhatsApp, Teams
   ...CHANNELS_EN,
   ...REST_EN,
+  ...NOTICES_EN,
   // the bot wizard (create a bot, or edit one: name and look, instructions, skills, review)
   ...WIZARD_EN,
   // the hire-a-team wizard
@@ -263,6 +265,7 @@ export const AR: Table = {
   ...GENUI_AR,
   ...CHANNELS_AR,
   ...REST_AR,
+  ...NOTICES_AR,
   ...WIZARD_AR,
   ...TEAM_AR,
   ...FOLDER_AR,

@@ -4,9 +4,14 @@
  * squircle card, a coloured tile whose glyph draws itself, its title, line and buttons): the tile is the bot's avatar
  * (with a badge for a warning or an error) or an agent's logo where the notice is about one; one about a thread opens
  * it on click. ✕ sits on the corner on hover, and a swipe to the right dismisses.
+ *
+ * LABIB (@labib/ui/notices): a bot's outward action counts down here with Undo, and its card can't be swiped or closed
+ * away while it does; a quick notice from the same source changes the card on screen (the store's `pushToast`); a
+ * screen reader hears each notice from a region that is always there; Alt+T moves to the newest, Esc closes it and
+ * goes back where you were; with reduced motion the cards fade instead of sliding.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type RefObject } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, ChevronRight, Info, XCircle } from '../../components/ui/icons';
 import { BotAvatar, Icon, cn } from '../../components/ui';
 import { TOAST_ACTION, TOAST_ACTION_PRIMARY, TOAST_DESCRIPTION, TOAST_PADDING, TOAST_TILE, TOAST_TILE_RADIUS, TOAST_TITLE, ToastClose, ToastIcon, ToastSurface } from '../../components/rare/Toast';
@@ -15,6 +20,8 @@ import { openThread } from '../../lib/actions';
 import { dismissToast, pushToast, ui, useStore, type Toast } from '../../lib/store';
 import { openGroupChat } from '../groups/groups';
 import { EASE_OUT } from '../../lib/motion';
+import { announcement, Countdown, isNoticeShortcut } from '@labib/ui/notices'; // LABIB: the countdown, the region's words, Alt+T
+import { t as tr } from '../../lib/i18n';
 
 const LEVEL = {
   info: { icon: Info, color: 'var(--ab-fg-2)' },
@@ -39,16 +46,22 @@ function Lead({ t }: { t: Toast }) {
   });
   // as big as the card's own tile, so the words start on the same edge whatever leads
   const box = { width: TOAST_TILE, height: TOAST_TILE };
-  if (agent) return <span className="flex shrink-0 items-center justify-center" style={box}><ProviderMark provider={agent} size={28} /></span>;
+  // LABIB: something running for it (`busy`, a loading notice): a small spinning ring on the logo's or the face's corner
+  const spin = t.busy ? (
+    <span aria-hidden className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-white shadow-[0_0_0_1.5px_#fff] dark:bg-[#1C1C1E] dark:shadow-[0_0_0_1.5px_#1C1C1E]">
+      <span className="size-2.5 animate-spin rounded-full border-[1.5px] border-[#868593] border-t-transparent motion-reduce:animate-none" />
+    </span>
+  ) : null;
+  if (agent) return <span className="relative flex shrink-0 items-center justify-center" style={box}><ProviderMark provider={agent} size={28} />{spin}</span>;
   if (bot) {
     return (
       <span className="relative flex shrink-0 items-center justify-center" style={box}>
         <BotAvatar bot={bot} size={32} />
-        {t.level !== 'info' ? (
+        {spin ?? (t.level !== 'info' ? (
           <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-white shadow-[0_0_0_1.5px_#fff] dark:bg-[#1C1C1E] dark:shadow-[0_0_0_1.5px_#1C1C1E]">
             <span style={{ color: l.color }} className="flex"><Icon icon={l.icon} size={12} /></span>
           </span>
-        ) : null}
+        ) : null)}
       </span>
     );
   }
@@ -64,20 +77,29 @@ interface CardProps {
   frontHeight: number;
   paused: boolean;
   onHeight: (id: string, h: number) => void;
+  /** LABIB: no sliding (prefers-reduced-motion) */
+  reduced: boolean;
+  /** LABIB: closed from the keyboard (Esc): focus goes back where it was */
+  onEscape: () => void;
 }
 
-function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: CardProps) {
+function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight, reduced, onEscape }: CardProps) {
   // LABIB: in Arabic the deck is on the window's left (its end side), so it comes in, and is swiped out, to the left
   const out = document.documentElement.dir === 'rtl' ? -1 : 1;
   // the timer runs only while the deck isn't hovered, and goes on from where it stopped
   const left = useRef<number>(LIFE_MS[t.level]);
+  // LABIB: taken over by a newer notice from its source (`ts` moves on): its timer starts again
+  const since = useRef(t.ts);
   useEffect(() => {
+    if (since.current !== t.ts) { since.current = t.ts; left.current = LIFE_MS[t.level]; }
     if (paused || t.sticky) return;
     const start = Date.now();
     const timer = setTimeout(() => dismissToast(t.id), left.current);
     return () => { clearTimeout(timer); left.current = Math.max(1200, left.current - (Date.now() - start)); };
-  }, [paused, t.id, t.sticky]);
+  }, [paused, t.id, t.sticky, t.ts, t.level]);
   const close = () => { t.onClose?.(); dismissToast(t.id); };
+  // LABIB: an outward action counting down stays until it settles: its Undo must not be swiped or closed away
+  const kept = !!t.countdown;
 
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -104,17 +126,17 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
 
   return (
     <motion.div
-      // T3 Code's toast: in from the window's right edge, out the same way, fading
-      initial={{ x: `calc(${out} * (100% + 16px))` }}
+      // T3 Code's toast: in from the window's right edge, out the same way, fading (LABIB: only fading with reduced motion)
+      initial={reduced ? { opacity: 0 } : { x: `calc(${out} * (100% + 16px))` }}
       animate={{
         opacity: index >= SHOWN && !expanded ? 0 : 1,
         x: 0,
         y,
         scale: expanded ? 1 : 1 - Math.min(index, SHOWN - 1) * 0.05,
       }}
-      exit={{ opacity: 0, x: `calc(${out} * (100% + 16px))` }}
-      transition={{ duration: 0.5, ease: EASE_OUT }}
-      drag="x"
+      exit={reduced ? { opacity: 0 } : { opacity: 0, x: `calc(${out} * (100% + 16px))` }}
+      transition={reduced ? { duration: 0.15 } : { duration: 0.5, ease: EASE_OUT }}
+      drag={kept ? false : 'x'}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={out < 0 ? { left: 0.9, right: 0.05 } : { left: 0.05, right: 0.9 }}
       dragSnapToOrigin
@@ -123,11 +145,18 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
         if (info.offset.x * out > 90 || info.velocity.x * out > 600) close();
         setTimeout(() => { dragged.current = false; }, 0);
       }}
-      // the deck is the live region (aria-live); a card that opens its thread takes focus and Enter like a button
+      // LABIB: the live region beside the deck reads it out; a card in sight takes focus (Alt+T: the newest), Enter opens
+      // its thread, Esc closes it
       aria-hidden={behind || undefined}
-      tabIndex={clickable && !behind ? 0 : undefined}
+      role="group"
+      aria-label={t.title}
+      data-toast-front={index === 0 || undefined}
+      tabIndex={!behind ? 0 : undefined}
       onClick={open}
-      onKeyDown={(e) => { if (clickable && (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); open(); } }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!kept) close(); onEscape(); return; }
+        if (clickable && (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); open(); }
+      }}
       style={{ zIndex: 50 - index, height: behind ? frontHeight : undefined, transformOrigin: 'top center' }}
       className={cn(
         'group/toast no-drag absolute inset-x-0 top-0 select-none rounded-[21px] outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
@@ -143,6 +172,8 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
             {t.body ? (
               <p data-slot="toast-description" className={cn(TOAST_DESCRIPTION, '[overflow-wrap:anywhere]', t.level === 'error' ? 'line-clamp-4' : 'line-clamp-2')}>{t.body}</p>
             ) : null}
+            {/* LABIB: a bot's outward action: the seconds left to undo it (@labib/ui/notices) */}
+            {t.countdown && !t.busy ? <Countdown endsAt={t.countdown.endsAt} totalMs={t.countdown.totalMs} /> : null}
             {!t.busy && t.actions?.length ? (
               <div className="mt-2 flex flex-wrap gap-1.5" onPointerDownCapture={(e) => e.stopPropagation()}>
                 {t.actions.map((a) => (
@@ -163,8 +194,9 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
           ) : null}
         </div>
       </ToastSurface>
-      {behind ? null : (
+      {behind || kept ? null : (
         <ToastClose
+          aria-label={tr('labib.notices.close')}
           onClick={(e) => { e.stopPropagation(); close(); }}
           onPointerDownCapture={(e) => e.stopPropagation()}
           className="group-focus-visible/toast:opacity-100"
@@ -177,16 +209,33 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
 /** the mock shows a deck of examples: `?toasts=1` */
 // in the dev app and in a mock build (bench/shots.mjs shoots it)
 const PREVIEW = (import.meta.env.DEV || import.meta.env.VITE_APPUBOT_MOCK === '1') && typeof location !== 'undefined' && new URLSearchParams(location.search).get('toasts') === '1';
+/** LABIB: `?toasts=same`: three quick notices from one chat, a second apart, changing one card */
+const SAME = (import.meta.env.DEV || import.meta.env.VITE_APPUBOT_MOCK === '1') && typeof location !== 'undefined' && new URLSearchParams(location.search).get('toasts') === 'same';
 
 /** The in-app notices (notification events, errors, confirmations), top right under the header. */
 export function Toaster() {
   const toasts = useStore((s) => s.toasts);
   const [hover, setHover] = useState(false);
+  // LABIB: focus in the deck holds it open and its timers, as hovering does (Alt+T, Tab)
+  const [focused, setFocused] = useState(false);
+  const reduced = !!useReducedMotion();
+  const deck = useRef<HTMLDivElement>(null);
+  const said = useLiveRegion(toasts);
+  const back = useNoticeShortcut(deck, toasts.length > 0);
+  const onEscape = useRef(() => {
+    const to = back.current;
+    back.current = null;
+    if (to?.isConnected) to.focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
+    setFocused(false);
+  }).current;
   const [heights, setHeights] = useState<Record<string, number>>({});
   const onHeight = useRef((id: string, h: number) => setHeights((m) => (m[id] === h ? m : { ...m, [id]: h }))).current;
 
-  useEffect(() => { if (!toasts.length) setHover(false); }, [toasts.length]);
+  useEffect(() => { if (!toasts.length) { setHover(false); setFocused(false); } }, [toasts.length]);
+  const open = hover || focused;
   usePreview();
+  useSamePreview(); // LABIB
 
   const order = [...toasts].reverse();
   const hOf = (id: string) => heights[id] ?? 60;
@@ -194,30 +243,99 @@ export function Toaster() {
   let acc = 0;
   const placed = order.map((t, i) => {
     // collapsed, a card behind is scaled from its top: lower it so its bottom edge peeks PEEK below the one in front
-    const y = hover ? acc : i * PEEK + Math.min(i, SHOWN - 1) * 0.05 * frontHeight;
+    const y = open ? acc : i * PEEK + Math.min(i, SHOWN - 1) * 0.05 * frontHeight;
     acc += hOf(t.id) + GAP;
     return { t, i, y };
   });
-  const height = !order.length ? 0 : hover ? acc - GAP : frontHeight + Math.min(order.length - 1, SHOWN - 1) * PEEK;
+  const height = !order.length ? 0 : open ? acc - GAP : frontHeight + Math.min(order.length - 1, SHOWN - 1) * PEEK;
 
   return (
+    <>
+    {/* LABIB: always in the page, so a screen reader hears each notice (an error at once) whatever the deck does */}
+    <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{said.polite}</div>
+    <div className="sr-only" role="alert" aria-live="assertive" aria-atomic="true">{said.assertive}</div>
     <div
-      aria-live="polite"
+      ref={deck}
+      role="region"
+      aria-label={tr('labib.notices.region')}
+      aria-keyshortcuts="Alt+T"
+      aria-description={tr('labib.notices.shortcut')}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       // past the cards' own height so moving between them doesn't fold the deck
       // LABIB: on the end side (the left in Arabic, away from the rail), and under a page's own head where it is taller
       // than the chat's (My tasks' tab row: @labib/ui tasks.css sets --lb-toast-top)
-      style={{ height: height + (hover ? 12 : 0), top: 'var(--lb-toast-top, 4rem)' }}
+      style={{ height: height + (open ? 12 : 0), top: 'var(--lb-toast-top, 4rem)' }}
       className="fixed end-4 z-[90] w-[360px]"
     >
       <AnimatePresence initial={false}>
         {placed.map(({ t, i, y }) => (
-          <ToastCard key={t.id} t={t} index={i} y={y} expanded={hover} frontHeight={frontHeight} paused={hover} onHeight={onHeight} />
+          <ToastCard key={t.id} t={t} index={i} y={y} expanded={open} frontHeight={frontHeight} paused={open} onHeight={onHeight} reduced={reduced} onEscape={onEscape} />
         ))}
       </AnimatePresence>
     </div>
+    </>
   );
+}
+
+/**
+ * LABIB: what the live regions say: each notice as it comes or changes its words (an error in the assertive one).
+ * Emptied first and filled a moment later, so the same words twice are heard twice.
+ */
+function useLiveRegion(toasts: Toast[]): { polite: string; assertive: string } {
+  const [said, setSaid] = useState({ polite: '', assertive: '' });
+  const heard = useRef(new Map<string, string>());
+  useEffect(() => {
+    let last: Toast | undefined;
+    const now = new Map<string, string>();
+    for (const t of toasts) {
+      const words = announcement(t);
+      now.set(t.id, `${t.ts}|${words}`);
+      if (heard.current.get(t.id) !== `${t.ts}|${words}`) last = t;
+    }
+    heard.current = now;
+    if (!last) return;
+    const words = announcement(last);
+    const key = last.level === 'error' ? 'assertive' : 'polite';
+    setSaid({ polite: '', assertive: '' });
+    const timer = setTimeout(() => setSaid({ polite: '', assertive: '', [key]: words }), 100);
+    return () => clearTimeout(timer);
+  }, [toasts]);
+  return said;
+}
+
+/** LABIB: Alt+T moves focus to the newest notice; where it was is kept for Esc to go back to. */
+function useNoticeShortcut(deck: RefObject<HTMLDivElement | null>, any: boolean): MutableRefObject<HTMLElement | null> {
+  const back = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!any) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!isNoticeShortcut(e)) return;
+      const front = deck.current?.querySelector<HTMLElement>('[data-toast-front]');
+      if (!front) return;
+      e.preventDefault();
+      const from = document.activeElement as HTMLElement | null;
+      if (from && !deck.current?.contains(from)) back.current = from;
+      front.focus();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [any, deck]);
+  return back;
+}
+
+function useSamePreview(): void {
+  const thread = useStore((s) => (SAME ? s.threads[0] : undefined));
+  const bot = useStore((s) => (SAME && thread ? s.bots.find((b) => b.id === thread.botId)?.name : undefined));
+  useEffect(() => {
+    if (!SAME || !thread || !bot) return;
+    const ar = document.documentElement.lang === 'ar';
+    const lines = ar ? ['وصلت ثلاث رسائل جديدة', 'وصلت أربع رسائل جديدة', 'وصلت خمس رسائل جديدة'] : ['3 new messages came in', '4 new messages came in', '5 new messages came in'];
+    const timers = lines.map((body, i) => setTimeout(() => pushToast({ title: bot, body, level: 'info', threadId: thread.id }), 300 + i * 1000));
+    return () => timers.forEach(clearTimeout);
+  }, [thread, bot]);
 }
 
 function usePreview(): void {

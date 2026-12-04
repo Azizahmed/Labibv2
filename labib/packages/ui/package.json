@@ -40,7 +40,8 @@
     "./notes/host": "./src/notes/host.ts",
     "./theme": "./src/theme/index.ts",
     "./settingsGroups": "./src/settingsGroups/index.ts",
-    "./agentHealth": "./src/agentHealth/index.ts"
+    "./agentHealth": "./src/agentHealth/index.ts",
+    "./notices": "./src/notices/index.ts"
   },
   "sideEffects": [
     "*.css",

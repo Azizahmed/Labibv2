@@ -222,6 +222,18 @@ async function main(): Promise<void> {
   console.log(`Demo computer on port ${core.gateway.port}, data in ${root}`);
   console.log(`Pairing code ${pairing.code} (an hour). Link:\n${url}`);
   console.log(`On the emulator: adb shell am start -d '${url}'`);
+  // `--outward <seconds>`: every so often the bot is about to send an email through the core's own countdown with
+  // Undo (labib/packages/outward); the email goes nowhere, the log says whether it ran
+  const every = Number(arg('outward', '0'));
+  if (every > 0) {
+    const once = () => {
+      void core.services.outward.hold({ botId: bot.id, threadId: core.services.threads.chatFor(bot.id).id }, ['GMAIL_SEND_EMAIL'],
+        async () => { console.log('outward: the countdown ended, the email "ran"'); return 'ran'; },
+        (_kind, outcome) => { console.log(`outward: not run (${outcome})`); return outcome; });
+    };
+    setTimeout(once, 10_000);
+    setInterval(once, every * 1000);
+  }
   // a line typed here is said in the bot's chat as you (its current chat: the one a phone's call is in)
   process.stdin.setEncoding('utf8');
   let typed = '';

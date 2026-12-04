@@ -157,6 +157,18 @@ export const ServerFrameSchema = z.union([HelloFrameSchema, HelloErrorFrameSchem
  * Methods: name -> { params, result }
  * ===================================================================== */
 const Empty = z.object({}).default({});
+
+/** LABIB: a bot's outward action counting down with Undo (labib/packages/outward `OutwardHold`) */
+export const OutwardKindSchema = z.enum(['send', 'post', 'pay', 'delete']);
+export const OutwardHoldSchema = z.object({
+  id: z.string(), threadId: z.string(), botId: z.string(), kind: OutwardKindSchema,
+  /** the tools it runs, by name and as a person reads them (`Gmail · send email`) */
+  tools: z.array(z.string()), labels: z.array(z.string()),
+  createdAt: z.number(),
+  /** the whole countdown, and what was left of it when this was sent: each device counts down from when it hears it */
+  delayMs: z.number(), leftMs: z.number(),
+});
+export type OutwardHoldInfo = z.infer<typeof OutwardHoldSchema>;
 /** `voice.warm` / `voice.prepare`: one half of voice alone (a computer from before strips the key and does both) */
 const VoiceOnly = z.object({ only: z.enum(['voice', 'speech']).optional() }).default({});
 
@@ -643,6 +655,11 @@ export const Methods = {
 
   /* permissions */
   'permissions.list': { params: Empty, result: z.array(PermissionRequestSchema) },
+  // LABIB: a bot's outward actions (sending, posting, paying, deleting in the person's accounts) wait a few seconds in
+  // the core with Undo (labib/packages/outward). `outward.list`: the ones counting down now (a phone that just
+  // connected); `outward.undo`: the person's Undo, false when it had already gone. No bot may call either.
+  'outward.list': { params: Empty, result: z.object({ items: z.array(OutwardHoldSchema) }) },
+  'outward.undo': { params: z.object({ id: Id }), result: z.object({ undone: z.boolean() }) },
   'permissions.respond': { params: z.object({ id: Id, optionId: z.string() }), result: z.object({ ok: z.literal(true) }) },
 
   /* providers */
@@ -1543,6 +1560,10 @@ export const Events = {
   // LABIB: My tasks changed (added, edited, ticked off, kept, dismissed, removed): read `tasks.list` again. Carries no
   // task, so a team member's window never hears another member's private one
   'tasks.changed': z.object({ at: Timestamp }),
+  // LABIB: a bot's outward action started its countdown (`outward.pending`), and how it ended (`outward.settled`):
+  // it ran (`done`/`failed`), the person pressed Undo, or its turn was stopped first
+  'outward.pending': OutwardHoldSchema,
+  'outward.settled': z.object({ id: Id, threadId: Id, botId: Id, kind: OutwardKindSchema, outcome: z.enum(['done', 'failed', 'undone', 'stopped']), by: z.string().optional() }),
   // LABIB: Notes changed (made, edited, removed): read `notes.list` again, and the open note when `id` is it. Carries no
   // words, so a team member's window never hears another member's private note
   'notes.changed': z.object({ at: Timestamp, id: Id.optional() }),

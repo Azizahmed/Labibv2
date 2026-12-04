@@ -28,6 +28,7 @@ import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
+import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
 let mockChatChannels: ChatChannel[] = []; // LABIB: the preview's other chat channels
@@ -339,6 +340,10 @@ export function createHandlers(g: MockGateway): Handlers {
       resumeAfterPermission(g, perm, option.kind === 'allow_once' || option.kind === 'allow_always');
       return OK;
     },
+
+    // LABIB: a bot's outward actions counting down with Undo (dev/mockOutward.ts, the core's own gate)
+    'outward.list': () => ({ items: mockOutwardGate(g).list() }),
+    'outward.undo': (p) => ({ undone: mockOutwardGate(g).undo(p.id, 'desktop') }),
 
     /* ---------- providers ---------- */
     'providers.list': () => g.db.providers,
