@@ -9,6 +9,7 @@ import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } fr
 import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
 import type { AgentPreset } from '@labib/ui/market'; // LABIB: the bot wizard filled in from a catalogue agent (the Marketplace)
+import { placeNotice } from '@labib/ui/notices'; // LABIB: a quick notice from the same source changes the card on screen
 
 /** `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
 export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser'; // LABIB: `browser`: the bot's pages in the Labib browser (this computer only)
@@ -62,6 +63,11 @@ export interface Toast {
   actions?: { label: string; onClick: () => void; primary?: boolean }[];
   /** the user closed it (✕ or a swipe), as opposed to it timing out or being replaced */
   onClose?: () => void;
+  // LABIB: where it comes from (@labib/ui/notices `sourceOf`: else its chat, room, agent or words): a quick one takes
+  // the place of the one on screen from there
+  source?: string;
+  /** LABIB: a bot's outward action counting down (labib/packages/outward): when it goes, and the whole wait */
+  countdown?: { endsAt: number; totalMs: number };
 }
 
 /**
@@ -612,10 +618,12 @@ function upsertThreadsRaw(list: Thread[]): void {
 
 /* ---------- toasts ---------- */
 let toastSeq = 0;
+// LABIB: the id it ends up with: a quick notice from the same source as one on screen takes that card over (@labib/ui/notices)
 export function pushToast(t: Omit<Toast, 'id' | 'ts'> & { id?: string }): string {
   const id = t.id ?? `t${Date.now().toString(36)}${(toastSeq++).toString(36)}`;
-  setState((s) => ({ toasts: [...s.toasts.filter((x) => x.id !== id), { ...t, id, ts: Date.now() }].slice(-5) }));
-  return id;
+  let placed = id;
+  setState((s) => { const r = placeNotice(s.toasts, { ...t, id, ts: Date.now() }); placed = r.id; return { toasts: r.list }; });
+  return placed;
 }
 export function dismissToast(id: string): void {
   setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
@@ -625,6 +633,29 @@ export function updateToast(id: string, patch: Partial<Omit<Toast, 'id' | 'ts'>>
   let found = false;
   setState((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? ((found = true), { ...t, ...patch }) : t)) }));
   return found;
+}
+type ToastInput = Omit<Toast, 'id' | 'ts'>;
+/**
+ * LABIB: a notice for something that takes a while: it shows `loading` (spinning, kept on screen) at once and turns,
+ * in the same card, into what `success` or `error` says of the outcome, with a fresh timer. Closed meanwhile, the
+ * outcome still shows. Resolves (or rejects) as `work` does.
+ */
+export async function toastPromise<T>(work: Promise<T>, o: { id?: string; loading: ToastInput; success: (r: T) => ToastInput; error: (e: unknown) => ToastInput }): Promise<T> {
+  const id = pushToast({ ...o.loading, ...(o.id ? { id: o.id } : {}), busy: true, sticky: true });
+  // what the loading card had that the outcome mustn't keep (its spinner, its hold, its buttons)
+  const settle = (n: ToastInput) => {
+    const patch = { body: undefined, actions: undefined, onClose: undefined, countdown: undefined, busy: false, sticky: false, ...n };
+    if (!updateToast(id, patch)) pushToast({ ...patch, id });
+    else setState((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? { ...t, ts: Date.now() } : t)) }));
+  };
+  try {
+    const r = await work;
+    settle(o.success(r));
+    return r;
+  } catch (e) {
+    settle(o.error(e));
+    throw e;
+  }
 }
 
 /* ---------- ui actions ---------- */

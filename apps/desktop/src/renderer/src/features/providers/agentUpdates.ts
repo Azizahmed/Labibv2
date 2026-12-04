@@ -12,7 +12,7 @@ import {
   type AgentUpdateOffer, type AgentUpdateSnoozes,
 } from '@appubot/chat-core';
 import { activeComputer, errorMessage, onActiveComputer, rpc } from '../../lib/gateway';
-import { dismissToast, pushToast, ui, updateToast, useStore } from '../../lib/store';
+import { dismissToast, pushToast, toastPromise, ui, updateToast, useStore } from '../../lib/store'; // LABIB: toastPromise
 
 const SNOOZE_KEY = 'appubot.agentUpdateSnoozed';
 const toastId = (agentId: string) => `agent-update:${agentId}`;
@@ -72,25 +72,24 @@ function closeOffer(offer: AgentUpdateOffer, dismiss = true): void {
 async function runFromNotice(offer: AgentUpdateOffer): Promise<void> {
   const id = toastId(offer.id);
   stage.set(offer.id, 'updating');
-  // it may have been closed meanwhile: the outcome still shows
-  const busy = { ...agentUpdateNotice(offer, 'updating'), level: 'info' as const, agentId: offer.id, sticky: true, busy: true, actions: [], onClose: undefined };
-  if (!updateToast(id, busy)) pushToast({ id, ...busy });
-  let r: AgentUpdateResult;
-  try {
-    r = await updateAgent(offer);
-  } catch (e) {
-    r = { ok: false, output: '', message: errorMessage(e) };
-  }
-  const outcome = r.ok
-    ? { ...agentUpdateNotice(offer, 'done', r.message), level: 'success' as const, sticky: false, busy: false, actions: [] }
-    : {
-        ...agentUpdateNotice(offer, 'failed', updateFailureText(r)), level: 'warning' as const, sticky: true, busy: false,
-        actions: [{ label: 'Try again', primary: true, onClick: () => void runFromNotice(offer) }, { label: 'Agents settings', onClick: () => { dismissToast(id); stage.delete(offer.id); ui.openSettings('providers'); } }],
-        onClose: () => { stage.delete(offer.id); },
-      };
+  // LABIB: one card from "Updating…" to its outcome (the store's `toastPromise`); it may be closed meanwhile: the outcome still shows
+  const r = await toastPromise(
+    updateAgent(offer).catch((e): AgentUpdateResult => ({ ok: false, output: '', message: errorMessage(e) })),
+    {
+      id,
+      loading: { ...agentUpdateNotice(offer, 'updating'), level: 'info', agentId: offer.id },
+      success: (r) => (r.ok
+        ? { ...agentUpdateNotice(offer, 'done', r.message), level: 'success', agentId: offer.id }
+        : {
+            ...agentUpdateNotice(offer, 'failed', updateFailureText(r)), level: 'warning', agentId: offer.id, sticky: true,
+            actions: [{ label: 'Try again', primary: true, onClick: () => void runFromNotice(offer) }, { label: 'Agents settings', onClick: () => { dismissToast(id); stage.delete(offer.id); ui.openSettings('providers'); } }],
+            onClose: () => { stage.delete(offer.id); },
+          }),
+      error: () => ({ title: '', level: 'error' }),
+    },
+  );
   if (r.ok) stage.delete(offer.id);
   else stage.set(offer.id, 'failed');
-  if (!updateToast(id, outcome)) pushToast({ id, agentId: offer.id, ...outcome });
 }
 
 /** Take down offers that no longer stand (installed elsewhere, the agent turned off, another computer on screen). */

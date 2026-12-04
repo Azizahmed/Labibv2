@@ -12,6 +12,7 @@
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
  *               LABIB: ?workspaces=1|studio|busy (Personal, Studio, Acme's team and an archived one; start in Studio; a
  *               switch refused while two bots work: dev/mockHandlers.ts)
+ *               LABIB: ?outward=send|post|pay|delete (Appu starts an outward action: its countdown with Undo; &undo=30 sets its seconds)
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
  *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)
@@ -43,6 +44,7 @@ import { setCloudClientFactory, switchComputer } from '../features/cloud/cloudCl
 import { mockCallOption, startMockCall } from './mockCall'; // LABIB: a voice call in the preview
 import { mockAccountsOption } from './mockAccounts'; // LABIB: an agent's page with its accounts in the preview
 import { openAgentPage } from '@labib/ui/accounts';
+import { mockOutwardOption, quietForNotices } from './mockOutward'; // LABIB: a bot's outward action counting down with Undo
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
 type StateHandler = (s: ConnectionState, err?: string) => void;
@@ -77,6 +79,7 @@ export class MockGateway implements GatewayLike {
     this.db = seed.snapshot;
     this.messages = seed.messages;
     this.handlers = createHandlers(this);
+    quietForNotices(this); // LABIB: no agent update offer over `?outward=` and `?toasts=same`
     if (this.cloud) this.becomeCloud(opts.hostName);
     // the renderer bench (apps/desktop/bench): `?long=600` puts a long history before Appu's main chat, `?bench=1`
     // adds window.__appubotBench
@@ -232,6 +235,7 @@ export class MockGateway implements GatewayLike {
     this.emit('computer.frame', this.makeFrame(0, { id: IDS.liveFrame }));
 
     openBot(this.opts.bot && this.db.bots.some((b) => b.id === this.opts.bot) ? this.opts.bot : IDS.appu);
+    mockOutwardOption(this); // LABIB: `?outward=send|post|pay|delete`
     if (this.opts.thread === 'media') void openThread(IDS.appuMedia);
     if (this.opts.thread === 'routines') void openThread(IDS.appuRoutines);
     if (this.opts.thread === 'work') void openThread(IDS.appuWork);

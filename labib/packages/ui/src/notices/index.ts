@@ -1,0 +1,10 @@
+/** The window's notices: where a new one goes, a bot's outward action counting down with Undo, and its setting. */
+export { placeNotice, isQuick, sourceOf, announcement, NOTICES_MAX, type NoticeLike } from './place';
+export { createOutwardNotices, pendingNotice, settledNotice, outwardNoticeId, secondsLeft, type OutwardNotice, type OutwardNotices, type OutwardNoticesHost } from './outward';
+export { Countdown } from './Countdown';
+export { UndoSettingRow, undoChoices, undoLabel } from './UndoSetting';
+
+/** Alt+T, whatever the keyboard's layout (Arabic's T key types ف): moves to the newest notice. */
+export function isNoticeShortcut(e: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'code'>): boolean {
+  return e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyT';
+}
