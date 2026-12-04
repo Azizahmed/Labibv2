@@ -1,4 +1,5 @@
 import type { CloudAccountStatus } from '@appubot/protocol';
+import { markSvg } from '@labib/brand';
 
 /**
  * The few pages a browser sees: sign-in and sign-up (Google, or an email and a password; the one-time code in development), the account page the billing portal link
@@ -112,11 +113,20 @@ input{width:100%;padding:.7rem .8rem;border-radius:.5rem;border:1px solid #4a5b6
 button,a.btn{display:inline-block;margin-top:1rem;padding:.7rem 1.2rem;border:0;border-radius:.5rem;background:var(--amber);color:#1a1209;font-size:1rem;font-weight:600;text-decoration:none;cursor:pointer}
 .after{margin-top:1.5rem}.code{margin:.4rem 0 0;font:600 1.5rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:var(--gold)}
 button.secondary{background:transparent;color:var(--fg);border:1px solid #4a5b66}a{color:var(--gold)}a.btn.google{display:block;text-align:center;background:#fff;color:#1f1f1f}.or{text-align:center;margin:.6rem 0 0}summary{cursor:pointer}.hint{font-size:.85rem;opacity:.75}.err{color:#ff9d8a;min-height:1.4em}
-dl{display:grid;grid-template-columns:auto 1fr;gap:.4rem 1rem}dt{opacity:.7}dd{margin:0}[hidden]{display:none!important}`;
+dl{display:grid;grid-template-columns:auto 1fr;gap:.4rem 1rem}dt{opacity:.7}dd{margin:0}[hidden]{display:none!important}
+.mark{display:block;width:3rem;height:auto;margin-block-end:1.25rem}`;
+
+/**
+ * Labib's mark (the app icon, @labib/brand) at the top of every page: the sign-in is the first of Labib a person meets,
+ * before any look is picked in the app, and the icon is the mark for everyone. Inline, so the page still loads nothing;
+ * decorative (each page's heading says what it is), so screen readers skip it. The tab's icon is the same vector.
+ */
+const MARK = markSvg.replace(/<title>.*?<\/title>/, '').replace(/ role="img" aria-label="[^"]*"/, ' class="mark" aria-hidden="true" focusable="false"');
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(markSvg)}`;
 
 export function layout(lang: Lang, title: string, body: string, nonce: string, script = ''): string {
   return `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>${esc(title)}</title><style nonce="${nonce}">${CSS}</style></head><body><main>${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
+<meta name="referrer" content="no-referrer"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style nonce="${nonce}">${CSS}</style></head><body><main>${MARK}${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
 }
 
 /** what the app (PKCE) or the web page (`next`) started: carried through every step unchanged */

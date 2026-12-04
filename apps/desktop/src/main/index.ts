@@ -365,8 +365,8 @@ async function main(): Promise<void> {
   createTray(core, quit);
   // Windows and Linux: closing the window hides it to the tray; the first time, a notification says so
   onFirstHide(stillRunningHint);
-  // a dev run is Electron's own app: give its Dock our icon, the glass rendition on macOS's icon grid (dock-icon.png,
-  // make-icon.mjs); packaged, the bundle's Icon Composer icon draws itself. After the window: it takes ~60ms
+  // a dev run is Electron's own app: give its Dock our icon on macOS's icon grid (dock-icon.png, LABIB: Labib's mark,
+  // labib/packages/brand/scripts/make-icons.py); packaged, the bundle's icon draws itself. After the window: it takes ~60ms
   if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), 'resources', 'dock-icon.png'));
   // first launch (macOS hasn't asked yet): ask for notifications once the window is up, so the user sees why
   setTimeout(() => { void core?.ctx.s.notifications.askIfNotAsked().catch((e) => log.warn('asking for notifications failed', errMsg(e))); }, 2500);

@@ -2,5 +2,6 @@
 /.next/
 /out/
 /public/brand/
+/public/favicon.ico
 next-env.d.ts
 *.tsbuildinfo

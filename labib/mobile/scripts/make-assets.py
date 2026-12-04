@@ -1,53 +1,57 @@
 #!/usr/bin/env python3
 """
-Makes the phone app's store icons from the brand's icon (labib/packages/brand/assets/icons/icon-1024.png).
-
-The brand icon is a rounded square on a transparent margin, which suits the desktop. The stores want something else:
-  - iOS: a full-bleed opaque square (Apple refuses an icon with transparency; the phone rounds it itself)
-  - Android adaptive icon: the owl alone on transparent, inside the inner two thirds (the launcher masks the rest)
+Makes the phone app's icons and splash from Labib's mark (labib/packages/brand/assets/logo/labib-mark.svg), with the
+brand's renderer (labib/packages/brand/scripts/markraster.py), so the phone's icon is the computer's, drawn for the phone:
+  - icon.png: iOS and the default icon, a full-bleed opaque square (Apple refuses transparency; the phone rounds it):
+    the mark on the kit's cream
+  - adaptive-icon.png: Android's foreground, the mark alone on transparent, inside the circle every launcher's mask
+    keeps (its background is the same cream, app.config.js)
+  - adaptive-icon-mono.png: Android 13's themed icon, the flat mark in white (the face and its border; the ring and
+    the eyes cut out), inside the same circle
+  - notification-icon.png: the same silhouette at 96 px (24 dp at xxxhdpi, the mark 20 dp)
+  - brand/splash-mark.png: the mark for the splash screen, on the page's light or dark tone
 
 Run from anywhere: python3 labib/mobile/scripts/make-assets.py   (needs Pillow)
 """
+import sys
 from pathlib import Path
-from PIL import Image, ImageDraw
 
-NAVY = (0x19, 0x27, 0x32, 255)
 here = Path(__file__).resolve().parent
-src = Image.open(here.parent.parent / 'packages/brand/assets/icons/icon-1024.png').convert('RGBA')
+sys.dont_write_bytecode = True  # no __pycache__ beside the brand's scripts
+sys.path.insert(0, str(here.parent.parent / 'packages/brand/scripts'))
+from markraster import MARK, render  # noqa: E402
+
 out = here.parent / 'assets'
-out.mkdir(exist_ok=True)
+(out / 'brand').mkdir(parents=True, exist_ok=True)
+WHITE = (255, 255, 255)
+SIZE = 1024
+# Android's adaptive icon: 108 dp, of which a circle 66 dp across is never masked away
+SAFE_RADIUS = SIZE * 33 / 108
 
-# iOS and the default icon: the rounded square's own area, stretched to the full canvas over navy
-card = src.crop((82, 82, 942, 942)).resize((1024, 1024), Image.LANCZOS)
-base = Image.new('RGBA', (1024, 1024), NAVY)
-base.alpha_composite(card)
-base.convert('RGB').save(out / 'icon.png')
 
-# Android foreground: the owl on transparent, scaled into the safe zone. The navy that reaches the edge (a flood fill
-# from the corner) is the background; navy inside the owl (its pupils) stays.
-flat = base.convert('RGB')
-SENTINEL = (255, 0, 255)
-ImageDraw.floodfill(flat, (4, 4), SENTINEL, thresh=45)
-owl = base.copy()
-fp0, op = flat.load(), owl.load()
-for y in range(owl.height):
-    for x in range(owl.width):
-        if fp0[x, y] == SENTINEL:
-            op[x, y] = (0, 0, 0, 0)
-owl = owl.crop(owl.getbbox())
-scale = 600 / max(owl.size)
-owl = owl.resize((round(owl.width * scale), round(owl.height * scale)), Image.LANCZOS)
-fg = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
-fg.alpha_composite(owl, ((1024 - owl.width) // 2, (1024 - owl.height) // 2))
-fg.save(out / 'adaptive-icon.png')
+def within_circle(img, radius):
+    """Every pixel the mark paints lies within `radius` of the canvas's centre."""
+    a = img.getchannel('A').load()
+    c = img.width / 2
+    return all(a[x, y] == 0 or (x + 0.5 - c) ** 2 + (y + 0.5 - c) ** 2 <= radius ** 2
+               for y in range(img.height) for x in range(img.width))
 
-# monochrome (Android 13 themed icons, and the notification icon): the owl's silhouette in white
-mono = Image.new('RGBA', fg.size, (0, 0, 0, 0))
-mp, fp = mono.load(), fg.load()
-for y in range(fg.height):
-    for x in range(fg.width):
-        if fp[x, y][3] > 0:
-            mp[x, y] = (255, 255, 255, fp[x, y][3])
-mono.save(out / 'adaptive-icon-mono.png')
-mono.crop(mono.getbbox()).resize((96, 96), Image.LANCZOS).save(out / 'notification-icon.png')
-print('wrote', *sorted(p.name for p in out.glob('*.png')))
+
+def largest_in_circle(**kw):
+    """The mark as large as it fits in Android's safe circle (searched on a quarter-size canvas, then drawn full size)."""
+    lo, hi = 100, SIZE
+    while hi - lo > 4:
+        mid = (lo + hi) // 2
+        if within_circle(render(SIZE // 4, mid / 4, **kw), SAFE_RADIUS / 4):
+            lo = mid
+        else:
+            hi = mid
+    return render(SIZE, lo - 4, **kw)
+
+
+render(SIZE, SIZE * 0.70, background=MARK.cream).convert('RGB').save(out / 'icon.png', optimize=True)
+largest_in_circle().save(out / 'adaptive-icon.png', optimize=True)
+largest_in_circle(extruded=False, mono=WHITE).save(out / 'adaptive-icon-mono.png', optimize=True)
+render(96, 80, extruded=False, mono=WHITE).save(out / 'notification-icon.png', optimize=True)
+render(640, 640).save(out / 'brand' / 'splash-mark.png', optimize=True)
+print('wrote', *sorted(str(p.relative_to(out)) for p in out.rglob('*.png')))

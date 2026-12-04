@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Copies what the site shows of Labib's brand from labib/packages/brand into public/brand/ (git-ignored), so the
- * owl, the logo and the IBM Plex Sans Arabic font have one home: @labib/brand. Runs before `next dev` and `next build`.
+ * mark, the icons, the logo and the IBM Plex Sans Arabic font have one home: @labib/brand. Runs before `next dev` and `next build`.
  */
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,8 +12,13 @@ const brand = join(site, '..', 'packages', 'brand', 'assets');
 const out = join(site, 'public', 'brand');
 
 const FILES = {
-  'icons/icon-256.png': 'icon-256.png',
+  // the app icon is Labib's mark (the owner, 2026-12-04): the tab's icon, the home screen's, the share card's and the
+  // header's are all made from its vector (labib/packages/brand/scripts/make-icons.py)
+  'icons/favicon.svg': 'favicon.svg',
+  'icons/icon.ico': 'favicon.ico',
+  'icons/touch-180.png': 'apple-touch-icon.png',
   'icons/icon-512.png': 'icon-512.png',
+  'logo/labib-mark.svg': 'mark.svg',
   'labib-logo-transparent.png': 'logo-light.png',
   'fonts/IBMPlexSansArabic-Regular.ttf': 'IBMPlexSansArabic-Regular.ttf',
   'fonts/IBMPlexSansArabic-SemiBold.ttf': 'IBMPlexSansArabic-SemiBold.ttf',
@@ -23,4 +28,6 @@ const FILES = {
 
 mkdirSync(out, { recursive: true });
 for (const [from, to] of Object.entries(FILES)) copyFileSync(join(brand, from), join(out, to));
+// at the root too: browsers and feed readers ask for /favicon.ico whatever the page says (git-ignored as well)
+copyFileSync(join(brand, 'icons/icon.ico'), join(site, 'public', 'favicon.ico'));
 console.log(`brand assets copied to ${out}`);
