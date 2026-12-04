@@ -4,7 +4,7 @@ import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS } from '@appubot/chat-core';
 import { t, tn } from '@appubot/chat-core'; // LABIB: the billing page's line in both languages
 // LABIB: every line of the page through t() in both languages; prices, dates and counts in the interface's language,
 // set apart from the Arabic around them so "SAR 199 + 4 extra seats × SAR 75" keeps its order right to left
-import { computerWords, dateWords, intervalWords, keepDaysWords, peopleWords, priceAWord, priceWords, question } from '@labib/ui/accountPages';
+import { computerWords, dateWords, intervalWords, keepDaysWords, peopleWords, planWords, priceAWord, priceWords, question } from '@labib/ui/accountPages';
 import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
 import { useNow } from '../../../lib/hooks';
@@ -109,7 +109,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   const card = planCard(view, phase, now);
   const sub = view.account?.subscription;
   if (!card || !sub) return null;
-  const name = view.computer?.plan?.name ?? planName(view, sub.plan);
+  const name = view.computer?.plan ? planWords(view.computer.plan.id, view.computer.plan.name) : planName(view, sub.plan); // LABIB: as the site names it
   const ended = phase === 'export-only' || phase === 'suspended';
   const price = view.computer?.plan?.price;
   const save = sub.interval === 'monthly' && phase !== 'ending' && !card.attention ? yearlySaving(view, sub.plan) : '';

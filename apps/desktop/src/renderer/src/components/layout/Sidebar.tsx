@@ -13,6 +13,7 @@ import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
 import type { HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui; opened from the + menu, features/rail/PlusMenu.tsx)
 import { pinnedTiles } from '@labib/ui/pinnedTiles'; // LABIB: the pinned row's order and centring
+import { freePlanWords } from '@labib/ui/accountPages'; // LABIB: the account menu's "Free" in the interface's language
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -464,7 +465,7 @@ function AccountButton({ down }: { down: boolean }) {
   const plan = accountPlan(view);
   const upgrade = () => {
     paywallStart.kind = plan.upgrade ?? 'personal';
-    ui.openSettings('billing', plan.name === 'Free' ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
+    ui.openSettings('billing', plan.name === freePlanWords() /* LABIB: the name is said in the interface's language */ ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
   };
   const planRows: MenuItem[] = !supported ? [] : [
     ...(plan.upgrade ? [{ label: 'Upgrade plan', icon: CircleArrowUp, onSelect: upgrade }] : []),

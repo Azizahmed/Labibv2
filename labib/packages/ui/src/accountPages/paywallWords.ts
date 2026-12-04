@@ -10,6 +10,7 @@ import {
   type PaywallCell, type PaywallKind, type PaywallView, type PaywallWhere, type PlanRow,
 } from '@appubot/chat-core';
 import type { CloudInterval } from '@appubot/protocol';
+import { planWords } from './cloudWords';
 import { iso, keepDaysWords, moneyWords, peopleWords } from './words';
 
 const isAr = (): boolean => getLocale() === 'ar';
@@ -123,19 +124,22 @@ function blurbWords(id: string, blurb: string): string {
 
 /** a paid card as drawn, in Arabic */
 function cellWords(c: PaywallCell, v: PaywallView): PaywallCell {
-  const label = buttonWords(c.button.label, c.name);
+  // the plan as Labib's site names it (احترافي, فريق…)
+  const name = planWords(c.id, c.name);
+  const label = buttonWords(c.button.label, name);
   // the spoken name as chat-core builds it: a trial's button adds the plan; a Work card the team's size
-  const spoken = v.trialDays && !c.off ? t('labib.pw.ariaOf', { label, name: iso(c.name) }) : label;
+  const spoken = v.trialDays && !c.off ? t('labib.pw.ariaOf', { label, name: iso(name) }) : label;
   const aria = v.kind === 'work' && !c.current && !c.off ? t('labib.pw.ariaFor', { label: spoken, members: peopleWords(v.members) }) : spoken;
   return {
     ...c,
+    name,
     blurb: blurbWords(c.id, c.blurb),
     price: displayWords(c.price),
     per: c.per === '/ year' ? t('labib.pw.perYear') : c.per === '/ month' ? t('labib.pw.perMonth') : c.per,
     struck: displayWords(c.struck),
     sub: subWords(c.sub),
     ...(c.badge ? { badge: { ...c.badge, text: badgeWords(c.badge.text) } } : {}),
-    ...(c.offText ? { offText: buttonWords(c.offText, c.name) } : {}),
+    ...(c.offText ? { offText: buttonWords(c.offText, name) } : {}),
     rows: c.rows.map(rowWords),
     button: { ...c.button, label, aria },
   };

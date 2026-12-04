@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { CloudRepairKind } from '@appubot/protocol';
-import { REPAIR_OPTIONS, UNREACHABLE_FIX_HINT, fixOffer, unreachableFixes } from '@appubot/chat-core';
+import { fixOffer, unreachableFixes } from '@appubot/chat-core';
+// LABIB: the unreachable pane's fixes in the interface's language
+import { repairOptionWords, unreachableHintWords } from '@labib/ui/accountPages';
 import { Cloud, Laptop, RefreshCw, RotateCw, Settings, Wrench } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
@@ -62,12 +64,14 @@ export function CloudPane() {
           {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('labib.cloudPane.tryAgain')}</Button> : null}
           {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('labib.cloudPane.settings')}</Button> : null}
         </div>
+        {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
         {running ? <div className="w-full max-w-[460px] rounded-card border border-[var(--ab-hairline)] text-start"><RepairProgress repair={running} /></div> : null}
         {fixes.length ? (
           <div className="flex max-w-[420px] flex-col items-center gap-2.5 pt-2">
-            <p className="text-copy leading-relaxed text-muted">{UNREACHABLE_FIX_HINT}</p>
+            <p className="text-copy leading-relaxed text-muted">{unreachableHintWords()}</p>
             <div className="flex items-center gap-2">
-              {fixes.map((k) => <Button key={k} variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{REPAIR_OPTIONS[k].title}…</Button>)}
+              {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+              {fixes.map((k) => <Button key={k} variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{repairOptionWords(k).title}…</Button>)}
             </div>
           </div>
         ) : null}

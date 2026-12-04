@@ -11,3 +11,5 @@ installTranslations();
 export * from './words';
 export * from './usageWords';
 export * from './paywallWords';
+export * from './repairWords';
+export * from './cloudWords';
