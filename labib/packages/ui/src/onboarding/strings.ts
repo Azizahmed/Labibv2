@@ -449,7 +449,7 @@ export const ONBOARDING_AR: Table = {
 
   'labib.setup.follow.title': 'تابعنا على X',
   'labib.setup.follow.body': 'الميزات الجديدة والنصائح، أولًا بأول.',
-  'labib.setup.follow.follow': 'متابعة',
+  'labib.setup.follow.follow': 'تابِع',
   'labib.setup.follow.bio': 'وكلاء ينجزون عملًا حقيقيًا على كمبيوترك. أخبار ونصائح وما هو قادم.',
   'labib.setup.follow.onX': 'تابعنا على X',
   'labib.setup.follow.thanks': 'شكرًا! نراك هناك.',

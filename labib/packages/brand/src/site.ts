@@ -18,6 +18,26 @@ export const SITE = {
   support: `support@${SITE_ROOT}`,
 } as const;
 
+/**
+ * Labib's own account on X. Empty while Labib has none: setup's "Follow along on X" step and Settings › About's X row
+ * show only once `url` is set here.
+ */
+export const X_ACCOUNT: { readonly handle: string; readonly url: string } = { handle: '', url: '' };
+
+/**
+ * The X link to offer, or '' for none: only an https address on x.com or twitter.com counts, so an empty or mistyped
+ * setting hides the step instead of showing a Follow button that opens nothing.
+ */
+export function xFollowUrl(url: string = X_ACCOUNT.url): string {
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    return u.protocol === 'https:' && (host === 'x.com' || host === 'twitter.com') && u.pathname.length > 1 ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
 /** The cloud computers' own names: `<id>.c.labib.bot`, containers on Labib's hosts (labib/hostd). */
 export const COMPUTERS_ROOT = `c.${SITE_ROOT}`;
 /**

@@ -1,9 +1,9 @@
 /** Where AppuBot lives outside the app: shared by Settings › About's links and onboarding. */
 
 /** AppuBot's X account (the same as the website's). */
-// LABIB: no X account yet ('' hides the X row in Settings › About and the onboarding's Follow step)
-export const X_HANDLE = '';
-export const X_URL = '';
+// LABIB: Labib's own account, set in @labib/brand (X_ACCOUNT); '' while there is none, which hides the X row in
+// Settings › About and setup's Follow step
+export { X_HANDLE, X_URL } from '@labib/ui/onboarding';
 
 /** the phone apps themselves (the same links as the website's): drawn as codes by `PhoneAppCodes`. The App Store link names no country, so it opens each person's own store. */
 // LABIB: Labib's phone apps are not in the stores yet: the codes open Labib's website (labib/mobile, phase 9)

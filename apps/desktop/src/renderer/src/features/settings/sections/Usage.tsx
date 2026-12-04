@@ -10,7 +10,7 @@ import { GitHubActivity, type ActivityDay } from '../../../components/rare/GitHu
 import { call } from '../../../lib/actions';
 import { rpc } from '../../../lib/gateway';
 import { remember, useRemembered } from '../../../lib/remembered';
-import { useThisComputer } from '../../cloud/thisComputer';
+import { computerPhrase, useThisComputer } from '../../cloud/thisComputer';
 import { useStore } from '../../../lib/store';
 import { AgentGlyph } from '../../providers/ModelPicker';
 import { ProviderLogo } from '../../providers/providerLogos';
@@ -20,7 +20,7 @@ import { refreshLimits, useAllLimits, useNow } from '../../providers/useLimits';
 import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
 // LABIB: the page in both languages (t('labib.usage.*')); limits, dates and numbers through Labib's words
-import { extraUsageWords, iso, limitsSourcesWords, limitsStatusWords, rangeWords, sourceNamesWords, updatedAgoWords, usageLocale } from '@labib/ui/accountPages';
+import { extraUsageWords, iso, limitsMessageWords, limitsSourcesWords, limitsStatusWords, rangeWords, sourceNamesWords, updatedAgoWords, usageLocale } from '@labib/ui/accountPages';
 
 /*
  * Settings › Usage (T3 Code's Usage page, smaller): how much the bots used their agents (only requests run in a bot's
@@ -230,7 +230,7 @@ function PlanLimitsGroup() {
   const sorted = [...withLimits].sort((a, b) => b.windows.length - a.windows.length);
   const wide = sorted.length === 1 || (sorted[0]?.windows.length ?? 0) > 2 ? sorted.slice(0, 1) : [];
   const rest = sorted.filter((l) => !wide.includes(l));
-  const quiet = without.map((l) => `${name(l.providerId)}: ${l.message ? iso(l.message) : limitsStatusWords(l, now).toLowerCase()}`).join(' · ');
+  const quiet = without.map((l) => `${name(l.providerId)}: ${l.message ? limitsMessageWords(l.message) : limitsStatusWords(l, now).toLowerCase()}`).join(' · ');
   // LABIB: in the interface's language
   return (
     <SettingsGroup
@@ -335,7 +335,8 @@ export function UsageSection() {
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   const found = data ? sourceNamesWords(data.sources) : '';
   const asOf = data ? new Date(`${data.pricesAsOf}T12:00:00`).toLocaleDateString(usageLocale(undefined), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  const where = iso(computer.name);
+  // LABIB: "this computer" is هذا الجهاز in Arabic, a cloud computer named as Labib names it (thisComputer.ts)
+  const where = computerPhrase(computer);
 
   return (
     <div>

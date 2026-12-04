@@ -9,6 +9,7 @@ import {
 } from '@appubot/chat-core';
 import type { ProviderLimits, UsageRange } from '@appubot/protocol';
 import { iso } from './words';
+import { limitsLineWords } from '../serverWords';
 
 const isAr = (): boolean => getLocale() === 'ar';
 const AR = 'ar-SA-u-nu-latn';
@@ -88,13 +89,24 @@ export function updatedAgoWords(updatedAt: number, now = Date.now()): string {
 }
 
 /** the card's status line */
+/**
+ * A limits line the core wrote ("Your own providers: no plan limits"), in the window's language: in Arabic its own
+ * Arabic when Labib knows it (serverWords), else the English set apart.
+ */
+export function limitsMessageWords(message: string): string {
+  if (!isAr()) return message;
+  const ar = limitsLineWords(message, 'ar');
+  return ar === message ? iso(message) : ar;
+}
+
 export function limitsStatusWords(l: ProviderLimits, now = Date.now()): string {
   if (!isAr()) return limitsStatusText(l, now);
   switch (l.status) {
     case 'ok': return updatedAgoWords(l.updatedAt, now);
     case 'live': return t('labib.usage.status.live');
-    case 'error': return l.message ? t('labib.usage.status.errorWhy', { why: iso(l.message) }) : t('labib.usage.status.error');
-    case 'unavailable': return l.message ? iso(l.message) : t('labib.usage.status.none');
+    // the core's own line, said in Arabic when Labib knows it (serverWords), else kept whole as it came
+    case 'error': return l.message ? t('labib.usage.status.errorWhy', { why: limitsMessageWords(l.message) }) : t('labib.usage.status.error');
+    case 'unavailable': return l.message ? limitsMessageWords(l.message) : t('labib.usage.status.none');
     case 'signed_out': return t('labib.usage.status.signedOut');
   }
 }

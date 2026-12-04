@@ -6,7 +6,7 @@ import { native } from '../../lib/native';
 import { computerPhrase, useThisComputer } from '../cloud/thisComputer';
 // LABIB: the dialog in the window's language (labib.agentLogin.keys.*)
 import { t } from '@appubot/chat-core';
-import { iso } from '@labib/ui/onboarding';
+import { authMethodWords, authVarLabel, iso } from '@labib/ui/onboarding';
 import { pushToast } from '../../lib/store';
 import { ProviderMark } from './providerLogos';
 
@@ -42,7 +42,7 @@ export function KeysDialog({ provider: p, method, onClose }: { provider: Provide
       title={
         <span className="flex items-center gap-3">
           <ProviderMark provider={p} size={32} />
-          {method.name}
+          {authMethodWords(method).name}
         </span>
       }
       description={t('labib.agentLogin.keys.line', { name: iso(p.name), computer: computerPhrase(computer) })}
@@ -58,7 +58,7 @@ export function KeysDialog({ provider: p, method, onClose }: { provider: Provide
     >
       <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         {vars.map((v, i) => (
-          <Field key={v.name} label={v.optional ? t('labib.agentLogin.keys.optional', { label: v.label ?? v.name }) : v.label ?? v.name} hint={v.label ? <span className="font-mono" dir="ltr">{v.name}</span> : undefined}>
+          <Field key={v.name} label={v.optional ? t('labib.agentLogin.keys.optional', { label: authVarLabel(v) ?? v.name }) : authVarLabel(v) ?? v.name} hint={v.label ? <span className="font-mono" dir="ltr">{v.name}</span> : undefined}>
             <Input
               autoFocus={i === 0}
               type={v.secret ? 'password' : 'text'}

@@ -12,7 +12,7 @@ import { cloudClientIfAny, useCloudLink } from './cloudClient';
 import { openCloudDesktop } from './DesktopView';
 // LABIB: signing an agent in, in the window's language (labib.agentLogin.*): setup's AI step opens these dialogs
 import { getLocale, t } from '@appubot/chat-core';
-import { iso } from '@labib/ui/onboarding';
+import { authMethodWords, iso } from '@labib/ui/onboarding';
 import { thisMachineWords } from './thisComputer';
 
 /*
@@ -319,7 +319,7 @@ export function CloudLoginButton({ provider: p, variant, onKeys }: { provider: P
   const device = base === 'codex' ? p.authMethods.find((m) => /device/i.test(`${m.id} ${m.name}`)) : undefined;
   const others = [
     ...(base === 'claude-code' ? [{ label: t('labib.agentLogin.token.paste'), onSelect: () => setDialog('claude') }] : []),
-    ...keyLogins.map((m) => ({ label: t('labib.agentLogin.useMethod', { method: iso(m.name) }), onSelect: () => onKeys(m) })),
+    ...keyLogins.map((m) => ({ label: t('labib.agentLogin.useMethod', { method: iso(authMethodWords(m).name) }), onSelect: () => onKeys(m) })),
   ];
   const dialogs = (
     <>
@@ -336,7 +336,7 @@ export function CloudLoginButton({ provider: p, variant, onKeys }: { provider: P
     );
   }
   const items: MenuItem[] = [
-    ...keyLogins.map((m): MenuItem => ({ label: m.name, icon: KeyRound, ...(m.description ? { hint: m.description } : {}), onSelect: () => onKeys(m) })),
+    ...keyLogins.map((m): MenuItem => { const w = authMethodWords(m); return { label: w.name, icon: KeyRound, ...(w.hint ? { hint: w.hint } : {}), onSelect: () => onKeys(m) }; }),
     { label: t('labib.agentLogin.onDesktop'), icon: Monitor, hint: t('labib.agentLogin.onDesktopHint'), onSelect: () => void signInOnDesktop(p, p.authMethods.find((m) => !m.vars?.length)) },
   ];
   return (

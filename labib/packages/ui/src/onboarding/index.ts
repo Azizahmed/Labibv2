@@ -3,6 +3,13 @@
  * language says it, and a name or price kept whole inside Arabic text.
  */
 import { getLocale } from '@appubot/chat-core';
+import { X_ACCOUNT, xFollowUrl } from '@labib/brand';
+
+export { authMethodWords, authVarLabel } from './agentLogin';
+
+/** Labib's X account for setup's Follow step and Settings › About: '' while none is set in `@labib/brand`. */
+export const X_URL = xFollowUrl();
+export const X_HANDLE = X_URL ? X_ACCOUNT.handle : '';
 
 /**
  * The computer as a phrase for `{machine}`: English names it ("this Mac", "your PC", "this computer"); Arabic says

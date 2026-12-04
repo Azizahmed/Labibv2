@@ -5,6 +5,8 @@
  * ("your Labib computer", "this Mac"; كمبيوتر لبيب الخاص بك, هذا الجهاز), `{method}` the agent's own name for a login.
  * Spread into ./strings.ts.
  */
+import { getLocale, t } from '@appubot/chat-core';
+
 type Table = Record<string, string>;
 
 export const AGENT_LOGIN_EN: Table = {
@@ -84,6 +86,26 @@ export const AGENT_LOGIN_EN: Table = {
   'labib.agentLogin.onDesktop': 'Sign in on its desktop',
   'labib.agentLogin.onDesktopHint': 'Its own login, on your Labib computer’s screen',
   'labib.agentLogin.refreshFailed': 'Could not refresh providers',
+  // the core's own logins (packages/agent-runtime providers.ts: ACCOUNT_LOGINS, builtinKeyLogins), said by their id in
+  // authMethodWords: a login's name and line, and the setting a key login asks for
+  'labib.authMethod.claude-ai-login.name': 'Claude subscription',
+  'labib.authMethod.claude-ai-login.hint': 'Sign in with your Claude Pro or Max plan in your browser.',
+  'labib.authMethod.chat-gpt.name': 'ChatGPT plan',
+  'labib.authMethod.chat-gpt.hint': 'Sign in with your ChatGPT account in your browser.',
+  'labib.authMethod.github-login.name': 'GitHub account',
+  'labib.authMethod.github-login.hint': 'Sign in with the GitHub account that has your Copilot plan.',
+  'labib.authMethod.cursor-login.name': 'Cursor account',
+  'labib.authMethod.cursor-login.hint': 'Sign in with your Cursor account in your browser.',
+  'labib.authMethod.grok-login.name': 'Grok account',
+  'labib.authMethod.grok-login.hint': 'Sign in with your Grok account in your browser.',
+  'labib.authMethod.opencode-login.name': 'Model provider account',
+  'labib.authMethod.opencode-login.hint': 'Sign in to a model provider of your own (OpenCode asks which).',
+  'labib.authMethod.claude-token.name': 'Paste a token',
+  'labib.authMethod.claude-token.hint': 'Run `claude setup-token` on any computer and paste what it prints (a Claude subscription).',
+  'labib.authMethod.anthropic-api-key.name': 'API key',
+  'labib.authMethod.anthropic-api-key.hint': 'An Anthropic Console key (API usage billing).',
+  'labib.authVar.CLAUDE_CODE_OAUTH_TOKEN': 'Claude Code token',
+  'labib.authVar.ANTHROPIC_API_KEY': 'Anthropic API key',
 };
 
 export const AGENT_LOGIN_AR: Table = {
@@ -159,4 +181,39 @@ export const AGENT_LOGIN_AR: Table = {
   'labib.agentLogin.onDesktop': 'سجّل الدخول على سطح مكتبه',
   'labib.agentLogin.onDesktopHint': 'تسجيل دخوله الخاص، على شاشة كمبيوتر لبيب الخاص بك',
   'labib.agentLogin.refreshFailed': 'تعذّر التحقق من الوكلاء',
+  'labib.authMethod.claude-ai-login.name': 'اشتراك Claude',
+  'labib.authMethod.claude-ai-login.hint': 'سجّل الدخول بخطة Claude Pro أو Max في متصفحك.',
+  'labib.authMethod.chat-gpt.name': 'خطة ChatGPT',
+  'labib.authMethod.chat-gpt.hint': 'سجّل الدخول بحساب ChatGPT في متصفحك.',
+  'labib.authMethod.github-login.name': 'حساب GitHub',
+  'labib.authMethod.github-login.hint': 'سجّل الدخول بحساب GitHub الذي فيه خطة Copilot.',
+  'labib.authMethod.cursor-login.name': 'حساب Cursor',
+  'labib.authMethod.cursor-login.hint': 'سجّل الدخول بحساب Cursor في متصفحك.',
+  'labib.authMethod.grok-login.name': 'حساب Grok',
+  'labib.authMethod.grok-login.hint': 'سجّل الدخول بحساب Grok في متصفحك.',
+  'labib.authMethod.opencode-login.name': 'حساب مزوّد نماذج',
+  'labib.authMethod.opencode-login.hint': 'سجّل الدخول إلى مزوّد نماذج خاص بك (يسألك OpenCode أيّها).',
+  'labib.authMethod.claude-token.name': 'الصق رمزًا',
+  'labib.authMethod.claude-token.hint': 'شغّل \u2068claude setup-token\u2069 على أي كمبيوتر، ثم الصق ما يطبعه (لاشتراك Claude).',
+  'labib.authMethod.anthropic-api-key.name': 'مفتاح API',
+  'labib.authMethod.anthropic-api-key.hint': 'مفتاح من Anthropic Console (يُحاسَب حسب استخدام API).',
+  'labib.authVar.CLAUDE_CODE_OAUTH_TOKEN': 'رمز Claude Code',
+  'labib.authVar.ANTHROPIC_API_KEY': 'مفتاح Anthropic API',
 };
+
+/**
+ * An agent's login as the core names it (Claude Code's "Claude subscription", "Paste a token", "API key"), in the
+ * window's language. The core sends English with each login's `id`; in Arabic a login Labib knows is said by its id,
+ * and one it doesn't (an adapter's own) keeps the core's words.
+ */
+export function authMethodWords(m: { id: string; name: string; description?: string }, lang: string = getLocale()): { name: string; hint?: string } {
+  const own = { name: m.name, ...(m.description ? { hint: m.description } : {}) };
+  if (lang !== 'ar' || !(`labib.authMethod.${m.id}.name` in AGENT_LOGIN_EN)) return own;
+  return { name: t(`labib.authMethod.${m.id}.name`), ...(m.description ? { hint: t(`labib.authMethod.${m.id}.hint`) } : {}) };
+}
+
+/** The label of a setting a key login asks for ("Anthropic API key"), by its variable's name, in the window's language. */
+export function authVarLabel(v: { name: string; label?: string }, lang: string = getLocale()): string | undefined {
+  if (lang === 'ar' && `labib.authVar.${v.name}` in AGENT_LOGIN_EN) return t(`labib.authVar.${v.name}`);
+  return v.label;
+}
