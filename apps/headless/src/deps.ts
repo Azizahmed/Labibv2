@@ -8,7 +8,8 @@ import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/co
 import desktopPackage from '../../desktop/package.json';
 import type { Logger } from '../../desktop/src/main/core/util';
 import type { HeadlessConfig } from './config';
-import { giveToAgentUser } from './agentUser';
+import { giveToAgentUser, resolveNetLeases } from './agentUser';
+import { GidPool, leaseSessions, startNetHold } from './netHold';
 import { SECRET_ENV, agentBin } from './env';
 import type { LocaleState } from './locale';
 import { xvncScreen } from './rfb';
@@ -46,10 +47,17 @@ function openOnDisplay(cfg: HeadlessConfig, url: string): void {
 }
 
 export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
+  // the network hold (`netHold.ts`): each agent session's programs in a group of their own, and the egress's socket
+  const pool = cfg.netHold ? new GidPool() : undefined;
+  resolveNetLeases(pool ? (key) => pool.groupOf(key) : undefined);
+  let leased: ReturnType<typeof leaseSessions> | undefined;
   return {
     paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, agentDir: cfg.agentDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath },
     // the runtime's folder holds only the agents' own (their sign-in homes, scratch, the browser catcher)
-    runtime: (hooks) => createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] }),
+    runtime: (hooks) => {
+      const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] });
+      return pool ? (leased = leaseSessions(rt, pool, o.log)) : rt;
+    },
     homeDir: cfg.home,
     ...(cfg.agentUser ? { agentOwn: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}),
     openExternal: (url) => openOnDisplay(cfg, url),
@@ -80,6 +88,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, admins all
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    ...(pool && cfg.netHold ? { netHold: (ctx) => startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, log: o.log }) } : {}),
     ...o.override,
   };
 }

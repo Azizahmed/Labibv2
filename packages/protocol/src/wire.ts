@@ -171,6 +171,8 @@ export const OutwardHoldSchema = z.object({
   tools: z.array(z.string()), labels: z.array(z.string()),
   /** the same in parts, so the computer and the phone say it in the person's language; absent from an older computer */
   actions: z.array(OutwardActionSchema).optional(),
+  /** LABIB: where it was caught (`network`: the network hold, docs/design/network-hold.md); absent from an older computer */
+  via: z.enum(['tool', 'command', 'web', 'network']).optional(),
   createdAt: z.number(),
   /** the whole countdown, and what was left of it when this was sent: each device counts down from when it hears it */
   delayMs: z.number(), leftMs: z.number(),

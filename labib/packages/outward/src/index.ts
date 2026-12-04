@@ -17,12 +17,23 @@ import { actionLabel, type OutwardAction } from './action';
 export { ACTION_OBJECTS, ACTION_VERBS, actionLabel, type ActionLang, type OutwardAction } from './action';
 export { CLAUDE_ASK_RULES, OPENCODE_BASH_RULES, OUTWARD_COMMAND_PATTERNS, commandOutward, commandSpec, simpleCommands, type CommandOutward } from './command';
 export { ENGINE_NAMES, HELD_ENGINES, commandsHeld, engineName, fullAccessWarns } from './engines';
+export {
+  GRAPHQL_PEEK_BYTES, NET_ANSWER_HEADER, NET_DESTINATIONS, NET_GID_POOL, NET_NEVER, NET_PATH_GRAMMAR, NET_SERVICES, graphqlOperation, isSessionGid,
+  matchPath, netAnswer, netHost, netMatch, netRulesData, netSpec, neverTouched, pathParts, sessionGid, ticketHosts,
+  type GraphqlOperation, type NetDestination, type NetRefusal, type NetRequest, type NetRule, type NetService, type NetVerdict,
+} from './net';
 
 export type OutwardKind = 'send' | 'post' | 'pay' | 'delete';
 export const OUTWARD_KINDS: readonly OutwardKind[] = ['send', 'post', 'pay', 'delete'];
 
 /** How a hold ended: it ran (and worked or failed), the person pressed Undo, or the turn was stopped first. */
 export type OutwardOutcome = 'done' | 'failed' | 'undone' | 'stopped';
+
+/**
+ * Where an action was caught: a tool the core runs, a terminal command the agent asked about, a web page, or the
+ * network (docs/design/network-hold.md). Absent on a hold from before this was said, which was caught at the tool level.
+ */
+export type OutwardVia = 'tool' | 'command' | 'web' | 'network';
 
 /** The countdown's length when the person hasn't chosen (seconds), and the range they may choose in. */
 export const UNDO_SECONDS_DEFAULT = 8;
@@ -153,6 +164,7 @@ export interface OutwardSpec {
   tools: string[];
   labels: string[];
   actions: OutwardAction[];
+  via?: OutwardVia;
 }
 
 /** The spec of one action already known to be outward (a Telegram post, a shell command): `tool` is its name in the hold. */
@@ -203,6 +215,8 @@ export interface OutwardHold {
   labels: string[];
   /** the same in parts, for the windows and the phone to say in the person's language (./action.ts `actionLabel`) */
   actions: OutwardAction[];
+  /** where it was caught; the card may say "held at the network" in small print */
+  via?: OutwardVia;
   createdAt: number;
   /** the whole countdown, and what was left of it when this was sent (each device counts from when it hears it) */
   delayMs: number;
@@ -237,14 +251,24 @@ export interface OutwardGate {
    */
   hold<T>(who: { threadId: string; botId: string }, tools: readonly string[], run: () => Promise<T>, notRun: (kind: OutwardKind, outcome: 'undone' | 'stopped', labels: string[]) => T, failed?: (r: T) => boolean): Promise<T>;
   /** The same for an action the caller has already found outward (a shell command, a web page's tool, a Telegram post); null runs at once. */
-  holdAs<T>(who: { threadId: string; botId: string }, spec: OutwardSpec | null, run: () => Promise<T>, notRun: (kind: OutwardKind, outcome: 'undone' | 'stopped', labels: string[]) => T, failed?: (r: T) => boolean): Promise<T>;
+  holdAs<T>(who: { threadId: string; botId: string }, spec: OutwardSpec | null, run: () => Promise<T>, notRun: (kind: OutwardKind, outcome: 'undone' | 'stopped', labels: string[]) => T, failed?: (r: T) => boolean, o?: HoldOptions): Promise<T>;
   /** The person's Undo: true when it was still counting down (it then never runs), false when it had already gone. */
   undo(id: string, by?: string): boolean;
+  /**
+   * The program that asked gave up during the countdown (it hung up, or its own timeout came first): nothing was sent,
+   * so it settles `stopped`, by `program` unless said otherwise. True when it was still counting down.
+   */
+  cancel(id: string, by?: string): boolean;
   /** A chat's turn was stopped: whatever it was counting down never runs. */
   stopThread(threadId: string): void;
   list(): OutwardHold[];
   /** Quitting: nothing waiting runs. */
   stop(): void;
+}
+
+export interface HoldOptions {
+  /** told the hold's id as its countdown starts (the network hold cancels by it when the program hangs up) */
+  held?: (id: string) => void;
 }
 
 export function createOutwardGate(o: GateOptions): OutwardGate {
@@ -254,13 +278,13 @@ export function createOutwardGate(o: GateOptions): OutwardGate {
 
   const gate: OutwardGate = {
     hold: (who, tools, run, notRun, failed) => gate.holdAs(who, toolsSpec(tools), run, notRun, failed),
-    async holdAs(who, spec, run, notRun, failed) {
+    async holdAs(who, spec, run, notRun, failed, opts) {
       if (!spec) return run();
       const { kind } = spec;
       const delayMs = Math.max(0, o.delayMs());
       const hold: OutwardHold = {
         id: o.newId(), threadId: who.threadId, botId: who.botId, kind, tools: [...spec.tools], labels: [...spec.labels],
-        actions: spec.actions.map((a) => ({ ...a })), createdAt: now(), delayMs, leftMs: delayMs,
+        actions: spec.actions.map((a) => ({ ...a })), ...(spec.via ? { via: spec.via } : {}), createdAt: now(), delayMs, leftMs: delayMs,
       };
       const settle = (outcome: OutwardOutcome, by?: string) => o.settled({ id: hold.id, threadId: hold.threadId, botId: hold.botId, kind, outcome, ...(by ? { by } : {}) });
       const ended = await new Promise<{ outcome: 'go' | 'undone' | 'stopped'; by?: string }>((resolve) => {
@@ -272,6 +296,7 @@ export function createOutwardGate(o: GateOptions): OutwardGate {
           resolve({ outcome, by });
         };
         waiting.set(hold.id, { hold, end, timer: setTimeout(() => end('go'), delayMs) });
+        opts?.held?.(hold.id);
         o.pending(hold);
       });
       if (ended.outcome !== 'go') {
@@ -291,6 +316,12 @@ export function createOutwardGate(o: GateOptions): OutwardGate {
       const w = waiting.get(id);
       if (!w) return false;
       w.end('undone', by);
+      return true;
+    },
+    cancel(id, by = 'program') {
+      const w = waiting.get(id);
+      if (!w) return false;
+      w.end('stopped', by);
       return true;
     },
     stopThread(threadId) {

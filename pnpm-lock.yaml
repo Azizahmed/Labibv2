@@ -277,6 +277,9 @@ importers:
       '@labib/notes':
         specifier: workspace:*
         version: link:../../labib/packages/notes
+      '@labib/outward':
+        specifier: workspace:*
+        version: link:../../labib/packages/outward
       '@labib/tasks':
         specifier: workspace:*
         version: link:../../labib/packages/tasks

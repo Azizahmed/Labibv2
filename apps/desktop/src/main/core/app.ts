@@ -191,6 +191,7 @@ export function createCore(deps: CoreDeps): Core {
       s.accounts = deps.accounts?.(ctx); // LABIB: the account pool (labib/packages/accounts), before any turn runs
       s.tasks = deps.tasks?.(ctx); // LABIB: My tasks (labib/packages/tasks), in this workspace's data folder
       s.notes = deps.notes?.(ctx); // LABIB: Notes (labib/packages/notes), in this workspace's data folder
+      s.netHold = deps.netHold?.(ctx); // LABIB: the network hold (apps/headless netHold.ts), before any turn runs
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
@@ -258,6 +259,7 @@ export function createCore(deps: CoreDeps): Core {
       s.cloudAccount.shutdown();
       s.deviceLogin.stopAll();
       s.outward.stop(); // LABIB: an outward action still counting down never runs
+      await step('netHold', async () => { await s.netHold?.stop(); }); // LABIB: the egress refuses what is held from now on
       s.learning?.stop(); // LABIB: learning's timers and any reflection running
       s.workspaces?.stop(); // LABIB: the workspaces' timers (labib/packages/workspaces)
       s.accounts?.stop(); // LABIB: the account pool's timers (compacting before the cache expires)

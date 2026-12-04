@@ -2088,7 +2088,8 @@ export class ChatService {
     const spec = outward ? commandSpec(outward) : null;
     if (spec && this.ctx.s.outward && permissionChoice(thread.providerId, thread.modeId) === 'bypassPermissions') {
       const allow = pickAllowOnce(ask.options);
-      if (allow) return this.ctx.s.outward.holdAs({ threadId: thread.id, botId: bot.id }, spec, async () => allow, () => pickReject(ask.options) ?? null);
+      // (LABIB: once it goes, the network hold lets its first request through without a second card, `NetHoldHost`)
+      if (allow) return this.ctx.s.outward.holdAs({ threadId: thread.id, botId: bot.id }, spec, async () => { this.ctx.s.netHold?.commandWent(thread.id, outward!); return allow; }, () => pickReject(ask.options) ?? null);
     }
     // An agent with no Auto or Bypass mode of its own (Cursor, the ACP registry's) is on AppuBot's approvals: Full
     // access says yes to everything; Approve for me to reads, searches and AppuBot's own tools (the bot was given

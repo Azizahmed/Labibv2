@@ -11,7 +11,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "net-rules": "WRITE_NET_RULES=1 vitest run test/net.test.ts -t \"net-rules.json\""
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

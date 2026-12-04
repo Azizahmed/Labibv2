@@ -50,6 +50,12 @@ export interface HeadlessConfig {
   wakeReason: string;
   /** start no background work (agent installs, Telegram, update checks): tests */
   quiet: boolean;
+  /**
+   * The network hold (docs/design/network-hold.md): on only where the computer's start script set up the agents'
+   * network groups and the egress and proved them (`/run/labib/net-ready`), and the agents run as their own user.
+   * Off, nothing changes: agents run with the user's own group and the Full-access warning says what isn't held.
+   */
+  netHold?: { socketPath: string };
 }
 
 const HELP = `labib-headless: Labib's core on a cloud computer, without a window.
@@ -74,6 +80,8 @@ deleted, how the image's start script hands them over without leaving them in th
   LABIB_DEBUG=1              log the screen source's own notes too
   LABIB_AGENT_DIR            the agents' own folders (default: the data folder); --agents <dir> too
   LABIB_AGENT_USER           run every program this core starts as this user, through setpriv (the image sets it)
+  LABIB_NET_READY            the file whose presence turns the network hold on (default /run/labib/net-ready)
+  LABIB_EGRESS_SOCKET        where the network hold's egress reaches the core (default /run/labib/egress.sock)
 `;
 
 export const usage = (): string => HELP;
@@ -140,5 +148,6 @@ export function parseConfig(argv: string[], env: Record<string, string | undefin
     heartbeatMs: int(env.LABIB_HEARTBEAT_MS, 'LABIB_HEARTBEAT_MS', 60_000, 50),
     wakeReason: env.LABIB_WAKE_REASON ?? 'boot',
     quiet: argv.includes('--quiet') || env.LABIB_QUIET === '1',
+    ...(agentUser && existsSync(env.LABIB_NET_READY || '/run/labib/net-ready') ? { netHold: { socketPath: resolve(env.LABIB_EGRESS_SOCKET || '/run/labib/egress.sock') } } : {}),
   };
 }
