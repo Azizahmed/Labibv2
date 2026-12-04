@@ -59,6 +59,52 @@ docker rm -f nh-runc
 On host1, after the owner's yes: the hostd README "gVisor" steps, then `HOSTD_RUNTIME=runsc-net` and
 `HOSTD_JOB_RUNTIME=runsc`, the new image, and a rebuild of the owner's computer.
 
+## After host1 (2026-12-04, `builds/2026-12-04-host1-gvisor/REPORT.md`)
+
+host1 (systrap, no KVM, 1 vCPU) found four things; this branch fixes them on top of `Azizahmed/Labibv2` (`ebeb2f2`,
+with level 2).
+
+| Finding on host1 | Cause | Fix | Measured here (rootless runsc 20261130.0, systrap, pinned to 1 CPU) |
+|---|---|---|---|
+| the start self-test failed 4 of 8 starts | gVisor loses about 1 to 4% of REDIRECTed connects made at the same moment: the SYN never reaches the egress (it logs nothing, there is no accept to fix), waiting doesn't help, a fresh socket does | probes run 8 at a time and each tries up to 3 times (`probe --tries`, a wrong answer is never retried); every one of the 64 groups must still pass, with the person and the core; each probe is under `timeout` | old (64 at once, 1 try): 7 of 16 runs failed. New: 0 of 16 failed, 8 of 16 needed a second try for one group, about 1 s a run |
+| a failed self-test left the hold off for the whole boot | the core read `net-ready` only when it started | the egress keeps running and `labib-computer netcheck` reruns the test after 15 s, 30 s, 1 min, ... up to 15 min (about an hour; `LABIB_NET_RETRY_DELAYS`), logging each run to `netcheck.log`; the core watches `net-ready` every 5 s and opens its socket when it appears (`net hold: on now: ...`); sessions started before that run unheld, and `outward.list` says `netHold` only once it is on | `it/run.sh`: a canary port taken so the test fails, the log says "off for now", no `net-ready`; freed, the recheck writes it and says "on: the self-test passed on run 2" |
+| about half of a session's HTTPS to dual-stack names reset | the resolver handed sessions AAAA on an IPv4-only computer, and an AAAA answer replaced the name's A answer in the book, so the egress dialled IPv6 | no IPv6 route (checked at start and every minute): AAAA gets an empty answer and nothing is dialled over IPv6; A and AAAA are kept side by side; the egress tries the name's other addresses when the first fails; where IPv6 exists, AAAA passes as before | unit tests for both; the egress logs "no IPv6 route" at start |
+| held downloads at 53% of the person's speed (26.5 vs 49.6 MB/s) | a 32 KB copy buffer: under systrap every read and write is a trap | 256 KB per direction (`splice(2)` and 1 MB were tried: slower and no better) | `it/gvisor.sh bench`, 50 MB, median of 5: held/person 90 to 109% over 7 runs (32 KB: 79 to 86% here) |
+
+Results on this branch: `cargo test --locked` 160 passed, 1 failed (the known `labib-vmd` screens flake, untouched);
+clippy clean; `it/run.sh` 127/127 PASS (egress 6.6 MB idle, 14.4 MB at 200 connections); `apps/headless` vitest 105
+passed, 1 skipped; `pnpm typecheck` 33/33; `turbo run test --continue` fails only on the known desktop
+`gateway.lan` and ui `accounts` ×2.
+
+Left as it is: real agent traffic under gVisor still loses about 1 to 2% of connects made in a burst (the program sees
+a connect timeout and its own retry gets through). That is gVisor's, not the egress's, and `it/gvisor.sh selftest`
+reproduces it for an upstream report.
+
+### host1 rerun (after the owner's yes; the same throwaway container as before, never the owner's computer)
+
+```sh
+# 1. image from this branch, as before
+cd /srv/labib/scratch && rm -rf nh-egress && mkdir nh-egress && git -C <checkout> archive <commit> | tar x -C nh-egress
+cd nh-egress && docker build -f labib/images/computer/Dockerfile --build-arg WITH_VOXL=0 --build-arg LABIB_CARGO_JOBS=1 -t labib-computer:nh-egress .
+# 2. the end-to-end container, 1 CPU like the owner's
+CAPS="--cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL"
+docker run -d --name nh-e2e --runtime=runsc-net --cpus 1 --memory 2g $CAPS --cap-add NET_ADMIN --cap-add NET_RAW \
+  --security-opt no-new-privileges:true --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
+sleep 40; docker logs nh-e2e 2>&1 | grep 'network hold'   # on (...; N group(s) needed a second try; level 2 ...)
+# 3. eight starts: each must say "on"; an "off for now" must be followed by "on: the self-test passed on run N"
+for i in 1 2 3 4 5 6 7 8; do docker exec nh-e2e labib-computer net; done
+docker exec nh-e2e sh -c 'cat /var/log/labib/netcheck.log 2>/dev/null'   # only after an "off for now"
+docker logs nh-e2e 2>&1 | grep 'net hold'                           # the core: "on now" if it started before a pass
+# 4. the old diagnosis (raw loss, for the gVisor report): scripts/nh-host1/probe-diag.sh, with --tries 1 added to its probe
+# 5. dual-stack names as a session, without -4: all must answer
+for u in https://www.google.com https://example.com https://registry.npmjs.org/ https://github.com; do for i in 1 2 3 4 5; do
+  docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib curl -s -o /dev/null -w "%{http_code} $u\n" "$u"; done; done
+# 6. throughput: scripts/nh-host1/bench-in.sh direct, then held; held must be within 15% of direct
+docker cp scripts/nh-host1/bench-in.sh nh-e2e:/tmp/ && docker exec nh-e2e bash /tmp/bench-in.sh direct && docker exec nh-e2e bash /tmp/bench-in.sh held
+# 7. clean up
+docker rm -f nh-e2e && docker rmi labib-computer:nh-egress
+```
+
 ## Not built in phase 2
 
 The core's "internet paused" message while the egress restarts, the retry count on a settled card, the core restarting

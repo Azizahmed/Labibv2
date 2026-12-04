@@ -640,6 +640,8 @@ export interface Services {
 export interface NetHoldHost {
   /** a terminal command that waited its countdown went: its session's first matching request makes no second card */
   commandWent(threadId: string, command: string): void;
+  /** the hold is on now (a cloud computer may pass its network check after the core started); absent: always */
+  on?(): boolean;
   stop(): Promise<void>;
 }
 

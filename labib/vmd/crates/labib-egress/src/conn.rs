@@ -60,7 +60,11 @@ const HOLD_BUFFER: usize = 256 * 1024;
 /// take to finish it.
 const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-const SPLICE_BUFFER: usize = 32 * 1024;
+/// Each direction's copy buffer. Under gVisor every read and write is a trap
+/// into the sandbox's kernel: 32 KB held downloads to 84% of the person's
+/// direct speed on one CPU (host1 measured 53%), 256 KB to 94 to 107%, and
+/// 1 MB did no better. A slow connection touches only the pages it fills.
+const SPLICE_BUFFER: usize = 256 * 1024;
 /// The canary the start's self-test dials (TEST-NET-1, the discard port):
 /// only the egress answers it, so an answer proves the redirect.
 pub const CANARY_V4: SocketAddr = SocketAddr::new(IpAddr::V4(dns::CANARY_ADDRESS), 9);
@@ -623,7 +627,7 @@ impl Egress {
             .await
     }
 
-    /// Connects by `name`'s resolved addresses (the dialled `orig` only when
+    /// Connects by `name`'s resolved addresses (the dialled `orig` first when
     /// it is one of them), or to `orig` when there is no name.
     pub(crate) async fn connect_by(
         &self,
@@ -637,13 +641,17 @@ impl Egress {
             }
             Some(n) => {
                 let addrs = self.names.resolve(&net_host(n), port).await?;
-                match orig {
-                    Some(o) if addrs.contains(&o.ip()) => vec![o],
-                    _ => addrs
+                // the address the program dialled first when the name gave it, then the name's others (IPv4
+                // first): one that can't be reached falls back instead of resetting the program's connection
+                let mut t: Vec<SocketAddr> =
+                    orig.filter(|o| addrs.contains(&o.ip())).into_iter().collect();
+                t.extend(
+                    addrs
                         .into_iter()
                         .map(|a| SocketAddr::new(a, port))
-                        .collect(),
-                }
+                        .filter(|a| Some(*a) != orig),
+                );
+                t
             }
             None => orig.into_iter().collect(),
         };

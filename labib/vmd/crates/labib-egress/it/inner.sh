@@ -383,7 +383,7 @@ cp $W/labib-egress $W/labib-net-rules /opt/labib/bin/ && cp "$ROOT/labib/package
 cp "$ROOT/labib/images/computer/labib-computer" /opt/labib/bin/ && chmod 755 /opt/labib /opt/labib/bin /opt/labib/bin/*
 LC="env PATH=/opt/labib/bin:$PATH /opt/labib/bin/labib-computer"
 o=$($LC net 2>&1)
-check "the start script: rules, egress as labib-net, 64 groups' self-test, then net-ready" "network hold: on (64 session groups" "$o"
+check "the start script: rules, egress as labib-net, 64 groups' self-test (8 at a time, 3 tries each), then net-ready" "network hold: on (64 session groups, egress self-test passed;" "$o"
 same "the start script: net-ready written" "yes" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
 check "the start script: level 2 on, said so" "level 2 for the listed services" "$o"
 same "the start script: level 2's certificate in /run/labib-net, readable by sessions, no key" "644 644 " "$(stat -c '%a ' /run/labib-net/ca.pem /run/labib-net/bundle.pem 2>&1 | tr -d '\n')$(grep -l 'PRIVATE KEY' /run/labib-net/* 2>/dev/null)"
@@ -402,6 +402,19 @@ check "the start script: rules that can't be written leave the hold off (no NET_
 same "the start script: no net-ready then" "no" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
 o=$(LABIB_NET_HOLD=0 $LC net 2>&1)
 check "the start script: LABIB_NET_HOLD=0 turns it off" "network hold: off (LABIB_NET_HOLD=0)" "$o"
+# a self-test that fails at start (here: one of the egress's ports is taken, so it can't start) is tried again in the
+# background, and a later pass writes net-ready without a restart (host1: 4 of 8 starts came up off)
+python3 -I -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 3205)); s.listen(1); time.sleep(600)' &
+BLOCK=$!
+sleep 0.3
+o=$(LABIB_NET_RETRY_DELAYS="1 1 1 1 1 1" $LC net 2>&1)
+check "the start script: a failed self-test leaves the hold off for now and tries again" "network hold: off for now, the self-test failed for:" "$o"
+same "the start script: no net-ready while it fails" "no" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
+kill $BLOCK; wait $BLOCK 2>/dev/null
+for _ in $(seq 150); do [ -e /run/labib/net-ready ] && break; sleep 0.1; done
+same "the start script: a later pass in the background turns it on" "yes" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
+check "the start script: the recheck says so in its log" "network hold: on: the self-test passed on run" "$(cat /var/log/labib/netcheck.log 2>&1)"
+check "the start script: stop ends the egress" "egress: stopped" "$($LC stop 2>&1)"
 
 kill $PIDS $EGRESS 2>/dev/null
 cp -r /var/log/labib/. $W/out/start-logs/ 2>/dev/null || { mkdir -p $W/out/start-logs && cp -r /var/log/labib/. $W/out/start-logs/; }

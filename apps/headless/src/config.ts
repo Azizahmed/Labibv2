@@ -51,12 +51,16 @@ export interface HeadlessConfig {
   /** start no background work (agent installs, Telegram, update checks): tests */
   quiet: boolean;
   /**
-   * The network hold (docs/design/network-hold.md): on only where the computer's start script set up the agents'
-   * network groups and the egress and proved them (`/run/labib/net-ready`), and the agents run as their own user.
-   * Off, nothing changes: agents run with the user's own group and the Full-access warning says what isn't held.
+   * The network hold (docs/design/network-hold.md), where the agents run as their own user. It is on only while the
+   * computer's start script has set up the agents' network groups and the egress and proved them (`readyPath`,
+   * `/run/labib/net-ready`): the core watches for it, so a self-test that passes after the core started (the start
+   * script tries again) still turns it on. Off, nothing changes: agents run with the user's own group and the
+   * Full-access warning says what isn't held.
    */
   netHold?: {
     socketPath: string;
+    /** the start script's proof; the hold is on once it exists */
+    readyPath: string;
     /** the egress's group (`labib-net`), given the socket so the egress may connect */
     group?: number;
     /** where the egress writes Labib's certificate for agent sessions (level 2) */
@@ -86,7 +90,8 @@ deleted, how the image's start script hands them over without leaving them in th
   LABIB_DEBUG=1              log the screen source's own notes too
   LABIB_AGENT_DIR            the agents' own folders (default: the data folder); --agents <dir> too
   LABIB_AGENT_USER           run every program this core starts as this user, through setpriv (the image sets it)
-  LABIB_NET_READY            the file whose presence turns the network hold on (default /run/labib/net-ready)
+  LABIB_NET_READY            the file whose presence turns the network hold on, watched (default /run/labib/net-ready)
+  LABIB_NET_HOLD             0: no network hold on this computer, whatever the start script proved
   LABIB_EGRESS_SOCKET        where the network hold's egress reaches the core (default /run/labib/egress.sock)
   LABIB_EGRESS_GROUP         the egress's group, which may open that socket (default: labib-net's, from /etc/group)
   LABIB_NET_CA_DIR           where the egress writes the certificate agent sessions trust (default /run/labib-net)
@@ -156,7 +161,7 @@ export function parseConfig(argv: string[], env: Record<string, string | undefin
     heartbeatMs: int(env.LABIB_HEARTBEAT_MS, 'LABIB_HEARTBEAT_MS', 60_000, 50),
     wakeReason: env.LABIB_WAKE_REASON ?? 'boot',
     quiet: argv.includes('--quiet') || env.LABIB_QUIET === '1',
-    ...(agentUser && existsSync(env.LABIB_NET_READY || '/run/labib/net-ready') ? { netHold: netHoldConfig(env) } : {}),
+    ...(agentUser && env.LABIB_NET_HOLD !== '0' ? { netHold: netHoldConfig(env) } : {}),
   };
 }
 
@@ -174,7 +179,9 @@ export function groupId(name: string, groupFile = '/etc/group'): number | undefi
 function netHoldConfig(env: Record<string, string | undefined>): NonNullable<HeadlessConfig['netHold']> {
   const group = env.LABIB_EGRESS_GROUP ? int(env.LABIB_EGRESS_GROUP, 'LABIB_EGRESS_GROUP', 0) : groupId('labib-net');
   return {
-    socketPath: resolve(env.LABIB_EGRESS_SOCKET || '/run/labib/egress.sock'), ...(group !== undefined ? { group } : {}),
+    socketPath: resolve(env.LABIB_EGRESS_SOCKET || '/run/labib/egress.sock'),
+    readyPath: resolve(env.LABIB_NET_READY || '/run/labib/net-ready'),
+    ...(group !== undefined ? { group } : {}),
     caDir: resolve(env.LABIB_NET_CA_DIR || '/run/labib-net'),
   };
 }

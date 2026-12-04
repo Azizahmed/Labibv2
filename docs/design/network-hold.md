@@ -499,12 +499,26 @@ What exists, and where it differs from the sections above.
   the transparent and the explicit proxy alike, and counted only in the per-minute summary.
 - **Start.** `labib-computer start` (and `labib-computer net` on its own) writes the rules, starts the egress as
   `labib-net`, runs the 64-group self-test plus the person and the core, and only then writes `net-ready`. The image
-  pins the session groups to gids 3000 to 3063.
+  pins the session groups to gids 3000 to 3063. After host1 (2026-12-04): gVisor loses about 1 to 4% of REDIRECTed
+  connects made at the same moment (the SYN never reaches the egress; a fresh socket gets through), so the probes run
+  8 at a time and each tries up to 3 times (`probe --tries`); a wrong answer is never retried, and every one of the 64
+  groups must still pass. A failed test leaves the egress running and starts `labib-computer netcheck`, which reruns
+  it after 15 s, then twice as long each time up to 15 min (about an hour in all; `LABIB_NET_RETRY_DELAYS`), and
+  writes `net-ready` on the first pass. The core watches `net-ready` (every 5 s, `LABIB_NET_READY`) and opens its
+  egress socket when it appears; sessions created before that are not held, and `outward.list` says `netHold` only
+  once the socket is open.
+- **IPv6.** The egress checks for an IPv6 route at start and every minute. Without one, a session's AAAA questions
+  get an empty answer and nothing is dialled over IPv6, so dual-stack names connect over IPv4 (host1 reset about half
+  of them before). A name's A and AAAA answers are kept side by side in the book (an AAAA answer used to replace the
+  A one), and the egress tries the name's other addresses when the first refuses.
+- **Copy path.** Each direction copies through a 256 KB buffer (32 KB before): under gVisor each read and write is a
+  trap, and 32 KB held a 1-vCPU download to about half of the person's speed on host1. `splice(2)` was tried and was
+  slower under systrap. `labib-egress/it/gvisor.sh` measures both findings under rootless gVisor (self-test and bench).
 - **Not built in phase 2** (core side, next): the "internet paused" message while the egress restarts, the retry count
   on a settled card, the core restarting the egress (the start script's loop does it), and the phone and window
   showing which requests passed.
 - **Tests.** Rust unit tests (state machine against a fake core, rules against `test/net-cases.json` from the
-  TypeScript rules), `labib-egress/it/run.sh` (66 checks in a user + network namespace with the real rules, the real
+  TypeScript rules), `labib-egress/it/run.sh` (127 checks with level 2, in a user + network namespace with the real rules, the real
   core gate and the start script; no root), and the hostd tests for the capabilities. Not run here: the image under
   Docker with `runsc-net` (§7 step 4), which needs root to register the runtime; the commands are in the hostd README
   ("gVisor") and `network-hold-phase2.md`.

@@ -3,7 +3,7 @@
  * their leases, the spawn taking its group from the environment, the egress socket's state machine against a fake
  * egress, and the one-shot ticket for a command that already waited.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import type { AgentRuntime, CreateSessionOptions, SessionInfo } from '@appubot/a
 import { NET_LEASE_ENV, SETPRIV, asUser, forkAsUser, resolveNetLeases, sessionGroup, setprivArgs, shellAsUser } from '../src/agentUser';
 import { groupId, parseConfig } from '../src/config';
 import { execFileSync } from 'node:child_process';
-import { GidPool, NetPoolFull, Tickets, TICKET_MS, chatFor, leaseSessions, liveSessionGroups, netTrust, netTrustEnv, readHold, startNetHold, type NetHoldHost, type NetLease } from '../src/netHold';
+import { GidPool, NetPoolFull, Tickets, TICKET_MS, chatFor, leaseSessions, liveSessionGroups, netTrust, netTrustEnv, readHold, readyFile, startNetHold, type NetHoldHost, type NetLease } from '../src/netHold';
 
 describe('a session\'s programs run in its own group', () => {
   afterEach(() => resolveNetLeases(undefined));
@@ -171,6 +171,20 @@ describe('the runtime leases a group for every session', () => {
     expect(p.get('labib-n01')?.open).toBe(false);
   });
 
+  it('leases nothing while the hold is not on yet: the session runs as before the hold', async () => {
+    const f = fakeRuntime();
+    const p = new GidPool();
+    let on = false;
+    const rt = leaseSessions(f.rt, p, undefined, undefined, () => on);
+    await rt.createSession({ providerId: 'codex', cwd: '/w', env: { APPUBOT_THREAD_ID: 't1', APPUBOT_BOT_ID: 'b1' } });
+    expect(f.seen[0]!.env).toEqual({ APPUBOT_THREAD_ID: 't1', APPUBOT_BOT_ID: 'b1' });
+    expect(p.get('labib-n00')).toBeUndefined();
+    on = true;
+    await rt.createSession({ providerId: 'codex', cwd: '/w', env: { APPUBOT_THREAD_ID: 't2', APPUBOT_BOT_ID: 'b1' } });
+    expect(f.seen[1]!.env).toHaveProperty(NET_LEASE_ENV);
+    expect(p.get('labib-n00')).toMatchObject({ threadId: 't2', open: true });
+  });
+
   it('a session handed back still up keeps its own group and the new lease closes at once', async () => {
     const f = fakeRuntime();
     const p = new GidPool();
@@ -248,7 +262,7 @@ describe('the egress socket', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  function core(o: { delayMs?: number; threads?: { id: string; botId: string; createdAt: number }[] } = {}) {
+  function core(o: { delayMs?: number; threads?: { id: string; botId: string; createdAt: number }[]; ready?: () => boolean } = {}) {
     const pending: OutwardHold[] = [];
     const settled: OutwardSettled[] = [];
     const logs: string[] = [];
@@ -258,7 +272,7 @@ describe('the egress socket', () => {
     const pool = new GidPool();
     const log = { debug: (m: string) => logs.push(m), info: (m: string) => logs.push(m), warn: (m: string, meta?: unknown) => logs.push(`${m} ${String(meta ?? '')}`), error: (m: string, meta?: unknown) => logs.push(`${m} ${String(meta ?? '')}`) };
     const socketPath = join(dir, 'egress.sock');
-    host = startNetHold({ s: { outward: gate, threads: { get: (id) => threads.find((t) => t.id === id), list: ({ botId }) => threads.filter((t) => t.botId === botId) }, bots: { get: (id) => (id === 'b1' ? {} : undefined) } } }, { pool, socketPath, log, live: () => new Set() });
+    host = startNetHold({ s: { outward: gate, threads: { get: (id) => threads.find((t) => t.id === id), list: ({ botId }) => threads.filter((t) => t.botId === botId) }, bots: { get: (id) => (id === 'b1' ? {} : undefined) } } }, { pool, socketPath, log, live: () => new Set(), ...(o.ready ? { ready: o.ready, pollMs: 20 } : {}) });
     return { gate, pending, settled, logs, pool, socketPath, threads };
   }
 
@@ -444,21 +458,47 @@ describe('the egress socket', () => {
   });
 });
 
+describe('a network check that passes after the core started', () => {
+  it('opens the egress socket then, and says so in the log', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nh-late-'));
+    const ready = join(dir, 'net-ready');
+    const socketPath = join(dir, 'egress.sock');
+    const logs: string[] = [];
+    const log = { debug: (m: string) => logs.push(m), info: (m: string) => logs.push(m), warn: (m: string) => logs.push(m), error: (m: string) => logs.push(m) };
+    const gate = createOutwardGate({ delayMs: () => 60, pending: () => undefined, settled: () => undefined, newId: () => 'out1' });
+    const host = startNetHold({ s: { outward: gate, threads: { get: () => undefined, list: () => [] }, bots: { get: () => undefined } } }, { pool: new GidPool(), socketPath, log, live: () => new Set(), ready: readyFile(ready), pollMs: 20 });
+    try {
+      expect(host.on()).toBe(false);
+      await new Promise((r) => setTimeout(r, 80));
+      expect(existsSync(socketPath)).toBe(false);
+      expect(logs.join('\n')).toMatch(/net hold: off for now/);
+      writeFileSync(ready, '');
+      await vi.waitFor(() => expect(existsSync(socketPath)).toBe(true));
+      expect(host.on()).toBe(true);
+      await vi.waitFor(() => expect(logs.join('\n')).toMatch(/net hold: on now: the computer's network check passed after the core started/));
+    } finally {
+      await host.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('the network hold is off unless the computer proved it', () => {
   const env = { LABIB_CLOUD_CONTROL_TOKEN: 'a-control-token-of-sixteen-plus', HOME: '/data/home' };
   const args = ['--data', '/data/core/.labib', '--bots', '/workspace'];
 
-  it('on only with the agents\' own user and the start script\'s net-ready file', () => {
+  it('set up only with the agents\' own user, watching the start script\'s net-ready file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'nh-ready-'));
     try {
       const ready = join(dir, 'net-ready');
-      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready }, '/x').netHold).toBeUndefined();
+      // the file need not exist yet: the core watches for it (startNetHold)
+      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready }, '/x').netHold).toMatchObject({ socketPath: '/run/labib/egress.sock', readyPath: ready });
+      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_NET_HOLD: '0' }, '/x').netHold).toBeUndefined();
       writeFileSync(ready, '');
-      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready }, '/x').netHold).toMatchObject({ socketPath: '/run/labib/egress.sock' });
       expect(parseConfig(args, { ...env, LABIB_NET_READY: ready }, '/x').netHold).toBeUndefined();
       expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_SOCKET: '/run/x.sock' }, '/x').netHold).toMatchObject({ socketPath: '/run/x.sock' });
       // the egress runs as labib-net: the socket is given its group, or the egress could not connect and every send would be refused
-      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_GROUP: '998' }, '/x').netHold).toEqual({ socketPath: '/run/labib/egress.sock', group: 998, caDir: '/run/labib-net' });
+      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_GROUP: '998' }, '/x').netHold).toEqual({ socketPath: '/run/labib/egress.sock', readyPath: ready, group: 998, caDir: '/run/labib-net' });
       expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_NET_CA_DIR: '/run/x' }, '/x').netHold).toMatchObject({ caDir: '/run/x' });
     } finally {
       rmSync(dir, { recursive: true, force: true });

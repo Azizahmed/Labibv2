@@ -370,7 +370,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'permissions.list': () => s.chat.listPermissions(),
     'permissions.respond': (p, cx) => s.chat.respondPermission(p.id, p.optionId, cx.deviceId),
     // LABIB: outward actions counting down, and the person's Undo (labib/packages/outward); no bot reaches these
-    'outward.list': () => ({ items: s.outward.list(), ...(s.netHold ? { netHold: true } : {}) }),
+    'outward.list': () => ({ items: s.outward.list(), ...(s.netHold && (s.netHold.on?.() ?? true) ? { netHold: true } : {}) }),
     'outward.undo': (p, cx) => ({ undone: s.outward.undo(p.id, cx.deviceId) }),
 
     'providers.list': (_p, cx) => s.providers.list(scopeOf(cx)),
