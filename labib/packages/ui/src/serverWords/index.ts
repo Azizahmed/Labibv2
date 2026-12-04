@@ -5,6 +5,7 @@
  * line the backend adds fails there until it has Arabic.
  */
 import { getLocale, t } from '@appubot/chat-core';
+import { refusalWords } from '@labib/outward';
 import { iso } from '../onboarding';
 import { SERVER_WORDS_EN } from './strings';
 
@@ -32,10 +33,16 @@ export function serverLineWords(line: string, fallback: string, lang: string = g
 
 /**
  * The body of an error notice: the refusal's `message` in English, said by its `code` in Arabic when Labib knows it
- * (the backend's `CloudErrorCode`, the core's connection and sign-in codes); else the message as it came.
+ * (the backend's `CloudErrorCode`, the core's connection and sign-in codes), or by its own words when the core's
+ * refusal is one Labib knows; else the message as it came.
  */
 export function errorWords(code: string | undefined, message: string, lang: string = getLocale()): string {
-  if (lang !== 'ar' || !code) return message;
+  if (lang !== 'ar') return message;
+  // a refusal of the core's own that says more than its code (the network hold's full pool and the cloud computer's
+  // bots at once are both `busy`): said by its own words (@labib/outward refusals.ts)
+  const own = refusalWords(message, 'ar');
+  if (own !== message) return own;
+  if (!code) return message;
   const key = `labib.server.error.${code}`;
   if (!(key in SERVER_WORDS_EN)) return message;
   if (ONLY_DEFAULT.has(code) && message !== SERVER_WORDS_EN[key]) return message;

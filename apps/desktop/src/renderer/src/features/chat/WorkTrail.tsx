@@ -33,6 +33,7 @@ import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync'
 import { useStore } from '../../lib/store';
 import { DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
+import { useT } from '../../lib/i18n'; // LABIB: the live line's words
 import { ChatMarkdown } from './Markdown';
 import { PlanChecklist } from './Notices';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
@@ -117,6 +118,7 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
   drop: boolean;
   onToggle: () => void; botId?: string;
 }) {
+  const t = useT(); // LABIB: in the interface's language
   const bot = useStore((s) => (botId ? s.bots.find((b) => b.id === botId) : undefined));
   const icon = (
     <span className="relative flex size-4 shrink-0 items-center justify-center">
@@ -133,7 +135,8 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
   // while the bot works the clock shimmers; settled, the line sits with the icons and brightens on hover
   const label = live ? (
     <span ref={syncAnimationsToTimelineOrigin} className="shimmer min-w-0 truncate text-copy text-muted" role="status" aria-live="polite">
-      {waiting ? 'Waiting for you' : <>Working for <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span></>}
+      {/* LABIB: in the interface's language */}
+      {waiting ? t('labib.app.work.waiting') : <>{t('labib.app.work.for')} <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span></>}
     </span>
   ) : (
     <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{formatTurnHeaderLabel(turnHeader(msg, endAt))}</span>

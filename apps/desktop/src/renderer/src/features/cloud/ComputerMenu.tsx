@@ -5,7 +5,9 @@ import { ui } from '../../lib/store';
 import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
 import { paywallStart, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
-import { ADD_COMPUTER_LABEL, listsThisComputer, teamTint } from '@appubot/chat-core';
+import { listsThisComputer, teamTint } from '@appubot/chat-core';
+import { useT } from '../../lib/i18n'; // LABIB: the menu's own words in the interface's language (release check 6cb8435, Found B)
+import { iso } from '@labib/ui/appWords';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { useCloudOnly } from './cloudOnly';
 import { cloudPhase, cloudTargets, hasPersonalPlan, ownComputerName, targetName, type CloudTarget } from './cloudView';
@@ -63,6 +65,7 @@ export function ComputerMenu({ inSettings = false }: {
   // a spinner only while switching (pairing); waking or connecting says nothing (lib/connectionQuiet.ts)
   const busy = switching;
   const macName = useMacName();
+  const t = useT(); // LABIB: in the interface's language
   const label = onCloud ? targetName(view, team) : macName;
   const shown = targets.find((t) => onCloud && t.team === team);
   // "Only in the cloud" (Settings › Account): this computer leaves the list, unless the cloud computer on screen has
@@ -92,7 +95,7 @@ export function ComputerMenu({ inSettings = false }: {
     ...(own ? [row(own)] : []),
     ...(ownPending ? [{ label: ownComputerName(view), leading: <Spinner size={14} className="shrink-0 text-muted" />, disabled: true, onSelect: () => {} }] : []),
     ...teams.map(row),
-    ...(addOwn ? [{ label: ADD_COMPUTER_LABEL, leading: <AddComputerIcon />, onSelect: addComputer }] : []),
+    ...(addOwn ? [{ label: t('labib.app.computer.add'), leading: <AddComputerIcon />, onSelect: addComputer }] : []), // LABIB: in the interface's language
   ];
   const mark = busy ? <Spinner size={inSettings ? 15 : 13} className="shrink-0 text-muted" />
     : onCloud ? <CloudMark team={team ? (shown?.teamName ?? label) : undefined} size={16} warn={shown?.warn} />
@@ -111,7 +114,7 @@ export function ComputerMenu({ inSettings = false }: {
           <button
             {...p}
             type="button"
-            aria-label={`Settings for: ${label}`}
+            aria-label={/* LABIB: in the interface's language */ t('labib.app.computer.settingsFor', { name: iso(label) })}
             className={cn(
               // Settings' nav row (SettingsView), with a hairline round it: it picks whose settings these are
               'no-drag flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] pr-2 pl-[9px] text-left outline-none shadow-[inset_0_0_0_1px_var(--st-field-edge)]',
@@ -139,7 +142,8 @@ export function ComputerMenu({ inSettings = false }: {
         <button
           {...p}
           type="button"
-          aria-label={`Computer: ${label}`}
+          aria-label={/* LABIB: in the interface's language */ t('labib.app.computer.aria', { name: iso(label) })}
+          data-computer-menu=""
           title={label}
           className={cn(
             'ab-edge ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control bg-surface-2 outline-none',

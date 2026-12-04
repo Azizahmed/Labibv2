@@ -21,7 +21,7 @@ import { createServer, type Server, type Socket } from 'node:net';
 import { dirname } from 'node:path';
 import type { AgentRuntime } from '@appubot/agent-runtime';
 import {
-  ACTION_OBJECTS, ACTION_VERBS, NET_GID_POOL, OUTWARD_KINDS, actionLabel, commandOutward, isSessionGid, sessionGid, ticketHosts,
+  ACTION_OBJECTS, ACTION_VERBS, NET_GID_POOL, OUTWARD_KINDS, actionLabel, commandOutward, refusalText, isSessionGid, sessionGid, ticketHosts,
   type OutwardAction, type OutwardGate, type OutwardKind, type OutwardSpec,
 } from '@labib/outward';
 import type { NetHoldHost } from '../../desktop/src/main/core/context';
@@ -51,7 +51,8 @@ export interface NetLease {
 
 export class NetPoolFull extends Error {
   readonly code = 'busy';
-  constructor() { super(`Your cloud computer has ${NET_GID_POOL} agent sessions with programs still running. Stop a bot's background work, or wait for it to finish, and try again.`); }
+  // the windows and the phone say it in Arabic by these words (@labib/outward refusals.ts)
+  constructor() { super(refusalText('netPoolFull', { n: NET_GID_POOL })); }
 }
 
 export class GidPool {

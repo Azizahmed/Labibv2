@@ -21,6 +21,8 @@ import { ThreadModelPicker } from './ComposerBar';
 // LABIB: #9 (Jadawel 1171): the sign-in card, in both languages
 import { useCloudLink } from '../cloud/cloudClient';
 import { useScreenTitle } from '../cloud/DesktopView';
+// LABIB: the card's own words in the interface's language, and the core's refusals under it (release check 6cb8435)
+import { failureWords } from '@labib/ui/appWords';
 
 export function FailureCard({ msg, botName }: { msg: Message; botName: string }) {
   const thread = useStore((s) => s.threads.find((t) => t.id === msg.threadId));
@@ -51,7 +53,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
   const signIn = signInNeeded(msg.parts, msg.error);
   const signInProvider = (signIn?.providerId ? providers.find((p) => p.id === signIn.providerId) : undefined) ?? provider;
   const agentName = signInProvider ? agentDisplayName(signInProvider, providers) : undefined;
-  const base = turnFailure(msg.error, { botName, agentName, asked: !!asked });
+  const base = failureWords(turnFailure(msg.error, { botName, agentName, asked: !!asked }), { botName, agentName, asked: !!asked }); // LABIB: in the interface's language
   const f = signIn
     ? { ...base, kind: 'sign-in' as const, title: t('labib.signIn.title', { agent: agentName ?? t('labib.signIn.thisAgent'), computer }), body: t('labib.signIn.body', { bot: botName, agent: agentName ?? t('labib.signIn.thisAgent') }), fixes: ['agents' as const, ...(asked ? ['retry' as const] : [])], agentsLabel: t('labib.signIn.action'), detail: '' }
     : base;
@@ -76,8 +78,8 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
         </div>
         {fixes.includes('model') && thread ? (
           // the chat's own picker, here: a pick goes to this chat at once, and Try again sends on it
-          <div className="ab-pill squircle flex items-center justify-between gap-3 rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] py-1 pr-1.5 pl-3">
-            <span className="shrink-0 text-ui text-muted">Model</span>
+          <div className="ab-pill squircle flex items-center justify-between gap-3 rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] py-1 pe-1.5 ps-3">
+            <span className="shrink-0 text-ui text-muted">{t('labib.app.bot.model')}</span>{/* LABIB: in the interface's language */}
             <ThreadModelPicker thread={thread} side="top" align="end" className="min-w-0 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink" />
           </div>
         ) : null}
@@ -88,7 +90,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
               // LABIB: #9 (Jadawel 1171): the sign-in card, in both languages
               if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>{t('labib.signIn.retry')}</Button>;
               if (fix === 'agents') return <Button key={fix} size="sm" variant={variant} icon={LogIn} onClick={() => ui.openSettings('providers')}>{f.agentsLabel}</Button>;
-              return <Button key={fix} size="sm" variant={variant} icon={SquarePen} onClick={() => void startThread(thread!.botId)}>New thread</Button>;
+              return <Button key={fix} size="sm" variant={variant} icon={SquarePen} onClick={() => void startThread(thread!.botId)}>{t('labib.app.fail.newThread')}</Button>; // LABIB: in the interface's language
             })}
           </div>
         ) : null}

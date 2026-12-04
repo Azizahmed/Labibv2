@@ -27,7 +27,7 @@ export const ModePicker = memo(function ModePicker({ thread: reported, variant =
       side={side}
       align={align}
       className={className}
-      label="Permissions"
+      // LABIB: its label is the picker's own, in the interface's language
       providerId={thread.providerId}
       modes={modes}
       value={thread.modeId ?? ''}

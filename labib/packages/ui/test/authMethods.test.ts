@@ -38,7 +38,9 @@ describe('an agent’s logins in Arabic', () => {
       expect(arabic(authVarLabel(v, 'ar')!), v.name).toBe(true);
     }
     expect(authMethodWords({ id: 'gemini-api-key', name: 'Use Gemini API key', description: 'Requires GEMINI_API_KEY' }, 'ar')).toEqual({ name: 'Use Gemini API key', hint: 'Requires GEMINI_API_KEY' });
-    expect(authVarLabel({ name: 'GEMINI_API_KEY', label: 'Gemini key' }, 'ar')).toBe('Gemini key');
+    // the runtime's own keys for Gemini CLI and Antigravity (process.ts KEY_LOGINS) have Arabic; an adapter's own stays
+    expect(authVarLabel({ name: 'GEMINI_API_KEY', label: 'Gemini API key' }, 'ar')).toBe('مفتاح Gemini API');
+    expect(authVarLabel({ name: 'MISTRAL_API_KEY', label: 'Mistral key' }, 'ar')).toBe('Mistral key');
     // a login with no line has no hint in either language
     expect(authMethodWords({ id: 'claude-ai-login', name: 'Claude subscription' }, 'ar')).toEqual({ name: 'اشتراك Claude' });
   });

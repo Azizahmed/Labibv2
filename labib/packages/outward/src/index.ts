@@ -16,6 +16,7 @@ import { actionLabel, type OutwardAction } from './action';
 
 export { ACTION_OBJECTS, ACTION_VERBS, actionLabel, type ActionLang, type OutwardAction } from './action';
 export { CLAUDE_ASK_RULES, OPENCODE_BASH_RULES, OUTWARD_COMMAND_PATTERNS, commandOutward, commandSpec, simpleCommands, type CommandOutward } from './command';
+export { REFUSALS, refusalText, refusalWords, type RefusalKey, type RefusalLang } from './refusals';
 export { ENGINE_NAMES, HELD_ENGINES, commandsHeld, engineName, fullAccessWarns } from './engines';
 export {
   GRAPHQL_PEEK_BYTES, NET_ANSWER_HEADER, NET_DESTINATIONS, NET_GID_POOL, NET_NEVER, NET_PATH_GRAMMAR, NET_SERVICES, graphqlOperation, isSessionGid,

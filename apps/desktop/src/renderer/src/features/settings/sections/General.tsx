@@ -156,7 +156,8 @@ export function GeneralSection() {
             })}
           />
         </SettingRow>
-        <SettingRow title={t('general.permissions')} description={t('general.permissions.desc')} controlClassName={AGENT_CONTROL}>
+        {/* LABIB: its line names Approve for me as the picker and the New agent page do («وافق عنّي») */}
+        <SettingRow title={t('general.permissions')} description={t('labib.app.settings.permissionsDesc')} controlClassName={AGENT_CONTROL}>
           <PermissionPicker
             generic
             label={t('general.permissions')}

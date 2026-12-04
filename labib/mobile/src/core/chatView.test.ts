@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { GroupMessage, Message, Part } from '@appubot/protocol';
-import { blocksOf, durationText, isBusy, isPictureFile, liveStep, roomRows, rowOf, rowsOf, spotIn, stepsTally, workedFor } from './chatView';
+import { blocksOf, durationText, failedWords, isBusy, isPictureFile, liveStep, roomRows, rowOf, rowsOf, spotIn, stepsTally, workedFor } from './chatView';
 
 const msg = (id: string, role: Message['role'], parts: Part[], over: Partial<Message> = {}): Message => ({ id, threadId: 't1', role, parts, status: 'complete', via: 'desktop', createdAt: 1, updatedAt: 1, ...over });
 const text = (t: string): Part => ({ type: 'text', text: t });
@@ -177,5 +177,15 @@ describe('the work, folded', () => {
   test('a run of bubbles joins at its corners', () => {
     expect([0, 1, 2].map((i) => spotIn(i, 3))).toEqual(['first', 'middle', 'last']);
     expect(spotIn(0, 1)).toBe('only');
+  });
+});
+
+describe('a failed turn’s own words', () => {
+  test('the core’s refusals read in Arabic, numbers kept whole; the agent’s words stay as they came', () => {
+    const full = 'Your cloud computer has 64 agent sessions with programs still running. Stop a bot’s background work, or wait for it to finish, and try again.';
+    expect(failedWords(full, 'ar')).toContain('بلغ كمبيوترك السحابي حدّه من جلسات الوكلاء، وهو \u206864\u2069');
+    expect(failedWords(full, 'en')).toBe(full);
+    expect(failedWords('Your cloud computer is already running 3 bots at once. Wait for one to finish, or stop it, and try again.', 'ar')).not.toMatch(/[A-Za-z]/);
+    expect(failedWords('ECONNRESET', 'ar')).toBe('ECONNRESET');
   });
 });

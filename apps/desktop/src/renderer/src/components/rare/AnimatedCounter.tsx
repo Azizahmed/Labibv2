@@ -398,6 +398,9 @@ export function RollingText({ text, className, duration = 0.6 }: { text: string;
   if (!parts) return <span className={className}>{text}</span>;
   return (
     <AnimatedCounter
+      // LABIB: a figure with its unit ("741K", "$0", "1.2 GB") reads left to right in Arabic too; its parts are a flex
+      // row, which an Arabic page would lay out from the right ("K741", "0$") (release check 6cb8435, Found C)
+      dir="ltr"
       value={parts.value}
       decimals={parts.decimals}
       duration={duration}

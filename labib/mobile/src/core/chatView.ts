@@ -7,6 +7,7 @@
  */
 import { isLocalId, messageRawText, sentenceText, splitFileLines, toolSentence, withoutNoReply, groupAuthorName, type ToolCallPart } from '@appubot/chat-core';
 import type { FileAttachment, GroupMessage, Message, Part } from '@appubot/protocol';
+import { refusalWords } from '@labib/outward';
 
 export interface Step {
   id: string;
@@ -226,6 +227,15 @@ export function stepsTally(steps: readonly Step[]): { count: number; running: nu
 
 /** The step that runs now (the newest one), for the live line ("Running npm test…"). */
 export const liveStep = (steps: readonly Step[]): Step | undefined => [...steps].reverse().find((s) => s.status === 'running');
+
+/**
+ * A failed turn's own words under "The bot couldn't finish": what the core refused in Arabic when it is one of its own
+ * refusals (the cloud computer's network hold full, its bots at once; @labib/outward refusals.ts), else the agent's
+ * words as they came.
+ */
+export function failedWords(error: string, lang: 'ar' | 'en'): string {
+  return refusalWords(error, lang);
+}
 
 /**
  * A duration as the "Worked for" line says it: seconds under a minute, minutes and seconds under an hour, then hours

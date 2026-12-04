@@ -106,6 +106,11 @@ export const AGENT_LOGIN_EN: Table = {
   'labib.authMethod.anthropic-api-key.hint': 'An Anthropic Console key (API usage billing).',
   'labib.authVar.CLAUDE_CODE_OAUTH_TOKEN': 'Claude Code token',
   'labib.authVar.ANTHROPIC_API_KEY': 'Anthropic API key',
+  // the keys Gemini CLI's and Antigravity's logins ask for (agent-runtime process.ts `KEY_LOGINS`)
+  'labib.authVar.GEMINI_API_KEY': 'Gemini API key',
+  'labib.authVar.GOOGLE_API_KEY': 'API key',
+  'labib.authVar.GOOGLE_CLOUD_PROJECT': 'Google Cloud project',
+  'labib.authVar.GOOGLE_CLOUD_LOCATION': 'Location (e.g. us-central1)',
 };
 
 export const AGENT_LOGIN_AR: Table = {
@@ -199,6 +204,10 @@ export const AGENT_LOGIN_AR: Table = {
   'labib.authMethod.anthropic-api-key.hint': 'مفتاح من Anthropic Console (يُحاسَب حسب استخدام API).',
   'labib.authVar.CLAUDE_CODE_OAUTH_TOKEN': 'رمز Claude Code',
   'labib.authVar.ANTHROPIC_API_KEY': 'مفتاح Anthropic API',
+  'labib.authVar.GEMINI_API_KEY': 'مفتاح Gemini API',
+  'labib.authVar.GOOGLE_API_KEY': 'مفتاح API',
+  'labib.authVar.GOOGLE_CLOUD_PROJECT': 'مشروع Google Cloud',
+  'labib.authVar.GOOGLE_CLOUD_LOCATION': 'الموقع (مثل us-central1)',
 };
 
 /**
