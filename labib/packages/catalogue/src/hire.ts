@@ -1,14 +1,50 @@
 /**
- * The new-agent page without React (Labib (Rust) `labib-app/src/model/hire.rs`): its three steps (Job, Who, Work), the
- * starters as cards in the interface's language, what picking one fills in, search, and "hire from any step once
- * named". Pure and immutable: every function returns a new state.
+ * The new-agent page without React (Labib (Rust) `labib-app/src/model/hire.rs`): its opening (Start from scratch, or
+ * Browse the library), its three steps (Job, Who, Work), the starters as library cards in the interface's language with
+ * their four parts (skills, knowledge, routines, apps) and category, what picking one fills in, search, and "hire from any
+ * step once named". Pure and immutable: every function returns a new state.
  */
 import type { Catalogue } from './catalogue';
 import { descriptionOf, langFor, titleOf } from './catalogue';
 import { DEFAULT_FACE } from './face';
-import { makeBotDraft, skillDraft, type BotDraft, type MappingOptions } from './mapping';
+import { makeBotDraft, routineDrafts, skillDraft, type BotDraft, type MappingOptions, type RoutineDraft } from './mapping';
+import { parseApp, writeApp } from './plan';
 import { composeSoul, mostlyArabic } from './soul';
-import type { AskKind, EngineHint, FaceLine, FirstQuestion, Lang, Temperament } from './types';
+import type { AskKind, EngineHint, FaceLine, FirstQuestion, Lang, RoutineWhen, Temperament } from './types';
+import * as L from './limits';
+
+/**
+ * The library's shelves. A starter's own shelf is the first of its tags that names one; else the one its other tags
+ * point to (`CATEGORY_HINTS`); else Work. So entries that predate the shelves still find one. It is also found on every
+ * other shelf its tags name outright (a sponsorship hunter tagged `creators, business` is on both), so no shelf sits
+ * empty because its agents are also something else; hints only ever pick the own shelf, so `money` doesn't put an
+ * invoice chaser among the home agents.
+ */
+export const CATEGORIES = ['creators', 'business', 'work', 'study', 'home'] as const;
+export type Category = (typeof CATEGORIES)[number];
+export const CATEGORY_HINTS: Readonly<Record<string, Category>> = {
+  creator: 'creators', content: 'creators', social: 'creators', influencer: 'creators',
+  sales: 'business', marketing: 'business', customers: 'business', shop: 'business', store: 'business',
+  tax: 'business', accounting: 'business', startup: 'business', funding: 'business', tenders: 'business', outreach: 'business',
+  strategy: 'business', money: 'home',
+  personal: 'home', family: 'home', household: 'home', travel: 'home',
+  learning: 'study', school: 'study', university: 'study',
+};
+
+/** The shelf a starter with these tags is on. */
+export function categoryOf(tags: readonly string[]): Category {
+  const direct = tags.find((t): t is Category => (CATEGORIES as readonly string[]).includes(t));
+  if (direct) return direct;
+  for (const t of tags) { const hint = CATEGORY_HINTS[t]; if (hint) return hint; }
+  return 'work';
+}
+
+/** Every shelf a starter with these tags is on: its own first, then the others its tags name. */
+export function categoriesOf(tags: readonly string[]): Category[] {
+  const out: Category[] = [categoryOf(tags)];
+  for (const t of tags) if ((CATEGORIES as readonly string[]).includes(t) && !out.includes(t as Category)) out.push(t as Category);
+  return out;
+}
 
 /** The page's steps, in order. */
 export type Step = 'job' | 'who' | 'work';
@@ -40,7 +76,17 @@ export interface StarterCard {
   engine: EngineHint;
   asks: AskKind[];
   skills: SkillChip[];
+  /** the lines its memory starts with */
+  knowledge: string[];
+  /** its suggested routines, in its language */
+  routines: RoutineDraft[];
+  /** the apps and sites it needs (`gmail`, `site:x.com`) */
+  apps: string[];
   tags: string[];
+  /** its own shelf (named on the card) */
+  category: Category;
+  /** every shelf it is on, its own first */
+  categories: Category[];
   /** every word it can be found by, in both languages, lower case */
   hay: string;
 }
@@ -58,22 +104,33 @@ export function starterCards(c: Catalogue, lang: Lang): StarterCard[] {
     const { agent, temperament, faces } = entry.body.starter;
     const face = faces[l]!;
     const skills = agent.skills.map((id) => chips.get(id)).filter((s): s is SkillChip => !!s);
-    let hay = `${entry.id} ${entry.tags.join(' ')}`;
-    for (const f of Object.values(faces)) hay += ` ${f.name} ${f.role} ${f.work}`;
+    let hay = `${entry.id} ${entry.tags.join(' ')} ${agent.apps.join(' ')}`;
+    for (const f of Object.values(faces)) hay += ` ${f.name} ${f.role} ${f.work} ${f.routines.map((r) => r.name).join(' ')}`;
     for (const s of skills) hay += ` ${s.title} ${s.description}`;
     return {
       id: entry.id, lang: l, name: face.name, role: face.role, work: face.work, firstWords: face.firstWords, question: face.question,
-      face: agent.face ?? DEFAULT_FACE, temperament, engine: agent.engine, asks: [...agent.asks], skills, tags: [...entry.tags],
-      hay: hay.toLowerCase(),
+      face: agent.face ?? DEFAULT_FACE, temperament, engine: agent.engine, asks: [...agent.asks], skills,
+      knowledge: [...face.knowledge], routines: routineDrafts(agent.routines, face.routines), apps: [...agent.apps],
+      tags: [...entry.tags], category: categoryOf(entry.tags), categories: categoriesOf(entry.tags), hay: hay.toLowerCase(),
     };
   });
 }
 
-/** The cards a search lets through, by their place in `cards`: every word of `query` is in a card's words (either language), in any order. */
-export function searchCards(cards: readonly StarterCard[], query: string): number[] {
+/**
+ * The cards a search lets through, by their place in `cards`: every word of `query` is in a card's words (either
+ * language), in any order, and the card is on `category` when one is given.
+ */
+export function searchCards(cards: readonly StarterCard[], query: string, category?: Category): number[] {
   const words = query.split(/\s+/).filter(Boolean).map((w) => w.toLowerCase());
   const out: number[] = [];
-  cards.forEach((c, i) => { if (words.every((w) => c.hay.includes(w))) out.push(i); });
+  cards.forEach((c, i) => { if ((!category || c.categories.includes(category)) && words.every((w) => c.hay.includes(w))) out.push(i); });
+  return out;
+}
+
+/** How many cards each shelf holds (every shelf named, empty ones with 0; a card on two shelves counts on both). */
+export function categoryCounts(cards: readonly StarterCard[]): Record<Category, number> {
+  const out = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+  for (const c of cards) for (const k of c.categories) out[k]++;
   return out;
 }
 
@@ -93,11 +150,18 @@ export interface Draft {
   question: FirstQuestion | undefined;
   /** the starter's own name, which its first words use */
   fromName: string;
+  /** the lines its memory starts with */
+  knowledge: string[];
+  /** its routines, each still editable (an "on request" one is never scheduled) */
+  routines: RoutineDraft[];
+  /** the apps and sites it needs */
+  apps: string[];
 }
 
 /** Start from scratch: no name, the default face, the calm temperament. */
 export const scratchDraft = (face: FaceLine = DEFAULT_FACE): Draft => ({
   starterId: undefined, name: '', role: '', face, temperament: 'calm', work: undefined, skills: [], greeting: undefined, question: undefined, fromName: '',
+  knowledge: [], routines: [], apps: [],
 });
 
 /** Everything a starter says. */
@@ -105,6 +169,7 @@ export const draftFromStarter = (c: StarterCard): Draft => ({
   starterId: c.id, name: c.name, role: c.role, face: c.face, temperament: c.temperament,
   work: c.work.trim() ? c.work : undefined, skills: [...c.skills], greeting: c.firstWords.trim() ? c.firstWords : undefined,
   question: c.question, fromName: c.name,
+  knowledge: [...c.knowledge], routines: c.routines.map((r) => ({ ...r })), apps: [...c.apps],
 });
 
 /** Its first words for the name it has now: a starter renamed says its new name. */
@@ -119,11 +184,53 @@ export function greetingAs(d: Draft, name: string): string | undefined {
 export const addSkill = (d: Draft, chip: SkillChip): Draft => (d.skills.some((s) => s.id === chip.id) ? d : { ...d, skills: [...d.skills, chip] });
 export const removeSkill = (d: Draft, id: string): Draft => ({ ...d, skills: d.skills.filter((s) => s.id !== id) });
 
+/** The knowledge as typed in a box, one line each (blank lines dropped, held to the format's limits). */
+export const knowledgeFromText = (text: string): string[] =>
+  text.split('\n').map((l) => l.trim().replace(/^[-*]\s+/, '').slice(0, L.KNOWLEDGE_LINE_MAX)).filter(Boolean).slice(0, L.KNOWLEDGE_LINES_MAX);
+
+/** A new routine the person adds: every day at 9, words still to be written. */
+export const blankRoutine = (): RoutineDraft => ({ when: { kind: 'daily', time: '09:00' }, name: '', what: '' });
+
+export const setRoutine = (d: Draft, i: number, patch: Partial<RoutineDraft>): Draft =>
+  ({ ...d, routines: d.routines.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
+export const addRoutine = (d: Draft, r: RoutineDraft = blankRoutine()): Draft =>
+  (d.routines.length >= L.ROUTINES_MAX ? d : { ...d, routines: [...d.routines, r] });
+export const removeRoutine = (d: Draft, i: number): Draft => ({ ...d, routines: d.routines.filter((_, k) => k !== i) });
+
+/** Adds an app or site as typed (`gmail`, `site:x.com`, or a bare domain such as `x.com`); unreadable input changes nothing. */
+export function addApp(d: Draft, typed: string): Draft {
+  const t = typed.trim().toLowerCase();
+  const need = parseApp(t.includes('.') && !t.startsWith('site:') ? `site:${t}` : t);
+  if (!need || d.apps.length >= L.APPS_MAX) return d;
+  const v = writeApp(need);
+  return d.apps.includes(v) ? d : { ...d, apps: [...d.apps, v] };
+}
+export const removeApp = (d: Draft, app: string): Draft => ({ ...d, apps: d.apps.filter((a) => a !== app) });
+
+/** A routine's schedule changed to another kind, keeping its time where the new kind has one. */
+export function whenOfKind(prev: RoutineWhen, kind: RoutineWhen['kind']): RoutineWhen {
+  const time = 'time' in prev ? prev.time : '09:00';
+  switch (kind) {
+    case 'daily': case 'workdays': return { kind, time };
+    case 'weekly': return { kind, day: prev.kind === 'weekly' ? prev.day : 'sun', time };
+    case 'monthly': return { kind, day: prev.kind === 'monthly' ? prev.day : 1, time };
+    case 'every': return { kind, hours: prev.kind === 'every' ? prev.hours : 2 };
+    case 'request': return { kind };
+  }
+}
+
 /** The approval choices AppuBot has: Approve for me (`auto`) and Full access (`bypassPermissions`). */
 export type Approval = 'auto' | 'full';
 
+/**
+ * What the page opens on before its steps: the two ways in (`choose`), or the builder's interview (`interview`); null:
+ * the steps themselves (the library is the Job step).
+ */
+export type Opening = 'choose' | 'interview' | null;
+
 /** The whole page. */
 export interface HireState {
+  opening: Opening;
   step: Step;
   /** the interface's language */
   lang: Lang;
@@ -140,8 +247,17 @@ export interface HireState {
 }
 
 export const initialHire = (lang: Lang): HireState => ({
-  step: 'job', lang, query: '', draft: scratchDraft(), providerId: undefined, approval: 'auto', folder: undefined,
+  opening: 'choose', step: 'job', lang, query: '', draft: scratchDraft(), providerId: undefined, approval: 'auto', folder: undefined,
 });
+
+/** Browse the library: the Job step's cards, by shelf and search. */
+export const openLibrary = (s: HireState): HireState => ({ ...s, opening: null, step: 'job' });
+/** Start from scratch with the builder's interview (the page checks first that an engine can run it). */
+export const openInterview = (s: HireState): HireState => ({ ...s, opening: 'interview' });
+/** Back to the two ways in. */
+export const openChoices = (s: HireState): HireState => ({ ...s, opening: 'choose' });
+export const updateDraft = (s: HireState, f: (d: Draft) => Draft): HireState => ({ ...s, draft: f(s.draft) });
+export const setWork = (s: HireState, work: string): HireState => ({ ...s, draft: { ...s.draft, work: work.trim() ? work : undefined } });
 
 export const goTo = (s: HireState, step: Step): HireState => ({ ...s, step });
 export const goNext = (s: HireState): HireState => ({ ...s, step: nextStep(s.step) ?? s.step });
@@ -159,7 +275,7 @@ export const setFolder = (s: HireState, folder: string | undefined): HireState =
 /** Picks a starter (its words fill the draft, its engine and asks the Work step) and moves on to "Who". */
 export function pickStarter(s: HireState, card: StarterCard, available?: readonly string[]): HireState {
   return {
-    ...s, step: 'who', draft: draftFromStarter(card),
+    ...s, opening: null, step: 'who', draft: draftFromStarter(card),
     providerId: (card.engine === 'claude-code' || card.engine === 'codex') && available?.includes(card.engine) ? card.engine : undefined,
     approval: card.asks.length > 0 ? 'auto' : 'full',
   };
@@ -167,7 +283,12 @@ export function pickStarter(s: HireState, card: StarterCard, available?: readonl
 
 /** Starts from scratch and moves on to "Who". */
 export const pickScratch = (s: HireState): HireState => ({
-  ...s, step: 'who', draft: scratchDraft(), providerId: undefined, approval: 'auto',
+  ...s, opening: null, step: 'who', draft: scratchDraft(), providerId: undefined, approval: 'auto',
+});
+
+/** The builder's draft fills the page (its words, skills, routines, apps), on "Who" for review: nothing is hired yet. */
+export const pickBuilt = (s: HireState, draft: Draft): HireState => ({
+  ...s, opening: null, step: 'who', draft, providerId: undefined, approval: 'auto',
 });
 
 /** Enter in the gallery's search: the first card it lets through, a blank page when nothing is typed, else nothing. */
@@ -196,7 +317,11 @@ export function hireDraft(s: HireState, c: Catalogue, opts: MappingOptions = {})
     ? composeSoul({ name, role, person: opts.person, temperament: d.temperament, work: d.work, arabic })
     : '';
   const skills = d.skills.map((chip) => skillDraft(c, chip.id, s.lang));
-  const made = makeBotDraft(`${d.starterId ?? 'new'}:1`, arabic ? 'ar' : 'en', name, role, instructions, { engine: 'any', skills: [], asks: [], face: d.face }, skills, opts);
+  const made = makeBotDraft(
+    `${d.starterId ?? 'new'}:1`, arabic ? 'ar' : 'en', name, role, instructions,
+    { engine: 'any', skills: [], asks: [], face: d.face, apps: d.apps, routines: [] }, skills, opts,
+    { knowledge: d.knowledge, routines: d.routines.filter((r) => r.what.trim()), templateId: d.starterId },
+  );
   const bot: BotDraft = { ...made, providerId: s.providerId, create: { ...made.create, modeId: s.approval === 'auto' ? 'auto' : 'bypassPermissions' } };
   return { bot, greeting: greetingAs(d, name), question: d.question };
 }

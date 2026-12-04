@@ -72,3 +72,17 @@ skills/simple-books.md
 starters/entrepreneurship-expert.md
 starters/saudi-sales.md
 starters/zatca-books.md
+skills/trend-scan.md
+skills/hook-writing.md
+skills/post-analytics.md
+skills/sponsor-scout.md
+skills/deal-ledger.md
+starters/creator-researcher.md
+starters/creator-news-radar.md
+starters/creator-hook-lab.md
+starters/creator-reply-radar.md
+starters/creator-analytics-coach.md
+starters/creator-post-mortem.md
+starters/creator-sponsorship-hunter.md
+starters/creator-invoice-chaser.md
+teams/creator-studio.md

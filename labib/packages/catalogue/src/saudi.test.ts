@@ -7,8 +7,9 @@ const catalogue = loadCatalogueFromDir();
 /** Every word an entry shows or gives its bots, in both languages, as one text. */
 function wordsOf(e: Entry): string {
   if (isSkill(e)) return LANGS.map((l) => { const f = e.body.faces[l]!; return [f.title, f.content.description, f.content.instructions, ...Object.values(f.content.files)].join('\n'); }).join('\n');
-  if (isStarter(e)) return LANGS.map((l) => { const f = e.body.starter.faces[l]!; return [f.name, f.role, f.work, f.firstWords].join('\n'); }).join('\n');
-  if (isTeam(e)) return LANGS.map((l) => { const f = e.body.team.faces[l]!; return [f.title, f.description, ...f.agents.flatMap((a) => [a.name, a.role, a.soul])].join('\n'); }).join('\n');
+  // a ready agent's knowledge and routines are words it is given too (2026-12-04)
+  if (isStarter(e)) return LANGS.map((l) => { const f = e.body.starter.faces[l]!; return [f.name, f.role, f.work, f.firstWords, ...f.knowledge, ...f.routines.flatMap((r) => [r.name, r.what])].join('\n'); }).join('\n');
+  if (isTeam(e)) return LANGS.map((l) => { const f = e.body.team.faces[l]!; return [f.title, f.description, ...f.agents.flatMap((a) => [a.name, a.role, a.soul, ...a.knowledge, ...a.routines.flatMap((r) => [r.name, r.what])])].join('\n'); }).join('\n');
   return '';
 }
 
@@ -22,6 +23,10 @@ const CHECKED_SITES = new Set([
   'monshaat.gov.sa', 'smebank.gov.sa', 'sdb.gov.sa', 'svc.com.sa', 'qiwa.sa', 'hrdf.org.sa', 'gosi.gov.sa', 'mudad.com.sa',
   'zatca.gov.sa', 'fatoora.zatca.gov.sa', 'etimad.sa', 'tenders.etimad.sa', 'forsah.sa', 'misa.gov.sa', 'visitsaudi.com',
   'visa.visitsaudi.com', 'nusuk.sa', 'etec.gov.sa', 'qiyas.sa', 'stats.gov.sa', 'open.data.gov.sa', 'boe.gov.sa', 'najiz.sa',
+  // the Saudi Press Agency, the creator agents' official news source (opened 4 December 2026)
+  'spa.gov.sa',
+  // the platforms the creator agents read in the person's own signed-in browser (no paid APIs)
+  'x.com', 'snapchat.com', 'tiktok.com', 'instagram.com', 'linkedin.com',
 ]);
 
 /** Old addresses people still know, named only beside the site they now redirect to. */

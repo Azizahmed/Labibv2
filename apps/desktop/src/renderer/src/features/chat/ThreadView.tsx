@@ -27,6 +27,7 @@ import { CloudStateNotice, useCloudNoticeKind } from '../cloud/CloudStateNotice'
 import { CreditNotice, useCreditExhausted } from '../cloud/CreditNotice';
 import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
 import { useCloudLacks } from '../cloud/useCloudLacks';
+import { AgentHealthSlot } from '../agentHealth/AgentHealthHost'; // LABIB: a library agent's missing app or missed routine
 
 const NONE: PermissionRequest[] = [];
 
@@ -263,6 +264,7 @@ export function ThreadView() {
                   {thread?.goal && !docked.length ? <GoalBar key="goal" thread={thread} /> : null}
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} /> : null}
                 </AnimatePresence>
+                {!docked.length ? <AgentHealthSlot bot={bot} /> : null} {/* LABIB: a library agent's health, under what waits for the person */}
                 <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0} />
               </div>
             </div>

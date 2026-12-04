@@ -84,6 +84,26 @@ export interface SkillFace {
   content: SkillContent;
 }
 
+/** A day of the week, by its first three letters (`sun` is 0, as cron counts). */
+export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/**
+ * When a suggested routine runs, as a catalogue line writes it (`when: daily 07:00`): every day, on workdays (Sunday to
+ * Thursday, Saudi Arabia's week), on one day a week, on one day a month (1 to 28, so every month has it), every few hours,
+ * or only when the person asks (`request`: shown as a suggestion, never scheduled). `time` is `HH:MM`, 24-hour, the
+ * computer's own clock.
+ */
+export type RoutineWhen =
+  | { kind: 'daily'; time: string }
+  | { kind: 'workdays'; time: string }
+  | { kind: 'weekly'; day: Weekday; time: string }
+  | { kind: 'monthly'; day: number; time: string }
+  | { kind: 'every'; hours: number }
+  | { kind: 'request' };
+export type RoutineKind = RoutineWhen['kind'];
+export const ROUTINE_KINDS: readonly RoutineKind[] = ['daily', 'workdays', 'weekly', 'monthly', 'every', 'request'];
+
 /** One agent of a team (or a starter), the same in every language. */
 export interface AgentPlan {
   engine: EngineHint;
@@ -92,6 +112,19 @@ export interface AgentPlan {
   asks: AskKind[];
   /** the face it is given; undefined: Labib's default face */
   face?: FaceLine;
+  /**
+   * the apps and sites it needs (`apps: site:x.com, gmail`): an app's slug as Labib's Apps connect it (Composio's, or one
+   * on its own server), or `site:<domain>` for a site it reads through the person's own signed-in browser. Empty: none.
+   */
+  apps: string[];
+  /** when each of its suggested routines runs, by number (`@@@ routine N`); their words are in each language's face */
+  routines: RoutineWhen[];
+}
+
+/** A suggested routine's words in one language: its name, and what the agent is asked each time it runs. */
+export interface RoutineWords {
+  name: string;
+  what: string;
 }
 
 /** One agent of a team in one language. */
@@ -100,6 +133,10 @@ export interface AgentFace {
   role: string;
   /** how this member works, in its language (`@@@ <lang> agent N soul`; older files say `instructions`) */
   soul: string;
+  /** the lines its memory starts with (`@@@ <lang> agent N knowledge`); empty: none */
+  knowledge: string[];
+  /** its suggested routines' words, one for each of the plan's `routines`, in order */
+  routines: RoutineWords[];
 }
 
 /** One language of a team entry. */
@@ -143,6 +180,10 @@ export interface StarterFace {
   /** what they say first, waiting in their first conversation */
   firstWords: string;
   question: FirstQuestion | undefined;
+  /** the lines its memory starts with (`@@@ <lang> knowledge`), such as the official sources it checks; empty: none */
+  knowledge: string[];
+  /** its suggested routines' words, one for each of the agent's `routines`, in order */
+  routines: RoutineWords[];
 }
 
 /** A ready-made agent: the same in every language, then its words. */

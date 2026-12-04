@@ -29,6 +29,8 @@ const SHELF_OF_TAG: Readonly<Record<string, Shelf>> = {
   data: 'research', research: 'research', analysis: 'research',
   marketing: 'business', agency: 'business', creative: 'business', design: 'business', strategy: 'business', sales: 'business',
   outreach: 'business', support: 'business', customers: 'business',
+  // the creator agents and their skills: a creator's work is marketing (their own)
+  creators: 'business', social: 'business',
   personal: 'personal', money: 'personal', travel: 'personal', study: 'personal',
 };
 

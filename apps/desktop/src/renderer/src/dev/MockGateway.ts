@@ -8,6 +8,7 @@
  *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer|browser (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable; LABIB: browser, the bot's pages in the Labib browser)  ?page=apps|connected (the Connect apps popup, or its connected apps)
  *               ?settings=providers (or any Settings section)
  *               ?accounts=1|codex|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
+ *               ?library=agent|health (LABIB: New agent's two ways in; Ledger as a library agent with its health notice; dev/mockLibrary.ts)
  *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding|none|one|many|accounts (signed out of Composio, nothing connected, one Gmail, fifteen connected, apps with several accounts)
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
  *               LABIB: ?workspaces=1|studio|busy (Personal, Studio, Acme's team and an archived one; start in Studio; a
@@ -43,6 +44,8 @@ import { setCloudClientFactory, switchComputer } from '../features/cloud/cloudCl
 import { mockCallOption, startMockCall } from './mockCall'; // LABIB: a voice call in the preview
 import { mockAccountsOption } from './mockAccounts'; // LABIB: an agent's page with its accounts in the preview
 import { openAgentPage } from '@labib/ui/accounts';
+import { mockLibraryOption, seedLibraryPreview } from './mockLibrary'; // LABIB: the agent library in the preview
+import { plusActions } from '../features/rail/PlusMenu'; // LABIB: ?library=agent opens New agent as the + menu does
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
 type StateHandler = (s: ConnectionState, err?: string) => void;
@@ -75,6 +78,7 @@ export class MockGateway implements GatewayLike {
     this.opts = readOptions();
     const seed = buildSeed(this.opts);
     this.db = seed.snapshot;
+    seedLibraryPreview(this.db); // LABIB: ?library=health, a library agent with a missing app and a missed routine
     this.messages = seed.messages;
     this.handlers = createHandlers(this);
     if (this.cloud) this.becomeCloud(opts.hostName);
@@ -257,6 +261,10 @@ export class MockGateway implements GatewayLike {
     if (this.opts.unread) ui.markUnread(IDS.ledgerChat, 'm_gst_2');
     if (this.opts.editor) setState({ rightOpen: true, rightTab: 'bot' });
     if (this.opts.newBot) ui.openModal({ kind: 'new-bot' });
+    // LABIB: ?library=agent opens New agent on its two ways in; ?library=health opens Ledger, hired from the library
+    const library = mockLibraryOption();
+    if (library === 'agent') this.later(() => plusActions.newAgent(), 300);
+    if (library === 'health') openBot(IDS.ledger);
   }
 
   /* ---------- helpers used by handlers / simulations ---------- */

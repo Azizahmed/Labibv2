@@ -11,10 +11,11 @@ import { shortcut } from '../../lib/platform';
 import { ui } from '../../lib/store';
 import { hireBridge } from '../../components/layout/Sidebar';
 
-/** what each row does: the same calls the rail's buttons made */
+/** what each row does: the rail's own calls, except New agent, which opens the new-agent page (2026-12-04) */
 export const plusActions = {
   search: (): void => ui.openModal({ kind: 'quick' }),
-  newAgent: (): void => ui.openModal({ kind: 'new-bot' }),
+  // the new-agent page's two ways in: from scratch (the builder's interview) or the library of ready agents
+  newAgent: (): void => openHire(hireBridge(), 'agent'),
   hire: (): void => openHire(hireBridge()),
 };
 

@@ -1,7 +1,7 @@
 /**
- * @labib/catalogue: Labib's catalogue (41 skills, 15 starter agents, 12 teams, in English and Arabic), its `@@@` reader,
- * the mapping to AppuBot's gateway, and the "Hire a team" page's state. Pure: no Node APIs. Read a folder with
- * `@labib/catalogue/node`.
+ * @labib/catalogue: Labib's catalogue (skills, starter agents and teams, in English and Arabic), its `@@@` reader,
+ * the mapping to AppuBot's gateway, the "Hire a team" and new-agent pages' state, and the agent builder's draft. Pure:
+ * no Node APIs. Read a folder with `@labib/catalogue/node`.
  */
 export * from './types';
 export * as limits from './limits';
@@ -14,3 +14,5 @@ export { hideKnownSecrets, looksSecret, sha256Hex } from './text';
 export * from './mapping';
 export { runHire, HireFailed, type GatewayCall, type HireMethod, type HirePlanInput, type Hired } from './run';
 export * from './hire';
+export { parseWhen, writeWhen, cronOf, whenOfCron, lastDue, parseApp, writeApp, WhenLineError, type AppNeed } from './plan';
+export { BUILT_FENCE, readBuilt, draftFromBuilt, builderInstructions, type BuiltAgent } from './builder';

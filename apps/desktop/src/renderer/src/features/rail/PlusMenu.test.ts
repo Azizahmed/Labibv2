@@ -47,9 +47,12 @@ describe('the + menu beside the workspace switcher', async () => {
     expect(getState().modal).toEqual({ kind: 'quick' });
   });
 
-  it('New agent opens the new-agent wizard, as the rail\'s + did', () => {
+  it('New agent opens the new-agent page on its two ways in, not the gallery behind it', () => {
     plusMenuItems()[1]!.onSelect();
-    expect(getState().modal).toEqual({ kind: 'new-bot' });
+    expect(getHireUi().page).toBe('agent');
+    expect(getHireUi().fromGallery).toBeUndefined();
+    expect(getState().modal).toBeNull();
+    closeHire();
   });
 
   it('Hire a team opens the gallery, as the rail\'s people icon did', () => {

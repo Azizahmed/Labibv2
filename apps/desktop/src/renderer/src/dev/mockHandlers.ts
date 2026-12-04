@@ -27,6 +27,7 @@ import { createAccountsHandlers } from './mockAccounts'; // LABIB: shared agent 
 import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
+import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
 let mockChatChannels: ChatChannel[] = []; // LABIB: the preview's other chat channels
@@ -146,7 +147,7 @@ export function createHandlers(g: MockGateway): Handlers {
     g.addMessage(um);
     g.patchThread(threadId, { status: 'running', lastMessagePreview: messagePreview(um) });
     const agentMessageId = newId('msg');
-    simulateReply(g, threadId, agentMessageId, text);
+    if (!mockBuilderRun(g, threadId, agentMessageId, text)) simulateReply(g, threadId, agentMessageId, text); // LABIB: the agent builder's scripted interview
     return { userMessage: um, agentMessageId };
   };
   const stopTeachTimer = (): void => { if (teachTimer) clearInterval(teachTimer); teachTimer = null; };
