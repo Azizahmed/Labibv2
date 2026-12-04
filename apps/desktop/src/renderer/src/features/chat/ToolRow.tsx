@@ -11,6 +11,8 @@ import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync'
 import { useStore } from '../../lib/store';
 import { DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
+import { toolMetaWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
+import { t } from '../../lib/i18n';
 import { ChatMarkdown } from './Markdown';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
 import {
@@ -19,8 +21,9 @@ import {
 } from '@appubot/chat-core';
 
 /** The row itself; the icon and sentence carry the tone so they brighten as one unit. */
-const ROW = 'group/tool-row flex w-full items-center gap-1.5 text-left transition-[opacity,translate] duration-200 focus-visible:outline-none';
-const FILE_ROW = 'group/file-row flex w-full max-w-full items-center gap-1.5 text-left transition-colors duration-150 focus-visible:outline-none';
+// LABIB: logical sides (text-start, ms, ps) in the rows below
+const ROW = 'group/tool-row flex w-full items-center gap-1.5 text-start transition-[opacity,translate] duration-200 focus-visible:outline-none';
+const FILE_ROW = 'group/file-row flex w-full max-w-full items-center gap-1.5 text-start transition-colors duration-150 focus-visible:outline-none';
 const TONE = 'text-muted transition-colors group-hover/tool-row:text-fg group-focus-visible/tool-row:text-fg';
 const FILE_TONE = 'text-muted transition-colors group-hover/file-row:text-fg group-focus-visible/file-row:text-fg';
 const CHEVRON = 'text-muted/70 group-hover/tool-row:text-fg group-hover/file-row:text-fg group-focus-visible/tool-row:text-fg group-focus-visible/file-row:text-fg';
@@ -59,12 +62,16 @@ function Sentence({ part, running }: { part: ToolCallPart; running: boolean }) {
 /** " · 12s elapsed" (live), " · Failed · exit 1", " · Cancelled · 4s elapsed". */
 function MetaTail({ meta }: { meta: ToolMeta | null }) {
   if (!meta) return null;
-  if (meta.tone === 'running') return <span> · <LiveElapsed since={meta.since} /> elapsed</span>;
-  return <span className={meta.tone === 'failed' ? 'text-danger' : undefined}> · {meta.text}</span>;
+  // LABIB: in the interface's language ("12s elapsed" / «مضت 12 ث»), the live clock where the words put it
+  if (meta.tone === 'running') {
+    const [before, after = ''] = t('labib.app.work.elapsed', { time: '\u0000' }).split('\u0000');
+    return <span> · {before}<LiveElapsed since={meta.since} />{after}</span>;
+  }
+  return <span className={meta.tone === 'failed' ? 'text-danger' : undefined}> · {toolMetaWords(meta.text)}</span>;
 }
 
 /** A row that opens its details inline (Synara's ToolDetailsDisclosure): chevron after the text, details indented under it. */
-function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detailsClassName = 'ml-5 min-w-0 pt-2', title }: {
+function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detailsClassName = 'ms-5 min-w-0 pt-2', title }: {
   summary: ReactNode; after?: ReactNode; children: ReactNode; rowClassName?: string; detailsClassName?: string; title?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -129,7 +136,7 @@ export const ToolRow = memo(function ToolRow({ part, settled, interrupted, ended
   );
   // the line that explains a failure sits under the row, aligned with its text
   const excerpt = failure?.excerpt ? (
-    <p className="truncate pl-[1.375rem] font-mono text-note leading-5 text-danger/85" title={failure.excerpt}>{failure.excerpt}</p>
+    <p className="truncate ps-[1.375rem] font-mono text-note leading-5 text-danger/85" title={failure.excerpt}>{failure.excerpt}</p>
   ) : null;
   return (
     <div className="py-0.5">
@@ -164,7 +171,7 @@ export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, f
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-copy leading-normal text-muted hover:text-fg"
+        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-start text-copy leading-normal text-muted hover:text-fg"
       >
         <IconBox icon={newest ? toolIcon(newest) : CATEGORY_ICON[summary.icon]} />
         <span className="min-w-0 truncate">{label}</span>
@@ -203,7 +210,7 @@ export function ThinkingRow() {
     <div className="pb-1">
       <div ref={syncAnimationsToTimelineOrigin} role="status" className="shimmer-group flex w-fit items-center gap-1.5 pt-0.5 text-copy leading-normal text-muted">
         <span aria-hidden className="flex shrink-0"><Icon icon={Brain} size={14} className="size-[1.125em] opacity-100" /></span>
-        <span>Thinking</span>
+        <span>{t('labib.app.step.thinking') /* LABIB: in the interface's language */}</span>
       </div>
     </div>
   );

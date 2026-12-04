@@ -1,7 +1,8 @@
 import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview, threadTitle } from '@appubot/chat-core';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, threadTitle } from '@appubot/chat-core';
+import { rosterPreviewWords } from '@labib/ui/appWords'; // LABIB: a row's own words in the interface's language
 // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Usage and Settings in the account menu
 import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, LogOut, Mail, Pencil, Pin, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
@@ -238,7 +239,7 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
             {unread ? <span role="img" aria-label="Unread" className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
           </span>
           <span className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
-            {rosterPreview(bot, latest, presence)}
+            {rosterPreviewWords(bot, latest, presence) /* LABIB: in the interface's language */}
           </span>
         </span>
       </button>
@@ -367,7 +368,8 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
         {/* the thread on screen is the one in full ink (unread ones have their dot) */}
         <span className="min-w-0 flex-1 truncate">{threadTitle(t)}</span>
         {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
-        {waiting ? <span role="img" aria-label="Needs you" className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
+        {/* LABIB: in the interface's language */}
+        {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
         {unread ? <span role="img" aria-label="Unread" className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
       </button>
       <span className="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100">
@@ -624,7 +626,7 @@ export function Sidebar() {
       </div>
       ) : <WorkspacePanelSlot hidden /> /* LABIB: closed, the workspace dialogs (a join link, a switch) still show */}
 
-      {chatsOpen ? /* LABIB: nothing to resize while the chats panel is closed */ <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} /> : null}
+      {chatsOpen ? /* LABIB: nothing to resize while the chats panel is closed */ <ResizeHandle side="end" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} /> : null}
     </aside>
   );
 }

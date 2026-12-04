@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { GroupMessage, Message, Part } from '@appubot/protocol';
 import { blocksOf, durationText, failedWords, isBusy, isPictureFile, liveStep, roomRows, rowOf, rowsOf, spotIn, stepsTally, workedFor } from './chatView';
@@ -187,5 +189,13 @@ describe('a failed turn’s own words', () => {
     expect(failedWords(full, 'en')).toBe(full);
     expect(failedWords('Your cloud computer is already running 3 bots at once. Wait for one to finish, or stop it, and try again.', 'ar')).not.toMatch(/[A-Za-z]/);
     expect(failedWords('ECONNRESET', 'ar')).toBe('ECONNRESET');
+  });
+  test('a form card’s refusals from the computer read in Arabic too (ui/forms/FormCard.tsx)', () => {
+    expect(failedWords('Write the expiry date as MM/YY.', 'ar')).toBe('اكتب تاريخ الانتهاء بصيغة MM/YY.');
+    expect(failedWords('A card number has 12 to 19 digits.', 'ar')).toBe('رقم البطاقة من 12 إلى 19 رقمًا.');
+    expect(failedWords('Write the expiry date as MM/YY.', 'en')).toBe('Write the expiry date as MM/YY.');
+    const card = readFileSync(join(__dirname, '../ui/forms/FormCard.tsx'), 'utf8');
+    expect(card).not.toContain("setError(r.message || t('form.failed'))");
+    expect(card).toContain('failedWords(message, lang)');
   });
 });

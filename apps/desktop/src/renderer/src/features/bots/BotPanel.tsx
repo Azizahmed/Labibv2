@@ -9,13 +9,13 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { offersFastMode, type Bot } from '@appubot/protocol';
-import { botLoginsText } from '@appubot/chat-core';
+// LABIB: whose logins a team bot uses is said by @labib/ui/appWords (botLoginsWords)
 import { AlertCircle, ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { EmptyState, Icon, MarkdownEditor, Select, SettingsCard, Switch, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
 import { t as tr, useT } from '../../lib/i18n'; // LABIB: the wizard row's words, and every row's own (release check 6cb8435, Found B)
-import { iso } from '@labib/ui/appWords';
+import { botLoginsWords, iso } from '@labib/ui/appWords';
 import { COMPUTER_USE } from '../../lib/platform';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ModePicker, ThreadModelPicker } from '../chat/ComposerBar';
@@ -109,7 +109,7 @@ function LoginsRow({ bot }: { bot: Bot }) {
           <option value="">{tr('labib.app.bot.noOne')}</option>
           {members.map((m) => <option key={m.id} value={m.id}>{m.email}</option>)}
         </Select>
-      ) : <span className="min-w-0 truncate text-ui text-muted">{botLoginsText(cloud.logins, owner)}</span>}
+      ) : <span className="min-w-0 truncate text-ui text-muted">{botLoginsWords(cloud.logins, owner) /* LABIB: in the interface's language */}</span>}
     </Row>
   );
 }

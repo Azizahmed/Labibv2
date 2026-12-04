@@ -4,7 +4,9 @@
 // line, "↻ Asana check ran 14 times · last 13:50  ✓", that opens to show them as they were.
 import { useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
-import { routineFoldText, routinePromptText, type RoutineFold } from '@appubot/chat-core';
+import { routinePromptText, type RoutineFold } from '@appubot/chat-core';
+import { routineFoldWords, routineNameWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
+import { t } from '../../lib/i18n';
 import { ChevronDown, Repeat } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { ChatMarkdown } from './Markdown';
@@ -20,14 +22,16 @@ function Chevron({ open }: { open: boolean }) {
 /** A routine's prompt as one line; pressing it shows the prompt under it. */
 export function RoutinePromptLine({ msg, botName }: { msg: Message; botName?: string }) {
   const [open, setOpen] = useState(false);
-  const { name, time, prompt } = routinePromptText(msg);
+  const { name: core, time, prompt } = routinePromptText(msg);
+  const name = routineNameWords(core); // LABIB: in the interface's language
   const reacted = msg.reactions?.some((r) => r.by === 'bot');
   return (
     <div className="chat-routine-line flex w-full flex-col items-center">
       <div className="group/msg flex max-w-full min-w-0 items-center gap-1">
         {/* the (i) on the line's left and an empty twin on its right, so the line stays centred */}
         <MessageActions text={prompt} sent={msg} at={msg.createdAt} side="left" />
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={`${name}, a routine, ran at ${time}. ${open ? 'Hide' : 'Show'} what it asked`}>
+        {/* LABIB: in the interface's language */}
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={t(open ? 'labib.app.routine.hidePrompt' : 'labib.app.routine.showPrompt', { name, time })}>
           <Icon icon={Repeat} size={13} className="shrink-0" />
           <span className="truncate font-medium text-fg-2">{name}</span>
           <span className="shrink-0 tabular-nums">· {time}</span>
@@ -48,11 +52,12 @@ export function RoutinePromptLine({ msg, botName }: { msg: Message; botName?: st
 /** Runs of a routine with nothing to say, in a row: one line; open, its runs (`children`) under it as they were. */
 export function RoutineFoldLine({ fold, children }: { fold: RoutineFold; children: (open: boolean) => ReactNode }) {
   const [open, setOpen] = useState(false);
-  const { label, reply, a11y } = routineFoldText(fold);
+  const { label, reply, a11y } = routineFoldWords(fold); // LABIB: in the interface's language
   return (
     <div className="chat-routine-fold flex flex-col">
       <div className="flex justify-center px-1 pb-3.5">
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={`${a11y}. ${open ? 'Hide' : 'Show'} the runs`}>
+        {/* LABIB: in the interface's language */}
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={t(open ? 'labib.app.routine.hideRuns' : 'labib.app.routine.showRuns', { label: a11y })}>
           <Icon icon={Repeat} size={13} className="shrink-0" />
           <span className="truncate tabular-nums">{label}</span>
           {reply ? <span className="ab-pill squircle max-w-32 shrink-0 truncate rounded-md bg-surface-2 px-1.5 text-note text-fg-2">{reply}</span> : null}

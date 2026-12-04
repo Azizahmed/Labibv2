@@ -7,6 +7,7 @@ import { rosterTime, threadTitle } from '@appubot/chat-core';
 import { Pencil, Trash2 } from '../../components/ui/icons';
 import { Button, Spinner, Tooltip, cn } from '../../components/ui';
 import { deleteThread, renameThread } from '../../lib/actions';
+import { t as tr } from '../../lib/i18n'; // LABIB: the rows in the interface's language
 
 /** One thread: its name, last message, time and state; renames in place and deletes (asked first) on hover. */
 export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, onHover, onOpen, onRename, onRenamed }: {
@@ -44,7 +45,7 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
             ref={input}
             value={draft}
             maxLength={120}
-            aria-label="Thread name"
+            aria-label={tr('sidebar.threadName')} /* LABIB: in the interface's language */
             onChange={(e) => setDraft(e.target.value)}
             onBlur={save}
             onKeyDown={(e) => {
@@ -67,19 +68,20 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
               <span className={cn('min-w-0 truncate text-copy', unread ? 'font-semibold text-fg' : 'text-fg')}>{threadTitle(t)}</span>
               <span className="min-w-1 flex-1" />
               {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
-              {waiting ? <span role="img" aria-label="Needs you" className="size-2 shrink-0 rounded-full bg-attention" /> : null}
-              {unread ? <span role="img" aria-label="Unread" className="size-2 shrink-0 rounded-full bg-unread" /> : null}
+              {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} /* LABIB: in the interface's language */ className="size-2 shrink-0 rounded-full bg-attention" /> : null}
+              {unread ? <span role="img" aria-label={tr('sidebar.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
               <time className="shrink-0 text-note tabular-nums text-muted transition-opacity group-hover/thread:opacity-0">{rosterTime(t.updatedAt, now)}</time>
             </span>
-            <span className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || 'No messages yet'}</span>
+            <span className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('labib.app.thread.noMessages')}</span>
           </button>
           {/* hover actions sit over the time */}
           <span className="pointer-events-none absolute top-1 right-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">
-            <Tooltip label="Rename">
-              <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label="Rename thread" tabIndex={-1} onClick={onRename} />
+            {/* LABIB: in the interface's language */}
+            <Tooltip label={tr('common.rename')}>
+              <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={tr('labib.app.thread.rename')} tabIndex={-1} onClick={onRename} />
             </Tooltip>
-            <Tooltip label="Delete">
-              <Button size="icon-xs" variant="ghost" icon={Trash2} aria-label="Delete thread" tabIndex={-1} onClick={() => deleteThread(t.id)} className="hover:text-danger" />
+            <Tooltip label={tr('common.delete')}>
+              <Button size="icon-xs" variant="ghost" icon={Trash2} aria-label={tr('sidebar.deleteThread')} tabIndex={-1} onClick={() => deleteThread(t.id)} className="hover:text-danger" />
             </Tooltip>
           </span>
         </>

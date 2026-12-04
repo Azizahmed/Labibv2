@@ -2,7 +2,9 @@
 // continues the prompt pill. ⌘↵ allows once, Esc rejects.
 import { motion } from 'motion/react';
 import type { PermissionRequest } from '@appubot/protocol';
-import { argumentRows, rawCommand, rawPath, wantsTo } from '@appubot/chat-core';
+import { argumentRows, rawCommand, rawPath } from '@appubot/chat-core';
+import { iso, wantsToWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
+import { t } from '../../lib/i18n';
 import { ShieldQuestion } from '../../components/ui/icons';
 import { Button, Icon, Kbd, cn, isDialogOpen } from '../../components/ui';
 import { optimisticCall } from '../../lib/optimistic';
@@ -42,7 +44,7 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
 
   // the bar moves on the moment you answer (the next request, or away); a refused answer brings it back with an error
   const respond = (optionId: string) => {
-    void optimisticCall('permissions.respond', { id: req.id, optionId }, [{ kind: 'remove', coll: 'pendingPermissions', id: req.id }], { errorTitle: 'Could not send your answer' });
+    void optimisticCall('permissions.respond', { id: req.id, optionId }, [{ kind: 'remove', coll: 'pendingPermissions', id: req.id }], { errorTitle: t('labib.app.approval.sendFailed') /* LABIB: in the interface's language */ });
   };
 
   useHotkey((e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isDialogOpen(), () => { if (allowOnce) void respond(allowOnce.optionId); }, !!allowOnce);
@@ -52,29 +54,34 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
     <motion.section
       key={req.id}
       role="alertdialog"
-      aria-label="Approval needed"
+      // LABIB: in the interface's language
+      aria-label={t('labib.app.approval.aria')}
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
       transition={{ duration: 0.16, ease: 'easeOut' }}
       className="chat-approval squircle mb-1 w-full rounded-t-card rounded-b-md border border-b-transparent border-[color:var(--ab-surface-border)] bg-[var(--ab-composer)] px-4 pt-3 pb-2.5"
     >
       <div className="flex min-w-0 items-center gap-2 text-ui">
         <Icon icon={ShieldQuestion} size={15} className="text-muted" />
-        <p className="min-w-0 flex-1 truncate text-fg-2"><span className="font-medium text-fg">{botName}</span> wants to {wantsTo(req)}</p>
-        {requests.length > 1 ? <span className="shrink-0 text-muted tabular-nums">1 of {requests.length}</span> : null}
+        {/* LABIB: in the interface's language, the bot's name set apart */}
+        <p className="min-w-0 flex-1 truncate text-fg-2">{(() => {
+          const [before, after = ''] = t('labib.app.approval.wants', { bot: '\u0000', what: wantsToWords(req) }).split('\u0000');
+          return <>{before}<span className="font-medium text-fg">{iso(botName)}</span>{after}</>;
+        })()}</p>
+        {requests.length > 1 ? <span className="shrink-0 text-muted tabular-nums">{t('labib.app.approval.of', { count: requests.length })}</span> : null}
       </div>
       <div className="mt-2"><Preview req={req} /></div>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {allowOnce ? (
           <Button size="sm" variant="primary" onClick={() => void respond(allowOnce.optionId)}>
-            Allow once<Kbd className="ml-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd>
+            {t('labib.app.approval.allowOnce') /* LABIB: in the interface's language */}<Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd>
           </Button>
         ) : null}
         {allowAlways ? (
-          <Button size="sm" variant="secondary" onClick={() => void respond(allowAlways.optionId)}>Always allow</Button>
+          <Button size="sm" variant="secondary" onClick={() => void respond(allowAlways.optionId)}>{t('labib.app.approval.allowAlways') /* LABIB: in the interface's language */}</Button>
         ) : null}
         {reject ? (
           <Button size="sm" variant="danger" onClick={() => void respond(reject.optionId)}>
-            Reject<Kbd className="ml-0.5 h-4 bg-transparent text-[11px] text-danger/80">Esc</Kbd>
+            {t('labib.app.approval.reject') /* LABIB: in the interface's language */}<Kbd className="ms-0.5 h-4 bg-transparent text-[11px] text-danger/80">Esc</Kbd>
           </Button>
         ) : null}
       </div>

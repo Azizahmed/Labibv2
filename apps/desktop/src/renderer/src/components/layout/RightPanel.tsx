@@ -142,7 +142,7 @@ export function RightPanel() {
         <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>
       </div>
       {/* LABIB: its label in the interface's language */}
-      <ResizeHandle side="left" label={t('labib.app.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />
+      <ResizeHandle side="start" label={t('labib.app.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />
     </aside>
   );
 }

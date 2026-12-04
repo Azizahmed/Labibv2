@@ -2,10 +2,10 @@
  * The core's refusals in Arabic: the network hold's full pool and the cloud computer's bots at once reach a chat's
  * failure card and the phone's failed line as the core's English; in Arabic they read in Arabic, numbers kept whole.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NET_GID_POOL, REFUSALS, refusalText, refusalWords } from '../src';
+import { CORE_ERRORS, NET_GID_POOL, REFUSALS, refusalText, refusalWords } from '../src';
 
 const ROOT = join(__dirname, '../../../..');
 
@@ -41,5 +41,37 @@ describe('refusalWords', () => {
     expect(chat).toContain(`'${REFUSALS.computerPaused.en}'`);
     const hold = readFileSync(join(ROOT, 'apps/headless/src/netHold.ts'), 'utf8');
     expect(hold).toMatch(/refusalText\('netPoolFull'/);
+  });
+
+  it('says the core’s other refusals a person can meet in Arabic, what it put in kept whole', () => {
+    expect(refusalWords('Bot name is required', 'ar')).toBe('اكتب اسمًا للوكيل.');
+    expect(refusalWords('A group needs at least one bot', 'ar')).toBe('تحتاج المجموعة إلى وكيل واحد على الأقل.');
+    expect(refusalWords('The voice model is not downloaded yet. Download it in Settings › Voice.', 'ar')).toBe('لم يُنزَّل نموذج الصوت بعد. نزّله من الإعدادات › الصوت.');
+    expect(refusalWords('That bot isn\'t here any more.', 'ar')).toBe('لم يعد هذا الوكيل هنا.');
+    expect(refusalWords('Provider not found: my-llm', 'ar')).toBe('لم يُعثر على المزوّد: \u2068my-llm\u2069');
+    expect(refusalWords('Bot name is required', 'en')).toBe('Bot name is required');
+    for (const [key, { en, ar }] of Object.entries(CORE_ERRORS)) {
+      if (/\{/.test(en)) continue;
+      expect(refusalWords(en, 'ar'), key).toBe(ar);
+      expect(ar, key).toMatch(/[\u0600-\u06ff]/);
+    }
+  });
+
+  it('has each of those as the core writes it', () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (p.endsWith('.ts') && !p.endsWith('.test.ts')) files.push(p);
+      }
+    };
+    walk(join(ROOT, 'apps/desktop/src/main/core'));
+    const core = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+    for (const [key, { en }] of Object.entries(CORE_ERRORS)) {
+      // a line with something put in: its words before the {param} are the core's
+      const fixed = en.split(/\{\w+\}/)[0]!;
+      expect(core.includes(fixed), `${key}: "${fixed}" in the core`).toBe(true);
+    }
   });
 });
