@@ -59,6 +59,9 @@ import { CloudAccountService } from './services/cloudAccount';
 import { DeviceLoginService } from './services/deviceLogin';
 import { createHelperTransport } from './services/nativeHelper';
 import { traceMark } from './startupTrace';
+// LABIB: a bot's outward actions wait with Undo (labib/packages/outward); always on, so no app can leave it out
+import { createOutwardGate } from '@labib/outward';
+import { newId } from '@appubot/protocol';
 
 export interface Core {
   ctx: CoreCtx;
@@ -152,6 +155,14 @@ export function createCore(deps: CoreDeps): Core {
   s.deviceLogin = new DeviceLoginService(ctx);
 
   s.inspector = deps.inspector?.(ctx); // LABIB: the developer Inspector (labib/packages/inspector)
+  // LABIB: sending, posting, paying or deleting in the person's accounts waits `settings.undoSeconds` with Undo
+  // (labib/packages/outward), in the core itself so every app and every bot meets it
+  s.outward = createOutwardGate({
+    delayMs: () => deps.undoDelayMs ?? s.settings.get().undoSeconds * 1000,
+    pending: (h) => bus.emit('outward.pending', h),
+    settled: (e) => bus.emit('outward.settled', e),
+    newId: () => newId('out'),
+  });
   ctx.runtime = deps.runtime(s.chat.hooks);
   const gateway = new Gateway(ctx);
   ctx.gateway = { get port() { return gateway.port; }, disconnectDevice: (id) => gateway.disconnectDevice(id), reconnectDevice: (id, reason) => gateway.reconnectDevice(id, reason), onlineDevices: () => gateway.onlineDevices(), inFront: (id) => gateway.inFront(id), atDesk: (member) => gateway.atDesk(member) };
@@ -246,6 +257,7 @@ export function createCore(deps: CoreDeps): Core {
       s.push.stop();
       s.cloudAccount.shutdown();
       s.deviceLogin.stopAll();
+      s.outward.stop(); // LABIB: an outward action still counting down never runs
       s.learning?.stop(); // LABIB: learning's timers and any reflection running
       s.workspaces?.stop(); // LABIB: the workspaces' timers (labib/packages/workspaces)
       s.accounts?.stop(); // LABIB: the account pool's timers (compacting before the cache expires)

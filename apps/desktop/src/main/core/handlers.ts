@@ -8,6 +8,7 @@ import { RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
 import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { notRunText } from '@labib/outward'; // LABIB: what a bot hears when its outward action didn't run
 
 export interface CallCtx {
   role: Role;
@@ -56,7 +57,7 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
   'threads.start', 'threads.warm', 'threads.goal',
-  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', /* LABIB: the user's clicks on a bot's card */ 'chat.ui', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.choices', 'providers.limits',
+  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', /* LABIB: the user's clicks on a bot's card */ 'chat.ui', 'permissions.list', 'permissions.respond', /* LABIB: Undo on a bot's outward action */ 'outward.list', 'outward.undo', 'providers.list', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
@@ -368,6 +369,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'permissions.list': () => s.chat.listPermissions(),
     'permissions.respond': (p, cx) => s.chat.respondPermission(p.id, p.optionId, cx.deviceId),
+    // LABIB: outward actions counting down, and the person's Undo (labib/packages/outward); no bot reaches these
+    'outward.list': () => ({ items: s.outward.list() }),
+    'outward.undo': (p, cx) => ({ undone: s.outward.undo(p.id, cx.deviceId) }),
 
     'providers.list': (_p, cx) => s.providers.list(scopeOf(cx)),
     'providers.choices': (p) => s.providers.choices(p.id),
@@ -605,7 +609,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.notify': (p, cx) => s.agentBridge.notify(agentCtx(cx), p.title, p.body),
     'agent.apps.search': (p, cx) => botApps(cx).search(agentCtx(cx).botId, p.queries),
     'agent.apps.schemas': (p, cx) => botApps(cx).schemas(agentCtx(cx).botId, p.tool_slugs),
-    'agent.apps.execute': (p, cx) => botApps(cx).execute(agentCtx(cx).botId, p),
+    // LABIB: sending, posting, paying or deleting waits its countdown with Undo first (labib/packages/outward); a tool the
+    // bot may not use is refused before it
+    'agent.apps.execute': async (p, cx) => {
+      const a = agentCtx(cx);
+      await botApps(cx).checkTools(a.botId, p);
+      return s.outward.hold(a, p.tools.map((t) => t.tool_slug), () => botApps(cx).execute(a.botId, p), (kind, outcome, labels) => ({ text: notRunText(kind, outcome, labels), isError: true }), (r) => r.isError);
+    },
     'agent.apps.request': (p, cx) => botApps(cx).request(agentCtx(cx), p),
     'agent.telegram.request': (p, cx) => s.channels.request(agentCtx(cx), p),
     'agent.sendFile': (p, cx) => s.agentBridge.sendFile(agentCtx(cx), p.path, p.caption),
@@ -638,7 +648,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.vault.fill': (p, cx) => s.vault.fill(agentCtx(cx), p),
     'agent.vault.key': (p, cx) => s.vault.key(agentCtx(cx), p.id),
     'agent.connectors.tools': (_p, cx) => ({ tools: s.connectors.toolsFor(agentCtx(cx).botId) }),
-    'agent.connectors.call': (p, cx) => s.connectors.call(agentCtx(cx).botId, p.name, p.arguments, agentCtx(cx).threadId), // LABIB: its chat (MCP Apps)
+    // LABIB: its chat (MCP Apps); an outward tool waits its countdown with Undo first (labib/packages/outward)
+    'agent.connectors.call': (p, cx) => s.outward.hold(agentCtx(cx), [p.name], () => s.connectors.call(agentCtx(cx).botId, p.name, p.arguments, agentCtx(cx).threadId), (kind, outcome, labels) => ({ content: [{ type: 'text' as const, text: notRunText(kind, outcome, labels) }], isError: true }), (r) => r.isError),
     'agent.mac.list': (p, cx) => s.macFiles.agentList(agentCtx(cx), p.path),
     'agent.mac.find': (p, cx) => s.macFiles.agentFind(agentCtx(cx), p.query, p.path),
     'agent.mac.fetch': (p, cx) => s.macFiles.agentFetch(agentCtx(cx), p.path),

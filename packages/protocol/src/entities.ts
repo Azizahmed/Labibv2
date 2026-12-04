@@ -1207,8 +1207,15 @@ export const SettingsSchema = z.object({
     enabled: z.boolean().default(true),
     afterMinutes: z.number().int().min(15).max(24 * 60).default(120),
   }).default({ enabled: true, afterMinutes: 120 }),
+  /**
+   * LABIB: how long a bot's outward action (sending, posting, paying, deleting in the person's accounts) waits with
+   * Undo before it runs (labib/packages/outward, Settings › General). The core reads it; no bot can change it.
+   */
+  undoSeconds: z.number().int().min(3).max(30).default(8),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+/** LABIB: the countdowns Settings › General offers for outward actions (`Settings.undoSeconds`) */
+export const UNDO_SECONDS_CHOICES = [3, 5, 8, 10, 15, 30] as const;
 /** LABIB: the delays Settings › General offers for resting when idle (`Settings.rest.afterMinutes`) */
 export const REST_AFTER_CHOICES = [30, 60, 120, 240, 480] as const;
 

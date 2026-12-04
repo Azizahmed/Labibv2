@@ -216,6 +216,7 @@ beforeAll(async () => {
   mkdirSync(join(root, 'data'), { recursive: true });
   writeFileSync(join(root, 'data', 'apps.json'), JSON.stringify({ apiKey: 'ak_old', userId: 'appubot-1', session: { id: 's' }, bots: {} }));
   core = createCore({
+    undoDelayMs: 0, // LABIB: sending here is about Composio; the countdown with Undo has its own test (outward.test.ts)
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
     openExternal: (url) => { opened.push(url); },

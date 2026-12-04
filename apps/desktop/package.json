@@ -24,6 +24,7 @@
   "dependencies": {
     "@labib/avatar": "workspace:*",
     "@labib/genui": "workspace:*",
+    "@labib/outward": "workspace:*",
     "@labib/tasks": "workspace:*",
     "@labib/ui": "workspace:*",
     "@labib/wiring": "workspace:*",

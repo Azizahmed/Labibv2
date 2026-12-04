@@ -65,6 +65,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../../labib/packages/genui
+      '@labib/outward':
+        specifier: workspace:*
+        version: link:../../labib/packages/outward
       '@labib/tasks':
         specifier: workspace:*
         version: link:../../labib/packages/tasks
@@ -761,6 +764,18 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  labib/packages/outward:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
 
   labib/packages/tasks:
     dependencies:

@@ -1863,6 +1863,8 @@ export class ChatService {
    */
   async cancel(threadId: string, o: { keepQueued?: boolean } = {}): Promise<{ ok: true }> {
     this.ctx.s.threads.require(threadId);
+    // LABIB: an outward action the stopped turn is counting down never runs (labib/packages/outward)
+    this.ctx.s.outward?.stopThread(threadId);
     if (o.keepQueued) {
       const waiting = this.runs.get(threadId);
       if (waiting?.inflight && waiting.queue.length) this.interrupt(waiting);
