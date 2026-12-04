@@ -1,0 +1,11 @@
+[package]
+name = "rs-trust"
+version = "0.0.0"
+edition = "2021"
+
+[features]
+webpki = ["reqwest/rustls-tls-webpki-roots"]
+native = ["reqwest/rustls-tls-native-roots"]
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking"] }
