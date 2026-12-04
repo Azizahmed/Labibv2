@@ -13,8 +13,8 @@ import {
   SETTINGS_GROUPS, SETTINGS_TAB_PANEL, SettingsTabs, rememberSettingsTab, settingsGroupEntry, settingsGroupLabel, settingsGroupOf, settingsTabId,
   type SettingsGroupId,
 } from '@labib/ui/settingsGroups';
-import { SettingsBlocks, SettingsGear, SettingsUser } from './settingsIcons';
-import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
+import { SettingsGear, SettingsUser } from './settingsIcons';
+import { AppsAdd, Bot, type LucideIcon } from '../../components/ui/icons';
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
 import { shortcut } from '../../lib/platform';
@@ -94,7 +94,7 @@ const NAV_ROW_IDLE = 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]'
 const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
 
 // LABIB: the sections' icons in the menu (Lucide's, as the pages had)
-const GROUP_ICONS: Record<SettingsGroupId, LucideIcon> = { general: SettingsGear, account: SettingsUser, agents: SettingsBlocks, integrations: AppsAdd };
+const GROUP_ICONS: Record<SettingsGroupId, LucideIcon> = { general: SettingsGear, account: SettingsUser, agents: Bot, integrations: AppsAdd };
 
 /** LABIB: whether a page is a tab here: shown, and Computer use only where it exists (a link to it still opens it) */
 const tabShown = (id: SettingsSection, shown: (id: SettingsSection) => boolean): boolean => shown(id) && (id !== 'computer' || SHOW_COMPUTER_SETTINGS);
