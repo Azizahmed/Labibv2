@@ -15,6 +15,7 @@ import { installTranslations } from '../src/i18n';
 import { askBuilder, endBuilder, replyText, startBuilder, type AnyCall } from '../src/library/builder';
 import { ConnectNeeds } from '../src/library/ConnectNeeds';
 import { appLabel, appName, whenText } from '../src/library/words';
+import { LIBRARY_AR, LIBRARY_EN } from '../src/library/strings';
 
 beforeAll(() => {
   installTranslations();
@@ -164,6 +165,19 @@ describe('the parts in words', () => {
     expect(whenText({ kind: 'request' })).toBe('عند الطلب');
     expect(appLabel('site:snapchat.com')).toBe('سناب شات في متصفحك');
     expect(appName('googlecalendar')).toBe('تقويم Google');
+    setLocale('en');
+  });
+
+  it('names every app and site the ready agents need, in both languages', async () => {
+    const c = bundledCatalogue();
+    const apps = new Set([...c.starters.flatMap((s) => s.body.starter.agent.apps), ...c.teams.flatMap((t) => t.body.team.agents.flatMap((a) => a.apps))]);
+    expect(apps.size).toBeGreaterThan(0);
+    for (const table of [LIBRARY_EN, LIBRARY_AR]) {
+      for (const a of apps) expect(table[a.startsWith('site:') ? `labib.app.site.${a.slice(5)}` : `labib.app.name.${a}`], a).toBeTruthy();
+    }
+    expect(appName('whatsapp')).toBe('WhatsApp');
+    await arabic();
+    expect(appName('googledocs')).toBe('مستندات Google');
     setLocale('en');
   });
 });

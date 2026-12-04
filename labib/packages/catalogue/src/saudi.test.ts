@@ -87,6 +87,33 @@ describe('the Saudi catalogue', () => {
     expect(e.body.starter.faces['ar']!.work).toMatch(/ثلاث متابعات على الأكثر للعميل الواحد/);
   });
 
+  it('gives every Saudi starter at least one routine and its apps, in both languages', () => {
+    for (const e of catalogue.starters) {
+      if (!e.tags.includes('saudi')) continue;
+      const s = e.body.starter;
+      expect(s.agent.routines.length, `${e.id} has no routine`).toBeGreaterThan(0);
+      expect(s.agent.apps.length, `${e.id} has no apps`).toBeGreaterThan(0);
+      for (const l of LANGS) {
+        expect(s.faces[l]!.routines, `${e.id} [${l}]`).toHaveLength(s.agent.routines.length);
+        expect(s.faces[l]!.knowledge.length, `${e.id} [${l}] knows nothing`).toBeGreaterThan(0);
+      }
+    }
+    // and every team brings an app for at least one member
+    for (const t of catalogue.teams) expect(t.body.team.agents.some((a) => a.apps.length > 0), t.id).toBe(true);
+  });
+
+  it("keeps Raed's, Mishal's and Hamad's knowledge to where to read, never a rate or an amount", () => {
+    const knows = (id: string, l: 'en' | 'ar') => { const e = catalogue.byId.get(id)!; if (!isStarter(e)) throw new Error(id); return e.body.starter.faces[l]!.knowledge; };
+    for (const id of ['entrepreneurship-expert', 'saudi-sales', 'zatca-books']) {
+      for (const l of LANGS) for (const line of knows(id, l)) expect(line, `${id} [${l}]`).not.toMatch(/\d\s*[%٪]|SAR\s*\d|\d[\d,.]*\s*(SAR|riyals?|ريال)/);
+    }
+    const raed = knows('entrepreneurship-expert', 'en').join('\n');
+    for (const site of ['scbc.gov.sa', 'mc.gov.sa', 'balady.gov.sa', 'monshaat.gov.sa', 'smebank.gov.sa', 'qiwa.sa', 'zatca.gov.sa', 'tenders.etimad.sa', 'misa.gov.sa']) expect(raed, site).toContain(site);
+    expect(knows('entrepreneurship-expert', 'en').at(-1)).toMatch(/where to read, not what the rules are/);
+    expect(knows('entrepreneurship-expert', 'ar').at(-1)).toMatch(/مواضع القراءة لا الأنظمة نفسها/);
+    expect(knows('zatca-books', 'en').at(-1)).toMatch(/where to read, not what the rules are/);
+  });
+
   it('quotes and budgets in riyals', () => {
     for (const id of ['sar-quote', 'monthly-budget', 'simple-books']) {
       const e = catalogue.byId.get(id)!;

@@ -33,6 +33,10 @@ function fakeGateway(fail?: (method: string, params: Record<string, unknown>) =>
       case 'groups.create': { const id = `grp-${groups.size + 1}`; groups.set(id, parsed); return { id }; }
       case 'groups.delete': { groups.delete(parsed['id'] as string); return { ok: true }; }
       case 'bots.delete': { bots.delete(parsed['id'] as string); return { ok: true }; }
+      // the parts a ready agent brings: what it starts knowing, and its routines
+      case 'bots.memory.get': return { memory: '# Memory\n', path: '/x/MEMORY.md' };
+      case 'bots.memory.set': return { ok: true };
+      case 'routines.create': return { id: `rtn-${n}` };
       default: throw new Error(`unexpected ${method}`);
     }
   }) as unknown as GatewayCall;

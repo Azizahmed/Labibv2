@@ -28,6 +28,9 @@ export interface OfficeCore {
       delete(id: string, deleteWorkspace: boolean): Promise<unknown>;
       /** writes a bot's folder (its generated instructions; never its memory or skills) */
       scaffold(bot: Bot, regenerate: boolean): void;
+      /** a bot's memory file: hiring a ready agent adds what it starts knowing */
+      getMemory(id: string): { memory: string; path: string };
+      setMemory(id: string, memory: string): unknown;
     };
     threads: {
       list(o?: { botId?: string; limit?: number }): Thread[];
@@ -43,7 +46,7 @@ export interface OfficeCore {
       createRoutine(a: CallerContext, p: MethodParams<'agent.routines.create'>): Promise<MethodResult<'agent.routines.create'>>;
     };
     groups: { list(): Group[]; create(p: MethodParams<'groups.create'>): Group; delete(id: string): unknown };
-    routines: { list(): Routine[] };
+    routines: { list(): Routine[]; create(p: MethodParams<'routines.create'>): Routine };
     providers: { list(): Provider[] };
     skills: { save(botId: string, name: string, description: string, body: string): unknown };
     /** My tasks (`CoreDeps.tasks`, @labib/tasks), asked as the manager's own session: the host knows it is the manager by its id */
