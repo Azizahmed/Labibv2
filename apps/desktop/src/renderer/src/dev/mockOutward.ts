@@ -4,11 +4,17 @@
  * length is the settings' `undoSeconds`; `&undo=30` sets it), so the notice, Undo and what it became can be seen.
  * `?outward=shell|web|click|telegram` does the same for a shell command, a web page's tool, a click on a page's Send
  * button and a reply into a Telegram group; `?outward=all` starts one of each kind of path at once.
+ * `?fullaccess=panel|menu|settings|hire` shows the warning under Full access for an engine whose commands skip the
+ * countdown: Ledger (on Codex) switched to Full access in its panel, its permission menu open, Settings' default for new
+ * agents on Codex and Full access, and the New agent page (the shots script walks it to its approvals).
  */
 import { actionSpec, clickSpec, commandSpec, createOutwardGate, toolsSpec, type OutwardGate, type OutwardSpec } from '@labib/outward';
 import { newId } from '@appubot/protocol';
 import type { MockGateway } from './MockGateway';
 import { IDS } from './mockIds';
+import { setState, ui } from '../lib/store';
+import { openBot } from '../lib/actions';
+import { plusActions } from '../features/rail/PlusMenu';
 
 const gates = new WeakMap<MockGateway, OutwardGate>();
 
@@ -55,9 +61,26 @@ export function mockOutwardOption(g: MockGateway): void {
   }, 1200);
 }
 
-/** `?outward=` and `?toasts=same` are about these notices: no agent update offer comes in front of them */
+/** `?outward=`, `?fullaccess=` and `?toasts=same` are about these notices: no agent update offer comes in front of them */
 export function quietForNotices(g: MockGateway): void {
   const q = new URLSearchParams(location.search);
-  if (!q.get('outward') && q.get('toasts') !== 'same') return;
+  if (!q.get('outward') && !q.get('fullaccess') && q.get('toasts') !== 'same') return;
   g.db.providers = g.db.providers.map((p) => ({ ...p, updateAvailable: false }));
+}
+
+/** `?fullaccess=…`: where the Full access warning shows, with Ledger and Settings' default on Codex. */
+export function mockFullAccessOption(g: MockGateway): void {
+  const which = new URLSearchParams(location.search).get('fullaccess');
+  if (!which) return;
+  const full = which !== 'menu';
+  g.db.bots = g.db.bots.map((b) => (b.id === IDS.ledger && full ? { ...b, modeId: 'agent-full-access' } : b));
+  g.db.threads = g.db.threads.map((t) => (t.botId === IDS.ledger && full ? { ...t, modeId: 'bypassPermissions' } : t));
+  g.db.settings = { ...g.db.settings, defaultProviderId: 'codex', defaultModeId: 'bypassPermissions' };
+  setState({ bots: g.db.bots, threads: g.db.threads, settings: g.db.settings });
+  setTimeout(() => {
+    if (which === 'settings') return ui.openSettings('general');
+    if (which === 'hire') return plusActions.newAgent();
+    openBot(IDS.ledger);
+    ui.openRight('bot');
+  }, 600);
 }

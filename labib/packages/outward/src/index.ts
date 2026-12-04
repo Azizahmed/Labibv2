@@ -16,6 +16,7 @@ import { actionLabel, type OutwardAction } from './action';
 
 export { ACTION_OBJECTS, ACTION_VERBS, actionLabel, type ActionLang, type OutwardAction } from './action';
 export { CLAUDE_ASK_RULES, OPENCODE_BASH_RULES, OUTWARD_COMMAND_PATTERNS, commandOutward, commandSpec, simpleCommands, type CommandOutward } from './command';
+export { ENGINE_NAMES, HELD_ENGINES, commandsHeld, engineName, fullAccessWarns } from './engines';
 
 export type OutwardKind = 'send' | 'post' | 'pay' | 'delete';
 export const OUTWARD_KINDS: readonly OutwardKind[] = ['send', 'post', 'pay', 'delete'];

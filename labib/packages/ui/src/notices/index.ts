@@ -4,6 +4,7 @@ export { createOutwardNotices, pendingNotice, settledNotice, outwardNoticeId, se
 export { Countdown } from './Countdown';
 export { UndoSettingRow, undoChoices, undoLabel } from './UndoSetting';
 export { closesOnOpen, deckFocus, type DeckFocusEvent } from './deck';
+export { FullAccessNote, fullAccessEngine } from './FullAccessNote';
 
 /** Alt+T, whatever the keyboard's layout (Arabic's T key types ف): moves to the newest notice. */
 export function isNoticeShortcut(e: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'code'>): boolean {

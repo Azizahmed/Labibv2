@@ -21,6 +21,7 @@ import { FacePicker } from './FacePicker';
 import { failureText, hireAgent } from './hireActions';
 import { closeHire, defaultEngine, showHirePage, usableProviders, type HireBridge } from './hireStore';
 import { useLang } from './lang';
+import { FullAccessNote } from './notices/FullAccessNote';
 import { BuilderInterview } from './library/BuilderInterview';
 import type { AnyCall } from './library/builder';
 import { ConnectNeeds } from './library/ConnectNeeds';
@@ -310,6 +311,8 @@ function WhoStep({ page, update, chips }: { page: HireState; update: Update; chi
 
 function WorkStep({ page, update, bridge }: { page: HireState; update: Update; bridge: HireBridge }) {
   const providers = usableProviders(bridge);
+  // the engine the agent will run on: the one picked, else Settings' default (what Hire uses)
+  const engine = page.providerId ?? defaultEngine(bridge);
   const approvals: { id: Approval; label: string }[] = [{ id: 'auto', label: t('labib.agent.work.auto') }, { id: 'full', label: t('labib.agent.work.full') }];
   const edit = (f: (d: Draft) => Draft) => update((p) => updateDraft(p, f));
   return (
@@ -330,6 +333,8 @@ function WorkStep({ page, update, bridge }: { page: HireState; update: Update; b
             </button>
           ))}
         </div>
+        {/* Full access on an engine whose commands the countdown can't hold: what can happen, blocking nothing */}
+        <FullAccessNote providerId={engine} engine={providers.find((p) => p.id === engine)?.name} full={page.approval === 'full'} />
       </div>
       {/* keyed by the draft's source, so a new pick starts the boxes from its own words */}
       <KnowledgeEditor key={`k-${page.draft.starterId ?? page.draft.name}`} draft={page.draft} edit={edit} />

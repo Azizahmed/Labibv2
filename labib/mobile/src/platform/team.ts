@@ -21,7 +21,7 @@ export async function engines(): Promise<{ providers: Engine[]; defaultProviderI
     callComputer('providers.list', {}, { timeoutMs: 15_000 }),
     callComputer('settings.get', {}, { timeoutMs: 15_000 }).catch(() => null),
   ]);
-  return { providers: providers.map((p) => ({ id: p.id, installed: p.installed, enabled: p.enabled })), defaultProviderId: settings?.defaultProviderId };
+  return { providers: providers.map((p) => ({ id: p.id, installed: p.installed, enabled: p.enabled, name: p.name })), defaultProviderId: settings?.defaultProviderId };
 }
 
 /** Hire a starter from the catalogue (the desktop's hire); the new bot's id. */

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { installTranslations } from '../src/i18n';
 import {
-  announcement, closesOnOpen, Countdown, createOutwardNotices, deckFocus, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
+  announcement, closesOnOpen, Countdown, FullAccessNote, createOutwardNotices, deckFocus, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
   undoChoices, undoLabel, type NoticeLike, type OutwardNotice,
 } from '../src/notices';
 
@@ -204,5 +204,33 @@ describe('the deck answers a click and focus without losing a countdown', () => 
     expect(deckFocus(true, { type: 'out', inside: false })).toBe(false);
     expect(deckFocus(true, { type: 'escape' })).toBe(false);
     expect(deckFocus(true, { type: 'empty' })).toBe(false);
+  });
+});
+
+describe('the Full access warning', () => {
+  const draw = (o: Parameters<typeof FullAccessNote>[0]) => renderToStaticMarkup(<FullAccessNote {...o} />);
+
+  it('names the engine and what keeps the countdown, with the window’s own name for an added agent', () => {
+    setLocale('en');
+    expect(draw({ providerId: 'grok', full: true })).toContain('No countdown for ⁨Grok⁩’s commands');
+    expect(draw({ providerId: 'codex@work', full: true, engine: 'Codex (work)' })).toContain('⁨Codex (work)⁩’s commands');
+    expect(draw({ providerId: 'my-agent', full: true })).toContain('No countdown for ⁨this agent⁩’s commands');
+  });
+
+  it('is one line in the permission menu, and nothing for a held engine or Approve for me', () => {
+    setLocale('en');
+    expect(draw({ providerId: 'cursor', full: true, short: true })).toBe('<span dir="auto" class="lb-full-access-short">No countdown: its commands and scripts can send, post, pay or delete at once.</span>');
+    expect(draw({ providerId: 'claude-code', full: true })).toBe('');
+    expect(draw({ providerId: 'opencode', full: true, short: true })).toBe('');
+    expect(draw({ providerId: 'codex', full: false })).toBe('');
+  });
+
+  it('reads in Arabic', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(draw({ providerId: 'copilot', full: true })).toContain('أوامر ⁨GitHub Copilot⁩ لا تنتظر العدّ التنازلي');
+    expect(draw({ providerId: 'copilot', full: true, short: true })).toContain('بلا عدّ تنازلي');
+    expect(draw({ providerId: 'x', full: true })).toContain('⁨هذا الوكيل⁩');
+    setLocale('en');
   });
 });

@@ -27,6 +27,7 @@ import { PermissionPicker, genericMode } from '../providers/PermissionPicker';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 // LABIB: the bot's own voice (cloud voice by API, labib/packages/ui voiceCloud)
 import { BotVoiceRow, type BotVoiceBridge } from '@labib/ui/voiceCloud';
+import { FullAccessNote } from '@labib/ui/notices'; // LABIB: Full access on an engine the countdown can't hold
 import { rpc } from '../../lib/gateway';
 const LABIB_VOICE_BRIDGE: BotVoiceBridge = { voices: (id) => rpc('voice.cloud.voices', { id }).then((r) => r.voices, () => undefined) };
 
@@ -163,6 +164,7 @@ export function BotPanel() {
   const accessMissing = useComputerAccessMissing();
   const t = useT(); // LABIB
   const voiceSettings = useStore((s) => s.settings?.voice); // LABIB: the Voice row's choices
+  const providers = useStore((s) => s.providers); // LABIB: the Full access warning names the bot's engine
   /** the bot whose instructions are open (the row's right arrow) */
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
   if (!bot) return <EmptyState title="No bot" body="Pick a bot to see what it runs on." />;
@@ -197,6 +199,13 @@ export function BotPanel() {
             <PermissionPicker variant="chrome" side="bottom" align="end" className={ROW_PICKER} providerId={bot.providerId} value={bot.modeId ?? ''} onChange={(modeId) => save({ modeId })} />
           </Row>
         )}
+        {/* LABIB: on Full access, an engine whose terminal commands skip the countdown says so (labib/packages/outward engines.ts) */}
+        <FullAccessNote
+          className="mx-3.5 my-2.5"
+          providerId={chat?.providerId ?? bot.providerId}
+          engine={providers.find((p) => p.id === (chat?.providerId ?? bot.providerId))?.name}
+          full={genericMode((chat ? chat.modeId : bot.modeId) ?? '') === 'bypassPermissions'}
+        />
         {COMPUTER_USE ? (
           <Row label="Computer use">
             <Switch checked={bot.computerUse} onChange={(v) => save({ computerUse: v })} label="Computer use" />

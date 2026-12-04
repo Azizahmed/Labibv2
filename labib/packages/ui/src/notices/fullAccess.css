@@ -1,0 +1,25 @@
+/* The Full access warning: calm, not an error. A warning-tinted bar on the start side, the window's own type sizes. */
+.lb-full-access {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block: 4px 0;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border-inline-start: 3px solid var(--ab-warning, #b7791f);
+  border-radius: 8px;
+  background: var(--ab-warning-soft, color-mix(in srgb, var(--ab-warning, #b7791f) 10%, transparent));
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ab-fg-2, var(--ab-muted));
+  text-align: start;
+}
+.lb-full-access strong { font-weight: 600; color: var(--ab-fg, inherit); }
+.lb-full-access-short {
+  display: block;
+  margin-block-start: 3px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ab-warning, #b7791f);
+  text-align: start;
+}

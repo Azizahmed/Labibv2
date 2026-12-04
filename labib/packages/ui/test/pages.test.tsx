@@ -9,7 +9,7 @@ import { TeamWizard } from '../src/TeamWizard';
 import { bundledCatalogue } from '../src/catalogueData';
 import { teamWizard } from '../src/hireActions';
 import { goToStep, swapMember, type WizardStep } from '../src/teamWizard';
-import { goTo, initialHire, openInterview, openLibrary, pickStarter, starterCards, type HireState } from '@labib/catalogue';
+import { goTo, initialHire, openInterview, openLibrary, pickStarter, setApproval, setProvider, starterCards, type HireState } from '@labib/catalogue';
 import { installTranslations } from '../src/i18n';
 import type { HireBridge } from '../src/hireStore';
 
@@ -172,6 +172,50 @@ describe('the new-agent page', () => {
     expect(work).toContain('جداول');
     expect(draw(goTo(s, 'who'))).toContain('التعليمات');
     setLocale('en');
+  });
+
+  describe('Full access on an engine whose commands skip the countdown', () => {
+    const engines: HireBridge['providers'] = [
+      { id: 'claude-code', name: 'Claude Code', installed: true, enabled: true },
+      { id: 'codex', name: 'Codex', installed: true, enabled: true },
+      { id: 'opencode', name: 'OpenCode', installed: true, enabled: true },
+    ];
+    const work = (approval: 'auto' | 'full', providerId?: string) => setApproval(setProvider(goTo(pickStarter(openLibrary(initialHire('en')), card('creator-sponsorship-hunter')), 'work'), providerId), approval);
+
+    it('warns under the approvals for Codex on Full access, naming it and what keeps the countdown, and blocks nothing', () => {
+      setLocale('en');
+      const out = draw(work('full', 'codex'), bridge(engines));
+      expect(out).toContain('role="note"');
+      expect(out).toContain('No countdown for \u2068Codex\u2069’s commands');
+      expect(out).toContain('terminal commands and scripts without asking, so one could send, post, pay or delete');
+      expect(out).toContain('Approve for me asks you before such commands, and Claude Code and OpenCode hold them with Undo');
+      expect(out).toMatch(/data-variant="primary"[^>]*>Hire</);
+      expect(out).not.toMatch(/data-variant="primary"[^>]*disabled/);
+    });
+
+    it('says nothing on Approve for me, or for Claude Code and OpenCode on Full access', () => {
+      setLocale('en');
+      expect(draw(work('auto', 'codex'), bridge(engines))).not.toContain('No countdown');
+      expect(draw(work('full', 'claude-code'), bridge(engines))).not.toContain('No countdown');
+      expect(draw(work('full', 'opencode'), bridge(engines))).not.toContain('No countdown');
+    });
+
+    it('warns about Settings’ default engine when none is picked', () => {
+      setLocale('en');
+      const b = { ...bridge(engines), defaultProviderId: 'codex' };
+      expect(draw(work('full'), b)).toContain('No countdown for \u2068Codex\u2069’s commands');
+      expect(draw(work('full'), { ...b, defaultProviderId: 'claude-code' })).not.toContain('No countdown');
+    });
+
+    it('says it in Arabic', async () => {
+      setLocale('ar');
+      await new Promise((r) => setTimeout(r, 50));
+      const out = draw(work('full', 'codex'), bridge(engines));
+      expect(out).toContain('أوامر \u2068Codex\u2069 لا تنتظر العدّ التنازلي');
+      expect(out).toContain('يشغّل \u2068Codex\u2069 أوامر الطرفية والسكربتات دون أن يسأل');
+      expect(out).toContain('«وافق عنّي» يستأذنك');
+      setLocale('en');
+    });
   });
 });
 

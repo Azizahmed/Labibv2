@@ -20,6 +20,7 @@ import {
   type Catalogue, type GatewayCall, type Hired, type Lang, type StarterCard,
 } from '@labib/catalogue';
 import { cronToSpec, isDefaultThreadTitle, permissionModeKind } from '@appubot/chat-core';
+import { engineName, fullAccessWarns } from '@labib/outward';
 import { providerBase, shownPreview, stripMarkdown, type Bot, type Message, type Routine, type Skill, type Thread } from '@appubot/protocol';
 
 /* ---------- threads ---------- */
@@ -137,12 +138,32 @@ export function modeFor(level: Level, providerId: string): string {
 /* ---------- hiring ---------- */
 
 /** An agent engine a new bot can run on (`providers.list`). */
-export interface Engine { id: string; installed: boolean; enabled: boolean }
+export interface Engine { id: string; installed: boolean; enabled: boolean; /** as the computer lists it */ name?: string }
 
 /** The engine a hire starts on: the computer's default when it can run, else the first that can (the desktop's `defaultEngine`). */
 export function engineFor(providers: readonly Engine[], defaultProviderId: string | undefined): string | undefined {
   const usable = providers.filter((p) => p.installed && p.enabled);
   return usable.find((p) => p.id === defaultProviderId)?.id ?? usable[0]?.id;
+}
+
+/**
+ * The engine hiring `card` starts on, as `hireStarter` picks it: the starter's own Claude Code or Codex when this
+ * computer can run it (`pickStarter`), else `engineFor`. The level's warning is about this engine.
+ */
+export function hireEngineOf(card: StarterCard, providers: readonly Engine[], defaultProviderId: string | undefined): string | undefined {
+  const available = providers.filter((p) => p.installed && p.enabled).map((p) => p.id);
+  return pickStarter(initialHire('en'), card, available).providerId ?? engineFor(providers, defaultProviderId);
+}
+
+/**
+ * The warning under "Runs on its own" for an engine whose terminal commands skip the countdown (Codex, Cursor, Grok,
+ * Copilot, an agent the person added), with the engine's name when known; null when there is nothing to warn about
+ * (it asks, its engine is held, or the engine isn't known yet).
+ */
+export function ownLevelWarning(level: Level, providerId: string | undefined, providers: readonly Engine[] = []): { engine?: string } | null {
+  if (!fullAccessWarns(providerId, level === 'own')) return null;
+  const engine = providers.find((p) => p.id === providerId)?.name || engineName(providerId);
+  return engine ? { engine } : {};
 }
 
 export interface Hireable {

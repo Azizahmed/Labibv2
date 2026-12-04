@@ -9,15 +9,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { faceToStyle, type StarterCard } from '@labib/catalogue';
 import { errorKey, isConnected } from '../src/core/conn';
-import { hireables, NoEngine, type Level } from '../src/core/team';
+import { hireables, hireEngineOf, NoEngine, type Engine, type Level } from '../src/core/team';
 import { haptics } from '../src/platform/haptics';
 import { bundledCatalogue } from '../src/platform/catalogue';
-import { canChange, hire } from '../src/platform/team';
+import { canChange, engines, hire } from '../src/platform/team';
 import { BotFace } from '../src/ui/BotFace';
 import { useApp, useWords } from '../src/ui/hooks';
 import { AppText, Button, Header, Pill, Screen } from '../src/ui/kit';
 import { Sheet } from '../src/ui/Sheet';
-import { LevelChoice } from '../src/ui/team';
+import { LevelChoice, LevelWarning } from '../src/ui/team';
 import { makeStyles, radius, space, useTheme } from '../src/ui/theme';
 
 /** A starter's face as a bot's: the catalogue's face line as the avatar style hiring gives it. */
@@ -37,6 +37,14 @@ export default function Hire() {
   const [level, setLevel] = useState<Level>('asks');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the computer's agents, so "Runs on its own" can say when the engine's commands skip the countdown
+  const [engineList, setEngineList] = useState<{ providers: Engine[]; defaultProviderId: string | undefined } | null>(null);
+  useEffect(() => {
+    if (!connected) return;
+    let live = true;
+    engines().then((e) => { if (live) setEngineList(e); }, () => undefined);
+    return () => { live = false; };
+  }, [connected]);
 
   const show = (card: StarterCard) => {
     haptics.tick();
@@ -126,6 +134,7 @@ export default function Hire() {
               <AppText size="small" weight="semibold" tone="muted">{t('hire.level', { name: open.name })}</AppText>
               <LevelChoice value={level} onChange={setLevel} disabled={busy} />
               <AppText size="note" tone="muted">{t('level.desktop')}</AppText>
+              {engineList ? <LevelWarning level={level} providerId={hireEngineOf(open, engineList.providers, engineList.defaultProviderId)} providers={engineList.providers} /> : null}
             </View>
             {error ? <AppText size="small" tone="danger">{error}</AppText> : null}
             {blocked ? <AppText size="small" tone="muted">{blocked}</AppText> : null}

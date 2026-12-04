@@ -34,6 +34,11 @@ export const NOTICES_EN: Record<string, string> = {
   'labib.undo.after.10': '10 seconds',
   'labib.undo.after.15': '15 seconds',
   'labib.undo.after.30': '30 seconds',
+  // Full access on an engine whose terminal commands the countdown can't hold (labib/packages/outward engines.ts)
+  'labib.fullAccess.title': 'No countdown for {engine}’s commands',
+  'labib.fullAccess.body': 'On Full access, {engine} runs terminal commands and scripts without asking, so one could send, post, pay or delete with no countdown to undo it. Approve for me asks you before such commands, and Claude Code and OpenCode hold them with Undo even on Full access.',
+  'labib.fullAccess.short': 'No countdown: its commands and scripts can send, post, pay or delete at once.',
+  'labib.fullAccess.thisEngine': 'this agent',
 };
 
 export const NOTICES_AR: Record<string, string> = {
@@ -68,4 +73,8 @@ export const NOTICES_AR: Record<string, string> = {
   'labib.undo.after.10': '10 ثوانٍ',
   'labib.undo.after.15': '15 ثانية',
   'labib.undo.after.30': '30 ثانية',
+  'labib.fullAccess.title': 'أوامر {engine} لا تنتظر العدّ التنازلي',
+  'labib.fullAccess.body': 'مع «وصول كامل» يشغّل {engine} أوامر الطرفية والسكربتات دون أن يسأل، فقد يرسل أحدها أو ينشر أو يدفع أو يحذف دون عدّ تنازلي تتراجع فيه. «وافق عنّي» يستأذنك قبل مثل هذه الأوامر، وClaude Code وOpenCode يُمهلانها بعدّ تنازلي وزر تراجع حتى مع «وصول كامل».',
+  'labib.fullAccess.short': 'بلا عدّ تنازلي: قد ترسل أوامره وسكربتاته أو تنشر أو تدفع أو تحذف فورًا.',
+  'labib.fullAccess.thisEngine': 'هذا الوكيل',
 };
