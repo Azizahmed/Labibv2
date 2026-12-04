@@ -5,8 +5,9 @@
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
-import { groupAuthorName, linkMentions, splitFileLines } from '@appubot/chat-core';
-import { separatorsWords } from '@labib/ui/chatWords'; // LABIB: the room's date lines in the interface's language
+import { getLocale, groupAuthorName, linkMentions, splitFileLines } from '@appubot/chat-core';
+import { separatorsWords } from '@labib/ui/chatWords';
+import { groupNoteWords } from '@labib/ui/groupNotes'; // LABIB: the room's date lines in the interface's language
 import { Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
 import { Copy, Monitor, MoreHorizontal, SquarePen, Trash2, Users } from '../../components/ui/icons';
@@ -122,7 +123,8 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
   // a chat's rhythm: 14px under each author's last bubble, 3px between bubbles of one run
   const gap = sameRun(m, next) ? 'pb-[3px]' : 'pb-3.5';
   if (m.from.kind === 'system') {
-    return <div className="flex justify-center px-1 pb-3.5"><span className="ab-pill squircle rounded-control-sm bg-surface-2 px-3 py-1 text-note text-muted">{m.text}</span></div>;
+    // LABIB: the core's note ("Goal paused: …", "Stopped.") in the interface's language (@labib/ui/groupNotes)
+    return <div className="flex justify-center px-1 pb-3.5"><span dir="auto" className="ab-pill squircle rounded-control-sm bg-surface-2 px-3 py-1 text-note text-muted">{groupNoteWords(m.text, getLocale())}</span></div>;
   }
   const inRun = sameRun(m, next);
   const spot = first ? (inRun ? 'first' : 'only') : inRun ? 'middle' : 'last';
