@@ -29,7 +29,7 @@
  *   app.on('before-quit', () => void vm.dispose());
  */
 import type { ComputerBackend } from '../../../../apps/desktop/src/main/core/services/computerBackend';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreCtx, GatewayEdge, InspectorHost, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { createMcpAppsHost, type McpAppsCore, type McpAppsHostApi } from '@labib/mcp-apps/host';
@@ -47,6 +47,7 @@ import { createTasksHost, type TasksCore, type TasksHostApi } from '@labib/tasks
 import { createNotesHost, type NotesCore, type NotesHostApi } from '@labib/notes/host';
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
+import { readReport, rememberTitleBar, restoreTitleBar, serialiseTitleBar } from '@labib/ui/titleBarColors';
 import type { Resting } from '@labib/hibernate/electron';
 // workspaces (labib/packages/workspaces): index.ts's `resolvePaths()` returns `labibWorkspacePaths(...)`, and the core is
 // made through `labibWorkspaceCore(createCore, deps)`, the stand-in that follows an in-process switch between workspaces
@@ -218,12 +219,55 @@ function stampMcpApps(host: McpAppsHostApi): McpAppsHostApi {
 
 let resting: Resting | null = null;
 
+/** The file beside the window's own state that keeps the window buttons' last colours, one pair per scheme. */
+const TITLE_BAR_FILE = 'title-bar.json';
+const TITLE_BAR_SAVE_MS = 1500;
+
+/**
+ * Windows and Linux: the window buttons (Electron's titleBarOverlay) on the colour the window paints under them and in
+ * its ink (@labib/ui `titleBar`). The window reports each new pair (`labib:titleBar`, the preload's `titleBar`); main
+ * puts that window's buttons on it at once and remembers it per scheme, in memory for `titleBarOverlay()` (a new
+ * window, a light/dark switch) and in a file for the next launch. Registered before the window exists, as it reads the
+ * file. macOS draws its traffic lights on the window's own glass and has no overlay. Never throws.
+ */
+async function syncTitleBar(core: { ctx: CoreCtx }): Promise<void> {
+  if (process.platform === 'darwin') return;
+  try {
+    // Electron's side is loaded here, never with this module (as below)
+    const { app, BrowserWindow, ipcMain } = await import('electron');
+    const file = join(app.getPath('userData'), TITLE_BAR_FILE);
+    try { restoreTitleBar(readFileSync(file, 'utf8')); } catch { /* none yet: AppuBot's palette until the first report */ }
+    let saveTimer: ReturnType<typeof setTimeout> | null = null;
+    // a dialog's dimming is reported too: saved only once the colours have stayed a moment
+    const save = () => {
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        try { writeFileSync(file, serialiseTitleBar()); } catch { /* kept at the next change */ }
+      }, TITLE_BAR_SAVE_MS);
+      saveTimer.unref?.();
+    };
+    ipcMain.on('labib:titleBar', (e, input: unknown) => {
+      const report = readReport(input);
+      const win = BrowserWindow.fromWebContents(e.sender);
+      if (!report || !win || win.isDestroyed()) return;
+      const colors = { color: report.color, symbolColor: report.symbolColor };
+      // what the window painted, whichever scheme main thinks it is in (the window can be a step ahead of it)
+      try { win.setTitleBarOverlay(colors); } catch { /* a window with no overlay (the call bar) */ }
+      if (rememberTitleBar(report.dark ? 'dark' : 'light', colors)) save();
+    });
+  } catch (e) {
+    core.ctx.log.warn('title bar: could not follow the theme', e instanceof Error ? e.message : String(e));
+  }
+}
+
 /**
  * Resting when idle (labib/packages/hibernate), awaited right before `core.start()`: a sleeper still running (Labib
  * started again, or woken by it) steps aside and its port is free before the gateway takes it; then the quiet is
  * watched, and after it Labib quits to the sleeper. Never throws: Labib starts whatever happens here.
  */
 export async function labibBeforeStart(core: { ctx: CoreCtx }): Promise<void> {
+  await syncTitleBar(core);
   try {
     // Electron's side is loaded here, never with this module: the core's tests import the overrides under Node
     const [{ app }, { startResting }, { appIconPath, isQuitting, mainWindow, markQuitting, onWindowCreated }, { voiceBarBot }] = await Promise.all([
