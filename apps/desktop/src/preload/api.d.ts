@@ -41,6 +41,12 @@ export interface AppuBotDesktopApi {
   onNativeTheme(cb: (dark: boolean) => void): () => void;
   getNativeTheme(): Promise<boolean>;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
+  // LABIB: the window buttons on the theme's colour
+  /**
+   * Windows and Linux: the colours painted under the window buttons and the ink (`#rrggbb`), and whether the window is
+   * dark; main puts the buttons on them (@labib/ui `titleBar`). Optional: a preload from before.
+   */
+  titleBar?(colors: { color: string; symbolColor: string; dark: boolean }): void;
   /** Opens Terminal.app running a command (used for provider login flows). */
   openTerminal(command: string): Promise<void>;
   openSystemSettings(pane: 'accessibility' | 'screen_recording' | 'input_monitoring' | 'microphone'): Promise<void>;

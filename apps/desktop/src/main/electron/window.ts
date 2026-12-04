@@ -6,6 +6,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BrowserWindow, app, nativeTheme, screen, shell, type TitleBarOverlayOptions } from 'electron';
 import { dark, light } from '@appubot/theme';
+// LABIB: the window buttons on the colour the window paints under them (the Labib theme, a tinted background, Arabic's sidebar)
+import { recallTitleBar } from '@labib/ui/titleBarColors';
 import { MIN_WINDOW_SIZE, openingBounds, parseWindowState, type WindowState } from './windowBounds';
 
 let win: BrowserWindow | null = null;
@@ -90,7 +92,9 @@ const TOP_STRIP = 64;
  */
 export const titleBarOverlay = (): TitleBarOverlayOptions => {
   const d = nativeTheme.shouldUseDarkColors;
-  return { color: d ? dark.bg : light.surface, symbolColor: d ? dark.fg : light.fg, height: TOP_STRIP };
+  // LABIB: the colours the window last reported for this scheme (@labib/wiring/main `syncTitleBar`), so a new window
+  // and a light/dark switch start on them rather than on AppuBot's palette until the window's next report
+  return { color: d ? dark.bg : light.surface, symbolColor: d ? dark.fg : light.fg, ...recallTitleBar(d ? 'dark' : 'light'), height: TOP_STRIP };
 };
 /** The app icon as a file (Linux windows and the Windows/Linux tray draw it; macOS uses the bundle's). */
 export const appIconPath = (): string =>
