@@ -136,9 +136,14 @@ impl FakeScreen {
             let mut w = w.try_clone()?;
             std::thread::spawn(move || {
                 while !done.load(Ordering::SeqCst) {
-                    let send = pending.load(Ordering::SeqCst)
-                        && (full.swap(false, Ordering::SeqCst)
-                            || me.dirty.swap(false, Ordering::SeqCst));
+                    // A full picture carries every change so far, so it
+                    // clears `dirty` too; else an identical picture would
+                    // follow it, as no real server sends one.
+                    let send = pending.load(Ordering::SeqCst) && {
+                        let full = full.swap(false, Ordering::SeqCst);
+                        let dirty = me.dirty.swap(false, Ordering::SeqCst);
+                        full || dirty
+                    };
                     if send {
                         pending.store(false, Ordering::SeqCst);
                         if me.send_frame(&mut w).is_err() {

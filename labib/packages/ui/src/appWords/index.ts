@@ -13,6 +13,7 @@ import type { CloudTeamLogins, Goal, PermissionRequest } from '@appubot/protocol
 import { TOOL_VERBS, toolVerbKey } from './last';
 import { refusalWords, toolPhraseText } from '@labib/outward';
 import { iso } from '../onboarding';
+import { FEATURE_WORDS_EN } from '../words/features';
 
 export { iso };
 
@@ -82,6 +83,33 @@ export function planWords(line: string | undefined, lang: Lang = getLocale()): s
   if (!line || lang !== 'ar') return line;
   const key = PLANS[line];
   return key ? t(key) : line;
+}
+
+/**
+ * A sign-in's detail line as the core joins it ("Free models · No account needed", "s***@example.com · Max") in the
+ * window's language: a line with a part Labib says (`planWords`) is said part by part, each name kept whole; any other
+ * stays one isolated run, as it came.
+ */
+export function loginDetailWords(detail: string, lang: Lang = getLocale()): string {
+  if (lang !== 'ar') return detail;
+  const parts = detail.split(' · ');
+  if (!parts.some((p) => planWords(p, lang) !== p)) return iso(detail, lang);
+  return parts.map((p) => { const said = planWords(p, lang)!; return said === p ? iso(p, lang) : said; }).join(' · ');
+}
+
+/** `labib.ft.engine.<id>`: a built-in agent's description, by its English */
+const ENGINES: Record<string, string> = Object.fromEntries(
+  Object.entries(FEATURE_WORDS_EN).filter(([k]) => k.startsWith('labib.ft.engine.')).map(([k, en]) => [en, k]),
+);
+
+/**
+ * An agent's description in the window's language: a built-in's own (agent-runtime `BUILTIN_PROVIDERS`) said by its
+ * key; a custom or registry agent's, which its maker or the user wrote, as it came.
+ */
+export function engineDescriptionWords(description: string, lang: Lang = getLocale()): string {
+  if (lang !== 'ar') return description;
+  const key = ENGINES[description];
+  return key ? t(key) : description;
 }
 
 /* ---------- what the bot is doing now ---------- */

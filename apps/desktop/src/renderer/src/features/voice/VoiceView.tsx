@@ -113,7 +113,7 @@ export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: P
         {v.phase === 'error' || v.error ? (
           <div className="flex max-w-[36rem] flex-col items-center justify-center gap-2 text-center">
             {/* two lines, not one: the message is often what to do (where to allow the microphone) */}
-            <p role="alert" className="line-clamp-2 min-w-0 text-copy leading-snug text-balance text-danger" title={v.error ?? t(STATUS.error)}>{v.error ?? t(STATUS.error)}</p>
+            <p role="alert" dir="auto" /* LABIB: an error in either language keeps its own direction */ className="line-clamp-2 min-w-0 text-copy leading-snug text-balance text-danger" title={v.error ?? t(STATUS.error)}>{v.error ?? t(STATUS.error)}</p>
             {v.phase === 'error' ? <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>{t('labib.call.retry')}</Button> : null}
           </div>
         ) : null}

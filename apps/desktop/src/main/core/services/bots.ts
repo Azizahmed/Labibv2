@@ -17,6 +17,11 @@ import { writeFileAtomic } from '../store';
 import { checkCreditPick, isAppubotAi } from './credit';
 // LABIB: My tasks: where a task, a reminder or a meeting goes by default (labib/packages/tasks), told to every bot
 import { TASKS_INSTRUCTION } from '@labib/tasks';
+// LABIB: a new bot's MEMORY.md in the window's language (an Arabic window: «# الذاكرة - لبيب» and its Arabic intro)
+import { memoryTemplateWords } from '@labib/ui/chatWordsCore';
+
+// LABIB: chat-core's `memoryTemplate`, or its Arabic while the window is Arabic
+const freshMemory = (name: string): string => memoryTemplateWords(name, memoryTemplate(name));
 
 /** What the user calls this computer ("Mac", "PC", "computer"), in the bots' instructions and prompts. */
 const MACHINE = machineName(process.platform);
@@ -412,6 +417,9 @@ export class BotsService {
     this.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? next : b)));
     // the launch gift remembers what a bot used before it was put on the gift (services/promo.ts)
     if (next.providerId !== prev.providerId) this.ctx.s.promo?.botMoved(prev, next);
+    // LABIB: renamed while its memory is still the untouched template (the first bot, named «لبيب» by an Arabic setup
+    // after the core made it as Labib): the template takes the new name, in the window's language
+    if (next.name !== prev.name) this.retitleMemory(prev, next);
     // generated files follow the profile; a CLAUDE.md/AGENTS.md the user made their own stays theirs
     this.scaffold(next, false);
     this.ctx.bus.emit('bot.updated', next);
@@ -493,7 +501,7 @@ export class BotsService {
       }
       // the bot's memory is its own (and the user's): made when missing, never written over
       const memory = join(ws, MEMORY_FILE);
-      if (!existsSync(memory)) writeFileSync(memory, memoryTemplate(bot.name));
+      if (!existsSync(memory)) writeFileSync(memory, freshMemory(bot.name)); // LABIB: freshMemory
       const instr = renderAgentInstructions(bot, this.instructionsOptions(bot));
       for (const f of ['CLAUDE.md', 'AGENTS.md']) {
         const p = join(ws, f);
@@ -517,6 +525,13 @@ export class BotsService {
     return existsSync(path) ? readFileSync(path, 'utf8') : '';
   }
 
+  // LABIB: a memory nobody wrote in yet (either language's template for the old name) is made again for the new one
+  private retitleMemory(prev: Bot, next: Bot): void {
+    const memory = this.readMemory(prev);
+    if (memory !== memoryTemplate(prev.name) && memory !== memoryTemplateWords(prev.name, '', 'ar')) return;
+    try { writeFileAtomic(join(next.workspace, MEMORY_FILE), freshMemory(next.name)); } catch (e) { this.ctx.log.warn('could not retitle the memory', String(e)); }
+  }
+
   getMemory(id: string): { memory: string; path: string } {
     const bot = this.require(id);
     return { memory: this.readMemory(bot), path: join(bot.workspace, MEMORY_FILE) };
@@ -525,7 +540,7 @@ export class BotsService {
   /** The whole memory (the bot editors); blank clears it to a fresh file. Running sessions keep what they have. */
   setMemory(id: string, memory: string): { ok: true } {
     const bot = this.require(id);
-    writeFileAtomic(join(bot.workspace, MEMORY_FILE), memory.trim() ? memory : memoryTemplate(bot.name));
+    writeFileAtomic(join(bot.workspace, MEMORY_FILE), memory.trim() ? memory : freshMemory(bot.name)); // LABIB: freshMemory
     return { ok: true };
   }
 
@@ -540,7 +555,7 @@ export class BotsService {
   /** The memory as it stands (a fresh template when there is no file), for the bot's own tools. */
   readMemoryOf(id: string): MethodResult<'agent.memory.read'> {
     const bot = this.require(id);
-    const memory = this.readMemory(bot) || memoryTemplate(bot.name);
+    const memory = this.readMemory(bot) || freshMemory(bot.name); // LABIB: freshMemory
     return { memory, path: join(bot.workspace, MEMORY_FILE), chars: memory.length };
   }
 
@@ -561,7 +576,7 @@ export class BotsService {
     const bot = this.require(id);
     const t = this.entryText(text);
     if (!t) throw new RpcError('invalid_params', 'Nothing to remember');
-    const r = appendMemory(this.readMemory(bot) || memoryTemplate(bot.name), t, todayStamp());
+    const r = appendMemory(this.readMemory(bot) || freshMemory(bot.name), t, todayStamp()); // LABIB: freshMemory
     if (!r.added) return { ok: true, path: join(bot.workspace, MEMORY_FILE), added: false, chars: r.memory.length };
     return { ok: true, added: true, ...this.writeMemory(bot, r.memory) };
   }

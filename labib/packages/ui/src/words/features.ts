@@ -594,6 +594,15 @@ export const FEATURE_WORDS_EN: Table = {
   'labib.ft.login.installed': 'Installed',
   'labib.ft.login.cantCheck': 'Couldn\'t check the login',
   'labib.ft.login.cloudNote': 'These agents run on your Labib computer and sign in with your own accounts, as on {machine}. Logins made on {here} don’t carry over.',
+  /* ---------- the built-in agents' descriptions (agent-runtime BUILTIN_PROVIDERS, by id; English word for word) ---------- */
+  'labib.ft.engine.claude-code': 'Anthropic\'s coding agent. Uses your Claude subscription or API key.',
+  'labib.ft.engine.codex': 'OpenAI\'s coding agent. Uses your ChatGPT plan or an API key.',
+  'labib.ft.engine.cursor': 'Cursor\'s agent CLI. Uses your Cursor account.',
+  'labib.ft.engine.grok': 'xAI\'s Grok Build agent. Uses your Grok account or XAI_API_KEY.',
+  'labib.ft.engine.copilot': 'GitHub\'s Copilot CLI. Uses your GitHub account\'s Copilot plan.',
+  'labib.ft.engine.opencode': 'Free models with no account, plus the model providers you sign in to.',
+  /* ---------- a stopped version's own line, when the version policy gives none (chat-core STOPPED_MESSAGE) ---------- */
+  'labib.ft.update.stopped': 'This version of Labib has stopped working. Update to keep using it.',
 };
 
 export const FEATURE_WORDS_AR: Table = {
@@ -1218,4 +1227,13 @@ export const FEATURE_WORDS_AR: Table = {
   'labib.ft.login.installed': 'مثبّت',
   'labib.ft.login.cantCheck': 'تعذّر التحقق من تسجيل الدخول',
   'labib.ft.login.cloudNote': 'تعمل هذه الوكلاء على كمبيوتر لبيب الخاص بك وتسجّل الدخول بحساباتك، كما على {machine}. لا تنتقل تسجيلات الدخول التي أُجريت على {here}.',
+  /* ---------- the built-in agents' descriptions ---------- */
+  'labib.ft.engine.claude-code': 'وكيل البرمجة من ⁨Anthropic⁩. يعمل باشتراكك في ⁨Claude⁩ أو بمفتاح ⁨API⁩.',
+  'labib.ft.engine.codex': 'وكيل البرمجة من ⁨OpenAI⁩. يعمل بخطتك في ⁨ChatGPT⁩ أو بمفتاح ⁨API⁩.',
+  'labib.ft.engine.cursor': 'وكيل ⁨Cursor⁩ في سطر الأوامر. يعمل بحسابك في ⁨Cursor⁩.',
+  'labib.ft.engine.grok': 'وكيل ⁨Grok Build⁩ من ⁨xAI⁩. يعمل بحسابك في ⁨Grok⁩ أو بـ⁨XAI_API_KEY⁩.',
+  'labib.ft.engine.copilot': 'أداة ⁨Copilot⁩ من ⁨GitHub⁩ في سطر الأوامر. تعمل بخطة ⁨Copilot⁩ في حسابك على ⁨GitHub⁩.',
+  'labib.ft.engine.opencode': 'نماذج مجانية بلا حساب، ومعها مزوّدو النماذج الذين تسجّل الدخول إليهم.',
+  /* ---------- a stopped version's own line ---------- */
+  'labib.ft.update.stopped': 'توقفت هذه النسخة من لبيب عن العمل. حدّثها لتواصل استخدامه.',
 };

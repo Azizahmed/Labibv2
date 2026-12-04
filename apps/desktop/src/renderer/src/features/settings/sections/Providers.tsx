@@ -33,6 +33,7 @@ import { useCloudLink } from '../../cloud/cloudClient';
 import { useCloud } from '../../cloud/cloudAccount';
 // LABIB: the page in the interface's language (labib.set.prov.*, العربية 6)
 import { dateWords, here as hereWords, keep, st, stn } from '../settingsWords';
+import { engineDescriptionWords } from '@labib/ui/appWords'; // LABIB: a built-in agent's description in the interface's language
 
 // LABIB: what the agent's page draws with, and how it reaches the computer on screen
 const LABIB_ACCOUNTS_KIT: AccountsKit = {
@@ -197,7 +198,8 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
           {p.profile ? (
             <p className={cn('selectable min-w-0 truncate font-mono text-note', SETTINGS_ROW_DESCRIPTION)} title={p.profile.home}>{shortPath(p.profile.home, home)}</p>
           ) : (
-          <p className={cn('min-w-0 truncate', SETTINGS_ROW_DESCRIPTION)} title={p.description || undefined}>{p.description || command}</p>
+          // LABIB: a built-in agent's description in the interface's language (engineDescriptionWords), the end cut on its own side
+          <p dir="auto" className={cn('min-w-0 truncate', SETTINGS_ROW_DESCRIPTION)} title={p.description ? engineDescriptionWords(p.description) : undefined}>{p.description ? engineDescriptionWords(p.description) : command}</p>
           )}
           {p.profile ? null : <button
             type="button"

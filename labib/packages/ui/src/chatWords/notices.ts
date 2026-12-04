@@ -102,6 +102,7 @@ const BODIES: Rule[] = [
   [/^It (.+)\. Resume it to keep going\.$/s, (m) => `${goalWhyWords(m[1]!, 'ar')}. استأنفه ليكمل.`],
   [/^On (.+ Cloud Computer)$/, (m) => `على ${computerWords(m[1]!)}`],
   [/^Notifications are working\.$/, () => 'الإشعارات تعمل.'],
+  [/^This version of Labib has stopped working\. Update to keep using it\.$/, () => 'توقفت هذه النسخة من لبيب عن العمل. حدّثها لتواصل استخدامه.'],
   [/^Labib keeps running in (the taskbar’s notification area|the system tray)\. To quit, use its icon there or press Ctrl\+Q in its window\.$/, (m) => `يبقى لبيب يعمل في ${m[1] === 'the system tray' ? 'علبة النظام' : 'منطقة الإشعارات في شريط المهام'}. لإنهائه استخدم أيقونته هناك أو اضغط Ctrl+Q في نافذته.`],
   [/^(A routine|(\d+) routines) didn’t run while your Labib computer was paused: (.+)\. (?:It runs|They run) again on schedule from now\.$/s, (m) => {
     const n = m[2] ? Number(m[2]) : 1;
@@ -110,6 +111,29 @@ const BODIES: Rule[] = [
     return `${head} أثناء إيقاف كمبيوتر لبيب مؤقتًا: ${listWords(m[3]!)}. ${tail}`;
   }],
 ];
+
+/** what a phone push says that the core wrote (push.ts `pushText`, the `push.text` its callers give) */
+const PUSH_LINES: Rule[] = [
+  [/^Approval needed: (.+)$/s, (m) => `مطلوب إذنك: ${iso(m[1]!)}`],
+  [/^Paused its goal: it (.+)$/s, (m) => `أوقف هدفه مؤقتًا: ${goalWhyWords(m[1]!, 'ar')}`],
+  [/^Couldn’t finish$/, () => 'تعذّر الإنهاء'],
+];
+
+/**
+ * A phone push in `lang` (the phone's own, else the window's): with previews off "<bot> finished / needs you /
+ * couldn’t finish" said whole; with previews on the bot's name or title as it is (none: «لبيب»), and the core's own line (an approval,
+ * a paused goal, Done, an error's head) said in Arabic, the bot's own words as they came.
+ */
+export function pushWords(p: { title?: string; body: string; botName: string }, lang: WindowLanguage = windowLanguage()): { title?: string; body: string } {
+  if (lang !== 'ar') return p;
+  const name = p.botName || 'لبيب';
+  if (p.title === undefined) {
+    const off = /^(?:.+) (finished|needs you|couldn’t finish)$/s.exec(p.body);
+    if (off) return { body: cloudTitle(name, off[1] === 'finished' ? 'done' : off[1] === 'needs you' ? 'needs' : 'failed') };
+    return p;
+  }
+  return { title: p.title || 'لبيب', body: say(PUSH_LINES, p.body) ?? say(BODIES, p.body) ?? p.body };
+}
 
 /**
  * A notice's title and body in the window's language: in Arabic, what the core wrote said in Arabic, anything else

@@ -278,10 +278,12 @@ fn screens_give_shots_frames_and_take_input_until_the_person_drives() {
     let small = c.call("screen.shot", json!({"screen": "agent-1", "max_width": 640, "format": "png"}));
     assert_eq!((small["width"].clone(), small["height"].clone()), (json!(640), json!(400)));
     assert_eq!(&B64.decode(small["data"].as_str().unwrap()).unwrap()[..4], b"\x89PNG");
-    // `after` the picture's own number: nothing new.
+    // `after` the picture's own number: nothing new, even after a few of
+    // the client's asks (one every 33 ms) on a screen that did not change.
     let seq = shot["seq"].as_u64().unwrap();
+    std::thread::sleep(Duration::from_millis(200));
     let same = c.call("screen.shot", json!({"screen": "agent-1", "after": seq}));
-    assert_eq!(same["unchanged"], true);
+    assert_eq!(same["unchanged"], true, "after {seq}: seq {}", same["seq"]);
     // A subscription: pictures come as notifications, again after a change.
     let sub = c.call("screen.frames", json!({"screen": "agent-1", "fps": 30, "quality": 50}));
     assert_eq!(sub["subscribed"], true);

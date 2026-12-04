@@ -21,6 +21,7 @@ import {
 import type { CoreCtx } from '../context';
 import type { StoredDevice } from '../store';
 import { errMsg } from '../util';
+import { pushWords, windowLanguage, type WindowLanguage } from '@labib/ui/chatWordsCore'; // LABIB: a push in the phone's language
 
 /** what a notice says, and about what */
 export interface PushNotice {
@@ -58,13 +59,18 @@ const QUEUE_MAX = 200;
 const TITLE_MAX = 100;
 const TEXT_MAX = 240;
 
-/** What a notice says on a phone: the bot's own words with previews on, else who and what only. */
-export function pushText(n: Pick<PushNotice, 'kind' | 'botName' | 'title' | 'text'>, previews: boolean): { title?: string; body: string } {
+/**
+ * What a notice says on a phone: the bot's own words with previews on, else who and what only. LABIB: in `lang`, the
+ * phone's language (`PushRegistration.lang`), else the window's (@labib/ui chatWordsCore `pushWords`).
+ */
+export function pushText(n: Pick<PushNotice, 'kind' | 'botName' | 'title' | 'text'>, previews: boolean, lang: WindowLanguage = windowLanguage()): { title?: string; body: string } {
   if (!previews) {
     const what = n.kind === 'needs-you' ? 'needs you' : n.kind === 'failed' ? 'couldn’t finish' : 'finished';
-    return { body: cut(`${n.botName || 'Labib'} ${what}`, TEXT_MAX) };
+    return { body: cut(pushWords({ body: `${n.botName || 'Labib'} ${what}`, botName: n.botName }, lang).body, TEXT_MAX) }; // LABIB: pushWords
   }
-  return { title: cut(n.title || n.botName || 'Labib', TITLE_MAX), body: cut(n.text.trim() || (n.kind === 'failed' ? 'Couldn’t finish' : 'Done'), TEXT_MAX) };
+  // LABIB: pushWords, before the cut
+  const said = pushWords({ title: n.title || n.botName, body: n.text.trim() || (n.kind === 'failed' ? 'Couldn’t finish' : 'Done'), botName: n.botName }, lang);
+  return { title: cut(said.title || 'Labib', TITLE_MAX), body: cut(said.body, TEXT_MAX) };
 }
 
 /**
@@ -77,7 +83,7 @@ export function pushTargets(n: PushNotice, devices: readonly StoredDevice[], o: 
   for (const d of devices) {
     const p = d.push;
     if (!p || d.pushOff || !p.kinds.includes(n.kind)) continue;
-    const text = pushText(n, p.previews);
+    const text = pushText(n, p.previews, p.lang ?? windowLanguage()); // LABIB: in the phone's language
     out.push({
       deviceId: d.id,
       token: p.token,

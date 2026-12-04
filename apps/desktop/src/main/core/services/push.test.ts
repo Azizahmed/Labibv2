@@ -139,6 +139,27 @@ describe('who hears of a notice', () => {
     expect(JSON.stringify(t!.message)).not.toContain('invoices');
   });
 
+  // LABIB: a push in the phone's language (`PushRegistration.lang`), else the window's
+  it('says the core’s own words in Arabic for a phone that reads Arabic, the bot’s own words as they came', () => {
+    expect(pushText(notice(), false, 'ar')).toEqual({ body: 'أنهى ⁨Labib⁩ عمله' });
+    expect(pushText(notice({ kind: 'needs-you', botName: 'Ada' }), false, 'ar')).toEqual({ body: 'يحتاجك ⁨Ada⁩' });
+    expect(pushText(notice({ kind: 'failed', botName: '' }), false, 'ar')).toEqual({ body: 'لم يستطع ⁨لبيب⁩ الإنهاء' });
+    expect(pushText(notice({ kind: 'needs-you', title: 'Ada', text: 'Approval needed: rm -rf build' }), true, 'ar')).toEqual({ title: 'Ada', body: 'مطلوب إذنك: ⁨rm -rf build⁩' });
+    expect(pushText(notice({ kind: 'needs-you', text: 'Paused its goal: it used its 8 turns' }), true, 'ar').body).toBe('أوقف هدفه مؤقتًا: استنفد دوراته الـ8');
+    expect(pushText(notice({ text: '' }), true, 'ar').body).toBe('انتهى');
+    expect(pushText(notice({ kind: 'failed', text: '' }), true, 'ar').body).toBe('تعذّر الإنهاء');
+    expect(pushText(notice({ kind: 'failed', text: 'Error: the agent crashed' }), true, 'ar').body).toBe('خطأ: the agent crashed');
+    expect(pushText(notice(), true, 'ar')).toEqual({ title: 'Labib', body: 'All done: 3 invoices sent.' });
+    expect(pushText(notice({ title: '', botName: '' }), true, 'ar').title).toBe('لبيب');
+    expect(pushText(notice({ title: '', botName: '' }), true, 'en').title).toBe('Labib');
+    // English stays word for word
+    expect(pushText(notice({ kind: 'needs-you', text: 'Approval needed: rm -rf build' }), true, 'en')).toEqual({ title: 'Labib', body: 'Approval needed: rm -rf build' });
+    // each phone in its own language
+    const ar = dev('a', { push: { token: 't-a', platform: 'ios', previews: false, kinds: ['done'], lang: 'ar', at: 1 } });
+    const en = dev('b', { push: { token: 't-b', platform: 'ios', previews: false, kinds: ['done'], lang: 'en', at: 1 } });
+    expect(pushTargets(notice(), [ar, en], away).map((x) => x.message.body)).toEqual(['أنهى ⁨Labib⁩ عمله', 'Labib finished']);
+  });
+
   it('cuts long text to one short line', () => {
     const t = pushText(notice({ text: `line one\n\n${'x'.repeat(500)}` }), true);
     expect(t.body.length).toBeLessThanOrEqual(240);

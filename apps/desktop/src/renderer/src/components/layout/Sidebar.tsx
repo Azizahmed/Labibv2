@@ -169,9 +169,9 @@ function GroupRowMenu({ group, className }: { group: Group; className?: string }
         trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={say('labib.app.c.actionsFor', { name: group.name }) /* LABIB: Arabic */} data-group-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
         items={[
           ...(pins ? [{ label: group.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => void updateGroup(group.id, { pinned: !group.pinned }) }, 'separator' as const] : []),
-          { label: 'Edit group', icon: Pencil, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) },
+          { label: say('labib.ft.gr.editTitle') /* LABIB: Arabic */, icon: Pencil, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) },
           'separator',
-          { label: 'Delete group', icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
+          { label: say('labib.ft.gr.delete') /* LABIB: Arabic */, icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
         ]}
       />
     </span>

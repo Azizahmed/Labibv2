@@ -10,7 +10,7 @@ import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core'
 import { BotSchema, SettingsSchema, type Bot, type CloudVoiceProvider, type Settings } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
-  BotVoiceRow, CloudVoicesSettings, EMPTY_CLOUD, createNoticeGate, botVoiceFromValue, botVoiceGroups, botVoiceValue, cloudOf, emptyForm,
+  BotVoiceRow, CloudVoicesSettings, EMPTY_CLOUD, createNoticeGate, botVoiceFromValue, botVoiceGroups, botVoiceValue, speechVoiceWords, cloudOf, emptyForm,
   formFromProvider, formOk, keyPlaceholder, needsNotice, newProviderId, saveParams, switchKind, testLine, useParams, validateForm,
   GOOGLE_VOICE_STYLES, KIND_HINTS, canListen, previewVoice, voiceLabel,
   type BotVoiceKit, type CloudVoiceSettings, type CloudVoicesBridge, type CloudVoicesKit, type ProviderForm,
@@ -153,6 +153,26 @@ describe('a bot’s voice', () => {
     // a list still loading: the bot's pick from it shows by its id meanwhile, not as gone
     const loading = botVoiceGroups({ voice: voice(cloud()), bot: { provider: 'eleven-1', voice: 'v-hala' }, lists: {}, tr });
     expect(loading.find((g) => g.label === 'ElevenLabs')!.options).toContainEqual({ value: 'cloud:eleven-1:v-hala', label: 'v-hala' });
+  });
+
+  // LABIB: this computer's voices in the window's language, as Settings › Voice says them
+  it('names this computer’s model and voices in Arabic in an Arabic window', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    const on = (ttsModel: string, v: string): Settings['voice'] => ({ ...voice(), ttsModel: ttsModel as Settings['voice']['ttsModel'], voice: v as Settings['voice']['voice'] });
+    const supertonic = botVoiceGroups({ voice: on('supertonic-3', 'F1'), bot: undefined, lists: {}, tr, lang: 'ar' })[0]!;
+    expect(supertonic.options.slice(0, 2).map((o) => o.label)).toEqual(['أنثى 1', 'أنثى 2']);
+    expect(supertonic.options.find((o) => o.value === 'local:M5')!.label).toBe('ذكر 5');
+    const kokoro = botVoiceGroups({ voice: voice(), bot: undefined, lists: {}, tr, lang: 'ar' })[0]!;
+    expect(kokoro.options.find((o) => o.value === 'local:af_heart')!.label).toBe('Heart (أمريكية، أنثى)');
+    const nabra = botVoiceGroups({ voice: on('nabra-saudi', 'af_msa'), bot: undefined, lists: {}, tr, lang: 'ar' })[0]!;
+    expect(nabra.options).toEqual([{ value: 'local:af_msa', label: 'سعودي (سعودية، أنثى)' }]);
+    expect(nabra.label).toContain('نبرة سعودي');
+    // English as the core names them
+    setLocale('en');
+    const en = botVoiceGroups({ voice: on('supertonic-3', 'F1'), bot: undefined, lists: {}, tr, lang: 'en' })[0]!;
+    expect(en.options[0]!.label).toBe('Female 1');
+    expect(speechVoiceWords({ name: 'Heart', about: 'American, female' }, 'en')).toBe('Heart (American, female)');
   });
 
   it('is read leniently from a saved bot, and a computer from before has no cloud', () => {

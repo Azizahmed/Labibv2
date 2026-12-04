@@ -761,6 +761,8 @@ export const PushRegistrationSchema = z.object({
   platform: z.enum(['ios', 'android']),
   previews: z.boolean().default(true),
   kinds: z.array(PushKindSchema).max(3).default(['done', 'needs-you', 'failed']),
+  /** LABIB: the language the phone reads in, so its notices are said in it; absent (an older phone): the window's */
+  lang: z.enum(['en', 'ar']).optional(),
 });
 export type PushRegistration = z.infer<typeof PushRegistrationSchema>;
 

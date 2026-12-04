@@ -3,9 +3,9 @@
  * what Save sends), the line a Test leaves, when the one-time privacy line comes first, and the choices of a bot's Voice
  * row. The key is write-only: a form never starts with one, and only a key typed now is sent.
  */
-import { t } from '@appubot/chat-core';
+import { getLocale, t } from '@appubot/chat-core';
 import {
-  CLOUD_VOICE_KINDS, CloudVoiceSettingsSchema, findVoiceModel,
+  CLOUD_VOICE_KINDS, CloudVoiceSettingsSchema, findVoiceModel, voiceModelName,
   type Bot, type CloudVoiceProvider, type MethodParams, type MethodResult, type Settings,
 } from '@appubot/protocol';
 
@@ -223,6 +223,24 @@ export function botVoiceFromValue(value: string): NonNullable<Bot['voice']> | nu
   return null;
 }
 
+/** `labib.set.<key>` in Arabic (words/settings.ts), or the English as it came where Labib has none */
+function setWord(key: string, english: string, lang: string): string {
+  if (lang !== 'ar') return english;
+  const said = t(`labib.set.${key}`);
+  return said === `labib.set.${key}` ? english : said;
+}
+
+/**
+ * One of this computer's reading voices in a picker, in the window's language: "Female 1", "Heart (American, female)";
+ * in Arabic «أنثى 1», «Heart (أمريكية، أنثى)». Settings › Voice and a bot's Voice row both say it so.
+ */
+export function speechVoiceWords(v: { name: string; about?: string }, lang: string = getLocale()): string {
+  const who = /^(Female|Male) (\d+)$/.exec(v.name);
+  const name = lang !== 'ar' ? v.name : who ? t(`labib.set.voice.who.${who[1]}`, { n: who[2]! }) : setWord(`voice.who.${v.name}`, v.name, lang);
+  const about = v.about ? setWord(`voice.accent.${v.about}`, v.about, lang) : '';
+  return about ? `${name} (${about})` : name;
+}
+
 export interface BotVoiceGroup {
   label: string;
   options: { value: string; label: string }[];
@@ -237,13 +255,16 @@ export function botVoiceGroups(o: {
   bot: Bot['voice'] | undefined;
   lists: Record<string, CloudVoiceInfo[] | undefined>;
   tr: (key: string, params?: Record<string, string>) => string;
+  /** the window's language: this computer's model and its voices are named in it */
+  lang?: string;
 }): BotVoiceGroup[] {
   const model = findVoiceModel(o.voice.ttsModel);
+  const lang = o.lang ?? getLocale();
   const groups: BotVoiceGroup[] = [];
   if (model?.voices?.length) {
     groups.push({
-      label: o.tr('labib.voiceCloud.bot.local', { model: model.name }),
-      options: model.voices.map((v) => ({ value: `local:${v.id}`, label: v.about ? `${v.name} (${v.about})` : v.name })),
+      label: o.tr('labib.voiceCloud.bot.local', { model: voiceModelName(model, lang) }),
+      options: model.voices.map((v) => ({ value: `local:${v.id}`, label: speechVoiceWords(v, lang) })),
     });
   }
   for (const p of cloudOf(o.voice).providers) {

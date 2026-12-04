@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { TRANSLATIONS, addTranslations, goalCardFields, setLocale, threadTitle, timeAgo } from '@appubot/chat-core';
+import { STOPPED_MESSAGE, TRANSLATIONS, addTranslations, goalCardFields, setLocale, threadTitle, timeAgo } from '@appubot/chat-core';
 import type { FormChange, QuestionForm } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
@@ -228,6 +228,8 @@ describe('the core’s other notices (NotificationsService.notify), in the windo
     expect(ar('Labib is still running', 'Labib keeps running in the system tray. To quit, use its icon there or press Ctrl+Q in its window.').body).toBe('يبقى لبيب يعمل في علبة النظام. لإنهائه استخدم أيقونته هناك أو اضغط Ctrl+Q في نافذته.');
     expect(ar('Labib’s launch gift has ended', 'The bots you put on it are back on what they used before.').title).toBe('انتهت هدية إطلاق لبيب');
     expect(ar('Labib', 'Notifications are working.').body).toBe('الإشعارات تعمل.');
+    // a stopped version with no message of the policy's own: chat-core STOPPED_MESSAGE
+    expect(ar('Labib needs an update', STOPPED_MESSAGE)).toEqual({ title: 'يحتاج لبيب إلى تحديث', body: 'توقفت هذه النسخة من لبيب عن العمل. حدّثها لتواصل استخدامه.' });
   });
 
   it('says the skipped routines with Arabic plurals', () => {

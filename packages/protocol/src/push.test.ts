@@ -43,6 +43,9 @@ describe('push contract', () => {
   it('fills a registration’s defaults and keeps the token off the device record', () => {
     expect(PushRegistrationSchema.parse({ token: 't', platform: 'ios' })).toEqual({ token: 't', platform: 'ios', previews: true, kinds: ['done', 'needs-you', 'failed'] });
     expect(Methods['devices.setPush'].params.parse({ push: null })).toEqual({ push: null });
+    // LABIB: the phone's language, for its notices' words; anything else is refused, absent from an older phone
+    expect(PushRegistrationSchema.parse({ token: 't', platform: 'ios', lang: 'ar' }).lang).toBe('ar');
+    expect(PushRegistrationSchema.safeParse({ token: 't', platform: 'ios', lang: 'fr' }).success).toBe(false);
     const d = DeviceSchema.parse({ id: 'd', name: 'n', platform: 'ios', pairedAt: 1, pushOn: true, token: 'secret' });
     expect(d).not.toHaveProperty('token');
     expect(d.pushOn).toBe(true);

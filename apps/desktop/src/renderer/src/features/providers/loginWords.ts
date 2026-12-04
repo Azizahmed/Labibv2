@@ -3,7 +3,7 @@
  * detail, the account and plan set apart. English is chat-core's own.
  */
 import { getLocale, t, type ProviderLoginView } from '@appubot/chat-core';
-import { iso } from '@labib/ui/appWords';
+import { loginDetailWords } from '@labib/ui/appWords';
 
 const LABELS: Record<ProviderLoginView['kind'], string> = {
   logged_in: 'labib.ft.login.loggedIn',
@@ -17,6 +17,7 @@ const LABELS: Record<ProviderLoginView['kind'], string> = {
 export function loginViewWords(v: ProviderLoginView, lang: string = getLocale()): ProviderLoginView {
   if (lang !== 'ar') return v;
   const label = v.kind === 'logged_in' && v.label === 'Ready' ? t('labib.ft.login.ready') : t(LABELS[v.kind]);
-  const detail = v.detail === undefined ? undefined : v.kind === 'unknown' ? t('labib.ft.login.cantCheck') : iso(v.detail, lang);
+  // the free agent's "Free models · No account needed" said in Arabic; an account or plan that is a name kept whole
+  const detail = v.detail === undefined ? undefined : v.kind === 'unknown' ? t('labib.ft.login.cantCheck') : loginDetailWords(v.detail, lang);
   return { ...v, label, ...(detail !== undefined ? { detail } : {}) };
 }
