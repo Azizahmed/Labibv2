@@ -61,7 +61,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       // settings picks still on their way stay on top (lib/choices.ts)
       settingsFromServer((payload as Snapshot).settings);
       // LABIB: what is counting down on this computer now (the window opened, or came back, mid-countdown)
-      void rpc('outward.list').then((r) => outwardNotices.resume(r.items), () => undefined);
+      // (no gateway yet, as in a test: `rpc` throws at once)
+      void Promise.resolve().then(() => rpc('outward.list')).then((r) => outwardNotices.resume(r.items), () => undefined);
       return;
 
     /* ---------- bots ---------- */
