@@ -23,15 +23,18 @@ export function pathOf(step: OnboardingStep): SetupPath | null {
 /**
  * The steps of one path, in order. `offer`: the cloud computer can be had here (else there is no choice to make and
  * setup is this computer's alone). `permissions`: this computer has a permissions step (computer use exists on it).
+ * `follow`: there is an X account to follow (LABIB: Labib's is set in @labib/brand; without one the step is skipped).
  */
-export function stepsFor(path: SetupPath | null, o: { offer: boolean; permissions: boolean }): OnboardingStep[] {
-  const local: OnboardingStep[] = ['agents', ...(o.permissions ? ['permissions' as const] : []), 'pair', 'follow', 'done'];
+export function stepsFor(path: SetupPath | null, o: { offer: boolean; permissions: boolean; follow: boolean }): OnboardingStep[] {
+  const local: OnboardingStep[] = ['agents', ...(o.permissions ? ['permissions' as const] : []), 'pair', ...(o.follow ? ['follow' as const] : []), 'done'];
   if (!o.offer) return ['welcome', ...local];
   return ['welcome', 'computer', ...(path === 'cloud' ? CLOUD_STEPS : local)];
 }
 
 /** A step saved from before (a relaunch mid-setup, an older version's `cloud` pitch) that still exists on some path. */
-export function knownStep(saved: string | null, o: { offer: boolean; permissions: boolean }): OnboardingStep {
+export function knownStep(saved: string | null, o: { offer: boolean; permissions: boolean; follow: boolean }): OnboardingStep {
+  // LABIB: a relaunch saved on the Follow step from a build that showed it without an X account goes on to the end
+  if (saved === 'follow' && !o.follow) return 'done';
   const all = new Set<string>([...stepsFor('cloud', o), ...stepsFor('local', o)]);
   return saved && all.has(saved) ? (saved as OnboardingStep) : 'welcome';
 }

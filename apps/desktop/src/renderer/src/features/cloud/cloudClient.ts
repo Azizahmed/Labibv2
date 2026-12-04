@@ -25,6 +25,7 @@ import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway,
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
 import { MACHINE } from '../../lib/platform';
+import { machinePhrase } from '@labib/ui/onboarding'; // LABIB
 import { macName } from '../../lib/macName';
 import { getState, isVoiceBarView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection } from '@appubot/protocol';
@@ -33,7 +34,7 @@ import { cloudConnection, forgetCloudLink, loadCloud, pairCloud, useCloud } from
 import { canWork, cloudPhase, teamAsView } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
-import { cloudCacheKey, launchComputer, lostCloudCaches, savedCloudComputer, workingClouds } from '@appubot/chat-core';
+import { cloudCacheKey, launchComputer, lostCloudCaches, savedCloudComputer, t, workingClouds } from '@appubot/chat-core'; // LABIB: t, notices in the window's language
 import { cloudOnlyNow } from './cloudOnly';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
@@ -221,7 +222,8 @@ async function pairAgainOnce(team?: string): Promise<void> {
     useCloudLink.setState({ conn: 'idle', ready: false, error: undefined });
     if (onScreen) await switchComputer('cloud', team);
   } catch (e) {
-    pushToast({ title: team ? 'Couldn’t reconnect to your team’s Labib computer' : 'Couldn’t reconnect to your Labib computer', body: errorMessage(e), level: 'error' });
+    // LABIB: in the window's language (labib.cloud.err.*)
+    pushToast({ title: t(team ? 'labib.cloud.err.reconnectTeam' : 'labib.cloud.err.reconnect'), body: errorMessage(e), level: 'error' });
   }
 }
 
@@ -235,11 +237,13 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
   let info = await cloudConnection(team).catch(() => null);
   if (!info && !pairedWith(team)) {
     const paired = await pairCloud(team);
-    if (paired === 'full') throw new SaidAlready(`Remove a device from ${team ? 'your team’s' : 'your'} Labib computer to connect this ${MACHINE}.`);
-    if (!paired) throw new Error(team ? `This ${MACHINE} couldn’t connect to your team’s Labib computer.` : `This ${MACHINE} couldn’t connect to your Labib computer.`);
+    // LABIB: in the window's language; {machine} is "this Mac" or هذا الجهاز
+    const machine = machinePhrase('this', MACHINE);
+    if (paired === 'full') throw new SaidAlready(t(team ? 'labib.cloud.err.fullTeam' : 'labib.cloud.err.full', { machine }));
+    if (!paired) throw new Error(t(team ? 'labib.cloud.err.pairTeam' : 'labib.cloud.err.pair', { machine }));
     info = await cloudConnection(team).catch(() => null);
   }
-  if (!info) throw new Error('Your Labib computer isn’t ready to connect yet.');
+  if (!info) throw new Error(t('labib.cloud.err.notReady')); // LABIB
   const client = factory ? factory(info) : makeClient(info);
   const offs = [
     client.onAny((event, payload) => {
@@ -511,7 +515,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     } catch (e) {
       useCloudLink.setState({ switching: false });
       if (e instanceof SaidAlready) return;
-      pushToast({ title: team ? 'Couldn’t open your team’s Labib computer' : 'Couldn’t open your Labib computer', body: errorMessage(e), level: 'error' });
+      pushToast({ title: t(team ? 'labib.cloud.err.openTeam' : 'labib.cloud.err.open'), body: errorMessage(e), level: 'error' }); // LABIB: in the window's language
       return;
     }
     swapPlace(fromKey, placeKey('cloud', team), copy);

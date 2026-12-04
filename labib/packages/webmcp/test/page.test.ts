@@ -149,6 +149,66 @@ describe('the page script, on Chromium\'s own WebMCP (Electron 44, flag on)', ()
   });
 });
 
+describe('the page script, on Electron 45\'s WebMCP (Chromium 156)', () => {
+  // As probed in Electron 45.6.0 (Chrome/156.0.8078.114): `executeTool` takes an object and refuses JSON text with a
+  // TypeError before running anything; a tool that ran and threw comes back as an UnknownError; schemas are objects.
+  function chromium156(win: any) {
+    const mc = win.document.modelContext;
+    const tools = new Map<string, any>();
+    const seen: unknown[] = [];
+    let runs = 0;
+    mc.registerTool = async (tool: any) => { tools.set(tool.name, tool); };
+    mc.getTools = async () => [...tools.values()].map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+    mc.executeTool = async (t: any, input: unknown) => {
+      seen.push(input);
+      if (input === null || typeof input !== 'object') {
+        throw new TypeError("Failed to execute 'executeTool' on 'ModelContext': invalid input object: value is not an object");
+      }
+      runs++;
+      try { return JSON.stringify(await tools.get(t.name).execute(input)); } catch {
+        throw new DOMException('Tool was executed but the invocation failed. For example, the script function threw an error', 'UnknownError');
+      }
+    };
+    return { mc, seen, runs: () => runs };
+  }
+
+  it('runs a page tool with an object after the text is refused, and sends objects from then on', async () => {
+    const win = fakeWindow({ native: true });
+    const b = chromium156(win);
+    const answers: Record<string, unknown> = {};
+    let fn: any;
+    runPageScript({ tools: () => undefined, listen: (f) => { fn = f; }, done: (id, ok, text) => { answers[id] = { ok, text }; }, interact: async () => undefined, interactDone: () => undefined }, win);
+    await b.mc.registerTool({ name: 'send_message', description: 'Send', inputSchema: { type: 'object' }, execute: (i: any) => ({ sent: i.text }) });
+    fn('c1', 'send_message', '{"text":"hi"}');
+    await tick(10);
+    expect(answers.c1).toEqual({ ok: true, text: '{"sent":"hi"}' });
+    expect(b.seen).toEqual(['{"text":"hi"}', { text: 'hi' }]);
+    fn('c2', 'send_message', '{"text":"again"}');
+    await tick(10);
+    expect(answers.c2).toEqual({ ok: true, text: '{"sent":"again"}' });
+    expect(b.seen.slice(2)).toEqual([{ text: 'again' }]);
+    expect(b.runs()).toBe(2);
+  });
+
+  it('never runs a tool twice when it ran and threw', async () => {
+    const win = fakeWindow({ native: true });
+    const b = chromium156(win);
+    const answers: Record<string, unknown> = {};
+    let fn: any;
+    runPageScript({ tools: () => undefined, listen: (f) => { fn = f; }, done: (id, ok, text) => { answers[id] = { ok, text }; }, interact: async () => undefined, interactDone: () => undefined }, win);
+    await b.mc.registerTool({ name: 'pay', description: 'Pay', execute: () => { throw new RangeError('declined'); } });
+    fn('c1', 'pay', '{}');
+    await tick(10);
+    expect(answers.c1).toEqual({ ok: false, text: 'UnknownError: Tool was executed but the invocation failed. For example, the script function threw an error' });
+    expect(b.runs()).toBe(1);
+    // the page now takes objects: the next call goes straight in as one, and still runs only once
+    fn('c2', 'pay', '{}');
+    await tick(10);
+    expect(b.runs()).toBe(2);
+    expect(b.seen.slice(-1)).toEqual([{}]);
+  });
+});
+
 describe('the preload', () => {
   it('is a sandboxed preload\'s text: it requires only electron and hands the page script to executeInMainWorld', () => {
     const src = preloadSource();

@@ -9,7 +9,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import { CloudErrorCode } from '@appubot/protocol';
 import { AR, installTranslations } from '../src/i18n';
-import { errorWords, serverLineWords } from '../src/serverWords';
+import { errorWords, limitsLineWords, serverLineWords } from '../src/serverWords';
+import { limitsMessageWords, limitsStatusWords } from '../src/accountPages';
 import { SERVER_WORDS_AR, SERVER_WORDS_EN } from '../src/serverWords/strings';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
@@ -61,5 +62,46 @@ describe('the backend’s own words in Arabic', () => {
 
   it('have Arabic for every English line, and nothing else', () => {
     expect(Object.keys(SERVER_WORDS_AR).sort()).toEqual(Object.keys(SERVER_WORDS_EN).sort());
+  });
+});
+
+describe('the core’s Plan limits lines in Arabic (Settings › Usage)', () => {
+  const ROOT = join(__dirname, '../../../..');
+  /** every line the core writes into an agent's limits: quoted text in a `message:`, `unavailable(` or `fail(` */
+  function coreLines(file: string): string[] {
+    const out = new Set<string>();
+    for (const line of readFileSync(join(ROOT, file), 'utf8').split('\n')) {
+      // (not the lines that define `fail` and `unavailable`, nor comments)
+      if (!/\b(message: |unavailable\(|fail\()/.test(line) || /^\s*(\/\/|\*)|this\.put\(/.test(line)) continue;
+      // each quoted string in turn, so the text between two of them is never taken for one
+      for (const m of line.matchAll(/'([^']*)'|`([^`]*)`/g)) {
+        const text = (m[1] ?? m[2]!).replace(/\$\{[^}]+\}/g, '1.2.3');
+        if (text.length >= 12 && /\s/.test(text) && !/^Couldn’t read it/.test(text)) out.add(text);
+      }
+    }
+    return [...out];
+  }
+
+  it('say every line the core writes, with numbers and versions kept whole, and English as it came', () => {
+    const lines = [...coreLines('apps/desktop/src/main/core/services/limits.ts'), ...coreLines('packages/chat-core/src/limits.ts')];
+    expect(lines).toContain('Your own providers: no plan limits');
+    expect(lines).toContain('OpenCode Go answered 1.2.3');
+    expect(lines.length).toBeGreaterThanOrEqual(20);
+    for (const line of lines) {
+      expect(limitsLineWords(line, 'en')).toBe(line);
+      const ar = limitsLineWords(line, 'ar');
+      expect(ar, `Arabic for "${line}"`).not.toBe(line);
+      expect(/[؀-ۿ]/.test(ar), ar).toBe(true);
+    }
+    expect(limitsLineWords('Antigravity 1.11 or newer tells its quota (this is 1.9.2)', 'ar')).toBe('يُخبر Antigravity بحصّته من الإصدار \u20681.11\u2069 فما بعده (وهذا الإصدار \u20681.9.2\u2069)');
+  });
+
+  it('read on the Usage page, and an error’s own text set apart', () => {
+    expect(limitsMessageWords('Your own providers: no plan limits')).toBe('مزوّدوك الخاصون: لا حدود للخطة');
+    const now = Date.now();
+    const base = { providerId: 'opencode', windows: [], updatedAt: now, source: 'opencode-go' as const };
+    expect(limitsStatusWords({ ...base, status: 'unavailable', message: 'Your own providers: no plan limits' }, now)).toBe('مزوّدوك الخاصون: لا حدود للخطة');
+    expect(limitsStatusWords({ ...base, status: 'error', message: 'OpenCode Go sign-in expired' }, now)).toBe('تعذّرت قراءته: انتهت صلاحية تسجيل الدخول إلى OpenCode Go');
+    expect(limitsStatusWords({ ...base, status: 'error', message: 'ECONNRESET' }, now)).toBe('تعذّرت قراءته: \u2068ECONNRESET\u2069');
   });
 });

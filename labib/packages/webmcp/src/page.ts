@@ -4,8 +4,9 @@
  * Electron 44 (Chromium 152) has WebMCP natively, behind the Blink feature `WebMCP` (off by default; Labib's web
  * windows turn it on with `webPreferences.enableBlinkFeatures`). It is the spec's current shape: `document.modelContext`
  * with `registerTool(tool, { signal })`, `getTools()`, `executeTool(tool, input)` and the `toolchange` event, and the
- * declarative tools of `<form toolname=…>`. Chromium's `getTools()` gives `inputSchema` as JSON text and its
- * `executeTool()` takes the input as JSON text, where the spec's IDL says objects; both are read here.
+ * declarative tools of `<form toolname=…>`. Chromium 152's `getTools()` gives `inputSchema` as JSON text and its
+ * `executeTool()` takes the input as JSON text, where the spec's IDL says objects; Electron 45 (Chromium 156) gives
+ * and takes objects. Both are read here.
  *
  * `installWebMcp` runs in the page's main world before any of the page's scripts (the preload hands it to
  * `contextBridge.executeInMainWorld`, contextIsolation on: the page never reaches the preload or Node). It:
@@ -186,6 +187,14 @@ export function installWebMcp(api: PageApi, g: any = globalThis): string {
   g.addEventListener('load', refresh);
   refresh();
 
+  // How the browser's executeTool wants its input, once a call has shown it. Refusals of the input's shape, seen in
+  // Electron: Chromium 152 «UnknownError: Failed to parse input arguments»; Chromium 156 «TypeError: Failed to execute
+  // 'executeTool' on 'ModelContext': invalid input object: value is not an object». Both come before the tool runs; a
+  // tool that ran and threw comes back as «UnknownError: Tool was executed but the invocation failed…» on 156, and as
+  // the tool's own error on 152, neither of which matches.
+  let shape: 'text' | 'object' | undefined;
+  const refusedInput = (e: any): boolean => /failed to parse input|invalid input object/i.test(String(e && e.message));
+
   api.listen((callId: string, name: string, inputJson: string) => {
     void (async () => {
       try {
@@ -200,13 +209,19 @@ export function installWebMcp(api: PageApi, g: any = globalThis): string {
         if (byUser) await api.interact();
         let r: any;
         try {
+          // Chromium 152 takes the input as JSON text; Chromium 156 (Electron 45) takes an object, as the spec's IDL
+          // says. A call goes in the shape this page last took first; a browser that refuses that shape before running
+          // anything gets the other one once (never after the tool ran: its own errors are not retried)
+          const asObject = (): any => { const v = JSON.parse(inputJson); return v && typeof v === 'object' ? v : {}; };
+          const first = shape === 'object' ? 'object' : 'text';
           try {
-            r = await mc.executeTool(t, inputJson);
+            r = await mc.executeTool(t, first === 'object' ? asObject() : inputJson);
+            if (native) shape = first;
           } catch (e: any) {
-            // Chromium 152 takes JSON text where the spec's IDL takes an object: a browser that refuses the text before
-            // running anything gets the object once (never after the tool ran: its own errors are not retried)
-            if (native && /failed to parse input/i.test(String(e && e.message))) r = await mc.executeTool(t, JSON.parse(inputJson));
-            else throw e;
+            if (!native || !refusedInput(e)) throw e;
+            const other = first === 'object' ? 'text' : 'object';
+            r = await mc.executeTool(t, other === 'object' ? asObject() : inputJson);
+            shape = other;
           }
         } finally {
           if (byUser) api.interactDone();

@@ -5,6 +5,7 @@
  * line the backend adds fails there until it has Arabic.
  */
 import { getLocale, t } from '@appubot/chat-core';
+import { iso } from '../onboarding';
 import { SERVER_WORDS_EN } from './strings';
 
 /** the backend's English line -> its key, for the lines it writes into a computer (`progress`, `message`) */
@@ -39,4 +40,27 @@ export function errorWords(code: string | undefined, message: string, lang: stri
   if (!(key in SERVER_WORDS_EN)) return message;
   if (ONLY_DEFAULT.has(code) && message !== SERVER_WORDS_EN[key]) return message;
   return t(key);
+}
+
+/** the core's Plan limits lines as patterns: `{param}` stands for a number or version the core puts in */
+const LIMITS: readonly { key: string; re: RegExp; params: string[] }[] = Object.entries(SERVER_WORDS_EN)
+  .filter(([k]) => k.startsWith('labib.server.limits.'))
+  .map(([key, en]) => {
+    const params = [...en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
+    const re = new RegExp(`^${en.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)')}$`);
+    return { key, re, params };
+  });
+
+/**
+ * A Plan limits line the core wrote into an agent's limits (`ProviderLimits.message`: "Your own providers: no plan
+ * limits"), in the window's language. The core sends English; in Arabic each line it knows is said by its key, its
+ * numbers and versions kept whole. A line it doesn't know (an error's own text) is returned as it came.
+ */
+export function limitsLineWords(line: string, lang: string = getLocale()): string {
+  if (lang !== 'ar') return line;
+  for (const { key, re, params } of LIMITS) {
+    const m = re.exec(line.trim());
+    if (m) return t(key, Object.fromEntries(params.map((p, i) => [p, iso(m[i + 1]!, 'ar')])));
+  }
+  return line;
 }

@@ -15,7 +15,7 @@ import { CloudSetupStep } from './CloudSetupStep';
 import { ComputerStep } from './ComputerStep';
 import { DoneStep } from './DoneStep';
 import { FollowStep } from './FollowStep';
-import { X_URL } from '../../lib/links'; // LABIB: see ORDER
+import { X_URL } from '../../lib/links'; // LABIB: the Follow step only with an X account (ORDER, stepsFor)
 import { PairStep } from './PairStep';
 import { PermissionsStep } from './PermissionsStep';
 import { PlansStep, type PlanPick } from './PlansStep';
@@ -66,7 +66,7 @@ export function Onboarding() {
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
   const stage = cloudStage(view);
-  const [step, setStep] = useState<OnboardingStep>(() => knownStep(savedStep(), { offer: true, permissions: COMPUTER_USE }));
+  const [step, setStep] = useState<OnboardingStep>(() => knownStep(savedStep(), { offer: true, permissions: COMPUTER_USE, follow: !!X_URL }));
   const [dir, setDir] = useState(1);
   const [finishing, setFinishing] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -74,7 +74,7 @@ export function Onboarding() {
   const t = useT(); // LABIB
   // the step on screen stays in the list, so the account arriving never pulls it away
   const offer = cloudOffered(supported, view) || step === 'computer' || pathOf(step) === 'cloud';
-  const steps = useMemo(() => stepsFor(pathOf(step), { offer, permissions: COMPUTER_USE }), [step, offer]);
+  const steps = useMemo(() => stepsFor(pathOf(step), { offer, permissions: COMPUTER_USE, follow: !!X_URL }), [step, offer]);
   // a new install starts on this version's notes: only later updates are announced
   useEffect(markWhatsNewSeen, []);
   useEffect(() => { try { localStorage.setItem(STEP_KEY, step); } catch { /* no storage */ } }, [step]);

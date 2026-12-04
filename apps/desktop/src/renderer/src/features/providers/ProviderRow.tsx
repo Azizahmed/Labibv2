@@ -13,7 +13,7 @@ import { CloudLoginButton, CloudSignInDialog, SignInDialog } from '../cloud/Clou
 import { useCloudLink } from '../cloud/cloudClient';
 // LABIB: an agent's Install and Log in in the window's language (labib.agent.*: setup's AI step shows them too)
 import { t } from '@appubot/chat-core';
-import { iso } from '@labib/ui/onboarding';
+import { authMethodWords, iso } from '@labib/ui/onboarding';
 
 export { ProviderLogo, ProviderMark } from './providerLogos';
 
@@ -100,12 +100,16 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
       onConfirm: async () => { await call('providers.clearKeys', { id: p.id }, { errorTitle: t('labib.agentLogin.removeKey.failed', { name: iso(p.name) }) }); },
     });
   /** each login, for the menu of an agent that has several */
-  const loginItems: MenuItem[] = methods.map((m) => ({
-    label: m.name,
-    icon: m.vars?.length ? KeyRound : m.kind === 'terminal' && !signsInHere(p, m) ? Terminal : Globe,
-    ...(m.description ? { hint: m.description } : {}),
-    onSelect: () => void login(m),
-  }));
+  // LABIB: each login in the window's language (authMethodWords: the core's English, said by the login's id)
+  const loginItems: MenuItem[] = methods.map((m) => {
+    const w = authMethodWords(m);
+    return {
+      label: w.name,
+      icon: m.vars?.length ? KeyRound : m.kind === 'terminal' && !signsInHere(p, m) ? Terminal : Globe,
+      ...(w.hint ? { hint: w.hint } : {}),
+      onSelect: () => void login(m),
+    };
+  });
   const loginButton = (variant: 'secondary' | 'ghost') => onCloud ? (
     <CloudLoginButton provider={p} variant={variant} onKeys={setKeysFor} />
   ) : methods.length > 1 ? (

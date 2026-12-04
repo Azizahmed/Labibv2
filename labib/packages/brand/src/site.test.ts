@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { APP, SITE, SITE_ROOT, WEB_ROOT } from './site';
+import { APP, SITE, SITE_ROOT, WEB_ROOT, X_ACCOUNT, xFollowUrl } from './site';
 
 describe('site', () => {
   it('derives every address from its root', () => {
@@ -12,6 +12,20 @@ describe('site', () => {
   });
   it('never points at AppuBot', () => {
     expect(JSON.stringify({ SITE, APP }).toLowerCase()).not.toContain('appubot');
+  });
+});
+
+describe('Labib on X', () => {
+  it('offers no X link while none is set, so setup skips its Follow step', () => {
+    expect(X_ACCOUNT.url).toBe('');
+    expect(xFollowUrl()).toBe('');
+  });
+  it('offers only an https link on x.com or twitter.com', () => {
+    expect(xFollowUrl('https://x.com/labib_example')).toBe('https://x.com/labib_example');
+    expect(xFollowUrl(' https://www.twitter.com/labib_example ')).toBe('https://www.twitter.com/labib_example');
+    for (const bad of ['', '   ', 'x.com/labib_example', 'http://x.com/labib_example', 'https://x.com/', 'https://example.com/labib', 'javascript:alert(1)']) {
+      expect(xFollowUrl(bad)).toBe('');
+    }
   });
 });
 

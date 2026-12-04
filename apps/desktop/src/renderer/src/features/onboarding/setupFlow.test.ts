@@ -3,6 +3,7 @@ import type { CloudAccountView } from '@appubot/protocol';
 import { mockCloudView } from '../../dev/mockCloud';
 import { lastCloudComputer } from '../cloud/cloudClient';
 import { cloudOffered, cloudStage, knownStep, pathOf, stepsFor } from './setupFlow';
+import { X_URL } from '../../lib/links';
 
 type State = Parameters<typeof mockCloudView>[0];
 /** the account alone: the mock remembers the teams of the state asked for before */
@@ -15,14 +16,29 @@ const withTeams = (state: State): CloudAccountView => mockCloudView(state);
 
 describe('first-run setup', () => {
   it('asks where the bots work, then goes one of two ways', () => {
-    const o = { offer: true, permissions: true };
+    const o = { offer: true, permissions: true, follow: true };
     expect(stepsFor(null, o)).toEqual(['welcome', 'computer', 'agents', 'permissions', 'pair', 'follow', 'done']);
     expect(stepsFor('local', o)).toEqual(['welcome', 'computer', 'agents', 'permissions', 'pair', 'follow', 'done']);
     // the cloud computer needs none of this computer's setup
     expect(stepsFor('cloud', o)).toEqual(['welcome', 'computer', 'plans', 'cloud']);
-    expect(stepsFor('local', { offer: true, permissions: false })).not.toContain('permissions');
+    expect(stepsFor('local', { offer: true, permissions: false, follow: true })).not.toContain('permissions');
     // nothing to choose where the cloud computer can't be had
-    expect(stepsFor(null, { offer: false, permissions: true })).toEqual(['welcome', 'agents', 'permissions', 'pair', 'follow', 'done']);
+    expect(stepsFor(null, { offer: false, permissions: true, follow: true })).toEqual(['welcome', 'agents', 'permissions', 'pair', 'follow', 'done']);
+  });
+
+  // LABIB: Labib has no X account yet (X_ACCOUNT in @labib/brand), and setup showed a Follow step whose button opened nothing
+  it('skips the Follow on X step when there is no X account to follow', () => {
+    const o = { offer: true, permissions: true, follow: false };
+    expect(stepsFor('local', o)).toEqual(['welcome', 'computer', 'agents', 'permissions', 'pair', 'done']);
+    expect(stepsFor(null, { ...o, offer: false })).toEqual(['welcome', 'agents', 'permissions', 'pair', 'done']);
+    // a relaunch saved on the step from a build that showed it goes on to the end
+    expect(knownStep('follow', o)).toBe('done');
+    expect(knownStep('follow', { ...o, follow: true })).toBe('follow');
+  });
+
+  it('follows the build’s own X setting: none yet, so no Follow step', () => {
+    expect(X_URL).toBe('');
+    expect(stepsFor('local', { offer: true, permissions: true, follow: !!X_URL })).not.toContain('follow');
   });
 
   it('knows each step’s path, and a step saved by an older version', () => {
@@ -31,13 +47,13 @@ describe('first-run setup', () => {
     expect(pathOf('plans')).toBe('cloud');
     expect(pathOf('cloud')).toBe('cloud');
     expect(pathOf('permissions')).toBe('local');
-    const o = { offer: true, permissions: true };
+    const o = { offer: true, permissions: true, follow: true };
     // granting Screen Recording relaunches into the same step; a checkout may outlast a quit
     expect(knownStep('permissions', o)).toBe('permissions');
     expect(knownStep('cloud', o)).toBe('cloud');
     expect(knownStep('made-up', o)).toBe('welcome');
     expect(knownStep(null, o)).toBe('welcome');
-    expect(knownStep('permissions', { offer: true, permissions: false })).toBe('welcome');
+    expect(knownStep('permissions', { offer: true, permissions: false, follow: true })).toBe('welcome');
   });
 
   it('reads where someone stands with a cloud computer', () => {
