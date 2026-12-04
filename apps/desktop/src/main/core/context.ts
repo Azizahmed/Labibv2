@@ -357,6 +357,8 @@ export interface CoreDeps {
   undoDelayMs?: number;
   // LABIB: Notes (`NotesHost`), made once the core's services stand
   notes?: (ctx: CoreCtx) => NotesHost;
+  // LABIB: the network hold on a cloud computer (apps/headless `netHold.ts`), made once the core's services stand
+  netHold?: (ctx: CoreCtx) => NetHoldHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -627,6 +629,18 @@ export interface Services {
   notes?: NotesHost;
   // LABIB: the countdown with Undo a bot's outward actions wait through (labib/packages/outward); always there
   outward: OutwardGate;
+  // LABIB: the network hold (`CoreDeps.netHold`); absent where the app gave none
+  netHold?: NetHoldHost;
+}
+
+/**
+ * LABIB: the network hold's side in the core (apps/headless `netHold.ts`, docs/design/network-hold.md): agents' requests
+ * held at the network wait the same countdown; what the chat service tells it is that a command already did.
+ */
+export interface NetHoldHost {
+  /** a terminal command that waited its countdown went: its session's first matching request makes no second card */
+  commandWent(threadId: string, command: string): void;
+  stop(): Promise<void>;
 }
 
 export interface CoreCtx {

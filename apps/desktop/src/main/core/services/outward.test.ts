@@ -224,6 +224,32 @@ describe('a shell command that sends waits with Undo', () => {
     expect(settledOf(again.id)).toMatchObject({ outcome: 'done' });
   });
 
+  // LABIB: the network hold (apps/headless netHold.ts): a command that waited its countdown makes no second card there
+  it('tells the network hold a command went once it was counted down, and not after Undo', async () => {
+    const went: [string, string][] = [];
+    core.services.netHold = { commandWent: (threadId, command) => { went.push([threadId, command]); }, stop: async () => undefined };
+    try {
+      runtime.askKind = 'execute';
+      runtime.askCommand = SEND;
+      const bot = botOn('bypassPermissions');
+      const threadId = core.services.threads.chatFor(bot.id).id;
+      let before = events.length;
+      core.services.chat.send({ botId: bot.id, text: 'post it', attachments: [], images: [] });
+      const undone = await until(() => events.slice(before).find((e) => e.event === 'outward.pending')?.payload as EventPayload<'outward.pending'> | undefined);
+      await owner.call('outward.undo', { id: undone.id });
+      await idle(bot);
+      expect(went).toEqual([]);
+      before = events.length;
+      core.services.chat.send({ botId: bot.id, text: 'post it again', attachments: [], images: [] });
+      await until(() => events.slice(before).find((e) => e.event === 'outward.pending'));
+      await idle(bot);
+      expect(runtime.lastChoice).toBe('allow');
+      expect(went).toEqual([[threadId, SEND]]);
+    } finally {
+      core.services.netHold = undefined;
+    }
+  });
+
   it('asks the person on Approve for me, with no countdown', async () => {
     runtime.askCommand = SEND;
     const bot = botOn('auto');

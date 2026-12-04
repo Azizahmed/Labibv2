@@ -49,6 +49,7 @@ export const ACTION_VERBS: Record<string, Word> = {
   transfer: { en: 'transfer', ar: 'تحويل', arAlone: 'تحويل مبلغ' },
   buy: { en: 'buy', ar: 'شراء' },
   delete: { en: 'delete', ar: 'حذف' },
+  edit: { en: 'edit', ar: 'تعديل' },
   click: { en: 'click', ar: 'الضغط على', arAlone: 'ضغط' },
 };
 

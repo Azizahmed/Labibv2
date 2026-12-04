@@ -1,0 +1,924 @@
+{
+  "version": 1,
+  "grammar": [
+    "The request path is read without its query and fragment, split at \"/\", each part percent-decoded, empty and \".\" parts dropped and \"..\" taking the part before it away.",
+    "Matching ignores case. A pattern part \"**\" matches any number of parts, none included. In any other part, \"*\" matches any run of characters within the part and \"{name}\" matches one or more characters and names them.",
+    "A named part is shown only through the rule's \"to\", and only when it is a plain name (letters, digits, \".\", \"_\" and \"-\", up to 100 characters); otherwise nothing from the path is shown."
+  ],
+  "graphqlPeekBytes": 4096,
+  "answerHeader": "Labib-Outward",
+  "never": {
+    "hosts": [
+      "labib.bot",
+      "*.labib.bot",
+      "labib.sa",
+      "*.labib.sa",
+      "labib.azoz.cloud",
+      "cranl.com",
+      "*.cranl.com",
+      "cranl.net",
+      "*.cranl.net",
+      "anthropic.com",
+      "*.anthropic.com",
+      "claude.ai",
+      "*.claude.ai",
+      "claude.com",
+      "*.claude.com",
+      "openai.com",
+      "*.openai.com",
+      "chatgpt.com",
+      "*.chatgpt.com",
+      "generativelanguage.googleapis.com",
+      "cloudcode-pa.googleapis.com",
+      "api.x.ai",
+      "x.ai",
+      "*.x.ai",
+      "cursor.sh",
+      "*.cursor.sh",
+      "cursor.com",
+      "*.cursor.com",
+      "githubcopilot.com",
+      "*.githubcopilot.com",
+      "copilot-proxy.githubusercontent.com",
+      "opencode.ai",
+      "*.opencode.ai",
+      "openrouter.ai",
+      "*.openrouter.ai",
+      "registry.npmjs.org",
+      "registry.yarnpkg.com",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "crates.io",
+      "index.crates.io",
+      "static.crates.io",
+      "proxy.golang.org",
+      "sum.golang.org",
+      "deb.debian.org",
+      "security.debian.org"
+    ],
+    "groups": [
+      "root",
+      "labib",
+      "labib-core",
+      "labib-net"
+    ]
+  },
+  "gidPool": {
+    "prefix": "labib-n",
+    "size": 64
+  },
+  "services": [
+    {
+      "id": "github",
+      "app": "GitHub",
+      "hosts": [
+        "api.github.com"
+      ],
+      "rules": [
+        {
+          "id": "github.graphql",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/graphql"
+          ],
+          "body": "graphql",
+          "kind": "post",
+          "verb": "send",
+          "object": "request"
+        },
+        {
+          "id": "github.repo.delete",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}"
+          ],
+          "kind": "delete",
+          "verb": "delete",
+          "object": "repo",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.issue.create",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/issues"
+          ],
+          "kind": "post",
+          "verb": "create",
+          "object": "issue",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.issue.comment",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/issues/*/comments"
+          ],
+          "kind": "post",
+          "verb": "comment",
+          "object": "issue",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.issue.edit",
+          "methods": [
+            "PATCH"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/issues/*"
+          ],
+          "kind": "post",
+          "verb": "edit",
+          "object": "issue",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.pull.create",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/pulls"
+          ],
+          "kind": "post",
+          "verb": "create",
+          "object": "pullRequest",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.pull.review",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/pulls/*/reviews",
+            "/repos/{owner}/{repo}/pulls/*/reviews/*/events"
+          ],
+          "kind": "post",
+          "verb": "review",
+          "object": "pullRequest",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.pull.comment",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/pulls/*/comments",
+            "/repos/{owner}/{repo}/pulls/*/comments/*/replies"
+          ],
+          "kind": "post",
+          "verb": "comment",
+          "object": "pullRequest",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.pull.merge",
+          "methods": [
+            "PUT"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/pulls/*/merge"
+          ],
+          "kind": "post",
+          "verb": "merge",
+          "object": "pullRequest",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.merge",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/merges"
+          ],
+          "kind": "post",
+          "verb": "merge",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.release",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/releases"
+          ],
+          "kind": "post",
+          "verb": "publish",
+          "object": "release",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.contents",
+          "methods": [
+            "PUT"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/contents/**"
+          ],
+          "kind": "post",
+          "verb": "upload",
+          "object": "file",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.refs",
+          "methods": [
+            "POST",
+            "PATCH"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/git/refs",
+            "/repos/{owner}/{repo}/git/refs/**"
+          ],
+          "kind": "post",
+          "verb": "push",
+          "object": "commits",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.repo.create",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/user/repos",
+            "/orgs/*/repos",
+            "/repos/{owner}/{repo}/forks",
+            "/repos/{owner}/{repo}/generate"
+          ],
+          "kind": "post",
+          "verb": "create",
+          "object": "repo"
+        },
+        {
+          "id": "github.gist",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/gists"
+          ],
+          "kind": "post",
+          "verb": "post"
+        },
+        {
+          "id": "github.repo.delete-part",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/**"
+          ],
+          "kind": "delete",
+          "verb": "delete",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.repo.write",
+          "methods": [
+            "POST",
+            "PUT",
+            "PATCH"
+          ],
+          "paths": [
+            "/repos/{owner}/{repo}/**"
+          ],
+          "kind": "post",
+          "verb": "send",
+          "object": "request",
+          "to": "{owner}/{repo}"
+        },
+        {
+          "id": "github.delete",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/**"
+          ],
+          "kind": "delete",
+          "verb": "delete"
+        }
+      ]
+    },
+    {
+      "id": "github-git",
+      "app": "GitHub",
+      "hosts": [
+        "github.com"
+      ],
+      "rules": [
+        {
+          "id": "github.push",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/{owner}/{repo}.git/git-receive-pack",
+            "/{owner}/{repo}/git-receive-pack"
+          ],
+          "kind": "post",
+          "verb": "push",
+          "object": "commits",
+          "to": "{owner}/{repo}"
+        }
+      ]
+    },
+    {
+      "id": "gmail",
+      "app": "Gmail",
+      "hosts": [
+        "gmail.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "rules": [
+        {
+          "id": "gmail.send",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/gmail/v1/users/*/messages/send",
+            "/upload/gmail/v1/users/*/messages/send",
+            "/gmail/v1/users/*/drafts/send",
+            "/upload/gmail/v1/users/*/drafts/send"
+          ],
+          "kind": "send",
+          "verb": "send",
+          "object": "email"
+        },
+        {
+          "id": "gmail.trash",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/gmail/v1/users/*/messages/*/trash",
+            "/gmail/v1/users/*/threads/*/trash",
+            "/gmail/v1/users/*/messages/batchDelete"
+          ],
+          "kind": "delete",
+          "verb": "delete",
+          "object": "email"
+        },
+        {
+          "id": "gmail.delete",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/gmail/v1/users/*/messages/*",
+            "/gmail/v1/users/*/threads/*"
+          ],
+          "kind": "delete",
+          "verb": "delete",
+          "object": "email"
+        },
+        {
+          "id": "gmail.delete-other",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/gmail/**"
+          ],
+          "kind": "delete",
+          "verb": "delete"
+        },
+        {
+          "id": "gmail.batch",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/batch/gmail/**"
+          ],
+          "kind": "send",
+          "verb": "send",
+          "object": "request"
+        }
+      ]
+    },
+    {
+      "id": "outlook",
+      "app": "Outlook",
+      "hosts": [
+        "graph.microsoft.com"
+      ],
+      "rules": [
+        {
+          "id": "outlook.send",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/*/me/sendMail",
+            "/*/users/*/sendMail",
+            "/*/**/messages/*/send"
+          ],
+          "kind": "send",
+          "verb": "send",
+          "object": "email"
+        },
+        {
+          "id": "outlook.reply",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/*/**/messages/*/reply",
+            "/*/**/messages/*/replyAll"
+          ],
+          "kind": "send",
+          "verb": "reply",
+          "object": "email"
+        },
+        {
+          "id": "outlook.forward",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/*/**/messages/*/forward"
+          ],
+          "kind": "send",
+          "verb": "forward",
+          "object": "email"
+        },
+        {
+          "id": "outlook.teams.message",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/*/chats/*/messages",
+            "/*/teams/*/channels/*/messages",
+            "/*/teams/*/channels/*/messages/*/replies",
+            "/*/chats/*/messages/*/replies"
+          ],
+          "kind": "send",
+          "verb": "send",
+          "object": "message"
+        },
+        {
+          "id": "outlook.delete",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/**"
+          ],
+          "kind": "delete",
+          "verb": "delete"
+        }
+      ]
+    },
+    {
+      "id": "slack",
+      "app": "Slack",
+      "hosts": [
+        "slack.com"
+      ],
+      "rules": [
+        {
+          "id": "slack.post",
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/api/chat.postMessage",
+            "/api/chat.postEphemeral",
+            "/api/chat.scheduleMessage",
+            "/api/chat.meMessage"
+          ],
+          "kind": "post",
+          "verb": "post",
+          "object": "message"
+        },
+        {
+          "id": "slack.edit",
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/api/chat.update"
+          ],
+          "kind": "post",
+          "verb": "edit",
+          "object": "message"
+        },
+        {
+          "id": "slack.delete",
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/api/chat.delete",
+            "/api/chat.deleteScheduledMessage",
+            "/api/files.delete"
+          ],
+          "kind": "delete",
+          "verb": "delete",
+          "object": "message"
+        },
+        {
+          "id": "slack.upload",
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/api/files.upload",
+            "/api/files.completeUploadExternal"
+          ],
+          "kind": "post",
+          "verb": "upload",
+          "object": "file"
+        }
+      ]
+    },
+    {
+      "id": "discord",
+      "app": "Discord",
+      "hosts": [
+        "discord.com",
+        "discordapp.com"
+      ],
+      "rules": [
+        {
+          "id": "discord.message",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/api/v*/channels/*/messages",
+            "/api/channels/*/messages"
+          ],
+          "kind": "send",
+          "verb": "send",
+          "object": "message"
+        },
+        {
+          "id": "discord.webhook",
+          "methods": [
+            "POST",
+            "PATCH"
+          ],
+          "paths": [
+            "/api/v*/webhooks/**",
+            "/api/webhooks/**"
+          ],
+          "kind": "post",
+          "verb": "post",
+          "object": "message"
+        },
+        {
+          "id": "discord.edit",
+          "methods": [
+            "PATCH"
+          ],
+          "paths": [
+            "/api/v*/channels/*/messages/*",
+            "/api/channels/*/messages/*"
+          ],
+          "kind": "post",
+          "verb": "edit",
+          "object": "message"
+        },
+        {
+          "id": "discord.delete",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/**"
+          ],
+          "kind": "delete",
+          "verb": "delete"
+        }
+      ]
+    },
+    {
+      "id": "telegram",
+      "app": "Telegram",
+      "hosts": [
+        "api.telegram.org"
+      ],
+      "rules": [
+        {
+          "id": "telegram.typing",
+          "hold": false,
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/bot*/sendChatAction"
+          ]
+        },
+        {
+          "id": "telegram.forward",
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/bot*/forwardMessage",
+            "/bot*/forwardMessages"
+          ],
+          "kind": "send",
+          "verb": "forward",
+          "object": "message"
+        },
+        {
+          "id": "telegram.send",
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/bot*/send*",
+            "/bot*/copyMessage",
+            "/bot*/copyMessages"
+          ],
+          "kind": "send",
+          "verb": "send",
+          "object": "message"
+        },
+        {
+          "id": "telegram.edit",
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/bot*/editMessage*"
+          ],
+          "kind": "post",
+          "verb": "edit",
+          "object": "message"
+        },
+        {
+          "id": "telegram.delete",
+          "methods": [
+            "*"
+          ],
+          "paths": [
+            "/bot*/deleteMessage",
+            "/bot*/deleteMessages"
+          ],
+          "kind": "delete",
+          "verb": "delete",
+          "object": "message"
+        }
+      ]
+    },
+    {
+      "id": "stripe",
+      "app": "Stripe",
+      "hosts": [
+        "api.stripe.com"
+      ],
+      "rules": [
+        {
+          "id": "stripe.charge",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/v1/charges",
+            "/v1/charges/*/capture"
+          ],
+          "kind": "pay",
+          "verb": "charge"
+        },
+        {
+          "id": "stripe.payment",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/v1/payment_intents",
+            "/v1/payment_intents/*/confirm",
+            "/v1/payment_intents/*/capture",
+            "/v1/invoices/*/pay"
+          ],
+          "kind": "pay",
+          "verb": "pay",
+          "object": "payment"
+        },
+        {
+          "id": "stripe.refund",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/v1/refunds"
+          ],
+          "kind": "pay",
+          "verb": "refund"
+        },
+        {
+          "id": "stripe.payout",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/v1/payouts"
+          ],
+          "kind": "pay",
+          "verb": "payout"
+        },
+        {
+          "id": "stripe.transfer",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/v1/transfers"
+          ],
+          "kind": "pay",
+          "verb": "transfer"
+        },
+        {
+          "id": "stripe.invoice.send",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/v1/invoices/*/send"
+          ],
+          "kind": "send",
+          "verb": "send",
+          "object": "invoice"
+        },
+        {
+          "id": "stripe.delete",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/**"
+          ],
+          "kind": "delete",
+          "verb": "delete"
+        }
+      ]
+    },
+    {
+      "id": "x",
+      "app": "X",
+      "hosts": [
+        "api.x.com",
+        "api.twitter.com"
+      ],
+      "rules": [
+        {
+          "id": "x.post",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/2/tweets",
+            "/1.1/statuses/update.json"
+          ],
+          "kind": "post",
+          "verb": "post",
+          "object": "tweet"
+        },
+        {
+          "id": "x.repost",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/2/users/*/retweets",
+            "/1.1/statuses/retweet/*"
+          ],
+          "kind": "post",
+          "verb": "repost",
+          "object": "tweet"
+        },
+        {
+          "id": "x.dm",
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/2/dm_conversations/**",
+            "/1.1/direct_messages/events/new.json"
+          ],
+          "kind": "send",
+          "verb": "send",
+          "object": "message"
+        },
+        {
+          "id": "x.delete",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/2/tweets/*"
+          ],
+          "kind": "delete",
+          "verb": "delete",
+          "object": "tweet"
+        },
+        {
+          "id": "x.delete-other",
+          "methods": [
+            "DELETE"
+          ],
+          "paths": [
+            "/**"
+          ],
+          "kind": "delete",
+          "verb": "delete"
+        }
+      ]
+    }
+  ],
+  "destinations": [
+    {
+      "id": "smtp",
+      "app": "SMTP",
+      "ports": [
+        25,
+        465,
+        587
+      ],
+      "kind": "send",
+      "verb": "send",
+      "object": "email",
+      "to": "{host}"
+    },
+    {
+      "id": "slack.webhook",
+      "app": "Slack",
+      "hosts": [
+        "hooks.slack.com"
+      ],
+      "kind": "post",
+      "verb": "post",
+      "object": "message"
+    },
+    {
+      "id": "sendgrid",
+      "app": "SendGrid",
+      "hosts": [
+        "api.sendgrid.com"
+      ],
+      "kind": "send",
+      "verb": "send",
+      "object": "email"
+    },
+    {
+      "id": "mailgun",
+      "app": "Mailgun",
+      "hosts": [
+        "api.mailgun.net",
+        "api.eu.mailgun.net"
+      ],
+      "kind": "send",
+      "verb": "send",
+      "object": "email"
+    },
+    {
+      "id": "postmark",
+      "app": "Postmark",
+      "hosts": [
+        "api.postmarkapp.com"
+      ],
+      "kind": "send",
+      "verb": "send",
+      "object": "email"
+    },
+    {
+      "id": "resend",
+      "app": "Resend",
+      "hosts": [
+        "api.resend.com"
+      ],
+      "kind": "send",
+      "verb": "send",
+      "object": "email"
+    },
+    {
+      "id": "fcm",
+      "app": "Firebase",
+      "hosts": [
+        "fcm.googleapis.com"
+      ],
+      "kind": "send",
+      "verb": "send",
+      "object": "message"
+    }
+  ]
+}

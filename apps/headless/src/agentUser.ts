@@ -11,6 +11,12 @@
  * rights. A call this cannot carry over (a `uid` or `gid` of its own) is refused.
  *
  * `agentGuard.ts` installs it before any other module loads.
+ *
+ * The network hold (docs/design/network-hold.md §2.1): an agent session's programs run with a group of their own from a
+ * pool (`labib-n00` to `labib-n63`) as their primary group, so the egress can tell one chat's traffic from another's and
+ * from the person's. The core asks for it with a lease key in the spawn's environment (`NET_LEASE_ENV`, `netHold.ts`),
+ * which is taken out before the program starts, so no agent ever sees one. A key that names no live lease fails the
+ * spawn: a session's program never runs outside its group.
  */
 import cp from 'node:child_process';
 import fs, { lchownSync, readFileSync } from 'node:fs';
@@ -21,9 +27,37 @@ export const SETPRIV = '/usr/bin/setpriv';
 
 type Opts = Record<string, unknown> & { shell?: boolean | string; execPath?: string; execArgv?: string[]; uid?: number; gid?: number };
 
-/** setpriv's arguments up to the program: the user, its groups, no capabilities, no new privileges */
-export function setprivArgs(user: string): string[] {
-  return [`--reuid=${user}`, `--regid=${user}`, '--init-groups', '--inh-caps=-all', '--ambient-caps=-all', '--no-new-privs', '--'];
+/**
+ * setpriv's arguments up to the program: the user, its groups, no capabilities, no new privileges. With `group` (an agent
+ * session's, `labib-n07`), that is the primary group and the user's own the only other one, so files stay shared
+ * through the user's group as before.
+ */
+export function setprivArgs(user: string, group?: string): string[] {
+  const groups = group ? [`--regid=${group}`, `--groups=${user}`] : [`--regid=${user}`, '--init-groups'];
+  return [`--reuid=${user}`, ...groups, '--inh-caps=-all', '--ambient-caps=-all', '--no-new-privs', '--'];
+}
+
+/** The spawn environment's lease key: a session's programs run in its network group (`netHold.ts`). */
+export const NET_LEASE_ENV = 'LABIB_NET_LEASE';
+
+let leaseGroup: ((key: string) => string | undefined) | undefined;
+
+/** How a lease key becomes a group (`GidPool.groupOf`); undefined: none, and every key fails its spawn. */
+export function resolveNetLeases(fn: ((key: string) => string | undefined) | undefined): void {
+  leaseGroup = fn;
+}
+
+/**
+ * The session group a spawn asks for, and its options without the key. No key: no group, the options as they are. A key
+ * that names no live lease, or a group outside the pool, throws: the program would otherwise run unheld.
+ */
+export function sessionGroup(options: Opts | undefined): { group?: string; options: Opts | undefined } {
+  const env = options?.env as Record<string, string | undefined> | undefined;
+  if (!env || !Object.prototype.hasOwnProperty.call(env, NET_LEASE_ENV)) return { options };
+  const { [NET_LEASE_ENV]: key, ...rest } = env;
+  const group = key && leaseGroup ? leaseGroup(key) : undefined;
+  if (!group || !/^labib-n(?:[0-5]\d|6[0-3])$/.test(group)) throw new Error('labib: this program belongs to an agent session whose network group has ended, so it was not started');
+  return { group, options: { ...options, env: rest } };
 }
 
 function refuseIds(o: Opts | undefined): void {
@@ -31,27 +65,30 @@ function refuseIds(o: Opts | undefined): void {
 }
 
 /** `file args…` (with `options.shell`, the line a shell runs) as `user`: what `spawn` / `execFile` are called with instead */
-export function asUser(user: string, file: string, args: readonly string[], options?: Opts): { file: string; args: string[]; options: Opts | undefined } {
-  refuseIds(options);
+export function asUser(user: string, file: string, args: readonly string[], opts?: Opts): { file: string; args: string[]; options: Opts | undefined } {
+  refuseIds(opts);
+  const { group, options } = sessionGroup(opts);
   if (options?.shell) {
     const shell = typeof options.shell === 'string' ? options.shell : '/bin/sh';
-    return { file: SETPRIV, args: [...setprivArgs(user), shell, '-c', [file, ...args].join(' ')], options: { ...options, shell: false } };
+    return { file: SETPRIV, args: [...setprivArgs(user, group), shell, '-c', [file, ...args].join(' ')], options: { ...options, shell: false } };
   }
-  return { file: SETPRIV, args: [...setprivArgs(user), file, ...args], options };
+  return { file: SETPRIV, args: [...setprivArgs(user, group), file, ...args], options };
 }
 
 /** `exec`'s command line as `user`, through the shell `exec` would use */
-export function shellAsUser(user: string, command: string, options?: Opts): { file: string; args: string[]; options: Opts } {
-  refuseIds(options);
+export function shellAsUser(user: string, command: string, opts?: Opts): { file: string; args: string[]; options: Opts } {
+  refuseIds(opts);
+  const { group, options } = sessionGroup(opts);
   const shell = typeof options?.shell === 'string' ? options.shell : '/bin/sh';
   const { shell: _drop, ...rest } = options ?? {};
-  return { file: SETPRIV, args: [...setprivArgs(user), shell, '-c', command], options: rest };
+  return { file: SETPRIV, args: [...setprivArgs(user, group), shell, '-c', command], options: rest };
 }
 
 /** `fork`'s options as `user`: setpriv runs node (`execPath`), which runs the module; the IPC channel passes through */
-export function forkAsUser(user: string, options: Opts | undefined, nodePath: string, execArgv: string[]): Opts {
-  refuseIds(options);
-  return { ...options, execPath: SETPRIV, execArgv: [...setprivArgs(user), options?.execPath ?? nodePath, ...(options?.execArgv ?? execArgv)] };
+export function forkAsUser(user: string, opts: Opts | undefined, nodePath: string, execArgv: string[]): Opts {
+  refuseIds(opts);
+  const { group, options } = sessionGroup(opts);
+  return { ...options, execPath: SETPRIV, execArgv: [...setprivArgs(user, group), options?.execPath ?? nodePath, ...(options?.execArgv ?? execArgv)] };
 }
 
 /** `[args, options, callback]` from a call to execFile / spawn, whose args and options may each be left out */
