@@ -76,6 +76,12 @@ clippy clean; `it/run.sh` 127/127 PASS (egress 6.6 MB idle, 14.4 MB at 200 conne
 passed, 1 skipped; `pnpm typecheck` 33/33; `turbo run test --continue` fails only on the known desktop
 `gateway.lan` and ui `accounts` ×2.
 
+The second host1 run (`3ee577c`, `builds/2026-12-04-host1-gvisor-2/REPORT.md`) passed, and found that a
+`labib-computer net` rerun deleted `/run/labib-net/*.pem` while the running egress kept its certificate, so the line
+said "level 2 off" and sessions given the bundle path would fail TLS to the listed hosts. A rerun now keeps the running
+egress and its files; if the files are gone it starts the egress again, which writes a new certificate. `it/run.sh`
+checks both (137/137; the script before the fix fails 5 of them).
+
 Left as it is: real agent traffic under gVisor still loses about 1 to 2% of connects made in a burst (the program sees
 a connect timeout and its own retry gets through). That is gVisor's, not the egress's, and `it/gvisor.sh selftest`
 reproduces it for an upstream report.
@@ -91,14 +97,19 @@ CAPS="--cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --c
 docker run -d --name nh-e2e --runtime=runsc-net --cpus 1 --memory 2g $CAPS --cap-add NET_ADMIN --cap-add NET_RAW \
   --security-opt no-new-privileges:true --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
 sleep 40; docker logs nh-e2e 2>&1 | grep 'network hold'   # on (...; N group(s) needed a second try; level 2 ...)
-# 3. eight starts: each must say "on"; an "off for now" must be followed by "on: the self-test passed on run N"
+# 3. eight starts: each must say "on" and "level 2 for the listed services" (a rerun keeps the running egress and its
+#    certificate); an "off for now" must be followed by "on: the self-test passed on run N"
 for i in 1 2 3 4 5 6 7 8; do docker exec nh-e2e labib-computer net; done
+docker exec nh-e2e ls /run/labib-net   # bundle.pem ca.pem
 docker exec nh-e2e sh -c 'cat /var/log/labib/netcheck.log 2>/dev/null'   # only after an "off for now"
 docker logs nh-e2e 2>&1 | grep 'net hold'                           # the core: "on now" if it started before a pass
 # 4. the old diagnosis (raw loss, for the gVisor report): scripts/nh-host1/probe-diag.sh, with --tries 1 added to its probe
-# 5. dual-stack names as a session, without -4: all must answer
+# 5. dual-stack names as a session, without -4: all must answer 200. A real session trusts Labib's certificate through
+#    its environment (CURL_CA_BUNDLE and the rest, level 2); the bundle also holds the system's roots, so it serves every
+#    name. Without it, github.com (a level 2 host) refuses the certificate and is held whole from then on.
 for u in https://www.google.com https://example.com https://registry.npmjs.org/ https://github.com; do for i in 1 2 3 4 5; do
-  docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib curl -s -o /dev/null -w "%{http_code} $u\n" "$u"; done; done
+  docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib env CURL_CA_BUNDLE=/run/labib-net/bundle.pem \
+    curl -s -o /dev/null -w "%{http_code} $u\n" "$u"; done; done
 # 6. throughput: scripts/nh-host1/bench-in.sh direct, then held; held must be within 15% of direct
 docker cp scripts/nh-host1/bench-in.sh nh-e2e:/tmp/ && docker exec nh-e2e bash /tmp/bench-in.sh direct && docker exec nh-e2e bash /tmp/bench-in.sh held
 # 7. clean up

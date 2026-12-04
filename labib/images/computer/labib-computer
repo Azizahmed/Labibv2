@@ -136,7 +136,16 @@ net_start() {
     return 0
   fi
   install -d -o labib-net -g labib-net -m 0755 "$NET_CA"
-  rm -f "$NET_CA"/*.pem "$NET_CA"/*.tmp
+  # A rerun (labib-computer net) with the egress up keeps it, and with it the certificate it holds in memory and the
+  # public half in $NET_CA that sessions trust. With that half gone, the egress starts again and writes a new one.
+  if running egress && ! { [ -s "$NET_CA/ca.pem" ] && [ -s "$NET_CA/bundle.pem" ]; }; then
+    kill "$(cat "$RUN/egress.pid")" 2>/dev/null || true
+    for _ in $(seq 50); do running egress || break; sleep 0.1; done
+    for _ in $(seq 50); do curl -fs --max-time 1 http://127.0.0.1:3199/health >/dev/null 2>&1 || break; sleep 0.1; done
+    rm -f "$RUN/egress.pid"
+    echo "egress: restarted, its certificate's files were gone"
+  fi
+  if ! running egress; then rm -f "$NET_CA"/*.pem "$NET_CA"/*.tmp; fi
   # the loop is the egress's own user too: nothing stays root; a TERM (stop) ends the egress and the loop
   spawn egress "${AS_NET[@]}" bash -c 'trap "kill \$p 2>/dev/null; exit 0" TERM INT; while :; do "$0" serve --rules /opt/labib/net-rules.json --ca-dir "$1" & p=$!; wait $p; sleep 1; done' "$EGRESS" "$NET_CA"
   failed=$(net_selftest; echo " retried=$NET_RETRIED")
