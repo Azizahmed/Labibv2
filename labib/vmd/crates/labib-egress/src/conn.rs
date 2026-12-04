@@ -24,8 +24,15 @@
 //! Wherever the egress connects by a name, it connects to addresses resolved
 //! for that name (the program's own dialled address only when it is one of
 //! them), never to whatever the program dialled.
+//!
+//! Level 2 (`level2.rs`, phase 3): TLS to a listed service's host is ended
+//! here with Labib's certificate and decided request by request; a `CONNECT`
+//! to one is opened first, and what comes through it is decided the same
+//! way. A program that refused the certificate has that host held whole,
+//! as level 1, for its session (`Request::whole`).
 
 use crate::core::{Answer, Core, HoldMsg};
+use crate::level2::{self, Level2};
 use crate::log;
 use crate::resolver::{Names, Resolver};
 use crate::sys;
@@ -34,6 +41,7 @@ use labib_netrules::http::{self, Body, Chunked, Head};
 use labib_netrules::rules::{Hold, Refusal, Request, Rules, Verdict, net_host, session_gid};
 use labib_netrules::{Parse, dns, tls};
 use std::collections::HashMap;
+use std::future::Future;
 use std::io;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -67,6 +75,8 @@ pub struct Stats {
     pub holding: AtomicUsize,
     pub passed: AtomicU64,
     pub never: AtomicU64,
+    /// level 2's requests that passed (reads)
+    pub requests: AtomicU64,
 }
 
 pub struct Settings {
@@ -86,6 +96,8 @@ pub struct Egress {
     pub resolver: Arc<Resolver>,
     pub settings: Settings,
     pub stats: Stats,
+    /// Labib's certificate and the egress's own TLS, when level 2 is on
+    pub level2: Option<Level2>,
     refused: Mutex<HashMap<RefusalKey, (Instant, Refusal)>>,
 }
 
@@ -123,7 +135,7 @@ struct Conn {
     buf: Vec<u8>,
 }
 
-enum Decision {
+pub enum Decision {
     Go,
     /// refused; true when at once, by an earlier Undo kept for a minute
     Refused(Refusal, bool),
@@ -154,6 +166,7 @@ impl Egress {
         core: Arc<Core>,
         resolver: Arc<Resolver>,
         settings: Settings,
+        level2: Option<Level2>,
     ) -> Arc<Egress> {
         Arc::new(Egress {
             rules,
@@ -162,6 +175,7 @@ impl Egress {
             resolver,
             settings,
             stats: Stats::default(),
+            level2,
             refused: Mutex::new(HashMap::new()),
         })
     }
@@ -188,7 +202,7 @@ impl Egress {
         }
     }
 
-    async fn transparent(&self, mut c: TcpStream, gid: String, orig: SocketAddr) {
+    async fn transparent(self: &Arc<Self>, mut c: TcpStream, gid: String, orig: SocketAddr) {
         let known = self.names.name_of(orig.ip());
         let by_address = known.clone().unwrap_or_else(|| ip_label(orig.ip()));
         // a destination held by its port alone (SMTP): its server speaks first, so nothing is read
@@ -255,7 +269,7 @@ impl Egress {
         self.decide(c, conn).await;
     }
 
-    async fn explicit(&self, mut c: TcpStream, gid: String) {
+    async fn explicit(self: &Arc<Self>, mut c: TcpStream, gid: String) {
         let mut buf = Vec::new();
         let head = loop {
             match http::request_head(&buf) {
@@ -311,17 +325,49 @@ impl Egress {
         self.decide(c, conn).await;
     }
 
-    async fn decide(&self, c: TcpStream, conn: Conn) {
+    async fn decide(self: &Arc<Self>, c: TcpStream, conn: Conn) {
+        if self.terminates(&conn.gid, &conn.host) {
+            match conn.proto {
+                Proto::Tls => {
+                    let Conn {
+                        gid,
+                        orig,
+                        name,
+                        port,
+                        host,
+                        buf,
+                        ..
+                    } = conn;
+                    let d = level2::Dest {
+                        gid,
+                        host,
+                        port,
+                        name,
+                        orig,
+                    };
+                    return level2::serve(self.clone(), c, d, buf).await;
+                }
+                Proto::Connect => return Box::pin(self.tunnel(c, conn)).await,
+                _ => {}
+            }
+        }
         let (method, path) = match &conn.proto {
             Proto::Http { head, .. } => (Some(head.method.as_str()), Some(head.path())),
             _ => (None, None),
         };
+        // a program that refused Labib's certificate for this service: the whole connection waits (§3.2)
+        let whole = matches!(conn.proto, Proto::Tls | Proto::Connect)
+            && self
+                .level2
+                .as_ref()
+                .is_some_and(|l| l.fallen_back(&conn.gid, &conn.host));
         let req = Request {
             host: &conn.host,
             port: Some(conn.port),
             method,
             path,
             gid: Some(&conn.gid),
+            whole,
             ..Default::default()
         };
         match self.rules.matches(&req, &[]) {
@@ -335,6 +381,53 @@ impl Egress {
             }
             Verdict::Hold(h) => self.held(c, conn, h).await,
         }
+    }
+
+    /// A `CONNECT` to a listed service: the tunnel is opened at once, and
+    /// what comes through it is decided as if it had been redirected: TLS
+    /// for that host is ended here (level 2), plain HTTP is read, anything
+    /// else is carried by the destination's rules. TLS naming another host
+    /// than the tunnel's is refused: the service would be asked for a name
+    /// the rules never saw.
+    async fn tunnel(self: &Arc<Self>, mut c: TcpStream, mut conn: Conn) {
+        if c.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+            .await
+            .is_err()
+        {
+            return;
+        }
+        let mut buf = std::mem::take(&mut conn.buf);
+        conn.proto = match read_first(&mut c, &mut buf, self.settings.first_bytes).await {
+            First::Closed => return,
+            First::Tls(sni) => {
+                if sni
+                    .as_deref()
+                    .is_some_and(|n| dns_name(n).as_deref() != Some(conn.host.as_str()))
+                {
+                    log::line(&format!(
+                        "refused {}: a TLS name other than the tunnel's",
+                        conn.gid
+                    ));
+                    sys::reset_on_close(&c);
+                    return;
+                }
+                Proto::Tls
+            }
+            First::Http(head) => Proto::Http {
+                head,
+                explicit: false,
+            },
+            First::BadHttp(why) => {
+                let _ = c.write_all(plain_answer(400, &format!("Labib's network gate couldn't read this request ({why}), so it was not sent.")).as_slice()).await;
+                return;
+            }
+            First::Other => Proto::Raw {
+                server_first: false,
+            },
+            First::Silent => Proto::Raw { server_first: true },
+        };
+        conn.buf = buf;
+        self.decide(c, conn).await;
     }
 
     async fn held(&self, mut c: TcpStream, mut conn: Conn, h: Hold) {
@@ -367,7 +460,31 @@ impl Egress {
     /// Waits for the core's answer while watching the program hang up; the
     /// hold's id (`-` when the core was never asked).
     async fn wait(&self, c: &mut TcpStream, conn: &mut Conn, h: &Hold) -> (String, Decision) {
-        let key = (conn.gid.clone(), conn.host.clone(), h.rule.clone());
+        let host = conn.name.as_deref().map(net_host);
+        self.ask(
+            &conn.gid,
+            host.as_deref(),
+            &conn.host,
+            h,
+            watch_gone(c, &mut conn.buf),
+        )
+        .await
+    }
+
+    /// Asks the core about a held connection or request and waits for its
+    /// answer, for `gone` (the program hung up), or for the answer timeout.
+    /// `name`: the host the core is told, for its tickets; `host`: the one a
+    /// refusal is kept for. If the caller stops waiting (an HTTP/2 stream
+    /// reset, a connection ended), the core is told the program is gone.
+    pub(crate) async fn ask(
+        &self,
+        gid: &str,
+        name: Option<&str>,
+        host: &str,
+        h: &Hold,
+        gone: impl Future<Output = ()>,
+    ) -> (String, Decision) {
+        let key = (gid.to_string(), host.to_string(), h.rule.clone());
         if let Ok(mut r) = self.refused.lock() {
             r.retain(|_, (at, _)| at.elapsed() < REFUSAL_KEPT);
             if let Some((_, o)) = r.get(&key) {
@@ -376,39 +493,37 @@ impl Egress {
         }
         let id = self.core.new_id();
         // the host goes to the core for its tickets (a command that already waited), never to a log
-        let host = conn.name.as_deref().map(net_host);
         let msg = HoldMsg {
             op: "hold",
             id: &id,
-            gid: &conn.gid,
+            gid,
             kind: &h.kind,
             action: &h.action,
             rule: &h.rule,
             level: h.level,
-            host: host.as_deref().and_then(hold_host),
+            host: name.and_then(hold_host),
         };
         let Ok(rx) = self.core.hold(&msg) else {
             return ("-".into(), Decision::Refused(Refusal::Unanswered, false));
         };
-        self.stats.holding.fetch_add(1, Ordering::SeqCst);
+        let mut waiting = Waiting::new(self, &id);
         let d = tokio::select! {
             a = rx => match a {
                 Ok(Answer::Go) => Decision::Go,
                 Ok(Answer::Refuse(r)) => Decision::Refused(r, false),
                 Err(_) => Decision::Refused(Refusal::Unanswered, false),
             },
-            () = watch_gone(c, &mut conn.buf) => {
-                self.core.forget(&id);
-                self.core.tell(serde_json::json!({ "op": "gone", "id": id }));
+            () = gone => {
+                waiting.gone();
                 Decision::Gone
             }
             () = tokio::time::sleep(self.settings.answer_timeout) => {
-                self.core.forget(&id);
-                self.core.tell(serde_json::json!({ "op": "gone", "id": id }));
+                waiting.gone();
                 Decision::Refused(Refusal::Unanswered, false)
             }
         };
-        self.stats.holding.fetch_sub(1, Ordering::SeqCst);
+        waiting.answered();
+        drop(waiting);
         if let Decision::Refused(r @ (Refusal::Undone | Refusal::Stopped), _) = d {
             if let Ok(mut m) = self.refused.lock() {
                 m.insert(key, (Instant::now(), r));
@@ -438,7 +553,7 @@ impl Egress {
         }
     }
 
-    fn report(&self, id: &Option<String>, ok: bool) {
+    pub(crate) fn report(&self, id: &Option<String>, ok: bool) {
         if let Some(id) = id {
             self.core
                 .tell(serde_json::json!({ "op": "result", "id": id, "ok": ok }));
@@ -504,14 +619,25 @@ impl Egress {
     }
 
     async fn connect(&self, conn: &Conn) -> io::Result<TcpStream> {
-        let port = conn.port;
-        let targets: Vec<SocketAddr> = match conn.name.as_deref() {
+        self.connect_by(conn.name.as_deref(), conn.orig, conn.port)
+            .await
+    }
+
+    /// Connects by `name`'s resolved addresses (the dialled `orig` only when
+    /// it is one of them), or to `orig` when there is no name.
+    pub(crate) async fn connect_by(
+        &self,
+        name: Option<&str>,
+        orig: Option<SocketAddr>,
+        port: u16,
+    ) -> io::Result<TcpStream> {
+        let targets: Vec<SocketAddr> = match name {
             Some(n) if host_address(n).is_some() => {
                 vec![SocketAddr::new(host_address(n).unwrap(), port)]
             }
             Some(n) => {
                 let addrs = self.names.resolve(&net_host(n), port).await?;
-                match conn.orig {
+                match orig {
                     Some(o) if addrs.contains(&o.ip()) => vec![o],
                     _ => addrs
                         .into_iter()
@@ -519,7 +645,7 @@ impl Egress {
                         .collect(),
                 }
             }
-            None => conn.orig.into_iter().collect(),
+            None => orig.into_iter().collect(),
         };
         let mut last = io::Error::new(io::ErrorKind::NotFound, "no address");
         for t in targets {
@@ -550,7 +676,42 @@ impl Egress {
     pub fn summary(&self) -> Option<String> {
         let passed = self.stats.passed.swap(0, Ordering::Relaxed);
         let never = self.stats.never.swap(0, Ordering::Relaxed);
-        (passed + never > 0).then(|| format!("passed {passed} connection(s), {never} to Labib's own services, model providers or registries, in the last minute"))
+        let requests = self.stats.requests.swap(0, Ordering::Relaxed);
+        (passed + never + requests > 0).then(|| format!("passed {passed} connection(s), {never} to Labib's own services, model providers or registries, and {requests} request(s) to listed services that only read, in the last minute"))
+    }
+}
+
+/// A hold the core was asked about: counted while it waits; if whoever
+/// waits stops before an answer came, the core is told the program is gone.
+struct Waiting<'a> {
+    e: &'a Egress,
+    id: &'a str,
+    armed: bool,
+}
+
+impl<'a> Waiting<'a> {
+    fn new(e: &'a Egress, id: &'a str) -> Waiting<'a> {
+        e.stats.holding.fetch_add(1, Ordering::SeqCst);
+        Waiting { e, id, armed: true }
+    }
+    fn answered(&mut self) {
+        self.armed = false;
+    }
+    fn gone(&mut self) {
+        if self.armed {
+            self.armed = false;
+            self.e.core.forget(self.id);
+            self.e
+                .core
+                .tell(serde_json::json!({ "op": "gone", "id": self.id }));
+        }
+    }
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.gone();
+        self.e.stats.holding.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

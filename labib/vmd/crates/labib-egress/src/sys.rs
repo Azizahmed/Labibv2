@@ -77,3 +77,23 @@ pub fn reset_on_close(s: &impl AsRawFd) {
         );
     }
 }
+
+/// Whether the program at the other end of a connection has hung up (sent
+/// its FIN, or reset it), from the socket's TCP state: works while unread
+/// bytes of its still wait, which a read or a peek would see first.
+pub fn peer_gone(fd: std::os::fd::RawFd) -> bool {
+    // SAFETY: tcp_info is plain data; the kernel writes at most `len` bytes into it.
+    let mut info: libc::tcp_info = unsafe { std::mem::zeroed() };
+    let mut len = std::mem::size_of::<libc::tcp_info>() as libc::socklen_t;
+    let rc = unsafe {
+        libc::getsockopt(
+            fd,
+            libc::IPPROTO_TCP,
+            libc::TCP_INFO,
+            (&mut info as *mut libc::tcp_info).cast(),
+            &mut len,
+        )
+    };
+    // 1 is TCP_ESTABLISHED; anything else (CLOSE_WAIT after the program's FIN, CLOSE after a reset) is gone
+    rc != 0 || info.tcpi_state != 1
+}
