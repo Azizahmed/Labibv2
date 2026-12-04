@@ -27,9 +27,9 @@ function useNow(running: boolean): number {
 }
 
 export function OutwardCard({ item, bot }: { item: OutwardItem; bot?: Pick<Bot, 'id' | 'color' | 'name'> }) {
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const { c } = useTheme();
-  const view = outwardView(item, bot?.name);
+  const view = outwardView(item, bot?.name, lang);
   const now = useNow(view.counting);
   const { seconds, share } = left(item, now);
   const [failed, setFailed] = useState(false);

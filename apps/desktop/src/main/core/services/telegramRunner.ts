@@ -14,6 +14,7 @@ import { errMsg, RpcError } from '../util';
 import type { TurnCompleted } from './chat';
 import { agentMenu, agentName, chatsMenu, effortMenu, fastMenu, helpText, modeMenu, modelMenu, routinesMenu, statusText, TELEGRAM_COMMANDS, voiceMenu, type MenuKind, type MenuSpec } from './telegramCommands';
 import type { ChannelsService } from './channels';
+import { actionSpec } from '@labib/outward'; // LABIB: what goes into a Telegram group waits with Undo
 // LABIB: the bot's Labib face as its Telegram picture, and the cloud voice fallback's caption
 import { GETME_RETRY_MS, NO_PUBLIC_URL, PHOTO_PX, TIMEOUT_TEXT, TOKEN_ELSEWHERE, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
 
@@ -500,7 +501,11 @@ export class TelegramRunner {
     const group = m.media_group_id ? `${chatId}:${m.media_group_id}` : undefined;
     let inbox = group ? this.albums.get(group) : undefined;
     if (!inbox) {
-      inbox = { chatId, replyTo: m.message_id, texts: [], attachments: [], notes: [], downloads: [], timer: null };
+      inbox = {
+        chatId, replyTo: m.message_id, texts: [], attachments: [], notes: [], downloads: [], timer: null,
+        // LABIB: a group (or channel): others read what the bot sends there, so it waits the countdown with Undo
+        ...(cx.chat.type !== 'private' ? { room: ('title' in cx.chat && cx.chat.title) || '' } : {}),
+      };
       if (group) this.albums.set(group, inbox);
     }
     const into = inbox;
@@ -596,7 +601,8 @@ export class TelegramRunner {
       if (api) await api.sendMessage(inbox.chatId, `⚠️ ${e.message}`, quote).catch(() => undefined);
       return;
     }
-    this.svc.trackTurn(agentMessageId, { runnerId: this.id, chatId: inbox.chatId, threadId, replyTo: inbox.replyTo, ...(voice ? { voice: true } : {}) });
+    // LABIB: a group's turn keeps its room, so what goes back there waits the countdown (`goesOut`)
+    this.svc.trackTurn(agentMessageId, { runnerId: this.id, chatId: inbox.chatId, threadId, replyTo: inbox.replyTo, ...(voice ? { voice: true } : {}), ...(inbox.room !== undefined ? { room: inbox.room } : {}) });
     this.startTyping(inbox.chatId);
   }
 
@@ -634,6 +640,19 @@ export class TelegramRunner {
         await api.sendMessage(chatId, htmlToPlain(html), { link_preview_options: { is_disabled: true }, ...reply });
       }
     }
+  }
+
+  /**
+   * LABIB: what the bot sends into a group or channel (`t.room`), where people other than the person read it, waits
+   * the core's countdown with Undo first (labib/packages/outward); a private chat with the person goes at once. After
+   * Undo, or a stopped turn, nothing goes.
+   */
+  goesOut(t: Pick<TelegramTurn, 'room' | 'threadId'>, object: 'message' | 'file' | 'voice', send: () => Promise<void>): Promise<void> {
+    const gate = this.ctx.s.outward;
+    if (t.room === undefined || !gate) return send();
+    const botId = this.ctx.s.threads.get(t.threadId)?.botId ?? this.linkedBotId() ?? '';
+    const action = { app: 'Telegram', verb: 'send', object, ...(t.room ? { to: t.room } : {}) };
+    return gate.holdAs({ threadId: t.threadId, botId }, actionSpec('send', action, `telegram:send_${object}`), send, () => undefined);
   }
 
   /** A file the bot sent, as Telegram's own kind of message (photo, audio, voice, video…), else as a document. */
@@ -674,13 +693,15 @@ export class TelegramRunner {
     // what it sent along the way (`said`, files, voice notes) went out already
     // LABIB: a bot's cards (show_component) go in words, after the reply's own (`text`, the card as markdown)
     const text = [...e.message.parts.filter((p): p is Extract<Part, { type: 'text' }> => p.type === 'text' && !p.said).map((p) => p.text), ...e.message.parts.flatMap((p) => (p.type === 'component' && p.text ? [p.text] : []))].join('\n\n').trim();
-    // asked by voice: the answer as a voice note first (quoting the question), the text under it; not when the bot spoke already
-    const spoke = !!text && !!t.voice && !t.spoken && await this.sendSpoken(t, e.message.id, text);
-    if (text) await this.sendText(t.chatId, text, spoke ? undefined : t.replyTo);
-    for (const p of e.message.parts) {
-      if (p.type !== 'file' || t.sentFiles?.has(p.file.id)) continue;
-      await this.sendFile(t.chatId, p.file).catch((err) => this.ctx.log.warn('telegram file failed', errMsg(err)));
-    }
+    const files = e.message.parts.flatMap((p) => (p.type === 'file' && !t.sentFiles?.has(p.file.id) ? [p.file] : []));
+    if (!text && !files.length) return;
+    // LABIB: into a group, the reply (its words, voice and files together) waits the countdown with Undo first
+    await this.goesOut(t, 'message', async () => {
+      // asked by voice: the answer as a voice note first (quoting the question), the text under it; not when the bot spoke already
+      const spoke = !!text && !!t.voice && !t.spoken && await this.sendSpoken(t, e.message.id, text);
+      if (text) await this.sendText(t.chatId, text, spoke ? undefined : t.replyTo);
+      for (const f of files) await this.sendFile(t.chatId, f).catch((err) => this.ctx.log.warn('telegram file failed', errMsg(err)));
+    });
   }
 
   /**
@@ -850,6 +871,8 @@ interface Inbox {
   timer: ReturnType<typeof setTimeout> | null;
   /** a voice note heard here: its recording (a file id) and what was said ('' for silence) */
   voice?: { recordingId: string; durationMs: number; text: string };
+  /** LABIB: it came from a group or channel, by its title ('' without one): see `TelegramTurn.room` */
+  room?: string;
 }
 
 /** At most `VOICE_SPEAK_MAX_CHARS` of a reply is read aloud, ending at a sentence (or word) where it can. */

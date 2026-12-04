@@ -378,6 +378,9 @@ importers:
       '@labib/notes':
         specifier: workspace:*
         version: link:../packages/notes
+      '@labib/outward':
+        specifier: workspace:*
+        version: link:../packages/outward
       '@labib/tasks':
         specifier: workspace:*
         version: link:../packages/tasks
@@ -855,6 +858,9 @@ importers:
       '@labib/notes':
         specifier: workspace:*
         version: link:../notes
+      '@labib/outward':
+        specifier: workspace:*
+        version: link:../outward
       '@labib/tasks':
         specifier: workspace:*
         version: link:../tasks
@@ -911,6 +917,9 @@ importers:
 
   labib/packages/webmcp:
     dependencies:
+      '@labib/outward':
+        specifier: workspace:*
+        version: link:../outward
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)

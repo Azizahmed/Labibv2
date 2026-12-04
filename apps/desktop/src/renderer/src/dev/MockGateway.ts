@@ -13,7 +13,8 @@
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
  *               LABIB: ?workspaces=1|studio|busy (Personal, Studio, Acme's team and an archived one; start in Studio; a
  *               switch refused while two bots work: dev/mockHandlers.ts)
- *               LABIB: ?outward=send|post|pay|delete (Appu starts an outward action: its countdown with Undo; &undo=30 sets its seconds)
+ *               LABIB: ?outward=send|post|pay|delete (Appu starts an outward action: its countdown with Undo; &undo=30 sets its seconds),
+ *               ?outward=shell|web|click|telegram (the same for a shell command, a page's tool or button, a Telegram group), ?outward=all
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
  *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)

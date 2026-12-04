@@ -2,12 +2,20 @@
  * Outward actions: what a bot does in the person's own accounts that other people see or that can't be taken back
  * (sending a message or an email, posting, paying, deleting). Each one waits a few seconds in the core before it runs
  * while the person's windows and phone count down with Undo (the owner's decision, 2026-12-04). The wait sits where
- * the core runs the bot's tool (`agent.apps.execute`, `agent.connectors.call`), so no window has to be open and no bot
- * can skip it: nothing here takes a call from a bot, and the length is the person's setting.
+ * the core runs the bot's action, so no window has to be open and no bot can skip it: nothing here takes a call from a
+ * bot, and the length is the person's setting. The core holds:
+ * - connected apps' and custom connectors' tools (`agent.apps.execute`, `agent.connectors.call`);
+ * - a web page's own tools and a click on a page's Send, Post, Pay or Delete button (WebMCP, `agent.web`);
+ * - a shell command that sends, posts, pays or deletes, when the agent asks before running it (./command.ts);
+ * - what a bot sends to a Telegram group, where people other than the person read it.
  *
  * Which tools are outward is read from their names, as Composio's slugs (`GMAIL_SEND_EMAIL`, `SLACK_CHAT_POST_MESSAGE`)
  * and custom connectors' tools (`mail__sendEmail`) spell them: the first verb that says what the tool does decides.
  */
+import { actionLabel, type OutwardAction } from './action';
+
+export { ACTION_OBJECTS, ACTION_VERBS, actionLabel, type ActionLang, type OutwardAction } from './action';
+export { CLAUDE_ASK_RULES, OPENCODE_BASH_RULES, OUTWARD_COMMAND_PATTERNS, commandOutward, commandSpec, simpleCommands, type CommandOutward } from './command';
 
 export type OutwardKind = 'send' | 'post' | 'pay' | 'delete';
 export const OUTWARD_KINDS: readonly OutwardKind[] = ['send', 'post', 'pay', 'delete'];
@@ -35,6 +43,25 @@ const MADE: Record<string, OutwardKind> = {
   MESSAGE: 'send', EMAIL: 'send', MAIL: 'send', CHAT: 'send',
   POST: 'post', TWEET: 'post', COMMENT: 'post', STATUS: 'post',
   PAYMENT: 'pay', CHARGE: 'pay', PAYOUT: 'pay', TRANSFER: 'pay', ORDER: 'pay',
+};
+
+// each outward verb as an action's verb (./action.ts), and the thing a verb names by itself (a DM is a message)
+const VERB_KEY: Record<string, string> = {
+  SEND: 'send', REPLY: 'reply', FORWARD: 'forward', INVITE: 'invite', SHARE: 'share', DM: 'send',
+  POST: 'post', PUBLISH: 'publish', TWEET: 'post', RETWEET: 'repost', COMMENT: 'comment',
+  PAY: 'pay', CHARGE: 'charge', PAYOUT: 'payout', REFUND: 'refund', TRANSFER: 'transfer', PURCHASE: 'buy', BUY: 'buy',
+  DELETE: 'delete', REMOVE: 'delete', TRASH: 'delete', DESTROY: 'delete', PURGE: 'delete', ERASE: 'delete',
+  CREATE: 'create', ADD: 'add', NEW: 'create', MAKE: 'create', SUBMIT: 'submit',
+};
+const VERB_OBJECT: Record<string, string> = { DM: 'message', TWEET: 'tweet' };
+// the words that name what a tool acts on (./action.ts `ACTION_OBJECTS`)
+const OBJECT_KEY: Record<string, string> = {
+  EMAIL: 'email', MAIL: 'email', MESSAGE: 'message', MSG: 'message', SMS: 'sms', VOICE: 'voice', CHAT: 'chat',
+  POST: 'post', TWEET: 'tweet', COMMENT: 'comment', REPLY: 'reply', STATUS: 'status', DRAFT: 'draft',
+  PAYMENT: 'payment', CHARGE: 'charge', PAYOUT: 'payout', TRANSFER: 'transfer', REFUND: 'refund', ORDER: 'order', INVOICE: 'invoice',
+  FILE: 'file', FOLDER: 'folder', PHOTO: 'photo', IMAGE: 'photo', DOCUMENT: 'document', DOC: 'document', EVENT: 'event',
+  CONTACT: 'contact', USER: 'user', MEMBER: 'user', CHANNEL: 'channel', PAGE: 'page', RECORD: 'record', ROW: 'record',
+  TASK: 'task', NOTE: 'note', ISSUE: 'issue', PR: 'pullRequest', REPO: 'repo', REPOSITORY: 'repo', RELEASE: 'release', PACKAGE: 'package',
 };
 
 /** A tool's name as words: `GMAIL_SEND_EMAIL`, `mail__sendEmail` and `send-email` all read SEND, EMAIL. */
@@ -81,11 +108,87 @@ export function outwardOf(names: readonly string[]): OutwardKind | null {
  * tool names are the app's own words, so they stay as they are in Arabic too.
  */
 export function toolLabel(name: string): string {
+  const { app, rest } = appOf(name);
+  const what = words(rest).map((w) => w.toLowerCase()).join(' ');
+  return what ? `${app} · ${what}` : app;
+}
+
+/** The app a tool belongs to, as `toolLabel` names it (`GMAIL_SEND_EMAIL` → Gmail, `mail__sendEmail` → Mail). */
+function appOf(name: string): { app: string; rest: string } {
   const [app, ...rest] = name.includes('__') ? name.split('__') : [name.split('_')[0] ?? name, name.split('_').slice(1).join('_')];
   const appWords = words(app ?? '').map((w) => w.toLowerCase()).join(' ');
-  const what = words(rest.join('_')).map((w) => w.toLowerCase()).join(' ');
-  const App = appWords.charAt(0).toUpperCase() + appWords.slice(1);
-  return what ? `${App} · ${what}` : App;
+  return { app: appWords.charAt(0).toUpperCase() + appWords.slice(1), rest: rest.join('_') };
+}
+
+/**
+ * What a tool does, as parts a language can say (./action.ts): its app, the verb that makes it outward and the first
+ * thing named after it (`SLACK_CHAT_POST_MESSAGE` → Slack, post, message). `app` names it when the name doesn't (a web
+ * page's tool, whose site is its app).
+ */
+export function toolAction(name: string, app?: string): OutwardAction {
+  const own = app === undefined ? appOf(name) : { app, rest: name };
+  const w = words(own.rest);
+  const kind = outwardKind(own.rest || name);
+  let at = w.findIndex((x) => VERB_KEY[x] && (VERBS[x] || MAKES.has(x)));
+  // a "create" that isn't the outward word itself (`STRIPE_CREATE_REFUND`): the outward verb after it says it better
+  const outwardAt = w.findIndex((x) => VERBS[x]);
+  if (outwardAt >= 0 && (at < 0 || !VERBS[w[at]!])) at = outwardAt;
+  const verbWord = at >= 0 ? w[at]! : undefined;
+  const verb = verbWord ? VERB_KEY[verbWord]! : kind ?? 'send';
+  let object = verbWord ? VERB_OBJECT[verbWord] : undefined;
+  for (let i = at + 1; !object && i < w.length; i++) {
+    const x = w[i]!;
+    if (x === 'PULL' && w[i + 1] === 'REQUEST') object = 'pullRequest';
+    else object = OBJECT_KEY[x] ?? OBJECT_KEY[x.replace(/S$/, '')];
+  }
+  return { app: own.app, verb, ...(object && object !== VERB_OBJECT_SAME[verb] ? { object } : {}) };
+}
+// a verb that already says its object ("refund" a refund) doesn't say it twice
+const VERB_OBJECT_SAME: Record<string, string> = { refund: 'refund', charge: 'charge', payout: 'payout', transfer: 'transfer', comment: 'comment', reply: 'reply' };
+
+/** What an outward action is, before it waits: its kind and what it runs, by name, as a person reads them and in parts. */
+export interface OutwardSpec {
+  kind: OutwardKind;
+  tools: string[];
+  labels: string[];
+  actions: OutwardAction[];
+}
+
+/** The spec of one action already known to be outward (a Telegram post, a shell command): `tool` is its name in the hold. */
+export function actionSpec(kind: OutwardKind, action: OutwardAction, tool: string): OutwardSpec {
+  return { kind, tools: [tool], labels: [actionLabel(action)], actions: [{ ...action }] };
+}
+
+/** The spec of a batch of tools when one of them is outward, else null (they run at once). */
+export function toolsSpec(tools: readonly string[], app?: string): OutwardSpec | null {
+  const kind = outwardOf(tools);
+  if (!kind) return null;
+  const actions = tools.map((t) => toolAction(t, app));
+  return { kind, tools: [...tools], labels: app === undefined ? tools.map(toolLabel) : actions.map((a) => actionLabel(a)), actions };
+}
+
+// a page's Arabic buttons: the verb or its imperative as a word of its own (so "اشترك", subscribe, and "نشرة", a
+// newsletter, are not "اشتر" and "نشر"); sending and deleting also take an object joined on ("أرسلها", "احذفه")
+const AR_BUTTON: [RegExp, OutwardKind][] = [
+  [/(^|\s)(أرسل|ارسل|إرسال|ارسال)/, 'send'],
+  [/(^|\s)(رد|الرد)(\s|$)/, 'send'],
+  [/(^|\s)(انشر|نشر)(\s|$)/, 'post'],
+  [/(^|\s)(ادفع|دفع|اشتر|شراء)(\s|$)|إتمام الشراء/, 'pay'],
+  [/(^|\s)(احذف|حذف)/, 'delete'],
+];
+
+/**
+ * A click on a page's button, by what the button says ("Send", "Pay now", "إرسال"): its spec when it acts outward,
+ * else null. The site is the action's app. A button that only looks or opens ("View post", "Add to cart") is not.
+ */
+export function clickSpec(site: string, label: string): OutwardSpec | null {
+  const text = label.trim().slice(0, 80);
+  if (!text) return null;
+  const kind = outwardKind(text) ?? AR_BUTTON.find(([re]) => re.test(text))?.[1];
+  if (!kind) return null;
+  // the button's own words say what it does (`click button (Send)`), in whichever language the page is in
+  const action: OutwardAction = { app: site, verb: 'click', object: 'button', to: text };
+  return { kind, tools: [`click: ${text}`], labels: [actionLabel(action)], actions: [action] };
 }
 
 /** One outward action waiting for its countdown, as the windows and the phone are told of it. */
@@ -94,9 +197,11 @@ export interface OutwardHold {
   threadId: string;
   botId: string;
   kind: OutwardKind;
-  /** the tools it runs, by name, and as a person reads them */
+  /** the tools it runs, by name, and as a person reads them (in English) */
   tools: string[];
   labels: string[];
+  /** the same in parts, for the windows and the phone to say in the person's language (./action.ts `actionLabel`) */
+  actions: OutwardAction[];
   createdAt: number;
   /** the whole countdown, and what was left of it when this was sent (each device counts from when it hears it) */
   delayMs: number;
@@ -130,6 +235,8 @@ export interface OutwardGate {
    * doesn't run, `notRun` makes the answer the bot gets. `failed` reads a result that came back as an error.
    */
   hold<T>(who: { threadId: string; botId: string }, tools: readonly string[], run: () => Promise<T>, notRun: (kind: OutwardKind, outcome: 'undone' | 'stopped', labels: string[]) => T, failed?: (r: T) => boolean): Promise<T>;
+  /** The same for an action the caller has already found outward (a shell command, a web page's tool, a Telegram post); null runs at once. */
+  holdAs<T>(who: { threadId: string; botId: string }, spec: OutwardSpec | null, run: () => Promise<T>, notRun: (kind: OutwardKind, outcome: 'undone' | 'stopped', labels: string[]) => T, failed?: (r: T) => boolean): Promise<T>;
   /** The person's Undo: true when it was still counting down (it then never runs), false when it had already gone. */
   undo(id: string, by?: string): boolean;
   /** A chat's turn was stopped: whatever it was counting down never runs. */
@@ -144,14 +251,15 @@ export function createOutwardGate(o: GateOptions): OutwardGate {
   const waiting = new Map<string, Waiting>();
   const left = (h: OutwardHold): OutwardHold => ({ ...h, leftMs: Math.max(0, h.createdAt + h.delayMs - now()) });
 
-  return {
-    async hold(who, tools, run, notRun, failed) {
-      const kind = outwardOf(tools);
-      if (!kind) return run();
+  const gate: OutwardGate = {
+    hold: (who, tools, run, notRun, failed) => gate.holdAs(who, toolsSpec(tools), run, notRun, failed),
+    async holdAs(who, spec, run, notRun, failed) {
+      if (!spec) return run();
+      const { kind } = spec;
       const delayMs = Math.max(0, o.delayMs());
       const hold: OutwardHold = {
-        id: o.newId(), threadId: who.threadId, botId: who.botId, kind, tools: [...tools], labels: tools.map(toolLabel),
-        createdAt: now(), delayMs, leftMs: delayMs,
+        id: o.newId(), threadId: who.threadId, botId: who.botId, kind, tools: [...spec.tools], labels: [...spec.labels],
+        actions: spec.actions.map((a) => ({ ...a })), createdAt: now(), delayMs, leftMs: delayMs,
       };
       const settle = (outcome: OutwardOutcome, by?: string) => o.settled({ id: hold.id, threadId: hold.threadId, botId: hold.botId, kind, outcome, ...(by ? { by } : {}) });
       const ended = await new Promise<{ outcome: 'go' | 'undone' | 'stopped'; by?: string }>((resolve) => {
@@ -192,4 +300,5 @@ export function createOutwardGate(o: GateOptions): OutwardGate {
       for (const w of [...waiting.values()]) w.end('stopped');
     },
   };
+  return gate;
 }

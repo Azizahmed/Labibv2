@@ -1,15 +1,18 @@
 /**
  * LABIB: a bot's outward actions (sending, posting, paying, deleting in the person's accounts) wait a countdown with
  * Undo in the core (labib/packages/outward). Through the real gateway, as a bot's bridge calls it: the action runs
- * only after the countdown, never after Undo, and no bot can reach Undo, the list or the setting.
+ * only after the countdown, never after Undo, and no bot can reach Undo, the list or the setting. The same for a shell
+ * command that sends (the agent's permission request is answered only after the countdown) and for what a bot sends
+ * into a Telegram group. (A web page's tools and buttons: labib/packages/webmcp/test/outward.test.ts.)
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
-import type { EventPayload, MethodParams } from '@appubot/protocol';
+import type { Bot, EventPayload, MethodParams } from '@appubot/protocol';
+import { CLAUDE_ASK_RULES } from '@labib/outward';
 import { createCore, type Core } from '../app';
 import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
@@ -19,6 +22,7 @@ const WS = WebSocket as unknown as typeof globalThis.WebSocket;
 const DELAY = 600;
 
 let core: Core;
+let runtime: FakeRuntime;
 let root: string;
 let owner: GatewayClient;
 /** what the fake apps ran, by tool */
@@ -55,7 +59,7 @@ beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'labib-outward-'));
   core = createCore({
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
-    runtime: (hooks) => new FakeRuntime(hooks),
+    runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
     computerBackends: () => [], helperTransport: () => null,
@@ -66,10 +70,14 @@ beforeAll(async () => {
   const apps = {
     checkTools: async (_bot: string, p: Pick<MethodParams<'agent.apps.execute'>, 'tools'>) => { if (p.tools.some((t) => t.tool_slug.startsWith('GITHUB_'))) throw Object.assign(new Error('GitHub isn\'t one of your apps'), { code: 'forbidden' }); },
     execute: async (_bot: string, p: MethodParams<'agent.apps.execute'>) => { ran.push(...p.tools.map((t) => t.tool_slug)); return { text: 'ok', isError: false }; },
+    // a chat's session asks which apps its bot has (none here)
+    botApps: () => [] as string[],
   };
   (core.services as unknown as { composioFor: () => typeof apps }).composioFor = () => apps;
   core.ctx.bus.on((e) => { if (e.event.startsWith('outward.')) events.push({ event: e.event, payload: e.payload }); });
   owner = await connectAs(core.ownerToken, 'desktop');
+  // an agent on AppuBot's approvals (OpenCode, Cursor…): Full access answers its asks in the core
+  await core.services.providers.upsert({ id: 'other', name: 'Other agent', command: 'fake-other', args: [], env: {} });
 }, 30_000);
 
 afterAll(async () => {
@@ -181,5 +189,130 @@ describe('outward actions wait with Undo', () => {
     await expect(owner.call('settings.update', { undoSeconds: 0 })).rejects.toThrow();
     await expect(owner.call('settings.update', { undoSeconds: 31 })).rejects.toThrow();
     expect((await owner.call('settings.update', { undoSeconds: 15 })).undoSeconds).toBe(15);
+  });
+});
+
+describe('a shell command that sends waits with Undo', () => {
+  const botOn = (modeId: string, providerId = 'other'): Bot => core.services.bots.create({ name: `Shell ${modeId} ${Math.random()}`, providerId, modeId } as Parameters<typeof core.services.bots.create>[0]);
+  const SEND = 'cd out && curl -X POST https://hooks.example.com/services/T0/B0/x -d \'{"text":"hi all"}\'';
+  const idle = (bot: Bot) => vi.waitFor(() => { const th = core.services.threads.chatFor(bot.id); if (th.status === 'error') throw new Error(JSON.stringify(core.services.threads.history(bot.id, { limit: 3 }).messages.map((m) => m.error ?? m.parts.map((p) => p.type)))); expect(th.status).toBe('idle'); }, { timeout: 5000 });
+
+  it('answers the agent only after the countdown on Full access, and Reject after Undo', async () => {
+    runtime.askKind = 'execute';
+    runtime.askCommand = SEND;
+    const bot = botOn('bypassPermissions');
+    core.services.chat.send({ botId: bot.id, text: 'post it', attachments: [], images: [] });
+    const hold = await until(() => pendingOf(SEND));
+    expect(hold).toMatchObject({ botId: bot.id, kind: 'send', labels: ['curl · send request (hooks.example.com)'], actions: [{ app: 'curl', verb: 'send', object: 'request', to: 'hooks.example.com' }] });
+    // not asked of the person: the countdown stands in for Full access's silent yes
+    expect(core.services.chat.listPermissions().some((p) => p.botId === bot.id)).toBe(false);
+    expect(await owner.call('outward.undo', { id: hold.id })).toEqual({ undone: true });
+    await idle(bot);
+    expect(runtime.lastChoice).toBe('reject');
+    expect(settledOf(hold.id)).toMatchObject({ outcome: 'undone' });
+
+    // the same, left to count down: allowed once the time is up
+    runtime.lastChoice = undefined;
+    const at = Date.now();
+    const before = events.length;
+    core.services.chat.send({ botId: bot.id, text: 'post it again', attachments: [], images: [] });
+    const again = await until(() => events.slice(before).find((e) => e.event === 'outward.pending')?.payload as EventPayload<'outward.pending'> | undefined);
+    expect(runtime.lastChoice).toBeUndefined();
+    await idle(bot);
+    expect(runtime.lastChoice).toBe('allow');
+    expect(Date.now() - at).toBeGreaterThanOrEqual(DELAY - 20);
+    expect(settledOf(again.id)).toMatchObject({ outcome: 'done' });
+  });
+
+  it('asks the person on Approve for me, with no countdown', async () => {
+    runtime.askCommand = SEND;
+    const bot = botOn('auto');
+    const before = events.length;
+    core.services.chat.send({ botId: bot.id, text: 'post it', attachments: [], images: [] });
+    const asked = await until(() => core.services.chat.listPermissions().find((p) => p.botId === bot.id));
+    expect(events.slice(before).some((e) => e.event === 'outward.pending')).toBe(false);
+    core.services.chat.respondPermission(asked.id, 'reject');
+    await idle(bot);
+    expect(runtime.lastChoice).toBe('reject');
+  });
+
+  it('lets a command that only reads through at once on Full access', async () => {
+    runtime.askCommand = 'curl -sSfL https://api.example.com/v1/items | jq .';
+    const bot = botOn('bypassPermissions');
+    const before = events.length;
+    const at = Date.now();
+    core.services.chat.send({ botId: bot.id, text: 'look', attachments: [], images: [] });
+    await idle(bot);
+    expect(runtime.lastChoice).toBe('allow');
+    expect(Date.now() - at).toBeLessThan(DELAY);
+    expect(events.slice(before).some((e) => e.event === 'outward.pending')).toBe(false);
+  });
+
+  it('starts Claude Code with ask rules for those commands, so it asks even on Full access', async () => {
+    runtime.reply = () => 'ok';
+    try {
+      const bot = botOn('bypassPermissions', 'claude-code');
+      core.services.chat.send({ botId: bot.id, text: 'hello', attachments: [], images: [] });
+      await idle(bot);
+      expect(runtime.created.at(-1)?.claudeAsk).toEqual(CLAUDE_ASK_RULES);
+    } finally { runtime.reply = null; runtime.askCommand = 'ls'; }
+  });
+});
+
+describe('what a bot sends into a Telegram group waits with Undo', () => {
+  const sent: [string, string][] = [];
+  const api = {
+    sendMessage: async (chat: string, text: string) => { sent.push([chat, text]); return { message_id: 1 }; },
+    sendChatAction: async () => true,
+  };
+  let channelId: string;
+  let threadId: string;
+  const runner = () => (core.services.channels as unknown as { runner(id: string): Record<string, unknown> }).runner(channelId) as unknown as { onCompleted(t: unknown, e: unknown): Promise<void> };
+  beforeAll(() => {
+    const bot = core.services.bots.list()[0]!;
+    threadId = core.services.threads.chatFor(bot.id).id;
+    channelId = core.services.channels.add({ botId: bot.id }).id;
+    Object.assign(runner(), { tg: { api }, tgId: 7 });
+  });
+  afterAll(() => { Object.assign(runner(), { tg: null, tgId: null }); });
+  const reply = (text: string) => ({ status: 'complete', message: { id: 'm', parts: [{ type: 'text', text }] } });
+
+  it('holds the reply to a group, sends nothing after Undo, and sends it once counted down', async () => {
+    const t = { runnerId: channelId, chatId: '-1001', threadId, room: 'Sales team' };
+    const undone = runner().onCompleted(t, reply('Quarter closed at 1.2M'));
+    const hold = await until(() => pendingOf('telegram:send_message'));
+    expect(hold).toMatchObject({ kind: 'send', threadId, labels: ['Telegram · send message (Sales team)'] });
+    expect(sent).toEqual([]);
+    await owner.call('outward.undo', { id: hold.id });
+    await undone;
+    await new Promise((r) => setTimeout(r, DELAY * 2));
+    expect(sent).toEqual([]);
+
+    const before = events.length;
+    const at = Date.now();
+    await runner().onCompleted(t, reply('Quarter closed at 1.3M'));
+    expect(Date.now() - at).toBeGreaterThanOrEqual(DELAY - 20);
+    expect(sent).toEqual([['-1001', 'Quarter closed at 1.3M']]);
+    expect(events.slice(before).map((e) => e.event)).toEqual(['outward.pending', 'outward.settled']);
+    sent.length = 0;
+  });
+
+  it('holds a message the bot sends mid-turn too, and drops it when the turn is stopped', async () => {
+    core.services.channels.trackTurn('msg_room', { runnerId: channelId, chatId: '-1002', threadId, room: '' });
+    const before = events.length;
+    core.services.channels.said('msg_room', 'Heads up, all');
+    const hold = await until(() => events.slice(before).find((e) => e.event === 'outward.pending')?.payload as EventPayload<'outward.pending'> | undefined);
+    expect(hold.labels).toEqual(['Telegram · send message']);
+    await owner.call('chat.cancel', { threadId });
+    await new Promise((r) => setTimeout(r, DELAY * 2));
+    expect(sent).toEqual([]);
+    expect(settledOf(hold.id)).toMatchObject({ outcome: 'stopped' });
+  });
+
+  it('answers the person in their own chat at once', async () => {
+    const before = events.length;
+    await runner().onCompleted({ runnerId: channelId, chatId: '5', threadId }, reply('Done'));
+    expect(sent).toEqual([['5', 'Done']]);
+    expect(events.slice(before).some((e) => e.event === 'outward.pending')).toBe(false);
   });
 });

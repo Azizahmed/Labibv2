@@ -160,10 +160,17 @@ const Empty = z.object({}).default({});
 
 /** LABIB: a bot's outward action counting down with Undo (labib/packages/outward `OutwardHold`) */
 export const OutwardKindSchema = z.enum(['send', 'post', 'pay', 'delete']);
+/**
+ * LABIB: what an outward action does, in parts a language can say (labib/packages/outward `actionLabel`): the app as it
+ * names itself, a verb and an object from the package's word lists, and where it goes
+ */
+export const OutwardActionSchema = z.object({ app: z.string(), verb: z.string(), object: z.string().optional(), to: z.string().optional() });
 export const OutwardHoldSchema = z.object({
   id: z.string(), threadId: z.string(), botId: z.string(), kind: OutwardKindSchema,
-  /** the tools it runs, by name and as a person reads them (`Gmail · send email`) */
+  /** the tools it runs, by name and as a person reads them in English (`Gmail · send email`) */
   tools: z.array(z.string()), labels: z.array(z.string()),
+  /** the same in parts, so the computer and the phone say it in the person's language; absent from an older computer */
+  actions: z.array(OutwardActionSchema).optional(),
   createdAt: z.number(),
   /** the whole countdown, and what was left of it when this was sent: each device counts down from when it hears it */
   delayMs: z.number(), leftMs: z.number(),

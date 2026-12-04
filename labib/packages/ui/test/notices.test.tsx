@@ -108,6 +108,24 @@ describe('a bot’s outward action on the notices', () => {
     expect(h.cards.get(outwardNoticeId('h1'))).toMatchObject({ title: 'تم التراجع', body: 'لم يُدفع شيء.' });
   });
 
+  it('says what it runs in Arabic from its parts, and keeps the computer’s words from an older one', async () => {
+    await arabic();
+    const h = host();
+    const o = createOutwardNotices(h);
+    const parts = { ...hold, tools: ['GMAIL_SEND_EMAIL', 'telegram:send_message'], labels: ['Gmail · send email', 'Telegram · send message (Sales team)'], actions: [{ app: 'Gmail', verb: 'send', object: 'email' }, { app: 'Telegram', verb: 'send', object: 'message', to: 'Sales team' }] };
+    o.pending(parts);
+    const plain = (x?: string) => x?.replace(/\u2068|\u2069/g, '');
+    expect(plain(h.cards.get(outwardNoticeId('h1'))!.body)).toBe('Gmail · إرسال بريد إلكتروني، Telegram · إرسال رسالة (Sales team)');
+    o.settled({ id: 'h1', threadId: 't1', botId: 'b1', kind: 'send', outcome: 'done' });
+    expect(plain(h.cards.get(outwardNoticeId('h1'))!.body)).toBe('Gmail · إرسال بريد إلكتروني، Telegram · إرسال رسالة (Sales team)');
+    // a computer from before the parts: its English words
+    o.pending({ ...hold, id: 'h2' });
+    expect(h.cards.get(outwardNoticeId('h2'))!.body).toBe('Gmail · send email');
+    setLocale('en');
+    o.pending({ ...parts, id: 'h3' });
+    expect(h.cards.get(outwardNoticeId('h3'))!.body).toBe('Gmail · send email, Telegram · send message (Sales team)');
+  });
+
   it('keeps a failed one as an error, and shows again what was counting down on connecting', () => {
     const h = host();
     const o = createOutwardNotices(h);

@@ -85,7 +85,9 @@ export class ChannelsService {
   said(agentMessageId: string, text: string): void {
     this.ctx.s.chatChannels?.said(agentMessageId, text); // LABIB: a turn Slack, Discord, WhatsApp or Teams started gets it too
     const t = this.telegramTurns.get(agentMessageId);
-    if (t) void this.runners.get(t.runnerId)?.sendText(t.chatId, text).catch((e) => this.ctx.log.warn('telegram message failed', errMsg(e)));
+    const runner = t && this.runners.get(t.runnerId);
+    // LABIB: into a Telegram group it waits the countdown with Undo first (`goesOut`)
+    if (t && runner) void runner.goesOut(t, 'message', () => runner.sendText(t.chatId, text)).catch((e) => this.ctx.log.warn('telegram message failed', errMsg(e)));
   }
 
   /** A file the bot sent mid-turn (`send_file`): a turn Telegram started gets it there at once. */
@@ -94,7 +96,9 @@ export class ChannelsService {
     const t = this.telegramTurns.get(agentMessageId);
     if (!t) return;
     (t.sentFiles ??= new Set()).add(file.id);
-    void this.runners.get(t.runnerId)?.sendFile(t.chatId, file).catch((e) => this.ctx.log.warn('telegram file failed', errMsg(e)));
+    const runner = this.runners.get(t.runnerId);
+    // LABIB: into a Telegram group it waits the countdown with Undo first (`goesOut`)
+    void runner?.goesOut(t, 'file', () => runner.sendFile(t.chatId, file)).catch((e) => this.ctx.log.warn('telegram file failed', errMsg(e)));
   }
 
   /**
@@ -110,7 +114,8 @@ export class ChannelsService {
     const runner = this.runners.get(t.runnerId);
     if (!runner) return;
     t.sending = (t.sending ?? Promise.resolve())
-      .then(() => runner.sendFile(t.chatId, caption ? { ...file, caption } : file))
+      // LABIB: into a Telegram group it waits the countdown with Undo first (`goesOut`)
+      .then(() => runner.goesOut(t, 'voice', () => runner.sendFile(t.chatId, caption ? { ...file, caption } : file)))
       .catch((e) => this.ctx.log.warn('telegram voice message failed', errMsg(e)));
   }
 

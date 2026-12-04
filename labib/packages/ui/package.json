@@ -68,6 +68,7 @@
     "@labib/genui": "workspace:*",
     "@labib/mcp-apps": "workspace:*",
     "@labib/notes": "workspace:*",
+    "@labib/outward": "workspace:*",
     "@labib/tasks": "workspace:*",
     "@labib/workspaces": "workspace:*",
     "@lezer/common": "^1.5.7",
