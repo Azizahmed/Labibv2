@@ -18,6 +18,8 @@ import { McpAppCard } from '@labib/ui/McpAppCard'; // LABIB: MCP Apps (a connect
 import { mcpAppsBridge } from './mcpAppsBridge'; // LABIB: MCP Apps
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
+import { iso, stepWords } from '@labib/ui/appWords'; // LABIB: the working row in the interface's language (release check 6cb8435, Found B)
+import { useT } from '../../lib/i18n'; // LABIB: in the interface's language
 import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
 import { VoiceNote } from '../voice/VoiceNote';
@@ -240,10 +242,11 @@ function Flow({ list, ctx }: { list: Chunk[]; ctx: Ctx }) {
 
 /** "Working for 12s" over a hairline: the counting-up twin of a settled turn's header. */
 function WorkingHeader({ since }: { since: number }) {
+  const t = useT(); // LABIB: in the interface's language
   return (
     <div className="mb-2">
-      <div className="-ml-0.5 pb-2 text-copy leading-normal text-muted">
-        Working for <span className="tabular-nums"><LiveElapsed since={since} /></span>
+      <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
+        {t('labib.app.work.for')} <span className="tabular-nums"><LiveElapsed since={since} /></span>
       </div>
       <div aria-hidden className="h-px w-full bg-border" />
     </div>
@@ -279,8 +282,9 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
   const thread = useStore((s) => s.threads.find((t) => t.id === threadId));
   const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? thread?.botId)));
   const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && t.source !== 'group' && t.status === 'waiting') : thread?.status === 'waiting'));
-  const label = needsYou ? (botId && bot ? `${bot.name} is waiting for you` : WORKING_STATES['needs-you'].label)
-    : botId && bot ? `${bot.name} is working` : (step ?? WORKING_STATES.working.label);
+  const t = useT(); // LABIB: said in the interface's language, a step by its plain words (@labib/ui appWords)
+  const label = needsYou ? (botId && bot ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : t('labib.app.work.waiting'))
+    : botId && bot ? t('labib.app.work.botWorking', { bot: iso(bot.name) }) : stepWords(step ?? WORKING_STATES.working.label);
   return (
     <AiStatus
       ref={syncAnimationsToTimelineOrigin}

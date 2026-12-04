@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Provider } from '@appubot/protocol';
 import { providerLogin, t as tr, tn } from '@appubot/chat-core';
 import { iso, machinePhrase } from '@labib/ui/onboarding'; // LABIB: setup in the window's language (labib.setup.*)
+// LABIB: a sign-in's plan ("No account needed", "API key") in the window's language, and the first bot named in it
+import { firstBotName, planWords } from '@labib/ui/appWords';
 import { useT } from '../../lib/i18n';
 import { MIRROR_ARROW } from './StepShell';
 import { ArrowRight, ChevronDown, RefreshCw } from '../../components/ui/icons';
@@ -42,7 +44,7 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
   const [more, setMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
-  const t = useT(); // LABIB
+  const t = useT(); // LABIB: in the interface's language
 
   const list = providers.filter((p) => !p.profile).sort((a, b) => order(a) - order(b));
   const shown = list.filter((p) => MAIN.includes(p.id) || providerLogin(p).kind !== 'not_installed' || more);
@@ -63,6 +65,14 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
     return () => window.removeEventListener('focus', f);
   }, []);
 
+  // LABIB: Skip still names the bot setup made in the window's language («لبيب» in Arabic)
+  const skip = async () => {
+    const first = getState().bots[0];
+    const name = firstBotName(getState().bots);
+    if (first && name) await call('bots.update', { id: first.id, patch: { name } }, { errorTitle: t('labib.setup.couldNotSave') });
+    onNext();
+  };
+
   const proceed = async () => {
     if (!selected) return onNext();
     setSaving(true);
@@ -82,7 +92,9 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
       }
       // the bot setup made rides along (it hasn't talked yet, so nothing is lost)
       const first = getState().bots[0];
-      if (first && first.providerId !== selected.id) await call('bots.update', { id: first.id, patch: { providerId: selected.id } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
+      // LABIB: on an Arabic first run it is named «لبيب» as it goes (the core names it "Labib"; release check 6cb8435)
+      const name = firstBotName(getState().bots);
+      if (first && (first.providerId !== selected.id || name)) await call('bots.update', { id: first.id, patch: { ...(first.providerId !== selected.id ? { providerId: selected.id } : {}), ...(name ? { name } : {}) } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
       onNext();
     } finally {
       setSaving(false);
@@ -96,7 +108,8 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
       onBack={onBack}
       actions={
         <>
-          {!selected ? <Button size="lg" variant="ghost" onClick={onNext}>{t('labib.setup.skip')}</Button> : null}
+          {/* LABIB: skipping names the first bot in the window's language too */}
+          {!selected ? <Button size="lg" variant="ghost" onClick={() => void skip()}>{t('labib.setup.skip')}</Button> : null}
           <Button size="lg" variant="primary" iconRight={ArrowRight} loading={saving} disabled={!selected} onClick={() => void proceed()} className={MIRROR_ARROW}>{t('labib.setup.continue')}</Button>
         </>
       }
@@ -130,8 +143,8 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
 function AgentCard({ provider: p, selected, onPick }: { provider: Provider; selected: boolean; onPick: () => void }) {
   const v = providerLogin(p);
   const ok = usable(p);
-  const t = useT(); // LABIB
-  const status = v.kind === 'logged_in' ? [t('labib.setup.agents.ready'), p.auth?.plan].filter(Boolean).join(' · ')
+  const t = useT(); // LABIB: in the interface's language
+  const status = v.kind === 'logged_in' ? [t('labib.setup.agents.ready'), planWords(p.auth?.plan)].filter(Boolean).join(' · ') // LABIB: the plan in the window's language
     : v.kind === 'unknown' ? t('labib.setup.agents.installed')
       : v.kind === 'logged_out' ? t('labib.setup.agents.signedOut')
         : v.kind === 'error' ? t('labib.setup.agents.error')
@@ -153,8 +166,10 @@ function AgentCard({ provider: p, selected, onPick }: { provider: Provider; sele
       <ProviderMark provider={p} size={38} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-copy font-medium text-fg">{p.name}</span>
-          {p.id === 'claude-code' ? <span className="ab-pill rounded-[5px] bg-surface-2 px-2 py-px text-[11px] font-medium text-fg-2">{t('labib.setup.recommended')}</span> : null}
+          {/* LABIB: the name is never cut beside the badge (in Arabic it read "…ude Code"): it keeps its width and reads
+              left to right, and the badge gives way first */}
+          <span dir="auto" className="max-w-full shrink-0 truncate text-copy font-medium text-fg">{p.name}</span>
+          {p.id === 'claude-code' ? <span className="ab-pill min-w-0 truncate rounded-[5px] bg-surface-2 px-2 py-px text-[11px] font-medium text-fg-2">{t('labib.setup.recommended')}</span> : null}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-note">
           <span className={cn('size-1.5 shrink-0 rounded-full', ok ? 'bg-success' : v.kind === 'logged_out' ? 'bg-attention' : 'bg-surface-3')} />

@@ -184,7 +184,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (!seenOnScreen(getState(), q.threadId) && toastHere(getState())) {
         // a member's question in a group opens the room, never its hidden thread
         const room = groupThreadOf(getState(), q.threadId);
-        pushToast({ title: 'Question for you', body: q.question, level: 'info', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: q.threadId }) });
+        // LABIB: its title in the window's language
+        pushToast({ title: t('labib.app.q.toast'), body: q.question, level: 'info', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: q.threadId }) });
       }
       return;
     }

@@ -14,7 +14,8 @@ import { AlertCircle, ChevronLeft, ChevronRight } from '../../components/ui/icon
 import { EmptyState, Icon, MarkdownEditor, Select, SettingsCard, Switch, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
-import { useT } from '../../lib/i18n'; // LABIB: the wizard row's words
+import { t as tr, useT } from '../../lib/i18n'; // LABIB: the wizard row's words, and every row's own (release check 6cb8435, Found B)
+import { iso } from '@labib/ui/appWords';
 import { COMPUTER_USE } from '../../lib/platform';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ModePicker, ThreadModelPicker } from '../chat/ComposerBar';
@@ -34,7 +35,9 @@ const LABIB_VOICE_BRIDGE: BotVoiceBridge = { voices: (id) => rpc('voice.cloud.vo
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
 /** a picker at a row's end: its value in the row's own type, its chevron on the row's right edge, a long name cut short */
-const ROW_PICKER = '-mr-2 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink';
+const ROW_PICKER = '-me-2 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink'; // LABIB: logical, so it reaches the row's end in Arabic too
+/** LABIB: a row's way in points onward in either direction */
+const ONWARD = 'shrink-0 text-muted rtl:-scale-x-100';
 
 /** One line of a list: what it is at the left, its value or control at the end. */
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -65,7 +68,7 @@ function BotModel({ bot }: { bot: Bot }) {
     } else if (n.modelId !== undefined) patch.modelId = n.modelId;
     if (n.effort !== undefined) patch.effort = n.effort;
     if (n.fast !== undefined) patch.fast = n.fast;
-    if (Object.keys(patch).length) void updateBot(bot, patch, { errorTitle: 'Could not save bot' });
+    if (Object.keys(patch).length) void updateBot(bot, patch, { errorTitle: tr('labib.app.bot.saveFailed') }); // LABIB: in the interface's language
   };
   return (
     <ModelPicker
@@ -98,11 +101,12 @@ function LoginsRow({ bot }: { bot: Bot }) {
   const value = bot.memberId ?? '';
   const owner = value ? { email: members.find((m) => m.id === value)?.email ?? value } : undefined;
   const canPick = admin && cloud.logins === 'own' && members.length > 0;
+  // LABIB: said in the interface's language
   return (
-    <Row label="Logins">
+    <Row label={tr('labib.app.bot.logins')}>
       {canPick ? (
-        <Select fit value={value} onChange={(e) => void updateBot(bot, { memberId: e.target.value }, { errorTitle: 'Could not save bot' })} aria-label="Whose logins">
-          <option value="">No one yet</option>
+        <Select fit value={value} onChange={(e) => void updateBot(bot, { memberId: e.target.value }, { errorTitle: tr('labib.app.bot.saveFailed') })} aria-label={tr('labib.app.bot.whoseLogins') /* LABIB: in the interface's language */}>
+          <option value="">{tr('labib.app.bot.noOne')}</option>
           {members.map((m) => <option key={m.id} value={m.id}>{m.email}</option>)}
         </Select>
       ) : <span className="min-w-0 truncate text-ui text-muted">{botLoginsText(cloud.logins, owner)}</span>}
@@ -116,6 +120,7 @@ function LoginsRow({ bot }: { bot: Bot }) {
  * now), so there is no Save button.
  */
 function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
+  const t = useT(); // LABIB: said in the interface's language
   const saved = bot.instructions ?? '';
   const [draft, setDraft] = useState(saved);
   const { queue, flush, busy } = useAutoSave(900);
@@ -126,7 +131,7 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
   const edit = (value: string) => {
     setDraft(value);
     // shown at once; a refusal is toasted and put back by updateBot itself
-    queue(() => updateBot(bot, { instructions: value }, { errorTitle: 'Could not save the instructions' }));
+    queue(() => updateBot(bot, { instructions: value }, { errorTitle: t('labib.app.bot.instructionsFailed') })); // LABIB: in the interface's language
   };
   return (
     <div className="flex h-full flex-col px-3.5 pt-1 pb-24">
@@ -134,23 +139,25 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
         <button
           type="button"
           onClick={() => { flush(); onBack(); }}
-          className="ab-pill squircle -ml-1.5 inline-flex h-8 items-center gap-1 rounded-control-sm pr-3 pl-1.5 text-copy text-fg outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+          // LABIB: logical sides and a back arrow that points back in Arabic too; its words in the interface's language
+          className="ab-pill squircle -ms-1.5 inline-flex h-8 items-center gap-1 rounded-control-sm pe-3 ps-1.5 text-copy text-fg outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
         >
-          <Icon icon={ChevronLeft} size={15} className="shrink-0 text-muted" />
-          Instructions
+          <Icon icon={ChevronLeft} size={15} className={ONWARD} />
+          {t('labib.app.bot.instructions')}
         </button>
         <span className="flex-1" />
-        {busy ? <span role="status" className="text-note text-muted">Saving…</span> : null}
+        {busy ? <span role="status" className="text-note text-muted">{t('labib.app.bot.saving') /* LABIB: in the interface's language */}</span> : null}
       </div>
       <MarkdownEditor
         value={draft}
         onChange={edit}
-        label="Instructions"
-        ariaLabel={`${bot.name}’s instructions`}
+        // LABIB: said in the interface's language
+        label={t('labib.app.bot.instructions')}
+        ariaLabel={t('labib.app.bot.instructionsOf', { name: iso(bot.name) })}
         accent={bot.color}
         lineNumbers={false}
         spellCheck
-        placeholder="How it should work, what to avoid, who it works for. Plain language is fine."
+        placeholder={t('labib.app.bot.instructionsHint') /* LABIB: in the interface's language */}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key.toLowerCase() === 's')) { e.preventDefault(); flush(); } }}
         className="min-h-0 flex-1"
       />
@@ -162,17 +169,17 @@ export function BotPanel() {
   const bot = useStore(selectSelectedBot);
   const thread = useStore(selectSelectedThread);
   const accessMissing = useComputerAccessMissing();
-  const t = useT(); // LABIB
+  const t = useT(); // LABIB: in the interface's language
   const voiceSettings = useStore((s) => s.settings?.voice); // LABIB: the Voice row's choices
   const providers = useStore((s) => s.providers); // LABIB: the Full access warning names the bot's engine
   /** the bot whose instructions are open (the row's right arrow) */
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
-  if (!bot) return <EmptyState title="No bot" body="Pick a bot to see what it runs on." />;
+  if (!bot) return <EmptyState title={t('labib.app.bot.none')} body={t('labib.app.bot.noneBody')} />; // LABIB: in the interface's language
   // the chat on screen, when it is this bot's
   const chat = thread?.botId === bot.id ? thread : undefined;
   const ctx = chat?.context;
   const pct = ctx ? Math.round(Math.min(1, ctx.used / ctx.size) * 100) : 0;
-  const save = (patch: Parameters<typeof updateBot>[1]) => void updateBot(bot, patch, { errorTitle: 'Could not save bot' });
+  const save = (patch: Parameters<typeof updateBot>[1]) => void updateBot(bot, patch, { errorTitle: t('labib.app.bot.saveFailed') }); // LABIB: in the interface's language
   // the Instructions row's own view (keyed by the bot, so another bot on screen starts on the list with its own text)
   if (instructionsFor === bot.id) return <Instructions key={bot.id} bot={bot} onBack={() => setInstructionsFor(null)} />;
 
@@ -182,7 +189,8 @@ export function BotPanel() {
       {/* a container: the model's row drops its effort and context size where the panel is narrow (ModelPicker).
           shrink-0 on every card: a card clips its content, so in a short window it would shrink instead of the tab scrolling */}
       <SettingsCard className="@container shrink-0">
-        <Row label="Model">
+        {/* LABIB: every row's words in the interface's language (release check 6cb8435, Found B) */}
+        <Row label={t('labib.app.bot.model')}>
           {chat
             // the chat's at once, and the bot's own from then on
             ? <ThreadModelPicker thread={chat} side="bottom" align="end" className={ROW_PICKER} onModel={(modelId) => save({ modelId })} />
@@ -190,12 +198,12 @@ export function BotPanel() {
         </Row>
         {chat ? (
           chat.modes.length > 1 ? (
-            <Row label="Permissions">
+            <Row label={t('labib.app.bot.permissions') /* LABIB: in the interface's language */}>
               <ModePicker thread={chat} side="bottom" align="end" className={ROW_PICKER} onMode={(modeId) => save({ modeId })} />
             </Row>
           ) : null
         ) : (
-          <Row label="Permissions">
+          <Row label={t('labib.app.bot.permissions') /* LABIB: in the interface's language */}>
             <PermissionPicker variant="chrome" side="bottom" align="end" className={ROW_PICKER} providerId={bot.providerId} value={bot.modeId ?? ''} onChange={(modeId) => save({ modeId })} />
           </Row>
         )}
@@ -207,28 +215,28 @@ export function BotPanel() {
           full={genericMode((chat ? chat.modeId : bot.modeId) ?? '') === 'bypassPermissions'}
         />
         {COMPUTER_USE ? (
-          <Row label="Computer use">
-            <Switch checked={bot.computerUse} onChange={(v) => save({ computerUse: v })} label="Computer use" />
+          <Row label={t('labib.app.bot.computerUse') /* LABIB: in the interface's language */}>
+            <Switch checked={bot.computerUse} onChange={(v) => save({ computerUse: v })} label={t('labib.app.bot.computerUse')} />
           </Row>
         ) : null}
         {/* macOS hasn't let AppuBot see and control the screen yet: a row like the others, its value the way to allow it */}
         {COMPUTER_USE && bot.computerUse && accessMissing ? (
-          <Row label="Mac access">
+          <Row label={t('labib.app.bot.macAccess') /* LABIB: in the interface's language */}>
             <button
               type="button"
               onClick={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))}
-              aria-label="macOS hasn’t given Labib Accessibility and Screen Recording yet. Allow"
-              className="ab-pill squircle -mr-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+              aria-label={t('labib.app.bot.macAccessAria') /* LABIB: in the interface's language */}
+              className="ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
             >
               <Icon icon={AlertCircle} size={14} className="shrink-0" />
-              Allow
-              <Icon icon={ChevronRight} size={13} className="shrink-0 opacity-70" />
+              {t('labib.app.bot.allow') /* LABIB: in the interface's language */}
+              <Icon icon={ChevronRight} size={13} className="shrink-0 opacity-70 rtl:-scale-x-100" />
             </button>
           </Row>
         ) : null}
         {/* a chief may message every bot at once and leads the groups it is in */}
-        <Row label="Chief">
-          <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label="Chief: can message every bot and leads its groups" />
+        <Row label={t('labib.app.bot.chief')}>
+          <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label={t('labib.app.bot.chiefSwitch')} />
         </Row>
         <LoginsRow bot={bot} />
         {/* LABIB: the bot's own voice: this computer's voices or a cloud provider's */}
@@ -236,35 +244,35 @@ export function BotPanel() {
         <button
           type="button"
           onClick={() => ui.openApps('connected')}
-          className={cn(ROW, 'w-full text-left outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]') /* LABIB: logical */}
         >
-          <span className={ROW_LABEL}>Apps</span>
+          <span className={ROW_LABEL}>{t('labib.app.bot.apps') /* LABIB: in the interface's language */}</span>
           <span className="flex-1" />
-          <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
+          <Icon icon={ChevronRight} size={15} className={ONWARD /* LABIB: points onward in Arabic too */} />
         </button>
         <button
           type="button"
           onClick={() => setInstructionsFor(bot.id)}
-          className={cn(ROW, 'w-full text-left outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]') /* LABIB: logical */}
         >
-          <span className={ROW_LABEL}>Instructions</span>
-          <span className="min-w-0 flex-1 truncate text-right text-ui text-muted">{bot.instructions?.trim() ? '' : 'None yet'}</span>
-          <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
+          <span className={ROW_LABEL}>{t('labib.app.bot.instructions')}</span>
+          <span className="min-w-0 flex-1 truncate text-end text-ui text-muted">{bot.instructions?.trim() ? '' : t('labib.app.bot.noneYet')}</span>
+          <Icon icon={ChevronRight} size={15} className={ONWARD} />
         </button>
         {/* LABIB: the bot wizard on this bot (name and look, instructions, skills, review) */}
         <button
           type="button"
           onClick={() => ui.openModal({ kind: 'new-bot', botId: bot.id })}
-          className={cn(ROW, 'w-full text-left outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
         >
           <span className={ROW_LABEL}>{t('labib.wizard.editRow')}</span>
           <span className="flex-1" />
-          <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
+          <Icon icon={ChevronRight} size={15} className={ONWARD} />
         </button>
         {ctx ? (
-          <Row label="Context">
-            <span className="text-ui tabular-nums text-muted">{pct}% full</span>
-            <span className="-mr-1.5 inline-flex"><ContextRing thread={chat} bot={bot} /></span>
+          <Row label={t('labib.app.bot.context') /* LABIB: in the interface's language */}>
+            <span className="text-ui tabular-nums text-muted">{t('labib.app.bot.contextFull', { pct: iso(`${pct}%`) })}</span>
+            <span className="-me-1.5 inline-flex"><ContextRing thread={chat} bot={bot} /></span>
           </Row>
         ) : null}
       </SettingsCard>

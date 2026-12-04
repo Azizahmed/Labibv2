@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { createPortal } from 'react-dom';
 import type { Provider } from '@appubot/protocol';
 import { agentChoices, modelDisplayName } from '@appubot/protocol';
-import { giftModelName, agentLimits, modelRowLimits, planLine, limitsForModel, modelLimitText, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core';
+import { giftModelName, agentLimits, modelRowLimits, planLine, limitsForModel, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core'; // LABIB: its limit words are Labib's (limitWords)
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, Star, Undo, Zap } from '../../components/ui/icons';
 import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Spinner, cn } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
@@ -19,6 +19,10 @@ import { ProviderLogo, RegistryIcon } from './providerLogos';
 import { fetchedChoices, prefetchChoices, useChoices } from './useChoices';
 import { ModelLimitBadge, ModelLimitsCard, PlanLineRow, TONE_TEXT } from './LimitMeter';
 import { refreshLimits, useNow } from './useLimits';
+// LABIB: the picker's own words, efforts and "Agent's default" in the interface's language (release check 6cb8435, Found B)
+import { effortWords } from '@labib/ui/appWords';
+import { backInWords, leftWords } from '@labib/ui/accountPages';
+import { t, t as tr, useT } from '../../lib/i18n';
 
 type Option = { id: string; name: string; description?: string };
 export interface ModelPick { providerId?: string; modelId?: string; effort?: string; fast?: boolean }
@@ -42,7 +46,7 @@ function hasProfiles(a: Agent, all: readonly Provider[]): boolean {
 /** The profile's name ("sarthakfour", "Main") for an agent with profiles, else ''. */
 export function profileLabel(a: Agent, all: readonly Provider[]): string {
   if (!hasProfiles(a, all)) return '';
-  return a.profile?.name ?? a.profileName ?? 'Main';
+  return a.profile?.name ?? a.profileName ?? t('labib.app.model.main'); // LABIB: in the interface's language
 }
 
 /** "Claude Code · sarthakfour", "Codex", plus why it may not work yet ("Not logged in", "Off"). */
@@ -52,7 +56,8 @@ function agentTitle(a: Agent, all: readonly Provider[]): string {
   const name = prof ? `${base} · ${prof}` : a.name;
   if (a.installed === undefined) return name;
   const v = providerLogin(a as Provider);
-  const why = v.kind === 'not_installed' || v.kind === 'logged_out' ? v.label : a.enabled === false ? 'Off' : '';
+  // LABIB: why, in the interface's language
+  const why = v.kind === 'not_installed' ? t('labib.setup.agents.notInstalled') : v.kind === 'logged_out' ? t('labib.setup.agents.signedOut') : a.enabled === false ? t('labib.app.model.off') : '';
   return why ? `${name} (${why})` : name;
 }
 
@@ -87,16 +92,22 @@ function useFavorites(): string[] {
   return useSyncExternalStore((f) => { favSubs.add(f); return () => favSubs.delete(f); }, () => favs);
 }
 
+/** LABIB: a model's limit as its title says it ("62% left", "Back in 47m", "Extra usage"), in the interface's language */
+function limitWords(m: ModelLimits, now: number): string {
+  return m.tone === 'extra' ? t('labib.usage.extraUsage') : m.tone === 'out' ? backInWords(m.backAt, now) : leftWords(m.left);
+}
+
 /* ---------- the effort ---------- */
 
 /** Fast mode's ⚡: the accent on a soft accent wash when on, muted when off; as tall as the reset beside the slider. */
 function FastToggle({ on, onToggle }: { on: boolean; onToggle: (next: boolean) => void }) {
+  useT(); // LABIB: its words in the interface's language
   return (
     <button
       type="button"
-      aria-label="Fast mode"
+      aria-label={t('labib.app.model.fastMode')}
       aria-pressed={on}
-      title={on ? 'Fast mode on' : 'Fast mode off'}
+      title={t(on ? 'labib.app.model.fastOn' : 'labib.app.model.fastOff')}
       onClick={() => onToggle(!on)}
       className={cn(
         'ab-pill rounded-md p-1 outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
@@ -203,7 +214,7 @@ function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
   const shown = draft ?? at;
   // an agent without a choice of effort keeps the same footer, still, so the panel never changes height
   const none = efforts.length < 2;
-  const name = none ? 'Set by the model' : draft !== null ? efforts[draft]?.name : efforts.find((e) => e.id === value)?.name ?? value;
+  const name = none ? t('labib.app.model.byModel') /* LABIB: in the interface's language */ : draft !== null ? efforts[draft]?.name : efforts.find((e) => e.id === value)?.name ?? value;
   const resettable = value !== defaultEffort && efforts.some((e) => e.id === defaultEffort);
   const defaultName = efforts.find((e) => e.id === defaultEffort)?.name ?? defaultEffort;
   const commit = (i: number) => {
@@ -216,13 +227,14 @@ function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <span className="flex min-w-0 items-center gap-1.5">
           {fast ? <FastToggle on={fast.on} onToggle={fast.onToggle} /> : null}
-          <span className="text-note text-muted">Effort</span>
+          <span className="text-note text-muted">{t('labib.app.model.effort')}</span>{/* LABIB: in the interface's language */}
         </span>
         <span className={cn('text-ui font-medium', none ? 'text-muted' : 'text-accent')}>{name}</span>
         <button
           type="button"
-          aria-label={`Reset effort to ${defaultName}`}
-          title={resettable ? `Back to ${defaultName}` : undefined}
+          // LABIB: in the interface's language
+          aria-label={t('labib.app.model.resetEffort', { name: defaultName })}
+          title={resettable ? t('labib.app.model.backTo', { name: defaultName }) : undefined}
           disabled={none || !resettable}
           onClick={() => onPick(defaultEffort)}
           className="ab-pill justify-self-end rounded-md p-1 text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:pointer-events-none disabled:opacity-35"
@@ -230,7 +242,7 @@ function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
           <Icon icon={Undo} size={13} />
         </button>
       </div>
-      <EffortTrack count={efforts.length} value={shown} disabled={none} onDraft={setDraft} onCommit={commit} label="Reasoning effort" valueText={name ?? ''} />
+      <EffortTrack count={efforts.length} value={shown} disabled={none} onDraft={setDraft} onCommit={commit} label={t('labib.app.model.reasoning') /* LABIB: in the interface's language */} valueText={name ?? ''} />
     </div>
   );
 }
@@ -343,7 +355,9 @@ export function ModelPicker({
   const agent = agents.find((a) => a.id === providerId) ?? { id: providerId, name: providerId };
   const current = useChoices(providerId, !ownModels);
   const curModels = ownModels ?? current.models;
-  const curEfforts = ownEfforts ?? current.efforts;
+  useT(); // LABIB: drawn again when the language changes
+  // LABIB: the efforts by the interface's word ("Medium" is «متوسط»); one Labib doesn't know keeps the agent's name
+  const curEfforts = useMemo(() => (ownEfforts ?? current.efforts).map((e) => ({ ...e, name: effortWords(e) })), [ownEfforts, current.efforts]);
   const withDefault = context !== 'thread';
 
   const [open, setOpen] = useState(false);
@@ -375,7 +389,7 @@ export function ModelPicker({
       out = models.map((m) => ({ key: favKey(tab, m.id), providerId: tab, modelId: m.id, name: m.name, ...(m.description ? { description: m.description } : {}) }));
       // a model the agent no longer lists stays visible while it is the current one
       if (tab === providerId && modelId && !models.some((m) => m.id === modelId)) out.unshift({ key: favKey(tab, modelId), providerId: tab, modelId, name: giftModelName(providers.find((a) => a.id === tab)) ?? modelDisplayName(modelId) });
-      if (withDefault) out.unshift({ key: favKey(tab, ''), providerId: tab, modelId: '', name: "Agent's default", isDefault: true });
+      if (withDefault) out.unshift({ key: favKey(tab, ''), providerId: tab, modelId: '', name: t('labib.app.mode.agentDefault'), isDefault: true }); // LABIB: in the interface's language
       if (unset) out.unshift({ key: UNSET_KEY, providerId: tab, modelId: '', name: unset.label, isDefault: true });
     }
     const q = query.trim().toLowerCase();
@@ -463,13 +477,14 @@ export function ModelPicker({
   /* trigger */
   const curModel = curModels.find((m) => m.id === modelId);
   // the agent's own name for it, else a Claude id read as a name ("claude-haiku-5-5" → "Haiku 5.5"), never the raw id
-  const modelName = modelId ? curModel?.name ?? giftModelName(agent) ?? modelDisplayName(modelId) : withDefault ? "Agent's default" : curModels[0]?.name ?? '';
+  const modelName = modelId ? curModel?.name ?? giftModelName(agent) ?? modelDisplayName(modelId) : withDefault ? t('labib.app.mode.agentDefault') /* LABIB: in the interface's language */ : curModels[0]?.name ?? '';
   const effortName = curEfforts.find((e) => e.id === effort)?.name ?? '';
-  const effortText = [effortName, fastAvailable && fast ? 'Fast' : ''].filter(Boolean).join(' · ');
+  const effortText = [effortName, fastAvailable && fast ? t('labib.app.model.fast') : ''].filter(Boolean).join(' · '); // LABIB: in the interface's language
   const prof = profileLabel(agent, providers);
   // what's left for this model, only when it matters: "· 18% left" in amber at 20% or under, "· back in 47m" in red
   const curLimits = modelId || context === 'thread' ? limitsForModel(limitsOf(providerId), { id: modelId || curModels[0]?.id || 'default', name: modelName, description: curModel?.description }, now) : undefined;
-  const limitSuffix = curLimits && curLimits.tone !== 'ok' ? (curLimits.tone === 'out' ? modelLimitText(curLimits, now).replace(/^Back/, 'back').replace(/^Used/, 'used') : curLimits.tone === 'extra' ? 'extra usage' : `${curLimits.left}% left`) : '';
+  // LABIB: said in the interface's language (in Arabic there is no capital to lower)
+  const limitSuffix = curLimits && curLimits.tone !== 'ok' ? (curLimits.tone === 'out' ? backInWords(curLimits.backAt, now).replace(/^Back/, 'back').replace(/^Used/, 'used') : curLimits.tone === 'extra' ? t('labib.usage.extraUsage').toLowerCase() : leftWords(curLimits.left)) : '';
   // When room runs short only the profile's name gives way (it truncates, and a narrow chat hides it, then the context
   // size and the effort); the model's name never shrinks: it is what the trigger is for. A very long custom model id is
   // the one exception, capped so it can't push everything else out.
@@ -489,7 +504,7 @@ export function ModelPicker({
       <Icon icon={ChevronDown} size={variant === 'chrome' ? 12 : 14} className={cn('shrink-0 text-muted', variant === 'chrome' ? 'ms-0.5 opacity-70' : 'ms-auto')} />
     </>
   );
-  const fullTitle = [agentTitle(agent, providers), modelName, effortText, contextSize ? `(${formatTokens(contextSize)})` : '', curLimits ? modelLimitText(curLimits, now).replace(/^(\d+)%$/, '$1% left') : ''].filter(Boolean).join(' · ');
+  const fullTitle = [agentTitle(agent, providers), modelName, effortText, contextSize ? `(${formatTokens(contextSize)})` : '', curLimits ? limitWords(curLimits, now) : ''].filter(Boolean).join(' · '); // LABIB: in the interface's language
 
   return (
     <>
@@ -512,8 +527,9 @@ export function ModelPicker({
           {tabs.map((t) => {
             const id = t === FAVS ? FAVS : t.id;
             const on = tab === id;
-            const name = t === FAVS ? 'Favourites' : agentTitle(t, providers);
-            const short = t === FAVS ? 'Favourites' : profileLabel(t, providers) || t.name;
+            // LABIB: in the interface's language
+            const name = t === FAVS ? tr('labib.app.model.favourites') : agentTitle(t, providers);
+            const short = t === FAVS ? tr('labib.app.model.favourites') : profileLabel(t, providers) || t.name;
             // an amber dot on an agent at 20% or less, red when something of it is used up
             const dot = t === FAVS ? undefined : agentLimits(limitsOf(t.id), now)?.tone;
             return (
@@ -532,7 +548,7 @@ export function ModelPicker({
               >
                 {t === FAVS ? <Icon icon={Star} size={14} className={cn(on && 'text-accent [&_path]:fill-current')} /> : <AgentGlyph agent={t} size={14} className={on ? undefined : 'opacity-80'} />}
                 {on ? <span className="max-w-[120px] truncate font-medium">{short}</span> : null}
-                {dot && dot !== 'ok' ? <span aria-label={dot === 'out' ? 'Used up' : 'Running low'} className={cn('absolute top-1 right-1 size-1.5 rounded-full', dot === 'out' ? 'bg-danger' : 'bg-attention')} /> : null}
+                {dot && dot !== 'ok' ? <span aria-label={tr(dot === 'out' ? 'labib.app.model.usedUp' : 'labib.app.model.low') /* LABIB: in the interface's language */} className={cn('absolute top-1 end-1 size-1.5 rounded-full', dot === 'out' ? 'bg-danger' : 'bg-attention')} /> : null}
                 {on ? <span aria-hidden className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-accent" /> : null}
               </button>
             );
@@ -548,8 +564,9 @@ export function ModelPicker({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onSearchKey}
-            placeholder="Search models…"
-            aria-label="Search models"
+            // LABIB: in the interface's language
+            placeholder={tr('labib.app.model.search')}
+            aria-label={tr('labib.app.model.searchAria')}
             className="h-7 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
           />
         </div>
@@ -585,7 +602,7 @@ export function ModelPicker({
                 {r.isDefault ? <span className="size-6 shrink-0" /> : (
                   <button
                     type="button"
-                    aria-label={fav ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}
+                    aria-label={tr(fav ? 'labib.app.model.unfav' : 'labib.app.model.fav', { name: r.name }) /* LABIB: in the interface's language */}
                     aria-pressed={fav}
                     onClick={(e) => { e.stopPropagation(); toggleFav(r.key); }}
                     className={cn(
@@ -602,13 +619,14 @@ export function ModelPicker({
           })}
           {!rows.length ? (
             <div className="flex h-full items-center justify-center gap-2 px-3 text-center text-ui text-muted">
-              {loading ? <><Spinner size={12} /> Loading models…</>
-                : query ? 'No models match.'
-                  : tab === FAVS ? 'Star a model to keep it here.'
-                    : 'This agent lists no models.'}
+              {/* LABIB: in the interface's language */}
+              {loading ? <><Spinner size={12} /> {tr('labib.app.model.loading')}</>
+                : query ? tr('labib.app.model.noMatch')
+                  : tab === FAVS ? tr('labib.app.model.starHint')
+                    : tr('labib.app.model.noModels')}
             </div>
           ) : loading ? (
-            <div className="flex h-8 items-center gap-2 px-2.5 text-ui text-muted"><Spinner size={12} /> Loading models…</div>
+            <div className="flex h-8 items-center gap-2 px-2.5 text-ui text-muted"><Spinner size={12} /> {tr('labib.app.model.loading') /* LABIB: in the interface's language */}</div>
           ) : null}
         </div>
 
@@ -621,7 +639,7 @@ export function ModelPicker({
           const a = agents.find((x) => x.id === r.providerId);
           return createPortal(
             <ModelLimitsCard
-              title={`${r.name} · ${modelLimitText(lim, now).replace(/^(\d+)%$/, '$1% left')}`}
+              title={`${r.name} · ${limitWords(lim, now) /* LABIB: in the interface's language */}`}
               subtitle={[a ? agentTitle(a, providers) : r.providerId, l.plan].filter(Boolean).join(' · ')}
               limits={l}
               model={lim}

@@ -16,6 +16,8 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
 import { LiveElapsed } from '../chat/LiveTimer';
+import { iso } from '@labib/ui/appWords'; // LABIB: a member at work, in the interface's language
+import { useT } from '../../lib/i18n'; // LABIB: in the interface's language
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { QuestionCard } from '../chat/QuestionCard';
 import { FormCard } from '../chat/FormCard';
@@ -174,12 +176,13 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   const bot = useStore((s) => s.bots.find((b) => b.id === botId));
   const needsYou = useStore((s) => s.threads.some((t) => t.source === 'group' && t.groupId === groupId && t.botId === botId && t.status === 'waiting'));
   const [since] = useState(() => Date.now());
+  const t = useT(); // LABIB: in the interface's language, as a chat's working row
   if (!bot) return null;
   return (
     <div ref={syncAnimationsToTimelineOrigin} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
       <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />
       <span className={cn('text-copy leading-normal text-muted', !needsYou && 'shimmer-group')}>
-        {needsYou ? `${bot.name} is waiting for you` : <>{bot.name} is working · <span className="tabular-nums"><LiveElapsed since={since} /></span></>}
+        {needsYou ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : <>{t('labib.app.work.botWorking', { bot: iso(bot.name) })} · <span className="tabular-nums"><LiveElapsed since={since} /></span></>}
       </span>
     </div>
   );

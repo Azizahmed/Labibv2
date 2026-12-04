@@ -8,7 +8,7 @@ import { memo, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { sentBubble } from '@appubot/chat-core';
 import type { Bot } from '@appubot/protocol';
-import { durationText, liveStep, spotIn, stepsTally, type Block, type BubbleSpot, type Row, type RoomRow, type Step } from '../core/chatView';
+import { durationText, failedWords, liveStep, spotIn, stepsTally, type Block, type BubbleSpot, type Row, type RoomRow, type Step } from '../core/chatView';
 import { retrySend, undoLearned } from '../platform/app';
 import { haptics } from '../platform/haptics';
 import { BotFace } from './BotFace';
@@ -137,7 +137,7 @@ function BlockView({ b, bot, threadId, messageId, live, spot }: { b: Block; bot?
 }
 
 export const RowView = memo(function RowView({ row, bot, threadId }: { row: Row; bot?: Pick<Bot, 'id' | 'name' | 'color'>; threadId?: string }) {
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const s = useStyles();
   if (row.kind === 'notice') {
     return <View style={{ alignItems: 'center' }}><NoteLine text={row.text} level={row.level} {...(row.learned ? { learned: row.learned } : {})} /></View>;
@@ -176,7 +176,7 @@ export const RowView = memo(function RowView({ row, bot, threadId }: { row: Row;
           <AppText size="small" tone="muted">{t('chat.working')}</AppText>
         </View>
       ) : null}
-      {row.error !== undefined ? <NoteLine text={row.error ? `${t('chat.failed')}: ${row.error}` : t('chat.failed')} level="error" /> : null}
+      {row.error !== undefined ? <NoteLine text={row.error ? `${t('chat.failed')}: ${failedWords(row.error, lang)}` : t('chat.failed')} level="error" /> : null}
       {row.stopped ? <AppText size="note" tone="muted">{t('chat.stopped')}</AppText> : null}
     </View>
   );

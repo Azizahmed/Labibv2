@@ -17,11 +17,12 @@ import { useBrowserTabLabel } from '@labib/ui/BrowserPanel'; // LABIB: its word,
 import { ResizeHandle } from './ResizeHandle';
 import { PanelTabs } from '../ui/PanelTabs';
 import { RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail's width, part of the sidebar's, and whether the chats panel beside it is open
+import { useT } from '../../lib/i18n'; // LABIB: the tabs in the interface's language (release check 6cb8435, Found B)
 
 /** The top row: Threads, Computer (on your AppuBot computer or a team's its screen; on This Mac, what a cloud computer
  * gives, `ComputerPromo`, since watching this Mac from itself makes no sense) and Advanced, whose own row of the rest
  * opens under it. */
-type TopTab = 'threads' | 'computer' | 'browser' /* LABIB */ | 'advanced';
+type TopTab = 'threads' | 'computer' | 'browser' /* LABIB: in the interface's language */ | 'advanced';
 const THREADS_TAB: TabItem<TopTab> = { id: 'threads', label: 'Threads' };
 const COMPUTER_TAB: TabItem<TopTab> = { id: 'computer', label: 'Computer' };
 // LABIB: the bot's pages in the Labib browser, for a bot on this computer only (the cloud computer has none); its label
@@ -37,7 +38,12 @@ const ADVANCED: TabItem<RightTab>[] = [
   { id: 'files', label: 'Files' },
 ];
 // LABIB: the owner's call (2026-11-30): the panel's close button away from the window's own
-const topOf = (t: RightTab): TopTab => (t === 'threads' || t === 'computer' || t === 'browser' /* LABIB */ ? t : 'advanced');
+/** LABIB: each tab's word, by its id (Details is the bot's own tab, `bot`) */
+const TAB_WORD: Record<string, string> = {
+  threads: 'labib.app.panel.threads', computer: 'labib.app.panel.computer', advanced: 'labib.app.panel.advanced', bot: 'labib.app.panel.details',
+  skills: 'labib.app.panel.skills', memory: 'labib.app.panel.memory', routines: 'labib.app.panel.routines', files: 'labib.app.panel.files',
+};
+const topOf = (t: RightTab): TopTab => (t === 'threads' || t === 'computer' || t === 'browser' /* LABIB: in the interface's language */ ? t : 'advanced');
 /** the Advanced tab picked last in this run, so Advanced reopens where it was left */
 let lastAdvanced: RightTab = 'bot';
 /** dev: `?screen=<state>` shows the Computer tab in the browser mock (no remote computer there) */
@@ -74,7 +80,7 @@ function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
     case 'files': return <FilesPanel />;
     case 'computer': return remote ? <ComputerPanel /> : <ComputerPromo />;
     // LABIB: the owner's call (2026-11-30): the panel's close button away from the window's own
-    case 'browser': return <BrowserTab />; // LABIB
+    case 'browser': return <BrowserTab />; // LABIB: in the interface's language
   }
 }
 
@@ -96,8 +102,10 @@ export function RightPanel() {
   const working = useStore((s) => { const t = selectSelectedThread(s); return !!t && t.botId === s.selectedBotId && t.status === 'running'; });
   const tab: RightTab = chosen === 'browser' && remote ? 'threads' : chosen; // LABIB: no Browser tab on a remote computer
   const top = topOf(tab);
-  const browserLabel = useBrowserTabLabel(); // LABIB
-  const tops = remote ? [THREADS_TAB, COMPUTER_TAB, ADVANCED_TAB] : [THREADS_TAB, COMPUTER_TAB, { ...BROWSER_TAB, label: browserLabel }, ADVANCED_TAB]; // LABIB: Browser on this computer
+  const browserLabel = useBrowserTabLabel(); // LABIB: in the interface's language
+  const t = useT(); // LABIB: the tabs' words
+  const said = <T extends string>(items: TabItem<T>[]): TabItem<T>[] => items.map((x) => (TAB_WORD[x.id] ? { ...x, label: t(TAB_WORD[x.id]!) } : x)); // LABIB: in the interface's language
+  const tops = said(remote ? [THREADS_TAB, COMPUTER_TAB, ADVANCED_TAB] : [THREADS_TAB, COMPUTER_TAB, { ...BROWSER_TAB, label: browserLabel }, ADVANCED_TAB]); // LABIB: Browser on this computer
   if (top === 'advanced') lastAdvanced = tab;
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
   const open = wantOpen && (!inGroup || (tab === 'computer' && remote));
@@ -127,13 +135,14 @@ export function RightPanel() {
             <div className="mt-3"><PanelTabs items={tops} value={top} onChange={(t) => ui.openRight(t === 'advanced' ? lastAdvanced : t)} /></div>
             {top === 'advanced' ? (
               // 8px into the side padding each way: the five fit on one line at the panel's own width (they wrap in a narrower one)
-              <div className="-mx-2 mt-1.5 max-w-[calc(100%+16px)]"><PanelTabs small items={ADVANCED} value={tab} onChange={(t) => ui.openRight(t)} /></div>
+              <div className="-mx-2 mt-1.5 max-w-[calc(100%+16px)]"><PanelTabs small items={said(ADVANCED) /* LABIB: in the interface's language */} value={tab} onChange={(t) => ui.openRight(t)} /></div>
             ) : null}
           </div>
         ) : null}
         <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>
       </div>
-      <ResizeHandle side="left" label="Resize side panel" width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />
+      {/* LABIB: its label in the interface's language */}
+      <ResizeHandle side="left" label={t('labib.app.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />
     </aside>
   );
 }

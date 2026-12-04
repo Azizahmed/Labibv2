@@ -48,6 +48,7 @@ import { mockAccountsOption } from './mockAccounts'; // LABIB: an agent's page w
 import { openAgentPage } from '@labib/ui/accounts';
 import { mockLibraryOption, seedLibraryPreview } from './mockLibrary'; // LABIB: the agent library in the preview
 import { plusActions } from '../features/rail/PlusMenu'; // LABIB: ?library=agent opens New agent as the + menu does
+import { seedLeftovers } from './mockLeftovers'; // LABIB: the release check's leftovers in the preview
 import { mockFullAccessOption, mockOutwardOption, quietForNotices } from './mockOutward'; // LABIB: a bot's outward action counting down with Undo, and the Full access warning
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
@@ -83,6 +84,7 @@ export class MockGateway implements GatewayLike {
     this.db = seed.snapshot;
     seedLibraryPreview(this.db); // LABIB: ?library=health, a library agent with a missing app and a missed routine
     this.messages = seed.messages;
+    seedLeftovers(this); // LABIB: ?opencode=free, ?failure=pool (dev/mockLeftovers.ts)
     this.handlers = createHandlers(this);
     quietForNotices(this); // LABIB: no agent update offer over `?outward=`, `?fullaccess=` and `?toasts=same`
     if (this.cloud) this.becomeCloud(opts.hostName);
@@ -225,7 +227,7 @@ export class MockGateway implements GatewayLike {
     // `&on=team`: the team Acme's shared computer on screen (a team state)
     if (new URLSearchParams(location.search).get('on') === 'team') this.later(() => void switchComputer('cloud', 'team_acme'), 300);
     // `&menu=computer`: the sidebar's computer dropdown opens by itself (screenshots of each `?cloud=` state)
-    if (mockOpenComputerMenu()) this.later(() => document.querySelector<HTMLButtonElement>('button[aria-label^="Computer:"]')?.click(), mockStartOnCloud() ? 2600 : 600);
+    if (mockOpenComputerMenu()) this.later(() => document.querySelector<HTMLButtonElement>('button[data-computer-menu]')?.click(), mockStartOnCloud() ? 2600 : 600); // LABIB: its label is in the interface's language
     this.afterFirstHello();
   }
 

@@ -28,6 +28,8 @@ import { CreditNotice, useCreditExhausted } from '../cloud/CreditNotice';
 import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { AgentHealthSlot } from '../agentHealth/AgentHealthHost'; // LABIB: a library agent's missing app or missed routine
+import { iso } from '@labib/ui/appWords'; // LABIB: the waiting line in the interface's language (release check 6cb8435)
+import { t as tr, tn, useT } from '../../lib/i18n'; // LABIB: in the interface's language
 
 const NONE: PermissionRequest[] = [];
 
@@ -36,6 +38,9 @@ function ElsewhereNotice({ requests }: { requests: PermissionRequest[] }) {
   const req = requests[0]!;
   const title = useStore((s) => threadTitle(s.threads.find((t) => t.id === req.threadId)));
   const more = new Set(requests.map((r) => r.threadId)).size - 1;
+  useT(); // LABIB: drawn again when the language changes
+  // LABIB: the thread's title keeps its own look inside the sentence, whichever side of it the language puts it
+  const [before, after] = tr('labib.app.elsewhere.waiting', { title: '\u0000' }).split('\u0000');
   return (
     <motion.div
       role="status"
@@ -45,10 +50,11 @@ function ElsewhereNotice({ requests }: { requests: PermissionRequest[] }) {
     >
       <Icon icon={ShieldQuestion} size={14} className="shrink-0 text-warning" />
       <p className="min-w-0 flex-1 truncate text-fg-2">
-        Waiting for you in <span className="text-fg">“{title}”</span>
-        {more > 0 ? <span className="text-muted"> and {more} other thread{more > 1 ? 's' : ''}</span> : null}
+        {/* LABIB: said in the interface's language, the title set apart */}
+        {before}<span className="text-fg">{iso(title)}</span>{after}
+        {more > 0 ? <span className="text-muted">{tn('labib.app.elsewhere.more', more, { n: more })}</span> : null}
       </p>
-      <Button size="xs" variant="secondary" onClick={() => void openThread(req.threadId)}>Open</Button>
+      <Button size="xs" variant="secondary" onClick={() => void openThread(req.threadId)}>{tr('labib.app.elsewhere.open') /* LABIB: in the interface's language */}</Button>
     </motion.div>
   );
 }
