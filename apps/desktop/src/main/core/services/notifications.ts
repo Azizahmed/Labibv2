@@ -1,6 +1,7 @@
 import { newId, type NotificationAccess, type PushKind } from '@appubot/protocol';
 import type { CoreCtx, NotifyResult } from '../context';
 import { RpcError } from '../util';
+import { noticeWords } from '@labib/ui/chatWordsCore'; // LABIB: the core's notices in the window's language
 
 /** electron-builder.yml's appId: System Settings finds the app's notification pane by it */
 const BUNDLE_ID = 'sa.labib.desktop';
@@ -55,7 +56,8 @@ export class NotificationsService {
    * (`kind`), which follows the same rule (`lib/store.ts` `toastHere`).
    */
   notify(o: NotifyOptions): void {
-    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
+    const said = noticeWords(o); // LABIB: "Ada reached its goal" → «حقّق Ada هدفه» in an Arabic window; a bot's own words kept
+    const payload = { id: newId('ntf'), title: said.title, body: said.body, threadId: o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
     // LABIB: a muted workspace (labib/packages/workspaces) stays quiet: no phone push and no system notification, the toast only
@@ -99,7 +101,8 @@ export class NotificationsService {
   /** Settings' "Send test": shown whatever the desktop switch says, so the user can see whether the OS lets it through. */
   async test(): Promise<NotifyResult> {
     try {
-      const r = await this.ctx.deps.nativeNotify('Labib', 'Notifications are working.');
+      const said = noticeWords({ title: 'Labib', body: 'Notifications are working.' }); // LABIB: in the window's language
+      const r = await this.ctx.deps.nativeNotify(said.title, said.body);
       if (r && !r.shown) this.ctx.log.warn('test notification not shown', r.error ?? '');
       return r ?? { shown: true };
     } catch (e) {

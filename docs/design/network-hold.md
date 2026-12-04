@@ -2,7 +2,8 @@
 
 Status: phase 0 (the gVisor spike, `network-hold-spike.md`) said go with REDIRECT; phase 1 (the core's side) is merged;
 phase 2 (Level 1 on the cloud computer) is built on `Azizahmed/nh-egress` and live on no computer yet (§10 says what
-it does and where it differs from this design). Written 2026-12-04 on `Azizahmed/network-hold` from `1590f2c`.
+it does and where it differs from this design); phase 3 (Level 2 for the listed services) is built on
+`Azizahmed/nh-level2` and live on no computer yet (§11). Written 2026-12-04 on `Azizahmed/network-hold` from `1590f2c`.
 Decision it follows: the owner's, 2026-12-04. Engines Labib can't hold at the tool level (Codex, Cursor, Grok,
 Copilot and Gemini on Full access, and scripts an agent writes) get a warning now, which is done (`fullAccessWarns`,
 `FullAccessNote`). A real hold at the network level comes later, built together with the gVisor sandbox that DEV-PLAN §3
@@ -205,7 +206,7 @@ The CA:
   can't sign for a bank or any host not on the list;
 - valid for at most 7 days;
 - trusted only by agent sessions, through their environment: `SSL_CERT_FILE` and `CURL_CA_BUNDLE` pointing at
-  `/run/labib/net/bundle.pem` (the system bundle plus the Labib CA), `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`,
+  `/run/labib-net/bundle.pem` (the system bundle plus the Labib CA; §11 says why not `/run/labib/net`), `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`,
   `GIT_SSL_CAINFO`, `PIP_CERT`, `CARGO_HTTP_CAINFO`, `DENO_CERT`, `AWS_CA_BUNDLE`. **Never** added to
   `/etc/ssl/certs`, never to Chromium's NSS store, never on the person's own computer.
 
@@ -508,3 +509,60 @@ What exists, and where it differs from the sections above.
   Docker with `runsc-net` (§7 step 4), which needs root to register the runtime; the commands are in the hostd README
   ("gVisor") and `network-hold-phase2.md`.
 
+## 11. Phase 3 as built (2026-12-04, `Azizahmed/nh-level2`)
+
+What exists, and where it differs from §3.2, §5 and §9. Results and the owner's commands are in
+`network-hold-phase3.md`.
+
+- **The CA** (`labib-egress/src/ca.rs`, `rcgen`). ECDSA P-256, made at each start of the egress, key in its memory
+  only. `basicConstraints` CA with path length 0; name constraints permit exactly the listed service hosts (12 today,
+  from `net-rules.json`'s services, never-touch hosts left out) and **exclude every IPv4 and IPv6 address**, so it can't
+  sign for an address either. Valid from an hour back (clock skew) for `--ca-days` (default and most 7). One leaf key per
+  start; a leaf per host, made on first use and kept. The egress **exits an hour before its CA ends**, and the start
+  script's loop starts it again with a new one (the folder is rewritten; sessions started after that read the new one).
+- **Where its public half lives.** `/run/labib-net/ca.pem` and `bundle.pem` (the system bundle plus the CA), 0644,
+  written by the egress as `labib-net` (temporary file, then rename). Not `/run/labib/net`: `/run/labib` belongs to the
+  agents' own user `labib`, which could swap a file the egress wrote. The start script makes the folder, empties it at
+  each start and stop. No file there ever holds a key (unit and integration tests check).
+- **Trust.** The core gives each agent session `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`,
+  `GIT_SSL_CAINFO`, `PIP_CERT`, `CARGO_HTTP_CAINFO`, `DENO_CERT`, `AWS_CA_BUNDLE` (the bundle) and
+  `NODE_EXTRA_CA_CERTS` (the CA alone), only while `bundle.pem` exists (`netTrust`, `LABIB_NET_CA_DIR`). Nothing
+  system-wide, not Chromium, not the person's terminals.
+- **git.** `git@github.com:` and `ssh://git@github.com/` become `https://github.com/` for sessions, through
+  `GIT_CONFIG_COUNT` after any count already set, given only where level 2 is on (without it, an HTTPS push would
+  pass). **GitHub only**, not GitLab and Bitbucket as §9.5 said: their HTTPS has no level 2 rules, so rewriting them
+  would turn a held SSH push into an unheld one. What still goes to port 22 of `github.com`, `gitlab.com` or
+  `bitbucket.org` (`git.ssh`), or to their SSH-over-443 hosts (`git.ssh-alt`), waits whole as "Git over SSH · send
+  request (host)".
+- **What is terminated.** A session's TLS whose name (SNI, or for a connection without one, the resolver's book) is a
+  listed service host, on any port. `CONNECT` to such a host opens the tunnel first and decides on what comes through:
+  TLS is terminated, plain HTTP gets the request rules (closing phase 2's gap of plain HTTP inside `CONNECT`), and a TLS
+  name other than the tunnel's is reset. One connection serves one service: a request whose authority isn't the
+  certificate's name gets `421`. `CONNECT` and `Upgrade` (WebSockets) inside get `501`. HTTP/2 with up to 128 streams
+  (a held write waits on its own stream while reads on the same connection carry on), or HTTP/1.1.
+- **Deciding.** Method and path by the rules; GraphQL (`github.graphql`) by the operation word in at most the first
+  4096 bytes of the body (`labib-netrules/src/graphql.rs`, the same answers as `net.ts` on the shared cases), read in
+  memory and sent on whole. `git push`'s empty probe (`POST …/git-receive-pack` with the 4-byte body `0000`) passes;
+  the real pack waits. A held request's body is read only to send it on after "go".
+- **Upstream.** Its own TLS, verified against the system's roots (`--system-roots`), with ALPN to match the program's.
+  An upstream that can't prove its name gets the program a `502`; nothing is downgraded. `--upstream-roots` adds a file
+  of roots, for tests only.
+- **Undo.** A `403` with `Labib-Outward: undone` (or `stopped`, `unanswered`) and the `notRunText` words, as in phase 2;
+  HTTP/1.1 also closes the connection. The refusal is repeated at once for 60 s, as in phase 2.
+- **A program hanging up while it waits** sends nothing: HTTP/2 drops the stream; for HTTP/1.1, which isn't read while
+  a request waits, the egress watches the socket's TCP state. The core is told `gone` either way.
+- **Fallback.** A program that refuses the certificate, by an alert, a reset or a close during the handshake, **or by
+  finishing the handshake and hanging up within 5 s without a single request** (curl, git and other OpenSSL programs
+  check the certificate only after the handshake, which the spike's classifier didn't foresee), puts that session and
+  host on level 1 for an hour after its last use: the next connection waits whole as "<Service> · send request", then is
+  spliced as sent. The core is told `{"op":"fallback","gid","host"}`; the log line has the group and the service id
+  only.
+- **Logs.** As phase 2: time, group, rule id, level, outcome and duration per held request; no host, path, header or
+  body. The canary (a token in `Authorization` and a body, through plain HTTP, SMTP and level 2 over HTTP/1.1 and
+  HTTP/2, and a commit message pushed through it) is in no log, card, core output, session environment or certificate
+  file (integration test).
+- **Level 2 off** when the system bundle can't be read, the roots are empty, or the folder can't be written: the egress
+  keeps phase 2's behaviour (HTTPS to services passes), says so in its log and its health (`"level2": false`), and the
+  core gives sessions no trust and no git rewrite. The start script's last line says which.
+- **Not built:** WebSockets inside level 2, HTTP/3 (UDP stays refused), the window's and phone's words for a fallback,
+  and level 2 in the local VM's door (phase 4).

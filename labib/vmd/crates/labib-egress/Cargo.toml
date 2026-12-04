@@ -18,3 +18,14 @@ serde.workspace = true
 serde_json.workspace = true
 # one task per connection, not a thread pair: the spike's thread stub used 84 MB at 200 connections under gVisor
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros"] }
+# Level 2 (phase 3): Labib's own TLS towards the agent's program, a verified one upstream, HTTP/1.1 and HTTP/2 in between
+bytes = "1"
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", default-features = false, features = ["http1", "http2", "server", "client"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+time = { version = "0.3", default-features = false, features = ["std"] }

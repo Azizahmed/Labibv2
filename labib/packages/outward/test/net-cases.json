@@ -776,6 +776,78 @@
         }
       },
       "label": "SMTP · send email"
+    },
+    {
+      "in": {
+        "host": "github.com",
+        "port": 22,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "git.ssh",
+        "kind": "post",
+        "action": {
+          "app": "Git over SSH",
+          "verb": "send",
+          "object": "request",
+          "to": "github.com"
+        }
+      },
+      "label": "Git over SSH · send request (github.com)"
+    },
+    {
+      "in": {
+        "host": "ssh.github.com",
+        "port": 443,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "git.ssh-alt",
+        "kind": "post",
+        "action": {
+          "app": "Git over SSH",
+          "verb": "send",
+          "object": "request",
+          "to": "ssh.github.com"
+        }
+      },
+      "label": "Git over SSH · send request (ssh.github.com)"
+    },
+    {
+      "in": {
+        "host": "gitlab.com",
+        "port": 443,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "github.com",
+        "method": "POST",
+        "path": "/acme/site.git/git-receive-pack",
+        "gid": "labib-n07",
+        "whole": true
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "github-git.connection",
+        "kind": "send",
+        "action": {
+          "app": "GitHub",
+          "verb": "send",
+          "object": "request"
+        }
+      },
+      "label": "GitHub · send request"
     }
   ],
   "answers": [
@@ -894,6 +966,72 @@
         "cache-control": "no-store"
       },
       "body": "{\"error\":{\"code\":\"labib_unanswered\",\"message\":\"Not done: Labib isn't answering, so GitHub · create issue (acme/site), GitHub · push commits was not sent (post). Try again in a moment.\"}}"
+    }
+  ],
+  "graphql": [
+    {
+      "body": "{\"query\":\"query { viewer { login } }\"}",
+      "op": "query"
+    },
+    {
+      "body": "{\"query\":\"{ viewer { login } }\",\"variables\":{}}",
+      "op": "query"
+    },
+    {
+      "body": "{\"query\":\"mutation($i: CreateIssueInput!) { createIssue(input: $i) { issue { id } } }\"}",
+      "op": "mutation"
+    },
+    {
+      "body": "{\"query\":\"\\n  mutation AddComment { addComment }\"}",
+      "op": "mutation"
+    },
+    {
+      "body": "{\"query\":\"query A { a } mutation B { b }\",\"operationName\":\"B\"}",
+      "op": "mutation"
+    },
+    {
+      "body": "[{\"query\":\"query { a }\"},{\"query\":\"mutation { b }\"}]",
+      "op": "mutation"
+    },
+    {
+      "body": "{\"query\":\"subscription { x }\"}",
+      "op": "subscription"
+    },
+    {
+      "body": "{\"id\":\"persisted-123\"}",
+      "op": "unknown"
+    },
+    {
+      "body": "{\"query\":\"query { a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a  }\"}",
+      "op": "unknown"
+    },
+    {
+      "body": "{\"query\":\"query { mutations }\"}",
+      "op": "query"
+    },
+    {
+      "body": "{\"query\":\"query { a(x: \\\"mutation\\\") }\"}",
+      "op": "mutation"
+    },
+    {
+      "body": "{\"query\" : \"# mutation\\nquery { a }\"}",
+      "op": "mutation"
+    },
+    {
+      "body": "{\"query\":\"#c\\n{ a }\"}",
+      "op": "unknown"
+    },
+    {
+      "body": "{\"query\":\"query { a }\", \"query\":\"subscription { b }\"}",
+      "op": "unknown"
+    },
+    {
+      "body": "{\"query\":\"subscription S { a }\"} {\"query\":\"subscription { b }\"}",
+      "op": "subscription"
+    },
+    {
+      "body": "",
+      "op": "unknown"
     }
   ]
 }

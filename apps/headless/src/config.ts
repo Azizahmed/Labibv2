@@ -55,7 +55,13 @@ export interface HeadlessConfig {
    * network groups and the egress and proved them (`/run/labib/net-ready`), and the agents run as their own user.
    * Off, nothing changes: agents run with the user's own group and the Full-access warning says what isn't held.
    */
-  netHold?: { socketPath: string; /** the egress's group (`labib-net`), given the socket so the egress may connect */ group?: number };
+  netHold?: {
+    socketPath: string;
+    /** the egress's group (`labib-net`), given the socket so the egress may connect */
+    group?: number;
+    /** where the egress writes Labib's certificate for agent sessions (level 2) */
+    caDir: string;
+  };
 }
 
 const HELP = `labib-headless: Labib's core on a cloud computer, without a window.
@@ -83,6 +89,7 @@ deleted, how the image's start script hands them over without leaving them in th
   LABIB_NET_READY            the file whose presence turns the network hold on (default /run/labib/net-ready)
   LABIB_EGRESS_SOCKET        where the network hold's egress reaches the core (default /run/labib/egress.sock)
   LABIB_EGRESS_GROUP         the egress's group, which may open that socket (default: labib-net's, from /etc/group)
+  LABIB_NET_CA_DIR           where the egress writes the certificate agent sessions trust (default /run/labib-net)
 `;
 
 export const usage = (): string => HELP;
@@ -166,5 +173,8 @@ export function groupId(name: string, groupFile = '/etc/group'): number | undefi
 
 function netHoldConfig(env: Record<string, string | undefined>): NonNullable<HeadlessConfig['netHold']> {
   const group = env.LABIB_EGRESS_GROUP ? int(env.LABIB_EGRESS_GROUP, 'LABIB_EGRESS_GROUP', 0) : groupId('labib-net');
-  return { socketPath: resolve(env.LABIB_EGRESS_SOCKET || '/run/labib/egress.sock'), ...(group !== undefined ? { group } : {}) };
+  return {
+    socketPath: resolve(env.LABIB_EGRESS_SOCKET || '/run/labib/egress.sock'), ...(group !== undefined ? { group } : {}),
+    caDir: resolve(env.LABIB_NET_CA_DIR || '/run/labib-net'),
+  };
 }

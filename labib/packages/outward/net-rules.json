@@ -919,6 +919,35 @@
       "kind": "send",
       "verb": "send",
       "object": "message"
+    },
+    {
+      "id": "git.ssh",
+      "app": "Git over SSH",
+      "hosts": [
+        "github.com",
+        "gitlab.com",
+        "bitbucket.org"
+      ],
+      "ports": [
+        22
+      ],
+      "kind": "post",
+      "verb": "send",
+      "object": "request",
+      "to": "{host}"
+    },
+    {
+      "id": "git.ssh-alt",
+      "app": "Git over SSH",
+      "hosts": [
+        "ssh.github.com",
+        "altssh.gitlab.com",
+        "altssh.bitbucket.org"
+      ],
+      "kind": "post",
+      "verb": "send",
+      "object": "request",
+      "to": "{host}"
     }
   ],
   "words": {

@@ -12,7 +12,8 @@ import { createOutwardGate, type OutwardHold, type OutwardSettled } from '@labib
 import type { AgentRuntime, CreateSessionOptions, SessionInfo } from '@appubot/agent-runtime';
 import { NET_LEASE_ENV, SETPRIV, asUser, forkAsUser, resolveNetLeases, sessionGroup, setprivArgs, shellAsUser } from '../src/agentUser';
 import { groupId, parseConfig } from '../src/config';
-import { GidPool, NetPoolFull, Tickets, TICKET_MS, chatFor, leaseSessions, liveSessionGroups, readHold, startNetHold, type NetHoldHost, type NetLease } from '../src/netHold';
+import { execFileSync } from 'node:child_process';
+import { GidPool, NetPoolFull, Tickets, TICKET_MS, chatFor, leaseSessions, liveSessionGroups, netTrust, netTrustEnv, readHold, startNetHold, type NetHoldHost, type NetLease } from '../src/netHold';
 
 describe('a session\'s programs run in its own group', () => {
   afterEach(() => resolveNetLeases(undefined));
@@ -135,6 +136,24 @@ describe('the runtime leases a group for every session', () => {
     expect(p.get('labib-n00')).toMatchObject({ threadId: 't1', botId: 'b1', providerId: 'codex', sessionId: info.id, open: true });
     await rt.closeSession(info.id);
     expect(p.get('labib-n00')?.open).toBe(false);
+  });
+
+  it('gives a session level 2\'s trust only while the egress\'s certificate is there (§3.2)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nh-ca-'));
+    try {
+      const f = fakeRuntime();
+      const rt = leaseSessions(f.rt, new GidPool({ newKey: () => 'sk-test-0000-key' }), undefined, netTrust(dir));
+      await rt.createSession({ providerId: 'codex', cwd: '/w', env: { APPUBOT_THREAD_ID: 't1', APPUBOT_BOT_ID: 'b1' } });
+      expect(f.seen[0]!.env).toEqual({ APPUBOT_THREAD_ID: 't1', APPUBOT_BOT_ID: 'b1', [NET_LEASE_ENV]: 'sk-test-0000-key' });
+      writeFileSync(join(dir, 'bundle.pem'), '-----BEGIN CERTIFICATE-----\n');
+      await rt.createSession({ providerId: 'codex', cwd: '/w', env: { APPUBOT_THREAD_ID: 't2', APPUBOT_BOT_ID: 'b1', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 'bot' } });
+      const env = f.seen[1]!.env!;
+      expect(env).toMatchObject({ SSL_CERT_FILE: join(dir, 'bundle.pem'), GIT_SSL_CAINFO: join(dir, 'bundle.pem'), NODE_EXTRA_CA_CERTS: join(dir, 'ca.pem'), GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_COUNT: '3' });
+      expect(env.GIT_CONFIG_KEY_1).toBe('url.https://github.com/.insteadOf');
+      expect(env[NET_LEASE_ENV]).toBe('sk-test-0000-key');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('closes the lease when the session fails to start, or ends on its own', async () => {
@@ -439,7 +458,8 @@ describe('the network hold is off unless the computer proved it', () => {
       expect(parseConfig(args, { ...env, LABIB_NET_READY: ready }, '/x').netHold).toBeUndefined();
       expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_SOCKET: '/run/x.sock' }, '/x').netHold).toMatchObject({ socketPath: '/run/x.sock' });
       // the egress runs as labib-net: the socket is given its group, or the egress could not connect and every send would be refused
-      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_GROUP: '998' }, '/x').netHold).toEqual({ socketPath: '/run/labib/egress.sock', group: 998 });
+      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_EGRESS_GROUP: '998' }, '/x').netHold).toEqual({ socketPath: '/run/labib/egress.sock', group: 998, caDir: '/run/labib-net' });
+      expect(parseConfig(args, { ...env, LABIB_AGENT_USER: 'labib', LABIB_NET_READY: ready, LABIB_NET_CA_DIR: '/run/x' }, '/x').netHold).toMatchObject({ caDir: '/run/x' });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -456,5 +476,29 @@ describe('the network hold is off unless the computer proved it', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('level 2\'s trust for agent sessions (§3.2, §9.5)', () => {
+  it('points every root store the spike found at Labib\'s bundle, Node at the certificate alone', () => {
+    const e = netTrustEnv('/run/labib-net');
+    for (const k of ['SSL_CERT_FILE', 'CURL_CA_BUNDLE', 'REQUESTS_CA_BUNDLE', 'GIT_SSL_CAINFO', 'PIP_CERT', 'CARGO_HTTP_CAINFO', 'DENO_CERT', 'AWS_CA_BUNDLE']) {
+      expect(e[k], k).toBe('/run/labib-net/bundle.pem');
+    }
+    expect(e.NODE_EXTRA_CA_CERTS).toBe('/run/labib-net/ca.pem');
+    expect(e.GIT_CONFIG_COUNT).toBe('2');
+    // a nonsense count already there is not built on
+    expect(netTrustEnv('/d', { GIT_CONFIG_COUNT: 'x' }).GIT_CONFIG_KEY_0).toBe('url.https://github.com/.insteadOf');
+  });
+
+  it('makes git reach GitHub\'s SSH remotes over HTTPS, so a push is told from a fetch', () => {
+    const e = netTrustEnv('/run/labib-net', { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 'bot' });
+    const git = (url: string) => execFileSync('git', ['ls-remote', '--get-url', url], { env: { PATH: process.env.PATH, HOME: tmpdir(), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 'bot', ...e }, encoding: 'utf8' }).trim();
+    expect(git('git@github.com:acme/site.git')).toBe('https://github.com/acme/site.git');
+    expect(git('ssh://git@github.com/acme/site.git')).toBe('https://github.com/acme/site.git');
+    // GitLab's and Bitbucket's HTTPS isn't read at level 2, so their SSH is left alone and waits whole (git.ssh)
+    expect(git('git@gitlab.com:acme/site.git')).toBe('git@gitlab.com:acme/site.git');
+    expect(git('ssh://git@bitbucket.org/acme/site.git')).toBe('ssh://git@bitbucket.org/acme/site.git');
+    expect(git('git@git.example.com:acme/site.git')).toBe('git@git.example.com:acme/site.git');
   });
 });

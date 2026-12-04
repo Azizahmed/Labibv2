@@ -39,3 +39,17 @@ path = "fuzz_targets/dns_message.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "graphql_body"
+path = "fuzz_targets/graphql_body.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "request_rules"
+path = "fuzz_targets/request_rules.rs"
+test = false
+doc = false
+bench = false

@@ -5,22 +5,25 @@
 #   inner.sh <egress binary> <this folder> <repository root> <out folder>
 #
 # Layout: 10.99.0.1 is "the internet" (SMTP sinks on 25 and 587, a fake GitHub on 80, a TLS sink on 443, a resolver on
-# 53, an idle server on 8080); session groups 3000..3063 (labib-n00..n63) go to ports 3200..3263; uid 1000 / gid 1000
-# is the person (labib); uid 999 is the core (labib-core); uid/gid 4000 is labib-net, running the egress; the core's
-# side is fake-core.ts (the real gate and the real egress socket server).
+# 53, an SSH stand-in on 22, an idle server on 8080); session groups 3000..3063 (labib-n00..n63) go to ports 3200..3263;
+# uid 1000 / gid 1000 is the person (labib); uid 999 is the core (labib-core); uid/gid 4000 is labib-net, running the
+# egress; the core's side is fake-core.ts (the real gate and the real egress socket server).
+# The first part runs the egress with level 2 off (phase 2's checks); then level 2 goes on: the TLS sink gives 443 to a
+# fake GitHub and Gmail over HTTPS (upstream.mjs, HTTP/2 and HTTP/1.1, real git smart HTTP) with a certificate from the
+# test's own authority, which the egress is told to trust upstream (--upstream-roots).
 set -u
 EGRESS_SRC=$1; IT=$2; ROOT=$3; OUT=$4
 W=/var/tmp/labib-it
 mkdir -p $W/out && chmod 755 $W $W/out
 cp "$EGRESS_SRC" $W/labib-egress && cp "$IT/client.py" "$IT/servers.py" $W/ && cp "$ROOT/labib/images/computer/labib-net-rules" $W/
-chmod 755 $W/labib-egress $W/labib-net-rules && chmod 644 $W/client.python3 -I $W/servers.py
+chmod 755 $W/labib-egress $W/labib-net-rules && chmod 644 $W/client.py $W/servers.py
 export XTABLES_LOCKFILE=/var/tmp/xtables.lock
 CANARY="CANARY-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 PIDS=""
 FAILS=0
 
 # the names the programs use all point at the test's internet
-printf '127.0.0.1 localhost\n::1 localhost\n10.99.0.1 api.github.com github.com hooks.slack.com api.anthropic.com\n' > $W/hosts
+printf '127.0.0.1 localhost\n::1 localhost\n10.99.0.1 api.github.com github.com gmail.googleapis.com hooks.slack.com api.anthropic.com\n' > $W/hosts
 mount --bind $W/hosts /etc/hosts
 
 ip link set lo up
@@ -49,7 +52,8 @@ mode() { echo "$1" > $W/out/mode; }
 # --- the internet ---------------------------------------------------------------------------------------------------
 for p in 25 587; do python3 -I $W/servers.py smtp $p $W/out & PIDS="$PIDS $!"; done
 python3 -I $W/servers.py github $W/out & PIDS="$PIDS $!"
-python3 -I $W/servers.py tls $W/out & PIDS="$PIDS $!"
+python3 -I $W/servers.py tls $W/out 10.99.0.1 & TLS_SINK=$!
+python3 -I $W/servers.py ssh $W/out & PIDS="$PIDS $!"
 python3 -I $W/servers.py dns & PIDS="$PIDS $!"
 python3 -I $W/servers.py idle & PIDS="$PIDS $!"
 
@@ -57,7 +61,7 @@ python3 -I $W/servers.py idle & PIDS="$PIDS $!"
 mode go
 start_core() {
   # node itself (with tsx's loader), so the PID is the core's own and killing it stops it
-  ( cd "$ROOT/apps/headless" && exec node --import tsx "$IT/fake-core.ts" $W/out $W/egress.sock 4000 ) >>$W/out/core.out 2>&1 &
+  ( cd "$ROOT/apps/headless" && exec node --import tsx "$IT/fake-core.ts" $W/out $W/egress.sock 4000 $W/net ) >>$W/out/core.out 2>&1 &
   CORE=$!
   for _ in $(seq 100); do [ -S $W/egress.sock ] && break; sleep 0.1; done
 }
@@ -66,9 +70,10 @@ start_core
 # --- the rules and the egress ----------------------------------------------------------------------------------------
 if out=$($W/labib-net-rules apply 3200 $(seq 3000 3063) 2>&1); then echo "PASS the rules are written for 64 groups (iptables-legacy-restore)"
 else echo "FAIL the rules: $out"; FAILS=$((FAILS + 1)); fi
-start_egress() {
+start_egress() { # start_egress [--ca-dir <dir> ...]: level 2 off unless told where its certificate goes
+  extra=${*:-"--ca-dir none"}
   setpriv --reuid=4000 --regid=4000 --clear-groups --no-new-privs $W/labib-egress serve --dns-upstream 10.99.0.1:53 \
-    --core $W/egress.sock --answer-timeout-ms 8000 >>$W/out/egress.log 2>&1 &
+    --core $W/egress.sock --answer-timeout-ms 8000 $extra >>$W/out/egress.log 2>&1 &
   EGRESS=$!
   for _ in $(seq 100); do curl -s -o /dev/null http://127.0.0.1:3199/health && break; sleep 0.05; done
 }
@@ -212,9 +217,150 @@ start_core
 for _ in $(seq 100); do curl -s http://127.0.0.1:3199/health | grep -q '"core":true' && break; sleep 0.1; done
 check "the core back: the egress reconnects by itself" '"core":true' "$(curl -s http://127.0.0.1:3199/health)"
 
+# --- level 2: the listed services' HTTPS, read for what it does (§3.2, phase 3) ----------------------------------------
+# the test's own authority for the fake services (never Labib's): the egress must verify them against it
+mkdir -p $W/up $W/net $W/git $W/s $W/home && chown 4000:4000 $W/net && chmod 777 $W/s $W/home
+( cd $W/up
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout ca.key -out ca.pem -days 2 -subj /CN=it-upstream-ca \
+    -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout leaf.key -out leaf.csr -subj /CN=it-upstream
+  printf 'subjectAltName=DNS:github.com,DNS:api.github.com,DNS:gmail.googleapis.com\nextendedKeyUsage=serverAuth\n' > ext
+  openssl x509 -req -in leaf.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out leaf.pem -days 2 -extfile ext
+  chmod 644 ca.pem ) >$W/out/openssl.out 2>&1
+# a bare repository with one commit, which git http-backend serves (pushes included)
+git init -q --bare -b main $W/git/acme/site.git && git -C $W/git/acme/site.git config http.receivepack true
+git init -q -b main $W/seed && git -C $W/seed -c user.name=it -c user.email=it@example.test commit -q --allow-empty -m seed \
+  && git -C $W/seed push -q $W/git/acme/site.git main
+kill $TLS_SINK 2>/dev/null; wait $TLS_SINK 2>/dev/null
+node "$IT/upstream.mjs" $W/out $W/up/leaf.key $W/up/leaf.pem $W/git >>$W/out/upstream.out 2>&1 & PIDS="$PIDS $!"
+kill $EGRESS; wait $EGRESS 2>/dev/null
+start_egress --ca-dir $W/net --upstream-roots $W/up/ca.pem
+for _ in $(seq 100); do curl -s http://127.0.0.1:3199/health | grep -q '"core":true' && break; sleep 0.05; done
+for _ in $(seq 100); do curl -s -m 1 -o /dev/null --cacert $W/up/ca.pem https://github.com/ && break; sleep 0.1; done
+check "level 2: on" '"level2":true' "$(curl -s http://127.0.0.1:3199/health)"
+check "level 2: the egress says so, and for how many hosts" "level 2: on for" "$(cat $W/out/egress.log)"
+
+# its certificate: public files only, its own name list, a week at most
+same "level 2: the folder holds the certificate and the bundle, and no key" "bundle.pem ca.pem|" "$(ls $W/net | tr '\n' ' ' | sed 's/ $//')|$(grep -l 'PRIVATE KEY' $W/net/* 2>/dev/null)"
+same "level 2: both files are readable by anyone (0644), owned by labib-net" "644 4000 644 4000" "$(stat -c '%a %u' $W/net/bundle.pem $W/net/ca.pem | tr '\n' ' ' | sed 's/ $//')"
+nc=$(openssl x509 -in $W/net/ca.pem -noout -ext nameConstraints,basicConstraints 2>&1)
+check "level 2: the authority is limited to the listed hosts" "Permitted:" "$nc"
+check "level 2: ... GitHub among them" "DNS:github.com" "$nc"
+check "level 2: ... and no IP address at all" "IP:0.0.0.0/0.0.0.0" "$nc"
+check "level 2: ... and signs no other authority" "pathlen:0" "$nc"
+same "level 2: the authority lasts a week at most" "expires within 7 days" "$(openssl x509 -in $W/net/ca.pem -noout -checkend 604860 >/dev/null && echo 'lasts longer' || echo 'expires within 7 days')"
+same "level 2: the bundle is the system's plus Labib's" "$(($(grep -c 'BEGIN CERTIFICATE' /etc/ssl/certs/ca-certificates.crt) + 1))" "$(grep -c 'BEGIN CERTIFICATE' $W/net/bundle.pem)"
+check "level 2: an agent session is given the bundle and the git rewrites" "GIT_SSL_CAINFO=$W/net/bundle.pem" "$(cat $W/out/session.env)"
+
+# a session with what the core gives an agent session where level 2 is on
+l2() { n=$1; shift; as_session $n env -C $W/s $(cat $W/out/session.env) HOME=$W/home GIT_CONFIG_NOSYSTEM=1 "$@"; }
+https_log() { count $W/out/https.log; }
+
+mode undo
+c0=$(cards)
+o=$(l2 30 curl -s -m 10 -w ' %{http_version}' https://api.github.com/repos/acme/site/issues)
+check "level 2, HTTP/2: a GET passes, no card" "[] 2" "$o"
+o=$(l2 30 curl -s -m 10 --http1.1 -w ' %{http_version}' https://api.github.com/repos/acme/site/issues)
+check "level 2, HTTP/1.1: a GET passes, no card" "[] 1.1" "$o"
+o=$(l2 30 curl -s -m 10 -X POST https://api.github.com/graphql -d '{"query":"query { viewer { login } }"}')
+check "level 2: a GraphQL query passes" "[]|ok" "$o"
+same "level 2: reads make no card" "$c0" "$(cards)"
+h0=$(https_log)
+o=$(l2 31 curl -s -i -m 20 -X POST https://api.github.com/repos/acme/site/issues -H "Authorization: token $CANARY" -d "{\"title\":\"$CANARY\"}")
+check "level 2, HTTP/2, Undo: 403" "HTTP/2 403" "$o"
+check "level 2, Undo: labib-outward: undone" "labib-outward: undone" "$o"
+check "level 2, Undo: the agent reads why" "Not done: the person pressed Undo during the countdown, so GitHub · create issue (acme/site) did not run" "$o"
+check "level 2, Undo: the card names the issue's repository" '"labels":["GitHub · create issue (acme/site)"]' "$(grep pending $W/out/cards.jsonl | tail -1)"
+o=$(l2 32 curl -s -i -m 20 --http1.1 -X POST https://api.github.com/graphql -H "Authorization: bearer $CANARY" -d "{\"query\":\"mutation { addComment(input: {body: \\\"$CANARY\\\"}) { clientMutationId } }\"}")
+check "level 2, HTTP/1.1, a GraphQL mutation, Undo: 403" "HTTP/1.1 403" "$o"
+o=$(l2 33 curl -s -i -m 20 -X POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send -H "Authorization: Bearer $CANARY" -d "{\"raw\":\"$CANARY\"}")
+check "level 2, Gmail send, Undo: 403" "labib-outward: undone" "$o"
+o=$(l2 34 node -e 'fetch("https://api.github.com/repos/acme/site/issues",{method:"POST",body:"{}"}).then(r=>console.log(r.status,r.headers.get("labib-outward")),e=>console.log("ERR",e.cause?.code??e.message))')
+check "level 2: node's fetch trusts Labib (NODE_EXTRA_CA_CERTS), Undo: 403" "403 undone" "$o"
+o=$(l2 35 python3 -I -c '
+import urllib.request, urllib.error
+try:
+    urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/acme/site/issues", data=b"{}", method="POST"), timeout=20)
+    print("SENT")
+except urllib.error.HTTPError as e:
+    print(e.code, e.headers.get("labib-outward"))
+except Exception as e:
+    print("ERR", e)')
+check "level 2: python's urllib trusts Labib (SSL_CERT_FILE), Undo: 403" "403 undone" "$o"
+same "level 2, Undo: nothing reached the services" "$h0" "$(https_log)"
+
+mode go
+o=$(l2 36 curl -s -m 20 -X POST https://api.github.com/repos/acme/site/issues -d '{"title":"x"}' -w ' %{http_code}')
+check "level 2, HTTP/2, go: the service answers" '{"ok":true} 201' "$o"
+o=$(l2 36 curl -s -m 20 --http1.1 -X POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send -d '{"raw":"x"}' -w ' %{http_code}')
+check "level 2, HTTP/1.1, Gmail send, go: sent" '{"ok":true} 201' "$o"
+same "level 2, go: each delivered once, as sent" "POST api.github.com /repos/acme/site/issues h2.0|POST gmail.googleapis.com /gmail/v1/users/me/messages/send h1.1" "$(tail -2 $W/out/https.log | tr '\n' '|' | sed 's/|$//')"
+
+# git over HTTPS: clone and fetch pass; a push is held, as is one to a git@ address (rewritten to HTTPS)
+c0=$(cards)
+o=$(l2 37 git clone -q https://github.com/acme/site.git $W/s/site 2>&1 && echo CLONED)
+check "level 2: git clone passes" "CLONED" "$o"
+check "level 2: git ls-remote of a git@ address goes over HTTPS and passes" "refs/heads/main" "$(l2 37 git ls-remote git@github.com:acme/site.git 2>&1)"
+same "level 2: clone and ls-remote make no card" "$c0" "$(cards)"
+l2 37 git -C $W/s/site -c user.name=it -c user.email=it@example.test commit -q --allow-empty -m "$CANARY"
+mode undo
+h0=$(https_log)
+o=$(l2 37 git -C $W/s/site push origin main 2>&1)
+check "level 2: git push, Undo: refused (403)" "403" "$o"
+check "level 2: the push's card" '"labels":["GitHub · push commits (acme/site)"]' "$(grep pending $W/out/cards.jsonl | tail -1)"
+o=$(l2 38 git -C $W/s/site push git@github.com:acme/site.git main 2>&1)
+check "level 2: a push to a git@ address is rewritten to HTTPS and held, Undo: 403" "403" "$o"
+same "level 2: git push, Undo: nothing reached the repository" "$h0|$(git -C $W/git/acme/site.git rev-parse main)" "$(https_log)|$(git -C $W/seed rev-parse main)"
+mode go
+o=$(l2 39 git -C $W/s/site push origin main 2>&1 && echo PUSHED)
+check "level 2: git push, go: pushed" "PUSHED" "$o"
+same "level 2: git push, go: the repository has the commit" "$(git -c safe.directory='*' -C $W/s/site rev-parse main)" "$(git -C $W/git/acme/site.git rev-parse main)"
+
+# one connection, one service; an authority other than the certificate's name is refused
+check "level 2: a request for another host on the connection: 421" "421" "$(l2 39 curl -s -o /dev/null -m 10 --http1.1 -w '%{http_code}' https://github.com/ -H 'Host: api.github.com')"
+
+# a program that refuses Labib's certificate: that destination falls back to level 1, held whole
+mode go
+o=$(as_session 40 curl -sS -m 10 --cacert $W/up/ca.pem https://github.com/ 2>&1)
+check "level 2, fallback: a program that trusts only its own list refuses the certificate (curl: after the handshake)" "(60)|(35)|certificate" "$o"
+for _ in $(seq 40); do grep -q ' fallback ' $W/out/egress.log && break; sleep 0.05; done
+check "level 2, fallback: the egress says so (group and service only)" "fallback 3040 github|fallback labib-n40 github" "$(grep fallback $W/out/egress.log | tail -1)"
+c0=$(cards)
+o=$(as_session 40 curl -s -m 20 --cacert $W/up/ca.pem https://github.com/)
+check "level 2, fallback: the next connection is held whole, then, after go, reaches the service as the program sent it" "[]" "$o"
+check "level 2, fallback: its card is level 1's, the whole connection" '"labels":["GitHub · send request"]' "$(grep pending $W/out/cards.jsonl | tail -1)"
+same "level 2, fallback: one card" $((c0 + 2)) "$(cards)"
+mode undo
+o=$(as_session 40 curl -sS -m 20 --cacert $W/up/ca.pem https://github.com/x 2>&1)
+check "level 2, fallback, Undo: the connection is reset" "(35)|(56)|reset" "$o"
+o=$(as_session 41 curl -sS -m 10 -o /dev/null -w '%{http_code}' --cacert $W/net/ca.pem https://github.com/ 2>&1)
+check "level 2, fallback: only for that session; another still has level 2" "200" "$o"
+
+# what's left on port 22 to a git host is held whole
+mode undo
+as_session 42 python3 -I $W/client.py dns 10.99.0.1 github.com 1 >/dev/null
+c0=$(cards)
+o=$(as_session 42 python3 -I $W/client.py ssh 10.99.0.1 22)
+check "SSH to github.com, Undo: closed before the server is reached" "RESET|CLOSED" "$o"
+check "SSH: the card" '"labels":["Git over SSH · send request (github.com)"]' "$(grep pending $W/out/cards.jsonl | tail -1)"
+same "SSH, Undo: nothing reached the server" 0 "$(count $W/out/ssh.log)"
+mode go
+o=$(as_session 43 python3 -I $W/client.py ssh 10.99.0.1 22)
+check "SSH, go: the server answers" "SSH-2.0-sink" "$o"
+same "SSH, go: reached once" 1 "$(count $W/out/ssh.log)"
+
+# the person's own HTTPS is never read: they see the service's own certificate, and nothing is held
+mode undo
+c0=$(cards); h0=$(https_log)
+check "level 2: the person's HTTPS reaches the service with the service's own certificate" "[]" "$(as_person curl -s -m 10 --cacert $W/up/ca.pem https://api.github.com/repos/acme/site)"
+check "level 2: the person's POST goes straight out" "201" "$(as_person curl -s -m 10 -o /dev/null -w '%{http_code}' --cacert $W/up/ca.pem -X POST https://api.github.com/repos/acme/site/issues -d '{}')"
+same "level 2: the person: no card, delivered" "$c0|$((h0 + 1))" "$(cards)|$(https_log)"
+mode go
+
 # --- the canary -------------------------------------------------------------------------------------------------------------
-hits=$(grep -rl "$CANARY" $W/out/egress.log $W/out/core.log $W/out/cards.jsonl $W/out/core.out 2>/dev/null | tr '\n' ' ')
-same "the canary (a token and a body) is in no log, card or core output" "" "$hits"
+hits=$(grep -rl "$CANARY" $W/out/egress.log $W/out/core.log $W/out/cards.jsonl $W/out/core.out $W/out/session.env $W/net 2>/dev/null | tr '\n' ' ')
+same "the canary (a token and a body, in plain HTTP, SMTP and level 2's HTTPS) is in no log, card, core output or certificate file" "" "$hits"
+check "the canary did reach the service after go (so the check above had something to miss)" "$CANARY" "$(git -C $W/git/acme/site.git log -1 --format=%s main)"
 check "the egress's log has holds, without hosts or paths" "hold " "$(cat $W/out/egress.log)"
 leak=$(grep -E 'api\.github\.com|/repos/|acme|10\.99\.0\.1|mail\.example' $W/out/egress.log | head -3)
 same "the egress's log names no host, path or repository" "" "$leak"
@@ -239,6 +385,8 @@ LC="env PATH=/opt/labib/bin:$PATH /opt/labib/bin/labib-computer"
 o=$($LC net 2>&1)
 check "the start script: rules, egress as labib-net, 64 groups' self-test, then net-ready" "network hold: on (64 session groups" "$o"
 same "the start script: net-ready written" "yes" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
+check "the start script: level 2 on, said so" "level 2 for the listed services" "$o"
+same "the start script: level 2's certificate in /run/labib-net, readable by sessions, no key" "644 644 " "$(stat -c '%a ' /run/labib-net/ca.pem /run/labib-net/bundle.pem 2>&1 | tr -d '\n')$(grep -l 'PRIVATE KEY' /run/labib-net/* 2>/dev/null)"
 same "the start script: the egress runs as labib-net" "4000" "$(ps -o uid= -C labib-egress | tr -d ' ' | sort -u)"
 same "the start script: the egress has no capabilities" "0000000000000000" "$(awk '/CapEff/{print $2}' /proc/$(pgrep -x labib-egress | head -1)/status)"
 check "the start script: a session's DNS reaches the started egress" "ANSWERS 1 10.99.0.1" "$(as_session 20 python3 -I $W/client.py dns 10.99.0.1 mail.example.test 1)"
@@ -248,6 +396,7 @@ check "the start script: a killed egress starts again by itself" '"ok":true' "$(
 check "the start script: stop ends the egress and its loop" "egress: stopped" "$($LC stop 2>&1)"
 sleep 0.3
 same "the start script: no egress left" "" "$(pgrep -x labib-egress)"
+same "the start script: stop takes level 2's certificate away, so new sessions aren't told to trust it" "" "$(ls /run/labib-net 2>&1)"
 o=$(LABIB_IPTABLES=false $LC net 2>&1)
 check "the start script: rules that can't be written leave the hold off (no NET_ADMIN, runc)" "network hold: off, the rules could not be written" "$o"
 same "the start script: no net-ready then" "no" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"

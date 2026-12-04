@@ -20,7 +20,7 @@ export { CORE_ERRORS, REFUSALS, refusalText, refusalWords, type RefusalKey, type
 export { TOOL_VERBS, toolLineText, toolPhraseText, toolSentenceText } from './toolVerbs';
 export { ENGINE_NAMES, HELD_ENGINES, commandsHeld, engineName, fullAccessWarns } from './engines';
 export {
-  GRAPHQL_PEEK_BYTES, NET_ANSWER_HEADER, NET_DESTINATIONS, NET_GID_POOL, NET_NEVER, NET_PATH_GRAMMAR, NET_SERVICES, graphqlOperation, isSessionGid,
+  GRAPHQL_PEEK_BYTES, NET_ANSWER_HEADER, NET_DESTINATIONS, NET_GID_POOL, NET_GIT_HTTPS, NET_NEVER, NET_PATH_GRAMMAR, NET_SERVICES, graphqlOperation, isSessionGid,
   matchPath, netAnswer, netHost, netMatch, netRulesData, netSpec, neverTouched, pathParts, sessionGid, ticketHosts,
   type GraphqlOperation, type NetDestination, type NetRefusal, type NetRequest, type NetRule, type NetService, type NetVerdict,
 } from './net';

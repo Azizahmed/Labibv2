@@ -32,6 +32,9 @@ AS_CORE=(setpriv --reuid=labib-core --regid=labib-core --init-groups --inh-caps=
 # the network hold's egress: its own user, no capabilities, nothing of the agents' or the core's to read
 AS_NET=(setpriv --reuid=labib-net --regid=labib-net --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8)
 EGRESS=/opt/labib/bin/labib-egress
+# level 2's certificate, the public half (the key never leaves the egress's memory): the egress's own folder, outside
+# /run/labib, which is the agents' (they could replace a folder in it); the core points agent sessions at it
+NET_CA=/run/labib-net
 NET_FIRST_PORT=3200
 mapfile -t NET_GROUPS < <(for n in $(seq 0 63); do printf 'labib-n%02d\n' "$n"; done)
 mkdir -p "$RUN" "$LOG"; chown labib:labib "$RUN" "$LOG"
@@ -83,6 +86,8 @@ clear_stale() {
 # and the core's own programs must not. Only then does /run/labib/net-ready say so, and the core (which reads it when it
 # starts) holds the agents' network sends. A host that can't write the rules (no gVisor, so no NET_ADMIN and NET_RAW:
 # labib-hostd gives them under runsc only) or a failed test leaves it off, and the app says what isn't held.
+# Level 2 (phase 3): the egress makes a new certificate authority each time it starts (name-constrained to the listed
+# services, at most 7 days, its key in memory only) and writes the public half to $NET_CA; agent sessions trust it there.
 net_start() {
   rm -f "$RUN/net-ready"
   if [ "${LABIB_NET_HOLD:-1}" != 1 ]; then echo "network hold: off (LABIB_NET_HOLD=${LABIB_NET_HOLD})"; return 0; fi
@@ -92,8 +97,10 @@ net_start() {
     echo "network hold: off, the rules could not be written (a host without gVisor's NET_ADMIN and NET_RAW): $(printf '%s' "$out" | tail -n 1)"
     return 0
   fi
+  install -d -o labib-net -g labib-net -m 0755 "$NET_CA"
+  rm -f "$NET_CA"/*.pem "$NET_CA"/*.tmp
   # the loop is the egress's own user too: nothing stays root; a TERM (stop) ends the egress and the loop
-  spawn egress "${AS_NET[@]}" bash -c 'trap "kill \$p 2>/dev/null; exit 0" TERM INT; while :; do "$0" serve --rules /opt/labib/net-rules.json & p=$!; wait $p; sleep 1; done' "$EGRESS"
+  spawn egress "${AS_NET[@]}" bash -c 'trap "kill \$p 2>/dev/null; exit 0" TERM INT; while :; do "$0" serve --rules /opt/labib/net-rules.json --ca-dir "$1" & p=$!; wait $p; sleep 1; done' "$EGRESS" "$NET_CA"
   local _ n g failed=""
   for _ in $(seq 50); do curl -fsS --max-time 1 http://127.0.0.1:3199/health >/dev/null 2>&1 && break; sleep 0.1; done
   local t; t=$(mktemp -d)
@@ -114,7 +121,11 @@ net_start() {
     return 0
   fi
   touch "$RUN/net-ready"
-  echo "network hold: on (64 session groups, egress self-test passed)"
+  if [ -s "$NET_CA/bundle.pem" ]; then
+    echo "network hold: on (64 session groups, egress self-test passed; level 2 for the listed services)"
+  else
+    echo "network hold: on (64 session groups, egress self-test passed; level 2 off, see $LOG/egress.log)"
+  fi
 }
 
 start() {
@@ -145,6 +156,8 @@ stop() {
     if running "$name"; then kill "$(cat "$RUN/$name.pid")" 2>/dev/null || true; echo "$name: stopped"; fi
     rm -f "$RUN/$name.pid"
   done
+  # the egress's certificate went with it: no new session trusts it
+  rm -f "$NET_CA"/*.pem
 }
 
 status() { for name in xvnc bus desktop voxl egress headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }

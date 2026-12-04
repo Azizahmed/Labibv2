@@ -15,7 +15,7 @@ import {
   ageWords, answerLineWords, appCardWords, coreWords, cronWords, declineWords, eyebrowWords, fieldWords, firstBotJob, formTitleWords,
   goalNoteWords, rowWords, scheduleTextWords, separatorWords, submitWords, suggestionWords, telegramStepsWords, voiceNameWords,
 } from '../src/chatWords';
-import { questionTitle, setWindowLanguage, windowLanguage } from '../src/chatWords/core';
+import { goalWhyWords, noticeWords, questionTitle, setWindowLanguage, windowLanguage } from '../src/chatWords/core';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
 afterEach(() => { setLocale('ar'); });
@@ -199,6 +199,64 @@ describe('a question’s system notification (main, agentBridge `open`)', () => 
   });
 });
 
+describe('the core’s other notices (NotificationsService.notify), in the window’s language', () => {
+  const ar = (title: string, body?: string) => { const n = noticeWords({ title, body }, 'ar'); return { title: plain(n.title), body: plain(n.body) }; };
+
+  it('says each notice the core writes, names kept whole', () => {
+    expect(ar('Ada reached its goal', 'File the GST return')).toEqual({ title: 'حقّق Ada هدفه', body: 'File the GST return' });
+    expect(ar('Team A needs you for its goal').title).toBe('يحتاجك Team A لإكمال هدفه');
+    expect(ar('Ada paused its goal', 'It used its 8 turns. Resume it to keep going.')).toEqual({ title: 'أوقف Ada هدفه مؤقتًا', body: 'استنفد دوراته الـ8. استأنفه ليكمل.' });
+    expect(ar('Team A paused its goal', 'It out of time. Resume it to keep going.').body).toBe('نفد وقته. استأنفه ليكمل.');
+    expect(ar('Approval needed: Run npm test', 'Ada')).toEqual({ title: 'مطلوب إذنك: Run npm test', body: 'Ada' });
+    expect(ar('Ada sent a file', 'report.pdf - the numbers')).toEqual({ title: 'أرسل Ada ملفًا', body: 'report.pdf - the numbers' });
+    expect(ar('Labib 2026.1204.1 is ready', 'Labib restarts by itself to install it once your bots are idle, and they carry on where they left off.').title).toBe('لبيب 2026.1204.1 جاهز');
+    expect(ar('Updating Labib to 2026.1204.1', 'Back in a moment.')).toEqual({ title: 'يجري تحديث لبيب إلى 2026.1204.1', body: 'يعود بعد لحظة.' });
+    expect(ar('Gmail connected', 'Your bots can use it now.')).toEqual({ title: 'رُبط Gmail', body: 'يمكن لوكلائك استخدامه الآن.' });
+    expect(ar('Gmail wasn\'t connected', 'The sign-in page was left unfinished. Add it again to try once more.').title).toBe('لم يُربط Gmail');
+    expect(ar('Gmail isn\'t connected', 'The sign-in did not finish: timeout').body).toBe('لم يكتمل تسجيل الدخول: timeout');
+    expect(ar('Another Gmail account connected').title).toBe('رُبط حساب آخر في Gmail');
+    expect(ar('Notion needs connecting again', 'Its sign-in ended. Connect it again in Apps.').body).toBe('انتهى تسجيل دخوله. اربطه من جديد في التطبيقات.');
+    expect(ar('Telegram paired', 'Sara can now message Ada (@ada_bot).')).toEqual({ title: 'رُبط تيليجرام', body: 'يمكن لـSara الآن مراسلة Ada (@ada_bot).' });
+    expect(ar('WhatsApp paired', 'Someone can now message your bot.').body).toBe('يمكن لـشخص ما الآن مراسلة وكيلك.');
+    expect(ar('Device paired', 'iPhone can now control Labib.')).toEqual({ title: 'رُبط جهاز', body: 'يمكن لـiPhone الآن التحكم في لبيب.' });
+    expect(ar('Ada', 'Done').body).toBe('انتهى');
+    expect(ar('Ada', 'Error: the agent crashed').body).toBe('خطأ: the agent crashed');
+    expect(ar('Ada finished · Acme Cloud Computer', 'On Acme Cloud Computer')).toEqual({ title: 'أنهى Ada عمله · كمبيوتر Acme السحابي', body: 'على كمبيوتر Acme السحابي' });
+    expect(ar('Ada needs you').title).toBe('يحتاجك Ada');
+    expect(ar('Ada couldn’t finish · My Cloud Computer').title).toBe('لم يستطع Ada الإنهاء · كمبيوتري السحابي');
+    expect(ar('Ada · Bo’s chat').title).toBe('Ada · محادثة Bo');
+    expect(ar('Labib is still running', 'Labib keeps running in the system tray. To quit, use its icon there or press Ctrl+Q in its window.').body).toBe('يبقى لبيب يعمل في علبة النظام. لإنهائه استخدم أيقونته هناك أو اضغط Ctrl+Q في نافذته.');
+    expect(ar('Labib’s launch gift has ended', 'The bots you put on it are back on what they used before.').title).toBe('انتهت هدية إطلاق لبيب');
+    expect(ar('Labib', 'Notifications are working.').body).toBe('الإشعارات تعمل.');
+  });
+
+  it('says the skipped routines with Arabic plurals', () => {
+    const one = 'A routine didn’t run while your Labib computer was paused: “Digest”. It runs again on schedule from now.';
+    const many = '8 routines didn’t run while your Labib computer was paused: “A”, “B”, “C”, “D”, “E”, “F” and 2 more. They run again on schedule from now.';
+    expect(ar('Routines paused while Labib Cloud was paused', one)).toEqual({ title: 'توقفت الروتينات أثناء إيقاف لبيب السحابي مؤقتًا', body: 'لم يعمل روتين أثناء إيقاف كمبيوتر لبيب مؤقتًا: «Digest». يعود للعمل في موعده من الآن.' });
+    expect(ar('x', many).body).toBe('لم تعمل 8 روتينات أثناء إيقاف كمبيوتر لبيب مؤقتًا: «A»، «B»، «C»، «D»، «E»، «F» و2 غيرها. تعود للعمل في مواعيدها من الآن.');
+  });
+
+  it('keeps a bot’s own words, and English as the core wrote it', () => {
+    expect(ar('Ada', 'On it! I’ll book the hotel.')).toEqual({ title: 'Ada', body: 'On it! I’ll book the hotel.' });
+    expect(noticeWords({ title: 'Ada reached its goal', body: 'Done' }, 'en')).toEqual({ title: 'Ada reached its goal', body: 'Done' });
+    expect(goalWhyWords('used its 1 turn', 'ar')).toBe('استنفد دورته الوحيدة');
+    expect(goalWhyWords('used its 20 messages', 'en')).toBe('used its 20 messages');
+  });
+
+  it('is what every notice passes through, and the still-running notice too', () => {
+    const main = join(__dirname, '../../../../apps/desktop/src/main');
+    const svc = readFileSync(join(main, 'core/services/notifications.ts'), 'utf8');
+    expect(svc).toMatch(/const said = noticeWords\(o\);[^\n]*\n\s*const payload = \{ id: newId\('ntf'\), title: said\.title, body: said\.body/);
+    expect(readFileSync(join(main, 'electron/quit.ts'), 'utf8')).toMatch(/new Notification\(noticeWords\(\{ title: 'Labib is still running'/);
+  });
+
+  it('a goal bar’s pause note in Arabic (GoalBar goalNoteWords)', () => {
+    expect(goalNoteWords('used its 8 turns')).toBe('استنفد دوراته الـ8');
+    expect(goalNoteWords('It hit an error: 503')).toBe('واجه خطأ: 503');
+  });
+});
+
 /** Literals that were on the screens in English (the leftovers list) and must not come back. */
 const NO_LITERAL: [string, RegExp[]][] = [
   ['features/chat/FormCard.tsx', [/'Change'/, /'Choose a file…'/, /aria-label="Remove file"/, /aria-label="Grants more"/, />Decline</, /Connected<\//, /'Open the page again'/, /This ended without an answer\./, /Proposed: \{/, /It will send \{botName\}/, /'Add a new one'/, /Adjust the schedule…</, /never sees it\./, /'Use this one'/, /formEyebrow\(/, /formSubmitLabel\(/]],
@@ -220,6 +278,7 @@ const NO_LITERAL: [string, RegExp[]][] = [
   ['components/rare/PasswordInput.tsx', [/>Password strength</, /'Hide' : 'Show'/, /label: 'Weak'/]],
   ['components/rare/EmojiReaction.tsx', [/"Pick a reaction"/, /`React \$\{emoji\}`/]],
   ['components/layout/Sidebar.tsx', [/aria-label="Unread"/]],
+  ['lib/events.ts', [/title: 'Approval needed'/, /title: 'A run failed'/, /title: 'Skill saved'/, /title: 'Teaching failed'/]],
   ['components/ui/TimeDate.tsx', [/label: 'Hr\.'/, /label: 'Yr\.'/, /\['AM', 'PM'\]/, /editLabel="Change the date"/]],
   ['components/layout/QuickSwitcher.tsx', [/\{timeAgo\(r\.time\)\}/]],
   ['features/update/UpdateRow.tsx', [/>Labib \{version\}</, /title="Downloading update"/, /title="Update ready"/, />Restart</]],

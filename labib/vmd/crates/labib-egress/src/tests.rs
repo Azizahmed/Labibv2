@@ -61,9 +61,9 @@ async fn upstream(answer: &'static [u8]) -> Upstream {
     Upstream { addr, conns, got }
 }
 
-struct Fake {
-    egress: Arc<Egress>,
-    port: u16,
+pub(super) struct Fake {
+    pub(super) egress: Arc<Egress>,
+    pub(super) port: u16,
     from_egress: mpsc::UnboundedReceiver<Value>,
     to_egress: Arc<tokio::sync::Mutex<Option<OwnedWriteHalf>>>,
     _dir: PathBuf,
@@ -72,6 +72,15 @@ struct Fake {
 /// An egress with one session port, and a fake core on its socket (absent
 /// when `with_core` is false).
 async fn fake(with_core: bool, answer_timeout: Duration) -> Fake {
+    fake_with(with_core, answer_timeout, None).await
+}
+
+/// As `fake`, with level 2 (`l2`) when given.
+pub(super) async fn fake_with(
+    with_core: bool,
+    answer_timeout: Duration,
+    l2: Option<crate::level2::Level2>,
+) -> Fake {
     let dir = std::env::temp_dir().join(format!(
         "labib-egress-sm-{}-{}",
         std::process::id(),
@@ -97,7 +106,13 @@ async fn fake(with_core: bool, answer_timeout: Duration) -> Fake {
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = l.local_addr().unwrap().port();
     let names = Arc::new(Names::default());
-    for host in ["hooks.slack.com", "api.github.com", "api.anthropic.com"] {
+    for host in [
+        "hooks.slack.com",
+        "api.github.com",
+        "github.com",
+        "gmail.googleapis.com",
+        "api.anthropic.com",
+    ] {
         names.record(host, &["127.0.0.1".parse().unwrap()], 600);
     }
     let resolver = Arc::new(Resolver {
@@ -112,7 +127,7 @@ async fn fake(with_core: bool, answer_timeout: Duration) -> Fake {
         answer_timeout,
         first_bytes: Duration::from_millis(100),
     };
-    let egress = Egress::new(Rules::embedded(), core.clone(), resolver, settings);
+    let egress = Egress::new(Rules::embedded(), core.clone(), resolver, settings, l2);
     tokio::spawn(core.clone().run(path));
     let e = egress.clone();
     tokio::spawn(async move {
@@ -143,7 +158,7 @@ fn rand_suffix() -> u64 {
 }
 
 impl Fake {
-    async fn say(&self, m: Value) {
+    pub(super) async fn say(&self, m: Value) {
         let mut w = self.to_egress.lock().await;
         w.as_mut()
             .unwrap()
@@ -151,18 +166,18 @@ impl Fake {
             .await
             .unwrap();
     }
-    async fn next(&mut self) -> Value {
+    pub(super) async fn next(&mut self) -> Value {
         tokio::time::timeout(Duration::from_secs(5), self.from_egress.recv())
             .await
             .expect("the egress said something")
             .unwrap()
     }
-    async fn quiet(&mut self) -> bool {
+    pub(super) async fn quiet(&mut self) -> bool {
         tokio::time::timeout(Duration::from_millis(300), self.from_egress.recv())
             .await
             .is_err()
     }
-    async fn client(&self, first: &[u8]) -> TcpStream {
+    pub(super) async fn client(&self, first: &[u8]) -> TcpStream {
         let mut c = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
         c.write_all(first).await.unwrap();
         c

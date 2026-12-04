@@ -16,13 +16,17 @@
 //! starts this, runs `probe` for every session group, and only then writes
 //! `/run/labib/net-ready`, which turns the hold on in the core.
 
+mod ca;
 mod conn;
 mod core;
+mod level2;
 mod log;
 mod resolver;
 mod sys;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_l2;
 
 use conn::{Egress, Settings};
 use labib_netrules::dns;
@@ -44,6 +48,8 @@ const HELP: &str = "labib-egress: the network hold's gate inside a Labib cloud c
                      [--dns 127.0.0.1:5353] [--dns-upstream <ip:port>]... [--core /run/labib/egress.sock]
                      [--rules <net-rules.json>] [--health 127.0.0.1:3199] [--answer-timeout-ms 45000]
                      [--first-bytes-ms 300] [--max-open 4096]
+                     [--ca-dir /run/labib-net|none] [--ca-days 7] [--system-roots /etc/ssl/certs/ca-certificates.crt]
+                     [--upstream-roots <pem>]
   labib-egress probe --want <labib-nNN>|none [--timeout-ms 1500]
   labib-egress rules                print the rules' version and counts, and exit
 ";
@@ -159,6 +165,7 @@ fn serve(o: &Opts) -> Result<(), String> {
         first_bytes: Duration::from_millis(o.parse("--first-bytes-ms", 300u64)?),
     };
     let max_open: usize = o.parse("--max-open", MAX_OPEN)?;
+    let level2 = start_level2(o, &rules);
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .max_blocking_threads(8)
@@ -170,7 +177,20 @@ fn serve(o: &Opts) -> Result<(), String> {
         let names = Arc::new(Names::default());
         let resolver = Arc::new(Resolver { names, upstreams });
         let core = core::Core::new();
-        let egress = Egress::new(rules, core.clone(), resolver.clone(), settings);
+        let expires = level2.as_ref().map(|l| l.ca.expires);
+        let egress = Egress::new(rules, core.clone(), resolver.clone(), settings, level2);
+        if let Some(at) = expires {
+            // an hour before Labib's certificate ends, the egress ends; its start loop brings it back with a new one
+            let left = at
+                .duration_since(std::time::SystemTime::now())
+                .unwrap_or_default()
+                .saturating_sub(Duration::from_secs(3600));
+            tokio::spawn(async move {
+                tokio::time::sleep(left).await;
+                log::line("labib-egress: Labib's certificate for level 2 ends within the hour; starting again with a new one");
+                std::process::exit(0);
+            });
+        }
         let mut listeners = Vec::new();
         for n in 0..sessions {
             let port = first_port + n;
@@ -204,8 +224,9 @@ fn serve(o: &Opts) -> Result<(), String> {
             }
         });
         log::line(&format!(
-            "labib-egress: {} session ports from {first_port}, resolver on {dns_at}, health on {health_at}; rules v{} ({} services, {} destinations)",
-            sessions, egress.rules.version, egress.rules.services.len(), egress.rules.destinations.len()
+            "labib-egress: {} session ports from {first_port}, resolver on {dns_at}, health on {health_at}; rules v{} ({} services, {} destinations); level 2 {}",
+            sessions, egress.rules.version, egress.rules.services.len(), egress.rules.destinations.len(),
+            if egress.level2.is_some() { "on" } else { "off" }
         ));
         let mut tasks = Vec::new();
         for (l, port) in listeners {
@@ -234,6 +255,50 @@ fn serve(o: &Opts) -> Result<(), String> {
         }
         Ok::<(), String>(())
     })
+}
+
+/// Level 2's certificate authority, made now, and its public half written
+/// where agent sessions read it (`--ca-dir`). Off (None) when there is no
+/// folder to write it in, no system roots to verify services with, or the
+/// files couldn't be written: a session that couldn't trust the certificate
+/// would have every listed service held whole.
+fn start_level2(o: &Opts, rules: &Rules) -> Option<level2::Level2> {
+    let dir = o
+        .value("--ca-dir")
+        .unwrap_or_else(|| "/run/labib-net".into());
+    if dir == "none" {
+        log::line("level 2: off (--ca-dir none)");
+        return None;
+    }
+    let days: u64 = o.parse("--ca-days", ca::MAX_DAYS).unwrap_or(ca::MAX_DAYS);
+    let system_path = o
+        .value("--system-roots")
+        .unwrap_or_else(|| "/etc/ssl/certs/ca-certificates.crt".into());
+    let extra = o.value("--upstream-roots").map(PathBuf::from);
+    let made = (|| {
+        let system =
+            std::fs::read_to_string(&system_path).map_err(|e| format!("{system_path}: {e}"))?;
+        let roots = level2::Level2::roots(extra.as_deref())?;
+        let ca = ca::Ca::new(&rules.service_hosts(), days)?;
+        ca.write(std::path::Path::new(&dir), &system)
+            .map_err(|e| format!("{dir}: {e}"))?;
+        Ok::<_, String>(level2::Level2::new(ca, roots))
+    })();
+    match made {
+        Ok(l) => {
+            log::line(&format!(
+                "level 2: on for {} service hosts; Labib's certificate is new, kept in memory, valid {days} day(s) at most",
+                rules.service_hosts().len()
+            ));
+            Some(l)
+        }
+        Err(e) => {
+            log::line(&format!(
+                "level 2: off ({e}); listed services pass at level 1"
+            ));
+            None
+        }
+    }
 }
 
 fn bind(at: SocketAddr) -> std::io::Result<TcpListener> {
@@ -265,6 +330,7 @@ async fn serve_health(l: TcpListener, e: Arc<Egress>) {
                 "holding": e.stats.holding.load(Ordering::SeqCst),
                 "sessions": e.settings.sessions,
                 "rules": e.rules.version,
+                "level2": e.level2.is_some(),
             })
             .to_string();
             let r = format!(
