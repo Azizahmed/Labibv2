@@ -393,6 +393,24 @@ check "the start script: a session's DNS reaches the started egress" "ANSWERS 1 
 kill -9 "$(pgrep -x labib-egress | head -1)"
 for _ in $(seq 40); do curl -fs -m 1 http://127.0.0.1:3199/health >/dev/null && break; sleep 0.1; done
 check "the start script: a killed egress starts again by itself" '"ok":true' "$(curl -s -m 2 http://127.0.0.1:3199/health)"
+# a rerun (labib-computer net, as the "off for this boot" line says) keeps the running egress and its certificate's files
+# (host1 2026-12-04, second run: the files were deleted while the egress kept the certificate in memory)
+for _ in $(seq 50); do [ -s /run/labib-net/bundle.pem ] && break; sleep 0.1; done
+ca1=$(cat /run/labib-net/ca.pem 2>&1); eg1=$(pgrep -x labib-egress)
+o=$($LC net 2>&1)
+check "the start script: a rerun with the egress up says the hold and level 2 are on" "level 2 for the listed services" "$o"
+check "the start script: ... and keeps the running egress" "egress: running" "$o"
+same "the start script: ... the same egress process" "$eg1" "$(pgrep -x labib-egress)"
+same "the start script: ... its certificate's files kept, the same certificate" "yes 644 644 " "$([ "$ca1" = "$(cat /run/labib-net/ca.pem 2>&1)" ] && echo yes || echo no) $(stat -c '%a ' /run/labib-net/ca.pem /run/labib-net/bundle.pem 2>&1 | tr -d '\n')"
+same "the start script: ... and net-ready" "yes" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
+# the files gone while the egress runs (a rerun from before this fix): the rerun starts the egress again for a new one
+rm -f /run/labib-net/*.pem
+o=$($LC net 2>&1)
+check "the start script: a rerun with the certificate's files gone starts the egress again" "egress: restarted, its certificate's files were gone" "$o"
+check "the start script: ... and level 2 is on again" "level 2 for the listed services" "$o"
+same "the start script: ... a new certificate, in both files" "no 644 644 " "$([ "$ca1" = "$(cat /run/labib-net/ca.pem 2>&1)" ] && echo yes || echo no) $(stat -c '%a ' /run/labib-net/ca.pem /run/labib-net/bundle.pem 2>&1 | tr -d '\n')"
+same "the start script: ... one egress" "1" "$(pgrep -x labib-egress | wc -l)"
+check "the start script: ... health says level 2" '"level2":true' "$(curl -s -m 2 http://127.0.0.1:3199/health)"
 check "the start script: stop ends the egress and its loop" "egress: stopped" "$($LC stop 2>&1)"
 sleep 0.3
 same "the start script: no egress left" "" "$(pgrep -x labib-egress)"
