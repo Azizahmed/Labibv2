@@ -1,28 +1,126 @@
 #!/usr/bin/env python3
-"""Labib's app icons and installer art, made from the logo (labib/packages/brand/assets).
+"""Labib's app icons and installer art, rendered from the vector mark (assets/logo/labib-mark.svg, make-logo.mjs).
 
-INTERIM: the logo we have is 669x373, so the owl is upscaled about 3.5x. Replace with renders from the SVG logo
-when it arrives (docs/PLAN.md, phase 1, "الهوية البصرية"); the output names and sizes stay the same.
+The owner's decision (2026-12-04): the app icon is the brand kit's mark (sage face, cream ring, two eye slots, extruded
+down and right) for everyone, whatever theme they pick. The logo inside the app keeps following the chosen theme, so
+the original look's pictures (the owl tile the app shows as its logo, the cloud picture) are still made here, apart.
 
-Usage: python3 labib/packages/brand/scripts/make-icons.py   (needs Pillow)
+Writes assets/icons/:
+  icon.svg                 the icon as a vector (the mark on a 1024 canvas, the desktop margin)
+  icon-1024/512/256.png    Linux and Windows: the window icon, the tray's fallback, the site's pictures
+  png/<n>x<n>.png          Linux's icon set, 16 to 1024 (the .desktop entry, the AppImage, the dock)
+  icon.ico                 Windows, 16 to 256, each size drawn on its own pixels
+  icon.icns, icon-macos-1024.png
+                           macOS, on Apple's grid (the body 824 of 1024); the png is the dev build's Dock icon
+  favicon.svg, touch-180.png
+                           the site's tab icon and the icon iOS puts on the home screen
+  installerHeader.bmp, installerSidebar.bmp, background.tiff
+                           the Windows installer's pictures and the macOS .dmg window
+  logo-original-512.png, owl-original-512.png, cloud-promo.webp
+                           the original look's in-app logo (the owl's tile, and the owl alone) and cloud picture, not icons
+
+Usage: python3 labib/packages/brand/scripts/make-icons.py   (needs Pillow; nothing else)
+Then copy them where the app takes them (labib/scripts/rebrand.mjs PICTURES lists each; the brand test checks them).
 """
-import colorsys
-import os
-import base64
 import io
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import os
+import sys
+
+from PIL import Image, ImageDraw
+
+sys.dont_write_bytecode = True  # no __pycache__ beside the scripts
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import markraster  # noqa: E402
+from markraster import MARK, icon, render, wordmark  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, '..', 'assets')
 OUT = os.path.join(ASSETS, 'icons')
+# the kit's colours (make-logo.mjs): the page's cream, the wordmark's moss
+CREAM = MARK.cream
+MOSS = (0x62, 0x70, 0x60)
+# the .dmg window's ground: the mark's sage, dimmed until Finder's black (light mode) and white (dark mode) labels both
+# read on it at about 4.6:1
+DMG_GROUND = (0x61, 0x7D, 0x62)
+# the original look (in-app only)
 NAVY = (0x19, 0x27, 0x32)
-MIST = (0xD9, 0xDC, 0xD9)
 AMBER = (0xC8, 0x88, 0x40)
 
+LINUX_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024]
+ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
+ICNS_SIZES = [16, 32, 64, 128, 256, 512, 1024]
+
+
+def icon_svg() -> str:
+    """The mark's own vector placed as icon-1024.png places it (the same margin), so either can stand for the other."""
+    face, dx, dy, ox, oy = markraster.fit(1024, markraster.layout(1024, 'desktop'))
+    k = face / MARK.face['w']
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" '
+            f'aria-label="Labib"><title>Labib</title><g transform="translate({ox} {oy}) scale({k:.6f})">{MARK.body()}</g></svg>\n')
+
+
+# the .icns entries, each a PNG: 1x and 2x of every size Finder asks for (Pillow's writer leaves out 16 and 32 at 1x)
+ICNS_TYPES = [(b'icp4', 16), (b'icp5', 32), (b'icp6', 64), (b'ic07', 128), (b'ic08', 256), (b'ic09', 512), (b'ic10', 1024),
+              (b'ic11', 32), (b'ic12', 64), (b'ic13', 256), (b'ic14', 512)]
+
+
+def icns(images: dict) -> bytes:
+    body = b''
+    for kind, n in ICNS_TYPES:
+        buf = io.BytesIO()
+        images[n].save(buf, 'PNG', optimize=True)
+        body += kind + (8 + len(buf.getvalue())).to_bytes(4, 'big') + buf.getvalue()
+    return b'icns' + (8 + len(body)).to_bytes(4, 'big') + body
+
+
+def favicon_svg() -> str:
+    """The mark's own vector in a square, edge to edge (a browser tab is small: no margin), for the site's favicon."""
+    side = max(MARK.width, MARK.height)
+    tx, ty = (side - MARK.width) / 2, (side - MARK.height) / 2
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side:g} {side:g}"><g transform="translate({tx:g} {ty:g})">'
+            f'{MARK.body()}</g></svg>\n')
+
+
+def flat(img: Image.Image, bg) -> Image.Image:
+    base = Image.new('RGB', img.size, bg)
+    base.paste(img, mask=img.split()[3])
+    return base
+
+
+def installer_art() -> None:
+    # NSIS: the header (150x57, right of each page's title) and the sidebar (164x314, the welcome and finish pages, and
+    # the uninstaller's), 24-bit BMPs: the mark and the wordmark on the kit's cream page
+    header = Image.new('RGBA', (150, 57), (*CREAM, 255))
+    m = render(41, 41)
+    wm = wordmark(22, MOSS)
+    x = (150 - (m.width + 8 + wm.width)) // 2
+    header.alpha_composite(m, (x, 8))
+    header.alpha_composite(wm, (x + m.width + 8, (57 - wm.height) // 2 + 1))
+    flat(header, CREAM).save(os.path.join(OUT, 'installerHeader.bmp'))
+    side = Image.new('RGBA', (164, 314), (*CREAM, 255))
+    m = render(104, 104)
+    side.alpha_composite(m, ((164 - m.width) // 2, 74))
+    wm = wordmark(30, MOSS)
+    side.alpha_composite(wm, ((164 - wm.width) // 2, 200))
+    flat(side, CREAM).save(os.path.join(OUT, 'installerSidebar.bmp'))
+
+    # the .dmg window, 660x400: the app at (175,215), Applications at (485,215) (electron-builder.yml `dmg`), a quiet
+    # arrow between; the wordmark in cream at the top
+    bg = Image.new('RGBA', (660, 400), (*DMG_GROUND, 255))
+    d = ImageDraw.Draw(bg)
+    d.line([(265, 215), (395, 215)], fill=(*CREAM, 255), width=4)
+    d.polygon([(395, 203), (415, 215), (395, 227)], fill=(*CREAM, 255))
+    wm = wordmark(40, CREAM)
+    bg.alpha_composite(wm, ((660 - wm.width) // 2, 48))
+    flat(bg, DMG_GROUND).save(os.path.join(OUT, 'background.tiff'))
+
+
+# ---------- the original look (in-app only): the owl from the first logo, unchanged since it was made ----------
 
 def owl() -> Image.Image:
     """The owl (the logo's "A"): the box around the logo's strongly coloured or dark pixels (the letters are light
     grey and fall outside it), cut whole so the cream face and glasses keep their pixels."""
+    import colorsys
     logo = Image.open(os.path.join(ASSETS, 'labib-logo-transparent.png')).convert('RGBA')
     px = logo.load()
     w, h = logo.size
@@ -52,67 +150,56 @@ def tile(size: int, bird: Image.Image) -> Image.Image:
     return img
 
 
-def flat(img: Image.Image, bg=NAVY) -> Image.Image:
-    base = Image.new('RGB', img.size, bg)
-    base.paste(img, mask=img.split()[3])
-    return base
-
-
-def wordmark(height: int) -> Image.Image:
+def owl_wordmark(height: int) -> Image.Image:
     logo = Image.open(os.path.join(ASSETS, 'labib-logo-transparent.png')).convert('RGBA')
     logo = logo.crop(logo.getbbox())
     return logo.resize((round(logo.width * height / logo.height), height), Image.LANCZOS)
 
 
-def main() -> None:
-    os.makedirs(OUT, exist_ok=True)
+def original_look() -> None:
     bird = owl()
-    big = tile(1024, bird)
-    big.save(os.path.join(OUT, 'icon-1024.png'))
-    tile(512, bird).save(os.path.join(OUT, 'icon-512.png'))
-    tile(256, bird).save(os.path.join(OUT, 'icon-256.png'))
-    big.save(os.path.join(OUT, 'icon.icns'), sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
-    big.save(os.path.join(OUT, 'icon.ico'), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    buf = io.BytesIO()
-    big.save(buf, 'PNG')
-    with open(os.path.join(OUT, 'icon.svg'), 'w') as f:
-        f.write('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" '
-                'viewBox="0 0 1024 1024"><image width="1024" height="1024" xlink:href="data:image/png;base64,'
-                + base64.b64encode(buf.getvalue()).decode() + '"/></svg>\n')
-
-    # NSIS header 150x57 and sidebar 164x314 (24-bit BMP)
-    header = Image.new('RGBA', (150, 57), NAVY + (255,))
-    wm = wordmark(30)
-    header.alpha_composite(wm, ((150 - wm.width) // 2, (57 - wm.height) // 2))
-    flat(header).save(os.path.join(OUT, 'installerHeader.bmp'))
-    side = Image.new('RGBA', (164, 314), NAVY + (255,))
-    t = tile(140, bird)
-    side.alpha_composite(t, (12, 40))
-    wm = wordmark(26)
-    if wm.width > 150:
-        wm = wm.resize((150, round(wm.height * 150 / wm.width)), Image.LANCZOS)
-    side.alpha_composite(wm, ((164 - wm.width) // 2, 200))
-    flat(side).save(os.path.join(OUT, 'installerSidebar.bmp'))
-
-    # the .dmg window 660x400: the app at (175,215), Applications at (485,215); a quiet arrow between
-    bg = Image.new('RGBA', (660, 400), NAVY + (255,))
-    d = ImageDraw.Draw(bg)
-    d.line([(265, 215), (395, 215)], fill=AMBER + (255,), width=4)
-    d.polygon([(395, 203), (415, 215), (395, 227)], fill=AMBER + (255,))
-    wm = wordmark(40)
-    bg.alpha_composite(wm, ((660 - wm.width) // 2, 40))
-    flat(bg).save(os.path.join(OUT, 'background.tiff'))
-
+    # the app's in-app logo in the original look (apps/desktop/src/renderer/src/assets/app-icon.png)
+    tile(512, bird).save(os.path.join(OUT, 'logo-original-512.png'))
+    # the owl alone on transparent, for where the logo sits on a colour of its own (a team's tile,
+    # apps/desktop/src/renderer/src/assets/labib-owl.png)
+    scale = 512 / max(bird.size)
+    alone = bird.resize((round(bird.width * scale), round(bird.height * scale)), Image.LANCZOS)
+    square = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
+    square.alpha_composite(alone, ((512 - alone.width) // 2, (512 - alone.height) // 2))
+    square.save(os.path.join(OUT, 'owl-original-512.png'), optimize=True)
     # the cloud picture (880x360) in place of AppuBot's (not licensed to us: AppuBot's NOTICE)
     promo = Image.new('RGBA', (880, 360), NAVY + (255,))
     for i in range(6):
         r = 120 + i * 40
         ImageDraw.Draw(promo).ellipse([660 - r, 180 - r, 660 + r, 180 + r], outline=AMBER + (40 - i * 6,), width=2)
-    t = tile(240, bird)
-    promo.alpha_composite(t, (540, 60))
-    wm = wordmark(120)
+    promo.alpha_composite(tile(240, bird), (540, 60))
+    wm = owl_wordmark(120)
     promo.alpha_composite(wm, (50, (360 - wm.height) // 2))
-    flat(promo).save(os.path.join(OUT, 'cloud-promo.webp'), quality=90)
+    flat(promo, NAVY).save(os.path.join(OUT, 'cloud-promo.webp'), quality=90)
+
+
+def main() -> None:
+    os.makedirs(os.path.join(OUT, 'png'), exist_ok=True)
+    with open(os.path.join(OUT, 'icon.svg'), 'w', encoding='utf-8') as f:
+        f.write(icon_svg())
+    desktop = {n: icon(n) for n in sorted(set(LINUX_SIZES + ICO_SIZES))}
+    for n in LINUX_SIZES:
+        desktop[n].save(os.path.join(OUT, 'png', f'{n}x{n}.png'), optimize=True)
+    for n in (1024, 512, 256):
+        desktop[n].save(os.path.join(OUT, f'icon-{n}.png'), optimize=True)
+    # each size of the .ico and the .icns is its own drawing, not the big one shrunk
+    desktop[256].save(os.path.join(OUT, 'icon.ico'), sizes=[(n, n) for n in ICO_SIZES], append_images=[desktop[n] for n in ICO_SIZES])
+    mac = {n: icon(n, 'macos') for n in ICNS_SIZES}
+    with open(os.path.join(OUT, 'icon.icns'), 'wb') as f:
+        f.write(icns(mac))
+    mac[1024].save(os.path.join(OUT, 'icon-macos-1024.png'), optimize=True)
+    # the site (labib/site/scripts/brand-assets.mjs): the tab's icon as a vector, and the touch icon iOS puts on the home
+    # screen, opaque (iOS fills transparency with black) and rounded by the phone itself, the mark on the kit's cream
+    with open(os.path.join(OUT, 'favicon.svg'), 'w', encoding='utf-8') as f:
+        f.write(favicon_svg())
+    render(180, 180 * 0.70, background=CREAM).convert('RGB').save(os.path.join(OUT, 'touch-180.png'), optimize=True)
+    installer_art()
+    original_look()
     print('icons written to', os.path.relpath(OUT))
 
 

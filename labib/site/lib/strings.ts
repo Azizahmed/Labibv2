@@ -117,8 +117,8 @@ export const STRINGS = {
   'teams.kicker': { en: 'Hire a team', ar: 'وظّف فريقًا' },
   'teams.title': { en: 'Hire a whole team in one click.', ar: 'وظّف فريقًا كاملًا بضغطة واحدة.' },
   'teams.sub': {
-    en: '12 ready teams in Arabic and English. Hiring one creates its agents, with their names, faces and skills, and a room with a lead, all at once.',
-    ar: '12 فريقًا جاهزًا بالعربية والإنجليزية. توظيف فريق ينشئ وكلاءه بأسمائهم ووجوههم ومهاراتهم، وغرفة يقودها أحدهم، دفعة واحدة.',
+    en: '13 ready teams in Arabic and English. Hiring one creates its agents, with their names, faces and skills, and a room with a lead, all at once.',
+    ar: '13 فريقًا جاهزًا بالعربية والإنجليزية. توظيف فريق ينشئ وكلاءه بأسمائهم ووجوههم ومهاراتهم، وغرفة يقودها أحدهم، دفعة واحدة.',
   },
   'teams.example': {
     en: 'Hire the {team} and you get its agents and their room. Your first message goes to {lead}, {role}, who hands out the work.',
@@ -131,8 +131,8 @@ export const STRINGS = {
   'teams.agents_many': { en: '{count} agents', ar: '{count} وكيلًا' },
   'teams.agents_other': { en: '{count} agents', ar: '{count} وكيل' },
   'teams.starters': {
-    en: 'Or hire one of 12 ready agents, or make your own in three steps: the job, who they are, and how they work. 30 skills are ready to add.',
-    ar: 'أو وظّف واحدًا من 12 وكيلًا جاهزًا، أو اصنع وكيلك في ثلاث خطوات: الوظيفة، ثم من هو، ثم طريقة عمله. و30 مهارة جاهزة للإضافة.',
+    en: 'Or hire one of 23 ready agents made for Saudi Arabia, each with its skills, knowledge, routines and apps, or make your own: tell the agent builder what you need, or fill in the job, who they are and how they work yourself. 46 skills are ready to add.',
+    ar: 'أو وظّف واحدًا من 23 وكيلًا جاهزًا صُنعوا للسعودية، لكل منهم مهاراته ومعرفته وروتيناته وتطبيقاته، أو اصنع وكيلك: أخبر باني الوكلاء بما تحتاج، أو املأ الوظيفة ومن هو وطريقة عمله بنفسك. و46 مهارة جاهزة للإضافة.',
   },
 
   // ---------- home: the Office manager ----------

@@ -1,7 +1,7 @@
 @@@ labib-catalogue-entry 1
 kind: skill
 id: social-post
-version: 1
+version: 2
 tags: writing, communication
 languages: en, ar
 
@@ -22,6 +22,10 @@ The person wants a post for a social platform: announcing an event, sharing an a
 - **Audience:** who should read it, and what they should do: register, attend, read, share, or just know.
 - **Facts:** dates, links, names, numbers. Use exactly what the person gives.
 - **Language:** Arabic, English, or both. If both, write each natively rather than translating one into the other line by line.
+
+## For Saudi audiences
+
+The platforms Saudi audiences use most include X, Snapchat, Instagram, TikTok, LinkedIn and WhatsApp channels; ask which one, since habits differ. Write Modern Standard Arabic that reads naturally, or a light Saudi tone when the person asks for it, never an accidental mix. Mark the Founding Day, the National Day, Ramadan and the two Eids with care. Prices are in SAR and say whether VAT is included. Paid promotion and influencer posts have licensing and disclosure rules that change; when a post is paid, tell the person to check the media regulator's current rules before publishing.
 
 ## Drafting
 
@@ -70,6 +74,10 @@ description: يصوغ منشورًا لمنصة تواصل اجتماعي وجم
 - **الجمهور:** من ينبغي أن يقرأ، وماذا يُراد منه: أن يسجّل، أو يحضر، أو يقرأ، أو يشارك، أو يعلم فحسب.
 - **الحقائق:** التواريخ، والروابط، والأسماء، والأرقام. استعمل ما يقدّمه الشخص بنصه.
 - **اللغة:** العربية، أو الإنجليزية، أو كلتاهما. فإن كانتا كلتاهما فاكتب كل نص بروح لغته، لا ترجمةً سطرًا بسطر.
+
+## للجمهور السعودي
+
+من أكثر المنصات استعمالًا لدى الجمهور السعودي: إكس، وسناب شات، وإنستغرام، وتيك توك، ولينكدإن، وقنوات الواتساب؛ فاسأل عن المنصة، فلكلٍّ عاداتها. واكتب بفصحى سلسة، أو بنبرة سعودية خفيفة إن طلبها الشخص، ولا تخلط بينهما عن غير قصد. وتعامل مع يوم التأسيس واليوم الوطني ورمضان والعيدين بعناية. والأسعار بالريال مع بيان هل تشمل الضريبة. وللإعلان المدفوع ومنشورات المؤثرين أنظمة ترخيص وإفصاح تتغير؛ فإن كان المنشور مدفوعًا فاطلب من الشخص أن يتحقق من الأنظمة الحالية لجهة تنظيم الإعلام قبل النشر.
 
 ## الصياغة
 

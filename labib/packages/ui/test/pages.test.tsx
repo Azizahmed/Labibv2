@@ -95,13 +95,13 @@ describe('the new-agent page', () => {
     const out = draw(openLibrary(initialHire('en')));
     expect(out).toContain('1. Job');
     expect(out).toContain('3. How it works');
-    expect(out.match(/data-starter="/g)).toHaveLength(20);
+    expect(out.match(/data-starter="/g)).toHaveLength(23);
     for (const c of ['creators', 'business', 'work', 'study', 'home']) expect(out).toContain(`data-shelf="${c}"`);
     expect(out).toContain('Search the library');
-    expect(out.match(/data-part="skills"/g)).toHaveLength(20);
-    expect(out.match(/data-part="knowledge"/g)).toHaveLength(20);
-    expect(out.match(/data-part="routines"/g)).toHaveLength(20);
-    expect(out.match(/data-part="apps"/g)).toHaveLength(20);
+    expect(out.match(/data-part="skills"/g)).toHaveLength(23);
+    expect(out.match(/data-part="knowledge"/g)).toHaveLength(23);
+    expect(out.match(/data-part="routines"/g)).toHaveLength(23);
+    expect(out.match(/data-part="apps"/g)).toHaveLength(23);
     // the researcher's card says when it works and what it reads
     const researcher = out.slice(out.indexOf('data-starter="creator-researcher"'), out.indexOf('data-starter="creator-news-radar"'));
     expect(researcher).toContain('Morning research · Every day at 07:00');

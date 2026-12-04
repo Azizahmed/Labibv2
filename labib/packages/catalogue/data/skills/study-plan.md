@@ -1,7 +1,7 @@
 @@@ labib-catalogue-entry 1
 kind: skill
 id: study-plan
-version: 1
+version: 2
 tags: study, planning
 languages: en, ar
 
@@ -22,6 +22,10 @@ The person wants to learn something by a date: pass a certification, prepare for
 3. **Starting point:** what they already know. A short diagnostic (five to ten questions, or a small task) beats self-rating.
 4. **Time available:** hours per week, on which days, and the weeks that will be lost (travel, Ramadan hours, busy periods at work).
 5. **Material:** the syllabus, official guide, books or courses they have or prefer.
+
+## Saudi students
+
+For school students, follow the Ministry of Education's curriculum and the term and exam weeks of the Saudi school year. For the national tests run by the Education and Training Evaluation Commission through Qiyas (the General Aptitude Test, Qudurat; the Achievement Test, Tahsili; the STEP English test), plan around the test's sections and timing, and practise under time. Test dates, registration and rules change: read them on etec.gov.sa or qiyas.sa and give the date you read them. Ramadan shifts study hours; plan for it.
 
 ## Build the plan
 
@@ -80,6 +84,10 @@ description: يضع خطة مذاكرة لهدف وموعد محددين: موض
 3. **نقطة البداية:** ما يعرفه الآن. واختبار تشخيصي قصير، من خمسة أسئلة إلى عشرة أو مهمة صغيرة، أصدق من تقييمه لنفسه.
 4. **الوقت المتاح:** الساعات في الأسبوع، وفي أي الأيام، والأسابيع التي ستضيع (السفر، وساعات رمضان، ومواسم ضغط العمل).
 5. **المصادر:** المنهج، والدليل الرسمي، والكتب أو الدورات التي لديه أو يفضّلها.
+
+## للطالب السعودي
+
+لطلاب المدارس اتبع مناهج وزارة التعليم وفصول العام الدراسي السعودي وأسابيع اختباراته. وللاختبارات الوطنية التي تقدّمها هيئة تقويم التعليم والتدريب عبر قياس (اختبار القدرات العامة، والاختبار التحصيلي، واختبار ستيب للغة الإنجليزية) خطّط على أقسام الاختبار وتوقيته، ودرّب الطالب تحت الوقت. ومواعيد الاختبارات والتسجيل وأنظمتها تتغير: فاقرأها في etec.gov.sa أو qiyas.sa واذكر تاريخ قراءتك. ورمضان يغيّر أوقات المذاكرة، فخطّط له.
 
 ## بناء الخطة
 

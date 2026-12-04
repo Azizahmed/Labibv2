@@ -40,6 +40,23 @@ describe('the web pages', () => {
     expect((await h.call('GET', '/j/short')).status).toBe(400);
   });
 
+  it('shows Labib\'s mark, the app icon, on the sign-in page in both languages, inline and as the tab\'s icon', async () => {
+    const h = await harness();
+    for (const lang of ['en', 'ar'] as const) {
+      const r = await h.call('GET', `/sign-in?lang=${lang}`);
+      expect(r.status).toBe(200);
+      const page = r.json as string;
+      // the mark's own vector: the sage face, the cream ring and the two eye slots, decorative (the heading names Labib)
+      expect(page).toMatch(/<main><svg [^>]*class="mark" aria-hidden="true"[^>]*>/);
+      expect(page).toContain('<rect width="152" height="152" rx="15" fill="#779878"/>');
+      expect(page.match(/<rect x="(49|89)" y="63.5" width="14" height="25" rx="7" fill="#f2efe1"\/>/g)).toHaveLength(2);
+      expect(page).toMatch(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,%3Csvg[^"]+%23779878[^"]*">/);
+      expect(page).toContain(lang === 'ar' ? 'تسجيل الدخول إلى لبيب' : 'Sign in to Labib');
+      // the icon loads nothing: only data: pictures are allowed
+      expect(r.res.headers.get('content-security-policy')).toContain("default-src 'none'; img-src data:;");
+    }
+  });
+
   it('escapes everything it prints and sends a strict content security policy', async () => {
     const h = await harness();
     const evil = '"><script>alert(1)</script>';

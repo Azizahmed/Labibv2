@@ -2,7 +2,7 @@
 kind: starter
 id: creator-reply-radar
 version: 1
-tags: creators, growth, social
+tags: creators, growth, social, saudi
 languages: en, ar
 
 @@@ agent

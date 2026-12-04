@@ -2,7 +2,7 @@
 kind: starter
 id: creator-analytics-coach
 version: 1
-tags: creators, data, growth
+tags: creators, data, growth, saudi
 languages: en, ar
 
 @@@ agent

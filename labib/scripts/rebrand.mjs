@@ -168,8 +168,8 @@ function rebrandBuilder(src) {
     "  synopsis: Your computer's AI agents, reachable from Telegram.": "  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.",
     // an earlier run's line: a colon followed by a space inside a plain YAML value broke the file
     "  synopsis: Labib: a team of AI agents on your computer, reachable from Telegram.": "  synopsis: Labib, a team of AI agents on your computer, reachable from Telegram.",
-    // AppuBot's icon compiled for macOS 26 (Assets.car, named Icon) would win over Labib's icns: left out until a Mac
-    // compiles Labib's own (scripts/make-icon.mjs needs Xcode 26)
+    // AppuBot's icon compiled for macOS 26 (Assets.car, named Icon) would win over Labib's icns: left out (the file and
+    // its Icon Composer bundle are gone; Labib's own would need Xcode 26 on a Mac)
     '    - from: resources/compiled-icon/Assets.car': null,
     '      to: Assets.car': null,
     '    CFBundleIconName: Icon': null,
@@ -216,13 +216,14 @@ function rebrandPlist(src) {
 /** Pictures replaced whole by Labib's (paths under BRAND). */
 export const PICTURES = {
   'apps/desktop/resources/icon.png': 'icons/icon-1024.png',
-  'apps/desktop/resources/dock-icon.png': 'icons/icon-1024.png',
+  'apps/desktop/resources/dock-icon.png': 'icons/icon-macos-1024.png',
   'apps/desktop/resources/icon.svg': 'icons/icon.svg',
   'apps/desktop/resources/compiled-icon/Icon.icns': 'icons/icon.icns',
   'apps/desktop/resources/installerHeader.bmp': 'icons/installerHeader.bmp',
   'apps/desktop/resources/installerSidebar.bmp': 'icons/installerSidebar.bmp',
   'apps/desktop/resources/background.tiff': 'icons/background.tiff',
-  'apps/desktop/src/renderer/src/assets/app-icon.png': 'icons/icon-512.png',
+  // the app's logo inside it follows the chosen theme, so it keeps the original look's owl (the icon is the mark)
+  'apps/desktop/src/renderer/src/assets/app-icon.png': 'icons/logo-original-512.png',
   'apps/desktop/src/renderer/src/assets/cloud-promo.webp': 'icons/cloud-promo.webp',
 };
 

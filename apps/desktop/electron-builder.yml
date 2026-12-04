@@ -70,9 +70,7 @@ mac:
   extraFiles:
     - from: ../../native/appubot-helper/.build/release/appubot-notify
       to: MacOS/appubot-notify
-  # The Icon Composer bundle (resources/AppuBot.icon: Default, Dark, Clear and Tinted on macOS 26) compiled by
-  # scripts/make-icon.mjs into Assets.car (named Icon, CFBundleIconName below) and the icns older macOS shows. Compiled
-  # here rather than by electron-builder: its actool needs Xcode 26 on a macOS 26 host, and the CI runners are macOS 15.
+  # LABIB: Labib's mark on Apple's grid, each size drawn on its own pixels (labib/packages/brand/scripts/make-icons.py)
   icon: resources/compiled-icon/Icon.icns
   # the zip is what the app updates itself from (Squirrel.Mac), the dmg is for first installs; both need the app signed
   # with a Developer ID (and notarized) for macOS to open it and to accept an update
@@ -104,9 +102,9 @@ mac:
     - "!**/node_modules/node-gyp-build{,/**}"
     # pnpm installs only this platform's speech runtime; the others stay out should one be there
     - "!**/node_modules/sherpa-onnx-{win,linux}-*{,/**}"
-# The window the .dmg opens in: AppuBot and Applications on scripts/make-installer-art.mjs's picture (resources/
-# background.tiff, its 2x inside), at the points its arrow runs between; Finder draws the labels black or white with the
-# Mac's appearance, so the picture is a deep orange both read on
+# The window the .dmg opens in: Labib and Applications on the picture (LABIB: labib/packages/brand/scripts/make-icons.py,
+# resources/background.tiff), at the points its arrow runs between; Finder draws the labels black or white with the
+# Mac's appearance, so the picture is a dimmed sage both read on (about 4.6:1)
 dmg:
   background: resources/background.tiff
   window: { width: 660, height: 400 }
@@ -116,7 +114,8 @@ dmg:
     - { x: 175, y: 215 }
     - { x: 485, y: 215, type: link, path: /Applications }
 win:
-  icon: resources/icon.png
+  # LABIB: the .ico, whose 16 to 256 px sizes are each drawn on whole pixels: the taskbar's 16 and 24 px stay crisp
+  icon: resources/icon.ico
   target: [nsis]
   # only Windows' prebuilds of teach mode's input hooks
   files:
@@ -137,13 +136,14 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   shortcutName: Labib
-  # the assisted installer's pictures (scripts/make-installer-art.mjs): the welcome and finish pages' sidebar (the
+  # the assisted installer's pictures (LABIB: labib/packages/brand/scripts/make-icons.py): the welcome and finish pages' sidebar (the
   # uninstaller's too) and the other pages' header, right of their titles
   installerSidebar: resources/installerSidebar.bmp
   uninstallerSidebar: resources/installerSidebar.bmp
   installerHeader: resources/installerHeader.bmp
 linux:
-  icon: resources/icon.png
+  # LABIB: a folder of <n>x<n>.png, 16 to 1024, each drawn on whole pixels, for the .desktop entry and the dock
+  icon: resources/icons
   category: Utility
   # the npm name (@appubot/desktop) isn't a file name: the binary and its .desktop entry are `appubot`
   executableName: labib

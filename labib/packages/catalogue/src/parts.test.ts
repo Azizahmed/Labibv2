@@ -258,6 +258,8 @@ describe('the library', () => {
     expect(categoryOf(['personal', 'work'])).toBe('work');
     expect(categoryOf(['sales'])).toBe('business');
     expect(categoryOf([])).toBe('work');
+    // the Saudi business agents: tax comes before money, so ZATCA bookkeeping is business, not home
+    for (const id of ['zatca-books', 'saudi-sales', 'entrepreneurship-expert']) expect(cards.find((c) => c.id === id)!.category, id).toBe('business');
   });
 
   it('shows a card on every shelf its tags name, its own first', () => {

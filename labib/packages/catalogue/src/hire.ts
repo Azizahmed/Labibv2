@@ -24,7 +24,9 @@ export const CATEGORIES = ['creators', 'business', 'work', 'study', 'home'] as c
 export type Category = (typeof CATEGORIES)[number];
 export const CATEGORY_HINTS: Readonly<Record<string, Category>> = {
   creator: 'creators', content: 'creators', social: 'creators', influencer: 'creators',
-  sales: 'business', marketing: 'business', customers: 'business', shop: 'business', store: 'business', money: 'home',
+  sales: 'business', marketing: 'business', customers: 'business', shop: 'business', store: 'business',
+  tax: 'business', accounting: 'business', startup: 'business', funding: 'business', tenders: 'business', outreach: 'business',
+  strategy: 'business', money: 'home',
   personal: 'home', family: 'home', household: 'home', travel: 'home',
   learning: 'study', school: 'study', university: 'study',
 };

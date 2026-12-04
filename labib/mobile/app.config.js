@@ -9,9 +9,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const NAVY = '#192732';
 const GOLD = '#E8B868';
 const AMBER = '#C88840';
+/** Labib's mark (labib/packages/brand/assets/logo/labib-mark.svg): its cream behind the adaptive icon, its sage tinting
+ *  the notification icon. The icon is the mark for everyone, whatever look the app wears (the owner, 2026-12-04) */
+const MARK_CREAM = '#F2EFE1';
+const MARK_SAGE = '#779878';
 /** the desktop's page tones (packages/theme tokens.css `--ab-tone-page`), light and dark: the splash and the window behind the app */
 const PAGE_LIGHT = '#FDFDFD';
 const PAGE_DARK = '#121212';
@@ -53,9 +56,10 @@ module.exports = {
     package: 'sa.labib.app',
     ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
+      // the icons are made by scripts/make-assets.py from the brand's vector mark
       foregroundImage: './assets/adaptive-icon.png',
       monochromeImage: './assets/adaptive-icon-mono.png',
-      backgroundColor: NAVY,
+      backgroundColor: MARK_CREAM,
     },
     // RECORD_AUDIO: voice calls and dictation (modules/labib-voice); the app says why before Android asks
     permissions: ['android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS', 'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'],
@@ -74,18 +78,18 @@ module.exports = {
     ],
     [
       'expo-notifications',
-      { icon: './assets/notification-icon.png', color: AMBER },
+      { icon: './assets/notification-icon.png', color: MARK_SAGE },
     ],
     [
       'expo-splash-screen',
       {
-        // the brand's wordmark on the desktop's page tone: dark letters on light (assets/brand/logo-on-light.png, the
-        // same art with its letters inked), the brand's own light letters on dark
-        image: './assets/brand/logo-on-light.png',
-        imageWidth: 240,
+        // Labib's mark (the app icon) on the desktop's page tone, light or dark: its own cream ring inside the sage reads
+        // on both (assets/brand/splash-mark.png, scripts/make-assets.py)
+        image: './assets/brand/splash-mark.png',
+        imageWidth: 128,
         resizeMode: 'contain',
         backgroundColor: PAGE_LIGHT,
-        dark: { image: '../packages/brand/assets/labib-logo-transparent.png', backgroundColor: PAGE_DARK },
+        dark: { image: './assets/brand/splash-mark.png', backgroundColor: PAGE_DARK },
       },
     ],
     // a debug APK that carries its JS (LABIB_BUNDLE_DEBUG=1, scripts/build-android.sh)

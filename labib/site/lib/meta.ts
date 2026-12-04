@@ -23,7 +23,12 @@ export function pageMeta(lang: Lang, path: string, title: string, description: s
       images: [{ url: '/brand/icon-512.png', width: 512, height: 512 }],
     },
     twitter: { card: 'summary', title, description },
-    icons: { icon: '/brand/icon-256.png', apple: '/brand/icon-256.png' },
+    // the app icon, Labib's mark: the .ico (16 to 256 px, each drawn on whole pixels) for browsers that want a bitmap,
+    // the vector for those that take one, and an opaque 180 px square for the iPhone's home screen
+    icons: {
+      icon: [{ url: '/brand/favicon.ico', sizes: '32x32' }, { url: '/brand/favicon.svg', type: 'image/svg+xml' }],
+      apple: [{ url: '/brand/apple-touch-icon.png', sizes: '180x180' }],
+    },
     formatDetection: { telephone: false, email: false, address: false },
   };
 }

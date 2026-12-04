@@ -2,7 +2,7 @@
 kind: starter
 id: creator-hook-lab
 version: 1
-tags: creators, writing, social
+tags: creators, writing, social, saudi
 languages: en, ar
 
 @@@ agent

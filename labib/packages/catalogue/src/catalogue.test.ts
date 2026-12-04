@@ -21,9 +21,9 @@ function dataFiles(): string[] {
 const entryHead = (kind: string, extra = '') => `@@@ labib-catalogue-entry 1\nkind: ${kind}\nid: x\nversion: 1\n${extra}languages: en\n\n`;
 
 describe('the data', () => {
-  it('has 68 entry files, all listed by the index, and every one parses', () => {
+  it('has 82 entry files, all listed by the index, and every one parses', () => {
     const files = dataFiles();
-    expect(files).toHaveLength(68);
+    expect(files).toHaveLength(82);
     const index = parseIndex(readFileSync(join(BUILTIN_DIR, 'index.md'), 'utf8'));
     expect([...index.entries].sort()).toEqual(files);
     for (const f of files) {
@@ -31,9 +31,9 @@ describe('the data', () => {
     }
   });
 
-  it('is 35 skills, 20 starters and 13 teams', () => {
-    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([35, 20, 13]);
-    expect(catalogue.entries).toHaveLength(68);
+  it('is 46 skills, 23 starters and 13 teams', () => {
+    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([46, 23, 13]);
+    expect(catalogue.entries).toHaveLength(82);
   });
 
   it('has unique ids, and a file is named after its id', () => {
@@ -109,7 +109,7 @@ describe('what the parser reads', () => {
     expect(isTeam(team)).toBe(true);
     if (!isTeam(team)) return;
     const t = team.body.team;
-    expect(team.tags).toEqual(['hire', 'operations', 'admin']);
+    expect(team.tags).toEqual(['hire', 'operations', 'admin', 'saudi']);
     expect(t.room).toEqual({ answers: 'lead', hops: 4, lead: 0 });
     expect(t.agents).toHaveLength(5);
     // an entry from before the new parts reads with none of them (no apps, no routines)
