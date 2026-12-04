@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { randomBytes, createHash } from 'node:crypto';
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -28,7 +29,8 @@ const ENV_KEY_RE = /^LABIB_[A-Z0-9_]{1,60}$/;
 /**
  * The only Linux capabilities a computer keeps (every other one is dropped): what `labib-computer start` needs as root to
  * set the machine up and hand each service its user (labib/images/computer/labib-computer):
- *  - CHOWN, FOWNER, DAC_OVERRIDE: give /data's folders to labib and labib-core and set their ACLs;
+ *  - CHOWN, FOWNER, DAC_OVERRIDE: give /data's folders to labib and labib-core and set their ACLs (on a gVisor volume, which
+ *    has none: group labib and setgid, set with labib among root's groups, so no FSETID is needed);
  *  - SETUID, SETGID, SETPCAP: `setpriv` starts every service as labib or labib-core, with a bounding set of only the core's
  *    six (setuid, setgid, kill, dac_override, chown, fowner);
  *  - KILL: the core stops the agents' programs (another user's).
@@ -47,6 +49,28 @@ export const isGvisor = (runtime: string): boolean => /^runsc(?:[-_.]|$)/.test(r
 export const computerCaps = (runtime: string): string[] => [...COMPUTER_CAPS, ...(isGvisor(runtime) ? NET_CAPS : [])];
 /** what a backup or restore job (tar as root on the volume, no network) keeps: read anything, and put owners and modes back */
 export const JOB_CAPS: readonly string[] = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID'];
+/** a computer's DNS servers when neither HOSTD_DNS nor the host names one it can use */
+export const DEFAULT_DNS: readonly string[] = ['1.1.1.1', '9.9.9.9'];
+
+/**
+ * The DNS servers computers under gVisor get, and where they came from: `HOSTD_DNS` when set (every entry an IP address,
+ * or it is refused), else the host's resolv.conf less loopback and link-local servers (a local stub such as
+ * systemd-resolved's 127.0.0.53 isn't reachable from a computer), else `DEFAULT_DNS`. At most three (glibc reads three).
+ */
+export function computerDns(setting: string | undefined, resolvConf = ''): { servers: string[]; from: 'HOSTD_DNS' | 'host' | 'default' } {
+  const usable = (a: string) => isIP(a) !== 0 && !/^127\./.test(a) && a !== '::1' && !/^0\./.test(a) && !/^fe80:/i.test(a) && !/^169\.254\./.test(a);
+  if (setting?.trim()) {
+    const list = setting.split(/[\s,]+/).filter(Boolean);
+    const bad = list.filter((a) => isIP(a) === 0);
+    if (bad.length) throw new Error(`Bad configuration:\n - HOSTD_DNS: not an IP address: ${bad.join(', ')}`);
+    return { servers: [...new Set(list)].slice(0, 3), from: 'HOSTD_DNS' };
+  }
+  const host = [...resolvConf.matchAll(/^\s*nameserver\s+(\S+)/gm)].map((m) => m[1]!.replace(/%.*$/, '')).filter(usable);
+  // IPv4 first: a computer often has no IPv6 route
+  const sorted = [...new Set(host)].sort((a, b) => isIP(a) - isIP(b)).slice(0, 3);
+  return sorted.length ? { servers: sorted, from: 'host' } : { servers: [...DEFAULT_DNS], from: 'default' };
+}
+
 /** the network option that stops containers on one bridge from reaching each other */
 export const ICC_OPTION = 'com.docker.network.bridge.enable_icc';
 
@@ -115,6 +139,8 @@ export interface HostdDeps {
   /** the host's MemAvailable in MiB (the watchdog) */
   memAvailableMb?: () => Promise<number | null>;
   log?: (line: string) => void;
+  /** the DNS servers computers under gVisor get (`computerDns`; main.ts reads the host's resolv.conf for it) */
+  dns?: string[];
 }
 
 const defaultProbe = async (url: string): Promise<boolean> => {
@@ -127,6 +153,7 @@ export class Hostd {
   private sleep: (ms: number) => Promise<void>;
   private now: () => number;
   private log: (line: string) => void;
+  private dns: string[];
   /** one operation at a time per computer, and one create at a time (ports and the count) */
   private locks = new Map<string, Promise<unknown>>();
   /** the backup running now, per computer (a second request joins it) */
@@ -141,6 +168,7 @@ export class Hostd {
     this.sleep = d.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.now = d.now ?? Date.now;
     this.log = d.log ?? ((l) => console.log(`${new Date().toISOString()} ${l}`));
+    this.dns = d.dns ?? computerDns(c.HOSTD_DNS).servers;
   }
 
   private serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -266,11 +294,14 @@ export class Hostd {
 
   private spec(id: string, port: number, gateway: number, env: Record<string, string>, idem: string, cpu: number, memoryMb: number, diskGb: number | null): ContainerSpec {
     const memory = memoryMb * 1048576;
+    const gvisor = isGvisor(this.c.HOSTD_RUNTIME);
     return {
       Image: this.c.IMAGE,
       Env: Object.entries({
         ...env, LABIB_CLOUD_PORT: String(gateway), LABIB_CLOUD_PUBLIC_URL: this.publicUrl(id),
         ...(this.c.CHROMIUM_NO_SANDBOX === '1' ? { LABIB_CHROMIUM_NO_SANDBOX: '1' } : {}),
+        // under gVisor, the resolvers the start writes into resolv.conf: Docker's own (127.0.0.11) is out of gVisor's reach
+        ...(gvisor && this.dns.length ? { LABIB_DNS: this.dns.join(' ') } : {}),
       }).map(([k, v]) => `${k}=${v}`),
       Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem, ...(diskGb ? { [LABEL.disk]: String(diskGb) } : {}) },
       ExposedPorts: { [`${gateway}/tcp`]: {} },
@@ -280,6 +311,8 @@ export class Hostd {
         NanoCpus: Math.round(cpu * 1e9), Memory: memory, MemorySwap: memory, PidsLimit: this.c.PIDS_LIMIT, ShmSize: this.c.SHM_MB * 1048576,
         NetworkMode: this.c.NETWORK, RestartPolicy: { Name: 'unless-stopped' }, SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [], Init: true,
         Runtime: this.c.HOSTD_RUNTIME, CapDrop: ['ALL'], CapAdd: computerCaps(this.c.HOSTD_RUNTIME),
+        // the same servers for Docker's resolver, which forwards to them: `docker inspect` says what the computer uses
+        ...(gvisor && this.dns.length ? { Dns: this.dns } : {}),
       },
     };
   }

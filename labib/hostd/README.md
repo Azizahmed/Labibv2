@@ -47,6 +47,7 @@ watchdog stops every running computer when the host falls under it.
 | `KNOCK_TOKEN` | — | required, 32+ characters; nginx sends it with a knock (`/etc/nginx/labib/knock-token.conf`, below) |
 | `HOSTD_RUNTIME` | `runsc` | the OCI runtime of the computers and their backup jobs: gVisor. A runtime Docker doesn't have refuses creates (`503 no_runtime`); `runc` only on a development host. `runsc-net` (gVisor with `--net-raw`, "gVisor" below) turns the agents' network hold on |
 | `HOSTD_JOB_RUNTIME` | the computers' | the runtime of backup and restore jobs when it should differ: `runsc` while the computers run under `runsc-net` |
+| `HOSTD_DNS` | the host's resolvers | under gVisor only: the DNS servers a computer uses (IP addresses, space- or comma-separated, 3 at most). gVisor can't reach Docker's own resolver (127.0.0.11) on the computers' network, so hostd gives the servers itself (`HostConfig.Dns`, and `LABIB_DNS`, which the start script writes into `/etc/resolv.conf`). Unset: the `nameserver` lines of the host's `/etc/resolv.conf` (hostd runs on the host's network), less loopback ones (systemd-resolved's 127.0.0.53 is the host's alone); none left: 1.1.1.1 and 9.9.9.9. hostd's start log names them. A host whose only resolver is 127.0.0.53 should set it to the upstreams `resolvectl status` lists |
 | `CHROMIUM_NO_SANDBOX` | 0 | 1: Chromium on the computers runs with `--no-sandbox`. A fallback for a host without gVisor only |
 | `IMAGE` | `labib-computer:latest` | the computer image, local to the host (the backend cannot pick another) |
 | `MAX_COMPUTERS`, `MAX_CPUS`, `MAX_MEMORY_MB`, `MAX_DISK_GB` | 1, 4, 32768, 80 | safety caps (the largest plan); above one a request is refused, not shrunk |
@@ -192,6 +193,17 @@ create. Chromium on the computers then runs with its own sandbox (labib/images/c
 `CHROMIUM_NO_SANDBOX=1` exists only for a host without gVisor. A computer made before the change gets the new runtime
 and capabilities when it is rebuilt (`POST /v1/computers/<id>/rebuild`); `labib-computer start`'s log then says
 "network hold: on".
+
+Under gVisor a computer resolves names through `HOSTD_DNS` (above): Docker's resolver at 127.0.0.11 is reached through
+NAT rules in the container's namespace that gVisor's network stack never passes through (host1 2026-12-05: no name
+resolved, the person's own traffic included). The agents' sessions go through the network hold's resolver, which asks
+the same servers. Without ACLs on a gVisor volume, the start script shares the agents' folders by group (setgid folders,
+the core's umask 0002) with the capabilities above; no `CAP_FSETID` is added.
+
+Before the first real computer moves to `runsc-net`, rehearse it on a throwaway one: `deploy/rehearse-gvisor.sh`
+(as root on the host, with a copy of the computer's latest backup) makes a computer through hostd, restores the copy into
+its new volume, runs every check (start log, folders, a file the core makes later, names for the person and a session,
+level 2, counts against the backup, the public address) and deletes it. Move the real computer only after it says PASS.
 
 Undo: set `HOSTD_RUNTIME=runsc` (the hold goes off at each computer's next rebuild), or remove the entries from
 `/etc/docker/daemon.json`, `kill -HUP "$(pidof dockerd)"`, and set `HOSTD_RUNTIME=runc` (computers then run without

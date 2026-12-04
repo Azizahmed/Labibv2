@@ -76,14 +76,19 @@ matrix() {
 # each path's "other" bits (paths not made yet are left out)
 others() { local p; for p in $PATHS workspace/bot1/hardlink; do [ -e $D/$p ] && printf '%s %s\n' "$p" "$(( 0$(stat -c %a $D/$p) & 7 ))"; done; }
 
+# prepare as the start runs it on a computer: root with only the capabilities hostd gives (COMPUTER_CAPS: no CAP_FSETID,
+# so a setgid the kernel would drop is dropped here too; host1 2026-12-05: 0 of 652 folders)
+HOSTD_CAPS=-all,+chown,+dac_override,+fowner,+setuid,+setgid,+setpcap,+kill
+run_prepare() { # run_prepare acl|noacl
+  local path=$PATH; [ "$1" = noacl ] && path=$W/noacl:$PATH
+  mkdir -p $W/log $W/run
+  env PATH="$path" LOG=$W/log RUN=$W/run FNS=$W/prepare.fns setpriv --bounding-set=$HOSTD_CAPS -- \
+    bash -c 'set -euo pipefail; . "$FNS"; prepare; echo "share=$DATA_SHARE"'
+}
 run_case() { # run_case acl|noacl
   populate
   local before out; before=$(others | grep -v -e core-new -e session-new -e core-profile)
-  if [ "$1" = noacl ]; then
-    out=$( PATH=$W/noacl:$PATH; LOG=$W/log; mkdir -p $LOG; set -euo pipefail; . $W/prepare.fns; prepare; echo "share=$DATA_SHARE" ) 2>&1
-  else
-    out=$( LOG=$W/log; mkdir -p $LOG; set -euo pipefail; . $W/prepare.fns; prepare; echo "share=$DATA_SHARE" ) 2>&1
-  fi
+  out=$(run_prepare "$1" 2>&1)
   echo "$out" > $W/$1.out
   . $W/prepare.fns
   after "$(sed -n 's/^share=//p' $W/$1.out)"
@@ -91,6 +96,7 @@ run_case() { # run_case acl|noacl
   same "$1: no file's \"other\" bits changed" "$before" "$(others | grep -v -e core-new -e session-new -e core-profile)"
   same "$1: nothing world-writable" "" "$(find $D -xdev ! -type l -perm -0002 | sed "s|$D/||")"
   stat -c '%u:%g %a' $D/workspace/bot1/hardlink > $W/$1.hardlink
+  find $D/home $D/workspace -xdev -type d ! -perm -2000 | sed "s|$D/||" > $W/$1.nosetgid
   umount $D
 }
 
@@ -99,6 +105,8 @@ check "with ACLs: prepare takes the ACL path and says so" "data: the agents' fol
 run_case noacl
 check "without ACLs (gVisor's volume): prepare finishes and says which path it took" "(a gVisor volume): the agents' folders are shared with labib by group labib" "$(cat $W/noacl.out)"
 check "without ACLs: the share is by group" "share=group" "$(cat $W/noacl.out)"
+same "prepare ran without CAP_FSETID, as hostd gives it" "0" "$(env FNS=$W/prepare.fns setpriv --bounding-set=$HOSTD_CAPS -- bash -c 'printf %d $(( (0x$(awk "/CapEff/{print \$2}" /proc/self/status) >> 4) & 1 ))')"
+same "without ACLs: every folder of the agents' is setgid, so what the core makes later is group labib's" "" "$(cat $W/noacl.nosetgid)"
 same "every user's access to every file and folder is the same in both" "" "$(diff $W/acl.matrix $W/noacl.matrix)"
 same "without ACLs: a hard link the agents' folders hold is not handed to them" "999:999 600" "$(cat $W/noacl.hardlink)"
 # what the two give, spelt out (the report's table): labib and a session read and write everything in the agents' folders,
@@ -107,11 +115,11 @@ g() { grep "^$1 $2 " $W/noacl.matrix | cut -d' ' -f3; }
 same "labib writes what the core made before" "rw rwx rw" "$(g labib workspace/bot1/by-core/made.json) $(g labib workspace/bot1/by-core) $(g labib workspace/bot1/core-private)"
 same "labib writes what the core makes after" "rw rwx rwx" "$(g labib workspace/bot1/core-new.json) $(g labib workspace/bot1/core-new-dir) $(g labib home/.labib/core-profile)"
 same "a session (labib in labib-n05) has labib's access" "$(grep '^labib ' $W/noacl.matrix | cut -d' ' -f2-)" "$(grep '^session ' $W/noacl.matrix | cut -d' ' -f2-)"
-same "labib's own private key stays 0600" "600" "$(cat $W/noacl.matrix >/dev/null; populate; ( PATH=$W/noacl:$PATH; LOG=$W/log; set -euo pipefail; . $W/prepare.fns; prepare >/dev/null ); stat -c %a $D/home/.ssh/id_ed25519; umount $D)"
+same "labib's own private key stays 0600" "600" "$(populate; run_prepare noacl >/dev/null 2>&1; stat -c %a $D/home/.ssh/id_ed25519; umount $D)"
 same "neither labib nor the egress's user can open the core's data" "-- -- -- ---" "$(g labib core/keys) $(g session core/keys) $(g labib-net core/keys) $(g labib-net core)"
 same "the egress's user and nobody write nothing" "" "$(grep -E '^(labib-net|nobody) ' $W/noacl.matrix | awk '$3 ~ /w/')"
 same "the core's user, without its capabilities, writes nothing of the agents' it didn't make" "" "$(grep '^core-user ' $W/noacl.matrix | grep -v -e by-core -e core-private -e core-new -e core-profile -e ' core' | awk '$3 ~ /w/')"
 [ -n "${PREPARE_OUT:-}" ] && cp $W/acl.matrix $W/noacl.matrix "$PREPARE_OUT/"
-rm -rf $W
+[ -n "${PREPARE_KEEP:-}" ] && cp $W/*.out "$PREPARE_KEEP/"; rm -rf $W
 echo "INFO prepare fails: $FAILS"
 [ "$FAILS" = 0 ]

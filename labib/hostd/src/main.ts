@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { serve } from '@hono/node-server';
 import { loadConfig } from './config';
 import { Docker } from './docker';
-import { Hostd } from './hostd';
+import { Hostd, computerDns, isGvisor } from './hostd';
 import { createApp } from './http';
 
 const stamp = (line: string): void => console.log(`${new Date().toISOString()} ${line}`);
@@ -23,7 +23,10 @@ let config;
 try { config = loadConfig(); } catch (e) { console.error(e instanceof Error ? e.message : e); process.exit(1); }
 
 const docker = new Docker(config.DOCKER_URL);
-const hostd = new Hostd(config, { docker, memAvailableMb: () => memAvailableMb(), log: stamp });
+let dns: ReturnType<typeof computerDns>;
+try { dns = computerDns(config.HOSTD_DNS, await readFile('/etc/resolv.conf', 'utf8').catch(() => '')); } catch (e) { console.error((e as Error).message); process.exit(1); }
+const hostd = new Hostd(config, { docker, memAvailableMb: () => memAvailableMb(), log: stamp, dns: dns.servers });
+if (isGvisor(config.HOSTD_RUNTIME)) stamp(`computers under gVisor resolve names through ${dns.servers.join(', ')} (${dns.from === 'HOSTD_DNS' ? 'HOSTD_DNS' : dns.from === 'host' ? "the host's resolv.conf" : 'the default; neither HOSTD_DNS nor the host named one'})`);
 
 try {
   const runtimes = await docker.runtimes();

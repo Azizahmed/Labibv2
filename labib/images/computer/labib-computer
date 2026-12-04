@@ -12,7 +12,8 @@
 #   labib-computer follow             the container's foreground: the logs, as an unprivileged user (Dockerfile CMD)
 #   labib-computer prepare            the folders, their owners and the agents' default ACL, or setgid group where
 #                                     there are no ACLs (start does it first)
-#   labib-computer as-core <cmd...>   run a command the way the core runs (tests)
+#   labib-computer as-core <cmd...>   run a command the way the core runs, its umask too (tests)
+#   labib-computer dns                resolv.conf from LABIB_DNS, as start does (gVisor: hostd's resolvers)
 #   labib-computer net                the network hold again: its rules, the egress and the self-test (start does it)
 set -euo pipefail
 LOG=/var/log/labib
@@ -63,11 +64,35 @@ prepare() {
     done
     echo "data: no ACLs on /data (a gVisor volume): the agents' folders are shared with labib by group labib (setgid folders), and the core makes files group-writable"
   fi
+  echo "$DATA_SHARE" > "$RUN/agents-share"
   touch "$LOG/headless.log"; chown labib-core:labib-core "$LOG/headless.log"; chmod 0600 "$LOG/headless.log"
 }
 
 # The core's umask: without ACLs, group write must survive it in the agents' setgid folders (group labib, one member).
-core_umask() { if [ "${DATA_SHARE:-acl}" = group ]; then echo 0002; else echo 0022; fi; }
+core_umask() {
+  local share=${DATA_SHARE:-$(cat "$RUN/agents-share" 2>/dev/null || echo acl)}
+  if [ "$share" = group ]; then echo 0002; else echo 0022; fi
+}
+
+# gVisor's netstack can't reach Docker's own resolver on a user-defined network (127.0.0.11: Docker reaches it through
+# DNAT rules in the container's namespace, which gVisor never passes through; host1 2026-12-05: no name resolved for
+# anyone). hostd gives a computer under gVisor real resolvers in LABIB_DNS; they go into resolv.conf (in place: Docker
+# mounts that file), with its search and options lines kept, before the egress reads it for its own upstreams.
+dns_setup() {
+  [ -n "${LABIB_DNS:-}" ] || return 0
+  local f=/etc/resolv.conf ns="" a keep conf
+  for a in $LABIB_DNS; do
+    if [[ $a =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ || $a =~ ^[0-9a-fA-F:]+$ ]]; then ns="$ns $a"; else echo "dns: $a in LABIB_DNS is not an IP address, left out"; fi
+  done
+  [ -n "$ns" ] || { echo "dns: LABIB_DNS names no usable server; resolv.conf left as it is"; return 0; }
+  keep=$(grep -E '^(search|options)[[:space:]]' "$f" 2>/dev/null || true)
+  conf=$(echo "# labib-computer: the resolvers labib-hostd gave (LABIB_DNS); gVisor can't reach Docker's 127.0.0.11"
+    for a in $ns; do echo "nameserver $a"; done
+    [ -z "$keep" ] || printf '%s\n' "$keep")
+  # in place: Docker bind-mounts the file, so it can't be replaced by a rename
+  printf '%s\n' "$conf" > "$f" || { echo "dns: could not write $f"; return 0; }
+  echo "dns:$ns (LABIB_DNS, from labib-hostd)"
+}
 
 # Whether a folder takes a POSIX ACL (a file is tried, then removed).
 acl_works() {
@@ -79,14 +104,17 @@ acl_works() {
 
 # What the ACL u:labib:rwX (and its default) gives labib, from owner, group and mode: labib's own entries already give it
 # all the ACL did (the owner's bits come first); every folder becomes group labib with setgid, so what anyone makes in it
-# is group labib's; what isn't labib's own (the core's) becomes group labib with group read and write (and search on
-# folders); and the core runs with umask 0002 (start), so what it makes later is group-writable. Group labib has one
+# is group labib's (the chmod runs with labib among root's groups, so setgid needs no CAP_FSETID); what isn't labib's own
+# (the core's) becomes group labib with group read and write (and search on folders); and the core runs with umask 0002
+# (start, as-core), so what it makes later is group-writable. Group labib has one
 # member, labib. "Other" bits are never touched; nor are symlinks, other filesystems, or files with more than one link (a
 # hard link made in the agents' folders must not hand them a file from elsewhere).
 share_by_group() {
   local d=$1
   find "$d" -xdev -type d ! -group labib -print0 | xargs -0r chgrp labib || return 1
-  find "$d" -xdev -type d ! -perm -2000 -print0 | xargs -0r chmod g+s || return 1
+  # the kernel (and gVisor) drops setgid from a chmod by a caller outside the folder's group that lacks CAP_FSETID, which
+  # hostd doesn't give (host1, 2026-12-05: 0 of 652 folders); with labib among root's groups for the chmod it sticks
+  find "$d" -xdev -type d ! -perm -2000 -print0 | xargs -0r setpriv --groups=labib chmod g+s || return 1
   find "$d" -xdev ! -user labib ! -type l \( -type d -o -links 1 \) \( ! -group labib -o ! -perm -0060 -o -type d ! -perm -0010 \) -print0 |
     xargs -0r sh -c 'chgrp labib "$@" && chmod g+rwX "$@"' _ || return 1
 }
@@ -216,6 +244,7 @@ net_recheck() {
 
 start() {
   clear_stale
+  dns_setup
   prepare
   # Chromium's sandbox stays on unless the host can't give it its namespaces (no gVisor): /etc/chromium.d/labib reads this
   if [ "${LABIB_CHROMIUM_NO_SANDBOX:-0}" = 1 ]; then touch "$RUN/chromium-no-sandbox"; else rm -f "$RUN/chromium-no-sandbox"; fi
@@ -262,9 +291,10 @@ case "${1:-}" in
   prepare) prepare ;;
   net) net_start ;;
   netcheck) net_recheck ;;
-  as-core) shift; exec "${AS_CORE[@]}" "$@" ;;
+  as-core) shift; umask "$(core_umask)"; exec "${AS_CORE[@]}" "$@" ;;
+  dns) dns_setup ;;
   stop) stop ;;
   status) status ;;
   follow) follow ;;
-  *) echo "usage: labib-computer start|stop|status|prepare|net|netcheck|follow|as-core <cmd...>" >&2; exit 2 ;;
+  *) echo "usage: labib-computer start|stop|status|prepare|dns|net|netcheck|follow|as-core <cmd...>" >&2; exit 2 ;;
 esac
