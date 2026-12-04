@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Spinner, cn } from '../../../components/ui';
 import { settingAnchorId } from '../nav';
-import { navTitleWords } from '@labib/ui/appWords'; // LABIB: the titles the search finds, in the interface's language
+import { titleWords } from '../settingsWords'; // LABIB: the titles in the interface's language (the search's, and Settings' own: العربية 6)
 
 /** Change settings at once and persist them, in order, putting them back only if the computer refuses (lib/choices.ts). */
 export { updateSettings } from '../../../lib/choices';
@@ -21,13 +21,13 @@ export function SettingsGroup({ title, description, action, children, className,
   /** LABIB: the English title the search lands on (nav.ts), when the title shown is in the interface's language */
   anchor?: string;
 }) {
-  const at = anchor ?? title; // LABIB
+  const at = anchor ?? title; // LABIB: in the interface's language
   return (
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
     <section id={at ? settingAnchorId(at) : undefined} className={cn('flex scroll-mt-24 flex-col gap-[9px] not-first:mt-7', className)}>
       {title ? (
         <div className="flex min-h-4 items-end justify-between gap-4 px-[13px]">
-          <h2 className={SETTINGS_SECTION_TITLE}>{navTitleWords(title) /* LABIB: the anchor stays the English one */}</h2>
+          <h2 className={SETTINGS_SECTION_TITLE}>{titleWords(title) /* LABIB: the anchor stays the English one */}</h2>
           {action ? <div className="-my-1.5 flex items-center justify-end">{action}</div> : null}
         </div>
       ) : null}
@@ -49,7 +49,7 @@ export function SettingRow({ title, description, children, className, controlCla
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
             {/* LABIB: in the interface's language; the anchor above stays the English one */}
-            <h3 className={SETTINGS_ROW_TITLE}>{typeof title === 'string' ? navTitleWords(title) : title}</h3>
+            <h3 className={SETTINGS_ROW_TITLE}>{typeof title === 'string' ? titleWords(title) : title}</h3>
           </div>
           {description ? <p className={SETTINGS_ROW_DESCRIPTION}>{description}</p> : null}
         </div>

@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 // LABIB: Labib's phone app isn't in the stores yet, so no store badges (Aziz's decision, 2026-11-28)
 import { ANDROID_APP_URL, IOS_APP_URL, PHONE_DOWNLOAD_URL, PHONE_IN_STORES } from '../../lib/links';
+import { st } from './settingsWords'; // LABIB: in the interface's language
 import { native } from '../../lib/native';
 // LABIB: the codes' spoken names in the window's language (setup's phone step shows them)
 import { getLocale, t } from '@appubot/chat-core';
@@ -42,6 +43,7 @@ function PhoneAppCode({ url, device, via, on, size }: { url: string; device: str
       type="button"
       onClick={() => void native().openExternal(url)}
       title={`${device}: ${url}`}
+      // LABIB: in the interface's language (العربية 6)
       aria-label={t('labib.setup.pair.store', { device: iso(device), store: getLocale() === 'ar' ? iso(via) : on })}
       className="group flex flex-col items-center gap-1.5 rounded-card p-1.5 text-center hover:bg-[var(--ab-ink-tint)]"
     >
@@ -71,14 +73,16 @@ export function PhoneAppCodes({ size = 88, className }: { size?: number; classNa
 const BADGE_H = 40;
 const PLAY = { h: 250, badge: 168, pad: 41 } as const;
 const STORES = [
-  { key: 'ios', url: IOS_APP_URL, label: 'Download on the App Store', src: appStoreBadge, height: BADGE_H, margin: 0 },
-  { key: 'android', url: ANDROID_APP_URL, label: 'Get it on Google Play', src: googlePlayBadge, height: (BADGE_H * PLAY.h) / PLAY.badge, margin: -(BADGE_H * PLAY.pad) / PLAY.badge },
+  // LABIB: the badges' names in the interface's language (the pictures are the stores' own)
+  { key: 'ios', url: IOS_APP_URL, get label() { return st('pair.appStore'); }, src: appStoreBadge, height: BADGE_H, margin: 0 },
+  { key: 'android', url: ANDROID_APP_URL, get label() { return st('pair.googlePlay'); }, src: googlePlayBadge, height: (BADGE_H * PLAY.h) / PLAY.badge, margin: -(BADGE_H * PLAY.pad) / PLAY.badge },
 ] as const;
 
 /** Get AppuBot on a phone: a code to scan, and the two stores' badges, each opening its store. */
 export function PhoneAppDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qr = useQrDataUrl(PHONE_DOWNLOAD_URL, 528);
   return (
+    // LABIB: in the interface's language (العربية 6)
     <Dialog open={open} onClose={onClose} size="sm" title={t('labib.accountMenu.mobile')} description={t('labib.phoneApp.line')}>
       <div className="flex flex-col items-center gap-6 pt-3 pb-2">
         <span className="flex size-[200px] items-center justify-center rounded-card bg-white shadow-[0_0_0_1px_var(--ab-hairline)]">

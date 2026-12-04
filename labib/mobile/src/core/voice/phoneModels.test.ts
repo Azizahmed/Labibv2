@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { VOICE_MODEL_SPECS, voiceFileUrl, voiceModelMarker } from '@appubot/protocol';
+import { VOICE_MODELS, VOICE_MODEL_SPECS, voiceFileUrl, voiceModelMarker } from '@appubot/protocol';
 import { VOICE_MODEL_SPECS as DESKTOP_SPECS, fileUrl as desktopFileUrl, markerOf as desktopMarker } from '../../../../../apps/desktop/src/main/core/services/voiceModels';
 import {
-  PHONE_MODELS, defaultPhoneVoice, downloadCheck, followState, modelSize, parsePhoneVoice, phoneModel, planFromComputer, sameVoice, type ComputerVoice, type PhoneEngine,
+  PHONE_MODELS, defaultPhoneVoice, downloadCheck, followState, modelSize, parsePhoneVoice, phoneModel, planFromComputer, sameVoice, speaksWords, type ComputerVoice, type PhoneEngine,
 } from './phoneModels';
 
 const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9 };
@@ -149,5 +149,20 @@ describe('before a download', () => {
     expect(downloadCheck({ bytesLeft: 682e6, free: 9e9, metered: true, cellular: true }).askFirst).toBe(true);
     expect(downloadCheck({ bytesLeft: 5e6, free: 9e9, metered: true, cellular: true }).askFirst).toBe(false);
     expect(downloadCheck({ bytesLeft: 682e6, free: 9e9, metered: false, cellular: false }).askFirst).toBe(false);
+  });
+});
+
+describe('which languages a model speaks, on Settings › Voice', () => {
+  test('reads in Arabic in an Arabic phone, with its plurals and Latin digits', () => {
+    expect(speaksWords('English', 'ar')).toBe('الإنجليزية');
+    expect(speaksWords('Arabic (Saudi)', 'ar')).toBe('العربية (السعودية)');
+    expect(speaksWords('28 languages', 'ar')).toBe('28 لغة');
+    expect(speaksWords('5 languages', 'ar')).toBe('5 لغات');
+    expect(speaksWords('About 100 languages', 'ar')).toBe('نحو 100 لغة');
+    for (const m of VOICE_MODELS) expect(speaksWords(m.speaks, 'ar'), m.id).toMatch(/[\u0600-\u06FF]/);
+  });
+  test('stays as protocol says it in English, and a language Labib doesn\u2019t know yet stays as it came', () => {
+    expect(speaksWords('28 languages', 'en')).toBe('28 languages');
+    expect(speaksWords('Klingon', 'ar')).toBe('Klingon');
   });
 });

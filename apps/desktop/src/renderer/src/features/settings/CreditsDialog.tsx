@@ -2,12 +2,15 @@
 // and designs ported in, what the apps run on, faces and icons, and the speech models).
 // The same list feeds the notices file every build writes, which the button at the foot opens: every package the app
 // carries with its licence's text.
-import { useMemo, useState } from 'react';
+// LABIB: in the interface's language (العربية 6)
+import { useState } from 'react';
 import { creditByline, creditGroups, creditLinkText, type Credit } from '@appubot/chat-core';
 import { Button, Dialog } from '../../components/ui';
 import { ExternalLink, FileText } from '../../components/ui/icons';
 import { SettingsCard, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE } from '../../components/ui/SettingsCard';
 import { native } from '../../lib/native';
+// LABIB: the credits in the interface's language, names and licences kept as they are (العربية 6)
+import { creditGroupWords, creditUsedWords, st, titleWords } from './settingsWords';
 
 function CreditRow({ credit }: { credit: Credit }) {
   const byline = creditByline(credit);
@@ -16,18 +19,20 @@ function CreditRow({ credit }: { credit: Credit }) {
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <h4 className={SETTINGS_ROW_TITLE}>{credit.name}</h4>
-            {byline ? <span className="text-note text-muted">{byline}</span> : null}
+            {/* LABIB: names and licences kept whole, what it's used for in the interface's language */}
+            <h4 className={SETTINGS_ROW_TITLE}><bdi>{credit.name}</bdi></h4>
+            {byline ? <bdi className="text-note text-muted">{byline}</bdi> : null}
           </div>
-          <p className={SETTINGS_ROW_DESCRIPTION}>{credit.used}</p>
+          {/* LABIB: in the interface's language (العربية 6) */}
+          <p className={SETTINGS_ROW_DESCRIPTION}>{creditUsedWords(credit)}</p>
         </div>
         {credit.url ? (
           <Button
             size="sm" variant="ghost" iconRight={ExternalLink} className="max-w-[15rem] shrink-0 text-muted"
-            aria-label={`Open ${credit.name}`}
+            aria-label={st('openName', { name: credit.name }) /* LABIB: in the interface's language */}
             onClick={() => void native().openExternal(credit.url!)}
           >
-            <span className="truncate">{creditLinkText(credit.url)}</span>
+            <bdi className="truncate">{creditLinkText(credit.url)}</bdi>{/* LABIB: in the interface's language */}
           </Button>
         ) : null}
       </div>
@@ -36,20 +41,21 @@ function CreditRow({ credit }: { credit: Credit }) {
 }
 
 export function CreditsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const groups = useMemo(() => creditGroups(), []);
+  const groups = creditGroups().map(creditGroupWords); // LABIB: said in the language of the moment
   // this build's own file of licences: none in a browser preview, or a build that was never packaged with one
   const [noFile, setNoFile] = useState(false);
   return (
     <Dialog
-      open={open} onClose={onClose} size="lg" title="Credits"
-      description="Labib stands on other people’s work. Thank you to everyone who made it."
+      // LABIB: in the interface's language, the footer's line at the start side
+      open={open} onClose={onClose} size="lg" title={titleWords('Credits')}
+      description={st('credits.desc')}
       footer={(
         <>
-          <span className="mr-auto min-w-0 text-note text-muted">
-            {noFile ? 'This build has no licence file. It is in every installed copy.' : 'Every package in the app, with its licence.'}
+          <span className="me-auto min-w-0 text-note text-muted">
+            {noFile ? st('credits.noFile') : st('credits.every')}
           </span>
           <Button size="sm" variant="outline" icon={FileText} onClick={() => void native().openNotices().then((ok) => setNoFile(!ok), () => setNoFile(true))}>
-            Open licences
+            {st('credits.open') /* LABIB: in the interface's language */}
           </Button>
         </>
       )}
