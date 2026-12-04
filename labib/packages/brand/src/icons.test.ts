@@ -90,6 +90,8 @@ describe('the app icon is Labib\'s mark', () => {
       ...PICTURES,
       // Labib's own: Windows' .ico and Linux's icon set (electron-builder.yml)
       'apps/desktop/resources/icon.ico': 'icons/icon.ico',
+      // the original look's owl alone, for the logo on a team's tile (the renderer's LogoMark)
+      'apps/desktop/src/renderer/src/assets/labib-owl.png': 'icons/owl-original-512.png',
       ...Object.fromEntries(readdirSync(join(ICONS, 'png')).map((f) => [`apps/desktop/resources/icons/${f}`, `icons/png/${f}`])),
     };
     for (const [to, from] of Object.entries(copies)) expect(read(to).equals(readFileSync(join(BRAND, from))), to).toBe(true);
@@ -125,7 +127,7 @@ describe('the app icon is Labib\'s mark', () => {
     // transparent around the desktop icon (a dock or taskbar draws it on its own ground); opaque for iOS
     expect(png(read('labib/packages/brand/assets/icons/icon-1024.png')).px[3]).toBe(0);
     expect(png(read('labib/mobile/assets/icon.png')).px[3]).toBe(255);
-  });
+  }, 30_000); // every pixel of every icon, in plain JS: slow under a full parallel run
 
   it('the phone\'s one-colour icons are the mark\'s silhouette in white', () => {
     for (const f of ['labib/mobile/assets/adaptive-icon-mono.png', 'labib/mobile/assets/notification-icon.png']) {
