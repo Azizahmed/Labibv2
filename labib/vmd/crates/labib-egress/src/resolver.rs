@@ -13,11 +13,17 @@
 //!
 //! The canary name is answered here and nowhere else: the start's self-test
 //! asks for it to prove a session's DNS reaches this resolver.
+//!
+//! On a computer with no IPv6 route (host1's containers), `AAAA` questions
+//! get an empty answer and the egress never dials IPv6: otherwise a program
+//! picks an IPv6 address it can't reach, or the egress does on its behalf,
+//! and the connection resets (host1's check, 2026-12-04).
 
 use labib_netrules::dns::{self, Question};
 use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -31,15 +37,26 @@ const ASK_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 struct Book {
-    by_name: HashMap<String, (Vec<IpAddr>, Instant)>,
+    /// each address with how long it is good for: an `A` answer and an
+    /// `AAAA` answer for one name each replace only their own family
+    by_name: HashMap<String, Vec<(IpAddr, Instant)>>,
     by_addr: HashMap<IpAddr, (String, Instant)>,
 }
 
 /// Which name gave which address, from the sessions' lookups and the
-/// egress's own.
-#[derive(Default)]
+/// egress's own; and whether this computer can reach IPv6 at all.
 pub struct Names {
     book: Mutex<Book>,
+    v6: AtomicBool,
+}
+
+impl Default for Names {
+    fn default() -> Self {
+        Names {
+            book: Mutex::default(),
+            v6: AtomicBool::new(true),
+        }
+    }
 }
 
 impl Names {
@@ -48,28 +65,55 @@ impl Names {
             return;
         }
         let keep = Duration::from_secs(ttl as u64).clamp(KEEP_MIN, KEEP_MAX);
-        let until = Instant::now() + keep;
+        let now = Instant::now();
+        let until = now + keep;
         let Ok(mut b) = self.book.lock() else { return };
         if b.by_name.len() >= MAX_NAMES || b.by_addr.len() >= MAX_NAMES * 4 {
-            let now = Instant::now();
-            b.by_name.retain(|_, (_, t)| *t > now);
+            b.by_name.retain(|_, l| {
+                l.retain(|(_, t)| *t > now);
+                !l.is_empty()
+            });
             b.by_addr.retain(|_, (_, t)| *t > now);
             if b.by_name.len() >= MAX_NAMES || b.by_addr.len() >= MAX_NAMES * 4 {
                 *b = Book::default();
             }
         }
-        b.by_name.insert(name.to_string(), (addrs.to_vec(), until));
+        let v4 = addrs.iter().any(IpAddr::is_ipv4);
+        let v6 = addrs.iter().any(IpAddr::is_ipv6);
+        let list = b.by_name.entry(name.to_string()).or_default();
+        // the other family's addresses stay; this family's are replaced
+        list.retain(|(a, t)| *t > now && !((a.is_ipv4() && v4) || (a.is_ipv6() && v6)));
+        list.extend(addrs.iter().map(|a| (*a, until)));
         for a in addrs {
             b.by_addr.insert(*a, (name.to_string(), until));
         }
     }
 
+    /// A name's remembered addresses, IPv4 first; none of IPv6 where this
+    /// computer has no IPv6 route.
     pub fn addresses(&self, name: &str) -> Option<Vec<IpAddr>> {
         let b = self.book.lock().ok()?;
-        b.by_name
-            .get(name)
-            .filter(|(_, t)| *t > Instant::now())
-            .map(|(a, _)| a.clone())
+        let now = Instant::now();
+        let v6 = self.v6();
+        let mut out: Vec<IpAddr> = b
+            .by_name
+            .get(name)?
+            .iter()
+            .filter(|(a, t)| *t > now && (v6 || a.is_ipv4()))
+            .map(|(a, _)| *a)
+            .collect();
+        out.sort_by_key(|a| a.is_ipv6());
+        (!out.is_empty()).then_some(out)
+    }
+
+    /// Whether this computer has an IPv6 route (checked at start and every
+    /// minute: `has_v6_route`).
+    pub fn v6(&self) -> bool {
+        self.v6.load(Ordering::Relaxed)
+    }
+
+    pub fn set_v6(&self, on: bool) {
+        self.v6.store(on, Ordering::Relaxed);
     }
 
     pub fn name_of(&self, ip: IpAddr) -> Option<String> {
@@ -90,12 +134,18 @@ impl Names {
             .await?
             .map(|a| a.ip())
             .collect();
-        if found.is_empty() {
-            return Err(io::Error::new(io::ErrorKind::NotFound, "no address"));
-        }
         self.record(name, &found, 60);
-        Ok(found)
+        self.addresses(name)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no address"))
     }
+}
+
+/// Whether a packet to a public IPv6 address has a route: a UDP socket's
+/// connect does the route lookup and sends nothing.
+pub fn has_v6_route() -> bool {
+    std::net::UdpSocket::bind("[::]:0")
+        .and_then(|s| s.connect("[2001:4860:4860::8888]:53"))
+        .is_ok()
 }
 
 /// The computer's own resolvers, from `/etc/resolv.conf`.
@@ -120,6 +170,10 @@ impl Resolver {
             return Some(dns::answer_a(q, &question, dns::CANARY_ADDRESS));
         }
         if question.qtype == dns::TYPE_HTTPS || question.qtype == dns::TYPE_SVCB {
+            return Some(dns::no_data(q, &question));
+        }
+        // no IPv6 route: an IPv6 address would only make the program's connection fail
+        if question.qtype == dns::TYPE_AAAA && !self.names.v6() {
             return Some(dns::no_data(q, &question));
         }
         Some(
@@ -320,5 +374,48 @@ mod tests {
             vec![IpAddr::V4(dns::CANARY_ADDRESS)]
         );
         assert!(r.reply(b"not dns", false).await.is_none());
+    }
+
+    #[test]
+    fn a_and_aaaa_answers_for_one_name_keep_each_other() {
+        // host1: the session's A answer, then its AAAA answer, left only IPv6 in the book, and the egress dialled it
+        let n = Names::default();
+        let v4: IpAddr = "93.184.215.14".parse().unwrap();
+        let v6: IpAddr = "2606:2800:21f:cb07:6820:80da:af6b:8b2c".parse().unwrap();
+        n.record("example.com", &[v4], 60);
+        n.record("example.com", &[v6], 60);
+        assert_eq!(n.addresses("example.com"), Some(vec![v4, v6]));
+        let v4b: IpAddr = "93.184.215.15".parse().unwrap();
+        n.record("example.com", &[v4b], 60);
+        assert_eq!(n.addresses("example.com"), Some(vec![v4b, v6]), "a new A answer replaces only the IPv4 ones");
+        n.set_v6(false);
+        assert_eq!(n.addresses("example.com"), Some(vec![v4b]), "no IPv6 route: never dialled");
+        n.record("v6only.test", &[v6], 60);
+        assert_eq!(n.addresses("v6only.test"), None);
+        assert_eq!(n.name_of(v6).as_deref(), Some("v6only.test"));
+    }
+
+    #[tokio::test]
+    async fn aaaa_is_answered_empty_without_an_ipv6_route() {
+        let up = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let up_addr = up.local_addr().unwrap();
+        tokio::spawn(async move {
+            let mut b = vec![0u8; 512];
+            loop {
+                let (n, from) = up.recv_from(&mut b).await.unwrap();
+                let q = dns::question(&b[..n]).unwrap();
+                // an upstream that would answer AAAA with an (IPv4-looking) record: it must not be asked
+                up.send_to(&dns::answer_a(&b[..n], &q, "10.99.0.2".parse().unwrap()), from).await.unwrap();
+            }
+        });
+        let names = Arc::new(Names::default());
+        let r = Resolver { names: names.clone(), upstreams: vec![up_addr] };
+        let aaaa = |id| dns::query(id, "dual.test", dns::TYPE_AAAA);
+        assert_eq!(dns::answer(&r.reply(&aaaa(1), false).await.unwrap()).unwrap().addresses.len(), 1, "with IPv6, AAAA goes upstream");
+        names.set_v6(false);
+        let a = r.reply(&aaaa(2), false).await.unwrap();
+        assert_eq!((a[3] & 0x0f, a[7]), (0, 0), "without, an empty answer");
+        let a4 = r.reply(&dns::query(3, "dual.test", dns::TYPE_A), false).await.unwrap();
+        assert_eq!(a4[7], 1, "A still goes upstream");
     }
 }

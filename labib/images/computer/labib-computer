@@ -83,16 +83,54 @@ clear_stale() {
 # The network hold (docs/design/network-hold.md, §3): the rules send each agent session's TCP and DNS to the egress, the
 # egress starts as labib-net (and starts again if it stops), and a self-test proves it from the sessions' side: a program
 # in each of the 64 groups must reach the egress's canary and its resolver and have other UDP refused, and the person's
-# and the core's own programs must not. Only then does /run/labib/net-ready say so, and the core (which reads it when it
-# starts) holds the agents' network sends. A host that can't write the rules (no gVisor, so no NET_ADMIN and NET_RAW:
-# labib-hostd gives them under runsc only) or a failed test leaves it off, and the app says what isn't held.
+# and the core's own programs must not. Only then does /run/labib/net-ready say so, and the core (which watches for it)
+# holds the agents' network sends. A host that can't write the rules (no gVisor, so no NET_ADMIN and NET_RAW:
+# labib-hostd gives them under runsc only) leaves it off, and the app says what isn't held.
 # Level 2 (phase 3): the egress makes a new certificate authority each time it starts (name-constrained to the listed
 # services, at most 7 days, its key in memory only) and writes the public half to $NET_CA; agent sessions trust it there.
+#
+# gVisor loses about 1 to 4% of REDIRECTed connects made at the same moment (host1, 2026-12-04: the SYN never reaches
+# the egress, and a fresh socket gets through), so the probes run 8 at a time and each tries up to 3 times; every one
+# of the 64 groups must still pass. A failed test is tried again in the background (netcheck: after 15 s, then twice as
+# long each time, up to 15 min, for about an hour), and a later pass turns the hold on without a restart.
+NET_BATCH=8
+NET_TRIES=3
+NET_RETRY_DELAYS=${LABIB_NET_RETRY_DELAYS:-15 30 60 120 240 480 900 900 900}
+
+# The self-test; prints what failed (nothing when it passed) and how many groups needed more than one try.
+net_selftest() {
+  local t n g failed="" retried=0
+  for _ in $(seq 50); do curl -fsS --max-time 1 http://127.0.0.1:3199/health >/dev/null 2>&1 && break; sleep 0.1; done
+  t=$(mktemp -d)
+  for n in "${!NET_GROUPS[@]}"; do
+    g=${NET_GROUPS[$n]}
+    # a probe gives up by itself within about 25 s; the timeout only keeps a wedged one from holding up the start
+    timeout 60 setpriv --reuid=labib --regid="$g" --groups=labib --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- \
+      "$EGRESS" probe --want "$g" --tries "$NET_TRIES" >"$t/$g" 2>&1 &
+    if [ $(( (n + 1) % NET_BATCH )) = 0 ]; then wait; fi
+  done
+  wait
+  for g in "${NET_GROUPS[@]}"; do
+    if grep -q "probe $g: ok" "$t/$g"; then grep -q "tries)" "$t/$g" && retried=$((retried + 1))
+    else failed="$failed $g ($(head -c 200 "$t/$g"))"; fi
+  done
+  rm -rf "$t"
+  timeout 30 "${AS_LABIB[@]}" "$EGRESS" probe --want none --timeout-ms 500 >/dev/null 2>&1 || failed="$failed person"
+  timeout 30 "${AS_CORE[@]}" "$EGRESS" probe --want none --timeout-ms 500 >/dev/null 2>&1 || failed="$failed core"
+  NET_RETRIED=$retried
+  printf '%s' "$failed"
+}
+
+net_level2() {
+  if [ -s "$NET_CA/bundle.pem" ]; then echo "level 2 for the listed services"; else echo "level 2 off, see $LOG/egress.log"; fi
+}
+
 net_start() {
   rm -f "$RUN/net-ready"
+  if running netcheck; then kill "$(cat "$RUN/netcheck.pid")" 2>/dev/null || true; fi
   if [ "${LABIB_NET_HOLD:-1}" != 1 ]; then echo "network hold: off (LABIB_NET_HOLD=${LABIB_NET_HOLD})"; return 0; fi
   if [ ! -x "$EGRESS" ] || ! id labib-net >/dev/null 2>&1; then echo "network hold: not installed, off"; return 0; fi
-  local out
+  local out failed
   if ! out=$(labib-net-rules apply "$NET_FIRST_PORT" "${NET_GROUPS[@]}" 2>&1); then
     echo "network hold: off, the rules could not be written (a host without gVisor's NET_ADMIN and NET_RAW): $(printf '%s' "$out" | tail -n 1)"
     return 0
@@ -101,31 +139,32 @@ net_start() {
   rm -f "$NET_CA"/*.pem "$NET_CA"/*.tmp
   # the loop is the egress's own user too: nothing stays root; a TERM (stop) ends the egress and the loop
   spawn egress "${AS_NET[@]}" bash -c 'trap "kill \$p 2>/dev/null; exit 0" TERM INT; while :; do "$0" serve --rules /opt/labib/net-rules.json --ca-dir "$1" & p=$!; wait $p; sleep 1; done' "$EGRESS" "$NET_CA"
-  local _ n g failed=""
-  for _ in $(seq 50); do curl -fsS --max-time 1 http://127.0.0.1:3199/health >/dev/null 2>&1 && break; sleep 0.1; done
-  local t; t=$(mktemp -d)
-  for n in "${!NET_GROUPS[@]}"; do
-    g=${NET_GROUPS[$n]}
-    setpriv --reuid=labib --regid="$g" --groups=labib --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- \
-      "$EGRESS" probe --want "$g" >"$t/$g" 2>&1 &
-  done
-  wait
-  for g in "${NET_GROUPS[@]}"; do grep -q "probe $g: ok" "$t/$g" || failed="$failed $g ($(head -c 200 "$t/$g"))"; done
-  rm -rf "$t"
-  "${AS_LABIB[@]}" "$EGRESS" probe --want none --timeout-ms 500 >/dev/null 2>&1 || failed="$failed person"
-  "${AS_CORE[@]}" "$EGRESS" probe --want none --timeout-ms 500 >/dev/null 2>&1 || failed="$failed core"
-  if [ -n "$failed" ]; then
-    echo "network hold: off, the self-test failed for:$failed"
-    if running egress; then kill "$(cat "$RUN/egress.pid")" 2>/dev/null || true; fi
-    rm -f "$RUN/egress.pid"
+  failed=$(net_selftest; echo " retried=$NET_RETRIED")
+  if [ "${failed% retried=*}" != "" ]; then
+    # the egress keeps running: the sessions aren't in its groups until the hold is on, and the check tries again
+    echo "network hold: off for now, the self-test failed for:${failed% retried=*}; trying again in the background ($LOG/netcheck.log)"
+    spawn netcheck "$0" netcheck
     return 0
   fi
   touch "$RUN/net-ready"
-  if [ -s "$NET_CA/bundle.pem" ]; then
-    echo "network hold: on (64 session groups, egress self-test passed; level 2 for the listed services)"
-  else
-    echo "network hold: on (64 session groups, egress self-test passed; level 2 off, see $LOG/egress.log)"
-  fi
+  echo "network hold: on (64 session groups, egress self-test passed; ${failed#* retried=} group(s) needed a second try; $(net_level2))"
+}
+
+# The background recheck after a failed self-test: exits once the hold is on, or after the last try.
+net_recheck() {
+  local d n=1 failed began; began=$(date +%s)
+  for d in $NET_RETRY_DELAYS; do
+    sleep "$d"; n=$((n + 1))
+    [ -e "$RUN/net-ready" ] && return 0
+    failed=$(net_selftest; echo " retried=$NET_RETRIED")
+    if [ "${failed% retried=*}" = "" ]; then
+      touch "$RUN/net-ready"
+      echo "$(date -u +%FT%TZ) network hold: on: the self-test passed on run $n, $(( $(date +%s) - began )) s after the first failed; the core turns it on within seconds; $(net_level2)"
+      return 0
+    fi
+    echo "$(date -u +%FT%TZ) network hold: still off, run $n failed for:${failed% retried=*}"
+  done
+  echo "$(date -u +%FT%TZ) network hold: off for this boot: the self-test failed $n times; labib-computer net tries again"
 }
 
 start() {
@@ -152,7 +191,7 @@ start() {
 }
 
 stop() {
-  for name in headless voxl desktop bus xvnc egress; do
+  for name in headless voxl desktop bus xvnc netcheck egress; do
     if running "$name"; then kill "$(cat "$RUN/$name.pid")" 2>/dev/null || true; echo "$name: stopped"; fi
     rm -f "$RUN/$name.pid"
   done
@@ -160,7 +199,7 @@ stop() {
   rm -f "$NET_CA"/*.pem
 }
 
-status() { for name in xvnc bus desktop voxl egress headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }
+status() { for name in xvnc bus desktop voxl egress netcheck headless; do running "$name" && echo "$name: running" || echo "$name: stopped"; done; }
 
 # What the container keeps in the foreground once everything has started: the logs, followed by an unprivileged user with
 # no capabilities and no way to gain any, so the long-lived process the container's init waits on isn't root. (The tiny
@@ -173,9 +212,10 @@ case "${1:-}" in
   start) start ;;
   prepare) prepare ;;
   net) net_start ;;
+  netcheck) net_recheck ;;
   as-core) shift; exec "${AS_CORE[@]}" "$@" ;;
   stop) stop ;;
   status) status ;;
   follow) follow ;;
-  *) echo "usage: labib-computer start|stop|status|prepare|net|follow|as-core <cmd...>" >&2; exit 2 ;;
+  *) echo "usage: labib-computer start|stop|status|prepare|net|netcheck|follow|as-core <cmd...>" >&2; exit 2 ;;
 esac

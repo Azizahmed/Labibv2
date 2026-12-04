@@ -172,10 +172,12 @@ export function netTrust(dir: string): (env: Record<string, string | undefined>)
 /**
  * The agent runtime with every session's programs in a group of its own: the lease key goes in the session's
  * environment (its terminals inherit it in the core, never in the agent), and the lease closes with the session.
- * `trust`: level 2's environment for a new session (`netTrust`), while the egress has its certificate.
+ * `trust`: level 2's environment for a new session (`netTrust`), while the egress has its certificate. `active`: whether
+ * the hold is on yet; until then a new session gets no group and no trust, as before the hold.
  */
 export function leaseSessions(
   rt: AgentRuntime, pool: GidPool, log?: Log, trust?: (env: Record<string, string | undefined>) => Record<string, string> | undefined,
+  active: () => boolean = () => true,
 ): AgentRuntime & { sweepSessions(): void } {
   const bySession = new Map<string, string>();
   const end = (sessionId: string) => {
@@ -187,6 +189,8 @@ export function leaseSessions(
   return {
     ...rt,
     async createSession(o) {
+      // the hold not on yet (the computer's network check hasn't passed): the session runs as it did before the hold
+      if (!active()) return rt.createSession(o);
       const lease = pool.lease({ threadId: o.env?.APPUBOT_THREAD_ID, botId: o.env?.APPUBOT_BOT_ID, providerId: o.providerId });
       try {
         const env = { ...o.env, ...trust?.(o.env ?? {}), [NET_LEASE_ENV]: lease.key };
@@ -479,36 +483,69 @@ export interface NetHoldCore {
 export const SWEEP_MS = 30_000;
 
 /** The network hold in a running core: the egress socket, tickets, and the leases' sweep. */
-export function startNetHold(core: NetHoldCore, o: { pool: GidPool; runtime?: { sweepSessions(): void }; socketPath: string; log: Log; group?: number; live?: () => ReadonlySet<string> }): NetHoldHost {
+/** How often the core looks for the start script's proof while the hold is still off. */
+export const READY_POLL_MS = 5_000;
+
+/**
+ * The network hold's side in the core. With `ready`, it waits for the start script's proof (`/run/labib/net-ready`)
+ * before it opens the egress's socket: a computer whose self-test passed only on a later try (the start script tries
+ * again with backoff) gets the hold then, without the core restarting. Sessions that started before run as they did.
+ */
+export function startNetHold(core: NetHoldCore, o: { pool: GidPool; runtime?: { sweepSessions(): void }; socketPath: string; log: Log; group?: number; live?: () => ReadonlySet<string>; ready?: () => boolean; pollMs?: number }): NetHoldHost & { on(): boolean } {
   const tickets = new Tickets();
   const lookup: ThreadLookup = {
     thread: (id) => core.s.threads.get(id),
     threadsOf: (botId) => (core.s.bots.get(botId) ? core.s.threads.list({ botId, limit: 100_000 }) : []),
   };
-  const server = createEgressServer({
-    socketPath: o.socketPath, gate: core.s.outward, tickets, log: o.log, ...(o.group !== undefined ? { group: o.group } : {}),
-    chat: (gid) => chatFor(o.pool.get(gid), lookup),
-  });
-  server.listening.then(
-    () => o.log.info(`net hold: waiting for the egress on ${o.socketPath}`),
-    (e) => o.log.error('net hold: the egress socket did not open, so held requests are refused', e instanceof Error ? e.message : String(e)),
-  );
-  const sweep = () => {
-    o.runtime?.sweepSessions();
-    const ended = o.pool.sweep((o.live ?? liveSessionGroups)());
-    if (ended.length) o.log.debug(`net hold: ${ended.join(', ')} free again`);
+  let server: ReturnType<typeof createEgressServer> | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let stopped = false;
+  const open = (late: boolean) => {
+    server = createEgressServer({
+      socketPath: o.socketPath, gate: core.s.outward, tickets, log: o.log, ...(o.group !== undefined ? { group: o.group } : {}),
+      chat: (gid) => chatFor(o.pool.get(gid), lookup),
+    });
+    server.listening.then(
+      () => o.log.info(late
+        ? `net hold: on now: the computer's network check passed after the core started; waiting for the egress on ${o.socketPath} (sessions from now on are held)`
+        : `net hold: waiting for the egress on ${o.socketPath}`),
+      (e) => o.log.error('net hold: the egress socket did not open, so held requests are refused', e instanceof Error ? e.message : String(e)),
+    );
+    const sweep = () => {
+      o.runtime?.sweepSessions();
+      const ended = o.pool.sweep((o.live ?? liveSessionGroups)());
+      if (ended.length) o.log.debug(`net hold: ${ended.join(', ')} free again`);
+    };
+    timer = setInterval(sweep, SWEEP_MS);
+    timer.unref?.();
   };
-  const timer = setInterval(sweep, SWEEP_MS);
-  timer.unref?.();
+  let wait: ReturnType<typeof setInterval> | undefined;
+  if (!o.ready || o.ready()) open(false);
+  else {
+    o.log.info('net hold: off for now: the computer\'s network check has not passed; the core looks again every few seconds');
+    wait = setInterval(() => {
+      if (stopped || !o.ready!()) return;
+      clearInterval(wait);
+      wait = undefined;
+      open(true);
+    }, o.pollMs ?? READY_POLL_MS);
+    wait.unref?.();
+  }
   return {
+    on: () => server !== undefined,
     commandWent(threadId, command) {
       const c = commandOutward(command);
       if (!c) return;
       for (const l of o.pool.forThread(threadId)) tickets.give(l.gid, ticketHosts(c.action));
     },
     async stop() {
-      clearInterval(timer);
-      await server.stop();
+      stopped = true;
+      if (wait) clearInterval(wait);
+      if (timer) clearInterval(timer);
+      await server?.stop();
     },
   };
 }
+
+/** The start script's proof, looked at on each call. */
+export const readyFile = (path: string) => (): boolean => existsSync(path);

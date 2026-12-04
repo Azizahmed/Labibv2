@@ -9,7 +9,7 @@ import desktopPackage from '../../desktop/package.json';
 import type { Logger } from '../../desktop/src/main/core/util';
 import type { HeadlessConfig } from './config';
 import { giveToAgentUser, resolveNetLeases } from './agentUser';
-import { GidPool, leaseSessions, netTrust, startNetHold } from './netHold';
+import { GidPool, leaseSessions, netTrust, readyFile, startNetHold } from './netHold';
 import { SECRET_ENV, agentBin } from './env';
 import type { LocaleState } from './locale';
 import { xvncScreen } from './rfb';
@@ -51,12 +51,14 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
   const pool = cfg.netHold ? new GidPool() : undefined;
   resolveNetLeases(pool ? (key) => pool.groupOf(key) : undefined);
   let leased: ReturnType<typeof leaseSessions> | undefined;
+  // on once the start script's network check has passed, which may be after this core started (`startNetHold`)
+  let hold: ReturnType<typeof startNetHold> | undefined;
   return {
     paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, agentDir: cfg.agentDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath },
     // the runtime's folder holds only the agents' own (their sign-in homes, scratch, the browser catcher)
     runtime: (hooks) => {
       const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] });
-      return pool ? (leased = leaseSessions(rt, pool, o.log, netTrust(cfg.netHold!.caDir))) : rt;
+      return pool ? (leased = leaseSessions(rt, pool, o.log, netTrust(cfg.netHold!.caDir), () => hold?.on() ?? false)) : rt;
     },
     homeDir: cfg.home,
     ...(cfg.agentUser ? { agentOwn: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}),
@@ -88,7 +90,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, admins all
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
-    ...(pool && cfg.netHold ? { netHold: (ctx) => startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log }) } : {}),
+    ...(pool && cfg.netHold ? { netHold: (ctx) => (hold = startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ready: readyFile(cfg.netHold!.readyPath), ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log })) } : {}),
     ...o.override,
   };
 }

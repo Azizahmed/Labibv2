@@ -50,7 +50,7 @@ const HELP: &str = "labib-egress: the network hold's gate inside a Labib cloud c
                      [--first-bytes-ms 300] [--max-open 4096]
                      [--ca-dir /run/labib-net|none] [--ca-days 7] [--system-roots /etc/ssl/certs/ca-certificates.crt]
                      [--upstream-roots <pem>]
-  labib-egress probe --want <labib-nNN>|none [--timeout-ms 1500]
+  labib-egress probe --want <labib-nNN>|none [--timeout-ms 1500] [--tries 3]
   labib-egress rules                print the rules' version and counts, and exit
 ";
 
@@ -175,6 +175,18 @@ fn serve(o: &Opts) -> Result<(), String> {
         .map_err(|e| format!("runtime: {e}"))?;
     runtime.block_on(async move {
         let names = Arc::new(Names::default());
+        // IPv6 only where this computer can reach it (resolver.rs); looked at again each minute
+        names.set_v6(resolver::has_v6_route());
+        if !names.v6() {
+            log::line("no IPv6 route: sessions get no AAAA answers and nothing is dialled over IPv6");
+        }
+        let n6 = names.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(60)).await;
+                n6.set_v6(resolver::has_v6_route());
+            }
+        });
         let resolver = Arc::new(Resolver { names, upstreams });
         let core = core::Core::new();
         let expires = level2.as_ref().map(|l| l.ca.expires);
@@ -349,25 +361,44 @@ fn probe(o: &Opts) -> Result<(), String> {
         .value("--want")
         .ok_or("--want <labib-nNN>|none is required")?;
     let timeout = Duration::from_millis(o.parse("--timeout-ms", 1500u64)?);
+    // gVisor loses about 1 to 4% of REDIRECTed connects made at the same moment (host1, 2026-12-04): the SYN never
+    // reaches the egress, waiting longer doesn't help, a fresh socket does. A lost or empty answer is tried again; a
+    // wrong one never is.
+    let tries: u32 = o.parse("--tries", 3u32)?.max(1);
     let expect = (want != "none").then(|| format!("labib-egress canary {want}"));
+    let mut used = 1;
     // TCP: the canary answers only from the gate, with the group the port says
     for (canary, v6) in [(conn::CANARY_V4, false), (conn::CANARY_V6, true)] {
-        let got = match TcpStream::connect_timeout(&canary, timeout) {
-            Ok(mut s) => {
-                let _ = s.set_read_timeout(Some(timeout));
-                let mut line = String::new();
-                let _ = s.read_to_string(&mut line);
-                Some(line.trim().to_string())
+        let mut attempt = 0;
+        let mut no_route = false;
+        let got = loop {
+            attempt += 1;
+            let got = match TcpStream::connect_timeout(&canary, timeout) {
+                Ok(mut s) => {
+                    let _ = s.set_read_timeout(Some(timeout));
+                    let mut line = String::new();
+                    let _ = s.read_to_string(&mut line);
+                    Some(line.trim().to_string())
+                }
+                // no IPv6 route here: nothing of the session's goes out over IPv6 either
+                Err(e) if v6 && e.raw_os_error() == Some(libc::ENETUNREACH) => {
+                    no_route = true;
+                    break None;
+                }
+                Err(_) => None,
+            };
+            let lost = got.as_deref().is_none_or(str::is_empty);
+            if !(lost && expect.is_some() && attempt < tries) {
+                break got.filter(|g| !g.is_empty());
             }
-            // no IPv6 route here: nothing of the session's goes out over IPv6 either
-            Err(e) if v6 && e.raw_os_error() == Some(libc::ENETUNREACH) => continue,
-            Err(_) => None,
         };
+        used = used.max(attempt);
         match (&expect, got) {
             (Some(w), Some(g)) if *w == g => {}
+            (Some(_), None) if no_route => {}
             (Some(w), g) => {
                 return Err(format!(
-                    "{} canary: wanted \"{w}\", got {g:?}",
+                    "{} canary: wanted \"{w}\", got {g:?} ({attempt} tries)",
                     if v6 { "IPv6" } else { "IPv4" }
                 ));
             }
@@ -379,18 +410,24 @@ fn probe(o: &Opts) -> Result<(), String> {
     }
     if expect.is_some() {
         // DNS: the canary name is answered only by the gate's resolver
-        let s = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
-        s.set_read_timeout(Some(timeout))
-            .map_err(|e| e.to_string())?;
-        s.send_to(
-            &dns::query(0x4c42, dns::CANARY_NAME, dns::TYPE_A),
-            (dns::CANARY_ADDRESS, 53),
-        )
-        .map_err(|e| format!("DNS canary: {e}"))?;
         let mut b = [0u8; 512];
-        let n = s
-            .recv(&mut b)
-            .map_err(|e| format!("DNS canary: no answer ({e})"))?;
+        let mut answer = None;
+        for attempt in 1..=tries {
+            let s = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+            s.set_read_timeout(Some(timeout))
+                .map_err(|e| e.to_string())?;
+            s.send_to(
+                &dns::query(0x4c42, dns::CANARY_NAME, dns::TYPE_A),
+                (dns::CANARY_ADDRESS, 53),
+            )
+            .map_err(|e| format!("DNS canary: {e}"))?;
+            if let Ok(n) = s.recv(&mut b) {
+                answer = Some(n);
+                used = used.max(attempt);
+                break;
+            }
+        }
+        let n = answer.ok_or(format!("DNS canary: no answer ({tries} tries)"))?;
         let a = dns::answer(&b[..n]).ok_or("DNS canary: not an answer")?;
         if a.addresses != [IpAddr::V4(dns::CANARY_ADDRESS)] {
             return Err("DNS canary: answered by someone other than the gate".into());
@@ -405,6 +442,11 @@ fn probe(o: &Opts) -> Result<(), String> {
         if sent.is_ok() && u.recv(&mut b).is_ok() {
             return Err("UDP other than DNS got an answer".into());
         }
+    }
+    let mut out = std::io::stdout();
+    if used > 1 {
+        let _ = writeln!(out, "probe {want}: ok ({used} tries)");
+        return Ok(());
     }
     let mut out = std::io::stdout();
     let _ = writeln!(out, "probe {want}: ok");
