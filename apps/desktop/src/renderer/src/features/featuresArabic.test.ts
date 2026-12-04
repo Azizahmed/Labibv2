@@ -16,6 +16,8 @@ import { controlNoteWords, controlPillWords, screenCardWords } from './cloud/scr
 import { agentSetupNoticeWords, creditNoticeWords } from './cloud/noticeWords';
 import { screenCard } from './cloud/screenView';
 import { connectorSummary } from './apps/connectorText';
+import { loginViewWords } from './providers/loginWords';
+import { providerLogin } from '@appubot/chat-core';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
 afterAll(() => { setLocale('en'); });
@@ -57,6 +59,17 @@ describe('memory, files and apps', () => {
   it('sums a connector up in Arabic', () => {
     const c = { id: 'c', name: 'X', transport: 'http', args: [], headers: [], env: [], bots: 'all', status: 'connected', tools: [{ name: 'a', on: true }, { name: 'b', on: false }], createdAt: 1 } as never;
     expect(english(connectorSummary(c, 3))).toEqual([]);
+  });
+});
+
+describe('an agent’s login', () => {
+  it('says its status in Arabic, the account set apart', () => {
+    expect(loginViewWords(providerLogin({ installed: true, authStatus: 'needs_auth' } as never)).label).toBe('غير مسجّل الدخول');
+    expect(loginViewWords(providerLogin({ installed: false } as never)).label).toBe('غير مثبّت');
+    const v = loginViewWords(providerLogin({ installed: true, auth: { state: 'logged_in', account: 's***@example.com', plan: 'Max' } } as never));
+    expect(v.label).toBe('مسجّل الدخول');
+    expect(v.detail).toBe('⁨s***@example.com · Max⁩');
+    expect(loginViewWords(providerLogin({ installed: true, authStatus: 'needs_auth' } as never), 'en').label).toBe('Not logged in');
   });
 });
 

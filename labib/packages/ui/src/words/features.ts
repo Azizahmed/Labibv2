@@ -585,6 +585,15 @@ export const FEATURE_WORDS_EN: Table = {
   'labib.ft.mp.scrollRight': 'Scroll agents right',
   'labib.ft.mp.models': 'Models',
   'labib.ft.mp.soonestReset': 'Until the soonest reset',
+  /* ---------- agents: a login status, the cloud agents note ---------- */
+  'labib.ft.login.ready': 'Ready',
+  'labib.ft.login.loggedIn': 'Logged in',
+  'labib.ft.login.notLoggedIn': 'Not logged in',
+  'labib.ft.login.notInstalled': 'Not installed',
+  'labib.ft.login.error': 'Error',
+  'labib.ft.login.installed': 'Installed',
+  'labib.ft.login.cantCheck': 'Couldn\'t check the login',
+  'labib.ft.login.cloudNote': 'These agents run on your Labib computer and sign in with your own accounts, as on {machine}. Logins made on {here} don’t carry over.',
 };
 
 export const FEATURE_WORDS_AR: Table = {
@@ -1200,4 +1209,13 @@ export const FEATURE_WORDS_AR: Table = {
   'labib.ft.mp.scrollRight': 'مرّر الوكلاء لليمين',
   'labib.ft.mp.models': 'النماذج',
   'labib.ft.mp.soonestReset': 'حتى أقرب إعادة تعيين',
+  /* ---------- agents: a login status, the cloud agents note ---------- */
+  'labib.ft.login.ready': 'جاهز',
+  'labib.ft.login.loggedIn': 'مسجّل الدخول',
+  'labib.ft.login.notLoggedIn': 'غير مسجّل الدخول',
+  'labib.ft.login.notInstalled': 'غير مثبّت',
+  'labib.ft.login.error': 'خطأ',
+  'labib.ft.login.installed': 'مثبّت',
+  'labib.ft.login.cantCheck': 'تعذّر التحقق من تسجيل الدخول',
+  'labib.ft.login.cloudNote': 'تعمل هذه الوكلاء على كمبيوتر لبيب الخاص بك وتسجّل الدخول بحساباتك، كما على {machine}. لا تنتقل تسجيلات الدخول التي أُجريت على {here}.',
 };
