@@ -221,6 +221,9 @@ describe('bots, routines and teams are cards', () => {
     person(yes.card, 'Allow');
     const text = (await yes.done).text;
     expect(text).toContain('Hired');
+    // the lead's routine and what she starts knowing came with her
+    const lamia = o.core.services.bots.list().find((b) => b.name === 'Lamia')!;
+    expect(o.core.services.routines.list().find((r) => r.name === 'Morning roll-up')?.botId).toBe(lamia.id);
     expect(o.core.services.bots.list().length).toBeGreaterThan(botsBefore + 1);
     expect(o.core.services.groups.list()).toHaveLength(groupsBefore + 1);
     // none of the new bots is the Office manager

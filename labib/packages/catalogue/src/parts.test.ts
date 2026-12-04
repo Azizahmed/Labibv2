@@ -60,14 +60,17 @@ describe('the format reads the new parts', () => {
   });
 
   it('still reads entries without them: none of each', () => {
-    const s = starter('post-writer').body.starter;
+    const e = parseEntry(STARTER(''));
+    if (!isStarter(e)) throw new Error('not a starter');
+    const s = e.body.starter;
     expect(s.agent.apps).toEqual([]);
     expect(s.agent.routines).toEqual([]);
-    expect(s.faces.ar!.knowledge).toEqual([]);
-    expect(s.faces.ar!.routines).toEqual([]);
-    for (const t of catalogue.teams.filter((x) => x.id !== 'creator-studio')) {
-      for (const f of Object.values(t.body.team.faces)) for (const a of f!.agents) expect(a.knowledge).toEqual([]);
-    }
+    expect(s.faces.en!.knowledge).toEqual([]);
+    expect(s.faces.en!.routines).toEqual([]);
+    // a team member with none of them, beside members with some (the operations office's data tidier)
+    const nada = team('operations-office').body.team;
+    expect(nada.agents[4]!.routines).toEqual([]);
+    for (const f of Object.values(nada.faces)) expect(f!.agents[4]!.knowledge).toEqual([]);
   });
 
   it('reads a team member\'s routines and knowledge', () => {
@@ -165,7 +168,9 @@ describe('hiring a ready agent', () => {
     expect(hooks.routines.map((r) => r.when.kind)).toEqual(['request']);
     expect(routineCreateParams('b', hooks.routines[0]!)).toBeUndefined();
     const { calls, call } = fake();
-    await runHire({ bots: [planStarter(catalogue, starter('post-writer'), 'en')], group: undefined }, call, 'claude-code');
+    const bare = planStarter(catalogue, starter('translator'), 'en');
+    await runHire({ bots: [{ ...bare, knowledge: [] }], group: undefined }, call, 'claude-code');
+    // the translator's one routine is on request: no routine is made, and with no knowledge no memory is written
     expect(calls.map(([m]) => m)).toEqual(['bots.create', 'skills.save', 'skills.save', 'skills.save']);
     expect(memoryWithKnowledge('# M\n', [], 'en')).toBe('# M\n');
   });

@@ -86,6 +86,7 @@ describe('hiring a bot', () => {
     const calls: { method: string; params: Record<string, unknown> }[] = [];
     const call = (async (method: string, params: Record<string, unknown>) => {
       calls.push({ method, params });
+      if (method === 'bots.memory.get') return { memory: '# Memory\n', path: '/x/MEMORY.md' };
       return method === 'bots.create' ? bot('b1', { name: String(params.name) }) : { ok: true };
     }) as never;
     const hired = await hireStarter({ catalogue, starterId: 'researcher', lang: 'ar', level: 'own', call, providers, defaultProviderId: 'claude-code' });
@@ -95,11 +96,18 @@ describe('hiring a bot', () => {
     expect(create.params).toMatchObject({ name: 'فهيم', providerId: 'claude-code', modeId: 'bypassPermissions' });
     expect(create.params.avatarStyle).toBeTruthy();
     expect(String(create.params.instructions)).toContain('فهيم');
-    expect(calls.slice(1).map((c) => [c.method, c.params.name])).toEqual([['skills.save', 'research-notes'], ['skills.save', 'clear-writing'], ['skills.save', 'decision-memo']]);
+    expect(calls.slice(1, 4).map((c) => [c.method, c.params.name])).toEqual([['skills.save', 'research-notes'], ['skills.save', 'clear-writing'], ['skills.save', 'decision-memo']]);
+    // then what it starts knowing, in its memory, and its weekly routine
+    expect(calls.slice(4).map((c) => c.method)).toEqual(['bots.memory.get', 'bots.memory.set', 'routines.create']);
+    expect(String(calls[5]!.params.memory)).toContain('stats.gov.sa');
   });
   test('asking first is Approve for me; nothing to run on is said before any call', async () => {
     const calls: string[] = [];
-    const call = (async (method: string, params: Record<string, unknown>) => { calls.push(method); return method === 'bots.create' ? bot('b2', { name: String(params.name) }) : { ok: true }; }) as never;
+    const call = (async (method: string, params: Record<string, unknown>) => {
+      calls.push(method);
+      if (method === 'bots.memory.get') return { memory: '# Memory\n', path: '/x/MEMORY.md' };
+      return method === 'bots.create' ? bot('b2', { name: String(params.name) }) : { ok: true };
+    }) as never;
     await hireStarter({ catalogue, starterId: 'translator', lang: 'en', level: 'asks', call, providers, defaultProviderId: undefined });
     expect(calls[0]).toBe('bots.create');
     await expect(hireStarter({ catalogue, starterId: 'translator', lang: 'en', level: 'asks', call, providers: [], defaultProviderId: undefined })).rejects.toBeInstanceOf(NoEngine);

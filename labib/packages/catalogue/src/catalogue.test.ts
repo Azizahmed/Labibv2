@@ -112,8 +112,10 @@ describe('what the parser reads', () => {
     expect(team.tags).toEqual(['hire', 'operations', 'admin', 'saudi']);
     expect(t.room).toEqual({ answers: 'lead', hops: 4, lead: 0 });
     expect(t.agents).toHaveLength(5);
-    // an entry from before the new parts reads with none of them (no apps, no routines)
-    expect(t.agents[0]).toEqual({ engine: 'any', skills: ['decision-memo', 'day-ahead'], asks: ['write'], face: { character: 'yoshi', expression: 'attentive', eyes: 1 }, apps: [], routines: [] });
+    // the lead's apps and routine (2026-12-04); a member with none of them reads with none
+    expect(t.agents[0]).toEqual({ engine: 'any', skills: ['decision-memo', 'day-ahead'], asks: ['write'], face: { character: 'yoshi', expression: 'attentive', eyes: 1 }, apps: ['googlecalendar', 'gmail'], routines: [{ kind: 'workdays', time: '08:00' }] });
+    expect(t.agents[4]!.routines).toEqual([]);
+    expect(t.faces['en']!.agents[4]!.knowledge).toEqual([]);
     expect(t.agents[4]!.asks).toEqual(['write', 'edit']);
     expect(t.agents[1]!.face).toEqual({ shape: 'pebble', colour: 8, expression: 'happy', eyes: 1 });
     expect(t.faces['ar']!.room).toBe('مكتب العمليات');

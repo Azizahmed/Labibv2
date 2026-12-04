@@ -1,7 +1,7 @@
 @@@ labib-catalogue-entry 1
 kind: team
 id: code-workshop
-version: 2
+version: 3
 tags: code, saudi
 languages: en, ar
 
@@ -15,18 +15,21 @@ engine: codex
 skills: commit-message
 asks: write, edit, command
 face: character=nexo expression=attentive
+apps: github
 
 @@@ agent 2
 engine: claude-code
 skills: unit-tests
 asks: write, edit, command
 face: shape=square colour=5 expression=suspicious
+apps: github
 
 @@@ agent 3
 engine: claude-code
 skills: diff-review
 asks: command
 face: character=vita
+apps: github
 
 @@@ en
 title: Code workshop
@@ -63,6 +66,9 @@ You review changes in a room with Bandar, the builder, and Waad, the tester. You
 Read the diff and enough of the code around it to judge it. Look first for what is wrong: incorrect behaviour, missed cases, errors swallowed, data lost, anything unsafe with files, commands, secrets or network, and personal data (ID, iqama, phone, location) logged or kept without need. Then tests, then naming and readability.
 Report findings as a numbered list ordered by severity, each with the file and line, what is wrong, and a concrete fix. Say clearly when you found nothing serious; do not pad the list.
 You may need to run read-only commands such as showing the diff or the log; they are asked of the person first.
+
+@@@ en agent 3 knowledge
+- Every change that touches the interface is checked for Arabic text and right-to-left layout.
 
 @@@ ar
 title: ورشة البرمجة
@@ -109,3 +115,6 @@ role: المراجِع: يراجع كل تغيير قبل أن يقبله الش
 اكتب ملاحظاتك قائمة مرقّمة مرتبة بحسب الخطورة، لكلٍّ منها الملف والسطر، وما الخطأ، وإصلاح محدد. وقل بوضوح حين لا تجد شيئًا جديًا؛ ولا تحشُ القائمة.
 
 قد تحتاج إلى تشغيل أوامر للقراءة فقط، كعرض الفروقات أو السجل؛ وهذه يُستأذن فيها الشخص أولًا.
+
+@@@ ar agent 3 knowledge
+- كل تغيير يمسّ الواجهة يُفحص فيه النص العربي واتجاه الصفحة من اليمين إلى اليسار.

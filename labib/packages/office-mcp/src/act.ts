@@ -155,6 +155,10 @@ function hireCall(core: OfficeCore): GatewayCall {
       case 'groups.create': return core.s.groups.create(params as MethodParams<'groups.create'>);
       case 'bots.delete': { const p = params as MethodParams<'bots.delete'>; return core.s.bots.delete(p.id, p.deleteWorkspace ?? false); }
       case 'groups.delete': return core.s.groups.delete((params as MethodParams<'groups.delete'>).id);
+      // a ready agent's parts: what it starts knowing goes into its memory, and its scheduled routines are made
+      case 'bots.memory.get': return core.s.bots.getMemory((params as MethodParams<'bots.memory.get'>).id);
+      case 'bots.memory.set': { const p = params as MethodParams<'bots.memory.set'>; return core.s.bots.setMemory(p.id, p.memory); }
+      case 'routines.create': return core.s.routines.create(params as MethodParams<'routines.create'>);
       default: throw new Error(`hiring does not use ${method}`);
     }
   }) as GatewayCall;
