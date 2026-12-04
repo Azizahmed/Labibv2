@@ -506,5 +506,5 @@ What exists, and where it differs from the sections above.
   TypeScript rules), `labib-egress/it/run.sh` (66 checks in a user + network namespace with the real rules, the real
   core gate and the start script; no root), and the hostd tests for the capabilities. Not run here: the image under
   Docker with `runsc-net` (§7 step 4), which needs root to register the runtime; the commands are in the hostd README
-  ("gVisor") and the phase 2 report.
+  ("gVisor") and `network-hold-phase2.md`.
 
