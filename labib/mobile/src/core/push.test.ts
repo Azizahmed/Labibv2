@@ -13,6 +13,12 @@ describe('registering', () => {
     expect(PushRegistrationSchema.safeParse(reg).success).toBe(true);
     expect(reg).toEqual({ token: 'fcm-token', platform: 'android', previews: true, kinds: ['done', 'needs-you', 'failed'] });
   });
+  test('says the phone’s language, so the computer words its notices in it', () => {
+    const reg = pushRegistration('t', 'ios', DEFAULT_SETTINGS.push, 'ar');
+    expect(reg.lang).toBe('ar');
+    expect(PushRegistrationSchema.parse(reg).lang).toBe('ar');
+    expect(pushRegistration('t', 'ios', DEFAULT_SETTINGS.push)).not.toHaveProperty('lang');
+  });
   test('no kinds chosen means all of them, never none', () => {
     expect(pushRegistration('t', 'ios', { on: true, previews: false, kinds: [] }).kinds).toHaveLength(3);
   });

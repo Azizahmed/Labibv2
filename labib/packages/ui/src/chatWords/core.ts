@@ -61,5 +61,18 @@ export function questionTitle(botName: string, form: Pick<QuestionForm, 'kind' |
   return arabic.replace('{bot}', iso(botName)).replace('{app}', iso(app));
 }
 
+/* ---------- a new bot's MEMORY.md ---------- */
+
+/** The Arabic template's intro line; chat-core's `memoryIsEmpty` counts it as no memory, as it does the English one. */
+export const MEMORY_INTRO_AR = 'حقائق وتفضيلات دائمة عُرفت أثناء العمل مع المستخدم.';
+
+/**
+ * A fresh MEMORY.md (a new bot's, or one cleared) in the window's language: chat-core's `memoryTemplate` (`english`)
+ * as it is in English, its Arabic in Arabic. The bot's name stays as it is written.
+ */
+export function memoryTemplateWords(botName: string, english: string, lang: WindowLanguage = language): string {
+  return lang === 'ar' ? `# الذاكرة - ${botName}\n\n${MEMORY_INTRO_AR}\n\n` : english;
+}
+
 // the core's own notices (NotificationsService.notify) and a goal's pause note, in the window's language
-export { goalWhyWords, noticeWords } from './notices';
+export { goalWhyWords, noticeWords, pushWords } from './notices';

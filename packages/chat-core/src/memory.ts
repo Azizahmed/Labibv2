@@ -19,6 +19,8 @@ export const MEMORY_ENTRY_MAX = 500;
 const HEAD_MAX = 2_000;
 
 const INTRO = 'Durable facts and preferences learned while working with the user.';
+// LABIB: a new bot's memory in an Arabic window opens with this line instead (@labib/ui chatWordsCore `memoryTemplateWords`)
+const INTRO_AR = 'حقائق وتفضيلات دائمة عُرفت أثناء العمل مع المستخدم.';
 
 /** A fresh memory file (a new bot's, or one cleared in the bot editor). */
 export function memoryTemplate(botName: string): string {
@@ -29,7 +31,7 @@ export function memoryTemplate(botName: string): string {
 export function memoryIsEmpty(memory: string): boolean {
   return memory.split('\n').every((l) => {
     const t = l.trim();
-    return !t || t.startsWith('#') || t === INTRO;
+    return !t || t.startsWith('#') || t === INTRO || t === INTRO_AR; // LABIB: INTRO_AR
   });
 }
 

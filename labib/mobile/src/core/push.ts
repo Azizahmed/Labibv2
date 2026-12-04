@@ -16,9 +16,9 @@ import type { PhoneSettings } from './settings';
 /** A computer on an older protocol has no `devices.setPush`: asking it would only fail. */
 export const supportsPush = (protocolVersion: number): boolean => protocolVersion >= PUSH_SINCE_PROTOCOL;
 
-/** What `devices.setPush` takes: this phone's token and what it wants. */
-export function pushRegistration(token: string, platform: 'ios' | 'android', prefs: PhoneSettings['push']): PushRegistration {
-  return { token, platform, previews: prefs.previews, kinds: prefs.kinds.length ? prefs.kinds : [...PUSH_KINDS] };
+/** What `devices.setPush` takes: this phone's token, what it wants, and the language its notices are said in. */
+export function pushRegistration(token: string, platform: 'ios' | 'android', prefs: PhoneSettings['push'], lang?: 'en' | 'ar'): PushRegistration {
+  return { token, platform, previews: prefs.previews, kinds: prefs.kinds.length ? prefs.kinds : [...PUSH_KINDS], ...(lang ? { lang } : {}) };
 }
 
 /** A notification's data as the relay put it, checked: anything else on a notification is not ours to act on. */

@@ -6,6 +6,7 @@ import { Fragment, type ReactNode } from 'react';
 import { getLocale, voiceModelSize, type ImportBot, type LoginPlanRow, type PasswordFile } from '@appubot/chat-core';
 import { voiceModelName, wrongWords, type SpeechVoiceInfo, type VoiceModelInfo, type VoiceModelStatus } from '@appubot/protocol';
 import { navTitleWords, iso } from '@labib/ui/appWords';
+import { speechVoiceWords } from '@labib/ui/voiceCloud';
 import { t, tn } from '../../lib/i18n';
 import { MACHINE, THIS_MACHINE } from '../../lib/platform';
 import { computerPhrase, thisMachineWords, type ThisComputer } from '../cloud/thisComputer';
@@ -104,16 +105,8 @@ export function voiceFactsWords(info: VoiceModelInfo, bytes = info.bytes): strin
   return parts.join(' · ');
 }
 
-/** a voice in the picker: "Female 1", "Heart (American, female)" */
-export function voiceOptionWords(v: Pick<SpeechVoiceInfo, 'name' | 'about'>): string {
-  let name = v.name;
-  if (ar()) {
-    const who = /^(Female|Male) (\d+)$/.exec(v.name);
-    name = who ? st(`voice.who.${who[1]}`, { n: who[2]! }) : known(`voice.who.${v.name}`, v.name);
-  }
-  const about = v.about ? known(`voice.accent.${v.about}`, v.about) : '';
-  return about ? `${name} (${about})` : name;
-}
+/** a voice in the picker: "Female 1", "Heart (American, female)" (one source with a bot's Voice row: @labib/ui `speechVoiceWords`) */
+export const voiceOptionWords = (v: Pick<SpeechVoiceInfo, 'name' | 'about'>): string => speechVoiceWords(v, getLocale());
 
 /** "Speech · Parakeet v3" in Settings › Voice › Storage */
 export const storedWords = (m: Pick<VoiceModelStatus, 'kind' | 'name'> & { info?: VoiceModelInfo }): string =>

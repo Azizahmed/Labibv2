@@ -18,7 +18,11 @@ import { screenCard } from './cloud/screenView';
 import { connectorSummary } from './apps/connectorText';
 import { loginViewWords } from './providers/loginWords';
 import { groupNoteWords } from '@labib/ui/groupNotes';
-import { providerLogin } from '@appubot/chat-core';
+import { providerLogin, STOPPED_MESSAGE } from '@appubot/chat-core';
+import { BUILTIN_PROVIDERS } from '@appubot/agent-runtime';
+import { FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE } from '@appubot/protocol';
+import { engineDescriptionWords } from '@labib/ui/appWords';
+import { t } from '../lib/i18n';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
 afterAll(() => { setLocale('en'); });
@@ -71,6 +75,35 @@ describe('an agent’s login', () => {
     expect(v.label).toBe('مسجّل الدخول');
     expect(v.detail).toBe('⁨s***@example.com · Max⁩');
     expect(loginViewWords(providerLogin({ installed: true, authStatus: 'needs_auth' } as never), 'en').label).toBe('Not logged in');
+  });
+  // LABIB: the free agent's line, and the built-in agents' descriptions (Settings › Agents)
+  it('says the free agent’s “Free models · No account needed” in Arabic, a name beside it kept whole', () => {
+    const free = providerLogin({ installed: true, auth: { state: 'logged_in', account: FREE_MODELS_ACCOUNT, plan: FREE_MODELS_NOTE } } as never);
+    expect(loginViewWords(free)).toMatchObject({ label: 'جاهز', detail: 'نماذج مجانية · لا يلزم حساب' });
+    expect(loginViewWords(free, 'en')).toMatchObject({ label: 'Ready', detail: 'Free models · No account needed' });
+    const key = loginViewWords(providerLogin({ installed: true, auth: { state: 'logged_in', account: 'Ollama', plan: 'API key' } } as never));
+    expect(key.detail).toBe('⁨Ollama⁩ · مفتاح API');
+  });
+  it('says every built-in agent’s description in Arabic, and a custom one as it was written', () => {
+    for (const p of BUILTIN_PROVIDERS) {
+      const said = engineDescriptionWords(p.description ?? '');
+      expect(said, p.id).not.toBe(p.description);
+      expect(english(said, ['XAI_API_KEY', 'Anthropic', 'Claude', 'API', 'OpenAI', 'ChatGPT', 'Cursor', 'Grok Build', 'Grok', 'xAI', 'GitHub', 'Copilot']), p.id).toEqual([]);
+      expect(engineDescriptionWords(p.description ?? '', 'en')).toBe(p.description);
+    }
+    expect(engineDescriptionWords('My own agent on port 9000')).toBe('My own agent on port 9000');
+  });
+});
+
+describe('the microphone and a stopped version', () => {
+  it('say their own lines in Arabic', () => {
+    for (const k of ['deniedMac', 'denied', 'none', 'busy', 'failed']) expect(english(t(`labib.chat.mic.${k}`)), k).toEqual([]);
+    expect(t('labib.chat.mic.busy')).toBe('الميكروفون مستخدم في تطبيق آخر.');
+    expect(t('labib.ft.update.stopped')).toBe('توقفت هذه النسخة من لبيب عن العمل. حدّثها لتواصل استخدامه.');
+    setLocale('en');
+    expect(t('labib.ft.update.stopped')).toBe(STOPPED_MESSAGE);
+    expect(t('labib.chat.mic.busy')).toBe('The microphone is in use by another app.');
+    setLocale('ar');
   });
 });
 
@@ -136,6 +169,11 @@ describe('the screens keep no English where a person reads it', () => {
     ['bots/BotHero.tsx', ['"Add what it does"', 'label="Name"']],
     ['groups/GroupView.tsx', ['conversationSeparators(', 'text-muted">{m.text}</span>']],
     ['whatsNew/WhatsNew.tsx', ["'All updates'", '>Close<']],
+    // LABIB: a group's row menu, the microphone's errors, a built-in agent's description, a stopped version's line
+    ['../components/layout/Sidebar.tsx', ["'Edit group'", "'Delete group'"]],
+    ['voice/audio.ts', ['No microphone found', 'in use by another app', 'open the microphone', 'Allow the microphone', 'Allow Labib to use']],
+    ['settings/sections/Providers.tsx', ['{p.description || command}']],
+    ['../components/layout/UpdateRequired.tsx', ['>{update.required.message}<']],
   ])('%s', (file, gone) => {
     const text = src(file);
     for (const g of gone) expect(text.includes(g), `${file}: ${g}`).toBe(false);

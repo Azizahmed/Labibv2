@@ -303,6 +303,8 @@ export async function setLanguage(setting: LangSetting): Promise<{ lang: Lang; r
   applyLanguage(out.lang);
   patch(() => ({ settings, lang: out.lang }));
   await storage.saveSettings(settings);
+  // the computer says this phone's notifications in its language: it hears of the change
+  void syncPush(false);
   return out;
 }
 
@@ -341,7 +343,7 @@ export async function syncPush(ask: boolean): Promise<void> {
   const available = await ensurePush(ask);
   patch(() => ({ push: available }));
   if (available.state !== 'ready') return;
-  await link.call('devices.setPush', { push: pushRegistration(available.token, available.platform, m.settings.push), ...(ask ? { turnOn: true } : {}) }, { background: true }).catch(() => undefined);
+  await link.call('devices.setPush', { push: pushRegistration(available.token, available.platform, m.settings.push, model.get().lang), ...(ask ? { turnOn: true } : {}) }, { background: true }).catch(() => undefined);
 }
 
 /* ---------- reading ---------- */

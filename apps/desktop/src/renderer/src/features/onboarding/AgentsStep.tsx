@@ -3,7 +3,7 @@ import type { Provider } from '@appubot/protocol';
 import { providerLogin, t as tr, tn } from '@appubot/chat-core';
 import { iso, machinePhrase } from '@labib/ui/onboarding'; // LABIB: setup in the window's language (labib.setup.*)
 // LABIB: a sign-in's plan ("No account needed", "API key") in the window's language, and the first bot named in it
-import { firstBotName, planWords, setupBot } from '@labib/ui/appWords';
+import { engineDescriptionWords, firstBotName, planWords, setupBot } from '@labib/ui/appWords';
 import { firstBotJob } from '@labib/ui/chatWords'; // LABIB: the first bot's job line in Arabic on an Arabic first run
 import { useT } from '../../lib/i18n';
 import { MIRROR_ARROW } from './StepShell';
@@ -181,7 +181,7 @@ function AgentCard({ provider: p, selected, onPick }: { provider: Provider; sele
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-note">
           <span className={cn('size-1.5 shrink-0 rounded-full', ok ? 'bg-success' : v.kind === 'logged_out' ? 'bg-attention' : 'bg-surface-3')} />
-          <span className={cn('truncate', ok ? 'text-fg-2' : 'text-muted')} title={p.lastError ?? hintOf(p.id) ?? p.description}>{status}</span>
+          <span className={cn('truncate', ok ? 'text-fg-2' : 'text-muted')} title={p.lastError ?? hintOf(p.id) ?? (p.description ? engineDescriptionWords(p.description) : undefined) /* LABIB: in the interface's language */}>{status}</span>
         </div>
       </div>
       {ok ? (

@@ -5,6 +5,7 @@ import { native } from '../../lib/native';
 import { macCall, useAppUpdate } from '../../lib/thisMac';
 import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
+import { STOPPED_MESSAGE } from '@appubot/chat-core'; // LABIB: the stop's own line, said in Arabic
 
 const DOWNLOAD_PAGE = 'https://labib.azoz.cloud/download';
 
@@ -62,7 +63,8 @@ export function UpdateRequired() {
       <div className="no-drag relative flex max-w-[420px] flex-col items-center px-6 text-center">
         <Logo size={56} className="mb-5" />
         <h1 id="update-required-title" className="font-display text-[24px] font-medium tracking-display text-fg">{say('labib.app.c.updateRequired') /* LABIB: Arabic */}</h1>
-        <p className="mt-2 text-copy leading-relaxed text-muted">{update.required.message}</p>
+        {/* LABIB: the app's own line in the interface's language; the version policy's own message is one English text, shown as it came in its own direction */}
+        <p dir="auto" className="mt-2 text-copy leading-relaxed text-muted">{update.required.message === STOPPED_MESSAGE ? say('labib.ft.update.stopped') : update.required.message}</p>
         <div className="mt-6 flex flex-col items-center gap-3">{action}</div>
       </div>
     </div>
