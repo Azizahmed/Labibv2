@@ -13,7 +13,8 @@ import { GatewayError } from '../../lib/gateway';
 import { pushToast } from '../../lib/store';
 import { cloudCall } from '../cloud/cloudAccount';
 import { madeRoomNotice } from '../cloud/devicesFull';
-import { YOUR_COMPUTER_CAP, teamComputerLong } from '../cloud/names';
+import { teamComputerLong } from '../cloud/names';
+import { t } from '@appubot/chat-core'; // LABIB: "Your Labib computer" in the interface's language
 
 /** the pairing view's shape for a cloud pairing: no addresses to try (the link names the computer's own), the link to scan */
 export function cloudPairingInfo(r: Pick<CloudPhonePairing, 'url' | 'code' | 'expiresAt' | 'hostName'>): PairingInfo {
@@ -40,6 +41,6 @@ export async function startCloudPhonePairing(team: string | undefined, teamName?
   }
   pending = r.deviceId;
   // the computer was full and made room: the device unused longest went, and its owner is told which
-  if (r.replaced?.length) pushToast({ ...madeRoomNotice(r.replaced as CloudPairedDevice[], PAIRED_DEVICES_MAX, team ? teamComputerLong(teamName) : YOUR_COMPUTER_CAP, Date.now()), level: 'info' });
+  if (r.replaced?.length) pushToast({ ...madeRoomNotice(r.replaced as CloudPairedDevice[], PAIRED_DEVICES_MAX, team ? teamComputerLong(teamName) : t('labib.acct.yourComputerCap') /* LABIB: in the interface's language */, Date.now()), level: 'info' });
   return cloudPairingInfo(r);
 }

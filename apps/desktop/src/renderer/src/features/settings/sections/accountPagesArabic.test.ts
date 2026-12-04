@@ -32,8 +32,9 @@ const words = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/g, ' ').r
  * Latin words allowed on an Arabic page: names (the mock team, plans, AI makers, Labib's apps), units and the
  * mock person's email. Anything else Latin is English left untranslated.
  */
+// plan names are Arabic too (احترافي, فريق… as Labib's site says them), so they aren't here
 const NAMES = new Set([
-  'Acme', 'Starter', 'Pro', 'Max', 'Ultra', 'Free', 'Team', 'Business', 'Work', 'Claude', 'ChatGPT', 'Codex', 'Telegram', 'Labib',
+  'Acme', 'Claude', 'ChatGPT', 'Codex', 'Telegram', 'Labib',
   'vCPU', 'RAM', 'GB', 'Mac', 'Linux', 'Windows', 'Stripe', 'Visa', 'Mastercard', 'Gemini', 'Grok', 'Opus', 'Sonnet',
 ]);
 const english = (text: string): string[] =>
@@ -75,6 +76,16 @@ describe('account pages in Arabic', async () => {
     // "of 5 used 4" → "4 من 5 مشغولة"
     expect(words(html)).toMatch(/\d+ من \d+ مشغولة/);
     expect(html).not.toMatch(/SAR|\/ month|extra seats?|Renews by itself|See plans|Manage billing|Start another team|See Work plans/);
+  });
+
+  it('plans read as Labib’s site names them: احترافي, فريق, and the plan cards’ names', () => {
+    const own = words(render('personal-team', BillingSection));
+    expect(own).toContain('احترافي');
+    expect(own).toContain('فريق');
+    expect(own).not.toMatch(/\b(Pro|Team)\b/);
+    const cards = words(render('no-plan', BillingSection, { ...mockCloudView('no-plan'), teams: [] }));
+    for (const n of ['أساسي', 'احترافي', 'متقدم', 'أعمال', 'مجاني']) expect(cards).toContain(n);
+    expect(words(render('team-admin', TeamSection))).toContain('فريق');
   });
 
   it('Billing: a failed payment and no plan say their fix in Arabic', () => {
