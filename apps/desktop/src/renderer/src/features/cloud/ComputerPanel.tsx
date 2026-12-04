@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CloudRepairKind } from '@appubot/protocol';
-import { WATCHING_KEEPS_AWAKE, unreachableFixes } from '@appubot/chat-core';
+import { t, unreachableFixes } from '@appubot/chat-core';
+// LABIB: the card's words in the interface's language (ar-features)
+import { iso } from '@labib/ui/appWords';
+import { screenCardWords } from './screenWords';
 // LABIB: the unreachable card's fixes in the interface's language
 import { repairOptionWords, unreachableHintWords } from '@labib/ui/accountPages';
 import { Cloud, Maximize2, Moon, RefreshCw, RotateCw, Wrench } from '../../components/ui/icons';
@@ -62,7 +65,8 @@ export function ComputerPanel() {
   }, [visible, allowed, link.team, screen]);
   useEffect(() => { setWoke(false); }, [link.team]);
 
-  const card: ScreenCard = MOCK ? mockCard(MOCK) : screenCard({ cloud, conn: link.conn, linkError: link.error, phase, why });
+  // LABIB: said in the interface's language
+  const card: ScreenCard = screenCardWords(MOCK ? mockCard(MOCK) : screenCard({ cloud, conn: link.conn, linkError: link.error, phase, why }));
   const computer = teamView ? teamView.computer : account?.computer;
   const fixes = card.kind === 'unreachable' ? unreachableFixes(computer, teamView ? teamView.team.canManage : true) : [];
   const [fixing, setFixing] = useState<CloudRepairKind | null>(null);
@@ -98,19 +102,21 @@ export function ComputerPanel() {
             <button
               type="button"
               onClick={() => expand()}
-              aria-label={`Open ${bot ? `${bot.name}’s screen` : title} full screen`}
-              title={`Open full screen. ${WATCHING_KEEPS_AWAKE}.`}
+              // LABIB: in the interface's language
+              aria-label={t('labib.ft.scr.openFull', { name: bot ? t('labib.ft.scr.botScreen', { name: iso(bot.name) }) : iso(title) })}
+              title={t('labib.ft.scr.openFullHint')}
               className="absolute inset-0 cursor-zoom-in rounded-card outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
             />
           ) : null}
+          {/* LABIB: on the end side, so it sits right in Arabic too */}
           {card.kind === 'live' || card.kind === 'reconnecting' ? (
-            <span className="pointer-events-none absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
+            <span className="pointer-events-none absolute top-2 end-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
               <Icon icon={Maximize2} size={14} />
             </span>
           ) : null}
           {card.kind === 'reconnecting' ? (
             <span className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
-              <span className="ab-pill squircle flex items-center gap-1.5 rounded-control-sm bg-black/65 px-2.5 py-1 text-note text-white/85 backdrop-blur"><Spinner size={11} /> Reconnecting…</span>
+              <span className="ab-pill squircle flex items-center gap-1.5 rounded-control-sm bg-black/65 px-2.5 py-1 text-note text-white/85 backdrop-blur"><Spinner size={11} /> {t('labib.ft.scr.reconnecting') /* LABIB: in the interface's language */}</span>
             </span>
           ) : null}
           {card.kind !== 'live' && card.kind !== 'reconnecting' ? <CardState card={card} onWake={wake} onRetry={tryAgain} /> : null}
@@ -139,11 +145,12 @@ function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => 
       <span className="ab-pill squircle flex size-9 items-center justify-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] text-fg-2">
         {busy ? <Spinner size={16} /> : <Icon icon={card.kind === 'asleep' ? Moon : card.kind === 'unreachable' ? Cloud : RotateCw} size={17} />}
       </span>
+      {/* LABIB: Wake, Keep watching and Try again in the interface's language */}
       <span className="text-copy font-medium text-fg-2">{card.title}</span>
       {card.line ? <span className="line-clamp-2 max-w-[260px] text-note leading-snug text-muted">{card.line}</span> : null}
-      {card.kind === 'asleep' ? <Button size="sm" variant="primary" className="pointer-events-auto mt-1" onClick={onWake}>Wake</Button> : null}
-      {card.kind === 'paused' ? <Button size="sm" variant="secondary" className="pointer-events-auto mt-1" onClick={retryScreen}>Keep watching</Button> : null}
-      {card.kind === 'unreachable' ? <Button size="sm" variant="secondary" icon={RotateCw} className="pointer-events-auto mt-1" onClick={onRetry}>Try again</Button> : null}
+      {card.kind === 'asleep' ? <Button size="sm" variant="primary" className="pointer-events-auto mt-1" onClick={onWake}>{t('labib.ft.scr.wake')}</Button> : null}
+      {card.kind === 'paused' ? <Button size="sm" variant="secondary" className="pointer-events-auto mt-1" onClick={retryScreen}>{t('labib.ft.scr.keepWatching')}</Button> : null}
+      {card.kind === 'unreachable' ? <Button size="sm" variant="secondary" icon={RotateCw} className="pointer-events-auto mt-1" onClick={onRetry}>{t('labib.ft.cloud.tryAgain')}</Button> : null}
     </span>
   );
 }

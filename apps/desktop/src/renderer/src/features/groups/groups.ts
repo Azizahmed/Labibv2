@@ -4,6 +4,7 @@
 import { currentGroupChat, groupChats, type Group, type GroupMessage, type MethodParams } from '@appubot/protocol';
 import { rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
+import { t as tr } from '../../lib/i18n'; // LABIB: the failures and the delete confirmation in the interface's language (labib.ft.gr.*)
 import { byId, getState, setState, ui, upsertBy } from '../../lib/store';
 
 let seq = 0;
@@ -22,7 +23,7 @@ export async function loadGroup(groupId: string, chatId: string): Promise<void> 
       const locals = (st.groupMessages[chatId] ?? []).filter((m) => m.id.startsWith('local:') && !r.messages.some((x) => x.clientId && x.clientId === m.clientId));
       return { groupMessages: { ...st.groupMessages, [chatId]: [...r.messages, ...locals] }, groupLoaded: { ...st.groupLoaded, [chatId]: true } };
     });
-  } catch (e) { toastCallError(e, 'Couldn’t read the group'); }
+  } catch (e) { toastCallError(e, tr('labib.ft.gr.readFailed') /* LABIB */); }
 }
 
 /** Post to one of the group's threads: shown at once, sent behind. */
@@ -38,7 +39,7 @@ export async function sendGroupMessage(groupId: string, chatId: string, text: st
     setState((s) => ({ groupMessages: { ...s.groupMessages, [chatId]: (s.groupMessages[chatId] ?? []).map((x) => (x.id === clientId ? m : x)).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i) } }));
   } catch (e) {
     setState((s) => ({ groupMessages: { ...s.groupMessages, [chatId]: (s.groupMessages[chatId] ?? []).filter((x) => x.id !== clientId) } }));
-    toastCallError(e, 'Not sent');
+    toastCallError(e, tr('labib.ft.gr.notSent') /* LABIB */);
   }
 }
 
@@ -47,7 +48,7 @@ export async function newGroupChat(groupId: string): Promise<void> {
   try {
     const g = await rpc('groups.newChat', { id: groupId });
     setState((s) => ({ groups: upsertBy(s.groups, g, byId) }));
-  } catch (e) { toastCallError(e, 'Couldn’t start a new thread'); }
+  } catch (e) { toastCallError(e, tr('labib.ft.gr.newThreadFailed') /* LABIB */); }
 }
 
 /** Open one of the group's threads: at once here, then on the computer (a bot's post goes to the current one). */
@@ -60,7 +61,7 @@ export async function openGroupChat(groupId: string, chatId: string): Promise<vo
     setState((s) => ({ groups: upsertBy(s.groups, g, byId) }));
   } catch (e) {
     setState((s) => ({ groups: s.groups.map((g) => (g.id === groupId ? before : g)) }));
-    toastCallError(e, 'Couldn’t open that thread');
+    toastCallError(e, tr('labib.ft.gr.openFailed') /* LABIB */);
   }
 }
 
@@ -74,7 +75,7 @@ export async function createGroup(p: { name: string; botIds: string[]; leadId?: 
     setState((s) => ({ groups: upsertBy(s.groups, g, byId) }));
     ui.selectGroup(g.id);
     return g;
-  } catch (e) { toastCallError(e, 'Couldn’t make the group'); return undefined; }
+  } catch (e) { toastCallError(e, tr('labib.ft.gr.makeFailed') /* LABIB */); return undefined; }
 }
 
 /** Change a group; its model pick shows at once (and goes back if the computer refuses it). */
@@ -95,19 +96,20 @@ export async function updateGroup(id: string, patch: MethodParams<'groups.update
     return g;
   } catch (e) {
     if (before) setState((s) => ({ groups: s.groups.map((g) => (g.id === id ? before : g)) }));
-    toastCallError(e, 'Couldn’t change the group');
+    toastCallError(e, tr('labib.ft.gr.changeFailed') /* LABIB */);
     return undefined;
   }
 }
 
 export function deleteGroup(g: Group): void {
   ui.openModal({
-    kind: 'confirm', title: `Delete ${g.name}?`, body: 'The group and everything said in it go. The bots keep their own chats.', confirmLabel: 'Delete', danger: true,
+    // LABIB: Arabic
+    kind: 'confirm', title: tr('labib.ft.gr.deleteTitle', { name: g.name }), body: tr('labib.ft.gr.deleteBody'), confirmLabel: tr('labib.ft.gr.deleteConfirm'), danger: true,
     onConfirm: async () => {
       try {
         await rpc('groups.delete', { id: g.id });
         setState((s) => ({ groups: s.groups.filter((x) => x.id !== g.id), ...(s.selectedGroupId === g.id ? { selectedGroupId: null } : {}) }));
-      } catch (e) { toastCallError(e, 'Couldn’t delete the group'); }
+      } catch (e) { toastCallError(e, tr('labib.ft.gr.deleteFailed') /* LABIB */); }
     },
   });
 }

@@ -617,7 +617,7 @@ function Chip({ label, bad, title, onRemove }: { label: string; bad?: boolean; t
   return (
     <span title={title} className={cn('ab-pill squircle inline-flex h-6 max-w-full items-center gap-1 rounded-md pr-0.5 pl-2 text-ui', bad ? 'bg-warning-soft text-warning' : 'bg-surface-3 text-fg')}>
       <span className="truncate">{label}</span>
-      <button type="button" aria-label={`Remove ${label}`} onClick={(e) => { e.stopPropagation(); onRemove(); }} className="ab-pill flex size-5 items-center justify-center rounded text-current opacity-60 hover:opacity-100">
+      <button type="button" aria-label={tr('labib.ft.teams.removeChip', { name: label }) /* LABIB: in the interface's language */} onClick={(e) => { e.stopPropagation(); onRemove(); }} className="ab-pill flex size-5 items-center justify-center rounded text-current opacity-60 hover:opacity-100">
         <Icon icon={X} size={11} />
       </button>
     </span>
@@ -642,7 +642,7 @@ export function LoginsGroup({ t }: { t: CloudTeamView }) {
   const logins: CloudTeamLogins = team.logins ?? 'own';
   const busy = useCloud(isBusy('logins', team.id));
   return (
-    <SettingsGroup title={TEAM_LOGINS_TITLE} description="Which Claude, ChatGPT and other AI accounts the team’s bots use." bare>
+    <SettingsGroup title={TEAM_LOGINS_TITLE} description={tr('labib.ft.teams.loginsLine') /* LABIB: in the interface's language */} bare>
       <div role="radiogroup" aria-label={TEAM_LOGINS_TITLE} className="grid gap-2.5 sm:grid-cols-2">
         {TEAM_LOGINS_OPTIONS.map((o) => {
           const on = o.id === logins;

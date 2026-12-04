@@ -5,7 +5,8 @@
  */
 import type { CloudPairedDevice } from '@appubot/protocol';
 // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-import { getLocale, timeAgo } from '@appubot/chat-core';
+import { getLocale, t, timeAgo } from '@appubot/chat-core';
+import { agoWords, iso } from '@labib/ui/appWords'; // LABIB: the rows and the line in Arabic (ar-features)
 import { madeRoomWords } from '@labib/ui/accountPages'; // LABIB
 
 export interface DeviceRow {
@@ -22,7 +23,13 @@ const DAY = 24 * 60 * 60_000;
 /** a device not used this long is pointed out as the one to remove */
 export const STALE_AFTER_MS = 7 * DAY;
 
-export function seenText(lastSeenAt: number | undefined, now: number): string {
+export function seenText(lastSeenAt: number | undefined, now: number, lang: string = getLocale()): string {
+  // LABIB: in Arabic through labib.ft.cloud.seen.* (how long ago set apart); English as below
+  if (lang === 'ar') {
+    if (!lastSeenAt) return t('labib.ft.cloud.seen.never');
+    const a = agoWords(lastSeenAt, now, lang);
+    return timeAgo(lastSeenAt, now) === 'now' ? t('labib.ft.cloud.seen.now') : t('labib.ft.cloud.seen.ago', { ago: iso(a, lang) });
+  }
   if (!lastSeenAt) return 'Never used';
   const ago = timeAgo(lastSeenAt, now);
   if (ago === 'now') return 'Used just now';
@@ -36,7 +43,7 @@ export function deviceRows(devices: CloudPairedDevice[], now: number): DeviceRow
     .sort((a, b) => (a.lastSeenAt ?? 0) - (b.lastSeenAt ?? 0))
     .map((d) => ({
       id: d.id,
-      name: d.name || 'Device',
+      name: d.name || (getLocale() === 'ar' ? t('labib.ft.cloud.device') : 'Device'), // LABIB: in Arabic too
       kind: d.platform === 'ios' || d.platform === 'android' ? 'phone' : 'computer',
       seen: seenText(d.lastSeenAt, now),
       stale: !d.lastSeenAt || now - d.lastSeenAt >= STALE_AFTER_MS,
@@ -44,7 +51,9 @@ export function deviceRows(devices: CloudPairedDevice[], now: number): DeviceRow
 }
 
 /** the line under the dialog's title */
-export function devicesFullLine(count: number, max: number, computer: string, thisMachine: string): string {
+export function devicesFullLine(count: number, max: number, computer: string, thisMachine: string, lang: string = getLocale()): string {
+  // LABIB: in Arabic one line (labib.ft.cloud.fullLine), the numbers and the computer's name set apart
+  if (lang === 'ar') return t('labib.ft.cloud.fullLine', { computer: iso(computer, lang), max: iso(String(max), lang), count: iso(String(count), lang), machine: thisMachine });
   const has = count >= max ? `and ${count} are paired` : `${count} of them paired`;
   return `${computer} keeps ${max} devices at most, ${has}. Remove one to connect ${thisMachine}; it can be paired again later.`;
 }

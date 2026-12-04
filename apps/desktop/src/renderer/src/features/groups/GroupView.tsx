@@ -16,8 +16,8 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
 import { LiveElapsed } from '../chat/LiveTimer';
-import { iso } from '@labib/ui/appWords'; // LABIB: a member at work, in the interface's language
-import { useT } from '../../lib/i18n'; // LABIB: in the interface's language
+import { iso, listWords } from '@labib/ui/appWords'; // LABIB: a member at work, in the interface's language
+import { t, useT } from '../../lib/i18n'; // LABIB: in the interface's language (labib.ft.gr.*)
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { QuestionCard } from '../chat/QuestionCard';
 import { FormCard } from '../chat/FormCard';
@@ -38,7 +38,7 @@ function timeOf(t: number): string { return new Date(t).toLocaleTimeString([], {
 
 /** a group thread's name: its first message, else what was said last, else "New thread" */
 function chatName(c: GroupChat): string {
-  return c.title || (c.lastMessagePreview ? stripMarkdown(c.lastMessagePreview).slice(0, 48) : 'New thread');
+  return c.title || (c.lastMessagePreview ? stripMarkdown(c.lastMessagePreview).slice(0, 48) : t('labib.ft.gr.newThread')); // LABIB: Arabic
 }
 
 function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
@@ -54,8 +54,9 @@ function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>
-      <Tooltip label="Group settings">
-        <button type="button" onClick={() => ui.openModal({ kind: 'group', groupId: group.id })} aria-label={`${group.name} settings`} className={cn(CRUMB, CRUMB_LEAD)}>
+      {/* LABIB: Arabic */}
+      <Tooltip label={t('labib.ft.gr.settings')}>
+        <button type="button" onClick={() => ui.openModal({ kind: 'group', groupId: group.id })} aria-label={t('labib.ft.gr.settingsOf', { name: group.name })} className={cn(CRUMB, CRUMB_LEAD)}>
           <GroupTile members={members} size={24} bare />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{group.name}</span>
         </button>
@@ -63,17 +64,18 @@ function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
       </div>
       <div className="chat-header-buttons no-drag flex items-center justify-self-end gap-0.5">
         <Menu
-          trigger={(p) => <Button {...p} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label="Group actions" className="chat-header-button" />}
+          trigger={(p) => <Button {...p} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={t('labib.ft.gr.actions') /* LABIB: Arabic */} className="chat-header-button" />}
           items={[
             // the room's threads, the latest first (they sat beside the group's name in the capsule until 2026-11-17)
             ...(chats.length > 1 ? [
               ...[...chats].reverse().map((c) => ({ label: chatName(c), current: c.id === chat.id, hint: c.id === chat.id ? '✓' : undefined, onSelect: () => void openGroupChat(group.id, c.id) })),
               'separator' as const,
             ] : []),
-            { label: 'New thread', icon: SquarePen, onSelect: () => void newGroupChat(group.id) },
-            ...(remote ? [{ label: panelOpen ? 'Hide the computer’s screen' : 'Show the computer’s screen', icon: Monitor, onSelect: () => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('computer')) }] : []),
+            // LABIB: Arabic
+            { label: t('labib.ft.gr.newThread'), icon: SquarePen, onSelect: () => void newGroupChat(group.id) },
+            ...(remote ? [{ label: t(panelOpen ? 'labib.ft.gr.hideScreen' : 'labib.ft.gr.showScreen'), icon: Monitor, onSelect: () => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('computer')) }] : []),
             'separator' as const,
-            { label: 'Delete group', icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
+            { label: t('labib.ft.gr.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) }, // LABIB: Arabic
           ]}
         />
       </div>
@@ -92,11 +94,12 @@ function MessageDetails({ m }: { m: GroupMessage }) {
     <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
       <Menu
         align={m.from.kind === 'user' ? 'end' : 'start'}
-        trigger={(props) => <button {...props} type="button" aria-label="Message details" className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
+        trigger={(props) => <button {...props} type="button" aria-label={t('labib.ft.gr.details') /* LABIB: Arabic */} className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
         items={[
-          { label: m.from.kind === 'user' ? 'You' : groupAuthorName(m.from), hint: timeOf(m.createdAt), onSelect: () => {}, disabled: true },
+          // LABIB: Arabic
+          { label: m.from.kind === 'user' ? t('labib.ft.gr.you') : groupAuthorName(m.from), hint: timeOf(m.createdAt), onSelect: () => {}, disabled: true },
           'separator',
-          { label: 'Copy', icon: Copy, onSelect: () => { void navigator.clipboard.writeText(m.text); } },
+          { label: t('labib.ft.gr.copy'), icon: Copy, onSelect: () => { void navigator.clipboard.writeText(m.text); } },
         ]}
       />
     </span>
@@ -252,14 +255,14 @@ function GroupModelPicker({ group }: { group: Group }) {
       variant="chrome"
       side="top"
       align="end"
-      label="Model for this group"
+      label={t('labib.ft.gr.model') /* LABIB: Arabic */}
       providerId={providerId}
       modelId={group.modelId ?? ''}
       effort={group.effort ?? ''}
       defaultEffort={defaultEffort}
       // nothing picked: no effort to set (each bot keeps its own)
       efforts={picked ? undefined : []}
-      unset={{ label: "Each bot's own model", on: !picked, onReset: () => void updateGroup(group.id, { providerId: '' }) }}
+      unset={{ label: t('labib.ft.gr.ownModel') /* LABIB: Arabic */, on: !picked, onReset: () => void updateGroup(group.id, { providerId: '' }) }}
       onChange={(n) => void updateGroup(group.id, {
         ...(n.providerId !== undefined && n.providerId !== group.providerId ? { providerId: n.providerId, modelId: n.modelId ?? '' } : n.modelId !== undefined ? { modelId: n.modelId } : {}),
         ...(n.effort !== undefined ? { effort: n.effort } : {}),
@@ -275,19 +278,21 @@ function RoomComposer({ group, chatId, working, members }: { group: Group; chatI
   const asker = useStore((s) => (pending.length ? s.bots.find((b) => b.id === pending[0]!.botId) : undefined));
   // the + menu: name a member (they answer it) or everyone (typing @ offers the same, at the caret: Composer's menu)
   const mentionItems = useCallback((insert: (text: string) => void): MenuItem[] => [
-    ...members.map((b) => ({ label: `Ask ${b.name}`, leading: <BotAvatar bot={b} size={16} still />, onSelect: () => insert(`@${b.name} `) })),
-    ...(members.length > 1 ? [{ label: 'Ask everyone', icon: Users, onSelect: () => insert('@everyone ') }] : []),
+    // LABIB: Arabic
+    ...members.map((b) => ({ label: t('labib.ft.gr.ask', { name: b.name }), leading: <BotAvatar bot={b} size={16} still />, onSelect: () => insert(`@${b.name} `) })),
+    ...(members.length > 1 ? [{ label: t('labib.ft.gr.askAll'), icon: Users, onSelect: () => insert('@everyone ') }] : []),
   ], [members]);
   // the chat's own composer, words only: the room takes no files, and the pickers under it belong to a bot's thread
   return (
     <div className="relative shrink-0 px-5 pb-4">
       <div className="chat-column">
-        {pending.length ? <ApprovalBar requests={pending} botName={asker?.name ?? 'A bot'} /> : goal ? <GoalCard goal={goal} unit="messages" onAct={(action) => void call('groups.goal', { id: group.id, ...(chatId !== group.id ? { chatId } : {}), action }, { errorTitle: 'Couldn’t change the goal' })} /> : null}
+        {/* LABIB: Arabic */}
+        {pending.length ? <ApprovalBar requests={pending} botName={asker?.name ?? t('labib.ft.gr.aBot')} /> : goal ? <GoalCard goal={goal} unit="messages" onAct={(action) => void call('groups.goal', { id: group.id, ...(chatId !== group.id ? { chatId } : {}), action }, { errorTitle: t('labib.ft.gr.goalFailed') })} /> : null}
         <Composer
           key={chatId}
           docked={pending.length > 0}
           draftKey={`group:${chatId}`}
-          placeholder={`Message ${group.name}`}
+          placeholder={t('labib.ft.gr.message', { name: group.name }) /* LABIB: Arabic */}
           plain
           onStop={working ? () => void stopGroup(group.id) : undefined}
           addItems={mentionItems}
@@ -304,11 +309,12 @@ function RoomComposer({ group, chatId, working, members }: { group: Group; chatI
 /** What an empty group's landing offers: things a few bots really do together, the first always the same. */
 function groupSuggestions(members: readonly Bot[]): string[] {
   const [a, b] = members;
+  // LABIB: in the interface's language (what is sent is what the chip says), the mentions as they are
   return [
-    '@everyone say hi and what you can each do',
-    ...(a && b ? [`@${a.name} draft a short post about what we're building, then @${b.name} check it`] : []),
-    'Plan a small product launch and split the work between you',
-    'Research three competitors and write one short summary together',
+    t('labib.ft.gr.sugHi'),
+    ...(a && b ? [t('labib.ft.gr.sugDraft', { a: a.name, b: b.name })] : []),
+    t('labib.ft.gr.sugLaunch'),
+    t('labib.ft.gr.sugResearch'),
   ].slice(0, 4);
 }
 
@@ -319,26 +325,28 @@ function groupSuggestions(members: readonly Bot[]): string[] {
 function GroupLanding({ group, members, loaded, onPick }: { group: Group; members: readonly Bot[]; loaded: boolean; onPick: (text: string) => void }) {
   const suggestions = useMemo(() => groupSuggestions(members), [members]);
   const lead = members.find((b) => b.id === group.leadId) ?? members.find((b) => b.chief);
-  const names = members.map((b) => b.name);
-  const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? 'No bots yet';
+  // LABIB: the names listed in the interface's language, each kept whole
+  const who = members.length ? listWords(members.map((b) => b.name)) : t('labib.ft.gr.noBotsYet');
   return (
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-8">
       <div className="chat-column flex animate-[message-enter_240ms_var(--ease-out-quint)_both] flex-col items-center text-center">
         <GroupTile members={[...members]} size={members.length > 1 ? 76 : 44} />
-        <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">Message {group.name}</h1>
+        {/* LABIB: Arabic */}
+        <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">{t('labib.ft.gr.message', { name: iso(group.name) })}</h1>
         <p className="mt-2 max-w-[30rem] text-copy leading-relaxed text-muted">
-          {loaded ? `${who} work this out together${lead ? `; ${lead.name} leads and hands out the parts` : ''}. Name one with @ to ask it alone.` : 'Loading…'}
+          {loaded ? (lead ? t('labib.ft.gr.togetherLead', { who, lead: iso(lead.name) }) : t('labib.ft.gr.together', { who })) : t('labib.ft.gr.loading')}
         </p>
         {loaded && members.length ? (
           <div className="mt-6 flex flex-wrap justify-center gap-2">
-            {suggestions.map((t) => (
+            {suggestions.map((s) => (
               <button
-                key={t}
+                key={s}
                 type="button"
-                onClick={() => onPick(t)}
+                dir="auto"
+                onClick={() => onPick(s)}
                 className="ab-press ab-pill squircle inline-flex h-9 items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
               >
-                {t}
+                {s /* LABIB: a chip is `s` (`t` says the words), in its own direction */}
               </button>
             ))}
           </div>

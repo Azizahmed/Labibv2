@@ -3,6 +3,11 @@ import { create } from 'zustand';
 import type { Connector, ConnectorBots, ConnectorSave } from '@appubot/protocol';
 import { call, toastCallError } from '../../lib/actions';
 import { GatewayError, activeComputer, gateway, onActiveComputer, rpc, type ComputerId } from '../../lib/gateway';
+import { getLocale, t } from '@appubot/chat-core'; // LABIB: the failure titles in the interface's language
+import { iso } from '@labib/ui/appWords';
+
+/** LABIB: a failure's title: Arabic by its key, English as AppuBot wrote it */
+const said = (key: string, en: string, params?: Record<string, string>): string => (getLocale() === 'ar' ? t(key, params) : en);
 
 /*
  * Custom connectors (Settings › Apps): read when the page first shows them, kept current by `connectors.updated` while
@@ -75,17 +80,17 @@ export function useConnector(id: string | undefined): Connector | undefined {
 }
 
 export const saveConnector = async (p: ConnectorSave, name = p.name): Promise<Connector | undefined> =>
-  put(await call('connectors.save', p, { errorTitle: `Could not save ${name}`, timeoutMs: 90_000 }));
+  put(await call('connectors.save', p, { errorTitle: said('labib.ft.cn.saveFailed', `Could not save ${name}`, { name: iso(name) }), timeoutMs: 90_000 } /* LABIB */));
 export const checkConnector = async (id: string): Promise<Connector | undefined> =>
-  put(await call('connectors.check', { id }, { errorTitle: 'Could not reach it', timeoutMs: 90_000 }));
+  put(await call('connectors.check', { id }, { errorTitle: said('labib.ft.cn.checkFailed', 'Could not reach it'), timeoutMs: 90_000 } /* LABIB */));
 export const setConnectorTool = async (id: string, tool: string, on: boolean): Promise<Connector | undefined> =>
-  put(await call('connectors.setTool', { id, tool, on }, { errorTitle: 'Could not change the tool' }));
+  put(await call('connectors.setTool', { id, tool, on }, { errorTitle: said('labib.ft.cn.toolFailed', 'Could not change the tool') } /* LABIB */));
 export const setConnectorBots = async (id: string, bots: ConnectorBots): Promise<Connector | undefined> =>
-  put(await call('connectors.setBots', { id, bots }, { errorTitle: 'Could not change which bots use it' }));
-export const signInConnector = (id: string) => call('connectors.signIn', { id }, { errorTitle: 'Could not start the sign-in', timeoutMs: 30_000 });
-export const signOutConnector = async (id: string): Promise<Connector | undefined> => put(await call('connectors.signOut', { id }, { errorTitle: 'Could not sign out' }));
+  put(await call('connectors.setBots', { id, bots }, { errorTitle: said('labib.ft.cn.botsFailed', 'Could not change which bots use it') } /* LABIB */));
+export const signInConnector = (id: string) => call('connectors.signIn', { id }, { errorTitle: said('labib.ft.cn.signInFailed', 'Could not start the sign-in'), timeoutMs: 30_000 } /* LABIB */);
+export const signOutConnector = async (id: string): Promise<Connector | undefined> => put(await call('connectors.signOut', { id }, { errorTitle: said('labib.ft.cn.signOutFailed', 'Could not sign out') } /* LABIB */));
 export async function removeConnector(id: string, name: string): Promise<boolean> {
-  const r = await call('connectors.remove', { id }, { errorTitle: `Could not remove ${name}` });
+  const r = await call('connectors.remove', { id }, { errorTitle: said('labib.ft.cn.removeFailed', `Could not remove ${name}`, { name: iso(name) }) } /* LABIB */);
   if (r) useConnectorStore.setState((s) => ({ list: s.list.filter((c) => c.id !== id) }));
   return !!r;
 }

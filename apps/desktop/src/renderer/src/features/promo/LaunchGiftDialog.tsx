@@ -13,7 +13,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { LAUNCH_GIFT, LAUNCH_URL, GIFT_STEPS, giftCardOpensNow, giftEndsText, giftProgressText, launchPostText, launchPostUrl, nextGiftStep, randomLaunchPost, type GiftStep } from '@appubot/chat-core';
+import { LAUNCH_URL, GIFT_STEPS, giftCardOpensNow, launchPostText, launchPostUrl, nextGiftStep, randomLaunchPost, type GiftStep } from '@appubot/chat-core';
+// LABIB: the gift's words in the interface's language (labib.ft.gift.*): `LAUNCH_GIFT` reads as chat-core's
+import { LAUNCH_GIFT, giftEndsWords as giftEndsText, giftProgressWords as giftProgressText } from './giftWords';
+import { t } from '../../lib/i18n';
 import { APPUBOT_AI_PROVIDER_ID, type Bot, type BotShape, type PromoStatus } from '@appubot/protocol';
 import { BotAvatar, Button, Dialog, Logo, Switch, cn, useDialogOpen, useModalPresence } from '../../components/ui';
 import { ArrowRight, Check, ExternalLink, LogIn, Sparkles } from '../../components/ui/icons';
@@ -210,7 +213,7 @@ const QUIET = 'ab-pill squircle no-drag rounded-control-sm px-2 py-1 text-ui tex
 function Tracker({ step, onPick, locked }: { step: GiftStep; onPick: (s: GiftStep) => void; locked?: boolean }) {
   const at = GIFT_STEPS.indexOf(step);
   return (
-    <ol className="flex items-center gap-1.5" aria-label="Steps">
+    <ol className="flex items-center gap-1.5" aria-label={t('labib.ft.gift.stepsLabel') /* LABIB: Arabic */}>
       {GIFT_STEPS.map((s, i) => {
         const doneStep = i < at, current = i === at;
         return (
@@ -218,7 +221,7 @@ function Tracker({ step, onPick, locked }: { step: GiftStep; onPick: (s: GiftSte
             <button
               type="button" disabled={!doneStep || locked} onClick={() => onPick(s)} aria-current={current ? 'step' : undefined}
               className={cn(
-                'ab-pill squircle flex h-7 items-center gap-1.5 rounded-control-sm border pr-3 pl-1.5 text-ui font-medium transition-colors',
+                'ab-pill squircle flex h-7 items-center gap-1.5 rounded-control-sm border pe-3 ps-1.5 text-ui font-medium transition-colors', // LABIB: logical
                 current ? 'border-[color-mix(in_srgb,var(--ab-accent)_45%,transparent)] bg-accent-soft text-fg'
                   : doneStep ? 'border-[var(--ab-hairline)] text-fg-2 hover:text-fg' : 'border-transparent text-muted',
               )}
@@ -284,7 +287,8 @@ function Crew({ cheer }: { cheer: number }) {
 function GiftTicket({ promo }: { promo: PromoStatus }) {
   const ends = useEnds(promo);
   return (
-    <div className="w-full max-w-[480px] overflow-hidden rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] text-left shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
+    // LABIB: text-start; the ticket's words in Arabic
+    <div className="w-full max-w-[480px] overflow-hidden rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] text-start shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
       <div className="flex items-center gap-3.5 px-4 py-4">
         <span className="ab-pill flex size-12 shrink-0 items-center justify-center rounded-control-lg bg-accent-soft"><ProviderLogo id="claude-code" size={26} /></span>
         <div className="min-w-0 flex-1">
@@ -292,11 +296,12 @@ function GiftTicket({ promo }: { promo: PromoStatus }) {
           <div className="mt-0.5 truncate text-ui text-muted">{LAUNCH_GIFT.eyebrow}</div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {['Unlimited', 'Free'].map((chip) => <span key={chip} className="ab-pill squircle rounded-[7px] bg-accent-soft px-2.5 py-1 text-note font-medium text-accent">{chip}</span>)}
+          {/* LABIB: in the interface's language (ar-features) */}
+          {[t('labib.ft.gift.unlimited'), t('labib.ft.gift.free')].map((chip) => <span key={chip} className="ab-pill squircle rounded-[7px] bg-accent-soft px-2.5 py-1 text-note font-medium text-accent">{chip}</span>)}
         </div>
       </div>
       <div className="flex items-center gap-3 border-t border-[var(--ab-hairline)] px-4 py-3">
-        <span className="min-w-0 flex-1 truncate text-ui text-fg-2">You pick the bots that use it</span>
+        <span className="min-w-0 flex-1 truncate text-ui text-fg-2">{t('labib.ft.gift.youPick') /* LABIB: Arabic */}</span>
         {ends ? <span className="shrink-0 text-note text-muted">{ends}</span> : null}
       </div>
     </div>
@@ -315,7 +320,7 @@ function BotPicks() {
     finally { setBusy(null); }
   };
   return (
-    <div className="w-full max-w-[480px] text-left">
+    <div className="w-full max-w-[480px] text-start">{/* LABIB: text-start */}
       <div className="max-h-[236px] overflow-y-auto rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md [@media(max-height:760px)]:max-h-[168px]">
         {bots.map((b, i) => {
           const on = b.providerId === APPUBOT_AI_PROVIDER_ID;
@@ -324,7 +329,7 @@ function BotPicks() {
               <BotAvatar bot={b} size={30} still />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-copy font-medium text-fg">{b.name}</div>
-                <div className="truncate text-note text-muted">{on ? 'On Claude until the gift ends' : 'Keeps what it uses now'}</div>
+                <div className="truncate text-note text-muted">{t(on ? 'labib.ft.gift.onClaude' : 'labib.ft.gift.keeps') /* LABIB: Arabic */}</div>
               </div>
               <Switch checked={on} disabled={busy === b.id} label={`${LAUNCH_GIFT.on.choose}: ${b.name}`} onChange={(v) => void use(b, v)} />
             </div>
@@ -342,19 +347,22 @@ function PostPreview({ promo, text }: { promo: PromoStatus; text: string }) {
   let host = 'producthunt.com';
   try { host = new URL(url).host.replace(/^www\./, ''); } catch { /* the app's own */ }
   return (
-    <div className="w-full max-w-[480px] rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] px-4 py-3.5 text-left shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
+    // LABIB: text-start, the card's words in Arabic; the post keeps its own direction
+    <div className="w-full max-w-[480px] rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] px-4 py-3.5 text-start shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
       <div className="flex items-center gap-2.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-copy font-semibold text-fg-2">You</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-copy font-semibold text-fg-2">{t('labib.ft.gift.you')}</span>
         <div className="min-w-0 leading-tight">
-          <div className="text-copy font-semibold text-fg">Your post</div>
-          <div className="text-note text-muted">on X · ready to send</div>
+          {/* LABIB: in the interface's language (ar-features) */}
+          <div className="text-copy font-semibold text-fg">{t('labib.ft.gift.yourPost')}</div>
+          <div className="text-note text-muted">{t('labib.ft.gift.onX')}</div>
         </div>
       </div>
-      <p className="selectable mt-3 text-copy leading-relaxed whitespace-pre-line text-fg">{text}</p>
+      {/* LABIB: the post's own direction */}
+      <p dir="auto" className="selectable mt-3 text-copy leading-relaxed whitespace-pre-line text-fg">{text}</p>
       <div className="mt-3 flex items-center gap-2.5 rounded-card border border-[var(--ab-hairline)] px-3 py-2.5">
         <Logo size={30} className="rounded-[8px]" />
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-copy font-medium text-fg">Labib on Product Hunt</div>
+          <div className="truncate text-copy font-medium text-fg">{t('labib.ft.gift.onPh') /* LABIB: Arabic */}</div>
           <div className="truncate text-note text-muted">{host}</div>
         </div>
       </div>
@@ -413,7 +421,7 @@ function GiftSteps({ promo, onStarted }: { promo: PromoStatus; onStarted: () => 
         actions={<>
           {signedIn || starting
             ? <Button size="xl" variant="primary" icon={Sparkles} loading={starting} className="min-w-[200px]" autoFocus onClick={() => void start()}>{LAUNCH_GIFT.gift.start}</Button>
-            : <Button size="xl" variant="primary" icon={LogIn} loading={signInBusy} className="min-w-[200px]" autoFocus onClick={async () => { const r = await signInToCloud(); if (r) setWaiting(true); }}>{waiting ? 'Open the sign-in again' : LAUNCH_GIFT.gift.signIn}</Button>}
+            : <Button size="xl" variant="primary" icon={LogIn} loading={signInBusy} className="min-w-[200px]" autoFocus onClick={async () => { const r = await signInToCloud(); if (r) setWaiting(true); }}>{waiting ? t('labib.ft.gift.signInAgain') /* LABIB: Arabic */ : LAUNCH_GIFT.gift.signIn}</Button>}
           {starting ? null : <button type="button" className={QUIET} onClick={back}>{LAUNCH_GIFT.back}</button>}
         </>}
         note={
@@ -451,8 +459,9 @@ function GiftSteps({ promo, onStarted }: { promo: PromoStatus; onStarted: () => 
   }
 
   return (
-    <AnimatePresence mode="wait" custom={dir} initial={false}>
-      <motion.div key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit" className="relative flex min-h-0 flex-1 flex-col">
+    <AnimatePresence mode="wait" custom={document.documentElement.dir === 'rtl' ? -dir : dir} initial={false}>
+      {/* LABIB: the pages slide the reading way (right to left in Arabic) */}
+      <motion.div key={step} custom={document.documentElement.dir === 'rtl' ? -dir : dir} variants={SLIDE} initial="enter" animate="center" exit="exit" className="relative flex min-h-0 flex-1 flex-col">
         {page}
       </motion.div>
     </AnimatePresence>

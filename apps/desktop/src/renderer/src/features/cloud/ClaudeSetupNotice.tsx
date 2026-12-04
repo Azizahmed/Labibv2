@@ -5,7 +5,9 @@
  * (`SystemInfo.cloud.agentSetup`), so it shows on any computer that sets it up, and nowhere else.
  */
 import { useState } from 'react';
-import { agentSetupNotice } from '@appubot/chat-core';
+// LABIB: the notice and its button in the interface's language (ar-features)
+import { t } from '@appubot/chat-core';
+import { agentSetupNoticeWords } from './noticeWords';
 import { Sparkles } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
 import { NoticeCard } from '../chat/NoticeCard';
@@ -17,7 +19,7 @@ import { useStore } from '../../lib/store';
 export function useClaudeSetup(providerId: string | undefined) {
   const setup = useStore((s) => s.system?.cloud?.agentSetup);
   const now = useNow(1_000);
-  return agentSetupNotice(setup, providerId, now);
+  return agentSetupNoticeWords(setup, providerId, now); // LABIB
 }
 
 export function ClaudeSetupNotice({ providerId }: { providerId: string | undefined }) {
@@ -26,11 +28,11 @@ export function ClaudeSetupNotice({ providerId }: { providerId: string | undefin
   if (!notice) return null;
   const retry = async () => {
     setTrying(true);
-    try { await call('providers.install', { id: 'claude-code' }, { errorTitle: 'Claude couldn’t be set up', timeoutMs: 15 * 60_000 }); } finally { setTrying(false); }
+    try { await call('providers.install', { id: 'claude-code' }, { errorTitle: t('labib.ft.notice.setupFailed'), timeoutMs: 15 * 60_000 }); } finally { setTrying(false); }
   };
   return (
     <NoticeCard icon={Sparkles} spinning={notice.busy || trying} tone={notice.tone === 'attention' ? 'attention' : undefined} title={notice.title} detail={notice.detail}>
-      {notice.retry ? <Button size="sm" variant="primary" loading={trying} onClick={() => void retry()}>Try again</Button> : null}
+      {notice.retry ? <Button size="sm" variant="primary" loading={trying} onClick={() => void retry()}>{t('labib.ft.notice.tryAgain')}</Button> : null}
     </NoticeCard>
   );
 }

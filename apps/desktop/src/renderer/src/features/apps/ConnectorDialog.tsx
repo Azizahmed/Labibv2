@@ -9,6 +9,9 @@ import {
 import { pushToast, useStore } from '../../lib/store';
 import { checkConnector, removeConnector, saveConnector, setConnectorBots, setConnectorTool, signInConnector, signOutConnector, useConnector } from './connectorsData';
 import { connectorSummary, joinArgs, splitArgs } from './connectorText';
+// LABIB: the dialog in the interface's language (labib.ft.cn.*); names, addresses, commands and configs kept whole
+import { t, tn } from '../../lib/i18n';
+import { iso } from '@labib/ui/appWords';
 
 /*
  * Settings › Apps › Custom connectors: adding one (a remote server by its address, a local one by its command, or a
@@ -37,7 +40,8 @@ export function ConnectorIcon({ connector: c, size = 36 }: { connector: Pick<Con
       >
         {letter}
       </span>
-      <span className="absolute -right-1 -bottom-1 flex size-[17px] items-center justify-center rounded-full bg-surface text-muted shadow-[0_0_0_2px_var(--ab-bg)]">
+      {/* LABIB: the corner at the end */}
+      <span className="absolute -end-1 -bottom-1 flex size-[17px] items-center justify-center rounded-full bg-surface text-muted shadow-[0_0_0_2px_var(--ab-bg)]">
         <Icon icon={c.transport === 'stdio' ? Terminal : Globe} size={10} />
       </span>
     </span>
@@ -82,9 +86,10 @@ function MenuRow({ icon, title, description, onClick }: { icon: IconComponent; t
 function Menu({ go }: { go: (s: ConnectorStep) => void }) {
   return (
     <CardSection>
-      <MenuRow icon={Globe} title="Remote server" description="An MCP server at an address, on the internet or your network. Signs in if it asks." onClick={() => go({ kind: 'form', transport: 'remote' })} />
-      <MenuRow icon={Terminal} title="Local server" description="A command this computer starts, like npx, uvx or docker." onClick={() => go({ kind: 'form', transport: 'stdio' })} />
-      <MenuRow icon={ClipboardPaste} title="Paste a config" description="The JSON from Claude, Cursor, VS Code, Windsurf, Zed or OpenCode." onClick={() => go({ kind: 'paste' })} />
+      {/* LABIB: Arabic */}
+      <MenuRow icon={Globe} title={t('labib.ft.cn.remote')} description={t('labib.ft.cn.remoteLine')} onClick={() => go({ kind: 'form', transport: 'remote' })} />
+      <MenuRow icon={Terminal} title={t('labib.ft.cn.local')} description={t('labib.ft.cn.localLine')} onClick={() => go({ kind: 'form', transport: 'stdio' })} />
+      <MenuRow icon={ClipboardPaste} title={t('labib.ft.cn.paste')} description={t('labib.ft.cn.pasteLine')} onClick={() => go({ kind: 'paste' })} />
     </CardSection>
   );
 }
@@ -95,7 +100,7 @@ interface Actions { at: HTMLElement | null; formId: string; onCancel: () => void
 
 function FooterActions({ actions, children }: { actions: Actions; children: ReactNode }) {
   if (!actions.at) return null;
-  return createPortal(<><Button variant="ghost" onClick={actions.onCancel}>Cancel</Button>{children}</>, actions.at);
+  return createPortal(<><Button variant="ghost" onClick={actions.onCancel}>{t('labib.ft.cn.cancel') /* LABIB: Arabic */}</Button>{children}</>, actions.at);
 }
 
 interface Pair { key: number; name: string; value: string; saved: boolean }
@@ -110,12 +115,13 @@ function Pairs({ label, hint, add, namePlaceholder, valuePlaceholder, pairs, onC
       <span className={FIELD_LABEL}>{label}</span>
       {pairs.map((p) => (
         <div key={p.key} className="flex items-center gap-2">
-          <Input value={p.name} onChange={(e) => set(p.key, { name: e.target.value })} placeholder={namePlaceholder} spellCheck={false} aria-label={`${label}: name`} className="w-[38%] font-mono text-ui" />
+          {/* LABIB: Arabic; a name and its value read left to right */}
+          <Input dir="ltr" value={p.name} onChange={(e) => set(p.key, { name: e.target.value })} placeholder={namePlaceholder} spellCheck={false} aria-label={t('labib.ft.cn.pairName', { label })} className="w-[38%] font-mono text-ui" />
           <Input
-            type="password" autoComplete="off" spellCheck={false} value={p.value} onChange={(e) => set(p.key, { value: e.target.value })}
-            placeholder={p.saved ? 'Saved: type to replace' : valuePlaceholder} aria-label={`${p.name || label}: value`} className="min-w-0 flex-1 font-mono text-ui"
+            dir="ltr" type="password" autoComplete="off" spellCheck={false} value={p.value} onChange={(e) => set(p.key, { value: e.target.value })}
+            placeholder={p.saved ? t('labib.ft.cn.savedReplace') : valuePlaceholder} aria-label={t('labib.ft.cn.pairValue', { label: p.name || label })} className="min-w-0 flex-1 font-mono text-ui"
           />
-          <Button variant="ghost" size="icon-sm" icon={X} aria-label={`Remove ${p.name || 'this one'}`} onClick={() => onChange(pairs.filter((x) => x.key !== p.key))} />
+          <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('labib.ft.cn.removeName', { name: p.name || t('labib.ft.cn.thisOne') })} onClick={() => onChange(pairs.filter((x) => x.key !== p.key))} />
         </div>
       ))}
       <div><Button size="xs" variant="ghost" icon={Plus} onClick={() => onChange([...pairs, { key: Date.now() + pairs.length, name: '', value: '', saved: false }])}>{add}</Button></div>
@@ -142,9 +148,10 @@ function ConnectorForm({ transport: kind, edit, onSaved, actions }: { transport:
 
   const submit = async () => {
     const n = name.trim() || (remote ? hostName(url) : command.trim().split(/[\\/]/).pop() ?? '');
-    if (!n) return setError('Give it a name.');
-    if (remote && !url.trim()) return setError('Enter the server’s address.');
-    if (!remote && !command.trim()) return setError('Enter the command that starts it.');
+    // LABIB: Arabic
+    if (!n) return setError(t('labib.ft.cn.giveName'));
+    if (remote && !url.trim()) return setError(t('labib.ft.cn.enterAddress'));
+    if (!remote && !command.trim()) return setError(t('labib.ft.cn.enterCommand'));
     setError(undefined);
     setBusy(true);
     const p: ConnectorSave = remote
@@ -157,44 +164,48 @@ function ConnectorForm({ transport: kind, edit, onSaved, actions }: { transport:
 
   return (
     <form id={actions.formId} className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <Field label="Name" hint="How it shows here and in your bots’ tool names.">
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={remote ? 'Docs search' : 'Files'} maxLength={40} autoFocus={!edit} />
+      {/* LABIB: Arabic; an address, a command and its arguments read left to right */}
+      <Field label={t('labib.ft.cn.name')} hint={t('labib.ft.cn.nameHint')}>
+        <Input dir="auto" value={name} onChange={(e) => setName(e.target.value)} placeholder={t(remote ? 'labib.ft.cn.namePlaceholderRemote' : 'labib.ft.cn.namePlaceholderLocal')} maxLength={40} autoFocus={!edit} />
       </Field>
       {remote ? (
         <>
-          <Field label="Address">
-            <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/mcp" spellCheck={false} className="font-mono text-copy" />
+          <Field label={t('labib.ft.cn.address')}>
+            <Input dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/mcp" spellCheck={false} className="font-mono text-copy" />
           </Field>
           <div className="flex flex-col gap-1.5">
-            <span className={FIELD_LABEL}>Connection</span>
-            <SettingsSegmented label="Connection" value={transport} onChange={setTransport} options={[{ value: 'http', label: 'Streamable HTTP' }, { value: 'sse', label: 'SSE' }]} />
-            <span className={FIELD_HINT}>Most servers use streamable HTTP. Older ones whose address ends in /sse use SSE.</span>
+            {/* LABIB: Arabic */}
+            <span className={FIELD_LABEL}>{t('labib.ft.cn.connection')}</span>
+            <SettingsSegmented label={t('labib.ft.cn.connection')} value={transport} onChange={setTransport} options={[{ value: 'http', label: 'Streamable HTTP' }, { value: 'sse', label: 'SSE' }]} />
+            <span className={FIELD_HINT}>{t('labib.ft.cn.connectionHint')}</span>
           </div>
           <Pairs
-            label="Headers (optional)" add="Add a header" namePlaceholder="Authorization" valuePlaceholder="Bearer …" pairs={headers} onChange={setHeaders}
-            hint="Values stay on this computer, locked with its keychain, and aren’t shown again. A server that wants you to sign in needs none: you’ll sign in after adding it."
+            label={t('labib.ft.cn.headers')} add={t('labib.ft.cn.addHeader')} namePlaceholder="Authorization" valuePlaceholder="Bearer …" pairs={headers} onChange={setHeaders}
+            hint={t('labib.ft.cn.headersHint')}
           />
         </>
       ) : (
         <>
           <div className="grid grid-cols-[2fr_3fr] gap-3">
-            <Field label="Command">
-              <Input value={command} onChange={(e) => setCommand(e.target.value)} placeholder="npx" spellCheck={false} className="font-mono text-copy" />
+            {/* LABIB: Arabic */}
+            <Field label={t('labib.ft.cn.command')}>
+              <Input dir="ltr" value={command} onChange={(e) => setCommand(e.target.value)} placeholder="npx" spellCheck={false} className="font-mono text-copy" />
             </Field>
-            <Field label="Arguments">
-              <Input value={args} onChange={(e) => setArgs(e.target.value)} placeholder="-y @modelcontextprotocol/server-everything" spellCheck={false} className="font-mono text-copy" />
+            <Field label={t('labib.ft.cn.args')}>
+              <Input dir="ltr" value={args} onChange={(e) => setArgs(e.target.value)} placeholder="-y @modelcontextprotocol/server-everything" spellCheck={false} className="font-mono text-copy" />
             </Field>
           </div>
-          <span className={cn(FIELD_HINT, '-mt-2')}>Separated by spaces; put one that has spaces in quotes. It runs on this computer, as you.</span>
+          {/* LABIB: Arabic */}
+          <span className={cn(FIELD_HINT, '-mt-2')}>{t('labib.ft.cn.argsHint')}</span>
           <Pairs
-            label="Environment (optional)" add="Add a variable" namePlaceholder="API_KEY" valuePlaceholder="value" pairs={env} onChange={setEnv}
-            hint="Values stay on this computer, locked with its keychain, and go only to this server."
+            label={t('labib.ft.cn.env')} add={t('labib.ft.cn.addVar')} namePlaceholder="API_KEY" valuePlaceholder={t('labib.ft.cn.value')} pairs={env} onChange={setEnv}
+            hint={t('labib.ft.cn.envHint')}
           />
         </>
       )}
       {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
-        <Button type="submit" form={actions.formId} variant="primary" icon={edit ? undefined : Plus} loading={busy}>{edit ? 'Save' : 'Add connector'}</Button>
+        <Button type="submit" form={actions.formId} variant="primary" icon={edit ? undefined : Plus} loading={busy}>{t(edit ? 'labib.ft.cn.save' : 'labib.ft.cn.add') /* LABIB: Arabic */}</Button>
       </FooterActions>
     </form>
   );
@@ -217,27 +228,30 @@ function PasteForm({ onDone, actions }: { onDone: (first?: Connector) => void; a
     for (const c of found.connectors) { const s = await saveConnector(c); if (s) saved.push(s); }
     setBusy(false);
     if (!saved.length) return;
-    pushToast({ title: saved.length === 1 ? `Added ${saved[0]!.name}` : `Added ${saved.length} connectors`, level: 'success' });
+    pushToast({ title: saved.length === 1 ? t('labib.ft.cn.added', { name: iso(saved[0]!.name) }) : tn('labib.ft.cn.addedN', saved.length), level: 'success' }); // LABIB: Arabic
     onDone(saved.length === 1 ? saved[0] : undefined);
   };
   return (
     <form id={actions.formId} className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-      <Field label="Config" hint="Values in it are kept like the ones you type: on this computer, locked with its keychain.">
+      {/* LABIB: Arabic; a config reads left to right */}
+      <Field label={t('labib.ft.cn.config')} hint={t('labib.ft.cn.configHint')}>
         <Textarea
+          dir="ltr"
           value={text} onChange={(e) => setText(e.target.value)} minRows={7} autoFocus spellCheck={false} className="font-mono text-ui"
           placeholder={'{\n  "mcpServers": {\n    "everything": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-everything"] }\n  }\n}'}
         />
       </Field>
       {found?.connectors.length ? (
-        <CardSection title={`Found ${found.connectors.length}`}>
+        <CardSection title={t('labib.ft.cn.found', { count: found.connectors.length }) /* LABIB: Arabic */}>
           {found.connectors.map((c, i) => (
             <div key={i} className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
               <ConnectorIcon connector={c} size={28} />
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className={cn(SETTINGS_ROW_TITLE, 'block truncate')}>{c.name}</span>
-                <span className={cn(SETTINGS_ROW_DESCRIPTION, 'block truncate font-mono')}>{c.url ?? [c.command, ...(c.args ?? [])].join(' ')}</span>
+                {/* LABIB: kept whole; Arabic */}
+                <span className={cn(SETTINGS_ROW_DESCRIPTION, 'block truncate font-mono')}>{iso(c.url ?? [c.command, ...(c.args ?? [])].join(' '))}</span>
               </span>
-              <span className="shrink-0 text-note text-muted">{c.transport === 'stdio' ? 'Local' : c.transport === 'sse' ? 'SSE' : 'HTTP'}</span>
+              <span className="shrink-0 text-note text-muted">{c.transport === 'stdio' ? t('labib.ft.cn.localKind') : c.transport === 'sse' ? 'SSE' : 'HTTP'}</span>
             </div>
           ))}
         </CardSection>
@@ -245,7 +259,8 @@ function PasteForm({ onDone, actions }: { onDone: (first?: Connector) => void; a
       {found?.problems.length ? <ul className="selectable space-y-1 text-ui leading-snug text-danger">{found.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
       <FooterActions actions={actions}>
         <Button type="submit" form={actions.formId} variant="primary" icon={Plus} loading={busy} disabled={!found?.connectors.length}>
-          {found?.connectors.length === 1 ? 'Add connector' : `Add ${found?.connectors.length || ''} connectors`.replace('  ', ' ')}
+          {/* LABIB: Arabic */}
+          {found?.connectors.length ? tn('labib.ft.cn.addN', found.connectors.length) : t('labib.ft.cn.addSome')}
         </Button>
       </FooterActions>
     </form>
@@ -254,14 +269,15 @@ function PasteForm({ onDone, actions }: { onDone: (first?: Connector) => void; a
 
 /* --------------------------------------------------------------------- view */
 
-const STATUS_WORDS = { connected: 'Connected', connecting: 'Connecting…', signIn: 'Sign in to use it', error: 'Can’t be reached' } as const;
+// LABIB: said when shown, in the interface's language
+const STATUS_KEYS = { connected: 'labib.ft.cn.connected', connecting: 'labib.ft.cn.connecting', signIn: 'labib.ft.cn.signInToUse', error: 'labib.ft.cn.unreachable' } as const;
 
 function ConnectorView({ id, onEdit, onRemoved }: { id: string; onEdit: (c: Connector) => void; onRemoved: () => void }) {
   const c = useConnector(id);
   const bots = useStore((s) => s.bots);
   const [busy, setBusy] = useState<'check' | 'signIn' | 'remove' | null>(null);
   const [confirm, setConfirm] = useState(false);
-  if (!c) return <p className="text-ui text-muted">This connector was removed.</p>;
+  if (!c) return <p className="text-ui text-muted">{t('labib.ft.cn.removed') /* LABIB: Arabic */}</p>;
   const on = c.tools.filter((t) => t.on).length;
   const allBots = c.bots === 'all';
   const botOn = (botId: string) => allBots || (c.bots as string[]).includes(botId);
@@ -274,8 +290,9 @@ function ConnectorView({ id, onEdit, onRemoved }: { id: string; onEdit: (c: Conn
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1 selectable truncate font-mono text-note text-muted">{c.url ?? [c.command, ...c.args].join(' ')}</span>
-        <Button size="sm" variant="secondary" icon={Pencil} onClick={() => onEdit(c)}>Edit</Button>
+        {/* LABIB: kept whole; Arabic */}
+        <span className="min-w-0 flex-1 selectable truncate font-mono text-note text-muted">{iso(c.url ?? [c.command, ...c.args].join(' '))}</span>
+        <Button size="sm" variant="secondary" icon={Pencil} onClick={() => onEdit(c)}>{t('labib.ft.cn.edit')}</Button>
       </div>
 
       <CardSection>
@@ -283,63 +300,67 @@ function ConnectorView({ id, onEdit, onRemoved }: { id: string; onEdit: (c: Conn
           <span className="min-w-0 flex-1 space-y-1">
             <span className={cn(SETTINGS_ROW_TITLE, 'flex items-center gap-2')}>
               {c.status === 'connecting' ? <Spinner size={10} /> : <StatusDot tone={TONE[c.status]} />}
-              {STATUS_WORDS[c.status]}
+              {t(STATUS_KEYS[c.status]) /* LABIB: Arabic; the server's name and its errors kept as they are */}
             </span>
-            <span className={cn(SETTINGS_ROW_DESCRIPTION, 'selectable block', c.status === 'error' && 'text-danger')}>
+            <span dir="auto" className={cn(SETTINGS_ROW_DESCRIPTION, 'selectable block', c.status === 'error' && 'text-danger')}>
               {c.status === 'connected'
-                ? [c.server ? `${c.server.name}${c.server.version ? ` ${c.server.version}` : ''}` : '', c.account ? `signed in as ${c.account}` : c.signedIn ? 'signed in' : ''].filter(Boolean).join(' · ') || 'Its tools are ready for your bots.'
-                : c.status === 'signIn' ? (c.error ?? 'It asks you to sign in. Your browser opens its sign-in page.')
-                  : c.status === 'error' ? c.error : c.transport === 'stdio' ? 'Starting it on this computer.' : 'Reaching it.'}
+                ? [c.server ? iso(`${c.server.name}${c.server.version ? ` ${c.server.version}` : ''}`) : '', c.account ? t('labib.ft.cn.signedInAs', { account: iso(c.account) }) : c.signedIn ? t('labib.ft.cn.signedIn') : ''].filter(Boolean).join(' · ') || t('labib.ft.cn.ready')
+                : c.status === 'signIn' ? (c.error ?? t('labib.ft.cn.asksSignIn'))
+                  : c.status === 'error' ? c.error : c.transport === 'stdio' ? t('labib.ft.cn.starting') : t('labib.ft.cn.reaching')}
             </span>
           </span>
           {c.status === 'signIn'
-            ? <Button size="sm" variant="primary" icon={LogIn} loading={busy === 'signIn'} onClick={() => void run('signIn', () => signInConnector(c.id))}>Sign in</Button>
-            : <Button size="sm" variant="secondary" icon={RefreshCw} loading={busy === 'check' || c.status === 'connecting'} onClick={() => void run('check', () => checkConnector(c.id))}>{c.status === 'error' ? 'Try again' : 'Refresh'}</Button>}
-          {c.signedIn ? <Button size="sm" variant="ghost" icon={LogOut} onClick={() => void signOutConnector(c.id)}>Sign out</Button> : null}
+            ? <Button size="sm" variant="primary" icon={LogIn} loading={busy === 'signIn'} onClick={() => void run('signIn', () => signInConnector(c.id))}>{t('labib.ft.cn.signIn')}</Button>
+            : <Button size="sm" variant="secondary" icon={RefreshCw} loading={busy === 'check' || c.status === 'connecting'} onClick={() => void run('check', () => checkConnector(c.id))}>{t(c.status === 'error' ? 'labib.ft.cn.tryAgain' : 'labib.ft.cn.refresh')}</Button>}
+          {c.signedIn ? <Button size="sm" variant="ghost" icon={LogOut} onClick={() => void signOutConnector(c.id)}>{t('labib.ft.cn.signOut')}</Button> : null}
         </div>
       </CardSection>
 
       {c.tools.length ? (
-        <CardSection title={<span>Tools <span className="font-normal text-muted">· {on === c.tools.length ? c.tools.length : `${on} of ${c.tools.length} on`}</span></span>}>
+        // LABIB: Arabic
+        <CardSection title={<span>{t('labib.ft.cn.toolsTitle')} <span className="font-normal text-muted">{on === c.tools.length ? t('labib.ft.cn.toolsCount', { count: c.tools.length }) : t('labib.ft.cn.toolsOnCount', { on, total: c.tools.length })}</span></span>}>
           <div className="max-h-[264px] overflow-y-auto">
-            {c.tools.map((t) => (
-              <label key={t.name} className={cn(SETTINGS_ROW, 'flex items-center gap-3 py-2.5')}>
+            {/* LABIB: a tool is `tool` (`t` says the words); its name kept whole, its description in its own direction */}
+            {c.tools.map((tool) => (
+              <label key={tool.name} className={cn(SETTINGS_ROW, 'flex items-center gap-3 py-2.5')}>
                 <span className="min-w-0 flex-1 space-y-0.5">
-                  <span className="block truncate font-mono text-ui text-fg">{t.name}</span>
-                  {t.description || t.title ? <span className={cn(SETTINGS_ROW_DESCRIPTION, 'block truncate')}>{t.description ?? t.title}</span> : null}
+                  <span dir="ltr" className="block truncate text-start font-mono text-ui text-fg">{tool.name}</span>
+                  {tool.description || tool.title ? <span dir="auto" className={cn(SETTINGS_ROW_DESCRIPTION, 'block truncate')}>{tool.description ?? tool.title}</span> : null}
                 </span>
-                <Switch checked={t.on} onChange={(v) => void setConnectorTool(c.id, t.name, v)} label={`${t.name} on`} />
+                <Switch checked={tool.on} onChange={(v) => void setConnectorTool(c.id, tool.name, v)} label={t('labib.ft.cn.toolOn', { name: tool.name })} />
               </label>
             ))}
           </div>
         </CardSection>
       ) : null}
 
-      <CardSection title="Bots that can use it">
+      {/* LABIB: Arabic */}
+      <CardSection title={t('labib.ft.cn.botsTitle')}>
         <label className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
           <span className="min-w-0 flex-1 space-y-1">
-            <span className={cn(SETTINGS_ROW_TITLE, 'block')}>All bots</span>
-            <span className={cn(SETTINGS_ROW_DESCRIPTION, 'block')}>New bots too. Turn it off to choose.</span>
+            <span className={cn(SETTINGS_ROW_TITLE, 'block')}>{t('labib.ft.cn.allBots')}</span>
+            <span className={cn(SETTINGS_ROW_DESCRIPTION, 'block')}>{t('labib.ft.cn.newBotsToo')}</span>
           </span>
-          <Switch checked={allBots} onChange={(v) => void setConnectorBots(c.id, v ? 'all' : bots.map((b) => b.id))} label="All bots" />
+          <Switch checked={allBots} onChange={(v) => void setConnectorBots(c.id, v ? 'all' : bots.map((b) => b.id))} label={t('labib.ft.cn.allBots')} />
         </label>
         {allBots ? null : bots.map((b) => (
           <label key={b.id} className={cn(SETTINGS_ROW, 'flex items-center gap-3 py-2.5')}>
             <BotAvatar bot={b} size={22} />
             <span className="min-w-0 flex-1 truncate text-copy text-fg">{b.name}</span>
-            <Switch checked={botOn(b.id)} onChange={(v) => toggleBot(b.id, v)} label={`${b.name} can use ${c.name}`} />
+            <Switch checked={botOn(b.id)} onChange={(v) => toggleBot(b.id, v)} label={t('labib.ft.cn.botCanUse', { bot: b.name, name: c.name }) /* LABIB: Arabic */} />
           </label>
         ))}
       </CardSection>
 
       <div className="flex items-center justify-between gap-3">
-        <span className="text-note text-muted">{c.transport === 'stdio' ? 'Runs on this computer while Labib is open.' : c.transport === 'sse' ? 'Remote, over SSE.' : 'Remote, over streamable HTTP.'}</span>
+        {/* LABIB: Arabic */}
+        <span className="text-note text-muted">{t(c.transport === 'stdio' ? 'labib.ft.cn.runsHere' : c.transport === 'sse' ? 'labib.ft.cn.overSse' : 'labib.ft.cn.overHttp')}</span>
         {confirm ? (
           <span className="flex items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>Keep it</Button>
-            <Button size="sm" variant="danger" icon={Trash2} loading={busy === 'remove'} onClick={async () => { setBusy('remove'); const ok = await removeConnector(c.id, c.name); setBusy(null); if (ok) onRemoved(); }}>Remove {c.name}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>{t('labib.ft.cn.keep')}</Button>
+            <Button size="sm" variant="danger" icon={Trash2} loading={busy === 'remove'} onClick={async () => { setBusy('remove'); const ok = await removeConnector(c.id, c.name); setBusy(null); if (ok) onRemoved(); }}>{t('labib.ft.cn.removeName', { name: iso(c.name) })}</Button>
           </span>
-        ) : <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setConfirm(true)}>Remove</Button>}
+        ) : <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setConfirm(true)}>{t('labib.ft.cn.remove') /* LABIB: Arabic */}</Button>}
       </div>
     </div>
   );
@@ -354,12 +375,13 @@ export function ConnectorDialog({ start, onClose }: { start: ConnectorStep; onCl
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const actions: Actions = { at: footer, formId: useId(), onCancel: step.kind === 'form' && step.edit ? () => setStep({ kind: 'view', id: step.edit!.id }) : onClose };
   const back = step.kind === 'form' || step.kind === 'paste' ? (step.kind === 'form' && step.edit ? { kind: 'view' as const, id: step.edit.id } : start.kind === 'menu' ? { kind: 'menu' as const } : null) : null;
-  const text = step.kind === 'menu' ? { title: 'Add a connector', description: 'Your own MCP server, for your bots to use.' }
-    : step.kind === 'paste' ? { title: 'Paste a config', description: 'Labib reads the servers in it; you check them before they’re added.' }
-      : step.kind === 'form' ? (step.edit ? { title: `Edit ${step.edit.name}`, description: undefined } : step.transport === 'remote'
-        ? { title: 'Remote server', description: 'An MCP server at an address. Labib connects to it and offers its tools to your bots.' }
-        : { title: 'Local server', description: 'A command this computer starts and talks to. Its tools go to your bots.' })
-        : { title: viewed?.name ?? 'Connector', description: undefined };
+  // LABIB: in the interface's language
+  const text = step.kind === 'menu' ? { title: t('labib.ft.cn.addTitle'), description: t('labib.ft.cn.addLine') }
+    : step.kind === 'paste' ? { title: t('labib.ft.cn.paste'), description: t('labib.ft.cn.pasteDesc') }
+      : step.kind === 'form' ? (step.edit ? { title: t('labib.ft.cn.editTitle', { name: iso(step.edit.name) }), description: undefined } : step.transport === 'remote'
+        ? { title: t('labib.ft.cn.remote'), description: t('labib.ft.cn.remoteDesc') }
+        : { title: t('labib.ft.cn.local'), description: t('labib.ft.cn.localDesc') })
+        : { title: viewed?.name ?? t('labib.ft.cn.connector'), description: undefined };
   return (
     <Dialog
       open
@@ -367,7 +389,7 @@ export function ConnectorDialog({ start, onClose }: { start: ConnectorStep; onCl
       size={step.kind === 'view' ? 'lg' : 'md'}
       title={step.kind === 'view' ? (viewed ? <span className="flex items-center gap-3"><ConnectorIcon connector={viewed} size={32} />{viewed.name}</span> : text.title) : back ? (
         <span className="flex items-center gap-1.5">
-          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label="Back" onClick={() => setStep(back)} className="-ml-2" />
+          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('labib.ft.cn.back') /* LABIB: Arabic, logical margin */} onClick={() => setStep(back)} className="-ms-2" />
           {text.title}
         </span>
       ) : text.title}

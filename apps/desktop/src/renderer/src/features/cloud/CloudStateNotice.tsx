@@ -5,7 +5,9 @@ import { ui, useStore } from '../../lib/store';
 import { openBilling, useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
 import { cloudPhase } from './cloudView';
-import { YOUR_COMPUTER_CAP, exportOnlyText, onHoldText } from './names';
+import { exportOnlyText, onHoldText } from './names';
+// LABIB: the notices in the interface's language (labib.ft.cloud.*, ar-features)
+import { t } from '@appubot/chat-core';
 
 /**
  * Which notice the cloud's chat shows now (null: none), so ThreadView can slot it with the others. Waking or
@@ -33,20 +35,20 @@ export function CloudStateNotice() {
     case null: return null;
     case 'on-hold':
       return (
-        <NoticeCard tone="danger" icon={CreditCard} title="Payment on hold" detail={onHoldText(keptUntil)}>
-          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>Manage billing</Button>
+        <NoticeCard tone="danger" icon={CreditCard} title={t('labib.ft.cloud.onHoldTitle')} detail={onHoldText(keptUntil)}>
+          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('labib.ft.cloud.manageBilling')}</Button>
         </NoticeCard>
       );
     case 'past-due':
       return (
-        <NoticeCard tone="attention" icon={CreditCard} title="The last payment didn’t go through" detail={`${YOUR_COMPUTER_CAP} keeps working for now. Update your card to keep it that way.`}>
-          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>Manage billing</Button>
+        <NoticeCard tone="attention" icon={CreditCard} title={t('labib.ft.cloud.pastDueTitle')} detail={t('labib.ft.cloud.pastDueLine', { computer: t('labib.acct.yourComputerCap') })}>
+          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('labib.ft.cloud.manageBilling')}</Button>
         </NoticeCard>
       );
     case 'export-only':
       return (
-        <NoticeCard tone="attention" icon={CreditCard} title="Your plan has ended" detail={exportOnlyText()}>
-          <Button size="sm" variant="primary" onClick={() => ui.openSettings('billing')}>See plans</Button>
+        <NoticeCard tone="attention" icon={CreditCard} title={t('labib.ft.cloud.endedTitle')} detail={exportOnlyText()}>
+          <Button size="sm" variant="primary" onClick={() => ui.openSettings('billing')}>{t('labib.ft.cloud.seePlans')}</Button>
         </NoticeCard>
       );
   }

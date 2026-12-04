@@ -25,21 +25,25 @@ import { openInApp } from './FileViewer';
 import { ClipPlayer } from './ClipPlayer';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
+// LABIB: the tab in the interface's language (labib.ft.files.*), a file's kind and size each kept whole
+import { t } from '../../lib/i18n';
+import { iso, showInWords } from '@labib/ui/appWords';
+import { fileKindWords, progressWords } from './fileWords';
 
 /** a tile's picture: the reply bubble's fill behind it, the panel's own corner; 4:3 two to a row, 2:1 where it takes
  * the whole row (a page, or a picture or clip alone), so it is a short card, never a poster */
 const TILE_BOX = 'chat-page relative block aspect-[4/3] w-full overflow-hidden rounded-[14px] bg-agent-bubble';
 const WIDE_BOX = 'chat-page relative block aspect-[2/1] w-full overflow-hidden rounded-[14px] bg-agent-bubble';
-const TILE = 'group/tile flex w-full min-w-0 flex-col gap-1.5 rounded-[14px] text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const TILE = 'group/tile flex w-full min-w-0 flex-col gap-1.5 rounded-[14px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'block truncate px-0.5 text-ui font-medium text-fg';
 
 /** Where the file is kept, from a tile's corner (under the pointer): Finder, or a download from a remote computer. */
 function TileActions({ f }: { f: FileAttachment }) {
   const remote = useRemoteComputer();
   if (!remote && !f.path) return null;
-  const label = remote ? 'Download' : SHOW_IN_FOLDER;
+  const label = remote ? t('labib.ft.files.download') : showInWords(SHOW_IN_FOLDER); // LABIB: Arabic, the corner at the end
   return (
-    <span className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100">
+    <span className="absolute top-1.5 end-1.5 opacity-0 transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100">
       <Tooltip label={label}>
         <span
           role="button"
@@ -78,7 +82,7 @@ function PageTile({ f }: { f: FileAttachment }) {
   }, []);
   const title = fileTitle(f);
   return (
-    <button type="button" onClick={() => openInApp(f)} className={TILE} aria-label={`Open ${title}`}>
+    <button type="button" onClick={() => openInApp(f)} className={TILE} aria-label={t('labib.ft.files.openName', { name: title }) /* LABIB: Arabic */}>
       <span ref={box} className={WIDE_BOX}>
         {typeof src === 'string' && src !== 'error' && width > 0 ? (
           <iframe
@@ -111,7 +115,7 @@ function ImageTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
   const title = f.caption?.trim() || f.name;
   if (broken) return <FileRow f={f} />;
   return (
-    <button type="button" {...(src ? galleryProps(src, title) : {})} onClick={src ? openGalleryAt : undefined} className={cn(TILE, src && 'cursor-zoom-in')} aria-label={`Preview ${title}`}>
+    <button type="button" {...(src ? galleryProps(src, title) : {})} onClick={src ? openGalleryAt : undefined} className={cn(TILE, src && 'cursor-zoom-in')} aria-label={t('labib.ft.files.preview', { name: title }) /* LABIB: Arabic */}>
       <span className={wide ? WIDE_BOX : TILE_BOX}>
         <RevealImg src={src} cells={24} onError={() => setBroken(true)} className="absolute inset-0 size-full" imgClassName="size-full object-cover" />
         <TileActions f={f} />
@@ -139,7 +143,7 @@ function VideoTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
   }
   return (
     // a remote computer's big clip isn't here until it is opened: then it opens in its own app
-    <button type="button" onClick={() => (src ? setPlaying(true) : openFile(f))} className={TILE} aria-label={`Play ${title}`}>
+    <button type="button" onClick={() => (src ? setPlaying(true) : openFile(f))} className={TILE} aria-label={t('labib.ft.files.play', { name: title }) /* LABIB: Arabic */}>
       <span className={wide ? WIDE_BOX : TILE_BOX}>
         {src ? <video muted playsInline preload="metadata" src={src} className="absolute inset-0 size-full object-cover" /> : null}
         <span className="absolute inset-0 grid place-items-center">
@@ -169,25 +173,28 @@ function AudioRow({ f }: { f: FileAttachment }) {
   return (
     <div className={cn('group rounded-row px-2 py-1.5', !open && ROW_HOVER)}>
       <div className="flex items-center gap-2">
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]" title={f.name}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]" title={f.name}>
+          {/* LABIB: text-start */}
           <span className={cn('ab-pill flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-surface-2', open ? 'text-fg' : 'text-fg-2')}>
             <Icon icon={Music} size={16} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-copy font-medium text-fg">{f.name}</span>
             <span className="block truncate text-note text-muted">
-              {busy ? <span className="tabular-nums">{busy}</span> : <>{fileKindLabel(f)} · <span className="tabular-nums">{bytes(f.size)}</span></>}{f.caption ? ` · ${f.caption}` : ''}
+              {/* LABIB: the kind in the interface's language, the size kept whole */}
+              {busy ? <span className="tabular-nums">{progressWords(busy)}</span> : <>{fileKindWords(fileKindLabel(f))} · <span className="tabular-nums">{iso(bytes(f.size))}</span></>}{f.caption ? ` · ${f.caption}` : ''}
             </span>
           </span>
         </button>
         <div className="hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
+          {/* LABIB: Arabic */}
           {remote ? (
-            <Tooltip label="Download">
-              <Button variant="ghost" size="icon-sm" icon={Download} aria-label={`Download ${f.name}`} onClick={() => void downloadRemoteFile(f)} />
+            <Tooltip label={t('labib.ft.files.download')}>
+              <Button variant="ghost" size="icon-sm" icon={Download} aria-label={t('labib.ft.files.downloadName', { name: f.name })} onClick={() => void downloadRemoteFile(f)} />
             </Tooltip>
           ) : f.path ? (
-            <Tooltip label={SHOW_IN_FOLDER}>
-              <Button variant="ghost" size="icon-sm" icon={FolderSearch} aria-label={`${SHOW_IN_FOLDER}: ${f.name}`} onClick={() => void native().showInFolder(f.path!)} />
+            <Tooltip label={showInWords(SHOW_IN_FOLDER)}>
+              <Button variant="ghost" size="icon-sm" icon={FolderSearch} aria-label={`${showInWords(SHOW_IN_FOLDER)}: ${f.name}`} onClick={() => void native().showInFolder(f.path!)} />
             </Tooltip>
           ) : null}
         </div>
@@ -206,7 +213,7 @@ function AudioRow({ f }: { f: FileAttachment }) {
           bars={40}
           size="sm"
           accent={color}
-          aria-label={`Play ${f.name}`}
+          aria-label={t('labib.ft.files.play', { name: f.name }) /* LABIB: Arabic */}
           className="mt-2 w-full"
         />
       ) : null}
@@ -224,29 +231,32 @@ function FileRow({ f }: { f: FileAttachment }) {
   const pdf = f.mimeType === 'application/pdf' || f.mimeType.startsWith('text/');
   return (
     <div className={cn('group flex items-center gap-2 rounded-row px-2 py-1.5', ROW_HOVER)}>
-      <button type="button" onClick={open} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]" title={f.name}>
+      {/* LABIB: text-start */}
+      <button type="button" onClick={open} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]" title={f.name}>
         <span className="ab-pill flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-surface-2 text-fg-2">
           <Icon icon={pdf ? FileText : File} size={16} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-copy font-medium text-fg">{f.name}</span>
           <span className="block truncate text-note text-muted">
-            {busy ? <span className="tabular-nums">{busy}</span> : <>{fileKindLabel(f)} · <span className="tabular-nums">{bytes(f.size)}</span></>}{f.caption ? ` · ${f.caption}` : ''}
+            {/* LABIB: the kind in the interface's language, the size kept whole */}
+            {busy ? <span className="tabular-nums">{progressWords(busy)}</span> : <>{fileKindWords(fileKindLabel(f))} · <span className="tabular-nums">{iso(bytes(f.size))}</span></>}{f.caption ? ` · ${f.caption}` : ''}
           </span>
         </span>
       </button>
       {/* under the pointer only, and taking no room until then: the row runs to the panel's edge */}
       <div className="hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
-        <Tooltip label="Open">
-          <Button variant="ghost" size="icon-sm" icon={ExternalLink} aria-label={`Open ${f.name}`} onClick={open} />
+        {/* LABIB: Arabic */}
+        <Tooltip label={t('labib.ft.files.open')}>
+          <Button variant="ghost" size="icon-sm" icon={ExternalLink} aria-label={t('labib.ft.files.openName', { name: f.name })} onClick={open} />
         </Tooltip>
         {remote ? (
-          <Tooltip label="Download">
-            <Button variant="ghost" size="icon-sm" icon={Download} aria-label={`Download ${f.name}`} onClick={() => void downloadRemoteFile(f)} />
+          <Tooltip label={t('labib.ft.files.download')}>
+            <Button variant="ghost" size="icon-sm" icon={Download} aria-label={t('labib.ft.files.downloadName', { name: f.name })} onClick={() => void downloadRemoteFile(f)} />
           </Tooltip>
         ) : f.path ? (
-          <Tooltip label={SHOW_IN_FOLDER}>
-            <Button variant="ghost" size="icon-sm" icon={FolderSearch} aria-label={`${SHOW_IN_FOLDER}: ${f.name}`} onClick={() => void native().showInFolder(f.path!)} />
+          <Tooltip label={showInWords(SHOW_IN_FOLDER)}>
+            <Button variant="ghost" size="icon-sm" icon={FolderSearch} aria-label={`${showInWords(SHOW_IN_FOLDER)}: ${f.name}`} onClick={() => void native().showInFolder(f.path!)} />
           </Tooltip>
         ) : null}
       </div>
@@ -255,12 +265,13 @@ function FileRow({ f }: { f: FileAttachment }) {
 }
 
 /** The Files tab's kinds, in this order, each a row that opens to show its files (the owner's call, 2026-11-18). */
-const SECTIONS: readonly { kind: FileKind; label: string; icon: IconComponent }[] = [
-  { kind: 'page', label: 'Visuals', icon: BarChart3 },
-  { kind: 'image', label: 'Images', icon: Image },
-  { kind: 'video', label: 'Videos', icon: Video },
-  { kind: 'audio', label: 'Audio', icon: Music },
-  { kind: 'file', label: 'Documents', icon: FileText },
+// LABIB: each label is `labib.ft.files.sec.<kind>`
+const SECTIONS: readonly { kind: FileKind; icon: IconComponent }[] = [
+  { kind: 'page', icon: BarChart3 },
+  { kind: 'image', icon: Image },
+  { kind: 'video', icon: Video },
+  { kind: 'audio', icon: Music },
+  { kind: 'file', icon: FileText },
 ];
 /** which kinds are open, for the run (a tab switch or another bot keeps them as they were) */
 const openKinds = new Set<FileKind>();
@@ -275,14 +286,15 @@ function Section({ sec, count, children }: { sec: (typeof SECTIONS)[number]; cou
         type="button"
         aria-expanded={open}
         onClick={toggle}
-        className={cn('flex w-full items-center gap-2.5 rounded-row px-2 py-1.5 text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', ROW_HOVER)}
+        className={cn('flex w-full items-center gap-2.5 rounded-row px-2 py-1.5 text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', ROW_HOVER)}
       >
+        {/* LABIB: the kind's name in the interface's language, text-start */}
         <span className="ab-pill flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-surface-2 text-fg-2"><Icon icon={sec.icon} size={16} /></span>
-        <span className="min-w-0 flex-1 truncate text-copy font-medium text-fg">{sec.label}</span>
+        <span className="min-w-0 flex-1 truncate text-copy font-medium text-fg">{t(`labib.ft.files.sec.${sec.kind}`)}</span>
         <span className="shrink-0 text-ui text-muted tabular-nums">{count}</span>
         <Icon icon={ChevronRight} size={15} className={cn('shrink-0 text-muted transition-transform duration-200 ease-rare', open && 'rotate-90 rtl:-rotate-90')} />
       </button>
-      {open ? <div className="pt-1 pl-1">{children}</div> : null}
+      {open ? <div className="pt-1 ps-1">{children}</div> : null /* LABIB: ps */}
     </section>
   );
 }
@@ -300,7 +312,7 @@ export function FilesPanel() {
     let alive = true;
     setLoading(true);
     const from = activeComputer();
-    void call('files.list', { limit: 50 }, { errorTitle: 'Could not load files' }).then((list) => {
+    void call('files.list', { limit: 50 }, { errorTitle: t('labib.ft.files.loadFailed') /* LABIB: Arabic */ }).then((list) => {
       if (!alive) return;
       setLoading(false);
       if (!list) return;
@@ -333,10 +345,11 @@ export function FilesPanel() {
           loading && !readBefore ? (
             <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div>
           ) : (
+            // LABIB: Arabic
             <EmptyState
               icon={Paperclip}
-              title="No files yet"
-              body="Files your bots send you, and files you attach in a chat, show up here."
+              title={t('labib.ft.files.none')}
+              body={t('labib.ft.files.noneBody')}
             />
           )
         ) : (

@@ -6,6 +6,19 @@ import { ChevronDown } from '../../components/ui/icons';
 import { BotAvatar, Icon, ROW_HOVER, ROW_PRESS, Switch, cn } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { setAppOn } from './appsData';
+// LABIB: in the interface's language (labib.ft.ba.*), the app's and bots' names kept whole; the popover opens from the
+// button's start edge
+import { getLocale } from '@appubot/chat-core';
+import { t as tr } from '../../lib/i18n';
+import { iso } from '@labib/ui/appWords';
+
+/** LABIB: chat-core `appBots`' label in Arabic ("All bots", "2 of 3 bots"); a lone bot's name as it is */
+function botsLabelWords(on: readonly { name: string }[], total: number, label: string): string {
+  if (getLocale() !== 'ar' || !total) return label;
+  if (on.length === total) return total === 1 ? label : tr('labib.ft.ba.all');
+  if (!on.length) return tr('labib.ft.ba.none');
+  return on.length === 1 ? label : tr('labib.ft.ba.some', { on: on.length, total });
+}
 
 const SHOWN = 4;
 
@@ -21,7 +34,8 @@ function BotsPopover({ anchor, toolkit: t, onClose }: { anchor: HTMLElement; too
     const h = ref.current?.offsetHeight ?? 0;
     let top = r.bottom + 6;
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-    setPos({ top, left: Math.min(Math.max(8, r.left), window.innerWidth - w - 8) });
+    const start = document.documentElement.dir === 'rtl' ? r.right - w : r.left; // LABIB: the button's start edge
+    setPos({ top, left: Math.min(Math.max(8, start), window.innerWidth - w - 8) });
   }, [anchor, bots.length]);
 
   useEffect(() => {
@@ -37,11 +51,11 @@ function BotsPopover({ anchor, toolkit: t, onClose }: { anchor: HTMLElement; too
     <div
       ref={ref}
       role="dialog"
-      aria-label={`Bots that can use ${t.name}`}
+      aria-label={tr('labib.ft.ba.who', { name: t.name }) /* LABIB: Arabic */}
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
       className="glass-popover no-drag fixed z-[60] w-[280px] rounded-pop p-1.5"
     >
-      <div className="px-2.5 pt-1.5 pb-1 text-note font-medium text-muted">Bots that can use {t.name}</div>
+      <div className="px-2.5 pt-1.5 pb-1 text-note font-medium text-muted">{tr('labib.ft.ba.who', { name: iso(t.name) }) /* LABIB: Arabic */}</div>
       <ul className="flex max-h-[320px] flex-col overflow-y-auto">
         {bots.map((b) => {
           const on = appOn(b, t.slug);
@@ -50,13 +64,13 @@ function BotsPopover({ anchor, toolkit: t, onClose }: { anchor: HTMLElement; too
               <label className={cn('squircle flex h-9 cursor-default items-center gap-2.5 rounded-control-sm px-2.5', ROW_HOVER, ROW_PRESS)}>
                 <BotAvatar bot={b} size={20} />
                 <span className="min-w-0 flex-1 truncate text-copy text-fg">{b.name}</span>
-                <Switch checked={on} onChange={(v) => void setAppOn(b, t.slug, v)} label={`${b.name} can use ${t.name}`} />
+                <Switch checked={on} onChange={(v) => void setAppOn(b, t.slug, v)} label={tr('labib.ft.ba.canUse', { bot: b.name, name: t.name }) /* LABIB: Arabic */} />
               </label>
             </li>
           );
         })}
       </ul>
-      <p className="hairline-t mt-1 px-2.5 pt-2 pb-1.5 text-note leading-snug text-muted">New bots start with every connected app on.</p>
+      <p className="hairline-t mt-1 px-2.5 pt-2 pb-1.5 text-note leading-snug text-muted">{tr('labib.ft.ba.newBots') /* LABIB: Arabic */}</p>
     </div>,
     document.body,
   );
@@ -66,23 +80,24 @@ function BotsPopover({ anchor, toolkit: t, onClose }: { anchor: HTMLElement; too
 export function BotAccess({ toolkit: t }: { toolkit: AppToolkit }) {
   const bots = useStore((s) => s.bots);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const { on, label } = appBots(bots, t.slug);
+  const { on, total, label: en } = appBots(bots, t.slug);
+  const label = botsLabelWords(on, total, en); // LABIB: Arabic
   return (
     <>
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={!!anchor}
-        aria-label={`Bots that can use ${t.name}: ${label}`}
+        aria-label={tr('labib.ft.ba.whoLabel', { name: t.name, label }) /* LABIB: Arabic; logical margin and alignment below */}
         onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
         className={cn(
-          'no-drag ab-pill -ml-1.5 flex h-[22px] max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left text-copy hover:bg-surface-2',
+          'no-drag ab-pill -ms-1.5 flex h-[22px] max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-copy hover:bg-surface-2',
           'focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
           anchor && 'bg-surface-2',
         )}
       >
         {on.length ? (
-          <span className="flex shrink-0 items-center -space-x-1">
+          <span className="flex shrink-0 items-center -space-x-1 rtl:space-x-reverse">
             {on.slice(0, SHOWN).map((b) => <BotAvatar key={b.id} bot={b} size={16} />)}
           </span>
         ) : (

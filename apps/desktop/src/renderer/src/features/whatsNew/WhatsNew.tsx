@@ -9,7 +9,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { create } from 'zustand';
-import { WHATS_NEW_OPEN_DELAY_MS, notesFor, releaseDate, releasesNewestFirst, whatsNewOpensNow, whatsNewToShow, type ReleaseNotes } from '@appubot/chat-core';
+import { WHATS_NEW_OPEN_DELAY_MS, getLocale, notesFor, releaseDate as releaseDateEn, releasesNewestFirst, versionDay, whatsNewOpensNow, whatsNewToShow, type ReleaseNotes } from '@appubot/chat-core';
+// LABIB: the card and the dialog in the interface's language (labib.ft.wn.*); the notes are written in English and keep
+// their own direction
+import { t, tn } from '../../lib/i18n';
+import { iso } from '@labib/ui/appWords';
+
+/** LABIB: a release's day, «4 ديسمبر 2026» in Arabic (Latin digits) */
+function releaseDate(version: string): string {
+  const d = getLocale() === 'ar' ? versionDay(version) : undefined;
+  return d ? new Date(d.year, d.month - 1, d.day).toLocaleDateString('ar-SA-u-nu-latn-ca-gregory', { day: 'numeric', month: 'long', year: 'numeric' }) : releaseDateEn(version);
+}
 import { ArrowLeft, ArrowRight, ChevronRight, X } from '../../components/ui/icons';
 import { Button, Dialog, Icon, Logo, cn, useDialogOpen } from '../../components/ui';
 import { macSystemOf, useStore } from '../../lib/store';
@@ -116,21 +126,22 @@ export function WhatsNewCard() {
             <button
               type="button"
               onClick={() => useWhatsNew.setState({ view: { kind: 'release', version: card.version } })}
-              aria-label={`What’s new: ${lead.title}`}
-              className="no-drag flex w-full flex-col rounded-[14px] bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] px-3 pt-2.5 pb-3 pr-9 text-left shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_7%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
+              aria-label={t('labib.ft.wn.cardLabel', { title: lead.title }) /* LABIB: Arabic, logical padding and alignment */}
+              className="no-drag flex w-full flex-col rounded-[14px] bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] px-3 pt-2.5 pb-3 pe-9 text-start shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_7%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
             >
               <span className="flex items-center gap-1.5 text-note leading-[18px] font-semibold text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">
                 <Logo size={14} />
-                New in Labib
+                {t('labib.ft.wn.newIn') /* LABIB: Arabic; the note in its own direction */}
               </span>
-              <span className="mt-1 text-ui leading-[18px] font-semibold tracking-ui text-fg">{lead.title}</span>
-              <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{lead.description}</span>
+              <span dir="auto" className="mt-1 text-ui leading-[18px] font-semibold tracking-ui text-fg">{lead.title}</span>
+              <span dir="auto" className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{lead.description}</span>
               <span className="mt-2 flex items-center gap-1 text-[12.5px] leading-[17px] font-medium text-fg">
-                See what’s new
-                <Icon icon={ArrowRight} size={13} className="text-fg-2 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-fg" />
+                {t('labib.ft.wn.see')}
+                <Icon icon={ArrowRight} size={13} className="text-fg-2 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-fg rtl:group-hover:-translate-x-0.5" />
               </span>
             </button>
-            <Button variant="ghost" size="icon-xs" icon={X} aria-label="Dismiss what’s new" onClick={markWhatsNewSeen} className="absolute top-2 right-2" />
+            {/* LABIB: Arabic, the ✕ at the end */}
+            <Button variant="ghost" size="icon-xs" icon={X} aria-label={t('labib.ft.wn.dismiss')} onClick={markWhatsNewSeen} className="absolute top-2 end-2" />
           </div>
         </motion.div>
       ) : null}
@@ -143,8 +154,9 @@ function Features({ notes }: { notes: ReleaseNotes }) {
     <ul className="flex flex-col gap-4">
       {notes.features.map((f) => (
         <li key={f.id} className="flex flex-col gap-0.5">
-          <h3 className="text-copy leading-snug font-medium text-fg">{f.title}</h3>
-          <p className="text-copy leading-relaxed text-fg-2">{f.description}</p>
+          {/* LABIB: a note keeps its own direction */}
+          <h3 dir="auto" className="text-copy leading-snug font-medium text-fg">{f.title}</h3>
+          <p dir="auto" className="text-copy leading-relaxed text-fg-2">{f.description}</p>
         </li>
       ))}
     </ul>
@@ -159,14 +171,15 @@ function ReleaseRow({ notes, defaultOpen, divider }: { notes: ReleaseNotes; defa
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2.5 rounded-control py-2.5 text-left focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+        className="flex w-full items-center gap-2.5 rounded-control py-2.5 text-start focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
       >
         <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-200', open && 'rotate-90 rtl:-rotate-90')} />
         <span className="text-copy font-medium text-fg">{releaseDate(notes.version)}</span>
         <span className="min-w-0 flex-1 truncate text-copy text-muted">{notes.features[0]?.title}</span>
-        <span className="shrink-0 text-note text-muted tabular-nums">{notes.features.length} {notes.features.length === 1 ? 'update' : 'updates'}</span>
+        {/* LABIB: Arabic, logical alignment and indent */}
+        <span className="shrink-0 text-note text-muted tabular-nums">{tn('labib.ft.wn.updates', notes.features.length)}</span>
       </button>
-      {open ? <div className="pt-1 pb-4 pl-6"><Features notes={notes} /></div> : null}
+      {open ? <div className="pt-1 pb-4 ps-6"><Features notes={notes} /></div> : null}
     </li>
   );
 }
@@ -201,27 +214,28 @@ export function WhatsNewDialog() {
       open={!!view}
       onClose={close}
       size="md"
-      title={release ? 'What’s new' : 'All updates'}
-      description={release ? `${releaseDate(release.version)} · version ${release.version}` : 'Every release, newest first.'}
+      // LABIB: Arabic, the version kept whole
+      title={t(release ? 'labib.ft.wn.title' : 'labib.ft.wn.all')}
+      description={release ? t('labib.ft.wn.version', { date: releaseDate(release.version), version: iso(release.version) }) : t('labib.ft.wn.every')}
       bodyClassName="max-h-[min(60vh,520px)]"
       footer={
         release ? (
           <>
             {ALL.length > 1 ? (
               <Button variant="ghost" iconRight={ArrowRight} className="me-auto" onClick={() => useWhatsNew.setState({ view: { kind: 'all', open: release.version } })}>
-                All updates
+                {t('labib.ft.wn.all') /* LABIB: Arabic */}
               </Button>
             ) : null}
-            <Button variant="primary" data-autofocus onClick={close}>Got it</Button>
+            <Button variant="primary" data-autofocus onClick={close}>{t('labib.ft.wn.gotIt')}</Button>
           </>
         ) : (
           <>
             {useWhatsNew.getState().card ? (
               <Button variant="ghost" icon={ArrowLeft} className="me-auto" onClick={() => { const c = useWhatsNew.getState().card; if (c) useWhatsNew.setState({ view: { kind: 'release', version: c.version } }); }}>
-                Back
+                {t('labib.ft.wn.back') /* LABIB: Arabic */}
               </Button>
             ) : null}
-            <Button variant="primary" data-autofocus onClick={close}>Close</Button>
+            <Button variant="primary" data-autofocus onClick={close}>{t('labib.ft.wn.close')}</Button>
           </>
         )
       }
@@ -238,6 +252,6 @@ export function WhatsNewDialog() {
 /** Settings › What's new: every release, the installed one open. */
 export function WhatsNewSection() {
   const current = notesFor(RELEASES, installed())?.version ?? ALL[0]?.version;
-  if (!ALL.length) return <SettingsEmptyState>No release notes yet.</SettingsEmptyState>;
+  if (!ALL.length) return <SettingsEmptyState>{t('labib.ft.wn.none') /* LABIB: Arabic */}</SettingsEmptyState>;
   return <ReleaseList open={current} />;
 }

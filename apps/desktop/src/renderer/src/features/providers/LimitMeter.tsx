@@ -60,7 +60,7 @@ export function PlanLineRow({ limits, now, className }: { limits: ProviderLimits
         ))}
       </span>
       {line.resetIn ? (
-        <span className="inline-flex shrink-0 items-center gap-1 text-muted tabular-nums" title="Until the soonest reset">
+        <span className="inline-flex shrink-0 items-center gap-1 text-muted tabular-nums" title={t('labib.ft.mp.soonestReset') /* LABIB: in the interface's language */}>
           <Icon icon={RefreshCw} size={11} />{line.resetIn}
         </span>
       ) : null}

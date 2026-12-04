@@ -8,7 +8,12 @@
  * purpose.
  */
 import { useState } from 'react';
-import { CLOUD_ONBOARDING, CLOUD_PROMO, cloudPromoCta, setupFrom, trialDaysOf, withMachine } from '@appubot/chat-core';
+import { CLOUD_ONBOARDING, t, trialDaysOf } from '@appubot/chat-core';
+// LABIB: said in the interface's language, from setup's own words (labib.setup.computer.*) and the sidebar card's
+// (labib.cloudPromo.*), the price as Labib says it (ar-features)
+import { cloudPromoCta, priceText } from '@labib/ui/cloudPromo';
+import { iso } from '@labib/ui/appWords';
+import { machinePhrase } from '@labib/ui/onboarding';
 import { ArrowRight, Clock, Cloud, Monitor, type IconComponent } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
@@ -27,7 +32,7 @@ export function ComputerPromo() {
   const cheapest = (view?.catalog?.plans ?? [])
     .map((p) => p.monthly)
     .filter((p): p is NonNullable<typeof p> => !!p)
-    .sort((a, b) => a.amount - b.amount)[0]?.display;
+    .sort((a, b) => a.amount - b.amount)[0]; // LABIB: the price itself, said by priceText
   const trialDays = trialDaysOf(view?.catalog, view?.signedIn ? (view.account ?? {}) : null);
   const [cheer, setCheer] = useState(0);
   const own = targets[0];
@@ -37,9 +42,10 @@ export function ComputerPromo() {
     return (
       <div className="flex h-full flex-col items-center overflow-y-auto px-5 pt-6 pb-16 text-center">
         <span className="ab-pill squircle flex size-11 items-center justify-center rounded-[14px] bg-surface-2 text-fg-2"><Icon icon={Cloud} size={22} /></span>
-        <p className="mt-3 text-copy font-semibold text-fg">Your bots there have a screen of their own</p>
-        <p className="mt-1 max-w-[280px] text-ui leading-snug text-muted">Open {own.name} to watch its screen here, or take over.</p>
-        <Button variant="primary" size="md" className="mt-4" onClick={() => void switchComputer('cloud', own.team)}>Open {own.name}</Button>
+        {/* LABIB: in the interface's language */}
+        <p className="mt-3 text-copy font-semibold text-fg">{t('labib.ft.cloud.ownTitle')}</p>
+        <p className="mt-1 max-w-[280px] text-ui leading-snug text-muted">{t('labib.ft.cloud.ownLine', { name: iso(own.name) })}</p>
+        <Button variant="primary" size="md" className="mt-4" onClick={() => void switchComputer('cloud', own.team)}>{t('labib.ft.cloud.open', { name: iso(own.name) })}</Button>
       </div>
     );
   }
@@ -52,8 +58,9 @@ export function ComputerPromo() {
       >
         <div className="px-6 pt-4"><Scene cheer={cheer} /></div>
         <div className="flex flex-col px-5 pt-1 pb-5">
-          <h2 className="text-lead leading-snug font-semibold tracking-ui text-fg">{CLOUD_PROMO.title}</h2>
-          <p className="mt-1 text-ui leading-snug text-muted">{withMachine(CLOUD_ONBOARDING.body, MACHINE)}</p>
+          {/* LABIB: in the interface's language */}
+          <h2 className="text-lead leading-snug font-semibold tracking-ui text-fg">{t('labib.cloudPromo.title')}</h2>
+          <p className="mt-1 text-ui leading-snug text-muted">{t('labib.ft.cloud.promoBody', { machine: machinePhrase('your', MACHINE) })}</p>
           <ul className="mt-4 flex flex-col gap-3.5">
             {CLOUD_ONBOARDING.points.map((p) => {
               const icon = GIVE_ICONS[p.id];
@@ -63,8 +70,9 @@ export function ComputerPromo() {
                     {icon ? <Icon icon={icon} size={16} /> : <ProviderLogo id="claude-code" size={16} />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-ui font-semibold text-fg">{p.title}</span>
-                    <span className="mt-0.5 block text-note leading-snug text-muted">{withMachine(p.line, MACHINE)}</span>
+                    {/* LABIB: setup's own words for the three, in the interface's language */}
+                    <span className="block text-ui font-semibold text-fg">{t(`labib.setup.computer.${p.id}.title`)}</span>
+                    <span className="mt-0.5 block text-note leading-snug text-muted">{t(`labib.setup.computer.${p.id}.line`, { machine: machinePhrase('your', MACHINE) })}</span>
                   </span>
                 </li>
               );
@@ -73,7 +81,8 @@ export function ComputerPromo() {
           <Button variant="primary" size="lg" className="mt-5 w-full justify-center" iconRight={ArrowRight} onClick={() => ui.openSettings('billing')}>
             {cloudPromoCta(trialDays)}
           </Button>
-          {cheapest ? <p className="mt-2 text-center text-note text-muted">{setupFrom(trialDays, cheapest)}</p> : null}
+          {/* LABIB: the price as Labib says it */}
+          {cheapest ? <p className="mt-2 text-center text-note text-muted">{t(trialDays > 0 ? 'labib.setup.thenFrom' : 'labib.setup.from', { price: iso(priceText(cheapest)) })}</p> : null}
         </div>
       </div>
     </div>

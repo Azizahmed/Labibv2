@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { firstStrongDir } from '@appubot/chat-core'; // LABIB: SKILL.md in its own direction
 import type { Skill } from '@appubot/protocol';
 import { Trash2 } from '../../components/ui/icons';
 import { Badge, Button, Dialog, Field, Input, MarkdownEditor, Spinner } from '../../components/ui';
@@ -6,20 +7,11 @@ import { call, confirm } from '../../lib/actions';
 import { setState, upsertBy } from '../../lib/store';
 import { skillKey } from './SkillsPanel';
 import { t } from '../../lib/i18n'; // LABIB: the badges in the interface's language
+import { iso } from '@labib/ui/appWords'; // LABIB: the dialog in the interface's language (labib.ft.sk.*)
 
 export const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{1,40}$/;
 
-const TEMPLATE = `## When to use
-Describe the situation where this skill applies.
-
-## Steps
-1. First step
-2. Second step
-3. Check the result
-
-## Notes
-- Anything to watch out for
-`;
+// LABIB: a new skill's starting text is `labib.ft.sk.template`, in the interface's language
 
 /** View / edit a skill's SKILL.md (or write a new one). */
 export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onClose: () => void; botId: string; name?: string }) {
@@ -41,7 +33,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
     if (!name) {
       setSkillName('');
       setDescription('');
-      setBody(TEMPLATE);
+      setBody(t('labib.ft.sk.template')); // LABIB: Arabic
       setLoading(false);
       return;
     }
@@ -49,7 +41,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
     setDescription('');
     setBody('');
     setLoading(true);
-    void call('skills.get', { botId, name }, { errorTitle: 'Could not load skill' }).then((k) => {
+    void call('skills.get', { botId, name }, { errorTitle: t('labib.ft.sk.loadFailed') /* LABIB: Arabic */ }).then((k) => {
       if (!alive) return;
       setLoading(false);
       if (!k) return;
@@ -72,7 +64,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
     const saved = await call(
       'skills.save',
       { botId, name: trimmedName, description: description.trim(), body },
-      { errorTitle: 'Could not save skill', success: isNew ? 'Skill created' : 'Skill saved' },
+      { errorTitle: t('labib.ft.sk.saveFailed'), success: t(isNew ? 'labib.ft.sk.created' : 'labib.ft.sk.saved') }, // LABIB: Arabic
     );
     setSaving(false);
     if (!saved) return;
@@ -82,13 +74,14 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
 
   const remove = () => {
     if (!name) return;
+    // LABIB: in the interface's language
     confirm({
-      title: `Delete “${name}”?`,
-      body: 'The SKILL.md file will be removed. Your bot will no longer know these steps.',
-      confirmLabel: 'Delete skill',
+      title: t('labib.ft.sk.deleteTitle', { name: iso(name) }),
+      body: t('labib.ft.sk.deleteBody'),
+      confirmLabel: t('labib.ft.sk.deleteConfirm'),
       danger: true,
       onConfirm: async () => {
-        const res = await call('skills.delete', { botId, name }, { errorTitle: 'Could not delete skill' });
+        const res = await call('skills.delete', { botId, name }, { errorTitle: t('labib.ft.sk.deleteFailed') });
         if (!res) return;
         setState((s) => ({ skills: s.skills.filter((k) => !(k.name === name && (k.botId ?? '') === botId)) }));
         onClose();
@@ -102,7 +95,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
       onClose={onClose}
       size="lg"
       title={
-        isNew ? 'New skill' : (
+        isNew ? t('labib.ft.sk.new') /* LABIB: Arabic */ : (
           <span className="flex items-center gap-2">
             <span className="font-mono text-[18px]">{name}</span>
             {/* LABIB: the badges in the interface's language, as the Skills tab says them */}
@@ -110,15 +103,16 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
           </span>
         )
       }
-      description={isNew ? 'A skill is a Markdown playbook your bot follows when the task comes up.' : skill?.path ? <span className="font-mono text-note select-text">{skill.path}</span> : undefined}
+      // LABIB: in the interface's language, the path kept whole, logical margin
+      description={isNew ? t('labib.ft.sk.newBody') : skill?.path ? <span dir="ltr" className="font-mono text-note select-text">{skill.path}</span> : undefined}
       footer={
         <>
           {!isNew && skill?.source !== 'bundled' ? (
-            <Button variant="danger" icon={Trash2} onClick={remove} className="mr-auto" disabled={loading}>Delete</Button>
+            <Button variant="danger" icon={Trash2} onClick={remove} className="me-auto" disabled={loading}>{t('labib.ft.sk.delete')}</Button>
           ) : null}
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{t('labib.ft.sk.cancel')}</Button>
           <Button variant="primary" loading={saving} disabled={!canSave} onClick={() => void save()}>
-            {isNew ? 'Create skill' : 'Save'}
+            {t(isNew ? 'labib.ft.sk.create' : 'labib.ft.sk.save')}
           </Button>
         </>
       }
@@ -128,11 +122,12 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
       ) : (
         <div className="flex flex-col gap-4">
           {isNew ? (
+            // LABIB: Arabic; the name is Latin, read left to right
             <Field
-              label="Name"
+              label={t('labib.ft.sk.name')}
               hint={showNameError
-                ? <span className="text-danger">Use 2–41 lowercase letters, numbers and dashes, starting with a letter or number.</span>
-                : 'Lowercase with dashes, e.g. file-monthly-invoices.'}
+                ? <span className="text-danger">{t('labib.ft.sk.nameError')}</span>
+                : t('labib.ft.sk.nameHint')}
             >
               <Input
                 autoFocus
@@ -141,15 +136,18 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
                 onChange={(e) => setSkillName(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
                 onBlur={() => setTouched(true)}
                 placeholder="file-monthly-invoices"
+                dir="ltr"
                 className="font-mono text-copy"
                 aria-invalid={showNameError}
                 maxLength={41}
               />
             </Field>
           ) : null}
-          <Field label="Description" hint="One sentence. Your bot reads this to decide when the skill applies.">
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Download this month's invoices and file them by vendor." />
+          {/* LABIB: Arabic; what is typed reads in its own direction, and so does SKILL.md (as a code view) */}
+          <Field label={t('labib.ft.sk.description')} hint={t('labib.ft.sk.descriptionHint')}>
+            <Input dir="auto" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('labib.ft.sk.descriptionPlaceholder')} />
           </Field>
+          <div dir={firstStrongDir(body) ?? 'ltr'} className="contents">
           <MarkdownEditor
             value={body}
             onChange={setBody}
@@ -157,6 +155,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
             ariaLabel="SKILL.md"
             className="max-h-[480px] min-h-[320px]"
           />
+          </div>
         </div>
       )}
     </Dialog>
