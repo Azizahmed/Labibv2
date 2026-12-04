@@ -4,8 +4,8 @@ import type { AuthMethod, Provider } from '@appubot/protocol';
 import { deviceSignIn, providerLogin, signsInHere } from '@appubot/chat-core';
 import { Badge, Button, Menu, cn, type MenuItem } from '../../components/ui';
 import { call, confirm } from '../../lib/actions';
-import { TERMINAL, THIS_MACHINE } from '../../lib/platform';
-import { useThisComputer } from '../cloud/thisComputer';
+import { TERMINAL } from '../../lib/platform';
+import { computerPhrase, thisMachineWords, useThisComputer } from '../cloud/thisComputer';
 import { pushToast, setState } from '../../lib/store';
 
 import { KeysDialog } from './KeysDialog';
@@ -22,7 +22,7 @@ export { ProviderLogo, ProviderMark } from './providerLogos';
  * `ids` that can't be asked whether they are signed in, to see.
  */
 export async function refreshProviders(ids?: string[], signIn = false): Promise<void> {
-  const list = await call('providers.refresh', ids ? { ids, ...(signIn ? { signIn } : {}) } : {}, { errorTitle: 'Could not refresh providers' });
+  const list = await call('providers.refresh', ids ? { ids, ...(signIn ? { signIn } : {}) } : {}, { errorTitle: t('labib.agentLogin.refreshFailed') });
   if (list) setState({ providers: list });
 }
 
@@ -80,22 +80,24 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
   };
   const logout = () =>
     confirm({
-      title: `Log out of ${p.name}?`,
-      body: onCloud ? `This signs ${p.name} out on ${computer.name}. Bots on ${p.name} can't work until you log in again.` : `This signs ${p.name} out on ${THIS_MACHINE}, in ${TERMINAL} too. Bots on ${p.name} can't work until you log in again.`,
-      confirmLabel: 'Log out',
+      title: t('labib.agentLogin.logOut.title', { name: iso(p.name) }),
+      body: onCloud
+        ? t('labib.agentLogin.logOut.cloud', { name: iso(p.name), computer: computerPhrase(computer) })
+        : t('labib.agentLogin.logOut.here', { name: iso(p.name), machine: thisMachineWords(), terminal: iso(TERMINAL) }),
+      confirmLabel: t('labib.agentLogin.menu.logOut'),
       danger: true,
       onConfirm: async () => {
-        const r = await call('providers.logout', { id: p.id }, { errorTitle: `Could not log out of ${p.name}` });
-        if (r) pushToast({ title: r.ok ? `Logged out of ${p.name}` : `Could not log out of ${p.name}`, body: r.message, level: r.ok ? 'success' : 'warning' });
+        const r = await call('providers.logout', { id: p.id }, { errorTitle: t('labib.agentLogin.logOut.failed', { name: iso(p.name) }) });
+        if (r) pushToast({ title: t(r.ok ? 'labib.agentLogin.logOut.done' : 'labib.agentLogin.logOut.failed', { name: iso(p.name) }), body: r.message, level: r.ok ? 'success' : 'warning' });
       },
     });
   const clearKeys = () =>
     confirm({
-      title: `Remove ${p.name}'s saved key?`,
-      body: `${p.name} can't use it after this; bots on ${p.name} need another login.`,
-      confirmLabel: 'Remove',
+      title: t('labib.agentLogin.removeKey.title', { name: iso(p.name) }),
+      body: t('labib.agentLogin.removeKey.line', { name: iso(p.name) }),
+      confirmLabel: t('labib.agentLogin.removeKey.confirm'),
       danger: true,
-      onConfirm: async () => { await call('providers.clearKeys', { id: p.id }, { errorTitle: `Could not remove ${p.name}'s key` }); },
+      onConfirm: async () => { await call('providers.clearKeys', { id: p.id }, { errorTitle: t('labib.agentLogin.removeKey.failed', { name: iso(p.name) }) }); },
     });
   /** each login, for the menu of an agent that has several */
   const loginItems: MenuItem[] = methods.map((m) => ({
@@ -127,12 +129,12 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
         <Menu
           className="min-w-[200px]"
           items={[
-            ...(onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: `Log in with ${it.label}` })) : [{ label: 'Log in again', icon: LogIn, onSelect: () => void login() }]),
+            ...(onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: t('labib.agentLogin.menu.logInWith', { method: iso(it.label) }) })) : [{ label: t('labib.agentLogin.menu.logInAgain'), icon: LogIn, onSelect: () => void login() }]),
             // some CLIs (Copilot, OpenCode) have no sign-out command we can run
-            ...(p.canLogOut ? [{ label: 'Log out', icon: LogOut, danger: true, onSelect: logout }] : []),
-            ...(p.keysSaved.length ? [{ label: 'Remove saved key', icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
+            ...(p.canLogOut ? [{ label: t('labib.agentLogin.menu.logOut'), icon: LogOut, danger: true, onSelect: logout }] : []),
+            ...(p.keysSaved.length ? [{ label: t('labib.agentLogin.menu.removeKey'), icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
           ]}
-          trigger={(t) => <Button {...t} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={`${p.name} account`} title="Account" loading={busy === 'auth'} />}
+          trigger={(tr) => <Button {...tr} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={t('labib.agentLogin.menu.account', { name: p.name })} title={t('labib.agentLogin.menu.accountTitle')} loading={busy === 'auth'} />}
         />
       ) : null}
       {!compact ? (

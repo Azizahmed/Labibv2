@@ -7,9 +7,12 @@
  * `{machine}` is a whole phrase the caller makes with `machinePhrase` ("this Mac", "your PC"; هذا الجهاز, جهازك), since
  * Arabic says the computer differently in each place; names, prices and apps come in isolated (`iso`).
  */
+import { AGENT_LOGIN_AR, AGENT_LOGIN_EN } from './agentLogin';
+
 type Table = Record<string, string>;
 
 export const ONBOARDING_EN: Table = {
+  ...AGENT_LOGIN_EN,
   // the progress bar, the footer, things said on several steps
   'labib.setup.progress': 'Step {at} of {of}',
   'labib.setup.back': 'Back',
@@ -263,6 +266,7 @@ export const ONBOARDING_EN: Table = {
 };
 
 export const ONBOARDING_AR: Table = {
+  ...AGENT_LOGIN_AR,
   'labib.setup.progress': 'الخطوة {at} من {of}',
   'labib.setup.back': 'رجوع',
   'labib.setup.continue': 'متابعة',

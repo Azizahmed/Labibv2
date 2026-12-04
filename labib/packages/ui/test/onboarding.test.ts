@@ -15,7 +15,7 @@ const RENDERER = join(__dirname, '../../../../apps/desktop/src/renderer/src/feat
 /** setup's own screens, and the pieces of Settings it shows */
 const FILES = [
   ...readdirSync(join(RENDERER, 'onboarding')).filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.')).map((f) => join(RENDERER, 'onboarding', f)),
-  ...['providers/ProviderRow.tsx', 'computer/PermissionRows.tsx', 'cloud/CloudSignIn.tsx', 'settings/PairSignIn.tsx', 'settings/PhoneApps.tsx', 'cloud/CloudPane.tsx', 'cloud/CloudSyncStrip.tsx'].map((f) => join(RENDERER, f)),
+  ...['providers/ProviderRow.tsx', 'computer/PermissionRows.tsx', 'cloud/CloudSignIn.tsx', 'settings/PairSignIn.tsx', 'settings/PhoneApps.tsx', 'cloud/CloudPane.tsx', 'cloud/CloudSyncStrip.tsx', 'providers/KeysDialog.tsx', 'cloud/CloudAgentLogin.tsx'].map((f) => join(RENDERER, f)),
 ];
 
 describe('first-run setup in Arabic', () => {
@@ -46,12 +46,22 @@ describe('first-run setup in Arabic', () => {
     const keys = new Set<string>();
     for (const f of FILES) {
       const src = readFileSync(f, 'utf8');
-      for (const m of src.matchAll(/'(labib\.(?:setup|perm|agent|signInRow|acct|pw|cloudPane)\.[\w.-]+)'/g)) keys.add(m[1]!);
+      for (const m of src.matchAll(/'(labib\.(?:setup|perm|agent|agentLogin|signInRow|acct|pw|cloudPane)\.[\w.-]+)'/g)) keys.add(m[1]!);
     }
     expect(keys.size).toBeGreaterThan(100);
     // a plural key is named without its form: tn() adds _one/_other
     const has = (table: Record<string, string>, k: string) => !!table[k] || !!table[`${k}_other`];
     expect([...keys].filter((k) => !has(EN, k) || !has(AR, k))).toEqual([]);
+  });
+
+  it('leaves no English line in the dialogs setup opens to sign an agent in (keys, the sign-in, its account menu)', () => {
+    // a quoted or JSX line of two or more English words; Settings' own note about the cloud's agents is Settings'
+    const left: string[] = [];
+    for (const f of FILES.filter((x) => /(KeysDialog|CloudAgentLogin|ProviderRow)\.tsx$/.test(x))) {
+      const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/^export const CLOUD_AGENTS_NOTE.*$/m, '');
+      for (const m of src.matchAll(/(['`])([A-Z][a-z’']+(?: [a-z’'${}.]+)+[^'`\n]*)\1|>\s*([A-Z][a-z]+(?: [a-z’']+)+[.!?…]?)\s*</g)) left.push(`${f.split('/').pop()}: ${m[2] ?? m[3]}`);
+    }
+    expect(left).toEqual([]);
   });
 
   it('leaves no English sentence in the setup screens', () => {
