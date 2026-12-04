@@ -16,7 +16,7 @@ use crate::hypervisor::{Duplex, Listener};
 use labib_vm_guest::proto::{self, DoorOpen, Reply};
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Write};
-use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -58,43 +58,9 @@ impl DoorGate for RefuseAll {
     }
 }
 
-/// Whether an address is this computer or its network: loopback, private,
-/// link-local, carrier-grade NAT, unique-local, documentation, benchmarking,
-/// reserved. IPv4 inside IPv6 is read as IPv4.
-pub fn is_local_address(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => {
-            let [a, b, c, _] = v4.octets();
-            v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_multicast()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-                || a == 0
-                || (a == 100 && (64..128).contains(&b))
-                || (a == 192 && b == 0 && c == 0)
-                || (a == 198 && (b == 18 || b == 19))
-                || a >= 240
-        }
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return is_local_address(IpAddr::V4(v4));
-            }
-            let first = v6.segments()[0];
-            v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (first & 0xfe00) == 0xfc00
-                || (first & 0xffc0) == 0xfe80
-                || (first & 0xffc0) == 0xfec0
-                || (first == 0x2001 && v6.segments()[1] == 0x0db8)
-                || (first == 0x0064 && v6.segments()[1] == 0xff9b)
-                || (v6.segments()[..6] == [0, 0, 0, 0, 0, 0])
-        }
-    }
-}
+/// The host reader is shared with the cloud computer's egress
+/// (`labib-netrules`): one strict reading of a host everywhere.
+pub use labib_netrules::host::{is_local_address, plain_host};
 
 pub const REFUSAL_KEPT: Duration = Duration::from_secs(30);
 /// The most connections through the door at once.
@@ -108,31 +74,6 @@ pub fn system_resolver() -> Resolver {
         let host = host.trim_start_matches('[').trim_end_matches(']');
         Ok((host, port).to_socket_addrs()?.collect())
     })
-}
-
-/// The host as the machine named it, lower case, if it is one plain host:
-/// a name of letters, digits and hyphens in dot-separated labels, an IPv4
-/// address, or an IPv6 address in brackets.
-pub fn plain_host(host: &str) -> Option<String> {
-    let h = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
-    if h.is_empty() || h.len() > 253 {
-        return None;
-    }
-    if let Some(inner) = h.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
-        return inner.parse::<std::net::Ipv6Addr>().ok().map(|_| h.clone());
-    }
-    if h.parse::<std::net::Ipv4Addr>().is_ok() {
-        return Some(h);
-    }
-    let ok = h.split('.').all(|l| {
-        !l.is_empty()
-            && l.len() <= 63
-            && !l.starts_with('-')
-            && !l.ends_with('-')
-            && l.chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-    });
-    ok.then_some(h)
 }
 
 pub(crate) struct Door {

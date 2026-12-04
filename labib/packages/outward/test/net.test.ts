@@ -256,6 +256,13 @@ describe('the rules as data', () => {
     if (process.env.WRITE_NET_RULES === '1') writeFileSync(file, json);
     expect(readFileSync(file, 'utf8')).toBe(json);
   });
+
+  it('net-cases.json, which the egress\'s own engine is tested against, is what these rules say (WRITE_NET_RULES=1 writes it)', () => {
+    const file = join(__dirname, 'net-cases.json');
+    const json = `${JSON.stringify(netCases(), null, 2)}\n`;
+    if (process.env.WRITE_NET_RULES === '1') writeFileSync(file, json);
+    expect(readFileSync(file, 'utf8')).toBe(json);
+  });
 });
 
 describe('the gate, for the network', () => {
@@ -309,3 +316,67 @@ describe('the gate, for the network', () => {
     g.stop();
   });
 });
+
+/**
+ * Requests and what `netMatch` and `netAnswer` make of them, written to `net-cases.json`: the Rust egress
+ * (`labib/vmd/crates/labib-netrules`) reads the same file in its tests, so the two engines answer alike.
+ */
+function netCases() {
+  const inputs: NetRequest[] = [
+    req('api.github.com', 'POST', '/repos/acme/site/issues'),
+    req('API.GitHub.com.', 'post', '/repos/acme/site/issues?x=1#y'),
+    req('api.github.com', 'GET', '/repos/acme/site/issues'),
+    req('api.github.com', 'POST', '/repos/a%20b/site/issues'),
+    req('api.github.com', 'POST', '/repos/acme/x/../site/pulls'),
+    req('api.github.com', 'PUT', '/repos/acme/site/contents/docs/a.md'),
+    req('api.github.com', 'DELETE', '/repos/acme/site'),
+    req('api.github.com', 'DELETE', '/user/keys/1'),
+    req('api.github.com', 'POST', '/graphql', { graphql: 'mutation' }),
+    req('api.github.com', 'POST', '/graphql', { graphql: 'query' }),
+    req('api.github.com', 'POST', '/graphql', { graphql: 'unknown' }),
+    req('api.github.com', 'POST', '/repos/acme/site/issues', { whole: true }),
+    req('github.com', 'POST', '/acme/site.git/git-receive-pack'),
+    req('github.com', 'POST', '/acme/site.git/git-upload-pack'),
+    req('github.com', 'GET', '/acme/site.git/info/refs?service=git-receive-pack'),
+    req('gmail.googleapis.com', 'POST', '/gmail/v1/users/me/messages/send'),
+    req('gmail.googleapis.com', 'POST', '/upload/gmail/v1/users/me/messages/send?uploadType=multipart'),
+    req('gmail.googleapis.com', 'POST', '/gmail/v1/users/me/drafts'),
+    req('graph.microsoft.com', 'POST', '/v1.0/me/sendMail'),
+    req('graph.microsoft.com', 'POST', '/v1.0/me/messages/AAA=/reply'),
+    req('slack.com', 'GET', '/api/chat.postMessage?channel=C1&text=hi'),
+    req('slack.com', 'POST', '/api/conversations.history'),
+    req('discord.com', 'POST', '/api/v10/channels/1/messages'),
+    req('discord.com', 'POST', '/api/webhooks/1/SECRETTOKEN'),
+    req('api.telegram.org', 'POST', '/bot123:SECRET/sendMessage'),
+    req('api.telegram.org', 'POST', '/bot123:SECRET/SENDCHATACTION'),
+    req('api.telegram.org', 'GET', '/bot123:SECRET/getUpdates'),
+    req('api.stripe.com', 'POST', '/v1/payment_intents/pi_1/confirm'),
+    req('api.stripe.com', 'GET', '/v1/charges'),
+    req('api.x.com', 'POST', '/2/tweets'),
+    { host: 'mail.example.com', port: 587, gid },
+    { host: 'mail.example.com', port: 25, gid },
+    { host: '10.99.0.1', port: 465, gid },
+    { host: 'hooks.slack.com', port: 443, gid },
+    { host: 'Hooks.Slack.com:443', gid },
+    { host: 'api.sendgrid.com', port: 443, gid },
+    { host: 'fcm.googleapis.com', port: 443, gid },
+    { host: 'example.com', port: 443, gid },
+    { host: 'api.anthropic.com', port: 25, gid },
+    { host: 'registry.npmjs.org', port: 443, gid },
+    { host: 'run.labib.bot', port: 25, gid },
+    { host: 'labib.bot.evil.test', port: 25, gid },
+    { host: 'hooks.slack.com', port: 443, gid: 'labib' },
+    { host: 'hooks.slack.com', port: 443, gid: 'labib-n64' },
+    { host: '[fd99::1]:587', gid, port: 587 },
+  ];
+  return {
+    match: inputs.map((i) => {
+      const out = netMatch(i);
+      return { in: i, out, ...(out.hold ? { label: actionLabel(out.action) } : {}) };
+    }),
+    answers: (['undone', 'stopped', 'unattributed', 'unanswered'] as const).flatMap((outcome) => [
+      { outcome, kind: 'send', labels: ['SMTP · send email (mail.example.com)'] },
+      { outcome, kind: 'post', labels: ['GitHub · create issue (acme/site)', 'GitHub · push commits'] },
+    ]).map((c) => ({ ...c, ...netAnswer(c.kind as 'send' | 'post', c.outcome, c.labels) })),
+  };
+}

@@ -16,6 +16,7 @@ rust-version = "1.85"
 [workspace.dependencies]
 labib-vm = { path = "crates/labib-vm", default-features = false }
 labib-vm-guest = { path = "crates/labib-vm-guest" }
+labib-netrules = { path = "crates/labib-netrules" }
 
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
