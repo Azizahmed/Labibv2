@@ -125,6 +125,11 @@ describe('the rail\'s badge', () => {
     // the bill (today) and the Istimara (overdue); the bot's research due today is the bot's
     expect(out).toContain('<span class="lb-tasks-badge" aria-hidden="true">2</span>');
     expect(out).toContain('aria-label="My tasks: 2 due today or overdue"');
+    // a clipboard with a check (the owner's mock, 2026-12-04), the rail's 17px line icon, not the page's list with checks
+    expect(out).toContain('<rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>');
+    expect(out).toContain('<path d="m9 14 2 2 4-4"></path>');
+    expect(out).toContain('width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"');
+    expect(out).not.toContain('m3 17 2 2 4-4');
     setLocale('ar');
     expect(renderToStaticMarkup(h(TasksRailButton, { kit: KIT }))).toContain('aria-label="مهامي: مهمتان مستحقتان اليوم أو متأخرتان"');
   });

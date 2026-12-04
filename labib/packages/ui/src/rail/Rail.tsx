@@ -1,8 +1,8 @@
 /**
  * The sidebar's icon rail (the owner's reference, 2026-12-01): a narrow column at the sidebar's start with a lighter
  * fill of its own and a hairline between it and the list. Top to bottom: Labib's mark (findings #72, #73: the
- * workspaces moved to the panel's top), then the top group's icons (the panel toggle and chats (#76), search, new agent, hire a team, My tasks),
- * a flexible space, and the foot: a short line, the computer and the Marketplace, and the person's avatar last, whose
+ * workspaces moved to the panel's top), then the top group's icons (the panel toggle, chats (#76) and My tasks; search,
+ * new agent and hire a team are in the + menu beside the workspace switcher, the owner's mock, 2026-12-04), a flexible space, and the foot: a short line, the computer and the Marketplace, and the person's avatar last, whose
  * menu holds Usage and Settings.
  *
  * Layout only: the app hands it its own buttons. The rail sits at the window's start, so in Arabic it is on the right
