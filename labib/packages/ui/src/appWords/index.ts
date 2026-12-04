@@ -180,11 +180,27 @@ export function failureWords<F extends { kind: FailureKind; title: string; body:
 export const FIRST_BOT_NAME = 'Labib';
 
 /**
- * The name the bot setup made should take in the window's language, or undefined to leave it: on an Arabic first run
- * «لبيب» (English keeps "Labib"), only while it is still the one bot and still has the core's name.
+ * The Office manager's names (labib/packages/office-mcp manager.ts `MANAGER_NAME`), for when the window doesn't know
+ * its id yet (`SystemInfo.officeManagerId`): setup makes it beside the first bot, so it is never that bot.
  */
-export function firstBotName(bots: readonly { name: string }[], lang: Lang = getLocale()): string | undefined {
-  if (lang !== 'ar' || bots.length !== 1 || bots[0]!.name !== FIRST_BOT_NAME) return undefined;
+export const OFFICE_MANAGER_NAMES: readonly string[] = ['Office manager', 'مدير المكتب'];
+
+const isManager = (b: { id?: string; name: string }, managerId?: string): boolean =>
+  managerId ? b.id === managerId : OFFICE_MANAGER_NAMES.includes(b.name);
+
+/** The bot setup made for the person: the first that isn't the Office manager (setup makes that one too). */
+export function setupBot<B extends { id?: string; name: string }>(bots: readonly B[], managerId?: string): B | undefined {
+  return bots.find((b) => !isManager(b, managerId));
+}
+
+/**
+ * The name the bot setup made should take in the window's language, or undefined to leave it: on an Arabic first run
+ * «لبيب» (English keeps "Labib"), only while it is still the one bot besides the Office manager and still has the
+ * core's name (a bot the person named keeps its name).
+ */
+export function firstBotName(bots: readonly { id?: string; name: string }[], managerId?: string, lang: Lang = getLocale()): string | undefined {
+  const own = bots.filter((b) => !isManager(b, managerId));
+  if (lang !== 'ar' || own.length !== 1 || own[0]!.name !== FIRST_BOT_NAME) return undefined;
   return t('labib.app.firstBotName');
 }
 

@@ -10,7 +10,7 @@ import { TRANSLATIONS, addTranslations, setLocale, t, turnFailure } from '@appub
 import { FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE } from '@appubot/protocol';
 import { refusalText } from '@labib/outward';
 import { installTranslations } from '../src/i18n';
-import { clockWords, effortWords, failureWords, firstBotName, modeKindName, modeWords, planWords, stepWords } from '../src/appWords';
+import { OFFICE_MANAGER_NAMES, clockWords, effortWords, failureWords, firstBotName, modeKindName, modeWords, planWords, setupBot, stepWords } from '../src/appWords';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
 afterEach(() => { setLocale('ar'); });
@@ -137,14 +137,36 @@ describe('a turn that failed', () => {
 
 describe('the first bot', () => {
   it('is «لبيب» on an Arabic first run, and stays Labib in English or once renamed', () => {
-    expect(firstBotName([{ name: 'Labib' }], 'ar')).toBe('لبيب');
-    expect(firstBotName([{ name: 'Labib' }], 'en')).toBeUndefined();
-    expect(firstBotName([{ name: 'رائد' }], 'ar')).toBeUndefined();
-    expect(firstBotName([{ name: 'Labib' }, { name: 'Ledger' }], 'ar')).toBeUndefined();
+    expect(firstBotName([{ name: 'Labib' }], undefined, 'ar')).toBe('لبيب');
+    expect(firstBotName([{ name: 'Labib' }], undefined, 'en')).toBeUndefined();
+    expect(firstBotName([{ name: 'رائد' }], undefined, 'ar')).toBeUndefined();
+    expect(firstBotName([{ name: 'Labib' }, { name: 'Ledger' }], undefined, 'ar')).toBeUndefined();
     const core = readFileSync(join(__dirname, '../../../../apps/desktop/src/main/core/services/bots.ts'), 'utf8');
     expect(core).toContain("DEFAULT_BOT = { name: 'Labib'");
+  });
+
+  // release check a3af6a0, Found A: setup makes the Office manager beside it, so «لبيب» never came
+  it('does not count the Office manager setup makes beside it, and still leaves a bot the person named', () => {
+    const manager = { id: 'mgr', name: 'مدير المكتب' };
+    const first = { id: 'b1', name: 'Labib' };
+    expect(firstBotName([manager, first], 'mgr', 'ar')).toBe('لبيب');
+    expect(firstBotName([first, manager], 'mgr', 'ar')).toBe('لبيب');
+    expect(setupBot([manager, first], 'mgr')).toBe(first);
+    // before the window knows its id, the manager is known by its name
+    expect(firstBotName([{ id: 'm', name: 'Office manager' }, first], undefined, 'ar')).toBe('لبيب');
+    expect(setupBot([{ id: 'm', name: 'Office manager' }, first])).toBe(first);
+    // the person named it, or made another: left as it is
+    expect(firstBotName([manager, { id: 'b1', name: 'رائد' }], 'mgr', 'ar')).toBeUndefined();
+    expect(firstBotName([manager, first, { id: 'b2', name: 'Ledger' }], 'mgr', 'ar')).toBeUndefined();
+    expect(firstBotName([manager, first], 'mgr', 'en')).toBeUndefined();
+    // the names it falls back on are the manager's own
+    const office = readFileSync(join(__dirname, '../../office-mcp/src/manager.ts'), 'utf8');
+    expect(office).toContain(`MANAGER_NAME = { ar: '${OFFICE_MANAGER_NAMES[1]}', en: '${OFFICE_MANAGER_NAMES[0]}' }`);
+    // setup renames and moves that bot, never bots[0] (which may be the manager)
     const step = read('features/onboarding/AgentsStep.tsx');
-    expect(step.match(/firstBotName\(getState\(\)\.bots\)/g)?.length).toBe(2);
+    expect(step.match(/const first = setupBot\(bots, system\?\.officeManagerId\);/g)?.length).toBe(2);
+    expect(step.match(/firstBotName\(bots, system\?\.officeManagerId\)/g)?.length).toBe(2);
+    expect(step).not.toContain('getState().bots[0]');
   });
 });
 

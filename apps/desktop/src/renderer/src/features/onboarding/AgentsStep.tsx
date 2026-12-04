@@ -3,7 +3,7 @@ import type { Provider } from '@appubot/protocol';
 import { providerLogin, t as tr, tn } from '@appubot/chat-core';
 import { iso, machinePhrase } from '@labib/ui/onboarding'; // LABIB: setup in the window's language (labib.setup.*)
 // LABIB: a sign-in's plan ("No account needed", "API key") in the window's language, and the first bot named in it
-import { firstBotName, planWords } from '@labib/ui/appWords';
+import { firstBotName, planWords, setupBot } from '@labib/ui/appWords';
 import { useT } from '../../lib/i18n';
 import { MIRROR_ARROW } from './StepShell';
 import { ArrowRight, ChevronDown, RefreshCw } from '../../components/ui/icons';
@@ -67,8 +67,10 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
 
   // LABIB: Skip still names the bot setup made in the window's language («لبيب» in Arabic)
   const skip = async () => {
-    const first = getState().bots[0];
-    const name = firstBotName(getState().bots);
+    // LABIB: the bot setup made, not the Office manager it makes beside it (release check a3af6a0, Found A)
+    const { bots, system } = getState();
+    const first = setupBot(bots, system?.officeManagerId);
+    const name = firstBotName(bots, system?.officeManagerId);
     if (first && name) await call('bots.update', { id: first.id, patch: { name } }, { errorTitle: t('labib.setup.couldNotSave') });
     onNext();
   };
@@ -91,9 +93,11 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
         setState({ settings: s });
       }
       // the bot setup made rides along (it hasn't talked yet, so nothing is lost)
-      const first = getState().bots[0];
-      // LABIB: on an Arabic first run it is named «لبيب» as it goes (the core names it "Labib"; release check 6cb8435)
-      const name = firstBotName(getState().bots);
+      // LABIB: the bot setup made, not the Office manager beside it (release check a3af6a0, Found A); on an Arabic first
+      // run it is named «لبيب» as it goes (the core names it "Labib"; release check 6cb8435)
+      const { bots, system } = getState();
+      const first = setupBot(bots, system?.officeManagerId);
+      const name = firstBotName(bots, system?.officeManagerId);
       if (first && (first.providerId !== selected.id || name)) await call('bots.update', { id: first.id, patch: { ...(first.providerId !== selected.id ? { providerId: selected.id } : {}), ...(name ? { name } : {}) } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
       onNext();
     } finally {
