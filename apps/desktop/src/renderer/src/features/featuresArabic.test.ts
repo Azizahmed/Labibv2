@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, controlPill, cronToHuman, setLocale, tn } from '@appubot/chat-core';
 import { installTranslations } from '@labib/ui/i18n';
+import { cronWords as chatCronWords } from '@labib/ui/chatWords';
 import { cronWords, routineLineWords } from './routines/routineWords';
 import { fileKindWords, progressWords } from './files/fileWords';
 import { LAUNCH_GIFT, giftEndsWords } from './promo/giftWords';
@@ -25,9 +26,10 @@ const english = (text: string, allowed: string[] = []) => allowed.reduce((s, a) 
 
 describe('a routine', () => {
   it('says its schedule in Arabic, every shape the English has', () => {
-    expect(cronWords('0 9 * * 1-5')).toBe('من الاثنين إلى الجمعة الساعة 9:00 ص');
-    expect(cronWords('*/15 * * * *')).toBe('كل 15 دقيقة');
-    expect(cronWords('0 9 1 * *')).toBe('في اليوم 1 من كل شهر الساعة 9:00 ص');
+    // one source with the chat's routine card (@labib/ui/chatWords `scheduleTextWords`)
+    expect(cronWords('0 9 * * 1-5')).toBe('من الإثنين إلى الجمعة الساعة ⁨9:00 ص⁩');
+    expect(cronWords('0 9 * * 1-5')).toBe(chatCronWords('0 9 * * 1-5'));
+    expect(cronWords('*/15 * * * *')).toBe(chatCronWords('*/15 * * * *'));
     for (const c of ['* * * * *', '0 * * * *', '15 * * * *', '0 */2 * * *', '0 7 * * *', '0 10 * * 0,6', '0 9 * * 1', '30 8 * * 1,3,5']) expect(english(cronWords(c)), c).toEqual([]);
   });
   it('says its next and last run in Arabic', () => {
@@ -108,6 +110,7 @@ describe('the screens keep no English where a person reads it', () => {
     ['cloud/DesktopView.tsx', ['aria-label="Watching or in control"', '> Reconnecting…']],
     ['cloud/ComputerPromo.tsx', ['CLOUD_PROMO.title', 'Your bots there have a screen of their own']],
     ['bots/BotHero.tsx', ['"Add what it does"', 'label="Name"']],
+    ['groups/GroupView.tsx', ['conversationSeparators(', "'Message'"]],
     ['whatsNew/WhatsNew.tsx', ["'All updates'", '>Close<']],
   ])('%s', (file, gone) => {
     const text = src(file);

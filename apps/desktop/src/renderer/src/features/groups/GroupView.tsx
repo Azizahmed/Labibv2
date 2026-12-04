@@ -5,7 +5,8 @@
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
-import { conversationSeparators, groupAuthorName, linkMentions, splitFileLines } from '@appubot/chat-core';
+import { groupAuthorName, linkMentions, splitFileLines } from '@appubot/chat-core';
+import { separatorsWords } from '@labib/ui/chatWords'; // LABIB: the room's date lines in the interface's language
 import { Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
 import { Copy, Monitor, MoreHorizontal, SquarePen, Trash2, Users } from '../../components/ui/icons';
@@ -381,7 +382,7 @@ export function GroupView() {
   // the chat's date lines too: at the start and wherever the room picks up again after a while
   const rows = useMemo(() => {
     const list = messages.filter((m) => groupChatOf(m) === chatId);
-    const labels = conversationSeparators(list);
+    const labels = separatorsWords(list); // LABIB: «اليوم 8:52 م» in Arabic, as the chat's own
     return list.map((m, i, l) => ({ m, prev: labels[i] ? undefined : l[i - 1], next: labels[i + 1] ? undefined : l[i + 1], label: labels[i] ?? null }));
   }, [messages, chatId]);
   // your bubbles wear the group's colour (its lead's, else its first member's), as a chat's wear its bot's

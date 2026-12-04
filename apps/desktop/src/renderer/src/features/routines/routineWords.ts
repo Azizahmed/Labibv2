@@ -1,55 +1,18 @@
 /**
- * LABIB: a routine's schedule and times in the window's language (labib.ft.cron.*, labib.ft.rt.*). English is
- * chat-core's own (`cronToHuman`, `timeUntil`) word for word; Arabic says the same shapes, with Latin digits.
+ * LABIB: a routine's schedule and times in the window's language (@labib/ui/chatWords for the schedule, labib.ft.rt.*
+ * for the rest). English is chat-core's own (`cronToHuman`, `timeUntil`) word for word; Arabic with Latin digits.
  */
-import { clockHours, cronToHuman, getLocale, t, timeUntil, tn } from '@appubot/chat-core';
-import { agoWords, iso, listWords } from '@labib/ui/appWords';
+import { clockHours, cronToHuman, getLocale, t, timeUntil } from '@appubot/chat-core';
+import { agoWords } from '@labib/ui/appWords';
+import { cronWords as cronWordsAr } from '@labib/ui/chatWords';
 
 const AR = 'ar-SA-u-nu-latn';
 
-/** "9:00 ص" */
-function timeAr(h: string, m: string): string {
-  const hh = Number(h);
-  const mm = Number(m);
-  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return `${h}:${m}`;
-  return new Date(2000, 0, 1, hh, mm).toLocaleTimeString(AR, { hour: 'numeric', minute: '2-digit', ...clockHours() });
-}
-
-/** chat-core `cronToHuman` in the window's language: "Weekdays at 9:00 AM" / «من الاثنين إلى الجمعة الساعة 9:00 ص». */
-export function cronWords(expr: string, lang: string = getLocale()): string {
-  if (lang !== 'ar') return cronToHuman(expr);
-  const f = expr.trim().split(/\s+/);
-  if (f.length === 6) f.shift();
-  if (f.length !== 5) return iso(expr, lang);
-  const [min, hour, dom, mon, dow] = f as [string, string, string, string, string];
-  const num = /^\d+$/;
-  const anyDay = dom === '*' && mon === '*' && dow === '*';
-  if (min === '*' && hour === '*' && anyDay) return t('labib.ft.cron.everyMinute');
-  const everyMin = /^\*\/(\d+)$/.exec(min);
-  if (everyMin && hour === '*' && anyDay) return tn('labib.ft.cron.everyMinutes', Number(everyMin[1]));
-  if (num.test(min) && hour === '*' && anyDay) return min === '0' ? t('labib.ft.cron.everyHour') : t('labib.ft.cron.everyHourAt', { minute: min.padStart(2, '0') });
-  const everyHour = /^\*\/(\d+)$/.exec(hour);
-  if (num.test(min) && everyHour && anyDay) return tn('labib.ft.cron.everyHours', Number(everyHour[1]));
-  if (num.test(min) && num.test(hour) && mon === '*') {
-    const time = timeAr(hour, min);
-    if (dom === '*' && dow === '*') return t('labib.ft.cron.daily', { time });
-    if (dom === '*' && (dow === '1-5' || dow === 'MON-FRI')) return t('labib.ft.cron.weekdays', { time });
-    if (dom === '*' && (dow === '0,6' || dow === '6,0' || dow === 'SAT,SUN')) return t('labib.ft.cron.weekends', { time });
-    if (dom === '*' && /^\d$/.test(dow)) return t('labib.ft.cron.weekly', { day: t(`labib.ft.day.${Number(dow) % 7}`), time });
-    if (dom === '*' && /^[\d,-]+$/.test(dow)) {
-      const days = new Set<number>();
-      for (const part of dow.split(',')) {
-        const r = /^(\d)-(\d)$/.exec(part);
-        if (r) for (let d = Number(r[1]); d <= Number(r[2]); d++) days.add(d % 7);
-        else if (/^\d$/.test(part)) days.add(Number(part) % 7);
-      }
-      const names = [...days].sort((a, b) => a - b).map((d) => t(`labib.ft.dayShort.${d}`));
-      if (names.length > 1) return t('labib.ft.cron.days', { days: listWords(names, 'and', lang), time });
-    }
-    if (num.test(dom) && dow === '*') return t('labib.ft.cron.monthly', { day: dom, time });
-  }
-  return iso(expr, lang);
-}
+/**
+ * chat-core `cronToHuman` in the window's language: "Weekdays at 9:00 AM" / «من الاثنين إلى الجمعة …». One source for
+ * schedule text: @labib/ui/chatWords' `cronWords` (its `scheduleTextWords`), as the chat's routine card says it.
+ */
+export const cronWords = (expr: string, lang: string = getLocale()): string => (lang === 'ar' ? cronWordsAr(expr, lang) : cronToHuman(expr));
 
 /** chat-core `timeUntil` in the window's language: "in 5m" / «بعد 5 د». */
 export function untilWords(ts: number | undefined, now = Date.now(), lang: string = getLocale()): string {

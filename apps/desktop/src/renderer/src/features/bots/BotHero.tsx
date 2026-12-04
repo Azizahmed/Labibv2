@@ -14,8 +14,9 @@ import { faceOf } from '@labib/ui/BotAvatar'; // LABIB: the look picker is Labib
 import { FacePicker } from '@labib/ui/FacePicker';
 import { FaceRing } from '@labib/ui/FaceRing'; // LABIB: the round ring around the face (AppuBot dropped OutlineRing)
 // LABIB: the hero's words in the interface's language (labib.ft.bot.*, ar-features)
-import { getLocale, t } from '@appubot/chat-core';
+import { t } from '@appubot/chat-core';
 import { iso } from '@labib/ui/appWords';
+import { jobWords } from '@labib/ui/chatWords'; // the first bot's job, as the chat's rows say it
 
 const NAME_MAX = 60;
 const JOB_MAX = 120;
@@ -125,12 +126,6 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
   );
 }
 
-/** LABIB: the first bot's job as the app wrote it ("General assistant on this Mac"), said in Arabic in an Arabic window */
-export function jobWords(job: string | undefined, lang: string = getLocale()): string {
-  if (lang === 'ar' && job && /^General assistant on this (Mac|PC|computer)$/.test(job)) return t('labib.ft.bot.defaultJob');
-  return job ?? '';
-}
-
 export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
   return (
     <div className="flex w-full flex-col items-center">
@@ -147,7 +142,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
         />
         <InlineField
           key={`job:${bot.id}`}
-          value={jobWords(bot.job) /* LABIB: in the interface's language */}
+          value={jobWords(bot.job ?? '') /* LABIB: in the interface's language */}
           placeholder={t('labib.ft.bot.addJob')}
           label={t('labib.ft.bot.job')}
           max={JOB_MAX}
