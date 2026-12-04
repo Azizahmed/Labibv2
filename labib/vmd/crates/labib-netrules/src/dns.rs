@@ -88,6 +88,20 @@ pub fn question(m: &[u8]) -> Option<Question> {
     if flags & 0x8000 != 0 || (flags >> 11) & 0xf != 0 || u16_at(m, 4)? != 1 {
         return None; // a response, not a standard query, or not one question
     }
+    // a query's name is written out in full: the only thing before it is the
+    // header, and a pointer into the header would change under our reply's
+    // own flags and counts (found by the fuzzer)
+    let mut at = 12;
+    loop {
+        let len = *m.get(at)?;
+        if len & 0xc0 != 0 {
+            return None;
+        }
+        if len == 0 {
+            break;
+        }
+        at += 1 + len as usize;
+    }
     let (name, at) = name(m, 12)?;
     Some(Question {
         id: u16_at(m, 0)?,
@@ -290,6 +304,10 @@ mod tests {
         let mut resp = query(1, "a", TYPE_A);
         resp[2] |= 0x80;
         assert!(question(&resp).is_none());
+        // a question name that points into the header (the fuzzer's find)
+        let mut into_header = query(1, "com", TYPE_A);
+        into_header.splice(16..17, [0xc0, 0x03]);
+        assert!(question(&into_header).is_none());
         assert!(answer(&query(1, "a", TYPE_A)).is_none());
     }
 }

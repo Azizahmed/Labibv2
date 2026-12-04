@@ -1,6 +1,8 @@
 # Network hold: the countdown with Undo for what agents send over the network
 
-Status: design only, nothing built. Written 2026-12-04 on `Azizahmed/network-hold` from `1590f2c`.
+Status: phase 0 (the gVisor spike, `network-hold-spike.md`) said go with REDIRECT; phase 1 (the core's side) is merged;
+phase 2 (Level 1 on the cloud computer) is built on `Azizahmed/nh-egress` and live on no computer yet (§10 says what
+it does and where it differs from this design). Written 2026-12-04 on `Azizahmed/network-hold` from `1590f2c`.
 Decision it follows: the owner's, 2026-12-04. Engines Labib can't hold at the tool level (Codex, Cursor, Grok,
 Copilot and Gemini on Full access, and scripts an agent writes) get a warning now, which is done (`fullAccessWarns`,
 `FullAccessNote`). A real hold at the network level comes later, built together with the gVisor sandbox that DEV-PLAN §3
@@ -91,12 +93,15 @@ How it works:
   - for each session gid, `OUTPUT -m owner --gid-owner labib-nNN -p tcp -j REDIRECT --to-ports 32NN` (64 rules, one
     port per gid: gVisor's owner matcher takes one id per rule, and the port the connection arrives on tells the egress
     which session opened it);
-  - UDP from those gids: port 53 is redirected to the egress resolver at 5353; everything else is dropped. That kills
-    QUIC, so clients fall back to TCP, and it closes DNS to outside resolvers;
+  - UDP from those gids: port 53 is redirected to the egress resolver at 5353; every other UDP packet is rejected
+    (`REJECT`, so QUIC fails at once and clients fall back to TCP instead of waiting), and then anything else from those
+    gids (ICMP, other protocols) is dropped. This closes DNS to outside resolvers;
   - the same for IPv6 (`ip6tables-legacy`), or IPv6 dropped for those gids with `REJECT --reject-with tcp-reset` so
     clients fall back fast.
   The rules are set once by root and nothing running later can change them: the core's bounding set is its six
-  capabilities (no `NET_ADMIN`), and agents have none.
+  capabilities (no `NET_ADMIN`), and agents have none. As built (`labib/images/computer/labib-net-rules`), they live in
+  chains of their own, `LABIB-NET` in `nat` and `filter`, written with `iptables-legacy-restore --noflush` and jumped
+  to from the top of `OUTPUT`, so writing them again replaces them and touches no other rule.
 - **`labib-egress`** runs as its own user `labib-net` with no capabilities, listens on `127.0.0.1:3200` to `3263` (one
   port per session gid; transparent and explicit `CONNECT` on the same port, told apart by the first bytes) and
   `127.0.0.1:5353` (DNS). It reads the original destination with `SO_ORIGINAL_DST`, knows the session from the port
@@ -117,11 +122,14 @@ only (`HTTPS_PROXY`, `NODE_USE_ENV_PROXY=1`, git's `http.proxy`), and every othe
 is rejected, so a program that ignores the proxy has no network at all. That costs compatibility (some Node scripts) but
 keeps the hold whole.
 
-The rules need `NET_ADMIN` in the container. hostd today grants `COMPUTER_CAPS` = CHOWN, DAC_OVERRIDE, FOWNER, SETUID,
-SETGID, SETPCAP, KILL. Under `runsc`, `NET_ADMIN` reaches only gVisor's own netstack, never host1's kernel. Under `runc`
-it would reach host1's netfilter code inside the container's namespace, a real kernel attack surface. So: **hostd adds
-`NET_ADMIN` only when `HOSTD_RUNTIME=runsc`**, which matches the owner's decision to build this together with gVisor. The
-start script uses it once and every service already runs with a bounding set or `--no-new-privs` that excludes it.
+The rules need `NET_ADMIN` **and `NET_RAW`** in the container (the spike: with either alone gVisor reports "Table does
+not exist" or "Operation not permitted"), and gVisor's runtime needs its `--net-raw` flag. hostd today grants
+`COMPUTER_CAPS` = CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, SETPCAP, KILL. Under `runsc`, both reach only gVisor's
+own netstack, never host1's kernel. Under `runc` they would reach host1's netfilter code inside the container's
+namespace, a real kernel attack surface. So: **hostd adds `NET_ADMIN` and `NET_RAW` only when the runtime is gVisor**
+(`runsc`, or `runsc-net`: the same gVisor registered with `--net-raw`, so backup jobs can stay on plain `runsc` through
+`HOSTD_JOB_RUNTIME`), which matches the owner's decision to build this together with gVisor. The start script uses them
+once; the core's bounding set is its six, the egress's and the probes' are empty, and the screen's services drop both.
 
 ### 2.2 Local computer (`labib-vmd`, Cloud Hypervisor, and Virtualization.framework and Hyper-V)
 
@@ -354,10 +362,10 @@ After `go`, Undo can't recall anything, exactly as at the tool level.
 
 | What fails | What happens | Why that is the safe side |
 |---|---|---|
-| `labib-egress` crashes or is killed | session gids' TCP is still redirected to a closed port, so every connection is refused. The core sees the socket close, shows "Your agents' internet is paused while Labib's network check restarts", and restarts it as `labib-net` (it has `setuid`/`setgid` for that) | fail closed |
-| The core is down or doesn't answer within 10 s | the egress refuses every connection or request that matches a hold rule ("Labib isn't answering, so this wasn't sent") and passes the rest | outward acts never go unseen; ordinary browsing and installs carry on |
+| `labib-egress` crashes or is killed | session gids' TCP is still redirected to a closed port, so every connection is refused. As built, the egress is restarted within a second by its own loop in `labib-computer` (which runs as `labib-net`, so nothing stays root), not by the core; the core's "Your agents' internet is paused while Labib's network check restarts" message is not built yet | fail closed |
+| The core is down, or its link to the egress is lost | the egress refuses every connection or request that matches a hold rule at once ("Labib isn't answering, so this wasn't sent") and passes the rest; it reconnects each second. A core that is up but gives no answer is waited for 45 s (the countdown is at most 30 s), then refused the same way | outward acts never go unseen; ordinary browsing and installs carry on |
 | The core restarted and lost the leases | unattributed gids' held requests are refused until their processes end | no card nowhere means no send |
-| The rules were never written (old hostd without `NET_ADMIN`, `runc` host, start failed) | `labib-computer start` writes `/run/labib/net-ready` only after a self-test: a process with a session gid connects to a canary port and must arrive at the egress. Without it, the core marks the network hold off for this computer and the Full-access warning stays as it is today | honest: the app says what isn't held |
+| The rules were never written (old hostd without `NET_ADMIN`/`NET_RAW`, a runtime without `--net-raw`, `runc` host, start failed) | `labib-computer start` writes `/run/labib/net-ready` only after a self-test: a process in each of the 64 session gids connects to a canary address and must arrive at the egress with its own group, its DNS must reach the egress's resolver and other UDP must be refused, and the person's and the core's own programs must not arrive. Without it, the core marks the network hold off for this computer and the Full-access warning stays as it is today | honest: the app says what isn't held |
 | The gid pool (64) is used up | the core refuses to start a new agent session with a clear error | fail closed |
 | A program refuses the Labib CA | that host falls back to level 1 for that session (§3.2) | still held, just coarser |
 | Nobody's window or phone is open | the countdown runs and the action goes at the end, as at the tool level | same rule everywhere: no window has to be open |
@@ -411,7 +419,7 @@ wall against an agent set on getting around it:
 |---|---|---|---|
 | 0. Spike | On a scratch Linux VM with KVM (the owner's machine, or a throwaway VPS), never host1: `runsc` with a container that has `NET_ADMIN`; check uid/gid owner match, REDIRECT, `SO_ORIGINAL_DST`, UDP drop, IPv6; the CA trust matrix of the agents' tools; first throughput numbers. Output: a short go or no-go note, and REDIRECT or explicit-proxy | 2 to 3 days | none (a throwaway VPS, if used, is a small spend) |
 | 1. Rules and protocol | `labib/packages/outward/src/net.ts` and its JSON; `OutwardHold.via`; `OutwardGate.cancel`; the gid pool and leases in `apps/headless` (`agentUser.ts` takes the session's gid from the spawn's env); the egress socket server in the headless core; the ticket for already-held commands; tests | 3 to 4 days | none (code on a branch, merged as usual) |
-| 2. Level 1 on the cloud computer | `labib-egress` crate in `labib/vmd/crates/`, sharing the door's host reader and resolver; transparent and explicit proxy; DNS resolver that strips HTTPS/SVCB; never-touch list; destination holds; Undo as 403 or reset; refusal kept 60 s; health and self-test; image: `iptables-legacy`, user `labib-net`, the binary, rules and `net-ready` in `labib-computer start`; hostd: `NET_ADMIN` only under `runsc`; the Full-access note says what the network now holds | 1 to 1.5 weeks | **gVisor on host1** (README "gVisor", already required before testers); **hostd change** (`NET_ADMIN` with `runsc`); **image change** and rebuilding the owner's computer |
+| 2. Level 1 on the cloud computer (**built**, §10) | `labib-egress` crate in `labib/vmd/crates/`, sharing the door's host reader and resolver; transparent and explicit proxy; DNS resolver that strips HTTPS/SVCB; never-touch list; destination holds; Undo as 403 or reset; refusal kept 60 s; health and self-test; image: `iptables-legacy`, user `labib-net`, the binary, rules and `net-ready` in `labib-computer start`; hostd: `NET_ADMIN` and `NET_RAW` only under gVisor; the Full-access note says what the network now holds | 1 to 1.5 weeks | **gVisor on host1** with the `runsc-net` runtime (README "gVisor", already required before testers); **hostd change** (`NET_ADMIN`/`NET_RAW` under gVisor); **image change** and rebuilding the owner's computer |
 | 3. Level 2 for chosen hosts | the ephemeral name-constrained CA; HTTP/1.1 and HTTP/2 termination; the first service list; synthetic 403; fallback on CA refusal; canary test; privacy-policy paragraph | 1 to 1.5 weeks | **the CA itself** (Labib reading method and path of agents' requests to listed services), **the list**, **the GraphQL body peek**, **the policy text** |
 | 4. The local VM's door | `labib-vmd` uses the same crate: `door.hold` and `door.release`; the app turns them into gate holds. Comes after phase 7.2 and 7.3 wire the VM into the desktop app | 3 to 5 days | none beyond the VM wiring already planned |
 | 5. Engines on the person's own computer (optional) | option (a) of §2.2 on Linux and macOS; Windows keeps the warning | about 2 weeks | **whether to do (a) at all**, or wait for (b) |
@@ -456,3 +464,47 @@ continue. Nothing here changes the backend, the relay or CranL.
 - `labib/hostd/src/hostd.ts` (`NET_ADMIN` with `runsc` only), `labib/hostd/README.md` ("Isolation")
 - `labib/packages/ui/src/notices/FullAccessNote.tsx`, the phone's `teamStrings.ts` (the softer line)
 - `docs/legal/` (privacy paragraph), `docs/UPSTREAM.md` (any AppuBot file touched: `wire.ts`)
+
+## 10. Phase 2 as built (2026-12-04, `Azizahmed/nh-egress`)
+
+What exists, and where it differs from the sections above.
+
+- **Crates.** `labib/vmd/crates/labib-netrules` holds what both the egress and the local VM's door read, with no I/O:
+  the strict host reader (the door now uses it), the rules from `net-rules.json` (built in, with a `--rules` file to
+  override), and the readers for a TLS ClientHello, an HTTP request head with its body framing, and a DNS message.
+  `labib/vmd/crates/labib-egress` is the egress: tokio, two worker threads, no thread per connection (5 MB idle, about
+  10 MB at 200 open connections in the integration test). `cargo fuzz` targets for the three readers are in
+  `labib-netrules/fuzz`.
+- **Ports.** 64 session ports from 3200, each transparent (REDIRECT, `SO_ORIGINAL_DST` for IPv4 and IPv6) and explicit
+  (`CONNECT`, or an absolute-form plain HTTP request) on the same port; the resolver on 127.0.0.1:5353 and [::1]:5353;
+  health on 127.0.0.1:3199 (`{ok, core, open, holding, sessions, rules}`); the core at `/run/labib/egress.sock`.
+- **What is held at Level 1.** A destination rule (SMTP submission ports, webhook hosts) is held before a byte goes
+  out: the TLS name (SNI) or the HTTP `Host` says where, the resolver's book names a connection that says nothing. One
+  addition to §3: plain HTTP to a listed service is readable without any certificate, so the egress applies that
+  service's **request** rules to it (method and path) and handles one request per connection there (`Connection:
+  close`, exact body framing), so a held request can't be followed by an unseen one on the same connection. HTTPS to a
+  listed service passes at Level 1 until phase 3.
+- **Undo and refusals.** Plain HTTP gets a 403 with `Labib-Outward: undone` (or `stopped`, `unanswered`,
+  `unattributed`) and a JSON body in the person's words; SMTP gets a 554 line; TLS gets a reset. A refusal for the same
+  group, host and rule is repeated at once for 60 s. A connection to a held rule whose core link is down is refused at
+  once.
+- **Handshake abort as refusal.** Phase 2 terminates no TLS, so the rule "any handshake abort after Labib's certificate
+  counts as a refusal" (spike, finding 5) exists only as the classifier phase 3 will use (`tls::after_certificate`).
+- **DNS.** `HTTPS` and `SVCB` questions get an empty answer; an upstream answer carrying either is refused. A session's
+  Client Hello with ECH anyway (a hard-coded configuration) is read by its outer name, as §3.1 accepts. The canary name `canary.labib-egress.invalid` and the
+  canary addresses 192.0.2.1:9 and [2001:db8::1]:9 are answered by the egress itself, for the self-test.
+- **Never touched.** The person's own and the core's traffic is never redirected (the rules match session gids only).
+  A session's connection to a never-touch destination is spliced at once, whatever other rule would match, through
+  the transparent and the explicit proxy alike, and counted only in the per-minute summary.
+- **Start.** `labib-computer start` (and `labib-computer net` on its own) writes the rules, starts the egress as
+  `labib-net`, runs the 64-group self-test plus the person and the core, and only then writes `net-ready`. The image
+  pins the session groups to gids 3000 to 3063.
+- **Not built in phase 2** (core side, next): the "internet paused" message while the egress restarts, the retry count
+  on a settled card, the core restarting the egress (the start script's loop does it), and the phone and window
+  showing which requests passed.
+- **Tests.** Rust unit tests (state machine against a fake core, rules against `test/net-cases.json` from the
+  TypeScript rules), `labib-egress/it/run.sh` (66 checks in a user + network namespace with the real rules, the real
+  core gate and the start script; no root), and the hostd tests for the capabilities. Not run here: the image under
+  Docker with `runsc-net` (§7 step 4), which needs root to register the runtime; the commands are in the hostd README
+  ("gVisor") and the phase 2 report.
+
