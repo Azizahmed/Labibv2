@@ -42,18 +42,24 @@ mkdir -p /opt/gvisor && tar xjf gvisor.tar.bz2 -C /opt/gvisor
 # from a checkout of Azizahmed/nh-egress
 docker build -f labib/images/computer/Dockerfile --build-arg WITH_VOXL=0 -t labib-computer:nh-egress .
 CAPS="--cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL"
-docker run -d --name nh-e2e --runtime=runsc-net $CAPS --cap-add NET_ADMIN --cap-add NET_RAW \
+docker volume create nh-e2e-data
+docker run -d --name nh-e2e --runtime=runsc-net $CAPS --cap-add NET_ADMIN --cap-add NET_RAW -v nh-e2e-data:/data \
   --security-opt no-new-privileges:true --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
 sleep 30; docker logs nh-e2e 2>&1 | grep 'network hold'   # network hold: on (64 session groups, egress self-test passed)
+# /data is a volume, as on every real computer (gVisor has no POSIX ACLs on one: host1 2026-12-05). prepare says which
+# way it shares the agents' folders, the start goes on, and the running core's umask keeps its files group-writable
+docker logs nh-e2e 2>&1 | grep '^data:'   # data: no ACLs on /data (a gVisor volume): ... shared with labib by group labib ...
+docker exec nh-e2e stat -c '%U:%G %A %n' /data/home /data/workspace /data/core   # labib:labib drwxr-s..., labib-core:labib-core drwx------
+docker exec nh-e2e sh -c 'grep Umask /proc/$(pgrep -f labib-headless | head -1)/status'   # Umask: 0002
 docker exec nh-e2e curl -s http://127.0.0.1:3199/health    # "ok":true,"core":true
 # a session group with no chat is refused at once; the person goes straight out
 docker exec nh-e2e setpriv --reuid=labib --regid=labib-n00 --groups=labib bash -c 'exec 3<>/dev/tcp/smtp.gmail.com/587; head -1 <&3'   # 554 ...
 docker exec nh-e2e setpriv --reuid=labib --regid=labib --groups=labib bash -c 'exec 3<>/dev/tcp/smtp.gmail.com/587; head -1 <&3'       # 220 ...
-docker rm -f nh-e2e
-# the same image under runc, without the network capabilities: the hold must say it is off
-docker run -d --name nh-runc --runtime=runc $CAPS --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
-sleep 30; docker logs nh-runc 2>&1 | grep 'network hold'  # network hold: off, the rules could not be written ...
-docker rm -f nh-runc
+docker rm -f nh-e2e && docker volume rm nh-e2e-data
+# the same image under runc, without the network capabilities: the hold must say it is off; its volume takes ACLs
+docker run -d --name nh-runc --runtime=runc $CAPS -v nh-runc-data:/data --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
+sleep 30; docker logs nh-runc 2>&1 | grep -e 'network hold' -e '^data:'  # network hold: off, the rules could not be written ...; data: ... by ACL
+docker rm -f nh-runc && docker volume rm nh-runc-data
 ```
 
 On host1, after the owner's yes: the hostd README "gVisor" steps, then `HOSTD_RUNTIME=runsc-net` and
@@ -82,6 +88,38 @@ said "level 2 off" and sessions given the bundle path would fail TLS to the list
 egress and its files; if the files are gone it starts the egress again, which writes a new certificate. `it/run.sh`
 checks both (137/137; the script before the fix fails 5 of them).
 
+Moving the owner's computer to `runsc-net` (2026-12-05, `builds/2026-12-05-host1-move/REPORT.md`) failed and was
+rolled back: `labib-computer prepare` ran `setfacl -R` on `/data/home` and `/data/workspace`, gVisor has no POSIX ACLs on
+a Docker volume ("Operation not supported"), and `set -e` ended the start, so the container restart-looped. The 12-04
+runs had no volume at `/data`. Now `prepare` tries an ACL on a scratch file in each folder: where it works, the ACL path
+runs as before and logs `data: the agents' folders are shared with labib by ACL`; where it doesn't, it gives the same
+access from owner, group and mode and logs `data: no ACLs on /data (a gVisor volume): ...`:
+
+- every folder under `/data/home` and `/data/workspace` gets group `labib` and setgid, so what anyone makes there is
+  group `labib`'s (group `labib` has one member, `labib`);
+- what isn't `labib`'s own (the core's) gets group `labib` with group read and write, and search on folders: what
+  `u:labib:rwX` gave. `labib`'s own entries are left as they are: its owner bits already came first under the ACL;
+- the core runs with umask 0002 (`core_umask`), so what it makes later is group-writable, as the default ACL made it;
+- "other" bits are never touched; symlinks, other filesystems and files with more than one link are skipped (a hard link
+  in the agents' folders must not hand them a file from elsewhere);
+- a change that fails logs a line and the start goes on.
+
+What each user can do on `/data`, the same in both paths (`it/prepare.sh` builds this matrix for 16 paths and 5 users
+in each path and checks that the two are equal):
+
+| Who | `/data/home`, `/data/workspace` and all in them | `/data/core` |
+|---|---|---|
+| `labib` (the person's desktop and terminals, every agent program) | read and write everything there, its own and the core's, made before the start or after (a file the core makes later with mode 0600 stays the core's alone, in both paths) | nothing (0700) |
+| an agent session (`labib` with primary group `labib-nNN` and `labib` beside it) | the same as `labib`: its programs are uid `labib`. The session group gives no file access in either path; a session's new files are group `labib-nNN` with ACLs, `labib` without | nothing |
+| `labib-core` (the core) | everything, through `dac_override`, `fowner` and `chown`, in both paths; as a plain user, its own files and what "other" allows | its own, 0700 |
+| `labib-net` (the egress) and any other user | only the "other" bits, unchanged in both: today the folders are 0755 and most files 0644, so it can list and read what is world-readable; it writes nothing | nothing |
+
+The last row was so before and is unchanged here; closing it (0750 on `/data/home` and `/data/workspace`) is a separate
+change. Tests: `it/prepare.sh` (run by `it/run.sh`) runs the script's own `prepare` on a tmpfs with ACLs and with a
+`setfacl` that fails as gVisor's does, with real uids; the script before the fix fails 6 of its 16 checks.
+`it/prepare-gvisor.sh <runsc>` runs it on a real gVisor volume (rootless runsc, a gofer-backed folder, where `setfacl`
+says "Operation not supported"): it passes, and the old script stops with host1's errors.
+
 Left as it is: real agent traffic under gVisor still loses about 1 to 2% of connects made in a burst (the program sees
 a connect timeout and its own retry gets through). That is gVisor's, not the egress's, and `it/gvisor.sh selftest`
 reproduces it for an upstream report.
@@ -94,9 +132,17 @@ cd /srv/labib/scratch && rm -rf nh-egress && mkdir nh-egress && git -C <checkout
 cd nh-egress && docker build -f labib/images/computer/Dockerfile --build-arg WITH_VOXL=0 --build-arg LABIB_CARGO_JOBS=1 -t labib-computer:nh-egress .
 # 2. the end-to-end container, 1 CPU like the owner's
 CAPS="--cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL"
-docker run -d --name nh-e2e --runtime=runsc-net --cpus 1 --memory 2g $CAPS --cap-add NET_ADMIN --cap-add NET_RAW \
+#    with a volume at /data, as hostd gives every computer (the 12-04 runs had none and missed host1's 12-05 failure)
+docker volume create nh-e2e-data
+docker run -d --name nh-e2e --runtime=runsc-net --cpus 1 --memory 2g $CAPS --cap-add NET_ADMIN --cap-add NET_RAW -v nh-e2e-data:/data \
   --security-opt no-new-privileges:true --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
 sleep 40; docker logs nh-e2e 2>&1 | grep 'network hold'   # on (...; N group(s) needed a second try; level 2 ...)
+docker inspect -f '{{.RestartCount}} {{.State.Status}}' nh-e2e   # 0 running
+# /data is a volume, as on every real computer (gVisor has no POSIX ACLs on one: host1 2026-12-05). prepare says which
+# way it shares the agents' folders, the start goes on, and the running core's umask keeps its files group-writable
+docker logs nh-e2e 2>&1 | grep '^data:'   # data: no ACLs on /data (a gVisor volume): ... shared with labib by group labib ...
+docker exec nh-e2e stat -c '%U:%G %A %n' /data/home /data/workspace /data/core   # labib:labib drwxr-s..., labib-core:labib-core drwx------
+docker exec nh-e2e sh -c 'grep Umask /proc/$(pgrep -f labib-headless | head -1)/status'   # Umask: 0002
 # 3. eight starts: each must say "on" and "level 2 for the listed services" (a rerun keeps the running egress and its
 #    certificate); an "off for now" must be followed by "on: the self-test passed on run N"
 for i in 1 2 3 4 5 6 7 8; do docker exec nh-e2e labib-computer net; done
@@ -113,7 +159,7 @@ for u in https://www.google.com https://example.com https://registry.npmjs.org/ 
 # 6. throughput: scripts/nh-host1/bench-in.sh direct, then held; held must be within 15% of direct
 docker cp scripts/nh-host1/bench-in.sh nh-e2e:/tmp/ && docker exec nh-e2e bash /tmp/bench-in.sh direct && docker exec nh-e2e bash /tmp/bench-in.sh held
 # 7. clean up
-docker rm -f nh-e2e && docker rmi labib-computer:nh-egress
+docker rm -f nh-e2e && docker volume rm nh-e2e-data && docker rmi labib-computer:nh-egress
 ```
 
 ## Not built in phase 2

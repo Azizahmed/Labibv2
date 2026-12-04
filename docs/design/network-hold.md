@@ -82,7 +82,7 @@ How it works:
 
 - **Session identity by gid.** The core already starts every program through `setpriv` (`asUser`, `setprivArgs`). For an
   agent session it adds one gid from a pool, `labib-n00` to `labib-n63`, as the **primary** gid
-  (`--regid=labib-nNN --groups=labib`, so file access through group `labib` and the default ACL is unchanged). Children
+  (`--regid=labib-nNN --groups=labib`, so file access through group `labib` and the default ACL, or on a gVisor volume the setgid group `labib`, is unchanged). Children
   inherit it. With `--no-new-privs` and no `CAP_SETGID`, a process can't leave it. The person's terminals, the screen,
   Chromium and voxl keep gid `labib` and are never matched. The core keeps a lease table: gid to
   `{threadId, botId, providerId}`. A lease ends when the last process with that egid exits (the core scans `/proc`), not
