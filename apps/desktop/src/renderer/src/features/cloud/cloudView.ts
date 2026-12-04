@@ -17,7 +17,7 @@ import type { BadgeTone } from '../../components/ui';
 import { COMPUTER_NAME, exportOnlyText, onHoldText } from './names';
 // LABIB: every line here in the interface's language (t('labib.acct.*')), prices, dates and counts through Labib's words
 import { t, tn } from '@appubot/chat-core';
-import { computerWords, dateWords, intervalWords, iso, keepDaysWords, moneyWords, perWords, priceAWord, priceWords, peopleWords, shapeWords } from '@labib/ui/accountPages';
+import { computerWords, dateWords, intervalWords, iso, keepDaysWords, moneyWords, perWords, planWords, priceAWord, priceWords, peopleWords, shapeWords } from '@labib/ui/accountPages';
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudOnly.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, type CloudPhase } from '@appubot/chat-core';
@@ -52,7 +52,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
     };
     case 'export-only': {
       const until = c?.exportUntil ?? v?.account?.exportUntil;
-      return { label: t('labib.acct.phase.exportOnly'), tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
+      return { label: t('labib.acct.phase.exportOnly'), tone: 'neutral', line: exportOnlyText(c?.plan ? planWords(c.plan.id, c.plan.name) : undefined, until, now) }; // LABIB: the plan as the site names it
     }
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
     case 'suspended': return { label: t('labib.acct.phase.suspended'), tone: 'danger', line: c?.message ?? t('labib.acct.phase.suspended.line') };
@@ -94,7 +94,7 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
   const sub = v?.account?.subscription;
   if (!sub) return null;
   const plan = v?.computer?.plan;
-  const name = plan?.name ?? planName(v, sub.plan);
+  const name = plan ? planWords(plan.id, plan.name) : planName(v, sub.plan); // LABIB: the plan as the site names it
   const shape = plan?.shape ? shapeWords(plan.shape) : ''; // LABIB: in the interface's language
   const actual = v?.computer?.computer?.shape;
   const differs = !!actual && !!plan?.shape && (actual.cpu !== plan.shape.cpu || actual.memory !== plan.shape.memory || actual.disk !== plan.shape.disk);
@@ -119,8 +119,9 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
 
 /** A plan's name from the catalog (the id, capitalised, when the catalog hasn't come). */
 export function planName(v: CloudAccountView | null | undefined, id: CloudPlanId): string {
-  return v?.catalog?.plans.find((p) => p.id === id)?.name ?? v?.catalog?.work?.plans.find((p) => p.id === id)?.name
-    ?? (v?.computer?.plan?.id === id ? v.computer.plan.name : undefined) ?? `${id.charAt(0).toUpperCase()}${id.slice(1)}`;
+  // LABIB: in Arabic the plan as Labib's site names it (احترافي, فريق…), in English the catalog's name
+  return planWords(id, v?.catalog?.plans.find((p) => p.id === id)?.name ?? v?.catalog?.work?.plans.find((p) => p.id === id)?.name
+    ?? (v?.computer?.plan?.id === id ? v.computer.plan.name : undefined) ?? `${id.charAt(0).toUpperCase()}${id.slice(1)}`);
 }
 
 /** LABIB: "Changes to Pro · Monthly on 3 Dec" in the interface's language (chat-core `scheduledChangeText` is English) */
@@ -210,7 +211,7 @@ export function teamCard(v: CloudAccountView, tm: CloudTeamView, now = Date.now(
   return {
     // LABIB: in the interface's language
     name: computerWords({ team: team.name }),
-    plan: team.plan ? t('labib.acct.planTitle', { plan: work?.name ?? planName(v, team.plan), interval: intervalWords(interval) }) : '',
+    plan: team.plan ? t('labib.acct.planTitle', { plan: planName(v, team.plan), interval: intervalWords(interval) }) : '',
     seats: team.seats ? tn('labib.acct.seatsUsed', team.seats, { used: team.used }) : '',
     role: t(team.role === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member'),
     price: price ? priceAWord(price) : card?.price ?? '',
@@ -249,8 +250,8 @@ export function seatCheck(team: CloudTeam, seats: number, plans: readonly CloudW
     const next = plans.find((p) => p.maxMembers >= seats);
     const plan = plans.find((p) => p.id === team.plan);
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-    const max = t('labib.acct.seats.max', { plan: plan?.name ?? t('labib.acct.seats.thisPlan'), max: team.maxMembers });
-    return { ok: false, reason: next ? `${max} ${t('labib.acct.seats.moveUp', { plan: next.name, seats })}` : max };
+    const max = t('labib.acct.seats.max', { plan: plan ? planWords(plan.id, plan.name) : t('labib.acct.seats.thisPlan'), max: team.maxMembers });
+    return { ok: false, reason: next ? `${max} ${t('labib.acct.seats.moveUp', { plan: planWords(next.id, next.name), seats })}` : max };
   }
   return { ok: true, reason: '' };
 }

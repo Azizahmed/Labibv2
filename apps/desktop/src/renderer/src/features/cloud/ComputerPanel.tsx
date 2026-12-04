@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CloudRepairKind } from '@appubot/protocol';
-import { REPAIR_OPTIONS, UNREACHABLE_FIX_HINT, WATCHING_KEEPS_AWAKE, unreachableFixes } from '@appubot/chat-core';
+import { WATCHING_KEEPS_AWAKE, unreachableFixes } from '@appubot/chat-core';
+// LABIB: the unreachable card's fixes in the interface's language
+import { repairOptionWords, unreachableHintWords } from '@labib/ui/accountPages';
 import { Cloud, Maximize2, Moon, RefreshCw, RotateCw, Wrench } from '../../components/ui/icons';
 import { Button, Icon, Spinner, cn } from '../../components/ui';
 import { useStore } from '../../lib/store';
@@ -116,9 +118,10 @@ export function ComputerPanel() {
 
         {fixes.length ? (
           <div className="mt-5 flex flex-col items-center gap-2.5 text-center">
-            <p className="text-ui leading-relaxed text-muted">{UNREACHABLE_FIX_HINT}</p>
+            <p className="text-ui leading-relaxed text-muted">{unreachableHintWords()}</p>
             <div className="flex flex-wrap justify-center gap-2">
-              {fixes.map((k) => <Button key={k} size="sm" variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{REPAIR_OPTIONS[k].title}…</Button>)}
+              {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+              {fixes.map((k) => <Button key={k} size="sm" variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{repairOptionWords(k).title}…</Button>)}
             </div>
           </div>
         ) : null}

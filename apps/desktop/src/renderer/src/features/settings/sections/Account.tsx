@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { repairActive, fixOffer, t } from '@appubot/chat-core';
 // LABIB: the page in both languages (t('labib.acct.*')), names and counts through Labib's words
-import { computerWords, iso, joinWords, peopleWords } from '@labib/ui/accountPages';
+import { computerWords, iso, joinWords, peopleWords, planWords } from '@labib/ui/accountPages';
 import { machineParams } from '../../../lib/i18n';
 import type { CloudAccountView, CloudComputer, CloudTeamView } from '@appubot/protocol';
 import { ChevronDown, ChevronRight, Cloud, Laptop, LogOut } from '../../../components/ui/icons';
@@ -90,7 +90,8 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
 /** what the computer row says under its name: the plan and the benefit, or what's going on */
 function ownLine(view: CloudAccountView, phase: CloudPhase): string {
   const sub = view.account?.subscription;
-  const plan = view.computer?.plan?.name ?? (sub ? planName(view, sub.plan) : '');
+  // LABIB: the plan as the site names it
+  const plan = view.computer?.plan ? planWords(view.computer.plan.id, view.computer.plan.name) : (sub ? planName(view, sub.plan) : '');
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   if (phase === 'running' || phase === 'asleep' || phase === 'stopped') return joinWords([plan, t('labib.acct.ownLine')]); // LABIB
   return phaseWords(phase, view).line || plan;

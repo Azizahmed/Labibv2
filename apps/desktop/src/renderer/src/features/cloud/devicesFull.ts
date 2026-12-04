@@ -4,7 +4,9 @@
  * lists them here and removes one. Pure, so it is tested without a window.
  */
 import type { CloudPairedDevice } from '@appubot/protocol';
-import { timeAgo } from '@appubot/chat-core';
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+import { getLocale, timeAgo } from '@appubot/chat-core';
+import { madeRoomWords } from '@labib/ui/accountPages'; // LABIB
 
 export interface DeviceRow {
   id: string;
@@ -52,6 +54,8 @@ export function devicesFullLine(count: number, max: number, computer: string, th
  * still uses it knows why it asks to connect again. Short: a toast shows two lines of its body.
  */
 export function madeRoomNotice(replaced: CloudPairedDevice[], max: number, computer: string, now: number): { title: string; body: string } {
+  // LABIB: in Arabic the notice is said by @labib/ui (the device's name and how long ago set apart); English as below
+  if (getLocale() === 'ar') return madeRoomWords(replaced, max, computer, now);
   const lower = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
   const name = (d: CloudPairedDevice): string => `“${d.name || 'Device'}”`;
   const first = replaced[0];

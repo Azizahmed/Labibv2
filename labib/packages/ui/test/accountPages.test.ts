@@ -6,8 +6,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import {
-  computerWords, dateWords, displayWords, freeCardWords, limitsSourcesWords, moneyWords, perWords, resetWords, rowWords, windowLabelWords,
+  backupLabelWords, computerWords, dateWords, displayWords, freeCardWords, limitsSourcesWords, moneyWords, perWords, planWords, repairAskWords,
+  repairOptionWords, resetWords, rowWords, updateLineWords, windowLabelWords,
 } from '../src/accountPages';
+import { AR, EN } from '../src/i18n';
+import { STRINGS } from '../../../site/lib/strings';
 
 const FSI = '\u2068', PDI = '\u2069', NBSP = '\u00a0';
 const price = { amount: 49_900, currency: 'SAR', display: 'SAR 499', interval: 'month' as const };
@@ -51,6 +54,39 @@ describe('account pages’ words', () => {
     expect(resetWords(now + 3 * 3_600_000 + 10 * 60_000, now)).toContain(`${FSI}3 س 10 د${PDI}`);
     expect(limitsSourcesWords([])).not.toMatch(/[A-Za-z]{4,}/);
     expect(freeCardWords().price).toBe(`${FSI}0${NBSP}ر.س${PDI}`);
+    setLocale('en');
+  });
+
+  it('name the plans as Labib’s site does (its strings are the source), English as the catalog', async () => {
+    const ids = ['free', 'starter', 'pro', 'max', 'ultra', 'team', 'business', 'scale'] as const;
+    for (const id of ids) {
+      const site = STRINGS[`plan.${id}` as keyof typeof STRINGS] as { en: string; ar: string };
+      expect(AR[`labib.plan.${id}`], id).toBe(site.ar);
+      expect(EN[`labib.plan.${id}`], id).toBe(site.en);
+    }
+    setLocale('en');
+    expect(planWords('pro', 'Pro')).toBe('Pro');
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(planWords('pro', 'Pro')).toBe('احترافي');
+    expect(planWords('team', 'Team')).toBe('فريق');
+    expect(planWords('enterprise', 'Enterprise')).toBe('Enterprise'); // a plan the site doesn't name keeps the catalog's
+    setLocale('en');
+  });
+
+  it('say Fix your computer in Arabic from the repair itself, and in English as chat-core does', async () => {
+    setLocale('en');
+    expect(repairOptionWords('reset').confirm).toBe('Reset');
+    expect(repairAskWords('update', 13).line).toBe('Moves your Labib computer to the newest version. It’s on version 13 now. It takes a few minutes; your bots are paused meanwhile and you can keep using this app.');
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(repairOptionWords('recover').keeps).toHaveLength(3);
+    expect(repairOptionWords('recover').keeps.join(' ')).not.toMatch(/[A-Za-z]{4,}/);
+    expect(repairAskWords('reset', undefined).title).toBe('أتعيد ضبط كمبيوتر لبيب؟');
+    expect(updateLineWords({ upToDate: false, latestVersion: 14 }, 13)).toBe(`الإصدار ${FSI}13${PDI} ← ${FSI}14${PDI}. جرّب هذا أولًا.`);
+    const now = new Date(2026, 10, 5, 9, 0).getTime();
+    expect(backupLabelWords({ kind: 'nightly', createdAt: new Date(2026, 10, 5, 2, 10).getTime() }, now).title).toMatch(/^الليلة الماضية، /);
+    expect(backupLabelWords({ kind: 'manual', createdAt: new Date(2026, 10, 4, 12, 0).getTime() }, now)).toMatchObject({ title: expect.stringMatching(/^أمس، /), detail: 'محفوظة عند الطلب' });
     setLocale('en');
   });
 });

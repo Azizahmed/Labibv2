@@ -11,7 +11,10 @@ import { native } from '../../lib/native';
 import { pushToast, ui } from '../../lib/store';
 import { hasPersonalPlan } from './cloudView';
 import { madeRoomNotice } from './devicesFull';
-import { YOUR_COMPUTER_CAP, teamComputerLong } from './names';
+import { teamComputerLong } from './names';
+// LABIB: every notice here in the interface's language (labib.cloud.*): a failed action's title, invites, joining
+import { t as tr } from '@appubot/chat-core'; // as `tr`: these functions keep a team in a `t`
+import { iso } from '@labib/ui/accountPages';
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
 
 export type CloudMethod = keyof typeof CloudGatewayMethods;
@@ -109,11 +112,13 @@ async function act<T>(key: string, errorTitle: string, fn: () => Promise<T>): Pr
 
 /** The browser sign-in (PKCE): the Mac opens the page; main finishes it when the browser comes back (`appubot://cloud/signed-in`, electron/cloudLinks.ts). */
 export function signInToCloud(): Promise<unknown> {
-  return act('signIn', 'Couldn’t start signing in', () => cloudCall('cloudAccount.signIn', {}));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  return act('signIn', tr('labib.cloud.err.signIn'), () => cloudCall('cloudAccount.signIn', {}));
 }
 
 export async function signOutOfCloud(): Promise<void> {
-  const ok = await act('signOut', 'Couldn’t sign out', () => cloudCall('cloudAccount.signOut', {}));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const ok = await act('signOut', tr('labib.cloud.err.signOut'), () => cloudCall('cloudAccount.signOut', {}));
   if (ok) await loadCloud();
 }
 
@@ -128,7 +133,8 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
     await signInToCloud();
     return;
   }
-  const r = await act('checkout', 'Couldn’t open the checkout', () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const r = await act('checkout', tr('labib.cloud.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
   if (r) await native().openExternal(r.checkoutUrl);
 }
 
@@ -147,26 +153,30 @@ useCloud.subscribe((st, before) => {
 
 /** What a plan change would do (the charge now, when it applies, the computer's size; a team's seats). */
 export function previewPlanChange(plan: CloudPlanId, interval: CloudInterval, team?: string, seats?: number): Promise<CloudPlanChangePreview | undefined> {
-  return act(busyKey('previewPlanChange', team), 'Couldn’t read the plan change', () => cloudCall('cloudAccount.previewPlanChange', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  return act(busyKey('previewPlanChange', team), tr('labib.cloud.err.preview'), () => cloudCall('cloudAccount.previewPlanChange', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }));
 }
 
 /** Change the plan: an upgrade (or more seats) applies now, a downgrade (or fewer seats) at the period's end. */
 export async function changePlan(plan: CloudPlanId, interval: CloudInterval, team?: string, seats?: number): Promise<CloudPlanChangeResponse | undefined> {
-  const r = await act(busyKey('changePlan', team), team && seats ? 'Couldn’t change the seats' : 'Couldn’t change the plan', () => cloudCall('cloudAccount.changePlan', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }, { timeoutMs: 60_000 }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const r = await act(busyKey('changePlan', team), team && seats ? tr('labib.cloud.err.seats') : tr('labib.cloud.err.plan'), () => cloudCall('cloudAccount.changePlan', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }, { timeoutMs: 60_000 }));
   if (r) await loadCloud();
   return r;
 }
 
 /** Call a scheduled downgrade off. */
 export async function cancelPlanChange(team?: string): Promise<boolean> {
-  const r = await act(busyKey('cancelPlanChange', team), 'Couldn’t keep the plan', () => cloudCall('cloudAccount.cancelPlanChange', target(team)));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const r = await act(busyKey('cancelPlanChange', team), tr('labib.cloud.err.keep'), () => cloudCall('cloudAccount.cancelPlanChange', target(team)));
   if (r) await loadCloud();
   return !!r;
 }
 
 /** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). */
 export async function openBilling(team?: string): Promise<void> {
-  const r = await act(busyKey('portal', team), 'Couldn’t open billing', () => cloudCall('cloudAccount.portal', target(team)));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const r = await act(busyKey('portal', team), tr('labib.cloud.err.portal'), () => cloudCall('cloudAccount.portal', target(team)));
   if (r) await native().openExternal(r.url);
 }
 
@@ -182,16 +192,19 @@ function takeComputer(computer: CloudAccountView['computer'], team?: string): vo
 
 /** Wakes the computer now (refused on hold or after the plan ended: the toast says why). */
 export async function startCloud(team?: string): Promise<void> {
-  takeComputer(await act(busyKey('start', team), 'Couldn’t start your Labib computer', () => cloudCall('cloudAccount.start', target(team))), team);
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  takeComputer(await act(busyKey('start', team), tr('labib.cloud.err.start'), () => cloudCall('cloudAccount.start', target(team))), team);
 }
 
 /** A 60 s signed link to the cloud's desktop (Open desktop). */
 export function desktopLink(team?: string): Promise<CloudDesktopLink | undefined> {
-  return act(busyKey('desktop', team), 'Couldn’t open its desktop', () => cloudCall('cloudAccount.desktopLink', target(team)));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  return act(busyKey('desktop', team), tr('labib.cloud.err.desktop'), () => cloudCall('cloudAccount.desktopLink', target(team)));
 }
 
 export function accessLog(team?: string): Promise<CloudAccessLog | undefined> {
-  return act(busyKey('accessLog', team), 'Couldn’t read the access log', () => cloudCall('cloudAccount.accessLog', target(team)));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  return act(busyKey('accessLog', team), tr('labib.cloud.err.accessLog'), () => cloudCall('cloudAccount.accessLog', target(team)));
 }
 
 /** Pairs this Mac with a cloud computer (the core does it through the backend; a team's as this person). */
@@ -212,7 +225,8 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
       ui.openModal({ kind: 'cloud-devices', message: errorMessage(e), ...(team ? { team } : {}), ...(teamName ? { teamName } : {}) });
       return 'full';
     }
-    pushToast({ title: team ? 'Couldn’t connect to your team’s Labib computer' : 'Couldn’t connect to your Labib computer', body: errorMessage(e), level: 'error' });
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    pushToast({ title: team ? tr('labib.cloud.err.connectTeam') : tr('labib.cloud.err.connect'), body: errorMessage(e), level: 'error' });
     return false;
   } finally {
     setBusy(key, false);
@@ -220,7 +234,9 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
   // the computer was full and made room: the device unused longest went, and its owner is told which
   if (replaced.length) {
     const teamName = team ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
-    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, team ? teamComputerLong(teamName) : YOUR_COMPUTER_CAP, Date.now()), level: 'info' });
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    const computer = team ? teamComputerLong(teamName) : tr('labib.acct.yourComputerCap'); // LABIB
+    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, computer, Date.now()), level: 'info' });
   }
   await loadCloud();
   return true;
@@ -228,7 +244,8 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
 
 /** Fix your computer: the saved copies Reset can go back to, newest first. */
 export function loadBackups(team?: string): Promise<CloudBackupList | undefined> {
-  return act(busyKey('backups', team), 'Couldn’t read the saved copies', () => cloudCall('cloudAccount.backups', target(team), { timeoutMs: 30_000 }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  return act(busyKey('backups', team), tr('labib.cloud.err.backups'), () => cloudCall('cloudAccount.backups', target(team), { timeoutMs: 30_000 }));
 }
 
 /**
@@ -237,8 +254,9 @@ export function loadBackups(team?: string): Promise<CloudBackupList | undefined>
  * otherwise the view is read again so the progress shows at once.
  */
 export async function repairComputer(req: { kind: CloudRepairKind; backupId?: string; confirm?: 'reset'; requestId: string }, team?: string): Promise<CloudRepairResponse | undefined> {
-  const r = await act(busyKey('repair', team), 'Couldn’t start fixing your computer', () => cloudCall('cloudAccount.repair', { ...req, ...target(team) }, { timeoutMs: 60_000 }));
-  if (r && !r.repair && r.message) pushToast({ title: 'Nothing to update', body: r.message, level: 'info' });
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const r = await act(busyKey('repair', team), tr('labib.cloud.err.repair'), () => cloudCall('cloudAccount.repair', { ...req, ...target(team) }, { timeoutMs: 60_000 }));
+  if (r && !r.repair && r.message) pushToast({ title: tr('labib.cloud.nothingToUpdate'), body: r.message, level: 'info' }); // LABIB
   if (r?.repair) await loadCloud();
   return r;
 }
@@ -258,73 +276,83 @@ function takeTeam(team: CloudTeam | undefined): void {
 
 /** A team, fresh from the backend. */
 export async function loadTeam(team: string): Promise<CloudTeam | undefined> {
-  const t = await act(busyKey('team', team), 'Couldn’t read the team', () => cloudCall('cloudAccount.team', { team }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const t = await act(busyKey('team', team), tr('labib.cloud.err.team'), () => cloudCall('cloudAccount.team', { team }));
   takeTeam(t);
   return t;
 }
 
 /** Admins: invite someone by email (a free seat is needed). */
 export async function inviteToTeam(team: string, email: string, role: CloudTeamRole = 'member'): Promise<boolean> {
-  const t = await act(busyKey('invite', team), 'Couldn’t send the invite', () => cloudCall('cloudAccount.invite', { team, email, role }));
+  const t = await act(busyKey('invite', team), tr('labib.cloud.err.invite'), () => cloudCall('cloudAccount.invite', { team, email, role }));
   takeTeam(t);
-  if (t) pushToast({ title: 'Invite sent', body: `${email} gets an email with a link to join.`, level: 'success' });
+  if (t) pushToast({ title: tr('labib.cloud.inviteSent'), body: tr('labib.cloud.inviteSentBody', { email: iso(email) }), level: 'success' }); // LABIB: the address set apart
   return !!t;
 }
 
 export async function resendInvite(team: string, inviteId: string): Promise<void> {
-  const t = await act(busyKey(`resend-${inviteId}`, team), 'Couldn’t resend the invite', () => cloudCall('cloudAccount.resendInvite', { team, inviteId }));
+  const t = await act(busyKey(`resend-${inviteId}`, team), tr('labib.cloud.err.resend'), () => cloudCall('cloudAccount.resendInvite', { team, inviteId }));
   takeTeam(t);
-  if (t) pushToast({ title: 'Invite sent again', level: 'success' });
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  if (t) pushToast({ title: tr('labib.cloud.inviteResent'), level: 'success' }); // LABIB
 }
 
 /** Admins: take an invite back; `dropSeat` also lowers the seats by one at the renewal. */
 export async function revokeInvite(team: string, inviteId: string, dropSeat = false): Promise<boolean> {
-  const t = await act(busyKey(`revoke-${inviteId}`, team), 'Couldn’t take the invite back', () => cloudCall('cloudAccount.revokeInvite', { team, inviteId, ...(dropSeat ? { dropSeat: true } : {}) }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const t = await act(busyKey(`revoke-${inviteId}`, team), tr('labib.cloud.err.revoke'), () => cloudCall('cloudAccount.revokeInvite', { team, inviteId, ...(dropSeat ? { dropSeat: true } : {}) }));
   takeTeam(t);
   return !!t;
 }
 
 /** Admins: make someone an admin or a member (a team always keeps one admin). */
 export async function setMemberRole(team: string, memberId: string, role: CloudTeamRole): Promise<void> {
-  takeTeam(await act(busyKey(`role-${memberId}`, team), 'Couldn’t change the role', () => cloudCall('cloudAccount.setMemberRole', { team, memberId, role })));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  takeTeam(await act(busyKey(`role-${memberId}`, team), tr('labib.cloud.err.role'), () => cloudCall('cloudAccount.setMemberRole', { team, memberId, role })));
 }
 
 /** Admins: remove someone; their devices lose the team's computer at once. `dropSeat`: their seat goes at the renewal. */
 export async function removeMember(team: string, memberId: string, dropSeat = false): Promise<boolean> {
-  const t = await act(busyKey(`remove-${memberId}`, team), 'Couldn’t remove them', () => cloudCall('cloudAccount.removeMember', { team, memberId, ...(dropSeat ? { dropSeat: true } : {}) }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const t = await act(busyKey(`remove-${memberId}`, team), tr('labib.cloud.err.remove'), () => cloudCall('cloudAccount.removeMember', { team, memberId, ...(dropSeat ? { dropSeat: true } : {}) }));
   takeTeam(t);
   return !!t;
 }
 
 /** Admins: how the team's computer signs agents in: each person's own logins, or one shared set (§6.11). */
 export async function setTeamLogins(team: string, logins: CloudTeamLogins): Promise<boolean> {
-  const t = await act(busyKey('logins', team), 'Couldn’t change the team’s logins', () => cloudCall('cloudAccount.setTeamLogins', { team, logins }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const t = await act(busyKey('logins', team), tr('labib.cloud.err.logins'), () => cloudCall('cloudAccount.setTeamLogins', { team, logins }));
   takeTeam(t);
   return !!t;
 }
 
 export async function renameTeam(team: string, name: string): Promise<boolean> {
-  const t = await act(busyKey('rename', team), 'Couldn’t rename the team', () => cloudCall('cloudAccount.renameTeam', { team, name }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const t = await act(busyKey('rename', team), tr('labib.cloud.err.rename'), () => cloudCall('cloudAccount.renameTeam', { team, name }));
   takeTeam(t);
   return !!t;
 }
 
 /** Leave a team (the last admin can't: the toast says so). */
 export async function leaveTeam(team: string): Promise<boolean> {
-  const r = await act(busyKey('leave', team), 'Couldn’t leave the team', () => cloudCall('cloudAccount.leaveTeam', { team }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const r = await act(busyKey('leave', team), tr('labib.cloud.err.leave'), () => cloudCall('cloudAccount.leaveTeam', { team }));
   if (r) await loadCloud();
   return !!r;
 }
 
 /** Accept an invite addressed to this person's email: the team's computer joins the switcher. */
 export async function acceptInvite(inviteId: string): Promise<boolean> {
-  const t = await act(busyKey(`accept-${inviteId}`), 'Couldn’t join the team', () => cloudCall('cloudAccount.acceptInvite', { inviteId }));
-  if (t) { pushToast({ title: `You joined ${t.name}`, body: 'It’s in the sidebar’s computer menu.', level: 'success' }); await loadCloud(); }
+  const t = await act(busyKey(`accept-${inviteId}`), tr('labib.cloud.err.join'), () => cloudCall('cloudAccount.acceptInvite', { inviteId }));
+  // LABIB: the notice in the interface's language, the team's name set apart
+  if (t) { pushToast({ title: tr('labib.cloud.joined', { team: iso(t.name) }), body: tr('labib.cloud.joinedBody'), level: 'success' }); await loadCloud(); }
   return !!t;
 }
 
 export async function declineInvite(inviteId: string): Promise<void> {
-  const r = await act(busyKey(`decline-${inviteId}`), 'Couldn’t decline the invite', () => cloudCall('cloudAccount.declineInvite', { inviteId }));
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const r = await act(busyKey(`decline-${inviteId}`), tr('labib.cloud.err.decline'), () => cloudCall('cloudAccount.declineInvite', { inviteId }));
   if (r) await loadCloud();
 }
 
