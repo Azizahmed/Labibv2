@@ -5,6 +5,7 @@
 import type { Goal, Thread } from '@appubot/protocol';
 import type { GoalUnit } from '@appubot/chat-core';
 import { goalStatusWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
+import { goalNoteWords } from '@labib/ui/chatWords'; // LABIB: the core's note in the interface's language
 import { t } from '../../lib/i18n';
 import { Target } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
@@ -25,7 +26,7 @@ export function GoalCard({ goal, unit = 'turns', onAct }: { goal: Goal; unit?: G
   const now = useNow(goal.status === 'active' ? 1000 : 30_000);
   const act = onAct;
   const running = goal.status === 'active';
-  const status = goalStatusWords(goal, now, unit); // LABIB: in the interface's language
+  const status = goalStatusWords({ ...goal, note: goalNoteWords(goal.note) ?? '' }, now, unit); // LABIB: in the interface's language, the core's "Stopped by you" too
   const detail = goal.status === 'blocked' && goal.note ? `${status}: ${goal.note}` : goal.status === 'done' && goal.note ? `${status} · ${goal.note}` : status;
   return (
     <NoticeCard

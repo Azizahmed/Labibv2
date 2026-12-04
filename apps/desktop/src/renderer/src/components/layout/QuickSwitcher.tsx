@@ -3,7 +3,8 @@ import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type 
 import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
 import { openBot, openThread, startThread, updateBot } from '../../lib/actions';
-import { buildRoster, effortsFor, messageRawText, t, threadTitle, timeAgo } from '@appubot/chat-core'; // LABIB: t for the support entry
+import { buildRoster, effortsFor, messageRawText, t, threadTitle } from '@appubot/chat-core'; // LABIB: t for the support entry
+import { ageWords } from '@labib/ui/chatWords'; // LABIB: the threads' ages in the interface's language
 import { COMPUTER_USE, TEACH, shortcut } from '../../lib/platform';
 import { getState, macSettingsOf, ui, useStore } from '../../lib/store';
 import { setThreadEffort, setThreadModel } from '../../lib/choices';
@@ -512,7 +513,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
                       {r.sub ? <span className="min-w-0 truncate text-note text-muted">{r.sub}</span> : null}
                     </span>
                   )}
-                  {r.time ? <span className="shrink-0 text-note tabular-nums text-muted">{timeAgo(r.time)}</span> : null}
+                  {r.time ? <span className="shrink-0 text-note tabular-nums text-muted">{ageWords(r.time) /* LABIB: «4 د» in Arabic */}</span> : null}
                   {r.hint ? <Kbd>{r.hint}</Kbd> : null}
                   {r.checked ? <Icon icon={Check} size={16} className="shrink-0 text-fg-2" /> : null}
                   {/* LABIB: the page chevron sits at the logical end */}

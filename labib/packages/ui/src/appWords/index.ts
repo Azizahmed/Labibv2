@@ -11,7 +11,7 @@ import {
 } from '@appubot/chat-core';
 import type { CloudTeamLogins, Goal, PermissionRequest } from '@appubot/protocol';
 import { TOOL_VERBS, toolVerbKey } from './last';
-import { refusalWords } from '@labib/outward';
+import { refusalWords, toolPhraseText } from '@labib/outward';
 import { iso } from '../onboarding';
 
 export { iso };
@@ -369,7 +369,14 @@ const THINGS: Record<string, string> = { 'a file': 'labib.app.tool.aFile', 'a bo
  * doesn't know (an app's own tool, a click "at 120, 300") keeps its English whole rather than half of it.
  */
 export function sentenceWords<S extends { verb: string; object?: string }>(s: S, lang: Lang = getLocale()): S {
-  if (lang !== 'ar' || !KNOWN_VERBS.has(s.verb)) return s;
+  if (lang !== 'ar') return s;
+  if (!KNOWN_VERBS.has(s.verb)) {
+    // a whole sentence (a click "at 120, 300", "Typed “hi”", "Updated its name"): @labib/outward `toolPhraseText` (chatWords round)
+    const phrase = toolPhraseText(s.verb, s.object, 'ar');
+    if (!phrase) return s;
+    const { object: _said, ...rest } = s;
+    return { ...rest, verb: phrase } as S;
+  }
   const object = s.object !== undefined && THINGS[s.object] ? t(THINGS[s.object]!) : s.object;
   return { ...s, verb: t(toolVerbKey(s.verb)), ...(object !== undefined ? { object } : {}) };
 }

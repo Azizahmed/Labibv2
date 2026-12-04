@@ -5,6 +5,7 @@ import { TaskCheck, TaskLabel } from '../../components/rare/TaskCheck';
 import { LearnedNotice, isLearnedPart } from '@labib/ui/learning'; // LABIB: the line about what the bot learned, with Undo (labib/packages/ui)
 import { call } from '../../lib/actions'; // LABIB: Undo's call
 import { Sparkles } from '../../components/ui/icons'; // LABIB: the learned line's mark
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
@@ -13,14 +14,14 @@ export function PlanChecklist({ part, live }: { part: P<'plan'>; live: boolean }
   const done = part.entries.filter((e) => e.status === 'completed').length;
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="pb-0.5 text-ui text-muted tabular-nums">Plan · {done} of {part.entries.length} done</div>
+      <div className="pb-0.5 text-ui text-muted tabular-nums">{say('labib.chat.plan', { done, total: part.entries.length }) /* LABIB: Arabic */}</div>
       {part.entries.map((e, i) => (
         <div key={i} className="flex items-start gap-2 py-0.5 text-copy leading-5">
           {/* Rare UI's task row: the ring fills and draws its tick, then the words strike through; the step in hand turns its ring */}
           <span className="flex size-5 shrink-0 items-center justify-center">
             <TaskCheck checked={e.status === 'completed'} size={16} accent="var(--ab-success)" dashed busy={e.status === 'in_progress' && live} className={e.status === 'in_progress' ? 'text-fg-2' : undefined} />
           </span>
-          <span className="min-w-0 flex-1 pt-px">
+          <span dir="auto" className="min-w-0 flex-1 pt-px">{/* LABIB: a step's words in their own direction */}
             <TaskLabel struck={e.status === 'completed'} className={e.status === 'completed' ? 'text-muted' : e.status === 'in_progress' ? 'text-fg' : 'text-fg-2'}>{e.content}</TaskLabel>
           </span>
         </div>
@@ -37,7 +38,7 @@ export function Notice({ part }: { part: P<'system'> }) {
   return (
     <p className="flex items-start gap-2 text-ui leading-5 text-muted">
       <Icon icon={tone.icon} size={14} className={cn('mt-[3px]', tone.cls)} />
-      <span className="selectable min-w-0 break-words">{part.text}</span>
+      <span dir="auto" className="selectable min-w-0 break-words">{part.text /* LABIB: dir=auto */}</span>
     </p>
   );
 }

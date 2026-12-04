@@ -237,7 +237,7 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
           <span className="flex min-w-0 items-center gap-2">
             <span className={ROW_NAME}>{bot.name}</span>
             <span className="min-w-1 flex-1" />
-            {unread ? <span role="img" aria-label="Unread" className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
+            {unread ? <span role="img" aria-label={say('labib.chat.unread') /* LABIB: Arabic */} className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
           </span>
           <span className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
             {rosterPreviewWords(bot, latest, presence) /* LABIB: in the interface's language */}
@@ -302,7 +302,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
         <span className="relative">
           <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} compact mood={presence === 'working' ? work ?? 'working' : undefined} />
           {unread && !presence ? (
-            <span role="img" aria-label="Unread" className={TILE_UNREAD} />
+            <span role="img" aria-label={say('labib.chat.unread')} /* LABIB: in Arabic */ className={TILE_UNREAD} />
           ) : null}
         </span>
         <span className="flex max-w-full min-w-0 items-center">
@@ -371,7 +371,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
         {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
         {/* LABIB: in the interface's language */}
         {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
-        {unread ? <span role="img" aria-label="Unread" className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
+        {unread ? <span role="img" aria-label={say('labib.chat.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
       </button>
       <span className="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100">
         <Menu

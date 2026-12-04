@@ -6,7 +6,7 @@
 // A routine's prompt is one line, and its runs with nothing to say fold into one (chat-core `foldRoutineRuns`).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
-import { conversationSeparators, foldRoutineRuns, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
+import { foldRoutineRuns, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core'; // LABIB: conversationSeparators said by @labib/ui/chatWords
 import { ArrowDown } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
@@ -17,7 +17,8 @@ import { useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
-import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { separatorsWords } from '@labib/ui/chatWords'; // LABIB: the date between messages in the interface's language
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
  * loaded, `GROW` at a time, then loads older pages */
@@ -172,10 +173,11 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const visible = useMemo(() => ids.slice(start), [ids, start]);
   const mayHaveOlder = start > 0 || hasMore;
   // a message's time never changes, so the labels only follow the rows on screen
+  const lang = useLocale(); // LABIB: drawn again in the new language
   const separators = useMemo(() => {
     const byId = getState().convo[threadId]?.byId ?? {};
-    return conversationSeparators(visible.map((id) => byId[id] ?? { createdAt: 0 }));
-  }, [threadId, visible]);
+    return separatorsWords(visible.map((id) => byId[id] ?? { createdAt: 0 })); // LABIB: «اليوم 8:52 م» in Arabic
+  }, [threadId, visible, lang]);
   // only worked out when a routine's prompt is among the rows (most chats have none)
   const folding = useStore((s) => {
     const byId = s.convo[threadId]?.byId;

@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react';
 import { clockHours, intlLocale } from '@appubot/chat-core';
 import { SegmentPicker, type PickerSegment, type PickerSize, type PickerValues } from '../rare/DurationPicker';
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the segments' names in the interface's language
 import { dateOrder, formatDate, formatTime, is12Hour, parseDate, parseTime, to12, to24, type DatePart } from '../../lib/timeDate';
 
 interface PickerProps {
@@ -33,17 +34,16 @@ function useDraft(value: string, parse: (v: string) => PickerValues, format: (v:
   return [draft, setDraft] as const;
 }
 
-const AMPM = ['AM', 'PM'] as const;
-
 export function TimePicker({ value, onChange, size = 'sm', ...rest }: PickerProps) {
+  const lang = useLocale(); // LABIB: the segments in the interface's language («ساعة»، «دقيقة»، «ص / م»)
   const twelve = is12Hour(intlLocale(), clockHours());
   const segments = useMemo<PickerSegment[]>(() => [
     twelve
-      ? { id: 'hour', label: 'Hr.', min: 1, max: 12, placeholder: '--', name: 'Hour' }
-      : { id: 'hour', label: 'Hr.', max: 23, pad: 2, placeholder: '--', name: 'Hour' },
-    { id: 'minute', label: 'Min.', max: 59, pad: 2, placeholder: '--', name: 'Minute' },
-    ...(twelve ? [{ id: 'pm', options: AMPM, name: 'AM or PM' }] : []),
-  ], [twelve]);
+      ? { id: 'hour', label: say('labib.chat.td.hr'), min: 1, max: 12, placeholder: '--', name: say('labib.chat.td.hour') }
+      : { id: 'hour', label: say('labib.chat.td.hr'), max: 23, pad: 2, placeholder: '--', name: say('labib.chat.td.hour') },
+    { id: 'minute', label: say('labib.chat.td.min'), max: 59, pad: 2, placeholder: '--', name: say('labib.chat.td.minute') },
+    ...(twelve ? [{ id: 'pm', options: [say('labib.chat.td.am'), say('labib.chat.td.pm')], name: say('labib.chat.td.ampm') }] : []),
+  ], [twelve, lang]); // LABIB: drawn again in a new language
   const parse = (v: string): PickerValues => {
     const t = parseTime(v);
     if (!twelve || t.hour === undefined) return { hour: t.hour, minute: t.minute, pm: (t.hour ?? 0) >= 12 ? 1 : 0 };
@@ -68,25 +68,26 @@ export function TimePicker({ value, onChange, size = 'sm', ...rest }: PickerProp
       // saved with an hour and no minute: on the hour
       onConfirm={(v) => { if (v.hour !== undefined && v.minute === undefined) set({ ...v, minute: 0 }); }}
       size={size}
-      editLabel="Change the time"
-      saveLabel="Save the time"
+      editLabel={say('labib.chat.td.editTime')} // LABIB: in the interface's language
+      saveLabel={say('labib.chat.td.saveTime')}
       {...rest}
     />
   );
 }
 
-const DATE_SEGMENTS: Record<DatePart, PickerSegment> = {
-  day: { id: 'day', label: 'Day', min: 1, max: 31, placeholder: '--', name: 'Day' },
-  month: { id: 'month', label: 'Mo.', min: 1, max: 12, placeholder: '--', name: 'Month' },
-  year: { id: 'year', label: 'Yr.', min: 1, max: 9999, placeholder: '----', name: 'Year' },
-};
+// LABIB: a function, so the segments' names are said in the interface's language
+const dateSegments = (): Record<DatePart, PickerSegment> => ({
+  day: { id: 'day', label: say('labib.chat.td.day'), min: 1, max: 31, placeholder: '--', name: say('labib.chat.td.dayName') },
+  month: { id: 'month', label: say('labib.chat.td.mo'), min: 1, max: 12, placeholder: '--', name: say('labib.chat.td.month') },
+  year: { id: 'year', label: say('labib.chat.td.yr'), min: 1, max: 9999, placeholder: '----', name: say('labib.chat.td.year') },
+});
 
 const parseDateValues = (v: string): PickerValues => ({ ...parseDate(v) });
 const formatDateValues = (v: PickerValues): string => formatDate(v.year, v.month, v.day);
 
 export function DatePicker({ value, onChange, size = 'sm', ...rest }: PickerProps) {
   const locale = intlLocale();
-  const segments = useMemo(() => dateOrder(locale).map((p) => DATE_SEGMENTS[p]), [locale]);
+  const segments = useMemo(() => { const all = dateSegments(); return dateOrder(locale).map((p) => all[p]); }, [locale]); // LABIB: `dateSegments`
   const [draft, setDraft] = useDraft(value, parseDateValues, formatDateValues);
   const set = (v: PickerValues) => {
     setDraft(v);
@@ -101,8 +102,8 @@ export function DatePicker({ value, onChange, size = 'sm', ...rest }: PickerProp
       // saved as the 31st of a shorter month: the fields show the day the value carries
       onConfirm={(v) => { const d = parseDate(formatDateValues(v)); if (d.day !== undefined && d.day !== v.day) set({ ...v, day: d.day }); }}
       size={size}
-      editLabel="Change the date"
-      saveLabel="Save the date"
+      editLabel={say('labib.chat.td.editDate')} // LABIB: in the interface's language
+      saveLabel={say('labib.chat.td.saveDate')}
       {...rest}
     />
   );

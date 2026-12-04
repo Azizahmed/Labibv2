@@ -35,6 +35,7 @@ import {
   type Transition,
 } from "motion/react";
 import { cn } from "../ui/cn";
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 const GLOW: Transition = { duration: 0.5, ease: [0.22, 1, 0.36, 1] };
 const ICON: Transition = { type: "spring", duration: 0.34, bounce: 0.2 };
@@ -441,7 +442,7 @@ function VoiceNote({
         type="button"
         onClick={handleControl}
         disabled={blocked}
-        aria-label={isPlaying ? "Pause voice message" : "Play voice message"}
+        aria-label={say(isPlaying ? 'labib.chat.voiceNote.pause' : 'labib.chat.voiceNote.play') /* LABIB: Arabic */}
         whileTap={shouldReduceMotion || blocked ? undefined : { scale: 0.9 }}
         transition={shouldReduceMotion ? INSTANT : TAP}
         style={{ width: control, height: control }}
@@ -731,7 +732,7 @@ function TimeLabel({
       data-slot="voice-note-time"
       type="button"
       onClick={onCycle}
-      aria-label={`Playback speed, ${speed} times. Press to change`}
+      aria-label={say('labib.chat.voiceNote.speed', { speed })}
       className={cn(
         className,
         "cursor-pointer rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#868593]",

@@ -96,9 +96,9 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       voiceNotice(res.notice, pushToast); // LABIB: the cloud provider failed and this computer heard it
       const heard = res.text.trim();
       if (heard) text.current(heard);
-      else pushToast({ title: 'Nothing was heard', body: 'Try again a little closer to the microphone.', level: 'info' });
+      else pushToast({ title: t('labib.chat.dictate.nothingHeard'), body: t('labib.chat.dictate.closer'), level: 'info' }); // LABIB: Arabic
     } catch (e) {
-      pushToast({ title: 'Couldn’t write that down', body: errorMessage(e), level: 'error' });
+      pushToast({ title: t('labib.chat.dictate.couldNotWrite'), body: errorMessage(e), level: 'error' }); // LABIB: Arabic
     } finally {
       setDictation('idle');
     }
@@ -121,13 +121,13 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       if (models.state === 'downloading') return;
       // this Mac's own model: fetched here, and followed here (its events aren't, with another computer on screen)
       const st = onMac
-        ? await localGateway().call('voice.prepare', { only: 'speech' }).catch((e: unknown) => { pushToast({ title: 'Couldn’t download the speech model', body: errorMessage(e), level: 'error' }); return null; })
-        : await call('voice.prepare', undefined, { errorTitle: 'Couldn’t download the speech model' });
+        ? await localGateway().call('voice.prepare', { only: 'speech' }).catch((e: unknown) => { pushToast({ title: t('labib.chat.dictate.modelFailed'), body: errorMessage(e), level: 'error' }); return null; })
+        : await call('voice.prepare', undefined, { errorTitle: t('labib.chat.dictate.modelFailed') }); // LABIB: Arabic
       if (st) {
         if (onMac) {
           useMacVoice.setState({ voice: st }); followMacDownload();
           // this Mac's download isn't the line above the composer here (another computer is on screen)
-          pushToast({ title: 'Downloading the speech model', body: 'It downloads once and stays on this computer. Dictate again when it’s ready.', level: 'info' });
+          pushToast({ title: t('labib.chat.dictate.modelDownloading'), body: t('labib.chat.dictate.modelOnce'), level: 'info' }); // LABIB: Arabic
         } else setState({ voice: st });
       }
       return;
@@ -152,7 +152,7 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       setDictation('recording');
     } catch (e) {
       setDictation('idle');
-      pushToast({ title: 'Couldn’t open the microphone', body: errorMessage(e), level: 'error' });
+      pushToast({ title: t('labib.chat.dictate.noMic'), body: errorMessage(e), level: 'error' }); // LABIB: Arabic
     }
   };
 
@@ -162,16 +162,16 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
     return (
       <span className="flex shrink-0 items-center gap-1">
         <ListeningStrip levels={levels} elapsed={elapsed} />
-        <Tooltip label="Throw it away" side="top">
-          <button type="button" aria-label="Throw it away" onClick={discard} className={QUIET_ROUND}>
+        <Tooltip label={t('labib.chat.dictate.discard')} side="top">{/* LABIB: in the interface's language */}
+          <button type="button" aria-label={t('labib.chat.dictate.discard')} onClick={discard} className={QUIET_ROUND}>
             <Icon icon={X} size={14} strokeWidth={2.2} />
           </button>
         </Tooltip>
-        <Tooltip label={round ? 'Send' : t('composer.dictateStop')} side="top">
+        <Tooltip label={round ? t('labib.chat.dictate.send') : t('composer.dictateStop')} side="top">{/* LABIB: in the interface's language */}
           <button
             type="button"
             data-recording=""
-            aria-label={round ? 'Send' : t('composer.dictateStop')}
+            aria-label={round ? t('labib.chat.dictate.send') : t('composer.dictateStop')} // LABIB: in the interface's language
             onClick={() => void finish()}
             style={round ? style : undefined}
             className={round ? cn(className, 'size-7') : 'ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)] transition-[filter] duration-100 hover:brightness-90 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]'}
@@ -182,8 +182,8 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       </span>
     );
   }
-  const label = round ? 'Speak a message' : t('composer.dictate');
-  const tip = models.state === 'downloading' ? `Downloading the speech model… ${percent(models.progress)}` : label;
+  const label = round ? t('labib.chat.dictate.speak') : t('composer.dictate'); // LABIB: Arabic
+  const tip = models.state === 'downloading' ? t('labib.chat.dictate.modelProgress', { percent: percent(models.progress) }) : label;
   return (
     <Tooltip label={tip} side="top">
       <button

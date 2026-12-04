@@ -18,9 +18,10 @@ import { cachedHighlight, highlight, resolveLang } from './highlight';
 import { remarkAlerts, type AlertKind } from './remarkAlerts';
 import { MermaidSvg, useMermaid } from './MermaidDiagram';
 import { galleryProps, openGalleryAt } from './imageGallery';
+import { t as say } from '../../lib/i18n'; // LABIB: the code block's and alerts' words in the interface's language (labib.chat.md.*)
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
 
-export function CopyButton({ text, className, label = 'Copy', iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
+export function CopyButton({ text, className, label = say('labib.chat.md.copy') /* LABIB: Arabic */, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -35,12 +36,12 @@ export function CopyButton({ text, className, label = 'Copy', iconOnly }: { text
     <button
       type="button"
       onClick={copy}
-      aria-label={done ? 'Copied' : label}
-      title={done ? 'Copied' : label}
+      aria-label={done ? say('labib.chat.md.copied') : label} // LABIB: «نُسخ»
+      title={done ? say('labib.chat.md.copied') : label}
       className={cn('ab-pill inline-flex items-center gap-1 rounded-md text-muted hover:text-fg', iconOnly ? 'size-6 justify-center' : 'px-1.5 py-1 text-note', className)}
     >
       <Icon icon={done ? Check : Copy} size={iconOnly ? 12 : 14} />
-      {iconOnly ? null : done ? 'Copied' : label}
+      {iconOnly ? null : done ? say('labib.chat.md.copied') : label /* LABIB: «نُسخ» */}
     </button>
   );
 }
@@ -114,18 +115,18 @@ function CodeBlock({ node }: { node?: HastNode }) {
       actions={(
         <>
           {diagram?.ok ? (
-            <CodeHeaderButton pressed={source} onClick={() => setSource((s) => !s)} aria-label={source ? 'Show diagram' : 'Show source'}>
+            <CodeHeaderButton pressed={source} onClick={() => setSource((s) => !s)} aria-label={say(source ? 'labib.chat.md.showDiagram' : 'labib.chat.md.showSource') /* LABIB: Arabic */}>
               <Icon icon={Code} size={14} />
             </CodeHeaderButton>
           ) : null}
           {drawn ? null : (
-            <CodeHeaderButton pressed={wrap} onClick={() => setWrap((w) => !w)} aria-label={wrap ? 'Disable soft wrap' : 'Enable soft wrap'}>
+            <CodeHeaderButton pressed={wrap} onClick={() => setWrap((w) => !w)} aria-label={say(wrap ? 'labib.chat.md.wrapOff' : 'labib.chat.md.wrapOn') /* LABIB: Arabic */}>
               <Icon icon={WrapText} size={14} />
             </CodeHeaderButton>
           )}
         </>
       )}
-      footer={diagram && !diagram.ok ? <p className="chat-markdown-codeblock__note" title={diagram.error}>Couldn’t draw this diagram</p> : null}
+      footer={diagram && !diagram.ok ? <p className="chat-markdown-codeblock__note" title={diagram.error}>{say('labib.chat.md.noDiagram') /* LABIB: Arabic */}</p> : null}
     >
       {drawn ? <MermaidSvg svg={drawn} /> : <ShikiCode code={code} lang={resolveLang(fence)} />}
     </CodeFrame>
@@ -149,7 +150,7 @@ function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: R
   return (
     // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
     <blockquote data-github-alert={kind} dir={dir}>
-      <p className="markdown-alert-title"><Icon icon={alert.icon} size={15} />{alert.label}</p>
+      <p className="markdown-alert-title"><Icon icon={alert.icon} size={15} />{say(`labib.chat.md.alert.${kind}`) /* LABIB: Arabic */}</p>
       {children}
     </blockquote>
   );
