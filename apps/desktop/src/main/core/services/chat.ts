@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
 // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
 import { AGENT_IMAGE_TYPES, agentDisplayName, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
-import { AgentAuthError, elicitationContent } from '@appubot/agent-runtime';
+import { AgentAuthError, elicitationContent, permissionChoice } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import type { Role } from '../auth';
@@ -34,6 +34,8 @@ import { autoTitle, isDefaultTitle } from './threads';
 import { RESUME_PROMPT, type ResumeThread } from './updateRestart';
 import { checkCreditPick } from './credit';
 import { ROUTINE_NOTE_REASON, newNoteState, takeNote, type NoteState } from './notes';
+// LABIB: a shell command that sends, posts, pays or deletes waits the countdown with Undo (labib/packages/outward)
+import { CLAUDE_ASK_RULES, commandSpec } from '@labib/outward';
 
 type Via = Message['via'];
 type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
@@ -168,6 +170,17 @@ const SIGNED_OUT = /authentication (is )?required|not (logged|signed) in|please 
 const SOUND_EXT = /\.(ogg|oga|opus|m4a|mp3|wav|webm|aac|flac|mp4|mov)$/i;
 const hasTerminal = (m: Message, terminalId: string): boolean =>
   m.parts.some((p) => p.type === 'tool_call' && p.content.some((c) => c.type === 'terminal' && c.terminalId === terminalId));
+/**
+ * LABIB: the shell command an agent asks to run, from its tool call's input (`command`, as Claude Code, OpenCode and
+ * Codex send it; a list of words is joined), else the title of an `execute` call; undefined for any other tool.
+ */
+function commandOf(ask: PermissionAsk): string | undefined {
+  const input = ask.rawInput as { command?: unknown; cmd?: unknown } | null | undefined;
+  const c = input && typeof input === 'object' ? input.command ?? input.cmd : undefined;
+  if (typeof c === 'string' && c.trim()) return c;
+  if (Array.isArray(c) && c.every((w) => typeof w === 'string')) return (c as string[]).map((w) => (/[\s'"]/.test(w) ? `'${w.replace(/'/g, `'\\''`)}'` : w)).join(' ');
+  return ask.kind === 'execute' && ask.title ? ask.title.replace(/^`(.*)`$/s, '$1') : undefined;
+}
 const isSound = (a: { mimeType: string; name: string }): boolean => /^(audio|video)\//.test(a.mimeType) || SOUND_EXT.test(a.name);
 
 interface SentEntry { at: number; threadId?: string; userMessageId?: string; agentMessageId?: string; userMessage?: Message }
@@ -1107,6 +1120,9 @@ export class ChatService {
       fast: bot.fast,
       // LABIB: the developer Inspector's tap on the session's raw ACP traffic (`InspectorHost.session`)
       ...this.ctx.s.inspector?.session({ threadId: thread.id, botId: bot.id, providerId: thread.providerId, token }),
+      // LABIB: Claude Code asks before a shell command that sends, posts, pays or deletes, so the core can hold it
+      // (`onPermission`; labib/packages/outward); OpenCode gets the same rules in its inline config (modelEndpoints.ts)
+      claudeAsk: CLAUDE_ASK_RULES,
     };
     let info: SessionInfo | undefined;
     const resumeId = thread.acpSessionId;
@@ -2064,10 +2080,21 @@ export class ChatService {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }
+    // LABIB: a shell command that sends, posts, pays or deletes (labib/packages/outward `commandSpec`; the agents are made
+    // to ask about these, `claudeAsk` and OpenCode's config). On Full access it waits the countdown with Undo where it
+    // would have run without a word, then goes; Undo or a stopped turn answers Reject. On Approve for me the person
+    // answers it below, like any command that changes something. Only the core's gate times it; no agent reaches it.
+    const outward = commandOf(ask);
+    const spec = outward ? commandSpec(outward) : null;
+    if (spec && this.ctx.s.outward && permissionChoice(thread.providerId, thread.modeId) === 'bypassPermissions') {
+      const allow = pickAllowOnce(ask.options);
+      if (allow) return this.ctx.s.outward.holdAs({ threadId: thread.id, botId: bot.id }, spec, async () => allow, () => pickReject(ask.options) ?? null);
+    }
     // An agent with no Auto or Bypass mode of its own (Cursor, the ACP registry's) is on AppuBot's approvals: Full
     // access says yes to everything; Approve for me to reads, searches and AppuBot's own tools (the bot was given
     // those, but running app tools acts in the user's accounts), and asks you about the rest
-    if (!hasPermissionModes(thread.providerId) && (thread.modeId !== 'auto' || (ask.bridgeTool && !actsInAccounts(ask.bridgeTool)) || APPROVED_KINDS.has(ask.kind))) {
+    // (LABIB: never an outward command, which the person answers on Approve for me)
+    if (!spec && !hasPermissionModes(thread.providerId) && (thread.modeId !== 'auto' || (ask.bridgeTool && !actsInAccounts(ask.bridgeTool)) || APPROVED_KINDS.has(ask.kind))) {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }

@@ -37,6 +37,8 @@ export class FakeRuntime implements AgentRuntime {
   fastOffered = true;
   /** the kind of tool the scripted turn asks permission for */
   askKind: 'execute' | 'read' | 'edit' | 'question' = 'execute';
+  /** LABIB: the command the scripted turn asks to run (an outward one waits the countdown, labib/packages/outward) */
+  askCommand = 'ls';
   /** what the last permission request was answered with */
   lastChoice: string | null | undefined;
   /** a scripted reply: when it returns text for a prompt, the agent answers just that (no tool, no permission) */
@@ -156,7 +158,8 @@ export class FakeRuntime implements AgentRuntime {
       // Antigravity's way of asking: a permission request whose options are the answers
       ? { sessionId, toolCallId: 'interaction_1', title: 'Which colour?', kind: 'other', content: [], question: true, options: [{ optionId: '1', name: 'Red', kind: 'allow_once' }, { optionId: '2', name: 'Blue', kind: 'allow_once' }] }
       : {
-          sessionId, toolCallId: 't1', title: 'Run ls', kind: this.askKind, content: [], rawInput: { command: 'ls' },
+          // LABIB: the command asked about (`askCommand`)
+          sessionId, toolCallId: 't1', title: 'Run ls', kind: this.askKind, content: [], rawInput: { command: this.askCommand },
           options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'reject', name: 'Reject', kind: 'reject_once' }],
         });
     this.lastChoice = choice;

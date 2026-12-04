@@ -5,6 +5,7 @@
  * heard of it (`leftMs`), so a phone's clock being off doesn't matter.
  */
 import type { EventPayload } from '@appubot/protocol';
+import { actionLabel } from '@labib/outward';
 import type { MessageKey, Params } from './i18n';
 
 type Hold = EventPayload<'outward.pending'>;
@@ -37,14 +38,22 @@ export function left(item: Pick<OutwardItem, 'endsAt' | 'delayMs'>, now: number)
 
 export interface OutwardView {
   title: { key: MessageKey; params: Params };
-  /** what it runs, in the app's own words (`Gmail · send email`) */
+  /** what it runs, in the person's language (`Gmail · send email`, `Gmail · إرسال بريد إلكتروني`) */
   what: string;
   counting: boolean;
 }
 
+/**
+ * What it runs, as the person reads it: in Arabic from its parts (labib/packages/outward `actionLabel`, the words the
+ * computer's notices use too); in English, and from a computer too old to send the parts, the computer's own words.
+ */
+export function holdWhat(item: Pick<Hold, 'labels' | 'actions'>, lang: 'ar' | 'en'): string {
+  return lang === 'ar' && item.actions?.length ? item.actions.map((a) => actionLabel(a, 'ar')).join('، ') : item.labels.join(', ');
+}
+
 /** The card's words: "<bot> is about to send" while it counts, then Sent / Undone / Stopped / didn't go through. */
-export function outwardView(item: OutwardItem, botName: string | undefined): OutwardView {
-  const what = item.labels.join(', ');
+export function outwardView(item: OutwardItem, botName: string | undefined, lang: 'ar' | 'en' = 'en'): OutwardView {
+  const what = holdWhat(item, lang);
   switch (item.outcome) {
     case undefined: return { title: { key: `outward.pending.${item.kind}` as MessageKey, params: { bot: botName || '' } }, what, counting: true };
     case 'done': return { title: { key: `outward.done.${item.kind}` as MessageKey, params: {} }, what, counting: false };
