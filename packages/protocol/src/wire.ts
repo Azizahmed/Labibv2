@@ -667,7 +667,8 @@ export const Methods = {
   // LABIB: a bot's outward actions (sending, posting, paying, deleting in the person's accounts) wait a few seconds in
   // the core with Undo (labib/packages/outward). `outward.list`: the ones counting down now (a phone that just
   // connected); `outward.undo`: the person's Undo, false when it had already gone. No bot may call either.
-  'outward.list': { params: Empty, result: z.object({ items: z.array(OutwardHoldSchema) }) },
+  // `netHold`: this computer also holds its agents' network sends (a cloud computer whose egress passed its self-test)
+  'outward.list': { params: Empty, result: z.object({ items: z.array(OutwardHoldSchema), netHold: z.boolean().optional() }) },
   'outward.undo': { params: z.object({ id: Id }), result: z.object({ undone: z.boolean() }) },
   'permissions.respond': { params: z.object({ id: Id, optionId: z.string() }), result: z.object({ ok: z.literal(true) }) },
 

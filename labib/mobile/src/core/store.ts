@@ -42,11 +42,13 @@ export interface Data {
   unread: Record<string, true>;
   /** a bot's outward actions counting down with Undo, and for a moment what became of them (core/outward.ts) */
   outward: OutwardItem[];
+  /** the computer holds its agents' network sends too (`outward.list`): the "on its own" warning is softer */
+  netHold: boolean;
 }
 
 export const emptyData = (): Data => ({
   hydrated: false, bots: [], threads: [], groups: [], pending: [], system: null,
-  messages: {}, chats: {}, groupMessages: {}, groupChats: {}, unread: {}, outward: [],
+  messages: {}, chats: {}, groupMessages: {}, groupChats: {}, unread: {}, outward: [], netHold: false,
 });
 
 type P<E extends EventName> = EventPayload<E>;

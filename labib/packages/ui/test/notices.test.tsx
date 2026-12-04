@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { installTranslations } from '../src/i18n';
 import {
-  announcement, closesOnOpen, Countdown, FullAccessNote, createOutwardNotices, deckFocus, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
+  announcement, closesOnOpen, Countdown, FullAccessNote, createOutwardNotices, setNetHold, deckFocus, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
   undoChoices, undoLabel, type NoticeLike, type OutwardNotice,
 } from '../src/notices';
 
@@ -232,5 +232,25 @@ describe('the Full access warning', () => {
     expect(draw({ providerId: 'copilot', full: true, short: true })).toContain('بلا عدّ تنازلي');
     expect(draw({ providerId: 'x', full: true })).toContain('⁨هذا الوكيل⁩');
     setLocale('en');
+  });
+
+  it('is softer on a computer that holds its agents’ network sends: what is held, and what still runs at once', async () => {
+    setLocale('en');
+    setNetHold(true);
+    try {
+      const body = draw({ providerId: 'codex', full: true });
+      expect(body).toContain('Some of ⁨Codex⁩’s commands skip the countdown');
+      expect(body).toContain('Labib holds sending, posting, paying and deleting on the services it knows; other sites and scripts run straight away.');
+      expect(body).not.toContain('No countdown for');
+      expect(draw({ providerId: 'cursor', full: true, short: true })).toContain('Held on the services Labib knows');
+      expect(draw({ providerId: 'claude-code', full: true })).toBe('');
+      setLocale('ar');
+      await new Promise((r) => setTimeout(r, 50));
+      expect(draw({ providerId: 'codex', full: true })).toContain('يُمهل لبيب الإرسال والنشر والدفع والحذف على الخدمات التي يعرفها');
+    } finally {
+      setNetHold(false);
+      setLocale('en');
+    }
+    expect(draw({ providerId: 'codex', full: true })).toContain('No countdown for');
   });
 });

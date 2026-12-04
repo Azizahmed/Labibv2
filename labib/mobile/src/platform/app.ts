@@ -151,10 +151,10 @@ function dropOutward(id: string): void {
 /** What is counting down on the computer now (a phone that just connected); a computer from before has none. */
 async function loadOutward(l: ComputerLink): Promise<void> {
   try {
-    const { items } = await l.call('outward.list');
+    const { items, netHold } = await l.call('outward.list');
     if (link !== l) return;
     const now = Date.now();
-    patchData((d) => ({ ...d, outward: [...items.map((h) => heard(h, now)), ...d.outward.filter((x) => x.outcome && !items.some((h) => h.id === x.id))] }));
+    patchData((d) => ({ ...d, netHold: netHold === true, outward: [...items.map((h) => heard(h, now)), ...d.outward.filter((x) => x.outcome && !items.some((h) => h.id === x.id))] }));
   } catch { /* none to show */ }
 }
 

@@ -3,9 +3,11 @@
  * Grok, GitHub Copilot, an agent the person added: labib/packages/outward engines.ts). It says what can happen and what
  * keeps the countdown, and blocks nothing: Full access is the person's to choose, and some want it. Shown in the agent's
  * settings, Settings' default for new agents, the New agent page's approvals and (short) in the permission menu itself.
+ * On a computer that holds its agents' network sends (`netHold.ts`) it is softer: what is held, and what still isn't.
  */
 import { t } from '@appubot/chat-core';
 import { engineName, fullAccessWarns } from '@labib/outward';
+import { useNetHold } from './netHold';
 import './fullAccess.css';
 
 // a first-strong isolate: an engine's Latin name keeps its own order inside the Arabic sentence
@@ -26,16 +28,17 @@ export function FullAccessNote({ providerId, full, engine, short, className }: {
   short?: boolean;
   className?: string;
 }) {
+  const held = useNetHold();
   if (!fullAccessWarns(providerId, full)) return null;
   const name = fullAccessEngine(providerId, engine);
   // dir="auto": the menu's rows are left to right, and an Arabic line inside one still reads right to left
-  if (short) return <span dir="auto" className={['lb-full-access-short', className].filter(Boolean).join(' ')}>{t('labib.fullAccess.short')}</span>;
+  if (short) return <span dir="auto" className={['lb-full-access-short', className].filter(Boolean).join(' ')}>{t(held ? 'labib.fullAccess.held.short' : 'labib.fullAccess.short')}</span>;
   // the place's spacing goes on a wrapper: a settings card resets its rows' own borders, which would take the bar away
   return (
     <div className={className}>
       <div role="note" className="lb-full-access">
-        <strong>{t('labib.fullAccess.title', { engine: name })}</strong>
-        <span>{t('labib.fullAccess.body', { engine: name })}</span>
+        <strong>{t(held ? 'labib.fullAccess.held.title' : 'labib.fullAccess.title', { engine: name })}</strong>
+        <span>{t(held ? 'labib.fullAccess.held.body' : 'labib.fullAccess.body', { engine: name })}</span>
       </div>
     </div>
   );
