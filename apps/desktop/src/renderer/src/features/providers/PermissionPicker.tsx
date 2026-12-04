@@ -11,6 +11,7 @@ import { Check, ChevronDown, ShieldAlert, ShieldCheck, type IconComponent } from
 import { Icon, Popover, ROW_HOVER, ROW_PRESS, cn } from '../../components/ui';
 import { CHROME_TRIGGER, FIELD_TRIGGER } from './ModelPicker';
 import { useChoices } from './useChoices';
+import { FullAccessNote } from '@labib/ui/notices'; // LABIB: Full access on an engine the countdown can't hold
 
 /** Each agent's Auto and Bypass ids (Settings' default is stored as Claude Code's: `auto`, `bypassPermissions`). */
 const MODE_KIND: Record<string, 'auto' | 'bypass'> = { auto: 'auto', agent: 'auto', bypassPermissions: 'bypass', 'agent-full-access': 'bypass' };
@@ -117,6 +118,8 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
                 <span className="min-w-0 flex-1">
                   <span className={cn('block text-copy font-medium', on ? 'text-accent' : 'text-fg')}>{m.name}</span>
                   {m.description ? <span className={cn('mt-0.5 line-clamp-2 block text-note leading-snug', on ? 'text-accent/80' : 'text-muted')}>{m.description}</span> : null}
+                  {/* LABIB: said where Full access is chosen, so switching an agent to it shows what it skips */}
+                  <FullAccessNote short providerId={providerId} full={MODE_KIND[m.id] === 'bypass'} />
                 </span>
                 {on ? <Icon icon={Check} size={14} className="mt-0.5 shrink-0 text-accent" /> : <span className="size-3.5 shrink-0" />}
               </button>

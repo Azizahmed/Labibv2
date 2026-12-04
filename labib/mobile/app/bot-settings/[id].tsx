@@ -19,7 +19,7 @@ import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Header, Row, Screen, Section, Switch } from '../../src/ui/kit';
-import { LevelChoice } from '../../src/ui/team';
+import { LevelChoice, LevelWarning } from '../../src/ui/team';
 import { makeStyles, space, useTheme } from '../../src/ui/theme';
 
 export default function BotSettings() {
@@ -89,6 +89,7 @@ export default function BotSettings() {
             onChange={(l) => { setBusyLevel(l); void act(() => setLevel(bot, l)).finally(() => setBusyLevel(null)); }}
           />
           <AppText size="note" tone="muted" style={{ paddingHorizontal: space.xs }}>{t('level.desktop')}</AppText>
+          <LevelWarning level={busyLevel ?? level} providerId={bot.providerId} />
         </View>
 
         <Section title={t('bot.plugins')}>

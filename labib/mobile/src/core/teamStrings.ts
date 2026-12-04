@@ -38,6 +38,10 @@ export const teamEn = {
   'level.own.short': 'On its own',
   'level.own.body': 'Does everything without asking, with full access to your computer.',
   'level.desktop': 'On the computer these are “Approve for me” and “Full access”.',
+  // running on its own with an engine whose terminal commands the countdown can't hold (@labib/outward engines.ts)
+  'level.own.warn.title': 'No countdown for {engine}’s commands',
+  'level.own.warn': 'Running on its own, {engine} runs terminal commands and scripts without asking, so one could send, post, pay or delete with no countdown to undo it. “Never sends without you” asks you before such commands, and Claude Code and OpenCode hold them with Undo even on their own.',
+  'level.own.warn.engine': 'this agent',
 
   // Hire a bot
   'hire.title': 'Hire a bot',
@@ -172,6 +176,9 @@ export const teamAr: Record<keyof typeof teamEn | 'team.subtitle_zero' | 'team.s
   'level.own.short': 'وحده',
   'level.own.body': 'ينجز كل شيء دون أن يسأل، بوصول كامل إلى كمبيوترك.',
   'level.desktop': 'على الكمبيوتر يُسمّيان «وافق عنّي» و«وصول كامل».',
+  'level.own.warn.title': 'أوامر {engine} لا تنتظر العدّ التنازلي',
+  'level.own.warn': 'حين يعمل وحده يشغّل {engine} أوامر الطرفية والسكربتات دون أن يسأل، فقد يرسل أحدها أو ينشر أو يدفع أو يحذف دون عدّ تنازلي تتراجع فيه. «لا يرسل شيئًا دونك» يستأذنك قبل مثل هذه الأوامر، وClaude Code وOpenCode يُمهلانها بعدّ تنازلي وزر تراجع حتى حين يعملان وحدهما.',
+  'level.own.warn.engine': 'هذا الوكيل',
 
   'hire.title': 'وظّف بوتًا',
   'hire.subtitle': 'زملاء من كتالوج لبيب، لكلٍّ منهم مهاراته.',

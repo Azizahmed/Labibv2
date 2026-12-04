@@ -1,7 +1,7 @@
-/** Pieces the team screens share: how long ago, a bot's approval level as a pill and as a choice. */
+/** Pieces the team screens share: how long ago, a bot's approval level as a pill and as a choice, and its warning. */
 import { Pressable, View } from 'react-native';
 import { shortDate } from '../core/i18n';
-import { agoParts, LEVELS, type Level } from '../core/team';
+import { agoParts, LEVELS, ownLevelWarning, type Engine, type Level } from '../core/team';
 import { haptics } from '../platform/haptics';
 import type { Words } from './hooks';
 import { useWords } from './hooks';
@@ -55,9 +55,33 @@ export function LevelChoice({ value, onChange, disabled, busy }: { value: Level;
   );
 }
 
+// a first-strong isolate: an engine's Latin name keeps its own order inside the Arabic sentence
+const isolate = (s: string): string => `\u2068${s}\u2069`;
+
+/**
+ * Under the level choice: "Runs on its own" with an engine whose terminal commands skip the countdown (Codex, Cursor,
+ * Grok, Copilot, an agent the person added; @labib/outward engines.ts) says what can happen and what keeps the
+ * countdown. It blocks nothing: the level is the person's to choose.
+ */
+export function LevelWarning({ level, providerId, providers }: { level: Level; providerId: string | undefined; providers?: readonly Engine[] }) {
+  const { t } = useWords();
+  const s = useStyles();
+  const warn = ownLevelWarning(level, providerId, providers);
+  if (!warn) return null;
+  const engine = isolate(warn.engine ?? t('level.own.warn.engine'));
+  return (
+    <View style={s.warn} accessibilityRole="text">
+      <AppText size="small" weight="semibold">{t('level.own.warn.title', { engine })}</AppText>
+      <AppText size="small" tone="muted">{t('level.own.warn', { engine })}</AppText>
+    </View>
+  );
+}
+
 const useStyles = makeStyles((t) => ({
   group: { backgroundColor: t.c.raised, borderRadius: radius.card, overflow: 'hidden', borderWidth: 0.5, borderColor: t.c.hairline },
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   line: { borderTopWidth: 0.5, borderTopColor: t.c.border },
   icon: { width: 32, height: 32, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  // calm, not an error: the warning's tint on the start side (Start, so it follows Arabic's right-to-left)
+  warn: { gap: 2, paddingVertical: space.sm, paddingHorizontal: space.md, borderRadius: radius.control, borderStartWidth: 3, borderStartColor: t.c.warning, backgroundColor: t.c.warningSoft },
 }));

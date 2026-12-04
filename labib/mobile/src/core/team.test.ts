@@ -2,9 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { loadCatalogueFromDir } from '@labib/catalogue/node';
 import type { Bot, Message, Routine, Skill, Thread } from '@appubot/protocol';
 import {
-  NoEngine, agoParts, appsOffWith, engineFor, hireStarter, hireables, levelOf, marketplace, modeFor, pluginsOf, requestFor,
+  NoEngine, agoParts, appsOffWith, engineFor, hireEngineOf, hireStarter, hireables, levelOf, ownLevelWarning, marketplace, modeFor, pluginsOf, requestFor,
   routineRows, routineSlug, scheduleWords, shelves, teachDraft, teachPrompt, teamPinned, threadRows,
 } from './team';
+import { teamAr, teamEn } from './teamStrings';
 
 const catalogue = loadCatalogueFromDir();
 
@@ -64,6 +65,47 @@ describe('the approval level', () => {
   test('no mode: Claude Code and Codex ask, the other agents ran on their own', () => {
     expect(levelOf({ providerId: 'claude-code', modeId: undefined })).toBe('asks');
     expect(levelOf({ providerId: 'gemini', modeId: undefined })).toBe('own');
+  });
+});
+
+describe('running on its own with an engine whose commands skip the countdown', () => {
+  const engines = [
+    { id: 'claude-code', installed: true, enabled: true, name: 'Claude Code' },
+    { id: 'codex', installed: true, enabled: true, name: 'Codex' },
+    { id: 'my-agent', installed: true, enabled: true, name: 'My agent' },
+  ];
+  test('warns for Codex, Cursor, Grok, Copilot and an added agent on its own, with the computer’s name for it', () => {
+    expect(ownLevelWarning('own', 'codex', engines)).toEqual({ engine: 'Codex' });
+    expect(ownLevelWarning('own', 'my-agent', engines)).toEqual({ engine: 'My agent' });
+    expect(ownLevelWarning('own', 'grok')).toEqual({ engine: 'Grok' });
+    expect(ownLevelWarning('own', 'someone-elses')).toEqual({});
+  });
+  test('says nothing when it asks, for Claude Code and OpenCode, or before the engine is known', () => {
+    expect(ownLevelWarning('asks', 'codex', engines)).toBeNull();
+    expect(ownLevelWarning('own', 'claude-code', engines)).toBeNull();
+    expect(ownLevelWarning('own', 'opencode@x')).toBeNull();
+    expect(ownLevelWarning('own', undefined)).toBeNull();
+  });
+  test('the hire sheet warns about the engine hiring uses: the starter’s own, else the computer’s default', async () => {
+    const reviewer = hireables(catalogue, 'en', []).find((h) => h.card.id === 'code-reviewer')!.card;
+    const researcher = hireables(catalogue, 'en', []).find((h) => h.card.id === 'researcher')!.card;
+    expect(hireEngineOf(reviewer, engines, 'codex')).toBe('claude-code');
+    expect(hireEngineOf(researcher, engines, 'codex')).toBe('codex');
+    expect(hireEngineOf(researcher, [{ id: 'codex', installed: false, enabled: true }], 'codex')).toBeUndefined();
+    // the same engine hireStarter makes the bot on
+    const made: Record<string, unknown>[] = [];
+    const call = (async (method: string, params: Record<string, unknown>) => {
+      if (method === 'bots.create') { made.push(params); return bot('b9', { name: String(params.name) }); }
+      return method === 'bots.memory.get' ? { memory: '', path: '/x' } : { ok: true };
+    }) as never;
+    await hireStarter({ catalogue, starterId: 'researcher', lang: 'en', level: 'own', call, providers: engines, defaultProviderId: 'codex' });
+    expect(made[0]).toMatchObject({ providerId: hireEngineOf(researcher, engines, 'codex') });
+  });
+  test('its words, in English and Arabic: what can happen, and what keeps the countdown', () => {
+    expect(teamEn['level.own.warn']).toContain('terminal commands and scripts without asking, so one could send, post, pay or delete with no countdown');
+    expect(teamEn['level.own.warn']).toContain('Claude Code and OpenCode hold them with Undo');
+    expect(teamAr['level.own.warn']).toContain('أوامر الطرفية والسكربتات دون أن يسأل');
+    expect(teamAr['level.own.warn.title']).toBe('أوامر {engine} لا تنتظر العدّ التنازلي');
   });
 });
 

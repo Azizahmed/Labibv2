@@ -15,7 +15,7 @@ import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { useThisComputer } from '../../cloud/thisComputer';
 // LABIB: resting when idle (labib/packages/hibernate), this computer's own setting, drawn with these settings parts
 import { RestGroup } from '@labib/ui/RestSetting';
-import { UndoSettingRow } from '@labib/ui/notices'; // LABIB: outward actions' time to undo
+import { FullAccessNote, UndoSettingRow } from '@labib/ui/notices'; // LABIB: outward actions' time to undo, and the Full access warning
 
 /** The "Chat shows" switch is hidden for now: chats show answers only (the Mac moves saved settings back to it). */
 const SHOW_CHAT_VIEW = false;
@@ -117,6 +117,7 @@ const AGENT_CONTROL = 'sm:min-w-0 sm:max-w-[60%] sm:shrink';
 export function GeneralSection() {
   const t = useT();
   const settings = useStore((s) => s.settings);
+  const providers = useStore((s) => s.providers); // LABIB: the Full access warning names the default engine
   const lacks = useCloudLacks();
   const computer = useThisComputer();
   if (!settings) return <SectionLoading />;
@@ -166,6 +167,13 @@ export function GeneralSection() {
             onChange={(defaultModeId) => void updateSettings({ defaultModeId })}
           />
         </SettingRow>
+        {/* LABIB: new agents on Full access with an engine whose terminal commands skip the countdown (labib/packages/outward) */}
+        <FullAccessNote
+          className="mx-4 my-2.5"
+          providerId={settings.defaultProviderId}
+          engine={providers.find((p) => p.id === settings.defaultProviderId)?.name}
+          full={settings.defaultModeId === 'bypassPermissions'}
+        />
         {/* LABIB: how long a bot's outward actions wait with Undo, the computer's own (labib/packages/outward) */}
         <UndoSettingRow kit={{ SettingRow, Select }} seconds={settings.undoSeconds ?? 8} onChange={(undoSeconds) => void updateSettings({ undoSeconds })} />
       </SettingsGroup>
