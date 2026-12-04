@@ -11,6 +11,9 @@ import { turnOnNotifications, useNotificationAccess } from '../notifications/acc
 import { MicPromptMock, NotificationPromptMock, SettingsPaneMock } from './MacMocks';
 import { StepShell } from './StepShell';
 import { TaskCheck } from '../../components/rare/TaskCheck';
+import { t } from '@appubot/chat-core'; // LABIB: setup in the window's language (labib.setup.perms.*)
+import { useT } from '../../lib/i18n';
+import { MIRROR_ARROW } from './StepShell';
 
 type Nav = { onNext: () => void; onBack: () => void };
 type Key = 'accessibility' | 'screenRecording' | 'notifications' | 'microphone';
@@ -19,12 +22,23 @@ type MicAccess = 'granted' | 'denied' | 'not-asked' | 'unknown';
 /** while something is missing, how often to look again (System Settings is answered in another app) */
 const POLL_MS = 2000;
 
-const ITEMS: { key: Key; title: string; why: string; icon: typeof Bell; tint: string; optional?: boolean }[] = [
-  { key: 'accessibility', title: 'Accessibility', why: 'To click and type in your apps', icon: AccessibilityPerson, tint: '#0a84ff' },
-  { key: 'screenRecording', title: 'Screen Recording', why: 'To see what’s on the screen', icon: MonitorUp, tint: '#7d5cf5' },
-  { key: 'notifications', title: 'Notifications', why: 'To tell you when a bot is done', icon: Bell, tint: '#ff3b30', optional: true },
-  { key: 'microphone', title: 'Microphone', why: 'To hear you when you talk to a bot', icon: Mic, tint: '#ff9500', optional: true },
+// LABIB: each one's name and why are `labib.setup.perms.<key>` and `….why`
+const ITEMS: { key: Key; icon: typeof Bell; tint: string; optional?: boolean }[] = [
+  { key: 'accessibility', icon: AccessibilityPerson, tint: '#0a84ff' },
+  { key: 'screenRecording', icon: MonitorUp, tint: '#7d5cf5' },
+  { key: 'notifications', icon: Bell, tint: '#ff3b30', optional: true },
+  { key: 'microphone', icon: Mic, tint: '#ff9500', optional: true },
 ];
+const titleOf = (key: Key): string => t(`labib.setup.perms.${key}`);
+
+/**
+ * LABIB: a line with one word in bold (the app to turn on, the button to choose): the line comes from `t()` with a
+ * mark where the word goes, so each language puts it where its sentence needs it
+ */
+function withBold(key: string, word: string): ReactNode {
+  const [before, after = ''] = t(key, { app: '§', allow: '§' }).split('§');
+  return <>{before}<b className="font-medium text-fg">{word}</b>{after}</>;
+}
 
 /** The microphone's state from macOS without asking, again on focus and every few seconds until it's allowed. */
 function useMicAccess(): [MicAccess, (a: MicAccess) => void] {
@@ -58,6 +72,7 @@ export function PermissionsStep(nav: Nav) {
 }
 
 function MacPermissions({ onNext, onBack }: Nav) {
+  useT(); // LABIB: drawn again when the language changes
   const perms = useStore((s) => s.computer?.permissions);
   const notify = useNotificationAccess();
   const [mic, setMic] = useMicAccess();
@@ -105,7 +120,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
         else setMic(await native().requestMicrophone().catch(() => 'unknown' as const));
       } else {
         const pane = key === 'accessibility' ? 'accessibility' : 'screen_recording';
-        const s = await call('computer.requestPermissions', {}, { errorTitle: 'Could not ask macOS' });
+        const s = await call('computer.requestPermissions', {}, { errorTitle: t('labib.setup.perms.askFailed') });
         if (s) setState({ computer: s });
         if (!s || !s.permissions[key]) await call('computer.openSettings', { pane });
       }
@@ -119,14 +134,14 @@ function MacPermissions({ onNext, onBack }: Nav) {
   const allDone = ITEMS.every((it) => granted[it.key]);
   return (
     <StepShell
-      title="Let your bots help"
-      body="Allow a few things so bots can see and use your apps. macOS asks once; you can change them any time."
+      title={t('labib.setup.perms.title')}
+      body={t('labib.setup.perms.body')}
       width="lg"
       onBack={onBack}
       actions={
         <>
-          {!required ? <Button size="lg" variant="ghost" onClick={onNext}>Skip for now</Button> : null}
-          <Button size="lg" variant="primary" iconRight={ArrowRight} disabled={!required} onClick={onNext}>Continue</Button>
+          {!required ? <Button size="lg" variant="ghost" onClick={onNext}>{t('labib.setup.skip')}</Button> : null}
+          <Button size="lg" variant="primary" iconRight={ArrowRight} disabled={!required} onClick={onNext} className={MIRROR_ARROW}>{t('labib.setup.continue')}</Button>
         </>
       }
     >
@@ -137,7 +152,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
               <button
                 key={it.key} type="button" onClick={() => setCurrent(it.key)}
                 className={cn(
-                  'flex w-full items-center gap-3 rounded-[13px] px-3 py-2.5 text-left transition-colors duration-150 [@media(max-height:720px)]:py-1.5',
+                  'flex w-full items-center gap-3 rounded-[13px] px-3 py-2.5 text-start transition-colors duration-150 [@media(max-height:720px)]:py-1.5',
                   current === it.key ? 'bg-surface-2' : 'hover:bg-surface-2/60',
                 )}
               >
@@ -146,10 +161,10 @@ function MacPermissions({ onNext, onBack }: Nav) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-copy font-medium text-fg">
-                    {it.title}
-                    {it.optional && !granted[it.key] ? <span className="text-note font-normal text-muted">Optional</span> : null}
+                    {titleOf(it.key)}
+                    {it.optional && !granted[it.key] ? <span className="text-note font-normal text-muted">{t('labib.setup.perms.optional')}</span> : null}
                   </span>
-                  <span className="mt-px block truncate text-note text-muted">{it.why}</span>
+                  <span className="mt-px block truncate text-note text-muted">{t(`labib.setup.perms.${it.key}.why`)}</span>
                 </span>
                 <StatusMark on={granted[it.key]} />
               </button>
@@ -157,7 +172,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
           </Card>
           <p className="flex items-start gap-2 px-2 text-note leading-snug text-muted [@media(max-height:720px)]:hidden">
             <Icon icon={ShieldCheck} size={15} className="mt-px shrink-0 text-success" />
-            <span>You stay in charge: bots ask before anything risky, and you can pause them any time.</span>
+            <span>{t('labib.setup.perms.inCharge')}</span>
           </p>
         </div>
 
@@ -178,7 +193,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
           </div>
           <div className="flex min-h-[64px] items-center gap-3 px-3 pt-2 pb-1 [@media(max-height:720px)]:min-h-[52px] [@media(max-height:720px)]:pt-1.5">
             <p className="min-w-0 flex-1 text-ui leading-snug text-fg-2">
-              {done ? <Granted>{allDone ? 'Everything is allowed. You’re good to go.' : `${item.title} is on.`}</Granted> : HOW[current](mic)}
+              {done ? <Granted>{allDone ? t('labib.setup.perms.allDone') : t('labib.setup.perms.isOn', { name: titleOf(item.key) })}</Granted> : HOW[current](mic)}
             </p>
             {!done ? (
               <Button size="md" variant={(required ? 'secondary' : 'primary') satisfies ButtonVariant} loading={busy} onClick={() => void act(current)}>
@@ -192,19 +207,21 @@ function MacPermissions({ onNext, onBack }: Nav) {
   );
 }
 
+// LABIB: in the window's language; "Labib" is the app's name as macOS lists it, "Allow" the button macOS shows
+// (the pictures beside it say it in the same language: MacMocks)
 const HOW: Record<Key, (mic: MicAccess) => ReactNode> = {
-  accessibility: () => <>In System Settings, turn on <b className="font-medium text-fg">Labib</b>.</>,
-  screenRecording: () => <>Turn on <b className="font-medium text-fg">Labib</b>. If macOS asks to reopen it, say yes: you’ll be back right here.</>,
-  notifications: () => <>macOS asks at the top right. Choose <b className="font-medium text-fg">Allow</b>.</>,
+  accessibility: () => withBold('labib.setup.perms.how.accessibility', 'Labib'),
+  screenRecording: () => withBold('labib.setup.perms.how.screenRecording', 'Labib'),
+  notifications: () => withBold('labib.setup.perms.how.notifications', t('labib.setup.mac.allow')),
   microphone: (mic) => (mic === 'denied'
-    ? <>Turned off before. Turn on <b className="font-medium text-fg">Labib</b> under Microphone.</>
-    : <>macOS asks once. Choose <b className="font-medium text-fg">Allow</b>.</>),
+    ? withBold('labib.setup.perms.how.micDenied', 'Labib')
+    : withBold('labib.setup.perms.how.mic', t('labib.setup.mac.allow'))),
 };
 const ACTION: Record<Key, (mic: MicAccess, notAsked: boolean) => string> = {
-  accessibility: () => 'Open System Settings',
-  screenRecording: () => 'Open System Settings',
-  notifications: (_m, notAsked) => (notAsked ? 'Allow notifications' : 'Open System Settings'),
-  microphone: (mic) => (mic === 'denied' ? 'Open System Settings' : 'Allow microphone'),
+  accessibility: () => t('labib.setup.perms.openSettings'),
+  screenRecording: () => t('labib.setup.perms.openSettings'),
+  notifications: (_m, notAsked) => t(notAsked ? 'labib.setup.perms.allowNotifications' : 'labib.setup.perms.openSettings'),
+  microphone: (mic) => t(mic === 'denied' ? 'labib.setup.perms.openSettings' : 'labib.setup.perms.allowMic'),
 };
 
 function Granted({ children }: { children: ReactNode }) {
@@ -221,12 +238,13 @@ function StatusMark({ on }: { on: boolean }) {
 /** Windows and Linux: nothing to grant; whether computer use reaches apps there, and notifications. */
 function OtherPermissions({ onNext, onBack }: Nav) {
   const notify = useNotificationAccess();
+  useT(); // LABIB: drawn again when the language changes
   return (
     <StepShell
-      title="Let your bots help"
-      body={PLATFORM === 'win32' ? 'Windows needs no extra permissions. Here’s what bots use.' : 'Nothing to grant here. Here’s what bots use.'}
+      title={t('labib.setup.perms.title')}
+      body={t(PLATFORM === 'win32' ? 'labib.setup.perms.bodyWindows' : 'labib.setup.perms.bodyLinux')}
       onBack={onBack}
-      actions={<Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onNext}>Continue</Button>}
+      actions={<Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onNext} className={MIRROR_ARROW}>{t('labib.setup.continue')}</Button>}
     >
       <div className="mx-auto flex max-w-[560px] flex-col gap-2.5">
         <PermissionRows />
@@ -235,12 +253,12 @@ function OtherPermissions({ onNext, onBack }: Nav) {
             <Icon icon={notify === 'on' ? Check : Bell} size={16} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-copy font-medium text-fg">Notifications</span>
-            <span className="mt-0.5 block text-note leading-snug text-muted">Lets Labib tell you when a bot is done or needs you.</span>
+            <span className="block text-copy font-medium text-fg">{t('labib.setup.perms.notifications')}</span>
+            <span className="mt-0.5 block text-note leading-snug text-muted">{t('labib.setup.perms.notifyLine')}</span>
           </span>
-          {notify === 'on' ? <Badge tone="success">Allowed</Badge>
-            : notify === 'unknown' || notify === null || PLATFORM === 'linux' ? <Badge tone="neutral">Can’t tell</Badge>
-              : <Button size="sm" variant="primary" onClick={() => void turnOnNotifications()}>{notify === 'not-asked' ? 'Allow' : 'Open Settings'}</Button>}
+          {notify === 'on' ? <Badge tone="success">{t('labib.setup.perms.allowed')}</Badge>
+            : notify === 'unknown' || notify === null || PLATFORM === 'linux' ? <Badge tone="neutral">{t('labib.setup.perms.cantTell')}</Badge>
+              : <Button size="sm" variant="primary" onClick={() => void turnOnNotifications()}>{t(notify === 'not-asked' ? 'labib.setup.perms.allow' : 'labib.setup.perms.openOsSettings')}</Button>}
         </Card>
       </div>
     </StepShell>

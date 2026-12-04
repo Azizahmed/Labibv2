@@ -1,6 +1,9 @@
 import { Smartphone } from '../../components/ui/icons';
 import { Icon, SettingsCard, cn } from '../../components/ui';
-import { THIS_MACHINE } from '../../lib/platform';
+import { MACHINE } from '../../lib/platform';
+// LABIB: in the window's language (labib.signInRow.*): setup's phone step shows it
+import { t } from '@appubot/chat-core';
+import { machinePhrase } from '@labib/ui/onboarding';
 import { CloudSignIn } from '../cloud/CloudSignIn';
 
 /**
@@ -13,13 +16,13 @@ export function PairSignIn({ className, card = true }: { className?: string; car
       <div className="flex items-start gap-3 px-4 pt-4 pb-1">
         <span className="ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent"><Icon icon={Smartphone} size={18} /></span>
         <div className="min-w-0 space-y-1">
-          <div className="text-copy font-medium text-fg">Sign in to pair a phone</div>
+          <div className="text-copy font-medium text-fg">{t('labib.signInRow.pairTitle')}</div>
           <p className="max-w-xl text-note leading-normal text-muted">
-            {`Phones connect to ${THIS_MACHINE} only when both are signed in to Labib, on the same Wi-Fi, over Tailscale or from anywhere. Your bots keep working on ${THIS_MACHINE} either way.`}
+            {t('labib.signInRow.pairLine', { machine: machinePhrase('this', MACHINE) })}
           </p>
         </div>
       </div>
-      <CloudSignIn description="With Google, Apple or your email, in your browser. The pairing code shows up here once you’re back." />
+      <CloudSignIn description={t('labib.signInRow.pairWith')} />
     </>
   );
   return card ? <SettingsCard className={className}>{body}</SettingsCard> : <div className={cn(className)}>{body}</div>;

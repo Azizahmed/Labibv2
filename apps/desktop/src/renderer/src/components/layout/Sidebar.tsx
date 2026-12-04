@@ -468,17 +468,18 @@ function AccountButton({ down }: { down: boolean }) {
     ui.openSettings('billing', plan.name === freePlanWords() /* LABIB: the name is said in the interface's language */ ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
   };
   const planRows: MenuItem[] = !supported ? [] : [
-    ...(plan.upgrade ? [{ label: 'Upgrade plan', icon: CircleArrowUp, onSelect: upgrade }] : []),
-    ...(plan.inviteTeam ? [{ label: 'Invite teammates', icon: UserPlus, onSelect: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)) }] : []),
+    // LABIB: the menu's words in the window's language (labib.accountMenu.*)
+    ...(plan.upgrade ? [{ label: t('labib.accountMenu.upgrade'), icon: CircleArrowUp, onSelect: upgrade }] : []),
+    ...(plan.inviteTeam ? [{ label: t('labib.accountMenu.invite'), icon: UserPlus, onSelect: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)) }] : []),
   ];
   const items: (MenuItem | 'separator')[] = [
     ...planRows,
     ...(planRows.length ? ['separator' as const] : []),
-    { label: 'Get Labib for mobile', icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
+    { label: t('labib.accountMenu.mobile'), icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
     { label: t('labib.support.email'), icon: Mail, onSelect: emailSupport }, // LABIB: support is email only (no Crisp chat)
     { label: t('settings.page.usage'), icon: SettingsChart, onSelect: () => ui.openSettings('usage') }, // LABIB: Usage, beside Settings (the owner, 2026-12-01)
     { label: t('common.settings'), icon: Settings, hint: <span dir="ltr" className="text-note text-muted">{shortcut(',')}</span> /* LABIB: the shortcut reads left to right in Arabic too */, onSelect: () => ui.openSettings() },
-    ...(view?.signedIn ? ['separator' as const, { label: 'Log out', icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
+    ...(view?.signedIn ? ['separator' as const, { label: t('labib.accountMenu.logOut'), icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
   ];
   return (
     <Menu

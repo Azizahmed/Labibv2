@@ -4,13 +4,16 @@ import type { AuthMethod, Provider } from '@appubot/protocol';
 import { deviceSignIn, providerLogin, signsInHere } from '@appubot/chat-core';
 import { Badge, Button, Menu, cn, type MenuItem } from '../../components/ui';
 import { call, confirm } from '../../lib/actions';
-import { TERMINAL, THIS_MACHINE } from '../../lib/platform';
-import { useThisComputer } from '../cloud/thisComputer';
+import { TERMINAL } from '../../lib/platform';
+import { computerPhrase, thisMachineWords, useThisComputer } from '../cloud/thisComputer';
 import { pushToast, setState } from '../../lib/store';
 
 import { KeysDialog } from './KeysDialog';
 import { CloudLoginButton, CloudSignInDialog, SignInDialog } from '../cloud/CloudAgentLogin';
 import { useCloudLink } from '../cloud/cloudClient';
+// LABIB: an agent's Install and Log in in the window's language (labib.agent.*: setup's AI step shows them too)
+import { t } from '@appubot/chat-core';
+import { iso } from '@labib/ui/onboarding';
 
 export { ProviderLogo, ProviderMark } from './providerLogos';
 
@@ -19,7 +22,7 @@ export { ProviderLogo, ProviderMark } from './providerLogos';
  * `ids` that can't be asked whether they are signed in, to see.
  */
 export async function refreshProviders(ids?: string[], signIn = false): Promise<void> {
-  const list = await call('providers.refresh', ids ? { ids, ...(signIn ? { signIn } : {}) } : {}, { errorTitle: 'Could not refresh providers' });
+  const list = await call('providers.refresh', ids ? { ids, ...(signIn ? { signIn } : {}) } : {}, { errorTitle: t('labib.agentLogin.refreshFailed') });
   if (list) setState({ providers: list });
 }
 
@@ -60,39 +63,41 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
   const install = async () => {
     setBusy('install');
     // on an AppuBot Cloud computer the install runs there and the call ends when it is done (a minute or two)
-    const r = await call('providers.install', { id: p.id }, { errorTitle: `Could not install ${p.name}`, timeoutMs: 15 * 60_000 });
+    const r = await call('providers.install', { id: p.id }, { errorTitle: t('labib.agent.installFailed', { name: iso(p.name) }), timeoutMs: 15 * 60_000 });
     if (r && onCloud && r.ok && deviceSignIn(p)) { await refreshProviders([p.id]); setSignIn(true); }
-    else if (r && r.terminal) pushToast({ title: `Installing ${p.name}`, body: r.output.slice(-240) || `Follow the steps in ${TERMINAL}, then Refresh.`, level: 'info' });
+    else if (r && r.terminal) pushToast({ title: t('labib.agent.installingTitle', { name: iso(p.name) }), body: r.output.slice(-240) || t('labib.agent.installSteps', { terminal: iso(TERMINAL) }), level: 'info' });
     // installed by AppuBot itself (its own download or its maker's installer): the row reads "Not logged in" now
-    else if (r) pushToast({ title: r.ok ? `${p.name} is installed` : `${p.name} didn't install`, body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
+    else if (r) pushToast({ title: t(r.ok ? 'labib.agent.installedNow' : 'labib.agent.notInstalledNow', { name: iso(p.name) }), body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
     setBusy(null);
   };
   const login = async (m: AuthMethod | undefined = methods[0]) => {
     if (m?.vars?.length) return setKeysFor(m);
     if (signsInHere(p, m)) return setHereFor({ method: m });
     setBusy('auth');
-    const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: `Could not log in to ${p.name}` });
-    if (r) pushToast({ title: r.ok ? `Log in to ${p.name}` : 'Finish logging in', body: r.message ?? `Complete the login in ${TERMINAL} or your browser, then Refresh.`, level: 'info' });
+    const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: t('labib.agent.logInFailed', { name: iso(p.name) }) });
+    if (r) pushToast({ title: r.ok ? t('labib.agent.logInTitle', { name: iso(p.name) }) : t('labib.agent.finishLogIn'), body: r.message ?? t('labib.agent.logInSteps', { terminal: iso(TERMINAL) }), level: 'info' });
     setBusy(null);
   };
   const logout = () =>
     confirm({
-      title: `Log out of ${p.name}?`,
-      body: onCloud ? `This signs ${p.name} out on ${computer.name}. Bots on ${p.name} can't work until you log in again.` : `This signs ${p.name} out on ${THIS_MACHINE}, in ${TERMINAL} too. Bots on ${p.name} can't work until you log in again.`,
-      confirmLabel: 'Log out',
+      title: t('labib.agentLogin.logOut.title', { name: iso(p.name) }),
+      body: onCloud
+        ? t('labib.agentLogin.logOut.cloud', { name: iso(p.name), computer: computerPhrase(computer) })
+        : t('labib.agentLogin.logOut.here', { name: iso(p.name), machine: thisMachineWords(), terminal: iso(TERMINAL) }),
+      confirmLabel: t('labib.agentLogin.menu.logOut'),
       danger: true,
       onConfirm: async () => {
-        const r = await call('providers.logout', { id: p.id }, { errorTitle: `Could not log out of ${p.name}` });
-        if (r) pushToast({ title: r.ok ? `Logged out of ${p.name}` : `Could not log out of ${p.name}`, body: r.message, level: r.ok ? 'success' : 'warning' });
+        const r = await call('providers.logout', { id: p.id }, { errorTitle: t('labib.agentLogin.logOut.failed', { name: iso(p.name) }) });
+        if (r) pushToast({ title: t(r.ok ? 'labib.agentLogin.logOut.done' : 'labib.agentLogin.logOut.failed', { name: iso(p.name) }), body: r.message, level: r.ok ? 'success' : 'warning' });
       },
     });
   const clearKeys = () =>
     confirm({
-      title: `Remove ${p.name}'s saved key?`,
-      body: `${p.name} can't use it after this; bots on ${p.name} need another login.`,
-      confirmLabel: 'Remove',
+      title: t('labib.agentLogin.removeKey.title', { name: iso(p.name) }),
+      body: t('labib.agentLogin.removeKey.line', { name: iso(p.name) }),
+      confirmLabel: t('labib.agentLogin.removeKey.confirm'),
       danger: true,
-      onConfirm: async () => { await call('providers.clearKeys', { id: p.id }, { errorTitle: `Could not remove ${p.name}'s key` }); },
+      onConfirm: async () => { await call('providers.clearKeys', { id: p.id }, { errorTitle: t('labib.agentLogin.removeKey.failed', { name: iso(p.name) }) }); },
     });
   /** each login, for the menu of an agent that has several */
   const loginItems: MenuItem[] = methods.map((m) => ({
@@ -107,34 +112,34 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
     <Menu
       className="min-w-[220px]"
       items={loginItems}
-      trigger={(t) => <Button {...t} size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'}>Log in</Button>}
+      trigger={(tr) => <Button {...tr} size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'}>{t('labib.agent.logIn')}</Button>}
     />
   ) : (
-    <Button size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'} onClick={() => void login()}>Log in</Button>
+    <Button size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'} onClick={() => void login()}>{t('labib.agent.logIn')}</Button>
   );
 
   return (
     <div className={cn('flex min-w-0 items-center gap-1.5', className)}>
       {signIn ? <CloudSignInDialog provider={p} onClose={() => setSignIn(false)} /> : null}
       {v.kind === 'not_installed' ? (
-        <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{p.installing ? 'Installing…' : onCloud && deviceSignIn(p) ? 'Install and log in' : 'Install'}</Button>
+        <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{t(p.installing ? 'labib.agent.installing' : onCloud && deviceSignIn(p) ? 'labib.agent.installAndLogIn' : 'labib.agent.install')}</Button>
       ) : v.login === 'primary' ? loginButton('secondary') : null}
       {v.login === 'secondary' ? loginButton('ghost') : null}
       {v.kind === 'logged_in' && !compact ? (
         <Menu
           className="min-w-[200px]"
           items={[
-            ...(onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: `Log in with ${it.label}` })) : [{ label: 'Log in again', icon: LogIn, onSelect: () => void login() }]),
+            ...(onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: t('labib.agentLogin.menu.logInWith', { method: iso(it.label) }) })) : [{ label: t('labib.agentLogin.menu.logInAgain'), icon: LogIn, onSelect: () => void login() }]),
             // some CLIs (Copilot, OpenCode) have no sign-out command we can run
-            ...(p.canLogOut ? [{ label: 'Log out', icon: LogOut, danger: true, onSelect: logout }] : []),
-            ...(p.keysSaved.length ? [{ label: 'Remove saved key', icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
+            ...(p.canLogOut ? [{ label: t('labib.agentLogin.menu.logOut'), icon: LogOut, danger: true, onSelect: logout }] : []),
+            ...(p.keysSaved.length ? [{ label: t('labib.agentLogin.menu.removeKey'), icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
           ]}
-          trigger={(t) => <Button {...t} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={`${p.name} account`} title="Account" loading={busy === 'auth'} />}
+          trigger={(tr) => <Button {...tr} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={t('labib.agentLogin.menu.account', { name: p.name })} title={t('labib.agentLogin.menu.accountTitle')} loading={busy === 'auth'} />}
         />
       ) : null}
       {!compact ? (
         <Button
-          size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={`Check ${p.name} again`} title="Check again"
+          size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={t('labib.agent.checkName', { name: p.name })} title={t('labib.agent.checkAgain')}
           loading={busy === 'refresh'}
           onClick={async () => { setBusy('refresh'); await refreshProviders([p.id], !p.auth && !p.builtin); setBusy(null); }}
         />

@@ -4,7 +4,8 @@ import { ArrowRight } from '../../components/ui/icons';
 import { BotAvatar, Button } from '../../components/ui';
 import { X_HANDLE, X_URL } from '../../lib/links';
 import { native } from '../../lib/native';
-import { StepShell } from './StepShell';
+import { MIRROR_ARROW, StepShell } from './StepShell';
+import { useT } from '../../lib/i18n'; // LABIB: setup in the window's language (labib.setup.follow.*)
 
 /** X's mark */
 function XMark({ size = 16, className }: { size?: number; className?: string }) {
@@ -21,22 +22,23 @@ function XMark({ size = 16, className }: { size?: number; className?: string }) 
  */
 export function FollowStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
   const [opened, setOpened] = useState(false);
+  const t = useT(); // LABIB
   const follow = () => {
     void native().openExternal(X_URL);
     setOpened(true);
   };
   return (
     <StepShell
-      title="Follow along on X"
-      body="New features and tips, as they ship."
+      title={t('labib.setup.follow.title')}
+      body={t('labib.setup.follow.body')}
       width="sm"
       onBack={onBack}
       actions={opened
-        ? <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onNext}>Continue</Button>
+        ? <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onNext} className={MIRROR_ARROW}>{t('labib.setup.continue')}</Button>
         : (
           <>
-            <Button size="lg" variant="ghost" onClick={onNext}>Maybe later</Button>
-            <Button size="lg" variant="primary" onClick={follow} autoFocus><XMark size={14} />Follow on X</Button>
+            <Button size="lg" variant="ghost" onClick={onNext}>{t('labib.setup.maybeLater')}</Button>
+            <Button size="lg" variant="primary" onClick={follow} autoFocus><XMark size={14} />{t('labib.setup.follow.onX')}</Button>
           </>
         )}
     >
@@ -54,12 +56,12 @@ export function FollowStep({ onNext, onBack }: { onNext: () => void; onBack: () 
               type="button" onClick={follow}
               className="ab-press ab-pill squircle mb-1 h-9 rounded-control bg-fg px-4 text-copy font-semibold tracking-ui text-bg hover:opacity-90"
             >
-              Follow
+              {t('labib.setup.follow.follow')}
             </button>
           </div>
           <div className="mt-3 text-[17px] font-bold text-fg">Labib</div>
-          <div className="text-copy text-muted">{X_HANDLE}</div>
-          <p className="mt-2.5 text-copy leading-snug text-fg-2">Bots that do real work on your computer. News, tips and what’s next.</p>
+          <div dir="ltr" className="text-copy text-muted text-start rtl:text-end">{X_HANDLE}</div>
+          <p className="mt-2.5 text-copy leading-snug text-fg-2">{t('labib.setup.follow.bio')}</p>
         </div>
       </div>
       {opened ? (
@@ -67,7 +69,7 @@ export function FollowStep({ onNext, onBack }: { onNext: () => void; onBack: () 
           className="mt-4 text-center text-copy text-muted"
           initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
         >
-          Thanks! See you there.
+          {t('labib.setup.follow.thanks')}
         </motion.p>
       ) : null}
     </StepShell>

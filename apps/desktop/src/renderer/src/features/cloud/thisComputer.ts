@@ -3,8 +3,9 @@
  * the remote computer: "your AppuBot computer", or a team's "Acme Cloud Computer" (chat-core `computerDisplayName`). Settings pages
  * and dialogs that say where something is kept or runs read it, so a cloud computer's pages never say "this Mac".
  */
-import { computerDisplayName } from '@appubot/chat-core';
-import { THIS_MACHINE } from '../../lib/platform';
+import { computerDisplayName, getLocale, t } from '@appubot/chat-core';
+import { iso, machinePhrase } from '@labib/ui/onboarding';
+import { MACHINE, THIS_MACHINE } from '../../lib/platform';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
 import { YOUR_COMPUTER } from './names';
@@ -24,6 +25,19 @@ export function thisComputer(remote: boolean, teamName: string | undefined | nul
   const name = !remote ? THIS_MACHINE : teamName !== undefined && teamName !== null ? computerDisplayName({ team: teamName }) : YOUR_COMPUTER;
   return { name, cap: name.charAt(0).toUpperCase() + name.slice(1), of: `${name}’s`, remote };
 }
+
+/**
+ * LABIB: `name` in the window's language, for a sentence of Labib's strings: "this Mac" / هذا الجهاز, "your Labib
+ * computer" / كمبيوتر لبيب الخاص بك, a team's computer kept whole as it is named.
+ */
+export function computerPhrase(c: ThisComputer, lang: string = getLocale()): string {
+  if (lang !== 'ar') return c.name;
+  if (!c.remote) return machinePhrase('this', MACHINE, 'ar');
+  return c.name === YOUR_COMPUTER ? t('labib.cloudPane.yourComputer') : iso(c.name, 'ar');
+}
+
+/** LABIB: "this Mac" (lib/platform `THIS_MACHINE`), هذا الجهاز in Arabic */
+export const thisMachineWords = (lang: string = getLocale()): string => (lang === 'ar' ? machinePhrase('this', MACHINE, 'ar') : THIS_MACHINE);
 
 export function useThisComputer(): ThisComputer {
   const remote = useCloudLink((s) => s.computer === 'cloud');

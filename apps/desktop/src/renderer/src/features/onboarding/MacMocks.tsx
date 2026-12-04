@@ -8,6 +8,9 @@ import type { ReactNode } from 'react';
 import { AccessibilityPerson, Check, ChevronDown, ChevronLeft, ChevronRight, Hand, MonitorUp, Search } from '../../components/ui/icons';
 import { Icon, Logo, cn } from '../../components/ui';
 import './onboarding.css';
+// LABIB: macOS's words in the window's language (labib.setup.mac.*), laid out right to left in Arabic as macOS does
+import { t } from '@appubot/chat-core';
+import { useT } from '../../lib/i18n';
 
 /** macOS's arrow pointer, its tip at (2, 2) */
 function Pointer({ className }: { className?: string }) {
@@ -47,26 +50,28 @@ function TrafficLights() {
 /** The macOS switch: grey off, blue on (the loop flips it while the pointer presses). */
 function MacSwitch({ on, loop, className }: { on: boolean; loop?: boolean; className?: string }) {
   return (
-    <span className={cn('ob-switch relative inline-flex h-[15px] w-[26px] shrink-0 rounded-full p-[1px] transition-colors', className)} data-on={on || undefined} data-loop={loop || undefined}>
+    // LABIB: the knob's travel (onboarding.css) is drawn left to right in either direction
+    <span dir="ltr" className={cn('ob-switch relative inline-flex h-[15px] w-[26px] shrink-0 rounded-full p-[1px] transition-colors', className)} data-on={on || undefined} data-loop={loop || undefined}>
       <span className="ob-knob block size-[13px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.3)] transition-transform" />
     </span>
   );
 }
 
+// LABIB: `label` is a key (labib.setup.mac.*) where macOS translates the name; Wi‑Fi and Bluetooth stay as they are
 const SIDEBAR: { label: string; color: string; icon?: typeof Hand; selected?: boolean; gap?: boolean }[] = [
   { label: 'Wi‑Fi', color: '#0a84ff' },
   { label: 'Bluetooth', color: '#0a84ff' },
-  { label: 'Network', color: '#0a84ff' },
-  { label: 'General', color: '#8e8e93', gap: true },
-  { label: 'Accessibility', color: '#0a84ff', icon: AccessibilityPerson },
-  { label: 'Privacy & Security', color: '#0a84ff', icon: Hand, selected: true },
-  { label: 'Desktop & Dock', color: '#3a3a3c' },
-  { label: 'Displays', color: '#0a84ff' },
+  { label: 'labib.setup.mac.network', color: '#0a84ff' },
+  { label: 'labib.setup.mac.general', color: '#8e8e93', gap: true },
+  { label: 'labib.setup.mac.accessibility', color: '#0a84ff', icon: AccessibilityPerson },
+  { label: 'labib.setup.mac.privacy', color: '#0a84ff', icon: Hand, selected: true },
+  { label: 'labib.setup.mac.dock', color: '#3a3a3c' },
+  { label: 'labib.setup.mac.displays', color: '#0a84ff' },
 ];
 
 const PANES = {
-  accessibility: { title: 'Accessibility', text: 'Allow the applications below to control your computer.' },
-  screen_recording: { title: 'Screen & System Audio Recording', text: 'Allow the applications below to record the content of your screen and audio.' },
+  accessibility: { title: 'labib.setup.mac.accessibility', text: 'labib.setup.mac.accessibilityText' },
+  screen_recording: { title: 'labib.setup.mac.screenRecording', text: 'labib.setup.mac.screenRecordingText' },
 } as const;
 
 /** An app's row in the pane's list: its icon, name and switch. */
@@ -85,6 +90,7 @@ function AppRow({ icon, name, on, children, className }: { icon: ReactNode; name
  * ringed and pressed by the pointer with "Turn this on"; `on` once macOS reports it granted.
  */
 export function SettingsPaneMock({ pane, on }: { pane: keyof typeof PANES; on: boolean }) {
+  useT(); // LABIB
   const p = PANES[pane];
   return (
     <MacStage className="h-full w-full">
@@ -93,7 +99,7 @@ export function SettingsPaneMock({ pane, on }: { pane: keyof typeof PANES; on: b
         <div className="flex w-[124px] shrink-0 flex-col bg-[var(--m-side)] px-1.5 pt-2.5">
           <div className="px-1"><TrafficLights /></div>
           <div className="mt-2.5 flex h-[18px] items-center gap-1 rounded-[5px] bg-[var(--m-field)] px-1.5 text-[9.5px] text-[var(--m-muted)]">
-            <Icon icon={Search} size={9} />Search
+            <Icon icon={Search} size={9} />{t('labib.setup.mac.search')}
           </div>
           <div className="mt-1.5 flex flex-col">
             {SIDEBAR.map((s) => (
@@ -101,7 +107,7 @@ export function SettingsPaneMock({ pane, on }: { pane: keyof typeof PANES; on: b
                 <span className="flex size-[12px] shrink-0 items-center justify-center rounded-[3px] text-white" style={{ background: s.selected ? 'rgba(255,255,255,.25)' : s.color }}>
                   {s.icon ? <s.icon size={8} strokeWidth={2.4} /> : null}
                 </span>
-                <span className="truncate">{s.label}</span>
+                <span className="truncate">{s.label.startsWith('labib.') ? t(s.label) : s.label}</span>
               </div>
             ))}
           </div>
@@ -109,25 +115,26 @@ export function SettingsPaneMock({ pane, on }: { pane: keyof typeof PANES; on: b
         {/* the pane */}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-[32px] shrink-0 items-center gap-1.5 px-2.5">
-            <span className="flex text-[var(--m-muted)]"><ChevronLeft size={12} strokeWidth={2.2} /><ChevronRight size={12} strokeWidth={2.2} className="opacity-40" /></span>
-            <span className="truncate text-[11.5px] font-semibold">{p.title}</span>
+            <span className="flex text-[var(--m-muted)] rtl:-scale-x-100"><ChevronLeft size={12} strokeWidth={2.2} /><ChevronRight size={12} strokeWidth={2.2} className="opacity-40" /></span>
+            <span className="truncate text-[11.5px] font-semibold">{t(p.title)}</span>
           </div>
           <div className="px-3 pt-0.5">
-            <p className="text-[9.5px] leading-snug text-[var(--m-muted)]">{p.text}</p>
+            <p className="text-[9.5px] leading-snug text-[var(--m-muted)]">{t(p.text)}</p>
             <div className="mt-2 rounded-[7px] bg-[var(--m-group)] shadow-[0_0_0_.5px_var(--m-line)] [&>*+*]:shadow-[inset_0_.5px_0_var(--m-line)]">
-              <AppRow name="Terminal" on icon={<span className="flex size-[16px] items-center justify-center rounded-[4px] bg-[#1c1c1e] font-mono text-[7px] font-bold text-[#e5e5ea] shadow-[inset_0_0_0_.5px_rgba(255,255,255,.2)]">&gt;_</span>} />
+              <AppRow name={t('labib.setup.mac.terminal')} on icon={<span className="flex size-[16px] items-center justify-center rounded-[4px] bg-[#1c1c1e] font-mono text-[7px] font-bold text-[#e5e5ea] shadow-[inset_0_0_0_.5px_rgba(255,255,255,.2)]">&gt;_</span>} />
               <AppRow name="Labib" on={on} icon={<Logo size={16} className="rounded-[4px]" />}>
                 <span className={cn('relative rounded-full', !on && 'ob-ring')}>
                   <MacSwitch on={on} />
                 </span>
                 {!on ? (
                   <>
-                    <Callout className="top-1/2 right-[44px] -translate-y-1/2">Turn this on</Callout>
-                    <Pointer className="ob-pointer top-[13px] right-[2px]" />
+                    {/* LABIB: beside the switch at the row's end, either way; the pointer's tip lands on it */}
+                    <Callout className="top-1/2 end-[44px] -translate-y-1/2">{t('labib.setup.mac.turnOn')}</Callout>
+                    <Pointer className="ob-pointer top-[13px] right-[2px] rtl:right-auto rtl:left-[15px]" />
                   </>
                 ) : null}
               </AppRow>
-              <AppRow name="Shortcuts" on icon={<span className="size-[16px] rounded-[4px] bg-[linear-gradient(135deg,#ff5e8a,#8f5cff_55%,#2f9bff)]" />} />
+              <AppRow name={t('labib.setup.mac.shortcuts')} on icon={<span className="size-[16px] rounded-[4px] bg-[linear-gradient(135deg,#ff5e8a,#8f5cff_55%,#2f9bff)]" />} />
             </div>
             <div className="mt-1.5 flex gap-0.5 text-[11px] leading-none text-[var(--m-muted)]"><span className="px-1">+</span><span className="px-1">−</span></div>
           </div>
@@ -139,30 +146,31 @@ export function SettingsPaneMock({ pane, on }: { pane: keyof typeof PANES; on: b
 
 /** macOS's notification request at the top right: Options ⌄ opened, Allow under the pointer. */
 export function NotificationPromptMock({ on }: { on: boolean }) {
+  useT(); // LABIB
   return (
     <MacStage className="h-full w-full">
       <MenuBar />
-      <div className={cn('absolute top-[30px] right-[14px] w-[300px] origin-top-right [@media(max-height:720px)]:top-[26px] [@media(max-height:720px)]:scale-[.86]', !on && 'ob-loop')}>
+      <div className={cn('absolute top-[30px] end-[14px] w-[300px] origin-top-right rtl:origin-top-left [@media(max-height:720px)]:top-[26px] [@media(max-height:720px)]:scale-[.86]', !on && 'ob-loop')}>
         <div className="flex items-start gap-2.5 rounded-[14px] bg-[var(--m-banner)] p-2.5 shadow-[var(--m-shadow)] backdrop-blur-xl">
           <Logo size={30} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <div className="text-[10.5px] leading-snug font-semibold">“Labib” Would Like to Send You Notifications</div>
-            <div className="mt-0.5 text-[9.5px] leading-snug text-[var(--m-muted)]">Notifications may include alerts, sounds and icon badges.</div>
+            <div className="text-[10.5px] leading-snug font-semibold">{t('labib.setup.mac.notifyTitle')}</div>
+            <div className="mt-0.5 text-[9.5px] leading-snug text-[var(--m-muted)]">{t('labib.setup.mac.notifyText')}</div>
           </div>
           {on ? (
-            <span className="mt-0.5 flex h-[20px] items-center gap-1 rounded-[6px] px-1.5 text-[9.5px] font-medium text-[#28a745]"><Check size={10} strokeWidth={2.6} />Allowed</span>
+            <span className="mt-0.5 flex h-[20px] items-center gap-1 rounded-[6px] px-1.5 text-[9.5px] font-medium text-[#28a745]"><Check size={10} strokeWidth={2.6} />{t('labib.setup.mac.allowed')}</span>
           ) : (
-            <span className="mt-0.5 flex h-[20px] shrink-0 items-center gap-0.5 rounded-[6px] bg-[var(--m-button)] px-2 text-[10px] font-medium">Options<ChevronDown size={9} strokeWidth={2.4} /></span>
+            <span className="mt-0.5 flex h-[20px] shrink-0 items-center gap-0.5 rounded-[6px] bg-[var(--m-button)] px-2 text-[10px] font-medium">{t('labib.setup.mac.options')}<ChevronDown size={9} strokeWidth={2.4} /></span>
           )}
         </div>
         {!on ? (
-          <div className="relative mt-1 ml-auto w-[112px] rounded-[8px] bg-[var(--m-banner)] p-1 shadow-[var(--m-shadow)] backdrop-blur-xl">
+          <div className="relative mt-1 ms-auto w-[112px] rounded-[8px] bg-[var(--m-banner)] p-1 shadow-[var(--m-shadow)] backdrop-blur-xl">
             <div className="relative">
-              <div className="ob-hover rounded-[4px] px-2 py-[3px] text-[10.5px]">Allow</div>
+              <div className="ob-hover rounded-[4px] px-2 py-[3px] text-[10.5px]">{t('labib.setup.mac.allow')}</div>
               <Pointer className="ob-pointer top-[5px] left-[64px]" />
-              <Callout className="top-1/2 right-[calc(100%+12px)] -translate-y-1/2">Choose Allow</Callout>
+              <Callout className="top-1/2 end-[calc(100%+12px)] -translate-y-1/2">{t('labib.setup.mac.chooseAllow')}</Callout>
             </div>
-            <div className="rounded-[4px] px-2 py-[3px] text-[10.5px]">Don’t Allow</div>
+            <div className="rounded-[4px] px-2 py-[3px] text-[10.5px]">{t('labib.setup.mac.dontAllow')}</div>
           </div>
         ) : null}
       </div>
@@ -172,17 +180,18 @@ export function NotificationPromptMock({ on }: { on: boolean }) {
 
 /** macOS's microphone alert: AppuBot's icon, the reason from Info.plist, Allow under the pointer. */
 export function MicPromptMock({ on }: { on: boolean }) {
+  useT(); // LABIB
   return (
     <MacStage className="h-full w-full">
       <div className={cn('absolute top-1/2 left-1/2 w-[236px] -translate-x-1/2 -translate-y-1/2 rounded-[12px] bg-[var(--m-alert)] px-4 pt-4 pb-3 text-center shadow-[var(--m-shadow)] [@media(max-height:720px)]:scale-[.84]', !on && 'ob-loop')}>
         <Logo size={44} className="mx-auto" />
-        <div className="mt-2 text-[11px] leading-snug font-semibold">“Labib” would like to access the microphone.</div>
-        <div className="mt-1 text-[9.5px] leading-snug text-[var(--m-muted)]">Labib listens when you talk to a bot by voice.</div>
+        <div className="mt-2 text-[11px] leading-snug font-semibold">{t('labib.setup.mac.micTitle')}</div>
+        <div className="mt-1 text-[9.5px] leading-snug text-[var(--m-muted)]">{t('labib.setup.mac.micText')}</div>
         <div className="mt-3 grid grid-cols-2 gap-1.5">
-          <span className="flex h-[22px] items-center justify-center rounded-[6px] bg-[var(--m-button)] text-[10.5px] font-medium">Don’t Allow</span>
+          <span className="flex h-[22px] items-center justify-center rounded-[6px] bg-[var(--m-button)] text-[10.5px] font-medium">{t('labib.setup.mac.dontAllow')}</span>
           <span className="relative">
             <span className={cn('ob-press flex h-[22px] items-center justify-center gap-1 rounded-[6px] bg-[var(--m-blue)] text-[10.5px] font-medium text-white', !on && 'ob-ring')}>
-              {on ? <Check size={10} strokeWidth={2.6} /> : null}Allow
+              {on ? <Check size={10} strokeWidth={2.6} /> : null}{t('labib.setup.mac.allow')}
             </span>
             {!on ? <Pointer className="ob-pointer top-[10px] left-[52px]" /> : null}
           </span>
@@ -197,8 +206,8 @@ function MenuBar() {
   return (
     <div className="absolute inset-x-0 top-0 flex h-[18px] items-center gap-3 bg-[var(--m-menubar)] px-3 text-[9.5px] backdrop-blur-md">
       <span className="font-semibold">Labib</span>
-      <span>File</span><span>Edit</span><span>View</span><span>Window</span>
-      <span className="ml-auto flex items-center gap-2.5"><Icon icon={MonitorUp} size={10} /><span>9:41</span></span>
+      <span>{t('labib.setup.mac.file')}</span><span>{t('labib.setup.mac.edit')}</span><span>{t('labib.setup.mac.view')}</span><span>{t('labib.setup.mac.window')}</span>
+      <span className="ms-auto flex items-center gap-2.5"><Icon icon={MonitorUp} size={10} /><span>9:41</span></span>
     </div>
   );
 }

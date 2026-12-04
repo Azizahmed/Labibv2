@@ -44,9 +44,16 @@ export function usePlanChoice(start: { kind?: PaywallKind; interval?: CloudInter
   return { kind, setKind, interval, setInterval, members, setMembers: (n) => setMembersRaw(clampMembers(n)) };
 }
 
+/**
+ * LABIB: the site's CSS is written for English (`text-align:left`, the saving's `margin-left`); in an Arabic window
+ * the cards start at the right like the rest of the app. Kept here, not in chat-core, which the backend's page shares.
+ */
+const RTL = '[dir="rtl"] .pw{text-align:start}[dir="rtl"] .pw-save{margin-left:0;margin-inline-start:4px}';
+
 /** the shared stylesheet, once: the site's paywall CSS with the app's light/dark, and the face */
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}`;
+${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}
+${RTL}`;
 
 export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel }: {
   view: CloudAccountView;

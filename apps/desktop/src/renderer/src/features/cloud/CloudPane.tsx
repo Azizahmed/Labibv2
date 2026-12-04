@@ -13,6 +13,12 @@ import { cloudPhase, phaseWords, teamAsView } from './cloudView';
 import { RepairDialog, RepairProgress } from './FixComputer';
 import { YOUR_COMPUTER } from './names';
 import { useHeldFor } from '../../lib/connectionQuiet';
+// LABIB: in the window's language (labib.cloudPane.*): it is what a person sees as setup ends on the cloud computer
+import { getLocale, t } from '@appubot/chat-core';
+import { machinePhrase } from '@labib/ui/onboarding';
+
+/** "Back to This Mac" (the button's English, capitalised as before), "عُد إلى هذا الجهاز" */
+export const backToThisMachine = (): string => t('labib.cloudPane.back', { machine: getLocale() === 'ar' ? machinePhrase('this', MACHINE) : `This ${MACHINE}` });
 
 /**
  * The chat's place while the cloud is on screen with no saved copy to show yet (the first visit): quiet while it
@@ -23,7 +29,7 @@ export function CloudPane() {
   const link = useCloudLink();
   const account = useCloud((s) => s.view);
   // a team's computer reads as its own view (its plan and state), the person's own as the account's
-  const teamView = link.team ? account?.teams?.find((t) => t.team.id === link.team) : undefined;
+  const teamView = link.team ? account?.teams?.find((tm) => tm.team.id === link.team) : undefined;
   const view = account && teamView ? teamAsView(account, teamView) : account;
   const phase = cloudPhase(view);
   const refused = link.conn === 'unauthorized' || link.conn === 'incompatible';
@@ -45,18 +51,18 @@ export function CloudPane() {
         </span>
         <div className="flex max-w-[420px] flex-col gap-1.5">
           <h2 className="text-[18px] leading-tight font-semibold tracking-[-0.01em] text-fg">
-            {failed ? `Can’t reach ${YOUR_COMPUTER}` : 'Your bots will be here in a moment'}
+            {failed ? t('labib.cloudPane.cantReach', { computer: getLocale() === 'ar' ? t('labib.cloudPane.yourComputer') : YOUR_COMPUTER }) : t('labib.cloudPane.coming')}
           </h2>
           <p className="text-copy leading-relaxed text-muted">
             {failed
-              ? link.error ?? words.line ?? 'It hasn’t answered yet. Labib keeps trying.'
-              : 'Your bots there pick up where they left off.'}
+              ? link.error ?? words.line ?? t('labib.cloudPane.noAnswer')
+              : t('labib.cloudPane.comingLine')}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>Back to This {MACHINE}</Button>
-          {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>Try again</Button> : null}
-          {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>Account settings</Button> : null}
+          <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{backToThisMachine()}</Button>
+          {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('labib.cloudPane.tryAgain')}</Button> : null}
+          {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('labib.cloudPane.settings')}</Button> : null}
         </div>
         {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
         {running ? <div className="w-full max-w-[460px] rounded-card border border-[var(--ab-hairline)] text-start"><RepairProgress repair={running} /></div> : null}

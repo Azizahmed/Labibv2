@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { Cloud, RotateCw } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+// LABIB: its buttons in the window's language
+import { t } from '@appubot/chat-core';
+import { backToThisMachine } from './CloudPane';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { syncStripView } from './cloudCacheData';
 import { useHeldFor } from '../../lib/connectionQuiet';
@@ -26,8 +28,8 @@ export function CloudSyncStrip() {
         >
           <Icon icon={Cloud} size={13} className="text-muted" />
           <span className="truncate">{view.text}</span>
-          <Button size="sm" variant="ghost" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>Try again</Button>
-          <Button size="sm" variant="ghost" onClick={() => void switchComputer('local')}>Back to This {MACHINE}</Button>
+          <Button size="sm" variant="ghost" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('labib.cloudPane.tryAgain')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => void switchComputer('local')}>{backToThisMachine()}</Button>
         </motion.div>
       ) : null}
     </AnimatePresence>

@@ -1,11 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { SETUP_COMPUTER, setupTrialTerms, withMachine } from '@appubot/chat-core';
+// LABIB: setup in the window's language (labib.setup.*)
+import { iso, machinePhrase } from '@labib/ui/onboarding';
+import { useT } from '../../lib/i18n';
+import { trialTerms } from './ComputerStep';
+import { MIRROR_ARROW } from './StepShell';
 import { ArrowRight, Check, Cloud, ExternalLink, type IconComponent } from '../../components/ui/icons';
 import { Button, Icon, Spinner } from '../../components/ui';
-import { MACHINE, THIS_MACHINE } from '../../lib/platform';
+import { MACHINE } from '../../lib/platform';
 import { buyCloud, loadCloud, signInToCloud, useCloud } from '../cloud/cloudAccount';
-import { SOLD_OUT_TEXT } from '../cloud/names';
 import type { PlanPick } from './PlansStep';
 import type { CloudStage } from './setupFlow';
 import { StepShell } from './StepShell';
@@ -47,6 +50,7 @@ export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlan
   onBack: () => void;
 }) {
   const busy = useCloud((s) => s.busy);
+  const t = useT(); // LABIB
   const waiting = stage.kind === 'loading' || stage.kind === 'sign-in' || stage.kind === 'making' || (stage.kind === 'plans' && !!pick);
   useEffect(() => {
     if (!waiting) return;
@@ -65,66 +69,70 @@ export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlan
     // `onOpen` is the caller's latest; the computer is what this follows
   }, [ready?.team, ready?.name]);
 
-  const own = withMachine(SETUP_COMPUTER.own, MACHINE);
+  const own = t('labib.setup.useOwn', { machine: machinePhrase('this', MACHINE) });
+  const thisOne = machinePhrase('this', MACHINE);
   const useOwn = <Button size="lg" variant="ghost" onClick={onOwn}>{own}</Button>;
   const screen = ((): Screen => {
     switch (stage.kind) {
       case 'loading':
-        return { mark: <Mark spin />, title: 'Reading your account', body: 'One moment.', second: useOwn };
+        return { mark: <Mark spin />, title: t('labib.setup.cloud.loading'), body: t('labib.setup.cloud.loadingLine'), second: useOwn };
       case 'sign-in':
         return {
           mark: <Mark icon={ExternalLink} />,
-          title: 'Sign in in your browser',
-          body: 'The sign-in page is open in your browser. Sign in there and come back: this screen carries on by itself.',
-          primary: <Button size="lg" variant="primary" loading={!!busy.signIn} onClick={() => void signInToCloud()}>Open the page again</Button>,
+          title: t('labib.setup.cloud.signIn'),
+          body: t('labib.setup.cloud.signInLine'),
+          primary: <Button size="lg" variant="primary" loading={!!busy.signIn} onClick={() => void signInToCloud()}>{t('labib.setup.cloud.signInAgain')}</Button>,
           second: useOwn,
         };
       case 'plans':
         return pick ? {
           mark: <Mark icon={ExternalLink} />,
-          title: 'Finish in your browser',
-          body: 'The checkout is open in your browser. Once it is done, your cloud computer is set up and this screen carries on by itself.',
-          note: setupTrialTerms(trialDays),
-          primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members)}>Open the checkout again</Button>,
-          second: <Button size="lg" variant="ghost" onClick={onPlans}>Pick another plan</Button>,
+          title: t('labib.setup.cloud.checkout'),
+          body: t('labib.setup.cloud.checkoutLine'),
+          note: trialTerms(trialDays),
+          primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members)}>{t('labib.setup.cloud.checkoutAgain')}</Button>,
+          second: <Button size="lg" variant="ghost" onClick={onPlans}>{t('labib.setup.cloud.otherPlan')}</Button>,
           quiet: true,
         } : {
           mark: <Mark icon={Cloud} tone="quiet" />,
-          title: 'No cloud computer here yet',
-          body: stage.invites.length ? 'This account has no cloud computer yet, but a team has invited you. The plans have it.' : 'This account has no cloud computer yet. Pick a plan to get one.',
-          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onPlans} autoFocus>See plans</Button>,
+          title: t('labib.setup.cloud.none'),
+          body: t(stage.invites.length ? 'labib.setup.cloud.noneInvited' : 'labib.setup.cloud.noneLine'),
+          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onPlans} className={MIRROR_ARROW} autoFocus>{t('labib.setup.seePlans')}</Button>,
           second: useOwn,
         };
       case 'making':
         return {
           mark: <Mark spin />,
-          title: 'Setting up your cloud computer',
-          body: stage.line || 'This takes a few minutes.',
-          note: `You can wait here, or set up ${THIS_MACHINE} meanwhile: your cloud computer is in the sidebar’s computer menu once it is ready.`,
+          title: t('labib.setup.cloud.making'),
+          // the backend's progress line ("Starting Labib…", Arabic by its words in phaseWords), else how long it takes
+          body: stage.line || t('labib.setup.cloud.makingLine'),
+          note: t('labib.setup.cloud.makingNote', { machine: thisOne }),
           // paid for and on its way: this computer is as well, not instead
-          second: <Button size="lg" variant="ghost" onClick={onOwn}>{`Set up ${THIS_MACHINE} meanwhile`}</Button>,
+          second: <Button size="lg" variant="ghost" onClick={onOwn}>{t('labib.setup.cloud.meanwhile', { machine: thisOne })}</Button>,
         };
       case 'ready':
         return {
           mark: <Mark icon={Check} tone="success" />,
-          title: `${stage.name} is ready`,
-          body: `Your bots work there, day and night, with Claude included. You can set up ${THIS_MACHINE} too, any time, from the computer menu.`,
-          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} loading={opening} onClick={() => onOpen(stage.team)} autoFocus>Open it</Button>,
+          title: t('labib.setup.cloud.ready', { name: iso(stage.name) }),
+          body: t('labib.setup.cloud.readyLine', { machine: thisOne }),
+          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} loading={opening} onClick={() => onOpen(stage.team)} className={MIRROR_ARROW} autoFocus>{t('labib.setup.cloud.openIt')}</Button>,
         };
-      case 'held':
+      case 'held': {
         return {
           mark: <Mark icon={Cloud} tone="quiet" />,
+          // Billing's own words for the phase (cloudView `phaseWords`, Arabic with its dates)
           title: stage.label,
           body: stage.line,
-          note: 'Billing has what to do, in Settings once setup is done.',
-          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onOwn} autoFocus>{`Set up ${THIS_MACHINE} for now`}</Button>,
+          note: t('labib.setup.cloud.heldNote'),
+          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onOwn} className={MIRROR_ARROW} autoFocus>{t('labib.setup.cloud.forNow', { machine: thisOne })}</Button>,
         };
+      }
       case 'sold-out':
         return {
           mark: <Mark icon={Cloud} tone="quiet" />,
-          title: 'Sold out for now',
-          body: SOLD_OUT_TEXT,
-          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onOwn} autoFocus>{`Set up ${THIS_MACHINE}`}</Button>,
+          title: t('labib.setup.cloud.soldOut'),
+          body: t('labib.setup.cloud.soldOutLine'),
+          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onOwn} className={MIRROR_ARROW} autoFocus>{t('labib.setup.cloud.setUp', { machine: thisOne })}</Button>,
         };
     }
   })();

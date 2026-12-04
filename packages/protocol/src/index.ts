@@ -27,3 +27,5 @@ export * from './transfer';
 export * from './groups';
 export * from './freeModels';
 export * from './carry';
+// LABIB: a new bot's folder name, Arabic names written in Latin letters
+export * from './botFolder';
