@@ -12,6 +12,7 @@ import { MACHINE } from '../../lib/platform';
 import { CopyButton } from './Markdown';
 import { ReactionButton } from './Reactions';
 import { messageInfo, type InfoSource } from '@appubot/chat-core';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 /** shows while its group is hovered, one of its buttons has focus, or a picker/menu of it is open */
 export const HOVER_ACTIONS = 'opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100';
@@ -68,9 +69,9 @@ export function MessageActions({ text, msg, sent, at, side, sentLabel = 'Sent', 
   className?: string;
 }) {
   const more = sent
-    ? <DetailsMenu label="Message info" icon={Info} rows={sentRows(sent)} side={side} />
-    : <DetailsMenu label="More" icon={MoreHorizontal} rows={[{ label: `${sentLabel} ${fullTime(at)}`, icon: Clock }]} side={side} />;
-  const copy = text?.trim() ? <CopyButton text={text} label={msg ? 'Copy reply' : 'Copy message'} iconOnly className="hover:bg-fg/5" /> : null;
+    ? <DetailsMenu label={say('labib.app.c.msgInfo') /* LABIB: Arabic */} icon={Info} rows={sentRows(sent)} side={side} />
+    : <DetailsMenu label={say('labib.app.c.more')} icon={MoreHorizontal} rows={[{ label: `${sentLabel} ${fullTime(at)}`, icon: Clock }]} side={side} />;
+  const copy = text?.trim() ? <CopyButton text={text} label={msg ? say('labib.app.c.copyReply') : say('labib.app.c.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
   const react = msg ? <ReactionButton msg={msg} /> : null;
   return (
     <div className={cn('flex shrink-0 items-center gap-0.5', HOVER_ACTIONS, className)}>

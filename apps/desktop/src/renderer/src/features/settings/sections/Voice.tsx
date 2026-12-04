@@ -203,7 +203,8 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
               className={cn(SETTINGS_ROW, 'flex w-full items-center gap-2 text-left text-copy text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]')}
             >
               <span className="flex-1">{othersLabel(others.length)}</span>
-              <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-150', more && 'rotate-90')} />
+              {/* LABIB: the chevron turns the logical way in right to left */}
+              <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-150', more && 'rotate-90 rtl:-rotate-90')} />
             </button>
             {more ? <div id={moreId} className="contents">{others.map(view)}</div> : null}
           </>
@@ -241,7 +242,8 @@ function Storage({ models }: { models: VoiceModelStatus[] }) {
           <span className={cn('flex-1', SETTINGS_ROW_TITLE)}>
             Voice files <span className="font-normal text-muted">· {voiceModelSize(bytes)}</span>
           </span>
-          <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-150', open && 'rotate-90')} />
+          {/* LABIB: the chevron turns the logical way in right to left */}
+          <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-150', open && 'rotate-90 rtl:-rotate-90')} />
         </button>
         {open ? (
           <div id={bodyId} className="contents">

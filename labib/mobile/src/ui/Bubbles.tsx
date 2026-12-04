@@ -8,7 +8,7 @@ import { memo, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { sentBubble } from '@appubot/chat-core';
 import type { Bot } from '@appubot/protocol';
-import { durationText, failedWords, liveStep, spotIn, stepsTally, type Block, type BubbleSpot, type Row, type RoomRow, type Step } from '../core/chatView';
+import { durationText, failedWords, liveStep, spotIn, stepWords, stepsTally, type Block, type BubbleSpot, type Row, type RoomRow, type Step } from '../core/chatView';
 import { retrySend, undoLearned } from '../platform/app';
 import { haptics } from '../platform/haptics';
 import { BotFace } from './BotFace';
@@ -45,6 +45,13 @@ function Files({ names }: { names: string[] }) {
   );
 }
 
+/** One step's line: said in Arabic when its verb is known, else the agent's English, which reads left to right. */
+function StepText({ text }: { text: string }) {
+  const { lang } = useWords();
+  const said = stepWords(text, lang);
+  return <AppText size="small" tone="fg2" numberOfLines={2} style={{ flex: 1, writingDirection: said === text ? 'ltr' : 'rtl' }} fontText={said}>{said}</AppText>;
+}
+
 /** The work of a reply folded to one line ("Worked for 20s ˅"); live, the step it is on. Opens to the steps. */
 function WorkLine({ steps, live, workedMs }: { steps: Step[]; live: boolean; workedMs?: number }) {
   const [open, setOpen] = useState(false);
@@ -54,7 +61,7 @@ function WorkLine({ steps, live, workedMs }: { steps: Step[]; live: boolean; wor
   const tally = stepsTally(steps);
   const now = liveStep(steps);
   const label = live
-    ? (now ? now.text : t('chat.steps.working'))
+    ? (now ? stepWords(now.text, lang) : t('chat.steps.working'))
     : workedMs !== undefined ? `${t('chat.worked', { time: durationText(workedMs, lang) })} · ${tn('chat.steps', tally.count)}` : tn('chat.steps', tally.count);
   return (
     <View style={{ gap: space.xs }}>
@@ -73,8 +80,8 @@ function WorkLine({ steps, live, workedMs }: { steps: Step[]; live: boolean; wor
           {steps.map((st) => (
             <View key={st.id} style={s.step}>
               <Dot tone={st.status === 'failed' ? 'danger' : st.status === 'running' ? 'attention' : 'success'} size={7} />
-              {/* a tool's own sentence: the agent's words and paths, which read left to right */}
-              <AppText size="small" tone="fg2" numberOfLines={2} style={{ flex: 1, writingDirection: 'ltr' }} fontText={st.text}>{st.text}</AppText>
+              {/* a tool's own sentence, its verb in the app's language (stepWords); left to right when it stays English */}
+              <StepText text={st.text} />
             </View>
           ))}
         </View>

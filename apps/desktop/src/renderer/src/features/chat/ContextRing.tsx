@@ -4,6 +4,8 @@ import { formatTokens } from '@appubot/chat-core';
 import { Button, Popover, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { wantCommands } from './threadCommands';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 
 /*
  * How full the chat's context is (Synara's ring beside the model): the agent's own count (`Thread.context`, from ACP
@@ -36,9 +38,9 @@ export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?:
       <span ref={anchor} className="inline-flex">
         <button
           type="button"
-          aria-label={`Context ${pct}% full`}
+          aria-label={say('labib.app.c.ctxFull', { pct }) /* LABIB: Arabic */}
           aria-expanded={open}
-          title={`Context ${pct}% full`}
+          title={say('labib.app.c.ctxFull', { pct })}
           onClick={() => { if (!open) wantCommands(thread.id); setOpen((o) => !o); }}
           className={cn('flex size-7 items-center justify-center rounded-full hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', tone)}
         >
@@ -52,22 +54,22 @@ export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?:
           </svg>
         </button>
       </span>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" align="end" label="Context" className="w-[280px] rounded-card">
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" align="end" label={say('labib.app.c.ctx') /* LABIB: Arabic */} className="w-[280px] rounded-card">
         <div className="flex flex-col gap-2.5 p-3.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-copy font-medium text-fg">Context</span>
-            <span className={cn('text-note tabular-nums', tone)}>{pct}% full</span>
+            <span className="text-copy font-medium text-fg">{say('labib.app.c.ctx')}</span>
+            <span className={cn('text-note tabular-nums', tone)}>{say('labib.app.c.pctFull', { pct })}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
             <div className={cn('h-full rounded-full bg-current', tone)} style={{ width: `${Math.max(2, pct)}%` }} />
           </div>
-          <p className="text-note tabular-nums text-muted">{formatTokens(ctx.used)} of {formatTokens(ctx.size)} tokens</p>
+          <p className="text-note tabular-nums text-muted">{say('labib.app.c.tokens', { used: iso(formatTokens(ctx.used)), size: iso(formatTokens(ctx.size)) }) /* LABIB: Arabic */}</p>
           <p className="text-note leading-snug text-muted">
-            When it fills up, {name} compacts the chat: it sums up the earlier turns to make room and carries on.
+            {say('labib.app.c.compactWhy', { name: iso(name) }) /* LABIB: Arabic */}
           </p>
           {canCompact ? (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void compact()} title={busy ? `Once ${name} is done` : undefined}>
-              Compact now
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void compact()} title={busy ? say('labib.app.c.onceDone', { name: iso(name) }) : undefined}>
+              {say('labib.app.c.compactNow') /* LABIB: Arabic */}
             </Button>
           ) : null}
         </div>

@@ -8,6 +8,8 @@ import { WhatsNewDialog } from '../../features/whatsNew/WhatsNew';
 import { ImageGallery } from '../../features/chat/GalleryDialog';
 import { FileViewer } from '../../features/files/FileViewer';
 import { LaunchGiftDialog } from '../../features/promo/LaunchGiftDialog';
+import { getLocale } from '@appubot/chat-core';
+import { t as say, tn as sayN, machineParams } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 /*
  * The dialogs a launch rarely needs are chunks of their own (~160 KB the window no longer parses before it can draw):
@@ -46,7 +48,7 @@ function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> |
       title={modal?.title}
       footer={
         <>
-          <Button variant="ghost" onClick={ui.closeModal}>Cancel</Button>
+          <Button variant="ghost" onClick={ui.closeModal}>{say('labib.app.c.cancel') /* LABIB: Arabic */}</Button>
           <Button
             variant={modal?.danger ? 'danger' : 'primary'}
             loading={busy}
@@ -57,7 +59,7 @@ function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> |
               try { await modal.onConfirm(); } finally { setBusy(false); ui.closeModal(); }
             }}
           >
-            {modal?.confirmLabel ?? 'Confirm'}
+            {modal?.confirmLabel ?? say('labib.app.c.confirm') /* LABIB: Arabic */}
           </Button>
         </>
       }
@@ -79,15 +81,15 @@ function QuitDialog() {
       open={!!prompt}
       onClose={() => answerQuit(false)}
       size="sm"
-      title="Quit Labib?"
+      title={say('labib.app.c.quitTitle') /* LABIB: Arabic */}
       footer={
         <>
-          <Button variant="ghost" onClick={() => answerQuit(false)}>Cancel</Button>
-          <Button variant={working ? 'danger' : 'primary'} data-autofocus onClick={() => answerQuit(true)}>Quit</Button>
+          <Button variant="ghost" onClick={() => answerQuit(false)}>{say('labib.app.c.cancel')}</Button>
+          <Button variant={working ? 'danger' : 'primary'} data-autofocus onClick={() => answerQuit(true)}>{say('labib.app.c.quit')}</Button>
         </>
       }
     >
-      <p className="text-copy leading-relaxed text-fg-2">{quitBody(working)}</p>
+      <p className="text-copy leading-relaxed text-fg-2">{getLocale() === 'ar' ? `${working ? sayN('labib.app.c.quitWorking', working) : ''}${say('labib.app.c.quitBody', machineParams())}` : quitBody(working) /* LABIB: Arabic */}</p>
     </Dialog>
   );
 }

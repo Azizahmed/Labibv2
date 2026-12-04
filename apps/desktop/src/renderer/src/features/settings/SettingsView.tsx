@@ -235,7 +235,8 @@ function SettingsResults({ results, at, setAt, onPick }: {
         ))}
         {!results.length ? <p role="status" className="px-3 py-10 text-center text-copy text-muted">{t('settings.search.none')}</p> : null}
       </div>
-      <PaletteFooter verb={results.length ? 'Open' : undefined} escKeys={['esc']} escLabel="Clear" />
+      {/* LABIB: in the interface's language */}
+      <PaletteFooter verb={results.length ? t('labib.app.qs.open') : undefined} escKeys={['esc']} escLabel={t('labib.app.qs.clear')} />
     </div>
   );
 }

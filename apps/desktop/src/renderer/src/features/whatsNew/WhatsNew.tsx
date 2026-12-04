@@ -161,7 +161,7 @@ function ReleaseRow({ notes, defaultOpen, divider }: { notes: ReleaseNotes; defa
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center gap-2.5 rounded-control py-2.5 text-left focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
       >
-        <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-200', open && 'rotate-90')} />
+        <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-200', open && 'rotate-90 rtl:-rotate-90')} />
         <span className="text-copy font-medium text-fg">{releaseDate(notes.version)}</span>
         <span className="min-w-0 flex-1 truncate text-copy text-muted">{notes.features[0]?.title}</span>
         <span className="shrink-0 text-note text-muted tabular-nums">{notes.features.length} {notes.features.length === 1 ? 'update' : 'updates'}</span>
@@ -208,7 +208,7 @@ export function WhatsNewDialog() {
         release ? (
           <>
             {ALL.length > 1 ? (
-              <Button variant="ghost" iconRight={ArrowRight} className="mr-auto" onClick={() => useWhatsNew.setState({ view: { kind: 'all', open: release.version } })}>
+              <Button variant="ghost" iconRight={ArrowRight} className="me-auto" onClick={() => useWhatsNew.setState({ view: { kind: 'all', open: release.version } })}>
                 All updates
               </Button>
             ) : null}
@@ -217,7 +217,7 @@ export function WhatsNewDialog() {
         ) : (
           <>
             {useWhatsNew.getState().card ? (
-              <Button variant="ghost" icon={ArrowLeft} className="mr-auto" onClick={() => { const c = useWhatsNew.getState().card; if (c) useWhatsNew.setState({ view: { kind: 'release', version: c.version } }); }}>
+              <Button variant="ghost" icon={ArrowLeft} className="me-auto" onClick={() => { const c = useWhatsNew.getState().card; if (c) useWhatsNew.setState({ view: { kind: 'release', version: c.version } }); }}>
                 Back
               </Button>
             ) : null}

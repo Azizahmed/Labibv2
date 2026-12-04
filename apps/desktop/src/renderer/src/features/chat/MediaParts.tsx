@@ -25,6 +25,8 @@ import { seedOf } from '../voice/VoiceNote';
 import { useCloudFiles } from '../cloud/cloudClient';
 import { downloadRemoteFile, progressLabel, useFileProgress, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
 import { galleryProps, openGalleryAt } from './imageGallery';
+import { iso, showInWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
+import { t } from '../../lib/i18n';
 
 type ImagePart = Extract<Part, { type: 'image' }>;
 
@@ -85,21 +87,23 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
   return (
     <div className={cn('group/pic relative overflow-hidden bg-surface-2', box.className)} style={box.style}>
       {src ? (
-        <button type="button" aria-label="Open image" {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+        // LABIB: in the interface's language
+        <button type="button" aria-label={t('labib.app.file.openImage')} {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
           <RevealImg src={src} alt={file?.name ?? ''} />
         </button>
       ) : null}
       {busy ? (
-        <span role="status" className="absolute bottom-2 left-2 flex h-6 items-center gap-1.5 rounded-[8px] bg-black/55 px-2 text-note text-white tabular-nums backdrop-blur-sm">
+        <span role="status" className="absolute bottom-2 start-2 flex h-6 items-center gap-1.5 rounded-[8px] bg-black/55 px-2 text-note text-white tabular-nums backdrop-blur-sm">
           {sending === undefined ? <Spinner size={11} /> : null}{busy}
         </span>
       ) : file && sending === undefined ? (
-        <span className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity duration-150 group-hover/pic:opacity-100 focus-within:opacity-100">
-          <button type="button" aria-label="Open" title="Open" onClick={() => openInApp(file)} className={action}><Icon icon={ExternalLink} size={14} /></button>
+        // LABIB: logical sides, and the buttons in the interface's language
+        <span className="absolute top-2 end-2 flex gap-1 opacity-0 transition-opacity duration-150 group-hover/pic:opacity-100 focus-within:opacity-100">
+          <button type="button" aria-label={t('labib.app.file.open')} title={t('labib.app.file.open')} onClick={() => openInApp(file)} className={action}><Icon icon={ExternalLink} size={14} /></button>
           {remote ? (
-            <button type="button" aria-label="Download" title="Save to this Mac’s Downloads folder" onClick={() => void downloadRemoteFile(file)} className={action}><Icon icon={Download} size={14} /></button>
+            <button type="button" aria-label={t('labib.app.file.download')} title={t('labib.app.file.downloadTitle')} onClick={() => void downloadRemoteFile(file)} className={action}><Icon icon={Download} size={14} /></button>
           ) : file.path ? (
-            <button type="button" aria-label="Show in Finder" title="Show in Finder" onClick={() => void native().showInFolder(file.path!)} className={action}><Icon icon={FolderOpen} size={14} /></button>
+            <button type="button" aria-label={showInWords('Show in Finder')} title={showInWords('Show in Finder')} onClick={() => void native().showInFolder(file.path!)} className={action}><Icon icon={FolderOpen} size={14} /></button>
           ) : null}
         </span>
       ) : null}
@@ -112,7 +116,7 @@ function typeLabel(f: FileAttachment): string {
   if (f.mimeType === 'text/markdown') return 'Markdown';
   if (f.mimeType.startsWith('image/')) return f.mimeType.slice(6).toUpperCase();
   const ext = /\.([a-z0-9]{1,6})$/i.exec(f.name)?.[1];
-  return ext ? ext.toUpperCase() : 'File';
+  return ext ? ext.toUpperCase() : t('labib.app.file.kind'); // LABIB: Arabic
 }
 
 /** Audio and video Chromium plays: a song plays in its card, a clip in its own box. */
@@ -136,10 +140,11 @@ function FileCard({ file, sending }: { file: FileAttachment; sending?: string })
   const media = playable(file);
   const actions = (
     <>
-      <Button size="xs" variant="ghost" icon={ExternalLink} onClick={() => openInApp(file)}>Open</Button>
+      {/* LABIB: in the interface's language */}
+      <Button size="xs" variant="ghost" icon={ExternalLink} onClick={() => openInApp(file)}>{t('labib.app.file.open')}</Button>
       {remote ? (
-        <Button size="xs" variant="ghost" icon={Download} title="Save to this Mac’s Downloads folder" onClick={() => void downloadRemoteFile(file)}>Download</Button>
-      ) : file.path ? <Button size="xs" variant="ghost" icon={FolderOpen} onClick={() => void native().showInFolder(file.path!)}>Reveal</Button> : null}
+        <Button size="xs" variant="ghost" icon={Download} title={t('labib.app.file.downloadTitle')} onClick={() => void downloadRemoteFile(file)}>{t('labib.app.file.download')}</Button>
+      ) : file.path ? <Button size="xs" variant="ghost" icon={FolderOpen} onClick={() => void native().showInFolder(file.path!)}>{t('labib.app.file.reveal')}</Button> : null}
     </>
   );
   // a song, a recording or a clip: one card, the player over its name and Open / Download
@@ -154,13 +159,14 @@ function FileCard({ file, sending }: { file: FileAttachment; sending?: string })
             seed={seedOf(file.id)}
             bars={40}
             size="sm"
-            aria-label={`Play ${file.name}`}
+            aria-label={t('labib.app.file.play', { name: file.name }) /* LABIB: Arabic */}
             className="w-full"
           />
         ) : <ClipPlayer src={url} shapeKey={`${remote ?? 'local'}:${file.id}`} />}
-        <div className="flex min-w-0 items-center gap-1 pl-2">
+        {/* LABIB: logical sides; the size keeps its own order ("47 KB") in right to left */}
+        <div className="flex min-w-0 items-center gap-1 ps-2">
           <span className="min-w-0 flex-1 truncate text-note text-muted" title={file.name}>
-            <span className="font-medium text-fg-2">{file.name}</span>{' · '}{bytes(file.size)}
+            <span className="font-medium text-fg-2">{file.name}</span>{' · '}{iso(bytes(file.size))}
           </span>
           {actions}
         </div>
@@ -168,14 +174,15 @@ function FileCard({ file, sending }: { file: FileAttachment; sending?: string })
     );
   }
   const tile = (
-    <div className="flex max-w-[420px] items-center gap-3 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] py-2 pr-2 pl-2.5">
+    // LABIB: logical sides
+    <div className="flex max-w-[420px] items-center gap-3 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] py-2 pe-2 ps-2.5">
       {/* a rounded square, like every row's thumbnail (two-line rows), not a circle */}
       <span className="squircle flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-2 text-muted">
         <Icon icon={file.mimeType === 'application/pdf' || file.mimeType.startsWith('text/') ? FileText : media === 'audio' ? Music : media === 'video' ? Video : File} size={18} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-copy font-medium text-fg" title={file.name}>{file.name}</span>
-        <span className="truncate text-note text-muted" title={file.caption}>{[bytes(file.size), typeLabel(file), file.caption].filter(Boolean).join(' · ')}</span>
+        <span className="truncate text-note text-muted" title={file.caption}>{[iso(bytes(file.size)), iso(typeLabel(file)), file.caption].filter(Boolean).join(' · ') /* LABIB: each part keeps its own order */}</span>
       </span>
       {sending !== undefined ? (
         sending ? <span role="status" className="flex h-7 shrink-0 items-center gap-1.5 px-2 text-ui text-muted tabular-nums">{sending}</span> : null

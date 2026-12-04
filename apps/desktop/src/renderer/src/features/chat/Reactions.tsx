@@ -10,6 +10,7 @@ import { Plus, Smile } from '../../components/ui/icons';
 import { Icon, Tooltip, cn } from '../../components/ui';
 import { EMOJI_SURFACE, EmojiBar, useEmojiBurst } from '../../components/rare/EmojiReaction';
 import { optimisticCall } from '../../lib/optimistic';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 /**
  * Set (or take back, `emoji` null) the user's reaction: at once on screen, kept over what the computer says until it
@@ -78,10 +79,10 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
 
   return (
     <span ref={ref} className={cn('relative inline-flex', open && 'opacity-100!', className)}>
-      <Tooltip label="React">
+      <Tooltip label={say('labib.app.c.react') /* LABIB: Arabic */}>
         <button
           type="button"
-          aria-label="React"
+          aria-label={say('labib.app.c.react')}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
           className="ab-pill inline-flex size-6 items-center justify-center rounded-md text-muted hover:bg-fg/5 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
@@ -107,7 +108,7 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
                 <div className={cn('grid grid-cols-8 gap-0.5 rounded-[20px] p-1.5', EMOJI_SURFACE)}>
                   {MORE_REACTIONS.map((e) => (
                     <button
-                      key={e} type="button" aria-label={`React ${e}`}
+                      key={e} type="button" aria-label={say('labib.app.c.reactWith', { e }) /* LABIB: Arabic */}
                       onClick={(ev) => pick(e, ev.currentTarget.getBoundingClientRect())}
                       className={cn('flex size-8 items-center justify-center rounded-full text-[18px] leading-none transition-transform duration-100 hover:scale-[1.2] hover:bg-black/5 dark:hover:bg-white/10', e === mine && 'bg-black/10 dark:bg-white/15')}
                     >
@@ -125,8 +126,8 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
                 onPick={pick}
                 trailing={(
                   <button
-                    type="button" aria-label="More reactions" aria-expanded={more} onClick={() => setMore((v) => !v)}
-                    className={cn('relative z-10 ml-0.5 flex size-[34px] items-center justify-center rounded-full text-[#868593] hover:bg-black/5 hover:text-black dark:hover:bg-white/10 dark:hover:text-white', more && 'bg-black/5 text-black dark:bg-white/10 dark:text-white')}
+                    type="button" aria-label={say('labib.app.c.moreReactions') /* LABIB: Arabic */} aria-expanded={more} onClick={() => setMore((v) => !v)}
+                    className={cn('relative z-10 ms-0.5 flex size-[34px] items-center justify-center rounded-full text-[#868593] hover:bg-black/5 hover:text-black dark:hover:bg-white/10 dark:hover:text-white', more && 'bg-black/5 text-black dark:bg-white/10 dark:text-white')}
                   >
                     <Icon icon={Plus} size={16} />
                   </button>

@@ -3,6 +3,8 @@ import { Download, RefreshCw } from '../ui/icons';
 import { Button, Logo, Spinner } from '../ui';
 import { native } from '../../lib/native';
 import { macCall, useAppUpdate } from '../../lib/thisMac';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 
 const DOWNLOAD_PAGE = 'https://labib.azoz.cloud/download';
 
@@ -27,8 +29,8 @@ export function UpdateRequired() {
   let action;
   if (update.state === 'ready') {
     action = (
-      <Button variant="primary" icon={RefreshCw} onClick={() => void macCall('system.installUpdate', {}, { errorTitle: 'Could not install the update' })}>
-        Restart to update{update.version ? ` to ${update.version}` : ''}
+      <Button variant="primary" icon={RefreshCw} onClick={() => void macCall('system.installUpdate', {}, { errorTitle: say('labib.app.c.installFailed') })}>
+        {update.version ? say('labib.app.c.restartToUpdateTo', { version: iso(update.version) }) : say('labib.app.c.restartToUpdate') /* LABIB: Arabic */}
       </Button>
     );
   } else if (update.state === 'downloading') {
@@ -37,20 +39,20 @@ export function UpdateRequired() {
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
           <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${update.percent ?? 0}%` }} />
         </div>
-        <p className="text-note text-muted tabular-nums">Downloading version {update.version ?? ''}… {update.percent ?? 0}%</p>
+        <p className="text-note text-muted tabular-nums">{say('labib.app.c.downloading', { version: iso(update.version ?? ''), pct: update.percent ?? 0 }) /* LABIB: Arabic */}</p>
       </div>
     );
   } else if (update.state === 'checking' || asking) {
-    action = <p className="flex items-center gap-2 text-copy text-muted"><Spinner size={14} /> Looking for the new version…</p>;
+    action = <p className="flex items-center gap-2 text-copy text-muted"><Spinner size={14} /> {say('labib.app.c.looking') /* LABIB: Arabic */}</p>;
   } else if (update.state === 'unsupported') {
-    action = <Button variant="primary" icon={Download} onClick={openDownloads}>Download the new version</Button>;
+    action = <Button variant="primary" icon={Download} onClick={openDownloads}>{say('labib.app.c.downloadNew') /* LABIB: Arabic */}</Button>;
   } else {
     action = (
       <>
-        {update.state === 'error' && update.error ? <p className="text-note text-danger">Couldn’t update: {update.error}</p> : null}
-        {update.state === 'up-to-date' ? <p className="text-note text-muted">No newer version is out yet. Check again in a little while.</p> : null}
-        <Button variant="primary" icon={RefreshCw} onClick={() => void checkAgain()}>{update.state === 'up-to-date' ? 'Check again' : 'Update now'}</Button>
-        <button type="button" className="text-note text-muted underline underline-offset-4 hover:text-fg" onClick={openDownloads}>Or download it from labib.azoz.cloud</button>
+        {update.state === 'error' && update.error ? <p className="text-note text-danger">{say('labib.app.c.updateFailed', { error: update.error }) /* LABIB: Arabic */}</p> : null}
+        {update.state === 'up-to-date' ? <p className="text-note text-muted">{say('labib.app.c.noNewer')}</p> : null}
+        <Button variant="primary" icon={RefreshCw} onClick={() => void checkAgain()}>{update.state === 'up-to-date' ? say('labib.app.c.checkAgain') : say('labib.app.c.updateNow')}</Button>
+        <button type="button" className="text-note text-muted underline underline-offset-4 hover:text-fg" onClick={openDownloads}>{say('labib.app.c.orDownload')}</button>
       </>
     );
   }
@@ -59,7 +61,7 @@ export function UpdateRequired() {
     <div role="alertdialog" aria-modal="true" aria-labelledby="update-required-title" className="drag fixed inset-0 z-[75] flex items-center justify-center overflow-hidden bg-[var(--ab-coat)] backdrop-blur-2xl">
       <div className="no-drag relative flex max-w-[420px] flex-col items-center px-6 text-center">
         <Logo size={56} className="mb-5" />
-        <h1 id="update-required-title" className="font-display text-[24px] font-medium tracking-display text-fg">Update required</h1>
+        <h1 id="update-required-title" className="font-display text-[24px] font-medium tracking-display text-fg">{say('labib.app.c.updateRequired') /* LABIB: Arabic */}</h1>
         <p className="mt-2 text-copy leading-relaxed text-muted">{update.required.message}</p>
         <div className="mt-6 flex flex-col items-center gap-3">{action}</div>
       </div>

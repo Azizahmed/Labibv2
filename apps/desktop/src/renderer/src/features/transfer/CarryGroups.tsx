@@ -27,10 +27,16 @@ import { unsealedVaultText } from '../vault/unsealedText';
 import { saveVaultItems } from '../vault/vaultCarry';
 import { TRANSFER_FILES_TITLE, TRANSFER_GIT_TITLE, TRANSFER_VAULT_TITLE } from '../settings/nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup } from '../settings/sections/shared';
-import { carryLine, carrySave, defaultCarryPicks, itemsCount, planVaultCarry } from './vaultCarryPlan';
+import { carryLine, carrySave, defaultCarryPicks, planVaultCarry } from './vaultCarryPlan';
+// LABIB: in the interface's language (labib.app.carry.*), names and paths kept whole
+import { iso } from '@labib/ui/appWords';
+import { t, tn } from '../../lib/i18n';
+import { placeWords, plural } from './transferWords';
+const itemsCount = (n: number): string => tn('labib.app.storage.count.items', n);
 
 const isOld = (e: unknown): boolean => /unknown[_ ]method/i.test(errorMessage(e));
-const NEEDS_UPDATE_HERE = 'Labib on this Mac needs a restart to do this (Settings › About).';
+const needsRestartHere = (): string => t('labib.app.carry.restartHere'); // LABIB: Arabic
+const needsUpdateThere = (): string => t('labib.app.carry.updateThere'); // LABIB: Arabic
 
 function Note({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'warn' | 'ok' }) {
   return (
@@ -56,12 +62,14 @@ export function VaultCarryGroup() {
   const upToDate = useCloudUpToDate();
   const there = useThere();
   const cards = !useCloudLacks().vaultCards;
-  const [mac, setMac] = useState<VaultItem[] | null>(null);
+  const [macItems, setMac] = useState<VaultItem[] | null>(null);
   const [dst, setDst] = useState<MethodResult<'vault.list'> | null>(null);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
   const [brought, setBrought] = useState(0);
+  const mac = iso(macName); // LABIB: Arabic
+  const { target: place } = placeWords(target);
 
   const load = useCallback(async () => {
     setError('');
@@ -70,12 +78,12 @@ export function VaultCarryGroup() {
       setMac(m.items);
       setDst(d);
     } catch (e) {
-      setError(`Couldn’t read the Vaults: ${errorMessage(e)}`);
+      setError(t('labib.app.carry.readVaultsFailed', { error: errorMessage(e) })); // LABIB: Arabic
     }
   }, [there]);
   useEffect(() => { void load(); }, [load]);
 
-  const rows = useMemo(() => (mac && dst ? planVaultCarry(mac, dst.items, { cards }) : []), [mac, dst, cards]);
+  const rows = useMemo(() => (macItems && dst ? planVaultCarry(macItems, dst.items, { cards }) : []), [macItems, dst, cards]);
   const ticks = picked ?? defaultCarryPicks(rows);
   const going = rows.filter((r) => !r.blocked && ticks.has(r.item.id));
   const toggle = (id: string) => setPicked(() => { const n = new Set(ticks); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -99,7 +107,7 @@ export function VaultCarryGroup() {
       setPicked(null);
       await load();
     } catch (e) {
-      setError(isOld(e) ? NEEDS_UPDATE_HERE : `Couldn’t bring them over: ${errorMessage(e)}`);
+      setError(isOld(e) ? needsRestartHere() : t('labib.app.carry.bringFailed', { error: errorMessage(e) })); // LABIB: Arabic
     } finally {
       setBusy(null);
     }
@@ -108,13 +116,14 @@ export function VaultCarryGroup() {
   return (
     <SettingsGroup
       title={TRANSFER_VAULT_TITLE}
-      description={`The logins, API keys and contact info saved in ${macName}’s Vault, saved on ${target.name} too. They go straight from this window to it, encrypted all the way, and it locks them with a key of its own that its bots can’t reach. ${macName} keeps its own.`}
+      // LABIB: in the interface's language
+      description={t('labib.app.carry.vaultDesc', { mac, target: place })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
-      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />Reading both Vaults…</div>) : !dst.encrypted ? (
+      {!macItems || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{t('labib.app.carry.readingVaults') /* LABIB: Arabic */}</div>) : !dst.encrypted ? (
         <Note tone="warn">{unsealedVaultText(target.cap, upToDate, 'carry')}</Note>
       ) : !rows.length ? (
-        <Note>Nothing is saved in {macName}’s Vault yet. To bring your browser’s saved passwords, use Import passwords in Settings › Vault.</Note>
+        <Note>{t('labib.app.carry.vaultEmpty', { mac }) /* LABIB: Arabic */}</Note>
       ) : (
         <>
           <div className="max-h-[300px] overflow-y-auto">
@@ -122,13 +131,13 @@ export function VaultCarryGroup() {
               const locked = !!r.blocked || !!busy;
               return (
                 <label key={r.item.id} className={cn(SETTINGS_ROW, 'flex items-center gap-3', locked ? 'cursor-default' : 'cursor-pointer')}>
-                  <Checkbox disabled={locked} checked={!r.blocked && ticks.has(r.item.id)} onChange={() => toggle(r.item.id)} aria-label={`Bring ${r.item.name}`} />
+                  <Checkbox disabled={locked} checked={!r.blocked && ticks.has(r.item.id)} onChange={() => toggle(r.item.id)} aria-label={t('labib.app.tr.bring', { name: r.item.name }) /* LABIB: Arabic */} />
                   <div className={cn('min-w-0 flex-1', r.blocked && 'opacity-55')}>
                     <div className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{r.item.name}</div>
                     <p className={cn(SETTINGS_ROW_DESCRIPTION, 'truncate')}>{carryLine(r.item)}</p>
                   </div>
                   <span className="shrink-0 text-note text-muted">
-                    {r.blocked ?? (r.existing ? (ticks.has(r.item.id) ? `Replaces “${r.existing.name}” there` : 'Already there') : '')}
+                    {r.blocked ?? (r.existing ? (ticks.has(r.item.id) ? t('labib.app.carry.replaces', { name: r.existing.name }) : t('labib.app.carry.alreadyThere')) : '') /* LABIB: Arabic */}
                   </span>
                 </label>
               );
@@ -136,11 +145,12 @@ export function VaultCarryGroup() {
           </div>
           <div className={cn(SETTINGS_ROW, 'flex items-center justify-between gap-3')}>
             <span className="text-ui text-muted">
-              {busy ? <span className="flex items-center gap-2"><Spinner size={13} />Sealing {busy.done} of {busy.total} there…</span>
-                : brought ? <span className="flex items-center gap-2 text-fg"><Icon icon={CircleCheck} size={14} className="text-success" />{itemsCount(brought)} in {target.of} Vault now.</span>
-                : `${itemsCount(going.length)} picked`}
+              {/* LABIB: in the interface's language */}
+              {busy ? <span className="flex items-center gap-2"><Spinner size={13} />{t('labib.app.carry.sealing', { done: busy.done, total: busy.total })}</span>
+                : brought ? <span className="flex items-center gap-2 text-fg"><Icon icon={CircleCheck} size={14} className="text-success" />{t('labib.app.carry.inVault', { items: itemsCount(brought), target: place })}</span>
+                : t('labib.app.carry.picked', { items: itemsCount(going.length) })}
             </span>
-            <Button size="sm" variant="primary" loading={!!busy} disabled={!going.length} onClick={() => void run()}>Bring {itemsCount(going.length)}</Button>
+            <Button size="sm" variant="primary" loading={!!busy} disabled={!going.length} onClick={() => void run()}>{t('labib.app.carry.bringItems', { items: itemsCount(going.length) })}</Button>
           </div>
         </>
       )}
@@ -154,16 +164,18 @@ export function GitCarryGroup() {
   const macName = useMacName();
   const target = useThisComputer();
   const there = useThere();
-  const [mac, setMac] = useState<GitLocal | null>(null);
+  const [macGit, setMac] = useState<GitLocal | null>(null);
   const [dst, setDst] = useState<GitSetup | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'carry' | 'key' | null>(null);
+  const mac = iso(macName); // LABIB: Arabic
+  const { target: place } = placeWords(target);
 
   const load = useCallback(async () => {
     setError('');
     try {
-      const m = await localGateway().call('github.local', {}).catch((e: unknown) => { throw new Error(isOld(e) ? NEEDS_UPDATE_HERE : errorMessage(e)); });
-      const d = await there().then((g) => g.call('github.status', {})).catch((e: unknown) => { throw new Error(isOld(e) ? 'It needs an update first (Settings › Account › Manage › Update).' : errorMessage(e)); });
+      const m = await localGateway().call('github.local', {}).catch((e: unknown) => { throw new Error(isOld(e) ? needsRestartHere() : errorMessage(e)); });
+      const d = await there().then((g) => g.call('github.status', {})).catch((e: unknown) => { throw new Error(isOld(e) ? needsUpdateThere() : errorMessage(e)); });
       setMac(m);
       setDst(d);
     } catch (e) {
@@ -173,16 +185,16 @@ export function GitCarryGroup() {
   useEffect(() => { void load(); }, [load]);
 
   const carry = async () => {
-    if (!mac) return;
+    if (!macGit) return;
     setBusy('carry');
     setError('');
     try {
-      const token = mac.hasToken ? (await localGateway().call('github.localToken', {})).token : undefined;
+      const token = macGit.hasToken ? (await localGateway().call('github.localToken', {})).token : undefined;
       const g = await there();
-      setDst(await g.call('github.setup', { ...(mac.name ? { name: mac.name } : {}), ...(mac.email ? { email: mac.email } : {}), ...(token ? { token } : {}) }, { timeoutMs: 60_000 }));
-      pushToast({ title: token ? 'git and GitHub are set up there' : 'git is set up there', level: 'success' });
+      setDst(await g.call('github.setup', { ...(macGit.name ? { name: macGit.name } : {}), ...(macGit.email ? { email: macGit.email } : {}), ...(token ? { token } : {}) }, { timeoutMs: 60_000 }));
+      pushToast({ title: t(token ? 'labib.app.carry.gitDoneToken' : 'labib.app.carry.gitDone'), level: 'success' }); // LABIB: Arabic
     } catch (e) {
-      setError(`Couldn’t set it up there: ${errorMessage(e)}`);
+      setError(t('labib.app.carry.setupFailed', { error: errorMessage(e) })); // LABIB: Arabic
     } finally {
       setBusy(null);
     }
@@ -193,45 +205,47 @@ export function GitCarryGroup() {
     try {
       setDst(await (await there()).call('github.setup', { sshKey: true }, { timeoutMs: 60_000 }));
     } catch (e) {
-      setError(`Couldn’t make a key there: ${errorMessage(e)}`);
+      setError(t('labib.app.carry.keyFailed', { error: errorMessage(e) })); // LABIB: Arabic
     } finally {
       setBusy(null);
     }
   };
   const copyKey = async () => {
     if (!dst?.sshKey) return;
-    try { await navigator.clipboard.writeText(dst.sshKey); pushToast({ title: 'Copied the public key', level: 'success' }); } catch { /* the key is on screen to copy by hand */ }
+    try { await navigator.clipboard.writeText(dst.sshKey); pushToast({ title: t('labib.app.carry.keyCopied'), level: 'success' }); /* LABIB: Arabic */ } catch { /* the key is on screen to copy by hand */ }
   };
 
-  const who = (g: { name?: string; email?: string } | null) => (g?.name || g?.email ? [g.name, g.email && `<${g.email}>`].filter(Boolean).join(' ') : 'Not set');
-  const nothing = mac && !mac.name && !mac.email && !mac.hasToken;
+  // LABIB: in the interface's language, the name and address kept whole
+  const who = (g: { name?: string; email?: string } | null) => (g?.name || g?.email ? iso([g.name, g.email && `<${g.email}>`].filter(Boolean).join(' ')) : t('labib.app.carry.notSet'));
+  const nothing = macGit && !macGit.name && !macGit.email && !macGit.hasToken;
 
   return (
     <SettingsGroup
       title={TRANSFER_GIT_TITLE}
-      description={`So the bots on ${target.name} can clone, commit and push as you do on ${macName}. The sign-in goes straight from this window to it; git there keeps it where its bots use it, so only bring one you’d let them use.`}
+      // LABIB: in the interface's language
+      description={t('labib.app.carry.gitDesc', { mac, target: place })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
-      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />Looking at git on both…</div>) : !dst.git ? (
-        <Note tone="warn">git isn’t installed on {target.name}.</Note>
+      {!macGit || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{t('labib.app.carry.lookingGit') /* LABIB: Arabic */}</div>) : !dst.git ? (
+        <Note tone="warn">{t('labib.app.carry.noGit', { target: place }) /* LABIB: Arabic */}</Note>
       ) : (
         <>
-          <SettingRow title="Name and email for commits" description={`On ${macName}: ${mac.git ? who(mac) : 'git isn’t installed'}. On ${target.name}: ${who(dst)}.`} />
+          {/* LABIB: in the interface's language */}
+          <SettingRow title={t('labib.app.carry.commitName')} description={t('labib.app.carry.commitNameDesc', { mac, target: place, here: macGit.git ? who(macGit) : t('labib.app.carry.gitMissing'), there: who(dst) })} />
           <SettingRow
-            title="GitHub sign-in"
-            description={`On ${macName}: ${mac.hasToken ? `found (${mac.via === 'gh' ? 'the GitHub CLI' : 'git’s saved sign-in'})` : 'none found (sign in with gh auth login, then come back)'}. On ${target.name}: ${dst.login ? `signed in as ${dst.login}` : 'not signed in'}.`}
+            title={t('labib.app.carry.signIn')}
+            description={t('labib.app.carry.commitNameDesc', { mac, target: place, here: macGit.hasToken ? t(macGit.via === 'gh' ? 'labib.app.carry.foundGh' : 'labib.app.carry.foundGit') : t('labib.app.carry.noneFound'), there: dst.login ? t('labib.app.carry.signedInAs', { login: iso(dst.login) }) : t('labib.app.carry.notSignedIn') })}
           >
             <Button size="sm" variant="primary" loading={busy === 'carry'} disabled={!!busy || !!nothing} onClick={() => void carry()}>
-              {dst.login || dst.name ? 'Bring again' : 'Bring over'}
+              {t(dst.login || dst.name ? 'labib.app.carry.bringAgain' : 'labib.app.carry.bringOver') /* LABIB: Arabic */}
             </Button>
           </SettingRow>
           <SettingRow
-            title="An SSH key of its own"
-            description={dst.sshKey
-              ? 'Its public half, to add wherever it should be trusted. GitHub itself already works through the sign-in above.'
-              : `Your private SSH key stays on ${macName}. For servers and other git hosts, ${target.name} can make a key of its own that you add there.`}
+            // LABIB: in the interface's language
+            title={t('labib.app.carry.sshKey')}
+            description={dst.sshKey ? t('labib.app.carry.sshKeyHas') : t('labib.app.carry.sshKeyNone', { mac, target: place })}
           >
-            {dst.sshKey ? <Button size="sm" variant="ghost" icon={Copy} onClick={() => void copyKey()}>Copy</Button> : <Button size="sm" variant="ghost" loading={busy === 'key'} disabled={!!busy} onClick={() => void makeKey()}>Make a key</Button>}
+            {dst.sshKey ? <Button size="sm" variant="ghost" icon={Copy} onClick={() => void copyKey()}>{t('labib.app.carry.copy')}</Button> : <Button size="sm" variant="ghost" loading={busy === 'key'} disabled={!!busy} onClick={() => void makeKey()}>{t('labib.app.carry.makeKey')}</Button>}
           </SettingRow>
           {dst.sshKey ? <div className={cn(SETTINGS_ROW, 'selectable break-all font-mono text-note leading-snug text-muted')}>{dst.sshKey}</div> : null}
         </>
@@ -249,17 +263,19 @@ export function MacFilesGroup() {
   const target = useThisComputer();
   const there = useThere();
   const team = useCloudLink((s) => s.team);
-  const [mac, setMac] = useState<MacLinkStatus | null>(null);
+  const [macLink, setMac] = useState<MacLinkStatus | null>(null);
   const [dst, setDst] = useState<MacFilesStatus | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(null);
+  const mac = iso(macName); // LABIB: Arabic
+  const { target: place, Target: Place } = placeWords(target);
 
   const load = useCallback(async () => {
     setError('');
     try {
-      const m = await localGateway().call('macLink.status', {}).catch((e: unknown) => { throw new Error(isOld(e) ? NEEDS_UPDATE_HERE : errorMessage(e)); });
-      const d = await there().then((g) => g.call('macFiles.status', {})).catch((e: unknown) => { throw new Error(isOld(e) ? 'It needs an update first (Settings › Account › Manage › Update).' : errorMessage(e)); });
+      const m = await localGateway().call('macLink.status', {}).catch((e: unknown) => { throw new Error(isOld(e) ? needsRestartHere() : errorMessage(e)); });
+      const d = await there().then((g) => g.call('macFiles.status', {})).catch((e: unknown) => { throw new Error(isOld(e) ? needsUpdateThere() : errorMessage(e)); });
       setMac(m);
       setDst(d);
     } catch (e) {
@@ -271,10 +287,10 @@ export function MacFilesGroup() {
   // one person's files for a whole team's bots is nobody's intent
   if (team) return null;
 
-  const link = mac && dst?.linked ? mac.links.find((l) => l.id === dst.linked!.linkId) : undefined;
+  const link = macLink && dst?.linked ? macLink.links.find((l) => l.id === dst.linked!.linkId) : undefined;
   const on = !!link;
   // links this Mac gave that the computer on screen doesn't hold (given before, or to another computer)
-  const others = mac?.links.filter((l) => l.id !== link?.id) ?? [];
+  const others = macLink?.links.filter((l) => l.id !== link?.id) ?? [];
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -290,7 +306,7 @@ export function MacFilesGroup() {
     } catch (e) {
       // the other computer didn't take it: nothing is left holding a token here
       await src.call('macLink.revoke', { id: grant.id }).catch(() => undefined);
-      throw new Error(`${target.cap} couldn’t be linked: ${errorMessage(e)}`);
+      throw new Error(t('labib.app.carry.linkFailed', { Target: Place, error: errorMessage(e) })); // LABIB: Arabic
     }
   });
   const turnOff = () => act(async () => {
@@ -301,7 +317,7 @@ export function MacFilesGroup() {
   const setWritable = (folder: string, v: boolean) => act(async () => { setMac(await localGateway().call('macLink.setWritable', { folder, on: v })); });
   const addFolders = async () => {
     const picked = await native().pickFiles({ directories: true, multiple: true }).catch(() => [] as string[]);
-    if (picked.length && mac) await setFolders([...mac.folders, ...picked]);
+    if (picked.length && macLink) await setFolders([...macLink.folders, ...picked]);
   };
   const check = async () => {
     setBusy(true);
@@ -309,7 +325,9 @@ export function MacFilesGroup() {
     try {
       const r = await (await there()).call('macFiles.check', {}, { timeoutMs: 45_000 });
       const saves = r.folders?.filter((f) => f.writable).length ?? 0;
-      setChecked(r.ok ? { ok: true, text: `${target.cap} reached ${macName} and sees ${r.folders?.length ?? 0} folder${r.folders?.length === 1 ? '' : 's'}${saves ? `, ${saves} taking its bots’ changes` : ''}.` } : { ok: false, text: r.error ?? 'It couldn’t reach this Mac.' });
+      // LABIB: in the interface's language
+      const folders = plural(r.folders?.length ?? 0, 'folder');
+      setChecked(r.ok ? { ok: true, text: saves ? t('labib.app.carry.reachedSaves', { Target: Place, mac, folders, saves }) : t('labib.app.carry.reached', { Target: Place, mac, folders }) } : { ok: false, text: r.error ?? t('labib.app.carry.unreachable') });
     } catch (e) {
       setChecked({ ok: false, text: errorMessage(e) });
     } finally {
@@ -320,40 +338,44 @@ export function MacFilesGroup() {
   return (
     <SettingsGroup
       title={TRANSFER_FILES_TITLE}
-      description={`Let the bots on ${target.name} use the folders you pick on ${macName}, so your files don’t have to move. They can always look and copy a file over to work on. They can save changes only in a folder you switch on, and a file they replace goes to the Trash first. Nothing here is ever deleted, and they reach it only while ${macName} is on with Labib open.`}
+      // LABIB: in the interface's language
+      description={t('labib.app.carry.filesDesc', { mac, target: place })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
-      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />Checking…</div>) : (
+      {!macLink || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{t('labib.app.carry.checking') /* LABIB: Arabic */}</div>) : (
         <>
-          <SettingRow title={`Let its bots read files on ${macName}`} description={on ? `On. ${link?.lastUsedAt ? `Last read ${new Date(link.lastUsedAt).toLocaleString()}.` : 'Nothing read yet.'}${link?.lastSavedAt ? ` Last saved ${link.lastSavedName ?? 'a file'} ${new Date(link.lastSavedAt).toLocaleString()}.` : ''}` : 'Off: its bots can’t see anything on this Mac.'}>
-            <Switch checked={on} disabled={busy} onChange={(v) => void (v ? turnOn() : turnOff())} label={`Let its bots read files on ${macName}`} />
+          {/* LABIB: in the interface's language */}
+          <SettingRow title={t('labib.app.carry.letRead', { mac })} description={on ? t('labib.app.carry.onLine', { last: `${link?.lastUsedAt ? t('labib.app.carry.lastRead', { when: iso(new Date(link.lastUsedAt).toLocaleString()) }) : t('labib.app.carry.nothingRead')}${link?.lastSavedAt ? ` ${t('labib.app.carry.lastSaved', { name: link.lastSavedName ? iso(link.lastSavedName) : t('labib.app.tool.aFile'), when: iso(new Date(link.lastSavedAt).toLocaleString()) })}` : ''}` }) : t('labib.app.carry.off')}>
+            <Switch checked={on} disabled={busy} onChange={(v) => void (v ? turnOn() : turnOff())} label={t('labib.app.carry.letRead', { mac })} />
           </SettingRow>
-          {mac.folders.length ? mac.folders.map((f) => (
+          {macLink.folders.length ? macLink.folders.map((f) => (
             <div key={f} className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
               <Icon icon={FolderOpen} size={15} className="shrink-0 text-muted" />
               <span className="selectable min-w-0 flex-1 truncate text-copy text-fg" title={f}>{tilde(f)}</span>
-              {mac.writable ? (
+              {macLink.writable ? (
                 <span className="flex shrink-0 items-center gap-2 text-ui text-muted">
-                  Bots can save changes here
-                  <Switch checked={mac.writable.includes(f)} disabled={busy} onChange={(v) => void setWritable(f, v)} label={`Bots can save changes in ${tilde(f)}`} />
+                  {t('labib.app.carry.canSave') /* LABIB: Arabic */}
+                  <Switch checked={macLink.writable.includes(f)} disabled={busy} onChange={(v) => void setWritable(f, v)} label={t('labib.app.carry.canSaveIn', { folder: iso(tilde(f)) })} />
                 </span>
               ) : null}
-              <Button size="icon-sm" variant="ghost" icon={X} aria-label={`Stop lending ${tilde(f)}`} disabled={busy} onClick={() => void setFolders(mac.folders.filter((x) => x !== f))} />
+              <Button size="icon-sm" variant="ghost" icon={X} aria-label={t('labib.app.carry.stopLending', { folder: iso(tilde(f)) }) /* LABIB: Arabic */} disabled={busy} onClick={() => void setFolders(macLink.folders.filter((x) => x !== f))} />
             </div>
-          )) : <Note>No folders picked yet{on ? ': its bots see nothing until you add one' : ''}.</Note>}
+          )) : <Note>{t(on ? 'labib.app.carry.noFoldersOn' : 'labib.app.carry.noFolders') /* LABIB: Arabic */}</Note>}
           <div className={cn(SETTINGS_ROW, 'flex flex-wrap items-center justify-between gap-3')}>
-            <span className="text-note leading-snug text-muted">Folders that hold sign-ins or keys (like ~/.ssh and the Keychains) are never lent, whatever you pick.</span>
+            {/* LABIB: in the interface's language */}
+            <span className="text-note leading-snug text-muted">{t('labib.app.carry.neverLent')}</span>
             <span className="flex shrink-0 gap-2">
-              {on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => void check()}>Check now</Button> : null}
-              <Button size="sm" variant="ghost" icon={FolderOpen} disabled={busy} onClick={() => void addFolders()}>Add folder…</Button>
+              {on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => void check()}>{t('labib.app.carry.checkNow')}</Button> : null}
+              <Button size="sm" variant="ghost" icon={FolderOpen} disabled={busy} onClick={() => void addFolders()}>{t('labib.app.carry.addFolder')}</Button>
             </span>
           </div>
-          {on && mac.blocked ? <Note tone="warn">{mac.blocked}</Note> : null}
+          {on && macLink.blocked ? <Note tone="warn">{macLink.blocked}</Note> : null}
           {checked ? <Note tone={checked.ok ? 'ok' : 'warn'}>{checked.text}</Note> : null}
           {others.map((l) => (
             <div key={l.id} className={cn(SETTINGS_ROW, 'flex items-center justify-between gap-3')}>
-              <span className="min-w-0 text-ui text-muted">Also lent to “{l.name}” since {new Date(l.createdAt).toLocaleDateString()}.</span>
-              <Button size="xs" variant="ghost" disabled={busy} onClick={() => void act(async () => { await localGateway().call('macLink.revoke', { id: l.id }); })}>Remove</Button>
+              {/* LABIB: in the interface's language */}
+              <span className="min-w-0 text-ui text-muted">{t('labib.app.carry.alsoLent', { name: l.name, date: iso(new Date(l.createdAt).toLocaleDateString()) })}</span>
+              <Button size="xs" variant="ghost" disabled={busy} onClick={() => void act(async () => { await localGateway().call('macLink.revoke', { id: l.id }); })}>{t('labib.app.carry.remove')}</Button>
             </div>
           ))}
         </>

@@ -208,7 +208,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
                     {it.leading ?? (it.icon ? <Icon icon={it.icon} size={16} className={it.danger ? '' : 'text-muted'} /> : null)}
                     <span className="flex-1">{it.label}</span>
                     {it.hint}
-                    {it.items ? <Icon icon={ChevronRight} size={14} className="-mr-0.5 text-muted" /> : null}
+                    {it.items ? <Icon icon={ChevronRight} size={14} className="-me-0.5 text-muted" /> : null}
                   </button>
                 ),
               )}

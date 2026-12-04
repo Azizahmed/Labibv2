@@ -4,6 +4,7 @@ import type { LucideIcon } from '../../components/ui/icons';
 import { foldQuery, matchFields, rankGroups, type SearchField, type SearchRange } from '../../components/layout/paletteSearch';
 import type { SettingsSection } from '../../lib/store';
 import { SETTINGS_PAGES, SETTINGS_SEARCH_ENTRIES, settingAnchorId, settingsPage } from './nav';
+import { navTitleWords } from '@labib/ui/appWords'; // LABIB: the titles in the interface's language
 
 export interface SettingRow {
   /** `tab:<page>` or `setting:<page>:<title>` */
@@ -24,7 +25,8 @@ const keywords = (value: string, weight = 0.6): SearchField => ({ value, weight,
 /** Every page (found by its name and line) and every setting on one (by its title, its words and where it is). */
 export function settingRows(): SettingRow[] {
   // a setting named as its own page (Permissions) is that page's row, found by its words too
-  const pageEntry = (e: (typeof SETTINGS_SEARCH_ENTRIES)[number]) => SETTINGS_PAGES.some((p) => p.id === e.section && p.label === e.title);
+  // LABIB: an English title said in Arabic is still its page's own name
+  const pageEntry = (e: (typeof SETTINGS_SEARCH_ENTRIES)[number]) => SETTINGS_PAGES.some((p) => p.id === e.section && (p.label === e.title || p.label === navTitleWords(e.title)));
   const tabs: SettingRow[] = SETTINGS_PAGES.map((p) => {
     const own = SETTINGS_SEARCH_ENTRIES.filter((e) => pageEntry(e) && e.section === p.id && e.keywords).map((e) => keywords(e.keywords!));
     return { key: `tab:${p.id}`, icon: p.icon, label: p.label, section: p.id, trail: '', find: [keywords(p.description, 0.4), ...own] };
@@ -32,8 +34,9 @@ export function settingRows(): SettingRow[] {
   const rows: SettingRow[] = SETTINGS_SEARCH_ENTRIES.filter((e) => !pageEntry(e)).map((e) => {
     const page = settingsPage(e.section);
     return {
-      key: `setting:${e.section}:${e.title}`, icon: page.icon, label: e.title, section: e.section, trail: page.label,
-      anchor: settingAnchorId(e.title), find: [...(e.keywords ? [keywords(e.keywords)] : []), keywords(page.label, 0.25)],
+      // LABIB: shown in the interface's language, found by its English title too, landing where the English one is
+      key: `setting:${e.section}:${e.title}`, icon: page.icon, label: navTitleWords(e.title), section: e.section, trail: page.label,
+      anchor: settingAnchorId(e.title), find: [...(e.keywords ? [keywords(e.keywords)] : []), ...(navTitleWords(e.title) !== e.title ? [keywords(e.title, 0.8)] : []), keywords(page.label, 0.25)],
     };
   });
   return [...tabs, ...rows];

@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { Button, Dialog } from '../../components/ui';
 import { closeGallery, stepGallery, useGallery } from './imageGallery';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -48,9 +49,9 @@ export function ImageGallery() {
       ) : null}
       {count > 1 ? (
         <div className="mt-2 flex items-center gap-1">
-          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label="Previous image" title="Previous image" onClick={() => stepGallery(-1)} />
+          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={say('labib.app.c.prevImage') /* LABIB: Arabic */} title={say('labib.app.c.prevImage')} onClick={() => stepGallery(-1)} />
           <span className="min-w-12 text-center text-note text-muted tabular-nums" aria-live="polite">{gallery!.index + 1} / {count}</span>
-          <Button variant="ghost" size="icon-sm" icon={ChevronRight} aria-label="Next image" title="Next image" onClick={() => stepGallery(1)} />
+          <Button variant="ghost" size="icon-sm" icon={ChevronRight} aria-label={say('labib.app.c.nextImage')} title={say('labib.app.c.nextImage')} onClick={() => stepGallery(1)} />
         </div>
       ) : null}
     </Dialog>

@@ -171,7 +171,7 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight, reduc
           <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center">
             <p data-slot="toast-title" className={cn(TOAST_TITLE, '[overflow-wrap:anywhere]')}>{t.title}</p>
             {t.body ? (
-              <p data-slot="toast-description" className={cn(TOAST_DESCRIPTION, '[overflow-wrap:anywhere]', t.level === 'error' ? 'line-clamp-4' : 'line-clamp-2')}>{t.body}</p>
+              <p data-slot="toast-description" dir="auto" className={cn(TOAST_DESCRIPTION, '[overflow-wrap:anywhere]', t.level === 'error' ? 'line-clamp-4' : 'line-clamp-2')}>{t.body /* LABIB: dir="auto": a bot's English keeps its own order in an Arabic window */}</p>
             ) : null}
             {/* LABIB: a bot's outward action: the seconds left to undo it (@labib/ui/notices) */}
             {t.countdown && !t.busy ? <Countdown endsAt={t.countdown.endsAt} totalMs={t.countdown.totalMs} /> : null}

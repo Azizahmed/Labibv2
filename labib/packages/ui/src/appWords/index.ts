@@ -6,9 +6,11 @@
  */
 import {
   ROUTINE_NAME_FALLBACK, basename, rosterPreview, botLoginsText, clockTime, formatTurnHeaderLabel, getLocale, rawPath, routineFoldText, t, timeAgo, tn, wantsTo,
-  type RoutineFold, type TurnHeader,
+  agentUpdateNotice, agentUpdateVersions, formatDuration, goalStatusLine,
+  type AgentUpdateOffer, type AgentUpdateStage, type GoalUnit, type RoutineFold, type TurnHeader,
 } from '@appubot/chat-core';
-import type { CloudTeamLogins, PermissionRequest } from '@appubot/protocol';
+import type { CloudTeamLogins, Goal, PermissionRequest } from '@appubot/protocol';
+import { TOOL_VERBS, toolVerbKey } from './last';
 import { refusalWords } from '@labib/outward';
 import { iso } from '../onboarding';
 
@@ -338,4 +340,164 @@ export function rosterPreviewWords(...args: Parameters<typeof rosterPreview>): s
   if (line === 'Working…' && presence === 'working') return `${t('labib.app.work.working')}…`;
   if (line === 'Say hi' && !bot.job && !chat?.lastMessagePreview) return t('labib.app.roster.sayHi');
   return line;
+}
+
+/* ---------- the work trail's sentences ---------- */
+
+const KNOWN_VERBS = new Set(TOOL_VERBS.map(([en]) => en));
+const THINGS: Record<string, string> = { 'a file': 'labib.app.tool.aFile', 'a bot': 'labib.app.tool.aBot', 'a group': 'labib.app.tool.aGroup' };
+
+/**
+ * A call's sentence (chat-core `toolSentence` / `trailSentence`: "Read report.md", "Ran `ls`", "Sent you a message") in
+ * the window's language: the verb by its key, what it acted on (a file, a command) kept as written. A sentence Labib
+ * doesn't know (an app's own tool, a click "at 120, 300") keeps its English whole rather than half of it.
+ */
+export function sentenceWords<S extends { verb: string; object?: string }>(s: S, lang: Lang = getLocale()): S {
+  if (lang !== 'ar' || !KNOWN_VERBS.has(s.verb)) return s;
+  const object = s.object !== undefined && THINGS[s.object] ? t(THINGS[s.object]!) : s.object;
+  return { ...s, verb: t(toolVerbKey(s.verb)), ...(object !== undefined ? { object } : {}) };
+}
+
+/** A sentence as plain text (chat-core `sentenceText`), the object set apart in Arabic. */
+export function sentenceTextWords(s: { verb: string; object?: string }, lang: Lang = getLocale()): string {
+  const w = sentenceWords(s, lang);
+  return w.object ? `${w.verb} ${lang === 'ar' && w.object !== s.object ? w.object : iso(w.object, lang)}` : w.verb;
+}
+
+const CLAUSE_VERB: Record<string, string> = {
+  Editing: 'edit', Edited: 'edit', Reading: 'read', Read: 'read', Running: 'run', Ran: 'run', Using: 'use', Used: 'use',
+  Fetching: 'fetch', Fetched: 'fetch', 'Asking you': 'ask', 'Asked you': 'ask', 'Sending you': 'send', 'Sent you': 'send',
+  Messaging: 'message', Messaged: 'message', 'Showing you': 'show', 'Showed you': 'show',
+};
+const CLAUSE_FIXED: Record<string, string> = {
+  Thinking: 'think.doing', Thought: 'think.done', 'Searching files': 'searchFiles.doing', 'Searched files': 'searchFiles.done',
+  'Exploring files': 'explore.doing', 'Explored files': 'explore.done', 'Searching the web': 'web.doing', 'Searched the web': 'web.done',
+  'Notifying you': 'notify.doing', 'Notified you': 'notify.done', 'Saving to memory': 'memorySave.doing', 'Saved to memory': 'memorySave.done',
+  'Using its memory': 'memoryUse.doing', 'Used its memory': 'memoryUse.done',
+};
+const COUNTED = /^(Editing|Edited|Reading|Read|Running|Ran|Using|Used|Fetching|Fetched|Asking you|Asked you|Sending you|Sent you|Messaging|Messaged|Showing you|Showed you) (a|an|\d+) (files?|commands?|subagents?|tools?|apps?|pages?|questions?|things?|bots?|messages?)$/;
+const NAMED = /^(Editing|Edited|Reading|Read|Using|Used) (.+)$/;
+
+function clauseWords(c: string, lang: Lang): string {
+  const fixed = CLAUSE_FIXED[c];
+  if (fixed) return t(`labib.app.ws.${fixed}`);
+  const tense = (verb: string) => (/ing\b/.test(verb) ? 'doing' : 'done');
+  if (c === 'Using the computer' || c === 'Used the computer') return t(toolVerbKey(c));
+  if (c === 'Using your apps' || c === 'Used your apps') return t(`labib.app.ws.use.${tense(c)}`, { what: t('labib.app.ws.yourApps') });
+  let m = COUNTED.exec(c);
+  if (m) {
+    const n = /^\d+$/.test(m[2]!) ? Number(m[2]) : 1;
+    return t(`labib.app.ws.${CLAUSE_VERB[m[1]!]}.${tense(m[1]!)}`, { what: tn(`labib.app.obj.${m[3]!.replace(/s$/, '')}`, n) });
+  }
+  if ((m = NAMED.exec(c))) {
+    const names = m[2]!.split(' and ');
+    return t(`labib.app.ws.${CLAUSE_VERB[m[1]!]}.${tense(m[1]!)}`, { what: names.length === 2 ? listWords(names, 'and', lang) : iso(m[2]!, lang) });
+  }
+  return c;
+}
+
+/**
+ * What a run of work adds up to (chat-core `workSummaryLine`: "Read 2 files · Ran a command · Edited report.md") in the
+ * window's language, clause by clause; a file or app keeps its name.
+ */
+export function workSummaryWords(line: string, lang: Lang = getLocale()): string {
+  if (lang !== 'ar') return line;
+  return line.split(' · ').map((c) => clauseWords(c, lang)).join(' · ');
+}
+
+const GROUP_COUNTED: [RegExp, string, string][] = [
+  [/^read (\d+) files?$/, 'read', 'file'], [/^edited (\d+) files?$/, 'edit', 'file'], [/^ran (\d+) commands?$/, 'command', 'command'],
+  [/^fetched (\d+) pages?$/, 'fetch', 'page'], [/^sent you (\d+) files?$/, 'send', 'file'], [/^used (\d+) tools?$/, 'tool', 'tool'],
+  [/^asked you (\d+) questions$/, 'ask', 'question'],
+];
+const timesOf = (w: string): number => (w === 'once' ? 1 : w === 'twice' ? 2 : Number(/^(\d+)/.exec(w)?.[1] ?? 0));
+
+/**
+ * A settled run of calls as one line (chat-core `summarizeGroup`: "Read 2 files, ran 3 commands, 1 other action") in
+ * the window's language; a line Labib can't read keeps its English.
+ */
+export function groupSummaryWords(label: string, lang: Lang = getLocale()): string {
+  if (lang !== 'ar') return label;
+  const out: string[] = [];
+  for (const raw of label.split(', ')) {
+    const p = raw.charAt(0).toLowerCase() + raw.slice(1);
+    let m: RegExpExecArray | null;
+    const counted = GROUP_COUNTED.find(([re]) => re.test(p));
+    if (counted) out.push(t(`labib.app.gs.${counted[1]}`, { what: tn(`labib.app.obj.${counted[2]}`, Number(counted[0].exec(p)![1])) }));
+    else if (p === 'asked you a question') out.push(t('labib.app.gs.ask', { what: tn('labib.app.obj.question', 1) }));
+    else if ((m = /^searched (once|twice|\d+ times)$/.exec(p))) out.push(t('labib.app.gs.search', { times: tn('labib.app.obj.time', timesOf(m[1]!)) }));
+    else if ((m = /^used the computer (once|twice|\d+ times)$/.exec(p))) out.push(t('labib.app.gs.computer', { times: tn('labib.app.obj.time', timesOf(m[1]!)) }));
+    else if ((m = /^ran (\d+) tool calls?$/.exec(p))) out.push(t('labib.app.gs.calls', { what: tn('labib.app.gs.toolCall', Number(m[1])) }));
+    else if ((m = /^(\d+) other actions?$/.exec(p))) out.push(tn('labib.app.obj.action', Number(m[1])));
+    else return label;
+  }
+  return out.join('، ');
+}
+
+/* ---------- a goal's status line ---------- */
+
+/** A goal's line (chat-core `goalStatusLine`: "Turn 3 of 20 · 4m", "Paused after 2 turns", "Done in 5 turns · 9m"). */
+export function goalStatusWords(goal: Goal, now: number, unit: GoalUnit = 'turns', lang: Lang = getLocale()): string {
+  if (lang !== 'ar') return goalStatusLine(goal, now, unit);
+  const time = iso(durationWords(formatDuration(Math.max(0, (goal.status === 'active' ? now : goal.updatedAt) - goal.startedAt)), lang), lang);
+  const turns = (k: number) => tn(unit === 'messages' ? 'labib.app.obj.message' : 'labib.app.obj.turn', k);
+  switch (goal.status) {
+    case 'active': return unit === 'messages'
+      ? t('labib.app.goal.messagesOf', { n: goal.turns, max: goal.maxTurns, time })
+      : t('labib.app.goal.turnOf', { n: Math.min(goal.turns + 1, goal.maxTurns), max: goal.maxTurns, time });
+    case 'paused': return `${t('labib.app.goal.pausedAfter', { turns: turns(goal.turns) })}${goal.note ? ` · ${goal.note}` : ''}`;
+    case 'done': return t('labib.app.goal.doneIn', { turns: turns(goal.turns), time });
+    case 'blocked': return t('sidebar.needsYou');
+    case 'stopped': return t('labib.app.goal.stopped');
+  }
+}
+
+/* ---------- an agent's update notice ---------- */
+
+const versionOf = (s: string): string => (/^v/i.test(s) ? s : `v${s}`);
+
+/** The notice's words for each step of an agent's update (chat-core `agentUpdateNotice`), the versions kept whole. */
+export function agentUpdateWords(offer: AgentUpdateOffer, stage: AgentUpdateStage, detail?: string, lang: Lang = getLocale()): { title: string; body: string } {
+  if (lang !== 'ar') return agentUpdateNotice(offer, stage, detail);
+  const name = iso(offer.name, lang);
+  const versions = iso(agentUpdateVersions(offer), lang);
+  switch (stage) {
+    case 'offer': return { title: t('labib.app.agentUpdate.offer', { name }), body: versions };
+    case 'updating': return { title: t('labib.app.agentUpdate.updating', { name }), body: t('labib.app.agentUpdate.updatingBody', { versions }) };
+    case 'done': return { title: t('labib.app.agentUpdate.done', { name }), body: detail?.trim() || t('labib.app.agentUpdate.doneBody', { version: iso(versionOf(offer.to), lang) }) };
+    case 'failed': return { title: t('labib.app.agentUpdate.failed', { name }), body: detail?.trim() || t('labib.app.agentUpdate.failedBody') };
+  }
+}
+
+/* ---------- the settings search's titles ---------- */
+
+/** The English titles the settings search and its rows share (desktop features/settings/nav.ts), by their key. */
+const NAV_TITLES: Record<string, string> = {
+  Agents: 'settings.page.providers', 'More agents': 'labib.app.nav.moreAgents', 'Disconnect all apps': 'labib.app.nav.disconnectApps',
+  'Connected apps': 'labib.app.nav.connectedApps', 'Paired devices': 'labib.app.nav.pairedDevices', 'Same Wi-Fi without Tailscale': 'labib.app.nav.sameWifi',
+  'How to set up Tailscale': 'labib.app.nav.tailscaleHow', 'Allow computer use': 'labib.app.nav.allowComputer', 'Live view': 'labib.app.nav.liveView',
+  'Work in the background': 'labib.app.nav.background', "Show the bot's cursor": 'labib.app.nav.cursor', 'Live view quality': 'labib.app.nav.liveQuality',
+  'Signed in': 'labib.acct.signedIn', 'Your computers': 'labib.acct.computers', 'Where your bots work': 'labib.acct.where.title',
+  'Fix your computer': 'labib.app.nav.fix', 'Your plan': 'labib.acct.yourPlan', Plans: 'labib.app.nav.plans', Teams: 'labib.acct.teams',
+  People: 'labib.team.people', 'AI sign-ins': 'labib.app.nav.logins', 'Plan and seats': 'labib.app.nav.seats',
+  'Where are your bots now?': 'labib.app.nav.import', 'Bots to bring': 'labib.app.nav.trBots', 'Shared skills': 'labib.app.nav.trSkills',
+  'Groups to bring': 'labib.app.nav.trGroups', Vault: 'labib.app.nav.trVault', 'Git and GitHub': 'labib.app.nav.trGit',
+  'Files on your Mac': 'labib.app.nav.trFiles', 'What stays on your Mac': 'labib.app.nav.trSecrets', 'Telegram bot': 'labib.app.nav.telegram',
+  'Bot token': 'labib.app.nav.botToken', 'Allowed users': 'labib.app.nav.allowedUsers', 'Saved items': 'labib.app.nav.vault',
+  'Custom connectors': 'labib.app.nav.connectors', 'Plan limits': 'labib.usage.limits', 'What the bots used': 'labib.usage.used',
+  Activity: 'labib.usage.activity', 'By model': 'labib.usage.byModel', 'By agent': 'labib.usage.byAgent', Version: 'labib.app.nav.version',
+  Links: 'labib.app.nav.links', Credits: 'labib.app.nav.credits', 'What’s new': 'labib.app.nav.whatsNew', Permissions: 'labib.app.nav.permissions',
+  'Speech model': 'labib.app.nav.speechModel', 'All speech models': 'labib.app.nav.allSpeech', 'Which language?': 'labib.app.nav.language',
+  'Voice model': 'labib.app.nav.voiceModel', 'All voice models': 'labib.app.nav.allVoice', Voice: 'labib.app.nav.voice',
+  'Answer voice messages with voice': 'labib.app.nav.telegramVoice', Storage: 'labib.app.nav.storage', 'Space used': 'labib.app.storage.title',
+  'Keep files in chats': 'labib.app.storage.keepFiles', 'Keep logs': 'labib.app.storage.keepLogs',
+};
+
+/**
+ * A settings title the search finds and the page shows (`SettingsGroup`, `SettingRow`), in the window's language: the
+ * English one stays the anchor both land on; a title already in Arabic, or one Labib doesn't know, is said as it is.
+ */
+export function navTitleWords(title: string, lang: Lang = getLocale()): string {
+  const key = lang === 'ar' ? NAV_TITLES[title] : undefined;
+  return key ? t(key) : title;
 }

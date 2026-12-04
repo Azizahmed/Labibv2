@@ -13,7 +13,7 @@ export function DisclosureChevron({ open, className }: { open: boolean; classNam
     <Icon
       icon={ChevronRight}
       size={14}
-      className={cn('size-3.5 shrink-0 text-muted transition-transform duration-[220ms] ease-out motion-reduce:transition-none', open && 'rotate-90', className)}
+      className={cn('size-3.5 shrink-0 text-muted transition-transform duration-[220ms] ease-out motion-reduce:transition-none', open && 'rotate-90 rtl:-rotate-90', className)}
     />
   );
 }

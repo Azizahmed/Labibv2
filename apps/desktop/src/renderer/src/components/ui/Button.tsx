@@ -66,7 +66,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     >
       {loading ? <Spinner size={iconSize - 1} /> : icon ? <Icon icon={icon} size={iconSize} /> : null}
       {children}
-      {iconRight && !loading ? <Icon icon={iconRight} size={iconSize} className="transition-transform duration-200 group-hover/btn:translate-x-0.5" /> : null}
+      {/* LABIB: the trailing icon's nudge goes outward in right to left too (Icon turns a sideways arrow there) */}
+      {iconRight && !loading ? <Icon icon={iconRight} size={iconSize} className="transition-transform duration-200 group-hover/btn:translate-x-0.5 rtl:group-hover/btn:-translate-x-0.5" /> : null}
     </button>
   );
 });

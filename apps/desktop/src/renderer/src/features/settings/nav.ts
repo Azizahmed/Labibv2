@@ -7,6 +7,7 @@ import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
 import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
 import { machineParams, t } from '../../lib/i18n';
+import { iso } from '@labib/ui/appWords'; // LABIB: a name kept whole in right to left
 
 /*
  * Settings taxonomy shared by the sidebar nav, the page header and the settings search (Synara's settingsNavigation).
@@ -214,7 +215,8 @@ export const TEAM_PEOPLE_TITLE = 'People';
 export const TEAM_LOGINS_TITLE = 'AI sign-ins';
 export const TEAM_PLAN_TITLE = 'Plan and seats';
 /** Settings › Transfer: its page's title names the Mac the bots come from ("Transfer from Sarthak’s MacBook Pro") */
-export const transferTitle = (macName: string): string => `Transfer from ${macName}`;
+// LABIB: in the interface's language, the Mac's name kept whole
+export const transferTitle = (macName: string): string => t('labib.app.tr.title', { mac: iso(macName) });
 export const TRANSFER_BOTS_TITLE = 'Bots to bring';
 export const TRANSFER_SKILLS_TITLE = 'Shared skills';
 export const TRANSFER_GROUPS_TITLE = 'Groups to bring';

@@ -197,7 +197,8 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
             title={showCommand ? 'Hide command' : 'Show command'}
             className="ab-pill inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
           >
-            <Icon icon={ChevronRight} size={12} className={cn('transition-transform duration-150', showCommand && 'rotate-90')} />
+            {/* LABIB: the chevron turns the logical way in right to left */}
+            <Icon icon={ChevronRight} size={12} className={cn('transition-transform duration-150', showCommand && 'rotate-90 rtl:-rotate-90')} />
           </button>}
         </div>
         {showCommand ? (

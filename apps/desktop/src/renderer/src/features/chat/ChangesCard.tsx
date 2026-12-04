@@ -9,6 +9,7 @@ import { useRemoteComputer } from '../cloud/remoteFiles';
 import { DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { DiffStat } from './ToolDetails';
 import { basename, type FileChange } from '@appubot/chat-core';
+import { t as say, tn as sayN } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 const MAX_FILES = 5;
 
@@ -45,7 +46,7 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
         <span className="flex min-w-0 items-center gap-2.5">
           <Icon icon={FileEdit} size={14} className="text-muted/70" />
           <span className="min-w-0">
-            <span className="block truncate text-fg/92">Edited {files.length} file{files.length === 1 ? '' : 's'}</span>
+            <span className="block truncate text-fg/92">{say('labib.app.tool.editedFiles', { files: sayN('labib.app.obj.file', files.length) }) /* LABIB: Arabic */}</span>
             {added || removed ? <span className="block tabular-nums"><DiffStat added={added} removed={removed} /></span> : null}
           </span>
         </span>
@@ -63,8 +64,8 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
                 <Icon icon={FileText} size={15} className="text-muted" />
                 <span className="shrink-0 text-fg underline-offset-2 group-hover/file-row:underline">{basename(f.path)}</span>
                 {dir ? <span className="min-w-0 truncate text-muted">{dir}</span> : null}
-                {f.created ? <span className="shrink-0 text-muted">new</span> : null}
-                <DiffStat added={f.added} removed={f.removed} className="ml-auto shrink-0" />
+                {f.created ? <span className="shrink-0 text-muted">{say('labib.app.c.newFile') /* LABIB: Arabic */}</span> : null}
+                <DiffStat added={f.added} removed={f.removed} className="ms-auto shrink-0" />
               </button>
               {remote ? null : <Tooltip label={SHOW_IN_FOLDER} side="top">
                 <button type="button" aria-label={SHOW_IN_FOLDER} onClick={() => void native().showInFolder(f.path)} className="ab-pill flex size-6 shrink-0 items-center justify-center rounded-md text-muted opacity-0 group-hover/file-row:opacity-100 hover:text-fg focus-visible:opacity-100">
@@ -74,7 +75,7 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
             </div>
           );
         })}
-        {files.length > MAX_FILES ? <div className="border-t border-border-subtle px-3 py-1.5 text-ui text-muted">and {files.length - MAX_FILES} more</div> : null}
+        {files.length > MAX_FILES ? <div className="border-t border-border-subtle px-3 py-1.5 text-ui text-muted">{say('labib.app.c.andMore', { n: files.length - MAX_FILES }) /* LABIB: Arabic */}</div> : null}
       </DisclosureRegion>
     </div>
   );

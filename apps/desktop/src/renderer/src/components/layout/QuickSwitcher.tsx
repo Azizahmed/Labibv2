@@ -93,32 +93,33 @@ function pages(botId: string | null): Record<PageId, Page | null> {
   const pick = (key: string, label: string, run: () => void, extra: Partial<Row> = {}): Row => ({ key, label, run, verb: 'Select', ...extra });
   return {
     theme: {
-      title: 'Theme', icon: Sun, placeholder: 'Pick a theme…', nested: (x) => `Theme: ${x}`,
+      // LABIB: the palette in the interface's language, each row found by its English words too
+      title: t('labib.app.qs.theme'), icon: Sun, placeholder: t('labib.app.qs.themePick'), nested: (x) => t('labib.app.qs.themeIs', { x }),
       rows: [
-        pick('theme:light', 'Light', () => void updateMacSettings({ theme: 'light' }), { icon: Sun, checked: theme === 'light' }),
-        pick('theme:dark', 'Dark', () => void updateMacSettings({ theme: 'dark' }), { icon: Moon, checked: theme === 'dark' }),
-        pick('theme:system', 'Match the system', () => void updateMacSettings({ theme: 'system' }), { icon: Monitor, checked: theme === 'system', find: [keywords('auto os system')] }),
+        pick('theme:light', t('labib.app.qs.light'), () => void updateMacSettings({ theme: 'light' }), { icon: Sun, checked: theme === 'light', find: [keywords('light')] }),
+        pick('theme:dark', t('labib.app.qs.dark'), () => void updateMacSettings({ theme: 'dark' }), { icon: Moon, checked: theme === 'dark', find: [keywords('dark')] }),
+        pick('theme:system', t('labib.app.qs.system'), () => void updateMacSettings({ theme: 'system' }), { icon: Monitor, checked: theme === 'system', find: [keywords('auto os system match the system')] }),
       ],
     },
     // the chat's model, and the bot's own from then on (as the side panel's model picker does)
     model: thread && bot && models.length > 1 ? {
-      title: 'Model', icon: Brain, placeholder: `Pick ${bot.name}’s model…`, nested: (x) => `Model: ${x}`,
+      title: t('labib.app.qs.model'), icon: Brain, placeholder: t('labib.app.qs.modelPick', { bot: bot.name }), nested: (x) => t('labib.app.qs.modelIs', { x }), // LABIB: Arabic
       rows: models.map((m) => pick(`model:${m.id}`, m.name, () => {
         void setThreadModel(thread, m.id);
-        void updateBot(bot, { modelId: m.id }, { errorTitle: 'Could not save bot' });
+        void updateBot(bot, { modelId: m.id }, { errorTitle: t('labib.app.qs.saveBotFailed') /* LABIB: Arabic */ });
       }, { icon: Brain, checked: thread.modelId === m.id, ...(m.description ? { sub: m.description } : {}) })),
     } : null,
     effort: thread && efforts.length > 1 ? {
-      title: 'Reasoning effort', icon: Zap, placeholder: 'Pick how hard it thinks…', nested: (x) => `Reasoning effort: ${x}`,
+      title: t('labib.app.qs.effort'), icon: Zap, placeholder: t('labib.app.qs.effortPick'), nested: (x) => t('labib.app.qs.effortIs', { x }), // LABIB: Arabic
       rows: efforts.map((e) => pick(`effort:${e.id}`, e.name, () => void setThreadEffort(thread, e.id), { icon: Zap, checked: thread.effortId === e.id })),
     } : null,
     // T3's "New thread in…" a project, in AppuBot's terms: with any bot
     'new-thread': s.bots.length > 1 ? {
-      title: 'New thread with', icon: SquarePen, placeholder: 'Pick a bot…', nested: (x) => `New thread with ${x}`,
+      title: t('labib.app.qs.newWith'), icon: SquarePen, placeholder: t('labib.app.qs.botPick'), nested: (x) => t('labib.app.qs.newWithIs', { x }), // LABIB: Arabic
       rows: s.bots.map((b) => pick(`new-thread:${b.id}`, b.name, () => void startThread(b.id), { bot: b, sub: b.job, checked: b.id === botId })),
     } : null,
     settings: {
-      title: 'Settings', icon: Settings, placeholder: 'Pick a settings page…',
+      title: t('labib.app.qs.settings'), icon: Settings, placeholder: t('labib.app.qs.pagePick'), // LABIB: Arabic
       rows: SETTINGS_PAGES.map((t) => pick(`tab:${t.id}`, t.label, () => ui.openSettings(t.id), { icon: t.icon, verb: 'Open' })),
     },
   };
@@ -139,34 +140,36 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     return p ? [{ key: `page:${id}`, icon: p.icon, label, page: id, verb: 'Open', ...(words ? { find: [keywords(words)] } : {}) }] : [];
   };
   return [
-    ...(botId ? [a('new-thread', SquarePen, 'New thread', () => void startThread(botId), shortcut('N'))] : []),
-    ...page('new-thread', 'New thread with…', 'chat start'),
+    // LABIB: the rows in the interface's language, found by their English words too
+    ...(botId ? [a('new-thread', SquarePen, t('labib.app.qs.newThread'), () => void startThread(botId), shortcut('N'), 'new thread')] : []),
+    ...page('new-thread', t('labib.app.qs.newWithMore'), 'chat start new thread with'),
     // LABIB: New agent and Hire a team, as the + beside the workspace switcher has them (features/rail/PlusMenu), so both
     // are here while the chats panel and its + are hidden; found by their words in English and in Arabic either way (the
     // Arabic with and without its marks: the search keeps a shadda or tanween as typed)
     a('new-bot', Plus, t('labib.rail.newAgent'), () => plusActions.newAgent(), undefined, 'new create add agent bot وكيل جديد أنشئ أضف روبوت'),
     a('hire', Users, t('labib.hire.open'), () => plusActions.hire(), undefined, 'hire team teams gallery ready-made وظّف فريقًا وظف توظيف فريق فرق'),
-    ...(botId && voice ? [a('voice', AudioLines, 'Talk to this bot', () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
-    ...(s.selectedThreadId ? [a('find', Search, 'Find in chat', openFind, shortcut('F'), 'search')] : []),
-    ...page('model', 'Switch model…', 'agent llm'),
-    ...page('effort', 'Reasoning effort…', 'thinking think'),
-    a('apps', AppsAdd, 'Connect apps', () => ui.openApps(), undefined, 'integrations gmail slack'),
-    a('pair', QrCode, 'Pair a phone', () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices'),
+    ...(botId && voice ? [a('voice', AudioLines, t('labib.app.qs.talk'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call talk to this bot')] : []),
+    ...(s.selectedThreadId ? [a('find', Search, t('labib.app.qs.find'), openFind, shortcut('F'), 'search find in chat')] : []),
+    ...page('model', t('labib.app.qs.switchModel'), 'agent llm switch model'),
+    ...page('effort', t('labib.app.qs.effortMore'), 'thinking think reasoning effort'),
+    a('apps', AppsAdd, t('labib.app.qs.apps'), () => ui.openApps(), undefined, 'integrations gmail slack connect apps'),
+    a('pair', QrCode, t('labib.app.qs.pair'), () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices pair a phone'),
     // teach mode records the user's clicks and keys: where computer use runs
-    ...(TEACH && !lacks.teach ? [a('teach', GraduationCap, 'Teach a task', () => ui.openModal({ kind: 'teach' }), undefined, 'record skill')] : []),
+    // LABIB: the actions' labels in Arabic, English kept in the keywords
+    ...(TEACH && !lacks.teach ? [a('teach', GraduationCap, t('labib.app.qs.teach'), () => ui.openModal({ kind: 'teach' }), undefined, 'record skill teach a task')] : []),
     // a remote computer's screen is the bots' own: no background mode there
-    ...(COMPUTER_USE && s.settings && !lacks.background ? [a('background', MousePointerClick, background ? 'Work on screen' : 'Work in the background', () => {
+    ...(COMPUTER_USE && s.settings && !lacks.background ? [a('background', MousePointerClick, background ? t('labib.app.qs.onScreen') : t('labib.app.qs.inBackground'), () => {
       const cur = getState().settings;
       if (cur) void updateSettings({ computer: { ...cur.computer, background: !cur.computer.background } });
-    }, undefined, 'computer use mode')] : []),
-    ...page('theme', 'Theme…', 'appearance dark light mode colour color'),
+    }, undefined, `computer use mode ${background ? 'work on screen' : 'work in the background'}`)] : []),
+    ...page('theme', t('labib.app.qs.themeMore'), 'appearance dark light mode colour color theme'),
     // found by what people type when they need help, not only by the label
     // LABIB: support is email only (no Crisp chat), its label in the window's language
     a('email-support', Mail, t('labib.support.find', { email: SUPPORT_EMAIL }), emailSupport, undefined, 'help contact feedback bug problem question mail support دعم مساعدة'),
-    a('whats-new', Sparkles, 'What’s new', openWhatsNew, undefined, 'changelog release notes'),
-    a('update', RefreshCw, 'Check for updates', () => void macCall('system.checkForUpdate', {}, { errorTitle: 'Could not check for updates' }), undefined, 'upgrade version'),
-    a('settings', Settings, 'Settings', () => ui.openSettings(), shortcut(','), 'preferences options'),
-    ...page('settings', 'Open a settings page…', 'preferences options'),
+    a('whats-new', Sparkles, t('labib.app.qs.whatsNew'), openWhatsNew, undefined, 'changelog release notes what’s new whats new'),
+    a('update', RefreshCw, t('labib.app.qs.update'), () => void macCall('system.checkForUpdate', {}, { errorTitle: t('labib.app.qs.updateFailed') }), undefined, 'upgrade version check for updates'),
+    a('settings', Settings, t('labib.app.qs.settings'), () => ui.openSettings(), shortcut(','), 'preferences options settings'),
+    ...page('settings', t('labib.app.qs.openPage'), 'preferences options open a settings page'),
   ];
 }
 
@@ -190,7 +193,8 @@ export const listedActions = (): { key: string; label: string; icon?: LucideIcon
 /** Settings' pages and the settings on them, as rows the search finds (the list without a query shows none). */
 function settingRows(): Row[] {
   return settingSearchRows().map((r) => ({
-    key: r.key, icon: r.icon, label: r.label, sub: r.trail ? `Settings › ${r.trail}` : 'Settings',
+    // LABIB: in the interface's language
+    key: r.key, icon: r.icon, label: r.label, sub: r.trail ? t('labib.app.qs.settingsIn', { page: r.trail }) : t('labib.app.qs.settings'),
     run: () => ui.openSettings(r.section, r.anchor), verb: 'Open', find: r.find,
   }));
 }
@@ -303,11 +307,12 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       const fresh = (rows: Row[]) => rows.filter((r) => !shown.has(r.key));
       const mine = selectedBotId ? botThreads(threads, selectedBotId).slice(0, RECENT_THREADS).map((t) => threadRow(t, botName(t.botId), false)) : [];
       return [
-        { id: 'recent', label: 'Recent', rows: recent },
-        { id: 'bots', label: 'Bots', rows: fresh(botRows) },
-        { id: 'groups', label: 'Groups', rows: fresh(groupRows) },
-        { id: 'threads', label: 'Threads', rows: fresh(mine) },
-        { id: 'actions', label: 'Actions', rows: fresh(actionRows) },
+        // LABIB: in the interface's language
+        { id: 'recent', label: t('labib.app.qs.recent'), rows: recent },
+        { id: 'bots', label: t('labib.app.qs.bots'), rows: fresh(botRows) },
+        { id: 'groups', label: t('labib.app.qs.groups'), rows: fresh(groupRows) },
+        { id: 'threads', label: t('labib.app.qs.threads'), rows: fresh(mine) },
+        { id: 'actions', label: t('labib.app.qs.actions'), rows: fresh(actionRows) },
       ].filter((g) => g.rows.length);
     }
 
@@ -315,11 +320,12 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     const threadRows = [...threads].sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0)).map((t) => threadRow(t, botName(t.botId), t.botId !== selectedBotId));
     const ranked = rankGroups(
       [
-        { group: { id: 'bots', label: 'Bots', limit: Infinity }, items: botRows },
-        { group: { id: 'groups', label: 'Groups', limit: Infinity }, items: groupRows },
-        { group: { id: 'threads', label: 'Threads', limit: THREAD_LIMIT }, items: threadRows },
-        { group: { id: 'actions', label: 'Actions', limit: Infinity }, items: [...actionRows, ...nestedRows] },
-        { group: { id: 'settings', label: 'Settings', limit: SETTINGS_LIMIT }, items: settingRows() },
+        // LABIB: in the interface's language
+        { group: { id: 'bots', label: t('labib.app.qs.bots'), limit: Infinity }, items: botRows },
+        { group: { id: 'groups', label: t('labib.app.qs.groups'), limit: Infinity }, items: groupRows },
+        { group: { id: 'threads', label: t('labib.app.qs.threads'), limit: THREAD_LIMIT }, items: threadRows },
+        { group: { id: 'actions', label: t('labib.app.qs.actions'), limit: Infinity }, items: [...actionRows, ...nestedRows] },
+        { group: { id: 'settings', label: t('labib.app.qs.settings'), limit: SETTINGS_LIMIT }, items: settingRows() },
       ],
       (r, typos) => rowMatch(n, r, typos), // LABIB: the scorer shared with findActions (paletteActions.test.ts)
       (r) => ({ pickedAt: pickedFor(picks, r.key, n), usedAt: r.time ?? 0 }),
@@ -335,6 +341,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     if (!matcher) return out;
     const listed = new Set(out.flatMap((g) => g.rows.map((r) => r.key)));
     const found: { t: Thread; who: string; quality: number; at: number; text: string; ranges: SearchRange[] }[] = [];
+    const you = t('labib.app.qs.you'); // LABIB: in the interface's language
     for (const [threadId, c] of Object.entries(convo)) {
       const t = threads.find((x) => x.id === threadId);
       if (!t || listed.has(`thread:${t.id}`)) continue;
@@ -344,7 +351,8 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
         if (!m) continue;
         const hit = matcher(messageRawText(m));
         if (hit && (!best || hit.quality > best.quality)) {
-          best = { t, who: m.role === 'user' ? 'You' : (m.from?.name ?? botName(t.botId)), quality: hit.quality, at: m.createdAt, text: hit.snippet, ranges: hit.ranges };
+          // LABIB: 'You' in Arabic (the thread's `t` shadows t())
+          best = { t, who: m.role === 'user' ? you : (m.from?.name ?? botName(t.botId)), quality: hit.quality, at: m.createdAt, text: hit.snippet, ranges: hit.ranges };
           if (hit.quality === 1) break;
         }
       }
@@ -354,7 +362,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     const messageRows: Row[] = found.slice(0, MESSAGE_LIMIT).map((f) => ({
       ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
     }));
-    return messageRows.length ? [...out, { id: 'messages', label: 'In messages', rows: messageRows }] : out;
+    return messageRows.length ? [...out, { id: 'messages', label: t('labib.app.qs.inMessages') /* LABIB: Arabic */, rows: messageRows }] : out;
   }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open]);
 
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
@@ -427,19 +435,20 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   };
 
   let index = -1;
-  const empty = page ? 'Nothing to pick matches that.' : 'No bots, chats, actions or settings match that.';
+  const empty = page ? t('labib.app.qs.nothingPick') : t('labib.app.qs.noMatch'); // LABIB: in the interface's language
   return (
     <Dialog
       open={open}
       onClose={onClose}
       hideClose
-      label="Search Labib"
+      label={t('labib.app.qs.label') /* LABIB: Arabic */}
       className="mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(576px,calc(100vw-48px))] self-start"
       bodyClassName="flex flex-col overflow-hidden p-0!"
     >
       <div className="hairline-b flex shrink-0 items-center gap-2.5 px-4">
         {page ? (
-          <button type="button" aria-label="Back" onClick={back} className="ab-pill squircle -ml-1 flex size-6 items-center justify-center rounded-control-sm text-muted outline-none hover:text-fg">
+          // LABIB: in the interface's language, on the start side
+          <button type="button" aria-label={t('labib.app.qs.back')} onClick={back} className="ab-pill squircle -ms-1 flex size-6 items-center justify-center rounded-control-sm text-muted outline-none hover:text-fg">
             <Icon icon={ArrowLeft} size={17} />
           </button>
         ) : (
@@ -453,8 +462,9 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKey}
-          placeholder={page ? page.placeholder : 'Search bots, chats, actions and settings…'}
-          aria-label="Search"
+          // LABIB: in the interface's language
+          placeholder={page ? page.placeholder : t('labib.app.qs.placeholder')}
+          aria-label={t('labib.app.qs.search')}
           role="combobox"
           aria-expanded={rows.length > 0}
           aria-controls={listId}
@@ -463,7 +473,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
           className="h-12 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
         />
       </div>
-      <div ref={list} id={listId} role="listbox" aria-label="Results" aria-busy={searching || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+      <div ref={list} id={listId} role="listbox" aria-label={t('labib.app.qs.results') /* LABIB: Arabic */} aria-busy={searching || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
         {(slow ? [] : view).map((g) => (
           <Fragment key={g.id}>
             {g.label ? <div role="presentation" className="px-2 pt-1.5 pb-1 text-note font-medium text-muted/80 first:pt-0.5">{g.label}</div> : null}
@@ -505,7 +515,8 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
                   {r.time ? <span className="shrink-0 text-note tabular-nums text-muted">{timeAgo(r.time)}</span> : null}
                   {r.hint ? <Kbd>{r.hint}</Kbd> : null}
                   {r.checked ? <Icon icon={Check} size={16} className="shrink-0 text-fg-2" /> : null}
-                  {r.page ? <Icon icon={ChevronRight} size={16} className="-mr-0.5 shrink-0 text-muted/80" /> : null}
+                  {/* LABIB: the page chevron sits at the logical end */}
+                  {r.page ? <Icon icon={ChevronRight} size={16} className="-me-0.5 shrink-0 text-muted/80" /> : null}
                 </button>
               );
             })}
@@ -516,7 +527,8 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
         {!rows.length && !slow ? <div role="presentation" className="px-3 py-10 text-center text-copy text-muted">{empty}</div> : null}
       </div>
       {/* T3's footer: the keys the list answers to */}
-      <PaletteFooter verb={slow ? undefined : current?.verb} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? 'Back' : 'Close'} />
+      {/* LABIB: in the interface's language */}
+      <PaletteFooter verb={slow || !current ? undefined : t(`labib.app.qs.${current.verb.toLowerCase()}`)} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={t(page ? 'labib.app.qs.back' : 'labib.app.qs.close')} />
     </Dialog>
   );
 }

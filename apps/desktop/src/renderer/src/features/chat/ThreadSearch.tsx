@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, Search, X } from '../../components/ui/icons';
 import { Button, Icon, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { FIND_EVENT, type FindRequest } from './Transcript';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 const ALL = 'ab-find';
 const CURRENT = 'ab-find-current';
@@ -113,17 +114,17 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
           if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1); }
           else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
         }}
-        placeholder="Find in chat"
-        aria-label="Find in chat"
+        placeholder={say('labib.app.c.find') /* LABIB: Arabic */}
+        aria-label={say('labib.app.c.find')}
         spellCheck={false}
         className="w-48 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
       />
-      <span aria-live="polite" className="w-14 shrink-0 text-right text-note text-muted tabular-nums">
-        {query.trim() ? (count ? `${at + 1} of ${count}` : 'None') : ''}
+      <span aria-live="polite" className="w-14 shrink-0 text-end text-note text-muted tabular-nums">
+        {query.trim() ? (count ? say('labib.app.c.nOf', { n: at + 1, count }) : say('labib.app.c.none')) : '' /* LABIB: Arabic */}
       </span>
-      <Button size="icon-xs" variant="ghost" icon={ChevronUp} aria-label="Previous match" disabled={!count} onClick={() => step(-1)} />
-      <Button size="icon-xs" variant="ghost" icon={ChevronDown} aria-label="Next match" disabled={!count} onClick={() => step(1)} />
-      <Button size="icon-xs" variant="ghost" icon={X} aria-label="Close find" onClick={close} />
+      <Button size="icon-xs" variant="ghost" icon={ChevronUp} aria-label={say('labib.app.c.prevMatch') /* LABIB: Arabic */} disabled={!count} onClick={() => step(-1)} />
+      <Button size="icon-xs" variant="ghost" icon={ChevronDown} aria-label={say('labib.app.c.nextMatch')} disabled={!count} onClick={() => step(1)} />
+      <Button size="icon-xs" variant="ghost" icon={X} aria-label={say('labib.app.c.closeFind')} onClick={close} />
     </div>
   );
 }

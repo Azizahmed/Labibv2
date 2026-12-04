@@ -10,68 +10,74 @@
  * model and, where the computer takes it, their chat history; shown only where the computer has groups.
  * Plan and run: `features/transfer/transferPlan.ts`, held by `useTransfer`.
  */
-import { bytes } from '@appubot/chat-core';
 import type { Bot, ExportableBot, Group } from '@appubot/protocol';
 import { AlertTriangle, CircleCheck, LockKeyhole, RotateCw } from '../../../components/ui/icons';
 import { BotAvatar, Button, Checkbox, Icon, Select, Spinner, Switch, cn } from '../../../components/ui';
 import { useMacName } from '../../../lib/macName';
-import { MACHINE } from '../../../lib/platform';
 import { useCloudLink } from '../../cloud/cloudClient';
 import { useThisComputer } from '../../cloud/thisComputer';
 import {
-  STEP_WORDS, copyName, estimateBytes, findClash, groupPlanText, listNames, summaryText, trimmedText,
+  copyName, estimateBytes, findClash,
   type BotPick, type ConflictChoice, type Include, type ItemState, type PlanItem,
 } from '../../transfer/transferPlan';
+// LABIB: the page in the interface's language (labib.app.tr.*), transferPlan's own words said by transferWords
+import { groupPlanWords, heldWords, placeWords, plural, problemWords, size, stepWords, summaryWords, trimmedWords } from '../../transfer/transferWords';
+import { iso, listWords } from '@labib/ui/appWords';
+import { t } from '../../../lib/i18n';
 import { GroupMembers } from '../../transfer/GroupMembers';
 import { useTransfer } from '../../transfer/useTransfer';
 import { GitCarryGroup, MacFilesGroup, VaultCarryGroup } from '../../transfer/CarryGroups';
 import { TRANSFER_BOTS_TITLE, TRANSFER_GROUPS_TITLE, TRANSFER_SECRETS_TITLE, TRANSFER_SKILLS_TITLE } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsEmptyState, SettingsGroup } from './shared';
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const size = (n: number) => bytes(n) || '0 B';
-
-/** each part's words: its checkbox label and what it holds */
+/** each part's words: its checkbox label and what it holds (LABIB: in the interface's language) */
 function partRows(item: ExportableBot): { part: keyof Include; label: string; detail: string; note?: string }[] {
+  const c = t('labib.app.list.comma');
   return [
-    { part: 'memory', label: 'Memory', detail: size(item.memory.bytes) },
-    { part: 'skills', label: 'Skills', detail: item.skills.names.length ? `${plural(item.skills.names.length, 'skill')}, ${size(item.skills.bytes)}` : 'none yet' },
-    { part: 'files', label: 'Files in its folder', detail: item.files.count ? `${plural(item.files.count, 'file')}, ${size(item.files.bytes)}` : 'none' },
-    { part: 'routines', label: 'Routines', detail: item.routines.count ? plural(item.routines.count, 'routine') : 'none', note: 'They arrive switched off, so they don’t run twice.' },
-    { part: 'chats', label: 'Chat history', detail: item.chats.threads ? `${plural(item.chats.threads, 'chat')}, ${plural(item.chats.messages, 'message')}, ${size(item.chats.bytes)}` : 'none' },
+    { part: 'memory', label: t('labib.app.tr.part.memory'), detail: size(item.memory.bytes) },
+    { part: 'skills', label: t('labib.app.tr.part.skills'), detail: item.skills.names.length ? `${plural(item.skills.names.length, 'skill')}${c}${size(item.skills.bytes)}` : t('labib.app.tr.noneYet') },
+    { part: 'files', label: t('labib.app.tr.part.files'), detail: item.files.count ? `${plural(item.files.count, 'file')}${c}${size(item.files.bytes)}` : t('labib.app.tr.none') },
+    { part: 'routines', label: t('labib.app.tr.part.routines'), detail: item.routines.count ? plural(item.routines.count, 'routine') : t('labib.app.tr.none'), note: t('labib.app.tr.routinesNote') },
+    { part: 'chats', label: t('labib.app.tr.part.chats'), detail: item.chats.threads ? `${plural(item.chats.threads, 'chat')}${c}${plural(item.chats.messages, 'message')}${c}${size(item.chats.bytes)}` : t('labib.app.tr.none') },
   ];
 }
 
-const CONFLICT_WORDS: Record<ConflictChoice, string> = { copy: 'Bring it as a copy', replace: 'Replace the one there', skip: 'Skip it' };
+// LABIB: in the interface's language
+const conflictWords = (c: ConflictChoice): string => t(`labib.app.tr.conflict.${c}`);
+const CONFLICTS: ConflictChoice[] = ['copy', 'replace', 'skip'];
 
 export function TransferSection() {
   const macName = useMacName();
   const target = useThisComputer();
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
-  const { mac, all, loadError, reload, refs, plan, pickOf, setPick, setAll, allSelected, shared, setShared, groups, groupRefs, groupPickOf, setGroupPick, rooms, limit, states, running, ran, failed, finished, run, startOver } = useTransfer();
+  const { mac: macList, all, loadError, reload, refs, plan, pickOf, setPick, setAll, allSelected, shared, setShared, groups, groupRefs, groupPickOf, setGroupPick, rooms, limit, states, running, ran, failed, finished, run, startOver } = useTransfer();
 
-  if (!onCloud) return <SettingsEmptyState>Switch to your Labib computer (the computer menu at the top) to bring bots to it from {macName}.</SettingsEmptyState>;
+  // LABIB: in the interface's language, the Mac's name kept whole
+  const mac = iso(macName);
+  const { target: there, Target: There } = placeWords(target);
+  if (!onCloud) return <SettingsEmptyState>{t('labib.app.tr.switchFirst', { mac })}</SettingsEmptyState>;
   if (loadError) {
     return (
       <SettingsEmptyState>
         <div className="flex flex-col items-center gap-3">
           <span>{loadError}</span>
-          <Button size="sm" variant="ghost" icon={RotateCw} onClick={reload}>Try again</Button>
+          <Button size="sm" variant="ghost" icon={RotateCw} onClick={reload}>{t('labib.app.tr.tryAgain') /* LABIB: Arabic */}</Button>
         </div>
       </SettingsEmptyState>
     );
   }
-  if (!mac || !plan) return <SectionLoading />;
+  if (!macList || !plan) return <SectionLoading />;
 
 
   return (
     <>
       <SettingsGroup
         title={TRANSFER_BOTS_TITLE}
-        description={`Copies of ${macName}’s bots on ${target.name}: each comes with its setup (name, look, job, instructions, agent, model and permissions) and the parts ticked, its chats too. Untick what should stay behind. ${macName} keeps its own; nothing comes back this way.`}
-        action={mac.bots.length && !ran ? <Button size="xs" variant="ghost" onClick={() => setAll(!allSelected)}>{allSelected ? 'Select none' : 'Select all'}</Button> : undefined}
+        // LABIB: in the interface's language
+        description={t('labib.app.tr.botsDesc', { mac, target: there })}
+        action={macList.bots.length && !ran ? <Button size="xs" variant="ghost" onClick={() => setAll(!allSelected)}>{t(allSelected ? 'labib.app.tr.selectNone' : 'labib.app.tr.selectAll')}</Button> : undefined}
       >
-        {mac.bots.length ? mac.bots.map((item) => {
+        {macList.bots.length ? macList.bots.map((item) => {
           const key = `bot:${item.bot.id}`;
           // once it has run, the rows show that run (the bots it brought are "there" now: no clash with themselves)
           const ranItem = ran?.find((i) => i.key === key);
@@ -81,17 +87,18 @@ export function TransferSection() {
               clash={ran ? (ranItem?.kind === 'skip' ? ranItem.clashName : ranItem?.kind === 'bot' && ranItem.mode !== 'new' ? item.bot.name : undefined) : findClash(item.bot.name, refs)?.name}
               copyAs={copyName(item.bot.name, refs.map((r) => r.name))}
               planned={ran ? ranItem : plan.items.find((i) => i.key === key)} state={ranItem ? states[key] : undefined}
-              trimmed={ran ? null : trimmedText(item, pickOf(item.bot.id), limit, { target: target.name, machine: MACHINE })}
+              trimmed={ran ? null : trimmedWords(item, pickOf(item.bot.id), limit, there) /* LABIB: Arabic */}
               onPick={(patch) => setPick(item.bot.id, patch)}
             />
           );
-        }) : <div className={cn(SETTINGS_ROW, 'text-copy text-muted')}>{macName} has no bots yet.</div>}
+        }) : <div className={cn(SETTINGS_ROW, 'text-copy text-muted')}>{t('labib.app.tr.noBots', { mac }) /* LABIB: Arabic */}</div>}
       </SettingsGroup>
 
-      <SettingsGroup title={TRANSFER_SKILLS_TITLE} description={`Skills you keep for every agent on ${macName} (in ~/.claude/skills, ~/.agents/skills or ~/.codex/skills). ${target.cap} keeps skills in its bots, so they go into bots there.`}>
-        {mac.sharedSkills.length ? (
+      {/* LABIB: in the interface's language */}
+      <SettingsGroup title={TRANSFER_SKILLS_TITLE} description={t('labib.app.tr.skillsDesc', { mac, Target: There })}>
+        {macList.sharedSkills.length ? (
           <>
-            {mac.sharedSkills.map((k) => {
+            {macList.sharedSkills.map((k) => {
               const on = shared.names.includes(k.name);
               return (
                 <label key={k.name} className={cn(SETTINGS_ROW, 'flex cursor-pointer items-start gap-3', ran && 'cursor-default')}>
@@ -100,29 +107,31 @@ export function TransferSection() {
                     <div className={SETTINGS_ROW_TITLE}>{k.name}</div>
                     {k.description ? <p className={cn(SETTINGS_ROW_DESCRIPTION, 'line-clamp-2')}>{k.description}</p> : null}
                   </div>
-                  <span className="shrink-0 text-note text-muted tabular-nums">{plural(k.files, 'file')}, {size(k.bytes)}</span>
+                  <span className="shrink-0 text-note text-muted tabular-nums">{plural(k.files, 'file')}{t('labib.app.list.comma')}{size(k.bytes) /* LABIB: Arabic */}</span>
                 </label>
               );
             })}
             {shared.names.length ? (
               <>
-                <SettingRow title="Give them to the bots you bring" description="The whole skill, with its files, in each bot’s own skills.">
-                  <Switch checked={shared.toImported} disabled={!!ran} onChange={(v) => setShared((s) => ({ ...s, toImported: v }))} label="Give them to the bots you bring" />
+                {/* LABIB: in the interface's language */}
+                <SettingRow title={t('labib.app.tr.giveNew')} description={t('labib.app.tr.giveNewDesc')}>
+                  <Switch checked={shared.toImported} disabled={!!ran} onChange={(v) => setShared((s) => ({ ...s, toImported: v }))} label={t('labib.app.tr.giveNew')} />
                 </SettingRow>
-                <SettingRow title={`Also give them to the bots already on ${target.name}`} description={refs.length ? `${plural(refs.length, 'bot')} there. Only each skill’s instructions (SKILL.md) go this way.` : 'There are none yet.'}>
-                  <Switch checked={shared.toExisting} disabled={!!ran || !refs.length} onChange={(v) => setShared((s) => ({ ...s, toExisting: v }))} label="Also give them to the bots already there" />
+                <SettingRow title={t('labib.app.tr.giveThere', { target: there })} description={refs.length ? t('labib.app.tr.giveThereDesc', { bots: plural(refs.length, 'bot') }) : t('labib.app.tr.noneThere')}>
+                  <Switch checked={shared.toExisting} disabled={!!ran || !refs.length} onChange={(v) => setShared((s) => ({ ...s, toExisting: v }))} label={t('labib.app.tr.giveThereLabel')} />
                 </SettingRow>
               </>
             ) : null}
           </>
-        ) : <div className={cn(SETTINGS_ROW, 'text-copy text-muted')}>No shared skills on {macName}.</div>}
-        {ran?.find((i) => i.kind === 'skills') ? <ItemStatus state={states['shared-skills']} doneText="Added to the bots already there." /> : null}
+        ) : <div className={cn(SETTINGS_ROW, 'text-copy text-muted')}>{t('labib.app.tr.noShared', { mac }) /* LABIB: Arabic */}</div>}
+        {ran?.find((i) => i.kind === 'skills') ? <ItemStatus state={states['shared-skills']} doneText={t('labib.app.tr.addedThere') /* LABIB: Arabic */} /> : null}
       </SettingsGroup>
 
       {groups.length ? (
         <SettingsGroup
           title={TRANSFER_GROUPS_TITLE}
-          description={`${macName}’s groups, made again on ${target.name} with the bots that come (or are there already), their lead and model${rooms ? ', and their chat history' : ''}. Bring a group’s bots with it.`}
+          // LABIB: in the interface's language
+          description={t(rooms ? 'labib.app.tr.groupsDescRooms' : 'labib.app.tr.groupsDesc', { mac, target: there })}
         >
           {groups.map((g) => {
             const key = `group:${g.id}`;
@@ -133,7 +142,7 @@ export function TransferSection() {
                 clash={ran ? undefined : findClash(g.name, groupRefs)?.name}
                 planned={(ran ? ranItem : plan.items.find((i) => i.key === key)) as Extract<PlanItem, { kind: 'group' }> | undefined}
                 held={ran ? undefined : plan.held[g.id]}
-                state={ranItem ? states[key] : undefined} target={target.name}
+                state={ranItem ? states[key] : undefined} target={there /* LABIB: Arabic */}
                 onPick={(v) => setGroupPick(g.id, v)}
               />
             );
@@ -142,22 +151,23 @@ export function TransferSection() {
       ) : null}
 
       <div className="flex flex-col gap-3">
-        {!ran && plan.problems.length ? <ul className="flex flex-col gap-1.5">{plan.problems.map((p) => <li key={p} className="flex gap-2 text-copy text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{p}</span></li>)}</ul> : null}
+        {!ran && plan.problems.length ? <ul className="flex flex-col gap-1.5">{plan.problems.map((p) => <li key={p} className="flex gap-2 text-copy text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{problemWords(p) /* LABIB: Arabic */}</span></li>)}</ul> : null}
         {finished ? (
           <div className="flex items-center gap-2 text-copy text-fg">
             <Icon icon={failed.length ? AlertTriangle : CircleCheck} size={16} className={failed.length ? 'text-attention' : 'text-success'} />
-            <span>{summaryText(ran ?? [], states)}.</span>
+            <span>{summaryWords(ran ?? [], states) /* LABIB: Arabic */}.</span>
           </div>
         ) : null}
         <div className="flex items-center justify-end gap-2">
-          {finished ? <Button size="sm" variant="ghost" onClick={startOver}>Transfer more</Button> : null}
-          {finished && failed.length ? <Button size="sm" variant="primary" icon={RotateCw} onClick={() => void run(ran ?? [])}>Try again</Button> : null}
+          {/* LABIB: in the interface's language */}
+          {finished ? <Button size="sm" variant="ghost" onClick={startOver}>{t('labib.app.tr.more')}</Button> : null}
+          {finished && failed.length ? <Button size="sm" variant="primary" icon={RotateCw} onClick={() => void run(ran ?? [])}>{t('labib.app.tr.tryAgain')}</Button> : null}
           {!ran ? (
             <Button size="sm" variant="primary" disabled={!plan.ready} onClick={() => void run(plan.items)}>
               {transferButtonText(plan.items)}
             </Button>
           ) : null}
-          {running ? <span className="flex items-center gap-2 text-copy text-muted"><Spinner size={14} />Copying to {target.name}…</span> : null}
+          {running ? <span className="flex items-center gap-2 text-copy text-muted"><Spinner size={14} />{t('labib.app.tr.copying', { target: there }) /* LABIB: Arabic */}</span> : null}
         </div>
       </div>
 
@@ -168,7 +178,7 @@ export function TransferSection() {
       <SettingsGroup title={TRANSFER_SECRETS_TITLE} bare>
         <div className="flex gap-2.5 rounded-card border border-[var(--ab-hairline)] px-4 py-3 text-copy leading-snug text-muted">
           <Icon icon={LockKeyhole} size={15} className="mt-0.5 shrink-0" />
-          <span>Your AI agents’ sign-ins, connected apps, Telegram and your private SSH key stay on your Mac: sign in to your agents on {target.name} (Settings › Agents), and sign in to Apps there once to get every app you connected. Each bot says what it needs once it’s there.</span>
+          <span>{t('labib.app.tr.secrets', { target: there }) /* LABIB: Arabic */}</span>
         </div>
       </SettingsGroup>
     </>
@@ -178,11 +188,12 @@ export function TransferSection() {
 function transferButtonText(items: PlanItem[]): string {
   const bots = items.filter((i) => i.kind === 'bot').length;
   const groups = items.filter((i) => i.kind === 'group').length;
-  if (bots && groups) return `Transfer ${plural(bots, 'bot')} and ${plural(groups, 'group')}`;
-  if (bots) return `Transfer ${plural(bots, 'bot')}`;
-  if (groups) return `Transfer ${plural(groups, 'group')}`;
-  if (items.some((i) => i.kind === 'skills')) return 'Transfer skills';
-  return 'Transfer selected';
+  // LABIB: in the interface's language
+  if (bots && groups) return t('labib.app.tr.sendBotsGroups', { bots: plural(bots, 'bot'), groups: plural(groups, 'group') });
+  if (bots) return t('labib.app.tr.send', { what: plural(bots, 'bot') });
+  if (groups) return t('labib.app.tr.send', { what: plural(groups, 'group') });
+  if (items.some((i) => i.kind === 'skills')) return t('labib.app.tr.sendSkills');
+  return t('labib.app.tr.sendSelected');
 }
 
 function GroupRow({ group, bots, selected, locked, clash, planned, held, state, target, onPick }: {
@@ -200,19 +211,20 @@ function GroupRow({ group, bots, selected, locked, clash, planned, held, state, 
   return (
     <div className={cn(SETTINGS_ROW, 'flex flex-col gap-3')}>
       <label className={cn('flex items-center gap-3', locked ? 'cursor-default' : 'cursor-pointer')}>
-        <Checkbox checked={selected} disabled={locked} onChange={() => onPick(!selected)} aria-label={`Bring ${group.name}`} />
+        <Checkbox checked={selected} disabled={locked} onChange={() => onPick(!selected)} aria-label={t('labib.app.tr.bring', { name: group.name }) /* LABIB: Arabic */} />
         <GroupMembers members={members} size={28} />
         <div className="min-w-0 flex-1">
           <div className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{group.name}</div>
-          <p className={cn(SETTINGS_ROW_DESCRIPTION, 'truncate')}>{[listNames(members.map((b) => b.name)), plural(threads, 'thread')].filter(Boolean).join(' · ')}</p>
+          <p className={cn(SETTINGS_ROW_DESCRIPTION, 'truncate')}>{[listWords(members.map((b) => b.name)), plural(threads, 'thread')].filter(Boolean).join(' · ') /* LABIB: Arabic */}</p>
         </div>
       </label>
       {selected ? (
-        <div className="ml-7 flex flex-col gap-2 text-copy">
-          {held ? <div className="flex gap-2 text-attention"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{held}</span></div> : null}
-          {planned && !state ? <p className="text-muted">{groupPlanText(planned, target)}</p> : null}
-          {clash && planned ? <div className="flex items-center gap-2"><Icon icon={AlertTriangle} size={14} className="text-attention" /><span className="text-fg">{clash} is already there.</span><span className="text-note text-muted">This one comes as “{planned.name}”.</span></div> : null}
-          {state ? <ItemStatus state={state} doneText={`On there now${planned ? ` as “${planned.name}”` : ''}.`} /> : null}
+        // LABIB: in the interface's language, on the start side
+        <div className="ms-7 flex flex-col gap-2 text-copy">
+          {held ? <div className="flex gap-2 text-attention"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{heldWords(held)}</span></div> : null}
+          {planned && !state ? <p className="text-muted">{groupPlanWords(planned, target)}</p> : null}
+          {clash && planned ? <div className="flex items-center gap-2"><Icon icon={AlertTriangle} size={14} className="text-attention" /><span className="text-fg">{t('labib.app.tr.already', { name: iso(clash) })}</span><span className="text-note text-muted">{t('labib.app.tr.comesAs', { name: planned.name })}</span></div> : null}
+          {state ? <ItemStatus state={state} doneText={planned ? t('labib.app.tr.onThereAs', { name: planned.name }) : t('labib.app.tr.onThere')} /> : null}
         </div>
       ) : null}
     </div>
@@ -231,23 +243,24 @@ function BotRow({ item, pick, locked, clash, copyAs, planned, state, trimmed, on
   const parts = partRows(item);
   const figure = item.character ? { body: item.character.body, face: item.character.face } : item.bot.shape;
   const summary = [
-    item.memory.bytes ? 'memory' : '',
+    item.memory.bytes ? t('labib.app.tr.memory') : '', // LABIB: in the interface's language
     item.skills.names.length ? plural(item.skills.names.length, 'skill') : '',
     item.chats.threads ? plural(item.chats.threads, 'chat') : '',
   ].filter(Boolean).join(' · ');
   return (
     <div className={cn(SETTINGS_ROW, 'flex flex-col gap-3')}>
       <label className={cn('flex items-center gap-3', locked ? 'cursor-default' : 'cursor-pointer')}>
-        <Checkbox checked={pick.selected} disabled={locked} onChange={() => onPick({ selected: !pick.selected })} aria-label={`Bring ${item.bot.name}`} />
+        <Checkbox checked={pick.selected} disabled={locked} onChange={() => onPick({ selected: !pick.selected })} aria-label={t('labib.app.tr.bring', { name: item.bot.name }) /* LABIB: Arabic */} />
         <BotAvatar figure={figure} color={item.bot.color} size={28} still />
         <div className="min-w-0 flex-1">
           <div className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{item.bot.name}</div>
-          <p className={cn(SETTINGS_ROW_DESCRIPTION, 'truncate')}>{[item.bot.job, summary].filter(Boolean).join(' · ') || 'A new bot'}</p>
+          <p className={cn(SETTINGS_ROW_DESCRIPTION, 'truncate')}>{[item.bot.job, summary].filter(Boolean).join(' · ') || t('labib.app.tr.newBot') /* LABIB: Arabic */}</p>
         </div>
-        {pick.selected ? <span className="shrink-0 text-note text-muted tabular-nums">about {size(estimateBytes(item, pick.include))}</span> : null}
+        {pick.selected ? <span className="shrink-0 text-note text-muted tabular-nums">{t('labib.app.tr.about', { size: size(estimateBytes(item, pick.include)) }) /* LABIB: Arabic */}</span> : null}
       </label>
       {pick.selected ? (
-        <div className="ml-7 flex flex-col gap-2">
+        // LABIB: on the start side
+        <div className="ms-7 flex flex-col gap-2">
           <div className="flex flex-col gap-1">
             {parts.map((p) => (
               <label key={p.part} className={cn('flex items-baseline gap-2 text-copy', locked ? 'cursor-default' : 'cursor-pointer')}>
@@ -262,16 +275,17 @@ function BotRow({ item, pick, locked, clash, copyAs, planned, state, trimmed, on
           {clash ? (
             <div className="flex flex-wrap items-center gap-2 text-copy">
               <Icon icon={AlertTriangle} size={14} className="text-attention" />
-              <span className="text-fg">{clash} is already there.</span>
-              <Select fit value={pick.conflict} disabled={locked} onChange={(e) => onPick({ conflict: e.target.value as ConflictChoice })} aria-label={`What to do with ${item.bot.name}`}>
-                {(Object.keys(CONFLICT_WORDS) as ConflictChoice[]).map((c) => <option key={c} value={c}>{CONFLICT_WORDS[c]}</option>)}
+              {/* LABIB: in the interface's language */}
+              <span className="text-fg">{t('labib.app.tr.already', { name: iso(clash) })}</span>
+              <Select fit value={pick.conflict} disabled={locked} onChange={(e) => onPick({ conflict: e.target.value as ConflictChoice })} aria-label={t('labib.app.tr.whatToDo', { name: item.bot.name })}>
+                {CONFLICTS.map((c) => <option key={c} value={c}>{conflictWords(c)}</option>)}
               </Select>
               <span className="text-note text-muted">
-                {pick.conflict === 'copy' ? `as “${planned?.kind === 'bot' ? planned.name : copyAs}”` : pick.conflict === 'replace' ? `the one there goes, with its chats, once the new one is in` : 'nothing changes there'}
+                {pick.conflict === 'copy' ? t('labib.app.tr.asCopy', { name: planned?.kind === 'bot' ? planned.name : copyAs }) : pick.conflict === 'replace' ? t('labib.app.tr.replaceNote') : t('labib.app.tr.skipNote')}
               </span>
             </div>
           ) : null}
-          {state ? <ItemStatus state={state} doneText={state.result ? `On there now: ${plural(state.result.counts.skills, 'skill')}, ${plural(state.result.counts.threads, 'chat')}, ${plural(state.result.counts.routines, 'routine')}.` : 'On there now.'} /> : null}
+          {state ? <ItemStatus state={state} doneText={state.result ? t('labib.app.tr.onThereCounts', { skills: plural(state.result.counts.skills, 'skill'), chats: plural(state.result.counts.threads, 'chat'), routines: plural(state.result.counts.routines, 'routine') }) : t('labib.app.tr.onThere') /* LABIB: Arabic */} /> : null}
         </div>
       ) : null}
     </div>
@@ -279,14 +293,15 @@ function BotRow({ item, pick, locked, clash, copyAs, planned, state, trimmed, on
 }
 
 function ItemStatus({ state, doneText }: { state?: ItemState; doneText: string }) {
-  if (!state || state.status === 'waiting') return state ? <div className="text-note text-muted">Waiting…</div> : null;
+  // LABIB: in the interface's language
+  if (!state || state.status === 'waiting') return state ? <div className="text-note text-muted">{t('labib.app.tr.waiting')}</div> : null;
   return (
     <div className="flex flex-col gap-1 text-copy">
-      {state.status === 'running' ? <div className="flex items-center gap-2 text-muted"><Spinner size={13} />{state.step ? STEP_WORDS[state.step] : 'Starting…'}</div> : null}
+      {state.status === 'running' ? <div className="flex items-center gap-2 text-muted"><Spinner size={13} />{state.step ? stepWords(state.step) : t('labib.app.tr.starting')}</div> : null}
       {state.status === 'done' ? <div className="flex items-center gap-2 text-fg"><Icon icon={CircleCheck} size={14} className="text-success" />{doneText}</div> : null}
-      {state.status === 'skipped' ? <div className="text-muted">Skipped: the one there stays as it is.</div> : null}
+      {state.status === 'skipped' ? <div className="text-muted">{t('labib.app.tr.skipped') /* LABIB: Arabic */}</div> : null}
       {state.status === 'failed' ? <div className="flex gap-2 text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{state.error}</span></div> : null}
-      {state.notes.length ? <ul className="flex flex-col gap-1 pl-1">{state.notes.map((n) => <li key={n} className="flex gap-2 text-note text-muted"><Icon icon={AlertTriangle} size={12} className="mt-0.5 shrink-0" /><span>{n}</span></li>)}</ul> : null}
+      {state.notes.length ? <ul className="flex flex-col gap-1 ps-1">{state.notes.map((n) => <li key={n} className="flex gap-2 text-note text-muted"><Icon icon={AlertTriangle} size={12} className="mt-0.5 shrink-0" /><span>{n}</span></li>)}</ul> : null}
     </div>
   );
 }

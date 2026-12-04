@@ -10,7 +10,7 @@ import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/
 import { Icon } from '../../components/ui';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
-import { useT } from '../../lib/i18n';
+import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
 import { useStore } from '../../lib/store';
 import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from './Bubble';
@@ -22,6 +22,7 @@ import { useCloudFiles } from '../cloud/cloudClient';
 import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
+import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
@@ -65,10 +66,10 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
   }
   return (
     <div className="flex min-h-6 items-center justify-end gap-2 pr-0.5 text-[11px] text-danger" role="alert" title={q.error}>
-      <Icon icon={AlertCircle} size={12} />Not sent
-      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>Try again</button>
-      <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>Edit</button>
-      <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => discardSend(q.localId)}>Delete</button>
+      <Icon icon={AlertCircle} size={12} />{say('labib.app.c.notSent') /* LABIB: Arabic */}
+      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>{say('labib.app.c.tryAgain')}</button>
+      <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>{say('labib.app.c.edit')}</button>
+      <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => discardSend(q.localId)}>{say('labib.app.c.delete')}</button>
     </div>
   );
 }
@@ -89,8 +90,8 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
   if (!shown) return null;
   return (
     <div className="flex min-h-6 items-center justify-end gap-2 pr-0.5 text-[11px] text-muted" role="status">
-      <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{botName || 'Your bot'} will read this when it finishes</span>
-      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>Stop and read now</button>
+      <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{say('labib.app.c.waits', { bot: botName ? iso(botName) : say('labib.app.c.yourBot') }) /* LABIB: Arabic */}</span>
+      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{say('labib.app.c.stopRead')}</button>
     </div>
   );
 }
@@ -165,9 +166,9 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
           // Messages theme: the reaction rides the bubble's bottom edge, a line of its own only when there is more to say
           <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pr-0.5 text-[11px] leading-[1.625] text-muted'}>
             {themed ? null : <ReactionChip msg={msg} by="bot" botName={botName} />}
-            {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />Routine</span> : null}
+            {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />{say('labib.app.c.routine') /* LABIB: Arabic */}</span> : null}
             {/* another bot wrote it (message_bot, a group): it sits in your bubble, so say whose it is */}
-            {msg.via === 'bot' && msg.from ? <span className="inline-flex items-center gap-1"><Icon icon={BotIcon} size={12} />From {msg.from.name}</span> : null}
+            {msg.via === 'bot' && msg.from ? <span className="inline-flex items-center gap-1"><Icon icon={BotIcon} size={12} />{say('labib.app.c.from', { name: iso(msg.from.name) }) /* LABIB: Arabic */}</span> : null}
             {themed ? <ReactionChip msg={msg} by="bot" botName={botName} /> : null}
           </div>
         ) : null}

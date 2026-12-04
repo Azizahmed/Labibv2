@@ -5,6 +5,7 @@ import { native } from '../../lib/native';
 import { useStore } from '../../lib/store';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { useHeldFor } from '../../lib/connectionQuiet';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 /**
  * Slim strip at the top of the chat card once the socket has been reconnecting for 30 s (lib/connectionQuiet.ts): a
@@ -26,7 +27,7 @@ export function ReconnectBanner() {
           role="status"
           className="hairline-b flex shrink-0 items-center justify-center gap-2 overflow-hidden bg-[color-mix(in_srgb,var(--ab-warning)_9%,transparent)] text-note text-fg-2"
         >
-          <Spinner size={12} className="text-warning" /> {onCloud ? 'Can’t reach your Labib computer yet. Still trying…' : 'Can’t reach Labib yet. Still trying…'}
+          <Spinner size={12} className="text-warning" /> {onCloud ? say('labib.app.c.stillTryingCloud') : say('labib.app.c.stillTrying') /* LABIB: Arabic */}
         </motion.div>
       ) : null}
     </AnimatePresence>
@@ -45,15 +46,15 @@ export function ConnectionOverlay() {
       <div className="no-drag relative flex max-w-[400px] flex-col items-center text-center">
         <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-2"><Icon icon={WifiOff} size={22} /></div>
         <h1 className="font-display text-[24px] font-medium tracking-display text-fg">
-          {conn === 'unauthorized' ? 'Labib couldn’t sign in' : 'Disconnected from Labib'}
+          {conn === 'unauthorized' ? say('labib.app.c.signInFailed') : say('labib.app.c.disconnected') /* LABIB: Arabic */}
         </h1>
         <p className="mt-2 text-copy leading-relaxed text-muted">
           {conn === 'unauthorized'
-            ? 'This window couldn’t sign in to Labib. Relaunching usually fixes it.'
-            : 'Labib stopped responding. Relaunch it to start it again.'}
+            ? say('labib.app.c.signInFailedBody')
+            : say('labib.app.c.stoppedBody') /* LABIB: Arabic */}
         </p>
         {err ? <p className="mt-2 font-mono text-note text-muted">{err}</p> : null}
-        <Button className="mt-6" variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>Relaunch</Button>
+        <Button className="mt-6" variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>{say('labib.app.c.relaunch') /* LABIB: Arabic */}</Button>
       </div>
     </div>
   );
@@ -66,8 +67,8 @@ export function Splash({ error }: { error?: string }) {
         <Logo size={48} />
         {error ? (
           <>
-            <p className="max-w-[360px] text-copy text-muted">Couldn’t reach the Labib gateway: {error}</p>
-            <Button variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>Relaunch</Button>
+            <p className="max-w-[360px] text-copy text-muted">{say('labib.app.c.gatewayFailed', { error }) /* LABIB: Arabic */}</p>
+            <Button variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>{say('labib.app.c.relaunch')}</Button>
           </>
         ) : (
           <Spinner size={18} className="text-muted" />

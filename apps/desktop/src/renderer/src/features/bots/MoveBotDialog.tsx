@@ -21,6 +21,11 @@ import { pushToast, setState, ui, useStore } from '../../lib/store';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, cloudFileBlob, switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { CopyBotDialog } from './CopyBotDialog'; // LABIB: Copy to… (the bot's menu): this dialog in copy mode
+// LABIB: the dialog in the interface's language (labib.app.move.*), names kept whole
+import { getLocale } from '@appubot/chat-core';
+import { iso } from '@labib/ui/appWords';
+import { t, tn } from '../../lib/i18n';
+import { thisMachineWords } from '../cloud/thisComputer';
 
 /** a computer a bot can live on: this Mac, the person's own AppuBot computer, or a team's */
 export type ComputerKey = 'local' | 'cloud' | `cloud:${string}`;
@@ -40,19 +45,21 @@ export interface MoveTarget { key: ComputerKey; label: string; team?: string }
 /** Every computer a bot could move to from `from`: this Mac, your AppuBot computer (once paired or bought), each team's. */
 export function moveTargets(from: ComputerKey, view: { paired?: boolean; computer?: { state?: string } | null; teams?: { team: { id: string; name: string }; paired?: boolean }[] } | null | undefined): MoveTarget[] {
   // moving is one way: a bot on an AppuBot computer goes only to another one, never back to this Mac (as Transfer)
-  const out: MoveTarget[] = from === 'local' ? [{ key: 'local', label: `${THIS_MACHINE[0]!.toUpperCase()}${THIS_MACHINE.slice(1)}` }] : [];
-  if (view && (view.paired || (view.computer?.state && view.computer.state !== 'none' && view.computer.state !== 'deleted'))) out.push({ key: 'cloud', label: 'Your Labib computer' });
-  for (const t of view?.teams ?? []) out.push({ key: `cloud:${t.team.id}`, label: `${t.team.name}’s Labib computer`, team: t.team.id });
+  // LABIB: in the interface's language
+  const here = getLocale() === 'ar' ? thisMachineWords() : `${THIS_MACHINE[0]!.toUpperCase()}${THIS_MACHINE.slice(1)}`;
+  const out: MoveTarget[] = from === 'local' ? [{ key: 'local', label: here }] : [];
+  if (view && (view.paired || (view.computer?.state && view.computer.state !== 'none' && view.computer.state !== 'deleted'))) out.push({ key: 'cloud', label: t('labib.app.move.yourComputer') });
+  for (const x of view?.teams ?? []) out.push({ key: `cloud:${x.team.id}`, label: t('labib.app.move.teamComputer', { team: iso(x.team.name) }), team: x.team.id });
   return out.filter((t) => t.key !== from);
 }
 
-const WHAT_MOVES = ['Its setup: name, look, job, instructions, agent and model', 'Its memory, skills and the files in its folder', 'Its routines', 'Its chats and the files in them'];
-const WHAT_STAYS = 'Logins, the Vault, connected apps and Telegram never travel: they stay with each computer, and the other one tells you what to set up again.';
+// LABIB: in the interface's language
+const whatMoves = (): string[] => ['setup', 'memory', 'routines', 'chats'].map((k) => t(`labib.app.move.what.${k}`));
 /** packing and unpacking a big folder take a while; a sleeping computer takes a while to wake */
 export const LONG_MS = 10 * 60_000;
 
 type Step = 'idle' | 'packing' | 'downloading' | 'uploading' | 'unpacking' | 'removing';
-const STEP_WORDS: Record<Exclude<Step, 'idle'>, string> = { packing: 'Packing the bot…', downloading: 'Bringing the bundle over…', uploading: 'Sending it to the other computer…', unpacking: 'Unpacking it there…', removing: 'Removing it here…' };
+const stepWords = (step: Exclude<Step, 'idle'>): string => t(`labib.app.move.step.${step}`); // LABIB: in the interface's language
 
 export async function clientFor(key: ComputerKey): Promise<GatewayLike> {
   if (key === 'local') return localGateway();
@@ -102,7 +109,9 @@ function MoveOnlyDialog() {
   useEffect(() => { if (bot) { setTarget(targets[0]?.key ?? null); setKeepCopy(false); setStep('idle'); setResult(null); setFailed(''); } }, [bot?.id]);
   const close = () => { if (step !== 'idle') return; useMoveBot.setState({ bot: null }); };
   const to = targets.find((t) => t.key === target) ?? targets[0];
-  const fromLabel = from === 'local' ? THIS_MACHINE : from === 'cloud' ? 'your Labib computer' : `${view?.teams?.find((t) => t.team.id === from.slice('cloud:'.length))?.team.name ?? 'your team'}’s Labib computer`;
+  // LABIB: in the interface's language
+  const fromLabel = from === 'local' ? (getLocale() === 'ar' ? thisMachineWords() : THIS_MACHINE) : from === 'cloud' ? t('labib.app.move.yourComputerMid')
+    : t('labib.app.move.teamComputer', { team: iso(view?.teams?.find((x) => x.team.id === from.slice('cloud:'.length))?.team.name ?? t('labib.app.move.yourTeam')) });
 
   const run = async () => {
     if (!bot || !to) return;
@@ -147,7 +156,7 @@ function MoveOnlyDialog() {
     try {
       await switchComputer(to.key === 'local' ? 'local' : 'cloud', to.team);
       ui.selectBot(result.bot.id);
-    } catch (e) { pushToast({ title: 'Couldn’t open the other computer', body: errorMessage(e), level: 'error' }); }
+    } catch (e) { pushToast({ title: t('labib.app.move.openFailed'), body: errorMessage(e), level: 'error' }); } // LABIB: Arabic
   };
 
   const busy = step !== 'idle';
@@ -156,30 +165,36 @@ function MoveOnlyDialog() {
       open={!!bot}
       onClose={close}
       size="md"
-      title={result ? `${bot?.name ?? 'The bot'} is on ${to?.label.replace(/^Your/, 'your') ?? 'the other computer'}` : `${keepCopy ? 'Copy' : 'Move'} ${bot?.name ?? ''}`}
-      description={result ? (result.notes.length ? 'A few things to set up there by hand:' : 'Everything came along.') : `From ${fromLabel} to ${to ? to.label.replace(/^Your/, 'your').replace(/^This/, 'this') : 'another computer'}.`}
+      // LABIB: in the interface's language
+      title={result ? t('labib.app.move.isOn', { name: bot?.name ?? t('labib.app.move.theBot'), where: to?.label.replace(/^Your/, 'your') ?? t('labib.app.move.otherComputer') }) : t(keepCopy ? 'labib.app.move.copyTitle' : 'labib.app.move.moveTitle', { name: bot?.name ?? '' })}
+      description={result ? (result.notes.length ? t('labib.app.move.byHand') : t('labib.app.move.allCame')) : t('labib.app.move.fromTo', { from: fromLabel, to: to ? to.label.replace(/^Your/, 'your').replace(/^This/, 'this') : t('labib.app.move.anotherComputer') })}
       footer={result ? (
         <>
-          <Button size="sm" variant="ghost" onClick={() => useMoveBot.setState({ bot: null })}>Done</Button>
-          <Button size="sm" variant="primary" icon={ArrowRight} onClick={() => void open()}>Open {result.bot.name} there</Button>
+          {/* LABIB: the dialog’s buttons in Arabic */}
+          <Button size="sm" variant="ghost" onClick={() => useMoveBot.setState({ bot: null })}>{t('labib.app.move.done')}</Button>
+          <Button size="sm" variant="primary" icon={ArrowRight} onClick={() => void open()}>{t('labib.app.move.openThere', { name: result.bot.name })}</Button>
         </>
       ) : (
         <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={close}>Cancel</Button>
-          <Button size="sm" variant="primary" disabled={busy || !to} loading={busy} onClick={() => void run()}>{keepCopy ? 'Copy' : 'Move'}</Button>
+          {/* LABIB: the dialog’s buttons in Arabic */}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={close}>{t('labib.app.move.cancel')}</Button>
+          <Button size="sm" variant="primary" disabled={busy || !to} loading={busy} onClick={() => void run()}>{t(keepCopy ? 'labib.app.move.copy' : 'labib.app.move.move')}</Button>
         </>
       )}
     >
       {result ? (
         <div className="flex flex-col gap-3 text-copy">
-          <div className="flex items-center gap-2 text-fg"><Icon icon={CircleCheck} size={16} className="text-success" />{result.counts.threads} chats, {result.counts.messages} messages, {result.counts.files} files, {result.counts.skills} skills and {result.counts.routines} routines came along.</div>
-          {result.notes.length ? <ul className="flex flex-col gap-1.5 pl-1">{result.notes.map((n) => <li key={n} className="flex gap-2 text-muted"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{n}</span></li>)}</ul> : null}
+          {/* LABIB: in the interface's language */}
+          <div className="flex items-center gap-2 text-fg"><Icon icon={CircleCheck} size={16} className="text-success" />{getLocale() === 'ar'
+            ? t('labib.app.move.cameAlong', { chats: tn('labib.app.count.chat', result.counts.threads), messages: tn('labib.app.count.message', result.counts.messages), files: tn('labib.app.count.file', result.counts.files), skills: tn('labib.app.count.skill', result.counts.skills), routines: tn('labib.app.count.routine', result.counts.routines) })
+            : `${result.counts.threads} chats, ${result.counts.messages} messages, ${result.counts.files} files, ${result.counts.skills} skills and ${result.counts.routines} routines came along.`}</div>
+          {result.notes.length ? <ul className="flex flex-col gap-1.5 ps-1">{result.notes.map((n) => <li key={n} className="flex gap-2 text-muted"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{n}</span></li>)}</ul> : null}
         </div>
       ) : (
         <div className="flex flex-col gap-4 text-copy">
           {targets.length > 1 ? (
             <div className="flex flex-col gap-1">
-              <div className="text-note font-medium text-muted">To</div>
+              <div className="text-note font-medium text-muted">{t('labib.app.move.to') /* LABIB: Arabic */}</div>
               {targets.map((t) => (
                 <label key={t.key} className={cn('flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5', ROW_HOVER, ROW_PRESS)}>
                   <input type="radio" name="move-target" checked={target === t.key} disabled={busy} onChange={() => setTarget(t.key)} />
@@ -189,18 +204,21 @@ function MoveOnlyDialog() {
               ))}
             </div>
           ) : targets.length === 0 ? (
-            <div className="text-muted">Get your Labib computer first (Settings › Billing) to move bots to it.</div>
+            <div className="text-muted">{t('labib.app.move.getFirst') /* LABIB: Arabic */}</div>
           ) : null}
           <div className="flex flex-col gap-1">
-            <div className="text-note font-medium text-muted">What moves</div>
-            <ul className="list-disc pl-5 text-fg/90">{WHAT_MOVES.map((w) => <li key={w}>{w}</li>)}</ul>
+            {/* LABIB: in the interface's language, on the start side */}
+            <div className="text-note font-medium text-muted">{t('labib.app.move.whatMoves')}</div>
+            <ul className="list-disc ps-5 text-fg/90">{whatMoves().map((w) => <li key={w}>{w}</li>)}</ul>
           </div>
-          <div className="flex gap-2 text-muted"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{WHAT_STAYS}</span></div>
+          {/* LABIB: the dialog in Arabic */}
+          <div className="flex gap-2 text-muted"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{t('labib.app.move.stays')}</span></div>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-fg">Keep a copy on {fromLabel}</span>
-            <Switch checked={keepCopy} disabled={busy} onChange={setKeepCopy} label={`Keep a copy on ${fromLabel}`} />
+            <span className="text-fg">{t('labib.app.move.keepCopy', { from: fromLabel })}</span>
+            <Switch checked={keepCopy} disabled={busy} onChange={setKeepCopy} label={t('labib.app.move.keepCopy', { from: fromLabel })} />
           </div>
-          {busy ? <div className="flex items-center gap-2 text-muted"><Spinner size={14} />{STEP_WORDS[step]}</div> : null}
+          {/* LABIB: the move’s step in Arabic */}
+          {busy ? <div className="flex items-center gap-2 text-muted"><Spinner size={14} />{stepWords(step)}</div> : null}
           {failed ? <div className="flex gap-2 text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{failed}</span></div> : null}
         </div>
       )}

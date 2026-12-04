@@ -19,7 +19,7 @@ import { mcpAppsBridge } from './mcpAppsBridge'; // LABIB: MCP Apps
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { iso, stepWords } from '@labib/ui/appWords'; // LABIB: the working row in the interface's language (release check 6cb8435, Found B)
-import { useT } from '../../lib/i18n'; // LABIB: in the interface's language
+import { useT, t as say, tn as sayN } from '../../lib/i18n'; // LABIB: in the interface's language (`say`: labib.app.c.*)
 import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
 import { VoiceNote } from '../voice/VoiceNote';
@@ -211,7 +211,7 @@ function WorkBlock({ list, ctx, tail, className }: { list: Chunk[]; ctx: Ctx; ta
       {cap.hidden ? (
         <div className="py-0.5">
           <button type="button" onClick={() => setExpanded((e) => !e)} className="text-copy text-muted hover:text-fg">
-            {expanded ? 'Show less' : `+${cap.hidden} more tool calls`}
+            {expanded ? say('labib.app.c.showLess') : sayN('labib.app.c.moreCalls', cap.hidden) /* LABIB: Arabic */}
           </button>
         </div>
       ) : null}
