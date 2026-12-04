@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { Docker } from '../src/docker';
-import { BACKUP_EXCLUDES, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, wakesFor } from '../src/hostd';
+import { BACKUP_EXCLUDES, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, isGvisor, wakesFor } from '../src/hostd';
 import { createApp } from '../src/http';
 import { FakeDocker } from './fakeDocker';
 
@@ -356,11 +356,44 @@ describe('labib-hostd isolation', () => {
     const v = await create(s);
     const hc = s.fd.containers.get(`lc-${v.id}`)!.spec.HostConfig;
     expect(hc).toMatchObject({ Runtime: 'runsc', CapDrop: ['ALL'], SecurityOpt: ['no-new-privileges:true'] });
-    expect([...hc.CapAdd!].sort()).toEqual(['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'KILL', 'SETGID', 'SETPCAP', 'SETUID']);
+    // NET_ADMIN and NET_RAW under gVisor only: the start writes the network hold's rules on gVisor's own netstack with them
+    expect([...hc.CapAdd!].sort()).toEqual(['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'KILL', 'NET_ADMIN', 'NET_RAW', 'SETGID', 'SETPCAP', 'SETUID']);
     expect(hc.CapAdd).not.toContain('SYS_ADMIN');
-    expect(hc.CapAdd).not.toContain('NET_ADMIN');
     // Chromium keeps its sandbox unless the host asks for the fallback
     expect(s.fd.containers.get(`lc-${v.id}`)!.spec.Env!.some((e) => e.startsWith('LABIB_CHROMIUM_NO_SANDBOX'))).toBe(false);
+  });
+
+  it('never gives the network capabilities under runc, where they would reach the host kernel', async () => {
+    const r = setup({ HOSTD_RUNTIME: 'runc' });
+    const v = await create(r);
+    const hc = r.fd.containers.get(`lc-${v.id}`)!.spec.HostConfig;
+    expect(hc.Runtime).toBe('runc');
+    expect(hc.CapAdd).not.toContain('NET_ADMIN');
+    expect(hc.CapAdd).not.toContain('NET_RAW');
+    expect(isGvisor('runsc')).toBe(true);
+    expect(isGvisor('runsc-net')).toBe(true);
+    expect(isGvisor('runc')).toBe(false);
+    expect(isGvisor('runscx')).toBe(false);
+    expect(computerCaps('kata')).not.toContain('NET_ADMIN');
+  });
+
+  it('a computer under runsc-net keeps them, and its backup jobs run under HOSTD_JOB_RUNTIME with none', async () => {
+    const r = setup({ HOSTD_RUNTIME: 'runsc-net', HOSTD_JOB_RUNTIME: 'runsc' });
+    r.fd.runtimes = { runsc: {}, 'runsc-net': {} };
+    const v = await create(r);
+    expect(r.fd.containers.get(`lc-${v.id}`)!.spec.HostConfig).toMatchObject({ Runtime: 'runsc-net', CapAdd: expect.arrayContaining(['NET_ADMIN', 'NET_RAW']) });
+    let job: (typeof r.fd.containers extends Map<string, infer C> ? C : never) | undefined;
+    const prev = r.fd.onJob;
+    r.fd.onJob = async (c) => { job = c; return prev(c); };
+    await r.hostd.createBackup(v.id, 'manual');
+    expect(job!.spec.HostConfig).toMatchObject({ Runtime: 'runsc', NetworkMode: 'none' });
+    expect(job!.spec.HostConfig.CapAdd).not.toContain('NET_ADMIN');
+  });
+
+  it('refuses to create when the job runtime is missing', async () => {
+    const r = setup({ HOSTD_RUNTIME: 'runsc-net', HOSTD_JOB_RUNTIME: 'runsc' });
+    r.fd.runtimes = { 'runsc-net': {} };
+    await expect(create(r)).rejects.toMatchObject({ status: 503, code: 'no_runtime', message: expect.stringMatching(/HOSTD_JOB_RUNTIME/) });
   });
 
   it('a backup job runs under the same runtime with only the capabilities tar needs', async () => {

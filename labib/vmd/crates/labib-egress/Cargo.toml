@@ -1,0 +1,20 @@
+[package]
+name = "labib-egress"
+description = "The network hold's gate inside a Labib cloud computer: agent sessions' connections arrive here (iptables REDIRECT, or as an explicit proxy), outward ones wait for the person's countdown in the core, the rest pass. Level 1: destinations, no TLS decrypted."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "labib-egress"
+path = "src/main.rs"
+
+[dependencies]
+labib-netrules.workspace = true
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# one task per connection, not a thread pair: the spike's thread stub used 84 MB at 200 connections under gVisor
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros"] }

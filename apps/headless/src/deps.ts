@@ -88,7 +88,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, admins all
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
-    ...(pool && cfg.netHold ? { netHold: (ctx) => startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, log: o.log }) } : {}),
+    ...(pool && cfg.netHold ? { netHold: (ctx) => startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log }) } : {}),
     ...o.override,
   };
 }

@@ -23,7 +23,7 @@ apt-get install -y -qq --no-install-recommends \
   ca-certificates curl gnupg sudo dbus-x11 xauth x11-xserver-utils xdotool \
   xfce4 xfce4-terminal tigervnc-standalone-server tigervnc-tools \
   chromium fonts-noto-core fonts-noto-color-emoji fonts-kacst-one fonts-hosny-amiri \
-  pulseaudio git jq unzip python3 locales acl xdg-utils at-spi2-core >/dev/null
+  pulseaudio git jq unzip python3 locales acl xdg-utils at-spi2-core iptables >/dev/null
 sed -i 's/^# *\(ar_SA.UTF-8\)/\1/; s/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen >/dev/null
 
 step "Node 22 (Labib's headless core)"
@@ -58,6 +58,21 @@ mkdir -p "$LABIB_HOME/bin" /var/log/labib
 chown -R labib:labib /data/home /data/workspace /var/log/labib
 chown -R labib-core:labib-core /data/core
 chmod 0700 /data/core
+
+step "the network hold: the egress's user, the agent sessions' 64 groups, the rules"
+# docs/design/network-hold.md: each agent session's programs run with one of labib-n00 to labib-n63 as their group
+# (apps/headless/src/agentUser.ts), and the rules (labib-net-rules) send that group's connections to the egress, which runs
+# as labib-net with no capabilities. The groups' numbers are fixed (3000 to 3063) so files an agent made keep the same group
+# across a new image. gVisor's netstack takes the legacy iptables only (the spike, docs/design/network-hold-spike.md).
+id labib-net >/dev/null 2>&1 || useradd -r -M -d /nonexistent -s /usr/sbin/nologin labib-net
+for n in $(seq 0 63); do
+  g=$(printf 'labib-n%02d' "$n")
+  getent group "$g" >/dev/null || groupadd -g $((3000 + n)) "$g"
+done
+update-alternatives --set iptables /usr/sbin/iptables-legacy >/dev/null 2>&1 || true
+update-alternatives --set ip6tables /usr/sbin/ip6tables-legacy >/dev/null 2>&1 || true
+install -m 0755 "$(dirname "$0")/labib-net-rules" "$LABIB_HOME/bin/labib-net-rules"
+ln -sf "$LABIB_HOME/bin/labib-net-rules" /usr/local/bin/labib-net-rules
 
 step "computer use for the core"
 # The core (labib-core) drives the agents' screen with Cua, which reads windows through AT-SPI: it needs the desktop's

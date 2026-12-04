@@ -1,0 +1,899 @@
+{
+  "match": [
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "POST",
+        "path": "/repos/acme/site/issues",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.issue.create",
+        "kind": "post",
+        "action": {
+          "app": "GitHub",
+          "verb": "create",
+          "object": "issue",
+          "to": "acme/site"
+        }
+      },
+      "label": "GitHub · create issue (acme/site)"
+    },
+    {
+      "in": {
+        "host": "API.GitHub.com.",
+        "method": "post",
+        "path": "/repos/acme/site/issues?x=1#y",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.issue.create",
+        "kind": "post",
+        "action": {
+          "app": "GitHub",
+          "verb": "create",
+          "object": "issue",
+          "to": "acme/site"
+        }
+      },
+      "label": "GitHub · create issue (acme/site)"
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "GET",
+        "path": "/repos/acme/site/issues",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "POST",
+        "path": "/repos/a%20b/site/issues",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.issue.create",
+        "kind": "post",
+        "action": {
+          "app": "GitHub",
+          "verb": "create",
+          "object": "issue"
+        }
+      },
+      "label": "GitHub · create issue"
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "POST",
+        "path": "/repos/acme/x/../site/pulls",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.pull.create",
+        "kind": "post",
+        "action": {
+          "app": "GitHub",
+          "verb": "create",
+          "object": "pullRequest",
+          "to": "acme/site"
+        }
+      },
+      "label": "GitHub · create pull request (acme/site)"
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "PUT",
+        "path": "/repos/acme/site/contents/docs/a.md",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.contents",
+        "kind": "post",
+        "action": {
+          "app": "GitHub",
+          "verb": "upload",
+          "object": "file",
+          "to": "acme/site"
+        }
+      },
+      "label": "GitHub · upload file (acme/site)"
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "DELETE",
+        "path": "/repos/acme/site",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.repo.delete",
+        "kind": "delete",
+        "action": {
+          "app": "GitHub",
+          "verb": "delete",
+          "object": "repo",
+          "to": "acme/site"
+        }
+      },
+      "label": "GitHub · delete repository (acme/site)"
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "DELETE",
+        "path": "/user/keys/1",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.delete",
+        "kind": "delete",
+        "action": {
+          "app": "GitHub",
+          "verb": "delete"
+        }
+      },
+      "label": "GitHub · delete"
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "POST",
+        "path": "/graphql",
+        "gid": "labib-n07",
+        "graphql": "mutation"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.graphql",
+        "kind": "post",
+        "action": {
+          "app": "GitHub",
+          "verb": "send",
+          "object": "request"
+        }
+      },
+      "label": "GitHub · send request"
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "POST",
+        "path": "/graphql",
+        "gid": "labib-n07",
+        "graphql": "query"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "POST",
+        "path": "/graphql",
+        "gid": "labib-n07",
+        "graphql": "unknown"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.graphql",
+        "kind": "post",
+        "action": {
+          "app": "GitHub",
+          "verb": "send",
+          "object": "request"
+        }
+      },
+      "label": "GitHub · send request"
+    },
+    {
+      "in": {
+        "host": "api.github.com",
+        "method": "POST",
+        "path": "/repos/acme/site/issues",
+        "gid": "labib-n07",
+        "whole": true
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "github.connection",
+        "kind": "send",
+        "action": {
+          "app": "GitHub",
+          "verb": "send",
+          "object": "request"
+        }
+      },
+      "label": "GitHub · send request"
+    },
+    {
+      "in": {
+        "host": "github.com",
+        "method": "POST",
+        "path": "/acme/site.git/git-receive-pack",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "github.push",
+        "kind": "post",
+        "action": {
+          "app": "GitHub",
+          "verb": "push",
+          "object": "commits",
+          "to": "acme/site"
+        }
+      },
+      "label": "GitHub · push commits (acme/site)"
+    },
+    {
+      "in": {
+        "host": "github.com",
+        "method": "POST",
+        "path": "/acme/site.git/git-upload-pack",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "github.com",
+        "method": "GET",
+        "path": "/acme/site.git/info/refs?service=git-receive-pack",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "gmail.googleapis.com",
+        "method": "POST",
+        "path": "/gmail/v1/users/me/messages/send",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "gmail.send",
+        "kind": "send",
+        "action": {
+          "app": "Gmail",
+          "verb": "send",
+          "object": "email"
+        }
+      },
+      "label": "Gmail · send email"
+    },
+    {
+      "in": {
+        "host": "gmail.googleapis.com",
+        "method": "POST",
+        "path": "/upload/gmail/v1/users/me/messages/send?uploadType=multipart",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "gmail.send",
+        "kind": "send",
+        "action": {
+          "app": "Gmail",
+          "verb": "send",
+          "object": "email"
+        }
+      },
+      "label": "Gmail · send email"
+    },
+    {
+      "in": {
+        "host": "gmail.googleapis.com",
+        "method": "POST",
+        "path": "/gmail/v1/users/me/drafts",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "graph.microsoft.com",
+        "method": "POST",
+        "path": "/v1.0/me/sendMail",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "outlook.send",
+        "kind": "send",
+        "action": {
+          "app": "Outlook",
+          "verb": "send",
+          "object": "email"
+        }
+      },
+      "label": "Outlook · send email"
+    },
+    {
+      "in": {
+        "host": "graph.microsoft.com",
+        "method": "POST",
+        "path": "/v1.0/me/messages/AAA=/reply",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "outlook.reply",
+        "kind": "send",
+        "action": {
+          "app": "Outlook",
+          "verb": "reply",
+          "object": "email"
+        }
+      },
+      "label": "Outlook · reply to email"
+    },
+    {
+      "in": {
+        "host": "slack.com",
+        "method": "GET",
+        "path": "/api/chat.postMessage?channel=C1&text=hi",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "slack.post",
+        "kind": "post",
+        "action": {
+          "app": "Slack",
+          "verb": "post",
+          "object": "message"
+        }
+      },
+      "label": "Slack · post message"
+    },
+    {
+      "in": {
+        "host": "slack.com",
+        "method": "POST",
+        "path": "/api/conversations.history",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "discord.com",
+        "method": "POST",
+        "path": "/api/v10/channels/1/messages",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "discord.message",
+        "kind": "send",
+        "action": {
+          "app": "Discord",
+          "verb": "send",
+          "object": "message"
+        }
+      },
+      "label": "Discord · send message"
+    },
+    {
+      "in": {
+        "host": "discord.com",
+        "method": "POST",
+        "path": "/api/webhooks/1/SECRETTOKEN",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "discord.webhook",
+        "kind": "post",
+        "action": {
+          "app": "Discord",
+          "verb": "post",
+          "object": "message"
+        }
+      },
+      "label": "Discord · post message"
+    },
+    {
+      "in": {
+        "host": "api.telegram.org",
+        "method": "POST",
+        "path": "/bot123:SECRET/sendMessage",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "telegram.send",
+        "kind": "send",
+        "action": {
+          "app": "Telegram",
+          "verb": "send",
+          "object": "message"
+        }
+      },
+      "label": "Telegram · send message"
+    },
+    {
+      "in": {
+        "host": "api.telegram.org",
+        "method": "POST",
+        "path": "/bot123:SECRET/SENDCHATACTION",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "api.telegram.org",
+        "method": "GET",
+        "path": "/bot123:SECRET/getUpdates",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "api.stripe.com",
+        "method": "POST",
+        "path": "/v1/payment_intents/pi_1/confirm",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "stripe.payment",
+        "kind": "pay",
+        "action": {
+          "app": "Stripe",
+          "verb": "pay",
+          "object": "payment"
+        }
+      },
+      "label": "Stripe · pay payment"
+    },
+    {
+      "in": {
+        "host": "api.stripe.com",
+        "method": "GET",
+        "path": "/v1/charges",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "api.x.com",
+        "method": "POST",
+        "path": "/2/tweets",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 2,
+        "rule": "x.post",
+        "kind": "post",
+        "action": {
+          "app": "X",
+          "verb": "post",
+          "object": "tweet"
+        }
+      },
+      "label": "X · post tweet"
+    },
+    {
+      "in": {
+        "host": "mail.example.com",
+        "port": 587,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "smtp",
+        "kind": "send",
+        "action": {
+          "app": "SMTP",
+          "verb": "send",
+          "object": "email",
+          "to": "mail.example.com"
+        }
+      },
+      "label": "SMTP · send email (mail.example.com)"
+    },
+    {
+      "in": {
+        "host": "mail.example.com",
+        "port": 25,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "smtp",
+        "kind": "send",
+        "action": {
+          "app": "SMTP",
+          "verb": "send",
+          "object": "email",
+          "to": "mail.example.com"
+        }
+      },
+      "label": "SMTP · send email (mail.example.com)"
+    },
+    {
+      "in": {
+        "host": "10.99.0.1",
+        "port": 465,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "smtp",
+        "kind": "send",
+        "action": {
+          "app": "SMTP",
+          "verb": "send",
+          "object": "email",
+          "to": "10.99.0.1"
+        }
+      },
+      "label": "SMTP · send email (10.99.0.1)"
+    },
+    {
+      "in": {
+        "host": "hooks.slack.com",
+        "port": 443,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "slack.webhook",
+        "kind": "post",
+        "action": {
+          "app": "Slack",
+          "verb": "post",
+          "object": "message"
+        }
+      },
+      "label": "Slack · post message"
+    },
+    {
+      "in": {
+        "host": "Hooks.Slack.com:443",
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "slack.webhook",
+        "kind": "post",
+        "action": {
+          "app": "Slack",
+          "verb": "post",
+          "object": "message"
+        }
+      },
+      "label": "Slack · post message"
+    },
+    {
+      "in": {
+        "host": "api.sendgrid.com",
+        "port": 443,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "sendgrid",
+        "kind": "send",
+        "action": {
+          "app": "SendGrid",
+          "verb": "send",
+          "object": "email"
+        }
+      },
+      "label": "SendGrid · send email"
+    },
+    {
+      "in": {
+        "host": "fcm.googleapis.com",
+        "port": 443,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "fcm",
+        "kind": "send",
+        "action": {
+          "app": "Firebase",
+          "verb": "send",
+          "object": "message"
+        }
+      },
+      "label": "Firebase · send message"
+    },
+    {
+      "in": {
+        "host": "example.com",
+        "port": 443,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "pass"
+      }
+    },
+    {
+      "in": {
+        "host": "api.anthropic.com",
+        "port": 25,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "never"
+      }
+    },
+    {
+      "in": {
+        "host": "registry.npmjs.org",
+        "port": 443,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "never"
+      }
+    },
+    {
+      "in": {
+        "host": "run.labib.bot",
+        "port": 25,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": false,
+        "why": "never"
+      }
+    },
+    {
+      "in": {
+        "host": "labib.bot.evil.test",
+        "port": 25,
+        "gid": "labib-n07"
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "smtp",
+        "kind": "send",
+        "action": {
+          "app": "SMTP",
+          "verb": "send",
+          "object": "email",
+          "to": "labib.bot.evil.test"
+        }
+      },
+      "label": "SMTP · send email (labib.bot.evil.test)"
+    },
+    {
+      "in": {
+        "host": "hooks.slack.com",
+        "port": 443,
+        "gid": "labib"
+      },
+      "out": {
+        "hold": false,
+        "why": "never"
+      }
+    },
+    {
+      "in": {
+        "host": "hooks.slack.com",
+        "port": 443,
+        "gid": "labib-n64"
+      },
+      "out": {
+        "hold": false,
+        "why": "never"
+      }
+    },
+    {
+      "in": {
+        "host": "[fd99::1]:587",
+        "gid": "labib-n07",
+        "port": 587
+      },
+      "out": {
+        "hold": true,
+        "level": 1,
+        "rule": "smtp",
+        "kind": "send",
+        "action": {
+          "app": "SMTP",
+          "verb": "send",
+          "object": "email"
+        }
+      },
+      "label": "SMTP · send email"
+    }
+  ],
+  "answers": [
+    {
+      "outcome": "undone",
+      "kind": "send",
+      "labels": [
+        "SMTP · send email (mail.example.com)"
+      ],
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "Labib-Outward": "undone",
+        "cache-control": "no-store"
+      },
+      "body": "{\"error\":{\"code\":\"labib_undo\",\"message\":\"Not done: the person pressed Undo during the countdown, so SMTP · send email (mail.example.com) did not run (send). Don't try it again unless they ask you to.\"}}"
+    },
+    {
+      "outcome": "undone",
+      "kind": "post",
+      "labels": [
+        "GitHub · create issue (acme/site)",
+        "GitHub · push commits"
+      ],
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "Labib-Outward": "undone",
+        "cache-control": "no-store"
+      },
+      "body": "{\"error\":{\"code\":\"labib_undo\",\"message\":\"Not done: the person pressed Undo during the countdown, so GitHub · create issue (acme/site), GitHub · push commits did not run (post). Don't try it again unless they ask you to.\"}}"
+    },
+    {
+      "outcome": "stopped",
+      "kind": "send",
+      "labels": [
+        "SMTP · send email (mail.example.com)"
+      ],
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "Labib-Outward": "stopped",
+        "cache-control": "no-store"
+      },
+      "body": "{\"error\":{\"code\":\"labib_stopped\",\"message\":\"Not done: the turn was stopped during the countdown, so SMTP · send email (mail.example.com) did not run (send).\"}}"
+    },
+    {
+      "outcome": "stopped",
+      "kind": "post",
+      "labels": [
+        "GitHub · create issue (acme/site)",
+        "GitHub · push commits"
+      ],
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "Labib-Outward": "stopped",
+        "cache-control": "no-store"
+      },
+      "body": "{\"error\":{\"code\":\"labib_stopped\",\"message\":\"Not done: the turn was stopped during the countdown, so GitHub · create issue (acme/site), GitHub · push commits did not run (post).\"}}"
+    },
+    {
+      "outcome": "unattributed",
+      "kind": "send",
+      "labels": [
+        "SMTP · send email (mail.example.com)"
+      ],
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "Labib-Outward": "unattributed",
+        "cache-control": "no-store"
+      },
+      "body": "{\"error\":{\"code\":\"labib_unattributed\",\"message\":\"Not done: Labib couldn't tell which chat this came from, so SMTP · send email (mail.example.com) was not sent (send).\"}}"
+    },
+    {
+      "outcome": "unattributed",
+      "kind": "post",
+      "labels": [
+        "GitHub · create issue (acme/site)",
+        "GitHub · push commits"
+      ],
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "Labib-Outward": "unattributed",
+        "cache-control": "no-store"
+      },
+      "body": "{\"error\":{\"code\":\"labib_unattributed\",\"message\":\"Not done: Labib couldn't tell which chat this came from, so GitHub · create issue (acme/site), GitHub · push commits was not sent (post).\"}}"
+    },
+    {
+      "outcome": "unanswered",
+      "kind": "send",
+      "labels": [
+        "SMTP · send email (mail.example.com)"
+      ],
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "Labib-Outward": "unanswered",
+        "cache-control": "no-store"
+      },
+      "body": "{\"error\":{\"code\":\"labib_unanswered\",\"message\":\"Not done: Labib isn't answering, so SMTP · send email (mail.example.com) was not sent (send). Try again in a moment.\"}}"
+    },
+    {
+      "outcome": "unanswered",
+      "kind": "post",
+      "labels": [
+        "GitHub · create issue (acme/site)",
+        "GitHub · push commits"
+      ],
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "Labib-Outward": "unanswered",
+        "cache-control": "no-store"
+      },
+      "body": "{\"error\":{\"code\":\"labib_unanswered\",\"message\":\"Not done: Labib isn't answering, so GitHub · create issue (acme/site), GitHub · push commits was not sent (post). Try again in a moment.\"}}"
+    }
+  ]
+}

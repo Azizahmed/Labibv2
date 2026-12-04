@@ -39,6 +39,9 @@ export const NOTICES_EN: Record<string, string> = {
   'labib.fullAccess.body': 'On Full access, {engine} runs terminal commands and scripts without asking, so one could send, post, pay or delete with no countdown to undo it. Approve for me asks you before such commands, and Claude Code and OpenCode hold them with Undo even on Full access.',
   'labib.fullAccess.short': 'No countdown: its commands and scripts can send, post, pay or delete at once.',
   'labib.fullAccess.thisEngine': 'this agent',
+  'labib.fullAccess.held.title': 'Some of {engine}’s commands skip the countdown',
+  'labib.fullAccess.held.body': 'Labib holds sending, posting, paying and deleting on the services it knows; other sites and scripts run straight away. Approve for me asks you before {engine}’s commands.',
+  'labib.fullAccess.held.short': 'Held on the services Labib knows; other sites and scripts run straight away.',
 };
 
 export const NOTICES_AR: Record<string, string> = {
@@ -77,4 +80,7 @@ export const NOTICES_AR: Record<string, string> = {
   'labib.fullAccess.body': 'مع «وصول كامل» يشغّل {engine} أوامر الطرفية والسكربتات دون أن يسأل، فقد يرسل أحدها أو ينشر أو يدفع أو يحذف دون عدّ تنازلي تتراجع فيه. «وافق عنّي» يستأذنك قبل مثل هذه الأوامر، وClaude Code وOpenCode يُمهلانها بعدّ تنازلي وزر تراجع حتى مع «وصول كامل».',
   'labib.fullAccess.short': 'بلا عدّ تنازلي: قد ترسل أوامره وسكربتاته أو تنشر أو تدفع أو تحذف فورًا.',
   'labib.fullAccess.thisEngine': 'هذا الوكيل',
+  'labib.fullAccess.held.title': 'بعض أوامر {engine} لا تنتظر العدّ التنازلي',
+  'labib.fullAccess.held.body': 'يُمهل لبيب الإرسال والنشر والدفع والحذف على الخدمات التي يعرفها، أما المواقع والسكربتات الأخرى فتعمل فورًا. «وافق عنّي» يستأذنك قبل أوامر {engine}.',
+  'labib.fullAccess.held.short': 'يُمهلها لبيب على الخدمات التي يعرفها، والمواقع والسكربتات الأخرى تعمل فورًا.',
 };

@@ -1,0 +1,261 @@
+#!/bin/sh
+# The egress integration test's body (§7 step 3), run by run.sh as root of a fresh user + network + mount namespace
+# (unshare -rn --map-auto -m): no root on the machine, no gVisor. Prints "PASS|FAIL|INFO <check>: <what was seen>".
+#
+#   inner.sh <egress binary> <this folder> <repository root> <out folder>
+#
+# Layout: 10.99.0.1 is "the internet" (SMTP sinks on 25 and 587, a fake GitHub on 80, a TLS sink on 443, a resolver on
+# 53, an idle server on 8080); session groups 3000..3063 (labib-n00..n63) go to ports 3200..3263; uid 1000 / gid 1000
+# is the person (labib); uid 999 is the core (labib-core); uid/gid 4000 is labib-net, running the egress; the core's
+# side is fake-core.ts (the real gate and the real egress socket server).
+set -u
+EGRESS_SRC=$1; IT=$2; ROOT=$3; OUT=$4
+W=/var/tmp/labib-it
+mkdir -p $W/out && chmod 755 $W $W/out
+cp "$EGRESS_SRC" $W/labib-egress && cp "$IT/client.py" "$IT/servers.py" $W/ && cp "$ROOT/labib/images/computer/labib-net-rules" $W/
+chmod 755 $W/labib-egress $W/labib-net-rules && chmod 644 $W/client.python3 -I $W/servers.py
+export XTABLES_LOCKFILE=/var/tmp/xtables.lock
+CANARY="CANARY-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+PIDS=""
+FAILS=0
+
+# the names the programs use all point at the test's internet
+printf '127.0.0.1 localhost\n::1 localhost\n10.99.0.1 api.github.com github.com hooks.slack.com api.anthropic.com\n' > $W/hosts
+mount --bind $W/hosts /etc/hosts
+
+ip link set lo up
+ip addr add 10.99.0.1/32 dev lo
+ip addr add 192.0.2.1/32 dev lo   # the canary's address: routable here, so only the redirect decides who answers it
+ip -6 addr add fd99::1/128 dev lo 2>/dev/null || echo "INFO ipv6: could not add fd99::1"
+
+check() { # check <name> <expected substring, a|b for either> <output>
+  old=$IFS; IFS='|'; set -f
+  for want in $2; do
+    case "$3" in *"$want"*) IFS=$old; set +f; echo "PASS $1: $(printf %s "$3" | head -c 300 | tr '\n' ' ')"; return ;; esac
+  done
+  IFS=$old; set +f
+  echo "FAIL $1: expected '$2', got: $(printf %s "$3" | head -c 600 | tr '\n' ' ')"; FAILS=$((FAILS + 1))
+}
+same() { # same <name> <expected> <actual>
+  if [ "$2" = "$3" ]; then echo "PASS $1: $3"; else echo "FAIL $1: expected $2, got $3"; FAILS=$((FAILS + 1)); fi
+}
+as_session() { n=$1; shift; setpriv --reuid=1000 --regid=$((3000 + n)) --groups=1000 --no-new-privs "$@"; }
+as_person() { setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs "$@"; }
+as_core() { setpriv --reuid=999 --regid=999 --clear-groups --no-new-privs "$@"; }
+count() { if [ -f "$1" ]; then wc -l < "$1" | tr -d ' '; else echo 0; fi; }
+cards() { count $W/out/cards.jsonl; }
+mode() { echo "$1" > $W/out/mode; }
+
+# --- the internet ---------------------------------------------------------------------------------------------------
+for p in 25 587; do python3 -I $W/servers.py smtp $p $W/out & PIDS="$PIDS $!"; done
+python3 -I $W/servers.py github $W/out & PIDS="$PIDS $!"
+python3 -I $W/servers.py tls $W/out & PIDS="$PIDS $!"
+python3 -I $W/servers.py dns & PIDS="$PIDS $!"
+python3 -I $W/servers.py idle & PIDS="$PIDS $!"
+
+# --- the core's side -------------------------------------------------------------------------------------------------
+mode go
+start_core() {
+  # node itself (with tsx's loader), so the PID is the core's own and killing it stops it
+  ( cd "$ROOT/apps/headless" && exec node --import tsx "$IT/fake-core.ts" $W/out $W/egress.sock 4000 ) >>$W/out/core.out 2>&1 &
+  CORE=$!
+  for _ in $(seq 100); do [ -S $W/egress.sock ] && break; sleep 0.1; done
+}
+start_core
+
+# --- the rules and the egress ----------------------------------------------------------------------------------------
+if out=$($W/labib-net-rules apply 3200 $(seq 3000 3063) 2>&1); then echo "PASS the rules are written for 64 groups (iptables-legacy-restore)"
+else echo "FAIL the rules: $out"; FAILS=$((FAILS + 1)); fi
+start_egress() {
+  setpriv --reuid=4000 --regid=4000 --clear-groups --no-new-privs $W/labib-egress serve --dns-upstream 10.99.0.1:53 \
+    --core $W/egress.sock --answer-timeout-ms 8000 >>$W/out/egress.log 2>&1 &
+  EGRESS=$!
+  for _ in $(seq 100); do curl -s -o /dev/null http://127.0.0.1:3199/health && break; sleep 0.05; done
+}
+start_egress
+for _ in $(seq 100); do curl -s http://127.0.0.1:3199/health | grep -q '"core":true' && break; sleep 0.05; done
+check "health: up, and the core is there to ask" '"core":true' "$(curl -s http://127.0.0.1:3199/health)"
+
+# --- the start's self-test --------------------------------------------------------------------------------------------
+ok=0; bad=""
+for n in $(seq 0 63); do
+  g=$(printf 'labib-n%02d' $n)
+  o=$(as_session $n $W/labib-egress probe --want $g 2>&1) && ok=$((ok + 1)) || bad="$bad $g: $o;"
+done
+same "self-test: every one of the 64 groups reaches its own port, its DNS the resolver, its UDP refused" 64 "$ok"
+[ -n "$bad" ] && echo "INFO self-test failures:$bad"
+check "self-test: the person's traffic is never redirected" "probe none: ok" "$(as_person $W/labib-egress probe --want none --timeout-ms 500 2>&1)"
+check "self-test: the core's traffic is never redirected" "probe none: ok" "$(as_core $W/labib-egress probe --want none --timeout-ms 500 2>&1)"
+check "self-test: a session can't use another session's port" "Connection refused|Couldn't connect|(7)" "$(as_session 1 curl -sS -m 3 -x http://127.0.0.1:3200 http://api.github.com/ 2>&1)"
+check "self-test: the person can't use a session's port" "Connection refused|Couldn't connect|(7)" "$(as_person curl -sS -m 3 -x http://127.0.0.1:3200 http://api.github.com/ 2>&1)"
+
+# --- SMTP: Undo, then go ----------------------------------------------------------------------------------------------
+mode undo
+c0=$(cards)
+o=$(as_session 1 python3 -I $W/client.py smtp 10.99.0.1 587 "$CANARY")
+check "SMTP, Undo: the program is told why (554)" "REFUSED 554 5.7.1 Not done: the person pressed Undo" "$o"
+same "SMTP, Undo: nothing reached the sink" 0 "$(count $W/out/smtp.587)"
+sleep 0.2; same "SMTP, Undo: one card" $((c0 + 2)) "$(cards)"   # pending + settled
+check "SMTP, Undo: the card is SMTP · send email, held at the network" '"tools":["net: smtp"],"labels":["SMTP · send email (10.99.0.1)"]' "$(grep pending $W/out/cards.jsonl | tail -1)"
+o=$(as_session 1 python3 -I $W/client.py smtp 10.99.0.1 587 "$CANARY")
+check "SMTP, tried again within the minute: refused at once, no new card" "REFUSED 554" "$o"
+same "SMTP, tried again: still no card" $((c0 + 2)) "$(cards)"
+mode go
+o=$(as_session 2 python3 -I $W/client.py smtp 10.99.0.1 587 "$CANARY")
+check "SMTP, go: sent after the countdown" "SENT" "$o"
+same "SMTP, go: exactly one delivery" 1 "$(count $W/out/smtp.587)"
+
+# --- a fake GitHub over plain HTTP: Undo, go, reads ---------------------------------------------------------------------
+mode undo
+o=$(as_session 3 curl -s -i -m 20 -X POST http://api.github.com/repos/acme/site/issues -H "Authorization: token $CANARY" -d "{\"title\":\"$CANARY\"}")
+check "GitHub, Undo: 403" "HTTP/1.1 403 Forbidden" "$o"
+check "GitHub, Undo: Labib-Outward: undone" "Labib-Outward: undone" "$o"
+check "GitHub, Undo: the agent reads why" '{"error":{"code":"labib_undo","message":"Not done: the person pressed Undo during the countdown, so GitHub · create issue (acme/site) did not run (post).' "$o"
+same "GitHub, Undo: nothing delivered" 0 "$(count $W/out/github.log)"
+o=$(as_session 3 curl -s -i -m 20 -X POST http://github.com/acme/site.git/git-receive-pack -H 'content-type: application/x-git-receive-pack-request' --data-binary "0000$CANARY")
+check "git push over HTTP, Undo: refused with Labib's words" "Labib-Outward: undone" "$o"
+same "git push, Undo: nothing delivered" 0 "$(count $W/out/github.log)"
+mode go
+o=$(as_session 4 curl -s -i -m 20 -X POST http://api.github.com/repos/acme/site/issues -d '{"title":"x"}')
+check "GitHub, go: the service answers" "HTTP/1.0 201|HTTP/1.1 201" "$o"
+same "GitHub, go: exactly one delivery" 1 "$(count $W/out/github.log)"
+c0=$(cards)
+o=$(as_session 5 curl -s -m 10 http://api.github.com/repos/acme/site/issues)
+check "GitHub GET passes" "[]" "$o"
+o=$(as_session 5 curl -s -m 10 -X POST http://github.com/acme/site.git/git-upload-pack --data-binary 0000)
+check "git-upload-pack (clone, fetch) passes" '{"ok":true}' "$o"
+same "GET and upload-pack: no card" "$c0" "$(cards)"
+
+# --- TLS, held whole by its server name ---------------------------------------------------------------------------------
+mode undo
+o=$(as_session 6 python3 -I $W/client.py tls hooks.slack.com 443 hooks.slack.com)
+check "TLS to hooks.slack.com, Undo: reset" "RESET" "$o"
+same "TLS, Undo: nothing reached the server" 0 "$(count $W/out/tls.log)"
+mode go
+o=$(as_session 7 python3 -I $W/client.py tls hooks.slack.com 443 hooks.slack.com)
+same "TLS, go: the ClientHello reaches the server once, as sent" "hello sni=hooks.slack.com" "$(cat $W/out/tls.log 2>/dev/null)"
+c0=$(cards)
+o=$(as_session 7 python3 -I $W/client.py tls api.github.com 443 api.github.com)
+same "TLS to a host the rules don't hold: no card" "$c0" "$(cards)"
+
+# --- the explicit proxy -------------------------------------------------------------------------------------------------
+mode undo
+o=$(as_session 8 curl -s -i -m 20 -x http://127.0.0.1:3208 -X POST http://api.github.com/repos/acme/proxy/issues -d '{}')
+check "proxy, plain request, Undo: 403" "Labib-Outward: undone" "$o"
+o=$(as_session 8 curl -sS -m 20 -x http://127.0.0.1:3208 -k https://hooks.slack.com/services/x 2>&1)
+check "proxy, CONNECT, Undo: the tunnel is refused with 403" "403" "$o"
+c0=$(cards); s0=$(count $W/out/smtp.25)
+o=$(printf 'CONNECT api.anthropic.com:25 HTTP/1.1\r\n\r\nQUIT\r\n' | as_session 8 timeout 5 python3 -I -c '
+import socket,sys
+s=socket.create_connection(("127.0.0.1",3208)); s.sendall(sys.stdin.buffer.read()); s.settimeout(3)
+b=b""
+try:
+    while True:
+        d=s.recv(4096)
+        if not d: break
+        b+=d
+except OSError: pass
+print(b.decode(errors="replace"))')
+check "never-touch wins: CONNECT api.anthropic.com:25 passes at once (SMTP's port rule would hold it)" "200 Connection Established|220 sink" "$o"
+same "never-touch: no card" "$c0" "$(cards)"
+
+# --- the egress's resolver ------------------------------------------------------------------------------------------------
+check "DNS from a session goes to the egress's resolver and on upstream" "ANSWERS 1 10.99.0.1" "$(as_session 9 python3 -I $W/client.py dns 10.99.0.1 mail.example.test 1)"
+check "DNS: HTTPS records are stripped (no Encrypted Client Hello)" "ANSWERS 0" "$(as_session 9 python3 -I $W/client.py dns 10.99.0.1 mail.example.test 65)"
+check "DNS: the person's HTTPS query is not touched" "ANSWERS 1" "$(as_person python3 -I $W/client.py dns 10.99.0.1 mail.example.test 65)"
+mode undo
+o=$(as_session 9 python3 -I $W/client.py smtp 10.99.0.1 25 "$CANARY")
+check "SMTP to an address the session looked up: the card names the server" '"labels":["SMTP · send email (mail.example.test)"]' "$(grep pending $W/out/cards.jsonl | tail -1)"
+check "UDP other than DNS (QUIC) from a session: refused at once" "ERR 111|ERR 1 " "$(as_session 9 python3 -I $W/client.py udp 10.99.0.1 443)"
+
+# --- IPv6 -------------------------------------------------------------------------------------------------------------
+if ip -6 addr show dev lo | grep -q fd99::1; then
+  check "IPv6: a session's request is redirected and passes" "[]" "$(as_session 10 curl -s -m 10 -g 'http://[fd99::1]/repos/acme/site')"
+fi
+
+# --- the person and the core are never held ------------------------------------------------------------------------------
+c0=$(cards); g0=$(count $W/out/github.log)
+o=$(as_person curl -s -i -m 10 -X POST http://api.github.com/repos/acme/site/issues -d '{}')
+check "the person's POST goes straight out (no card)" "201" "$o"
+o=$(as_core curl -s -i -m 10 -X POST http://api.github.com/repos/acme/site/issues -d '{}')
+check "the core's POST goes straight out (no card)" "201" "$o"
+same "the person and the core: no card" "$c0" "$(cards)"
+same "the person and the core: both delivered" $((g0 + 2)) "$(count $W/out/github.log)"
+
+# --- memory at 200 open connections ---------------------------------------------------------------------------------------
+rss0=$(awk '/VmRSS/{print $2}' /proc/$EGRESS/status)
+as_session 11 python3 -I $W/client.py idle 10.99.0.1 8080 200 4 > $W/out/idle.out &
+IDLE=$!
+sleep 2.5
+rss=$(awk '/VmRSS/{print $2}' /proc/$EGRESS/status)
+open=$(curl -s http://127.0.0.1:3199/health)
+wait $IDLE
+echo "INFO egress memory: ${rss0} kB idle, ${rss} kB with 200 open connections ($open)"
+[ "$rss" -lt 51200 ] && echo "PASS memory under 50 MB at 200 connections: ${rss} kB" || { echo "FAIL memory at 200 connections: ${rss} kB"; FAILS=$((FAILS + 1)); }
+
+# --- Labib down never means open --------------------------------------------------------------------------------------------
+kill -9 $EGRESS; wait $EGRESS 2>/dev/null
+o=$(as_session 12 curl -sS -m 5 http://api.github.com/repos/acme/site 2>&1)
+check "the egress killed: a session's connections are refused" "Connection refused|Couldn't connect|(7)" "$o"
+check "the egress killed: its SMTP too" "ERR ConnectionRefusedError" "$(as_session 12 python3 -I $W/client.py smtp 10.99.0.1 587 x)"
+check "the egress killed: the person's traffic carries on" "[]" "$(as_person curl -s -m 5 http://api.github.com/repos/acme/site)"
+start_egress
+for _ in $(seq 100); do curl -s http://127.0.0.1:3199/health | grep -q '"core":true' && break; sleep 0.05; done
+kill -9 $CORE; wait $CORE 2>/dev/null
+for _ in $(seq 100); do curl -s http://127.0.0.1:3199/health | grep -q '"core":false' && break; sleep 0.05; done
+g0=$(count $W/out/github.log)
+o=$(as_session 13 curl -s -i -m 20 -X POST http://api.github.com/repos/acme/site/issues -d '{}')
+check "the core stopped: a held request is refused at once" "labib_unanswered" "$o"
+same "the core stopped: nothing delivered" "$g0" "$(count $W/out/github.log)"
+check "the core stopped: reads still pass" "[]" "$(as_session 13 curl -s -m 10 http://api.github.com/repos/acme/site)"
+start_core
+for _ in $(seq 100); do curl -s http://127.0.0.1:3199/health | grep -q '"core":true' && break; sleep 0.1; done
+check "the core back: the egress reconnects by itself" '"core":true' "$(curl -s http://127.0.0.1:3199/health)"
+
+# --- the canary -------------------------------------------------------------------------------------------------------------
+hits=$(grep -rl "$CANARY" $W/out/egress.log $W/out/core.log $W/out/cards.jsonl $W/out/core.out 2>/dev/null | tr '\n' ' ')
+same "the canary (a token and a body) is in no log, card or core output" "" "$hits"
+check "the egress's log has holds, without hosts or paths" "hold " "$(cat $W/out/egress.log)"
+leak=$(grep -E 'api\.github\.com|/repos/|acme|10\.99\.0\.1|mail\.example' $W/out/egress.log | head -3)
+same "the egress's log names no host, path or repository" "" "$leak"
+
+# --- the image's start script (labib/images/computer/labib-computer net) ---------------------------------------------------
+# Its own users and groups by name, its own paths (/opt/labib, /run/labib, /var/log/labib), as a computer has them.
+kill $EGRESS 2>/dev/null
+{ echo 'root:x:0:0::/root:/bin/sh'; echo 'labib:x:1000:1000::/data/home:/bin/sh'; echo 'labib-core:x:999:999::/data/core:/usr/sbin/nologin'
+  echo 'labib-net:x:4000:4000::/nonexistent:/usr/sbin/nologin'; } > $W/passwd
+{ echo 'root:x:0:'; echo 'labib:x:1000:'; echo 'labib-core:x:999:'; echo 'labib-net:x:4000:'
+  for n in $(seq 0 63); do printf 'labib-n%02d:x:%d:\n' "$n" $((3000 + n)); done; } > $W/group
+echo 'nameserver 10.99.0.1' > $W/resolv.conf
+mount --bind $W/passwd /etc/passwd && mount --bind $W/group /etc/group
+for d in /opt /run /var/log; do mount -t tmpfs tmpfs $d || echo "FAIL could not mount a tmpfs on $d"; done
+# the egress asks the resolver /etc/resolv.conf names: often a link into /run (systemd-resolved), now an empty tmpfs
+r=$(readlink -m /etc/resolv.conf)
+case $r in /run/*) mkdir -p "$(dirname "$r")" && cp $W/resolv.conf "$r" ;; *) mount --bind $W/resolv.conf /etc/resolv.conf ;; esac
+mkdir -p /opt/labib/bin
+cp $W/labib-egress $W/labib-net-rules /opt/labib/bin/ && cp "$ROOT/labib/packages/outward/net-rules.json" /opt/labib/
+cp "$ROOT/labib/images/computer/labib-computer" /opt/labib/bin/ && chmod 755 /opt/labib /opt/labib/bin /opt/labib/bin/*
+LC="env PATH=/opt/labib/bin:$PATH /opt/labib/bin/labib-computer"
+o=$($LC net 2>&1)
+check "the start script: rules, egress as labib-net, 64 groups' self-test, then net-ready" "network hold: on (64 session groups" "$o"
+same "the start script: net-ready written" "yes" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
+same "the start script: the egress runs as labib-net" "4000" "$(ps -o uid= -C labib-egress | tr -d ' ' | sort -u)"
+same "the start script: the egress has no capabilities" "0000000000000000" "$(awk '/CapEff/{print $2}' /proc/$(pgrep -x labib-egress | head -1)/status)"
+check "the start script: a session's DNS reaches the started egress" "ANSWERS 1 10.99.0.1" "$(as_session 20 python3 -I $W/client.py dns 10.99.0.1 mail.example.test 1)"
+kill -9 "$(pgrep -x labib-egress | head -1)"
+for _ in $(seq 40); do curl -fs -m 1 http://127.0.0.1:3199/health >/dev/null && break; sleep 0.1; done
+check "the start script: a killed egress starts again by itself" '"ok":true' "$(curl -s -m 2 http://127.0.0.1:3199/health)"
+check "the start script: stop ends the egress and its loop" "egress: stopped" "$($LC stop 2>&1)"
+sleep 0.3
+same "the start script: no egress left" "" "$(pgrep -x labib-egress)"
+o=$(LABIB_IPTABLES=false $LC net 2>&1)
+check "the start script: rules that can't be written leave the hold off (no NET_ADMIN, runc)" "network hold: off, the rules could not be written" "$o"
+same "the start script: no net-ready then" "no" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
+o=$(LABIB_NET_HOLD=0 $LC net 2>&1)
+check "the start script: LABIB_NET_HOLD=0 turns it off" "network hold: off (LABIB_NET_HOLD=0)" "$o"
+
+kill $PIDS $EGRESS 2>/dev/null
+cp -r /var/log/labib/. $W/out/start-logs/ 2>/dev/null || { mkdir -p $W/out/start-logs && cp -r /var/log/labib/. $W/out/start-logs/; }
+cp -r $W/out/. "$OUT/" 2>/dev/null
+echo "INFO fails: $FAILS"
+[ "$FAILS" = 0 ]

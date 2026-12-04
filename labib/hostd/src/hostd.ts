@@ -34,6 +34,17 @@ const ENV_KEY_RE = /^LABIB_[A-Z0-9_]{1,60}$/;
  *  - KILL: the core stops the agents' programs (another user's).
  */
 export const COMPUTER_CAPS: readonly string[] = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'SETPCAP', 'KILL'];
+/**
+ * What a computer keeps as well under gVisor only: `labib-computer start` writes the network hold's rules with them
+ * (docs/design/network-hold.md; gVisor's netstack wants both, and its runtime the `--net-raw` flag: README, "gVisor"), then
+ * drops them from every service's bounding set. They act on gVisor's own netstack, inside the sandbox. Never under `runc`,
+ * where they would reach the host kernel's network code (§9.6): the hold is then off and the app says what isn't held.
+ */
+export const NET_CAPS: readonly string[] = ['NET_ADMIN', 'NET_RAW'];
+/** a gVisor runtime: `runsc`, or one registered under its own name with other flags (`runsc-net`) */
+export const isGvisor = (runtime: string): boolean => /^runsc(?:[-_.]|$)/.test(runtime);
+/** the capabilities a computer gets under `runtime` */
+export const computerCaps = (runtime: string): string[] => [...COMPUTER_CAPS, ...(isGvisor(runtime) ? NET_CAPS : [])];
 /** what a backup or restore job (tar as root on the volume, no network) keeps: read anything, and put owners and modes back */
 export const JOB_CAPS: readonly string[] = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID'];
 /** the network option that stops containers on one bridge from reaching each other */
@@ -268,7 +279,7 @@ export class Hostd {
         PortBindings: { [`${gateway}/tcp`]: [{ HostIp: '127.0.0.1', HostPort: String(port) }] },
         NanoCpus: Math.round(cpu * 1e9), Memory: memory, MemorySwap: memory, PidsLimit: this.c.PIDS_LIMIT, ShmSize: this.c.SHM_MB * 1048576,
         NetworkMode: this.c.NETWORK, RestartPolicy: { Name: 'unless-stopped' }, SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [], Init: true,
-        Runtime: this.c.HOSTD_RUNTIME, CapDrop: ['ALL'], CapAdd: [...COMPUTER_CAPS],
+        Runtime: this.c.HOSTD_RUNTIME, CapDrop: ['ALL'], CapAdd: computerCaps(this.c.HOSTD_RUNTIME),
       },
     };
   }
@@ -278,9 +289,10 @@ export class Hostd {
    * hostd can't see (the proxy hides /info) is checked by Docker itself at create (`runtimeError`).
    */
   private async ready(): Promise<void> {
-    const rt = this.c.HOSTD_RUNTIME;
     const runtimes = await this.docker.runtimes();
-    if (runtimes && rt !== 'runc' && !(rt in runtimes)) throw this.noRuntime();
+    for (const rt of new Set([this.c.HOSTD_RUNTIME, this.jobRuntime()])) {
+      if (runtimes && rt !== 'runc' && !(rt in runtimes)) throw this.noRuntime(rt);
+    }
     const net = await this.docker.network(this.c.NETWORK);
     if (!net) {
       await this.docker.createNetwork(this.c.NETWORK, { [ICC_OPTION]: 'false' }, { 'labib.network': 'computers' });
@@ -289,8 +301,13 @@ export class Hostd {
       throw new HostdError(503, 'network_shared', `The Docker network ${this.c.NETWORK} lets computers reach each other. Set NETWORK to a new name (hostd makes it isolated) or recreate it with -o ${ICC_OPTION}=false (README, "Isolation").`);
     }
   }
-  private noRuntime(): HostdError {
-    return new HostdError(503, 'no_runtime', `The OCI runtime "${this.c.HOSTD_RUNTIME}" (HOSTD_RUNTIME) is not installed on this host. Install gVisor (labib/hostd/README.md, "gVisor"), or set HOSTD_RUNTIME=runc on a development host only.`);
+  /** backup and restore jobs: HOSTD_JOB_RUNTIME, else the computers' own */
+  private jobRuntime(): string {
+    return this.c.HOSTD_JOB_RUNTIME ?? this.c.HOSTD_RUNTIME;
+  }
+  private noRuntime(rt = this.c.HOSTD_RUNTIME): HostdError {
+    const name = rt === this.c.HOSTD_RUNTIME ? 'HOSTD_RUNTIME' : 'HOSTD_JOB_RUNTIME';
+    return new HostdError(503, 'no_runtime', `The OCI runtime "${rt}" (${name}) is not installed on this host. Install gVisor (labib/hostd/README.md, "gVisor"), or set HOSTD_RUNTIME=runc on a development host only.`);
   }
   /** Docker's own answer to a runtime it doesn't know, made clear */
   private runtimeError(e: unknown): unknown {
@@ -507,7 +524,7 @@ export class Hostd {
       HostConfig: {
         Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data', ReadOnly: readOnly }, { Type: 'bind', Source: this.backupDir(id), Target: '/backups' }],
         NetworkMode: 'none', Memory: 512 * 1048576, MemorySwap: 512 * 1048576, NanoCpus: 5e8, SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [],
-        Runtime: this.c.HOSTD_RUNTIME, CapDrop: ['ALL'], CapAdd: [...JOB_CAPS],
+        Runtime: this.jobRuntime(), CapDrop: ['ALL'], CapAdd: [...JOB_CAPS],
       },
     });
     try {

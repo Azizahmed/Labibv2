@@ -12,3 +12,7 @@ docs
 labib/site
 apps/desktop/release
 apps/desktop/bench
+labib/vmd/target
+labib/vmd/crates/*/fuzz/target
+labib/vmd/crates/*/fuzz/corpus
+labib/vmd/crates/*/fuzz/artifacts

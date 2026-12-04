@@ -1,0 +1,12 @@
+[package]
+name = "labib-netrules"
+description = "What the network hold reads, shared by labib-egress (the cloud computer) and the local computer's door: the strict host reader, the outward rules of @labib/outward's net-rules.json, and the parsers for a TLS ClientHello, an HTTP request head and a DNS message. No I/O, no async."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

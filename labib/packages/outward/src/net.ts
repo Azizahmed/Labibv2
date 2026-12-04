@@ -17,7 +17,7 @@
  * as safe (`{owner}`/`{repo}` on GitHub) and it looks like a plain name; Telegram's path holds the bot's token, so its
  * rules show nothing from the path.
  */
-import { actionLabel, type OutwardAction } from './action';
+import { ACTION_OBJECTS, ACTION_VERBS, actionLabel, type OutwardAction } from './action';
 import { notRunText, type OutwardKind, type OutwardSpec } from './index';
 
 /** One request rule of a level-2 service. `hold: false` is a pass placed before a broader hold (`sendChatAction`). */
@@ -442,13 +442,20 @@ export function ticketHosts(a: OutwardAction): string[] | undefined {
   return undefined;
 }
 
+/** The English words of `ACTION_VERBS` and `ACTION_OBJECTS`: the egress tells a program in English what didn't go (`netAnswer`). */
+function englishWords(): { verbs: Record<string, string>; objects: Record<string, string> } {
+  const en = (m: Record<string, { en: string }>) => Object.fromEntries(Object.entries(m).map(([k, w]) => [k, w.en]));
+  return { verbs: en(ACTION_VERBS), objects: en(ACTION_OBJECTS) };
+}
+
 /** The rules as data, for `labib-egress` (`net-rules.json`, kept equal to this by test/net.test.ts). */
 export function netRulesData(): {
   version: 1; grammar: readonly string[]; graphqlPeekBytes: number; answerHeader: string; never: typeof NET_NEVER;
   gidPool: { prefix: string; size: number }; services: readonly NetService[]; destinations: readonly NetDestination[];
+  words: { verbs: Record<string, string>; objects: Record<string, string> };
 } {
   return {
     version: 1, grammar: NET_PATH_GRAMMAR, graphqlPeekBytes: GRAPHQL_PEEK_BYTES, answerHeader: NET_ANSWER_HEADER, never: NET_NEVER,
-    gidPool: { prefix: 'labib-n', size: NET_GID_POOL }, services: NET_SERVICES, destinations: NET_DESTINATIONS,
+    gidPool: { prefix: 'labib-n', size: NET_GID_POOL }, services: NET_SERVICES, destinations: NET_DESTINATIONS, words: englishWords(),
   };
 }

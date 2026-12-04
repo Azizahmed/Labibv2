@@ -4,7 +4,7 @@ import { shortDate } from '../core/i18n';
 import { agoParts, LEVELS, ownLevelWarning, type Engine, type Level } from '../core/team';
 import { haptics } from '../platform/haptics';
 import type { Words } from './hooks';
-import { useWords } from './hooks';
+import { useApp, useWords } from './hooks';
 import { Icon } from './Icon';
 import { AppText, Pill } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
@@ -61,18 +61,20 @@ const isolate = (s: string): string => `\u2068${s}\u2069`;
 /**
  * Under the level choice: "Runs on its own" with an engine whose terminal commands skip the countdown (Codex, Cursor,
  * Grok, Copilot, an agent the person added; @labib/outward engines.ts) says what can happen and what keeps the
- * countdown. It blocks nothing: the level is the person's to choose.
+ * countdown (softer on a computer that holds its agents' network sends). It blocks nothing: the level is the person's.
  */
 export function LevelWarning({ level, providerId, providers }: { level: Level; providerId: string | undefined; providers?: readonly Engine[] }) {
   const { t } = useWords();
   const s = useStyles();
+  // a computer that holds its agents' network sends: what is held, and what still runs at once
+  const held = useApp((m) => m.data.netHold);
   const warn = ownLevelWarning(level, providerId, providers);
   if (!warn) return null;
   const engine = isolate(warn.engine ?? t('level.own.warn.engine'));
   return (
     <View style={s.warn} accessibilityRole="text">
-      <AppText size="small" weight="semibold">{t('level.own.warn.title', { engine })}</AppText>
-      <AppText size="small" tone="muted">{t('level.own.warn', { engine })}</AppText>
+      <AppText size="small" weight="semibold">{t(held ? 'level.own.held.title' : 'level.own.warn.title', { engine })}</AppText>
+      <AppText size="small" tone="muted">{t(held ? 'level.own.held' : 'level.own.warn', { engine })}</AppText>
     </View>
   );
 }

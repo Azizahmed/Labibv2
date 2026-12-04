@@ -1,0 +1,74 @@
+#!/bin/sh
+# The network hold's iptables rules (docs/design/network-hold.md §2.1, with the spike's changes): every agent session's
+# TCP goes to its own port of labib-egress, its DNS to the egress's resolver, and nothing else of it leaves.
+#
+#   labib-net-rules apply <first-port> <group>...   write them (root, once, at the start: labib-computer start)
+#   labib-net-rules print <first-port> <group>...   print what apply writes, IPv4 then IPv6
+#
+# The groups are the sessions' (labib-n00 to labib-n63 in the image; numbers in the integration test), in order: the
+# n-th group's TCP goes to port <first-port> + n. Written with iptables-legacy (gVisor implements the legacy interface,
+# not nftables), into chains of their own (LABIB-NET) jumped to first from OUTPUT, so what was there already (Docker's
+# DNS rules) stays. No negated matches (gVisor has had trouble with them). Who can't change them: the core has no
+# NET_ADMIN in its bounding set, the agents have no capabilities at all, and the start drops NET_ADMIN and NET_RAW from
+# every service's bounding set after this (labib-computer).
+#
+#   nat:    UDP 53 of a session → the resolver (DNS_PORT); TCP 53 → its port (the egress answers DNS over TCP too);
+#           loopback returns (the core's gateway, MCP servers, dev servers); the rest of its TCP → its port.
+#   filter: a session reaches only its own port of the egress; nobody else reaches the egress's ports; a session's UDP
+#           reaches only the resolver (anything else is refused at once, so QUIC falls back to TCP); the rest (ICMP,
+#           raw) is dropped.
+#
+# The spike found gVisor keeps no rule counters and prints the owner match as "unsupported revision": whether these work
+# is proved only by the start's canary self-test (labib-egress probe), never by reading them back.
+set -eu
+DNS_PORT=${LABIB_NET_DNS_PORT:-5353}
+IPT=${LABIB_IPTABLES:-iptables-legacy}
+IP6T=${LABIB_IP6TABLES:-ip6tables-legacy}
+
+usage() { echo "usage: labib-net-rules apply|print <first-port> <group>..." >&2; exit 2; }
+[ $# -ge 3 ] || usage
+what=$1; first=$2; shift 2
+case $first in *[!0-9]*|'') usage ;; esac
+last=$((first + $# - 1))
+
+# rules <family: 4|6>: the restore input for one family
+rules() {
+  if [ "$1" = 4 ]; then lo=127.0.0.1; lonet=127.0.0.0/8; else lo=::1; lonet=::1/128; fi
+  echo '*nat'
+  echo ':LABIB-NET - [0:0]'
+  for g in $groups; do echo "-A LABIB-NET -m owner --gid-owner $g -p udp --dport 53 -j REDIRECT --to-ports $DNS_PORT"; done
+  n=0; for g in $groups; do echo "-A LABIB-NET -m owner --gid-owner $g -p tcp --dport 53 -j REDIRECT --to-ports $((first + n))"; n=$((n + 1)); done
+  echo "-A LABIB-NET -d $lonet -j RETURN"
+  n=0; for g in $groups; do echo "-A LABIB-NET -m owner --gid-owner $g -p tcp -j REDIRECT --to-ports $((first + n))"; n=$((n + 1)); done
+  echo 'COMMIT'
+  echo '*filter'
+  echo ':LABIB-NET - [0:0]'
+  n=0; for g in $groups; do echo "-A LABIB-NET -m owner --gid-owner $g -p tcp -d $lo --dport $((first + n)) -j ACCEPT"; n=$((n + 1)); done
+  echo "-A LABIB-NET -p tcp -d $lo --dport $first:$last -j REJECT --reject-with tcp-reset"
+  for g in $groups; do echo "-A LABIB-NET -m owner --gid-owner $g -p udp -d $lo --dport $DNS_PORT -j ACCEPT"; done
+  for g in $groups; do echo "-A LABIB-NET -m owner --gid-owner $g -p tcp -d $lonet -j ACCEPT"; done
+  for g in $groups; do echo "-A LABIB-NET -m owner --gid-owner $g -p udp -j REJECT"; done
+  for g in $groups; do echo "-A LABIB-NET -m owner --gid-owner $g -j DROP"; done
+  echo 'COMMIT'
+}
+groups=$*
+
+# IPv6 is present when the kernel lists an IPv6 address (loopback's included)
+has_v6() { [ -s /proc/net/if_inet6 ]; }
+
+case $what in
+  print)
+    rules 4
+    if has_v6; then echo '# IPv6'; rules 6; fi
+    ;;
+  apply)
+    for fam in 4 6; do
+      if [ $fam = 4 ]; then t=$IPT; else t=$IP6T; has_v6 || continue; fi
+      rules $fam | "$t-restore" --noflush || { echo "labib-net-rules: IPv$fam rules could not be written" >&2; exit 1; }
+      for table in nat filter; do
+        "$t" -t $table -C OUTPUT -j LABIB-NET 2>/dev/null || "$t" -t $table -I OUTPUT 1 -j LABIB-NET
+      done
+    done
+    ;;
+  *) usage ;;
+esac

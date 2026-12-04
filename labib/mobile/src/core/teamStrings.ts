@@ -42,6 +42,8 @@ export const teamEn = {
   'level.own.warn.title': 'No countdown for {engine}’s commands',
   'level.own.warn': 'Running on its own, {engine} runs terminal commands and scripts without asking, so one could send, post, pay or delete with no countdown to undo it. “Never sends without you” asks you before such commands, and Claude Code and OpenCode hold them with Undo even on their own.',
   'level.own.warn.engine': 'this agent',
+  'level.own.held.title': 'Some of {engine}’s commands skip the countdown',
+  'level.own.held': 'Labib holds sending, posting, paying and deleting on the services it knows; other sites and scripts run straight away. “Never sends without you” asks you before {engine}’s commands.',
 
   // Hire a bot
   'hire.title': 'Hire a bot',
@@ -179,6 +181,8 @@ export const teamAr: Record<keyof typeof teamEn | 'team.subtitle_zero' | 'team.s
   'level.own.warn.title': 'أوامر {engine} لا تنتظر العدّ التنازلي',
   'level.own.warn': 'حين يعمل وحده يشغّل {engine} أوامر الطرفية والسكربتات دون أن يسأل، فقد يرسل أحدها أو ينشر أو يدفع أو يحذف دون عدّ تنازلي تتراجع فيه. «لا يرسل شيئًا دونك» يستأذنك قبل مثل هذه الأوامر، وClaude Code وOpenCode يُمهلانها بعدّ تنازلي وزر تراجع حتى حين يعملان وحدهما.',
   'level.own.warn.engine': 'هذا الوكيل',
+  'level.own.held.title': 'بعض أوامر {engine} لا تنتظر العدّ التنازلي',
+  'level.own.held': 'يُمهل لبيب الإرسال والنشر والدفع والحذف على الخدمات التي يعرفها، أما المواقع والسكربتات الأخرى فتعمل فورًا. «لا يرسل شيئًا دونك» يستأذنك قبل أوامر {engine}.',
 
   'hire.title': 'وظّف بوتًا',
   'hire.subtitle': 'زملاء من كتالوج لبيب، لكلٍّ منهم مهاراته.',

@@ -16,6 +16,8 @@ download = ["dep:reqwest"]
 [dependencies]
 image.workspace = true
 labib-vm-guest.workspace = true
+# the strict host reader (and, from phase 4 of the network hold, its rules)
+labib-netrules.workspace = true
 # qcow2's compressed clusters are raw deflate (already in the lock, through
 # the image crates).
 miniz_oxide.workspace = true

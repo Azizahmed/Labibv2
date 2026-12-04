@@ -134,6 +134,8 @@ describe('outward actions wait with Undo', () => {
       expect(ran).not.toContain('SLACK_CHAT_POST_MESSAGE');
       expect(settledOf(hold.id)).toMatchObject({ outcome: 'undone', by: 'desktop' });
       expect((await owner.call('outward.list')).items).toEqual([]);
+      // this computer has no network hold (only a cloud computer whose egress passed its self-test says so)
+      expect((await owner.call('outward.list')).netHold).toBeUndefined();
     } finally { agent.close(); }
   });
 
