@@ -26,6 +26,7 @@ import { lostComputers } from '../cloud/remoteFileCore';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { remotePagePath, type PageCopy } from '../cloud/remotePages';
 import { FramePool } from './framePool';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 type PagePart = Extract<Part, { type: 'page' }>;
 
@@ -189,7 +190,7 @@ export function PagePart({ part }: { part: PagePart }) {
         // waiting for its copy (a cloud computer's page seen for the first time): at the size it will have, if known
         <div className="flex items-center justify-center text-muted" style={{ height: remembered ? fitHeight(remembered) : 160 }}><Spinner size={16} /></div>
       ) : src === 'error' ? (
-        <p className="px-3 py-6 text-center text-ui text-muted">This page can’t be shown here.</p>
+        <p className="px-3 py-6 text-center text-ui text-muted">{say('labib.chat.page.cantShow') /* LABIB: Arabic */}</p>
       ) : (
         <PageFrame src={src} title={part.title} fileId={tag} heightKey={key} />
       )}
@@ -206,7 +207,7 @@ export function PageViewerBody({ file, title }: { file: { id: string; name: stri
       {src === null ? (
         <div className="flex h-60 items-center justify-center text-muted"><Spinner size={16} /></div>
       ) : src === 'error' ? (
-        <p className="px-3 py-10 text-center text-ui text-muted">This page can’t be shown here.</p>
+        <p className="px-3 py-10 text-center text-ui text-muted">{say('labib.chat.page.cantShow') /* LABIB: Arabic */}</p>
       ) : (
         <PageFrame src={src} title={title} fileId={tag} heightKey={key} />
       )}

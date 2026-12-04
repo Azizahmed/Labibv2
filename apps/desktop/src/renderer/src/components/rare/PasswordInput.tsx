@@ -14,12 +14,14 @@
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { cn } from '../ui/cn';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
+// LABIB: the levels' words are keys, said when drawn (labib.chat.password.*)
 const LEVELS = [
-  { label: 'Weak', color: '#FF3B30' },
-  { label: 'Fair', color: '#FF9500' },
-  { label: 'Good', color: '#FFCC00' },
-  { label: 'Strong', color: '#34C759' },
+  { label: 'labib.chat.password.weak', color: '#FF3B30' },
+  { label: 'labib.chat.password.fair', color: '#FF9500' },
+  { label: 'labib.chat.password.good', color: '#FFCC00' },
+  { label: 'labib.chat.password.strong', color: '#34C759' },
 ] as const;
 
 const LID_OPEN = { top: 5.5, bottom: 18.5 };
@@ -183,11 +185,11 @@ export function PasswordInput({
         ))}
       </div>
       <div className="flex items-center justify-between text-xs">
-        <span className="text-black/40 dark:text-white/40">Password strength</span>
+        <span className="text-black/40 dark:text-white/40">{say('labib.chat.password.strength') /* LABIB: Arabic */}</span>
         <span aria-live="polite" className="relative flex h-4 justify-end overflow-hidden font-medium text-black/70 dark:text-white/70">
           <AnimatePresence initial={false} mode="popLayout">
             <motion.span key={level} initial={{ y: '100%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '-100%', opacity: 0 }} transition={animated(SPRING)}>
-              {shownLevel.label}
+              {say(shownLevel.label)}
             </motion.span>
           </AnimatePresence>
         </span>
@@ -276,7 +278,7 @@ export function PasswordInput({
         <button
           type="button"
           data-slot="password-input-toggle"
-          aria-label={visible ? 'Hide' : 'Show'}
+          aria-label={say(visible ? 'labib.chat.password.hide' : 'labib.chat.password.show') /* LABIB: Arabic */}
           aria-pressed={visible}
           disabled={disabled}
           onPointerDown={(event) => event.preventDefault()}

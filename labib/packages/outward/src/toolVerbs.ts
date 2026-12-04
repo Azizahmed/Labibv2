@@ -73,7 +73,7 @@ const iso = (s: string): string => `\u2068${s}\u2069`;
 /** A call's sentence as one line (chat-core `sentenceText`) in `lang`: the verb said, what it acted on kept whole. */
 export function toolSentenceText(s: { verb: string; object?: string }, lang: 'ar' | 'en'): string {
   const verb = lang === 'ar' ? AR_VERB.get(s.verb) : undefined;
-  if (!verb) return s.object ? `${s.verb} ${s.object}` : s.verb;
+  if (!verb) return (lang === 'ar' ? toolPhraseText(s.verb, s.object, lang) : undefined) ?? (s.object ? `${s.verb} ${s.object}` : s.verb);
   if (!s.object) return verb;
   return `${verb} ${AR_THING[s.object] ?? iso(s.object)}`;
 }
@@ -87,7 +87,77 @@ const BY_LENGTH = [...TOOL_VERBS].sort((a, b) => b[0].length - a[0].length);
 export function toolLineText(line: string, lang: 'ar' | 'en'): string {
   if (lang !== 'ar') return line;
   const hit = BY_LENGTH.find(([en]) => line === en || line.startsWith(`${en} `));
+  // a whole sentence (a click "at 120, 300", "Typed “hi” in Notes", "Updated its name") is said as one
+  const phrase = toolPhraseText(line, undefined, lang);
+  if (phrase && hit?.[0] !== line) return phrase;
   if (!hit) return line;
   const object = line.slice(hit[0].length + 1);
   return toolSentenceText(object ? { verb: hit[0], object } : { verb: hit[0] }, lang);
+}
+
+/* ---------- whole sentences: the computer's actions and a bot's own changes ---------- */
+
+/** [English, Arabic] verbs of a computer action (chat-core computerSummary `actionSentence`), past and present */
+const ACTION_VERBS: [string, string][] = [
+  ['Double-clicked', 'نقر نقرًا مزدوجًا'], ['Double-clicking', 'ينقر نقرًا مزدوجًا'],
+  ['Right-clicked', 'نقر بالزر الأيمن'], ['Right-clicking', 'ينقر بالزر الأيمن'],
+  ['Clicked', 'نقر'], ['Clicking', 'ينقر'],
+  ['Moved the pointer', 'حرّك المؤشر'], ['Moving the pointer', 'يحرّك المؤشر'],
+  ['Dragged', 'سحب'], ['Dragging', 'يسحب'],
+  ['Scrolled', 'مرّر'], ['Scrolling', 'يمرّر'],
+];
+const AR_ACTION = new Map(ACTION_VERBS);
+const ACTION = new RegExp(`^(${ACTION_VERBS.map(([en]) => en.replace(/[-]/g, '\\-')).join('|')})(?: (up|down|left|right))?( \\(\\d+, \\d+\\)(?: → \\(\\d+, \\d+\\))?)?(?: in (.+))?$`, 's');
+const DIRECTION: Record<string, string> = { up: 'للأعلى', down: 'للأسفل', left: 'لليسار', right: 'لليمين' };
+/** [English, Arabic, Arabic for the thing when the core had no name for it] */
+const NAMED_ACTIONS: [RegExp, string, string][] = [
+  [/^Opened (.+)$/s, 'فتح {x}', 'تطبيقًا'], [/^Opening (.+)$/s, 'يفتح {x}', 'تطبيقًا'],
+  [/^Switched to (.+)$/s, 'انتقل إلى {x}', 'نافذة'], [/^Switching to (.+)$/s, 'ينتقل إلى {x}', 'نافذة'],
+  [/^Looked at (.+)$/s, 'نظر إلى {x}', 'نافذة'], [/^Looking at (.+)$/s, 'ينظر إلى {x}', 'نافذة'],
+  [/^Pressed (.+)$/s, 'ضغط {x}', ''], [/^Pressing (.+)$/s, 'يضغط {x}', ''],
+  [/^Read (.+)’s controls$/s, 'قرأ عناصر {x}', ''], [/^Reading (.+)’s controls$/s, 'يقرأ عناصر {x}', ''],
+];
+const UNNAMED = new Set(['an app', 'a window']);
+/** what a bot changed of itself or another bot (chat-core toolText `botFields`): [its, a bot's] */
+const FIELDS: Record<string, [string, string]> = {
+  name: ['اسمه', 'الاسم'], look: ['مظهره', 'المظهر'], job: ['وظيفته', 'الوظيفة'], instructions: ['تعليماته', 'التعليمات'],
+  model: ['نموذجه', 'النموذج'], profile: ['ملفه', 'الملف'],
+};
+const andList = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join('، ')} و${items[items.length - 1]}` : items[0] ?? '');
+
+/**
+ * A whole sentence the verb table can't say by its first word, in `lang`: a computer action ("Clicked (120, 300) in
+ * Safari", "Typed “hello” in Notes", "Scrolled down", "Opened Safari") and a bot's change ("Updated its name and job").
+ * Coordinates, keys, typed text and names are kept whole. Undefined when it isn't one of these, or in English.
+ */
+export function toolPhraseText(verb: string, object: string | undefined, lang: 'ar' | 'en'): string | undefined {
+  if (lang !== 'ar') return undefined;
+  const line = object ? `${verb} ${object}` : verb;
+  let m: RegExpExecArray | null;
+  if ((m = /^(Updated|Updating) (its|a bot’s) (.+)$/s.exec(line))) {
+    const own = m[2] === 'its';
+    const names = m[3]!.split(/, | and /).map((f) => FIELDS[f]?.[own ? 0 : 1]);
+    if (names.some((n) => !n)) return undefined;
+    const said = andList(names as string[]);
+    const done = m[1] === 'Updated';
+    return own ? `${done ? 'حدّث' : 'يحدّث'} ${said}` : `${done ? 'حدّث' : 'يحدّث'} ${said} لوكيل`;
+  }
+  if ((m = /^(Typed|Typing) (“.*”)(?: in (.+))?$/s.exec(line))) {
+    return `${m[1] === 'Typed' ? 'كتب' : 'يكتب'} ${iso(m[2]!)}${m[3] ? ` في ${iso(m[3])}` : ''}`;
+  }
+  if ((m = ACTION.exec(line))) {
+    const said = [AR_ACTION.get(m[1]!)!];
+    if (m[2]) said.push(DIRECTION[m[2]]!);
+    if (m[3]) said.push(iso(m[3].trim()));
+    if (m[4]) said.push(`في ${iso(m[4])}`);
+    return said.join(' ');
+  }
+  for (const [re, ar, unnamed] of NAMED_ACTIONS) {
+    const hit = re.exec(line);
+    if (!hit) continue;
+    const x = hit[1]!;
+    if (UNNAMED.has(x)) return unnamed ? ar.replace('{x}', unnamed) : undefined;
+    return ar.replace('{x}', iso(x));
+  }
+  return undefined;
 }

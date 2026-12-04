@@ -10,6 +10,7 @@ import { call } from '../../lib/actions';
 import { NOTICE_LINE } from '../chat/NoticeCard';
 import { setState, useStore } from '../../lib/store';
 import { downloadProgress, percent } from './models';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 let asked = false;
 const listeners = new Set<() => void>();
@@ -38,11 +39,11 @@ export function VoiceDownloadNotice({ progress }: { progress: number }) {
   const cancel = async () => {
     const down = useStore.getState().voice?.models.filter((m) => m.phase === 'downloading') ?? [];
     for (const m of down) {
-      const st = await call('voice.models.cancel', { id: m.id }, { errorTitle: 'Couldn’t cancel the download' });
+      const st = await call('voice.models.cancel', { id: m.id }, { errorTitle: say('labib.chat.models.cancelFailed') }); // LABIB: Arabic
       if (st) setState({ voice: st });
     }
   };
-  const text = `Downloading the speech models… ${percent(progress)}`;
+  const text = say('labib.chat.models.downloading', { percent: percent(progress) }); // LABIB: Arabic
   return (
     <motion.div
       role="status"
@@ -55,7 +56,7 @@ export function VoiceDownloadNotice({ progress }: { progress: number }) {
       <span aria-hidden className="h-1 w-20 shrink-0 overflow-hidden rounded-full bg-surface-3">
         <span className="block h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: percent(progress) }} />
       </span>
-      <Button size="xs" variant="ghost" onClick={() => void cancel()}>Cancel</Button>
+      <Button size="xs" variant="ghost" onClick={() => void cancel()}>{say('labib.chat.models.cancel')}</Button>
     </motion.div>
   );
 }

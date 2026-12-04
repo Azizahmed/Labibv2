@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eligibleSuggestions, pickPills, pickSuggestions, shortReply, suggestionCount, SUGGESTIONS_BESIDE_FOLLOW_UPS, SUGGESTIONS_MAX, SUGGESTIONS_MIN, type SuggestionFacts } from './suggestions';
+import { followUpKey } from './followUps';
 
 const NEW: SuggestionFacts = {
   botName: 'Labib', bots: 1, routines: 0, groups: 0, phonePaired: false, telegram: false, appsSignedIn: false,
@@ -200,5 +201,27 @@ describe('short replies', () => {
     expect(shortReply([text('| a | b |')])).toBe(false);
     expect(shortReply([text('Run `ls`')])).toBe(false);
     for (const type of ['image', 'file', 'page', 'voice', 'plan', 'question']) expect(shortReply([text('Here it is'), { type }])).toBe(false);
+  });
+});
+
+// LABIB: a pill in the window's language (`say`): it shows and sends the Arabic, and what was asked in Arabic isn't offered again
+describe('suggestions in the window’s language', () => {
+  const AR: Record<string, string> = { 'what-can-you-do': 'ماذا يمكنك أن تفعل لي؟', remember: 'ماذا تتذكر عني؟' };
+  const say = (id: string, bot: string) => (id === 'telegram' ? `تحدّث مع ${bot} على تيليجرام` : AR[id]);
+  const label = (list: { id: string; label: string }[], id: string) => list.find((s) => s.id === id)?.label;
+
+  it('reads and sends what `say` gives, and keeps the English where it gives nothing', () => {
+    const list = eligibleSuggestions({ ...NEW, memory: true, say });
+    expect(label(list, 'what-can-you-do')).toBe('ماذا يمكنك أن تفعل لي؟');
+    expect(label(list, 'remember')).toBe('ماذا تتذكر عني؟');
+    expect(label(list, 'telegram')).toBe('تحدّث مع Labib على تيليجرام');
+    expect(label(list, 'voice')).toBe('Talk to Labib out loud');
+    expect(label(eligibleSuggestions(NEW), 'what-can-you-do')).toBe('What can you do for me?');
+  });
+
+  it('doesn’t offer again what was already asked in Arabic', () => {
+    const f = { ...NEW, memory: true, say };
+    const said = new Set([followUpKey('ماذا يمكنك أن تفعل لي؟')]);
+    for (let i = 0; i < 20; i++) expect(pickSuggestions(f, `s${i}`, 9, new Set(), said).map((s) => s.id)).not.toContain('what-can-you-do');
   });
 });

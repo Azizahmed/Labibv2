@@ -21,6 +21,7 @@ import {
 import type { MessageKey } from '../../core/i18n';
 import { answerForm } from '../../platform/app';
 import { failedWords } from '../../core/chatView';
+import { coreWord } from '../../core/coreWords';
 import { haptics } from '../../platform/haptics';
 import { useWords } from '../hooks';
 import { Icon, type IconName } from '../Icon';
@@ -47,10 +48,12 @@ function eyebrow(form: QuestionForm, bot: string, expired: boolean, t: (k: Messa
 }
 
 function FieldInput({ field, value, onChange, invalid, disabled }: { field: FormField; value: FormValue | undefined; onChange: (v: FormValue) => void; invalid: boolean; disabled: boolean }) {
-  const { rtl } = useWords();
+  const { rtl, lang } = useWords();
+  // the core's choices (a routine's "Every day", "Mon") in the app's language; what is sent stays the core's word
+  const say = (o: string) => coreWord(o, lang);
   const text = typeof value === 'string' ? value : '';
   // a choice's chips flow from their own words' side (English options from the left in the Arabic app)
-  const chips = field.type === 'choice' || field.type === 'multichoice' ? ownRow(field.options.join(' ') || field.label, rtl) : 'row';
+  const chips = field.type === 'choice' || field.type === 'multichoice' ? ownRow(field.options.map((o) => coreWord(o, lang)).join(' ') || field.label, rtl) : 'row';
   switch (field.type) {
     case 'date': return <DatePicker value={text} onChange={onChange} label={field.label} invalid={invalid} disabled={disabled} />;
     case 'time': return <TimePicker value={text} onChange={onChange} label={field.label} invalid={invalid} disabled={disabled} />;
@@ -59,13 +62,13 @@ function FieldInput({ field, value, onChange, invalid, disabled }: { field: Form
     case 'choice':
       return (
         <View style={{ flexDirection: chips, flexWrap: 'wrap', gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel={field.label}>
-          {field.options.map((o) => <Chip key={o} label={o} on={text === o} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
+          {field.options.map((o) => <Chip key={o} label={say(o)} on={text === o} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
         </View>
       );
     case 'multichoice':
       return (
         <View style={{ flexDirection: chips, flexWrap: 'wrap', gap: 6 }} accessibilityLabel={field.label}>
-          {field.options.map((o) => <Chip key={o} label={o} check on={Array.isArray(value) && value.includes(o)} disabled={disabled} onPress={() => onChange(toggleChoice(value, o))} />)}
+          {field.options.map((o) => <Chip key={o} label={say(o)} check on={Array.isArray(value) && value.includes(o)} disabled={disabled} onPress={() => onChange(toggleChoice(value, o))} />)}
         </View>
       );
     case 'code':
@@ -92,7 +95,7 @@ function FieldInput({ field, value, onChange, invalid, disabled }: { field: Form
 
 /** A form once it is answered: one quiet line (sent, allowed, declined) with what was sent. */
 function Answered({ part, sent }: { part: QuestionPart; sent: Sent | null }) {
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const form = part.form!;
@@ -100,7 +103,7 @@ function Answered({ part, sent }: { part: QuestionPart; sent: Sent | null }) {
   const allow = isAllowCard(form);
   const rows = part.values || !sent ? answeredRows(part) : answeredRows({ ...part, values: sent.values });
   const head = declined ? t(allow ? 'form.notAllowed' : 'form.declined') : t(allow ? 'form.allowed' : 'form.sent');
-  const what = form.kind === 'form' ? formTitle(part) : form.kind === 'bot' ? form.bot?.name : form.kind === 'vault' ? sent?.savedName : formTitle(part);
+  const what = form.kind === 'form' ? formTitle(part) : form.kind === 'bot' ? form.bot?.name : form.kind === 'vault' ? sent?.savedName : coreWord(formTitle(part), lang);
   return (
     <View style={s.answered} accessibilityRole="summary">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -110,7 +113,7 @@ function Answered({ part, sent }: { part: QuestionPart; sent: Sent | null }) {
       </View>
       {!declined && rows.length ? (
         <View style={{ gap: 2, paddingStart: 23 }}>
-          {rows.slice(0, 12).map((r) => <AppText key={r.label} size="small" tone="fg2" auto own numberOfLines={3}><AppText size="small" tone="muted">{r.label}: </AppText>{r.value}</AppText>)}
+          {rows.slice(0, 12).map((r) => <AppText key={r.label} size="small" tone="fg2" auto own numberOfLines={3}><AppText size="small" tone="muted">{coreWord(r.label, lang, true)}: </AppText>{r.value}</AppText>)}
         </View>
       ) : null}
     </View>
@@ -119,10 +122,11 @@ function Answered({ part, sent }: { part: QuestionPart; sent: Sent | null }) {
 
 /** The rows of a bot or routine card: a new bot's setup, or each change's was → now, a shield on what grants power. */
 function ChangeRows({ form }: { form: QuestionForm }) {
-  const { rtl } = useWords();
+  const { rtl, lang } = useWords();
   const s = useStyles();
   const { c } = useTheme();
-  const rows = formChangeRows(form);
+  // the core's labels and values (Job, Computer use, On) in the app's language
+  const rows = formChangeRows(form).map((r) => ({ ...r, label: coreWord(r.label, lang), value: coreWord(r.value, lang), ...(r.was !== undefined ? { was: coreWord(r.was, lang) } : {}) }));
   if (!rows.length) return null;
   return (
     <View style={s.changes}>
@@ -198,7 +202,7 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
     else setError(refused(r.message));
   };
 
-  const title = form.kind === 'bot' ? (typeof values.name === 'string' && values.name.trim()) || form.bot?.name || formTitle(part) : formTitle(part);
+  const title = form.kind === 'bot' ? (typeof values.name === 'string' && values.name.trim()) || form.bot?.name || formTitle(part) : form.kind === 'goal' ? coreWord(formTitle(part), lang) : formTitle(part);
   const why = mode.mode === 'computer' ? mode.why : null;
   const computerNote = why === 'app' ? t('form.computer.app', { app: form.app?.name ?? '' }) : why ? t(`form.computer.${why}` as MessageKey) : '';
   const showFields = mode.mode === 'fill' && fields.length > 0 && !(routineUpdate && !adjusting);
@@ -271,10 +275,10 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
             return (
               <View key={f.id} style={inline ? { flexDirection: ownRow(f.label, rtl), alignItems: 'center', gap: space.md } : { gap: 6 }}>
                 <AppText size="small" weight="medium" auto own style={inline ? { flex: 1 } : undefined}>
-                  {f.label}{f.required && !inline ? <AppText size="small" tone="muted"> *</AppText> : null}
+                  {coreWord(f.label, lang, true)}{f.required && !inline ? <AppText size="small" tone="muted"> *</AppText> : null}
                 </AppText>
                 <FieldInput field={f} value={values[f.id]} onChange={(v) => set(f.id, v)} invalid={!!issue} disabled={disabled} />
-                {issue ? <AppText size="note" tone="danger">{t(issue.key, issue.params)}</AppText> : f.hint && !inline ? <AppText size="note" tone="muted" auto own>{f.hint}</AppText> : null}
+                {issue ? <AppText size="note" tone="danger">{t(issue.key, issue.params)}</AppText> : f.hint && !inline ? <AppText size="note" tone="muted" auto own>{coreWord(f.hint, lang)}</AppText> : null}
               </View>
             );
           })}

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Users } from '../../components/ui/icons';
 import { BotAvatar, Icon } from '../../components/ui';
 import { useStore } from '../../lib/store';
+import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 const CHIP = 'inline-flex max-w-full translate-y-[-1px] items-center gap-1 align-middle font-semibold text-fg no-underline';
 
@@ -14,7 +15,7 @@ export function MentionChip({ id, fallback }: { id: string; fallback?: ReactNode
     return (
       <span className={CHIP}>
         <span className="grid size-4 place-items-center"><Icon icon={Users} size={12} /></span>
-        <span className="truncate">everyone</span>
+        <span className="truncate">{say('labib.chat.mention.everyone') /* LABIB: Arabic */}</span>
       </span>
     );
   }

@@ -26,13 +26,15 @@ import { useCloudOfferEligible } from '../cloud/cloudOffer';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useVoiceRoute } from '../voice/macVoice';
 import { startVoice } from '../voice/useVoiceConversation';
+import { suggestionWords } from '@labib/ui/chatWords'; // LABIB: the pills in the interface's language
+import { t, useLocale } from '../../lib/i18n'; // LABIB: Arabic
 
 /**
  * One pill: an icon and what pressing it does, in a row that wraps (the owner's call, 2026-11-17). Its small ✕, shown
  * under the pointer, puts it away for this run. `chip`: in an empty chat it is one of the landing's own chips, in
  * their row (a filled pill of its own over the composer's corner read as a stray button: "fix the let olive btn").
  */
-export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel = `Not now: ${label}` }: { icon: typeof Bell; label: string; onAction: () => void; onDismiss: () => void; chip?: boolean; dismissLabel?: string }) {
+export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel = t('labib.chat.suggest.notNow', { label }) /* LABIB: Arabic */ }: { icon: typeof Bell; label: string; onAction: () => void; onDismiss: () => void; chip?: boolean; dismissLabel?: string }) {
   return (
     <span className="group/pill relative inline-flex max-w-full">
       <button
@@ -40,16 +42,16 @@ export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel
         onClick={onAction}
         className={chip
           ? cn(LANDING_CHIP, 'max-w-full gap-2')
-          : 'ab-pill ab-press squircle inline-flex h-8 max-w-full items-center gap-2 rounded-control bg-surface-2 pr-3.5 pl-3 text-copy text-fg outline-none hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]'}
+          : 'ab-pill ab-press squircle inline-flex h-8 max-w-full items-center gap-2 rounded-control bg-surface-2 pe-3.5 ps-3 text-copy text-fg outline-none hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]' /* LABIB: logical padding */}
       >
         <Icon icon={icon} size={15} className="shrink-0 text-fg-2" />
-        <span className="truncate">{label}</span>
+        <span dir="auto" className="truncate">{label /* LABIB: dir=auto, an English pill keeps its "?" at its end in RTL */}</span>
       </button>
       <button
         type="button"
         aria-label={dismissLabel}
         onClick={onDismiss}
-        className="absolute -top-1.5 -right-1.5 hidden size-[18px] place-items-center rounded-full bg-surface-3 text-muted shadow-[0_0_0_2px_var(--ab-content)] outline-none hover:text-fg focus-visible:grid group-hover/pill:grid"
+        className="absolute -top-1.5 -end-1.5 hidden size-[18px] place-items-center rounded-full bg-surface-3 text-muted shadow-[0_0_0_2px_var(--ab-content)] outline-none hover:text-fg focus-visible:grid group-hover/pill:grid"
       >
         <Icon icon={X} size={10} strokeWidth={2.5} />
       </button>
@@ -73,6 +75,8 @@ const hiddenRows = new Set<string>();
 
 /** What is known about this person and bot, for `pickSuggestions`; a fact not read yet stays undefined. */
 function useFacts(bot: Bot): SuggestionFacts {
+  const lang = useLocale(); // LABIB: the pills' words follow the interface's language
+  const say = useMemo(() => (lang === 'ar' ? suggestionWords : undefined), [lang]);
   const hydrated = useStore((s) => s.hydrated);
   const bots = useStore((s) => s.bots.length);
   const firstBot = useStore((s) => s.bots[0]?.id);
@@ -95,9 +99,9 @@ function useFacts(bot: Bot): SuggestionFacts {
   }, [conn, apps?.configured, !!connections]);
   const connected = useMemo(() => (connections ? activeSlugs(connections) : undefined), [connections]);
   const appSlugs = useMemo(() => connected?.filter((slug) => appOn(bot, slug)), [connected, bot.appsOff]);
-  if (!hydrated) return { botName: bot.name, bots, routines };
+  if (!hydrated) return { botName: bot.name, bots, routines, ...(say ? { say } : {}) };
   return {
-    botName: bot.name, bots, routines, groups, phonePaired, telegram,
+    botName: bot.name, bots, routines, groups, phonePaired, telegram, ...(say ? { say } : {}), // LABIB: `say`
     appsSignedIn: apps ? apps.configured : undefined,
     apps: apps?.configured ? appSlugs : undefined,
     connected: apps?.configured ? connected : undefined,
@@ -147,10 +151,10 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
   return (
     <>
       {picked.followUps.map((line) => (
-        <SetupPill key={`follow-up:${line}`} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel="Hide suggestions" />
+        <SetupPill key={`follow-up:${line}`} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel={t('labib.chat.suggest.hide')} />
       ))}
       {picked.suggestions.map((s) => (
-        <SetupPill key={s.id} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel="Hide suggestions" />
+        <SetupPill key={s.id} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel={t('labib.chat.suggest.hide')} />
       ))}
     </>
   );

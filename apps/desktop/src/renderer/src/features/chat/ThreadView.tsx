@@ -6,7 +6,7 @@ import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/
 import { Button, EmptyState, Icon } from '../../components/ui';
 import { openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
-import { MACHINE, THIS_MACHINE } from '../../lib/platform';
+import { PLATFORM } from '../../lib/platform'; // LABIB: MACHINE and THIS_MACHINE said by machine.* in the interface's language
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
 import { GoalBar } from './GoalBar';
@@ -29,7 +29,7 @@ import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { AgentHealthSlot } from '../agentHealth/AgentHealthHost'; // LABIB: a library agent's missing app or missed routine
 import { iso } from '@labib/ui/appWords'; // LABIB: the waiting line in the interface's language (release check 6cb8435)
-import { t as tr, tn, useT } from '../../lib/i18n'; // LABIB: in the interface's language
+import { machineParams, t as tr, tn, useT } from '../../lib/i18n'; // LABIB: in the interface's language
 
 const NONE: PermissionRequest[] = [];
 
@@ -71,7 +71,7 @@ function ComputerAccessPill({ botName, onDismiss, chip }: { botName: string; onD
   return (
     <SetupPill
       chip={chip}
-      icon={MonitorSmartphone} label={`Let ${botName} use your ${MACHINE}`}
+      icon={MonitorSmartphone} label={tr('labib.chat.pill.computer', { bot: iso(botName), machine: tr(PLATFORM === 'darwin' ? 'machine.yourMac' : PLATFORM === 'win32' ? 'machine.yourPc' : 'machine.yourComputer') }) /* LABIB: Arabic */}
       onAction={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))} onDismiss={onDismiss}
     />
   );
@@ -79,7 +79,7 @@ function ComputerAccessPill({ botName, onDismiss, chip }: { botName: string; onD
 
 /** The OS hides AppuBot's notifications: the user won't hear when a bot finishes, needs approval or asks something. */
 function NotificationsPill({ onDismiss, chip }: { onDismiss: () => void; chip?: boolean }) {
-  return <SetupPill chip={chip} icon={Bell} label="Turn on notifications" onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
+  return <SetupPill chip={chip} icon={Bell} label={tr('labib.chat.pill.notifications') /* LABIB: Arabic */} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
 }
 
 /**
@@ -185,9 +185,10 @@ export function ThreadView() {
         <div className="drag h-16 shrink-0" />
         <EmptyState
           className="flex-1 pb-20"
-          title="Make your first bot"
-          body={`A bot is a helper with its own job, workspace and memory. It works on ${THIS_MACHINE} and answers you on your phone and on Telegram.`}
-          action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>New bot</Button>}
+          // LABIB: in the interface's language
+          title={tr('labib.chat.noBot.title')}
+          body={tr('labib.chat.noBot.body', { machine: machineParams().thisMachine })}
+          action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>{tr('labib.chat.noBot.new')}</Button>}
         />
       </div>
     );

@@ -10,6 +10,8 @@
  */
 import { VAULT_SECRETS, type VaultItem, type VaultKind, type VaultSecretField } from '@appubot/protocol';
 import type { VaultSave } from '../vault/vaultCarry';
+import { getLocale, t } from '@appubot/chat-core'; // LABIB: the carry lines in Arabic (labib.chat.carry.*)
+import { iso } from '@labib/ui/appWords';
 
 export interface CarryRow {
   item: VaultItem;
@@ -33,6 +35,8 @@ export function carryKey(i: Pick<VaultItem, 'kind' | 'name' | 'site' | 'username
 }
 
 export const CARDS_STAY = 'Payment cards stay on this Mac.';
+/** LABIB: CARDS_STAY in the interface's language */
+const cardsStay = (): string => (getLocale() === 'ar' ? t('labib.chat.carry.cardsStay') : CARDS_STAY);
 
 /** Every item of this Mac's Vault against the other computer's, in the Vault's own order (by name). */
 export function planVaultCarry(mac: readonly VaultItem[], there: readonly VaultItem[], o: { cards?: boolean } = {}): CarryRow[] {
@@ -42,7 +46,7 @@ export function planVaultCarry(mac: readonly VaultItem[], there: readonly VaultI
     if (k && !have.has(k)) have.set(k, i);
   }
   return [...mac].sort((a, b) => a.name.localeCompare(b.name)).map((item) => {
-    if (item.kind === 'card' && !o.cards) return { item, blocked: CARDS_STAY };
+    if (item.kind === 'card' && !o.cards) return { item, blocked: cardsStay() }; // LABIB: Arabic
     const k = carryKey(item);
     const existing = k ? have.get(k) : undefined;
     return existing ? { item, existing } : { item };
@@ -75,13 +79,16 @@ export function carrySave(row: CarryRow, secrets: Partial<Record<VaultSecretFiel
 
 const KIND_WORD: Record<VaultKind, string> = { login: 'Login', card: 'Card', contact: 'Contact info', apiKey: 'API key' };
 
-/** the line under an item's name (never a secret) */
-export function carryLine(i: VaultItem): string {
+/** the line under an item's name (never a secret); LABIB: in Arabic its kind and «تنتهي بـ» said, the rest kept whole */
+export function carryLine(i: VaultItem, lang: string = getLocale()): string {
+  const ar = lang === 'ar';
+  const ending = (digits: string) => (ar ? t('labib.chat.carry.ending', { digits: iso(digits, lang) }) : `ending ${digits}`);
   const parts = i.kind === 'login' ? [i.site, i.username]
-    : i.kind === 'card' ? [i.brand, i.hint && `ending ${i.hint}`]
+    : i.kind === 'card' ? [i.brand, i.hint && ending(i.hint)]
     : i.kind === 'apiKey' ? [i.envName]
     : [i.contact?.email, i.contact?.city];
-  return [KIND_WORD[i.kind], ...parts].filter(Boolean).join(' · ');
+  const kind = ar ? t(`labib.chat.carry.kind.${i.kind}`) : KIND_WORD[i.kind];
+  return [kind, ...parts.map((p) => (ar && p && !/^تنتهي/.test(p) ? iso(p, lang) : p))].filter(Boolean).join(' · ');
 }
 
 export const itemsCount = (n: number): string => `${n} ${n === 1 ? 'item' : 'items'}`;

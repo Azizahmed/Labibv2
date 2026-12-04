@@ -37,6 +37,8 @@
     "./onboarding": "./src/onboarding/index.ts",
     "./serverWords": "./src/serverWords/index.ts",
     "./appWords": "./src/appWords/index.ts",
+    "./chatWords": "./src/chatWords/index.ts",
+    "./chatWordsCore": "./src/chatWords/core.ts",
     "./tasks": "./src/tasks/index.ts",
     "./tasks/host": "./src/tasks/host.ts",
     "./notes": "./src/notes/index.ts",
