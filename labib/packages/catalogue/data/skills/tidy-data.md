@@ -1,7 +1,7 @@
 @@@ labib-catalogue-entry 1
 kind: skill
 id: tidy-data
-version: 1
+version: 2
 tags: data, arabic
 languages: en, ar
 
@@ -36,6 +36,13 @@ A dataset (a CSV, a spreadsheet, a system export) needs cleaning before analysis
 - **Numbers:** strip spaces and thousands separators, bring Arabic-Indic digits (٠ to ٩) and the Arabic decimal mark into one system, and move a currency or unit mixed into the value into its own column.
 - **Names and categories:** trim spaces, collapse doubled spaces, unify obvious variants against a list the person confirms.
 - **Splitting:** split a value such as "Riyadh, Olaya" into city and district only where the separator is consistent; leave odd rows untouched and list them.
+
+## Saudi data
+
+- **Hijri and Gregorian dates:** keep the calendar the person asks for; when converting, use the Umm al-Qura calendar, keep the original in its own column, and log every row converted. Never convert a date whose calendar is unclear; list it instead.
+- **Digits:** turn Arabic-Indic digits (٠١٢٣) into Western digits in number columns, and say how many cells changed.
+- **Amounts:** one currency per column, SAR by default, and separate columns for the amount before VAT, VAT and the total when both appear.
+- **Identifiers:** keep national ID, iqama and phone numbers as text so leading digits survive, and write Saudi mobile numbers in one form (for example +966 5X XXX XXXX). Do not print them in the log; refer to rows instead.
 
 ## Arabic letter variants, with care
 
@@ -90,6 +97,13 @@ description: ينظّف مجموعة بيانات في ملف جديد: يوحّ
 - **الأرقام:** احذف المسافات وفواصل الآلاف، ووحّد الأرقام العربية المشرقية (من ٠ إلى ٩) والفاصلة العشرية العربية في نظام واحد، وانقل العملة أو الوحدة المختلطة بالقيمة إلى عمود مستقل.
 - **الأسماء والتصنيفات:** احذف المسافات الزائدة، وأدمج المسافات المزدوجة، ووحّد الصور الظاهرة الاختلاف بالرجوع إلى قائمة يعتمدها الشخص.
 - **القسمة:** لا تقسم قيمة مثل "الرياض، العليا" إلى مدينة وحي إلا حيث يكون الفاصل ثابتًا، واترك الصفوف الشاذة على حالها واذكرها.
+
+## البيانات السعودية
+
+- **التواريخ الهجرية والميلادية:** أبقِ التقويم الذي يطلبه الشخص؛ وعند التحويل اعتمد تقويم أم القرى، واحفظ الأصل في عمود مستقل، وسجّل كل صف حُوّل. ولا تحوّل تاريخًا غير واضح التقويم أبدًا، بل اسرده.
+- **الأرقام:** حوّل الأرقام الهندية (٠١٢٣) إلى الأرقام الغربية في أعمدة الأرقام، وقل كم خلية تغيّرت.
+- **المبالغ:** عملة واحدة لكل عمود، والريال افتراضيًا، وأعمدة مستقلة للمبلغ قبل الضريبة والضريبة والإجمالي حين يظهر الاثنان.
+- **المعرِّفات:** احفظ أرقام الهوية والإقامة والجوال نصًّا لتبقى أصفارها الأولى، واكتب أرقام الجوال السعودية بصيغة واحدة (مثل +966 5X XXX XXXX). ولا تطبعها في السجل، بل أشِر إلى الصفوف.
 
 ## صور الحروف العربية، بحذر
 

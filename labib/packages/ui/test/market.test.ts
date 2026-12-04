@@ -24,14 +24,14 @@ describe('the Marketplace\'s shelves', () => {
   it('list the rows shelf by shelf, in the shelves\' order, leaving empty shelves out', () => {
     const shelves = onShelves(skillRows(c, 'en'));
     expect(shelves.map((s) => s.shelf)).toEqual(SHELVES.filter((s) => shelves.some((x) => x.shelf === s)));
-    expect(shelves.reduce((n, s) => n + s.rows.length, 0)).toBe(30);
+    expect(shelves.reduce((n, s) => n + s.rows.length, 0)).toBe(41);
   });
 });
 
 describe('the Agents section', () => {
-  it('lists the twelve teams, then the twelve single agents, in the interface\'s language', () => {
+  it('lists the twelve teams, then the fifteen single agents, in the interface\'s language', () => {
     const ar = agentRows(c, 'ar');
-    expect(ar).toHaveLength(24);
+    expect(ar).toHaveLength(27);
     expect(ar.slice(0, 12).every((r) => r.kind === 'team')).toBe(true);
     const ops = ar.find((r) => r.id === 'operations-office')!;
     expect(ops.name).toBe('مكتب العمليات');
@@ -45,7 +45,7 @@ describe('the Agents section', () => {
     const rows = agentRows(c, 'en');
     expect(search(rows, 'فهيم').map((r) => r.id)).toEqual(['researcher']);
     expect(search(rows, 'operations').map((r) => r.id)).toContain('operations-office');
-    expect(search(rows, '  ')).toHaveLength(24);
+    expect(search(rows, '  ')).toHaveLength(27);
     expect(search(rows, 'zzzz')).toEqual([]);
   });
 
@@ -63,7 +63,7 @@ describe('the Agents section', () => {
   it('fills the bot wizard from a catalogue agent: its name, face, soul, job and skills, as the wizard takes them', () => {
     const p = agentPreset(c, 'researcher', 'ar');
     expect(p.name).toBe('فهيم');
-    expect(p.job).toBe('يقرأ المصادر ويكتب ملاحظات بحثية متوازنة');
+    expect(p.job).toBe('يقرأ المصادر، والبيانات الرسمية السعودية أولًا، ويكتب ملاحظات بحثية متوازنة بالعربية أو الإنجليزية');
     expect(p.instructions).toContain('فهيم');
     expect(checkStyle(p.face)).toBeNull();
     expect(p.skills.map((s) => s.name)).toEqual(['research-notes', 'clear-writing', 'decision-memo']);

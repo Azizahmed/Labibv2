@@ -21,9 +21,9 @@ function dataFiles(): string[] {
 const entryHead = (kind: string, extra = '') => `@@@ labib-catalogue-entry 1\nkind: ${kind}\nid: x\nversion: 1\n${extra}languages: en\n\n`;
 
 describe('the data', () => {
-  it('has 54 entry files, all listed by the index, and every one parses', () => {
+  it('has 68 entry files, all listed by the index, and every one parses', () => {
     const files = dataFiles();
-    expect(files).toHaveLength(54);
+    expect(files).toHaveLength(68);
     const index = parseIndex(readFileSync(join(BUILTIN_DIR, 'index.md'), 'utf8'));
     expect([...index.entries].sort()).toEqual(files);
     for (const f of files) {
@@ -31,9 +31,9 @@ describe('the data', () => {
     }
   });
 
-  it('is 30 skills, 12 starters and 12 teams', () => {
-    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([30, 12, 12]);
-    expect(catalogue.entries).toHaveLength(54);
+  it('is 41 skills, 15 starters and 12 teams', () => {
+    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([41, 15, 12]);
+    expect(catalogue.entries).toHaveLength(68);
   });
 
   it('has unique ids, and a file is named after its id', () => {
@@ -109,7 +109,7 @@ describe('what the parser reads', () => {
     expect(isTeam(team)).toBe(true);
     if (!isTeam(team)) return;
     const t = team.body.team;
-    expect(team.tags).toEqual(['hire', 'operations', 'admin']);
+    expect(team.tags).toEqual(['hire', 'operations', 'admin', 'saudi']);
     expect(t.room).toEqual({ answers: 'lead', hops: 4, lead: 0 });
     expect(t.agents).toHaveLength(5);
     expect(t.agents[0]).toEqual({ engine: 'any', skills: ['decision-memo', 'day-ahead'], asks: ['write'], face: { character: 'yoshi', expression: 'attentive', eyes: 1 } });

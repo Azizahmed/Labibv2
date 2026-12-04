@@ -1,7 +1,7 @@
 @@@ labib-catalogue-entry 1
 kind: skill
 id: sheet-check
-version: 1
+version: 2
 tags: data, work
 languages: en, ar
 
@@ -29,6 +29,10 @@ The person has a spreadsheet (an Excel workbook, a CSV export, a tracker) and wa
 4. For each issue, record where it is (sheet, column letter or header, row numbers or a cell such as `D17`), what is wrong, how many rows it touches, and a suggested fix.
 5. Recompute every total, subtotal and percentage shown in the sheet and compare. Report the difference, and the rows that explain it if you can find them.
 6. Rank the issues: first those that would change a reported number or a decision, then those that would break a filter or lookup, then cosmetic ones.
+
+## Saudi sheets
+
+Look also for: Hijri and Gregorian dates mixed in one column; Arabic-Indic digits (٠١٢٣) next to Western digits, which a sheet may treat as text; amounts in SAR mixed with other currencies, or with and without VAT side by side; VAT computed on the wrong base; Arabic names spelled several ways; and national ID, iqama or phone numbers that lost their leading digits or were turned into scientific notation. Treat ID, iqama, phone and bank numbers as personal data: do not repeat them in the report.
 
 ## The report
 
@@ -109,6 +113,10 @@ description: يدقّق جدول بيانات أو ملف CSV بحثًا عن ا
 4. سجّل لكل مشكلة موضعها (الورقة، وحرف العمود أو عنوانه، وأرقام الصفوف أو الخلية مثل `D17`)، ووصفها، وعدد الصفوف المتأثرة، والإصلاح المقترح.
 5. أعد حساب كل مجموع ومجموع فرعي ونسبة مئوية ظاهرة في الجدول وقارن. وأبلغ عن الفرق، وعن الصفوف التي تفسّره إن أمكنك تحديدها.
 6. رتّب المشكلات: ما يغيّر رقمًا في تقرير أو قرارًا أولًا، ثم ما يعطّل التصفية أو البحث، ثم ما كان شكليًا.
+
+## الجداول السعودية
+
+ابحث أيضًا عن: تواريخ هجرية وميلادية مختلطة في عمود واحد؛ وأرقام هندية (٠١٢٣) بجانب الأرقام الغربية، وقد يعاملها الجدول نصًّا؛ ومبالغ بالريال مختلطة بعملات أخرى، أو شاملة للضريبة بجانب غير شاملة؛ وضريبة قيمة مضافة محسوبة على أساس خاطئ؛ وأسماء عربية مكتوبة بأكثر من صورة؛ وأرقام هوية أو إقامة أو جوال سقطت منها أصفارها الأولى أو تحولت إلى صيغة علمية. وعامل أرقام الهوية والإقامة والجوال والحسابات البنكية على أنها بيانات شخصية: لا تكررها في التقرير.
 
 ## التقرير
 

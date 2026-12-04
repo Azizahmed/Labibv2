@@ -1,5 +1,5 @@
 /**
- * @labib/catalogue: Labib's catalogue (30 skills, 12 starter agents, 12 teams, in English and Arabic), its `@@@` reader,
+ * @labib/catalogue: Labib's catalogue (41 skills, 15 starter agents, 12 teams, in English and Arabic), its `@@@` reader,
  * the mapping to AppuBot's gateway, and the "Hire a team" page's state. Pure: no Node APIs. Read a folder with
  * `@labib/catalogue/node`.
  */

@@ -69,7 +69,7 @@ describe('the Hire a team gallery', () => {
 });
 
 describe('the new-agent page', () => {
-  it('starts on the Job step: a blank start and the twelve ready-made agents, with three steps in the bar', () => {
+  it('starts on the Job step: a blank start and the fifteen ready-made agents, with three steps in the bar', () => {
     setLocale('en');
     const out = renderToStaticMarkup(createElement(HirePage, { bridge: bridge() }));
     expect(out).toContain('1. Job');
@@ -77,7 +77,7 @@ describe('the new-agent page', () => {
     expect(out).toContain('3. How it works');
     expect(out).toContain('aria-current="step"');
     expect(out).toContain('Start from scratch');
-    expect(out.match(/data-starter="/g)).toHaveLength(12);
+    expect(out.match(/data-starter="/g)).toHaveLength(15);
     expect(out).toContain('Give it a name to hire it.');
     expect(out).toMatch(/disabled=""[^>]*>Hire</);
     // one ✕ and, on the first step, Back to the gallery (no second Back in the bar)

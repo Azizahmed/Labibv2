@@ -34,7 +34,7 @@ describe('the starter cards', () => {
   for (const lang of LANGS) {
     it(`are whole in ${lang}`, () => {
       const cards = starterCards(catalogue, lang);
-      expect(cards).toHaveLength(12);
+      expect(cards).toHaveLength(15);
       const names = new Set<string>();
       for (const c of cards) {
         expect(c.lang).toBe(lang);
@@ -52,8 +52,8 @@ describe('the starter cards', () => {
     });
   }
 
-  it('offers the catalogue’s 30 skills as chips', () => {
-    expect(skillChips(catalogue, 'ar')).toHaveLength(30);
+  it('offers the catalogue’s 41 skills as chips', () => {
+    expect(skillChips(catalogue, 'ar')).toHaveLength(41);
     expect(skillChips(catalogue, 'en').find((c) => c.id === 'day-ahead')!.title).toBe('The day ahead');
   });
 });
