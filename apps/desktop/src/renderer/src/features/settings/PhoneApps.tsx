@@ -79,10 +79,10 @@ const STORES = [
 export function PhoneAppDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qr = useQrDataUrl(PHONE_DOWNLOAD_URL, 528);
   return (
-    <Dialog open={open} onClose={onClose} size="sm" title="Get Labib for mobile" description="Scan with your phone’s camera to download it.">
+    <Dialog open={open} onClose={onClose} size="sm" title={t('labib.accountMenu.mobile')} description={t('labib.phoneApp.line')}>
       <div className="flex flex-col items-center gap-6 pt-3 pb-2">
         <span className="flex size-[200px] items-center justify-center rounded-card bg-white shadow-[0_0_0_1px_var(--ab-hairline)]">
-          {qr ? <img src={qr} alt={`Code for ${PHONE_DOWNLOAD_URL}`} width={176} height={176} draggable={false} /> : <span className="block size-[176px] rounded-[4px] bg-[#f0f0f0]" />}
+          {qr ? <img src={qr} alt={t('labib.phoneApp.codeFor', { url: iso(PHONE_DOWNLOAD_URL) })} width={176} height={176} draggable={false} /> : <span className="block size-[176px] rounded-[4px] bg-[#f0f0f0]" />}
         </span>
         {/* LABIB: no store badges until the phone app is in the stores (PHONE_IN_STORES) */}
         {PHONE_IN_STORES ? <div className="flex items-center justify-center gap-3">

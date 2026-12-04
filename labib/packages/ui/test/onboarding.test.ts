@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import { AR, EN, installTranslations } from '../src/i18n';
-import { heldWords, iso, machinePhrase } from '../src/onboarding';
+import { iso, machinePhrase } from '../src/onboarding';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
 
@@ -30,16 +30,6 @@ describe('first-run setup in Arabic', () => {
     expect(iso('SAR 89', 'ar')).toBe('\u2068SAR 89\u2069');
     expect(iso('Aziz’s Cloud Computer', 'en')).toBe('Aziz’s Cloud Computer');
     expect(iso('', 'ar')).toBe('');
-  });
-
-  it('says why a cloud computer can’t be opened in Arabic, and keeps Billing’s English', () => {
-    const english = { label: 'On hold', line: 'Payment failed on 3 Dec. Update your card to keep it.' };
-    expect(heldWords('on-hold', english, 'en')).toBe(english);
-    for (const phase of ['on-hold', 'export-only', 'suspended', 'failed', 'deleted', 'something-new']) {
-      const w = heldWords(phase, english, 'ar');
-      expect(w.label).toMatch(/[؀-ۿ]/);
-      expect(w.line).toMatch(/[؀-ۿ]/);
-    }
   });
 
   it('has English and Arabic for every string key its screens name', () => {

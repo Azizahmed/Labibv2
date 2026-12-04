@@ -34,11 +34,8 @@ const CATALOG: CloudCatalog = {
   asOf: 0,
 };
 
-/**
- * what may stay in Latin letters in an Arabic line: product names, units, digits; and, for now, the plan names, which
- * the billing-arabic work says in Arabic (they come from the backend's catalog)
- */
-const LATIN_OK = /\b(GB|vCPU|Claude|Telegram|Mac|Windows|Linux|PC|Starter|Pro|Max|Ultra|Team|Business|Scale)\b/g;
+/** what may stay in Latin letters in an Arabic line: product names, units, digits (plan names read as the site says them) */
+const LATIN_OK = /\b(GB|vCPU|Claude|Telegram|Mac|Windows|Linux|PC)\b/g;
 const english = (line: string): boolean => /[A-Za-z]/.test(line.replace(LATIN_OK, ''));
 
 /** every line the cards show or speak in Arabic, for each way they are drawn */

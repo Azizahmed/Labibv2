@@ -18,6 +18,7 @@ import { COMPUTER_NAME, exportOnlyText, onHoldText } from './names';
 // LABIB: every line here in the interface's language (t('labib.acct.*')), prices, dates and counts through Labib's words
 import { t, tn } from '@appubot/chat-core';
 import { computerWords, dateWords, intervalWords, iso, keepDaysWords, moneyWords, perWords, planWords, priceAWord, priceWords, peopleWords, shapeWords } from '@labib/ui/accountPages';
+import { serverLineWords } from '@labib/ui/serverWords'; // LABIB: the backend's progress and failure lines
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudOnly.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, type CloudPhase } from '@appubot/chat-core';
@@ -34,7 +35,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
     case 'signed-out': return { label: t('labib.acct.phase.signedOut'), tone: 'neutral', line: t('labib.acct.phase.signedOut.line') };
     case 'no-plan': return { label: t('labib.acct.phase.noPlan'), tone: 'neutral', line: t('labib.acct.phase.noPlan.line') };
     case 'sold-out': return { label: t('labib.acct.phase.soldOut'), tone: 'warning', line: t('labib.acct.soldOut') };
-    case 'provisioning': return { label: t('labib.acct.phase.provisioning'), tone: 'accent', line: c?.progress ? `${c.progress}…` : t('labib.acct.phase.provisioning.line') };
+    case 'provisioning': return { label: t('labib.acct.phase.provisioning'), tone: 'accent', line: c?.progress ? `${serverLineWords(c.progress, t('labib.acct.phase.provisioning.line'))}…` : t('labib.acct.phase.provisioning.line') }; // LABIB: the backend's progress line, in Arabic by its words
     case 'running': return { label: t('labib.acct.phase.running'), tone: 'success', line: t(c?.computer?.resizing ? 'labib.acct.phase.running.resizing' : 'labib.acct.phase.running.line') };
     case 'asleep': return { label: t('labib.acct.phase.asleep'), tone: 'neutral', line: t('labib.acct.phase.asleep.line') };
     case 'waking': return { label: t('labib.acct.phase.waking'), tone: 'accent', line: t('labib.acct.phase.waking.line') };
@@ -55,8 +56,8 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       return { label: t('labib.acct.phase.exportOnly'), tone: 'neutral', line: exportOnlyText(c?.plan ? planWords(c.plan.id, c.plan.name) : undefined, until, now) }; // LABIB: the plan as the site names it
     }
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-    case 'suspended': return { label: t('labib.acct.phase.suspended'), tone: 'danger', line: c?.message ?? t('labib.acct.phase.suspended.line') };
-    case 'failed': return { label: t('labib.acct.phase.failed'), tone: 'warning', line: c?.message ?? t('labib.acct.phase.failed.line') };
+    case 'suspended': return { label: t('labib.acct.phase.suspended'), tone: 'danger', line: c?.message ? serverLineWords(c.message, t('labib.acct.phase.suspended.line')) : t('labib.acct.phase.suspended.line') }; // LABIB: the backend's reason, in Arabic by its words
+    case 'failed': return { label: t('labib.acct.phase.failed'), tone: 'warning', line: c?.message ? serverLineWords(c.message, t('labib.acct.phase.failed.line')) : t('labib.acct.phase.failed.line') }; // LABIB: the backend's reason, in Arabic by its words
     case 'deleted': return { label: t('labib.acct.phase.deleted'), tone: 'neutral', line: t('labib.acct.phase.deleted.line') };
   }
 }

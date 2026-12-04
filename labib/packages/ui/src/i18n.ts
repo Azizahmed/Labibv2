@@ -35,6 +35,7 @@ import { THEME_AR, THEME_EN } from './theme/strings';
 import { SETTINGS_GROUPS_AR, SETTINGS_GROUPS_EN } from './settingsGroups/strings';
 import { LIBRARY_AR, LIBRARY_EN } from './library/strings';
 import { ONBOARDING_AR, ONBOARDING_EN } from './onboarding/strings';
+import { SERVER_WORDS_AR, SERVER_WORDS_EN } from './serverWords/strings';
 import { ACCOUNT_PAGES_AR, ACCOUNT_PAGES_EN } from './accountPages/strings';
 
 type Table = Record<string, string>;
@@ -109,6 +110,8 @@ export const EN: Table = {
   // first-run setup and what it shows (an agent's buttons, the pairing sign-in, the cloud pane); the plan cards and
   // permission rows it shows are Settings' (accountPages)
   ...ONBOARDING_EN,
+  // what the backend and the core say themselves: progress and failure lines, error notices by code
+  ...SERVER_WORDS_EN,
   // Settings › Account and management: Account, Billing, Usage, Permissions, Team (accountPages/strings.ts)
   ...ACCOUNT_PAGES_EN,
   // the face picker
@@ -292,6 +295,7 @@ export const AR: Table = {
   ...SETTINGS_GROUPS_AR,
   ...LIBRARY_AR,
   ...ONBOARDING_AR,
+  ...SERVER_WORDS_AR,
   ...ACCOUNT_PAGES_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',

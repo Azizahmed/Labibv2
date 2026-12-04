@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { CLOUD_ONBOARDING, t, tn } from '@appubot/chat-core';
 // LABIB: setup in the window's language (labib.setup.*, @labib/ui/onboarding); chat-core's SETUP_COMPUTER and
 // CLOUD_ONBOARDING words are the English of these keys
-import { heldWords, iso, machinePhrase } from '@labib/ui/onboarding';
+import { iso, machinePhrase } from '@labib/ui/onboarding';
 import { useT } from '../../lib/i18n';
 import { ChevronRight, Clock, Cloud, Laptop, Monitor, type IconComponent } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
@@ -20,7 +20,7 @@ function cardAction(stage: CloudStage, trialDays: number, cheapest?: string): { 
   switch (stage.kind) {
     case 'ready': return { label: t('labib.setup.computer.open', { name: iso(stage.name) }), terms: t('labib.setup.computer.openTerms') };
     case 'making': return { label: t('labib.setup.computer.making'), terms: t('labib.setup.computer.makingTerms') };
-    case 'held': return { label: t('labib.setup.computer.held'), terms: heldWords(stage.phase, stage).label };
+    case 'held': return { label: t('labib.setup.computer.held'), terms: stage.label };
     default: {
       const from = cheapest ? ` ${t(trialDays > 0 ? 'labib.setup.thenFrom' : 'labib.setup.from', { price: iso(cheapest) })}.` : '';
       return { label: trialDays > 0 ? tn('labib.setup.trialCta', trialDays) : t('labib.setup.seePlans'), terms: `${trialTerms(trialDays)}${from}` };

@@ -1,8 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { getLocale } from '@appubot/chat-core';
 // LABIB: setup in the window's language (labib.setup.*)
-import { heldWords, iso, machinePhrase } from '@labib/ui/onboarding';
+import { iso, machinePhrase } from '@labib/ui/onboarding';
 import { useT } from '../../lib/i18n';
 import { trialTerms } from './ComputerStep';
 import { MIRROR_ARROW } from './StepShell';
@@ -105,8 +104,8 @@ export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlan
         return {
           mark: <Mark spin />,
           title: t('labib.setup.cloud.making'),
-          // LABIB: the backend's progress line ("Starting Labib…") is English: Arabic says how long instead
-          body: (getLocale() === 'en' && stage.line) || t('labib.setup.cloud.makingLine'),
+          // the backend's progress line ("Starting Labib…", Arabic by its words in phaseWords), else how long it takes
+          body: stage.line || t('labib.setup.cloud.makingLine'),
           note: t('labib.setup.cloud.makingNote', { machine: thisOne }),
           // paid for and on its way: this computer is as well, not instead
           second: <Button size="lg" variant="ghost" onClick={onOwn}>{t('labib.setup.cloud.meanwhile', { machine: thisOne })}</Button>,
@@ -119,11 +118,11 @@ export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlan
           primary: <Button size="lg" variant="primary" iconRight={ArrowRight} loading={opening} onClick={() => onOpen(stage.team)} className={MIRROR_ARROW} autoFocus>{t('labib.setup.cloud.openIt')}</Button>,
         };
       case 'held': {
-        const w = heldWords(stage.phase, stage);
         return {
           mark: <Mark icon={Cloud} tone="quiet" />,
-          title: w.label,
-          body: w.line,
+          // Billing's own words for the phase (cloudView `phaseWords`, Arabic with its dates)
+          title: stage.label,
+          body: stage.line,
           note: t('labib.setup.cloud.heldNote'),
           primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onOwn} className={MIRROR_ARROW} autoFocus>{t('labib.setup.cloud.forNow', { machine: thisOne })}</Button>,
         };

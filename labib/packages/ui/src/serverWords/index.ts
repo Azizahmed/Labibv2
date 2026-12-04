@@ -1,0 +1,42 @@
+/**
+ * What the backend and the core say themselves, in the window's language (strings in ./strings.ts). They send English
+ * text (a cloud computer's `progress` and `message`) or a refusal with a `code`; in Arabic each known one is said by
+ * its key, and English is returned exactly as it came. test/serverWords.test.ts reads the backend's own source, so a
+ * line the backend adds fails there until it has Arabic.
+ */
+import { getLocale, t } from '@appubot/chat-core';
+import { SERVER_WORDS_EN } from './strings';
+
+/** the backend's English line -> its key, for the lines it writes into a computer (`progress`, `message`) */
+const LINES: ReadonlyMap<string, string> = new Map(
+  Object.entries(SERVER_WORDS_EN).filter(([k]) => /^labib\.server\.(progress|message)\./.test(k)).map(([k, v]) => [v, k]),
+);
+
+/**
+ * codes said by their code whatever the message: the backend's state refusals and a lost connection mean one thing.
+ * `unauthorized` and `internal` are said only when the message is the backend's default: the core sends those codes
+ * with its own particular messages too, which say more than a general line would.
+ */
+const ONLY_DEFAULT = new Set(['unauthorized', 'internal']);
+
+/**
+ * A cloud computer's progress or failure line as the backend wrote it ("Creating your computer"), in the window's
+ * language; one it doesn't know yet gets `fallback` in Arabic (the phase's own line), never English in an Arabic window.
+ */
+export function serverLineWords(line: string, fallback: string, lang: string = getLocale()): string {
+  if (lang !== 'ar') return line;
+  const key = LINES.get(line.replace(/…$/, '').trim());
+  return key ? t(key) : fallback;
+}
+
+/**
+ * The body of an error notice: the refusal's `message` in English, said by its `code` in Arabic when Labib knows it
+ * (the backend's `CloudErrorCode`, the core's connection and sign-in codes); else the message as it came.
+ */
+export function errorWords(code: string | undefined, message: string, lang: string = getLocale()): string {
+  if (lang !== 'ar' || !code) return message;
+  const key = `labib.server.error.${code}`;
+  if (!(key in SERVER_WORDS_EN)) return message;
+  if (ONLY_DEFAULT.has(code) && message !== SERVER_WORDS_EN[key]) return message;
+  return t(key);
+}

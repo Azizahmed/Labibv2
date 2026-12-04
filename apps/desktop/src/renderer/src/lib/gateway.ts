@@ -2,6 +2,8 @@ import { GatewayClient, GatewayError, uploadFile, type CallOptions, type Connect
 import { safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
 import { native } from './native';
 import { MACHINE } from './platform';
+// LABIB: an error notice's body in the window's language, by the refusal's code (labib.server.error.*)
+import { errorWords } from '@labib/ui/serverWords';
 
 export type { CallOptions, ConnectionState };
 export { GatewayError };
@@ -148,6 +150,9 @@ export function linkTarget(uri: string): { url: string } | { fileId: string } | 
 }
 
 export function errorMessage(e: unknown): string {
-  if (e instanceof Error) return e.message;
+  if (e instanceof Error) {
+    const code = (e as { code?: unknown }).code;
+    return errorWords(typeof code === 'string' ? code : undefined, e.message);
+  }
   return typeof e === 'string' ? e : 'Something went wrong';
 }
