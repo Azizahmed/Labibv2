@@ -139,6 +139,14 @@ export const voiceEn = {
   'vs.reader.en': 'Reading English replies',
   'vs.arabic.title': 'Arabic voice',
   'vs.arabic.body': 'The same Saudi voice either way. The small one downloads in seconds and answers sooner; the other reads long sentences a little more clearly.',
+  // which languages a model speaks (protocol's `speaks`, said by phoneModels' speaksWords), as the desktop says it
+  'vs.speaks.English': 'English',
+  'vs.speaks.Arabic and English': 'Arabic and English',
+  'vs.speaks.Hindi': 'Hindi',
+  'vs.speaks.Arabic (Saudi)': 'Arabic (Saudi)',
+  'vs.speaks.about100': 'About 100 languages',
+  'vs.speaks.langs_one': '{count} language',
+  'vs.speaks.langs_other': '{count} languages',
   'voice.fallback.downloading': 'Your computer hears and reads until this phone’s voice is downloaded ({percent}).',
   // only one half on the computer: the notice says which (callNotice.ts)
   'voice.fallback.hear': 'This phone reads aloud itself, but its listening model isn’t downloaded yet, so your computer hears for now.',
@@ -149,7 +157,8 @@ export const voiceEn = {
   'voice.err.vad': 'Couldn’t get the microphone’s speech detector (2.3 MB, downloaded once). Check the internet connection and try again.',
 } as const;
 
-export const voiceAr: Record<keyof typeof voiceEn, string> = {
+// every English key, and Arabic's plural forms English doesn't have (vs.speaks.langs_zero …)
+export const voiceAr: Record<keyof typeof voiceEn, string> & Record<string, string> = {
   'voice.call': 'مكالمة صوتية',
   'voice.phase.starting': 'جارٍ التجهيز…',
   'voice.phase.listening': 'أستمع إليك…',
@@ -285,6 +294,17 @@ export const voiceAr: Record<keyof typeof voiceEn, string> = {
   'vs.reader.en': 'قراءة الردود الإنجليزية',
   'vs.arabic.title': 'صوت العربية',
   'vs.arabic.body': 'الصوت السعودي نفسه في الحالتين. الصغير يُنزَّل في ثوانٍ ويرد أسرع، والآخر أوضح قليلًا في الجمل الطويلة.',
+  'vs.speaks.English': 'الإنجليزية',
+  'vs.speaks.Arabic and English': 'العربية والإنجليزية',
+  'vs.speaks.Hindi': 'الهندية',
+  'vs.speaks.Arabic (Saudi)': 'العربية (السعودية)',
+  'vs.speaks.about100': 'نحو 100 لغة',
+  'vs.speaks.langs_zero': 'لا لغات',
+  'vs.speaks.langs_one': 'لغة واحدة',
+  'vs.speaks.langs_two': 'لغتان',
+  'vs.speaks.langs_few': '{count} لغات',
+  'vs.speaks.langs_many': '{count} لغة',
+  'vs.speaks.langs_other': '{count} لغة',
   'voice.fallback.downloading': 'يسمع كمبيوترك ويقرأ حتى يكتمل تنزيل صوت هذا الهاتف ({percent}).',
   'voice.fallback.hear': 'يقرأ هذا الهاتف بنفسه، لكن نموذج السماع لم يُنزَّل عليه بعد، فكمبيوترك يسمع الآن.',
   'voice.fallback.speak': 'يسمعك هذا الهاتف بنفسه، لكن صوت القراءة لم يُنزَّل عليه بعد، فكمبيوترك يقرأ الآن.',

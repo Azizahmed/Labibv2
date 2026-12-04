@@ -4,7 +4,7 @@ import { Button, Select, Switch } from '../../../components/ui';
 import { call } from '../../../lib/actions';
 import { getState, macSettingsOf, setState, useStore } from '../../../lib/store';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
-import { IS_MAC, PLATFORM, THIS_MACHINE } from '../../../lib/platform';
+import { IS_MAC, PLATFORM } from '../../../lib/platform'; // LABIB: THIS_MACHINE said by settingsWords' here()
 import { LOCALES, localeInfo, machineParams, setLanguage, systemLocale, useLanguageSetting, useT, type LanguageSetting } from '../../../lib/i18n';
 import { ModelPicker } from '../../providers/ModelPicker';
 import { PermissionPicker } from '../../providers/PermissionPicker';
@@ -13,6 +13,7 @@ import { useNotificationAccess } from '../../notifications/access';
 import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented, updateSettings } from './shared';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { useThisComputer } from '../../cloud/thisComputer';
+import { here, st } from '../settingsWords'; // LABIB: the lid's error in the interface's language (العربية 6)
 // LABIB: resting when idle (labib/packages/hibernate), this computer's own setting, drawn with these settings parts
 import { RestGroup } from '@labib/ui/RestSetting';
 import { FullAccessNote, UndoSettingRow } from '@labib/ui/notices'; // LABIB: outward actions' time to undo, and the Full access warning
@@ -73,7 +74,7 @@ function PowerGroup({ settings }: { settings: Settings }) {
   const setLid = async (on: boolean, forgetRule?: boolean) => {
     setBusy(true);
     const res = await call('power.setLidClosed', { on, ...(forgetRule ? { forgetRule } : {}) }, {
-      errorTitle: on ? `Could not keep ${THIS_MACHINE} awake with the lid closed` : 'Could not change this',
+      errorTitle: on ? st('gen.lidFailed', here()) : st('gen.changeFailed'), // LABIB: in the interface's language
       timeoutMs: PASSWORD_WAIT_MS,
     });
     if (res) setState((s) => (s.system ? { system: { ...s.system, power: res } } : {}));

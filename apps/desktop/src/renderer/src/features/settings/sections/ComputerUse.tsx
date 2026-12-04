@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import type { Settings } from '@appubot/protocol';
 import { Badge, Button, Switch } from '../../../components/ui';
-import { IS_MAC, PLATFORM, THIS_MACHINE } from '../../../lib/platform';
+import { IS_MAC, PLATFORM } from '../../../lib/platform';
+import { here, st, titleWords } from '../settingsWords'; // LABIB: in the interface's language (العربية 6)
 import { ui, useStore } from '../../../lib/store';
 import { refreshComputerStatus } from '../../computer/PermissionRows';
 import { PERMISSIONS_TITLE, WORK_IN_BACKGROUND_TITLE, settingAnchorId } from '../nav';
@@ -9,12 +10,11 @@ import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { InfoRow, SectionLoading, SettingRow, SettingsGroup, updateSettings } from './shared';
 
 type ComputerSettings = Settings['computer'];
-const BACKEND_LABEL = { 'cua-driver': 'Cua driver', native: 'Native (macOS)', none: 'None' } as const;
+// LABIB: said in the interface's language when drawn
+const backendLabel = (b: 'cua-driver' | 'native' | 'none'): string => st(`cu.backend.${b}`);
 /** Linux draws the cursor only on X11 desktops that composite, and can't keep it out of screenshots */
-const CURSOR_DESCRIPTION = PLATFORM === 'linux'
-  ? 'While a bot works, its pointer and avatar glide on your screen to each thing it clicks. Shows on X11 desktops like GNOME, KDE or Cinnamon, not on Wayland.'
-  : 'While a bot works, its pointer and avatar glide on your screen to each thing it clicks. Screenshots never include it.';
-const BACKGROUND_DESCRIPTION = `Keep using ${THIS_MACHINE} while bots work: their windows stay behind yours. A step that needs its window in front, like a click on a web page or a drag, waits until you pause, then takes a moment. Off: the window comes forward so you can watch.`;
+const cursorDescription = (): string => st(PLATFORM === 'linux' ? 'cu.cursorLinux' : 'cu.cursor');
+const backgroundDescription = (): string => st('cu.background', here());
 
 function updateComputer(current: ComputerSettings, patch: Partial<ComputerSettings>): void {
   void updateSettings({ computer: { ...current, ...patch } });
@@ -36,22 +36,26 @@ export function ComputerUseSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title="Control" description="Let bots see the screen and use your apps with the mouse and keyboard.">
-        <SettingRow title="Allow computer use" description="Bots with computer use turned on can click, type and take screenshots.">
-          <Switch label="Allow computer use" checked={c.enabled} onChange={(enabled) => updateComputer(c, { enabled })} />
+      {/* LABIB: in the interface's language; the titles stay the anchors */}
+      <SettingsGroup title="Control" description={st('cu.controlDesc')}>
+        <SettingRow title="Allow computer use" description={st('cu.allowDesc')}>
+          <Switch label={titleWords('Allow computer use')} checked={c.enabled} onChange={(enabled) => updateComputer(c, { enabled })} />
         </SettingRow>
-        <SettingRow title="Live view" description="Show what a bot sees, live in this window and on your phone, while it uses the computer.">
-          <Switch label="Live view" checked={c.liveView} disabled={!c.enabled} onChange={(liveView) => updateComputer(c, { liveView })} />
+        {/* LABIB: in the interface's language (العربية 6) */}
+        <SettingRow title="Live view" description={st('cu.liveDesc')}>
+          <Switch label={titleWords('Live view')} checked={c.liveView} disabled={!c.enabled} onChange={(liveView) => updateComputer(c, { liveView })} />
         </SettingRow>
         {/* your AppuBot computer: the bots always work on its real screen (it is theirs); people step in with live view's Take control */}
         {lacks.background ? null : (
-          <SettingRow title={WORK_IN_BACKGROUND_TITLE} description={BACKGROUND_DESCRIPTION}>
-            <Switch label={WORK_IN_BACKGROUND_TITLE} checked={c.background} disabled={!c.enabled} onChange={(background) => updateComputer(c, { background })} />
+          // LABIB: in the interface's language
+          <SettingRow title={WORK_IN_BACKGROUND_TITLE} description={backgroundDescription()}>
+            <Switch label={titleWords(WORK_IN_BACKGROUND_TITLE)} checked={c.background} disabled={!c.enabled} onChange={(background) => updateComputer(c, { background })} />
           </SettingRow>
         )}
         {lacks.agentCursor ? null : (
-          <SettingRow title="Show the bot's cursor" description={CURSOR_DESCRIPTION}>
-            <Switch label="Show the bot's cursor" checked={c.agentCursor} disabled={!c.enabled} onChange={(agentCursor) => updateComputer(c, { agentCursor })} />
+          // LABIB: in the interface's language
+          <SettingRow title="Show the bot's cursor" description={cursorDescription()}>
+            <Switch label={titleWords("Show the bot's cursor")} checked={c.agentCursor} disabled={!c.enabled} onChange={(agentCursor) => updateComputer(c, { agentCursor })} />
           </SettingRow>
         )}
       </SettingsGroup>
@@ -61,28 +65,32 @@ export function ComputerUseSection() {
         <SettingsGroup>
           <SettingRow
             title={IS_MAC ? 'Permissions needed' : 'Access to your apps'}
-            description={IS_MAC ? 'macOS still has to allow some of what computer use needs.' : 'Something computer use reaches your apps through isn’t working.'}
+            description={st(IS_MAC ? 'cu.permsMac' : 'cu.perms') /* LABIB: in the interface's language */}
           >
-            <Button size="sm" variant="secondary" onClick={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))}>Open permissions</Button>
+            <Button size="sm" variant="secondary" onClick={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))}>{st('cu.openPerms')}</Button>
           </SettingRow>
         </SettingsGroup>
       ) : null}
 
+      {/* LABIB: in the interface's language; the screen's size reads left to right */}
       {status && !status.available ? <SettingsGroup title="Status">
-        <InfoRow label="Backend">
-          {status ? BACKEND_LABEL[status.backend] : '-'}
+        <InfoRow label={st('cu.backendLabel')}>
+          {status ? backendLabel(status.backend) : '-'}
         </InfoRow>
-        <InfoRow label="Available">
-          {status ? (status.available ? <Badge tone="success">Ready</Badge> : <Badge tone="warning">Unavailable</Badge>) : '-'}
+        {/* LABIB: in the interface's language (العربية 6) */}
+        <InfoRow label={st('cu.available')}>
+          {status ? (status.available ? <Badge tone="success">{st('cu.ready')}</Badge> : <Badge tone="warning">{st('cu.unavailable')}</Badge>) : '-'}
         </InfoRow>
         {status?.screen ? (
-          <InfoRow label="Screen" mono>
-            {status.screen.width} × {status.screen.height} @{status.screen.scale}x
+          // LABIB: in the interface's language (العربية 6)
+          <InfoRow label={st('cu.screen')} mono>
+            <span dir="ltr">{status.screen.width} × {status.screen.height} @{status.screen.scale}x</span>
           </InfoRow>
         ) : null}
         {status ? (
-          <InfoRow label="Activity">
-            {status.paused ? <Badge tone="warning">Paused</Badge> : status.busy ? <Badge tone="accent">In use</Badge> : <Badge tone="neutral">Idle</Badge>}
+          // LABIB: in the interface's language (العربية 6)
+          <InfoRow label={st('cu.activity')}>
+            {status.paused ? <Badge tone="warning">{st('cu.paused')}</Badge> : status.busy ? <Badge tone="accent">{st('voice.inUse')}</Badge> : <Badge tone="neutral">{st('cu.idle')}</Badge>}
           </InfoRow>
         ) : null}
       </SettingsGroup> : null}

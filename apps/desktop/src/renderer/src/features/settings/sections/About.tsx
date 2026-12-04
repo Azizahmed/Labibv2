@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { timeAgo } from '@appubot/chat-core';
+import { agoWords } from '@labib/ui/appWords'; // LABIB: "5m ago" in the interface's language
+import { keep, st } from '../settingsWords'; // LABIB: About in the interface's language (العربية 6)
 import type { AppUpdateStatus } from '@appubot/protocol';
 import { ExternalLink, Mail, RefreshCw } from '../../../components/ui/icons'; // LABIB: Mail for Email support
 import { Button, Logo, cn } from '../../../components/ui';
@@ -18,10 +19,11 @@ import { Switch } from '../../../components/ui/Switch';
 
 /** Where AppuBot lives outside the app (the same as the website's); a row may carry more than one link. */
 const LINKS: { title: string; description: string; links: { label: string; url: string }[] }[] = [
-  { title: 'Website', description: 'Downloads, guides and answers.', links: [{ label: 'labib.azoz.cloud', url: 'https://labib.azoz.cloud' }] },
+  // LABIB: each description said in the interface's language when drawn
+  { title: 'Website', get description() { return st('about.websiteDesc'); }, links: [{ label: 'labib.azoz.cloud', url: 'https://labib.azoz.cloud' }] },
   // LABIB: the X row only once Labib has an account (lib/links.ts), and no line about AppuBot's maker
-  ...(X_URL ? [{ title: 'On X', description: 'News and what’s coming from Labib.', links: [{ label: X_HANDLE, url: X_URL }, ...(FOUNDER_X_URL ? [{ label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] : [])] }] : []),
-  ...(TELEGRAM_GROUP_URL ? [{ title: 'Telegram group', description: 'Ask questions, share what your bots do, and hear first what’s new.', links: [{ label: TELEGRAM_GROUP_HANDLE, url: TELEGRAM_GROUP_URL }] }] : []),
+  ...(X_URL ? [{ title: 'On X', get description() { return st('about.xDesc'); }, links: [{ label: X_HANDLE, url: X_URL }, ...(FOUNDER_X_URL ? [{ label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] : [])] }] : []),
+  ...(TELEGRAM_GROUP_URL ? [{ title: 'Telegram group', get description() { return st('about.telegramDesc'); }, links: [{ label: TELEGRAM_GROUP_HANDLE, url: TELEGRAM_GROUP_URL }] }] : []),
   // LABIB: no Email row here: Email support (support@labib.bot) leads the group, in place of Crisp's chat
 ];
 
@@ -29,12 +31,13 @@ const LINKS: { title: string; description: string; links: { label: string; url: 
 function updateLine(u: AppUpdateStatus | undefined): string {
   switch (u?.state) {
     case undefined: case 'idle': return '';
-    case 'unsupported': return 'This build doesn’t update itself';
-    case 'checking': return 'Checking for updates…';
-    case 'up-to-date': return u.checkedAt && timeAgo(u.checkedAt) !== 'now' ? `Up to date · checked ${timeAgo(u.checkedAt)} ago` : 'Up to date';
-    case 'downloading': return `Downloading version ${u.version ?? ''}… ${u.percent ?? 0}%`;
-    case 'ready': return `Version ${u.version ?? ''} is ready. It installs when Labib restarts.`;
-    case 'error': return `Couldn’t update: ${u.error ?? 'unknown error'}`;
+    // LABIB: in the interface's language, the version and percent kept whole
+    case 'unsupported': return st('about.unsupported');
+    case 'checking': return st('about.checking');
+    case 'up-to-date': return u.checkedAt && agoWords(u.checkedAt, Date.now(), 'en') !== 'just now' ? st('about.upToDateChecked', { ago: agoWords(u.checkedAt) }) : st('about.upToDate');
+    case 'downloading': return st('about.downloading', { version: keep(u.version ?? ''), percent: keep(`${u.percent ?? 0}%`) });
+    case 'ready': return st('about.ready', { version: keep(u.version ?? '') });
+    case 'error': return st('about.error', { error: u.error ?? st('about.unknownError') });
   }
 }
 
@@ -42,7 +45,7 @@ function UpdateButton({ update }: { update: AppUpdateStatus | undefined }) {
   const [checking, setChecking] = useState(false);
   if (!update || update.state === 'unsupported') return null;
   if (update.state === 'ready') {
-    return <Button size="sm" variant="primary" icon={RefreshCw} onClick={() => void restartToUpdate(update.version)}>Restart to update</Button>;
+    return <Button size="sm" variant="primary" icon={RefreshCw} onClick={() => void restartToUpdate(update.version)}>{st('about.restart') /* LABIB: in the interface's language */}</Button>;
   }
   const busy = checking || update.state === 'checking' || update.state === 'downloading';
   return (
@@ -50,12 +53,12 @@ function UpdateButton({ update }: { update: AppUpdateStatus | undefined }) {
       size="sm" variant="outline" icon={RefreshCw} loading={busy} disabled={busy}
       onClick={async () => {
         setChecking(true);
-        await macCall('system.checkForUpdate', {}, { errorTitle: 'Could not check for updates' });
+        await macCall('system.checkForUpdate', {}, { errorTitle: st('couldNotCheck') }); // LABIB: in the interface's language
         await refreshMacSystem();
         setChecking(false);
       }}
     >
-      Check for updates
+      {st('checkUpdates') /* LABIB: in the interface's language */}
     </Button>
   );
 }
@@ -79,8 +82,9 @@ export function AboutSection() {
       <SettingsCard divided={false} className={cn(SETTINGS_ROW, 'flex items-center gap-4')}>
         <Logo size={48} className="shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="text-[15px] leading-5 font-medium text-fg">Labib</div>
-          <div className="selectable text-[13px] leading-[18px] text-fg-2 tabular-nums">Version {version}</div>
+          {/* LABIB: in the interface's language, the version kept whole */}
+          <div className="text-[15px] leading-5 font-medium text-fg">{st('about.name')}</div>
+          <div className="selectable text-[13px] leading-[18px] text-fg-2 tabular-nums">{st('about.version', { version: keep(version) })}</div>
           {line ? (
             <div className={cn('selectable text-[13px] leading-[18px] text-muted', update?.state === 'error' && 'text-danger', update?.state === 'ready' && 'text-fg-2')}>{line}</div>
           ) : null}
@@ -97,7 +101,7 @@ export function AboutSection() {
           <SettingRow key={l.title} title={l.title} description={l.description}>
             <div className="flex flex-wrap justify-end gap-2">
               {l.links.map((k) => (
-                <Button key={k.url} size="sm" variant="outline" iconRight={ExternalLink} onClick={() => void native().openExternal(k.url)}>{k.label}</Button>
+                <Button key={k.url} size="sm" variant="outline" iconRight={ExternalLink} onClick={() => void native().openExternal(k.url)}><bdi>{k.label}</bdi>{/* LABIB: in the interface's language */}</Button>
               ))}
             </div>
           </SettingRow>
@@ -122,7 +126,7 @@ export function AboutSection() {
           type="button" onClick={() => setCredits(true)}
           className="ab-press ab-pill rounded-control px-2.5 py-1 text-note text-muted/80 hover:text-fg focus-visible:text-fg"
         >
-          View credits
+          {st('about.credits') /* LABIB: in the interface's language */}
         </button>
       </div>
       <CreditsDialog open={credits} onClose={() => setCredits(false)} />

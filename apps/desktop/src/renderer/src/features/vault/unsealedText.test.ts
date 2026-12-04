@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
+import { installTranslations } from '@labib/ui/i18n'; // LABIB: Labib's strings, for the Arabic below
 import { unsealedVaultText } from './unsealedText';
 
 describe('a cloud computer whose Vault isn’t encrypted', () => {
@@ -18,5 +20,19 @@ describe('a cloud computer whose Vault isn’t encrypted', () => {
     }
     expect(unsealedVaultText('Your Labib computer', true, 'carry')).toContain('nothing is sent to it');
     expect(unsealedVaultText('Your Labib computer', true, 'page')).toContain('kept as typed');
+  });
+});
+
+// LABIB: العربية 6: said in Arabic, the computer and the path in the interface's words
+describe('a cloud computer whose Vault isn’t encrypted, in Arabic', () => {
+  it('says the same thing in Arabic', async () => {
+    installTranslations();
+    addTranslations(TRANSLATIONS);
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    const text = unsealedVaultText('كمبيوتر لبيب الخاص بك', false, 'carry', 'ar');
+    expect(text).toBe('لا يشفّر كمبيوتر لبيب الخاص بك خزنته بعد، لذا لا يُرسل إليه شيء. حدّثه أولًا (الإعدادات › الحساب › إدارة › تحديث)، ثم عُد.');
+    expect(unsealedVaultText('x', true, 'page', 'ar')).not.toMatch(/[A-Za-z]{2,}/);
+    setLocale('en');
   });
 });
