@@ -7,6 +7,7 @@ import type { Bot, Thread } from '@appubot/protocol';
 import { BotAvatar, Tooltip, cn } from '../../components/ui';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
+import { t } from '../../lib/i18n'; // LABIB: the header in the interface's language
 
 /**
  * the capsule's one crumb is the capsule's whole face: the raised fill of the sidebar's own controls, a shade deeper
@@ -32,12 +33,13 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   const work = useWorkMood(bot.id, thread?.id);
   const othersUnread = useStore((s) => s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
   /** a reply waits in one of the bot's other threads */
-  const unreadDot = othersUnread ? <span role="img" aria-label="Unread in another thread" className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
+  const unreadDot = othersUnread ? <span role="img" aria-label={t('labib.app.header.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
 
   // no "Working…" up here (the owner's call, 2026-11-17): the working row under the last message and the avatar's
   // motion already say it
-  const status = needsYou ? <span className="text-warning">Needs you</span>
-    : thread?.status === 'error' ? <span className="text-danger">Something went wrong</span>
+  // LABIB: in the interface's language
+  const status = needsYou ? <span className="text-warning">{t('sidebar.needsYou')}</span>
+    : thread?.status === 'error' ? <span className="text-danger">{t('labib.app.header.error')}</span>
         : null;
 
   return (
@@ -46,11 +48,12 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>
       {/* the bot opens the side panel on its first tab (its threads; its settings are the next one) and closes it again */}
-      <Tooltip label={panelOpen ? 'Hide details' : 'Bot details'}>
+      {/* LABIB: in the interface's language */}
+      <Tooltip label={t(panelOpen ? 'labib.app.header.hideDetails' : 'labib.app.header.botDetails')}>
         <button
           type="button"
           onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
-          aria-label={`${bot.name} details`}
+          aria-label={t('labib.app.header.botAria', { bot: bot.name })}
           aria-expanded={panelOpen}
           className={cn(CRUMB, CRUMB_LEAD)}
         >

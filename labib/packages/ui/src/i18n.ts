@@ -38,6 +38,7 @@ import { ONBOARDING_AR, ONBOARDING_EN } from './onboarding/strings';
 import { SERVER_WORDS_AR, SERVER_WORDS_EN } from './serverWords/strings';
 import { ACCOUNT_PAGES_AR, ACCOUNT_PAGES_EN } from './accountPages/strings';
 import { APP_WORDS_AR, APP_WORDS_EN } from './appWords/strings';
+import { MORE_WORDS_AR, MORE_WORDS_EN } from './appWords/more';
 
 type Table = Record<string, string>;
 
@@ -116,6 +117,7 @@ export const EN: Table = {
   // Settings › Account and management: Account, Billing, Usage, Permissions, Team (accountPages/strings.ts)
   ...ACCOUNT_PAGES_EN,
   ...APP_WORDS_EN,
+  ...MORE_WORDS_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -300,6 +302,7 @@ export const AR: Table = {
   ...SERVER_WORDS_AR,
   ...ACCOUNT_PAGES_AR,
   ...APP_WORDS_AR,
+  ...MORE_WORDS_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

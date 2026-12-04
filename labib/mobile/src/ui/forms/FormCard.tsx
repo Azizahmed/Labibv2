@@ -20,6 +20,7 @@ import {
 } from '../../core/forms';
 import type { MessageKey } from '../../core/i18n';
 import { answerForm } from '../../platform/app';
+import { failedWords } from '../../core/chatView';
 import { haptics } from '../../platform/haptics';
 import { useWords } from '../hooks';
 import { Icon, type IconName } from '../Icon';
@@ -140,7 +141,9 @@ function ChangeRows({ form }: { form: QuestionForm }) {
 }
 
 export function FormCard({ part, botName, expired = false }: { part: QuestionPart; botName: string; expired?: boolean }) {
-  const { t, rtl } = useWords();
+  const { t, rtl, lang } = useWords();
+  /** the computer's refusal in the app's language (a card number's digits, an expiry date), else the general line */
+  const refused = (message: string) => (message ? failedWords(message, lang) : t('form.failed'));
   const { c } = useTheme();
   const s = useStyles();
   const form = part.form!;
@@ -175,7 +178,7 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
       setBusy('send');
       const r = await answerForm(part.questionId, {}, { savedId: picked });
       setBusy(null);
-      if (r.ok) { haptics.success(); setSent({ values: {}, savedName: form.vault?.saved.find((x) => x.id === picked)?.name }); } else { haptics.error(); setError(r.message || t('form.failed')); }
+      if (r.ok) { haptics.success(); setSent({ values: {}, savedName: form.vault?.saved.find((x) => x.id === picked)?.name }); } else { haptics.error(); setError(refused(r.message)); }
       return;
     }
     setTried(true);
@@ -183,7 +186,7 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
     setBusy('send');
     const r = await answerForm(part.questionId, answerValues(form, values));
     setBusy(null);
-    if (r.ok) { haptics.success(); setSent({ values }); } else { haptics.error(); setError(r.message || t('form.failed')); }
+    if (r.ok) { haptics.success(); setSent({ values }); } else { haptics.error(); setError(refused(r.message)); }
   };
 
   const decline = async () => {
@@ -192,7 +195,7 @@ export function FormCard({ part, botName, expired = false }: { part: QuestionPar
     const r = await answerForm(part.questionId, {}, { decline: true });
     setBusy(null);
     if (r.ok) setSent({ values: {}, declined: true });
-    else setError(r.message || t('form.failed'));
+    else setError(refused(r.message));
   };
 
   const title = form.kind === 'bot' ? (typeof values.name === 'string' && values.name.trim()) || form.bot?.name || formTitle(part) : formTitle(part);

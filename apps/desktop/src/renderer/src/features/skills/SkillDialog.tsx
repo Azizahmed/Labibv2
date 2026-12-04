@@ -5,6 +5,7 @@ import { Badge, Button, Dialog, Field, Input, MarkdownEditor, Spinner } from '..
 import { call, confirm } from '../../lib/actions';
 import { setState, upsertBy } from '../../lib/store';
 import { skillKey } from './SkillsPanel';
+import { t } from '../../lib/i18n'; // LABIB: the badges in the interface's language
 
 export const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{1,40}$/;
 
@@ -104,7 +105,8 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
         isNew ? 'New skill' : (
           <span className="flex items-center gap-2">
             <span className="font-mono text-[18px]">{name}</span>
-            {skill?.source === 'taught' ? <Badge tone="accent">Taught</Badge> : skill?.source === 'bundled' ? <Badge>Built-in</Badge> : null}
+            {/* LABIB: the badges in the interface's language, as the Skills tab says them */}
+            {skill?.source === 'taught' ? <Badge tone="accent">{t('labib.app.skills.taught')}</Badge> : skill?.source === 'bundled' ? <Badge>{t('labib.app.skills.builtIn')}</Badge> : null}
           </span>
         )
       }

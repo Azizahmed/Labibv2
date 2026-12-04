@@ -20,7 +20,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
 import {
-  activityStillRunning, editedFiles, failedCount, failureInfo, foldableWork, formatTurnHeaderLabel, hasMoreThanSummary,
+  activityStillRunning, editedFiles, failedCount, failureInfo, foldableWork, hasMoreThanSummary,
   initialThinkingIndex, needsApproval, proseSummary, toolMeta, toolState, trailItems, trailSentence, turnHeader, workKind,
   workSummaryLine, type ToolCallPart, type TrailItem, type TrailOptions, type TrailStep, type WorkGroupKind,
 } from '@appubot/chat-core';
@@ -33,7 +33,8 @@ import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync'
 import { useStore } from '../../lib/store';
 import { DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
-import { useT } from '../../lib/i18n'; // LABIB: the live line's words
+import { t as tr, useT } from '../../lib/i18n'; // LABIB: the live line's words
+import { turnHeaderWords } from '@labib/ui/appWords'; // LABIB: the settled header too
 import { ChatMarkdown } from './Markdown';
 import { PlanChecklist } from './Notices';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
@@ -106,7 +107,7 @@ function FoldRegion({ folded, startOpen = false, children }: { folded: boolean; 
 
 /* ---------- the status line ---------- */
 
-const STATUS_ROW = 'group flex w-full min-w-0 items-center gap-1.5 py-1 text-left';
+const STATUS_ROW = 'group flex w-full min-w-0 items-center gap-1.5 py-1 text-start'; // LABIB: logical
 
 /**
  * The line a turn's work folds behind (MonoCode's `WorkFoldLine`): the bot, and the clock, ticking while it works,
@@ -139,12 +140,12 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
       {waiting ? t('labib.app.work.waiting') : <>{t('labib.app.work.for')} <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span></>}
     </span>
   ) : (
-    <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{formatTurnHeaderLabel(turnHeader(msg, endAt))}</span>
+    <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{turnHeaderWords(turnHeader(msg, endAt)) /* LABIB: in the interface's language */}</span>
   );
   const row = cn(STATUS_ROW, open && drop && 'wt-fold-drop');
   if (!expandable) return <div className={row}>{icon}{label}</div>;
   return (
-    <button type="button" aria-expanded={open} aria-label={open ? 'Hide the work' : 'Show the work'} onClick={onToggle} className={row}>
+    <button type="button" aria-expanded={open} aria-label={t(open ? 'labib.app.work.hide' : 'labib.app.work.show') /* LABIB: in the interface's language */} onClick={onToggle} className={row}>
       {icon}{label}
     </button>
   );
@@ -284,13 +285,13 @@ const ROW = 'flex min-w-0 items-center gap-1.5 py-1';
 /** Reasoning as one dim line; it opens only on purpose, onto the whole thought (MonoCode's `ActivityThinkingRow`). */
 function ThoughtStep({ text, streaming }: { text: string; streaming: boolean }) {
   const [open, setOpen] = useState(false);
-  const line = proseSummary(text) || 'Thinking';
+  const line = proseSummary(text) || tr('labib.app.step.thinking'); // LABIB: in the interface's language
   const pulse = streaming ? 'wt-thinking-pulse' : '';
   if (!hasMoreThanSummary(text)) return <div className={ROW}><span className={cn('wt-dim min-w-0 flex-1 truncate text-copy', pulse)}>{line}</span></div>;
   return (
     <div className="flex min-w-0 flex-col">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-left')}>
-        <span className={cn('wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy', pulse)}>{open ? 'Thinking' : line}</span>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-start')}>
+        <span className={cn('wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy', pulse)}>{open ? tr('labib.app.step.thinking') : line}</span>
       </button>
       <DisclosureRegion open={open} className="min-w-0 pb-2"><ChatMarkdown text={text} variant="muted" className="wt-reasoning text-copy" /></DisclosureRegion>
     </div>
@@ -304,7 +305,7 @@ function NoteStep({ text }: { text: string }) {
   if (!hasMoreThanSummary(text)) return <div className={ROW}><span className="wt-target min-w-0 flex-1 truncate text-copy">{line}</span></div>;
   return (
     <div className="flex min-w-0 flex-col">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-left')}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-start')}>
         <span className="wt-target min-w-0 flex-1 truncate text-copy group-hover:text-fg">{line}</span>
       </button>
       <DisclosureRegion open={open} className="min-w-0 pb-2"><ChatMarkdown text={text} variant="muted" className="text-copy" /></DisclosureRegion>
@@ -354,7 +355,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
   return (
     <div className="flex min-w-0 flex-col" title={part.title}>
       {expandable ? (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'w-full text-left')}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'w-full text-start')}>
           {summary}
           <Chevron open={open} className={cn('opacity-0 transition-[opacity,transform] group-hover:opacity-100 group-focus-visible:opacity-100', open && 'opacity-100', failed && 'wt-fail')} />
         </button>
@@ -420,7 +421,7 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
         aria-expanded={open}
         aria-label={open ? `Hide the steps for ${title}` : `Show the steps for ${title}`}
         onClick={() => setOverride(!open)}
-        className={cn('group', ROW, 'w-full text-left')}
+        className={cn('group', ROW, 'w-full text-start')}
       >
         {/* the two icons share one box, so the swap is instant: a fade between them leaves both half drawn. The box is
             the status line's 16px (its avatar), so this label starts where "Working" does and the rail drops from its middle */}
@@ -452,7 +453,7 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
 function InitialThinking({ live }: { live: boolean }) {
   return (
     <div className={ROW}>
-      <span ref={syncAnimationsToTimelineOrigin} className={cn('text-copy text-muted', live && 'shimmer')}>Thinking…</span>
+      <span ref={syncAnimationsToTimelineOrigin} className={cn('text-copy text-muted', live && 'shimmer')}>{tr('labib.app.step.thinking')}…{/* LABIB: in the interface's language */}</span>
     </div>
   );
 }

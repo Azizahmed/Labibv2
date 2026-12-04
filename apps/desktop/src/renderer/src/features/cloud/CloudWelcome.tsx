@@ -29,9 +29,14 @@ import { CloseButton } from '@labib/ui/CloseButton'; // LABIB: the one close, aw
 import { localGateway } from '../../lib/gateway';
 import { IS_MAC, MACHINE } from '../../lib/platform';
 import { ui, useStore, type Modal } from '../../lib/store';
-import { StepShell } from '../onboarding/StepShell';
+import { MIRROR_ARROW, StepShell } from '../onboarding/StepShell'; // LABIB: forward arrows turn in right to left
 import { PhoneAppCodes } from '../settings/PhoneApps';
-import { STEP_WORDS, estimateBytes, findClash, listNames, summaryText, trimmedText, worthBringing, type ItemState, type PlanItem } from '../transfer/transferPlan';
+import { estimateBytes, findClash, summaryText, trimmedText, worthBringing, type BotPick, type ItemState, type PlanItem } from '../transfer/transferPlan';
+// LABIB: the welcome in the interface's language (labib.app.cw.*), names and sizes kept whole
+import { iso, listWords } from '@labib/ui/appWords';
+import { machinePhrase } from '@labib/ui/onboarding';
+import { getLocale } from '@appubot/chat-core';
+import { t as tr, tn as trn } from '../../lib/i18n';
 import { GroupMembers } from '../transfer/GroupMembers';
 import { useTransfer, type Transfer } from '../transfer/useTransfer';
 import { useCloud } from './cloudAccount';
@@ -66,8 +71,62 @@ const SLIDE = {
   exit: (dir: number) => ({ opacity: 0, x: dir * -28, transition: { duration: 0.18, ease: 'easeIn' as const } }),
 };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/* LABIB: words of the welcome's own, in the interface's language */
+type Counted = 'skill' | 'file' | 'routine' | 'chat' | 'bot' | 'group' | 'sharedSkill';
+const plural = (n: number, kind: Counted) => trn(`labib.app.count.${kind}`, n);
 const size = (n: number) => bytes(n) || '0 B';
+// LABIB: in the interface's language
+const yourMachine = () => machinePhrase('your', MACHINE);
+const thisMachine = () => machinePhrase('this', MACHINE);
+const ar = () => getLocale() === 'ar';
+/** transferPlan's `mb`: "203 MB", "1.2 GB" */
+const mbOf = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1024 ** 2))} MB`);
+
+/** why a part of a bot stays behind for its size (transferPlan `trimmedText`), in the interface's language */
+function trimmedWords(item: ExportableBot, pick: BotPick, limit: number): string | null {
+  if (!ar()) return trimmedText(item, pick, limit, { target: tr('labib.app.cw.yourCloud'), machine: MACHINE });
+  const off = (pick.trimmed ?? []).filter((p) => !pick.include[p]);
+  if (!off.length) return null;
+  const words = off.map((p) => tr(p === 'chats' ? 'labib.app.cw.chatHistory' : 'labib.app.cw.filesSize', { size: iso(mbOf(item[p].bytes)) }));
+  const what = words.length === 1 ? words[0]! : tr('labib.app.cw.and', { a: words[0]!, b: words[1]! });
+  const key = off.length === 1 && off[0] === 'chats' ? 'labib.app.cw.trimmed' : 'labib.app.cw.trimmedMany';
+  return tr(key, { what, this: thisMachine(), name: iso(item.bot.name), target: tr('labib.app.cw.yourCloud'), size: iso(mbOf(limit)) });
+}
+
+/** a group the run can't make (transferPlan's `held`), in the interface's language */
+function heldWords(text: string): string {
+  if (!ar()) return text;
+  if (text === 'It has no bots to bring.') return tr('labib.app.cw.noBots');
+  const m = /^None of its bots will be there: bring (.+) with it\.$/.exec(text);
+  return m ? tr('labib.app.cw.noneThere', { names: listWords(m[1]!.split(/, | or /), 'or') }) : text;
+}
+
+/** a reason the run can't start yet (transferPlan's `problems`), in the interface's language */
+function problemWords(text: string): string {
+  if (!ar()) return text;
+  if (text === 'Skills live in bots there: pick a bot to bring, or give them to the bots already there.') return tr('labib.app.cw.skillsNeedBot');
+  const m = /^(.+) is too big to send at once \((.+), (.+) at most\): leave out its (\w+)\.$/.exec(text);
+  return m ? tr('labib.app.cw.tooBig', { name: iso(m[1]!), size: iso(m[2]!), limit: iso(m[3]!), part: tr(`labib.app.cw.part.${m[4]}`) }) : text;
+}
+
+/** the end of a run (transferPlan `summaryText`: "3 bots came over, 1 skipped"), in the interface's language */
+function summaryWords(items: PlanItem[], states: Record<string, ItemState | undefined>): string {
+  if (!ar()) return summaryText(items, states);
+  let came = 0, skipped = 0, failed = 0, groups = 0, skillsDone = false;
+  for (const i of items) {
+    const st = states[i.key];
+    if (i.kind === 'skills') { skillsDone = st?.status === 'done'; if (st?.status === 'failed') failed++; continue; }
+    if (i.kind === 'group') { if (st?.status === 'done') groups++; else if (st?.status === 'failed') failed++; continue; }
+    if (st?.status === 'done') came++;
+    else if (st?.status === 'skipped') skipped++;
+    else if (st?.status === 'failed') failed++;
+  }
+  const parts = [groups ? tr('labib.app.cw.cameOverGroups', { bots: plural(came, 'bot'), groups: plural(groups, 'group') }) : trn('labib.app.cw.cameOver', came)];
+  if (skillsDone) parts.push(tr('labib.app.cw.skillsAdded'));
+  if (skipped) parts.push(tr('labib.app.cw.skippedN', { n: skipped }));
+  if (failed) parts.push(tr('labib.app.cw.failedN', { n: failed }));
+  return parts.join('، ');
+}
 const figureOf = (item: ExportableBot) => (item.character ? { body: item.character.body, face: item.character.face } : item.bot.shape);
 
 export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-welcome' }> | null }) {
@@ -81,7 +140,8 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
     <AnimatePresence>
       {open ? (
         <motion.div
-          key="cloud-welcome" role="dialog" aria-modal="true" aria-label="Your cloud computer"
+          // LABIB: in the interface's language
+          key="cloud-welcome" role="dialog" aria-modal="true" aria-label={tr('labib.app.cw.aria')}
           className="fixed inset-0 z-[71] flex flex-col overflow-hidden bg-content text-fg"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
         >
@@ -146,13 +206,13 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
   );
 }
 
-/** The screens as segments, filled up to this one. */
+/** The screens as segments, filled up to this one (LABIB: from the side the page starts). */
 function Progress({ at, of }: { at: number; of: number }) {
   return (
-    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={of} aria-valuenow={at} aria-label={`Step ${at} of ${of}`}>
+    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={of} aria-valuenow={at} aria-label={tr('labib.app.cw.step', { at, of }) /* LABIB: in the interface's language */}>
       {Array.from({ length: of }, (_, k) => (
         <span key={k} className="h-[3px] w-7 overflow-hidden rounded-full bg-surface-3">
-          <span className={cn('block h-full origin-left rounded-full bg-fg transition-transform duration-500 ease-reveal', k < at ? 'scale-x-100' : 'scale-x-0')} />
+          <span className={cn('block h-full origin-left rtl:origin-right rounded-full bg-fg transition-transform duration-500 ease-reveal', k < at ? 'scale-x-100' : 'scale-x-0')} />
         </span>
       ))}
     </div>
@@ -169,10 +229,11 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
   choose: boolean;
   mode: Mode; onMode: (m: Mode) => void; onNext: () => void;
 }) {
-  const title = teamName ? `${name} is ready` : 'Your cloud computer is ready';
+  // LABIB: in the interface's language
+  const title = teamName ? tr('labib.app.cw.readyTeam', { name: iso(name) }) : tr('labib.app.cw.ready');
   const action = (
-    <Button size="xl" variant="primary" iconRight={looking ? undefined : ArrowRight} disabled={looking} onClick={onNext} className="min-w-[150px]" autoFocus>
-      {looking ? <><Spinner size={14} />One moment…</> : 'Continue'}
+    <Button size="xl" variant="primary" iconRight={looking ? undefined : ArrowRight} disabled={looking} onClick={onNext} className={cn(MIRROR_ARROW, 'min-w-[150px]')} autoFocus>
+      {looking ? <><Spinner size={14} />{tr('labib.app.cw.moment')}</> : tr('labib.app.cw.continue')}
     </Button>
   );
   if (!choose) {
@@ -180,25 +241,30 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
       <StepShell
         width="sm" title={title} actions={action}
         hero={<div className="mb-7"><CloudTile size={76} team={teamName ?? null} /></div>}
-        body={looking ? undefined : teamName ? 'Your team’s bots work here day and night.' : `Your bots work here day and night, even with your ${MACHINE} shut.`}
+        // LABIB: in the interface's language
+        body={looking ? undefined : teamName ? tr('labib.app.cw.teamBody') : tr('labib.app.cw.body', { your: yourMachine() })}
       />
     );
   }
+  // LABIB: in the interface's language
   return (
-    <StepShell width="md" title={title} body="Where should your bots work?" actions={action}>
-      <div role="radiogroup" aria-label="Where your bots work" className="mx-auto grid w-full max-w-[640px] grid-cols-2 gap-3">
+    <StepShell width="md" title={title} body={tr('labib.app.cw.where')} actions={action}>
+      <div role="radiogroup" aria-label={tr('labib.app.cw.whereAria')} className="mx-auto grid w-full max-w-[640px] grid-cols-2 gap-3">
         <Choice
-          on={mode === 'cloud'} onPick={() => onMode('cloud')} tag="Most people pick this"
+          // LABIB: in the interface's language
+          on={mode === 'cloud'} onPick={() => onMode('cloud')} tag={tr('labib.app.cw.mostPick')}
           icons={<Icon icon={Cloud} size={22} />}
-          title="Only in the cloud" line={`Move your bots there. Shut your ${MACHINE} and they keep working.`}
+          title={tr('labib.app.cw.cloudOnly')} line={tr('labib.app.cw.cloudOnlyLine', { your: yourMachine() })}
         />
         <Choice
           on={mode === 'both'} onPick={() => onMode('both')}
           icons={<><Icon icon={Cloud} size={22} /><Icon icon={Laptop} size={21} /></>}
-          title={`Cloud and this ${MACHINE}`} line="Keep your bots in both places."
+          // LABIB: in the interface's language
+          title={tr('labib.app.cw.both', { this: thisMachine() })} line={tr('labib.app.cw.bothLine')}
         />
       </div>
-      <p className="mt-5 text-center text-ui text-muted">Nothing is deleted from your {MACHINE}.</p>
+      {/* LABIB: in the interface's language */}
+      <p className="mt-5 text-center text-ui text-muted">{tr('labib.app.cw.nothingDeleted', { your: yourMachine() })}</p>
     </StepShell>
   );
 }
@@ -208,11 +274,13 @@ function Choice({ on, onPick, tag, icons, title, line }: { on: boolean; onPick: 
     <button
       type="button" role="radio" aria-checked={on} onClick={onPick}
       className={cn(
-        'no-drag relative flex flex-col gap-3 rounded-[20px] border-[1.5px] p-5 text-left focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+        // LABIB: logical sides (text-start, the tag at the end)
+        'no-drag relative flex flex-col gap-3 rounded-[20px] border-[1.5px] p-5 text-start focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
         on ? 'border-accent bg-accent-soft' : 'border-[var(--ab-hairline)] bg-surface-2 hover:bg-surface-3',
       )}
     >
-      {tag ? <span className="ab-pill squircle absolute -top-2.5 right-4 rounded-[7px] bg-accent px-2.5 py-0.5 text-note font-medium text-white">{tag}</span> : null}
+      {/* LABIB: in the interface's language */}
+      {tag ? <span className="ab-pill squircle absolute -top-2.5 end-4 rounded-[7px] bg-accent px-2.5 py-0.5 text-note font-medium text-white">{tag}</span> : null}
       <div className="flex items-center gap-2">
         <span className={cn('flex h-11 items-center gap-1.5 ab-pill squircle rounded-[12px] px-3', on ? 'bg-accent text-white' : 'bg-surface-3 text-fg-2')}>{icons}</span>
         <span className="flex-1" />
@@ -228,13 +296,8 @@ function Choice({ on, onPick, tag, icons, title, line }: { on: boolean; onPick: 
 
 /* ------------------------------------------------------------------ 2: move or copy the bots */
 
-const PARTS: { part: BotExportPart; label: string }[] = [
-  { part: 'memory', label: 'Memory' },
-  { part: 'skills', label: 'Skills' },
-  { part: 'files', label: 'Files' },
-  { part: 'routines', label: 'Routines' },
-  { part: 'chats', label: 'Chats' },
-];
+// LABIB: said by labib.app.cw.part.<part> when drawn
+const PARTS: { part: BotExportPart }[] = [{ part: 'memory' }, { part: 'skills' }, { part: 'files' }, { part: 'routines' }, { part: 'chats' }];
 
 /** what a bot holds, in a line: "2 skills · 4 files · 1 routine · 3 chats" */
 function holds(item: ExportableBot): string {
@@ -283,18 +346,21 @@ function TransferStep({ t, mode, onNext, onBack }: { t: Transfer; mode: Mode; on
   return (
     <StepShell
       width="md" onBack={locked ? undefined : onBack}
-      title={move ? 'Move your bots' : 'Copy your bots'}
-      body="They come with everything they know."
+      // LABIB: in the interface's language
+      title={tr(move ? 'labib.app.cw.move' : 'labib.app.cw.copy')}
+      body={tr('labib.app.cw.comeWith')}
       actions={t.finished ? (
         <>
-          {t.failed.length ? <Button size="xl" variant="ghost" icon={RotateCw} onClick={() => void run(t.ran!)}>Try again</Button> : null}
-          <Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onNext} className="min-w-[140px]" autoFocus>Continue</Button>
+          {/* LABIB: in the interface's language */}
+          {t.failed.length ? <Button size="xl" variant="ghost" icon={RotateCw} onClick={() => void run(t.ran!)}>{tr('labib.app.cw.tryAgain')}</Button> : null}
+          <Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onNext} className={cn(MIRROR_ARROW, 'min-w-[140px]')} autoFocus>{tr('labib.app.cw.continue')}</Button>
         </>
       ) : (
         <>
-          {t.running ? null : <Button size="xl" variant="ghost" onClick={onNext}>Not now</Button>}
+          {t.running ? null : <Button size="xl" variant="ghost" onClick={onNext}>{tr('labib.app.cw.notNow')}</Button>}
           <Button size="xl" variant="primary" disabled={t.running || !t.plan?.ready} onClick={() => void run(t.plan!.items)} className="min-w-[170px]" autoFocus>
-            {t.running ? <><Spinner size={14} />{move ? 'Moving…' : 'Copying…'}</> : count || groupCount ? `${move ? 'Move' : 'Copy'} ${[count ? plural(count, 'bot') : '', groupCount ? plural(groupCount, 'group') : ''].filter(Boolean).join(' and ')}` : 'Pick a bot'}
+            {/* LABIB: in the interface's language */}
+            {t.running ? <><Spinner size={14} />{tr(move ? 'labib.app.cw.moving' : 'labib.app.cw.copying')}</> : count || groupCount ? tr(move ? 'labib.app.cw.moveWhat' : 'labib.app.cw.copyWhat', { what: count && groupCount ? tr('labib.app.cw.and', { a: plural(count, 'bot'), b: plural(groupCount, 'group') }) : count ? plural(count, 'bot') : plural(groupCount, 'group') }) : tr('labib.app.cw.pick')}
           </Button>
         </>
       )}
@@ -307,20 +373,22 @@ function TransferStep({ t, mode, onNext, onBack }: { t: Transfer; mode: Mode; on
             const ranItem = t.ran?.find((x) => x.key === key);
             const state = ranItem ? t.states[key] : undefined;
             const clash = t.ran ? undefined : findClash(item.bot.name, t.refs);
-            const trimmed = t.ran || !pick.selected ? null : trimmedText(item, pick, t.limit, { target: 'your cloud computer', machine: MACHINE });
+            const trimmed = t.ran || !pick.selected ? null : trimmedWords(item, pick, t.limit); // LABIB: in the interface's language
             return (
               <label key={item.bot.id} className={cn('flex items-center gap-3 px-4 py-3', i > 0 && 'border-t border-[var(--ab-hairline)]', locked ? 'cursor-default' : 'cursor-pointer')}>
-                <Tick on={pick.selected} disabled={locked} onChange={(v) => t.setPick(item.bot.id, { selected: v })} label={`Bring ${item.bot.name}`} />
+                {/* LABIB: in the interface's language */}
+                <Tick on={pick.selected} disabled={locked} onChange={(v) => t.setPick(item.bot.id, { selected: v })} label={tr('labib.app.cw.bring', { name: item.bot.name })} />
                 <BotAvatar figure={figureOf(item)} color={item.bot.color} size={34} still />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-copy font-medium text-fg">{item.bot.name}</div>
                   {state?.status === 'failed' && state.error
                     ? <div className="text-ui leading-snug text-danger">{state.error}</div>
                     : trimmed ? <div className="text-ui leading-snug text-attention">{trimmed}</div>
-                    : <div className="truncate text-ui text-muted">{clash ? (pick.selected ? 'Already there. Comes as a copy.' : 'Already there') : holds(item) || item.bot.job || 'A new bot'}</div>}
+                    : <div className="truncate text-ui text-muted">{clash ? tr(pick.selected ? 'labib.app.cw.thereCopy' : 'labib.app.cw.there') : holds(item) || item.bot.job || tr('labib.app.cw.newBot')}</div>}
                 </div>
-                <div className="shrink-0 text-right text-ui tabular-nums">
-                  {ranItem ? <RowStatus state={state} /> : pick.selected ? <span className="text-muted">{size(estimateBytes(item, pick.include))}</span> : null}
+                {/* LABIB: logical */}
+                <div className="shrink-0 text-end text-ui tabular-nums">
+                  {ranItem ? <RowStatus state={state} /> : pick.selected ? <span dir="ltr" className="text-muted">{size(estimateBytes(item, pick.include))}</span> : null}
                 </div>
               </label>
             );
@@ -332,27 +400,32 @@ function TransferStep({ t, mode, onNext, onBack }: { t: Transfer; mode: Mode; on
             const state = ranItem ? t.states[key] : undefined;
             const members = g.botIds.map((id) => allBots.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b);
             const held = t.ran ? undefined : t.plan?.held[g.id];
-            const line = state?.status === 'failed' && state.error ? state.error : held ?? (!t.ran && findClash(g.name, t.groupRefs) ? (on ? 'Already there. Comes as a copy.' : 'Already there') : `Group · ${listNames(members.map((b) => b.name))}`);
+            // LABIB: in the interface's language
+            const line = state?.status === 'failed' && state.error ? state.error : held ? heldWords(held) : (!t.ran && findClash(g.name, t.groupRefs) ? tr(on ? 'labib.app.cw.thereCopy' : 'labib.app.cw.there') : tr('labib.app.cw.group', { names: listWords(members.map((b) => b.name)) }));
             return (
               <label key={g.id} className={cn('flex items-center gap-3 border-t border-[var(--ab-hairline)] px-4 py-3', locked ? 'cursor-default' : 'cursor-pointer')}>
-                <Tick on={on} disabled={locked} onChange={(v) => t.setGroupPick(g.id, v)} label={`Bring ${g.name}`} />
+                {/* LABIB: in the interface's language */}
+                <Tick on={on} disabled={locked} onChange={(v) => t.setGroupPick(g.id, v)} label={tr('labib.app.cw.bring', { name: g.name })} />
                 <GroupMembers members={members} size={34} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-copy font-medium text-fg">{g.name}</div>
                   <div className={cn('text-ui leading-snug', (state?.status === 'failed' && state.error) ? 'text-danger' : held && on ? 'text-attention' : 'truncate text-muted')}>{line}</div>
                 </div>
-                <div className="shrink-0 text-right text-ui tabular-nums">{ranItem ? <RowStatus state={state} /> : null}</div>
+                {/* LABIB: in the interface's language */}
+                <div className="shrink-0 text-end text-ui tabular-nums">{ranItem ? <RowStatus state={state} /> : null}</div>
               </label>
             );
           })}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-ui text-fg-2">With their</span>
-          {PARTS.map((p) => <Chip key={p.part} on={partOn(p.part)} disabled={locked} onChange={(v) => setPart(p.part, v)}>{p.label}</Chip>)}
+          {/* LABIB: in the interface's language, logical sides */}
+          <span className="me-1 text-ui text-fg-2">{tr('labib.app.cw.withTheir')}</span>
+          {PARTS.map((p) => <Chip key={p.part} on={partOn(p.part)} disabled={locked} onChange={(v) => setPart(p.part, v)}>{tr(`labib.app.cw.part.${p.part}`)}</Chip>)}
           {skills.length ? (
             <Chip on={skillsOn} disabled={locked} onChange={(v) => t.setShared((s) => ({ ...s, names: v ? skills.map((k) => k.name) : [] }))}>
-              {plural(skills.length, 'shared skill')}
+              {/* LABIB: in the interface's language */}
+              {plural(skills.length, 'sharedSkill')}
             </Chip>
           ) : null}
           {t.groups.length ? (
@@ -363,16 +436,17 @@ function TransferStep({ t, mode, onNext, onBack }: { t: Transfer; mode: Mode; on
         </div>
 
         {!t.ran && t.plan?.problems.length ? (
-          <ul className="flex flex-col gap-1.5">{t.plan.problems.map((p) => <li key={p} className="flex gap-2 text-copy text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{p}</span></li>)}</ul>
+          <ul className="flex flex-col gap-1.5">{t.plan.problems.map((p) => <li key={p} className="flex gap-2 text-copy text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{problemWords(p) /* LABIB: in the interface's language */}</span></li>)}</ul>
         ) : null}
         {t.finished ? (
           <div className="flex items-center gap-2 text-copy text-fg">
             <Icon icon={done ? CircleCheck : AlertTriangle} size={16} className={done ? 'text-success' : 'text-attention'} />
-            <span>{done ? `${plural(came, 'bot')} ${came === 1 ? 'is' : 'are'} in the cloud now.${move ? ' Routines run there from now on.' : ''}` : `${summaryText(t.ran!, t.states)}.`}</span>
+            {/* LABIB: in the interface's language */}
+            <span>{done ? `${trn('labib.app.cw.inCloud', came)}${move ? tr('labib.app.cw.routinesThere') : ''}` : `${summaryWords(t.ran!, t.states)}.`}</span>
           </div>
         ) : (
           <p className="text-ui leading-normal text-muted">
-            {move ? 'Routines run in the cloud from now on.' : 'Routines stay off in the cloud, so nothing runs twice.'} Passwords and sign-ins stay on your {MACHINE}.
+            {tr(move ? 'labib.app.cw.routinesCloud' : 'labib.app.cw.routinesOff')}{tr('labib.app.cw.secretsStay', { your: yourMachine() }) /* LABIB: in the interface's language */}
           </p>
         )}
       </div>
@@ -398,7 +472,8 @@ function Chip({ on, disabled, onChange, children }: { on: boolean; disabled?: bo
     <button
       type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}
       className={cn(
-        'ab-pill squircle flex h-[30px] items-center gap-1.5 rounded-control-sm border pr-2.5 pl-1.5 text-ui focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:cursor-default',
+        // LABIB: in the interface's language
+        'ab-pill squircle flex h-[30px] items-center gap-1.5 rounded-control-sm border pe-2.5 ps-1.5 text-ui focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:cursor-default',
         on ? 'border-[color-mix(in_srgb,var(--ab-accent)_45%,transparent)] bg-accent-soft text-fg' : 'border-[var(--ab-hairline)] text-muted hover:text-fg',
       )}
     >
@@ -409,11 +484,12 @@ function Chip({ on, disabled, onChange, children }: { on: boolean; disabled?: bo
 }
 
 function RowStatus({ state }: { state?: ItemState }) {
-  if (!state || state.status === 'waiting') return <span className="text-muted">Waiting…</span>;
-  if (state.status === 'running') return <span className="flex items-center gap-2 text-muted"><Spinner size={13} />{state.step ? STEP_WORDS[state.step] : 'Starting…'}</span>;
-  if (state.status === 'done') return <span className="flex items-center gap-1.5 text-fg"><Icon icon={CircleCheck} size={15} className="text-success" />Done</span>;
-  if (state.status === 'skipped') return <span className="text-muted">Skipped</span>;
-  return <span className="flex items-center gap-1.5 text-danger"><Icon icon={AlertTriangle} size={14} />Failed</span>;
+  // LABIB: in the interface's language
+  if (!state || state.status === 'waiting') return <span className="text-muted">{tr('labib.app.cw.waiting')}</span>;
+  if (state.status === 'running') return <span className="flex items-center gap-2 text-muted"><Spinner size={13} />{state.step ? tr(`labib.app.cw.step.${state.step}`) : tr('labib.app.cw.starting')}</span>;
+  if (state.status === 'done') return <span className="flex items-center gap-1.5 text-fg"><Icon icon={CircleCheck} size={15} className="text-success" />{tr('labib.app.cw.done')}</span>;
+  if (state.status === 'skipped') return <span className="text-muted">{tr('labib.app.cw.skipped')}</span>;
+  return <span className="flex items-center gap-1.5 text-danger"><Icon icon={AlertTriangle} size={14} />{tr('labib.app.cw.failed')}</span>;
 }
 
 /* ------------------------------------------------------------------ 3: a few things left */
@@ -435,29 +511,35 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
           {bots.slice(0, 5).map((b, i) => <BotAvatar key={b.id} bot={b} size={i === 0 ? 64 : 44} cheerKey={cheer} />)}
         </div>
       ) : undefined}
-      title="You’re all set"
-      body="A few things left, whenever you like."
-      actions={<Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onClose} className="min-w-[170px]" autoFocus>Start chatting</Button>}
+      // LABIB: in the interface's language
+      title={tr('labib.app.cw.allSet')}
+      body={tr('labib.app.cw.fewLeft')}
+      actions={<Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onClose} className={cn(MIRROR_ARROW, 'min-w-[170px]')} autoFocus>{tr('labib.app.cw.startChatting')}</Button>}
     >
-      <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-[18px] border border-[var(--ab-hairline)] bg-surface-2 text-left">
-        <NextRow icon={Smartphone} title="Get the phone app" line="Sign in with the same account. Your bots are there.">
-          <Button size="sm" variant="secondary" onClick={() => setCodes((v) => !v)}>{codes ? 'Hide' : 'Get it'}</Button>
+      <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-[18px] border border-[var(--ab-hairline)] bg-surface-2 text-start">
+        {/* LABIB: in the interface's language */}
+        <NextRow icon={Smartphone} title={tr('labib.app.cw.phone')} line={tr('labib.app.cw.phoneLine')}>
+          <Button size="sm" variant="secondary" onClick={() => setCodes((v) => !v)}>{tr(codes ? 'labib.app.cw.hide' : 'labib.app.cw.getIt')}</Button>
         </NextRow>
         {codes ? <div className="border-t border-[var(--ab-hairline)] px-4 py-3"><PhoneAppCodes size={84} /></div> : null}
         {/* signed in right here, the AI installed first where missing: never through the computer's screen */}
-        <NextRow icon={Blocks} title="Sign in to Claude or ChatGPT" line="So your bots use your own plan here.">
+        {/* LABIB: in the interface's language */}
+        <NextRow icon={Blocks} title={tr('labib.app.cw.signIn')} line={tr('labib.app.cw.signInLine')}>
           {listsAi ? (
             <div className="flex items-center gap-2">
               <CloudConnectButton providerId="claude-code" label="Claude" />
+              {/* LABIB: in the interface's language */}
               <CloudConnectButton providerId="codex" label="ChatGPT" />
             </div>
-          ) : <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('providers'))}>Sign in</Button>}
+          ) : <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('providers'))}>{tr('labib.app.cw.signInButton')}</Button>}
         </NextRow>
-        <NextRow icon={AppsAdd} title="Connect your apps" line="Gmail, Calendar, Notion and more.">
-          <Button size="sm" variant="secondary" onClick={go(() => ui.openApps())}>Connect</Button>
+        {/* LABIB: in the interface's language */}
+        <NextRow icon={AppsAdd} title={tr('labib.app.cw.apps')} line={tr('labib.app.cw.appsLine')}>
+          <Button size="sm" variant="secondary" onClick={go(() => ui.openApps())}>{tr('labib.app.cw.connect')}</Button>
         </NextRow>
-        <NextRow icon={Send} title="Set up Telegram" line="Message your bots from anywhere.">
-          <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('channels'))}>Set up</Button>
+        {/* LABIB: in the interface's language */}
+        <NextRow icon={Send} title={tr('labib.app.cw.telegram')} line={tr('labib.app.cw.telegramLine')}>
+          <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('channels'))}>{tr('labib.app.cw.setUp')}</Button>
         </NextRow>
       </div>
     </StepShell>

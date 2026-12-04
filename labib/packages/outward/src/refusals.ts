@@ -26,6 +26,86 @@ export const REFUSALS = {
 
 export type RefusalKey = keyof typeof REFUSALS;
 
+/**
+ * The core's other refusals a person's own action in the window can meet (an RPC's `message`, shown in an error notice:
+ * a bot or group without a name, a voice model not downloaded, a sign-in that waited too long). Each is the core's exact
+ * English (apps/desktop/src/main/core, read by test/refusals.test.ts); `{name}` stands for what the core puts in. The
+ * ones written for a bot (a tool's answer) stay English: no one reads them in the window.
+ */
+export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
+  botName: { en: 'Bot name is required', ar: 'اكتب اسمًا للوكيل.' },
+  botNeedsName: { en: 'A bot needs a name', ar: 'يحتاج الوكيل إلى اسم.' },
+  botNeedsNameField: { en: 'Name: a bot needs a name', ar: 'الاسم: يحتاج الوكيل إلى اسم.' },
+  nameRequired: { en: 'Name is required', ar: 'الاسم مطلوب.' },
+  groupName: { en: 'A group needs a name', ar: 'تحتاج المجموعة إلى اسم.' },
+  groupBot: { en: 'A group needs at least one bot', ar: 'تحتاج المجموعة إلى وكيل واحد على الأقل.' },
+  groupLead: { en: 'The lead must be one of the members', ar: 'يجب أن يكون القائد أحد أعضاء المجموعة.' },
+  routineNamePrompt: { en: 'A routine needs a name and a prompt', ar: 'يحتاج الروتين إلى اسم وطلب.' },
+  scheduleNever: { en: 'Schedule: this never runs', ar: 'الجدول: لن يعمل هذا أبدًا.' },
+  skillName: { en: 'Give the skill a name', ar: 'أعطِ المهارة اسمًا.' },
+  messageEmpty: { en: 'Message is empty', ar: 'الرسالة فارغة.' },
+  commandRequired: { en: 'Command is required', ar: 'اكتب الأمر.' },
+  promptRequired: { en: 'Prompt is required', ar: 'اكتب الطلب.' },
+  pathAbsolute: { en: 'Path must be absolute', ar: 'يجب أن يكون المسار كاملًا.' },
+  fileOver2gb: { en: 'File is larger than 2 GB', ar: 'الملف أكبر من \u20682 GB\u2069.' },
+  providerName: { en: 'Give the provider a name.', ar: 'أعطِ المزوّد اسمًا.' },
+  keyVariable: { en: 'Give the key a variable name, like OPENAI_API_KEY.', ar: 'أعطِ المفتاح اسم متغيّر، مثل OPENAI_API_KEY.' },
+  providerKeyFirst: { en: 'Save the provider’s key first.', ar: 'احفظ مفتاح المزوّد أولًا.' },
+  tenProviders: { en: 'Ten providers at most: remove one first.', ar: 'عشرة مزوّدين على الأكثر: احذف واحدًا أولًا.' },
+  providerGone: { en: 'That provider isn’t here any more.', ar: 'لم يعد هذا المزوّد هنا.' },
+  builtInProvider: { en: 'Built-in providers cannot be deleted', ar: 'لا يمكن حذف المزوّدين المدمجين.' },
+  serverCommand: { en: 'Enter the command that starts the server, like npx.', ar: 'اكتب الأمر الذي يشغّل الخادم، مثل npx.' },
+  serverAddressLocal: { en: 'Enter the server’s address, like http://127.0.0.1:11434/v1.', ar: 'اكتب عنوان الخادم، مثل http://127.0.0.1:11434/v1.' },
+  serverAddressMcp: { en: 'Enter the server’s address, like https://example.com/mcp.', ar: 'اكتب عنوان الخادم، مثل https://example.com/mcp.' },
+  addressHttp: { en: 'The address should start with http:// or https://.', ar: 'يجب أن يبدأ العنوان بـ http:// أو https://.' },
+  addressHttps: { en: 'The address should start with https:// or http://.', ar: 'يجب أن يبدأ العنوان بـ https:// أو http://.' },
+  telegramTaken: { en: 'Another bot already uses this Telegram token', ar: 'وكيل آخر يستخدم رمز Telegram هذا.' },
+  telegramNotToken: { en: 'Bot token: not a Telegram bot token (123456789:AAH…)', ar: 'رمز الوكيل: ليس رمز وكيل في Telegram (123456789:AAH…).' },
+  telegramRequired: { en: 'Bot token: Required', ar: 'رمز الوكيل: مطلوب.' },
+  noThread: { en: 'No such thread', ar: 'هذه المحادثة غير موجودة.' },
+  botGone: { en: 'That bot isn’t here any more.', ar: 'لم يعد هذا الوكيل هنا.' },
+  routineGone: { en: 'That routine is gone.', ar: 'لم يعد هذا الروتين موجودًا.' },
+  connectorGone: { en: 'That connector was removed.', ar: 'أُزيل هذا الموصّل.' },
+  officeBuiltIn: { en: 'The Office manager is built in and cannot be deleted.', ar: 'مدير المكتب مدمج ولا يمكن حذفه.' },
+  addAgentsThere: { en: 'Add agents in Labib on the computer', ar: 'أضف الوكلاء من لبيب على الكمبيوتر نفسه.' },
+  computerUseOff: { en: 'Computer use is turned off in Labib settings', ar: 'استخدام الكمبيوتر متوقف في إعدادات لبيب.' },
+  voiceInUse: { en: 'Voice is in use. Try again in a moment.', ar: 'الصوت قيد الاستخدام. حاول بعد لحظة.' },
+  voiceModelMissing: { en: 'The voice model is not downloaded yet. Download it in Settings › Voice.', ar: 'لم يُنزَّل نموذج الصوت بعد. نزّله من الإعدادات › الصوت.' },
+  speechModelMissing: { en: 'The speech model is not downloaded yet. Download it in Settings › Voice.', ar: 'لم يُنزَّل نموذج الكلام بعد. نزّله من الإعدادات › الصوت.' },
+  voiceSettingUp: { en: 'The voice is still being set up on this computer. Try again in a minute.', ar: 'لا يزال الصوت قيد الإعداد على هذا الكمبيوتر. حاول بعد دقيقة.' },
+  voiceUnavailable: { en: 'Voice is not available on this computer.', ar: 'الصوت غير متاح على هذا الكمبيوتر.' },
+  nothingHeard: { en: 'Nothing was heard in the recording', ar: 'لم يُسمع شيء في التسجيل.' },
+  recordingTooLarge: { en: 'That recording is too large.', ar: 'هذا التسجيل كبير جدًا.' },
+  teachBusy: { en: 'A teach session is already in progress', ar: 'هناك جلسة تعليم جارية بالفعل.' },
+  drawingBusy: { en: 'Already drawing characters. Wait for those, or stop them.', ar: 'يجري رسم شخصيات بالفعل. انتظرها أو أوقفها.' },
+  characterGone: { en: 'That character isn’t in the library any more', ar: 'لم تعد هذه الشخصية في المكتبة.' },
+  signInAccount: { en: 'Sign in to your Labib account first.', ar: 'سجّل الدخول إلى حسابك في لبيب أولًا.' },
+  signInSettings: { en: 'Sign in to Labib first (Settings › Account).', ar: 'سجّل الدخول إلى لبيب أولًا (الإعدادات › الحساب).' },
+  signInSlow: { en: 'The sign-in took too long. Start it again from Settings › Account.', ar: 'استغرق تسجيل الدخول وقتًا طويلًا. ابدأه من جديد من الإعدادات › الحساب.' },
+  noCodeWaiting: { en: 'No login is waiting for a code. Start it again.', ar: 'لا يوجد تسجيل دخول ينتظر رمزًا. ابدأه من جديد.' },
+  noSignInWaiting: { en: 'No sign-in is waiting here any more. Start it again.', ar: 'لم يعد هنا تسجيل دخول ينتظر. ابدأه من جديد.' },
+  noUpdate: { en: 'No update has been downloaded yet.', ar: 'لم يُنزَّل أي تحديث بعد.' },
+  noSelfUpdate: { en: 'This build of Labib doesn’t update itself.', ar: 'هذا الإصدار من لبيب لا يحدّث نفسه.' },
+  noSelfUpdateInstall: { en: 'This build of Labib doesn’t update itself. Install it from the download page to get updates.', ar: 'هذا الإصدار من لبيب لا يحدّث نفسه. ثبّته من صفحة التنزيل لتصلك التحديثات.' },
+  stopped: { en: 'Stopped.', ar: 'توقّف.' },
+  profilesOnly: { en: 'Only Claude Code, Codex and Google Antigravity can have profiles', ar: 'لا تكون الملفات الشخصية إلا لـ Claude Code وCodex وGoogle Antigravity.' },
+  workspacesOff: { en: 'Workspaces aren’t on this computer.', ar: 'المساحات غير متاحة على هذا الكمبيوتر.' },
+  channelsOff: { en: 'Chat channels are not available on this computer.', ar: 'قنوات الدردشة غير متاحة على هذا الكمبيوتر.' },
+  liveViewOff: { en: 'Live view isn’t available on this computer', ar: 'العرض المباشر غير متاح على هذا الكمبيوتر.' },
+  screenOff: { en: 'The screen is not available right now', ar: 'الشاشة غير متاحة الآن.' },
+  notCloud: { en: 'Not a Labib Cloud computer', ar: 'هذا ليس كمبيوتر لبيب سحابيًا.' },
+  bundleNoManifest: { en: 'That isn’t a bot bundle (no manifest).', ar: 'هذه ليست حزمة وكيل (لا بيان فيها).' },
+  bundleTooLarge: { en: 'That bundle is too large to be a bot.', ar: 'هذه الحزمة أكبر من أن تكون وكيلًا.' },
+  cardExpiry: { en: 'Write the expiry date as MM/YY.', ar: 'اكتب تاريخ الانتهاء بصيغة MM/YY.' },
+  cardDigits: { en: 'A card number has 12 to 19 digits.', ar: 'رقم البطاقة من 12 إلى 19 رقمًا.' },
+  goalWords: { en: 'The goal needs a few words', ar: 'يحتاج الهدف إلى بضع كلمات.' },
+  goalInGroup: { en: 'Goals run in your own chat, not in a group', ar: 'تعمل الأهداف في محادثتك أنت، لا في مجموعة.' },
+  providerNotFound: { en: 'Provider not found: {id}', ar: 'لم يُعثر على المزوّد: {id}' },
+  agentNotFound: { en: 'Agent not found: {id}', ar: 'لم يُعثر على الوكيل: {id}' },
+  fileNotFound: { en: 'File not found: {path}', ar: 'لم يُعثر على الملف: {path}' },
+  skillNameInvalid: { en: 'Invalid skill name: {name}', ar: 'اسم مهارة غير صالح: {name}' },
+};
+
 const fill = (text: string, params: Record<string, string | number>): string =>
   text.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
 
@@ -37,8 +117,10 @@ export function refusalText(key: RefusalKey, params: Record<string, string | num
 /** first-strong isolates around a number or a name, so it keeps its own order inside Arabic */
 const isolate = (s: string): string => `\u2068${s}\u2069`;
 
-const PATTERNS = (Object.keys(REFUSALS) as RefusalKey[]).map((key) => {
-  const en = REFUSALS[key].en;
+const SAID: Record<string, { en: string; ar: string }> = { ...REFUSALS, ...CORE_ERRORS };
+
+const PATTERNS = Object.keys(SAID).map((key) => {
+  const en = SAID[key]!.en;
   const names = [...en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
   // the apostrophe as either the typographic one or a straight one, and a full stop the core may leave off
   const parts = en.replace(/\.$/, '').split(/\{\w+\}/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, "['’]"));
@@ -54,7 +136,7 @@ export function refusalWords(message: string, lang: RefusalLang): string {
   const text = message.trim();
   for (const { key, names, re } of PATTERNS) {
     const m = re.exec(text);
-    if (m) return fill(REFUSALS[key].ar, Object.fromEntries(names.map((n, i) => [n, isolate(m[i + 1]!)])));
+    if (m) return fill(SAID[key]!.ar, Object.fromEntries(names.map((n, i) => [n, isolate(m[i + 1]!)])));
   }
   return message;
 }
