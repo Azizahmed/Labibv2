@@ -75,9 +75,12 @@ gVisor as in `network-hold-phase2.md`, then, from a checkout of `Azizahmed/nh-le
 ```sh
 docker build -f labib/images/computer/Dockerfile --build-arg WITH_VOXL=0 -t labib-computer:nh-level2 .
 CAPS="--cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL"
-docker run -d --name nh-l2 --runtime=runsc-net $CAPS --cap-add NET_ADMIN --cap-add NET_RAW \
+# a volume at /data, as on every real computer (gVisor has no POSIX ACLs on one; network-hold-phase2.md, host1 2026-12-05)
+docker volume create nh-l2-data
+docker run -d --name nh-l2 --runtime=runsc-net $CAPS --cap-add NET_ADMIN --cap-add NET_RAW -v nh-l2-data:/data \
   --security-opt no-new-privileges:true --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-level2
 sleep 30; docker logs nh-l2 2>&1 | grep 'network hold'   # ... egress self-test passed; level 2 for the listed services)
+docker logs nh-l2 2>&1 | grep '^data:'                   # data: no ACLs on /data (a gVisor volume): ... by group labib ...
 docker exec nh-l2 curl -s http://127.0.0.1:3199/health    # "level2":true
 docker exec nh-l2 openssl x509 -in /run/labib-net/ca.pem -noout -enddate -ext nameConstraints   # a week, the hosts, no IPs
 docker exec nh-l2 sh -c 'grep -l "PRIVATE KEY" /run/labib-net/* || echo no key'
@@ -90,7 +93,7 @@ docker exec nh-l2 setpriv --reuid=labib --regid=labib-n01 --groups=labib curl -s
 docker exec nh-l2 grep fallback /var/log/labib/egress.log                                                              # fallback labib-n01 github: ...
 # the person's own traffic is never read
 docker exec nh-l2 setpriv --reuid=labib --regid=labib --groups=labib curl -s -o /dev/null -w '%{http_code}\n' https://api.github.com/zen       # 200
-docker rm -f nh-l2
+docker rm -f nh-l2 && docker volume rm nh-l2-data
 ```
 
 ## Next step

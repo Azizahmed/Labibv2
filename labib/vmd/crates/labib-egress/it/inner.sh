@@ -434,6 +434,11 @@ same "the start script: a later pass in the background turns it on" "yes" "$([ -
 check "the start script: the recheck says so in its log" "network hold: on: the self-test passed on run" "$(cat /var/log/labib/netcheck.log 2>&1)"
 check "the start script: stop ends the egress" "egress: stopped" "$($LC stop 2>&1)"
 
+# --- the start script's prepare: with ACLs and without (a gVisor volume, host1 2026-12-05) ----------------------------------
+o=$(unshare -m env LABIB_PREPARE_INSIDE=1 PREPARE_OUT=$W/out bash "$IT/prepare.sh" "$ROOT/labib/images/computer/labib-computer" 2>&1)
+printf '%s\n' "$o" | grep -E '^(PASS|FAIL)' | cut -c1-400
+FAILS=$((FAILS + $(printf '%s\n' "$o" | grep -c '^FAIL')))
+
 kill $PIDS $EGRESS 2>/dev/null
 cp -r /var/log/labib/. $W/out/start-logs/ 2>/dev/null || { mkdir -p $W/out/start-logs && cp -r /var/log/labib/. $W/out/start-logs/; }
 cp -r $W/out/. "$OUT/" 2>/dev/null

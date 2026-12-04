@@ -10,7 +10,8 @@
 # kill (to stop them), dac_override (to read what the agents keep, their sign-ins included), chown and fowner (to hand
 # them the folders it makes for them). Logs in /var/log/labib. Usage: labib-computer start|stop|status
 #   labib-computer follow             the container's foreground: the logs, as an unprivileged user (Dockerfile CMD)
-#   labib-computer prepare            the folders, their owners and the agents' default ACL (start does it first)
+#   labib-computer prepare            the folders, their owners and the agents' default ACL, or setgid group where
+#                                     there are no ACLs (start does it first)
 #   labib-computer as-core <cmd...>   run a command the way the core runs (tests)
 #   labib-computer net                the network hold again: its rules, the egress and the self-test (start does it)
 set -euo pipefail
@@ -45,12 +46,49 @@ prepare() {
   # the core's data is its user's alone (a computer made before the two users had it as labib's)
   [ "$(stat -c %U /data/core)" = labib-core ] || chown -R labib-core:labib-core /data/core
   chmod 0700 /data/core
-  # what the core makes in the agents' folders stays theirs to change: a default ACL for labib on both (umask aside)
+  # what the core makes in the agents' folders stays theirs to change: a default ACL for labib on both (umask aside).
+  # gVisor has no POSIX ACLs on a Docker volume (host1, 2026-12-05: "Operation not supported"), so where they don't work
+  # the same access comes from owner, group and mode instead: see share_by_group.
   local d
-  for d in /data/home /data/workspace; do
-    getfacl -cp "$d" 2>/dev/null | grep -q '^default:user:labib:rwx' || setfacl -R -m u:labib:rwX,d:u:labib:rwX "$d"
-  done
+  if acl_works /data/home && acl_works /data/workspace; then
+    DATA_SHARE=acl
+    for d in /data/home /data/workspace; do
+      getfacl -cp "$d" 2>/dev/null | grep -q '^default:user:labib:rwx' || setfacl -R -m u:labib:rwX,d:u:labib:rwX "$d"
+    done
+    echo "data: the agents' folders are shared with labib by ACL"
+  else
+    DATA_SHARE=group
+    for d in /data/home /data/workspace; do
+      share_by_group "$d" || echo "data: some of $d could not be given to group labib; what the core made there may stay read-only to the agents"
+    done
+    echo "data: no ACLs on /data (a gVisor volume): the agents' folders are shared with labib by group labib (setgid folders), and the core makes files group-writable"
+  fi
   touch "$LOG/headless.log"; chown labib-core:labib-core "$LOG/headless.log"; chmod 0600 "$LOG/headless.log"
+}
+
+# The core's umask: without ACLs, group write must survive it in the agents' setgid folders (group labib, one member).
+core_umask() { if [ "${DATA_SHARE:-acl}" = group ]; then echo 0002; else echo 0022; fi; }
+
+# Whether a folder takes a POSIX ACL (a file is tried, then removed).
+acl_works() {
+  local f
+  f=$(mktemp -p "$1" .labib-acl.XXXXXX 2>/dev/null) || return 1
+  if setfacl -m u:labib:rw "$f" 2>/dev/null; then rm -f "$f"; return 0; fi
+  rm -f "$f"; return 1
+}
+
+# What the ACL u:labib:rwX (and its default) gives labib, from owner, group and mode: labib's own entries already give it
+# all the ACL did (the owner's bits come first); every folder becomes group labib with setgid, so what anyone makes in it
+# is group labib's; what isn't labib's own (the core's) becomes group labib with group read and write (and search on
+# folders); and the core runs with umask 0002 (start), so what it makes later is group-writable. Group labib has one
+# member, labib. "Other" bits are never touched; nor are symlinks, other filesystems, or files with more than one link (a
+# hard link made in the agents' folders must not hand them a file from elsewhere).
+share_by_group() {
+  local d=$1
+  find "$d" -xdev -type d ! -group labib -print0 | xargs -0r chgrp labib || return 1
+  find "$d" -xdev -type d ! -perm -2000 -print0 | xargs -0r chmod g+s || return 1
+  find "$d" -xdev ! -user labib ! -type l \( -type d -o -links 1 \) \( ! -group labib -o ! -perm -0060 -o -type d ! -perm -0010 \) -print0 |
+    xargs -0r sh -c 'chgrp labib "$@" && chmod g+rwX "$@"' _ || return 1
 }
 
 # The LABIB_* variables the backend created the computer with (its control token and backend token) go to the headless core
@@ -193,7 +231,9 @@ start() {
   if command -v voxl >/dev/null; then spawn voxl "${AS_LABIB[@]}" voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace --enable-basic-auth=false; fi
   net_start
   if [ -x /opt/labib/headless/bin/labib-headless ]; then
-    spawn headless "${AS_CORE[@]}" LABIB_ENV_FILE="$(labib_env_file)" /opt/labib/headless/bin/labib-headless --data /data/core/.labib --agents /data/home/.labib --bots /workspace
+    # without ACLs, what the core makes in the agents' setgid folders is group labib's: group-writable, as the ACL made it
+    ( umask "$(core_umask)"
+      spawn headless "${AS_CORE[@]}" LABIB_ENV_FILE="$(labib_env_file)" /opt/labib/headless/bin/labib-headless --data /data/core/.labib --agents /data/home/.labib --bots /workspace )
   else
     echo "headless: not installed (/opt/labib/headless), skipped"
   fi
