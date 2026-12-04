@@ -7,14 +7,17 @@
  */
 import type { CloudAccountView, CloudCredit, CloudInterval, CloudPlanId, CloudPrice, CloudTeam, CloudTeamMember, CloudTeamView, CloudWorkCatalogPlan, SystemInfo } from '@appubot/protocol';
 import {
-  CLOUD_ENDED_KEEP_DAYS, keepDaysText, inviteStatusText, moneyText, planTitle, priceText, scheduledChangeText,
-  scheduledSeatsText, seatsText, shapeText, shortDate, computerDisplayName, teamRoleText, workPrice,
+  CLOUD_ENDED_KEEP_DAYS, priceText, shapeText, workPrice,
   personalPaywall as cardsPersonal, workPaywall as cardsWork, paywallIntervals as intervalsOf,
-  type PaywallCard, type PaywallKind, TRIAL_BADGE,
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  type PaywallCard, type PaywallKind,
   cloudPhase, hasComputer, teamAsView, type CloudPhase,
 } from '@appubot/chat-core';
 import type { BadgeTone } from '../../components/ui';
-import { COMPUTER_NAME, SOLD_OUT_TEXT, YOUR_COMPUTER, YOUR_COMPUTER_CAP, exportOnlyText, onHoldText } from './names';
+import { COMPUTER_NAME, exportOnlyText, onHoldText } from './names';
+// LABIB: every line here in the interface's language (t('labib.acct.*')), prices, dates and counts through Labib's words
+import { t, tn } from '@appubot/chat-core';
+import { computerWords, dateWords, intervalWords, iso, keepDaysWords, moneyWords, perWords, priceAWord, priceWords, peopleWords, shapeWords } from '@labib/ui/accountPages';
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudOnly.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, type CloudPhase } from '@appubot/chat-core';
@@ -25,32 +28,36 @@ export interface PhaseWords { label: string; tone: BadgeTone; line: string }
 export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Date.now()): PhaseWords {
   const c = v?.computer;
   const sub = v?.account?.subscription;
+  // LABIB: the badge and line in the interface's language
   switch (p) {
-    case 'unknown': return { label: 'Checking…', tone: 'neutral', line: '' };
-    case 'signed-out': return { label: 'Signed out', tone: 'neutral', line: `Sign in to use ${YOUR_COMPUTER}.` };
-    case 'no-plan': return { label: 'No plan', tone: 'neutral', line: 'Your bots can keep working in the cloud 24/7, even while this computer is off.' };
-    case 'sold-out': return { label: 'Sold out for now', tone: 'warning', line: SOLD_OUT_TEXT };
-    case 'provisioning': return { label: 'Setting up', tone: 'accent', line: c?.progress ? `${c.progress}…` : `${YOUR_COMPUTER_CAP} is being set up. This takes a few minutes.` };
-    case 'running': return { label: 'Awake', tone: 'success', line: c?.computer?.resizing ? 'Awake, and being resized to your plan. A minute, at most a few.' : 'Awake and working. It goes back to sleep when nothing needs it.' };
-    case 'asleep': return { label: 'Asleep', tone: 'neutral', line: 'It wakes when you open one of its bots, a message comes in or a routine is due.' };
-    case 'waking': return { label: 'Waking', tone: 'accent', line: 'Waking up. This takes a few seconds.' };
-    case 'stopped': return { label: 'Stopped', tone: 'neutral', line: 'It starts when you open one of its bots or a message comes in.' };
+    case 'unknown': return { label: t('labib.acct.phase.unknown'), tone: 'neutral', line: '' };
+    case 'signed-out': return { label: t('labib.acct.phase.signedOut'), tone: 'neutral', line: t('labib.acct.phase.signedOut.line') };
+    case 'no-plan': return { label: t('labib.acct.phase.noPlan'), tone: 'neutral', line: t('labib.acct.phase.noPlan.line') };
+    case 'sold-out': return { label: t('labib.acct.phase.soldOut'), tone: 'warning', line: t('labib.acct.soldOut') };
+    case 'provisioning': return { label: t('labib.acct.phase.provisioning'), tone: 'accent', line: c?.progress ? `${c.progress}…` : t('labib.acct.phase.provisioning.line') };
+    case 'running': return { label: t('labib.acct.phase.running'), tone: 'success', line: t(c?.computer?.resizing ? 'labib.acct.phase.running.resizing' : 'labib.acct.phase.running.line') };
+    case 'asleep': return { label: t('labib.acct.phase.asleep'), tone: 'neutral', line: t('labib.acct.phase.asleep.line') };
+    case 'waking': return { label: t('labib.acct.phase.waking'), tone: 'accent', line: t('labib.acct.phase.waking.line') };
+    case 'stopped': return { label: t('labib.acct.phase.stopped'), tone: 'neutral', line: t('labib.acct.phase.stopped.line') };
     case 'past-due': return {
-      label: 'Payment failed', tone: 'warning',
-      line: `The last payment didn’t go through${sub?.pastDueEndsAt ? `. Update your card by ${shortDate(sub.pastDueEndsAt, now)} to keep it running` : '. Update your card in Manage billing to keep it running'}.`,
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      label: t('labib.acct.phase.pastDue'), tone: 'warning',
+      line: sub?.pastDueEndsAt ? t('labib.acct.phase.pastDue.lineBy', { date: dateWords(sub.pastDueEndsAt, now) }) : t('labib.acct.phase.pastDue.line'),
     };
-    case 'on-hold': return { label: 'Payment on hold', tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now) };
+    case 'on-hold': return { label: t('labib.acct.phase.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now) };
     case 'ending': return {
-      label: 'Ending', tone: 'warning',
-      line: `Your plan ends${sub ? ` on ${shortDate(sub.periodEnd, now)}` : ''}. Your bots and files are kept for ${keepDaysText(CLOUD_ENDED_KEEP_DAYS)} after that, then deleted. Keep your plan in Manage billing.`,
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      label: t('labib.acct.phase.ending'), tone: 'warning',
+      line: t(sub ? 'labib.acct.phase.ending.lineOn' : 'labib.acct.phase.ending.line', { ...(sub ? { date: dateWords(sub.periodEnd, now) } : {}), days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) }),
     };
     case 'export-only': {
       const until = c?.exportUntil ?? v?.account?.exportUntil;
-      return { label: 'Plan ended', tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
+      return { label: t('labib.acct.phase.exportOnly'), tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
     }
-    case 'suspended': return { label: 'Suspended', tone: 'danger', line: c?.message ?? `${YOUR_COMPUTER_CAP} was stopped for a review. Write to support@labib.bot and we’ll sort it out.` };
-    case 'failed': return { label: 'Setting up is taking longer', tone: 'warning', line: c?.message ?? 'Setting up is taking longer than usual. We’re on it and will email you when it’s ready.' };
-    case 'deleted': return { label: 'Deleted', tone: 'neutral', line: `${YOUR_COMPUTER_CAP} was deleted.` };
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    case 'suspended': return { label: t('labib.acct.phase.suspended'), tone: 'danger', line: c?.message ?? t('labib.acct.phase.suspended.line') };
+    case 'failed': return { label: t('labib.acct.phase.failed'), tone: 'warning', line: c?.message ?? t('labib.acct.phase.failed.line') };
+    case 'deleted': return { label: t('labib.acct.phase.deleted'), tone: 'neutral', line: t('labib.acct.phase.deleted.line') };
   }
 }
 
@@ -88,22 +95,24 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
   if (!sub) return null;
   const plan = v?.computer?.plan;
   const name = plan?.name ?? planName(v, sub.plan);
-  const shape = plan?.shape ? shapeText(plan.shape) : '';
+  const shape = plan?.shape ? shapeWords(plan.shape) : ''; // LABIB: in the interface's language
   const actual = v?.computer?.computer?.shape;
   const differs = !!actual && !!plan?.shape && (actual.cpu !== plan.shape.cpu || actual.memory !== plan.shape.memory || actual.disk !== plan.shape.disk);
   const attention = phase === 'on-hold' || phase === 'past-due';
-  const billing = phase === 'ending' ? `Ends on ${shortDate(sub.periodEnd, now)}`
-    : phase === 'past-due' ? 'The last payment didn’t go through'
-    : phase === 'on-hold' ? 'On hold until the payment goes through'
-    : `Renews on ${shortDate(sub.periodEnd, now)}`;
+  // LABIB: in the interface's language
+  const billing = phase === 'ending' ? t('labib.acct.card.endsOn', { date: dateWords(sub.periodEnd, now) })
+    : phase === 'past-due' ? t('labib.acct.card.pastDue')
+    : phase === 'on-hold' ? t('labib.acct.card.onHold')
+    : t('labib.acct.card.renewsOn', { date: dateWords(sub.periodEnd, now) });
   const sc = sub.scheduledChange;
   return {
-    title: planTitle(name, sub.interval),
+    title: t('labib.acct.planTitle', { plan: name, interval: intervalWords(sub.interval) }), // LABIB: in the interface's language
     shape,
-    actualShape: differs && actual ? shapeText(actual) : '',
-    price: plan?.price ? priceText(plan.price) : '',
+    actualShape: differs && actual ? shapeWords(actual) : '',
+    price: plan?.price ? priceAWord(plan.price) : '',
     billing,
-    scheduled: sc ? scheduledChangeText(planName(v, sc.plan), sc.interval, sc.at, now) : '',
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    scheduled: sc ? scheduledChange(planName(v, sc.plan), sc.interval, sc.at, now) : '',
     attention,
   };
 }
@@ -112,6 +121,11 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
 export function planName(v: CloudAccountView | null | undefined, id: CloudPlanId): string {
   return v?.catalog?.plans.find((p) => p.id === id)?.name ?? v?.catalog?.work?.plans.find((p) => p.id === id)?.name
     ?? (v?.computer?.plan?.id === id ? v.computer.plan.name : undefined) ?? `${id.charAt(0).toUpperCase()}${id.slice(1)}`;
+}
+
+/** LABIB: "Changes to Pro · Monthly on 3 Dec" in the interface's language (chat-core `scheduledChangeText` is English) */
+function scheduledChange(name: string, interval: CloudInterval, at: number, now: number): string {
+  return t('labib.acct.scheduled.plan', { plan: t('labib.acct.planTitle', { plan: name, interval: intervalWords(interval) }), date: dateWords(at, now) });
 }
 
 /** The plans the picker can sell at an interval (those the catalog prices), in the catalog's order. */
@@ -170,6 +184,8 @@ export interface TeamCard {
   role: string;
   /** "$109 a month" (base + (seats − 1) × per member, from the catalog) */
   price: string;
+  /** LABIB: the same as "$109 / month" for the plan card's fact ('' without the catalog's price) */
+  per: string;
   shape: string;
   billing: string;
   /** "Changes to Team · Monthly on 3 Dec" / "Seats go down to 3 on 3 Dec" */
@@ -177,9 +193,9 @@ export interface TeamCard {
   attention: boolean;
 }
 
-export function teamCard(v: CloudAccountView, t: CloudTeamView, now = Date.now()): TeamCard {
-  const team = t.team;
-  const tv = teamAsView(v, t);
+export function teamCard(v: CloudAccountView, tm: CloudTeamView, now = Date.now()): TeamCard {
+  const team = tm.team; // LABIB: `t` is the strings
+  const tv = teamAsView(v, tm);
   const phase = cloudPhase(tv);
   const card = planCard(tv, phase, now);
   const work = team.plan ? v.catalog?.work?.plans.find((p) => p.id === team.plan) : undefined;
@@ -187,16 +203,19 @@ export function teamCard(v: CloudAccountView, t: CloudTeamView, now = Date.now()
   const price = work && team.seats ? workPrice(work, team.seats, interval) : undefined;
   const scheduled: string[] = [];
   const sc = team.subscription?.scheduledChange;
-  if (sc && (sc.plan !== team.plan || sc.interval !== interval)) scheduled.push(scheduledChangeText(planName(v, sc.plan), sc.interval, sc.at, now));
+  if (sc && (sc.plan !== team.plan || sc.interval !== interval)) scheduled.push(scheduledChange(planName(v, sc.plan), sc.interval, sc.at, now));
   const lower = team.scheduledSeats ?? sc?.seats;
-  if (lower && team.seats && lower < team.seats) scheduled.push(scheduledSeatsText(lower, sc?.at ?? team.subscription?.periodEnd ?? now, now));
+  // LABIB: in the interface's language
+  if (lower && team.seats && lower < team.seats) scheduled.push(t('labib.acct.scheduled.seats', { seats: lower, date: dateWords(sc?.at ?? team.subscription?.periodEnd ?? now, now) }));
   return {
-    name: computerDisplayName({ team: team.name }),
-    plan: team.plan ? planTitle(work?.name ?? planName(v, team.plan), interval) : '',
-    seats: team.seats ? seatsText(team.used, team.seats) : '',
-    role: teamRoleText(team.role),
-    price: price ? priceText(price) : card?.price ?? '',
-    shape: work ? shapeText(work.shape) : card?.shape ?? '',
+    // LABIB: in the interface's language
+    name: computerWords({ team: team.name }),
+    plan: team.plan ? t('labib.acct.planTitle', { plan: work?.name ?? planName(v, team.plan), interval: intervalWords(interval) }) : '',
+    seats: team.seats ? tn('labib.acct.seatsUsed', team.seats, { used: team.used }) : '',
+    role: t(team.role === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member'),
+    price: price ? priceAWord(price) : card?.price ?? '',
+    per: price ? perWords(price) : '',
+    shape: work ? shapeWords(work.shape) : card?.shape ?? '',
     billing: card?.billing ?? '',
     scheduled,
     attention: card?.attention ?? false,
@@ -211,20 +230,27 @@ export function memberRows(team: CloudTeam, now = Date.now()): MemberRow[] {
     const invited = m.status === 'invited';
     const expired = invited && !!m.expiresAt && m.expiresAt < now;
     return {
-      id: m.id, email: m.email, role: teamRoleText(m.role), invited, you: !!m.you, expired,
-      line: invited ? (m.expiresAt ? inviteStatusText(m.expiresAt, now) : 'Invited') + (m.invitedBy ? ` · by ${m.invitedBy}` : '') : `Joined ${shortDate(m.since, now)}`,
+      // LABIB: in the interface's language, the inviter's email set apart
+      id: m.id, email: m.email, role: t(m.role === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member'), invited, you: !!m.you, expired,
+      line: invited
+        ? (m.expiresAt ? (m.expiresAt < now ? t('labib.acct.member.expired') : t('labib.acct.member.expires', { date: dateWords(m.expiresAt, now) })) : t('labib.acct.member.invited'))
+          + (m.invitedBy ? t('labib.acct.member.by', { email: iso(m.invitedBy) }) : '')
+        : t('labib.acct.member.joined', { date: dateWords(m.since, now) }),
     };
   });
 }
 
 /** Whether a seat count can be asked for, and why not: never below the people on the team, never past the plan. */
 export function seatCheck(team: CloudTeam, seats: number, plans: readonly CloudWorkCatalogPlan[] = []): { ok: boolean; reason: string } {
-  if (seats < team.minMembers) return { ok: false, reason: `A team has at least ${team.minMembers} seats.` };
-  if (seats < team.used) return { ok: false, reason: `${team.used} people are on the team or invited: remove someone or take an invite back first.` };
+  // LABIB: in the interface's language
+  if (seats < team.minMembers) return { ok: false, reason: t('labib.acct.seats.min', { min: team.minMembers }) };
+  if (seats < team.used) return { ok: false, reason: t('labib.acct.seats.used', { people: peopleWords(team.used) }) };
   if (seats > team.maxMembers) {
     const next = plans.find((p) => p.maxMembers >= seats);
     const plan = plans.find((p) => p.id === team.plan);
-    return { ok: false, reason: `${plan?.name ?? 'This plan'} takes up to ${team.maxMembers} members.${next ? ` Move up to ${next.name} for ${seats}.` : ''}` };
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    const max = t('labib.acct.seats.max', { plan: plan?.name ?? t('labib.acct.seats.thisPlan'), max: team.maxMembers });
+    return { ok: false, reason: next ? `${max} ${t('labib.acct.seats.moveUp', { plan: next.name, seats })}` : max };
   }
   return { ok: true, reason: '' };
 }
@@ -243,7 +269,7 @@ export interface CloudTarget { team?: string; teamName?: string; name: string; w
 
 /** The person's own computer's label: "Sarthak’s Cloud Computer" from their account's name, else "My Cloud Computer". */
 export function ownComputerName(v: CloudAccountView | null | undefined): string {
-  return computerDisplayName({ person: v?.account?.name });
+  return computerWords({ person: v?.account?.name }); // LABIB: in the interface's language
 }
 
 /** Every AppuBot computer the switcher lists (none: the free app's strip, no dropdown). */
@@ -256,7 +282,7 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
   for (const t of teams) {
     const tv = teamAsView(v, t);
     const st = computerMenuStatus(tv);
-    if (st) out.push({ team: t.team.id, teamName: t.team.name, name: computerDisplayName({ team: t.team.name }), ...st });
+    if (st) out.push({ team: t.team.id, teamName: t.team.name, name: computerWords({ team: t.team.name }), ...st }); // LABIB: in the interface's language
   }
   return out;
 }
@@ -265,7 +291,7 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
 export function targetName(v: CloudAccountView | null | undefined, team: string | undefined): string {
   if (team) {
     const t = v?.teams?.find((x) => x.team.id === team);
-    return computerDisplayName({ team: t?.team.name });
+    return computerWords({ team: t?.team.name }); // LABIB: in the interface's language
   }
   return ownComputerName(v);
 }
@@ -276,22 +302,24 @@ export function targetName(v: CloudAccountView | null | undefined, team: string 
 
 /** The status badge on a plan card ("Active", "Payment failed", "Ending"…). */
 export function planStatus(p: CloudPhase, trial = false): { label: string; tone: BadgeTone } {
+  // LABIB: in the interface's language
   switch (p) {
-    case 'past-due': return { label: 'Payment failed', tone: 'danger' };
-    case 'on-hold': return { label: 'On hold', tone: 'danger' };
-    case 'ending': return { label: 'Ending', tone: 'warning' };
-    case 'export-only': return { label: 'Ended', tone: 'neutral' };
-    case 'suspended': return { label: 'Suspended', tone: 'danger' };
-    case 'provisioning': return { label: 'Setting up', tone: 'accent' };
-    case 'failed': return { label: 'Setup failed', tone: 'danger' };
+    case 'past-due': return { label: t('labib.acct.status.pastDue'), tone: 'danger' };
+    case 'on-hold': return { label: t('labib.acct.status.onHold'), tone: 'danger' };
+    case 'ending': return { label: t('labib.acct.status.ending'), tone: 'warning' };
+    case 'export-only': return { label: t('labib.acct.status.ended'), tone: 'neutral' };
+    case 'suspended': return { label: t('labib.acct.status.suspended'), tone: 'danger' };
+    case 'provisioning': return { label: t('labib.acct.status.provisioning'), tone: 'accent' };
+    case 'failed': return { label: t('labib.acct.status.failed'), tone: 'danger' };
     // on its free trial (`CloudSubscription.trialEndsAt`): nothing charged yet
-    default: return trial ? { label: TRIAL_BADGE, tone: 'accent' } : { label: 'Active', tone: 'success' };
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    default: return trial ? { label: t('labib.acct.status.trial'), tone: 'accent' } : { label: t('labib.acct.status.active'), tone: 'success' };
   }
 }
 
 /** "$49 / month" from a catalog price ("$49 a month" → the card's short form). */
 export function perText(p: CloudPrice): string {
-  return `${p.display} / ${p.interval === 'year' ? 'year' : p.interval === 'month' ? 'month' : p.interval}`;
+  return perWords(p); // LABIB: in the interface's language, the price set apart
 }
 
 /** What a personal plan saves a year on yearly billing ("$98"), from the catalog; '' when it doesn't. */
@@ -299,7 +327,7 @@ export function yearlySaving(v: CloudAccountView | null | undefined, plan: Cloud
   const p = v?.catalog?.plans.find((x) => x.id === plan);
   if (!p?.monthly || !p.yearly || p.monthly.currency !== p.yearly.currency) return '';
   const save = p.monthly.amount * 12 - p.yearly.amount;
-  return save > 0 ? moneyText(save, p.monthly.currency) : '';
+  return save > 0 ? moneyWords(save, p.monthly.currency) : ''; // LABIB: in the interface's language
 }
 
 /** A team's price as its parts: "$29 + 4 extra seats × $20" ('' without the catalog's prices). */
@@ -309,18 +337,20 @@ export function seatsBreakdown(v: CloudAccountView | null | undefined, team: Pic
   const base = work?.base[interval], per = work?.perMember[interval];
   if (!base || !per || !team.seats) return '';
   const extra = Math.max(0, team.seats - 1);
-  return extra ? `${base.display} + ${extra} extra seat${extra === 1 ? '' : 's'} × ${per.display}` : `${base.display}, one seat`;
+  // LABIB: in the interface's language, each price set apart so "SAR 199 + 4" keeps its order right to left
+  return extra ? tn('labib.acct.seatsBreakdown', extra, { base: priceWords(base), per: priceWords(per) }) : t('labib.acct.oneSeat', { base: priceWords(base) });
 }
 
 /** The launch bonus as a plan card's fact: "$7 of $12 used", how full, and when it comes back. */
 export function creditFact(c: CloudCredit, now = Date.now()): { value: string; fraction: number; sub: string } {
   const budget = Math.round(c.budgetCents / 100);
   const used = Math.min(budget, Math.floor(c.usedCents / 100));
-  const money = (n: number) => moneyText(n * 100, c.currency);
-  if (c.ended) return { value: 'Ended', fraction: 0, sub: 'The launch bonus has ended' };
-  const value = c.exhausted || used >= budget ? `All ${money(budget)} used` : `${money(used)} of ${money(budget)} used`;
-  const resets = `Resets ${shortDate(c.resetsAt, now)}`;
-  return { value, fraction: budget > 0 ? Math.min(1, used / budget) : 1, sub: c.shared ? `Shared by the team · ${resets.toLowerCase()}` : resets };
+  // LABIB: in the interface's language
+  const money = (n: number) => moneyWords(n * 100, c.currency);
+  if (c.ended) return { value: t('labib.acct.credit.ended'), fraction: 0, sub: t('labib.acct.credit.endedLine') };
+  const value = c.exhausted || used >= budget ? t('labib.acct.credit.allUsed', { budget: money(budget) }) : t('labib.acct.credit.used', { used: money(used), budget: money(budget) });
+  const date = dateWords(c.resetsAt, now);
+  return { value, fraction: budget > 0 ? Math.min(1, used / budget) : 1, sub: t(c.shared ? 'labib.acct.credit.sharedResets' : 'labib.acct.credit.resets', { date }) };
 }
 
 /** Emails typed into the invite field: split on commas, spaces and new lines, lower-cased, each once; `bad` keeps the rest. */

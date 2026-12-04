@@ -1,12 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { computerDisplayName, repairActive, fixOffer } from '@appubot/chat-core';
+import { repairActive, fixOffer, t } from '@appubot/chat-core';
+// LABIB: the page in both languages (t('labib.acct.*')), names and counts through Labib's words
+import { computerWords, iso, joinWords, peopleWords } from '@labib/ui/accountPages';
+import { machineParams } from '../../../lib/i18n';
 import type { CloudAccountView, CloudComputer, CloudTeamView } from '@appubot/protocol';
 import { ChevronDown, ChevronRight, Cloud, Laptop, LogOut } from '../../../components/ui/icons';
 import {
   Badge, Button, Icon, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, Spinner, cn, type BadgeTone,
 } from '../../../components/ui';
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
 import { useNow } from '../../../lib/hooks';
-import { MACHINE } from '../../../lib/platform';
 import { useMacName } from '../../../lib/macName';
 import { ui } from '../../../lib/store';
 import { fixStart, signOutOfCloud, useCloud } from '../../cloud/cloudAccount';
@@ -17,8 +20,8 @@ import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
 import { CloudTile, MacTile, RowIcon } from '../../cloud/PlanParts';
 import { FixComputerGroup } from '../../cloud/FixComputer';
 import { cloudPhase, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
-import { YOUR_COMPUTER } from '../../cloud/names';
 import { ACCOUNT_COMPUTERS_TITLE, ACCOUNT_WHERE_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState, SettingsGroup } from './shared';
 
@@ -65,7 +68,8 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
           {action}
           {offer.show ? (
             <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-              Manage
+              {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+              {t('labib.acct.manage')}
               <Icon icon={open ? ChevronDown : ChevronRight} size={12} className="text-muted" />
             </Button>
           ) : null}
@@ -73,7 +77,8 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
       </div>
       {open && offer.show ? (
         <div id={team ? undefined : settingAnchorId(FIX_COMPUTER_TITLE)} className="scroll-mt-24 bg-[color-mix(in_srgb,var(--ab-fg)_2%,transparent)]">
-          <p className={cn(SETTINGS_ROW, 'pb-0 text-note font-medium text-fg')}>{FIX_COMPUTER_TITLE}</p>
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          <p className={cn(SETTINGS_ROW, 'pb-0 text-note font-medium text-fg')}>{t('labib.acct.fixTitle')}</p>
           <FixComputerGroup computer={computer} team={team} admin={admin} inline />
         </div>
       ) : null}
@@ -86,7 +91,8 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
 function ownLine(view: CloudAccountView, phase: CloudPhase): string {
   const sub = view.account?.subscription;
   const plan = view.computer?.plan?.name ?? (sub ? planName(view, sub.plan) : '');
-  if (phase === 'running' || phase === 'asleep' || phase === 'stopped') return `${plan ? `${plan} · ` : ''}your bots run here 24/7, in the cloud`;
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  if (phase === 'running' || phase === 'asleep' || phase === 'stopped') return joinWords([plan, t('labib.acct.ownLine')]); // LABIB
   return phaseWords(phase, view).line || plan;
 }
 
@@ -97,7 +103,8 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
   const macName = useMacName();
   const cloudOnly = useCloudOnly().inEffect;
   return (
-    <SettingsGroup title={ACCOUNT_COMPUTERS_TITLE}>
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <SettingsGroup title={t('labib.acct.computers')} anchor={ACCOUNT_COMPUTERS_TITLE}>
       {personal ? (
         <ComputerRow
           tile={<CloudTile size={36} />}
@@ -112,7 +119,8 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
       <ComputerRow
         tile={<MacTile size={36} />}
         name={macName}
-        line={cloudOnly ? 'Only in the cloud · its bots are paused here' : 'Free · bots here work while it’s awake'}
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        line={t(cloudOnly ? 'labib.acct.macCloudOnly' : 'labib.acct.macFree')}
       />
     </SettingsGroup>
   );
@@ -139,16 +147,20 @@ function WhereGroup() {
     const to = c.usable[0];
     if (saved && cloudOnly && onMac && to) void switchComputer('cloud', to.team);
   };
+  // LABIB: in the interface's language, the computer's own name set apart
+  const m = machineParams();
+  const mac = iso(macName);
   const cards = [
-    { on: true, icon: Cloud, title: 'Only in the cloud', line: `${macName} stops running bots: its routines and Telegram bots pause, and it leaves the computer menu.` },
-    { on: false, icon: Laptop, title: `Cloud and this ${MACHINE}`, line: `Bots work in both places, each with its own routines and Telegram bots.` },
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    { on: true, icon: Cloud, title: t('labib.acct.where.cloud'), line: t('labib.acct.where.cloudLine', { mac }) },
+    { on: false, icon: Laptop, title: t('labib.acct.where.both', m), line: t('labib.acct.where.bothLine') },
   ];
-  const note = c.chosen && !c.inEffect
-    ? `None of your Labib computers can work right now, so ${macName} runs its bots as before until one can.`
-    : `Nothing is deleted. Switch back any time and everything on this ${MACHINE} runs again as it was.`;
+  const note = c.chosen && !c.inEffect ? t('labib.acct.where.noneCan', { mac }) : t('labib.acct.where.nothingDeleted', m);
+  const title = t('labib.acct.where.title');
   return (
-    <SettingsGroup title={ACCOUNT_WHERE_TITLE} description={`Keep using this ${MACHINE} for bots, or let ${YOUR_COMPUTER} do it all.`} bare>
-      <div role="radiogroup" aria-label={ACCOUNT_WHERE_TITLE} className="grid gap-2.5 sm:grid-cols-2">
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <SettingsGroup title={title} anchor={ACCOUNT_WHERE_TITLE} description={t('labib.acct.where.line', m)} bare>
+      <div role="radiogroup" aria-label={title} className="grid gap-2.5 sm:grid-cols-2">
         {cards.map((o) => {
           const on = o.on === c.chosen;
           return (
@@ -160,14 +172,16 @@ function WhereGroup() {
               disabled={busy}
               onClick={() => void pick(o.on)}
               className={cn(
-                'ab-press squircle relative flex cursor-pointer flex-col items-start gap-2.5 rounded-card p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] disabled:cursor-default',
+                // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+                'ab-press squircle relative flex cursor-pointer flex-col items-start gap-2.5 rounded-card p-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] disabled:cursor-default',
                 on ? 'bg-[color-mix(in_srgb,var(--ab-accent)_8%,var(--ab-surface))] shadow-[inset_0_0_0_2px_var(--ab-accent)]'
                   : 'bg-surface shadow-raised hover:shadow-raised-hover',
               )}
             >
               <RowIcon><Icon icon={o.icon} size={16} /></RowIcon>
-              {on && busy ? <Spinner size={14} className="absolute top-4 right-4 text-muted" />
-                : <span aria-hidden className={cn('absolute top-4 right-4 size-4 rounded-full border-[1.5px]', on ? 'border-[5px] border-accent' : 'border-[color-mix(in_srgb,var(--ab-fg)_25%,transparent)]')} />}
+              {/* LABIB: the radio at the card's end in either direction (was right-4) */}
+              {on && busy ? <Spinner size={14} className="absolute top-4 end-4 text-muted" />
+                : <span aria-hidden className={cn('absolute top-4 end-4 size-4 rounded-full border-[1.5px]', on ? 'border-[5px] border-accent' : 'border-[color-mix(in_srgb,var(--ab-fg)_25%,transparent)]')} />}
               <span>
                 <span className="block text-copy font-semibold text-fg">{o.title}</span>
                 <span className="mt-1 block text-ui leading-5 text-muted">{o.line}</span>
@@ -181,25 +195,28 @@ function WhereGroup() {
   );
 }
 
-function TeamComputerRow({ view, t }: { view: CloudAccountView; t: CloudTeamView }) {
-  const tv = teamAsView(view, t);
+function TeamComputerRow({ view, t: tm }: { view: CloudAccountView; t: CloudTeamView }) {
+  const tv = teamAsView(view, tm); // LABIB: `t` is the strings
   const phase = cloudPhase(tv);
-  const plan = t.team.plan ? planName(view, t.team.plan) : '';
-  const people = t.team.members;
-  const line = [plan, `shared with ${people} ${people === 1 ? 'person' : 'people'}`, t.team.canManage ? 'you’re an admin' : ''].filter(Boolean).join(' · ');
+  const plan = tm.team.plan ? planName(view, tm.team.plan) : '';
+  const people = tm.team.members;
+  const line = joinWords([plan, t('labib.acct.sharedWith', { people: peopleWords(people) }), tm.team.canManage ? t('labib.acct.youAdmin') : '']); // LABIB
   return (
     <ComputerRow
-      tile={<CloudTile team={t.team.name} size={36} />}
-      name={computerDisplayName({ team: t.team.name })}
-      phase={t.computer ? phase : undefined}
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      tile={<CloudTile team={tm.team.name} size={36} />}
+      name={computerWords({ team: tm.team.name })}
+      phase={tm.computer ? phase : undefined}
       view={tv}
       line={line}
-      computer={t.computer}
-      team={t.team.id}
-      admin={t.team.canManage}
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      computer={tm.computer}
+      team={tm.team.id}
+      admin={tm.team.canManage}
       action={(
         <Button size="sm" variant="ghost" onClick={() => ui.openSettings('team')}>
-          Team
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          {t('labib.acct.team')}
           <Icon icon={ChevronRight} size={12} className="text-muted" />
         </Button>
       )}
@@ -218,11 +235,13 @@ function YouGroup({ view }: { view: CloudAccountView }) {
           <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 py-4')}>
             {email ? <PersonAvatar email={email} name={name} size={40} photoUrl={view.account?.photoUrl} /> : null}
             <div className="min-w-0 flex-1">
-              <h3 className={cn(SETTINGS_ROW_TITLE, 'selectable truncate')}>{name ?? email ?? 'Signed in'}</h3>
-              {name && email ? <p className={cn('selectable truncate', SETTINGS_ROW_DESCRIPTION)}>{email}</p> : null}
-              <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>The same account on this {MACHINE}, your phone and the web.</p>
+              {/* LABIB: the name or email set apart, the lines in the interface's language */}
+              <h3 className={cn(SETTINGS_ROW_TITLE, 'selectable truncate')}><bdi>{name ?? email ?? t('labib.acct.signedIn')}</bdi></h3>
+              {name && email ? <p className={cn('selectable truncate', SETTINGS_ROW_DESCRIPTION)}><bdi dir="ltr">{email}</bdi></p> : null}
+              <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{t('labib.acct.sameAccount', machineParams())}</p>
             </div>
-            <Button size="sm" variant="outline" icon={LogOut} loading={busy} onClick={async () => { forgetCloud(); await signOutOfCloud(); }}>Sign out</Button>
+            {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+            <Button size="sm" variant="outline" icon={LogOut} loading={busy} onClick={async () => { forgetCloud(); await signOutOfCloud(); }}>{t('labib.acct.signOut')}</Button>
           </div>
         ) : <CloudSignIn />}
       </div>
@@ -234,7 +253,8 @@ export function AccountSection() {
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
   useCloudRefresh();
-  if (supported === false) return <SettingsEmptyState>Update Labib to sign in.</SettingsEmptyState>;
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  if (supported === false) return <SettingsEmptyState>{t('labib.acct.updateToSignIn')}</SettingsEmptyState>;
   if (!view) return <SectionLoading />;
   return (
     <div className="space-y-6">

@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  CLOUD_ENDED_KEEP_DAYS, keepDaysText, personInitials, profilePhoto,
-  DROP_SEAT_QUESTION, TEAM_LOGINS_MEMBER_NOTE, TEAM_LOGINS_OPTIONS, TEAM_LOGINS_TERMS_NOTE, peopleText, priceText, seatDropOffer, shortDate,
-  computerDisplayName, teamRoleNote, workPrice,
+  CLOUD_ENDED_KEEP_DAYS, personInitials, profilePhoto,
+  TEAM_LOGINS_MEMBER_NOTE, TEAM_LOGINS_OPTIONS, TEAM_LOGINS_TERMS_NOTE, seatDropOffer,
+  workPrice,
 } from '@appubot/chat-core';
+// LABIB: the Team tab in the interface's language. The components take the team as a prop named `t`, so the strings
+// function comes in as `tr`; prices, dates, counts and names come from @labib/ui/accountPages, set apart in Arabic.
+import { t as tr, tn } from '@appubot/chat-core';
+import {
+  computerWords, dateWords, iso, keepDaysWords, peopleWords, perWords, priceAWord, priceWords, teamComputerWords,
+} from '@labib/ui/accountPages';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInviteForMe, type CloudPlanChangePreview, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView } from '@appubot/protocol';
 import { AlertTriangle, ChevronDown, Copy, KeyRound, LogOut, Minus, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2, User, UserPlus, X } from '../../components/ui/icons';
 import { Badge, Button, CachedImg, Dialog, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
@@ -16,8 +22,8 @@ import {
   revokeInvite, setMemberRole, setTeamLogins, useCloud,
 } from './cloudAccount';
 import { forgetTeamCloud } from './cloudClient';
-import { cloudPhase, inviteEmails, memberRows, perText, planCard, planName, seatCheck, seatsFree, teamAsView } from './cloudView';
-import { teamComputerLong } from './names';
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+import { cloudPhase, inviteEmails, memberRows, planCard, planName, seatCheck, seatsFree, teamAsView } from './cloudView';
 import { LinkRow, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from './PlanParts';
 
 /*
@@ -75,13 +81,15 @@ export function InviteCard({ invite: i }: { invite: CloudInviteForMe }) {
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         <TeamTile name={i.teamName} size={40} />
         <div className="min-w-0">
-          <p className="text-copy leading-5 font-semibold text-fg">{i.invitedBy ? `${i.invitedBy} invited you to ${i.teamName} on Labib` : `You’re invited to ${i.teamName} on Labib`}</p>
-          <p className="text-ui leading-5 text-muted">As {i.role === 'admin' ? 'an admin' : 'a member'} · {teamComputerLong(i.teamName)} · expires {shortDate(i.expiresAt, now)}</p>
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          <p className="text-copy leading-5 font-semibold text-fg">{i.invitedBy ? tr('labib.team.invite.by', { who: iso(i.invitedBy), team: iso(i.teamName) }) : tr('labib.team.invite.you', { team: iso(i.teamName) })}</p>
+          <p className="text-ui leading-5 text-muted">{tr(i.role === 'admin' ? 'labib.team.invite.asAdmin' : 'labib.team.invite.asMember', { computer: teamComputerWords(i.teamName), date: dateWords(i.expiresAt, now) })}</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <Button size="sm" variant="ghost" loading={!!busy[busyKey(`decline-${i.id}`)]} onClick={() => void declineInvite(i.id)}>Decline</Button>
-        <Button size="sm" variant="primary" loading={!!busy[busyKey(`accept-${i.id}`)]} onClick={() => void acceptInvite(i.id)}>Join {i.teamName}</Button>
+        {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+        <Button size="sm" variant="ghost" loading={!!busy[busyKey(`decline-${i.id}`)]} onClick={() => void declineInvite(i.id)}>{tr('labib.team.decline')}</Button>
+        <Button size="sm" variant="primary" loading={!!busy[busyKey(`accept-${i.id}`)]} onClick={() => void acceptInvite(i.id)}>{tr('labib.team.join', { team: iso(i.teamName) })}</Button>
       </div>
     </div>
   );
@@ -92,7 +100,8 @@ export function InvitesGroup({ view }: { view: CloudAccountView }) {
   const invites = view.account?.invites ?? [];
   if (!invites.length) return null;
   return (
-    <SettingsGroup title="Team invites" bare>
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <SettingsGroup title={tr('labib.team.invites')} anchor="Team invites" bare>
       <div className="flex flex-col gap-2.5">{invites.map((i) => <InviteCard key={i.id} invite={i} />)}</div>
     </SettingsGroup>
   );
@@ -105,9 +114,10 @@ export function InvitesGroup({ view }: { view: CloudAccountView }) {
 function SeatStepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
     <div className="ab-pill squircle inline-flex h-8 items-center overflow-hidden rounded-control bg-surface-2">
-      <Button size="icon-sm" variant="ghost" icon={Minus} aria-label="One seat fewer" disabled={value <= min} onClick={() => onChange(value - 1)} className="rounded-r-none" />
-      <output className="min-w-[84px] border-x border-[var(--ab-hairline)] px-2 text-center text-copy leading-[30px] font-medium text-fg tabular-nums">{value} seat{value === 1 ? '' : 's'}</output>
-      <Button size="icon-sm" variant="ghost" icon={Plus} aria-label="One seat more" disabled={value >= max} onClick={() => onChange(value + 1)} className="rounded-l-none" />
+      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+      <Button size="icon-sm" variant="ghost" icon={Minus} aria-label={tr('labib.team.seatFewer')} disabled={value <= min} onClick={() => onChange(value - 1)} className="rounded-e-none" />
+      <output className="min-w-[84px] border-x border-[var(--ab-hairline)] px-2 text-center text-copy leading-[30px] font-medium text-fg tabular-nums">{tn('labib.team.seats', value)}</output>
+      <Button size="icon-sm" variant="ghost" icon={Plus} aria-label={tr('labib.team.seatMore')} disabled={value >= max} onClick={() => onChange(value + 1)} className="rounded-s-none" />
     </div>
   );
 }
@@ -139,36 +149,44 @@ export function SeatsDialog({ view, t, open, onClose }: { view: CloudAccountView
       open={open}
       onClose={onClose}
       size="md"
-      title={preview ? `${more ? 'Add' : 'Remove'} ${Math.abs(seats - seatsNow)} seat${Math.abs(seats - seatsNow) === 1 ? '' : 's'}?` : `Seats on ${team.name}`}
+      title={preview ? tr(more ? 'labib.team.seats.addQ' : 'labib.team.seats.removeQ', { seats: tn('labib.team.seats', Math.abs(seats - seatsNow)) }) : tr('labib.team.seats.title', { team: iso(team.name) })}
       description={preview
         ? (preview.when === 'immediate'
-          ? `${team.name} gets ${seats} seats now${preview.chargeNow ? `, and ${preview.chargeNow.display} is charged for the time left in this period` : ''}.`
-          : `${team.name} keeps ${seatsNow} seats until ${shortDate(preview.effectiveAt)}, then ${seats}.`)
-        : `One seat per person, admins included${per ? `; each one after the first is ${per.display} a ${interval === 'yearly' ? 'year' : 'month'}` : ''}. More apply now, fewer at the renewal.`}
+          // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+          ? (preview.chargeNow
+            ? tr('labib.team.seats.nowCharge', { team: iso(team.name), n: seats, charge: priceWords(preview.chargeNow) })
+            : tr('labib.team.seats.now', { team: iso(team.name), n: seats }))
+          : tr('labib.team.seats.later', { team: iso(team.name), from: seatsNow, date: dateWords(preview.effectiveAt), n: seats }))
+        : per ? tr('labib.team.seats.introPer', { price: priceAWord(per) }) : tr('labib.team.seats.intro')}
       footer={(
         <>
-          <Button variant="ghost" onClick={preview ? () => setPreview(null) : onClose}>{preview ? 'Back' : 'Cancel'}</Button>
+          <Button variant="ghost" onClick={preview ? () => setPreview(null) : onClose}>{tr(preview ? 'labib.team.back' : 'labib.acct.cancel')}</Button>
           {preview
-            ? <Button variant="primary" loading={changing} onClick={() => void confirm()}>{preview.when === 'immediate' ? 'Add seats' : 'Lower at renewal'}</Button>
-            : <Button variant="primary" disabled={!dirty || !check.ok} loading={previewing} onClick={() => void ask()}>Review</Button>}
+            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+            ? <Button variant="primary" loading={changing} onClick={() => void confirm()}>{tr(preview.when === 'immediate' ? 'labib.team.addSeats' : 'labib.team.lowerAtRenewal')}</Button>
+            : <Button variant="primary" disabled={!dirty || !check.ok} loading={previewing} onClick={() => void ask()}>{tr('labib.team.review')}</Button>}
         </>
       )}
     >
       {preview ? (
-        (preview.recurring ?? after) ? <p className="text-copy text-fg-2 tabular-nums">From then on: {priceText((preview.recurring ?? after)!)}.</p> : null
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        (preview.recurring ?? after) ? <p className="text-copy text-fg-2 tabular-nums">{tr('labib.team.fromThen', { price: priceAWord((preview.recurring ?? after)!) })}</p> : null
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-4">
-            <span className="text-copy text-fg-2">{peopleText(team.used)} on the team or invited</span>
+            {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+            <span className="text-copy text-fg-2">{tr('labib.team.onTeamOrInvited', { people: peopleWords(team.used) })}</span>
             <SeatStepper value={seats} min={Math.max(team.minMembers, CLOUD_TEAM_MEMBERS.min)} max={CLOUD_TEAM_MEMBERS.max} onChange={setSeats} />
           </div>
           {dirty ? (
             <p className={cn('text-ui leading-5 tabular-nums', check.ok ? 'text-muted' : 'text-warning')}>
-              {check.ok ? (after ? `From then on: ${priceText(after)}.` : '') : check.reason}
+              {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+              {check.ok ? (after ? tr('labib.team.fromThen', { price: priceAWord(after) }) : '') : check.reason}
             </p>
           ) : null}
           {!check.ok && seats > team.maxMembers ? (
-            <div><Button size="sm" variant="outline" onClick={() => { onClose(); ui.openSettings('billing'); }}>Change plan in Billing</Button></div>
+            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+            <div><Button size="sm" variant="outline" onClick={() => { onClose(); ui.openSettings('billing'); }}>{tr('labib.team.changePlanInBilling')}</Button></div>
           ) : null}
         </div>
       )}
@@ -195,30 +213,34 @@ export function TeamHeader({ view, t, onInvite, onSeats }: { view: CloudAccountV
   const plan = team.plan ? planName(view, team.plan) : '';
   const facts: Fact[] = admin ? [
     {
-      label: 'People',
-      value: invited ? `${active} + ${invited} invited` : peopleText(active),
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      label: tr('labib.team.people'),
+      value: invited ? tr('labib.team.peopleInvited', { active, invited }) : peopleWords(active),
       ...(team.seats ? { meter: team.used / team.seats } : {}),
-      sub: team.seats ? <>{team.used} of {team.seats} seats · <QuietLink onClick={onSeats}>Change seats</QuietLink></> : undefined,
+      sub: team.seats ? <>{tr('labib.team.seatsOf', { used: team.used, seats: team.seats })} · <QuietLink onClick={onSeats}>{tr('labib.acct.changeSeats')}</QuietLink></> : undefined,
     },
     {
-      label: 'Plan',
-      value: plan ? `${plan}${price ? ` · ${perText(price)}` : ''}` : 'No plan yet',
-      sub: <>{card?.billing ? `${card.billing.replace(/ on /, ' ')} · ` : ''}<QuietLink onClick={() => ui.openSettings('billing')}>Billing</QuietLink></>,
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      label: tr('labib.team.plan'),
+      value: plan ? `${plan}${price ? ` · ${perWords(price)}` : ''}` : tr('labib.team.noPlan'),
+      sub: <>{card?.billing ? `${card.billing.replace(/ on /, ' ')} · ` : ''}<QuietLink onClick={() => ui.openSettings('billing')}>{tr('labib.team.billing')}</QuietLink></>,
     },
-    { label: 'Your role', value: 'Admin', sub: 'People, plan and billing' },
+    { label: tr('labib.team.yourRole'), value: tr('labib.acct.role.admin'), sub: tr('labib.team.adminSub') },
   ] : [
-    { label: 'People', value: String(active), sub: `On ${team.name}` },
-    { label: 'Plan', value: plan || 'No plan yet', sub: 'Admins handle billing' },
-    { label: 'Your role', value: 'Member', sub: teamRoleNote('member').replace(/\.$/, '') },
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    { label: tr('labib.team.people'), value: String(active), sub: tr('labib.team.onTeam', { team: iso(team.name) }) },
+    { label: tr('labib.team.plan'), value: plan || tr('labib.team.noPlan'), sub: tr('labib.team.adminsBilling') },
+    { label: tr('labib.team.yourRole'), value: tr('labib.acct.role.member'), sub: tr('labib.team.memberSub') },
   ];
   return (
     <>
       <PlanCardBox
         tile={<TeamTile name={team.name} size={52} />}
-        title={<span className="text-[17px]">{computerDisplayName({ team: team.name })}</span>}
-        badges={admin ? <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={`Rename ${team.name}`} onClick={() => setRenaming(true)} /> : null}
-        line={`${teamComputerLong(team.name)}: the bots, routines and apps everyone shares.`}
-        actions={admin ? <Button size="md" variant="primary" icon={UserPlus} onClick={onInvite}>Invite people</Button> : null}
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        title={<span className="text-[17px]">{computerWords({ team: team.name })}</span>}
+        badges={admin ? <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={tr('labib.team.renameAria', { team: iso(team.name) })} onClick={() => setRenaming(true)} /> : null}
+        line={tr('labib.team.line', { computer: teamComputerWords(team.name) })}
+        actions={admin ? <Button size="md" variant="primary" icon={UserPlus} onClick={onInvite}>{tr('labib.team.invitePeople')}</Button> : null}
         facts={facts}
       />
       {admin ? <RenameDialog t={t} open={renaming} onClose={() => setRenaming(false)} /> : null}
@@ -237,12 +259,14 @@ function RenameDialog({ t, open, onClose }: { t: CloudTeamView; open: boolean; o
       open={open}
       onClose={onClose}
       size="sm"
-      title="Rename the team"
-      description="Everyone on the team sees the new name."
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!ok} loading={busy} onClick={() => void save()}>Save</Button></>}
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      title={tr('labib.team.rename.title')}
+      description={tr('labib.team.rename.line')}
+      footer={<><Button variant="ghost" onClick={onClose}>{tr('labib.acct.cancel')}</Button><Button variant="primary" disabled={!ok} loading={busy} onClick={() => void save()}>{tr('labib.team.save')}</Button></>}
     >
       <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Team name" autoFocus className="w-full" />
+        {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label={tr('labib.team.name')} autoFocus className="w-full" />
       </form>
     </Dialog>
   );
@@ -253,18 +277,21 @@ function RenameDialog({ t, open, onClose }: { t: CloudTeamView; open: boolean; o
 
 /** The role picker on a person's row (admins): "Member ⌄" / "Admin ⌄". */
 function RolePicker({ team, id, role, email }: { team: string; id: string; role: CloudTeamRole; email: string }) {
-  const label = role === 'admin' ? 'Admin' : 'Member';
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const label = tr(role === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member');
   return (
     <Menu
       align="start"
       items={(['member', 'admin'] as const).map((r) => ({
-        label: r === 'admin' ? 'Admin' : 'Member',
-        hint: <span className="text-[11px] text-muted">{r === 'admin' ? 'People, plan and billing' : 'Uses the team’s bots'}</span>,
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        label: tr(r === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member'),
+        hint: <span className="text-[11px] text-muted">{tr(r === 'admin' ? 'labib.team.adminSub' : 'labib.team.memberHint')}</span>,
         current: r === role,
         onSelect: () => { if (r !== role) void setMemberRole(team, id, r); },
       }))}
       trigger={(p) => (
-        <Button {...p} size="sm" variant="outline" aria-label={`Role of ${email}: ${label}`}>
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        <Button {...p} size="sm" variant="outline" aria-label={tr('labib.team.roleOf', { email: iso(email), role: label })}>
           {label}
           <Icon icon={ChevronDown} size={12} className="text-muted" />
         </Button>
@@ -292,32 +319,36 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
     .filter((r) => !query.trim() || r.email.toLowerCase().includes(query.trim().toLowerCase()));
   const everyone = admin ? rows.length : rows.filter((r) => !r.invited).length;
   return (
-    <SettingsGroup title={TEAM_PEOPLE_TITLE} bare>
+    <SettingsGroup title={tr('labib.team.people')} anchor={TEAM_PEOPLE_TITLE} bare>
       <div className="squircle overflow-hidden rounded-card bg-surface shadow-raised">
         <div className="flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-3 py-2.5">
-          <div role="tablist" aria-label="People" className="flex gap-0.5">
-            <TabButton on={tab === 'all'} onClick={() => setTab('all')} label="Everyone" count={everyone} />
-            {admin && invitedCount ? <TabButton on={tab === 'invited'} onClick={() => setTab('invited')} label="Invited" count={invitedCount} /> : null}
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          <div role="tablist" aria-label={tr('labib.team.people')} className="flex gap-0.5">
+            <TabButton on={tab === 'all'} onClick={() => setTab('all')} label={tr('labib.team.everyone')} count={everyone} />
+            {admin && invitedCount ? <TabButton on={tab === 'invited'} onClick={() => setTab('invited')} label={tr('labib.team.invited')} count={invitedCount} /> : null}
           </div>
           <span className="flex-1" />
           <label className="relative w-56 max-w-[45%]">
-            <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search people" aria-label="Search people" className="h-7 w-full pl-8 text-ui" spellCheck={false} />
+            {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+            <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-muted" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('labib.team.search')} aria-label={tr('labib.team.search')} className="h-7 w-full ps-8 text-ui" spellCheck={false} />
           </label>
         </div>
         {shown.map((r) => {
           const role = team.people.find((m) => m.id === r.id)?.role ?? 'member';
           const spin = !!(busy[busyKey(`role-${r.id}`, team.id)] || busy[busyKey(`remove-${r.id}`, team.id)] || busy[busyKey(`resend-${r.id}`, team.id)] || busy[busyKey(`revoke-${r.id}`, team.id)]);
           const menu: (MenuItem | 'separator')[] = r.invited ? [
-            { label: 'Resend invite', icon: RefreshCw, onSelect: () => void resendInvite(team.id, r.id) },
-            { label: 'Copy email', icon: Copy, onSelect: () => copy(r.email) },
+            { label: tr('labib.team.resend'), icon: RefreshCw, onSelect: () => void resendInvite(team.id, r.id) },
+            { label: tr('labib.team.copyEmail'), icon: Copy, onSelect: () => copy(r.email) },
             'separator',
-            { label: 'Take back invite', icon: X, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: true }) },
+            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+            { label: tr('labib.team.takeBackInvite'), icon: X, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: true }) },
           ] : [
-            { label: role === 'admin' ? 'Make member' : 'Make admin', icon: User, onSelect: () => void setMemberRole(team.id, r.id, role === 'admin' ? 'member' : 'admin') },
-            { label: 'Copy email', icon: Copy, onSelect: () => copy(r.email) },
+            { label: tr(role === 'admin' ? 'labib.team.makeMember' : 'labib.team.makeAdmin'), icon: User, onSelect: () => void setMemberRole(team.id, r.id, role === 'admin' ? 'member' : 'admin') },
+            { label: tr('labib.team.copyEmail'), icon: Copy, onSelect: () => copy(r.email) },
             'separator',
-            { label: `Remove from ${team.name}`, icon: Trash2, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: false }) },
+            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+            { label: tr('labib.team.removeFrom', { team: iso(team.name) }), icon: Trash2, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: false }) },
           ];
           return (
             <div key={r.id} className={cn(ROW_GRID, 'border-t border-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] first-of-type:border-t-0')}>
@@ -325,8 +356,9 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
                 <PersonAvatar email={r.email} dashed={r.invited} {...(r.you && view.account ? { name: view.account.name, photoUrl: view.account.photoUrl } : {})} />
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-1.5 text-copy leading-5 font-medium text-fg">
-                    <span className="selectable truncate">{r.email}</span>
-                    {r.you ? <span className="shrink-0 font-normal text-muted">(you)</span> : null}
+                    {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+                    <bdi dir="ltr" className="selectable truncate">{r.email}</bdi>
+                    {r.you ? <span className="shrink-0 font-normal text-muted">{tr('labib.team.you')}</span> : null}
                   </p>
                   {r.invited ? <p className={cn('truncate text-note leading-4', r.expired ? 'text-warning' : 'text-muted')}>{r.line}</p> : null}
                 </div>
@@ -337,18 +369,21 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
                   : <Badge tone={role === 'admin' ? 'accent' : 'neutral'}>{r.role}</Badge>}
               </div>
               <div className="justify-self-start">
-                {r.invited ? <Badge tone={r.expired ? 'danger' : 'warning'}>{r.expired ? 'Expired' : 'Pending'}</Badge>
+                {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+                {r.invited ? <Badge tone={r.expired ? 'danger' : 'warning'}>{tr(r.expired ? 'labib.team.expired' : 'labib.team.pending')}</Badge>
                   : <span className="text-ui text-muted tabular-nums">{r.line}</span>}
               </div>
               <div className="flex justify-end">
                 {spin ? <Spinner size={14} className="text-muted" /> : admin && !r.you ? (
-                  <Menu align="end" items={menu} trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={`More for ${r.email}`} />} />
+                  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+                  <Menu align="end" items={menu} trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={tr('labib.team.moreFor', { email: iso(r.email) })} />} />
                 ) : null}
               </div>
             </div>
           );
         })}
-        {!shown.length ? <p className="px-4 py-6 text-center text-copy text-muted">{query ? `No one matches “${query}”.` : 'No one here yet.'}</p> : null}
+        {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+        {!shown.length ? <p className="px-4 py-6 text-center text-copy text-muted">{query ? tr('labib.team.noMatch', { query: iso(query) }) : tr('labib.team.empty')}</p> : null}
       </div>
       <RemoveDialog view={view} t={t} removing={removing} onClose={() => setRemoving(null)} />
     </SettingsGroup>
@@ -364,7 +399,8 @@ function TabButton({ on, onClick, label, count }: { on: boolean; onClick: () => 
       onClick={onClick}
       className={cn('ab-pill squircle h-7 rounded-md px-2.5 text-copy outline-none focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)]', on ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
     >
-      {label}<span className="ml-1.5 text-muted tabular-nums">{count}</span>
+      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+      {label}<span className="ms-1.5 text-muted tabular-nums">{count}</span>
     </button>
   );
 }
@@ -392,29 +428,39 @@ function RemoveDialog({ view, t, removing, onClose }: { view: CloudAccountView; 
       open={!!removing}
       onClose={onClose}
       size="md"
-      title={removing?.invited ? `Take back the invite to ${removing.email}?` : `Remove ${removing?.email ?? ''}?`}
-      description={removing?.invited ? 'Its link stops working.' : `They lose ${team.name} at once on every device. What they made stays with the team.`}
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      title={removing?.invited ? tr('labib.team.takeBackQ', { email: iso(removing.email) }) : tr('labib.team.removeQ', { email: iso(removing?.email ?? '') })}
+      description={removing?.invited ? tr('labib.team.linkStops') : tr('labib.team.loses', { team: iso(team.name) })}
       footer={(
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="danger" loading={loading} onClick={() => void confirm()}>{removing?.invited ? 'Take back' : 'Remove'}</Button>
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          <Button variant="ghost" onClick={onClose}>{tr('labib.acct.cancel')}</Button>
+          <Button variant="danger" loading={loading} onClick={() => void confirm()}>{tr(removing?.invited ? 'labib.team.takeBack' : 'labib.team.remove')}</Button>
         </>
       )}
     >
       {drop.offer ? (
         <label className="flex cursor-pointer items-start gap-3 rounded-card bg-surface-2 p-3">
-          <Switch checked={dropSeat} onChange={setDropSeat} label={DROP_SEAT_QUESTION} className="mt-0.5" />
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          <Switch checked={dropSeat} onChange={setDropSeat} label={tr('labib.team.dropSeatQ')} className="mt-0.5" />
           <span className="min-w-0">
-            <span className="block text-copy font-medium text-fg">Also drop their seat</span>
+            <span className="block text-copy font-medium text-fg">{tr('labib.team.dropSeat')}</span>
             <span className="block text-note leading-5 text-muted tabular-nums">
               {dropSeat
-                ? `From ${drop.at ? shortDate(drop.at, now) : 'the renewal'}: ${drop.to} seats${drop.price ? `, ${priceText(drop.price)}` : ''}${per ? ` (saves ${per.display})` : ''}. Until then the seat stays free for someone new.`
-                : `The seat stays paid and free for someone new (${drop.from} seats).`}
+                // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+                ? tr('labib.team.drop.on', {
+                  when: drop.at ? dateWords(drop.at, now) : tr('labib.team.drop.renewal'),
+                  seats: drop.to,
+                  price: drop.price ? tr('labib.team.drop.price', { price: priceAWord(drop.price) }) : '',
+                  saves: per ? tr('labib.team.drop.saves', { price: priceWords(per) }) : '',
+                })
+                : tr('labib.team.drop.keep', { from: drop.from })}
             </span>
           </span>
         </label>
       ) : (
-        <p className="text-note text-muted">Their seat stays{drop.reason ? `: ${drop.reason}` : '.'}</p>
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        <p className="text-note text-muted">{drop.reason ? tr('labib.team.drop.staysWhy', { why: iso(drop.reason) }) : tr('labib.team.drop.stays')}</p>
       )}
     </Dialog>
   );
@@ -485,13 +531,18 @@ export function InviteDialog({ view, t, open, onClose }: { view: CloudAccountVie
       open={open}
       onClose={onClose}
       size="md"
-      title={`Invite people to ${team.name}`}
-      description={`They sign in with their own email. ${free ? `${free} seat${free === 1 ? '' : 's'} left` : 'No seats left'}${per ? ` · each extra person is ${per.display} a ${interval === 'yearly' ? 'year' : 'month'}` : ''}.`}
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      title={tr('labib.team.inviteTitle', { team: iso(team.name) })}
+      description={tr('labib.team.inviteLine', {
+        left: free ? tn('labib.team.seatsLeft', free) : tr('labib.team.noSeatsLeft'),
+        per: per ? tr('labib.team.eachExtra', { price: priceAWord(per) }) : '',
+      })}
       footer={(
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{tr('labib.acct.cancel')}</Button>
           <Button variant="primary" disabled={!all.length || short > 0} loading={sending} onClick={() => void send()}>
-            {all.length > 1 ? `Send ${all.length} invites` : 'Send invite'}
+            {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+            {all.length > 1 ? tn('labib.team.sendInvites', all.length) : tr('labib.team.sendInvite')}
           </Button>
         </>
       )}
@@ -502,7 +553,8 @@ export function InviteDialog({ view, t, open, onClose }: { view: CloudAccountVie
           onClick={() => input.current?.focus()}
         >
           {emails.map((e) => <Chip key={e} label={e} onRemove={() => setEmails((m) => m.filter((x) => x !== e))} />)}
-          {bad.map((e) => <Chip key={`bad-${e}`} label={e} bad title={onTeam.has(e) ? 'Already on the team or invited' : 'Not an email address'} onRemove={() => setBad((m) => m.filter((x) => x !== e))} />)}
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          {bad.map((e) => <Chip key={`bad-${e}`} label={e} bad title={tr(onTeam.has(e) ? 'labib.team.alreadyOn' : 'labib.team.notEmail')} onRemove={() => setBad((m) => m.filter((x) => x !== e))} />)}
           <input
             ref={input}
             value={text}
@@ -510,39 +562,55 @@ export function InviteDialog({ view, t, open, onClose }: { view: CloudAccountVie
             onKeyDown={onKey}
             onBlur={() => { if (text.trim()) commit(); }}
             onPaste={(e) => { const v = e.clipboardData.getData('text'); if (/[,;\s]/.test(v.trim())) { e.preventDefault(); commit(`${text} ${v}`); } }}
-            placeholder={emails.length || bad.length ? '' : 'Add emails, separated by commas'}
-            aria-label="Emails to invite"
+            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+            placeholder={emails.length || bad.length ? '' : tr('labib.team.emailsPlaceholder')}
+            aria-label={tr('labib.team.emailsAria')}
+            dir="auto"
             spellCheck={false}
             autoComplete="off"
             className="h-7 min-w-40 flex-1 bg-transparent px-1 text-copy text-fg outline-none placeholder:text-muted"
           />
         </div>
-        {bad.length ? <p className="-mt-2 text-note text-warning">{bad.some((b) => onTeam.has(b)) ? 'Some are already on the team or invited; ' : ''}{bad.some((b) => !onTeam.has(b)) ? 'some aren’t email addresses; ' : ''}they won’t be invited.</p> : null}
+        {bad.length ? <p className="-mt-2 text-note text-warning">{badWords(bad.some((b) => onTeam.has(b)), bad.some((b) => !onTeam.has(b)))}</p> : null}
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-copy font-medium text-fg">Role</span>
-          <SettingsSegmented label="Role" value={role} onChange={setRole} options={[{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} />
-          <span className="text-note text-muted">{teamRoleNote(role)}</span>
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          <span className="text-copy font-medium text-fg">{tr('labib.team.role')}</span>
+          <SettingsSegmented label={tr('labib.team.role')} value={role} onChange={setRole} options={[{ value: 'member', label: tr('labib.acct.role.member') }, { value: 'admin', label: tr('labib.acct.role.admin') }]} />
+          <span className="text-note text-muted">{tr(role === 'admin' ? 'labib.team.adminNote' : 'labib.team.memberNote')}</span>
         </div>
         {short > 0 ? (
           <div className="flex items-start gap-2.5 rounded-card bg-warning-soft p-3 text-ui leading-5 text-warning">
             <Icon icon={AlertTriangle} size={15} className="mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
               {!check.ok ? check.reason
-                : preview ? `${preview.chargeNow ? `${preview.chargeNow.display} is charged now for the time left. ` : ''}${preview.recurring ? `From then on: ${priceText(preview.recurring)}.` : ''}`
-                : `${peopleText(all.length)}, ${free ? `${free} seat${free === 1 ? '' : 's'}` : 'no seats'} left. Add ${short} seat${short === 1 ? '' : 's'}${per ? ` (${per.display} a ${interval === 'yearly' ? 'year' : 'month'} each, charged now for the time left)` : ''}?`}
+                // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+                : preview ? `${preview.chargeNow ? tr('labib.team.chargedNow', { price: priceWords(preview.chargeNow) }) : ''}${preview.recurring ? tr('labib.team.fromThen', { price: priceAWord(preview.recurring) }) : ''}`
+                : tr('labib.team.short', {
+                  people: peopleWords(all.length),
+                  left: free ? tn('labib.team.seatsLeft', free) : tr('labib.team.noSeatsLeft'),
+                  seats: tn('labib.team.seats', short),
+                  each: per ? tr('labib.team.shortEach', { price: priceAWord(per) }) : '',
+                })}
             </div>
             {!check.ok ? (
-              <Button size="xs" variant="outline" className="shrink-0" onClick={() => { onClose(); ui.openSettings('billing'); }}>Change plan</Button>
+              // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+              <Button size="xs" variant="outline" className="shrink-0" onClick={() => { onClose(); ui.openSettings('billing'); }}>{tr('labib.team.changePlan')}</Button>
             ) : preview ? (
-              <Button size="xs" variant="primary" className="shrink-0" loading={changing} onClick={() => void confirmSeats()}>Add {short} seat{short === 1 ? '' : 's'}</Button>
+              <Button size="xs" variant="primary" className="shrink-0" loading={changing} onClick={() => void confirmSeats()}>{tr('labib.team.addN', { seats: tn('labib.team.seats', short) })}</Button>
             ) : (
-              <Button size="xs" variant="primary" className="shrink-0" loading={previewing} onClick={() => void addSeats()}>Add {short} seat{short === 1 ? '' : 's'}</Button>
+              // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+              <Button size="xs" variant="primary" className="shrink-0" loading={previewing} onClick={() => void addSeats()}>{tr('labib.team.addN', { seats: tn('labib.team.seats', short) })}</Button>
             )}
           </div>
         ) : null}
       </div>
     </Dialog>
   );
+}
+
+/** LABIB: why some typed addresses won't be invited, as one sentence in the interface's language */
+function badWords(on: boolean, notEmail: boolean): string {
+  return tr(on && notEmail ? 'labib.team.bad.both' : on ? 'labib.team.bad.on' : 'labib.team.bad.email');
 }
 
 function Chip({ label, bad, title, onRemove }: { label: string; bad?: boolean; title?: string; onRemove: () => void }) {
@@ -623,20 +691,23 @@ export function DangerGroup({ t }: { t: CloudTeamView }) {
   const leave = async () => { if (await leaveTeam(team.id)) { forgetTeamCloud(team.id); setOpen(false); } };
   const closes = team.canManage && !!team.plan && !team.subscription?.cancelAtPeriodEnd;
   return (
-    <SettingsGroup title="Danger zone" bare>
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <SettingsGroup title={tr('labib.team.dangerZone')} anchor="Danger zone" bare>
       <div className="divide-y divide-[color-mix(in_srgb,var(--ab-danger)_18%,transparent)] overflow-hidden rounded-card border border-[color-mix(in_srgb,var(--ab-danger)_32%,transparent)]">
         <LinkRow
           lead={null}
-          title={`Leave ${team.name}`}
-          description={`Your devices lose ${teamComputerLong(team.name)} at once. What you made stays with the team.`}
-          action={<Button size="sm" variant="danger" icon={LogOut} onClick={() => setOpen(true)}>Leave team</Button>}
+          // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+          title={tr('labib.team.leave', { team: iso(team.name) })}
+          description={tr('labib.team.leaveLine', { computer: teamComputerWords(team.name) })}
+          action={<Button size="sm" variant="danger" icon={LogOut} onClick={() => setOpen(true)}>{tr('labib.team.leaveTeam')}</Button>}
         />
         {closes ? (
           <LinkRow
             lead={null}
-            title={`Close ${team.name}`}
-            description={`Cancel the team’s plan in the billing page; it ends at the renewal, and the team’s computer is kept ${keepDaysText(CLOUD_ENDED_KEEP_DAYS)} after that, then deleted.`}
-            action={<Button size="sm" variant="danger" loading={portal} onClick={() => void openBilling(team.id)}>Cancel team plan</Button>}
+            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+            title={tr('labib.team.close', { team: iso(team.name) })}
+            description={tr('labib.team.closeLine', { days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) })}
+            action={<Button size="sm" variant="danger" loading={portal} onClick={() => void openBilling(team.id)}>{tr('labib.team.cancelTeamPlan')}</Button>}
           />
         ) : null}
       </div>
@@ -644,12 +715,14 @@ export function DangerGroup({ t }: { t: CloudTeamView }) {
         open={open}
         onClose={() => setOpen(false)}
         size="md"
-        title={`Leave ${team.name}?`}
-        description={`Your devices lose ${teamComputerLong(team.name)} at once. The bots, files and routines you made there stay with the team. An admin can invite you again.`}
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        title={tr('labib.team.leaveQ', { team: iso(team.name) })}
+        description={tr('labib.team.leaveDesc', { computer: teamComputerWords(team.name) })}
         footer={(
           <>
-            <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button variant="danger" icon={LogOut} loading={leaving} onClick={() => void leave()}>Leave team</Button>
+            {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+            <Button variant="ghost" onClick={() => setOpen(false)}>{tr('labib.acct.cancel')}</Button>
+            <Button variant="danger" icon={LogOut} loading={leaving} onClick={() => void leave()}>{tr('labib.team.leaveTeam')}</Button>
           </>
         )}
       />

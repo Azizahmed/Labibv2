@@ -6,8 +6,18 @@ import { create } from 'zustand';
 import { macDisplayName } from '@appubot/chat-core';
 import { MACHINE } from './platform';
 import { native } from './native';
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+import { machineParams } from './i18n'; // LABIB
 
 const FALLBACK = `This ${MACHINE}`;
+
+// LABIB: with no name from main the fallback reads in the interface's language ("This Mac" / "هذا الماك"), at the time
+// it is shown (the language can change after start); a real name is the person's own and stays as it is
+const shown = (name: string): string => {
+  if (name !== FALLBACK) return name;
+  const own = machineParams().thisMachine;
+  return own.charAt(0).toUpperCase() + own.slice(1);
+};
 
 const useMacNameStore = create<{ name: string }>(() => ({ name: FALLBACK }));
 
@@ -29,11 +39,13 @@ function start(): void {
 /** This Mac's name now, outside React (what a cloud computer's device list calls it). */
 export function macName(): string {
   start();
-  return useMacNameStore.getState().name;
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  return shown(useMacNameStore.getState().name); // LABIB
 }
 
 /** This Mac's name ("Sarthak’s MacBook Pro"), else "This Mac". */
 export function useMacName(): string {
   start();
-  return useMacNameStore((s) => s.name);
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  return shown(useMacNameStore((s) => s.name)); // LABIB
 }

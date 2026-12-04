@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import type { CloudAccountView, CloudInterval, CloudPlanChangePreview, CloudTeamView } from '@appubot/protocol';
-import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, intervalLabel, peopleText, priceText, shortDate, computerDisplayName } from '@appubot/chat-core';
-import { t } from '@appubot/chat-core'; // LABIB: the billing page's line in both languages
+import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS } from '@appubot/chat-core';
+import { t, tn } from '@appubot/chat-core'; // LABIB: the billing page's line in both languages
+// LABIB: every line of the page through t() in both languages; prices, dates and counts in the interface's language,
+// set apart from the Arabic around them so "SAR 199 + 4 extra seats × SAR 75" keeps its order right to left
+import { computerWords, dateWords, intervalWords, keepDaysWords, peopleWords, priceAWord, priceWords, question } from '@labib/ui/accountPages';
 import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
 import { useNow } from '../../../lib/hooks';
-import { MACHINE } from '../../../lib/platform';
+import { machineParams } from '../../../lib/i18n'; // LABIB: "this Mac" in the interface's language
 import { ui } from '../../../lib/store';
 import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, useCloud } from '../../cloud/cloudAccount';
 import { CloudSignIn } from '../../cloud/CloudSignIn';
@@ -13,10 +16,11 @@ import { InviteCard, SeatsDialog } from '../../cloud/CloudTeams';
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../../cloud/Paywall';
 import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '../../cloud/PlanParts';
 import {
-  cloudPhase, creditFact, hasPersonalPlan, ownComputerName, perText, phaseWords, planCard, planMove, planMoveLabel, planName, planStatus, seatsBreakdown, seatsFree,
-  teamAsView, teamCard, yearlySaving, type CloudPhase, type PaywallCard,
+  cloudPhase, creditFact, hasPersonalPlan, ownComputerName, perText, phaseWords, planCard, planMove, planName, planStatus, seatsBreakdown, seatsFree,
+  teamAsView, teamCard, yearlySaving, type CloudPhase, type PaywallCard, type PlanMove,
 } from '../../cloud/cloudView';
-import { YOUR_COMPUTER_CAP, exportOnlyText, teamComputerLong } from '../../cloud/names';
+// LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+import { exportOnlyText, teamComputerLong } from '../../cloud/names';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
 import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState } from './shared';
@@ -65,32 +69,36 @@ function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: 
 /** The band, the badge and the second fact for a computer's phase (the person's own or a team's). */
 function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean }, now: number) {
   const fix = (label: string) => <Button size="xs" variant="primary" loading={opts.portalLoading} onClick={() => void openBilling(opts.team)}>{label}</Button>;
-  const whose = opts.team ? 'the team’s computer' : 'your computer';
+  const who = opts.team ? 'team' : 'own'; // LABIB: whose computer the sentences name
   let band: ReactNode = null;
   let fact: Fact | null = null;
   switch (phase) {
     case 'past-due':
-      band = <Band tone="danger" action={fix('Update card')}>The last payment didn’t go through. {opts.pastDueEndsAt ? `Update the card by ${shortDate(opts.pastDueEndsAt, now)} to keep ${whose} running.` : `Update the card to keep ${whose} running.`}</Band>;
-      fact = { label: 'Payment', value: 'Didn’t go through', tone: 'danger', sub: opts.pastDueEndsAt ? `Pauses ${shortDate(opts.pastDueEndsAt, now)}` : 'Retrying' };
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      band = <Band tone="danger" action={fix(t('labib.acct.updateCard'))}>{opts.pastDueEndsAt ? t(`labib.acct.band.pastDueBy.${who}`, { date: dateWords(opts.pastDueEndsAt, now) }) : t(`labib.acct.band.pastDue.${who}`)}</Band>;
+      fact = { label: t('labib.acct.fact.payment'), value: t('labib.acct.fact.failed'), tone: 'danger', sub: opts.pastDueEndsAt ? t('labib.acct.fact.pauses', { date: dateWords(opts.pastDueEndsAt, now) }) : t('labib.acct.fact.retrying') };
       break;
     case 'on-hold':
-      band = <Band tone="danger" action={fix('Update card')}>{opts.team ? 'The team’s computer' : 'Your computer'} is paused: the payment didn’t go through. {opts.team ? 'Its' : 'Your'} bots and files are kept {opts.exportUntil ? `until ${shortDate(opts.exportUntil, now)}` : `for ${keepDaysText(CLOUD_KEEP_DAYS)}`}, then deleted.</Band>;
-      fact = { label: 'Payment', value: 'On hold', tone: 'danger', sub: 'Paused until it’s paid' };
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      band = <Band tone="danger" action={fix(t('labib.acct.updateCard'))}>{opts.exportUntil ? t(`labib.acct.band.onHoldUntil.${who}`, { date: dateWords(opts.exportUntil, now) }) : t(`labib.acct.band.onHoldFor.${who}`, { days: keepDaysWords(CLOUD_KEEP_DAYS) })}</Band>;
+      fact = { label: t('labib.acct.fact.payment'), value: t('labib.acct.fact.onHold'), tone: 'danger', sub: t('labib.acct.fact.pausedUntilPaid') };
       break;
     case 'ending':
-      band = <Band tone="warning" action={fix('Keep my plan')}>The {opts.plan} plan ends on {opts.periodEnd ? shortDate(opts.periodEnd, now) : 'the renewal'}. {opts.team ? 'Its' : 'Your'} bots and files are kept for {keepDaysText(CLOUD_ENDED_KEEP_DAYS)} after, then deleted.</Band>;
-      fact = { label: 'Ends on', value: opts.periodEnd ? shortDate(opts.periodEnd, now) : 'At the renewal', tone: 'warning', sub: 'No more charges' };
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      band = <Band tone="warning" action={fix(t('labib.acct.keepMyPlan'))}>{t(`labib.acct.band.ending.${who}`, { plan: opts.plan, date: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.theRenewal'), days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) })}</Band>;
+      fact = { label: t('labib.acct.fact.endsOn'), value: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.fact.atRenewal'), tone: 'warning', sub: t('labib.acct.fact.noMoreCharges') };
       break;
     case 'export-only': case 'suspended':
       band = <Band tone="neutral">{phase === 'export-only' ? exportOnlyText(opts.plan, opts.exportUntil, now) : phaseWords(phase).line}</Band>;
       break;
     default:
       if (opts.scheduled?.length) {
-        band = <Band tone="neutral" action={opts.onKeep ? <Button size="xs" variant="outline" loading={opts.keepLoading} onClick={opts.onKeep}>Keep {opts.plan}</Button> : undefined}>{opts.scheduled.join('. ')}.</Band>;
+        band = <Band tone="neutral" action={opts.onKeep ? <Button size="xs" variant="outline" loading={opts.keepLoading} onClick={opts.onKeep}>{t('labib.acct.keepPlan', { plan: opts.plan })}</Button> : undefined}>{t('labib.acct.sentences', { text: opts.scheduled.join(t('labib.acct.sentenceJoin')) })}</Band>;
       }
       // on its free trial: nothing charged yet, the first charge the day it ends
-      fact = opts.trialEndsAt ? { label: 'First charge', value: shortDate(opts.trialEndsAt, now), sub: 'Free until then. Cancel before and you pay nothing' }
-        : opts.periodEnd ? { label: 'Next charge', value: shortDate(opts.periodEnd, now), sub: 'Renews by itself' } : null;
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      fact = opts.trialEndsAt ? { label: t('labib.acct.fact.firstCharge'), value: dateWords(opts.trialEndsAt, now), sub: t('labib.acct.fact.freeUntil') }
+        : opts.periodEnd ? { label: t('labib.acct.fact.nextCharge'), value: dateWords(opts.periodEnd, now), sub: t('labib.acct.fact.renews') } : null;
   }
   return { band, fact };
 }
@@ -112,14 +120,16 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
     scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal,
   }, now);
   const facts: Fact[] = ended ? [] : [
-    { label: 'Price', value: price ? perText(price) : card.price || name, sub: sub.interval === 'yearly' ? 'Billed yearly' : <>Billed monthly{save ? <> · <QuietLink onClick={onYearly}>Save {save} yearly</QuietLink></> : null}</> },
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    { label: t('labib.acct.fact.price'), value: price ? perText(price) : card.price || name, sub: sub.interval === 'yearly' ? t('labib.acct.fact.billedYearly') : <>{t('labib.acct.fact.billedMonthly')}{save ? <> · <QuietLink onClick={onYearly}>{t('labib.acct.saveYearly', { amount: save })}</QuietLink></> : null}</> },
     ...(fact ? [fact] : []),
-    ...(credit ? [(() => { const c = creditFact(credit, now); return { label: 'Claude launch bonus', value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
+    ...(credit ? [(() => { const c = creditFact(credit, now); return { label: t('labib.acct.fact.bonus'), value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
   ];
   const menu: (MenuItem | 'separator')[] = ended ? [] : [
-    { label: 'Manage billing', icon: ExternalLink, onSelect: () => void openBilling() },
-    ...(save ? [{ label: `Switch to yearly (save ${save})`, onSelect: onYearly }] : []),
-    ...(phase !== 'ending' ? ['separator' as const, { label: 'Cancel plan', danger: true, onSelect: () => void openBilling() }] : []),
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    { label: t('labib.acct.manageBilling'), icon: ExternalLink, onSelect: () => void openBilling() },
+    ...(save ? [{ label: t('labib.acct.switchYearlySave', { amount: save }), onSelect: onYearly }] : []),
+    ...(phase !== 'ending' ? ['separator' as const, { label: t('labib.acct.cancelPlan'), danger: true, onSelect: () => void openBilling() }] : []),
   ];
   return (
     <PlanCardBox
@@ -128,14 +138,16 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
       title={ownComputerName(view)}
       badges={<>
         <Badge>{name}</Badge>
-        {sub.interval === 'yearly' ? <Badge tone="accent">{intervalLabel(sub.interval)}</Badge> : null}
+        {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+        {sub.interval === 'yearly' ? <Badge tone="accent">{intervalWords(sub.interval)}</Badge> : null}
         <Badge tone={status.tone} dot>{status.label}</Badge>
       </>}
-      line={[YOUR_COMPUTER_CAP, card.shape].filter(Boolean).join(' · ')}
+      line={[t('labib.acct.yourComputerCap'), card.shape].filter(Boolean).join(' · ')}
       actions={ended ? null : (
         <>
-          {card.attention || phase === 'ending' ? null : <Button size="sm" variant="outline" onClick={onChange}>Change plan</Button>}
-          <MoreMenu items={menu} label="More for your plan" />
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          {card.attention || phase === 'ending' ? null : <Button size="sm" variant="outline" onClick={onChange}>{t('labib.acct.changePlan')}</Button>}
+          <MoreMenu items={menu} label={t('labib.acct.moreOwn')} />
         </>
       )}
       facts={facts}
@@ -143,76 +155,87 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   );
 }
 
+/** LABIB: "This Mac" from "this Mac" (Arabic has no capitals) */
+const capFirst = (s: string): string => s.replace(/^./, (c) => c.toUpperCase());
+
 function FreePlanCard() {
   return (
     <PlanCardBox
       tile={<MacTile size={44} />}
-      title="Free"
-      badges={<Badge>This {MACHINE}</Badge>}
-      line={`Your bots work while this ${MACHINE} is awake and Labib is open.`}
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      title={t('labib.acct.free')}
+      badges={<Badge>{capFirst(machineParams().thisMachine)}</Badge>}
+      line={t('labib.acct.freeLine', machineParams())}
     />
   );
 }
 
-function TeamPlanCard({ view, t, onChange, onSeats }: { view: CloudAccountView; t: CloudTeamView; onChange: () => void; onSeats: () => void }) {
+function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountView; t: CloudTeamView; onChange: () => void; onSeats: () => void }) {
   const now = useNow();
   const busy = useCloud((s) => s.busy);
-  const team = t.team;
-  const card = teamCard(view, t, now);
+  const team = tm.team; // LABIB: `t` is the strings
+  const card = teamCard(view, tm, now);
   const plan = team.plan ? planName(view, team.plan) : '';
   if (!team.canManage) {
     return (
       <PlanCardBox
         tile={<CloudTile team={team.name} size={44} />}
-        title={computerDisplayName({ team: team.name })}
+        title={computerWords({ team: team.name })}
         badges={plan ? <Badge>{plan}</Badge> : null}
-        line={`You’re a member · ${peopleText(team.members)} · its admins handle the plan and billing`}
-        actions={<Button size="sm" variant="ghost" onClick={() => ui.openSettings('team')}>Open Team<Icon icon={ChevronRight} size={12} className="text-muted" /></Button>}
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        line={t('labib.acct.memberLine', { people: peopleWords(team.members) })}
+        actions={<Button size="sm" variant="ghost" onClick={() => ui.openSettings('team')}>{t('labib.acct.openTeam')}<Icon icon={ChevronRight} size={12} className="text-muted" /></Button>}
       />
     );
   }
-  const tv = teamAsView(view, t);
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const tv = teamAsView(view, tm);
   const phase = cloudPhase(tv);
   const sub = team.subscription;
   const status = planStatus(phase, !!sub?.trialEndsAt);
   const free = seatsFree(team);
   const work = team.plan ? view.catalog?.work?.plans.find((p) => p.id === team.plan) : undefined;
-  const credit = t.computer?.credit;
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const credit = tm.computer?.credit;
   const { band, fact } = phaseParts(phase, {
-    plan: plan || 'team', team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}),
+    plan: plan || t('labib.acct.teamPlanFallback'), team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}),
     scheduled: card.scheduled, onKeep: () => void cancelPlanChange(team.id), keepLoading: !!busy[busyKey('cancelPlanChange', team.id)], portalLoading: !!busy[busyKey('portal', team.id)],
   }, now);
-  const price = card.price.replace(/ a (month|year)$/, ' / $1');
+  const price = card.per || card.price; // LABIB: "SAR 499 / month" in the interface's language (was a regex on the English)
   const facts: Fact[] = team.plan ? [
-    { label: 'Price', value: price || plan, sub: seatsBreakdown(view, team) || (work ? '' : undefined) },
+    { label: t('labib.acct.fact.price'), value: price || plan, sub: seatsBreakdown(view, team) || (work ? '' : undefined) },
     ...(team.seats ? [{
-      label: 'Seats', value: `${team.used} of ${team.seats} used`, meter: team.used / team.seats,
-      sub: <><QuietLink onClick={onSeats}>Change seats</QuietLink>{free ? ` · ${free} open` : ''}</>,
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      label: t('labib.acct.fact.seats'), value: t('labib.acct.seatsUsedShort', { used: team.used, seats: team.seats }), meter: team.used / team.seats,
+      sub: <><QuietLink onClick={onSeats}>{t('labib.acct.changeSeats')}</QuietLink>{free ? ` · ${tn('labib.acct.seatsOpen', free)}` : ''}</>,
     } satisfies Fact] : []),
     ...(fact ? [fact] : []),
-    ...(credit ? [(() => { const c = creditFact(credit, now); return { label: 'Claude launch bonus', value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
+    ...(credit ? [(() => { const c = creditFact(credit, now); return { label: t('labib.acct.fact.bonus'), value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
   ] : [];
   const menu: (MenuItem | 'separator')[] = [
-    { label: 'Manage billing', icon: ExternalLink, onSelect: () => void openBilling(team.id) },
-    ...(team.plan && team.seats ? [{ label: 'Change seats', icon: Users, onSelect: onSeats }] : []),
-    { label: 'People and roles', onSelect: () => ui.openSettings('team') },
-    ...(team.plan && phase !== 'ending' ? ['separator' as const, { label: 'Cancel the team’s plan', danger: true, onSelect: () => void openBilling(team.id) }] : []),
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    { label: t('labib.acct.manageBilling'), icon: ExternalLink, onSelect: () => void openBilling(team.id) },
+    ...(team.plan && team.seats ? [{ label: t('labib.acct.changeSeats'), icon: Users, onSelect: onSeats }] : []),
+    { label: t('labib.acct.peopleRoles'), onSelect: () => ui.openSettings('team') },
+    ...(team.plan && phase !== 'ending' ? ['separator' as const, { label: t('labib.acct.cancelTeamPlan'), danger: true, onSelect: () => void openBilling(team.id) }] : []),
   ];
   return (
     <PlanCardBox
       band={band}
       tile={<CloudTile team={team.name} size={44} />}
-      title={computerDisplayName({ team: team.name })}
+      title={computerWords({ team: team.name })}
       badges={<>
         {plan ? <Badge>{plan}</Badge> : null}
-        {team.interval === 'yearly' ? <Badge tone="accent">{intervalLabel(team.interval)}</Badge> : null}
+        {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+        {team.interval === 'yearly' ? <Badge tone="accent">{intervalWords(team.interval)}</Badge> : null}
         {team.plan ? <Badge tone={status.tone} dot>{status.label}</Badge> : null}
       </>}
-      line={`${teamComputerLong(team.name)} · you’re an admin`}
+      line={`${teamComputerLong(team.name)} · ${t('labib.acct.youAdmin')}`}
       actions={(
         <>
-          {team.plan && !card.attention && phase !== 'ending' ? <Button size="sm" variant="outline" onClick={onChange}>Change plan</Button> : null}
-          <MoreMenu items={menu} label={`More for ${computerDisplayName({ team: team.name })}`} />
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          {team.plan && !card.attention && phase !== 'ending' ? <Button size="sm" variant="outline" onClick={onChange}>{t('labib.acct.changePlan')}</Button> : null}
+          <MoreMenu items={menu} label={t('labib.acct.moreFor', { name: computerWords({ team: team.name }) })} />
         </>
       )}
       facts={facts}
@@ -223,31 +246,35 @@ function TeamPlanCard({ view, t, onChange, onSeats }: { view: CloudAccountView; 
 /** The cards for a plan being changed (or a new team): opened from a card's Change plan or Start a team. */
 function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccountView; chooser: NonNullable<Chooser>; onClose: () => void; onPending: (p: Pending) => void }) {
   const sub = view.account?.subscription;
-  const t = chooser.kind === 'team' ? (view.teams ?? []).find((x) => x.team.id === chooser.team) : undefined;
-  const seats = t?.team.seats ?? t?.team.used;
+  const tv = chooser.kind === 'team' ? (view.teams ?? []).find((x) => x.team.id === chooser.team) : undefined; // LABIB: `t` is the strings
+  const seats = tv?.team.seats ?? tv?.team.used;
   const current: CurrentPlan | undefined = chooser.kind === 'own' && sub ? { plan: sub.plan, interval: sub.interval }
-    : t?.team.plan ? { plan: t.team.plan, interval: t.team.interval ?? 'monthly', ...(seats ? { seats } : {}) } : undefined;
+    : tv?.team.plan ? { plan: tv.team.plan, interval: tv.team.interval ?? 'monthly', ...(seats ? { seats } : {}) } : undefined;
   const choice = usePlanChoice({ kind: chooser.kind === 'own' ? 'personal' : 'work', ...(current ? { interval: current.interval } : {}), ...(seats ? { members: seats } : {}) });
   const [asking, setAsking] = useState<string | null>(null);
-  const title = chooser.kind === 'own' ? 'Change your plan' : chooser.kind === 'team' ? `Change ${t?.team.name ?? 'the team'}’s plan` : 'Start a team';
-  const used = t?.team.used ?? 0;
-  const blocked = t && choice.members < used ? `${peopleText(used)} are on ${t.team.name} or invited: remove someone in Settings › Team first.` : undefined;
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  const title = chooser.kind === 'own' ? t('labib.acct.chooser.own') : chooser.kind === 'team' ? (tv ? t('labib.acct.chooser.team', { team: tv.team.name }) : t('labib.acct.chooser.theTeam')) : t('labib.acct.startTeam');
+  const used = tv?.team.used ?? 0;
+  const blocked = tv && choice.members < used ? t('labib.acct.chooser.blocked', { people: peopleWords(used), team: tv.team.name }) : undefined;
 
   const pick = async (c: PaywallCard, interval: CloudInterval, members: number) => {
     if (chooser.kind === 'new-team' || !current) { setAsking(c.id); await buyCloud(c.id, interval, members); setAsking(null); return; }
-    const team = t?.team.id;
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    const team = tv?.team.id;
     const order = (team ? view.catalog?.work?.plans : view.catalog?.plans)?.map((p) => p.id) ?? [];
     const move = planMove(order, current, { plan: c.id, interval, ...(team ? { seats: members } : {}) });
     setAsking(c.id);
     const preview = await previewPlanChange(c.id, interval, team, team ? members : undefined);
     setAsking(null);
     if (!preview) return;
-    const label = move === 'seats' ? `Change to ${peopleText(members)}` : planMoveLabel(move, c.name, interval);
-    onPending({ title: `${label}?`, confirm: label, preview, run: () => changePlan(c.id, interval, team, team ? members : undefined) });
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    const label = move === 'seats' ? t('labib.acct.changeTo', { people: peopleWords(members) }) : moveLabel(move, c.name, interval);
+    onPending({ title: question(label), confirm: label, preview, run: () => changePlan(c.id, interval, team, team ? members : undefined) });
   };
 
   return (
-    <Section id="billing-chooser" title={title} action={<Button size="icon-sm" variant="ghost" icon={X} aria-label="Close the plans" onClick={onClose} />}>
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <Section id="billing-chooser" title={title} action={<Button size="icon-sm" variant="ghost" icon={X} aria-label={t('labib.acct.closePlans')} onClick={onClose} />}>
       {view.catalog ? (
         <PlanCards
           view={view}
@@ -258,7 +285,8 @@ function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccoun
           loadingId={asking}
           onPick={(c, i, m) => void pick(c, i, m)}
         />
-      ) : <SettingsEmptyState>The plans show once Labib reaches its servers.</SettingsEmptyState>}
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      ) : <SettingsEmptyState>{t('labib.acct.plansOffline')}</SettingsEmptyState>}
     </Section>
   );
 }
@@ -275,7 +303,8 @@ export function BillingSection() {
   const [showPlans, setShowPlans] = useState(false);
   const [seatsFor, setSeatsFor] = useState<string | null>(null);
   useCloudRefresh();
-  if (supported === false) return <SettingsEmptyState>Update Labib to see your plan.</SettingsEmptyState>;
+  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+  if (supported === false) return <SettingsEmptyState>{t('labib.acct.updateToSee')}</SettingsEmptyState>;
   if (!view) return <SectionLoading />;
 
   const phase = cloudPhase(view);
@@ -302,7 +331,8 @@ export function BillingSection() {
   const yearly = async () => {
     if (!sub) return;
     const preview = await previewPlanChange(sub.plan, 'yearly');
-    if (preview) setPending({ title: 'Switch to yearly?', confirm: 'Switch to yearly', preview, run: () => changePlan(sub.plan, 'yearly') });
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    if (preview) setPending({ title: question(t('labib.acct.switchYearly')), confirm: t('labib.acct.switchYearly'), preview, run: () => changePlan(sub.plan, 'yearly') });
   };
   const confirm = async () => {
     if (!pending) return;
@@ -316,7 +346,8 @@ export function BillingSection() {
 
   // the anchor the search and the switcher land on, whatever the group's title says
   const planGroup = (
-    <Section id={settingAnchorId(BILLING_PLAN_TITLE)} title={teams.length ? 'Your plans' : BILLING_PLAN_TITLE}>
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <Section id={settingAnchorId(BILLING_PLAN_TITLE)} title={t(teams.length ? 'labib.acct.yourPlans' : 'labib.acct.yourPlan')}>
       <div className="flex flex-col gap-3">
         {personal ? <OwnPlanCard view={view} phase={phase} onChange={() => open({ kind: 'own' })} onYearly={() => void yearly()} /> : <FreePlanCard />}
         {teams.map((t) => (
@@ -328,18 +359,20 @@ export function BillingSection() {
   );
 
   const plansGroup = plansOpen ? (
-    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? 'Start again' : 'Get your Labib computer'} description="Your bots keep working 24/7 in the cloud, even when this computer sleeps.">
+    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={t(personal ? 'labib.acct.startAgain' : 'labib.acct.getComputer')} description={t('labib.acct.getComputerLine')}>
       {view.catalog ? (
         <PlanCards view={view} choice={choice} mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} />
-      ) : <SettingsEmptyState>The plans show once Labib reaches its servers.</SettingsEmptyState>}
+      // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+      ) : <SettingsEmptyState>{t('labib.acct.plansOffline')}</SettingsEmptyState>}
     </Section>
   ) : view.signedIn && !live ? (
     <div id={settingAnchorId(BILLING_PLANS_TITLE)} className="scroll-mt-24"><SettingsCard>
       <LinkRow
         lead={<CloudTile size={32} />}
-        title="Your own Labib computer"
-        description={`Bots of your own, running 24/7 in the cloud.${cheapest ? ` From ${cheapest.display} a month.` : ''}`}
-        action={<Button size="sm" variant="outline" onClick={() => setShowPlans(true)}>See plans</Button>}
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        title={t('labib.acct.ownRow')}
+        description={cheapest ? `${t('labib.acct.ownRowLine')} ${t('labib.acct.fromAMonth', { price: priceWords(cheapest) })}` : t('labib.acct.ownRowLine')}
+        action={<Button size="sm" variant="outline" onClick={() => setShowPlans(true)}>{t('labib.cloudPromo.seePlans')}</Button>}
       />
     </SettingsCard></div>
   ) : null;
@@ -357,31 +390,35 @@ export function BillingSection() {
       {freeFirst ? planGroup : plansGroup}
 
       {live || managed.length ? (
-        <Section title="Payments">
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        <Section id={settingAnchorId('Payments')} title={t('labib.acct.payments')}>
           <SettingsCard>
             {live ? (
               <>
                 <LinkRow
                   lead={<RowIcon><Icon icon={CreditCard} size={16} /></RowIcon>}
-                  title="Payment method"
-                  description="Change the card your plan is charged to"
-                  action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy.portal} onClick={() => void openBilling()}>Update</Button>}
+                  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+                  title={t('labib.acct.paymentMethod')}
+                  description={t('labib.acct.paymentMethodLine')}
+                  action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy.portal} onClick={() => void openBilling()}>{t('labib.acct.update')}</Button>}
                 />
                 <LinkRow
                   lead={<RowIcon><Icon icon={FileText} size={16} /></RowIcon>}
-                  title="Invoices and receipts"
-                  description="Every receipt, your billing address and tax ID"
-                  action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy.portal} onClick={() => void openBilling()}>View</Button>}
+                  // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+                  title={t('labib.acct.invoices')}
+                  description={t('labib.acct.invoicesLine')}
+                  action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy.portal} onClick={() => void openBilling()}>{t('labib.acct.view')}</Button>}
                 />
               </>
             ) : null}
-            {managed.map((t) => (
+            {managed.map((tv) => (
               <LinkRow
-                key={t.team.id}
-                lead={<TeamTile name={t.team.name} size={32} />}
-                title={`${t.team.name}’s payments`}
-                description="The team’s card, receipts, billing address and tax ID"
-                action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy[busyKey('portal', t.team.id)]} onClick={() => void openBilling(t.team.id)}>Manage billing</Button>}
+                // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+                key={tv.team.id}
+                lead={<TeamTile name={tv.team.name} size={32} />}
+                title={t('labib.acct.teamPayments', { team: tv.team.name })}
+                description={t('labib.acct.teamPaymentsLine')}
+                action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy[busyKey('portal', tv.team.id)]} onClick={() => void openBilling(tv.team.id)}>{t('labib.acct.manageBilling')}</Button>}
               />
             ))}
           </SettingsCard>
@@ -391,18 +428,19 @@ export function BillingSection() {
       ) : null}
 
       {view.signedIn ? (
-        <Section title={BILLING_TEAMS_TITLE}>
+        // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+        <Section id={settingAnchorId(BILLING_TEAMS_TITLE)} title={t('labib.acct.teams')}>
           <SettingsCard>
             <LinkRow
               lead={<RowIcon><Icon icon={Users} size={16} /></RowIcon>}
-              title={teams.length ? 'Start another team' : 'Start a team'}
-              description={teams.length
-                ? `A separate computer with its own people, bots and bill. Your teams stay as they are.${workFrom(view)}`
-                : `One computer for your team, shared bots, roles and one bill.${workFrom(view)}`}
-              action={<Button size="sm" variant="outline" onClick={startTeam}>See Work plans</Button>}
+              // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+              title={t(teams.length ? 'labib.acct.startAnother' : 'labib.acct.startTeam')}
+              description={`${t(teams.length ? 'labib.acct.startAnotherLine' : 'labib.acct.startTeamLine')}${workFrom(view)}`}
+              action={<Button size="sm" variant="outline" onClick={startTeam}>{t('labib.acct.seeWorkPlans')}</Button>}
             />
           </SettingsCard>
-          {teams.length ? null : <p className="-mt-1 text-note leading-5 text-muted">Joining one? Ask its admin to invite {email ? <span className="text-fg-2">{email}</span> : 'your email'}.</p>}
+          {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+          {teams.length ? null : <p className="-mt-1 text-note leading-5 text-muted">{joinAsk(email)}</p>}
         </Section>
       ) : null}
 
@@ -415,8 +453,9 @@ export function BillingSection() {
         description={pending ? changeWords(pending.preview, now) : ''}
         footer={(
           <>
-            <Button variant="ghost" onClick={() => setPending(null)}>Cancel</Button>
-            <Button variant="primary" loading={Object.keys(busy).some((k) => k.startsWith('changePlan'))} onClick={() => void confirm()}>{pending?.confirm ?? 'Confirm'}</Button>
+            {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
+            <Button variant="ghost" onClick={() => setPending(null)}>{t('labib.acct.cancel')}</Button>
+            <Button variant="primary" loading={Object.keys(busy).some((k) => k.startsWith('changePlan'))} onClick={() => void confirm()}>{pending?.confirm ?? t('labib.acct.confirm')}</Button>
           </>
         )}
       />
@@ -427,13 +466,32 @@ export function BillingSection() {
 /** " From $29 a month." for Start a team ('' without the catalog) */
 function workFrom(view: CloudAccountView): string {
   const p = (view.catalog?.work?.plans ?? []).map((w) => w.base.monthly).filter((x) => !!x).sort((a, b) => a!.amount - b!.amount)[0];
-  return p ? ` From ${p.display} a month.` : '';
+  return p ? ` ${t('labib.acct.fromAMonth', { price: priceWords(p) })}` : ''; // LABIB: in the interface's language
+}
+
+/** LABIB: "Joining one? Ask its admin to invite <email>." with the email set apart (its own colour, left to right) */
+function joinAsk(email: string | undefined): ReactNode {
+  if (!email) return t('labib.acct.joinAsk', { email: t('labib.acct.yourEmail') });
+  const [before, after] = t('labib.acct.joinAsk').split('{email}');
+  return <>{before}<bdi dir="ltr" className="text-fg-2">{email}</bdi>{after}</>;
+}
+
+/** LABIB: a plan card's button in the interface's language (chat-core `planMoveLabel` is English) */
+function moveLabel(move: PlanMove, name: string, interval: CloudInterval): string {
+  switch (move) {
+    case 'upgrade': return t('labib.acct.move.upgrade', { plan: name });
+    case 'downgrade': return t('labib.acct.move.downgrade', { plan: name });
+    case 'interval': return t(interval === 'yearly' ? 'labib.acct.switchYearly' : 'labib.acct.switchMonthly');
+    case 'seats': return t('labib.acct.changeSeats');
+    default: return t('labib.acct.move.yours');
+  }
 }
 
 /** "$30 is charged now, less what's left of this period. From then on: $89 a month." / "It changes on 5 Dec. …" */
 function changeWords(p: CloudPlanChangePreview, now: number): string {
+  // LABIB: in the interface's language
   const when = p.when === 'immediate'
-    ? (p.chargeNow ? `${p.chargeNow.display} is charged now, less what’s left of this period.` : 'It applies now.')
-    : `It changes on ${shortDate(p.effectiveAt, now)}; until then nothing changes.`;
-  return p.recurring ? `${when} From then on: ${priceText(p.recurring)}.` : when;
+    ? (p.chargeNow ? t('labib.acct.change.chargeNow', { amount: priceWords(p.chargeNow) }) : t('labib.acct.change.now'))
+    : t('labib.acct.change.on', { date: dateWords(p.effectiveAt, now) });
+  return p.recurring ? `${when} ${t('labib.acct.change.then', { price: priceAWord(p.recurring) })}` : when;
 }
