@@ -1,8 +1,9 @@
 /**
  * The sidebar's foot (2026-11-27): who is signed in at the left, their picture and name, with Settings
  * and Account in its menu; the computer picker and a round Connect apps button at the right. The top strip keeps only
- * search and +. LABIB: all of these now sit on the icon rail at the sidebar's start (@labib/ui/rail): search, + and Hire a
- * team at its top, the computer picker, the Marketplace and the avatar at its foot.
+ * search and +. LABIB: all of these now sit on the icon rail at the sidebar's start (@labib/ui/rail): the computer picker,
+ * the Marketplace and the avatar at its foot; search, + and Hire a team are in the + menu beside the workspace switcher
+ * (the owner's mock, 2026-12-04).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -41,28 +42,32 @@ describe('sidebar foot', async () => {
     expect(render()).toContain('aria-label="Settings"');
   });
 
-  // LABIB: the icon rail (the owner's reference, 2026-12-01): Labib's mark, then the panel toggle, chats (#76), search, +, Hire a team and My tasks at
-  // its top (findings #72, #73); the computer picker, the Marketplace and the avatar last at its foot, under a short line; the
-  // list's own top strip has only the workspace button (none here: no workspaces in this test)
-  it('puts Labib\'s mark, the panel toggle, chats, search, +, Hire a team and My tasks at the rail\'s top, and the computer, the Marketplace and the avatar at its foot', () => {
+  // LABIB: the icon rail (the owner's reference, 2026-12-01; slimmer in the owner's mock, 2026-12-04): Labib's mark, then
+  // the panel toggle, Chats (#76) and My tasks at its top (findings #72, #73); the computer picker, the Marketplace and the
+  // avatar last at its foot, under a short line. Search, New agent and Hire a team left the rail for the + menu beside the
+  // workspace button at the list's top (no workspace button here: no workspaces in this test)
+  it('puts Labib\'s mark, the panel toggle, Chats and My tasks at the rail\'s top, the computer, the Marketplace and the avatar at its foot, and the + at the list\'s top', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     // LABIB: the sidebar's buttons moved to the icon rail
     const html = render();
     const railEnd = html.indexOf('</nav>');
     const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');
-    expect(top!.match(/<button/g)?.length).toBe(6); // LABIB: the panel toggle and Chats first (findings #72, #73, #76), My tasks («مهامي») after Hire a team
     expect(top).toMatch(/class="lb-rail-mark"><img src="data:image\/svg\+xml;[^"]*" [^>]*alt="Labib"/); // LABIB: Labib's mark (the theme's markSvg), not the workspace's
     const order = [...top!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
-    expect(order.slice(0, 3)).toEqual(['Hide chats', 'Chats', 'Search']); // LABIB: the panel toggle under the mark, then Chats (#76)
-    expect(top).toContain('aria-label="Search"');
-    expect(top).toMatch(/aria-label="(Hire a team|labib\.hire\.open)"/);
-    expect(top).toMatch(/aria-label="(My tasks|labib\.tasks\.rail)[^"]*"/); // LABIB: My tasks, its badge's count in its name
+    expect(order).toEqual(['Hide chats', 'Chats', expect.stringMatching(/^My tasks/)]); // LABIB: My tasks («مهامي»), its badge's count in its name
+    expect(top).not.toMatch(/aria-label="(Search|New bot|New agent|Hire a team)"/);
     expect(foot).toContain('lb-rail-line');
     const labels = [...foot!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
     expect(labels).toEqual([expect.stringMatching(/^Computer: /), 'Marketplace', expect.stringMatching(/, Settings$/)]);
     const list = html.slice(railEnd).split('<nav')[0]!;
-    expect(list).not.toContain('<button');
     expect(list).toContain('lb-rail-panelbar'); // LABIB: the workspace button's place (findings #72, #73)
+    // LABIB: the + beside it, its only button: a menu button, closed
+    const buttons = [...list.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toContain('aria-label="Search and add"');
+    expect(buttons[0]).toContain('aria-haspopup="menu"');
+    expect(buttons[0]).toContain('aria-expanded="false"');
+    expect(buttons[0]).toContain('class="lb-rail-plus');
   });
 
   // LABIB: the chats icon closes the chats panel (finding #73): the rail alone, the chat takes the rest of the window

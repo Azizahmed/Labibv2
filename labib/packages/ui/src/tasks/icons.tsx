@@ -11,6 +11,8 @@ function Svg({ size = 16, className, children, mirror, fill }: { size?: number; 
 
 type P = { size?: number; className?: string };
 export const ListChecks = (p: P) => <Svg {...p}><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /><path d="M13 6h8" /><path d="M13 12h8" /><path d="M13 18h8" /></Svg>;
+/** a clipboard with a check (Lucide's clipboard-check): My tasks' icon on the rail; nothing in it points, so it does not mirror */
+export const ClipboardCheck = (p: P) => <Svg {...p}><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></Svg>;
 export const CalendarIcon = (p: P) => <Svg {...p}><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></Svg>;
 export const Flag = (p: P) => <Svg {...p} fill="currentColor"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><path d="M4 22v-7" /></Svg>;
 export const ChevronEnd = (p: P) => <Svg {...p} mirror><path d="m9 18 6-6-6-6" /></Svg>;

@@ -28,7 +28,7 @@ const rail = (o: { mac?: boolean; mark?: boolean } = {}) => renderToStaticMarkup
   label: 'Quick actions',
   mac: o.mac ?? false,
   ...(o.mark === false ? {} : { mark: h('span', { id: 'mark' }) }),
-  top: [btn('Search'), btn('New bot'), btn('Hire a team')],
+  top: [btn('Hide chats'), btn('Chats'), btn('My tasks')],
   bottom: [btn('Computer'), btn('Marketplace'), h('span', { key: 'a', className: 'lb-rail-avatar' }, 'avatar')],
 }));
 
@@ -36,7 +36,7 @@ describe('the icon rail', () => {
   it('stacks the mark, the top group, a flexible space, then the line over the foot with the avatar last', () => {
     const out = rail();
     const at = (s: string) => { const i = out.indexOf(s); expect(i, s).toBeGreaterThanOrEqual(0); return i; };
-    const order = ['class="lb-rail-mark"', 'id="mark"', 'aria-label="Search"', 'aria-label="New bot"', 'aria-label="Hire a team"',
+    const order = ['class="lb-rail-mark"', 'id="mark"', 'aria-label="Hide chats"', 'aria-label="Chats"', 'aria-label="My tasks"',
       'class="lb-rail-space"', 'class="lb-rail-line"', 'aria-label="Computer"', 'aria-label="Marketplace"', 'lb-rail-avatar'].map(at);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(out).toMatch(/^<nav class="lb-rail" aria-label="Quick actions">/);
@@ -66,6 +66,8 @@ describe('the icon rail', () => {
     expect(t('labib.rail.chats.hide')).toBe('Hide chats');
     expect(t('labib.rail.chats.show')).toBe('Show chats');
     expect(t('labib.rail.account')).toBe('Account, Usage and Settings');
+    expect(t('labib.rail.plus')).toBe('Search and add');
+    expect(t('labib.rail.newAgent')).toBe('New agent');
     setLocale('ar');
     // Labib's Arabic joins the table once Arabic is picked (i18n.ts)
     await vi.waitFor(() => expect(t('labib.rail.label')).toBe('الإجراءات السريعة'));
@@ -73,6 +75,11 @@ describe('the icon rail', () => {
     expect(t('labib.rail.chats.hide')).toBe('إخفاء المحادثات');
     expect(t('labib.rail.chats.show')).toBe('إظهار المحادثات');
     expect(t('labib.rail.mark')).toBe('لبيب');
+    // the + beside the workspace switcher and its New agent row (Search and Hire a team are the app's words)
+    expect(t('labib.rail.plus')).toBe('البحث والإضافة');
+    expect(t('labib.rail.newAgent')).toBe('وكيل جديد');
+    expect(t('common.search')).toBe('بحث');
+    expect(t('labib.hire.open')).toBe('وظّف فريقًا');
     // Usage and Settings in the avatar's menu are the app's own words, in both languages
     expect(t('settings.page.usage')).toBe('الاستخدام');
     expect(t('common.settings')).toBe('الإعدادات');

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview, threadTitle } from '@appubot/chat-core';
 // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Usage and Settings in the account menu
-import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, LogOut, Mail, Pencil, Pin, Plus, Search, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
+import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, LogOut, Mail, Pencil, Pin, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -11,7 +11,7 @@ import { native } from '../../lib/native';
 import { IS_MAC, shortcut } from '../../lib/platform'; // LABIB: IS_MAC, the rail's top room under the traffic lights
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
-import { openHire, type HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui)
+import type { HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui; opened from the + menu, features/rail/PlusMenu.tsx)
 import { pinnedTiles } from '@labib/ui/pinnedTiles'; // LABIB: the pinned row's order and centring
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
@@ -33,6 +33,7 @@ import { LabibMark, LabibRail, PanelToggleButton, RAIL_BUTTON, RAIL_WIDTH, useCh
 import { ChatsRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76)
 import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
+import { PlusMenu } from '../../features/rail/PlusMenu'; // LABIB: the + beside the workspace switcher: Search, New agent, Hire a team
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -548,7 +549,8 @@ export function Sidebar() {
     // LABIB: the icon rail at the sidebar's start (@labib/ui/rail, the owner's reference, 2026-12-01), the list beside it
     // at its own width: the sidebar is the rail's width wider (LABIB: the rail alone while the chats panel is closed)
     <aside className="relative flex h-full shrink-0" style={{ width: (chatsOpen ? width : 0) + RAIL_WIDTH }}>
-      {/* LABIB: top to bottom: Labib's mark; the panel toggle, chats, search, + , Hire a team and My tasks; a flexible space; a short line, the
+      {/* LABIB: top to bottom: Labib's mark; the panel toggle, Chats and My tasks (search, New agent and Hire a team are in the
+          + menu beside the workspace switcher, the owner's mock, 2026-12-04); a flexible space; a short line, the
           computer picker, Connect apps (the Marketplace) and the person's avatar last (Usage and Settings in its menu) */}
       <LabibRail
         label={t('labib.rail.label')}
@@ -559,23 +561,6 @@ export function Sidebar() {
           <PanelToggleButton kit={{ Tooltip }} mac={IS_MAC} shortcut={shortcut('B')} controls="lb-chats-panel" className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           {/* LABIB: Chats: back to the chats and the last conversation from any page, active while the chat shows (#76) */}
           <ChatsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
-          <Tooltip label={`${t('common.search')} ${shortcut('K')}`} side="end">
-            <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
-              <Icon icon={Search} size={16} />
-            </button>
-          </Tooltip>
-          {/* + makes a bot, nothing else (the owner's call, 2026-11-18): a group starts from a bot's menu, Make a group */}
-          <Tooltip label={t('sidebar.newBot')} side="end">
-            <button type="button" aria-label={t('sidebar.newBot')} onClick={() => ui.openModal({ kind: 'new-bot' })} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
-              <Icon icon={Plus} size={17} />
-            </button>
-          </Tooltip>
-          {/* LABIB: Hire a team: the gallery of ready-made teams (and from it, a single agent from a starter) */}
-          <Tooltip label={t('labib.hire.open')} side="end">
-            <button type="button" aria-label={t('labib.hire.open')} onClick={() => openHire(hireBridge())} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
-              <Icon icon={Users} size={17} />
-            </button>
-          </Tooltip>
           {/* LABIB: My tasks («مهامي»): the page in the main area; its badge counts open tasks due today or overdue */}
           <TasksRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
         </>}
@@ -587,9 +572,10 @@ export function Sidebar() {
       />
       {chatsOpen ? ( // LABIB: the chats panel, closed from the rail (finding #73)
       <div id="lb-chats-panel" className="flex min-w-0 flex-1 flex-col">
-        {/* top strip: it drags the window. LABIB: its buttons moved to the icon rail; the workspace switcher is a full-width
-            button here ("Personal", findings #72, #73), under the window's own buttons in Arabic on Windows and Linux */}
-        <div className="drag lb-rail-panelbar"><WorkspacePanelSlot /></div>
+        {/* top strip: it drags the window. LABIB: its buttons moved to the icon rail; the workspace switcher fills it ("Personal",
+            findings #72, #73) beside a square + whose menu holds Search, New agent and Hire a team (the owner's mock,
+            2026-12-04), under the window's own buttons in Arabic on Windows and Linux */}
+        <div className="drag lb-rail-panelbar"><WorkspacePanelSlot /><PlusMenu /></div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>

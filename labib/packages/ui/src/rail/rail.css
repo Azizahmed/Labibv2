@@ -66,3 +66,19 @@ html[dir='rtl'] .lb-rail-flip { transform: scaleX(-1); }
 html[dir='rtl'][data-platform='win32'] .lb-rail-panelbar, html[dir='rtl'][data-platform='linux'] .lb-rail-panelbar {
   padding-block-start: calc(6px + env(titlebar-area-height, 0px));
 }
+
+/*
+ * The + beside the workspace switcher (the owner's mock, 2026-12-04): a square as tall as the switcher, in its raised
+ * look, on the switcher's end side. Its menu (Search, New agent, Hire a team) opens under it toward the panel's inside.
+ */
+.lb-rail-panelbar { gap: 8px; }
+.lb-rail-panelbar > .lb-ws { flex: 1 1 0%; min-width: 0; }
+.lb-rail-plus-anchor { flex-shrink: 0; }
+.lb-rail-plus {
+  display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px;
+  -webkit-app-region: no-drag; color: var(--ab-fg-2, var(--ab-fg));
+  background: var(--ab-content); box-shadow: inset 0 0 0 1px var(--ab-edge);
+}
+.lb-rail-plus:hover { background: color-mix(in srgb, var(--ab-fg) 4%, var(--ab-content)); color: var(--ab-fg); }
+.lb-rail-plus[aria-expanded='true'] { background: color-mix(in srgb, var(--ab-fg) 7%, var(--ab-content)); color: var(--ab-fg); }
+.lb-rail-plus:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--ab-edge), 0 0 0 2px var(--ab-ring); }

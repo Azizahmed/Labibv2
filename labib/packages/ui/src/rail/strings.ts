@@ -8,6 +8,9 @@ export const RAIL_EN: Table = {
   'labib.rail.chats': 'Chats',
   'labib.rail.chats.hide': 'Hide chats',
   'labib.rail.chats.show': 'Show chats',
+  // the + beside the workspace switcher (its menu: Search, New agent, Hire a team; Search and Hire a team are the app's words)
+  'labib.rail.plus': 'Search and add',
+  'labib.rail.newAgent': 'New agent',
 };
 
 export const RAIL_AR: Table = {
@@ -17,4 +20,6 @@ export const RAIL_AR: Table = {
   'labib.rail.chats': 'المحادثات',
   'labib.rail.chats.hide': 'إخفاء المحادثات',
   'labib.rail.chats.show': 'إظهار المحادثات',
+  'labib.rail.plus': 'البحث والإضافة',
+  'labib.rail.newAgent': 'وكيل جديد',
 };
