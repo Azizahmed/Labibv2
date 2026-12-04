@@ -34,6 +34,7 @@ import { ChatsRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail
 import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 import { PlusMenu } from '../../features/rail/PlusMenu'; // LABIB: the + beside the workspace switcher: Search, New agent, Hire a team
+import { startConnect } from '../../features/apps/appsData'; // LABIB: a hired ready agent's missing apps, connected the Apps way
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -61,6 +62,8 @@ export const hireBridge = (): HireBridge => ({
   homeDir: getState().system?.homeDir,
   teamFolders: getState().groups.flatMap((g) => (g.folder ? [g.folder] : [])),
   pickFolder: useCloudLink.getState().computer === 'cloud' ? undefined : async () => (await native().pickFiles({ directories: true }).catch(() => [] as string[]))[0] ?? null,
+  // LABIB: a ready agent's missing apps connect through the window's own Apps flow (Composio's sign-in first when needed)
+  connectApp: (slug) => startConnect({ slug, name: slug, categories: [], authKind: 'oauth' }),
 });
 /** a pinned bot's picture on its tile: three tiles across the default sidebar, each about 95×92 */
 const PINNED_AVATAR = 56;

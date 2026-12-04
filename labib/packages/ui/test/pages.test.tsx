@@ -9,6 +9,7 @@ import { TeamWizard } from '../src/TeamWizard';
 import { bundledCatalogue } from '../src/catalogueData';
 import { teamWizard } from '../src/hireActions';
 import { goToStep, swapMember, type WizardStep } from '../src/teamWizard';
+import { goTo, initialHire, openInterview, openLibrary, pickStarter, starterCards, type HireState } from '@labib/catalogue';
 import { installTranslations } from '../src/i18n';
 import type { HireBridge } from '../src/hireStore';
 
@@ -24,13 +25,13 @@ beforeAll(() => {
 });
 
 describe('the Hire a team gallery', () => {
-  it('shows the twelve teams as cards with faces, a title, a description and a hire button, in English', () => {
+  it('shows the thirteen teams as cards with faces, a title, a description and a hire button, in English', () => {
     setLocale('en');
     const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
-    expect(out.match(/<article class="lb-card"/g)).toHaveLength(12);
+    expect(out.match(/<article class="lb-card"/g)).toHaveLength(13);
     expect(out).toContain('Hire a team');
     expect(out).toContain('Search teams');
-    expect(out.match(/Hire this team/g)).toHaveLength(12);
+    expect(out.match(/Hire this team/g)).toHaveLength(13);
     expect(out).toContain('5 agents');
     expect(out).toContain('Led by ');
     expect(out).toContain('class="ff-host"');
@@ -50,7 +51,7 @@ describe('the Hire a team gallery', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
-    expect(out.match(/<article class="lb-card"/g)).toHaveLength(12);
+    expect(out.match(/<article class="lb-card"/g)).toHaveLength(13);
     expect(out).toContain('وظّف فريقًا');
     expect(out).toContain('مكتب العمليات');
     expect(out).toContain('وظّف هذا الفريق');
@@ -64,37 +65,112 @@ describe('the Hire a team gallery', () => {
     setLocale('en');
     const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge([]) }));
     expect(out).toContain('No agent engine is installed');
-    expect(out.match(/disabled=""/g)?.length).toBe(12);
+    expect(out.match(/disabled=""/g)?.length).toBe(13);
   });
 });
 
 describe('the new-agent page', () => {
-  it('starts on the Job step: a blank start and the twelve ready-made agents, with three steps in the bar', () => {
+  const catalogue = () => bundledCatalogue();
+  const card = (id: string, lang: 'en' | 'ar' = 'en') => starterCards(catalogue(), lang).find((c) => c.id === id)!;
+  const draw = (state?: HireState, b = bridge()) => renderToStaticMarkup(createElement(HirePage, { bridge: b, ...(state ? { initial: state } : {}) }));
+
+  it('opens on two ways in: Start from scratch and Browse the library, with one ✕ and no steps yet', () => {
     setLocale('en');
-    const out = renderToStaticMarkup(createElement(HirePage, { bridge: bridge() }));
-    expect(out).toContain('1. Job');
-    expect(out).toContain('2. Who');
-    expect(out).toContain('3. How it works');
-    expect(out).toContain('aria-current="step"');
+    const out = draw();
+    expect(out).toContain('How do you want to start?');
+    expect(out).toContain('data-way="scratch"');
     expect(out).toContain('Start from scratch');
-    expect(out.match(/data-starter="/g)).toHaveLength(12);
-    expect(out).toContain('Give it a name to hire it.');
-    expect(out).toMatch(/disabled=""[^>]*>Hire</);
-    // one ✕ and, on the first step, Back to the gallery (no second Back in the bar)
+    expect(out).toContain('data-way="library"');
+    expect(out).toContain('Browse the library');
+    expect(out).not.toContain('1. Job');
+    expect(out).not.toMatch(/>Hire</);
     expect(out.match(/class="lb-close"/g)).toHaveLength(1);
-    expect(out.match(/>Back</g)).toHaveLength(1);
-    expect(out).not.toMatch(/>Close</);
+    // opened straight from New agent there is nothing to go back to; from Hire a team, Back returns there
+    expect(out).not.toMatch(/>Back</);
+    expect(renderToStaticMarkup(createElement(HirePage, { bridge: bridge(), fromGallery: true }))).toMatch(/>Back</);
   });
 
-  it('is in Arabic when the interface is', async () => {
+  it('lists the library by category with search, each card with its job and its four parts', () => {
+    setLocale('en');
+    const out = draw(openLibrary(initialHire('en')));
+    expect(out).toContain('1. Job');
+    expect(out).toContain('3. How it works');
+    expect(out.match(/data-starter="/g)).toHaveLength(20);
+    for (const c of ['creators', 'business', 'work', 'study', 'home']) expect(out).toContain(`data-shelf="${c}"`);
+    expect(out).toContain('Search the library');
+    expect(out.match(/data-part="skills"/g)).toHaveLength(20);
+    expect(out.match(/data-part="knowledge"/g)).toHaveLength(20);
+    expect(out.match(/data-part="routines"/g)).toHaveLength(20);
+    expect(out.match(/data-part="apps"/g)).toHaveLength(20);
+    // the researcher's card says when it works and what it reads
+    const researcher = out.slice(out.indexOf('data-starter="creator-researcher"'), out.indexOf('data-starter="creator-news-radar"'));
+    expect(researcher).toContain('Morning research · Every day at 07:00');
+    expect(researcher).toContain('X in your browser');
+    expect(researcher).toContain('3 lines it starts with');
+    expect(out).toContain('Use this agent');
+  });
+
+  it('shows the library in Arabic', async () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    const out = renderToStaticMarkup(createElement(HirePage, { bridge: bridge() }));
-    expect(out).toContain('وكيل جديد');
-    expect(out).toContain('1. الوظيفة');
-    expect(out).toContain('ابدأ من الصفر');
-    expect(out).toContain('أعطه اسمًا ليمكن توظيفه.');
-    expect(out).toContain('aria-label="إغلاق"');
+    const out = draw(openLibrary(initialHire('ar')));
+    expect(out).toContain('المكتبة');
+    expect(out).toContain('صنّاع المحتوى');
+    expect(out).toContain('كل يوم الساعة 07:00');
+    expect(out).toContain('إكس في متصفحك');
+    expect(out).toContain('يبدأ بـ3 أسطر');
+    expect(out).toContain('اختر هذا الوكيل');
+    const choose = draw();
+    expect(choose).toContain('ابدأ من الصفر');
+    expect(choose).toContain('تصفّح المكتبة');
+    setLocale('en');
+  });
+
+  it('opens the builder\'s interview for Start from scratch, with Fill it in myself beside it', () => {
+    setLocale('en');
+    const out = draw(openInterview(initialHire('en')));
+    expect(out).toContain('data-builder');
+    expect(out).toContain('What should your new agent do?');
+    expect(out).toContain('Runs on Claude Code');
+    expect(out).toContain('Fill it in myself');
+  });
+
+  it('goes straight to the form when no engine can run the builder', () => {
+    setLocale('en');
+    // the interview asked for, but no engine: the form shows instead of the interview
+    const out = draw(openInterview(initialHire('en')), bridge([]));
+    expect(out).not.toContain('data-builder');
+  });
+
+  it('fills every part from a pick, still open to change: instructions, knowledge, routines and apps', () => {
+    setLocale('en');
+    const s = pickStarter(openLibrary(initialHire('en')), card('creator-sponsorship-hunter'));
+    const who = draw(s);
+    expect(who).toContain('value="Bandar"');
+    expect(who).toContain('Instructions');
+    expect(who).toContain('Mawthooq');
+    const work = draw(goTo(s, 'work'));
+    expect(work).toContain('What it starts knowing');
+    expect(work).toContain('data-routine="0"');
+    expect(work).toContain('value="Weekly sponsor hunt"');
+    expect(work).toContain('Every Sunday at 09:00');
+    expect(work).toContain('data-app="gmail"');
+    expect(work).toContain('data-app="site:linkedin.com"');
+    expect(work).toContain('Add a routine');
+    expect(work).toContain('Add an app or a site');
+    expect(work).toMatch(/data-variant="primary"[^>]*>Hire</);
+  });
+
+  it('shows the form in Arabic', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    const s = pickStarter(openLibrary(initialHire('ar')), card('creator-invoice-chaser', 'ar'));
+    const work = draw(goTo(s, 'work'));
+    expect(work).toContain('ما يبدأ بمعرفته');
+    expect(work).toContain('في اليوم 1 من كل شهر الساعة 10:00');
+    expect(work).toContain('التطبيقات التي يحتاجها');
+    expect(work).toContain('جداول');
+    expect(draw(goTo(s, 'who'))).toContain('التعليمات');
     setLocale('en');
   });
 });

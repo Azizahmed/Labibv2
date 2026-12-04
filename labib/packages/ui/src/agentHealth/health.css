@@ -1,0 +1,10 @@
+/* The health notice above a hired agent's composer: the attention colour at its start edge, logical properties only. */
+.lb-health { margin-block-end: 8px; padding: 10px 12px; border-radius: 14px; background: var(--ab-surface-2); border-inline-start: 3px solid var(--ab-attention, #e0a030); font-size: 13px; }
+.lb-health-head { display: flex; align-items: center; gap: 8px; }
+.lb-health-head strong { flex: 1; min-width: 0; font-weight: 600; }
+.lb-health ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.lb-health li { display: flex; align-items: center; gap: 10px; }
+.lb-health li > span { flex: 1; min-width: 0; line-height: 1.45; color: var(--ab-muted); }
+.lb-health-btn { flex-shrink: 0; padding: 4px 10px; border: 0; border-radius: 9999px; background: var(--ab-surface-3); color: var(--ab-fg); font: inherit; font-size: 12px; cursor: pointer; }
+.lb-health-btn[data-variant='ghost'] { background: transparent; color: var(--ab-muted); }
+.lb-health-btn:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 1px; }

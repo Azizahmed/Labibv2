@@ -14,18 +14,25 @@
  *  - asks                       -> `bots.create` `modeId: 'auto'` ("Approve for me"); no asks: left out
  *  - face                       -> `bots.create` `avatarStyle` (a plain object in the avatar package's saved-style form); the
  *                                  `FaceLine` is kept on the draft too, plus an AppuBot shape/colour for computers that predate Labib
+ *  - knowledge                  -> appended to the new bot's memory (`bots.memory.get`, then `bots.memory.set`)
+ *  - routines                   -> `routines.create` `{ botId, name, prompt, schedule }` each (an "on request" one is not made)
+ *  - apps                       -> `bots.create` `template: { id, apps }`, which the health check reads; connecting them is
+ *                                  offered once hired (the window's own Apps flow), never done here
  */
 import { GROUP_HOPS_LIMIT, type MethodParams } from '@appubot/protocol';
 import { descriptionOf, skillById, titleOf, type Catalogue } from './catalogue';
 import { CHARACTER_LOOKS, DEFAULT_FACE, FACE_COLOURS, faceToStyle } from './face';
+import { cronOf } from './plan';
 import { composeSoul } from './soul';
 import type {
-  AgentPlan, AnswerMode, AskKind, EngineHint, FaceLine, FaceShape, FirstQuestion, Lang, StarterEntry, Temperament, TeamEntry,
+  AgentPlan, AnswerMode, AskKind, EngineHint, FaceLine, FaceShape, FirstQuestion, Lang, RoutineWhen, RoutineWords, StarterEntry,
+  Temperament, TeamEntry,
 } from './types';
 
 export type BotCreateParams = MethodParams<'bots.create'>;
 export type SkillSaveParams = MethodParams<'skills.save'>;
 export type GroupCreateParams = MethodParams<'groups.create'>;
+export type RoutineCreateParams = MethodParams<'routines.create'>;
 
 /** The notes a person (or a review) can read about what the mapping does not carry over. */
 export const MAPPING_NOTES = {
@@ -53,6 +60,15 @@ export const MAPPING_NOTES = {
   starter:
     "A starter's first words and first question have no gateway call: AppuBot's `greet` is its own greeting. They are kept on " +
     'the draft (`firstWords`, `question`) for the new-agent page to show.',
+  knowledge:
+    "Knowledge lines are added under a heading at the end of the new bot's MEMORY.md (read, then written whole: the gateway " +
+    'has no append). The bot may change or forget them later like any memory.',
+  routines:
+    'Each scheduled routine becomes an AppuBot routine on the computer\'s own clock, delivered as a notification. "On request" ' +
+    'routines are suggestions only: nothing is scheduled for them.',
+  apps:
+    'The apps a ready agent needs are kept on the bot (`Bot.template`) for the health check; a computer that predates it ' +
+    'ignores the field. Sites (`site:x.com`) are read in the person\'s own signed-in browser: no connection is made for them.',
 } as const;
 
 /* ---------- drafts ---------- */
@@ -70,6 +86,11 @@ export interface SkillDraft {
   files: Record<string, string>;
 }
 
+/** One of a bot's routines as hiring makes it: its schedule, and its words in the chosen language. */
+export interface RoutineDraft extends RoutineWords {
+  when: RoutineWhen;
+}
+
 /** One bot to make. */
 export interface BotDraft {
   /** stable within a plan: `<entry id>:<n>` (n from 1) */
@@ -83,6 +104,12 @@ export interface BotDraft {
   engine: EngineHint;
   asks: AskKind[];
   skills: SkillDraft[];
+  /** the lines its memory starts with */
+  knowledge: string[];
+  /** its routines (an "on request" one is shown, never scheduled) */
+  routines: RoutineDraft[];
+  /** the apps and sites it needs (`gmail`, `site:x.com`) */
+  apps: string[];
   /** the provider to use when `engine` names one that is installed; undefined: AppuBot's default applies */
   providerId: string | undefined;
   /** `bots.create` params without `providerId`, which the caller resolves (`botCreateParams`) */
@@ -175,16 +202,35 @@ export function skillDraft(catalogue: Catalogue, id: string, lang: Lang): SkillD
   return { id, title: face.title, description: face.content.description, body, files: { ...face.content.files } };
 }
 
+/** What a ready agent adds to the bot beside its skills: knowledge, routines (with their words) and apps; and where it came from. */
+export interface ReadyParts {
+  knowledge?: readonly string[];
+  routines?: readonly RoutineDraft[];
+  /** the catalogue entry it was hired from (`<team>:<n>` for a team's member); undefined: made from scratch */
+  templateId?: string;
+}
+
+/** The routines of a plan with their words in one language, paired by order. */
+export const routineDrafts = (whens: readonly RoutineWhen[], words: readonly RoutineWords[]): RoutineDraft[] =>
+  whens.map((when, i) => ({ when, name: words[i]?.name ?? '', what: words[i]?.what ?? '' }));
+
 /** A bot draft from an agent's plan and its words in one language. */
 export function makeBotDraft(
   key: string, lang: Lang, name: string, role: string, instructions: string, plan: AgentPlan, skills: SkillDraft[], opts: MappingOptions,
+  parts: ReadyParts = {},
 ): BotDraft {
   const face = plan.face ?? DEFAULT_FACE;
   const mode = modeFor(plan.asks);
+  const apps = [...plan.apps];
   return {
     key, lang, name, role, face, engine: plan.engine, asks: [...plan.asks], skills,
+    knowledge: [...(parts.knowledge ?? [])], routines: (parts.routines ?? []).map((r) => ({ ...r })), apps,
     providerId: providerFor(plan.engine, opts.availableProviders),
-    create: { name, job: role, instructions, ...interimLook(face), avatarStyle: faceToStyle(face), ...(mode ? { modeId: mode } : {}) },
+    create: {
+      name, job: role, instructions, ...interimLook(face), avatarStyle: faceToStyle(face), ...(mode ? { modeId: mode } : {}),
+      // the health check knows a hired ready agent by this (and a scratch agent that was given apps by its apps)
+      ...(parts.templateId || apps.length > 0 ? { template: { id: parts.templateId ?? 'scratch', apps } } : {}),
+    },
   };
 }
 
@@ -199,7 +245,9 @@ export function planTeam(catalogue: Catalogue, entry: TeamEntry, lang: Lang, opt
     const words = face.agents[i]!;
     const instructions = composeSoul({ name: words.name, role: words.role, person: opts.person, temperament: 'calm', work: words.soul, arabic: lang === 'ar' });
     const skills = plan.skills.map((id) => skillDraft(catalogue, id, lang));
-    return makeBotDraft(`${entry.id}:${i + 1}`, lang, words.name, words.role, instructions, plan, skills, opts);
+    return makeBotDraft(`${entry.id}:${i + 1}`, lang, words.name, words.role, instructions, plan, skills, opts, {
+      knowledge: words.knowledge, routines: routineDrafts(plan.routines, words.routines), templateId: `${entry.id}:${i + 1}`,
+    });
   });
   let group: GroupDraft | undefined;
   if (team.room && face.room !== undefined) {
@@ -224,7 +272,9 @@ export function planStarter(catalogue: Catalogue, entry: StarterEntry, lang: Lan
   if (!words) throw new Error(`the starter ${entry.id} has no ${lang} words`);
   const instructions = composeSoul({ name: words.name, role: words.role, person: opts.person, temperament, work: words.work, arabic: lang === 'ar' });
   const skills = agent.skills.map((id) => skillDraft(catalogue, id, lang));
-  const bot = makeBotDraft(`${entry.id}:1`, lang, words.name, words.role, instructions, agent, skills, opts);
+  const bot = makeBotDraft(`${entry.id}:1`, lang, words.name, words.role, instructions, agent, skills, opts, {
+    knowledge: words.knowledge, routines: routineDrafts(agent.routines, words.routines), templateId: entry.id,
+  });
   return { ...bot, temperament, firstWords: words.firstWords, question: words.question };
 }
 
@@ -249,6 +299,25 @@ export function groupCreateParams(group: GroupDraft, botIds: Readonly<Record<str
   });
   const leadId = botIds[group.leadKey];
   return { name: group.name, botIds: ids, ...(group.leadApplied && leadId ? { leadId } : {}), hopsMax: group.hops, ...(group.folder ? { folder: group.folder } : {}) };
+}
+
+/** The heading the knowledge goes under in a new bot's memory, in the bot's language. */
+export const KNOWLEDGE_HEADING: Record<Lang, string> = { en: 'What I start with', ar: 'ما أبدأ به' };
+
+/** The bot's memory with the knowledge added at its end, under its heading (unchanged when there is none). */
+export function memoryWithKnowledge(memory: string, knowledge: readonly string[], lang: Lang): string {
+  const lines = knowledge.map((k) => k.trim()).filter(Boolean);
+  if (lines.length === 0) return memory;
+  const block = `## ${KNOWLEDGE_HEADING[lang]}\n\n${lines.map((l) => `- ${l}`).join('\n')}\n`;
+  const head = memory.replace(/\s+$/, '');
+  return head ? `${head}\n\n${block}` : block;
+}
+
+/** `routines.create` params for a scheduled routine of a bot, once the bot exists; undefined for an "on request" one. */
+export function routineCreateParams(botId: string, r: RoutineDraft): RoutineCreateParams | undefined {
+  const schedule = cronOf(r.when);
+  if (!schedule || !r.what.trim()) return undefined;
+  return { botId, name: r.name.trim() || r.what.trim().slice(0, 60), prompt: r.what.trim(), schedule, enabled: true, deliverTo: 'notify' };
 }
 
 /** A skill entry's words for a card: title and description in `lang`. */

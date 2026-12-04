@@ -31,6 +31,11 @@ export interface HireBridge {
   teamFolders?: readonly string[];
   /** the system's folder picker: absent when the computer on screen is another one (its folders aren't this one's) */
   pickFolder?: () => Promise<string | null>;
+  /**
+   * the window's own Apps flow for one app (Composio's sign-in first when needed, then the app's page in the browser),
+   * offered once a ready agent that needs it is hired; absent: `apps.connect` straight
+   */
+  connectApp?: (slug: string) => Promise<unknown>;
 }
 
 /** `team`: the hire-a-team wizard for `teamId` */
@@ -43,6 +48,8 @@ export interface HireUi {
   teamId?: string;
   /** opened straight on a team's wizard from elsewhere (the Marketplace): its Back on the first step closes it and calls this (its ✕ just closes) */
   back?: () => void;
+  /** the new-agent page was opened from the gallery (its Back returns there), not straight from New agent */
+  fromGallery?: boolean;
 }
 
 let state: HireUi = { page: null, bridge: null };
@@ -72,7 +79,7 @@ export const showHirePage = (page: Exclude<HirePage, 'team'>): void => {
     back();
     return;
   }
-  set({ page, bridge: state.bridge });
+  set({ page, bridge: state.bridge, ...(page === 'agent' ? { fromGallery: true } : {}) });
 };
 /**
  * Open the hire-a-team wizard for a team straight away (the Marketplace's Hire): the same wizard, and the same room it

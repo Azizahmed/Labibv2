@@ -24,6 +24,10 @@ function fakeGateway(fail?: (method: string, params: Record<string, unknown>) =>
       case 'groups.create': { const id = `grp-${groups.size + 1}`; groups.set(id, parsed); return { id }; }
       case 'groups.delete': { groups.delete(parsed['id'] as string); return { ok: true }; }
       case 'bots.delete': { bots.delete(parsed['id'] as string); return { ok: true }; }
+      // a ready agent's knowledge and routines (the Creator studio's members have both)
+      case 'bots.memory.get': return { memory: '', path: '/MEMORY.md' };
+      case 'bots.memory.set': return { ok: true };
+      case 'routines.create': return { id: `rtn-${calls.length}` };
       default: throw new Error(`unexpected ${method}`);
     }
   }) as unknown as GatewayCall;

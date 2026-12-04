@@ -15,8 +15,8 @@ export const PATH_MAX = 200;
 
 /** a room's name */
 export const ROOM_NAME_MAX = 60;
-/** the most agents of a team */
-export const MAX_MEMBERS = 6;
+/** the most agents of a team (Labib (Rust) has 6; the Creator studio hires its eight creators in one room) */
+export const MAX_MEMBERS = 8;
 export const AGENT_NAME_MAX = 40;
 export const ROLE_MAX = 120;
 /** an agent's soul (or a starter's work) */
@@ -43,3 +43,15 @@ export const SKILL_FILES_MAX = 20;
 export const SKILL_FILE_MAX_BYTES = 64 * 1024;
 export const SKILL_FILES_MAX_BYTES = 256 * 1024;
 export const SKILL_FILE_DEPTH_MAX = 3;
+
+/** a ready agent's other parts (beside its skills): what it starts knowing, its suggested routines, the apps it needs */
+export const KNOWLEDGE_LINES_MAX = 20;
+export const KNOWLEDGE_LINE_MAX = 300;
+export const ROUTINES_MAX = 6;
+export const ROUTINE_NAME_MAX = 60;
+export const ROUTINE_WHAT_MAX = 1_000;
+export const APPS_MAX = 8;
+/** an app's slug (`gmail`) or a site's domain (`site:x.com`) */
+export const APP_MAX = 80;
+/** `every <n>h` */
+export const EVERY_HOURS_MAX = 12;

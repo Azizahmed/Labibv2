@@ -19,7 +19,7 @@ export function HireHost() {
     <Suspense fallback={null}>
       {ui.page === 'gallery' ? <HireGallery bridge={ui.bridge} />
         : ui.page === 'team' && ui.teamId ? <TeamWizard key={ui.teamId} bridge={ui.bridge} teamId={ui.teamId} />
-        : <HirePage bridge={ui.bridge} />}
+        : <HirePage bridge={ui.bridge} fromGallery={ui.fromGallery === true} />}
     </Suspense>
   );
 }

@@ -6,16 +6,28 @@
  * header. Field sections hold `key: value` lines; body sections hold text up to the next section line, without its
  * leading and trailing blank lines. Everything read here is data: parsing never runs, fetches or writes anything, and a
  * file that breaks a rule is refused whole, with the line.
+ *
+ * Ready agents are full templates (2026-12-04; the Rust format has none of this, and every part is optional, so older
+ * files read as before). Beside its skills a starter, and each member of a team (`agent N` before each section name),
+ * may carry:
+ *  - `apps: gmail, jadawel, site:x.com` in its plan section: apps Labib connects, or sites read in the person's own
+ *    signed-in browser (at most 8);
+ *  - `@@@ <lang> knowledge`: a body, one line per fact or official source (a leading "- " is dropped), seeded into the
+ *    agent's memory on hire;
+ *  - `@@@ routine N` with `when: daily 07:00 | workdays 07:00 | weekly sun 09:00 | monthly 1 10:00 | every 2h | request`
+ *    and `@@@ <lang> routine N` with `name:` and `what:` in each language the entry has: made as the agent's routines
+ *    on hire (`request` is shown, never scheduled). Routines are numbered 1, 2, … without gaps.
  */
 import { fail } from './errors';
 import { checkFace, parseFaceLine, FaceLineError } from './face';
 import * as L from './limits';
+import { WhenLineError, parseApp, parseWhen, writeApp } from './plan';
 import { badChar, byteLen, cpLen, isAlphanumeric, looksSecret, sha256Hex } from './text';
 import {
   ANSWER_MODES, ASK_KINDS, ENGINE_HINTS, TEMPERAMENTS, isLang,
   type AgentFace, type AgentPlan, type AnswerMode, type AskKind, type EngineHint, type Entry, type EntryBody,
-  type FirstQuestion, type Index, type Lang, type RoomPlan, type SkillContent, type SkillFace, type Starter,
-  type StarterFace, type Team, type TeamFace, type Temperament,
+  type FirstQuestion, type Index, type Lang, type RoomPlan, type RoutineWhen, type RoutineWords, type SkillContent, type SkillFace,
+  type Starter, type StarterFace, type Team, type TeamFace, type Temperament,
 } from './types';
 
 /* ---------- sections ---------- */
@@ -318,8 +330,19 @@ function agentPlanOf(s: Section, f: Fields): AgentPlan {
     if (!(ASK_KINDS as readonly string[]).includes(a)) fail(s.line, `${JSON.stringify(a)} is not an action (write, edit, delete, command, network)`);
     if (!asks.includes(a as AskKind)) asks.push(a as AskKind);
   }
+  const apps: string[] = [];
+  const appsField = f.get('apps');
+  for (const v of appsField ? list(appsField.v) : []) {
+    const need = cpLen(v) <= L.APP_MAX ? parseApp(v) : undefined;
+    if (!need) fail(appsField!.n, `${JSON.stringify(v)} is not an app (a slug such as gmail, or site:<domain>)`);
+    const out = writeApp(need);
+    if (apps.includes(out)) fail(appsField!.n, `${JSON.stringify(v)} is given twice`);
+    apps.push(out);
+  }
+  if (apps.length > L.APPS_MAX) fail(appsField!.n, `at most ${L.APPS_MAX} apps`);
   const faceField = f.get('face');
-  const plan: AgentPlan = { engine, skills, asks };
+  // the routines' schedules come from their own sections (`@@@ routine N`) and are set by the body that reads them
+  const plan: AgentPlan = { engine, skills, asks, apps, routines: [] };
   if (faceField) {
     try {
       plan.face = parseFaceLine(faceField.v);
@@ -340,6 +363,55 @@ function agentNumber(n: number, w: string): number {
 
 const reserved = (name: string): boolean => L.RESERVED_NAMES.some((r) => r.toLowerCase() === name.toLowerCase());
 
+/* the parts beside the skills: knowledge and routines (apps are a field of the agent's section) */
+
+function routineNumber(n: number, w: string): number {
+  const x = /^\d+$/.test(w) ? Number(w) : NaN;
+  if (!Number.isInteger(x) || x < 1 || x > L.ROUTINES_MAX) return fail(n, `a routine's number is 1 to ${L.ROUTINES_MAX}`);
+  return x - 1;
+}
+
+/** `when: …` of a routine's own section. */
+function routineWhenOf(s: Section): RoutineWhen {
+  const w = fieldsOf(s, ['when']).need('when');
+  try {
+    return parseWhen(w.v);
+  } catch (err) {
+    if (err instanceof WhenLineError) return fail(w.n, `when: ${err.message}`);
+    throw err;
+  }
+}
+
+/** `name` and `what` of a routine in one language. */
+function routineWordsOf(s: Section): RoutineWords {
+  const f = fieldsOf(s, ['name', 'what']);
+  const nm = f.need('name');
+  const wt = f.need('what');
+  return { name: oneLine(nm.n, "the routine's name", nm.v, L.ROUTINE_NAME_MAX), what: oneLine(wt.n, 'what the routine asks', wt.v, L.ROUTINE_WHAT_MAX) };
+}
+
+/** A knowledge body: one memory line per line (a leading "- " or "* " dropped), blank lines skipped. */
+function knowledgeOf(s: Section): string[] {
+  const lines = s.lines
+    .map(({ n, text }) => ({ n, text: text.trim().replace(/^[-*]\s+/, '').trim() }))
+    .filter((l) => l.text !== '');
+  if (lines.length > L.KNOWLEDGE_LINES_MAX) fail(s.line, `knowledge is at most ${L.KNOWLEDGE_LINES_MAX} lines`);
+  for (const l of lines) if (cpLen(l.text) > L.KNOWLEDGE_LINE_MAX) fail(l.n, `a knowledge line is at most ${L.KNOWLEDGE_LINE_MAX} characters`);
+  return lines.map((l) => l.text);
+}
+
+/** The schedules by number, held to 1, 2, 3… without gaps. */
+function whensInOrder(whens: Map<number, RoutineWhen>, head: number, who: string): RoutineWhen[] {
+  for (let i = 0; i < whens.size; i++) if (!whens.has(i)) fail(head, `${who}routines are numbered 1, 2, 3… without gaps`);
+  return [...Array(whens.size).keys()].map((i) => whens.get(i)!);
+}
+
+/** A language's routine words, one for each schedule: none missing and none extra. */
+function wordsInOrder(words: Map<number, RoutineWords>, count: number, lang: Lang, head: number, who: string): RoutineWords[] {
+  if ([...words.keys()].some((k) => k >= count)) fail(head, `${who}[${lang}] names a routine with no [routine N] schedule`);
+  return [...Array(count).keys()].map((i) => words.get(i) ?? fail(head, `${who}routine ${i + 1} has no [${lang} routine ${i + 1}]`));
+}
+
 /* teams */
 
 function teamBody(sections: Section[], languages: Lang[], head: number): Team {
@@ -347,9 +419,15 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
   const plans = new Map<number, AgentPlan>();
   interface FaceDraft {
     fields?: { title: string; description: string; room: string | undefined };
-    agents: Map<number, { who?: { name: string; role: string }; soul?: string }>;
+    agents: Map<number, { who?: { name: string; role: string }; soul?: string; knowledge?: string[]; routines: Map<number, RoutineWords> }>;
     line: number;
   }
+  const whens = new Map<number, Map<number, RoutineWhen>>();
+  const whensOf = (i: number) => {
+    let m = whens.get(i);
+    if (!m) { m = new Map(); whens.set(i, m); }
+    return m;
+  };
   const faces = new Map<Lang, FaceDraft>();
   const faceOf = (lang: Lang): FaceDraft => {
     let d = faces.get(lang);
@@ -358,7 +436,7 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
   };
   const slotOf = (d: FaceDraft, i: number) => {
     let s = d.agents.get(i);
-    if (!s) { s = {}; d.agents.set(i, s); }
+    if (!s) { s = { routines: new Map() }; d.agents.set(i, s); }
     return s;
   };
   for (const s of sections) {
@@ -378,9 +456,15 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
       const ld = f.get('lead');
       const lead = ld ? agentNumber(ld.n, ld.v) : 0;
       room = { answers: answers as AnswerMode, hops, lead };
+    } else if (w.length === 4 && w[0] === 'agent' && w[2] === 'routine') {
+      const i = agentNumber(s.line, w[1]!);
+      const r = routineNumber(s.line, w[3]!);
+      const m = whensOf(i);
+      if (m.has(r)) fail(s.line, `[${nameOf(s)}] is given twice`);
+      m.set(r, routineWhenOf(s));
     } else if (w.length === 2 && w[0] === 'agent') {
       const i = agentNumber(s.line, w[1]!);
-      const plan = agentPlanOf(s, fieldsOf(s, ['engine', 'skills', 'asks', 'face']));
+      const plan = agentPlanOf(s, fieldsOf(s, ['engine', 'skills', 'asks', 'face', 'apps']));
       if (plans.has(i)) fail(s.line, `[agent ${w[1]}] is given twice`);
       plans.set(i, plan);
     } else if (w.length === 1) {
@@ -417,6 +501,17 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
       const slot = slotOf(faceOf(lang), i);
       if (slot.soul !== undefined) fail(s.line, `[${nameOf(s)}] is given twice`);
       slot.soul = body;
+    } else if (w.length === 4 && w[1] === 'agent' && w[3] === 'knowledge') {
+      const lang = langOf(s, languages);
+      const slot = slotOf(faceOf(lang), agentNumber(s.line, w[2]!));
+      if (slot.knowledge !== undefined) fail(s.line, `[${nameOf(s)}] is given twice`);
+      slot.knowledge = knowledgeOf(s);
+    } else if (w.length === 5 && w[1] === 'agent' && w[3] === 'routine') {
+      const lang = langOf(s, languages);
+      const slot = slotOf(faceOf(lang), agentNumber(s.line, w[2]!));
+      const r = routineNumber(s.line, w[4]!);
+      if (slot.routines.has(r)) fail(s.line, `[${nameOf(s)}] is given twice`);
+      slot.routines.set(r, routineWordsOf(s));
     } else {
       fail(s.line, `[${nameOf(s)}] is not a section of a team`);
     }
@@ -427,6 +522,8 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
   if (count >= 2 && !room) fail(head, 'a team of two or more has a [room]');
   if (count === 1 && room) fail(head, 'a team of one agent has no room');
   if (room && room.lead >= count) fail(head, "the room's lead is not one of the agents");
+  if ([...whens.keys()].some((k) => k >= count)) fail(head, 'a routine names an agent the team does not have');
+  for (let i = 0; i < count; i++) plans.get(i)!.routines = whensInOrder(whens.get(i) ?? new Map(), head, `agent ${i + 1}: `);
   const out: Partial<Record<Lang, TeamFace>> = {};
   for (const lang of languages) {
     const d = faces.get(lang);
@@ -438,13 +535,14 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
       const slot = d.agents.get(i);
       if (!slot || !slot.who || slot.soul === undefined) return fail(head, `agent ${i + 1} has no [${lang} agent ${i + 1}] and its soul`);
       if (slot.soul.trim() === '') fail(head, `agent ${i + 1} has no soul in ${lang}`);
-      agents.push({ name: slot.who.name, role: slot.who.role, soul: slot.soul });
+      const routines = wordsInOrder(slot.routines, plans.get(i)!.routines.length, lang, head, `agent ${i + 1}: `);
+      agents.push({ name: slot.who.name, role: slot.who.role, soul: slot.soul, knowledge: slot.knowledge ?? [], routines });
     }
     if ([...d.agents.keys()].some((k) => k >= count)) fail(head, 'a language section names an agent the team does not have');
     const lower = agents.map((a) => a.name.toLowerCase());
     for (let i = 1; i < lower.length; i++) if (lower.slice(0, i).includes(lower[i]!)) fail(d.line, 'two agents of the team have the same name');
     let all = `${title}\n${description}\n${roomName ?? ''}`;
-    for (const a of agents) all += `\n${a.name}\n${a.role}\n${a.soul}`;
+    for (const a of agents) all += `\n${a.name}\n${a.role}\n${a.soul}\n${a.knowledge.join('\n')}\n${a.routines.map((r) => `${r.name}\n${r.what}`).join('\n')}`;
     noSecret(d.line, all);
     out[lang] = { title, description, room: roomName, agents };
   }
@@ -468,8 +566,11 @@ function starterBody(sections: Section[], languages: Lang[], head: number): Star
     first?: string;
     question?: { text: string; note: string; line: number };
     choices?: { choices: string[]; line: number };
+    knowledge?: string[];
+    routines: Map<number, RoutineWords>;
     line: number;
   }
+  const whens = new Map<number, RoutineWhen>();
   let plan: { agent: AgentPlan; temperament: Temperament } | undefined;
   const drafts = new Map<Lang, Draft>();
   const twice = (s: Section): never => fail(s.line, `[${nameOf(s)}] is given twice`);
@@ -477,7 +578,7 @@ function starterBody(sections: Section[], languages: Lang[], head: number): Star
     const w = s.words;
     if (w.length === 1 && w[0] === 'agent') {
       if (plan) twice(s);
-      const f = fieldsOf(s, ['engine', 'skills', 'asks', 'face', 'temperament']);
+      const f = fieldsOf(s, ['engine', 'skills', 'asks', 'face', 'temperament', 'apps']);
       const agent = agentPlanOf(s, f);
       let temperament: Temperament = 'calm';
       const t = f.get('temperament');
@@ -488,9 +589,21 @@ function starterBody(sections: Section[], languages: Lang[], head: number): Star
       plan = { agent, temperament };
       continue;
     }
+    if (w.length === 2 && w[0] === 'routine') {
+      const r = routineNumber(s.line, w[1]!);
+      if (whens.has(r)) twice(s);
+      whens.set(r, routineWhenOf(s));
+      continue;
+    }
     const lang = langOf(s, languages);
     let d = drafts.get(lang);
-    if (!d) { d = { line: 0 }; drafts.set(lang, d); }
+    if (!d) { d = { line: 0, routines: new Map() }; drafts.set(lang, d); }
+    if (w.length === 3 && w[1] === 'routine') {
+      const r = routineNumber(s.line, w[2]!);
+      if (d.routines.has(r)) twice(s);
+      d.routines.set(r, routineWordsOf(s));
+      continue;
+    }
     const rest = w.slice(1).join(' ');
     switch (rest) {
       case '': {
@@ -518,6 +631,10 @@ function starterBody(sections: Section[], languages: Lang[], head: number): Star
         d.question = { text: f.need('text').v, note: f.get('note')?.v ?? '', line: s.line };
         break;
       }
+      case 'knowledge':
+        if (d.knowledge !== undefined) twice(s);
+        d.knowledge = knowledgeOf(s);
+        break;
       case 'question choices':
         if (d.choices) twice(s);
         d.choices = { choices: s.lines.map((l) => l.text.trim()).filter((l) => l !== ''), line: s.line };
@@ -527,6 +644,7 @@ function starterBody(sections: Section[], languages: Lang[], head: number): Star
     }
   }
   if (!plan) return fail(head, 'a starter has an [agent] section');
+  plan.agent.routines = whensInOrder(whens, head, '');
   const faces: Partial<Record<Lang, StarterFace>> = {};
   for (const lang of languages) {
     const d = drafts.get(lang);
@@ -547,10 +665,13 @@ function starterBody(sections: Section[], languages: Lang[], head: number): Star
     } else if (d.choices) {
       fail(d.choices.line, `[${lang} question choices] needs [${lang} question]`);
     }
-    let all = `${d.who.name}\n${d.who.role}\n${work}\n${firstWords}`;
+    const knowledge = d.knowledge ?? [];
+    const routines = wordsInOrder(d.routines, plan.agent.routines.length, lang, head, '');
+    let all = `${d.who.name}\n${d.who.role}\n${work}\n${firstWords}\n${knowledge.join('\n')}`;
+    for (const r of routines) all += `\n${r.name}\n${r.what}`;
     if (question) all += `\n${question.text}\n${question.note}\n${question.choices.join('\n')}`;
     noSecret(d.line, all);
-    faces[lang] = { name: d.who.name, role: d.who.role, work, firstWords, question };
+    faces[lang] = { name: d.who.name, role: d.who.role, work, firstWords, question, knowledge, routines };
   }
   return { agent: plan.agent, temperament: plan.temperament, faces };
 }

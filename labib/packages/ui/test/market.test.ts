@@ -24,15 +24,15 @@ describe('the Marketplace\'s shelves', () => {
   it('list the rows shelf by shelf, in the shelves\' order, leaving empty shelves out', () => {
     const shelves = onShelves(skillRows(c, 'en'));
     expect(shelves.map((s) => s.shelf)).toEqual(SHELVES.filter((s) => shelves.some((x) => x.shelf === s)));
-    expect(shelves.reduce((n, s) => n + s.rows.length, 0)).toBe(30);
+    expect(shelves.reduce((n, s) => n + s.rows.length, 0)).toBe(35);
   });
 });
 
 describe('the Agents section', () => {
-  it('lists the twelve teams, then the twelve single agents, in the interface\'s language', () => {
+  it('lists the thirteen teams, then the twenty single agents, in the interface\'s language', () => {
     const ar = agentRows(c, 'ar');
-    expect(ar).toHaveLength(24);
-    expect(ar.slice(0, 12).every((r) => r.kind === 'team')).toBe(true);
+    expect(ar).toHaveLength(33);
+    expect(ar.slice(0, 13).every((r) => r.kind === 'team')).toBe(true);
     const ops = ar.find((r) => r.id === 'operations-office')!;
     expect(ops.name).toBe('مكتب العمليات');
     expect(ops.members).toEqual(['لمياء', 'مراد', 'أسماء', 'حمزة', 'ندى']);
@@ -45,7 +45,7 @@ describe('the Agents section', () => {
     const rows = agentRows(c, 'en');
     expect(search(rows, 'فهيم').map((r) => r.id)).toEqual(['researcher']);
     expect(search(rows, 'operations').map((r) => r.id)).toContain('operations-office');
-    expect(search(rows, '  ')).toHaveLength(24);
+    expect(search(rows, '  ')).toHaveLength(33);
     expect(search(rows, 'zzzz')).toEqual([]);
   });
 

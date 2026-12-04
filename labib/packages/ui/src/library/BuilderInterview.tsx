@@ -1,0 +1,101 @@
+/**
+ * Start from scratch: a short interview with the agent builder, in the interface's language, on one of the person's
+ * usable engines. Its first question is the page's own; each answer goes to the builder, which asks again or writes its
+ * draft, and the draft fills the page for review (`onDraft`). "Fill it in myself" is always there and opens the form.
+ * The builder agent is made on the first answer and deleted when the interview ends, whichever way it ends.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { t } from '@appubot/chat-core';
+import { draftFromBuilt, readBuilt, type Draft, type Lang, type SkillChip } from '@labib/catalogue';
+import { askBuilder, endBuilder, replyText, startBuilder, BuilderStopped, type AnyCall } from './builder';
+import './library.css';
+
+interface Turn { who: 'builder' | 'you'; text: string }
+
+export function BuilderInterview({ call, providerId, providerName, lang, chips, onDraft, onManual }: {
+  call: AnyCall;
+  providerId: string;
+  providerName: string;
+  lang: Lang;
+  chips: readonly SkillChip[];
+  onDraft: (d: Draft) => void;
+  onManual: () => void;
+}) {
+  const [turns, setTurns] = useState<Turn[]>(() => [{ who: 'builder', text: t('labib.builder.first') }]);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState<'starting' | 'thinking' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const bot = useRef<string | null>(null);
+  const stop = useRef(new AbortController());
+
+  // however the interview ends (a draft, the form, the page closed), the builder goes (a controller per mount, so a
+  // development double mount doesn't leave the live one stopped)
+  useEffect(() => {
+    const ctl = new AbortController();
+    stop.current = ctl;
+    return () => {
+      ctl.abort();
+      if (bot.current) { void endBuilder(call, bot.current); bot.current = null; }
+    };
+  }, [call]);
+
+  const send = async (text: string) => {
+    const words = text.trim();
+    if (!words || busy) return;
+    setTurns((all) => [...all, { who: 'you', text: words }]);
+    setTyped('');
+    setError(null);
+    try {
+      if (!bot.current) {
+        setBusy('starting');
+        bot.current = await startBuilder(call, { providerId, lang, skills: chips, name: t('labib.builder.title'), job: t('labib.builder.job') });
+      }
+      setBusy('thinking');
+      const reply = await askBuilder(call, bot.current, words, { signal: stop.current.signal });
+      const built = readBuilt(reply, chips.map((c) => c.id));
+      if (built) {
+        const id = bot.current;
+        bot.current = null;
+        void endBuilder(call, id);
+        onDraft(draftFromBuilt(built, chips));
+        return;
+      }
+      setTurns((all) => [...all, { who: 'builder', text: replyText(reply) || t('labib.builder.first') }]);
+    } catch (e) {
+      if (e instanceof BuilderStopped) return;
+      setError(t('labib.builder.failed', { error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="lb-interview" data-builder>
+      <h2 className="lb-section" style={{ margin: 0, fontSize: 18 }}>{t('labib.builder.heading')}</h2>
+      <p className="lb-meta" style={{ margin: 0 }}>{t('labib.builder.runsOn', { name: providerName })}</p>
+      <div className="lb-turns" aria-live="polite">
+        {turns.map((turn, i) => (
+          <div key={i} className="lb-turn" data-who={turn.who} dir="auto">
+            <span className="lb-turn-who">{turn.who === 'you' ? t('labib.builder.you') : t('labib.builder.title')}</span>
+            {turn.text}
+          </div>
+        ))}
+        {busy ? <p className="lb-meta" style={{ margin: 0 }}>{busy === 'starting' ? t('labib.builder.starting') : t('labib.builder.thinking')}</p> : null}
+      </div>
+      {error ? <p className="lb-error" role="alert">{error}</p> : null}
+      <form className="lb-compose" onSubmit={(e) => { e.preventDefault(); void send(typed); }}>
+        <textarea
+          className="lb-field lb-area" dir="auto" rows={2} value={typed} autoFocus disabled={busy !== null}
+          placeholder={t('labib.builder.placeholder')} aria-label={t('labib.builder.placeholder')}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(typed); } }}
+        />
+        <button type="submit" className="lb-btn" data-variant="primary" disabled={busy !== null || !typed.trim()}>{t('labib.builder.send')}</button>
+      </form>
+      <div className="lb-interview-foot">
+        {turns.length > 1 ? <button type="button" className="lb-btn" disabled={busy !== null} onClick={() => void send(t('labib.builder.draftNowText'))}>{t('labib.builder.draftNow')}</button> : null}
+        <button type="button" className="lb-btn" data-variant="ghost" data-manual onClick={onManual}>{t('labib.builder.manual')}</button>
+      </div>
+    </div>
+  );
+}

@@ -206,6 +206,10 @@ export const BOT_COLORS = ['#FF4A5A', '#E87031', '#FFA826', '#16C47A', '#1FBFAE'
 /** The palette's names, in order (what a bot calls its colours; any #RRGGBB works too). */
 export const BOT_COLOR_NAMES = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'grey'] as const;
 
+/** LABIB: where a bot hired from the catalogue came from (`Bot.template`). */
+export const BotTemplateSchema = z.object({ id: z.string().min(1).max(80), apps: z.array(z.string().min(1).max(120)).max(16).default([]) });
+export type BotTemplate = z.infer<typeof BotTemplateSchema>;
+
 export const BotSchema = z.object({
   id: Id,
   slug: z.string(),
@@ -271,6 +275,12 @@ export const BotSchema = z.object({
    * runs on the team's shared logins.
    */
   memberId: z.string().optional(),
+  /**
+   * LABIB: the ready agent (a catalogue starter or team member) it was hired from, and the apps and sites it needs
+   * (`gmail`, `site:x.com`): the window's health check tells the person when one of them is disconnected or one of its
+   * routines failed or missed its time. Absent: made from scratch, or on a computer that predates it.
+   */
+  template: BotTemplateSchema.optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

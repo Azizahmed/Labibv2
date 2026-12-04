@@ -10,7 +10,7 @@ describe('New agent and Hire a team in the palette', async () => {
   (await import('@labib/ui/i18n')).installTranslations();
   const { TRANSLATIONS, addTranslations, setLocale, t } = await import('@appubot/chat-core');
   addTranslations(TRANSLATIONS);
-  const { getState, setState } = await import('../../lib/store');
+  const { setState } = await import('../../lib/store');
   const { closeHire, getHireUi } = await import('@labib/ui/hire');
   const { plusActions, plusMenuItems } = await import('../../features/rail/PlusMenu');
   const { findActions, listedActions } = await import('./QuickSwitcher');
@@ -57,10 +57,10 @@ describe('New agent and Hire a team in the palette', async () => {
     for (const q of ['فريق', 'وظّف', 'وظف', 'hire', 'team']) expect(first(q), q).toBe('action:hire');
   });
 
-  it('runs what the + menu runs: the new-agent wizard and the Hire a team gallery', () => {
+  it('runs what the + menu runs: the new-agent page and the Hire a team gallery', () => {
     findActions('new agent')[0]!.run!();
-    expect(getState().modal).toEqual({ kind: 'new-bot' });
-    expect(getHireUi().page).toBeNull();
+    expect(getHireUi().page).toBe('agent');
+    closeHire();
     findActions('hire')[0]!.run!();
     expect(getHireUi().page).toBe('gallery');
     closeHire();

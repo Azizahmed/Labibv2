@@ -115,6 +115,8 @@ describe('the operations office, in Arabic', () => {
       shape: 'pill',
       avatarStyle: { character: 'yoshi', shape: null, colour: null, expression: 'attentive', eyeSize: 1 },
       modeId: 'auto',
+      // hired from the catalogue: the health check knows it by its template (this team's members need no apps)
+      template: { id: 'operations-office:1', apps: [] },
       providerId: 'claude-code',
     });
     expect(lamia.create.instructions!.startsWith('# لمياء\n\n## من أنت\n\nأنت لمياء، قائدة العمليات. تعمل لدى الشخص الذي أنشأك في لبيب.')).toBe(true);
@@ -201,7 +203,7 @@ describe('the pieces of the mapping', () => {
   });
 
   it('says what it does not carry over', () => {
-    expect(Object.keys(MAPPING_NOTES).sort()).toEqual(['answers', 'asks', 'engine', 'face', 'hops', 'skills', 'starter']);
+    expect(Object.keys(MAPPING_NOTES).sort()).toEqual(['answers', 'apps', 'asks', 'engine', 'face', 'hops', 'knowledge', 'routines', 'skills', 'starter']);
     // groups.create takes a hop limit of its own now (Labib's `hopsMax`): every team's reaches the call; and the folder
     // the room works in (`folder`), which the hire-a-team wizard chooses
     const shape = Methods['groups.create'].params.shape as Record<string, unknown>;

@@ -1,0 +1,51 @@
+/* The new-agent page's ways in, its library, the parts editors, the builder's interview and the connect offer.
+   Logical properties throughout, so the same rules lay out right to left in Arabic. */
+
+.lb-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; max-inline-size: 760px; }
+.lb-way { align-items: flex-start; text-align: start; padding: 22px; gap: 10px; min-block-size: 170px; }
+.lb-way h2 { font-size: 17px; }
+.lb-way-icon { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 12px; background: var(--ab-surface-2); font-size: 20px; }
+
+.lb-shelves { display: flex; flex-wrap: wrap; gap: 6px; }
+.lb-shelf { display: inline-flex; align-items: center; gap: 6px; }
+.lb-shelf .lb-count { font-size: 11px; color: var(--ab-muted); }
+.lb-libcard { align-items: stretch; text-align: start; }
+.lb-libcard-head { display: flex; align-items: center; gap: 10px; }
+.lb-libcard-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.lb-parts { display: grid; gap: 6px; margin: 0; padding-block-start: 8px; border-block-start: 1px solid var(--ab-hairline, var(--ab-border-subtle)); }
+.lb-parts > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.lb-parts dt { font-size: 11.5px; font-weight: 600; color: var(--ab-muted); }
+.lb-parts dd { margin: 0; font-size: 12.5px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+
+.lb-area { resize: vertical; min-block-size: 56px; font: inherit; line-height: 1.5; }
+.lb-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--ab-muted); }
+.lb-routines { display: flex; flex-direction: column; gap: 10px; }
+.lb-routine { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--ab-hairline, var(--ab-border-subtle)); border-radius: 12px; min-width: 0; }
+.lb-routine-top { display: flex; gap: 8px; align-items: center; }
+.lb-routine-top > .lb-field { flex: 1; min-width: 0; }
+.lb-when { display: flex; flex-wrap: wrap; gap: 8px; }
+.lb-when > .lb-field { inline-size: auto; flex: 0 1 auto; }
+.lb-time { inline-size: 120px; }
+.lb-add-app { display: flex; gap: 8px; margin-block-start: 8px; }
+.lb-add-app > .lb-field { flex: 1; min-width: 0; }
+.lb-visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lb-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--ab-accent-soft); font-size: 13px; line-height: 1.5; }
+
+/* the builder's interview: a short chat */
+.lb-interview { display: flex; flex-direction: column; gap: 12px; max-inline-size: 720px; }
+.lb-turns { display: flex; flex-direction: column; gap: 10px; }
+.lb-turn { max-inline-size: 85%; padding: 10px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lb-turn[data-who='builder'] { align-self: flex-start; background: var(--ab-surface-2); }
+.lb-turn[data-who='you'] { align-self: flex-end; background: var(--ab-accent-soft); }
+.lb-turn-who { display: block; margin-block-end: 2px; font-size: 11px; font-weight: 600; color: var(--ab-muted); }
+.lb-compose { display: flex; gap: 8px; align-items: flex-end; }
+.lb-compose > .lb-field { flex: 1; min-width: 0; }
+.lb-interview-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* once hired: the apps it needs */
+.lb-needs { display: flex; flex-direction: column; gap: 8px; max-inline-size: 640px; }
+.lb-need { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--ab-surface-2); }
+.lb-need > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lb-need strong { font-size: 13.5px; }
+.lb-need[data-state='connected'] .lb-meta { color: var(--ab-success, var(--ab-accent)); }

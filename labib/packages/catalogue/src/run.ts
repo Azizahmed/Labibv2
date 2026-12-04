@@ -1,16 +1,20 @@
 /**
- * Hiring through the gateway, all or nothing (docs/PLAN.md, phase 3.5): the bots, their skills and the group are made
- * one call after another, and when any call fails what was made is taken back (`groups.delete`, `bots.delete` with the
- * bot's folder), so the person is left with all of it or none of it.
+ * Hiring through the gateway, all or nothing (docs/PLAN.md, phase 3.5): the bots, their skills, their starting memory and
+ * routines, then the group are made one call after another, and when any call fails what was made is taken back
+ * (`groups.delete`, `bots.delete` with the bot's folder and routines), so the person is left with all of it or none of it.
  *
  * The gateway has no transaction, so this is compensation, not atomicity: a crash between a call and its undo can leave
  * a partial team. `HireFailed.leftover` names anything that could not be taken back.
  */
 import type { MethodName, MethodParams, MethodResult } from '@appubot/protocol';
-import { botCreateParams, groupCreateParams, skillSaveParams, type BotDraft, type GroupDraft } from './mapping';
+import {
+  botCreateParams, groupCreateParams, memoryWithKnowledge, routineCreateParams, skillSaveParams, type BotDraft, type GroupDraft,
+} from './mapping';
 
 /** The gateway methods hiring uses. */
-export type HireMethod = 'bots.create' | 'skills.save' | 'groups.create' | 'bots.delete' | 'groups.delete';
+export type HireMethod =
+  | 'bots.create' | 'skills.save' | 'groups.create' | 'bots.delete' | 'groups.delete'
+  | 'bots.memory.get' | 'bots.memory.set' | 'routines.create';
 
 /** One call of the gateway (a WebSocket client's `call`, or the main process's own handler). */
 export type GatewayCall = <M extends HireMethod & MethodName>(method: M, params: MethodParams<M>) => Promise<MethodResult<M>>;
@@ -58,6 +62,18 @@ export async function runHire(plan: HirePlanInput, call: GatewayCall, defaultPro
       for (const skill of draft.skills) {
         step = `skills.save ${skill.id} for ${draft.name}`;
         await call('skills.save', skillSaveParams(bot.id, skill));
+      }
+      if (draft.knowledge.length > 0) {
+        step = `bots.memory.set for ${draft.name}`;
+        const { memory } = await call('bots.memory.get', { id: bot.id });
+        await call('bots.memory.set', { id: bot.id, memory: memoryWithKnowledge(memory, draft.knowledge, draft.lang) });
+      }
+      for (const r of draft.routines) {
+        const params = routineCreateParams(bot.id, r);
+        if (!params) continue;
+        step = `routines.create ${params.name} for ${draft.name}`;
+        // no undo of its own: `bots.delete` takes a bot's routines with it
+        await call('routines.create', params);
       }
     }
     if (plan.group) {

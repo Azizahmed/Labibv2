@@ -39,7 +39,8 @@
     "./notes": "./src/notes/index.ts",
     "./notes/host": "./src/notes/host.ts",
     "./theme": "./src/theme/index.ts",
-    "./settingsGroups": "./src/settingsGroups/index.ts"
+    "./settingsGroups": "./src/settingsGroups/index.ts",
+    "./agentHealth": "./src/agentHealth/index.ts"
   },
   "sideEffects": [
     "*.css",

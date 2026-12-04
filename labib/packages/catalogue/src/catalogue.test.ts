@@ -21,9 +21,9 @@ function dataFiles(): string[] {
 const entryHead = (kind: string, extra = '') => `@@@ labib-catalogue-entry 1\nkind: ${kind}\nid: x\nversion: 1\n${extra}languages: en\n\n`;
 
 describe('the data', () => {
-  it('has 54 entry files, all listed by the index, and every one parses', () => {
+  it('has 68 entry files, all listed by the index, and every one parses', () => {
     const files = dataFiles();
-    expect(files).toHaveLength(54);
+    expect(files).toHaveLength(68);
     const index = parseIndex(readFileSync(join(BUILTIN_DIR, 'index.md'), 'utf8'));
     expect([...index.entries].sort()).toEqual(files);
     for (const f of files) {
@@ -31,9 +31,9 @@ describe('the data', () => {
     }
   });
 
-  it('is 30 skills, 12 starters and 12 teams', () => {
-    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([30, 12, 12]);
-    expect(catalogue.entries).toHaveLength(54);
+  it('is 35 skills, 20 starters and 13 teams', () => {
+    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([35, 20, 13]);
+    expect(catalogue.entries).toHaveLength(68);
   });
 
   it('has unique ids, and a file is named after its id', () => {
@@ -112,7 +112,8 @@ describe('what the parser reads', () => {
     expect(team.tags).toEqual(['hire', 'operations', 'admin']);
     expect(t.room).toEqual({ answers: 'lead', hops: 4, lead: 0 });
     expect(t.agents).toHaveLength(5);
-    expect(t.agents[0]).toEqual({ engine: 'any', skills: ['decision-memo', 'day-ahead'], asks: ['write'], face: { character: 'yoshi', expression: 'attentive', eyes: 1 } });
+    // an entry from before the new parts reads with none of them (no apps, no routines)
+    expect(t.agents[0]).toEqual({ engine: 'any', skills: ['decision-memo', 'day-ahead'], asks: ['write'], face: { character: 'yoshi', expression: 'attentive', eyes: 1 }, apps: [], routines: [] });
     expect(t.agents[4]!.asks).toEqual(['write', 'edit']);
     expect(t.agents[1]!.face).toEqual({ shape: 'pebble', colour: 8, expression: 'happy', eyes: 1 });
     expect(t.faces['ar']!.room).toBe('مكتب العمليات');
@@ -143,7 +144,7 @@ describe('what the parser reads', () => {
     const e = parseEntry(text);
     if (!isTeam(e)) throw new Error('not a team');
     expect(e.body.team.room).toBeUndefined();
-    expect(e.body.team.faces['en']!.agents[0]).toEqual({ name: 'Solo', role: '', soul: 'Work alone.' });
+    expect(e.body.team.faces['en']!.agents[0]).toEqual({ name: 'Solo', role: '', soul: 'Work alone.', knowledge: [], routines: [] });
     expect(e.body.team.agents[0]!.engine).toBe('codex');
   });
 
@@ -218,7 +219,7 @@ describe('what the parser refuses', () => {
     refuses(entryHead('team') + '@@@ room\nhops: 11\n\n@@@ agent 1\n\n@@@ agent 2\n', 8, /hops is 1 to 10/);
     refuses(entryHead('team') + '@@@ room\nanswers: loud\n\n@@@ agent 1\n\n@@@ agent 2\n', 7, /not a way to answer/);
     refuses(entryHead('team') + '@@@ agent 1\n\n@@@ agent 1\n', 9, /given twice/);
-    refuses(entryHead('team') + '@@@ agent 9\n', 7, /agent's number is 1 to 6/);
+    refuses(entryHead('team') + '@@@ agent 9\n', 7, /agent's number is 1 to 8/);
     refuses(entryHead('team') + '@@@ agent 1\n\n', 1, /has no \[en\] section/);
     refuses(entryHead('team') + '@@@ agent 1\n\n@@@ en\ntitle: T\ndescription: D\n', 1, /agent 1 has no \[en agent 1\]/);
     refuses(entryHead('team') + '@@@ agent 1\n\n@@@ en\ntitle: T\ndescription: D\n\n@@@ ar\ntitle: T\ndescription: D\n', 13, /header does not list/);
