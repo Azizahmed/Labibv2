@@ -358,6 +358,11 @@ export const CHAT_WORDS_EN: Table = {
   'labib.chat.react.pick': 'Pick a reaction',
   'labib.chat.react.with': 'React {emoji}',
   'labib.chat.unread': 'Unread',
+  // the window's own toasts (lib/events.ts)
+  'labib.chat.toast.runFailed': 'A run failed', 'labib.chat.toast.runFailedBody': 'The agent stopped with an error.',
+  'labib.chat.toast.approval': 'Approval needed',
+  'labib.chat.toast.skillSaved': 'Skill saved', 'labib.chat.toast.skillReady': '“{name}” is ready to use.', 'labib.chat.toast.skillLearned': 'Your bot learned a new task.',
+  'labib.chat.toast.teachFailed': 'Teaching failed', 'labib.chat.toast.teachFailedBody': 'Could not learn this task.',
   // a time and a date on a form (components/ui/TimeDate.tsx): the segments' short and full names
   'labib.chat.td.hr': 'Hr.', 'labib.chat.td.min': 'Min.', 'labib.chat.td.day': 'Day', 'labib.chat.td.mo': 'Mo.', 'labib.chat.td.yr': 'Yr.',
   'labib.chat.td.hour': 'Hour', 'labib.chat.td.minute': 'Minute', 'labib.chat.td.dayName': 'Day', 'labib.chat.td.month': 'Month', 'labib.chat.td.year': 'Year',
@@ -701,6 +706,10 @@ export const CHAT_WORDS_AR: Table = {
   'labib.chat.react.pick': 'اختر تفاعلًا',
   'labib.chat.react.with': 'تفاعل بـ {emoji}',
   'labib.chat.unread': 'غير مقروء',
+  'labib.chat.toast.runFailed': 'تعثّر التشغيل', 'labib.chat.toast.runFailedBody': 'توقف الوكيل بسبب خطأ.',
+  'labib.chat.toast.approval': 'مطلوب إذنك',
+  'labib.chat.toast.skillSaved': 'حُفظت المهارة', 'labib.chat.toast.skillReady': '«{name}» جاهزة للاستخدام.', 'labib.chat.toast.skillLearned': 'تعلّم وكيلك مهمة جديدة.',
+  'labib.chat.toast.teachFailed': 'تعذّر التعليم', 'labib.chat.toast.teachFailedBody': 'تعذّر تعلّم هذه المهمة.',
   'labib.chat.td.hr': 'ساعة', 'labib.chat.td.min': 'دقيقة', 'labib.chat.td.day': 'يوم', 'labib.chat.td.mo': 'شهر', 'labib.chat.td.yr': 'سنة',
   'labib.chat.td.hour': 'الساعة', 'labib.chat.td.minute': 'الدقيقة', 'labib.chat.td.dayName': 'اليوم', 'labib.chat.td.month': 'الشهر', 'labib.chat.td.year': 'السنة',
   'labib.chat.td.am': 'ص', 'labib.chat.td.pm': 'م', 'labib.chat.td.ampm': 'صباحًا أو مساءً',

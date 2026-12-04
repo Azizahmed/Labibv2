@@ -60,3 +60,6 @@ export function questionTitle(botName: string, form: Pick<QuestionForm, 'kind' |
   if (lang !== 'ar') return `${botName} ${en.replace('{app}', app)}`;
   return arabic.replace('{bot}', iso(botName)).replace('{app}', iso(app));
 }
+
+// the core's own notices (NotificationsService.notify) and a goal's pause note, in the window's language
+export { goalWhyWords, noticeWords } from './notices';
