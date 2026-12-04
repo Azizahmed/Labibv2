@@ -58,3 +58,17 @@ starters/study-partner.md
 starters/travel-planner.md
 starters/post-writer.md
 starters/code-reviewer.md
+skills/saudi-official-sources.md
+skills/business-setup-path.md
+skills/funding-support-match.md
+skills/compliance-calendar.md
+skills/business-plan-pitch.md
+skills/tender-watch.md
+skills/sar-quote.md
+skills/whatsapp-follow-up.md
+skills/vat-return-prep.md
+skills/fatoora-readiness.md
+skills/simple-books.md
+starters/entrepreneurship-expert.md
+starters/saudi-sales.md
+starters/zatca-books.md

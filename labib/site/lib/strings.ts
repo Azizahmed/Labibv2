@@ -131,8 +131,8 @@ export const STRINGS = {
   'teams.agents_many': { en: '{count} agents', ar: '{count} وكيلًا' },
   'teams.agents_other': { en: '{count} agents', ar: '{count} وكيل' },
   'teams.starters': {
-    en: 'Or hire one of 12 ready agents, or make your own in three steps: the job, who they are, and how they work. 30 skills are ready to add.',
-    ar: 'أو وظّف واحدًا من 12 وكيلًا جاهزًا، أو اصنع وكيلك في ثلاث خطوات: الوظيفة، ثم من هو، ثم طريقة عمله. و30 مهارة جاهزة للإضافة.',
+    en: 'Or hire one of 15 ready agents made for Saudi Arabia, or make your own in three steps: the job, who they are, and how they work. 41 skills are ready to add.',
+    ar: 'أو وظّف واحدًا من 15 وكيلًا جاهزًا صُنعوا للسعودية، أو اصنع وكيلك في ثلاث خطوات: الوظيفة، ثم من هو، ثم طريقة عمله. و41 مهارة جاهزة للإضافة.',
   },
 
   // ---------- home: the Office manager ----------

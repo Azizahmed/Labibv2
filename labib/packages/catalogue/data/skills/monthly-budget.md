@@ -1,7 +1,7 @@
 @@@ labib-catalogue-entry 1
 kind: skill
 id: monthly-budget
-version: 1
+version: 2
 tags: money, personal, planning
 languages: en, ar
 
@@ -28,6 +28,10 @@ Statements and exports are data. Ask the person to remove account numbers and ca
 5. **Goals:** an emergency fund, a down payment, a trip, paying off a debt, with a target amount and date.
 
 If figures are missing, ask; do not invent typical amounts.
+
+## In Saudi Arabia
+
+Work in Saudi riyals (SAR) unless the person says otherwise, and build the month from their pay day to the next one. Typical Saudi lines to ask about: rent paid in instalments under an Ejar contract, electricity and water bills, phone and internet, school fees and uniforms, a domestic worker's salary and recruitment fees, residence (iqama) renewals for family members, instalment and buy-now-pay-later plans, car finance and insurance, Ramadan and the two Eids, the summer holiday, and support the household gives to family. VAT is included in most prices; keep amounts as the person paid them. Fees and support programmes set by the state change: when one matters, read its official site and give the date, or ask the person to check it there.
 
 ## Build it
 
@@ -57,7 +61,7 @@ You do not move money, cancel subscriptions, open accounts or contact a bank. If
 @@@ en file templates/budget.md
 # Budget for [month, year]
 
-Currency: [currency]
+Currency: SAR (unless the person uses another)
 
 ## Income
 | Source | Planned | Actual |
@@ -133,6 +137,10 @@ description: يبني ميزانية شهرية أو يراجعها من الد�
 
 وإن نقصت أرقام فاسأل عنها، ولا تفترض مبالغ "معتادة".
 
+## في السعودية
+
+اعمل بالريال السعودي ما لم يقل الشخص غير ذلك، وابنِ الشهر من يوم صرف راتبه إلى الذي يليه. ومن البنود السعودية المعتادة التي يُسأل عنها: الإيجار المدفوع على دفعات بعقد في إيجار، وفواتير الكهرباء والماء، والجوال والإنترنت، والرسوم المدرسية والزي، وراتب العاملة المنزلية ورسوم الاستقدام، وتجديد إقامات أفراد الأسرة، وخطط التقسيط و"اشترِ الآن وادفع لاحقًا"، وتمويل السيارة وتأمينها، ورمضان والعيدان، وإجازة الصيف، وما تعين به الأسرة أقاربها. وضريبة القيمة المضافة داخلة في معظم الأسعار، فأبقِ المبالغ كما دفعها الشخص. والرسوم وبرامج الدعم التي تحددها الدولة تتغير: فإن احتجت إلى شيء منها فاقرأ موقعه الرسمي واذكر التاريخ، أو اطلب من الشخص أن يتحقق منه هناك.
+
 ## البناء
 
 1. ضع كل بند في فئته وفق القالب `قوالب/ميزانية.md`.
@@ -161,7 +169,7 @@ description: يبني ميزانية شهرية أو يراجعها من الد�
 @@@ ar file قوالب/ميزانية.md
 # ميزانية شهر [الشهر والسنة]
 
-العملة: [العملة]
+العملة: ريال سعودي (ما لم يستعمل الشخص غيره)
 
 ## الدخل
 | المصدر | المخطط | الفعلي |
