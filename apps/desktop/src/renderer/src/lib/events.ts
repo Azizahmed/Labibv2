@@ -170,7 +170,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const known = s.threads.some((t) => t.id === d.threadId);
       if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId, d.messageId);
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
-        pushToast({ title: 'A run failed', body: d.error ?? 'The agent stopped with an error.', level: 'error', threadId: d.threadId });
+        pushToast({ title: t('labib.chat.toast.runFailed'), body: d.error ?? t('labib.chat.toast.runFailedBody'), level: 'error', threadId: d.threadId }); // LABIB: in the window's language
       }
       return;
     }
@@ -197,7 +197,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       setState((s) => ({ pendingPermissions: upsertBy(s.pendingPermissions, p, byId) }));
       if (!seenOnScreen(getState(), p.threadId) && toastHere(getState())) {
         const room = groupThreadOf(getState(), p.threadId);
-        pushToast({ title: 'Approval needed', body: p.title, level: 'warning', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: p.threadId }) });
+        pushToast({ title: t('labib.chat.toast.approval'), body: p.title, level: 'warning', /* LABIB: «مطلوب إذنك» */ ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: p.threadId }) });
       }
       return;
     }
@@ -255,15 +255,15 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     }
     case 'teach.updated': {
-      const t = payload as P<'teach.updated'>;
+      const tc = payload as P<'teach.updated'>; // LABIB: `tc`, so `t` says the toasts in the window's language
       const prev = getState().teach;
-      setState({ teach: t.status === 'cancelled' ? null : t });
-      if (t.status === 'done' && prev?.status !== 'done') {
-        pushToast({ title: 'Skill saved', body: t.skillName ? `“${t.skillName}” is ready to use.` : 'Your bot learned a new task.', level: 'success', threadId: t.threadId });
-        if (t.threadId) void openThread(t.threadId);
-        setTimeout(() => { if (getState().teach?.id === t.id) setState({ teach: null }); }, 4000);
-      } else if (t.status === 'error') {
-        pushToast({ title: 'Teaching failed', body: t.error ?? 'Could not learn this task.', level: 'error' });
+      setState({ teach: tc.status === 'cancelled' ? null : tc });
+      if (tc.status === 'done' && prev?.status !== 'done') {
+        pushToast({ title: t('labib.chat.toast.skillSaved'), body: tc.skillName ? t('labib.chat.toast.skillReady', { name: tc.skillName }) : t('labib.chat.toast.skillLearned'), level: 'success', threadId: tc.threadId });
+        if (tc.threadId) void openThread(tc.threadId);
+        setTimeout(() => { if (getState().teach?.id === tc.id) setState({ teach: null }); }, 4000);
+      } else if (tc.status === 'error') {
+        pushToast({ title: t('labib.chat.toast.teachFailed'), body: tc.error ?? t('labib.chat.toast.teachFailedBody'), level: 'error' });
       }
       return;
     }

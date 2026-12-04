@@ -10,6 +10,7 @@ import {
 } from '@appubot/chat-core';
 import type { FormChange, FormField, QuestionForm } from '@appubot/protocol';
 import { iso } from '../onboarding';
+import { goalWhyWords } from './notices'; // the core's pause notes, said the same in the window and in a notification
 
 type Lang = string;
 const ar = (lang: Lang) => lang === 'ar';
@@ -244,7 +245,8 @@ export function answerLineWords(line: string, lang: Lang = getLocale()): string 
 /** A goal's note the core writes ("Stopped by you", GoalsService and groups' `stop`), in the window's language. */
 export function goalNoteWords(note: string | undefined, lang: Lang = getLocale()): string | undefined {
   if (!note || !ar(lang)) return note;
-  return note === 'Stopped by you' ? t('labib.chat.goal.stoppedByYou') : note;
+  if (note === 'Stopped by you') return t('labib.chat.goal.stoppedByYou');
+  return goalWhyWords(note, 'ar'); // "used its 8 turns", "out of time", "It hit an error: …" (goals.ts)
 }
 
 /* ---------- the suggestion pills ---------- */

@@ -11,6 +11,7 @@ import { Notification, app, dialog, ipcMain, powerMonitor, type BrowserWindow, t
 import { machineName } from '@appubot/protocol';
 import type { Core } from '../core/app';
 import { isHeadless, isQuitting, mainWindow, markQuitting, showMainWindow } from './window';
+import { noticeWords } from '@labib/ui/chatWordsCore'; // LABIB: the still-running notice in the window's language
 
 /** the renderer acks straight away when it can show the dialog (hydrated, no connection overlay) */
 const ACK_MS = 1500;
@@ -156,6 +157,6 @@ export function stillRunningHint(): void {
     writeFileSync(seen, '');
   } catch { /* shown again next time */ }
   if (Notification.isSupported()) {
-    new Notification({ title: 'Labib is still running', body: STILL_RUNNING }).show();
+    new Notification(noticeWords({ title: 'Labib is still running', body: STILL_RUNNING })).show(); // LABIB: in the window's language
   }
 }
