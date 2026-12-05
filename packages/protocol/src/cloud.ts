@@ -500,7 +500,10 @@ export const CloudComputerSchema = z.object({
   }).optional(),
   /** `provisioning`: how far ("Creating your computer", "Starting AppuBot"…) */
   progress: z.string().optional(),
-  /** `failed` / `provisioning`: a line for the user */
+  /**
+   * `failed` / `provisioning`: a line for the user. LABIB: also on a computer that works (`running`, `asleep`): what
+   * didn't happen, e.g. a plan's resize given up (the computer kept its size) or a wake that didn't work.
+   */
   message: z.string().optional(),
   /** `export-only`: until when */
   exportUntil: Ms.optional(),

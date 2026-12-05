@@ -1,6 +1,7 @@
 import type { JobRow } from '../db/tables';
 import { enqueue } from '../context';
 import type { Services } from '../services';
+import { isRefusal } from '../errors';
 import { MINUTE, errMessage } from '../util';
 
 /**
@@ -15,12 +16,24 @@ import { MINUTE, errMessage } from '../util';
  *  - purges a team workspace its owner deleted, six months on, unless it was bought again (`team.purge`).
  * Periodic work is queued under a key per time slot, so however many processes tick, a slot runs once.
  */
-interface Policy { maxAttempts: number; backoffMs: (attempt: number) => number; giveUp?: (j: JobRow, s: Services) => Promise<void> }
+/**
+ * `giveUp` runs once a job has failed its last try, or at once when the provider refused it for good (`refused`: hostd's
+ * `409 too_big`, which another try won't change).
+ */
+interface Policy { maxAttempts: number; backoffMs: (attempt: number) => number; giveUp?: (j: JobRow, s: Services, refused: boolean) => Promise<void> }
 
 const expo = (base: number, cap: number) => (n: number) => Math.min(cap, base * 2 ** Math.max(0, n - 1));
 const POLICIES: Record<string, Policy> = {
-  'computer.create': { maxAttempts: 8, backoffMs: expo(20_000, 5 * MINUTE), giveUp: (j, s) => s.computers.giveUpCreate(String(j.payload.computerId), j.lastError ?? '') },
+  'computer.create': { maxAttempts: 8, backoffMs: expo(20_000, 5 * MINUTE), giveUp: (j, s, refused) => s.computers.giveUpCreate(String(j.payload.computerId), j.lastError ?? '', refused) },
   'computer.wake': { maxAttempts: 5, backoffMs: expo(10_000, 2 * MINUTE), giveUp: (j, s) => s.computers.giveUpWake(String(j.payload.computerId)) },
+  'computer.resize': {
+    maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE),
+    // the payload as stored now: a plan change made while this one was retrying added its payment to it
+    giveUp: async (j, s, refused) => {
+      const p = ((await s.ctx.repo.jobs.get(j.id))?.payload ?? j.payload) as { computerId: string; shape: { cpu: number; memory: number; disk: number }; orders?: string[] };
+      await s.computers.giveUpResize(String(p.computerId), p.shape, refused, p.orders ?? []);
+    },
+  },
   'computer.revoke': { maxAttempts: 500, backoffMs: () => 10 * MINUTE },
 };
 const DEFAULT_POLICY: Policy = { maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE) };
@@ -84,10 +97,11 @@ export class Worker {
         else await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: r.retryAt, lockedUntil: null });
       } catch (e) {
         const msg = errMessage(e).slice(0, 500);
-        ctx.log(`worker: ${j.kind} (${j.id}) attempt ${j.attempts} failed: ${msg}`);
-        if (j.attempts >= policy.maxAttempts) {
+        const refused = isRefusal(e);
+        ctx.log(refused ? `worker: ${j.kind} (${j.id}) refused for good, not retried: ${msg}` : `worker: ${j.kind} (${j.id}) attempt ${j.attempts} failed: ${msg}`);
+        if (refused || j.attempts >= policy.maxAttempts) {
           await ctx.repo.jobs.update(j.id, { status: 'failed', lastError: msg, lockedUntil: null });
-          await policy.giveUp?.({ ...j, lastError: msg }, this.s).catch((x) => ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`));
+          await policy.giveUp?.({ ...j, lastError: msg }, this.s, refused).catch((x) => ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`));
         } else {
           await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: ctx.clock() + policy.backoffMs(j.attempts), lastError: msg, lockedUntil: null });
         }

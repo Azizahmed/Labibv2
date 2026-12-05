@@ -117,6 +117,11 @@ export interface PaymentMeta {
   /** a team made as a workspace: its mark; a team restored from its archive: its id (the same team comes back) */
   mark?: { colour: number; pattern: number };
   teamId?: string;
+  /**
+   * What this payment paid for and didn't get: the computer it set up, or the resize a plan change or renewal asked for,
+   * which the host refused or which never worked. Kept so it is refunded or done by hand (`refund`); nothing is undone by itself.
+   */
+  notApplied?: { what: 'create' | 'resize'; computerId: string; at: number; why: 'refused' | 'failed'; shape?: CloudShape };
 }
 export interface PaymentRow {
   /** the order id we gave the provider (`ord_…`) */

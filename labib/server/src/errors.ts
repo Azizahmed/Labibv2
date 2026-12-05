@@ -7,6 +7,8 @@ import type { CloudErrorCode } from '@appubot/protocol';
 export class ApiError extends Error {
   /** what the sign-in pages say for it, in the page's language (`credentials`, `weak`, …); the apps go by `code` */
   reason?: string;
+  /** a provider's refusal that another try won't change (hostd's `409 too_big`): the worker gives up at once */
+  refused?: boolean;
   constructor(public status: number, public code: CloudErrorCode, message: string, public retryAfter?: number) {
     super(message);
     this.name = 'ApiError';
@@ -15,6 +17,8 @@ export class ApiError extends Error {
     return { error: { code: this.code, message: this.message, ...(this.retryAfter !== undefined ? { retryAfter: this.retryAfter } : {}), ...(this.reason ? { reason: this.reason } : {}) } };
   }
 }
+/** a refusal another try won't change (`E.providerRefused`) */
+export const isRefusal = (e: unknown): boolean => e instanceof ApiError && e.refused === true;
 const why = (e: ApiError, reason: string): ApiError => { e.reason = reason; return e; };
 
 export const E = {
@@ -30,6 +34,8 @@ export const E = {
   suspended: (m = 'This computer is paused; contact support.') => new ApiError(409, 'suspended', m),
   conflict: (m: string) => new ApiError(409, 'conflict', m),
   providerError: (m: string) => new ApiError(502, 'provider_error', m),
+  /** the provider said no for good (a size the host doesn't give): not retried */
+  providerRefused: (m: string) => Object.assign(new ApiError(502, 'provider_error', m), { refused: true }),
   internal: (m = 'Something went wrong on our side.') => new ApiError(500, 'internal', m),
   notAdmin: (m = 'Only an admin of this team can do that.') => new ApiError(403, 'not_admin', m),
   seatLimit: (m: string) => new ApiError(409, 'seat_limit', m),

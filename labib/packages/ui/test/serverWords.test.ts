@@ -16,13 +16,16 @@ import { SERVER_WORDS_AR, SERVER_WORDS_EN } from '../src/serverWords/strings';
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
 
 const SERVER = join(__dirname, '../../../server/src');
-const arabic = (s: string): boolean => /[؀-ۿ]/.test(s) && !/[A-Za-z]{3,}/.test(s);
+/** Arabic throughout, but the support address a line names */
+const arabic = (s: string): boolean => /[؀-ۿ]/.test(s) && !/[A-Za-z]{3,}/.test(s.replace(/support@labib\.bot/g, ''));
 
 describe('the backend’s own words in Arabic', () => {
   it('say every progress and failure line the backend writes into a cloud computer', () => {
     const src = readFileSync(join(SERVER, 'services/computers.ts'), 'utf8');
     const lines = [...new Set([...src.matchAll(/\b(?:progress|message): '([^']+)'/g)].map((m) => m[1]!))];
     expect(lines).toContain('Creating your computer');
+    // a size that didn't happen: said with what to do
+    expect(lines.filter((l) => l.includes('support@labib.bot'))).toHaveLength(2);
     expect(lines.length).toBeGreaterThanOrEqual(4);
     for (const line of lines) {
       expect(serverLineWords(line, 'fallback', 'en'), line).toBe(line);
