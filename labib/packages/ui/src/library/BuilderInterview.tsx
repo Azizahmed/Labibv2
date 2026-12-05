@@ -1,7 +1,8 @@
 /**
  * Start from scratch: a short interview with the agent builder, in the interface's language, on one of the person's
  * usable engines. Its first question is the page's own; each answer goes to the builder, which asks again or writes its
- * draft, and the draft fills the page for review (`onDraft`). "Fill it in myself" is always there and opens the form.
+ * draft, and the draft fills the page for review (`onDraft`). "Fill it in myself" is always there and opens the form: an
+ * outlined button, the second choice beside Send.
  * The builder agent is made on the first answer and deleted when the interview ends, whichever way it ends.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -71,8 +72,10 @@ export function BuilderInterview({ call, providerId, providerName, lang, chips, 
 
   return (
     <div className="lb-interview" data-builder>
-      <h2 className="lb-section" style={{ margin: 0, fontSize: 18 }}>{t('labib.builder.heading')}</h2>
-      <p className="lb-meta" style={{ margin: 0 }}>{t('labib.builder.runsOn', { name: providerName })}</p>
+      <div className="lb-interview-head">
+        <h2 className="lb-opening-title">{t('labib.builder.heading')}</h2>
+        <p className="lb-meta">{t('labib.builder.runsOn', { name: providerName })}</p>
+      </div>
       <div className="lb-turns" aria-live="polite">
         {turns.map((turn, i) => (
           <div key={i} className="lb-turn" data-who={turn.who} dir="auto">
@@ -85,7 +88,7 @@ export function BuilderInterview({ call, providerId, providerName, lang, chips, 
       {error ? <p className="lb-error" role="alert">{error}</p> : null}
       <form className="lb-compose" onSubmit={(e) => { e.preventDefault(); void send(typed); }}>
         <textarea
-          className="lb-field lb-area" dir="auto" rows={2} value={typed} autoFocus disabled={busy !== null}
+          className="lb-field lb-compose-field" dir="auto" rows={1} value={typed} autoFocus disabled={busy !== null}
           placeholder={t('labib.builder.placeholder')} aria-label={t('labib.builder.placeholder')}
           onChange={(e) => setTyped(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(typed); } }}
@@ -94,7 +97,7 @@ export function BuilderInterview({ call, providerId, providerName, lang, chips, 
       </form>
       <div className="lb-interview-foot">
         {turns.length > 1 ? <button type="button" className="lb-btn" disabled={busy !== null} onClick={() => void send(t('labib.builder.draftNowText'))}>{t('labib.builder.draftNow')}</button> : null}
-        <button type="button" className="lb-btn" data-variant="ghost" data-manual onClick={onManual}>{t('labib.builder.manual')}</button>
+        <button type="button" className="lb-btn" data-variant="outline" data-manual onClick={onManual}>{t('labib.builder.manual')}</button>
       </div>
     </div>
   );
