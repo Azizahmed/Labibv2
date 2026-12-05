@@ -86,3 +86,8 @@ starters/creator-post-mortem.md
 starters/creator-sponsorship-hunter.md
 starters/creator-invoice-chaser.md
 teams/creator-studio.md
+skills/ndi-evidence-map.md
+skills/ndmo-policy-draft.md
+skills/ndi-gap-report.md
+skills/ropa-register.md
+teams/ndi-team.md

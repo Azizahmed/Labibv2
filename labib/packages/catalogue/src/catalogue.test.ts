@@ -21,9 +21,9 @@ function dataFiles(): string[] {
 const entryHead = (kind: string, extra = '') => `@@@ labib-catalogue-entry 1\nkind: ${kind}\nid: x\nversion: 1\n${extra}languages: en\n\n`;
 
 describe('the data', () => {
-  it('has 82 entry files, all listed by the index, and every one parses', () => {
+  it('has 87 entry files, all listed by the index, and every one parses', () => {
     const files = dataFiles();
-    expect(files).toHaveLength(82);
+    expect(files).toHaveLength(87);
     const index = parseIndex(readFileSync(join(BUILTIN_DIR, 'index.md'), 'utf8'));
     expect([...index.entries].sort()).toEqual(files);
     for (const f of files) {
@@ -31,9 +31,9 @@ describe('the data', () => {
     }
   });
 
-  it('is 46 skills, 23 starters and 13 teams', () => {
-    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([46, 23, 13]);
-    expect(catalogue.entries).toHaveLength(82);
+  it('is 50 skills, 23 starters and 14 teams', () => {
+    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([50, 23, 14]);
+    expect(catalogue.entries).toHaveLength(87);
   });
 
   it('has unique ids, and a file is named after its id', () => {

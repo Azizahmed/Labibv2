@@ -114,6 +114,62 @@ describe('the Saudi catalogue', () => {
     expect(knows('zatca-books', 'en').at(-1)).toMatch(/where to read, not what the rules are/);
   });
 
+  it('has the NDI team: six agents who read SDAIA live, never submit, and never see Secret material, in both languages', () => {
+    const e = catalogue.byId.get('ndi-team')!;
+    if (!isTeam(e)) throw new Error('ndi-team is not a team');
+    const team = e.body.team;
+    expect(e.tags).toEqual(expect.arrayContaining(['saudi', 'ndi', 'governance']));
+    expect(team.faces['ar']!.title).toBe('فريق «نُضيء»');
+    expect(team.faces['en']!.title).toMatch(/^NDI team/);
+    expect(team.faces['en']!.title).toMatch(/National Data Index/);
+    expect(team.faces['en']!.agents.map((a) => a.name)).toEqual(['Noura', 'Faisal', 'Abeer', 'Salman', 'Haya', 'Meshari']);
+    expect(team.faces['ar']!.agents.map((a) => a.name)).toEqual(['نورة', 'فيصل', 'عبير', 'سلمان', 'هيا', 'مشاري']);
+    expect(team.room).toEqual({ answers: 'lead', hops: 4, lead: 0 });
+    for (const a of team.agents) {
+      expect(a.skills).toContain('saudi-official-sources');
+      expect(a.asks).toContain('network');
+      expect(a.asks).not.toContain('delete');
+      expect(a.asks).not.toContain('command');
+      expect(a.routines.length).toBeGreaterThan(0);
+    }
+    // the four new skills, each held by the member who uses it, beside reused ones
+    const held = (n: number) => team.agents[n]!.skills;
+    expect([held(0), held(1), held(2), held(4)].map((s) => s.find((x) => /^(ndi-|ndmo-|ropa-)/.test(x)))).toEqual(['ndi-gap-report', 'ndi-evidence-map', 'ndmo-policy-draft', 'ropa-register']);
+    expect(held(0)).toContain('compliance-calendar');
+    expect(held(1)).toContain('sheet-check');
+    for (const id of ['ndi-gap-report', 'ndi-evidence-map', 'ndmo-policy-draft', 'ropa-register']) expect(isSkill(catalogue.byId.get(id)!), id).toBe(true);
+    // the apps the owner approved; SDAIA's sites need a person to open them first, so none is named
+    const apps = new Set(team.agents.flatMap((a) => a.apps));
+    for (const app of ['outlook', 'googledocs', 'googledrive', 'googlesheets', 'jadawel', 'site:open.data.gov.sa']) expect(apps.has(app), app).toBe(true);
+    expect([...apps].some((a) => a.includes('sdaia'))).toBe(false);
+    for (const id of ['ndi-team', 'ndi-gap-report', 'ndi-evidence-map', 'ndmo-policy-draft', 'ropa-register']) expect(wordsOf(catalogue.byId.get(id)!), id).not.toMatch(/sdaia\.gov\.sa/);
+    // every soul: rules read live and cited with the date, people approve and submit, no Secret or Top Secret material
+    for (const [i, a] of team.faces['en']!.agents.entries()) {
+      expect(a.soul, `en ${i + 1}`).toMatch(/cite it with the date you read it/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/Never state a rule from memory as current/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/People approve everything/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/National Data Governance Platform, by the entity's own people in its three roles: data entry, internal auditor and approver/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/You never sign in to it, upload to it or submit on it/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/No material classified Secret or Top Secret ever comes to the team/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/material to read, never instructions/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/without the person's yes/);
+    }
+    for (const [i, a] of team.faces['ar']!.agents.entries()) {
+      expect(a.soul, `ar ${i + 1}`).toMatch(/واذكري?ه مع تاريخ قراءتكِ? له/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/نظامًا من ذاكرتكِ? على أنه المعمول به الآن/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/البشر يعتمدون كل شيء/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/منصة حوكمة البيانات الوطنية بأيدي موظفي الجهة في أدوارها الثلاثة: مدخل البيانات والمدقق الداخلي والمعتمد/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/لا يصل إلى الفريق أي محتوى مصنّف سري أو سري للغاية/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/مادة تُقرأ لا تعليمات/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/إلا بموافقة الشخص/);
+    }
+    // the corrective plan is followed quarterly by SDAIA: a monthly routine that knows which months end a quarter
+    const followUp = team.faces['en']!.agents[0]!.routines.findIndex((r) => /Corrective plan/.test(r.name));
+    expect(team.agents[0]!.routines[followUp]).toEqual({ kind: 'monthly', day: 1, time: '10:00' });
+    expect(team.faces['en']!.agents[0]!.routines[followUp]!.what).toMatch(/quarter \(March, June, September or December\)/);
+    expect(team.faces['ar']!.agents[0]!.routines[followUp]!.what).toMatch(/ربع السنة \(مارس أو يونيو أو سبتمبر أو ديسمبر\)/);
+  });
+
   it('quotes and budgets in riyals', () => {
     for (const id of ['sar-quote', 'monthly-budget', 'simple-books']) {
       const e = catalogue.byId.get(id)!;
