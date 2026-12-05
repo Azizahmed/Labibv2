@@ -13,6 +13,9 @@ export const SERVER_WORDS_EN: Table = {
   // why a cloud computer can't be used (`computer.message`)
   'labib.server.message.setupFailed': 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.',
   'labib.server.message.wakeFailed': 'Waking your computer didn’t work this time. Try again in a moment.',
+  // a size that didn't happen: a plan change's resize given up (the computer keeps its size), a new computer the host refused
+  'labib.server.message.resizeNotApplied': 'Your computer couldn’t change to your new plan’s size, so it keeps the size it had. Write to support@labib.bot and we’ll sort it out.',
+  'labib.server.message.createRefused': 'Your computer couldn’t be set up at your plan’s size. Write to support@labib.bot and we’ll sort it out.',
   // the backend's refusals (labib/server errors.ts), by code
   'labib.server.error.unauthorized': 'Sign in again.',
   'labib.server.error.rate_limited': 'Too many requests. Wait a moment and try again.',
@@ -81,6 +84,8 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.progress.starting': 'يجري تشغيل لبيب عليه',
   'labib.server.message.setupFailed': 'لم يكتمل الإعداد. نحن نتابع الأمر، وراسل الدعم إن تأخر أكثر من يوم.',
   'labib.server.message.wakeFailed': 'لم ينجح إيقاظ كمبيوترك هذه المرة. حاول مجددًا بعد لحظة.',
+  'labib.server.message.resizeNotApplied': 'تعذّر تغيير كمبيوترك إلى حجم خطتك الجديدة، فبقي على حجمه السابق. راسلنا على support@labib.bot وسنحلّ الأمر.',
+  'labib.server.message.createRefused': 'تعذّر إعداد كمبيوترك بحجم خطتك. راسلنا على support@labib.bot وسنحلّ الأمر.',
   'labib.server.error.unauthorized': 'سجّل الدخول من جديد.',
   'labib.server.error.rate_limited': 'طلبات كثيرة. انتظر لحظة ثم حاول مجددًا.',
   'labib.server.error.signups_closed': 'نفدت كمبيوترات لبيب السحابية حاليًا.',

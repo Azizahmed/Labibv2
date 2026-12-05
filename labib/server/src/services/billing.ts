@@ -182,7 +182,7 @@ export class BillingService {
     await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, subscriptionId: sub.id, ownerKind: owner.kind, ownerId: owner.id, updatedAt: this.ctx.clock() });
     // a computer already there whose shape differs from the new plan's (a returning customer on another plan) is resized
     const c = await computerOf(this.ctx, owner);
-    if (c && (c.shape.cpu !== PLANS[sub.plan].shape.cpu || c.shape.memory !== PLANS[sub.plan].shape.memory) && c.state !== 'provisioning') await this.computers.resize(owner, PLANS[sub.plan].shape);
+    if (c && (c.shape.cpu !== PLANS[sub.plan].shape.cpu || c.shape.memory !== PLANS[sub.plan].shape.memory) && c.state !== 'provisioning') await this.computers.resize(owner, PLANS[sub.plan].shape, pay.id);
   }
 
   /* ------------------------------------------------------------------ portal */
@@ -264,17 +264,19 @@ export class BillingService {
       next = (await this.ctx.repo.subscriptions.update(sub.id, { scheduledChange: { plan: to.plan, interval: to.interval, at: sub.periodEnd, ...(to.seats ? { seats: to.seats } : {}) }, updatedAt: now }))!;
     } else {
       const due = preview.chargeNow?.amount ?? 0;
+      let paid: string | undefined;
       if (due > 0) {
         if (!sub.recurringToken) throw E.conflict('There’s no card on file to charge. Use Manage billing to pay with a new card.');
         const r = await this.charge(sub, due, 'upgrade', account.id, `Labib plan change to ${PLANS[to.plan].name}`, { change: { plan: to.plan, interval: to.interval, ...(to.seats ? { seats: to.seats } : {}) } });
         if (r.status !== 'approved') throw E.conflict('Your card was declined, so the plan was not changed. Use Manage billing to update it.');
+        paid = r.orderId;
       }
       next = (await this.ctx.repo.subscriptions.update(sub.id, {
         plan: to.plan, interval: to.interval, seats: to.seats ?? null, scheduledChange: null, updatedAt: now,
         ...(newCycle ? { periodStart: now, periodEnd: now + periodLengthMs(to.interval), trialEndsAt: null } : {}),
       }))!;
       const c = await computerOf(this.ctx, o);
-      if (c && c.state !== 'deleted' && (preview.shape.cpu !== c.shape.cpu || preview.shape.memory !== c.shape.memory || preview.shape.disk !== c.shape.disk)) await this.computers.resize(o, preview.shape);
+      if (c && c.state !== 'deleted' && (preview.shape.cpu !== c.shape.cpu || preview.shape.memory !== c.shape.memory || preview.shape.disk !== c.shape.disk)) await this.computers.resize(o, preview.shape, paid);
     }
     return { ...preview, subscription: subscriptionView(next) };
   }
@@ -294,7 +296,7 @@ export class BillingService {
   /* ------------------------------------------------------------------ charging */
 
   /** charge the saved card now; the order is recorded either way */
-  async charge(sub: SubscriptionRow, amount: number, purpose: 'renewal' | 'upgrade', accountId: string, description: string, meta: PaymentRow['meta'] = {}): Promise<{ status: 'approved' | 'declined' }> {
+  async charge(sub: SubscriptionRow, amount: number, purpose: 'renewal' | 'upgrade', accountId: string, description: string, meta: PaymentRow['meta'] = {}): Promise<{ status: 'approved' | 'declined'; orderId: string }> {
     const now = this.ctx.clock();
     const order = await this.ctx.repo.payments.insert({
       id: newId('ord'), subscriptionId: sub.id, ownerKind: sub.ownerKind, ownerId: sub.ownerId, accountId, purpose, amount, currency: 'SAR', status: 'pending', providerTxnId: null, meta, createdAt: now, updatedAt: now,
@@ -303,12 +305,12 @@ export class BillingService {
     try { result = await this.ctx.payments.chargeRecurring({ orderId: order.id, recurringToken: sub.recurringToken!, amountHalalas: amount, currency: 'SAR', description }); } catch (e) {
       this.ctx.log(`charging ${order.id} failed: ${errMessage(e)}`);
       await this.ctx.repo.payments.update(order.id, { status: 'declined', updatedAt: this.ctx.clock() });
-      return { status: 'declined' };
+      return { status: 'declined', orderId: order.id };
     }
     // the webhook for this charge may have settled it first
     const cur = await this.ctx.repo.payments.get(order.id);
     if (cur?.status === 'pending') await this.ctx.repo.payments.update(order.id, { status: result.status, providerTxnId: result.transactionId ?? null, updatedAt: this.ctx.clock() });
-    return { status: result.status };
+    return { status: result.status, orderId: order.id };
   }
 
   /**
@@ -349,8 +351,8 @@ export class BillingService {
     const next: Plan = sub.scheduledChange ? { plan: sub.scheduledChange.plan, interval: sub.scheduledChange.interval, seats: sub.scheduledChange.seats ?? sub.seats ?? undefined } : { plan: sub.plan, interval: sub.interval, seats: sub.seats ?? undefined };
     const payer = await this.payerOf(sub);
     const amount = periodAmount(next.plan, next.interval, next.seats);
-    const ok = sub.recurringToken && payer ? (await this.charge(sub, amount, 'renewal', payer, `Labib ${PLANS[next.plan].name} renewal`)).status === 'approved' : false;
-    if (!ok) {
+    const r = sub.recurringToken && payer ? await this.charge(sub, amount, 'renewal', payer, `Labib ${PLANS[next.plan].name} renewal`) : null;
+    if (r?.status !== 'approved') {
       await this.ctx.repo.subscriptions.update(sub.id, { status: 'past_due', pastDueEndsAt: sub.pastDueEndsAt ?? now + this.ctx.config.GRACE_DAYS * DAY, updatedAt: now });
       return;
     }
@@ -360,7 +362,7 @@ export class BillingService {
       plan: next.plan, interval: next.interval, seats: next.seats ?? null, scheduledChange: null, status: 'active', pastDueEndsAt: null, trialEndsAt: null,
       periodStart: start, periodEnd: start + periodLengthMs(next.interval), updatedAt: now,
     });
-    if (changedShape) await this.computers.resize(o, PLANS[next.plan].shape);
+    if (changedShape) await this.computers.resize(o, PLANS[next.plan].shape, r.orderId);
   }
 
   /** whose card pays: the team's first admin, or the account */

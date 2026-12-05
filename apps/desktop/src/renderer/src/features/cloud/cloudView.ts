@@ -36,8 +36,13 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
     case 'no-plan': return { label: t('labib.acct.phase.noPlan'), tone: 'neutral', line: t('labib.acct.phase.noPlan.line') };
     case 'sold-out': return { label: t('labib.acct.phase.soldOut'), tone: 'warning', line: t('labib.acct.soldOut') };
     case 'provisioning': return { label: t('labib.acct.phase.provisioning'), tone: 'accent', line: c?.progress ? `${serverLineWords(c.progress, t('labib.acct.phase.provisioning.line'))}…` : t('labib.acct.phase.provisioning.line') }; // LABIB: the backend's progress line, in Arabic by its words
-    case 'running': return { label: t('labib.acct.phase.running'), tone: 'success', line: t(c?.computer?.resizing ? 'labib.acct.phase.running.resizing' : 'labib.acct.phase.running.line') };
-    case 'asleep': return { label: t('labib.acct.phase.asleep'), tone: 'neutral', line: t('labib.acct.phase.asleep.line') };
+    // LABIB: a line from the backend on a computer that works (a plan's size that didn't happen, a wake that didn't work), in Arabic by its words
+    case 'running': return c?.message
+      ? { label: t('labib.acct.phase.running'), tone: 'warning', line: serverLineWords(c.message, t('labib.acct.phase.running.line')) }
+      : { label: t('labib.acct.phase.running'), tone: 'success', line: t(c?.computer?.resizing ? 'labib.acct.phase.running.resizing' : 'labib.acct.phase.running.line') };
+    case 'asleep': return c?.message
+      ? { label: t('labib.acct.phase.asleep'), tone: 'warning', line: serverLineWords(c.message, t('labib.acct.phase.asleep.line')) }
+      : { label: t('labib.acct.phase.asleep'), tone: 'neutral', line: t('labib.acct.phase.asleep.line') };
     case 'waking': return { label: t('labib.acct.phase.waking'), tone: 'accent', line: t('labib.acct.phase.waking.line') };
     case 'stopped': return { label: t('labib.acct.phase.stopped'), tone: 'neutral', line: t('labib.acct.phase.stopped.line') };
     case 'past-due': return {

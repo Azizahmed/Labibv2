@@ -6,7 +6,7 @@ import {
 import { ConnectTicketResponseSchema, fromBase64Url, makeConnectTicket, roomIdForPublicKey, CONNECT_TICKET_TTL_MS } from '@appubot/protocol';
 import type { ControlTarget } from '../adapters/compute/types';
 import { backendTokenFor, computerIdFromBackendToken, controlTokenFor, enqueue, type Ctx } from '../context';
-import type { AccountRow, ComputerRow, PairingRow, SubscriptionRow, TeamRow } from '../db/tables';
+import type { AccountRow, ComputerRow, PairingRow, PaymentRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { E } from '../errors';
 import { PLANS } from '../plans';
 import { DAY, MINUTE, errMessage, newId } from '../util';
@@ -19,6 +19,15 @@ import { computerOf, computerView, subOf, teamLogins, type Owner } from './views
 /** how long a pairing may wait for a sleeping computer (the client waits CLOUD_PAIR_WAIT_MS = 240 s for the answer) */
 const WAKE_WAIT_MS = 200_000;
 const MAX_NOTICES = CLOUD_NOTICES_KEPT;
+
+/**
+ * What the apps show when a size didn't happen (English here; the apps say it in Arabic by these exact words,
+ * labib/packages/ui serverWords): a resize given up keeps the computer as it was, a new computer the host refused stops.
+ */
+const RESIZE_NOT_APPLIED = { message: 'Your computer couldn’t change to your new plan’s size, so it keeps the size it had. Write to support@labib.bot and we’ll sort it out.' } as const;
+const CREATE_REFUSED = { message: 'Your computer couldn’t be set up at your plan’s size. Write to support@labib.bot and we’ll sort it out.' } as const;
+/** the resize line stays until a resize works or the plan is bought again: a wake doesn't clear it */
+const keptLine = (c: ComputerRow): string | null => (c.message === RESIZE_NOT_APPLIED.message ? c.message : null);
 
 /** who is asking, and as what, about which computer */
 export interface Target { owner: Owner; role: 'owner' | 'admin' | 'member'; team?: TeamRow }
@@ -488,14 +497,21 @@ export class ComputerService {
     return c;
   }
 
-  /** the plan's shape changed (an upgrade): the machine is resized, the row says so meanwhile */
-  async resize(o: Owner, shape: { cpu: number; memory: number; disk: number }): Promise<void> {
+  /**
+   * The plan's shape changed (an upgrade): the machine is resized, the row says so meanwhile. `orderId`: the payment that
+   * paid for it (a plan change, a renewal, a returning checkout), so a resize that never happens is marked on it.
+   */
+  async resize(o: Owner, shape: { cpu: number; memory: number; disk: number }, orderId?: string): Promise<void> {
     const c = await computerOf(this.ctx, o);
     if (!c) return;
     // the disk never shrinks
     const next = { cpu: shape.cpu, memory: shape.memory, disk: Math.max(shape.disk, c.shape.disk) };
-    await this.ctx.repo.computers.update(c.id, { resizing: true });
-    await enqueue(this.ctx, 'computer.resize', { computerId: c.id, shape: next }, { key: `resize:${c.id}` });
+    await this.ctx.repo.computers.update(c.id, { resizing: true, ...(keptLine(c) ? { message: null } : {}) });
+    const orders = orderId ? [orderId] : [];
+    if (await enqueue(this.ctx, 'computer.resize', { computerId: c.id, shape: next, orders }, { key: `resize:${c.id}` })) return;
+    // one is queued already (a change made while it waits or retries): it takes this size and this payment too
+    const live = await this.ctx.repo.jobs.one({ key: `resize:${c.id}` });
+    if (live) await this.ctx.repo.jobs.update(live.id, { payload: { ...live.payload, shape: next, orders: [...new Set([...((live.payload.orders as string[] | undefined) ?? []), ...orders])] } });
   }
 
   /**
@@ -558,12 +574,60 @@ export class ComputerService {
     await this.log(c.id, 'instance.ready', 'system');
   }
 
-  async giveUpCreate(computerId: string, why: string): Promise<void> {
+  /**
+   * A new computer that never came up (eight tries), or that the host refused for good (`refused`: a size above its caps):
+   * failed, with a line saying so. The checkout that paid for it is marked, and the operator's log says which.
+   */
+  async giveUpCreate(computerId: string, why: string, refused = false): Promise<void> {
     const c = await this.ctx.repo.computers.get(computerId);
-    if (c && c.state === 'provisioning') {
-      await this.ctx.repo.computers.update(c.id, { state: 'failed', progress: null, message: 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.' });
-      await this.log(c.id, 'instance.failed', 'system', why.slice(0, 200));
+    if (!c || c.state !== 'provisioning') return;
+    if (refused) await this.ctx.repo.computers.update(c.id, { state: 'failed', progress: null, ...CREATE_REFUSED });
+    else await this.ctx.repo.computers.update(c.id, { state: 'failed', progress: null, message: 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.' });
+    await this.log(c.id, 'instance.failed', 'system', refused ? 'the host doesn’t give a computer this size' : why.slice(0, 200));
+    const paid = (await this.ctx.repo.payments.find({ ownerKind: c.ownerKind, ownerId: c.ownerId, purpose: 'checkout', status: 'approved' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];
+    const marked = paid ? await this.markNotApplied([paid.id], { what: 'create', computerId: c.id, why: refused ? 'refused' : 'failed', shape: c.shape }) : [];
+    this.alert(`computer ${c.id} was not set up at ${c.shape.cpu} vCPU / ${c.shape.memory} GB / ${c.shape.disk} GB (${refused ? 'the host refused the size' : 'gave up after its tries'})`, marked);
+  }
+
+  /**
+   * A resize that the host refused for good (`refused`) or that failed its last try: the computer stays as it was (its
+   * size, its state; only `resizing` ends), and says the change didn't happen. Each payment that paid for it is marked
+   * not applied, and the operator's log says which, to refund or resize by hand. The subscription stays as it was bought.
+   */
+  async giveUpResize(computerId: string, shape: { cpu: number; memory: number; disk: number }, refused: boolean, orders: string[]): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c) return;
+    // a resize that did happen though its answer was lost (the machine has the size asked for): it's done, not given up
+    const box = !refused && c.providerId ? await this.ctx.compute.get(c.providerId).catch(() => null) : null;
+    if (box?.size && box.size.cpu === shape.cpu && box.size.memory === shape.memory) {
+      const now = this.sizeOf({ shape }, box).shape ?? shape;
+      await this.ctx.repo.computers.update(c.id, { shape: now, resizing: false, ...(keptLine(c) ? { message: null } : {}) });
+      await this.log(c.id, 'instance.resize', 'system', `${now.cpu} vCPU / ${now.memory} GB / ${now.disk} GB`);
+      return;
     }
+    await this.ctx.repo.computers.update(c.id, { resizing: false, ...RESIZE_NOT_APPLIED });
+    await this.log(c.id, 'instance.resize_failed', 'system', refused ? 'plan change not applied: the host doesn’t give a computer this size' : 'plan change not applied: resizing didn’t work');
+    const marked = await this.markNotApplied(orders, { what: 'resize', computerId: c.id, why: refused ? 'refused' : 'failed', shape });
+    this.alert(`computer ${c.id} was not resized to ${shape.cpu} vCPU / ${shape.memory} GB / ${shape.disk} GB (${refused ? 'the host refused the size' : 'gave up after its tries'}); it keeps ${c.shape.cpu} vCPU / ${c.shape.memory} GB / ${c.shape.disk} GB`, marked);
+  }
+
+  /** mark the approved payments among `ids` as paid for something that didn't happen; returns them */
+  private async markNotApplied(ids: string[], what: Omit<NonNullable<PaymentRow['meta']['notApplied']>, 'at'>): Promise<PaymentRow[]> {
+    const out: PaymentRow[] = [];
+    for (const id of ids) {
+      const p = await this.ctx.repo.payments.get(id);
+      if (!p || p.status !== 'approved' || p.meta.notApplied) continue;
+      out.push((await this.ctx.repo.payments.update(p.id, { meta: { ...p.meta, notApplied: { ...what, at: this.ctx.clock() } }, updatedAt: this.ctx.clock() }))!);
+    }
+    return out;
+  }
+
+  /** the operator's line: ids and amounts only (no names, no emails), with what to do about each payment */
+  private alert(what: string, paid: PaymentRow[]): void {
+    const pay = paid.length
+      ? paid.map((p) => `order ${p.id} (${p.purpose}, ${p.amount} halalas) paid for it: refund it (pnpm --filter @labib/server refund ${p.id}) or apply it by hand`).join('; ')
+      : 'no payment was charged for it';
+    this.ctx.log(`ALERT: ${what}. ${pay}.`);
   }
 
   async runWake(computerId: string, reason: string, fromStopped: boolean): Promise<void> {
@@ -571,7 +635,7 @@ export class ComputerService {
     if (!c || c.state !== 'waking' || !c.providerId) return;
     const box = await this.ctx.compute.start(c.providerId);
     if (fromStopped || !c.controlKey) await this.ctx.control.state(this.target(c), { state: 'ok' });
-    await this.ctx.repo.computers.update(c.id, { state: 'running', lastActiveAt: this.ctx.clock(), message: null, ...this.sizeOf(c, box) });
+    await this.ctx.repo.computers.update(c.id, { state: 'running', lastActiveAt: this.ctx.clock(), message: keptLine(c), ...this.sizeOf(c, box) });
     await this.log(c.id, 'instance.start', 'system', reason);
   }
 
@@ -625,7 +689,7 @@ export class ComputerService {
     const box = await this.ctx.compute.resize(c.providerId, shape);
     // what the machine has now (a disk that can't grow on the host stays its size, and the app says so)
     const now = this.sizeOf({ shape }, box).shape ?? shape;
-    await this.ctx.repo.computers.update(c.id, { shape: now, resizing: false });
+    await this.ctx.repo.computers.update(c.id, { shape: now, resizing: false, ...(keptLine(c) ? { message: null } : {}) });
     await this.log(c.id, 'instance.resize', 'system', `${now.cpu} vCPU / ${now.memory} GB / ${now.disk} GB`);
   }
 

@@ -323,7 +323,12 @@ publicly (`POST /sandboxes/{id}/ports`), `start`/`pause`/`stop`, resize, checkpo
 The server bootstraps it right after creation (it retries while the gateway boots).
 
 **Lifecycle the apps see** (`CloudComputerState`, `cloud.ts:304`): `provisioning` (plan paid, being created) -> `running` <-> `asleep` (idle pause) / `waking`; `on-hold`, `export-only` (stopped, kept
-`KEEP_DAYS_AFTER_END` = 1 day, then `deleted`); `suspended`; `failed` (creation gave up after 8 tries). Subscribing again inside the day brings the same computer back; after it, a new one is created.
+`KEEP_DAYS_AFTER_END` = 1 day, then `deleted`); `suspended`; `failed` (creation gave up after 8 tries, or at once when the host refused its size). Subscribing again inside the day brings the same computer back; after it, a new one is created.
+
+**A size that doesn't happen.** A refusal that another try won't change (labib-hostd's `409 too_big`: a size above the host's caps) is not retried: the worker gives up at once (`E.providerRefused`). A plan's resize
+(`computer.resize`) gives up after 5 tries or at that refusal: `resizing` ends, the computer keeps its size and state, and `message` says the size change didn't happen and to write to support@labib.bot (it stays through
+sleeps until a resize works or the plan is bought again). A new computer the host refuses fails with its own line. The subscription stays as bought; the payment that paid for it (the plan change's `upgrade`, the
+`renewal`, the `checkout`) gets `meta.notApplied` and the log an `ALERT:` line with the order id and amount (no personal data), to refund (`refund <order id>`) or apply by hand. Nothing is refunded by itself.
 
 ---
 

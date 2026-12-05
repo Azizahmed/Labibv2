@@ -22,6 +22,13 @@ describe('the backend’s lines in the window', () => {
     expect(phaseWords('provisioning', view({ progress: 'Creating your computer' })).line).toBe('يجري إنشاء كمبيوترك…');
     expect(phaseWords('failed', view({ message: 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.' })).line)
       .toBe('لم يكتمل الإعداد. نحن نتابع الأمر، وراسل الدعم إن تأخر أكثر من يوم.');
+    // a plan's size that didn't happen: said on the awake or sleeping computer, with the support address
+    const resize = 'Your computer couldn’t change to your new plan’s size, so it keeps the size it had. Write to support@labib.bot and we’ll sort it out.';
+    for (const p of ['running', 'asleep'] as const) {
+      expect(phaseWords(p, view({ state: p, message: resize, computer: {} }))).toMatchObject({ tone: 'warning', line: 'تعذّر تغيير كمبيوترك إلى حجم خطتك الجديدة، فبقي على حجمه السابق. راسلنا على support@labib.bot وسنحلّ الأمر.' });
+    }
+    expect(phaseWords('failed', view({ message: 'Your computer couldn’t be set up at your plan’s size. Write to support@labib.bot and we’ll sort it out.' })).line)
+      .toBe('تعذّر إعداد كمبيوترك بحجم خطتك. راسلنا على support@labib.bot وسنحلّ الأمر.');
     // a line the backend adds later: the phase's own Arabic, not English
     expect(phaseWords('provisioning', view({ progress: 'Copying your files' })).line).not.toMatch(/[A-Za-z]/);
   });
@@ -36,6 +43,9 @@ describe('the backend’s lines in the window', () => {
   it('keep the backend’s English in English', () => {
     setLocale('en');
     expect(phaseWords('provisioning', view({ progress: 'Starting Labib' })).line).toBe('Starting Labib…');
+    expect(phaseWords('running', view({ state: 'running', message: 'Your computer couldn’t change to your new plan’s size, so it keeps the size it had. Write to support@labib.bot and we’ll sort it out.', computer: {} })))
+      .toMatchObject({ tone: 'warning', line: expect.stringContaining('support@labib.bot') });
+    expect(phaseWords('running', view({ state: 'running', computer: { resizing: true } })).tone).toBe('success');
     expect(errorMessage(new GatewayError('on_hold', 'Your payment is on hold.'))).toBe('Your payment is on hold.');
     setLocale('ar');
   });

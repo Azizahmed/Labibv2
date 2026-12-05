@@ -70,9 +70,12 @@ export class HostProvider implements ComputerProvider {
     const text = await res.text();
     if (res.status === 404 && o.allow404) return null;
     if (!res.ok) {
-      let msg = text.slice(0, 200);
-      try { const j = JSON.parse(text) as { error?: { code?: string; message?: string } }; msg = `${j.error?.code ?? ''}: ${j.error?.message ?? msg}`; } catch { /* plain text */ }
-      throw E.providerError(`host ${host.name} ${method} ${path} answered ${res.status} ${msg}`);
+      let msg = text.slice(0, 200), code = '';
+      try { const j = JSON.parse(text) as { error?: { code?: string; message?: string } }; code = j.error?.code ?? ''; msg = `${code}: ${j.error?.message ?? msg}`; } catch { /* plain text */ }
+      const line = `host ${host.name} ${method} ${path} answered ${res.status} ${msg}`;
+      // a size above the host's caps: refused for good (labib/hostd `limits`), so the worker stops at once instead of asking again
+      if (res.status === 409 && code === 'too_big') throw E.providerRefused(line);
+      throw E.providerError(line);
     }
     try { return (text ? JSON.parse(text) : null) as T; } catch { return null; }
   }
