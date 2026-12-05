@@ -472,6 +472,61 @@ describe('labib-hostd isolation', () => {
     expect(s.fd.containers.get(`lc-${v.id}`)!.spec.HostConfig).toMatchObject({ NetworkMode: 'labib-computers-isolated', Runtime: 'runsc', CapDrop: ['ALL'] });
   });
 
+  // host1 2026-12-05: a hostd redeploy (compose down) removed the network while the owner's computer slept; Docker kept
+  // the old network's ID in the stopped container and refused to start it (7 minutes without a wake)
+  it('a sleeping computer whose network was removed still wakes: hostd makes the network again and joins it', async () => {
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    const c = () => s.fd.containers.get(`lc-${v.id}`)!;
+    const oldId = c().nets['labib-computers-isolated'];
+    s.fd.removeNetwork('labib-computers-isolated');
+    // Docker itself can't start it now
+    expect((await s.fd.fetch(`http://docker-proxy:2375/containers/lc-${v.id}/start`, { method: 'POST' })).status).toBe(404);
+    expect((await s.hostd.knock(v.id, '/secure'))).toBe('waking');
+    await s.hostd.wakeUnderWay(v.id);
+    expect(c().status).toBe('running');
+    expect(s.fd.networks.get('labib-computers-isolated')).toEqual({ 'com.docker.network.bridge.enable_icc': 'false' });
+    expect(c().nets['labib-computers-isolated']).toBe(s.fd.networkIds.get('labib-computers-isolated'));
+    expect(c().nets['labib-computers-isolated']).not.toBe(oldId);
+  });
+
+  it('... and when a network of that name was made again by hand (as on host1), the stale endpoint is dropped first', async () => {
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    s.fd.removeNetwork('labib-computers-isolated');
+    await s.fd.fetch('http://docker-proxy:2375/networks/create', { method: 'POST', body: JSON.stringify({ Name: 'labib-computers-isolated', Options: { 'com.docker.network.bridge.enable_icc': 'false' } }) });
+    const before = s.fd.calls.length;
+    expect((await s.hostd.start(v.id)).status).toBe('running');
+    expect(s.fd.calls.slice(before)).toEqual(expect.arrayContaining(['POST /networks/labib-computers-isolated/disconnect', 'POST /networks/labib-computers-isolated/connect']));
+    // a computer whose network is fine is started without touching it
+    await s.hostd.pause(v.id);
+    const again = s.fd.calls.length;
+    await s.hostd.start(v.id);
+    expect(s.fd.calls.slice(again).filter((x) => /connect$/.test(x))).toEqual([]);
+  });
+
+  it('a hostd that starts after its network was removed (a redeploy) joins every stopped computer to it again', async () => {
+    const a = await create(s, 'k-a');
+    const b = await create(s, 'k-b');
+    await s.hostd.pause(a.id);
+    s.fd.removeNetwork('labib-computers-isolated');
+    // b kept running (a running container's network can't be removed in Docker; here it is left alone)
+    const restarted = new Hostd(s.config, { docker: new Docker(s.config.DOCKER_URL, s.fd.fetch), probe: async () => true, sleep: async () => undefined, log: () => undefined });
+    expect(await restarted.reattachAtStart()).toBe(1);
+    expect(s.fd.containers.get(`lc-${a.id}`)!.nets['labib-computers-isolated']).toBe(s.fd.networkIds.get('labib-computers-isolated'));
+    expect(s.fd.containers.get(`lc-${b.id}`)!.status).toBe('running');
+    expect((await s.fd.fetch(`http://docker-proxy:2375/containers/lc-${a.id}/start`, { method: 'POST' })).status).toBe(204);
+    expect(await restarted.reattachAtStart()).toBe(0);
+  });
+
+  it('hostd\'s compose project never owns the computers\' network, so its `compose down` can\'t remove it', () => {
+    const compose = readFileSync(join(dirname(new URL(import.meta.url).pathname), '..', 'deploy', 'compose.yml'), 'utf8');
+    const code = compose.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+    expect(code).not.toMatch(/labib-computers/);
+    // only the proxy's own network is declared
+    expect(/^networks:\n((?:  .*\n?)*)/m.exec(code)?.[1]?.trim()).toBe('proxy: {}');
+  });
+
   it('CHROMIUM_NO_SANDBOX=1 is the documented fallback: the computer is told so', async () => {
     const r = setup({ CHROMIUM_NO_SANDBOX: '1', HOSTD_RUNTIME: 'runc' });
     const v = await create(r);

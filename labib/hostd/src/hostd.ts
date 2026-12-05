@@ -427,6 +427,7 @@ export class Hostd {
     return this.serial(id, async () => {
       const i = await this.must(id);
       if (!i.State.Running) {
+        await this.reattach(id, i);
         const avail = await this.d.memAvailableMb?.();
         const need = Math.round((i.HostConfig.Memory ?? 0) / 1048576);
         if (this.c.MIN_AVAILABLE_MB > 0 && avail != null && avail - need < this.c.MIN_AVAILABLE_MB) {
@@ -624,6 +625,42 @@ export class Hostd {
     try { names = await readdir(this.backupDir(id)); } catch { return 0; }
     let n = 0;
     for (const f of names) if (f.endsWith('.part')) { await rm(join(this.backupDir(id), f), { force: true }); n++; }
+    return n;
+  }
+
+  /**
+   * A stopped computer keeps the ID of the network it was on, not its name: if that network was removed meanwhile (host1
+   * 2026-12-05: a hostd redeploy's `compose down` removed the old compose project's `labib-computers` while the owner's
+   * computer slept, and it couldn't wake for 7 minutes: "network … not found"), Docker can't start it, even once a
+   * network of that name is made again. hostd makes the network again when it is gone (inter-container traffic off),
+   * drops the stale endpoint and joins the computer to it by name, as was done by hand on host1. True when it did.
+   */
+  private async reattach(id: string, i: ContainerInspect): Promise<boolean> {
+    let fixed = false;
+    for (const [name, ep] of Object.entries(i.NetworkSettings?.Networks ?? {})) {
+      if (['none', 'host', 'bridge', 'default'].includes(name)) continue;
+      const net = await this.docker.network(name);
+      if (net && (!ep.NetworkID || !net.Id || net.Id === ep.NetworkID)) continue;
+      if (!net) await this.docker.createNetwork(name, { [ICC_OPTION]: 'false' }, { 'labib.network': 'computers' });
+      await this.docker.disconnectNetwork(name, this.name(id), true).catch(() => undefined);
+      await this.docker.connectNetwork(name, this.name(id)).catch((e) => {
+        if (!(e instanceof DockerError && /already exists/i.test(e.message))) throw e;
+      });
+      this.log(`${id}: its network ${name} was gone (removed while it was stopped); ${net ? 'joined it again' : 'made it again (computers kept apart) and joined it'}`);
+      fixed = true;
+    }
+    return fixed;
+  }
+
+  /** At start: every computer whose network was removed while hostd was down (a redeploy) is joined to it again. */
+  async reattachAtStart(): Promise<number> {
+    let n = 0;
+    for (const x of await this.computers()) {
+      const id = x.Labels[LABEL.computer];
+      if (!id || !ID_RE.test(id)) continue;
+      const i = await this.docker.inspect(this.name(id));
+      if (i && !i.State.Running && (await this.serial(id, () => this.reattach(id, i)))) n++;
+    }
     return n;
   }
 

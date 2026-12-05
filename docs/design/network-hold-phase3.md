@@ -89,7 +89,7 @@ docker logs nh-l2 2>&1 | grep '^dns:'   # dns: 1.1.1.1 9.9.9.9 (LABIB_DNS, from 
 docker exec nh-l2 setpriv --reuid=labib --regid=labib --groups=labib getent hosts api.github.com      # an address
 docker exec nh-l2 setpriv --reuid=labib --regid=labib-n03 --groups=labib getent hosts api.github.com  # an address
 # every agents' folder is setgid, and a file the core makes after the start is the agents' to write (the access table)
-docker exec nh-l2 find /data/home /data/workspace -xdev -type d ! -perm -2000 | wc -l   # 0
+docker exec nh-l2 find /data/home /data/workspace -xdev -type d ! -perm -2000 ! -path /data/home/.gnupg/private-keys-v1.d   # nothing (gpg-agent resets its own folder's mode)
 docker exec nh-l2 labib-computer as-core sh -c 'mkdir -p /data/workspace/e2e && echo core > /data/workspace/e2e/made-later.json'
 docker exec nh-l2 stat -c '%U:%G %A' /data/workspace/e2e /data/workspace/e2e/made-later.json   # labib-core:labib drwxrwsr-x, -rw-rw-r--
 docker exec nh-l2 setpriv --reuid=labib --regid=labib-n03 --groups=labib sh -c 'echo s >> /data/workspace/e2e/made-later.json && echo writable'   # writable

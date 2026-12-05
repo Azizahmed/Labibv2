@@ -4,7 +4,7 @@ import type { ContainerSpec } from '../src/docker';
  * The Docker Engine API calls labib-hostd makes, answered in memory, as a `fetch`. Containers, volumes and images live in
  * maps; every request is recorded in `calls` ("METHOD /path"). `onStart` runs a job container's script (backups).
  */
-export interface FakeContainer { id: string; name: string; spec: ContainerSpec; status: 'created' | 'running' | 'exited'; exitCode: number }
+export interface FakeContainer { id: string; name: string; spec: ContainerSpec; status: 'created' | 'running' | 'exited'; exitCode: number; /** network name → the ID it joined */ nets: Record<string, string> }
 
 export class FakeDocker {
   readonly calls: string[] = [];
@@ -13,6 +13,10 @@ export class FakeDocker {
   readonly images = new Set<string>(['labib-computer:latest']);
   /** networks by name with their driver options (the computers' one keeps them apart) */
   readonly networks = new Map<string, Record<string, string>>([['labib-computers-isolated', { 'com.docker.network.bridge.enable_icc': 'false' }]]);
+  /** networks' IDs by name: a network made again by the same name gets a new one */
+  readonly networkIds = new Map<string, string>([['labib-computers-isolated', 'net-0']]);
+  /** a network removed (`docker network rm`, a compose down): containers on it keep its old ID */
+  removeNetwork(name: string): void { this.networks.delete(name); this.networkIds.delete(name); }
   /** volumes' driver options (`size`: the disk quota) */
   readonly volumeOpts = new Map<string, Record<string, string>>();
   /** Docker's data root is on XFS with pquota (the local driver's `size` works) */
@@ -49,7 +53,9 @@ export class FakeDocker {
       const rt = (body as ContainerSpec).HostConfig.Runtime;
       if (rt && rt !== 'runc' && !(rt in (this.runtimes ?? { runsc: {} }))) return this.json(400, { message: `unknown or invalid runtime name: ${rt}` });
       for (const mt of (body as ContainerSpec).HostConfig.Mounts ?? []) if (mt.Type === 'volume' && !this.volumes.has(mt.Source)) this.volumes.set(mt.Source, {});
-      const c: FakeContainer = { id: `ctr${++this.n}`, name, spec: body, status: 'created', exitCode: 0 };
+      const mode = (body as ContainerSpec).HostConfig.NetworkMode;
+      const nets = mode && this.networkIds.has(mode) ? { [mode]: this.networkIds.get(mode)! } : {};
+      const c: FakeContainer = { id: `ctr${++this.n}`, name, spec: body, status: 'created', exitCode: 0, nets };
       this.containers.set(name, c);
       return this.json(201, { Id: c.id });
     }
@@ -60,6 +66,7 @@ export class FakeDocker {
         Id: c.id, Name: `/${c.name}`, State: { Status: c.status, Running: c.status === 'running', ExitCode: c.exitCode },
         Config: { Image: c.spec.Image, Env: c.spec.Env ?? [], Labels: c.spec.Labels ?? {} },
         HostConfig: { NanoCpus: c.spec.HostConfig.NanoCpus, Memory: c.spec.HostConfig.Memory },
+        NetworkSettings: { Networks: Object.fromEntries(Object.entries(c.nets).map(([k, v]) => [k, { NetworkID: v }])) },
       });
     }
     if ((m = /^\/containers\/([^/]+)\/(start|stop|wait|update)$/.exec(path)) && method === 'POST') {
@@ -67,6 +74,10 @@ export class FakeDocker {
       if (!c) return this.json(404, { message: 'No such container' });
       if (m[2] === 'start') {
         if (c.status === 'running') return new Response(null, { status: 304 });
+        // Docker 28 on host1: a container whose network's ID is gone can't start, whatever has that name now
+        for (const [name, nid] of Object.entries(c.nets)) {
+          if (this.networkIds.get(name) !== nid) return this.json(404, { message: `failed to set up container networking: network ${nid} not found` });
+        }
         c.status = 'running';
         if (c.spec.Labels?.['labib.job']) { c.exitCode = await this.onJob(c); c.status = 'exited'; }
         return new Response(null, { status: 204 });
@@ -90,8 +101,28 @@ export class FakeDocker {
     }
     if ((m = /^\/volumes\/([^/]+)$/.exec(path)) && method === 'DELETE') return new Response(null, { status: this.volumes.delete(m[1]!) ? 204 : 404 });
     if ((m = /^\/images\/(.+)\/json$/.exec(path)) && method === 'GET') return this.images.has(m[1]!) ? this.json(200, { Id: 'sha256:x' }) : this.json(404, { message: 'No such image' });
-    if ((m = /^\/networks\/([^/]+)$/.exec(path)) && method === 'GET') return this.networks.has(m[1]!) ? this.json(200, { Name: m[1], Options: this.networks.get(m[1]!) }) : this.json(404, { message: 'not found' });
-    if (method === 'POST' && path === '/networks/create') { this.networks.set(body.Name, body.Options ?? {}); return this.json(201, { Id: `net-${body.Name}` }); }
+    if ((m = /^\/networks\/([^/]+)$/.exec(path)) && method === 'GET') return this.networks.has(m[1]!) ? this.json(200, { Name: m[1], Id: this.networkIds.get(m[1]!), Options: this.networks.get(m[1]!) }) : this.json(404, { message: 'not found' });
+    if (method === 'POST' && path === '/networks/create') {
+      if (this.networks.has(body.Name)) return this.json(409, { message: `network with name ${body.Name} already exists` });
+      const id = `net-${++this.n}`;
+      this.networks.set(body.Name, body.Options ?? {}); this.networkIds.set(body.Name, id);
+      return this.json(201, { Id: id });
+    }
+    if ((m = /^\/networks\/([^/]+)\/(connect|disconnect)$/.exec(path)) && method === 'POST') {
+      const id = this.networkIds.get(m[1]!);
+      if (!id) return this.json(404, { message: `network ${m[1]} not found` });
+      const c = this.containers.get(body.Container);
+      if (!c) return this.json(404, { message: 'No such container' });
+      if (m[2] === 'connect') {
+        if (c.nets[m[1]!]) return this.json(403, { message: `endpoint with name ${c.name} already exists in network ${m[1]}` });
+        c.nets[m[1]!] = id;
+      } else {
+        if (!c.nets[m[1]!]) return this.json(400, { message: `container ${c.name} is not connected to network ${m[1]}` });
+        if (c.nets[m[1]!] !== id && !body.Force) return this.json(500, { message: 'endpoint of a removed network: force needed' });
+        delete c.nets[m[1]!];
+      }
+      return new Response(null, { status: 200 });
+    }
     if (method === 'GET' && path === '/info') return this.runtimes ? this.json(200, { Runtimes: this.runtimes }) : this.json(403, { message: 'forbidden' });
     return this.json(404, { message: `fake docker: no route ${method} ${path}` });
   };

@@ -77,6 +77,23 @@ describe.skipIf(!ON)('labib-hostd on real Docker', () => {
     expect((await hostd.pause(v.id)).status).toBe('paused');
     expect((await hostd.start(v.id)).status).toBe('running');
 
+    // host1 2026-12-05: the network removed while the computer slept (a redeploy's compose down). Docker keeps its old
+    // ID in the stopped container and can't start it, even after a network of that name is made again
+    await hostd.pause(v.id);
+    docker('network', 'rm', NET);
+    expect(() => docker('start', `lc-${v.id}`)).toThrow();
+    docker('network', 'create', '-o', 'com.docker.network.bridge.enable_icc=false', NET);
+    expect(() => docker('start', `lc-${v.id}`)).toThrow();
+    // a hostd that starts now joins it again; so does a start (a knock's wake) when the network is gone altogether
+    const restarted = new Hostd(hostd['c'], { docker: new Docker(hostd['c'].DOCKER_URL), log: () => undefined });
+    expect(await restarted.reattachAtStart()).toBe(1);
+    expect((await hostd.start(v.id)).status).toBe('running');
+    await hostd.pause(v.id);
+    docker('network', 'rm', NET);
+    expect((await hostd.start(v.id)).status).toBe('running');
+    expect(docker('network', 'inspect', '-f', '{{index .Options "com.docker.network.bridge.enable_icc"}}', NET)).toBe('false');
+    expect(await (await fetch(`http://127.0.0.1:${port}/api/health`)).text()).toBe('{"ok":true}');
+
     const b = await hostd.createBackup(v.id, 'manual');
     expect(b.sizeBytes).toBeGreaterThan(0);
     docker('exec', `lc-${v.id}`, 'sh', '-c', 'echo changed > /data/workspace/note.txt');
