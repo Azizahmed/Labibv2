@@ -3,8 +3,8 @@ import { checkStyle } from '@labib/avatar';
 import { SKILL_NAME_RE } from '../src/botWizard/model';
 import { closeHire, getHireUi, openTeamHire, showHirePage, type HireBridge } from '../src/hireStore';
 import {
-  agentPreset, agentRows, bundledCatalogue, catalogueNames, catalogueSkillText, featured, fetchSkillText, holders, linkFolderName, onShelves,
-  ownedSkills, parseGitHubLink, passes, rawUrls, search, shelfOf, skillRows, SHELVES,
+  agentBrief, agentPreset, agentRows, bundledCatalogue, catalogueNames, catalogueSkillText, featured, fetchSkillText, holders, linkFolderName, onShelves,
+  ownedSkills, parseGitHubLink, passes, rawUrls, search, shelfOf, skillBrief, skillRows, SHELVES,
 } from '../src/market';
 
 const c = bundledCatalogue();
@@ -165,5 +165,54 @@ describe('a team hired from the Marketplace', () => {
     expect(getHireUi().page).toBeNull();
     expect(back).toHaveBeenCalledOnce();
     closeHire();
+  });
+});
+
+describe('a brief (pressing an agent, a team or a skill)', () => {
+  it('gives a team what it does, its agents, its skills once each, its apps once each and every member\'s routines', () => {
+    const b = agentBrief(c, 'team', 'operations-office', 'ar')!;
+    expect(b).toMatchObject({ kind: 'team', lang: 'ar', name: 'مكتب العمليات' });
+    expect(b.members.map((m) => m.name)).toEqual(['لمياء', 'مراد', 'أسماء', 'حمزة', 'ندى']);
+    expect(b.members.every((m) => m.role.length > 0)).toBe(true);
+    expect(b.skills.map((s) => s.id)).toEqual(['decision-memo', 'day-ahead', 'travel-itinerary', 'minutes-from-notes', 'monthly-budget', 'sheet-check', 'tidy-data', 'sql-query']);
+    expect(b.skills.every((s) => s.title && s.description)).toBe(true);
+    expect(b.apps).toEqual(['googlecalendar', 'gmail', 'googledocs', 'googlesheets']);
+    expect(b.routines.map((r) => [r.by, r.when])).toEqual([
+      ['لمياء', { kind: 'workdays', time: '08:00' }],
+      ['أسماء', { kind: 'workdays', time: '08:30' }],
+      ['حمزة', { kind: 'weekly', day: 'thu', time: '12:00' }],
+    ]);
+    expect(b.routines.every((r) => r.name && r.what)).toBe(true);
+  });
+
+  it('gives a single agent what it does, its skills, apps and routines, and no members', () => {
+    const b = agentBrief(c, 'agent', 'day-planner', 'en')!;
+    expect(b).toMatchObject({ kind: 'agent', lang: 'en', members: [], apps: ['googlecalendar', 'gmail'] });
+    expect(b.faces).toHaveLength(1);
+    expect(b.skills.map((s) => s.id)).toEqual(['day-ahead', 'travel-itinerary', 'email-draft']);
+    expect(b.routines.map((r) => r.when.kind)).toEqual(['workdays', 'weekly', 'monthly']);
+    expect(b.routines.every((r) => r.by === undefined)).toBe(true);
+  });
+
+  it('is in the language asked, and says nothing for an id of the other kind or none', () => {
+    expect(agentBrief(c, 'agent', 'day-planner', 'ar')!.name).not.toBe(agentBrief(c, 'agent', 'day-planner', 'en')!.name);
+    expect(agentBrief(c, 'team', 'day-planner', 'en')).toBeUndefined();
+    expect(agentBrief(c, 'agent', 'operations-office', 'en')).toBeUndefined();
+    expect(agentBrief(c, 'agent', 'nobody', 'en')).toBeUndefined();
+  });
+
+  it('gives a skill what it does and the teams and agents that come with it', () => {
+    const b = skillBrief(c, 'decision-memo', 'ar')!;
+    const row = skillRows(c, 'ar').find((r) => r.id === 'decision-memo')!;
+    expect(b).toMatchObject({ id: 'decision-memo', lang: 'ar', title: row.title, description: row.description, shelf: row.shelf });
+    expect(b.usedBy.map((u) => u.id)).toEqual(expect.arrayContaining(['operations-office', 'software-crew', 'researcher']));
+    expect(skillBrief(c, 'day-planner', 'en')).toBeUndefined();
+  });
+
+  it('opens for every row the Marketplace lists', () => {
+    for (const lang of ['en', 'ar'] as const) {
+      for (const r of agentRows(c, lang)) expect(agentBrief(c, r.kind, r.id, lang)?.name).toBe(r.name);
+      for (const r of skillRows(c, lang)) expect(skillBrief(c, r.id, lang)?.title).toBe(r.title);
+    }
   });
 });

@@ -101,12 +101,18 @@ export function Shelf({ title, count, action, hint, children, sectionRef }: {
   );
 }
 
-/** A row: its picture, its name (and who made it), one line about it, and its action at the far end. */
-export function MarketRow({ picture, title, by, line, action, lang }: {
+/**
+ * A row: its picture, its name (and who made it), one line about it, and its action at the far end. With `onOpen` the
+ * whole row is pressable (it opens the row's brief), and its action still answers on its own.
+ */
+export function MarketRow({ picture, title, by, line, action, lang, onOpen, openLabel }: {
   picture: ReactNode; title: string; by?: string; line: string; action?: ReactNode; lang?: string;
+  onOpen?: () => void; openLabel?: string;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 py-2" lang={lang}>
+    <div className={cn('relative flex min-w-0 items-center gap-3 py-2', onOpen && '-mx-2 rounded-control px-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]')} lang={lang}>
+      {/* the row's own button lies under its text and over nothing else: the action, positioned after it, stays on top */}
+      {onOpen ? <button type="button" aria-haspopup="dialog" aria-label={openLabel ?? title} title={line} onClick={onOpen} className={cn('no-drag absolute inset-0 rounded-control', FOCUS)} /> : null}
       {picture}
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-1.5">
@@ -115,7 +121,7 @@ export function MarketRow({ picture, title, by, line, action, lang }: {
         </div>
         <div className="truncate text-copy leading-[18px] text-muted [text-align:match-parent]" title={line} dir="auto">{line}</div>
       </div>
-      {action}
+      {action ? <span className="relative inline-flex shrink-0">{action}</span> : null}
     </div>
   );
 }

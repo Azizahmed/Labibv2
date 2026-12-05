@@ -10,8 +10,8 @@
  *   Marketplace cannot tell that a newer one exists. It offers no Update.
  */
 import {
-  descriptionOf, faceToStyle, langFor, planStarter, skillDraft, titleOf, DEFAULT_FACE as CATALOGUE_FACE,
-  type Catalogue, type Entry, type FaceLine, type Lang,
+  descriptionOf, faceToStyle, langFor, planStarter, routineDrafts, skillDraft, skillUsers, titleOf, DEFAULT_FACE as CATALOGUE_FACE,
+  type Catalogue, type Entry, type FaceLine, type Lang, type RoutineWhen, type SkillUser,
 } from '@labib/catalogue';
 import { DEFAULT_FACE, lenient, type AvatarStyle } from '@labib/avatar';
 
@@ -174,6 +174,109 @@ export function agentPreset(c: Catalogue, starterId: string, lang: Lang): AgentP
     job: draft.role,
     skills: draft.skills.map((s) => ({ name: s.id, description: s.description, body: s.body, title: s.title })),
   };
+}
+
+/* ---------------------------------------------------------------- briefs */
+
+/** A skill as a brief lists it: its id (to open its own brief), its title and one line about it. */
+export interface BriefSkill {
+  id: string;
+  title: string;
+  description: string;
+}
+
+/** A suggested routine as a brief lists it: its name, what it does each time, when, and (in a team) whose it is. */
+export interface BriefRoutine {
+  name: string;
+  what: string;
+  when: RoutineWhen;
+  /** the member that runs it (a team's routines only) */
+  by?: string;
+}
+
+/** A member of a team as its brief lists it. */
+export interface BriefMember {
+  name: string;
+  role: string;
+  face: FaceLine;
+}
+
+/**
+ * What pressing a catalogue agent or team shows (the Marketplace's side panel): what it does, a team's agents, the skills
+ * it comes with, the apps it connects to and its routines, all in `lang` (else the entry's first language).
+ */
+export interface AgentBrief {
+  kind: 'agent' | 'team';
+  id: string;
+  lang: Lang;
+  name: string;
+  /** the agent's role, or what the team does */
+  description: string;
+  faces: FaceLine[];
+  /** a team's agents; empty for a single agent */
+  members: BriefMember[];
+  /** every skill it comes with, once each, in the order first met */
+  skills: BriefSkill[];
+  /** the apps and sites it connects to (`gmail`, `site:x.com`), once each */
+  apps: string[];
+  routines: BriefRoutine[];
+}
+
+/** A catalogue skill's brief: what it does, and which of the catalogue's teams and agents come with it. */
+export interface SkillBrief {
+  id: string;
+  lang: Lang;
+  title: string;
+  description: string;
+  shelf: Shelf;
+  usedBy: SkillUser[];
+}
+
+const uniq = <T>(xs: readonly T[]): T[] => [...new Set(xs)];
+
+function briefSkills(c: Catalogue, ids: readonly string[], lang: Lang): BriefSkill[] {
+  return uniq(ids).flatMap((id) => {
+    const e = c.byId.get(id);
+    return e?.body.kind === 'skill' ? [{ id, title: titleOf(e, lang), description: descriptionOf(e, lang) }] : [];
+  });
+}
+
+/** A catalogue agent's or team's brief in `lang`; undefined when the catalogue has no such entry. */
+export function agentBrief(c: Catalogue, kind: 'agent' | 'team', id: string, lang: Lang): AgentBrief | undefined {
+  const e = c.byId.get(id);
+  if (kind === 'team' && e?.body.kind === 'team') {
+    const l = langFor(e, lang);
+    const team = e.body.team;
+    const words = team.faces[l]!;
+    const members = team.agents.map((a, i): BriefMember => ({ name: words.agents[i]?.name ?? '', role: words.agents[i]?.role ?? '', face: a.face ?? CATALOGUE_FACE }));
+    return {
+      kind, id, lang: l, name: words.title, description: words.description,
+      faces: members.map((m) => m.face), members,
+      skills: briefSkills(c, team.agents.flatMap((a) => a.skills), l),
+      apps: uniq(team.agents.flatMap((a) => a.apps)),
+      routines: team.agents.flatMap((a, i) => routineDrafts(a.routines, words.agents[i]?.routines ?? []).map((r) => ({ ...r, by: members[i]!.name }))),
+    };
+  }
+  if (kind === 'agent' && e?.body.kind === 'starter') {
+    const l = langFor(e, lang);
+    const { agent, faces } = e.body.starter;
+    const words = faces[l]!;
+    return {
+      kind, id, lang: l, name: words.name, description: words.role,
+      faces: [agent.face ?? CATALOGUE_FACE], members: [],
+      skills: briefSkills(c, agent.skills, l),
+      apps: uniq(agent.apps),
+      routines: routineDrafts(agent.routines, words.routines),
+    };
+  }
+  return undefined;
+}
+
+/** A catalogue skill's brief in `lang`; undefined when the catalogue has no such skill. */
+export function skillBrief(c: Catalogue, id: string, lang: Lang): SkillBrief | undefined {
+  const e = c.byId.get(id);
+  if (e?.body.kind !== 'skill') return undefined;
+  return { id, lang: langFor(e, lang), title: titleOf(e, lang), description: descriptionOf(e, lang), shelf: shelfOf(e.tags), usedBy: skillUsers(c, id, lang) };
 }
 
 /* ---------------------------------------------------------------- skills */
