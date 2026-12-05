@@ -80,3 +80,27 @@ describe('New agent and Hire a team in the palette', async () => {
     }
   });
 });
+
+/** LABIB: Usage, a rail entry (item 49), is in the palette too (rail entries are in the search, 2026-12-05) */
+describe('Usage in the palette', async () => {
+  beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
+  (await import('@labib/ui/i18n')).installTranslations();
+  const { TRANSLATIONS, addTranslations, setLocale, t } = await import('@appubot/chat-core');
+  addTranslations(TRANSLATIONS);
+  const { getState, setState } = await import('../../lib/store');
+  const { findActions, listedActions } = await import('./QuickSwitcher');
+
+  beforeEach(() => { setLocale('en'); setState({ settingsSection: null }); });
+
+  it('lists Usage with no query and opens Settings › Usage, found by its words in either language', async () => {
+    expect(listedActions().find((r) => r.key === 'action:usage')?.label).toBe('Usage');
+    for (const q of ['usage', 'limits', 'الاستخدام']) expect(findActions(q)[0]?.key, q).toBe('action:usage');
+    findActions('usage')[0]!.run!();
+    expect(getState().settingsSection).toBe('usage');
+    setLocale('ar');
+    await vi.waitFor(() => expect(t('settings.page.usage')).toBe('الاستخدام'));
+    expect(listedActions().find((r) => r.key === 'action:usage')?.label).toBe('الاستخدام');
+    expect(findActions('usage')[0]?.key).toBe('action:usage');
+    setLocale('en');
+  });
+});

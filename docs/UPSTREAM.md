@@ -374,6 +374,7 @@
 | `apps/desktop/src/renderer/src/features/providers/loginWords.ts` | سطر الحساب يمرّ على `loginDetailWords`: «نماذج مجانية · لا يلزم حساب» للوكيل المجاني | صف OpenCode كان «Free models · No account needed» | آخر الكلمات |
 | `apps/desktop/src/renderer/src/components/layout/UpdateRequired.tsx` | سطر التطبيق نفسه (`STOPPED_MESSAGE`) بالعربية، ورسالة سياسة الإصدارات كما جاءت بـ`dir="auto"` (نص إنجليزي واحد بلا رمز ولا ترجمة) | شاشة «التحديث مطلوب» | آخر الكلمات |
 | `apps/desktop/src/renderer/src/features/featuresArabic.test.ts` | اختبارات سطر الوكيل المجاني، ووصف كل وكيل مدمج، وأسطر الميكروفون والنسخة المتوقفة، وفحص المصدر لقائمة المجموعة و`audio.ts` و`Providers.tsx` و`UpdateRequired.tsx` | ما بقي بالإنجليزية في تقرير 2026-12-04 | آخر الكلمات |
+| `components/layout/Sidebar.tsx`، `QuickSwitcher.tsx`، `features/rail/RailHost.tsx`، `RailHost.test.ts`، `components/layout/sidebarFoot.test.ts`، `paletteActions.test.ts` (التعليق 49، 2026-12-06) | زر «الاستخدام» (`UsageRailSlot` و`openUsage` في `RailHost.tsx`) في أسفل الشريط الأيقوني تحت المتجر وفوق الصورة الرمزية، يفتح الإعدادات › الاستخدام ويغلق «مهامي» و«وظّف فريقًا»، واسمه `settings.page.usage` في تلميحه ووصفه، بلا عدّاد؛ وإجراء `action:usage` في لوحة ⌘K بكلماته بالإنجليزية والعربية | طلب المالك (البند 49، التعليق 3): الاستخدام في الشريط تحت أيقونة التطبيقات، وعناصر الشريط في قائمة البحث (قرار 2026-12-05) | الشريط والاستخدام |
 
 ## سجل الدمج
 

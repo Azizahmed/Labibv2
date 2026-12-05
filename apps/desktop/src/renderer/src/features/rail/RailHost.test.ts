@@ -4,7 +4,7 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bot } from '@appubot/protocol';
 
 describe('the rail\'s chats icon', async () => {
@@ -52,5 +52,55 @@ describe('the rail\'s chats icon', async () => {
     setState({ selectedGroupId: null, selectedBotId: null });
     goToChats();
     expect(getState().selectedBotId).toBe('bot_a');
+  });
+});
+
+/**
+ * LABIB: Usage on the rail's foot (the owner, item 49): Settings › Usage in one press from My tasks, Hire a team or a
+ * chat, named Usage («الاستخدام» in Arabic) in its tooltip and label, pressed while Usage is open; no meter of its own.
+ */
+describe('the rail\'s Usage icon', async () => {
+  beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
+  (await import('@labib/ui/i18n')).installTranslations();
+  const { TRANSLATIONS, addTranslations, setLocale, t } = await import('@appubot/chat-core');
+  addTranslations(TRANSLATIONS);
+  const { getState, setState } = await import('../../lib/store');
+  const { openTasks, tasksUi, closeTasks } = await import('@labib/ui/tasks');
+  const { getHireUi, openHire } = await import('@labib/ui/hire');
+  const { UsageRailSlot, openUsage, usageShowing } = await import('./RailHost');
+  const html = () => renderToStaticMarkup(createElement(UsageRailSlot, { className: 'lb-rail-btn' }));
+
+  beforeEach(() => {
+    setLocale('en');
+    closeTasks();
+    setState({ selectedGroupId: null, settingsSection: null, appsOpen: false });
+  });
+
+  it('is named Usage, not pressed in a chat, and shows no number', () => {
+    const out = html();
+    expect(out).toContain('aria-label="Usage"');
+    expect(out).toContain('aria-pressed="false"');
+    expect(out).not.toContain('data-open');
+    expect(out.replace(/<[^>]*>/g, '')).toBe('');
+  });
+
+  it('opens Settings › Usage from My tasks, the Marketplace and Hire a team, and is pressed only there', () => {
+    openTasks();
+    setState({ appsOpen: true });
+    openHire({} as Parameters<typeof openHire>[0]);
+    openUsage();
+    expect(getState()).toMatchObject({ settingsSection: 'usage', appsOpen: false });
+    expect(tasksUi().open).toBe(false);
+    expect(getHireUi().page).toBeNull();
+    expect(usageShowing(getState())).toBe(true);
+    setState({ settingsSection: 'general' });
+    expect(usageShowing(getState())).toBe(false);
+  });
+
+  it('says الاستخدام in Arabic', async () => {
+    setLocale('ar');
+    await vi.waitFor(() => expect(t('settings.page.usage')).toBe('الاستخدام'));
+    expect(html()).toContain('aria-label="الاستخدام"');
+    setLocale('en');
   });
 });

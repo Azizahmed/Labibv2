@@ -58,7 +58,8 @@ describe('sidebar foot', async () => {
     expect(top).not.toMatch(/aria-label="(Search|New bot|New agent|Hire a team)"/);
     expect(foot).toContain('lb-rail-line');
     const labels = [...foot!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
-    expect(labels).toEqual([expect.stringMatching(/^Computer: /), 'Marketplace', expect.stringMatching(/, Settings$/)]);
+    // LABIB: Usage under the Marketplace, above the avatar (item 49)
+    expect(labels).toEqual([expect.stringMatching(/^Computer: /), 'Marketplace', 'Usage', expect.stringMatching(/, Settings$/)]);
     const list = html.slice(railEnd).split('<nav')[0]!;
     expect(list).toContain('lb-rail-panelbar'); // LABIB: the workspace button's place (findings #72, #73)
     // LABIB: the + beside it, its only button: a menu button, closed
