@@ -10,7 +10,7 @@
  *   Marketplace cannot tell that a newer one exists. It offers no Update.
  */
 import {
-  descriptionOf, faceToStyle, langFor, planStarter, skillDraft, titleOf, DEFAULT_FACE as CATALOGUE_FACE,
+  descriptionOf, faceToStyle, foldForSearch, langFor, planStarter, skillDraft, titleOf, DEFAULT_FACE as CATALOGUE_FACE,
   type Catalogue, type Entry, type FaceLine, type Lang,
 } from '@labib/catalogue';
 import { DEFAULT_FACE, lenient, type AvatarStyle } from '@labib/avatar';
@@ -64,11 +64,12 @@ export function passes(filter: MarketFilter, by: Publisher): boolean {
 
 /** The rows a search lets through: every word typed is somewhere in a row's words (either language), in any order. */
 export function search<T extends { hay: string }>(rows: readonly T[], query: string): T[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.length === 0 ? [...rows] : rows.filter((r) => words.every((w) => r.hay.includes(w)));
+  const words = foldForSearch(query).split(/\s+/).filter(Boolean);
+  // the rows' words are folded here too: some rows (the person's own skills) build their words outside this file
+  return words.length === 0 ? [...rows] : rows.filter((r) => { const hay = foldForSearch(r.hay); return words.every((w) => hay.includes(w)); });
 }
 
-const hayOf = (e: Entry, ...words: string[]): string => `${e.id} ${e.tags.join(' ')} ${words.join(' ')}`.toLowerCase();
+const hayOf = (e: Entry, ...words: string[]): string => foldForSearch(`${e.id} ${e.tags.join(' ')} ${words.join(' ')}`);
 
 /* ---------------------------------------------------------------- agents */
 

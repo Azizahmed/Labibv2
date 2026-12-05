@@ -10,6 +10,7 @@ import { DEFAULT_FACE } from './face';
 import { makeBotDraft, routineDrafts, skillDraft, type BotDraft, type MappingOptions, type RoutineDraft } from './mapping';
 import { parseApp, writeApp } from './plan';
 import { composeSoul, mostlyArabic } from './soul';
+import { foldForSearch } from './text';
 import type { AskKind, EngineHint, FaceLine, FirstQuestion, Lang, RoutineWhen, Temperament } from './types';
 import * as L from './limits';
 
@@ -111,7 +112,7 @@ export function starterCards(c: Catalogue, lang: Lang): StarterCard[] {
       id: entry.id, lang: l, name: face.name, role: face.role, work: face.work, firstWords: face.firstWords, question: face.question,
       face: agent.face ?? DEFAULT_FACE, temperament, engine: agent.engine, asks: [...agent.asks], skills,
       knowledge: [...face.knowledge], routines: routineDrafts(agent.routines, face.routines), apps: [...agent.apps],
-      tags: [...entry.tags], category: categoryOf(entry.tags), categories: categoriesOf(entry.tags), hay: hay.toLowerCase(),
+      tags: [...entry.tags], category: categoryOf(entry.tags), categories: categoriesOf(entry.tags), hay: foldForSearch(hay),
     };
   });
 }
@@ -121,7 +122,7 @@ export function starterCards(c: Catalogue, lang: Lang): StarterCard[] {
  * language), in any order, and the card is on `category` when one is given.
  */
 export function searchCards(cards: readonly StarterCard[], query: string, category?: Category): number[] {
-  const words = query.split(/\s+/).filter(Boolean).map((w) => w.toLowerCase());
+  const words = foldForSearch(query).split(/\s+/).filter(Boolean);
   const out: number[] = [];
   cards.forEach((c, i) => { if ((!category || c.categories.includes(category)) && words.every((w) => c.hay.includes(w))) out.push(i); });
   return out;

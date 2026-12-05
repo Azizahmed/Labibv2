@@ -2,7 +2,7 @@
  * The teams as the gallery shows them: cards in the interface's language, and the search over them. Pure.
  */
 import {
-  descriptionOf, faceToStyle, hopsOf, langFor, skillById, titleOf, DEFAULT_FACE as CATALOGUE_DEFAULT_FACE,
+  descriptionOf, faceToStyle, foldForSearch, hopsOf, langFor, skillById, titleOf, DEFAULT_FACE as CATALOGUE_DEFAULT_FACE,
   type Catalogue, type FaceLine, type Lang, type TeamEntry,
 } from '@labib/catalogue';
 import { DEFAULT_FACE, lenient, type AvatarStyle } from '@labib/avatar';
@@ -56,12 +56,12 @@ function cardOf(c: Catalogue, entry: TeamEntry, want: Lang): TeamCard {
     id: entry.id, lang, title: words.title, description: words.description, members,
     lead: team.room ? members[team.room.lead]?.name : undefined,
     hops: team.room ? hopsOf(team.room.hops) : undefined,
-    tags: [...entry.tags], hay: hay.toLowerCase(),
+    tags: [...entry.tags], hay: foldForSearch(hay),
   };
 }
 
 /** The cards a search lets through: every word typed is somewhere in a card's words (either language), in any order. */
 export function searchTeams(cards: readonly TeamCard[], query: string): TeamCard[] {
-  const words = query.split(/\s+/).filter(Boolean).map((w) => w.toLowerCase());
+  const words = foldForSearch(query).split(/\s+/).filter(Boolean);
   return words.length === 0 ? [...cards] : cards.filter((c) => words.every((w) => c.hay.includes(w)));
 }

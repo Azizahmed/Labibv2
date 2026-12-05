@@ -44,6 +44,10 @@ describe('the Agents section', () => {
   it('finds a row by words in either language', () => {
     const rows = agentRows(c, 'en');
     expect(search(rows, 'فهيم').map((r) => r.id)).toEqual(['researcher']);
+    expect(search(rows, 'فَهِيم').map((r) => r.id)).toEqual(['researcher']);
+    expect(search(rows, 'نضيء').map((r) => r.id)).toEqual(['ndi-team']);
+    // words built outside the catalogue (the person's own skills) are folded too
+    expect(search([{ id: 'x', hay: 'مُسَوَّدة' }], 'مسودة')).toHaveLength(1);
     expect(search(rows, 'operations').map((r) => r.id)).toContain('operations-office');
     expect(search(rows, '  ')).toHaveLength(37);
     expect(search(rows, 'zzzz')).toEqual([]);

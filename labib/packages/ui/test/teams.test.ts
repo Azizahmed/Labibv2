@@ -64,6 +64,10 @@ describe('searching the teams', () => {
 
   it('finds a team by an agent\'s name', () => {
     expect(searchTeams(cards, 'لمياء').map((t) => t.id)).toContain('operations-office');
+    // the NDI team's title is written «نُضيء»: found with the damma or without it, and diacritics typed are ignored
+    expect(searchTeams(cards, 'نضيء').map((t) => t.id)).toEqual(['ndi-team']);
+    expect(searchTeams(cards, 'نُضيء').map((t) => t.id)).toEqual(['ndi-team']);
+    expect(searchTeams(cards, 'لَمْيَاء').map((t) => t.id)).toContain('operations-office');
   });
 
   it('wants every word, in any order, and says nothing for a word nobody has', () => {
