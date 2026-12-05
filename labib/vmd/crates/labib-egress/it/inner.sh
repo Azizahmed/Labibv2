@@ -372,7 +372,10 @@ kill $EGRESS 2>/dev/null
   echo 'labib-net:x:4000:4000::/nonexistent:/usr/sbin/nologin'; } > $W/passwd
 { echo 'root:x:0:'; echo 'labib:x:1000:'; echo 'labib-core:x:999:'; echo 'labib-net:x:4000:'
   for n in $(seq 0 63); do printf 'labib-n%02d:x:%d:\n' "$n" $((3000 + n)); done; } > $W/group
-echo 'nameserver 10.99.0.1' > $W/resolv.conf
+# resolv.conf as Docker writes it on a user-defined network (hostd's): its embedded resolver, which gVisor can't reach
+# (host1 2026-12-05: no name resolved for anyone). Here nothing answers on 127.0.0.11 either; `labib-computer dns`, run by
+# start before net, writes the resolvers hostd gives in LABIB_DNS (the egress reads its upstreams from it at start).
+printf 'nameserver 127.0.0.11\nsearch example.internal\noptions ndots:0\n' > $W/resolv.conf
 mount --bind $W/passwd /etc/passwd && mount --bind $W/group /etc/group
 for d in /opt /run /var/log; do mount -t tmpfs tmpfs $d || echo "FAIL could not mount a tmpfs on $d"; done
 # the egress asks the resolver /etc/resolv.conf names: often a link into /run (systemd-resolved), now an empty tmpfs
@@ -382,6 +385,11 @@ mkdir -p /opt/labib/bin
 cp $W/labib-egress $W/labib-net-rules /opt/labib/bin/ && cp "$ROOT/labib/packages/outward/net-rules.json" /opt/labib/
 cp "$ROOT/labib/images/computer/labib-computer" /opt/labib/bin/ && chmod 755 /opt/labib /opt/labib/bin /opt/labib/bin/*
 LC="env PATH=/opt/labib/bin:$PATH /opt/labib/bin/labib-computer"
+same "the start script: with Docker's 127.0.0.11, the person resolves no name (gVisor on hostd's network)" "" "$(as_person timeout 10 getent hosts mail.example.test)"
+check "the start script: dns writes the resolvers hostd gives" "dns: 10.99.0.1 (LABIB_DNS, from labib-hostd)" "$(LABIB_DNS='10.99.0.1 not-an-ip' $LC dns 2>&1)"
+same "the start script: ... in place of 127.0.0.11, keeping search and options" "nameserver 10.99.0.1|search example.internal|options ndots:0" "$(grep -v '^#' /etc/resolv.conf | paste -sd'|')"
+same "the start script: ... without LABIB_DNS (runc) it leaves resolv.conf alone" "nameserver 10.99.0.1" "$($LC dns 2>&1; grep '^nameserver' /etc/resolv.conf)"
+check "the start script: the person resolves names" "10.99.0.1" "$(as_person timeout 10 getent hosts mail.example.test)"
 o=$($LC net 2>&1)
 check "the start script: rules, egress as labib-net, 64 groups' self-test (8 at a time, 3 tries each), then net-ready" "network hold: on (64 session groups, egress self-test passed;" "$o"
 same "the start script: net-ready written" "yes" "$([ -e /run/labib/net-ready ] && echo yes || echo no)"
@@ -390,6 +398,14 @@ same "the start script: level 2's certificate in /run/labib-net, readable by ses
 same "the start script: the egress runs as labib-net" "4000" "$(ps -o uid= -C labib-egress | tr -d ' ' | sort -u)"
 same "the start script: the egress has no capabilities" "0000000000000000" "$(awk '/CapEff/{print $2}' /proc/$(pgrep -x labib-egress | head -1)/status)"
 check "the start script: a session's DNS reaches the started egress" "ANSWERS 1 10.99.0.1" "$(as_session 20 python3 -I $W/client.py dns 10.99.0.1 mail.example.test 1)"
+check "the start script: a session resolves names, through the egress and on to hostd's resolver" "10.99.0.1" "$(as_session 21 timeout 10 getent hosts mail.example.test)"
+# the core's umask follows the path prepare took (the file it writes), so what it makes in the agents' folders without
+# ACLs is group-writable (prepare.sh below checks who can write it)
+mkdir -p /run/labib && echo group > /run/labib/agents-share
+same "the start script: as-core runs with umask 0002 without ACLs" "0002" "$($LC as-core sh -c umask 2>&1)"
+echo acl > /run/labib/agents-share
+same "the start script: ... and 0022 with them" "0022" "$($LC as-core sh -c umask 2>&1)"
+rm -f /run/labib/agents-share
 kill -9 "$(pgrep -x labib-egress | head -1)"
 for _ in $(seq 40); do curl -fs -m 1 http://127.0.0.1:3199/health >/dev/null && break; sleep 0.1; done
 check "the start script: a killed egress starts again by itself" '"ok":true' "$(curl -s -m 2 http://127.0.0.1:3199/health)"

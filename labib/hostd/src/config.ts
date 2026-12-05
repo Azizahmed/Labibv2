@@ -35,6 +35,13 @@ const EnvSchema = z.object({
    * can't make the namespaces Chromium's sandbox needs; off by default (labib/images/computer/setup.sh)
    */
   CHROMIUM_NO_SANDBOX: z.enum(['0', '1']).default('0'),
+  /**
+   * the DNS servers a computer under gVisor uses (IP addresses, space- or comma-separated). gVisor's netstack can't reach
+   * Docker's own resolver (127.0.0.11, reached through rules gVisor never passes through) on the computers' network, so
+   * hostd gives them real ones (`LABIB_DNS`; labib-computer writes them into resolv.conf). Unset: the host's own (this
+   * service runs on the host's network, so /etc/resolv.conf is the host's), less loopback ones; none: 1.1.1.1 and 9.9.9.9
+   */
+  HOSTD_DNS: z.string().optional(),
   /** the computer image, local to this host; the backend cannot choose another */
   IMAGE: z.string().default('labib-computer:latest'),
   /**

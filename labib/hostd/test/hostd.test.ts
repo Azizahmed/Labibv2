@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { Docker } from '../src/docker';
-import { BACKUP_EXCLUDES, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, isGvisor, wakesFor } from '../src/hostd';
+import { BACKUP_EXCLUDES, DEFAULT_DNS, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, computerDns, isGvisor, wakesFor } from '../src/hostd';
 import { createApp } from '../src/http';
 import { FakeDocker } from './fakeDocker';
 
@@ -388,6 +388,32 @@ describe('labib-hostd isolation', () => {
     await r.hostd.createBackup(v.id, 'manual');
     expect(job!.spec.HostConfig).toMatchObject({ Runtime: 'runsc', NetworkMode: 'none' });
     expect(job!.spec.HostConfig.CapAdd).not.toContain('NET_ADMIN');
+  });
+
+  it('gives a computer under gVisor DNS servers it can reach (Docker\'s 127.0.0.11 is out of gVisor\'s reach), and none under runc', async () => {
+    const r = setup({ HOSTD_RUNTIME: 'runsc-net', HOSTD_JOB_RUNTIME: 'runsc', HOSTD_DNS: '153.92.2.6, 9.9.9.9' });
+    r.fd.runtimes = { runsc: {}, 'runsc-net': {} };
+    const v = await create(r);
+    const c = r.fd.containers.get(`lc-${v.id}`)!;
+    expect(c.spec.HostConfig.Dns).toEqual(['153.92.2.6', '9.9.9.9']);
+    expect(c.spec.Env).toContain('LABIB_DNS=153.92.2.6 9.9.9.9');
+    // a rebuild (the owner's computer moving to gVisor) gets them too
+    await r.hostd.rebuild(v.id);
+    expect(r.fd.containers.get(`lc-${v.id}`)!.spec.Env).toContain('LABIB_DNS=153.92.2.6 9.9.9.9');
+    const runc = setup({ HOSTD_RUNTIME: 'runc', HOSTD_DNS: '153.92.2.6' });
+    const w = await create(runc);
+    expect(runc.fd.containers.get(`lc-${w.id}`)!.spec.HostConfig.Dns).toBeUndefined();
+    expect(runc.fd.containers.get(`lc-${w.id}`)!.spec.Env!.some((e) => e.startsWith('LABIB_DNS'))).toBe(false);
+  });
+
+  it('takes the DNS servers from HOSTD_DNS, else the host\'s usable ones, else a default', () => {
+    expect(computerDns('153.92.2.6 2a02:4780::53,1.1.1.1')).toEqual({ servers: ['153.92.2.6', '2a02:4780::53', '1.1.1.1'], from: 'HOSTD_DNS' });
+    expect(() => computerDns('dns.example.com')).toThrow(/HOSTD_DNS: not an IP address: dns.example.com/);
+    // host1's: an IPv4 and an IPv6 server; IPv4 first
+    expect(computerDns(undefined, 'nameserver 2a02:4780:27:abcd::53\nnameserver 153.92.2.6\noptions edns0\n')).toEqual({ servers: ['153.92.2.6', '2a02:4780:27:abcd::53'], from: 'host' });
+    // a local stub (systemd-resolved) or Docker's own resolver can't serve a computer
+    expect(computerDns('', 'nameserver 127.0.0.53\n')).toEqual({ servers: [...DEFAULT_DNS], from: 'default' });
+    expect(computerDns(undefined, 'nameserver 127.0.0.11\nnameserver fe80::1%eth0\n')).toEqual({ servers: [...DEFAULT_DNS], from: 'default' });
   });
 
   it('refuses to create when the job runtime is missing', async () => {

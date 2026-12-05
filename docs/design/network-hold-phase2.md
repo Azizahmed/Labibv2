@@ -42,8 +42,12 @@ mkdir -p /opt/gvisor && tar xjf gvisor.tar.bz2 -C /opt/gvisor
 # from a checkout of Azizahmed/nh-egress
 docker build -f labib/images/computer/Dockerfile --build-arg WITH_VOXL=0 -t labib-computer:nh-egress .
 CAPS="--cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL"
+# on a user-defined network with inter-container traffic off, as hostd puts every computer (the default bridge has no
+# 127.0.0.11, so runs there missed host1's 12-05 failure), with the resolvers hostd gives under gVisor (HOSTD_DNS)
+docker network create -o com.docker.network.bridge.enable_icc=false nh-e2e-net
+NET="--network nh-e2e-net --dns 1.1.1.1 --dns 9.9.9.9 -e LABIB_DNS='1.1.1.1 9.9.9.9'"
 docker volume create nh-e2e-data
-docker run -d --name nh-e2e --runtime=runsc-net $CAPS --cap-add NET_ADMIN --cap-add NET_RAW -v nh-e2e-data:/data \
+eval docker run -d --name nh-e2e --runtime=runsc-net $CAPS --cap-add NET_ADMIN --cap-add NET_RAW -v nh-e2e-data:/data $NET \
   --security-opt no-new-privileges:true --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
 sleep 30; docker logs nh-e2e 2>&1 | grep 'network hold'   # network hold: on (64 session groups, egress self-test passed)
 # /data is a volume, as on every real computer (gVisor has no POSIX ACLs on one: host1 2026-12-05). prepare says which
@@ -51,19 +55,32 @@ sleep 30; docker logs nh-e2e 2>&1 | grep 'network hold'   # network hold: on (64
 docker logs nh-e2e 2>&1 | grep '^data:'   # data: no ACLs on /data (a gVisor volume): ... shared with labib by group labib ...
 docker exec nh-e2e stat -c '%U:%G %A %n' /data/home /data/workspace /data/core   # labib:labib drwxr-s..., labib-core:labib-core drwx------
 docker exec nh-e2e sh -c 'grep Umask /proc/$(pgrep -f labib-headless | head -1)/status'   # Umask: 0002
+# names resolve for the person and for an agent session (through the egress); the start log says which resolvers
+docker logs nh-e2e 2>&1 | grep '^dns:'   # dns: 1.1.1.1 9.9.9.9 (LABIB_DNS, from labib-hostd)
+docker exec nh-e2e setpriv --reuid=labib --regid=labib --groups=labib getent hosts api.github.com      # an address
+docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib getent hosts api.github.com  # an address
+# every agents' folder is setgid, and a file the core makes after the start is the agents' to write (the access table)
+docker exec nh-e2e find /data/home /data/workspace -xdev -type d ! -perm -2000 | wc -l   # 0
+docker exec nh-e2e labib-computer as-core sh -c 'mkdir -p /data/workspace/e2e && echo core > /data/workspace/e2e/made-later.json'
+docker exec nh-e2e stat -c '%U:%G %A' /data/workspace/e2e /data/workspace/e2e/made-later.json   # labib-core:labib drwxrwsr-x, -rw-rw-r--
+docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib sh -c 'echo s >> /data/workspace/e2e/made-later.json && echo writable'   # writable
+docker exec nh-e2e rm -r /data/workspace/e2e
 docker exec nh-e2e curl -s http://127.0.0.1:3199/health    # "ok":true,"core":true
 # a session group with no chat is refused at once; the person goes straight out
 docker exec nh-e2e setpriv --reuid=labib --regid=labib-n00 --groups=labib bash -c 'exec 3<>/dev/tcp/smtp.gmail.com/587; head -1 <&3'   # 554 ...
 docker exec nh-e2e setpriv --reuid=labib --regid=labib --groups=labib bash -c 'exec 3<>/dev/tcp/smtp.gmail.com/587; head -1 <&3'       # 220 ...
 docker rm -f nh-e2e && docker volume rm nh-e2e-data
-# the same image under runc, without the network capabilities: the hold must say it is off; its volume takes ACLs
-docker run -d --name nh-runc --runtime=runc $CAPS -v nh-runc-data:/data --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
+# the same image under runc, without the network capabilities: the hold must say it is off; its volume takes ACLs; hostd
+# gives no resolvers there (Docker's 127.0.0.11 works under runc), and the start script leaves resolv.conf alone
+docker run -d --name nh-runc --runtime=runc $CAPS -v nh-runc-data:/data --network nh-e2e-net --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
 sleep 30; docker logs nh-runc 2>&1 | grep -e 'network hold' -e '^data:'  # network hold: off, the rules could not be written ...; data: ... by ACL
-docker rm -f nh-runc && docker volume rm nh-runc-data
+docker exec nh-runc setpriv --reuid=labib --regid=labib --groups=labib getent hosts api.github.com   # an address
+docker rm -f nh-runc && docker volume rm nh-runc-data && docker network rm nh-e2e-net
 ```
 
 On host1, after the owner's yes: the hostd README "gVisor" steps, then `HOSTD_RUNTIME=runsc-net` and
-`HOSTD_JOB_RUNTIME=runsc`, the new image, and a rebuild of the owner's computer.
+`HOSTD_JOB_RUNTIME=runsc`, the new image, `labib/hostd/deploy/rehearse-gvisor.sh` on a copy of the latest backup (a
+throwaway computer; below), and only after its PASS a rebuild of the owner's computer.
 
 ## After host1 (2026-12-04, `builds/2026-12-04-host1-gvisor/REPORT.md`)
 
@@ -124,6 +141,61 @@ Left as it is: real agent traffic under gVisor still loses about 1 to 2% of conn
 a connect timeout and its own retry gets through). That is gVisor's, not the egress's, and `it/gvisor.sh selftest`
 reproduces it for an upstream report.
 
+### The second move (2026-12-05, `builds/2026-12-05-host1-move/REPORT.md`, "Second try")
+
+With the no-ACL path the owner's computer came up under `runsc-net` (hold on, level 2 on, every count the same) and was
+rolled back for two things none of the tests had: they ran containers on Docker's default bridge, and as a root that
+had `CAP_FSETID`.
+
+| Finding | Cause | Fix | Tests |
+|---|---|---|---|
+| no name resolved for anyone, the person's own traffic included | hostd puts computers on a user-defined network, where Docker's `resolv.conf` says `nameserver 127.0.0.11`: a resolver reached through NAT rules in the container's namespace, which gVisor's own network stack never passes through | under gVisor hostd gives each computer explicit resolvers, `HostConfig.Dns` and `LABIB_DNS`; `labib-computer dns` (run by `start` first, before the egress reads its upstreams) writes them into `/etc/resolv.conf` in place, keeping `search` and `options`, and logs `dns: ...`. The servers: `HOSTD_DNS`, else the host's own `resolv.conf` less loopback ones, else 1.1.1.1 and 9.9.9.9; hostd's start log names them. Under runc nothing changes | hostd: `Dns` and `LABIB_DNS` under gVisor only, and the setting's parsing; `it/run.sh`: `resolv.conf` starts as Docker's, where the person resolves nothing; after `dns` the person and a session (through the egress) resolve, and the egress's upstream is hostd's. The script before the fix fails all 6 |
+| 0 of 652 folders setgid, so what the core makes later is `labib-core:labib-core 664`, read-only to the agents | without `CAP_FSETID` the kernel (and gVisor) drops setgid from a `chmod` by a caller outside the file's group; hostd gives no `FSETID`, and the start's root isn't in group `labib` | the `chmod g+s` runs as `setpriv --groups=labib`: root with `labib` among its groups, so the bit stays, with no new capability. New folders inherit setgid from their parent, new files the group; the core's umask 0002 now also applies to `labib-computer as-core` | `it/prepare.sh` runs `prepare` under hostd's bounding set (no `FSETID`) and checks every folder is setgid and the matrix; `it/prepare-gvisor.sh` adds a gVisor tmpfs with real owners, where the core makes a folder and files after the start and a session writes them. `it/run.sh` checks `as-core`'s umask follows the path. The script before the fix fails 3 checks in `prepare.sh`, 1 more in `it/run.sh`, and 2 in `prepare-gvisor.sh` |
+
+Why these and not the others:
+
+- **DNS.** Of the two options, explicit resolvers from hostd are the smaller change. `HostConfig.Dns` alone isn't
+  enough: on a user-defined network it only sets the upstreams of Docker's resolver, and `resolv.conf` still says
+  127.0.0.11, so the start script writes the file. The other option was the egress serving everyone, with `labib-net`
+  forwarding upstream. It would put the person's own lookups behind a process meant for the agents' sessions: if the
+  egress were down, nobody could resolve, and it would see the person's lookups, which the hold never reads now.
+  Security effect: the computer's lookups go to the host's resolvers (or the configured ones) instead of Docker's,
+  which forwarded to the same servers. The sessions' lookups still go through the egress, which asks those servers.
+  No capability changes. The computers' isolation from each other (`enable_icc=false`) doesn't depend on DNS.
+- **setgid.** The bit is set by a root that has group `labib` for that one command, which `SETGID` (already given)
+  allows. `CAP_FSETID` was the other option. It would let the start's root, and anything it runs before dropping
+  capabilities, keep setuid and setgid bits on files it writes or changes, which hostd has never given a computer.
+  The third option was a shared primary group for the core and the agents, a bigger change. It would touch every
+  service's user, the session groups and the core's own data: the core's private files would then be group-shared,
+  and `/data/core` 0700 would have to carry that alone. Security effect: none added. Group `labib` has one member,
+  `labib`, and the access table above is unchanged; the matrix test checks that.
+
+The end-to-end commands above now run on a user-defined network with `enable_icc=false`, given the resolvers hostd
+would give. They check names for the person and a session, that every agents' folder is setgid, and that a session
+can write a file the core makes after the start.
+
+**The rehearsal.** `labib/hostd/deploy/rehearse-gvisor.sh <backup.tar>` runs as root on host1 after the new hostd is
+deployed and before the owner's rebuild. It refuses to start if hostd has no room (raise `MAX_COMPUTERS` by one for
+the run) or if memory would fall under the watchdog's floor. It then:
+
+1. makes a throwaway computer through hostd and checks its runtime, network, `Dns` and `LABIB_DNS`, and that it has
+   no `FSETID`;
+2. stops it and restores the backup into its new volume with a job container under the jobs' runtime, with no
+   network, checking the entry count and the hashes of `bots.json` and `threads.json`;
+3. turns off what could act for the owner in the copy: routines, channels, phone pairing and devices, and the relay.
+   It also runs with `LABIB_QUIET=1` and without the backend's token;
+4. starts it and runs the whole check list:
+   - the start's `dns:`, `data:` and hold lines, and no restarts;
+   - names for root, the person and a session;
+   - zero folders without setgid, and a file the core makes after the start that a session can write;
+   - step 5 option A: health, the certificate's constraints, dates and missing key, a session's read and its refused
+     write, the fallback, the person direct, SMTP 554 vs 220, dual-stack names;
+   - the copy's data against the backup, and the public address;
+5. deletes it through hostd and checks that its container, volume and backups are gone, and that the other computers
+   and `hostd.env` are unchanged.
+
+It prints PASS, FAIL and INFO lines and a verdict. Only after PASS is the owner's computer rebuilt.
+
 ### host1 rerun (after the owner's yes; the same throwaway container as before, never the owner's computer)
 
 ```sh
@@ -133,8 +205,12 @@ cd nh-egress && docker build -f labib/images/computer/Dockerfile --build-arg WIT
 # 2. the end-to-end container, 1 CPU like the owner's
 CAPS="--cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL"
 #    with a volume at /data, as hostd gives every computer (the 12-04 runs had none and missed host1's 12-05 failure)
+# on a user-defined network with inter-container traffic off, as hostd puts every computer (the default bridge has no
+# 127.0.0.11, so runs there missed host1's 12-05 failure), with the resolvers hostd gives under gVisor (HOSTD_DNS)
+docker network create -o com.docker.network.bridge.enable_icc=false nh-e2e-net
+NET="--network nh-e2e-net --dns 1.1.1.1 --dns 9.9.9.9 -e LABIB_DNS='1.1.1.1 9.9.9.9'"
 docker volume create nh-e2e-data
-docker run -d --name nh-e2e --runtime=runsc-net --cpus 1 --memory 2g $CAPS --cap-add NET_ADMIN --cap-add NET_RAW -v nh-e2e-data:/data \
+eval docker run -d --name nh-e2e --runtime=runsc-net --cpus 1 --memory 2g $CAPS --cap-add NET_ADMIN --cap-add NET_RAW -v nh-e2e-data:/data $NET \
   --security-opt no-new-privileges:true --init -e LABIB_CLOUD_CONTROL_TOKEN=fake-control-token-e2e-0000 labib-computer:nh-egress
 sleep 40; docker logs nh-e2e 2>&1 | grep 'network hold'   # on (...; N group(s) needed a second try; level 2 ...)
 docker inspect -f '{{.RestartCount}} {{.State.Status}}' nh-e2e   # 0 running
@@ -143,6 +219,16 @@ docker inspect -f '{{.RestartCount}} {{.State.Status}}' nh-e2e   # 0 running
 docker logs nh-e2e 2>&1 | grep '^data:'   # data: no ACLs on /data (a gVisor volume): ... shared with labib by group labib ...
 docker exec nh-e2e stat -c '%U:%G %A %n' /data/home /data/workspace /data/core   # labib:labib drwxr-s..., labib-core:labib-core drwx------
 docker exec nh-e2e sh -c 'grep Umask /proc/$(pgrep -f labib-headless | head -1)/status'   # Umask: 0002
+# names resolve for the person and for an agent session (through the egress); the start log says which resolvers
+docker logs nh-e2e 2>&1 | grep '^dns:'   # dns: 1.1.1.1 9.9.9.9 (LABIB_DNS, from labib-hostd)
+docker exec nh-e2e setpriv --reuid=labib --regid=labib --groups=labib getent hosts api.github.com      # an address
+docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib getent hosts api.github.com  # an address
+# every agents' folder is setgid, and a file the core makes after the start is the agents' to write (the access table)
+docker exec nh-e2e find /data/home /data/workspace -xdev -type d ! -perm -2000 | wc -l   # 0
+docker exec nh-e2e labib-computer as-core sh -c 'mkdir -p /data/workspace/e2e && echo core > /data/workspace/e2e/made-later.json'
+docker exec nh-e2e stat -c '%U:%G %A' /data/workspace/e2e /data/workspace/e2e/made-later.json   # labib-core:labib drwxrwsr-x, -rw-rw-r--
+docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib sh -c 'echo s >> /data/workspace/e2e/made-later.json && echo writable'   # writable
+docker exec nh-e2e rm -r /data/workspace/e2e
 # 3. eight starts: each must say "on" and "level 2 for the listed services" (a rerun keeps the running egress and its
 #    certificate); an "off for now" must be followed by "on: the self-test passed on run N"
 for i in 1 2 3 4 5 6 7 8; do docker exec nh-e2e labib-computer net; done
@@ -159,7 +245,7 @@ for u in https://www.google.com https://example.com https://registry.npmjs.org/ 
 # 6. throughput: scripts/nh-host1/bench-in.sh direct, then held; held must be within 15% of direct
 docker cp scripts/nh-host1/bench-in.sh nh-e2e:/tmp/ && docker exec nh-e2e bash /tmp/bench-in.sh direct && docker exec nh-e2e bash /tmp/bench-in.sh held
 # 7. clean up
-docker rm -f nh-e2e && docker volume rm nh-e2e-data && docker rmi labib-computer:nh-egress
+docker rm -f nh-e2e && docker volume rm nh-e2e-data && docker network rm nh-e2e-net && docker rmi labib-computer:nh-egress
 ```
 
 ## Not built in phase 2

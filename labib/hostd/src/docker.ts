@@ -34,6 +34,8 @@ export interface ContainerSpec {
     Runtime?: string;
     CapDrop?: string[];
     CapAdd?: string[];
+    /** DNS servers (on a user-defined network, the upstreams of Docker's own resolver) */
+    Dns?: string[];
   };
 }
 
