@@ -54,13 +54,14 @@ sleep 30; docker logs nh-e2e 2>&1 | grep 'network hold'   # network hold: on (64
 # way it shares the agents' folders, the start goes on, and the running core's umask keeps its files group-writable
 docker logs nh-e2e 2>&1 | grep '^data:'   # data: no ACLs on /data (a gVisor volume): ... shared with labib by group labib ...
 docker exec nh-e2e stat -c '%U:%G %A %n' /data/home /data/workspace /data/core   # labib:labib drwxr-s..., labib-core:labib-core drwx------
-docker exec nh-e2e sh -c 'grep Umask /proc/$(pgrep -f labib-headless | head -1)/status'   # Umask: 0002
+# the running core's umask (0002), from what it made since its start: gVisor's /proc/<pid>/status has no Umask line
+docker exec nh-e2e sh -c 'find /data/home /data/workspace -xdev -user labib-core -newer /run/labib/headless.pid -printf "%y %g %m\n" | sort | uniq -c'   # d labib 2775, f labib 664
 # names resolve for the person and for an agent session (through the egress); the start log says which resolvers
 docker logs nh-e2e 2>&1 | grep '^dns:'   # dns: 1.1.1.1 9.9.9.9 (LABIB_DNS, from labib-hostd)
 docker exec nh-e2e setpriv --reuid=labib --regid=labib --groups=labib getent hosts api.github.com      # an address
 docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib getent hosts api.github.com  # an address
 # every agents' folder is setgid, and a file the core makes after the start is the agents' to write (the access table)
-docker exec nh-e2e find /data/home /data/workspace -xdev -type d ! -perm -2000 | wc -l   # 0
+docker exec nh-e2e find /data/home /data/workspace -xdev -type d ! -perm -2000 ! -path /data/home/.gnupg/private-keys-v1.d   # nothing (gpg-agent resets its own folder's mode)
 docker exec nh-e2e labib-computer as-core sh -c 'mkdir -p /data/workspace/e2e && echo core > /data/workspace/e2e/made-later.json'
 docker exec nh-e2e stat -c '%U:%G %A' /data/workspace/e2e /data/workspace/e2e/made-later.json   # labib-core:labib drwxrwsr-x, -rw-rw-r--
 docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib sh -c 'echo s >> /data/workspace/e2e/made-later.json && echo writable'   # writable
@@ -196,6 +197,45 @@ the run) or if memory would fall under the watchdog's floor. It then:
 
 It prints PASS, FAIL and INFO lines and a verdict. Only after PASS is the owner's computer rebuilt.
 
+### The third move (2026-12-05, `1adce8e`, REPORT.md "Third try"): moved
+
+The rehearsal ran first, then the owner's computer moved to `runsc-net` and every check passed. Four things came back
+for the repo:
+
+- **The rehearsal script.** Docker 28 refuses `{{join .HostConfig.Dns " "}}`, so it now ranges over the list. The
+  restore job's `tar -tf | head -1` died of SIGPIPE under `pipefail` (exit 141), so it now uses `sed -n 1p`; the
+  other `head -1` in pipes were changed too.
+- **Two checks that were wrong.**
+  - gpg-agent (labib's own) resets `/data/home/.gnupg/private-keys-v1.d` to 770 each time it starts, and the core
+    never writes there, so the setgid check now leaves that folder out.
+  - gVisor's `/proc/<pid>/status` has no `Umask:` line, and the core runs as `node …/headless.mjs`, not
+    `labib-headless`. The umask check now reads it from what the running core has made since
+    `/run/labib/headless.pid`: all of it must be group `labib` and group-writable, and folders setgid. The end-to-end
+    commands above do the same.
+- **The wake outage, 00:13 to 00:20.** The old compose file declared `labib-computers`, so the redeploy's `compose
+  down` removed it while the owner's computer slept. A stopped container keeps its network's ID, so even a network
+  made again by that name couldn't start it.
+  - hostd now repairs this at its start and before every start or wake. It makes the network again if it's gone
+    (inter-container traffic off), drops the stale endpoint and joins the computer by name, which is the fix done by
+    hand on host1.
+  - The new compose file never declares the computers' network, and a test checks that.
+  - The rehearsal checks that every computer's network exists and isn't a compose project's.
+  - The README's move steps now say what happens at `down`/`up`.
+  - Tests: a sleeping computer whose network was removed wakes on a knock, including when the name was made again
+    by hand; a restarted hostd rejoins stopped computers. Without the repair all three fail.
+- **Plan sizes (unchanged).** host1's `hostd.env` has `MAX_CPUS=1` and a 4-digit `MAX_MEMORY_MB`, at least the
+  owner's 2500. The old hostd cut a request down to those caps, which is why the owner's computer is 1 CPU / 2500 MB.
+  The new one answers `409 too_big`, so the app never shows a size the computer doesn't have. Every plan asks for more
+  (Starter 2 vCPU / 4 GB, the others 4 vCPU and 8 to 32 GB), so on host1:
+  - **A new paid computer** doesn't get that far today: with `MAX_COMPUTERS=1` and the owner's computer there, the
+    backend finds no host with room. With room, the create gets `too_big`, is retried 8 times over about 20 minutes,
+    and the app then says "Setting up didn't finish. We're on it; write to support if it takes more than a day."
+  - **A plan change or renewal that resizes** the owner's (or any) computer gets `too_big` 5 times over about 4
+    minutes, and the job then fails with no give-up step. The computer keeps its size and keeps working, but the app
+    keeps saying "Awake, and being resized to your plan" until someone clears `resizing`.
+  - To serve a plan on host1, raise `MAX_CPUS` and `MAX_MEMORY_MB` to its size if the host can hold it; host1 has
+    about 4.5 GB available. A give-up for a failed resize is backend work, not done here.
+
 ### host1 rerun (after the owner's yes; the same throwaway container as before, never the owner's computer)
 
 ```sh
@@ -218,13 +258,14 @@ docker inspect -f '{{.RestartCount}} {{.State.Status}}' nh-e2e   # 0 running
 # way it shares the agents' folders, the start goes on, and the running core's umask keeps its files group-writable
 docker logs nh-e2e 2>&1 | grep '^data:'   # data: no ACLs on /data (a gVisor volume): ... shared with labib by group labib ...
 docker exec nh-e2e stat -c '%U:%G %A %n' /data/home /data/workspace /data/core   # labib:labib drwxr-s..., labib-core:labib-core drwx------
-docker exec nh-e2e sh -c 'grep Umask /proc/$(pgrep -f labib-headless | head -1)/status'   # Umask: 0002
+# the running core's umask (0002), from what it made since its start: gVisor's /proc/<pid>/status has no Umask line
+docker exec nh-e2e sh -c 'find /data/home /data/workspace -xdev -user labib-core -newer /run/labib/headless.pid -printf "%y %g %m\n" | sort | uniq -c'   # d labib 2775, f labib 664
 # names resolve for the person and for an agent session (through the egress); the start log says which resolvers
 docker logs nh-e2e 2>&1 | grep '^dns:'   # dns: 1.1.1.1 9.9.9.9 (LABIB_DNS, from labib-hostd)
 docker exec nh-e2e setpriv --reuid=labib --regid=labib --groups=labib getent hosts api.github.com      # an address
 docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib getent hosts api.github.com  # an address
 # every agents' folder is setgid, and a file the core makes after the start is the agents' to write (the access table)
-docker exec nh-e2e find /data/home /data/workspace -xdev -type d ! -perm -2000 | wc -l   # 0
+docker exec nh-e2e find /data/home /data/workspace -xdev -type d ! -perm -2000 ! -path /data/home/.gnupg/private-keys-v1.d   # nothing (gpg-agent resets its own folder's mode)
 docker exec nh-e2e labib-computer as-core sh -c 'mkdir -p /data/workspace/e2e && echo core > /data/workspace/e2e/made-later.json'
 docker exec nh-e2e stat -c '%U:%G %A' /data/workspace/e2e /data/workspace/e2e/made-later.json   # labib-core:labib drwxrwsr-x, -rw-rw-r--
 docker exec nh-e2e setpriv --reuid=labib --regid=labib-n03 --groups=labib sh -c 'echo s >> /data/workspace/e2e/made-later.json && echo writable'   # writable

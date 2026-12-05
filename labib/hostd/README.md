@@ -129,11 +129,36 @@ Each computer is a stranger to the host and to the other computers:
 - **`/knock`:** hostd listens on the host's loopback only, `host1.labib.bot` answers `/knock/` with 404, and a knock
   needs `KNOCK_TOKEN`, which only nginx has.
 
+**The computers' network outlives hostd.** hostd makes it itself, so it doesn't belong to the compose project
+`labib-hostd` (`deploy/compose.yml` declares only the proxy's network). A redeploy (`docker compose -p labib-hostd
+down`, then `up -d`) therefore leaves it alone. A stopped computer keeps the network's ID, not its name. If the network
+is removed anyway while the computer sleeps (an old compose file that declared it, `docker network rm`, or
+`docker network prune`, which removes networks with no running container), Docker can't start it. A network made
+again by the same name doesn't help ("network … not found"). hostd repairs this at its own start and before every start
+or wake: it makes the network again when it's gone (inter-container traffic off), drops the stale endpoint and joins
+the computer to it by name, and logs `<id>: its network … was gone`. host1 2026-12-05 had this outage: the owner's
+computer couldn't wake for 7 minutes and was fixed by hand the same way. `deploy/rehearse-gvisor.sh` checks that every
+computer's network exists and isn't a compose project's.
+
 **Moving a host that ran an older hostd** (computers on `labib-computers`, Docker's runtime, every default
-capability): deploy the new compose file, write `KNOCK_TOKEN` and `knock-token.conf` as in Deploy, reload nginx, then
-rebuild each computer (`POST /v1/computers/:id/rebuild`, or Fix your computer › Update in the app). The rebuild makes the
-new container on the isolated network under gVisor with the same volume. When no container is left on
-`labib-computers`, remove it: `docker network rm labib-computers`.
+capability). The old compose file declares `labib-computers`, so its `down` removes that network while computers
+sleep on it:
+
+1. Build the new images (Deploy). Write `KNOCK_TOKEN` into `hostd.env` and `knock-token.conf`, and install the new
+   nginx confs; then `nginx -t && nginx -s reload`.
+2. In the folder with the **new** compose file: `docker compose -p labib-hostd down && docker compose -p labib-hostd up -d`.
+   The old project's `down` removes `labib-computers`. The new hostd makes it again at start (inter-container traffic
+   off) and rejoins every stopped computer, so a knock wakes them as before. Check that hostd's log has a
+   `… was gone; made it again …` line for each sleeping computer, and that `docker network ls` lists `labib-computers`.
+3. Rehearse: `deploy/rehearse-gvisor.sh <backup.tar>` (gVisor, below). Raise `MAX_COMPUTERS` by one for the run, then
+   set it back.
+4. Rebuild each computer (`POST /v1/computers/:id/rebuild`, or Fix your computer › Update in the app). The rebuild
+   makes the new container on the isolated network under gVisor with the same volume.
+5. When no container is left on `labib-computers`, remove it: `docker network rm labib-computers`.
+
+**Plan sizes:** hostd refuses a create or resize above `MAX_CPUS` or `MAX_MEMORY_MB` with `409 too_big`. It doesn't
+cut the request down, so the person never gets less than their plan without being told. Set both to the largest plan
+this host is meant to run.
 
 ## Disk
 

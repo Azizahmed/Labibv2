@@ -12,6 +12,8 @@ export interface ContainerInspect {
   State: { Status: string; Running: boolean; ExitCode: number };
   Config: { Image: string; Env: string[] | null; Labels: Record<string, string> | null };
   HostConfig: { NanoCpus?: number; Memory?: number };
+  /** the networks it is on, by name, each with the ID it was joined by (a stopped container keeps it) */
+  NetworkSettings?: { Networks?: Record<string, { NetworkID?: string }> | null };
 }
 export interface Mount { Type: 'volume' | 'bind'; Source: string; Target: string; ReadOnly?: boolean }
 export interface ContainerSpec {
@@ -93,11 +95,11 @@ export class Docker {
     }
   }
   async networkExists(name: string): Promise<boolean> { return (await this.network(name)) !== null; }
-  /** a network's driver options (`com.docker.network.bridge.enable_icc`, …), or null when there is none */
-  async network(name: string): Promise<{ Options: Record<string, string> } | null> {
+  /** a network's ID and driver options (`com.docker.network.bridge.enable_icc`, …), or null when there is none */
+  async network(name: string): Promise<{ Id: string; Options: Record<string, string> } | null> {
     try {
-      const n = (await this.call('GET', `/networks/${encodeURIComponent(name)}`)) as { Options?: Record<string, string> | null } | null;
-      return { Options: n?.Options ?? {} };
+      const n = (await this.call('GET', `/networks/${encodeURIComponent(name)}`)) as { Id?: string; Options?: Record<string, string> | null } | null;
+      return { Id: n?.Id ?? '', Options: n?.Options ?? {} };
     } catch (e) {
       if (e instanceof DockerError && e.status === 404) return null;
       throw e;
@@ -105,6 +107,14 @@ export class Docker {
   }
   async createNetwork(name: string, options: Record<string, string>, labels: Record<string, string> = {}): Promise<void> {
     await this.call('POST', '/networks/create', { Name: name, Driver: 'bridge', Options: options, Labels: labels, CheckDuplicate: true });
+  }
+  /** join a (stopped) container to a network */
+  async connectNetwork(network: string, container: string): Promise<void> {
+    await this.call('POST', `/networks/${encodeURIComponent(network)}/connect`, { Container: container });
+  }
+  /** take a container off a network; `force` also drops an endpoint whose network is gone */
+  async disconnectNetwork(network: string, container: string, force = false): Promise<void> {
+    await this.call('POST', `/networks/${encodeURIComponent(network)}/disconnect`, { Container: container, Force: force });
   }
   /** the daemon's OCI runtimes by name; null when the proxy doesn't let hostd ask (`INFO=0`) */
   async runtimes(): Promise<Record<string, unknown> | null> {

@@ -46,7 +46,7 @@ same() { if [ "$2" = "$3" ]; then pass "$1" "$3"; else fail "$1" "expected $2, g
 has() { case "$3" in *"$2"*) pass "$1" "$(printf %s "$3" | head -c 240 | tr '\n' ' ')" ;; *) fail "$1" "expected '$2', got: $(printf %s "$3" | head -c 400 | tr '\n' ' ')" ;; esac; }
 die() { echo "FAIL $*"; echo "VERDICT: FAIL (stopped before the end; nothing of the real computer was touched)"; exit 1; }
 # one flat field of a JSON answer (hostd's answers are flat enough for this; no jq on the host)
-jget() { sed -n "s/.*\"$1\": *\(\"[^\"]*\"\|[^,}]*\).*/\1/p" | head -1 | tr -d '"'; }
+jget() { sed -n "s/.*\"$1\": *\(\"[^\"]*\"\|[^,}]*\).*/\1/p" | sed -n 1p | tr -d '"'; }
 
 [ "$(id -u)" = 0 ] || die "run it as root on the host"
 [ -n "$BACKUP" ] && [ -f "$BACKUP" ] || die "usage: rehearse-gvisor.sh <backup.tar> (a tar of the computer's volume)"
@@ -96,6 +96,15 @@ else info "no $BACKUP.sha256 beside the backup: its sha256 is $(sha256sum "$BACK
 others() { docker ps -a --filter label=labib.computer --format '{{.Names}}' | grep -E '^lc-[a-z][a-z0-9]{11}$' | grep -vx "lc-$ID" | sort | while read -r c; do
   docker inspect -f "$c {{.Id}} {{.Image}} {{.HostConfig.Runtime}} {{.HostConfig.NetworkMode}} restarts={{.RestartCount}} {{range .Mounts}}{{.Name}}{{end}}" "$c"; done; }
 OTHERS_BEFORE=$(others)
+# every computer can start: the network each one joined (by ID: a stopped container keeps it) still exists, and none is
+# a compose project's, which a hostd redeploy's `compose down` removes (host1 2026-12-05: 7 minutes without a wake)
+nets_ok() { docker ps -a --filter label=labib.computer --format '{{.Names}}' | grep -E '^lc-[a-z][a-z0-9]{11}$' | sort | while read -r c; do
+  docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{$v.NetworkID}}{{"\n"}}{{end}}' "$c" | while read -r n nid; do
+    [ -n "$n" ] || continue
+    if ! docker network inspect "$nid" >/dev/null 2>&1; then echo "$c: $n gone"
+    elif [ -n "$(docker network inspect -f '{{index .Labels "com.docker.compose.project"}}' "$nid")" ]; then echo "$c: $n is a compose project's"; fi
+  done; done; }
+same "every computer's network exists and is hostd's, not a compose project's (a redeploy can't take it)" "" "$(nets_ok)"
 info "other computers: $(printf '%s\n' "$OTHERS_BEFORE" | awk '{print $1, $4}' | paste -sd, | sed 's/^$/none/')"
 ENV_SUM=$(sha256sum "$ENV_FILE" | awk '{print $1}')
 
@@ -117,7 +126,8 @@ ID=$(printf %s "$v" | jget id)
 C=lc-$ID VOL=labib-c-$ID PUBLIC=$(printf %s "$v" | jget publicUrl)
 pass "hostd made a computer" "$ID ($(printf %s "$v" | jget status))"
 same "its runtime, network and volume" "$RUNTIME $NETWORK $VOL" "$(docker inspect -f '{{.HostConfig.Runtime}} {{.HostConfig.NetworkMode}} {{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$C")"
-dns=$(docker inspect -f '{{join .HostConfig.Dns " "}}' "$C")
+# not `join`: Docker 28's templates refuse it on this field ([]interface {}), which left $dns empty on host1's first run
+dns=$(docker inspect -f '{{range .HostConfig.Dns}}{{.}} {{end}}' "$C" | sed 's/ $//')
 [ -n "$dns" ] && pass "hostd gave it resolvers (gVisor can't reach Docker's 127.0.0.11)" "$dns" || fail "hostd gave it resolvers" "HostConfig.Dns is empty: an old hostd?"
 has "... and told the start script (LABIB_DNS)" "LABIB_DNS=$dns" "$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$C" | grep '^LABIB_DNS=')"
 caps=$(docker inspect -f '{{.HostConfig.CapAdd}}' "$C")
@@ -128,7 +138,8 @@ v=$(api POST "/v1/computers/$ID/stop" '' 120)
 same "hostd stopped it for the restore" "200 false" "$(code) $(docker inspect -f '{{.State.Running}}' "$C")"
 # a job container as hostd's own restore runs one: its runtime, no network, only the capabilities to put owners back
 RESTORE='set -euo pipefail
-first=$(tar -tf /in/backup.tar | head -1)
+# sed reads to the end: with head, tar dies of SIGPIPE and pipefail ends the job (host1, first run: exit 141)
+first=$(tar -tf /in/backup.tar | sed -n 1p)
 case $first in _data/*|_data) p=_data/; strip=1 ;; ./*) p=./; strip=0 ;; *) p=; strip=0 ;; esac
 find /data -mindepth 1 -delete
 tar -xpf /in/backup.tar -C /data --numeric-owner --strip-components=$strip
@@ -172,11 +183,21 @@ P="setpriv --reuid=labib --regid=labib --groups=labib"
 S() { echo "setpriv --reuid=labib --regid=labib-n$1 --groups=labib"; }
 for who in root "person:$P" "session labib-n03:$(S 03)"; do
   name=${who%%:*}; run=${who#*:}; [ "$who" = root ] && run=
-  r=$($X $run getent hosts api.github.com 2>&1 | head -1)
+  r=$($X $run getent hosts api.github.com 2>&1 | sed -n 1p)
   [ -n "$r" ] && pass "names resolve for $name" "$r" || fail "names resolve for $name" "nothing for api.github.com"
 done
-same "every agents' folder is setgid" "0" "$($X sh -c 'find /data/home /data/workspace -xdev -type d ! -perm -2000 | wc -l')"
-same "the core's umask" "0002" "$($X sh -c 'awk "/^Umask/{print \$2}" /proc/$(pgrep -f labib-headless | head -1)/status')"
+# gpg-agent (labib's own) sets its private-keys folder back to 0700/0770 each time it starts; the core never writes there
+nosgid=$($X sh -c 'find /data/home /data/workspace -xdev -type d ! -perm -2000 ! -path /data/home/.gnupg/private-keys-v1.d')
+same "every agents' folder is setgid (gpg-agent's own private-keys-v1.d aside)" "" "$nosgid"
+# the running core's umask, from what it has made since its start (gVisor's /proc/<pid>/status has no Umask line; the
+# core is node .../headless.mjs, its pid in /run/labib/headless.pid): every such folder and file is group labib and
+# group-writable, and every folder setgid
+made=$($X sh -c 'f=/run/labib/headless.pid; [ -e $f ] || exit 0
+  find /data/home /data/workspace -xdev -user labib-core -newer $f ! -type l \( -type d -o -type f -links 1 \) -printf "%y %g %m %p\n"')
+nmade=$(printf '%s' "$made" | grep -c .)
+bad=$(printf '%s\n' "$made" | awk 'NF && ($2 != "labib" || int(substr($3, length($3)-1, 1)) % 4 < 2 || ($1 == "d" && (length($3) < 4 || int(substr($3, 1, 1)) % 4 < 2))) {print $4}')
+if [ "$nmade" -gt 0 ]; then same "the core's umask: what it made since its start ($nmade) is group labib, group-writable, folders setgid" "" "$bad"
+else info "the running core made nothing in the agents' folders yet: its umask is checked by as-core below"; fi
 T=/data/workspace/.rehearsal-$STAMP
 $X labib-computer as-core sh -c "mkdir $T && echo core > $T/made-later.json" >/dev/null 2>&1
 same "a folder and file the core makes after the start: group labib, group-writable" "labib-core:labib 2775 labib-core:labib 664" "$($X stat -c '%U:%G %a' $T $T/made-later.json 2>&1 | paste -sd' ')"
@@ -215,6 +236,7 @@ if [ "$KEEP" != 1 ]; then
   ID=""
 fi
 same "the other computers are as they were (container, image, runtime, network, restarts, volume)" "$OTHERS_BEFORE" "$(others)"
+same "every computer's network still exists and is hostd's" "" "$(nets_ok)"
 same "hostd.env is unchanged" "$ENV_SUM" "$(sha256sum "$ENV_FILE" | awk '{print $1}')"
 
 echo

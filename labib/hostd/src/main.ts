@@ -38,6 +38,7 @@ try {
   if (!(await docker.imageExists(config.IMAGE))) stamp(`WARNING: the image ${config.IMAGE} is not on this host; creating computers will fail`);
   await hostd.writeMap();
   await hostd.cleanupAtStart();
+  await hostd.reattachAtStart();
 } catch (e) {
   stamp(`WARNING: Docker check failed: ${(e as Error).message}`);
 }
