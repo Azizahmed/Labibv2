@@ -374,6 +374,11 @@
 | `apps/desktop/src/renderer/src/features/providers/loginWords.ts` | سطر الحساب يمرّ على `loginDetailWords`: «نماذج مجانية · لا يلزم حساب» للوكيل المجاني | صف OpenCode كان «Free models · No account needed» | آخر الكلمات |
 | `apps/desktop/src/renderer/src/components/layout/UpdateRequired.tsx` | سطر التطبيق نفسه (`STOPPED_MESSAGE`) بالعربية، ورسالة سياسة الإصدارات كما جاءت بـ`dir="auto"` (نص إنجليزي واحد بلا رمز ولا ترجمة) | شاشة «التحديث مطلوب» | آخر الكلمات |
 | `apps/desktop/src/renderer/src/features/featuresArabic.test.ts` | اختبارات سطر الوكيل المجاني، ووصف كل وكيل مدمج، وأسطر الميكروفون والنسخة المتوقفة، وفحص المصدر لقائمة المجموعة و`audio.ts` و`Providers.tsx` و`UpdateRequired.tsx` | ما بقي بالإنجليزية في تقرير 2026-12-04 | آخر الكلمات |
+| `apps/desktop/src/renderer/src/features/cloud/cloudClient.ts` | `watchCloudCopies` يراقب `st.remembered` أيضًا، فتُحفظ النسخة المختومة حين تتغير قائمة «مهامي» المحفوظة فيه | تعليق المالك (البند 49، التعليق 5): المهام والجدول تتأخر على الكمبيوتر السحابي؛ صارت آخر قائمة تظهر فورًا من النسخة المحفوظة | c49 |
+| `apps/desktop/src/renderer/src/features/tasks/TasksHost.tsx` | الجسر يعطي `where` و`kept` و`keep` من `keptTasks.ts`، و`TasksRailSlot` يستدعي `showComputerTasks` عند كل تبديل كمبيوتر قبل إعادة القراءة | المهام والجدول تظهر فورًا من آخر قائمة، ولا تظهر قائمة كمبيوتر على صفحة آخر | c49 |
+| `apps/desktop/src/renderer/src/features/tasks/keptTasks.ts` | ملف جديد: قائمة كل كمبيوتر كما رأتها النافذة آخر مرة؛ السحابي في `remembered` (ومنه في نسخته المختومة)، وهذا الجهاز في الذاكرة فقط لا في localStorage | تظهر القائمة فورًا بينما يستيقظ الكمبيوتر السحابي | c49 |
+| `apps/desktop/src/renderer/src/features/tasks/keptTasks.test.ts` | ملف اختبار جديد: القائمة المحفوظة لكل كمبيوتر سحابي في نسخته، وقائمة هذا الجهاز لا تدخل `remembered` | c49 | c49 |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | نسخ الكمبيوتر السحابي المحفوظة في المعاينة تُحفظ أيضًا في sessionStorage للتبويب، فإعادة التحميل تقوم مقام إعادة التشغيل | لقياس ظهور «مهامي» عند فتح لبيب على كمبيوتر سحابي يستيقظ، ولقطات «يجري التحديث…» | c49 |
 
 ## سجل الدمج
 

@@ -35,6 +35,8 @@ export const tasksEn = {
   'tasks.empty.title': 'No tasks yet',
   'tasks.empty.body': 'Add one above, or ask a bot to keep track of something for you.',
   'tasks.unavailable': 'This computer can’t keep tasks yet. Update Labib on it.',
+  'tasks.loading': 'Loading your tasks…',
+  'tasks.updating': 'Updating…',
   'tasks.failed': 'That didn’t save',
   'tasks.setStatus': 'Status of “{title}”: {status}. Change it',
 } as const;
@@ -84,6 +86,8 @@ export const tasksAr: Record<string, string> = {
   'tasks.empty.title': 'لا مهام بعد',
   'tasks.empty.body': 'أضف مهمة من الأعلى، أو اطلب من بوت أن يتابع لك أمرًا.',
   'tasks.unavailable': 'هذا الكمبيوتر لا يحفظ المهام بعد. حدّث لبيب عليه.',
+  'tasks.loading': 'يجري تحميل مهامك…',
+  'tasks.updating': 'يجري التحديث…',
   'tasks.failed': 'لم يُحفظ ذلك',
   'tasks.setStatus': 'حالة «{title}»: {status}. غيّرها',
 };

@@ -2,13 +2,14 @@
  * My tasks («مهامي») on the phone: the desktop's list in its three groups (To do, In progress, Done), which fold and show
  * their counts, subtasks under their task; add a task, tick one off, set it To do, In progress or Done from its status
  * action (the ⋯ on its row, or a long press: a sheet of the three), and Keep or Dismiss one a bot captured. The
- * Schedule stays on the computer for now. Pull down to read the list again. A switch at the top turns to Notes
+ * Schedule stays on the computer for now. Pull down to read the list again. The list last seen on this computer (this
+ * run) shows at once with a quiet "Updating…" while the computer answers; before any list, "Loading your tasks…". A switch at the top turns to Notes
  * («الملاحظات», src/ui/NotesList.tsx), read from the computer only once the person turns to them.
  */
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, SectionList, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, SectionList, View } from 'react-native';
 import type { Task, TaskStatus } from '@appubot/protocol';
-import { dayKey, dueLabel, dueNowCount, statusChange, statusChoices, taskSections, type TaskLine } from '../../src/core/tasks';
+import { dayKey, dueLabel, dueNowCount, statusChange, statusChoices, taskSections, tasksWaiting, type TaskLine } from '../../src/core/tasks';
 import { addPhoneTask, changePhoneTask, loadTasks } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
@@ -41,6 +42,7 @@ export default function Tasks() {
   const due = dueNowCount(tasks.items, today);
   const sections = useMemo(() => (tasks.items.length ? taskSections(tasks.items) : []).map((x) => ({ ...x, data: folded.includes(x.status) ? [] : x.lines, count: x.lines.length })), [tasks.items, folded]);
   const words = { today: t('tasks.today'), tomorrow: t('tasks.tomorrow'), yesterday: t('tasks.yesterday') };
+  const waiting = tasksWaiting(tasks);
 
   const add = async () => {
     const title = draft.trim();
@@ -127,9 +129,17 @@ export default function Tasks() {
           contentContainerStyle={{ paddingBottom: space.xl, flexGrow: 1 }}
           refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); void loadTasks().finally(() => setPulling(false)); }} colors={[c.accent]} tintColor={c.accent} progressBackgroundColor={c.raised} />}
           ListHeaderComponent={(
-            <View style={s.add}>
-              <Field value={draft} onChangeText={(v) => { setDraft(v); setFailed(false); }} placeholder={t('tasks.addPlaceholder')} onSubmitEditing={() => void add()} returnKeyType="done" style={{ flex: 1 }} accessibilityLabel={t('tasks.add')} />
-              <Button label={t('tasks.add')} icon="plus" size="sm" onPress={() => void add()} disabled={!draft.trim()} />
+            <View>
+              <View style={s.add}>
+                <Field value={draft} onChangeText={(v) => { setDraft(v); setFailed(false); }} placeholder={t('tasks.addPlaceholder')} onSubmitEditing={() => void add()} returnKeyType="done" style={{ flex: 1 }} accessibilityLabel={t('tasks.add')} />
+                <Button label={t('tasks.add')} icon="plus" size="sm" onPress={() => void add()} disabled={!draft.trim()} />
+              </View>
+              {waiting ? (
+                <View style={s.waiting} accessibilityRole="text" accessibilityLiveRegion="polite">
+                  <ActivityIndicator size="small" color={c.muted} />
+                  <AppText size="note" tone="muted">{t(waiting === 'updating' ? 'tasks.updating' : 'tasks.loading')}</AppText>
+                </View>
+              ) : null}
             </View>
           )}
           ListFooterComponent={failed ? <AppText size="small" style={{ color: c.danger, paddingHorizontal: space.lg }}>{t('tasks.failed')}</AppText> : undefined}
@@ -179,6 +189,7 @@ export default function Tasks() {
 const useStyles = makeStyles((th) => ({
   switch: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
   add: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
+  waiting: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
   group: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
   pill: { borderRadius: 6, paddingHorizontal: 9, paddingVertical: 3 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingEnd: space.lg, paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: th.c.hairline },

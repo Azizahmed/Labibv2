@@ -35,7 +35,7 @@ import {
   type Shown, type Switching, type WorkspacesModel,
 } from '../core/workspaces';
 import type { Mark } from '@labib/workspaces/marks';
-import { emptyTasks, withTask, type PhoneTasks } from '../core/tasks';
+import { emptyTasks, tasksAnswered, tasksNotRead, tasksOnArrival, withTask, type PhoneTasks } from '../core/tasks';
 import { emptyNotes, withNote, type NoteSave, type PhoneNotes } from '../core/notes';
 import { ComputerLink } from './link';
 import { ensurePush, type PushAvailability } from './push';
@@ -81,6 +81,10 @@ const patch = (f: (m: Model) => Partial<Model>) => model.set((m) => ({ ...m, ...
 const patchData = (f: (d: Data) => Data) => model.set((m) => { const data = f(m.data); return data === m.data ? m : { ...m, data }; });
 
 let link: ComputerLink | null = null;
+/** the computer the link is to */
+let linkComputer: string | null = null;
+/** each computer's list as this phone last saw it this run: a switch back shows it at once while it is asked again */
+const keptTasks = new Map<string, Task[]>();
 let systemTags: readonly string[] = ['en'];
 
 /* ---------- start ---------- */
@@ -108,7 +112,8 @@ async function connect(c: Computer): Promise<void> {
   link?.stop();
   link = null;
   endSwitching();
-  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: emptyTasks(), notes: emptyNotes() }));
+  linkComputer = c.id;
+  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: tasksOnArrival(keptTasks.get(c.id)), notes: emptyNotes() }));
   const token = await storage.getToken(c.id);
   if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); return; }
   const device = await storage.deviceIdentity();
@@ -271,6 +276,7 @@ export async function unpair(id: string): Promise<void> {
     if (mine) await link.call('devices.revoke', { id: mine }, { timeoutMs: 4000 }).catch(() => undefined);
   }
   await storage.deleteToken(id).catch(() => undefined);
+  keptTasks.delete(id);
   patchWorkspaces((w) => forgetComputer(w, id));
   const file = removeComputer(m.computers, id);
   await persistComputers(file);
@@ -737,10 +743,11 @@ export async function loadTasks(): Promise<void> {
   if (!l) return;
   try {
     const { items } = await l.call('tasks.list', { dismissed: false });
-    if (link === l) patch(() => ({ tasks: { items, loaded: true, unavailable: false } }));
+    if (link !== l) return;
+    if (linkComputer) keptTasks.set(linkComputer, items);
+    patch(() => ({ tasks: tasksAnswered(items) }));
   } catch (e) {
-    const code = errorCode(e);
-    if (link === l) patch((m) => ({ tasks: { ...m.tasks, loaded: true, ...(code === 'unavailable' || code === 'method_not_found' ? { unavailable: true, items: [] } : {}) } }));
+    if (link === l) patch((m) => ({ tasks: tasksNotRead(m.tasks, errorCode(e)) }));
   }
 }
 

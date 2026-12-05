@@ -4,6 +4,8 @@
  * Notes (the owner's gonote, with its CodeMirror editor) is loaded the first time its tab opens, never before.
  * Tasks is a board (a column per state, cards dragged between them) or the list, by the Board | List switch beside the
  * tabs; the window remembers the one picked.
+ * A computer's list as this window last saw it shows at once, with a quiet "Updating…" until the computer answers
+ * (`stale`, host.ts `showComputerTasks`); the Schedule's month shows before any list is here, saying it is loading.
  */
 import { t } from '@appubot/chat-core';
 import { lazy, Suspense, useEffect } from 'react';
@@ -35,6 +37,10 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
   const layout = useTasksUi((s) => s.layout);
   const loaded = useTasksUi((s) => s.loaded);
   const unavailable = useTasksUi((s) => s.unavailable);
+  const stale = useTasksUi((s) => s.stale);
+  // a quiet word while the computer's own list is on its way: over the list kept from the last visit, or over the
+  // Schedule's month before any list is here (the Tasks tab says "Loading" in its body instead)
+  const waiting = view === 'notes' || unavailable ? null : loaded ? (stale ? 'updating' : null) : view === 'schedule' ? 'loading' : null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -59,6 +65,11 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
               <Icon size={15} />{t(`labib.tasks.view.${id}`)}
             </button>
           ))}
+          {waiting ? (
+            <span className="lb-tasks-waiting" role="status" {...(waiting === 'updating' ? { title: t('labib.tasks.updatingHint') } : {})}>
+              <span className="lb-tasks-waitdot" aria-hidden />{t(waiting === 'updating' ? 'labib.tasks.updating' : 'labib.tasks.loading')}
+            </span>
+          ) : null}
           {view === 'tasks' ? (
             <div className="lb-tasks-seg lb-tasks-layout" role="group" aria-label={t('labib.tasks.layout')}>
               {LAYOUTS.map(({ id, icon: Icon }) => (
@@ -72,8 +83,8 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
       <div className="lb-tasks-body" role="tabpanel" {...(view === 'notes' ? { 'data-view': 'notes' } : {})}>
         {view === 'notes' && notes ? <Suspense fallback={<p className="lb-tasks-empty">{t('labib.notes.loading')}</p>}><NotesView bridge={notes} kit={kit} /></Suspense>
           : unavailable ? <p className="lb-tasks-empty">{t('labib.tasks.unavailable')}</p>
-          : !loaded ? <p className="lb-tasks-empty">{t('labib.tasks.loading')}</p>
           : view === 'schedule' ? <Schedule bridge={bridge} />
+          : !loaded ? <p className="lb-tasks-empty" role="status">{t('labib.tasks.loading')}</p>
           : layout === 'board' ? <TaskBoard bridge={bridge} kit={kit} />
           : <TaskList bridge={bridge} kit={kit} />}
       </div>
