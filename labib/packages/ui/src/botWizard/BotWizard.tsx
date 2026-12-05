@@ -18,6 +18,7 @@
 import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { t, tn } from '@appubot/chat-core';
 import { LabibAvatar, type AvatarStyle } from '@labib/avatar';
+import { LabibAgentBadge } from '../labibAgent';
 import { FacePicker } from '../FacePicker';
 import { FolderField, PathText } from '../FolderField';
 import { useLang } from '../lang';
@@ -127,6 +128,8 @@ export interface WizardBodyProps {
   pickFolder?: () => Promise<string | null>;
   /** an edited bot's own folder (where it works with no folder of its own) */
   ownFolder?: string;
+  /** Labib's own agent (item 49): its name is shown, not edited, with the badge and a line saying why */
+  nameLocked?: boolean;
 }
 
 export function WizardBody(p: WizardBodyProps) {
@@ -147,30 +150,39 @@ export function WizardBody(p: WizardBodyProps) {
   );
 }
 
-function LookStep({ state, update, rerollName }: WizardBodyProps) {
-  const problem = state.checked ? nameProblem(state.name, state.mode) : null;
+function LookStep({ state, update, rerollName, nameLocked }: WizardBodyProps) {
+  const problem = state.checked && !nameLocked ? nameProblem(state.name, state.mode) : null;
   const errId = useId();
   return (
     <div className="lb-wz-look">
       <div className="lb-wz-hero">
         <LabibAvatar style={state.face} size={88} animate framed />
       </div>
-      <div className="lb-wz-name">
-        <input
-          autoFocus data-autofocus value={state.name} maxLength={BOT_NAME_MAX}
-          onChange={(e) => update((s) => setName(s, e.target.value))}
-          onFocus={(e) => e.currentTarget.select()}
-          placeholder={t('labib.wizard.name.placeholder')} aria-label={t('labib.wizard.name.label')}
-          aria-invalid={!!problem} aria-describedby={problem ? errId : undefined} dir="auto"
-        />
-        {rerollName ? (
-          <button type="button" className="lb-wz-icon" aria-label={t('labib.wizard.name.reroll')} title={t('labib.wizard.name.reroll')}
-            onClick={() => update((s) => setName(s, rerollName()))}>
-            <DiceIcon />
-          </button>
-        ) : null}
-      </div>
+      {nameLocked ? (
+        // Labib's own agent: its name as text with the badge, and why under it (item 49); the core refuses a new one too
+        <div className="lb-wz-name lb-wz-name-fixed">
+          <span dir="auto">{state.name}</span>
+          <LabibAgentBadge size={16} />
+        </div>
+      ) : (
+        <div className="lb-wz-name">
+          <input
+            autoFocus data-autofocus value={state.name} maxLength={BOT_NAME_MAX}
+            onChange={(e) => update((s) => setName(s, e.target.value))}
+            onFocus={(e) => e.currentTarget.select()}
+            placeholder={t('labib.wizard.name.placeholder')} aria-label={t('labib.wizard.name.label')}
+            aria-invalid={!!problem} aria-describedby={problem ? errId : undefined} dir="auto"
+          />
+          {rerollName ? (
+            <button type="button" className="lb-wz-icon" aria-label={t('labib.wizard.name.reroll')} title={t('labib.wizard.name.reroll')}
+              onClick={() => update((s) => setName(s, rerollName()))}>
+              <DiceIcon />
+            </button>
+          ) : null}
+        </div>
+      )}
       {problem ? <p id={errId} className="lb-error lb-wz-center">{t(`labib.wizard.name.${problem}`, { max: BOT_NAME_MAX })}</p> : null}
+      {nameLocked ? <p id={`${errId}-fixed`} className="lb-muted lb-wz-center">{t('labib.labibAgent.nameFixed')}</p> : null}
       {/* the face picker scrolls inside the page, so the dialog keeps its size */}
       <div className="lb-wz-faces">
         <FacePicker value={state.face} onChange={(face: AvatarStyle) => update((s) => setFace(s, face))} />

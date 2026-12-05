@@ -27,6 +27,7 @@ import {
   WizardBody, createFromWizard, firstProblemStep, goBack, goNext, goTo, hasChanges, initialWizard, loadBotSkills, newSkillKey, saveWizardEdits,
   wizardFooter, WizardSaveFailed, type WizardCall, type WizardState,
 } from '@labib/ui/BotWizard';
+import { useLabibAgent } from './LabibAgentHost'; // LABIB: Labib's own agent's name is fixed (item 49)
 import { Button, Dialog } from '../../components/ui';
 import { GatewayError, activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { openBot } from '../../lib/actions';
@@ -75,6 +76,7 @@ export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; 
   const settings = useStore((s) => s.settings);
   // LABIB: a new bot gets a Labib face, through the bot wizard
   const editing = useStore((s) => (botId ? s.bots.find((b) => b.id === botId) : undefined));
+  const nameLocked = useLabibAgent(editing?.id); // LABIB: Labib's own agent: its name is shown, not edited (item 49)
   const remote = useCloudLink((c) => c.computer === 'cloud');
   const [state, setWizard] = useState<WizardState>(freshWizard);
   const [busy, setBusy] = useState(false);
@@ -182,6 +184,7 @@ export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; 
           error={error}
           {...(editing ? { accent: editing.color, ownFolder: editing.workspace } : { rerollName: () => randomBotName(botNames(), state.name) })}
           {...(remote ? {} : { pickFolder })}
+          nameLocked={nameLocked}
         />
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>

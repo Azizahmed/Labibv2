@@ -16,6 +16,8 @@ import { FaceRing } from '@labib/ui/FaceRing'; // LABIB: the round ring around t
 // LABIB: the hero's words in the interface's language (labib.ft.bot.*, ar-features)
 import { t } from '@appubot/chat-core';
 import { iso } from '@labib/ui/appWords';
+import { LabibAgentBadge } from '@labib/ui/labibAgent'; // LABIB: Labib's own agent's badge (item 49)
+import { useLabibAgent } from './LabibAgentHost';
 import { jobWords } from '@labib/ui/chatWords'; // the first bot's job, as the chat's rows say it
 
 const NAME_MAX = 60;
@@ -127,11 +129,18 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
 }
 
 export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
+  const labib = useLabibAgent(bot.id); // LABIB: Labib's own agent: its name is fixed and wears the badge (item 49)
   return (
     <div className="flex w-full flex-col items-center">
       <HeroAvatar bot={bot} working={working} />
       <div className="mt-1.5 flex w-full max-w-[20rem] flex-col items-center gap-0.5">
-        <InlineField
+        {labib ? (
+          // LABIB: its name as text, not a field (the core refuses a new one too), with the badge and why in its tooltip
+          <h2 className="flex min-h-7 max-w-full items-center justify-center px-2 py-0.5 font-display text-title font-medium tracking-heading text-fg" title={t('labib.labibAgent.nameFixed')}>
+            <span className="truncate" dir="auto">{bot.name}</span>
+            <LabibAgentBadge size={18} />
+          </h2>
+        ) : <InlineField
           key={`name:${bot.id}`}
           value={bot.name}
           label={t('labib.ft.bot.name') /* LABIB: in the interface's language */}
@@ -139,7 +148,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           required
           onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('labib.ft.bot.renameFailed') }) /* LABIB: in the interface's language */}
           className="font-display text-title font-medium tracking-heading text-fg"
-        />
+        />}
         <InlineField
           key={`job:${bot.id}`}
           value={jobWords(bot.job ?? '') /* LABIB: in the interface's language */}

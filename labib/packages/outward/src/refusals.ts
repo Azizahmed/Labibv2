@@ -67,6 +67,8 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   routineGone: { en: 'That routine is gone.', ar: 'لم يعد هذا الروتين موجودًا.' },
   connectorGone: { en: 'That connector was removed.', ar: 'أُزيل هذا الموصّل.' },
   officeBuiltIn: { en: 'The Office manager is built in and cannot be deleted.', ar: 'مدير المكتب مدمج ولا يمكن حذفه.' },
+  // apps/desktop core services/officeName.ts: Labib's own agent keeps its name (item 49)
+  officeNameLocked: { en: 'This is Labib’s own agent: its name can’t be changed.', ar: 'هذا وكيل لبيب نفسه، ولا يمكن تغيير اسمه.' },
   addAgentsThere: { en: 'Add agents in Labib on the computer', ar: 'أضف الوكلاء من لبيب على الكمبيوتر نفسه.' },
   computerUseOff: { en: 'Computer use is turned off in Labib settings', ar: 'استخدام الكمبيوتر متوقف في إعدادات لبيب.' },
   voiceInUse: { en: 'Voice is in use. Try again in a moment.', ar: 'الصوت قيد الاستخدام. حاول بعد لحظة.' },

@@ -45,7 +45,7 @@ describe('the bundled server on stdio', () => {
       expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual([...OFFICE_TOOL_NAMES].sort());
       const r = await c.callTool({ name: 'office_overview', arguments: {} });
       expect(r.isError).toBeFalsy();
-      expect((r.content as { text: string }[])[0]!.text).toContain('Office manager');
+      expect((r.content as { text: string }[])[0]!.text).toContain('"Labib"');
     } finally { await c.close(); }
   }, 60_000);
 

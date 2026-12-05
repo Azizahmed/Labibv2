@@ -26,6 +26,7 @@ import { TeachSheet } from '../../src/ui/TeachSheet';
 import { Icon } from '../../src/ui/Icon';
 import { DictateButton } from '../../src/ui/voice/DictateButton';
 import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
+import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
 
 const NONE: never[] = [];
 
@@ -79,6 +80,7 @@ export default function BotChat() {
       <View style={{ flexShrink: 1 }}>
         <AppText weight="semibold" size="small" numberOfLines={1} auto>{bot?.name ?? ''}</AppText>
       </View>
+      <LabibAgentBadge botId={bot?.id} />
       {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }], marginStart: -4 }} /> : <Icon name="chevron-down" size={14} color={c.muted} />}
     </Pressable>
   );

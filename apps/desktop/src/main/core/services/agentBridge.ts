@@ -11,6 +11,7 @@ import { mimeFromName, notFound, RpcError } from '../util';
 import { cleanBotName } from './bots';
 import { validateCron } from './routines';
 import { questionTitle } from '@labib/ui/chatWordsCore'; // LABIB: a question's notification in the window's language
+import { refuseOfficeRename } from './officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 
 /** Images a page may build in: each, and all together. */
 const PAGE_IMAGE_MAX = 8 * 1024 * 1024;
@@ -560,6 +561,7 @@ export class AgentBridgeService {
    */
   async updateBot(a: AgentContext, id: string | undefined, patch: MethodParams<'agent.bots.update'>['patch']): Promise<MethodResult<'agent.bots.update'>> {
     const bot = this.ctx.s.bots.require(id ?? a.botId);
+    refuseOfficeRename(this.ctx.s.office, bot, patch); // LABIB: Labib's own agent keeps its name (item 49)
     const { appsTurnOn = [], appsTurnOff = [], ...rest } = patch;
     const p: Partial<Bot> = { ...rest };
     if (p.computerUse === true) noComputerUseHere();

@@ -8,6 +8,7 @@
  * Verified is the bundled catalogue (Labib's own). Public lists nothing: there is no directory anyone can publish to
  * yet. An agent records no catalogue version, so there is no Update.
  */
+import { LabibAgentMark } from '../bots/LabibAgentHost'; // LABIB: Labib's own agent's badge (item 49)
 import { useMemo, useState } from 'react';
 import { tn } from '@appubot/chat-core';
 import type { Bot as BotRecord } from '@appubot/protocol';
@@ -105,7 +106,7 @@ function OwnAgent({ bot, fromCatalogue }: { bot: BotRecord; fromCatalogue: boole
   const t = useT();
   return (
     <MarketRow
-      picture={<BotAvatar bot={bot} size={40} />} title={bot.name}
+      picture={<BotAvatar bot={bot} size={40} />} title={bot.name} badge={<LabibAgentMark botId={bot.id} /> /* LABIB: Labib's own agent (item 49) */}
       by={fromCatalogue ? t('labib.market.by', { name: t('labib.market.labib') }) : undefined}
       line={bot.job?.trim() || t('labib.market.agents.hereMade')}
       action={<AddPill label={t('labib.market.edit')} icon={Pencil} onClick={() => ui.openModal({ kind: 'new-bot', botId: bot.id })} />}

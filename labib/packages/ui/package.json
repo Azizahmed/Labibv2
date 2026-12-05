@@ -32,6 +32,7 @@
     "./accountsStrings": "./src/accounts/strings.ts",
     "./accounts": "./src/accounts/index.ts",
     "./rail": "./src/rail/index.ts",
+    "./labibAgent": "./src/labibAgent/index.tsx",
     "./support": "./src/support/index.ts",
     "./cloudPromo": "./src/cloudPromo/index.ts",
     "./onboarding": "./src/onboarding/index.ts",

@@ -36,7 +36,7 @@ describe('message with wait', () => {
     expect(r.text).toContain('<labib-data kind="reply">');
     expect(data(r.text)).toMatchObject({ state: 'answered', from: 'Bo', reply: 'Got it: Arrange tomorrow’s meetings' });
     const sent = o.core.services.threads.messages(o.core.services.threads.chatFor(bo.id).id).find((m) => m.role === 'user');
-    expect(sent).toMatchObject({ via: 'bot', from: { botId: o.managerId, name: 'Office manager' } });
+    expect(sent).toMatchObject({ via: 'bot', from: { botId: o.managerId, name: 'Labib' } });
   });
 
   it('works through the gateway, as the bridge calls it', async () => {
@@ -70,7 +70,7 @@ describe('message with wait', () => {
   });
 
   it('refuses itself and a bot that does not exist', async () => {
-    expect((await tool('office_message', { bot: 'Office manager', text: 'hi' })).isError).toBe(true);
+    expect((await tool('office_message', { bot: 'Labib', text: 'hi' })).isError).toBe(true);
     expect((await tool('office_message', { bot: 'Nobody', text: 'hi' })).isError).toBe(true);
   });
 });

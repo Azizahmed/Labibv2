@@ -21,6 +21,7 @@ import { Icon } from '../../src/ui/Icon';
 import { AppText, Header, Row, Screen, Section, Switch } from '../../src/ui/kit';
 import { LevelChoice, LevelWarning } from '../../src/ui/team';
 import { makeStyles, space, useTheme } from '../../src/ui/theme';
+import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
 
 export default function BotSettings() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -73,7 +74,10 @@ export default function BotSettings() {
         <View style={s.head}>
           <BotFace bot={bot} size={76} />
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText weight="bold" size="heading" auto numberOfLines={1}>{bot.name}</AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <AppText weight="bold" size="heading" auto numberOfLines={1} style={{ flexShrink: 1 }}>{bot.name}</AppText>
+              <LabibAgentBadge botId={bot.id} size={18} />
+            </View>
             {bot.job ? <AppText tone="muted" auto numberOfLines={3}>{bot.job}</AppText> : null}
           </View>
         </View>

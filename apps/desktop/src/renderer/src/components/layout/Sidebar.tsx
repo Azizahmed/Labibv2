@@ -35,6 +35,7 @@ import { LabibMark, LabibRail, PanelToggleButton, RAIL_BUTTON, RAIL_WIDTH, useCh
 import { ChatsRailSlot, UsageRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
 import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
+import { LabibAgentMark } from '../../features/bots/LabibAgentHost'; // LABIB: Labib's own agent's badge beside its name (item 49)
 import { PlusMenu } from '../../features/rail/PlusMenu'; // LABIB: the + beside the workspace switcher: Search, New agent, Hire a team
 import { startConnect } from '../../features/apps/appsData'; // LABIB: a hired ready agent's missing apps, connected the Apps way
 import { listWords } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
@@ -236,6 +237,7 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span className={ROW_NAME}>{bot.name}</span>
+            <LabibAgentMark botId={bot.id} /* LABIB: Labib's own agent's badge (item 49) */ />
             <span className="min-w-1 flex-1" />
             {unread ? <span role="img" aria-label={say('labib.chat.unread') /* LABIB: Arabic */} className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
           </span>
@@ -307,6 +309,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
         </span>
         <span className="flex max-w-full min-w-0 items-center">
           <span className={TILE_NAME}>{bot.name}</span>
+          <LabibAgentMark botId={bot.id} size={12} /* LABIB: Labib's own agent's badge (item 49) */ />
         </span>
       </button>
       <BotRowMenu bot={bot} className="top-1.5 right-1.5" />

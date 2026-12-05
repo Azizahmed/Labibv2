@@ -56,7 +56,7 @@ describe('seeing everything', () => {
     const t = await call('office_overview');
     expect(t).toContain(DATA_NOTE);
     const body = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
-    expect(body.bots.map((b: { name: string }) => b.name)).toEqual(expect.arrayContaining(['Office manager', 'Ada']));
+    expect(body.bots.map((b: { name: string }) => b.name)).toEqual(expect.arrayContaining(['Labib', 'Assistant', 'Ada']));
     expect(body.bots.find((b: { office_manager?: boolean }) => b.office_manager)?.id).toBe(o.managerId);
     expect(body.engines[0]).toHaveProperty('key_set');
     // the provider key planted in beforeAll is "set", and that is all the overview says of it

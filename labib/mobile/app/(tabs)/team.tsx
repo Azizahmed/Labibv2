@@ -21,6 +21,7 @@ import { StatusStrip } from '../../src/ui/StatusStrip';
 import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { LevelPill } from '../../src/ui/team';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
+import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
 
 type Tile = { kind: 'bot'; row: RosterRow } | { kind: 'hire' };
 
@@ -65,7 +66,10 @@ export default function Team() {
           {dot ? <View style={[s.badge, { top: 0, end: 0 }]}><Dot tone="unread" size={11} /></View> : null}
           {needs ? <View style={[s.badge, { bottom: 0, end: 0 }]}><Dot tone="attention" size={11} /></View> : null}
         </View>
-        <AppText weight="semibold" auto numberOfLines={1} style={{ textAlign: 'center' }}>{bot.name}</AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%' }}>
+          <AppText weight="semibold" auto numberOfLines={1} style={{ textAlign: 'center', flexShrink: 1 }}>{bot.name}</AppText>
+          <LabibAgentBadge botId={bot.id} />
+        </View>
         <AppText size="note" tone="muted" auto numberOfLines={2} style={{ textAlign: 'center', minHeight: 32 }}>{bot.job}</AppText>
         <LevelPill level={levelOf(bot)} />
       </Pressable>

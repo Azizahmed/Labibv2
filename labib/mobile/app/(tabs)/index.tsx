@@ -24,6 +24,7 @@ import { Sheet } from '../../src/ui/Sheet';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { agoText } from '../../src/ui/team';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
+import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
 
 export default function Threads() {
   const router = useRouter();
@@ -112,6 +113,7 @@ export default function Threads() {
                 <View style={{ flex: 1, gap: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                     <AppText weight="semibold" numberOfLines={1} auto style={{ flexShrink: 1 }}>{item.bot.name}</AppText>
+                    <LabibAgentBadge botId={item.bot.id} />
                     {item.thread.source === 'channel' ? <Pill tone="muted" label={t('threads.telegram')} /> : null}
                     {needs ? <Pill tone="warning" label={t('bots.status.needsYou')} /> : working ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.75 }] }} /> : null}
                     <View style={{ flex: 1 }} />

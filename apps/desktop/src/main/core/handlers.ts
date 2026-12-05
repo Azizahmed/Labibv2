@@ -9,6 +9,7 @@ import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
 import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
 import { notRunText } from '@labib/outward'; // LABIB: what a bot hears when its outward action didn't run
+import { refuseOfficeRename } from './services/officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 
 export interface CallCtx {
   role: Role;
@@ -300,7 +301,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (greet) s.chat.greet(bot.id);
       return bot;
     },
-    'bots.update': (p) => s.bots.update(p.id, p.patch),
+    // LABIB: Labib's own agent (the Office manager) keeps its name (item 49)
+    'bots.update': (p) => { refuseOfficeRename(s.office, s.bots.require(p.id), p.patch); return s.bots.update(p.id, p.patch); },
     // LABIB: the Office manager is built in: it is never deleted
     'bots.delete': (p) => {
       if (s.office?.isManager(p.id)) throw new RpcError('forbidden', 'The Office manager is built in and cannot be deleted.');
