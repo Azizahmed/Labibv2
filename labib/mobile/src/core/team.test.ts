@@ -2,9 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { loadCatalogueFromDir } from '@labib/catalogue/node';
 import type { Bot, Message, Routine, Skill, Thread } from '@appubot/protocol';
 import {
-  NoEngine, agoParts, appsOffWith, engineFor, hireEngineOf, hireStarter, hireables, levelOf, ownLevelWarning, marketplace, modeFor, pluginsOf, requestFor,
-  routineRows, routineSlug, scheduleWords, shelves, teachDraft, teachPrompt, teamPinned, threadRows,
+  NoEngine, agoParts, appWords, appsOffWith, engineFor, hireEngineOf, hireStarter, hireables, levelOf, ownLevelWarning, marketplace, modeFor, pluginsOf, requestFor,
+  routineRows, routineSlug, scheduleWords, shelves, teachDraft, teachPrompt, teamPinned, threadRows, whenWords,
 } from './team';
+import { translate, translatePlural, type MessageKey } from './i18n';
 import { teamAr, teamEn } from './teamStrings';
 
 const catalogue = loadCatalogueFromDir();
@@ -185,6 +186,39 @@ describe('plugins', () => {
   test('an app switched off joins the bot’s list; on, it leaves it', () => {
     expect(appsOffWith(['gmail'], 'slack', false)).toEqual(['gmail', 'slack']);
     expect(appsOffWith(['gmail', 'slack'], 'gmail', true)).toEqual(['slack']);
+  });
+});
+
+describe('a brief in the marketplace', () => {
+  const words = (lang: 'en' | 'ar') => ({
+    t: (key: string, p?: Record<string, string | number>) => translate(lang, key as MessageKey, p),
+    tn: (key: string, n: number) => translatePlural(lang, key, n),
+  });
+  test('a routine’s schedule in either language, the Saudi week and Latin digits kept', () => {
+    const en = words('en'), ar = words('ar');
+    expect(whenWords({ kind: 'weekly', day: 'sun', time: '09:00' }, en.t, en.tn)).toBe('Every Sunday at 09:00');
+    expect(whenWords({ kind: 'weekly', day: 'thu', time: '12:00' }, ar.t, ar.tn)).toBe('كل يوم الخميس الساعة 12:00');
+    expect(whenWords({ kind: 'workdays', time: '07:00' }, en.t, en.tn)).toBe('Sunday to Thursday at 07:00');
+    expect(whenWords({ kind: 'monthly', day: 1, time: '09:00' }, ar.t, ar.tn)).toBe('في اليوم 1 من كل شهر الساعة 09:00');
+    expect(whenWords({ kind: 'every', hours: 2 }, ar.t, ar.tn)).toBe('كل ساعتين');
+    expect(whenWords({ kind: 'every', hours: 1 }, en.t, en.tn)).toBe('Every hour');
+    expect(whenWords({ kind: 'request' }, en.t, en.tn)).toBe('When you ask');
+  });
+  test('an app or a site by its name, an unknown one by its slug', () => {
+    const en = words('en'), ar = words('ar');
+    expect(appWords('googlecalendar', en.t)).toBe('Google Calendar');
+    expect(appWords('googlecalendar', ar.t)).toBe('تقويم Google');
+    expect(appWords('site:x.com', en.t)).toBe('X in your browser');
+    expect(appWords('site:tiktok.com', ar.t)).toBe('تيك توك في متصفحك');
+    expect(appWords('notion', en.t)).toBe('Notion');
+    expect(appWords('site:example.org', en.t)).toBe('example.org in your browser');
+  });
+  test('every app and site the catalogue’s agents need has its name in both languages', () => {
+    const apps = new Set([...catalogue.starters.flatMap((e) => e.body.starter.agent.apps), ...catalogue.teams.flatMap((e) => e.body.team.agents.flatMap((a) => a.apps))]);
+    for (const app of apps) {
+      const key = app.startsWith('site:') ? `app.site.${app.slice(5)}` : `app.name.${app}`;
+      for (const lang of ['en', 'ar'] as const) expect(translate(lang, key as MessageKey), `${lang} ${app}`).not.toBe(key);
+    }
   });
 });
 

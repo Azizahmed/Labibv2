@@ -3,13 +3,14 @@
  * design, 2026-11-30): Apps, the computer's app catalogue (Composio), connected from the phone's own browser, then on for
  * every bot unless switched off in its settings; Agents, the catalogue's ready-made teammates, each opening the phone's
  * hire sheet (app/hire.tsx); Skills, the 30 of Labib's catalogue, on shelves by their tags, each added to this bot as
- * hiring adds a starter's (`skills.save`) or taken off. Teams are hired on the computer (their wizard picks a folder
+ * hiring adds a starter's (`skills.save`) or taken off; a tap on one opens its brief (what it does, the catalogue's
+ * teams and agents that come with it, Add), as the desktop Marketplace's side panel does. Teams are hired on the computer (their wizard picks a folder
  * there).
  */
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, View } from 'react-native';
-import { faceToStyle } from '@labib/catalogue';
+import { faceToStyle, skillUsers } from '@labib/catalogue';
 import type { AppToolkit, Skill } from '@appubot/protocol';
 import { hireables, marketplace, shelves, type Plugin } from '../../src/core/team';
 import { isConnected } from '../../src/core/conn';
@@ -21,6 +22,7 @@ import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Button, Chip, Empty, Field, Header, Pill, Screen } from '../../src/ui/kit';
+import { Sheet } from '../../src/ui/Sheet';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 import type { MessageKey } from '../../src/core/i18n';
 
@@ -32,7 +34,7 @@ const TAB_LABEL = { apps: 'plugins.apps', agents: 'plugins.agents', skills: 'plu
 export default function Plugins() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { t, lang } = useWords();
+  const { t, lang, rtl } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
@@ -48,6 +50,8 @@ export default function Plugins() {
   const [failed, setFailed] = useState<string | null>(null);
   const [apps, setApps] = useState<AppsView | null>(null);
   const [toolkits, setToolkits] = useState<AppToolkit[] | null>(null);
+  // the skill whose brief is open (what it does, the catalogue's teams and agents that come with it)
+  const [brief, setBrief] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id || !connected) return;
@@ -109,6 +113,11 @@ export default function Plugins() {
   };
 
   const connectedSlugs = new Set(apps?.connections.map((a) => a.slug) ?? []);
+  const briefed = brief ? all.find((p) => p.id === brief) : undefined;
+  const users = useMemo(() => (brief ? skillUsers(catalogue, brief, lang) : []), [catalogue, brief, lang]);
+  const openBrief = (p: Plugin) => { haptics.tick(); setBrief(p.id); };
+  /** a ready agent named in a brief: its hire sheet */
+  const openStarter = (id: string) => { setBrief(null); router.push({ pathname: '/hire', params: { starter: id } }); };
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -160,7 +169,10 @@ export default function Plugins() {
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}
           ListEmptyComponent={<AppText tone="muted" style={{ textAlign: 'center', padding: space.xl }}>{t('plugins.none')}</AppText>}
           renderItem={({ item: p }) => (
-            <View style={s.card}>
+            <Pressable
+              accessibilityRole="button" accessibilityLabel={`${p.title}. ${p.description}`} accessibilityHint={t('brief.does')}
+              onPress={() => openBrief(p)} style={({ pressed }) => [s.card, pressed && { backgroundColor: c.surface2 }]}
+            >
               <View style={[s.icon, p.added && { backgroundColor: c.accent }]}><Icon name="puzzle" size={20} color={p.added ? c.onAccent : c.accentStrong} /></View>
               <View style={{ flex: 1, gap: 3 }}>
                 <AppText weight="semibold" auto>{p.title}</AppText>
@@ -179,7 +191,7 @@ export default function Plugins() {
                 disabled={!allowed || !connected || (busy !== null && busy !== p.id)}
                 onPress={() => { void toggle(p); }}
               />
-            </View>
+            </Pressable>
           )}
         />
       ) : toolkits === null ? (
@@ -211,6 +223,48 @@ export default function Plugins() {
           }}
         />
       )}
+      <Sheet open={!!briefed} onClose={() => setBrief(null)}>
+        {briefed ? (
+          <>
+            <View style={{ alignItems: 'center', gap: space.sm }}>
+              <View style={[s.icon, s.iconBig, briefed.added && { backgroundColor: c.accent }]}><Icon name="puzzle" size={28} color={briefed.added ? c.onAccent : c.accentStrong} /></View>
+              <AppText weight="bold" size="heading" auto style={{ textAlign: 'center' }}>{briefed.title}</AppText>
+              <AppText size="small" tone="muted">{t('brief.skill')}</AppText>
+            </View>
+            <View style={{ gap: space.xs }}>
+              <AppText size="small" weight="semibold" tone="muted">{t('brief.does')}</AppText>
+              <AppText size="small" tone="fg2" auto>{briefed.description}</AppText>
+            </View>
+            <View style={{ gap: space.xs }}>
+              <AppText size="small" weight="semibold" tone="muted">{t('brief.usedBy')}</AppText>
+              {users.length ? users.map((u) => {
+                const face = <BotFace bot={{ id: `${u.kind}-${u.id}`, color: '', avatarStyle: faceToStyle(u.faces[0]!) }} size={36} />;
+                const words = (
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <AppText weight="semibold" auto numberOfLines={1}>{u.name}</AppText>
+                    <AppText size="note" tone="muted">{u.kind === 'team' ? t('brief.team') : t('brief.agent')}</AppText>
+                  </View>
+                );
+                // a ready agent opens its hire sheet; a team is hired on the computer
+                return u.kind === 'agent' ? (
+                  <Pressable key={`${u.kind}:${u.id}`} accessibilityRole="button" accessibilityLabel={u.name} onPress={() => openStarter(u.id)} style={({ pressed }) => [s.user, pressed && { backgroundColor: c.surface2 }]}>
+                    {face}{words}<Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={16} color={c.faint} />
+                  </Pressable>
+                ) : <View key={`${u.kind}:${u.id}`} style={s.user}>{face}{words}</View>;
+              }) : <AppText size="small" tone="muted">{t('brief.usedByNone')}</AppText>}
+              {users.some((u) => u.kind === 'team') ? <AppText size="note" tone="muted">{t('brief.teamHint')}</AppText> : null}
+            </View>
+            <Button
+              variant={briefed.added ? 'secondary' : 'primary'}
+              icon={briefed.added ? 'check' : 'plus'}
+              label={briefed.added ? t('plugins.added') : t('plugins.add')}
+              busy={busy === briefed.id}
+              disabled={!allowed || !connected || (busy !== null && busy !== briefed.id)}
+              onPress={() => { void toggle(briefed); }}
+            />
+          </>
+        ) : null}
+      </Sheet>
     </Screen>
   );
 }
@@ -222,5 +276,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.c.raised, borderWidth: 0.5, borderColor: t.c.hairline,
   },
   icon: { width: 40, height: 40, borderRadius: radius.control, backgroundColor: t.c.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  iconBig: { width: 64, height: 64, borderRadius: radius.card },
+  user: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs, borderRadius: radius.control },
   tag: { backgroundColor: t.c.surface2, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 1 },
 }));
