@@ -3,7 +3,8 @@
  * avatar package's rules), a group's own hop limit (`hopsMax`, over the global `GROUP_HOPS_MAX`), a bot made by the
  * bot wizard with its instructions and skills (and a greeting that keeps those instructions), and the folder a group
  * works in (`folder`: its members answer the room there, and still get their own instructions), and the folder a bot
- * works in on its own (`Bot.folder`: its chats run there; its memory and skills stay in its own folder).
+ * works in on its own (`Bot.folder`: its chats run there; its memory and skills stay in its own folder), and what a cloud
+ * bot is told about making Word files and PDFs (`labib-doc`).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -14,6 +15,7 @@ import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { renderAgentInstructions, renderIntroPrompt } from './bots';
+import { DOC_OUTPUT_INSTRUCTION } from '@labib/doc-output/instructions';
 
 let core: Core;
 let root: string;
@@ -284,6 +286,21 @@ describe('the folder a bot works in (Bot.folder)', () => {
     expect(text).toContain('(also visible at `.agents/skills`)');
     // the same text as before the field existed: a folder equal to its own reads as none
     expect(renderAgentInstructions({ ...plain, folder: plain.workspace })).toBe(text);
+  });
+});
+
+// LABIB: labib-doc (labib/packages/doc-output) is on the cloud computer's image only, so only a cloud bot is told of it
+describe('Word files and PDFs on the cloud computer', () => {
+  it('tells a cloud bot to make them with labib-doc and send them with send_file, and a desktop bot nothing', () => {
+    const plain = core.services.bots.require(bo.id);
+    const cloud = renderAgentInstructions(plain, { cloud: true });
+    expect(cloud).toContain(DOC_OUTPUT_INSTRUCTION);
+    expect(cloud.indexOf(DOC_OUTPUT_INSTRUCTION)).toBeLessThan(cloud.indexOf('## How you work'));
+    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/labib-doc <file\.md> --to docx/);
+    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/send_file/);
+    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/::: \{dir=ltr lang=en\}/);
+    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/PowerPoint files are not supported yet/);
+    expect(renderAgentInstructions(plain)).not.toContain('labib-doc');
   });
 });
 

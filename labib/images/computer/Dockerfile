@@ -27,7 +27,30 @@ RUN cd labib/vmd && cargo build --locked --release -p labib-egress \
  && install -D -m 0755 target/release/labib-egress /out/labib-egress \
  && install -m 0644 /repo/labib/packages/outward/net-rules.json /out/net-rules.json
 
-# --- stage 3: the machine
+# --- stage 3: Weavon (MIT; github.com/weavon/weavon), the Markdown to Word converter labib-doc runs. A pinned release whose
+# SHA-256 is checked here, never a script piped to a shell. Only its DOCX writer is used: its own PDF engine and its PPTX lay
+# Arabic out left to right (builds/2026-12-06-weavon-spike/REPORT.md). Linux x86_64 and arm64 builds exist.
+FROM debian:trixie-slim AS weavon
+ARG TARGETARCH
+ARG WEAVON_VERSION=0.2.0
+ARG WEAVON_SHA256_AMD64=7d85443c36619bb7328804484096a510e4b1aa67053511a62127d46492289590
+ARG WEAVON_SHA256_ARM64=613b1b8a7992b65f7f7a20b5b8b7941c64ff2b966b2b48316448af195fd84a5f
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl >/dev/null
+RUN set -eu; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) triple=x86_64-unknown-linux-gnu; sum="$WEAVON_SHA256_AMD64" ;; \
+      arm64) triple=aarch64-unknown-linux-gnu; sum="$WEAVON_SHA256_ARM64" ;; \
+      *) echo "no Weavon build for $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    name="weavon-v${WEAVON_VERSION}-${triple}"; \
+    curl -fsSL --proto '=https' --tlsv1.2 -o "/tmp/$name.tar.gz" "https://github.com/weavon/weavon/releases/download/v${WEAVON_VERSION}/$name.tar.gz"; \
+    echo "$sum  /tmp/$name.tar.gz" | sha256sum -c -; \
+    mkdir -p /tmp/weavon && tar -xzf "/tmp/$name.tar.gz" -C /tmp/weavon; \
+    install -D -m 0755 "/tmp/weavon/$name/weavon" /out/weavon; \
+    install -m 0644 "/tmp/weavon/$name/LICENSE-MIT" "/tmp/weavon/$name/THIRD_PARTY_NOTICES.md" /out/; \
+    /out/weavon --version
+
+# --- stage 4: the machine
 FROM debian:trixie-slim
 ARG WITH_VOXL=1
 # voxl's compile jobs (empty: one per core); 1 on a small host that runs other services keeps the build's memory low
@@ -40,6 +63,22 @@ COPY --from=headless /out /opt/labib/headless
 # turns the hold on only after its self-test passes, which needs gVisor's NET_ADMIN and NET_RAW (hostd gives them under runsc)
 COPY --from=egress /out/labib-egress /opt/labib/bin/labib-egress
 COPY --from=egress /out/net-rules.json /opt/labib/net-rules.json
+# documents: `labib-doc <input.md> --to docx|pdf [--lang ar|en]` (labib/packages/doc-output), for the agents (user labib),
+# offline. Weavon writes the Word file with Labib's Arabic or English reference document; LibreOffice Writer, without a GUI
+# and without recommends, prints it to PDF (HarfBuzz shapes the Arabic). The fonts are Debian's Noto (setup.sh installs
+# fonts-noto-core: Noto Naskh Arabic, Noto Sans Arabic, Noto Sans, Noto Serif, Noto Sans Mono), named here so they stay.
+RUN apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui fonts-noto-core >/dev/null \
+ && rm -rf /var/lib/apt/lists/* \
+ && soffice --version
+COPY --from=weavon /out/ /opt/labib/weavon/
+COPY labib/packages/doc-output/bin/labib-doc.mjs /opt/labib/doc/bin/
+COPY labib/packages/doc-output/src/cli.mjs labib/packages/doc-output/src/zip.mjs /opt/labib/doc/src/
+COPY labib/packages/doc-output/reference/labib-ar.docx labib/packages/doc-output/reference/labib-en.docx /opt/labib/doc/reference/
+RUN ln -sf /opt/labib/weavon/weavon /usr/local/bin/weavon \
+ && chmod 0755 /opt/labib/doc/bin/labib-doc.mjs \
+ && ln -sf /opt/labib/doc/bin/labib-doc.mjs /usr/local/bin/labib-doc \
+ && labib-doc --help >/dev/null
 ENV LABIB_VOXL_PORT=7900
 EXPOSE 7900 3000
 # start needs root once (folders, owners, each service's user); what stays in the foreground then is not root
