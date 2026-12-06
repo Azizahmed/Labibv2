@@ -74,10 +74,22 @@ export function setLanguage(next: LanguageSetting): void {
   apply();
 }
 
+/*
+ * LABIB: what a component draws with: the language and how many times its strings have changed. Strings can come after
+ * the language does (Labib's Arabic joins chat-core's table a moment after a switch to Arabic, `@labib/ui` i18n.ts,
+ * then `addTranslations` says so): with the language alone as the snapshot React saw nothing new then, and a component
+ * drawn in between (Settings' section list) kept the English it fell back on until it was opened again (#82).
+ */
+let strings = 0;
+// heard first (before any component subscribes), so each component's check already sees the new count
+onLocaleChange(() => { strings++; });
 const subscribe = (cb: () => void) => onLocaleChange(cb);
+const drawnWith = (): string => `${getLocale()}:${strings}`;
+/** what `useLocale` follows (i18n.test.ts) */
+export const localeStore = { subscribe, getSnapshot: drawnWith };
 
-/** The interface's current language; a component using it re-renders when it changes. */
-export function useLocale(): LocaleCode { return useSyncExternalStore(subscribe, getLocale, getLocale); }
+/** The interface's current language; a component using it re-renders when it changes, or when its strings come. */
+export function useLocale(): LocaleCode { useSyncExternalStore(subscribe, drawnWith, drawnWith); return getLocale(); }
 
 export function useLanguageSetting(): LanguageSetting { useLocale(); return setting; }
 
