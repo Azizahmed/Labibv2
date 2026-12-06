@@ -10,6 +10,7 @@ import { TRANSLATIONS, addTranslations, setLocale, t, turnFailure } from '@appub
 import { FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE } from '@appubot/protocol';
 import { refusalText } from '@labib/outward';
 import { installTranslations } from '../src/i18n';
+import { jobWords } from '../src/chatWords';
 import { ASSISTANT_NAME, OFFICE_MANAGER_NAMES, clockWords, effortWords, failureWords, firstBotName, modeKindName, modeWords, planWords, setupBot, stepWords } from '../src/appWords';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
@@ -181,6 +182,25 @@ describe('the first bot', () => {
     // the name office-mcp gives it
     const office = readFileSync(join(__dirname, '../../office-mcp/src/manager.ts'), 'utf8');
     expect(office).toContain(`ASSISTANT_NAME = { ar: 'المساعد', en: '${ASSISTANT_NAME}' }`);
+  });
+
+  // release check 3a7306c, Found A: the core names it «المساعد» itself, so setup gave no name and never sent the job, and
+  // Marketplace › Your agents read «المساعد — General assistant on this computer»
+  it('says the Assistant\'s job in Arabic beside «المساعد», and in English in English', () => {
+    expect(jobWords('General assistant on this computer', 'ar')).toBe('مساعد عام على هذا الجهاز');
+    expect(jobWords('General assistant on this computer', 'en')).toBe('General assistant on this computer');
+    expect(jobWords('يقرأ فواتيري', 'ar')).toBe('يقرأ فواتيري');
+    // the core writes the same Arabic job when it names the bot «المساعد» (and on an install it already named so)
+    const office = readFileSync(join(__dirname, '../../office-mcp/src/manager.ts'), 'utf8');
+    expect(office).toContain(`ASSISTANT_JOB_AR = '${jobWords('General assistant on this computer', 'ar')}'`);
+    // setup sends the job even when the name needs no change
+    const step = read('features/onboarding/AgentsStep.tsx');
+    expect(step).not.toContain('name ? firstBotJob(');
+    expect(step.match(/const job = first \? firstBotJob\(first\.job\)/g)?.length).toBe(2);
+    // Your agents shows a stored English default in the window's language
+    const market = read('features/apps/MarketAgents.tsx');
+    expect(market).toContain('line={jobWords(bot.job');
+    expect(market).not.toContain('line={bot.job');
   });
 });
 

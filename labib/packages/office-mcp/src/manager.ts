@@ -34,6 +34,10 @@ export const MANAGER_ROLE = { ar: 'مدير المكتب', en: 'Office manager' 
  */
 export const ASSISTANT_NAME = { ar: 'المساعد', en: 'Assistant' } as const;
 const CORE_FIRST_NAME = { ar: 'لبيب', en: 'Labib' } as const;
+/** the core's first bot's job (apps/desktop bots.ts `DEFAULT_BOT`), always in English */
+const CORE_FIRST_JOB = /^General assistant on this (Mac|PC|computer)$/;
+/** that job as «المساعد» says it (the window's `labib.chat.firstBotJob`) */
+export const ASSISTANT_JOB_AR = 'مساعد عام على هذا الجهاز';
 /** a workspace's own note that its first bot was looked at once (renamed or not): after that its name is the person's */
 export const NAMES_FILE = 'labib-names.json';
 export const MANAGER_JOB = {
@@ -253,6 +257,7 @@ export function ensureManager(core: OfficeCore, o: EnsureManagerOptions = {}): s
     writeFile(stateDir, { botId: bot.id, pinnedOnce: true, folder: bot.workspace });
     core.log.info(`the Office manager is ${bot.id}`);
     nameTheFirstBot(core, bot.id);
+    assistantJobInArabic(core, bot.id);
     return bot.id;
   }
 
@@ -274,6 +279,7 @@ export function ensureManager(core: OfficeCore, o: EnsureManagerOptions = {}): s
   if (!known.pinnedOnce || known.folder !== folder) writeFile(stateDir, { botId: id, pinnedOnce: true, folder });
   nameAsLabib(core, id);
   nameTheFirstBot(core, id);
+  assistantJobInArabic(core, id);
   return id;
 }
 
@@ -311,5 +317,19 @@ function nameTheFirstBot(core: OfficeCore, managerId: string): void {
     writeFileSync(note, JSON.stringify({ firstBotNamed: true }, null, 2), { mode: 0o600 });
   } catch (e) {
     core.log.warn('the first bot\'s name: writing the note failed', e instanceof Error ? e.message : String(e));
+  }
+}
+
+/**
+ * «المساعد» still with the core's English job ("General assistant on this computer") says it in Arabic too, so every
+ * window and the phone show «مساعد عام على هذا الجهاز» beside its Arabic name (release check 3a7306c, Found A: setup only
+ * sent the job with a name it gave, and the core now gives the name itself). Every start, so an install the core already
+ * named that way is set right; a job the person wrote, or a bot with another name, is left as it is.
+ */
+function assistantJobInArabic(core: OfficeCore, managerId: string): void {
+  for (const b of core.s.bots.list()) {
+    if (b.id === managerId || b.name !== ASSISTANT_NAME.ar || !CORE_FIRST_JOB.test(b.job ?? '')) continue;
+    core.s.bots.update(b.id, { job: ASSISTANT_JOB_AR });
+    core.log.info(`the Assistant ${b.id}'s job is said in Arabic`);
   }
 }

@@ -72,9 +72,10 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
     const { bots, system } = getState();
     const first = setupBot(bots, system?.officeManagerId);
     const name = firstBotName(bots, system?.officeManagerId);
-    // LABIB: with its job line in Arabic too while it is still the core's (chatWords round)
-    const job = name ? firstBotJob(first?.job) : undefined;
-    if (first && name) await call('bots.update', { id: first.id, patch: { name, ...(job ? { job } : {}) } }, { errorTitle: t('labib.setup.couldNotSave') });
+    // LABIB: with its job line in Arabic too while it is still the core's (chatWords round), even when the core already gave
+    // it its Arabic name («المساعد»: release check 3a7306c, Found A)
+    const job = first ? firstBotJob(first.job) : undefined;
+    if (first && (name || job)) await call('bots.update', { id: first.id, patch: { ...(name ? { name } : {}), ...(job ? { job } : {}) } }, { errorTitle: t('labib.setup.couldNotSave') });
     onNext();
   };
 
@@ -101,8 +102,8 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
       const { bots, system } = getState();
       const first = setupBot(bots, system?.officeManagerId);
       const name = firstBotName(bots, system?.officeManagerId);
-      const job = name ? firstBotJob(first?.job) : undefined; // LABIB: its job line in Arabic too (chatWords round)
-      if (first && (first.providerId !== selected.id || name)) await call('bots.update', { id: first.id, patch: { ...(first.providerId !== selected.id ? { providerId: selected.id } : {}), ...(name ? { name } : {}), ...(job ? { job } : {}) } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
+      const job = first ? firstBotJob(first.job) : undefined; // LABIB: its job line in Arabic too, with or without a new name (release check 3a7306c)
+      if (first && (first.providerId !== selected.id || name || job)) await call('bots.update', { id: first.id, patch: { ...(first.providerId !== selected.id ? { providerId: selected.id } : {}), ...(name ? { name } : {}), ...(job ? { job } : {}) } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
       onNext();
     } finally {
       setSaving(false);

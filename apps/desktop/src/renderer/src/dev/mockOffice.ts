@@ -6,7 +6,8 @@
  * - `4`: the manager, Labib, Ledger and Scout.
  * The manager was made after the others, as on a real install, so it comes first only by the sidebar's order. It is
  * named in the window's language, as a computer names it in its system's: Labib («لبيب»), the system's own agent with
- * its badge (item 49), and the seed's first bot, Labib too, is the Assistant («المساعد») as office-mcp names it.
+ * its badge (item 49), and the seed's first bot, Labib too, is the Assistant («المساعد») as office-mcp names it, with the
+ * core's English job as 2026.1206.1 left it (the window says it in Arabic: `jobWords`).
  */
 import type { Bot, Message, Snapshot } from '@appubot/protocol';
 // the Office manager's own card words (office-mcp), read from its source so the preview shows what the core sends
@@ -46,7 +47,7 @@ export function mockOffice(s: Snapshot): Snapshot {
   const pinned = (b: Bot): boolean => (b.id === IDS.appu ? n >= 2 : b.id === IDS.ledger ? n === 4 : b.pinned);
   return {
     ...s,
-    bots: [...s.bots.map((b) => ({ ...b, pinned: pinned(b), ...(b.id === IDS.appu ? { name: ar ? 'المساعد' : 'Assistant' } : {}) })), ...(n === 4 ? [scout] : []), manager],
+    bots: [...s.bots.map((b) => ({ ...b, pinned: pinned(b), ...(b.id === IDS.appu ? { name: ar ? 'المساعد' : 'Assistant', job: 'General assistant on this computer' } : {}) })), ...(n === 4 ? [scout] : []), manager],
     system: { ...s.system, officeManagerId: OFFICE_ID },
   };
 }
