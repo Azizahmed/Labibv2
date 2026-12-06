@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { Docker } from '../src/docker';
-import { BACKUP_EXCLUDES, DEFAULT_DNS, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, computerDns, isGvisor, wakesFor } from '../src/hostd';
+import { BACKUP_EXCLUDES, DEFAULT_DNS, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, computerDns, isGvisor, loggedPath, wakesFor } from '../src/hostd';
 import { createApp } from '../src/http';
 import { FakeDocker } from './fakeDocker';
 
@@ -30,6 +30,7 @@ function setup(over: Record<string, string> = {}) {
     return 0;
   };
   let mem = 8000;
+  const logs: string[] = [];
   let t = Date.UTC(2026, 10, 27, 10, 0, 0);
   const probes: string[] = [];
   const healthy = new Set<string>();
@@ -45,11 +46,11 @@ function setup(over: Record<string, string> = {}) {
     sleep: async () => { t += 1000; },
     now: () => t,
     memAvailableMb: async () => mem,
-    log: () => undefined,
+    log: (line: string) => { logs.push(line); },
   });
   const app = createApp(hostd, config, { now: () => t });
   return {
-    dir, config, fd, hostd, app, probes,
+    dir, config, fd, hostd, app, probes, logs,
     setMem: (v: number) => { mem = v; }, advance: (ms: number) => { t += ms; },
     req: (method: string, path: string, body?: unknown, token = TOKEN) => app.request(path, {
       method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}), 'x-real-ip': '10.0.0.1' }, ...(body ? { body: JSON.stringify(body) } : {}),
@@ -283,6 +284,45 @@ describe('labib-hostd: a knock on a sleeping computer\'s address wakes it', () =
     expect(await (await knock(v.id, '/telegram/bot1')).json()).toMatchObject({ error: { code: 'waking' } });
     await s.hostd.wakeUnderWay(v.id);
     expect(state(v.id)).toBe('running');
+  });
+
+  it('a shared page\'s link (/p/<43-character key>) wakes it, and its visitor reads a page that loads again by itself', async () => {
+    const key = 'A'.repeat(21) + '_-' + 'z9'.repeat(10);
+    expect(key).toHaveLength(43);
+    expect([`/p/${key}`].map(wakesFor)).toEqual([true]);
+    // a short, long or odd key, or anything else under /p/, wakes nothing
+    expect([`/p/${key.slice(1)}`, `/p/${key}x`, `/p/${key}/`, `/p/${key.slice(0, 42)}.`, '/p/', '/p', `/px/${key}`].map(wakesFor)).toEqual([false, false, false, false, false, false, false]);
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    // a malformed link: not woken, and the visitor reads that the page is not available now (no refresh)
+    const no = await knock(v.id, '/p/short');
+    expect(no.status).toBe(503);
+    expect(no.headers.get('content-type')).toMatch(/^text\/html/);
+    expect(no.headers.get('x-robots-tag')).toMatch(/noindex/);
+    expect(no.headers.get('content-security-policy')).toMatch(/default-src 'none'/);
+    const noBody = await no.text();
+    expect(noBody).toContain('This page isn’t available right now');
+    expect(noBody).toContain('هذه الصفحة غير متاحة الآن');
+    expect(noBody).not.toContain('http-equiv="refresh"');
+    expect(state(v.id)).toBe('exited');
+    // a well-formed one: woken, and the page loads again in 5 seconds
+    const r = await knock(v.id, `/p/${key}`);
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBe('5');
+    const body = await r.text();
+    expect(body).toContain('<meta http-equiv="refresh" content="5">');
+    expect(body).toContain('This page is waking up');
+    expect(body).toContain('الصفحة قيد التحميل');
+    await s.hostd.wakeUnderWay(v.id);
+    expect(state(v.id)).toBe('running');
+    // the wake is logged, the link's key never (it is the whole secret)
+    expect(s.logs.some((l) => l.includes(`woke ${v.id} (a knock on /p/…)`))).toBe(true);
+    expect(s.logs.some((l) => l.includes(key.slice(0, 8)))).toBe(false);
+    expect(loggedPath(`/p/${key}`)).toBe('/p/…');
+    expect(loggedPath('/p/short')).toBe('/p/…');
+    expect(loggedPath('/secure')).toBe('/secure');
+    // the apps' own knocks keep their JSON
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'not_ready' } });
   });
 
   it('never wakes one stopped for its plan (on hold, plan ended), nor an id it does not have', async () => {

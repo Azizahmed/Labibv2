@@ -252,6 +252,7 @@ export class MockGateway implements GatewayLike {
     if (this.opts.thread === 'note' || this.opts.thread === 'question' || this.opts.thread === 'waits') void openThread(IDS.appuMidJob);
     if (this.opts.thread === 'handoff') void openThread(IDS.appuHandoff);
     if (this.opts.thread === 'restarted' || this.opts.thread === 'gone') void openThread(IDS.appuQuestion); // LABIB: Jadawel 1171 #85
+    if (this.opts.shareCard) void openThread(IDS.main); // LABIB: the share card's chat, `?share=card`
     // the room first: showing it closes the side panel, which the switches below open
     if (this.opts.groups && !this.opts.bot) ui.selectGroup(GROUP_ID);
     const panel = this.opts.panel;

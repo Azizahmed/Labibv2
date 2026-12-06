@@ -112,14 +112,16 @@ describe('the cloud peer policy', () => {
     expect(plainCloud({ route: 'cloud' })).toBe(true);
     expect(plainCloud({ route: 'cloud', secure: true })).toBe(false);
     expect(plainCloud({ route: 'lan' })).toBe(false);
-    expect(forwardedAddress({ 'x-forwarded-for': '203.0.113.5, 10.0.0.2' }, '10.0.0.1')).toBe('203.0.113.5');
+    expect(forwardedAddress({ 'x-forwarded-for': '203.0.113.5' }, '10.0.0.1')).toBe('203.0.113.5'); // LABIB: one entry, as nginx sets it
     expect(forwardedAddress({ 'x-forwarded-for': ['2001:db8::7'] }, '10.0.0.1')).toBe('2001:db8::7');
     expect(forwardedAddress({ 'x-forwarded-for': 'not an ip' }, '10.0.0.1')).toBe('10.0.0.1');
     expect(forwardedAddress({}, '::ffff:10.0.0.1')).toBe('10.0.0.1');
-    // the edge's own word wins over what a client wrote: X-Forwarded-For's first entry is the client's to choose
-    expect(forwardedAddress({ 'cf-connecting-ip': '198.51.100.9', 'x-forwarded-for': '1.2.3.4, 198.51.100.9' }, '10.0.0.1')).toBe('198.51.100.9');
-    expect(forwardedAddress({ 'cf-connecting-ip': '2001:db8::9', 'x-forwarded-for': '1.2.3.4' }, '10.0.0.1')).toBe('2001:db8::9');
-    expect(forwardedAddress({ 'cf-connecting-ip': 'junk', 'x-forwarded-for': '203.0.113.5' }, '10.0.0.1')).toBe('203.0.113.5');
+    // LABIB: host1's nginx, no Cloudflare: a client's own CF-Connecting-IP is never taken (nginx clears it; were it to
+    // get through, it still chooses nothing), and of X-Forwarded-For the entry the nearest proxy wrote, the last
+    expect(forwardedAddress({ 'cf-connecting-ip': '198.51.100.9', 'x-forwarded-for': '203.0.113.5' }, '10.0.0.1')).toBe('203.0.113.5');
+    expect(forwardedAddress({ 'cf-connecting-ip': '198.51.100.9' }, '10.0.0.1')).toBe('10.0.0.1');
+    expect(forwardedAddress({ 'cf-connecting-ip': '2001:db8::9', 'x-forwarded-for': '1.2.3.4, 203.0.113.5' }, '10.0.0.1')).toBe('203.0.113.5');
+    expect(forwardedAddress({ 'x-forwarded-for': ['1.2.3.4', '203.0.113.5'] }, '10.0.0.1')).toBe('203.0.113.5');
   });
 });
 

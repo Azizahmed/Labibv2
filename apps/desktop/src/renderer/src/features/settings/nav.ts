@@ -1,7 +1,7 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
   SettingsBlocks, SettingsCard, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
-  SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
+  SettingsLink /* LABIB: Shared pages */, SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
@@ -98,6 +98,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('about', SettingsInfo),
   page('whats-new', SettingsSparkles),
   page('storage', SettingsDrive),
+  // LABIB: Settings › Shared pages (@labib/ui/shares), its words Labib's (`labib.shares.*`)
+  { id: 'shares', icon: SettingsLink, get label() { return t('labib.shares.nav'); }, get description() { return t('labib.shares.desc'); } },
 ];
 
 export function settingsPage(id: SettingsSection): SettingsPage {
@@ -135,6 +137,8 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   ...(SHOW_COMPUTER_SETTINGS ? [row('computer', 'computer')] : []),
   row('computer', 'permissions'),
   row('computer', 'storage'),
+  // LABIB: the links bots shared, only while a cloud computer is on screen (SettingsView)
+  row('computer', 'shares'),
   // the app itself
   row('app', 'appearance'),
   row('app', 'about'),

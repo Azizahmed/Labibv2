@@ -94,6 +94,9 @@ const AGENT_ALLOWED = new Set<MethodName>([
   // LABIB: Notes (note_list, note_read, note_create, note_update): a bot reads its member's notes, makes its own, changes
   // one only in a turn the person started, by its bot id in the core (labib/packages/notes); never removes one
   'notes.list', 'notes.get', 'notes.add', 'notes.update',
+  // LABIB: Share links (share_page, list_shared_pages, revoke_shared_page): a bot shares only a page of its own chats and
+  // only once the person taps Share on the card; it lists and revokes its own links (labib/packages/share, by its bot id)
+  'agent.share.create', 'agent.share.list', 'agent.share.revoke',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -255,6 +258,11 @@ function notesOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['notes']> {
   if (!s.notes) throw new RpcError('unavailable', 'Notes aren’t on this computer.');
   return s.notes;
 }
+// LABIB: Share links are a cloud computer's (`CoreDeps.share`, labib/packages/share); a desktop says so
+function shareOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['share']> {
+  if (!s.share) throw new RpcError('unavailable', 'Share links come with a Labib cloud computer.');
+  return s.share;
+}
 const taskCaller = (cx: CallCtx) => ({ role: cx.role, ...(cx.member ? { member: cx.member } : {}), ...(cx.agent ? { agent: cx.agent } : {}) });
 
 // LABIB: learning from conversations is Labib's (`CoreDeps.learning`); a core without it says so
@@ -357,7 +365,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
     'chat.cancel': (p) => s.chat.cancel(p.threadId, { keepQueued: p.keepQueued }),
-    'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId),
+    'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId, { role: cx.role, deviceId: cx.deviceId, ...(cx.member ? { member: cx.member } : {}) }), // LABIB: who answered (a share card checks it)
     'chat.answerForm': (p, cx) => s.chat.answerForm(p, cx.role, cx.deviceId),
     'chat.react': (p) => { s.chat.react(p.threadId, p.messageId, 'user', p.emoji); return { ok: true as const }; },
     // LABIB: the user's click or edit on a bot's card (labib/packages/genui); a button press sends their message as chat.send does
@@ -429,6 +437,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'notes.add': (p, cx) => notesOf(s).add(p, taskCaller(cx)),
     'notes.update': (p, cx) => notesOf(s).update(p, taskCaller(cx)),
     'notes.remove': (p, cx) => notesOf(s).remove(p, taskCaller(cx)),
+    // LABIB: Share links (labib/packages/share): the host decides by who calls (a bot: its own links only; the person: all,
+    // a team member: their own bots'); a limited device never reaches them (`LIMITED_ALLOWED` leaves them out)
+    'agent.share.create': (p, cx) => shareOf(s).create(p, taskCaller(cx)),
+    'agent.share.list': (_p, cx) => shareOf(s).list(taskCaller(cx)),
+    'agent.share.revoke': (p, cx) => shareOf(s).revoke(p, taskCaller(cx)),
+    'shares.list': (_p, cx) => shareOf(s).list(taskCaller(cx)),
+    'shares.revoke': (p, cx) => shareOf(s).revoke(p, taskCaller(cx)),
     'providers.profiles': () => s.providers.profiles(),
     // LABIB: a team member's new profile is their own (labib/packages/accounts): no one else's bot runs on it
     'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },

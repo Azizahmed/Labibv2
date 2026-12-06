@@ -6,6 +6,7 @@ import { Alert, Linking, ScrollView } from 'react-native';
 import { downloadPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, routeLabel } from '../../src/core/conn';
+import { cloudAddress } from '../../src/core/route';
 import type { LangSetting } from '../../src/core/i18n';
 import { LOOKS, type ThemeSetting } from '../../src/core/theme';
 import { setLanguage, setLook, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
@@ -39,6 +40,7 @@ export default function Settings() {
   const push = useApp((m) => m.push);
   const [busy, setBusy] = useState(false);
   const computer = activeComputer(computers);
+  const onCloud = !!computer && !!cloudAddress(computer);
   const shown = useShown();
   const chevron = <Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={18} color={c.faint} />;
   const check = <Icon name="check" size={18} color={c.accentStrong} strokeWidth={2.4} />;
@@ -67,7 +69,9 @@ export default function Settings() {
             value={`${t(connLabel(conn))}${'route' in conn && conn.route ? ` · ${t(routeLabel(conn.route))}` : ''}`}
             trailing={<Dot tone={tone} />}
           />
-          <Row icon="link" label={t('computers.title')} onPress={() => router.push('/computers')} last trailing={chevron} />
+          <Row icon="link" label={t('computers.title')} onPress={() => router.push('/computers')} last={!onCloud} trailing={chevron} />
+          {/* the links bots shared: a cloud computer's alone (labib/packages/share) */}
+          {onCloud ? <Row icon="globe" label={t('shares.title')} value={t('shares.row.hint')} onPress={() => router.push('/shared-pages')} last trailing={chevron} /> : null}
         </Section>
 
         {/* the workspace the computer serves, read only but for Mute: it is renamed or deleted on the computer */}

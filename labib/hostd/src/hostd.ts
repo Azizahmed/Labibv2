@@ -82,9 +82,15 @@ export const KNOCK_RETRY_MS = 30_000;
  * the desktop and the phone open straight to `https://<id>.c.labib.bot`) and Telegram's webhook deliveries (`/telegram/…`,
  * apps/desktop/src/main/core/services/telegramRunner.ts) and the other chat channels' (`/hooks/<platform>/<channel>`:
  * WhatsApp and Teams, gateway.ts `CHAT_HOOKS_PATH`). AppuBot's clients take it that opening these wakes the computer, as
- * Agent37's and CranL's public addresses do; anything else (a scanner asking for `/` or `/favicon.ico`) leaves it asleep.
+ * Agent37's and CranL's public addresses do. A shared page's link (`/p/<key>`, labib/packages/share: exactly 43 base64url
+ * characters) wakes it too, so a visitor finds the page a few seconds later; whether the key is real only the computer
+ * knows, so a well-formed one is enough here, as `/secure` is (the knocks' own limit per computer still holds). Anything
+ * else (a scanner asking for `/`, `/favicon.ico` or a short `/p/x`) leaves it asleep.
  */
-export function wakesFor(path: string): boolean { return path === '/secure' || path.startsWith('/telegram/') || /^\/hooks\/[a-z]+\/[^/]+/.test(path); }
+export const SHARED_PAGE_PATH = /^\/p\/[A-Za-z0-9_-]{43}$/;
+/** a knocked path as hostd logs it: a shared page's key is the link's whole secret, so it is never written */
+export function loggedPath(path: string): string { return SHARED_PAGE_PATH.test(path) || path.startsWith('/p/') ? '/p/…' : path.slice(0, 40); }
+export function wakesFor(path: string): boolean { return path === '/secure' || path.startsWith('/telegram/') || /^\/hooks\/[a-z]+\/[^/]+/.test(path) || SHARED_PAGE_PATH.test(path); }
 
 /** what a knock on a computer's address found: `waking` (a start is under way), or why it does not wake */
 export type Knock = 'waking' | 'asleep' | 'stopped' | 'not_ready' | 'unknown';
@@ -483,7 +489,7 @@ export class Hostd {
     if (failed !== undefined && this.now() - failed < KNOCK_RETRY_MS) return 'asleep';
     if (this.wakes.has(id)) return 'waking';
     const w = this.start(id).then(
-      () => { this.wakeFailedAt.delete(id); this.log(`woke ${id} (a knock on ${path.slice(0, 40)})`); },
+      () => { this.wakeFailedAt.delete(id); this.log(`woke ${id} (a knock on ${loggedPath(path)})`); },
       (e) => { this.wakeFailedAt.set(id, this.now()); this.log(`waking ${id} on a knock failed: ${(e as Error).message}`); },
     ).finally(() => { if (this.wakes.get(id) === w) this.wakes.delete(id); });
     this.wakes.set(id, w);

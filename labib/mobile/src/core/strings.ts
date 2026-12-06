@@ -10,6 +10,7 @@ import { copyBotAr, copyBotEn } from './copyBotStrings';
 import { workspacesAr, workspacesEn } from './workspacesStrings';
 import { tasksAr, tasksEn } from './tasksStrings';
 import { notesAr, notesEn } from './notesStrings';
+import { sharesAr, sharesEn } from './sharesStrings';
 import { outwardAr, outwardEn } from './outwardStrings';
 
 export const en = {
@@ -25,6 +26,8 @@ export const en = {
   ...tasksEn,
   // Notes: beside My tasks in the Tasks tab (notesStrings.ts)
   ...notesEn,
+  // Shared pages: Settings › Computer on a cloud computer (sharesStrings.ts)
+  ...sharesEn,
   // a bot's outward action counting down with Undo (outwardStrings.ts)
   ...outwardEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
@@ -357,6 +360,7 @@ export const ar: Record<string, string> = {
   ...workspacesAr,
   ...tasksAr,
   ...notesAr,
+  ...sharesAr,
   ...outwardAr,
   ...teamAr,
   'common.back': 'رجوع',

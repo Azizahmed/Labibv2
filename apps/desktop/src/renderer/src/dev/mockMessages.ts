@@ -10,6 +10,7 @@ import { sampleCards } from '@labib/genui'; // LABIB: a bot's cards in the previ
 import { officeCardsThread } from './mockOffice'; // LABIB: the Office manager's cards (?thread=office)
 import { APPU_WS, DAY, FILM_IDS, FILM_PIXEL_CHAT, HOUR, IDS, MIN, ago } from './mockIds';
 import { frameImage } from './mockFrame';
+import { DONT_SHARE, SHARE, askShareText, langOf } from '@labib/share'; // LABIB: the share card in the preview (`?share=card`)
 
 type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
@@ -162,6 +163,16 @@ function mainThread(opts: MockOptions): Message[] {
     ], { updatedAt: agentEnd }),
     msg('m_main_3', th, 'user', ago(3 * MIN), [text('Looks good. Also rebuild the invoice templates so the new GST line shows up everywhere.')]),
     msg('m_main_4', th, 'agent', ago(3 * MIN) + 4_000, final, { status: opts.approval || opts.working ? 'streaming' : 'complete', updatedAt: ago(90_000) }),
+    // LABIB: `?share=card`: the card a bot's share_page asks on, in the window's language (labib/packages/share)
+    ...(opts.shareCard ? (() => {
+      const lang = langOf((() => { try { return localStorage.getItem('appubot:language') ?? 'en'; } catch { return 'en'; } })());
+      return [
+        msg('m_share_1', th, 'user', ago(2 * MIN), [text(lang === 'ar' ? 'أرسل لي رابطًا لمخطط المصروفات أستطيع إرساله إلى سارة' : 'Give me a link to the spending chart I can send to Sara')]),
+        msg('m_share_2', th, 'agent', ago(2 * MIN) + 3_000, [
+          { type: 'question', questionId: 'q_mock_share', question: askShareText(lang, { bot: 'Labib', title: lang === 'ar' ? 'المصروفات حسب الشهر' : 'Spending by month', days: 30, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, shownAt: ago(5 * MIN), preview: lang === 'ar' ? 'المصروفات حسب الشهر' : 'Spending by month' }), options: [DONT_SHARE[lang], SHARE[lang]] },
+        ], { status: 'streaming' }),
+      ];
+    })() : []),
     ...(opts.forms ? [
       msg('m_main_5', th, 'user', ago(2 * MIN), [text('Book the Goa trip for the offsite, and file the GST return on the portal.')]),
       msg('m_main_6', th, 'agent', ago(2 * MIN) + 3_000, [

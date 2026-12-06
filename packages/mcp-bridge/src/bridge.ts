@@ -20,6 +20,7 @@ import { registerGenuiTools } from '@labib/genui/bridge';
 import { addWebTools } from '@labib/webmcp/bridge'; // LABIB: WebMCP's tools (labib/packages/webmcp)
 import { registerTaskTools } from '@labib/tasks/bridge'; // LABIB: My tasks' tools (task_capture, task_list, task_update)
 import { registerNoteTools } from '@labib/notes/bridge'; // LABIB: Notes' tools (note_list, note_read, note_create, note_update)
+import { registerShareTools } from '@labib/share/bridge'; // LABIB: Share links, on a cloud computer
 
 const url = process.env.APPUBOT_GATEWAY_URL ?? 'http://127.0.0.1:7890';
 const token = process.env.APPUBOT_TOKEN ?? '';
@@ -120,8 +121,12 @@ server.registerTool('send_file', { description: U.send_file.description, inputSc
   try { await waitConnected(); const f = await client.call('agent.sendFile', { path: a.path, caption: a.caption }); return text(`Sent ${f.name} (${f.size} bytes) to the user.`); } catch (e) { return err(e); }
 });
 server.registerTool('show_page', { description: U.show_page.description, inputSchema: U.show_page.input.shape }, async (a) => {
-  try { await waitConnected(); const r = await client.call('agent.showPage', a); return text(`Shown in the chat (${r.bytes} bytes).`); } catch (e) { return err(e); }
+  // LABIB: on a cloud computer the page's id comes back, for share_page
+  try { await waitConnected(); const r = await client.call('agent.showPage', a); return text(`Shown in the chat (${r.bytes} bytes).${r.id && process.env.APPUBOT_CLOUD === '1' ? ` Its page_id, if the user wants a link to it (share_page): ${r.id}` : ''}`); } catch (e) { return err(e); }
 });
+// LABIB: Share links (labib/packages/share), a cloud computer's alone: each tool one `agent.share.*` call; the core decides
+// by this session's bot id and the person's answer on the card
+if (process.env.APPUBOT_CLOUD === '1') registerShareTools((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
 // LABIB: the card tools, each one call into the gateway (`agent.ui`)
 registerGenuiTools(
   (name, def, run) => { server.registerTool(name, def, run); },

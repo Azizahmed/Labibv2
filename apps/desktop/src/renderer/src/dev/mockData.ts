@@ -35,6 +35,8 @@ export interface MockOptions {
   working: boolean;
   /** `?forms=1`: Appu's main thread ends with a form card and a Vault card waiting to be filled in */
   forms: boolean;
+  /** LABIB: `?share=card`: Appu's main thread ends with a share link's card (labib/packages/share) waiting for the person */
+  shareCard: boolean;
   /** `?groups=1`: a group of Appu and Ledger with a conversation, open on screen */
   groups: boolean;
   /** `?groups=pinned`: the group pinned to the top of the roster */
@@ -102,7 +104,7 @@ export interface MockOptions {
 }
 
 const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser' /* LABIB: the Browser tab */];
-const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import'];
+const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'shares']; // LABIB: `?settings=shares`, Settings › Shared pages
 
 export function readOptions(): MockOptions {
   const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
@@ -118,6 +120,7 @@ export function readOptions(): MockOptions {
     approval: q.get('approval') !== '0' && q.get('working') !== '1',
     working: q.get('working') === '1',
     forms: q.get('forms') === '1',
+    shareCard: q.get('share') === 'card', // LABIB: the share card's preview
     groups: q.get('groups') === '1' || q.get('groups') === 'film' || q.get('groups') === 'pinned',
     groupsPinned: q.get('groups') === 'pinned',
     groupsFilm: q.get('groups') === 'film',

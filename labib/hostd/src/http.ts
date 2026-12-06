@@ -48,6 +48,30 @@ const KNOCK_ANSWER: Record<Knock, { status: 404 | 503; message: string }> = {
 };
 
 /**
+ * What a visitor of a shared page (`/p/<key>`, labib/packages/share) meets while the computer sleeps: while it wakes,
+ * a short page in Arabic and English that loads again by itself in 5 seconds (by then the computer answers with the
+ * page itself); otherwise that the page is not available now. Nothing of the computer's state beyond that, noindex, and
+ * a policy that lets it do nothing but show itself.
+ */
+export const VISITOR_HEADERS: Readonly<Record<string, string>> = {
+  'content-type': 'text/html; charset=utf-8',
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+  'x-robots-tag': 'noindex, nofollow',
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+};
+export function visitorPage(waking: boolean): string {
+  const [ar, en] = waking
+    ? ['الصفحة قيد التحميل، وستفتح خلال ثوانٍ.', 'This page is waking up. It opens in a few seconds.']
+    : ['هذه الصفحة غير متاحة الآن. حاول مرة أخرى لاحقًا.', 'This page isn’t available right now. Try again later.'];
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + `<meta name="robots" content="noindex, nofollow">${waking ? '<meta http-equiv="refresh" content="5">' : ''}<title>Labib</title>`
+    + '<style>body{margin:0;padding:15vh 16px;text-align:center;font:15px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;color:#192732;background:#fff}'
+    + '@media (prefers-color-scheme:dark){body{color:#D9DCD9;background:#192732}}</style></head>'
+    + `<body><p dir="rtl" lang="ar">${ar}</p><p dir="ltr" lang="en">${en}</p></body></html>`;
+}
+
+/**
  * The API the backend calls (labib/server/src/adapters/compute/host.ts). Every `/v1` route needs
  * `Authorization: Bearer <HOSTD_TOKEN>`. Errors are `{ error: { code, message } }`.
  *
@@ -81,6 +105,12 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
     const a = KNOCK_ANSWER[k];
     if (k === 'waking' || k === 'not_ready') ctx.header('retry-after', '5');
     ctx.header('cache-control', 'no-store');
+    // a visitor of a shared page reads a page, not JSON (nginx hands this answer on as it is)
+    const path = ctx.req.header('x-labib-path') ?? '';
+    if (path === '/p' || path.startsWith('/p/')) {
+      for (const [name, value] of Object.entries(VISITOR_HEADERS)) ctx.header(name, value);
+      return ctx.body(visitorPage(k === 'waking' || k === 'not_ready'), a.status);
+    }
     return ctx.json({ error: { code: k, message: a.message } }, a.status);
   });
 

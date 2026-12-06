@@ -33,7 +33,7 @@ describe('the four sections', () => {
     expect(tabs('integrations').slice(0, 6)).toEqual(['apps', 'channels', 'devices', 'vault', 'storage', 'import']);
     // the pages he did not list sit after his, in the closest section
     expect(tabs('account').slice(4)).toEqual(['team', 'workspace']);
-    expect(tabs('integrations').slice(6)).toEqual(['transfer']);
+    expect(tabs('integrations').slice(6)).toEqual(['transfer', 'shares']);
   });
 
   it('give every page one section', () => {
