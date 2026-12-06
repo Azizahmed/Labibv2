@@ -17,6 +17,18 @@ export function badChar(c: string): boolean {
   return /\p{Cc}/u.test(c) || /[‪-‮⁦-⁩]/.test(c);
 }
 
+/**
+ * Arabic marks a search ignores: the harakat and tanween (fatha, damma, kasra, shadda, sukun and the rest of
+ * U+064B–U+065F), the dagger alef (U+0670), the Quranic marks (U+06D6–U+06ED) and the tatweel (U+0640).
+ */
+const ARABIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+
+/**
+ * Text as a search compares it, on both the query and the words searched: lower case, composed (so a hamza written
+ * as alef + U+0654 stays أ), and without Arabic diacritics, so «نضيء» finds «نُضيء» and «نُضيء» finds «نضيء».
+ */
+export const foldForSearch = (s: string): string => s.normalize('NFC').toLowerCase().replace(ARABIC_MARKS, '');
+
 export const isAlphanumeric = (c: string): boolean => /^[\p{Alphabetic}\p{N}]$/u.test(c);
 
 /* ---------- SHA-256 (what an entry's review is of) ---------- */

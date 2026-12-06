@@ -6,12 +6,12 @@ import { searchTeams, styleOfFace, teamCards } from '../src/teams';
 describe('the bundled catalogue', () => {
   it('is the whole catalogue, read from text embedded by the bundler (no Node files)', () => {
     const files = bundledFiles();
-    expect(Object.keys(files)).toHaveLength(83); // the index and 82 entries
+    expect(Object.keys(files)).toHaveLength(88); // the index and 87 entries
     expect(files['index.md']).toContain('labib-catalogue-index');
     const c = bundledCatalogue();
-    expect(c.teams).toHaveLength(13);
+    expect(c.teams).toHaveLength(14);
     expect(c.starters).toHaveLength(23);
-    expect(c.skills).toHaveLength(46);
+    expect(c.skills).toHaveLength(50);
     expect(bundledCatalogue()).toBe(c); // read once
   });
 });
@@ -19,10 +19,10 @@ describe('the bundled catalogue', () => {
 describe('the gallery\'s cards', () => {
   const c = bundledCatalogue();
 
-  it('are the thirteen teams, in the interface\'s language', () => {
+  it('are the fourteen teams, in the interface\'s language', () => {
     const en = teamCards(c, 'en');
     const ar = teamCards(c, 'ar');
-    expect(en).toHaveLength(13);
+    expect(en).toHaveLength(14);
     expect(ar.map((t) => t.id)).toEqual(en.map((t) => t.id));
     const ops = ar.find((t) => t.id === 'operations-office')!;
     expect(ops.title).toBe('مكتب العمليات');
@@ -52,8 +52,8 @@ describe('searching the teams', () => {
   const cards = teamCards(bundledCatalogue(), 'en');
 
   it('lets everything through for an empty search', () => {
-    expect(searchTeams(cards, '')).toHaveLength(13);
-    expect(searchTeams(cards, '   ')).toHaveLength(13);
+    expect(searchTeams(cards, '')).toHaveLength(14);
+    expect(searchTeams(cards, '   ')).toHaveLength(14);
   });
 
   it('finds a team by its title, in either language', () => {
@@ -64,6 +64,10 @@ describe('searching the teams', () => {
 
   it('finds a team by an agent\'s name', () => {
     expect(searchTeams(cards, 'لمياء').map((t) => t.id)).toContain('operations-office');
+    // the NDI team's title is written «نُضيء»: found with the damma or without it, and diacritics typed are ignored
+    expect(searchTeams(cards, 'نضيء').map((t) => t.id)).toEqual(['ndi-team']);
+    expect(searchTeams(cards, 'نُضيء').map((t) => t.id)).toEqual(['ndi-team']);
+    expect(searchTeams(cards, 'لَمْيَاء').map((t) => t.id)).toContain('operations-office');
   });
 
   it('wants every word, in any order, and says nothing for a word nobody has', () => {

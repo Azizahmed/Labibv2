@@ -9,6 +9,7 @@ import { checkFace, DEFAULT_FACE } from './face';
 import { botCreateParams } from './mapping';
 import { loadCatalogueFromDir } from './node';
 import { mostlyArabic } from './soul';
+import { foldForSearch } from './text';
 import { LANGS } from './types';
 
 const catalogue = loadCatalogueFromDir();
@@ -52,8 +53,8 @@ describe('the starter cards', () => {
     });
   }
 
-  it('offers the catalogue’s 46 skills as chips', () => {
-    expect(skillChips(catalogue, 'ar')).toHaveLength(46);
+  it('offers the catalogue’s 50 skills as chips', () => {
+    expect(skillChips(catalogue, 'ar')).toHaveLength(50);
     expect(skillChips(catalogue, 'en').find((c) => c.id === 'day-ahead')!.title).toBe('The day ahead');
   });
 });
@@ -66,6 +67,9 @@ describe('search', () => {
     expect(by('')).toHaveLength(cards.length);
     expect(by('translat')).toContain('translator');
     expect(by('رفيق')).toContain('day-planner');
+    // Arabic diacritics and the tatweel are ignored on the query and on the words searched
+    expect(by('رَفِيق')).toContain('day-planner');
+    expect(by('رفـــيق')).toContain('day-planner');
     expect(by('budget')).toContain('home-budget');
     expect(by('REVIEW code')).toContain('code-reviewer');
     expect(by('zzzz nothing')).toEqual([]);
@@ -191,5 +195,19 @@ describe('hiring from any step once named', () => {
   it('leaves the instructions blank on a blank page', () => {
     const s = setTemperament(setName(pickScratch(initialHire('en')), 'Sam'), undefined);
     expect(hireDraft(s, catalogue).bot.create.instructions).toBe('');
+  });
+});
+
+describe('foldForSearch', () => {
+  it('drops the harakat, tanween, shadda, sukun, dagger alef and tatweel, and keeps the letters and hamzas', () => {
+    expect(foldForSearch('نُضيء')).toBe('نضيء');
+    expect(foldForSearch('مُحَمَّدٌ')).toBe('محمد');
+    expect(foldForSearch('كِتَابًا')).toBe('كتابا');
+    expect(foldForSearch('مَسْؤُولٍ')).toBe('مسؤول');
+    expect(foldForSearch('هٰذا')).toBe('هذا');
+    expect(foldForSearch('جـــميل')).toBe('جميل');
+    expect(foldForSearch('أ')).toBe('أ');
+    expect(foldForSearch('ا\u0654')).toBe('أ'); // alef + hamza above composes to أ, not a bare alef
+    expect(foldForSearch('NDI Team')).toBe('ndi team');
   });
 });

@@ -72,6 +72,7 @@ export const LIBRARY_EN: Table = {
   'labib.app.site.instagram.com': 'Instagram',
   'labib.app.site.linkedin.com': 'LinkedIn',
   'labib.app.site.youtube.com': 'YouTube',
+  'labib.app.site.open.data.gov.sa': 'Saudi Open Data Platform',
 
   'labib.agent.who.work': 'Instructions',
   'labib.agent.who.workHint': 'One line each: what it does, and what it never does.',
@@ -203,6 +204,7 @@ export const LIBRARY_AR: Table = {
   'labib.app.site.instagram.com': 'إنستغرام',
   'labib.app.site.linkedin.com': 'لينكدإن',
   'labib.app.site.youtube.com': 'يوتيوب',
+  'labib.app.site.open.data.gov.sa': 'منصة البيانات المفتوحة',
 
   'labib.agent.who.work': 'التعليمات',
   'labib.agent.who.workHint': 'سطر لكل تعليمة: ما يفعله، وما لا يفعله أبدًا.',
