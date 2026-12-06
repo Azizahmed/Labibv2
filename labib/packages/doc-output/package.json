@@ -1,0 +1,29 @@
+{
+  "name": "@labib/doc-output",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "labib-doc on the cloud computer: Markdown into an Arabic or English Word file (Weavon, with Labib's reference documents) or PDF (LibreOffice).",
+  "main": "./src/cli.mjs",
+  "exports": {
+    ".": "./src/cli.mjs",
+    "./instructions": "./src/instructions.ts",
+    "./reference": "./src/reference.ts"
+  },
+  "bin": {
+    "labib-doc": "./bin/labib-doc.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "references": "tsx scripts/make-references.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@labib/brand": "workspace:*",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

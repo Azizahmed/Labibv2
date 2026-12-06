@@ -279,6 +279,30 @@ Ships in: the cloud computer's image only (`labib/images/computer/setup.sh`), to
 
 Licence: voxl is MIT. libx264 is GPL-2.0-or-later; its source is Debian's `x264` source package, from the same Debian release the image is built on (https://sources.debian.org/src/x264/).
 
+### Weavon (cloud computer image only)
+
+https://github.com/weavon/weavon (v0.2.0, the release's Linux x86_64 and arm64 binaries, pinned by SHA-256 in `labib/images/computer/Dockerfile`)
+
+Ships in: the cloud computer's image only, as `/opt/labib/weavon/weavon`, which `labib-doc` (`labib/packages/doc-output`) runs to turn Markdown into Word files. It is not in the desktop app or the phone app.
+
+Licence: MIT OR Apache-2.0; Labib uses it under MIT. Copyright (c) 2026 The Weavon contributors. Full text: `LICENSE-MIT`, with Weavon's own `THIRD_PARTY_NOTICES.md` for what its binary contains, shipped beside it in `/opt/labib/weavon/`.
+
+### LibreOffice Writer (cloud computer image only)
+
+https://www.libreoffice.org (Debian's `libreoffice-writer-nogui` package and what it depends on, from the Debian release the image is built on)
+
+Ships in: the cloud computer's image only, installed from Debian, unmodified. `labib-doc` runs it headless to print Word files to PDF.
+
+Licence: MPL-2.0, with parts under other licences listed in the packages' `/usr/share/doc/libreoffice-*/copyright`. Its source is Debian's `libreoffice` source package (https://sources.debian.org/src/libreoffice/).
+
+### Noto fonts (cloud computer image only)
+
+https://notofonts.github.io (Debian's `fonts-noto-core`: Noto Naskh Arabic, Noto Sans Arabic, Noto Sans, Noto Serif and Noto Sans Mono among others)
+
+Ships in: the cloud computer's image only, installed from Debian. Labib's reference documents for Word files (`labib/packages/doc-output/reference/`) name these fonts but do not contain them.
+
+Licence: SIL Open Font License 1.1. Copyright 2012 Google Inc. and the Noto project authors. Full text: `/usr/share/doc/fonts-noto-core/copyright` in the image, and https://openfontlicense.org.
+
 ### IBM Plex Sans Arabic
 
 https://github.com/IBM/plex
