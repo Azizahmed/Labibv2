@@ -38,7 +38,8 @@ function itemLine(i: VaultItem): string {
   return parts.filter(Boolean).join(' · ') || kindOf(i.kind).one;
 }
 
-function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => void; onRemove: () => void }) {
+// LABIB: exported for vaultLocked.test.ts (#81)
+export function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => void; onRemove: () => void }) {
   return (
     <div className={cn(SETTINGS_ROW, 'group flex items-center gap-3')}>
       {/* LABIB: the row's text on the side the page starts */}
@@ -49,6 +50,8 @@ function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => vo
         <span className="min-w-0">
           <span className={cn('block truncate', SETTINGS_ROW_TITLE)}>{item.name}</span>
           <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{itemLine(item)}</span>
+          {/* LABIB: an item whose saved secret can't be opened here says so, as a locked chat channel does (#81) */}
+          {item.locked ? <span role="status" className="mt-0.5 block text-ui leading-snug text-danger">{st('vault.locked')}</span> : null}
         </span>
       </button>
       {/* LABIB: in the interface's language */}
@@ -149,7 +152,9 @@ function SecretInput({ item, field, value, onChange, placeholder, mono = true }:
   item?: VaultItem; field: VaultSecretField; value: string | undefined; onChange: (v: string) => void; placeholder?: string; mono?: boolean;
 }) {
   const [shown, setShown] = useState(false);
-  const saved = !!item?.secrets.includes(field);
+  // LABIB: a locked item's saved secret can't be shown: the field asks for it again (#81)
+  const saved = !!item?.secrets.includes(field) && !item?.locked;
+  const lockedSaved = !!item?.locked && !!item.secrets.includes(field);
   const toggle = async () => {
     if (!shown && value === undefined && saved && item) {
       const r = await call('vault.reveal', { id: item.id, field }, { errorTitle: st('vault.couldNotShow') }); // LABIB: in the interface's language
@@ -164,8 +169,9 @@ function SecretInput({ item, field, value, onChange, placeholder, mono = true }:
         type={shown ? 'text' : 'password'} autoComplete="off" spellCheck={false}
         value={value ?? ''} onChange={(e) => onChange(e.target.value)}
         // LABIB: in the interface's language; the eye on the side the field ends
-        placeholder={saved && value === undefined ? st('vault.savedPlaceholder') : placeholder}
-        className={cn('pe-9', mono && 'font-mono text-copy')}
+        placeholder={saved && value === undefined ? st('vault.savedPlaceholder') : lockedSaved ? st('vault.lockedPlaceholder') : placeholder}
+        // LABIB: the saved and locked lines are words, not a secret: Arabic letters join in the sans font (#81)
+        className={cn('pe-9', mono && 'font-mono text-copy', (saved || lockedSaved) && value === undefined && 'placeholder:font-sans')}
       />
       {saved || value ? (
         // LABIB: in the interface's language (العربية 6)
@@ -254,6 +260,8 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
       )}
     >
       <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        {/* LABIB: a locked item's line, as a locked chat channel's (#81) */}
+        {item?.locked ? <div role="status" dir="auto" className="selectable rounded-control bg-danger-soft px-3 py-2.5 text-copy leading-snug text-danger">{st('vault.lockedEdit')}</div> : null}
         {/* LABIB: the form in the interface's language (labib.set.vault.f.*); what is typed takes its own direction */}
         <Field label={st('vault.f.name')} hint={st('vault.f.nameHint')}>
           <Input

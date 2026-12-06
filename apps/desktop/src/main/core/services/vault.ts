@@ -18,6 +18,14 @@ import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
 
 const FILE = 'vault.json';
+
+/**
+ * LABIB: what a person meets when an item's saved secret can't be opened here (the key that sealed it is missing or
+ * another computer's): never the key's error, which can name its file. In Arabic by @labib/outward `CORE_ERRORS`.
+ */
+export const VAULT_LOCKED = 'This item’s saved secret can’t be opened on this computer. Enter it again and save it.';
+/** LABIB: a save whose secret this computer's key could not seal (nothing is kept as typed instead) */
+export const VAULT_NOT_SEALED = 'The secret couldn’t be locked with this computer’s key, so it wasn’t saved.';
 const ALLOW = 'Allow';
 const DONT_ALLOW = "Don't allow";
 
@@ -68,6 +76,12 @@ export function envLine(name: string, value: string): string {
   return /^[A-Za-z0-9_./:@+-]*$/.test(value) ? `${name}=${value}` : `${name}='${value.replace(/'/g, `'\\''`)}'`;
 }
 
+/** LABIB: why a sealed secret didn't open, for the log: the error's code only (an ENOENT's message names the key's file) */
+function lockReason(e: unknown): string {
+  const code = (e as { code?: unknown })?.code;
+  return typeof code === 'string' ? code : 'the key here does not open it';
+}
+
 export class VaultService {
   /** items by login scope (`''` the computer's own `vault.json`, a team member's their own) */
   private items = new Map<string, StoredItem[]>();
@@ -100,10 +114,11 @@ export class VaultService {
       const v = p.secrets?.[f];
       if (v === undefined) continue;
       const clean = f === 'number' ? v.replace(/[\s-]/g, '') : v.trim();
+      // LABIB: the number typed is checked, not the saved one opened again (a locked one can't be, and is kept as it was)
+      if (f === 'number' && clean && kind === 'card' && !/^\d{12,19}$/.test(clean)) throw new RpcError('invalid_params', 'A card number has 12 to 19 digits.');
       if (!clean) delete secrets[f];
       else secrets[f] = this.seal(clean);
     }
-    if (kind === 'card' && secrets.number && !/^\d{12,19}$/.test(this.open(secrets.number))) throw new RpcError('invalid_params', 'A card number has 12 to 19 digits.');
     if (kind === 'card' && p.expiry && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(p.expiry.trim())) throw new RpcError('invalid_params', 'Write the expiry date as MM/YY.');
     const now = Date.now();
     const next: StoredItem = {
@@ -160,7 +175,7 @@ export class VaultService {
     const item = this.require(id, scope);
     const s = item.secrets[field];
     if (!s) throw new RpcError('not_found', 'Nothing is saved there.');
-    return { value: this.open(s) };
+    return { value: this.openOf(item, field) }; // LABIB: a locked item says so, never the key's error
   }
 
   // ---------- bots ----------
@@ -179,7 +194,8 @@ export class VaultService {
     }
     const item = this.require(p.id, this.scopeOfBot(a));
     let got: { value: string; secret: boolean } | undefined;
-    try { got = fieldValue(item, p.field, (s) => this.open(s)); } catch (e) { throw new RpcError('unavailable', `Couldn't unlock “${item.name}”: ${errMsg(e)}`); }
+    // LABIB: a locked item says so to the bot, never the key's error (which can name its file)
+    try { got = fieldValue(item, p.field, (s) => this.openOf(item, p.field as VaultSecretField, s)); } catch { throw this.lockedForBot(item); }
     if (!got) throw new RpcError('not_found', `“${item.name}” has no ${FIELD_NAME[p.field] ?? p.field} saved.`);
     const what = FIELD_NAME[p.field] ?? p.field;
     const computer = await this.ctx.s.screens.forThread(a.threadId);
@@ -198,9 +214,10 @@ export class VaultService {
     const bot = this.ctx.s.bots.require(a.botId);
     const item = this.require(id, this.scopeOfBot(a));
     if (item.kind !== 'apiKey' || !item.secrets.key) throw new RpcError('invalid_params', `“${item.name}” is not an API key.`);
-    await this.allowOnce(a, item, `Allow ${bot.name} to use your “${item.name}” key (${item.envName})? It goes in a private file ${bot.name} reads, not in the chat.`);
+    // LABIB: a locked key says so before the user is asked, never the key's error
     let value: string;
-    try { value = this.open(item.secrets.key); } catch (e) { throw new RpcError('unavailable', `Couldn't unlock “${item.name}”: ${errMsg(e)}`); }
+    try { value = this.openOf(item, 'key'); } catch { throw this.lockedForBot(item); }
+    await this.allowOnce(a, item, `Allow ${bot.name} to use your “${item.name}” key (${item.envName})? It goes in a private file ${bot.name} reads, not in the chat.`);
     const path = this.keysFile(bot.id);
     const lines = this.readKeysFile(path).filter((l) => !l.startsWith(`${item.envName}=`));
     this.writePrivate(path, [...lines, envLine(item.envName!, value)].join('\n') + '\n');
@@ -287,20 +304,45 @@ export class VaultService {
     const saved = (Object.keys(secrets) as VaultSecretField[]).filter((f) => secrets[f]);
     let hint: string | undefined;
     let brand: string | undefined;
-    try {
-      if (i.kind === 'card' && secrets.number) {
-        const n = this.open(secrets.number);
-        hint = n.slice(-4);
-        brand = cardBrand(n);
-      }
-      if (i.kind === 'apiKey' && secrets.key) hint = this.open(secrets.key).slice(-4);
-    } catch { /* locked: no hint */ }
-    return { ...rest, secrets: saved, ...(hint ? { hint } : {}), ...(brand ? { brand } : {}) };
+    // LABIB: an item whose saved secret can't be opened here shows as locked (no hint), its stored secret kept
+    const opened: Partial<Record<VaultSecretField, string>> = {};
+    let locked = false;
+    for (const f of saved) {
+      try { opened[f] = this.open(secrets[f]!); } catch { locked = true; }
+    }
+    if (i.kind === 'card' && opened.number) {
+      hint = opened.number.slice(-4);
+      brand = cardBrand(opened.number);
+    }
+    if (i.kind === 'apiKey' && opened.key) hint = opened.key.slice(-4);
+    return { ...rest, secrets: saved, ...(hint ? { hint } : {}), ...(brand ? { brand } : {}), ...(locked ? { locked: true } : {}) };
+  }
+
+  /**
+   * LABIB: an item's saved secret opened, or `secret_locked` with words a person can read when the key that sealed it
+   * is missing or another computer's. The log names the item, never the secret or the key's file.
+   */
+  private openOf(item: StoredItem, field: VaultSecretField, s: Sealed | undefined = item.secrets[field]): string {
+    if (!s) throw new RpcError('not_found', 'Nothing is saved there.');
+    try { return this.open(s); } catch (e) {
+      this.ctx.log.warn(`vault: the saved ${field} of ${item.id} can't be opened on this computer`, lockReason(e));
+      throw new RpcError('secret_locked', VAULT_LOCKED);
+    }
+  }
+
+  /** LABIB: a bot's answer when the item it asked for is locked */
+  private lockedForBot(item: StoredItem): RpcError {
+    return new RpcError('secret_locked', `“${item.name}” can’t be opened on this computer: the key it was saved with is not here. Ask the user to enter it again in Settings › Vault; don't ask them to type it into the chat.`);
   }
 
   private seal(plain: string): Sealed {
     const box = this.ctx.deps.secretBox;
-    return box ? { v: box.encrypt(plain), enc: true } : { v: plain };
+    if (!box) return { v: plain };
+    // LABIB: a key that can't be made or read refuses the save in words a person can read (its error can name its file)
+    try { return { v: box.encrypt(plain), enc: true }; } catch (e) {
+      this.ctx.log.warn('vault: a secret could not be sealed, so it was not saved', lockReason(e));
+      throw new RpcError('internal', VAULT_NOT_SEALED);
+    }
   }
 
   private open(s: Sealed): string {
@@ -336,6 +378,13 @@ export class VaultService {
   private sealPlain(scope: string, items: StoredItem[]): void {
     const box = this.ctx.deps.secretBox;
     if (!box) return;
+    // LABIB: a read never makes a new key while secrets sealed with another can't be opened (the plain ones wait, so a
+    // key put back later still opens everything)
+    if (!items.some((i) => Object.values(i.secrets).some((s) => s && !s.enc))) return;
+    if (items.some((i) => Object.values(i.secrets).some((s) => { if (!s?.enc) return false; try { this.open(s); return false; } catch { return true; } }))) {
+      this.ctx.log.warn('vault: secrets kept as typed are not sealed yet, since others saved here can’t be opened on this computer');
+      return;
+    }
     let sealed = 0;
     const next = items.map((i) => {
       const secrets = { ...i.secrets };

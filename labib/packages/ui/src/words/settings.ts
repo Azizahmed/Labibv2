@@ -91,6 +91,10 @@ const ROWS: Row[] = [
   ['vault.couldNotRead', 'Could not read the Vault', 'تعذّرت قراءة الخزنة'],
   ['vault.couldNotShow', 'Could not show it', 'تعذّر إظهاره'],
   ['vault.savedPlaceholder', 'Saved: type a new one to replace it', 'محفوظ: اكتب جديدًا ليحلّ محلّه'],
+  // an item whose saved secret the key on this computer can't open (#81): the row's line, the editor's, the field's
+  ['vault.locked', 'Can’t be opened on this computer. Open it and enter the secret again.', 'تعذّر فتحه على هذا الكمبيوتر. افتحه وأدخل السرّ مرة أخرى.'],
+  ['vault.lockedEdit', 'Its saved secret can’t be opened on this computer, so bots can’t use it and it can’t be shown. Enter it again and save to unlock it.', 'تعذّر فتح السرّ المحفوظ فيه على هذا الكمبيوتر، فلا يستطيع الوكلاء استخدامه ولا يمكن إظهاره. أدخله مرة أخرى واحفظه لفتحه.'],
+  ['vault.lockedPlaceholder', 'Can’t be opened: enter it again', 'تعذّر فتحه: أدخله مرة أخرى'],
   ['vault.couldNotSave', 'Could not save {name}', 'تعذّر حفظ {name}'],
   ['vault.saved', 'Saved {name}', 'حُفظ {name}'],
   ['vault.added', 'Added {name}', 'أُضيف {name}'],

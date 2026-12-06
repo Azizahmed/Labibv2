@@ -12,6 +12,7 @@ import { connectorSummary, joinArgs, splitArgs } from './connectorText';
 // LABIB: the dialog in the interface's language (labib.ft.cn.*); names, addresses, commands and configs kept whole
 import { t, tn } from '../../lib/i18n';
 import { iso } from '@labib/ui/appWords';
+import { errorWords } from '@labib/ui/serverWords'; // LABIB: a locked connector's line in Arabic (#81)
 
 /*
  * Settings › Apps › Custom connectors: adding one (a remote server by its address, a local one by its command, or a
@@ -306,7 +307,8 @@ function ConnectorView({ id, onEdit, onRemoved }: { id: string; onEdit: (c: Conn
               {c.status === 'connected'
                 ? [c.server ? iso(`${c.server.name}${c.server.version ? ` ${c.server.version}` : ''}`) : '', c.account ? t('labib.ft.cn.signedInAs', { account: iso(c.account) }) : c.signedIn ? t('labib.ft.cn.signedIn') : ''].filter(Boolean).join(' · ') || t('labib.ft.cn.ready')
                 : c.status === 'signIn' ? (c.error ?? t('labib.ft.cn.asksSignIn'))
-                  : c.status === 'error' ? c.error : c.transport === 'stdio' ? t('labib.ft.cn.starting') : t('labib.ft.cn.reaching')}
+                  // LABIB: the core's own lines (a locked connector, #81) in the interface's language; the server's as they came
+                  : c.status === 'error' ? (c.error && errorWords(undefined, c.error)) : c.transport === 'stdio' ? t('labib.ft.cn.starting') : t('labib.ft.cn.reaching')}
             </span>
           </span>
           {c.status === 'signIn'

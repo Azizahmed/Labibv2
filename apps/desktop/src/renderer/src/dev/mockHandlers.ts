@@ -10,6 +10,7 @@ import {
 } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
+import { CORE_ERRORS } from '@labib/outward'; // LABIB: a locked Vault item's refusal, the core's words (#81)
 import { cardAfterEvent, type ComponentPart } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import type { MockGateway } from './MockGateway';
 import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
@@ -54,6 +55,10 @@ let mockVault: MockVaultItem[] = typeof location !== 'undefined' && new URLSearc
   { id: 'vlt_home', kind: 'contact', name: 'Home', contact: { fullName: 'Sarthak Gupta', email: 'sarthak@example.com', phone: '+91 98765 43210', company: '', address1: '12 MG Road', address2: '', city: 'Bengaluru', region: 'Karnataka', postalCode: '560001', country: 'India' }, secrets: [], secretValues: {}, createdAt: 1, updatedAt: 1 },
   { id: 'vlt_oai', kind: 'apiKey', name: 'OpenAI', envName: 'OPENAI_API_KEY', secrets: ['key'], hint: 'x9Qa', secretValues: { key: 'sk-test-x9Qa' }, createdAt: 1, updatedAt: 1 },
 ] : [];
+// LABIB: `?vault=locked`: the API key's secret can't be opened (the key that sealed it is gone), as core `vault.list` says (#81)
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('vault') === 'locked') {
+  mockVault = mockVault.map((i) => (i.id === 'vlt_oai' ? { ...i, hint: undefined, locked: true } : i));
+}
 /** custom model endpoints (Settings › Agents › Add custom); `?endpoints=1` starts with an Ollama one */
 let mockEndpoints: ModelEndpoint[] = typeof location !== 'undefined' && new URLSearchParams(location.search).has('endpoints')
   ? [{ id: 'ep_ollama', kind: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', models: ['gemma3:12b', 'qwen3-coder:30b'], keySaved: false, providerKey: 'ollama', createdAt: Date.now() }]
@@ -1155,7 +1160,12 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.mac.fetch': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.mac.put': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'vault.delete': (p) => { mockVault = mockVault.filter((i) => i.id !== p.id); return OK; },
-    'vault.reveal': (p) => ({ value: mockVault.find((i) => i.id === p.id)?.secretValues[p.field] ?? '' }),
+    'vault.reveal': (p) => {
+      const item = mockVault.find((i) => i.id === p.id);
+      // LABIB: a locked item refuses as the core does (#81)
+      if (item?.locked) throw new GatewayError('secret_locked', CORE_ERRORS.vaultLocked!.en);
+      return { value: item?.secretValues[p.field] ?? '' };
+    },
     'agent.transcribe': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.speak': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'chat.react': (p) => {
@@ -1266,12 +1276,15 @@ function mockNotificationAccess(): NotificationAccess {
 function mockVaultSave(p: MethodParams<'vault.save'>): VaultItem {
   const prev = mockVault.find((i) => i.id === p.id);
   const secretValues = { ...prev?.secretValues };
+  // LABIB: a locked item stays locked until a new secret is saved (#81)
+  const locked = !!prev?.locked && !Object.values(p.secrets ?? {}).some(Boolean);
   for (const [k, v] of Object.entries(p.secrets ?? {})) { if (v) secretValues[k] = v; else delete secretValues[k]; }
   const now = Date.now();
   const { secrets: _in, ...fields } = p;
   const item: MockVaultItem = {
     ...fields, contact: fields.contact ? VaultContactSchema.parse(fields.contact) : undefined, id: prev?.id ?? `vlt_${now.toString(36)}`, secrets: Object.keys(secretValues) as VaultItem['secrets'], secretValues,
-    hint: secretValues.number?.slice(-4) ?? secretValues.key?.slice(-4), brand: secretValues.number ? cardBrand(secretValues.number) : undefined,
+    hint: locked ? undefined : secretValues.number?.slice(-4) ?? secretValues.key?.slice(-4), brand: secretValues.number ? cardBrand(secretValues.number) : undefined,
+    ...(locked ? { locked: true } : {}), // LABIB (#81)
     createdAt: prev?.createdAt ?? now, updatedAt: now,
   };
   mockVault = prev ? mockVault.map((i) => (i.id === item.id ? item : i)) : [...mockVault, item];

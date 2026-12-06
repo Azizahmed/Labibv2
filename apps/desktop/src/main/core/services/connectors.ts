@@ -115,7 +115,12 @@ export function botMayUse(bots: ConnectorBots, botId: string): boolean {
 }
 
 /** Why a connector can't be used, in plain words, from what went wrong while reaching it. */
+/** LABIB: a connector whose saved values or sign-in the key here can't open (#81); in Arabic by @labib/outward `CORE_ERRORS` */
+export const CONNECTOR_LOCKED = 'Its saved values or sign-in can’t be opened on this computer. Enter them again, or sign in again.';
+
 export function plainReason(e: unknown, c: Pick<StoredConnector, 'transport' | 'url' | 'command'>, stderr = ''): string {
+  // LABIB: a saved value the key here can't open says so (its ENOENT is the key's file, not a missing command) (#81)
+  if ((e as { locked?: unknown })?.locked) return CONNECTOR_LOCKED;
   const msg = errMsg(e);
   const code = (e as { code?: unknown })?.code;
   // what it says and what it was caused by (fetch's `cause`, a connection's several tries)
@@ -274,8 +279,14 @@ export class ConnectorsService {
   private open(s: Sealed): string {
     if (!s.enc) return s.v;
     const box = this.ctx.deps.secretBox;
-    if (!box) throw new Error('the keychain that sealed it is not available');
-    return box.decrypt(s.v);
+    // LABIB: one the key here can't open fails in words a person can read, never the key's error (it can name its file) (#81)
+    try {
+      if (!box) throw new Error('the keychain that sealed it is not available');
+      return box.decrypt(s.v);
+    } catch (e) {
+      this.ctx.log.warn('connectors: a saved value can’t be opened on this computer', (e as { code?: unknown })?.code ?? 'the key here does not open it');
+      throw Object.assign(new Error(CONNECTOR_LOCKED), { locked: true });
+    }
   }
 
   private liveOf(id: string): Live {

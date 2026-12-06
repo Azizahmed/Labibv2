@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,8 +21,8 @@ import { createCore, type Core } from '../app';
 import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { keyedSecretBox } from '../secretBox';
-import { agentToolName, answerContent, botMayUse, connectorSlug, plainReason } from './connectors';
+import { fileSecretBox, keyedSecretBox } from '../secretBox';
+import { CONNECTOR_LOCKED, agentToolName, answerContent, botMayUse, connectorSlug, plainReason } from './connectors';
 
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
 const LOCAL = join(__dirname, 'fixtures', 'mcp-local.mjs');
@@ -374,6 +374,45 @@ describe('connectors: values kept as typed before there was a key', () => {
       expect(svc.open(http.oauth.tokens.refreshToken)).toBe(REFRESH);
       expect(svc.open(stdio.env[0].value)).toBe(ENV);
       expect(http.oauth.client.clientId).toBe('cid');
+    } finally {
+      await c.stop();
+      rmSync(r, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('connectors: the key that sealed their values is missing (#81)', () => {
+  it('says so in plain words, never the key’s error or its file, and keeps the sealed values', async () => {
+    const ENV = 'sk-test-0000-fake-env';
+    const r = mkdtempSync(join(tmpdir(), 'appubot-connectors-locked-'));
+    const dataDir = join(r, 'data');
+    const keyFile = join(r, 'state', 'secrets.key');
+    mkdirSync(dataDir, { recursive: true });
+    // sealed with a key that is gone by the time Labib starts
+    const sealed = fileSecretBox(keyFile).encrypt(ENV);
+    rmSync(keyFile);
+    const stored = JSON.stringify({ connectors: [
+      { id: 'con_stdio', name: 'Stdio', transport: 'stdio', command: process.execPath, args: [], bots: 'all', off: [], tools: [], createdAt: 1, headers: [], env: [{ name: 'API_KEY', value: { v: sealed, enc: true } }] },
+    ] });
+    writeFileSync(join(dataDir, 'connectors.json'), stored, { mode: 0o600 });
+    const warned: string[] = [];
+    const c = createCore({
+      paths: { dataDir, botsRoot: join(r, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(r, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => new FakeRuntime(hooks),
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined, secretBox: fileSecretBox(keyFile),
+      version: '0.0.0-test', hostName: 'test-mac', port: 0, quiet: true, computerBackends: () => [], helperTransport: () => null,
+      log: { ...silentLogger, warn: (m: string, d?: unknown) => { warned.push(`${m} ${String(d ?? '')}`); } },
+    });
+    try {
+      await c.services.connectors.reach('con_stdio');
+      const got = c.services.connectors.get('con_stdio');
+      expect(got).toMatchObject({ status: 'error', error: CONNECTOR_LOCKED });
+      expect(`${got.error} ${warned.join('\n')}`).not.toMatch(/secrets\.key|test-0000|no such command/);
+      expect(warned.join('\n')).not.toContain(keyFile);
+      // nothing read made a key, and the sealed value is kept
+      expect(existsSync(keyFile)).toBe(false);
+      expect(readFileSync(join(dataDir, 'connectors.json'), 'utf8')).toContain(sealed);
+      expect(plainReason(Object.assign(new Error(CONNECTOR_LOCKED), { locked: true }), { transport: 'stdio', command: 'x' })).toBe(CONNECTOR_LOCKED);
     } finally {
       await c.stop();
       rmSync(r, { recursive: true, force: true });
