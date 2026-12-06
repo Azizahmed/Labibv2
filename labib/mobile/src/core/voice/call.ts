@@ -56,8 +56,8 @@ export interface CallDeps {
   connected(): boolean;
   /** your words to the bot: `chat.send` in its chat (null thread: its first message makes one) */
   send(text: string, threadId: string | null): Promise<{ threadId: string; replyId: string }>;
-  /** your words answer the question the bot waits on */
-  answer(questionId: string, text: string): Promise<void>;
+  /** your words answer the question the bot waits on. LABIB: false when the computer no longer has it (they go as a message) */
+  answer(questionId: string, text: string): Promise<boolean | void>;
   cancel(threadId: string): Promise<void>;
   /** a message of the chat as the phone holds it now */
   message(threadId: string, id: string): Message | undefined;
@@ -427,12 +427,20 @@ export class Call {
     this.settle();
   }
 
+  /** LABIB: answer the question the bot waits on; false when it is gone. */
+  private async answered(questionId: string, text: string, sent: Sent): Promise<boolean> {
+    const until = sent.until;
+    sent.until = 0;
+    if ((await this.d.answer(questionId, text)) !== false) return true;
+    sent.until = until;
+    return false;
+  }
+
   private async send(text: string, sent: Sent): Promise<void> {
     const threadId = this.threadId;
     const q = threadId ? this.d.openQuestion(threadId) : null;
-    if (q && threadId) {
-      sent.until = 0;
-      await this.d.answer(q.questionId, text);
+    // LABIB: a question the computer no longer has (Labib restarted since): the words go as a message below
+    if (q && threadId && (await this.answered(q.questionId, text, sent))) {
       if (this.reply?.id !== q.messageId) {
         const m = this.d.message(threadId, q.messageId);
         this.reply = { id: q.messageId, threadId, spoken: m ? replyText(m).length : 0, done: false, language: null, seen: m ?? null, awaiting: false, pieces: 0 };

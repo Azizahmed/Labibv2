@@ -73,7 +73,7 @@ export interface MockOptions {
    * tasks were handed to Ledger with @Ledger, its answers in its name; `?thread=note` a job in hand with the bot's notes
    * on the way, `?thread=question` a question asked mid-job and answered while the job goes on, `?thread=waits` a
    * message sent to a bot whose agent can't take it mid-job (it waits, and says so) */
-  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'cards' | 'office'; // LABIB: 'cards', a bot's cards; 'office', the Office manager's approval cards
+  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'cards' | 'office' | 'restarted' | 'gone'; // LABIB: 'cards', a bot's cards; 'office', the Office manager's approval cards; 'restarted' / 'gone', a question Labib's restart closed / one this window still shows open (Jadawel 1171 #85)
   /** `?longname=1`: Appu has a very long name (truncation in the header, roster and composer) */
   longName: boolean;
   /**
@@ -133,7 +133,7 @@ export function readOptions(): MockOptions {
     gift: q.get('gift') === '1' ? 'offer' : (['signedout', 'on', 'over'] as const).find((x) => x === q.get('gift')),
     computer: (['on-screen', 'background', 'waiting'] as const).find((x) => x === q.get('computer')),
     // LABIB: the preview's Labib switches (cards, the Office manager)
-    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', /* LABIB */ 'cards', 'office'] as const).find((x) => x === q.get('thread')),
+    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', /* LABIB */ 'cards', 'office', 'restarted', 'gone'] as const).find((x) => x === q.get('thread')),
     longName: q.get('longname') === '1',
     followUps: Math.max(0, Math.min(4, Number(q.get('followups')) || 0)),
     pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
@@ -467,6 +467,8 @@ export function buildSeed(opts: MockOptions): Seed {
     // only where asked for: it is the newest thread, so it would be Appu's current one everywhere
     ...(opts.thread === 'work' ? [thread({ id: IDS.appuWork, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? [thread({ id: IDS.appuMidJob, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
+    // LABIB: `?thread=restarted|gone`: Appu's question from before Labib restarted (Jadawel 1171 #85)
+    ...(opts.thread === 'restarted' || opts.thread === 'gone' ? [thread({ id: IDS.appuQuestion, botId: IDS.appu, title: 'Getting started', createdAt: ago(10 * MIN), lastActiveAt: ago(6 * MIN) })] : []),
     // `?thread=failed`: a chat whose latest turn failed on its model (the failure card with its fixes)
     // LABIB: one card of each kind a bot can show (labib/packages/genui)
     ...(opts.thread === 'cards' ? [thread({ id: IDS.appuCards, botId: IDS.appu, title: 'Cards', createdAt: ago(10 * MIN), lastActiveAt: ago(MIN) })] : []),

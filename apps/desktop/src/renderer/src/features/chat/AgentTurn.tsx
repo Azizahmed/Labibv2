@@ -45,6 +45,8 @@ export const SETTLE_HOLD_MS = 180;
 interface Ctx {
   settled: boolean;
   interrupted: boolean;
+  /** LABIB: Labib's restart cut the turn off (`stopReason` `restarted`): its question card says so */
+  restarted?: boolean;
   /** when the turn stopped streaming; a call still running then shows how long it ran */
   endedAt?: number;
   /** the live layout (streaming, or holding it for a beat after): open tool rows keep the newest */
@@ -136,7 +138,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
     case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
-    case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} />;
+    case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} restarted={ctx.restarted} />;
     case 'system': return <Notice part={part} />;
     default: return null;
   }
@@ -444,6 +446,7 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
   const ctx: Ctx = {
     settled: !streaming,
     interrupted: msg.status === 'cancelled' || msg.status === 'error',
+    restarted: msg.status === 'cancelled' && msg.stopReason === 'restarted', // LABIB
     endedAt: streaming ? undefined : endAt,
     live,
     lastIndex: msg.parts.length - 1,

@@ -189,6 +189,8 @@ export const en = {
   'chat.learned.undone': 'Undone',
   'chat.learned.failed': 'Couldn’t undo that. Try on the computer.',
   'chat.question.answered': 'You answered',
+  // LABIB: a question the computer no longer has (Labib restarted since it was asked)
+  'chat.question.gone': 'This question has closed. Write your answer in the chat box and it goes to the bot as a message.',
 
   // approvals
   'approvals.empty.title': 'Nothing waiting for you',
@@ -519,6 +521,7 @@ export const ar: Record<string, string> = {
   'chat.learned.undone': 'أُلغي',
   'chat.learned.failed': 'تعذّر التراجع. جرّب على الكمبيوتر.',
   'chat.question.answered': 'أجبت',
+  'chat.question.gone': 'أُغلق هذا السؤال. اكتب إجابتك في مربع المحادثة وستصل إلى الوكيل رسالةً.',
 
   'approvals.empty.title': 'لا شيء ينتظرك',
   'approvals.empty.body': 'حين يحتاج بوت إلى إذنك ليفعل شيئًا يظهر هنا، وتراه حين تفتح التطبيق.',

@@ -56,8 +56,11 @@ function OwnAnswerRow({ disabled, inputRef, onAnswer }: { disabled: boolean; inp
 
 const isTyping = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
 
-/** `expired`: the turn ended without an answer, so the options no longer go anywhere. */
-export function QuestionCard({ part, botName, expired }: { part: QuestionPart; botName: string; expired: boolean }) {
+/**
+ * `expired`: the turn ended without an answer, so the options no longer go anywhere. LABIB: `restarted`: Labib's
+ * restart ended it (the question lived in that run only): the card says the chat box carries on (Jadawel 1171 #85).
+ */
+export function QuestionCard({ part, botName, expired, restarted = false }: { part: QuestionPart; botName: string; expired: boolean; restarted?: boolean }) {
   // an answer shows as given the moment it's picked (lib/actions.ts `answerQuestion`: back, with an error, if refused)
   const pendingAnswer = usePendingAnswers((s) => s[part.questionId]);
   const own = useRef<HTMLInputElement>(null);
@@ -125,7 +128,7 @@ export function QuestionCard({ part, botName, expired }: { part: QuestionPart; b
           ) : null}
         </AnimatePresence>
       </div>
-      {expired && !answer ? <p className="px-2 pt-1 text-note text-muted">{t('labib.app.q.ended')}</p> : null}{/* LABIB: in the interface's language */}
+      {expired && !answer ? <p className="px-2 pt-1 text-note text-muted">{t(restarted ? 'labib.app.q.restarted' : 'labib.app.q.ended')}</p> : null}{/* LABIB: in the interface's language */}
     </section>
   );
 }

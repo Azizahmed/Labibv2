@@ -288,7 +288,12 @@ export class ThreadStore {
       if (!tf) return [];
       const refs = Array.isArray(tf.archive) ? tf.archive.filter((r) => Number.isInteger(r?.n) && Number.isFinite(r.first) && Number.isFinite(r.last)) : [];
       if (refs.length) this.refs.set(id, refs);
-      return parseMessages(tf.messages);
+      const messages = parseMessages(tf.messages);
+      // LABIB: a reply still being written when Labib quit (or crashed) was cut off then: no turn of this run has
+      // touched the thread before it loads. Closed here, its question (kept in memory only, AgentBridgeService) no
+      // longer looks open, so the chat box sends again instead of answering a question that is gone (Jadawel 1171 #85)
+      if (endCutOff(messages)) this.scheduleSave(id);
+      return messages;
     } catch (e) {
       this.log.warn(`store: could not read thread ${id}`, String(e));
       return [];
@@ -443,6 +448,21 @@ export class ThreadStore {
     for (const id of [...this.timers.keys()]) this.flushThread(id);
     this.index.flush();
   }
+}
+
+/**
+ * LABIB: replies left `streaming` by a run that is over end as an update restart ends them (chat.ts
+ * `resumeAfterUpdate`): cancelled, `restarted`. Answers whether any did. Mutates `messages`.
+ */
+export function endCutOff(messages: Message[]): boolean {
+  let any = false;
+  for (const m of messages) {
+    if (m.status !== 'streaming') continue;
+    m.status = 'cancelled';
+    m.stopReason = 'restarted';
+    any = true;
+  }
+  return any;
 }
 
 function parseMessages(raw: unknown): Message[] {

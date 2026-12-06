@@ -153,6 +153,14 @@ describe('priming a fresh session', () => {
   });
 });
 
+describe('transcriptText of a reply Labib’s restart cut off', () => {
+  it('says the restart ended it, not the user, with its unanswered question', () => {
+    const question: Part = { type: 'question', questionId: 'q_1', question: 'What first?', options: ['A', 'B'] };
+    expect(transcriptText(msg('agent', 1, [question], { status: 'cancelled', stopReason: 'restarted' }))).toBe('[asked: What first?]\n[cut off when Labib restarted]');
+    expect(transcriptText(msg('agent', 1, [question], { status: 'cancelled' }))).toBe('[asked: What first?]\n[stopped by the user]');
+  });
+});
+
 describe('transcriptText voice parts', () => {
   const voice: Part = { type: 'voice', kind: 'recording', durationMs: 900, file: { id: 'f', name: 'v.ogg', mimeType: 'audio/ogg', size: 1, url: '/files/f' } };
   it('adds nothing next to a transcript, else says what it was', () => {

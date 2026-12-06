@@ -30,7 +30,7 @@ function chunk(speech: boolean, i: number): MicChunk {
   return { pcm, probs: [speech ? 0.95 : 0.02, speech ? 0.95 : 0.02], db };
 }
 
-function setup(hearText = 'What is two plus two?') {
+function setup(hearText = 'What is two plus two?', over: Partial<CallDeps> = {}) {
   let clock = 1_000_000;
   let onChunk: ((c: MicChunk) => void) | null = null;
   const states: CallState[] = [];
@@ -60,6 +60,7 @@ function setup(hearText = 'What is two plus two?') {
     readsFar: () => false,
     onState: (s) => states.push(s),
     log: (what, data) => logs.push(`${what} ${JSON.stringify(data ?? {})}`),
+    ...over,
   };
   const call = new Call(deps, 'b1', 't1');
   const feed = async (speech: boolean, ms: number) => {
@@ -77,6 +78,32 @@ function setup(hearText = 'What is two plus two?') {
 }
 
 describe('a call on the phone (the desktop’s voice mode loop)', () => {
+  // LABIB: Jadawel 1171 #85
+  test('words for a question the computer no longer has (Labib restarted since) go to the bot as a message', async () => {
+    const answered: string[] = [];
+    const t = setup('The office first', { openQuestion: () => ({ questionId: 'q_gone', messageId: 'r0' }), answer: async (_q, text) => { answered.push(text); return false; } });
+    await t.call.start();
+    await t.feed(false, 500);
+    await t.feed(true, 1800);
+    await t.feed(false, 2500);
+    expect(answered).toEqual(['The office first']);
+    expect(t.sent).toEqual(['The office first']);
+    expect(t.phase()).toBe('thinking');
+    t.call.end();
+  });
+
+  test('words for a question still waiting answer it, and nothing is sent', async () => {
+    const answered: string[] = [];
+    const t = setup('The office first', { openQuestion: () => ({ questionId: 'q_1', messageId: 'r0' }), answer: async (_q, text) => { answered.push(text); } });
+    await t.call.start();
+    await t.feed(false, 500);
+    await t.feed(true, 1800);
+    await t.feed(false, 2500);
+    expect(answered).toEqual(['The office first']);
+    expect(t.sent).toEqual([]);
+    t.call.end();
+  });
+
   test('silence is not a turn: nothing is heard or sent', async () => {
     const t = setup();
     await t.call.start();
