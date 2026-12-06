@@ -285,6 +285,39 @@ describe('labib-hostd: a knock on a sleeping computer\'s address wakes it', () =
     expect(state(v.id)).toBe('running');
   });
 
+  it('a shared page\'s link (/p/<43-character key>) wakes it, and its visitor reads a page that loads again by itself', async () => {
+    const key = 'A'.repeat(21) + '_-' + 'z9'.repeat(10);
+    expect(key).toHaveLength(43);
+    expect([`/p/${key}`].map(wakesFor)).toEqual([true]);
+    // a short, long or odd key, or anything else under /p/, wakes nothing
+    expect([`/p/${key.slice(1)}`, `/p/${key}x`, `/p/${key}/`, `/p/${key.slice(0, 42)}.`, '/p/', '/p', `/px/${key}`].map(wakesFor)).toEqual([false, false, false, false, false, false, false]);
+    const v = await create(s);
+    await s.hostd.pause(v.id);
+    // a malformed link: not woken, and the visitor reads that the page is not available now (no refresh)
+    const no = await knock(v.id, '/p/short');
+    expect(no.status).toBe(503);
+    expect(no.headers.get('content-type')).toMatch(/^text\/html/);
+    expect(no.headers.get('x-robots-tag')).toMatch(/noindex/);
+    expect(no.headers.get('content-security-policy')).toMatch(/default-src 'none'/);
+    const noBody = await no.text();
+    expect(noBody).toContain('This page isn’t available right now');
+    expect(noBody).toContain('هذه الصفحة غير متاحة الآن');
+    expect(noBody).not.toContain('http-equiv="refresh"');
+    expect(state(v.id)).toBe('exited');
+    // a well-formed one: woken, and the page loads again in 5 seconds
+    const r = await knock(v.id, `/p/${key}`);
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBe('5');
+    const body = await r.text();
+    expect(body).toContain('<meta http-equiv="refresh" content="5">');
+    expect(body).toContain('This page is waking up');
+    expect(body).toContain('الصفحة قيد التحميل');
+    await s.hostd.wakeUnderWay(v.id);
+    expect(state(v.id)).toBe('running');
+    // the apps' own knocks keep their JSON
+    expect(await (await knock(v.id)).json()).toMatchObject({ error: { code: 'not_ready' } });
+  });
+
   it('never wakes one stopped for its plan (on hold, plan ended), nor an id it does not have', async () => {
     const v = await create(s);
     await s.hostd.pause(v.id);

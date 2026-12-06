@@ -82,9 +82,13 @@ export const KNOCK_RETRY_MS = 30_000;
  * the desktop and the phone open straight to `https://<id>.c.labib.bot`) and Telegram's webhook deliveries (`/telegram/…`,
  * apps/desktop/src/main/core/services/telegramRunner.ts) and the other chat channels' (`/hooks/<platform>/<channel>`:
  * WhatsApp and Teams, gateway.ts `CHAT_HOOKS_PATH`). AppuBot's clients take it that opening these wakes the computer, as
- * Agent37's and CranL's public addresses do; anything else (a scanner asking for `/` or `/favicon.ico`) leaves it asleep.
+ * Agent37's and CranL's public addresses do. A shared page's link (`/p/<key>`, labib/packages/share: exactly 43 base64url
+ * characters) wakes it too, so a visitor finds the page a few seconds later; whether the key is real only the computer
+ * knows, so a well-formed one is enough here, as `/secure` is (the knocks' own limit per computer still holds). Anything
+ * else (a scanner asking for `/`, `/favicon.ico` or a short `/p/x`) leaves it asleep.
  */
-export function wakesFor(path: string): boolean { return path === '/secure' || path.startsWith('/telegram/') || /^\/hooks\/[a-z]+\/[^/]+/.test(path); }
+export const SHARED_PAGE_PATH = /^\/p\/[A-Za-z0-9_-]{43}$/;
+export function wakesFor(path: string): boolean { return path === '/secure' || path.startsWith('/telegram/') || /^\/hooks\/[a-z]+\/[^/]+/.test(path) || SHARED_PAGE_PATH.test(path); }
 
 /** what a knock on a computer's address found: `waking` (a start is under way), or why it does not wake */
 export type Knock = 'waking' | 'asleep' | 'stopped' | 'not_ready' | 'unknown';
