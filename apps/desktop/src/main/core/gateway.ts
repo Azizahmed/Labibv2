@@ -192,11 +192,14 @@ export const CHAT_HOOKS_PATH = '/hooks/';
  * appends to whatever the client put there, so its first entry is the client's own word, and anyone could take a
  * fresh "address" per request and walk past every per-address limit. Never read on a Mac.
  */
+// LABIB: a Labib cloud computer has no Cloudflare in front of it: host1's nginx (labib/hostd/deploy/nginx
+// labib-computers.conf) terminates TLS and sets `X-Forwarded-For` to the address it saw, replacing whatever a client sent,
+// and clears `CF-Connecting-IP`. So only `X-Forwarded-For` is read, and of it the last entry (what the proxy nearest the
+// computer saw; with nginx replacing it, the only one). A client's own `CF-Connecting-IP`, or a first entry it wrote,
+// never chooses the address the per-address limits count (pairing tries, channel sockets, shared pages' visitors).
 export function forwardedAddress(headers: Record<string, string | string[] | undefined>, fallback: string | undefined): string {
-  const one = (name: string): string => { const raw = headers[name]; return (Array.isArray(raw) ? raw[0] : raw) ?? ''; };
-  const edge = normalizeIp(one('cf-connecting-ip').trim());
-  if (isIP(edge)) return edge;
-  const ip = normalizeIp(one('x-forwarded-for').split(',')[0]?.trim() ?? '');
+  const one = (name: string): string => { const raw = headers[name]; return (Array.isArray(raw) ? raw[raw.length - 1] : raw) ?? ''; };
+  const ip = normalizeIp(one('x-forwarded-for').split(',').pop()?.trim() ?? ''); // LABIB: nginx's entry, never CF-Connecting-IP
   return isIP(ip) ? ip : normalizeIp(fallback);
 }
 
