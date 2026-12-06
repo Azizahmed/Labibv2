@@ -64,6 +64,11 @@ export const VaultItemSchema = VaultItemFieldsSchema.extend({
   hint: z.string().optional(),
   /** card: Visa, Mastercard… from its number */
   brand: z.string().optional(),
+  /**
+   * LABIB: its saved secret can't be opened on this computer (the key that sealed it is missing or another computer's):
+   * enter it again. What is stored is kept; saving a new secret clears this.
+   */
+  locked: z.boolean().optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

@@ -4,17 +4,17 @@
  * each item's first use in a chat after the user's "Allow".
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Bot, ComputerAction, EventPayload } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { envLine } from './vault';
+import { VAULT_LOCKED, envLine } from './vault';
 import { summarizeAction } from './computer';
 import { checkRole } from '../handlers';
-import { keyedSecretBox } from '../secretBox';
+import { fileSecretBox, keyedSecretBox } from '../secretBox';
 
 let core: Core;
 let root: string;
@@ -330,6 +330,129 @@ describe('vault: secrets kept as typed before there was a key', () => {
       expect(c.services.vault.reveal('vlt_1', 'password').value).toBe(PASSWORD);
       expect(JSON.parse(readFileSync(join(dataDir, 'vault.json'), 'utf8')).items[0].secrets.password).toEqual({ v: PASSWORD });
       expect(warned.join('\n')).not.toContain('test-0000');
+    } finally {
+      await c.stop();
+      rmSync(r, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('vault: the key that sealed its secrets is missing or another (#81)', () => {
+  const KEY = 'sk-test-0000-TKEY';
+  const PASSWORD = 'sk-test-0000-fake-password';
+  const PLAIN = 'sk-test-0000-fake-plain';
+
+  /** a core on the Vault in `dataDir`, its secrets sealed with the key in `keyFile` (a desktop without a keyring) */
+  const coreOn = (r: string, keyFile: string, warned: string[]) => createCore({
+    paths: { dataDir: join(r, 'data'), botsRoot: join(r, 'bots'), filesDir: join(r, 'data', 'files'), logsDir: join(r, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+    runtime: (hooks) => new FakeRuntime(hooks),
+    openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined, secretBox: fileSecretBox(keyFile),
+    version: '0.0.0-test', hostName: 'test-mac', port: 0, quiet: true, computerBackends: () => [], helperTransport: () => null,
+    log: { ...silentLogger, warn: (m: string, d?: unknown) => { warned.push(`${m} ${String(d ?? '')}`); } },
+  });
+
+  it('lists an item it can’t open as locked, refuses Show and bots in plain words, keeps what is stored, and unlocks on a new secret', async () => {
+    const r = mkdtempSync(join(tmpdir(), 'appubot-vault-locked-'));
+    const keyFile = join(r, 'state', 'Labib', 'secrets.key');
+    const vaultFile = join(r, 'data', 'vault.json');
+    const warned: string[] = [];
+    let ids: { key: string; login: string; card: string };
+    const first = coreOn(r, keyFile, warned);
+    try {
+      await first.start();
+      const v = first.services.vault;
+      ids = {
+        key: v.save({ kind: 'apiKey', name: 'Test key', envName: 'TEST_API_KEY', secrets: { key: KEY } }).id,
+        login: v.save({ kind: 'login', name: 'Site', username: 'me', secrets: { password: PASSWORD } }).id,
+        card: v.save({ kind: 'card', name: 'Card', expiry: '08/29', secrets: { number: '4242424242424242' } }).id,
+      };
+      v.save({ kind: 'contact', name: 'Home', contact: { fullName: 'Test', email: '', phone: '', company: '', address1: '', address2: '', city: '', region: '', postalCode: '', country: '' } });
+    } finally { await first.stop(); }
+    expect(existsSync(keyFile)).toBe(true);
+    // the key goes; a secret saved as typed meanwhile (an older version's) waits beside the sealed ones
+    rmSync(keyFile);
+    const stored = JSON.parse(readFileSync(vaultFile, 'utf8')) as { v: number; items: { id: string; secrets: Record<string, unknown> }[] };
+    stored.items.push({ id: 'vlt_plain', kind: 'login', name: 'Old', secrets: { password: { v: PLAIN } }, createdAt: 1, updatedAt: 1 } as never);
+    writeFileSync(vaultFile, JSON.stringify(stored), { mode: 0o600 });
+    const sealedBefore = (id: string) => JSON.stringify(stored.items.find((i) => i.id === id)!.secrets);
+
+    const c = coreOn(r, keyFile, warned);
+    try {
+      await c.start();
+      const v = c.services.vault;
+      const listed = v.list().items;
+      const of = (id: string) => listed.find((i) => i.id === id)!;
+      expect(of(ids!.key)).toMatchObject({ name: 'Test key', envName: 'TEST_API_KEY', secrets: ['key'], locked: true });
+      expect(of(ids!.key).hint).toBeUndefined();
+      expect(of(ids!.login).locked).toBe(true);
+      expect(of(ids!.card)).toMatchObject({ locked: true, secrets: ['number'] });
+      expect(listed.find((i) => i.name === 'Home')!.locked).toBeUndefined();
+      expect(of('vlt_plain').locked).toBeUndefined();
+
+      // Show: a code and words a person can read, never the key's error or its file
+      let refused: unknown;
+      try { v.reveal(ids!.key, 'key'); } catch (e) { refused = e; }
+      expect(refused).toMatchObject({ code: 'secret_locked', message: VAULT_LOCKED });
+      expect(String((refused as Error).message)).not.toMatch(/ENOENT|secrets\.key|\//);
+
+      // a bot: told plainly, before the user is asked anything
+      const b = c.services.bots.list()[0]!;
+      const asked: string[] = [];
+      const off = c.ctx.bus.on((e) => { if (e.event === 'question.asked') asked.push('asked'); });
+      const a = { botId: b.id, threadId: c.services.threads.chatFor(b.id).id };
+      const toBot = await c.services.vault.key(a as never, ids!.key).catch((e: unknown) => e);
+      expect(toBot).toMatchObject({ code: 'secret_locked' });
+      expect((toBot as Error).message).toContain('Settings › Vault');
+      expect((toBot as Error).message).not.toMatch(/ENOENT|secrets\.key/);
+      off();
+      expect(asked).toEqual([]);
+
+      // reading made no key, sealed nothing new, and kept every stored secret as it was
+      expect(existsSync(keyFile)).toBe(false);
+      const onDisk = JSON.parse(readFileSync(vaultFile, 'utf8')) as typeof stored;
+      for (const id of [ids!.key, ids!.login, ids!.card]) expect(JSON.stringify(onDisk.items.find((i) => i.id === id)!.secrets)).toBe(sealedBefore(id));
+
+      // a change that keeps the secret keeps its sealed text (a locked card number is not opened to be checked)
+      v.save({ id: ids!.card, kind: 'card', name: 'Card renamed', expiry: '09/30' });
+      expect(JSON.stringify((JSON.parse(readFileSync(vaultFile, 'utf8')) as typeof stored).items.find((i) => i.id === ids!.card)!.secrets)).toBe(sealedBefore(ids!.card));
+      expect(v.list().items.find((i) => i.id === ids!.card)).toMatchObject({ name: 'Card renamed', locked: true });
+
+      // the secret entered again: unlocked, shown, and its hint back
+      const saved = v.save({ id: ids!.key, kind: 'apiKey', name: 'Test key', envName: 'TEST_API_KEY', secrets: { key: KEY } });
+      expect(saved.locked).toBeUndefined();
+      expect(saved.hint).toBe('TKEY');
+      expect(v.reveal(ids!.key, 'key').value).toBe(KEY);
+      expect(v.list().items.find((i) => i.id === ids!.key)!.locked).toBeUndefined();
+      // the others are still locked until theirs are entered again
+      expect(v.list().items.find((i) => i.id === ids!.login)!.locked).toBe(true);
+
+      // the log names the item, never a secret or the key's file
+      const log = warned.join('\n');
+      expect(log).toContain(ids!.key);
+      expect(log).not.toContain('test-0000');
+      expect(log).not.toContain(keyFile);
+    } finally {
+      await c.stop();
+      rmSync(r, { recursive: true, force: true });
+    }
+  });
+
+  it('is locked under another computer’s key too', async () => {
+    const r = mkdtempSync(join(tmpdir(), 'appubot-vault-wrongkey-'));
+    const keyFile = join(r, 'secrets.key');
+    const warned: string[] = [];
+    const first = coreOn(r, keyFile, warned);
+    let id: string;
+    try {
+      await first.start();
+      id = first.services.vault.save({ kind: 'apiKey', name: 'Test key', envName: 'TEST_API_KEY', secrets: { key: KEY } }).id;
+    } finally { await first.stop(); }
+    writeFileSync(keyFile, Buffer.alloc(32, 9), { mode: 0o600 });
+    const c = coreOn(r, keyFile, warned);
+    try {
+      await c.start();
+      expect(c.services.vault.list().items[0]).toMatchObject({ id: id!, locked: true });
+      expect(() => c.services.vault.reveal(id!, 'key')).toThrow(VAULT_LOCKED);
     } finally {
       await c.stop();
       rmSync(r, { recursive: true, force: true });

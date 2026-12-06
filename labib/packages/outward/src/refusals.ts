@@ -100,6 +100,11 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   bundleTooLarge: { en: 'That bundle is too large to be a bot.', ar: 'هذه الحزمة أكبر من أن تكون وكيلًا.' },
   cardExpiry: { en: 'Write the expiry date as MM/YY.', ar: 'اكتب تاريخ الانتهاء بصيغة MM/YY.' },
   cardDigits: { en: 'A card number has 12 to 19 digits.', ar: 'رقم البطاقة من 12 إلى 19 رقمًا.' },
+  // apps/desktop core services/vault.ts: an item whose saved secret the key here can't open (#81), a secret it can't seal
+  vaultLocked: { en: 'This item’s saved secret can’t be opened on this computer. Enter it again and save it.', ar: 'تعذّر فتح السرّ المحفوظ في هذا العنصر على هذا الكمبيوتر. أدخله مرة أخرى واحفظه.' },
+  // apps/desktop core services/connectors.ts: a connector whose saved values the key here can't open
+  connectorLocked: { en: 'Its saved values or sign-in can’t be opened on this computer. Enter them again, or sign in again.', ar: 'تعذّر فتح القيم المحفوظة أو تسجيل الدخول لهذا الموصّل على هذا الكمبيوتر. أدخلها مرة أخرى، أو سجّل الدخول من جديد.' },
+  vaultNotSealed: { en: 'The secret couldn’t be locked with this computer’s key, so it wasn’t saved.', ar: 'تعذّر قفل السرّ بمفتاح هذا الكمبيوتر، فلم يُحفظ.' },
   goalWords: { en: 'The goal needs a few words', ar: 'يحتاج الهدف إلى بضع كلمات.' },
   goalInGroup: { en: 'Goals run in your own chat, not in a group', ar: 'تعمل الأهداف في محادثتك أنت، لا في مجموعة.' },
   providerNotFound: { en: 'Provider not found: {id}', ar: 'لم يُعثر على المزوّد: {id}' },

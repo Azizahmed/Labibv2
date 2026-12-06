@@ -293,7 +293,8 @@ export class CloudAccountService {
 
   private open(value: string, sealed: boolean): string | null {
     if (!sealed) return value;
-    try { return this.ctx.deps.secretBox?.decrypt(value) ?? null; } catch (e) { this.ctx.log.warn('opening a cloud token failed', errMsg(e)); return null; }
+    // LABIB: the log says why by its code only: a missing key's error names its file (#81)
+    try { return this.ctx.deps.secretBox?.decrypt(value) ?? null; } catch (e) { this.ctx.log.warn('opening a cloud token failed', (e as { code?: unknown })?.code ?? 'the key here does not open it'); return null; }
   }
 
   /** The session token in the clear, for a request; null when signed out (or the keychain can't open it). */
