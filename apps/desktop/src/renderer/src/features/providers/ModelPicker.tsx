@@ -20,9 +20,9 @@ import { fetchedChoices, prefetchChoices, useChoices } from './useChoices';
 import { ModelLimitBadge, ModelLimitsCard, PlanLineRow, TONE_TEXT } from './LimitMeter';
 import { refreshLimits, useNow } from './useLimits';
 // LABIB: the picker's own words, efforts and "Agent's default" in the interface's language (release check 6cb8435, Found B)
-import { effortWords } from '@labib/ui/appWords';
+import { useEffortNames } from './effortNames'; // LABIB: the efforts' names in the language now (#83)
 import { backInWords, leftWords } from '@labib/ui/accountPages';
-import { t, t as tr, useT } from '../../lib/i18n';
+import { t, t as tr, useT, useWordsKey } from '../../lib/i18n';
 
 type Option = { id: string; name: string; description?: string };
 export interface ModelPick { providerId?: string; modelId?: string; effort?: string; fast?: boolean }
@@ -355,9 +355,10 @@ export function ModelPicker({
   const agent = agents.find((a) => a.id === providerId) ?? { id: providerId, name: providerId };
   const current = useChoices(providerId, !ownModels);
   const curModels = ownModels ?? current.models;
-  useT(); // LABIB: drawn again when the language changes
+  // LABIB: drawn again when the language changes, and the memos below made again in it (#83)
+  const words = useWordsKey();
   // LABIB: the efforts by the interface's word ("Medium" is «متوسط»); one Labib doesn't know keeps the agent's name
-  const curEfforts = useMemo(() => (ownEfforts ?? current.efforts).map((e) => ({ ...e, name: effortWords(e) })), [ownEfforts, current.efforts]);
+  const curEfforts = useEffortNames(ownEfforts ?? current.efforts);
   const withDefault = context !== 'thread';
 
   const [open, setOpen] = useState(false);
@@ -394,7 +395,7 @@ export function ModelPicker({
     }
     const q = query.trim().toLowerCase();
     return q ? out.filter((r) => r.name.toLowerCase().includes(q) || r.modelId.toLowerCase().includes(q)) : out;
-  }, [tab, favorites, agents, providerId, curModels, other.models, modelId, withDefault, query, threads, unset?.label]);
+  }, [tab, favorites, agents, providerId, curModels, other.models, modelId, withDefault, query, threads, unset?.label, words]); // LABIB: `words`: "Agent's default" in the language now (#83)
   const loading = tab !== FAVS && (tab === providerId ? !ownModels && current.loading : other.loading);
 
   const isCurrent = (r: Row) => (r.key === UNSET_KEY ? !!unset?.on : !unset?.on && r.providerId === providerId && r.modelId === modelId);

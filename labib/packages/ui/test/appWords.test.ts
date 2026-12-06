@@ -235,7 +235,9 @@ describe('the screens’ own words', () => {
   it('the model picker and the computer menu', () => {
     const picker = read('features/providers/ModelPicker.tsx');
     expect(picker).not.toMatch(/(name: |withDefault \? )"Agent's default"|'Favourites'|"Search models…"|'Set by the model'|>Effort<|'\$1% left'|`\$\{curLimits\.left\}% left`/);
-    expect(picker).toContain('effortWords(e)');
+    // the efforts by their word, made again when the language changes (#83: features/providers/effortNames.ts)
+    expect(picker).toContain('useEffortNames(');
+    expect(read('features/providers/effortNames.ts')).toMatch(/effortWords\(e\)[^\n]*\[efforts, words\]/);
     const menu = read('features/cloud/ComputerMenu.tsx');
     expect(menu).not.toMatch(/ADD_COMPUTER_LABEL|`Computer: |`Settings for: /);
     expect(t('labib.app.computer.add')).toBe('أضف كمبيوترًا سحابيًا');
