@@ -5,7 +5,7 @@
  */
 export * from './spec';
 export { createOfficeHost, defaultCatalogueDir, defaultServerPath, type OfficeHostApi, type OfficeHostOptions } from './host';
-export { ASSISTANT_NAME, ensureManager, MANAGER_FILE, MANAGER_NAME, MANAGER_ROLE, managerInstructions, NAMES_FILE, officeLang, officeStateDir, SET_ASIDE_SUFFIX } from './manager';
+export { ASSISTANT_JOB_AR, ASSISTANT_NAME, ensureManager, MANAGER_FILE, MANAGER_NAME, MANAGER_ROLE, managerInstructions, NAMES_FILE, officeLang, officeStateDir, SET_ASIDE_SUFFIX } from './manager';
 export { AUDIT_FILE, type AuditLine } from './audit';
 export { fileView, type OfficeWorkspaceItem, type OfficeWorkspaces, type ReadView } from './workspaces';
 export { redact, fence, DATA_NOTE, SECRET_HIDDEN } from './redact';

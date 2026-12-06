@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MANAGER_ROLE, NAMES_FILE } from '../src';
+import { ASSISTANT_JOB_AR, MANAGER_ROLE, NAMES_FILE } from '../src';
 import { startOffice } from './harness';
 
 const firstBot = (o: Awaited<ReturnType<typeof startOffice>>) =>
@@ -37,7 +37,32 @@ describe('Labib, the system\'s own agent', () => {
       expect(o.core.services.bots.require(o.managerId).name).toBe('لبيب');
       expect(firstBot(o).name).toBe('المساعد');
       expect(o.core.services.bots.require(o.managerId).instructions).toContain('أنت لبيب');
+      // release check 3a7306c, Found A: its job beside the Arabic name is Arabic too, not the core's English
+      expect(firstBot(o).job).toBe(ASSISTANT_JOB_AR);
     } finally { await o.stop(); }
+  });
+
+  it('an English system keeps the core\'s English job', async () => {
+    const o = await startOffice();
+    try {
+      expect(firstBot(o).job).toMatch(/^General assistant on this (Mac|PC|computer)$/);
+    } finally { await o.stop(); }
+  });
+
+  it('an install the core already named «المساعد» with its English job says the job in Arabic at the next start; a job the person wrote stays', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'labib-office-job-'));
+    try {
+      const before = await startOffice({}, { root, keep: true, systemLanguage: 'ar-SA' });
+      // as 2026.1206.1 left it: named «المساعد», the note written, the job still the core's English
+      before.core.services.bots.update(firstBot(before).id, { job: 'General assistant on this computer' });
+      const other = before.core.services.bots.create({ name: 'المساعد', job: 'يقرأ فواتيري' });
+      await before.stop();
+      const after = await startOffice({}, { root, keep: true, systemLanguage: 'ar-SA' });
+      expect(firstBot(after).name).toBe('المساعد');
+      expect(firstBot(after).job).toBe(ASSISTANT_JOB_AR);
+      expect(after.core.services.bots.require(other.id).job).toBe('يقرأ فواتيري');
+      await after.stop();
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
   it('an install from before: the manager still called Office manager or مدير المكتب becomes Labib, and the first bot the Assistant', async () => {

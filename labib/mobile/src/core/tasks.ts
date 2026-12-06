@@ -20,7 +20,8 @@ export interface PhoneTasks {
 export const emptyTasks = (): PhoneTasks => ({ items: [], loaded: false, unavailable: false, stale: false });
 
 /**
- * A computer comes on screen: the list this phone last saw there (this run) shows at once until it answers, or nothing
+ * A computer comes on screen: the list this phone last saw there (this run, or kept from an earlier one: tasksKept.ts)
+ * shows at once until it answers, or nothing
  * yet and "Loading" (a sleeping cloud computer takes a while to wake).
  */
 export const tasksOnArrival = (kept: readonly Task[] | undefined): PhoneTasks => ({ items: kept ? [...kept] : [], loaded: !!kept, unavailable: false, stale: true });

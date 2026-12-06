@@ -14,6 +14,7 @@ import { useMemo, useState } from 'react';
 import { tn } from '@appubot/chat-core';
 import type { Bot as BotRecord } from '@appubot/protocol';
 import { LabibAvatar } from '@labib/avatar';
+import { jobWords } from '@labib/ui/chatWords';
 import {
   agentRows, bundledCatalogue, catalogueNames, featured, onShelves, passes, search, styleOf,
   type AgentRow, type MarketFilter, type Shelf as ShelfId,
@@ -78,7 +79,7 @@ function OwnAgent({ bot, fromCatalogue }: { bot: BotRecord; fromCatalogue: boole
     <MarketRow
       picture={<BotAvatar bot={bot} size={40} />} title={bot.name} badge={<LabibAgentMark botId={bot.id} /> /* LABIB: Labib's own agent (item 49) */}
       by={fromCatalogue ? t('labib.market.by', { name: t('labib.market.labib') }) : undefined}
-      line={bot.job?.trim() || t('labib.market.agents.hereMade')}
+      line={jobWords(bot.job?.trim() ?? '') || t('labib.market.agents.hereMade') /* LABIB: the core's default job in the window's language (release check 3a7306c) */}
       action={<AddPill label={t('labib.market.edit')} icon={Pencil} onClick={() => ui.openModal({ kind: 'new-bot', botId: bot.id })} />}
     />
   );

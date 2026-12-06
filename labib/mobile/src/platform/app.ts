@@ -83,8 +83,25 @@ const patchData = (f: (d: Data) => Data) => model.set((m) => { const data = f(m.
 let link: ComputerLink | null = null;
 /** the computer the link is to */
 let linkComputer: string | null = null;
-/** each computer's list as this phone last saw it this run: a switch back shows it at once while it is asked again */
+/**
+ * each computer's list as this phone last saw it: a switch back shows it at once while it is asked again, and it is kept
+ * in the secure store too (storage.keptTasks), so the next launch shows it at once
+ */
 const keptTasks = new Map<string, Task[]>();
+
+/** The list kept from an earlier launch, on screen while nothing newer is: the computer's own answer hasn't come. */
+async function restoreTasks(id: string): Promise<void> {
+  const items = await storage.keptTasks.load(id).catch(() => null);
+  if (!items || linkComputer !== id || keptTasks.has(id)) return;
+  keptTasks.set(id, items);
+  patch((m) => (m.tasks.stale && !m.tasks.loaded ? { tasks: tasksOnArrival(items) } : {}));
+}
+
+/** A computer's list is forgotten, here and in the secure store: unpaired, forgotten, or this phone removed there. */
+function forgetTasks(id: string): Promise<void> {
+  keptTasks.delete(id);
+  return storage.keptTasks.clear(id).catch(() => undefined);
+}
 let systemTags: readonly string[] = ['en'];
 
 /* ---------- start ---------- */
@@ -114,11 +131,17 @@ async function connect(c: Computer): Promise<void> {
   endSwitching();
   linkComputer = c.id;
   patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: tasksOnArrival(keptTasks.get(c.id)), notes: emptyNotes() }));
+  if (!keptTasks.has(c.id)) void restoreTasks(c.id);
   const token = await storage.getToken(c.id);
-  if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); return; }
+  if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); void forgetTasks(c.id); return; }
   const device = await storage.deviceIdentity();
   const l = new ComputerLink(c, token, device, {
-    onConn: (conn) => { if (link === l) patch(() => ({ conn })); },
+    onConn: (conn) => {
+      if (link !== l) return;
+      patch(() => ({ conn }));
+      // the computer removed this phone: what it kept of that computer's tasks goes too
+      if (conn.phase === 'unauthorized') void forgetTasks(c.id);
+    },
     onEvent: (event, payload) => {
       if (link !== l) return;
       // the computer's workspaces changed (made, renamed, muted, archived): the switcher's list follows
@@ -259,7 +282,7 @@ export async function pairWith(info: PairInfo, onStep?: (s: PairStep) => void, s
   const computer: Computer = { ...computerFrom(info, res, newId('pc')), ...(route.host ? { lastHost: route.host } : {}) };
   await storage.setToken(computer.id, res.token);
   const { file, replacedId } = addComputer(model.get().computers, computer);
-  if (replacedId) await storage.deleteToken(replacedId).catch(() => undefined);
+  if (replacedId) { await storage.deleteToken(replacedId).catch(() => undefined); await forgetTasks(replacedId); }
   await persistComputers(file);
   askPushOnHello = true;
   await connect(computer);
@@ -276,7 +299,7 @@ export async function unpair(id: string): Promise<void> {
     if (mine) await link.call('devices.revoke', { id: mine }, { timeoutMs: 4000 }).catch(() => undefined);
   }
   await storage.deleteToken(id).catch(() => undefined);
-  keptTasks.delete(id);
+  await forgetTasks(id);
   patchWorkspaces((w) => forgetComputer(w, id));
   const file = removeComputer(m.computers, id);
   await persistComputers(file);
@@ -744,7 +767,10 @@ export async function loadTasks(): Promise<void> {
   try {
     const { items } = await l.call('tasks.list', { dismissed: false });
     if (link !== l) return;
-    if (linkComputer) keptTasks.set(linkComputer, items);
+    if (linkComputer) {
+      keptTasks.set(linkComputer, items);
+      void storage.keptTasks.save(linkComputer, items).catch(() => undefined);
+    }
     patch(() => ({ tasks: tasksAnswered(items) }));
   } catch (e) {
     if (link === l) patch((m) => ({ tasks: tasksNotRead(m.tasks, errorCode(e)) }));
