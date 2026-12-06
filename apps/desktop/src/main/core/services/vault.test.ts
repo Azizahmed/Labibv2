@@ -4,7 +4,7 @@
  * each item's first use in a chat after the user's "Allow".
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Bot, ComputerAction, EventPayload } from '@appubot/protocol';
@@ -14,6 +14,7 @@ import { silentLogger } from '../util';
 import { envLine } from './vault';
 import { summarizeAction } from './computer';
 import { checkRole } from '../handlers';
+import { keyedSecretBox } from '../secretBox';
 
 let core: Core;
 let root: string;
@@ -268,5 +269,70 @@ describe('vault', () => {
   it('writes env lines a shell and dotenv both read', () => {
     expect(envLine('A', 'sk-123_abc')).toBe('A=sk-123_abc');
     expect(envLine('A', "it's $x")).toBe("A='it'\\''s $x'");
+  });
+});
+
+describe('vault: secrets kept as typed before there was a key', () => {
+  const PASSWORD = 'sk-test-0000-fake-password';
+  const MEMBER_KEY = 'sk-test-0000-fake-member-key';
+  const realBox = keyedSecretBox(new Uint8Array(32).fill(7));
+  const plainFile = (items: unknown[]) => JSON.stringify({ v: 1, items });
+
+  it('are sealed on the first read, the computer’s file and a team member’s own, with no plain copy left', async () => {
+    const r = mkdtempSync(join(tmpdir(), 'appubot-vault-plain-'));
+    const dataDir = join(r, 'data');
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(join(dataDir, 'vault.json'), plainFile([{ id: 'vlt_1', kind: 'login', name: 'Test', username: 'me', secrets: { password: { v: PASSWORD } }, createdAt: 1, updatedAt: 1 }]), { mode: 0o600 });
+    const member = 'member:acc_test';
+    const memberFile = join(dataDir, 'members', 'acc_test', 'vault.json');
+    mkdirSync(join(dataDir, 'members', 'acc_test'), { recursive: true });
+    writeFileSync(memberFile, plainFile([{ id: 'vlt_2', kind: 'apiKey', name: 'Key', envName: 'TEST_KEY', secrets: { key: { v: MEMBER_KEY } }, createdAt: 1, updatedAt: 1 }]), { mode: 0o600 });
+    const c = createCore({
+      paths: { dataDir, botsRoot: join(r, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(r, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => new FakeRuntime(hooks),
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined, secretBox: realBox,
+      version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, port: 0, quiet: true,
+      computerBackends: () => [], helperTransport: () => null,
+    });
+    try {
+      await c.start();
+      expect(c.ctx.s.logins.fileOf(member, 'vault.json')).toBe(memberFile);
+      expect(c.services.vault.reveal('vlt_1', 'password').value).toBe(PASSWORD);
+      expect(c.services.vault.reveal('vlt_2', 'key', member).value).toBe(MEMBER_KEY);
+      for (const [file, secret] of [[join(dataDir, 'vault.json'), PASSWORD], [memberFile, MEMBER_KEY]] as const) {
+        const text = readFileSync(file, 'utf8');
+        expect(text).not.toContain(secret);
+        expect(text).not.toContain('test-0000');
+        expect(text).toMatch(/"enc": true/);
+      }
+    } finally {
+      await c.stop();
+      rmSync(r, { recursive: true, force: true });
+    }
+  });
+
+  it('one the key refuses to seal stays as it was, still readable', async () => {
+    const r = mkdtempSync(join(tmpdir(), 'appubot-vault-refuse-'));
+    const dataDir = join(r, 'data');
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(join(dataDir, 'vault.json'), plainFile([{ id: 'vlt_1', kind: 'login', name: 'Test', secrets: { password: { v: PASSWORD } }, createdAt: 1, updatedAt: 1 }]), { mode: 0o600 });
+    const warned: string[] = [];
+    const c = createCore({
+      paths: { dataDir, botsRoot: join(r, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(r, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => new FakeRuntime(hooks),
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+      secretBox: { encrypt: () => { throw new Error('refused'); }, decrypt: (s) => s },
+      version: '0.0.0-test', hostName: 'test-mac', log: { ...silentLogger, warn: (m: string, d?: unknown) => { warned.push(`${m} ${String(d ?? '')}`); } }, port: 0, quiet: true,
+      computerBackends: () => [], helperTransport: () => null,
+    });
+    try {
+      await c.start();
+      expect(c.services.vault.reveal('vlt_1', 'password').value).toBe(PASSWORD);
+      expect(JSON.parse(readFileSync(join(dataDir, 'vault.json'), 'utf8')).items[0].secrets.password).toEqual({ v: PASSWORD });
+      expect(warned.join('\n')).not.toContain('test-0000');
+    } finally {
+      await c.stop();
+      rmSync(r, { recursive: true, force: true });
+    }
   });
 });

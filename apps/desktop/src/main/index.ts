@@ -37,6 +37,7 @@ import { svgToJpeg } from './electron/svgImage';
 import { pageFont } from './electron/pageFont';
 import { requestQuit, settleQuitPrompt, stillRunningHint, systemQuitting, watchSystemQuit } from './electron/quit';
 import { relaunchHidden } from './core/services/updateRestart';
+import { defaultKeyFile, fileSecretBox, layeredSecretBox } from './core/secretBox';
 import { voiceBarBot } from './electron/voiceBar';
 import { loginItem, notificationAccess, openedAtLogin, requestNotifications } from './electron/systemAccess';
 import { createTray } from './electron/tray';
@@ -233,10 +234,14 @@ async function main(): Promise<void> {
     imageCodec: jpegCodec,
     svgToJpeg,
     pageFont,
-    // the Vault's secrets, sealed with the OS keychain (Linux without a keyring would only obscure them: kept as is, 0600)
-    secretBox: safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text')
-      ? { encrypt: (s) => safeStorage.encryptString(s).toString('base64'), decrypt: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')) }
-      : undefined,
+    // secrets (the Vault, connectors, chat channels), sealed with the OS keychain; Linux without a keyring (whose
+    // safeStorage would only obscure them) seals with a key kept outside the data folder (core/secretBox.ts)
+    secretBox: layeredSecretBox(
+      safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text')
+        ? { encrypt: (s) => safeStorage.encryptString(s).toString('base64'), decrypt: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')) }
+        : undefined,
+      fileSecretBox(defaultKeyFile()),
+    ),
     // speech on this computer (voice mode, dictation, Telegram voice notes)
     voiceRuntime: voiceRuntime(),
     decodeAudio,

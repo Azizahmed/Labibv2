@@ -6,7 +6,7 @@
  * nothing on a cloud computer; `cloud.export` only there).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 // LABIB: #14 and #20 (Jadawel 1171): pairing a phone and pairing again once when refused
 import { PAIRED_DEVICES_MAX, parsePairUrl } from '@appubot/protocol';
@@ -16,6 +16,7 @@ import type { CoreDeps } from '../context';
 import { buildHandlers, checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
+import { keyedSecretBox } from '../secretBox';
 
 /** the platform this computer names when it pairs (`cloudAccount.ts`): tests run on every OS */
 const PLATFORM = process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
@@ -286,5 +287,33 @@ describe('the cloud account', () => {
     const onCloud = buildHandlers(cloud.ctx);
     const r = await onCloud['cloud.export']({}, { role: 'owner', deviceId: 'dev_1' });
     expect(r).toMatchObject({ fileId: expect.stringMatching(/^file/), name: expect.stringMatching(/^appubot-export-.*\.zip$/), size: expect.any(Number) });
+  });
+});
+
+describe('cloud account: tokens kept as they were before there was a key', () => {
+  it('are sealed on the first read (the session, this Mac’s own computer and a team’s), with no plain copy left', () => {
+    const SESSION = 'sk-test-0000-fake-session';
+    const OWN = 'sk-test-0000-fake-own-device';
+    const TEAM = 'sk-test-0000-fake-team-device';
+    const r = mkdtempSync(join(tmpdir(), 'appubot-cloud-plain-'));
+    const dataDir = join(r, 'data');
+    mkdirSync(dataDir, { recursive: true });
+    const computer = (token: string) => ({ publicUrl: 'https://c.test', key: 'k', token, sealed: false, deviceId: 'dev_1', hostName: 'Cloud', role: 'owner', pairedAt: 1 });
+    writeFileSync(join(dataDir, 'cloud-account.json'), JSON.stringify({
+      token: SESSION, sealed: false, email: 'test@example.com', signedInAt: 1, deviceId: 'pair_1',
+      cloud: computer(OWN), teams: { team_1: { cloud: computer(TEAM), noticeSeq: 2 }, team_2: { noticeSeq: 1 } },
+    }), { mode: 0o600 });
+    const c = createCore(base(r, { secretBox: keyedSecretBox(new Uint8Array(32).fill(9)), cloudBackendUrl: 'https://cloud.test/', cloudFetch: () => new Promise<Response>(() => undefined) }));
+    const text = readFileSync(join(dataDir, 'cloud-account.json'), 'utf8');
+    for (const v of [SESSION, OWN, TEAM]) expect(text).not.toContain(v);
+    expect(text).not.toContain('test-0000');
+    const svc = c.services.cloudAccount as unknown as { token(): string | null; cloudOf(team?: string): { token: string; sealed: boolean }; open(v: string, sealed: boolean): string | null };
+    expect(svc.token()).toBe(SESSION);
+    expect(svc.cloudOf()).toMatchObject({ sealed: true });
+    expect(svc.open(svc.cloudOf().token, true)).toBe(OWN);
+    expect(svc.open(svc.cloudOf('team_1').token, true)).toBe(TEAM);
+    const saved = JSON.parse(text);
+    expect(saved).toMatchObject({ email: 'test@example.com', deviceId: 'pair_1', teams: { team_1: { noticeSeq: 2 }, team_2: { noticeSeq: 1 } } });
+    rmSync(r, { recursive: true, force: true });
   });
 });

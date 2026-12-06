@@ -19,6 +19,7 @@ import { createAccountsHost } from '@labib/accounts';
 import { createTasksHost } from '@labib/tasks/host';
 import { createNotesHost } from '@labib/notes/host';
 import { RpcError } from '../../desktop/src/main/core/util';
+import { cloudSecretBox } from '../../desktop/src/main/core/secretBox';
 
 export interface BuildOptions {
   cloud: CloudDeps;
@@ -75,6 +76,9 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     accountRequired: false,
     threadOpeners: true,
     quiet: cfg.quiet,
+    // no keychain here: secrets (the Vault, connectors, chat channels) are sealed with a key derived from the control
+    // token, which never lands on /data, so a backup of it alone opens none of them (core/secretBox.ts)
+    secretBox: cloudSecretBox(o.cloud.controlToken),
     cloud: o.cloud,
     edge: o.edge,
     // a bot's cards in the chat (show_component), as on the desktop

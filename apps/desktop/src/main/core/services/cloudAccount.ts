@@ -112,7 +112,7 @@ export class CloudAccountService {
   readonly pages: CloudPages;
 
   constructor(private ctx: CoreCtx) {
-    this.account = this.read();
+    this.account = this.sealPlain(this.read());
     // an install from before the id had a file of its own: written now, so it survives the next sign-out
     if (this.account?.deviceId && !ctx.deps.cloud) this.pairId();
     const deps = ctx.deps;
@@ -251,6 +251,38 @@ export class CloudAccountService {
       if (!a) { if (existsSync(this.file)) rmSync(this.file); return; }
       writeFileAtomic(this.file, JSON.stringify(a), 0o600);
     } catch (e) { this.ctx.log.warn('saving the cloud account failed', errMsg(e)); }
+  }
+
+  /**
+   * Tokens kept as they are (the session's, a paired computer's: saved while this computer had nothing to seal them
+   * with) are sealed the first time the file is read with a `secretBox`, and the file is written at once without them.
+   * One that can't be sealed stays as it was.
+   */
+  private sealPlain(a: StoredAccount | null): StoredAccount | null {
+    const box = this.ctx.deps.secretBox;
+    if (!a || !box) return a;
+    let sealed = 0;
+    const one = <T extends { token: string; sealed: boolean }>(x: T): T => {
+      if (x.sealed || !x.token) return x;
+      try { const token = box.encrypt(x.token); sealed++; return { ...x, token, sealed: true }; } catch (e) {
+        this.ctx.log.warn('cloud: a saved token could not be sealed; kept as it was', errMsg(e));
+        return x;
+      }
+    };
+    const next: StoredAccount = {
+      ...one(a),
+      ...(a.cloud ? { cloud: one(a.cloud) } : {}),
+      ...(a.teams ? { teams: Object.fromEntries(Object.entries(a.teams).map(([id, t]) => [id, t.cloud ? { ...t, cloud: one(t.cloud) } : t])) } : {}),
+    };
+    if (!sealed) return a;
+    try {
+      writeFileAtomic(this.file, JSON.stringify(next), 0o600);
+      this.ctx.log.info(`cloud: sealed ${sealed} saved token${sealed === 1 ? '' : 's'} that had been kept as they were`);
+      return next;
+    } catch (e) {
+      this.ctx.log.warn('cloud: the sealed tokens could not be written; kept as they were', errMsg(e));
+      return a;
+    }
   }
 
   private seal(plain: string): { value: string; sealed: boolean } {

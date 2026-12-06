@@ -210,3 +210,27 @@ describe('copies follow the account', () => {
     expect(() => acc.cacheSet(undefined, '{"own":true}')).toThrow();
   });
 });
+
+describe('CloudCache: a copy kept as it was before there was a key', () => {
+  it('is sealed on the first read with one, the file rewritten without the plain copy', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'appubot-cloud-cache-plain-'));
+    const owner = { email: 'sam@example.com' };
+    const DATA = '{"bots":[{"name":"test-0000 plain copy"}]}';
+    try {
+      const plain = new CloudCache({ paths: { dataDir: dir }, deps: {}, log: silentLogger } as unknown as CoreCtx, () => owner);
+      plain.set(undefined, DATA);
+      const file = join(dir, 'cloud-cache', 'own.json');
+      expect(readFileSync(file, 'utf8')).toContain('test-0000');
+
+      const sealed = new CloudCache({ paths: { dataDir: dir }, deps: { secretBox }, log: silentLogger } as unknown as CoreCtx, () => owner);
+      expect(sealed.get()?.data).toBe(DATA);
+      const text = readFileSync(file, 'utf8');
+      expect(text).not.toContain('test-0000');
+      expect(JSON.parse(text)).toMatchObject({ sealed: true, owner });
+      if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
+      expect(sealed.get()?.data).toBe(DATA);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -151,7 +151,9 @@ function ChannelCard({ kit, bridge, channel, bots, computerName, open, onToggle,
           disabled={!channel.saved.length && !channel.enabled} onChange={(enabled) => void save({ enabled })} />
       </div>
 
-      {channel.status === 'error' && channel.error ? <div dir="auto" className="selectable bg-danger-soft px-3 py-2.5 text-copy leading-snug text-danger">{channel.error}</div> : null}
+      {channel.locked || (channel.status === 'error' && channel.error)
+        ? <div dir="auto" className="selectable bg-danger-soft px-3 py-2.5 text-copy leading-snug text-danger">{channel.locked ? t('labib.channels.locked', { platform: ui.name }) : channel.error}</div>
+        : null}
 
       {open ? (
         <div id={bodyId} className="contents">

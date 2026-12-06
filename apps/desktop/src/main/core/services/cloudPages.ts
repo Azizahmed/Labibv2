@@ -72,7 +72,7 @@ export class CloudPages {
     try {
       const f = JSON.parse(readFileSync(file, 'utf8')) as PageFile;
       if (f.v !== VERSION || typeof f.data !== 'string' || typeof f.hash !== 'string' || !sameOwner(f.owner ?? {}, owner)) { this.drop(computer, id); return null; }
-      return f;
+      return this.sealPlain(file, f);
     } catch {
       this.drop(computer, id);
       return null;
@@ -139,6 +139,18 @@ export class CloudPages {
     if (Date.now() - last < SWEEP_GAP_MS) return;
     this.swept.set(computer, Date.now());
     try { sweepCloudFiles(this.root, { maxBytes: copyBytes(this.deps.capMb()), computer }); } catch { /* next time */ }
+  }
+
+  /** A page kept as it was (before there was a `secretBox`) is sealed when first read with one, the file rewritten without it. */
+  private sealPlain(file: string, f: PageFile): PageFile {
+    if (f.sealed || !this.deps.secretBox) return f;
+    const sealed = this.seal(f.data);
+    if (sealed === null) return f;
+    const next: PageFile = { ...f, sealed: true, data: sealed };
+    try { writeFileAtomic(file, JSON.stringify(next), 0o600); return next; } catch (e) {
+      this.deps.warn('cloud pages: sealing a kept page could not be written; kept as it was', errMsg(e));
+      return f;
+    }
   }
 
   private seal(plain: string): string | null {

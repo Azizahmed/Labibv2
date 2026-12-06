@@ -55,6 +55,7 @@ export class CloudCache {
       if (f.v !== VERSION || f.key !== key || typeof f.data !== 'string' || !sameOwner(f.owner ?? {}, owner)) { this.remove(key); return null; }
       const data = f.sealed ? this.open(f.data) : f.data;
       if (data === null) { this.remove(key); return null; }
+      if (!f.sealed) this.sealPlain(file, f);
       return { data, savedAt: f.savedAt };
     } catch (e) {
       this.ctx.log.warn('cloud cache: reading a copy failed; dropped', errMsg(e));
@@ -135,6 +136,16 @@ export class CloudCache {
 
   private remove(key: string): void {
     try { rmSync(this.fileOf(key), { force: true }); } catch { /* gone next time */ }
+  }
+
+  /** A copy kept as it was (before there was a `secretBox`) is sealed when first read with one, the file rewritten without it. */
+  private sealPlain(file: string, f: CacheFile): void {
+    if (!this.ctx.deps.secretBox) return;
+    const sealed = this.seal(f.data);
+    if (sealed === null) return;
+    try { writeFileAtomic(file, JSON.stringify({ ...f, sealed: true, data: sealed } satisfies CacheFile), 0o600); } catch (e) {
+      this.ctx.log.warn('cloud cache: sealing a kept copy could not be written; kept as it was', errMsg(e));
+    }
   }
 
   private seal(plain: string): string | null {
