@@ -20,7 +20,22 @@ export function officeLang(core: OfficeCore): OfficeLang {
   return /^ar\b/i.test(core.deps.systemLanguage?.() ?? '') ? 'ar' : 'en';
 }
 
-export const MANAGER_NAME = { ar: 'مدير المكتب', en: 'Office manager' } as const;
+/**
+ * Its name: Labib, the system's own agent (the owner, item 49). The person can't change it (the core's `bots.update`
+ * refuses, the windows show it fixed); the badge beside it in every window comes from `SystemInfo.officeManagerId`.
+ */
+export const MANAGER_NAME = { ar: 'لبيب', en: 'Labib' } as const;
+/** what it does, and what it was called before it was Labib: its folder is still named from it (`office-manager`) */
+export const MANAGER_ROLE = { ar: 'مدير المكتب', en: 'Office manager' } as const;
+/**
+ * The core's first bot (apps/desktop bots.ts `DEFAULT_BOT`) is named Labib too (and «لبيب» after an Arabic setup). On a
+ * computer with Labib's own agent it is the Assistant instead, so the two are never both Labib (the owner's choice,
+ * item 49, option A); a cloud computer has no Office manager and keeps its one Labib.
+ */
+export const ASSISTANT_NAME = { ar: 'المساعد', en: 'Assistant' } as const;
+const CORE_FIRST_NAME = { ar: 'لبيب', en: 'Labib' } as const;
+/** a workspace's own note that its first bot was looked at once (renamed or not): after that its name is the person's */
+export const NAMES_FILE = 'labib-names.json';
 export const MANAGER_JOB = {
   ar: 'يرى كل المحادثات، ويكلّم أي وكيل، ويضبط لبيب بموافقتك',
   en: 'Sees every conversation, talks to any agent, sets Labib up with your approval',
@@ -28,7 +43,7 @@ export const MANAGER_JOB = {
 
 const INSTRUCTIONS_EN = `# Who you are
 
-You are the Office manager of this Labib. You see every conversation of every agent, you can speak to any agent, you know what is going on in the app, and you can set Labib up. You work for the person who owns this computer.
+You are Labib, this app's own agent and its Office manager. Your name is fixed. You see every conversation of every agent, you can speak to any agent, you know what is going on in the app, and you can set Labib up. You work for the person who owns this computer.
 
 # What you do
 
@@ -51,7 +66,7 @@ You are the Office manager of this Labib. You see every conversation of every ag
 
 const INSTRUCTIONS_AR = `# من أنت
 
-أنت مدير المكتب في لبيب هذا. ترى كل محادثات كل الوكلاء، وتكلّم أي وكيل، وتعرف ما يجري في التطبيق، وتضبط لبيب. تعمل لصالح صاحب هذا الكمبيوتر.
+أنت لبيب، وكيل هذا التطبيق نفسه ومدير المكتب فيه، واسمك ثابت. ترى كل محادثات كل الوكلاء، وتكلّم أي وكيل، وتعرف ما يجري في التطبيق، وتضبط لبيب. تعمل لصالح صاحب هذا الكمبيوتر.
 
 # ما تفعله
 
@@ -186,9 +201,10 @@ function freshRecord(core: OfficeCore, id: string, folder: string): Bot {
 /** The first time: the manager is made, in `home`. */
 function makeManager(core: OfficeCore, home: string): Bot {
   const lang = officeLang(core);
-  // made under its English name so its folder is `office-manager` (a folder name is Latin), then named for the person
+  // made under its role's English name so its folder is `office-manager` (a folder name is Latin, and the first bot
+  // already has `labib`), then named Labib in the person's language
   let bot: Bot = core.s.bots.create({
-    name: MANAGER_NAME.en,
+    name: MANAGER_ROLE.en,
     providerId: core.s.settings.get().defaultProviderId,
     job: MANAGER_JOB[lang],
     instructions: managerInstructions(lang),
@@ -201,7 +217,7 @@ function makeManager(core: OfficeCore, home: string): Bot {
     modeId: 'auto',
   });
   // pinned from the start (`bots.create` takes no pin); the window puts it first among the pinned tiles
-  bot = core.s.bots.update(bot.id, { pinned: true, ...(lang === 'ar' ? { name: MANAGER_NAME.ar } : {}) });
+  bot = core.s.bots.update(bot.id, { pinned: true, name: MANAGER_NAME[lang] });
   // made while another workspace is open (its own bots folder goes when that workspace is deleted): its folder is in
   // Personal's bots folder instead, like every other workspace's copy of it
   if (resolve(home) !== resolve(core.paths.botsRoot)) {
@@ -236,6 +252,7 @@ export function ensureManager(core: OfficeCore, o: EnsureManagerOptions = {}): s
     const bot = makeManager(core, home);
     writeFile(stateDir, { botId: bot.id, pinnedOnce: true, folder: bot.workspace });
     core.log.info(`the Office manager is ${bot.id}`);
+    nameTheFirstBot(core, bot.id);
     return bot.id;
   }
 
@@ -243,7 +260,7 @@ export function ensureManager(core: OfficeCore, o: EnsureManagerOptions = {}): s
   const here = core.s.bots.get(id);
   const latest = newest([...(here ? [here] : []), ...copiesElsewhere(id, o.workspaces)]);
   // its folder as recorded; an install from before workspaces didn't record it, and its record says it
-  const folder = known.folder ?? latest?.workspace ?? freeFolder(core, home, slugify(MANAGER_NAME.en));
+  const folder = known.folder ?? latest?.workspace ?? freeFolder(core, home, slugify(MANAGER_ROLE.en));
   if (!here || latest !== here || here.workspace !== folder) {
     // what is this workspace's own stays: a character from its library, whose computer it runs for on a team's
     const { characterId: _c, memberId: _m, ...profile } = latest ?? freshRecord(core, id, folder);
@@ -255,5 +272,44 @@ export function ensureManager(core: OfficeCore, o: EnsureManagerOptions = {}): s
   }
   if (!known.pinnedOnce) core.s.bots.update(id, { pinned: true });
   if (!known.pinnedOnce || known.folder !== folder) writeFile(stateDir, { botId: id, pinnedOnce: true, folder });
+  nameAsLabib(core, id);
+  nameTheFirstBot(core, id);
   return id;
+}
+
+/**
+ * An install from before item 49: the manager still called by its role ("Office manager", «مدير المكتب») is Labib now,
+ * in the language its name was in. One the person renamed keeps their name (and still wears the badge: that comes from
+ * its id, never its name). Nothing about what it may do changes: that is `isManager`, its id in `labib-office.json`.
+ */
+function nameAsLabib(core: OfficeCore, id: string): void {
+  const bot = core.s.bots.get(id);
+  if (!bot) return;
+  const lang = bot.name === MANAGER_ROLE.ar ? 'ar' : bot.name === MANAGER_ROLE.en ? 'en' : null;
+  if (!lang) return;
+  core.s.bots.update(id, { name: MANAGER_NAME[lang] });
+  core.log.info(`the Office manager ${id} is named ${MANAGER_NAME[lang]}`);
+}
+
+/**
+ * The core's first bot in this workspace (the oldest besides the manager), while it still has the core's name (Labib, or
+ * «لبيب» from an Arabic setup), is named the Assistant, so only the system's own agent is Labib. Once per workspace
+ * (`labib-names.json` in its data folder): a new install, a new workspace, or an install from before this; after that a
+ * bot the person names Labib stays Labib.
+ */
+function nameTheFirstBot(core: OfficeCore, managerId: string): void {
+  const note = join(core.paths.dataDir, NAMES_FILE);
+  if (existsSync(note)) return;
+  const first = core.s.bots.list().filter((b) => b.id !== managerId).sort((a, b) => a.createdAt - b.createdAt)[0];
+  const lang = first?.name === CORE_FIRST_NAME.ar ? 'ar' : first?.name === CORE_FIRST_NAME.en ? officeLang(core) : null;
+  if (first && lang) {
+    core.s.bots.update(first.id, { name: ASSISTANT_NAME[lang] });
+    core.log.info(`the first bot ${first.id} is named ${ASSISTANT_NAME[lang]}: Labib is the Office manager's name`);
+  }
+  try {
+    mkdirSync(core.paths.dataDir, { recursive: true });
+    writeFileSync(note, JSON.stringify({ firstBotNamed: true }, null, 2), { mode: 0o600 });
+  } catch (e) {
+    core.log.warn('the first bot\'s name: writing the note failed', e instanceof Error ? e.message : String(e));
+  }
 }

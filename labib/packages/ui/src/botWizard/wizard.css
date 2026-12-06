@@ -51,6 +51,8 @@
   width: 100%; height: 36px; padding-inline: 40px; border: 0; border-radius: var(--radius-control, 10px); outline: none; background: transparent;
   color: var(--ab-fg); font: inherit; font-size: 15px; text-align: center;
 }
+/* Labib's own agent (item 49): its name as text, the badge beside it */
+.lb-wz-name-fixed { display: flex; align-items: center; justify-content: center; min-height: 36px; color: var(--ab-fg); font-size: 15px; }
 .lb-wz-name input::placeholder { color: var(--ab-muted); }
 .lb-wz-name input:hover { background: color-mix(in srgb, var(--ab-fg) 4%, transparent); }
 .lb-wz-name input:focus { background: color-mix(in srgb, var(--ab-fg) 5%, transparent); }

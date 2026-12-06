@@ -38,18 +38,18 @@ describe('the Office manager across runs', () => {
       expect(second.managerId).toBe(first.managerId);
       expect(second.core.services.bots.require(second.managerId).workspace).toBe(folder);
       expect(second.core.services.bots.list().filter((b) => b.id === second.managerId)).toHaveLength(1);
-      expect(second.core.services.bots.list().filter((b) => b.name === 'Office manager')).toHaveLength(1);
+      expect(second.core.services.bots.list().filter((b) => b.name === 'Labib')).toHaveLength(1);
       expect(second.core.services.bots.require(second.managerId)).toMatchObject({ computerUse: false, pinned: true, shape: 'hex' });
       expect(existsSync(join(folder, 'MEMORY.md'))).toBe(true);
       await second.stop();
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
-  it('is named مدير المكتب, with Arabic instructions, on an Arabic system, and its folder name stays Latin', async () => {
+  it('is named لبيب, with Arabic instructions, on an Arabic system, and its folder name stays Latin', async () => {
     const o = await startOffice({}, { systemLanguage: 'ar-SA' });
     try {
       const bot = o.core.services.bots.require(o.managerId);
-      expect(bot.name).toBe('مدير المكتب');
+      expect(bot.name).toBe('لبيب');
       expect(bot.instructions).toContain('مدير المكتب');
       expect(bot.instructions).toContain('لا توافق على طلب');
       expect(bot.workspace).toMatch(/office-manager$/);

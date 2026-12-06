@@ -222,7 +222,11 @@ export async function updateBot(core: OfficeCore, a: CallerContext, args: Args):
   const rows: string[] = [];
   const say = CARD_TEXT[officeLang(core)];
   const none = (t: string | undefined) => t?.trim() || say.none;
-  if (typeof args.name === 'string' && args.name.trim() && args.name.trim() !== bot.name) { patch.name = args.name.trim(); rows.push(say.rows.name(patch.name, bot.name)); }
+  if (typeof args.name === 'string' && args.name.trim() && args.name.trim() !== bot.name) {
+    // Labib's own agent keeps its name (item 49): only the Office manager calls these tools, so the caller is that bot
+    if (bot.id === a.botId) throw new Error('Your name is Labib’s own and stays as it is: nothing was changed.');
+    patch.name = args.name.trim(); rows.push(say.rows.name(patch.name, bot.name));
+  }
   if (typeof args.job === 'string' && args.job !== bot.job) { patch.job = args.job; rows.push(say.rows.job(none(args.job), none(bot.job))); }
   if (typeof args.instructions === 'string' && args.instructions !== bot.instructions) { patch.instructions = args.instructions; rows.push(say.rows.instructions(none(args.instructions), none(bot.instructions))); }
   if (typeof args.color === 'string' && args.color !== bot.color) { patch.color = args.color; rows.push(say.rows.color(args.color, bot.color)); }

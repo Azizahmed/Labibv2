@@ -227,7 +227,7 @@ describe('bots, routines and teams are cards', () => {
     expect(o.core.services.bots.list().length).toBeGreaterThan(botsBefore + 1);
     expect(o.core.services.groups.list()).toHaveLength(groupsBefore + 1);
     // none of the new bots is the Office manager
-    expect(o.core.services.bots.list().filter((b) => b.name === 'Office manager')).toHaveLength(1);
+    expect(o.core.services.bots.list().filter((b) => b.name === 'Labib')).toHaveLength(1);
     expect((await o.core.services.office!.call(o.manager, 'hire_team', { team: 'no-such-team' })).isError).toBe(true);
   });
 

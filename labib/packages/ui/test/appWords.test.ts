@@ -10,7 +10,7 @@ import { TRANSLATIONS, addTranslations, setLocale, t, turnFailure } from '@appub
 import { FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE } from '@appubot/protocol';
 import { refusalText } from '@labib/outward';
 import { installTranslations } from '../src/i18n';
-import { OFFICE_MANAGER_NAMES, clockWords, effortWords, failureWords, firstBotName, modeKindName, modeWords, planWords, setupBot, stepWords } from '../src/appWords';
+import { ASSISTANT_NAME, OFFICE_MANAGER_NAMES, clockWords, effortWords, failureWords, firstBotName, modeKindName, modeWords, planWords, setupBot, stepWords } from '../src/appWords';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
 afterEach(() => { setLocale('ar'); });
@@ -161,12 +161,26 @@ describe('the first bot', () => {
     expect(firstBotName([manager, first], 'mgr', 'en')).toBeUndefined();
     // the names it falls back on are the manager's own
     const office = readFileSync(join(__dirname, '../../office-mcp/src/manager.ts'), 'utf8');
-    expect(office).toContain(`MANAGER_NAME = { ar: '${OFFICE_MANAGER_NAMES[1]}', en: '${OFFICE_MANAGER_NAMES[0]}' }`);
+    // LABIB: its names before it was Labib (item 49), which an install from before still has until it starts
+    expect(office).toContain(`MANAGER_ROLE = { ar: '${OFFICE_MANAGER_NAMES[1]}', en: '${OFFICE_MANAGER_NAMES[0]}' }`);
     // setup renames and moves that bot, never bots[0] (which may be the manager)
     const step = read('features/onboarding/AgentsStep.tsx');
     expect(step.match(/const first = setupBot\(bots, system\?\.officeManagerId\);/g)?.length).toBe(2);
     expect(step.match(/firstBotName\(bots, system\?\.officeManagerId\)/g)?.length).toBe(2);
     expect(step).not.toContain('getState().bots[0]');
+  });
+
+  // item 49: beside Labib's own agent (the manager, named Labib) the core's first bot is the Assistant
+  it('names the Assistant «المساعد» on an Arabic first run, beside Labib\'s own agent', () => {
+    const labib = { id: 'mgr', name: 'Labib' };
+    const assistant = { id: 'b1', name: 'Assistant' };
+    expect(firstBotName([assistant, labib], 'mgr', 'ar')).toBe('المساعد');
+    expect(setupBot([labib, assistant], 'mgr')).toBe(assistant);
+    expect(firstBotName([assistant, labib], 'mgr', 'en')).toBeUndefined();
+    expect(firstBotName([{ id: 'b1', name: 'المساعد' }, labib], 'mgr', 'ar')).toBeUndefined();
+    // the name office-mcp gives it
+    const office = readFileSync(join(__dirname, '../../office-mcp/src/manager.ts'), 'utf8');
+    expect(office).toContain(`ASSISTANT_NAME = { ar: 'المساعد', en: '${ASSISTANT_NAME}' }`);
   });
 });
 

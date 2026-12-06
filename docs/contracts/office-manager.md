@@ -24,6 +24,14 @@ Auto; it can never settle a request, accept a card, see a secret, or skip the au
   it, so a person's unpin stays across restarts and across workspaces (the flag is the person's, in the shared file). The
   computer tells the window and the phone which bot it is in
   `SystemInfo.officeManagerId`, so its pinned tile comes first; that id grants nothing.
+- **Its name is Labib** («لبيب»), the system's own agent (the owner, item 49, 2026-12-06); its role stays the Office
+  manager. It is made as `Office manager` so its folder is `office-manager`, then named Labib in the person's language. An
+  install from before: a manager still called `Office manager` or «مدير المكتب» is renamed Labib at start; one the person
+  renamed keeps their name. The core's first bot, also made as Labib, becomes the Assistant («المساعد») once per workspace
+  (`labib-names.json` in its data folder) while it still has that name. The name is fixed: the core's `bots.update` and
+  `agent.bots.update` refuse a new one for the manager's id (apps/desktop `services/officeName.ts`), and so does
+  `office_update_bot` on itself. The windows and the phone put Labib's mark beside its name, from `officeManagerId`. A cloud
+  computer has no manager, so its first bot stays Labib with no badge.
 - `agent.office` is in the agent role's allowed methods, but its **handler in the core** answers only when the bot behind the
   session's token is the manager (`OfficeHost.isManager`). Any other bot gets `forbidden` and an audit line
   `refused: office_only`. The host checks again (`call`), a second lock.
@@ -82,7 +90,7 @@ workspace (`docs/contracts/workspaces.md`).
 | `safety_open` | asks the person to open a page where only they act (providers, vault, storage, updates, phone) | **yes** |
 | `catalogue_teams`, `hire_team` | the ready-made teams; hires one (bots, skills, room), all or nothing, through `@labib/catalogue`'s `runHire` | **yes** |
 | `office_create_bot`, `office_create_routine` | AppuBot's own bot and routine cards | **yes** |
-| `office_update_bot` | name, job, instructions, colour, effort, model, pin: always a card with what it was and what it becomes | **yes** |
+| `office_update_bot` | name, job, instructions, colour, effort, model, pin: always a card with what it was and what it becomes; never its own name | **yes** |
 | `office_tasks` | the person's My tasks (labib/packages/tasks) as fenced data: state, priority, due, assignee, team, who captured it and whether it was kept; `done` adds finished ones | no |
 | `office_task_capture` | adds a task to My tasks with the priority, due day, time and length the manager suggests (marked as suggestions); a task, reminder or meeting the person asks for goes here, not to a calendar app, captured by it and linked to its chat; the person keeps or dismisses it. It can't tick off, keep, dismiss or remove one (the core refuses by its bot id) | no |
 
@@ -126,7 +134,8 @@ until the person answers "Allow". No agent session may call `chat.answer`, `chat
 deleted, nothing settles a request), `office.read` (the planted key, token, JWT, private key, vault value and provider key never
 appear; data fence; paging), `office.cards` (every change is a card, declined or stale changes nothing, no bypass), `office.message`
 (wait returns the reply, still running, present), `office.manager` (same bot across restarts, the same id and folder when its
-record is lost, Arabic name), `office.workspaces` (real cores switched in-process between Personal and a second workspace
+record is lost, Arabic name), `office.labib` (Labib and the Assistant on a new install and an upgrade, a renamed one kept, the
+name refused from the window, an agent and its own tool), `office.workspaces` (real cores switched in-process between Personal and a second workspace
 with `WorkspaceSwitcher`: the same id, folder and memory in both, never deleted in either, the state and audit only in the
 shared folder; a read-only overview, conversations and read of the other one that leave its files byte for byte; acting
 there refused with a switch card, "Not now" keeps everything, "Open" switches and makes nothing; the copy follows a rename

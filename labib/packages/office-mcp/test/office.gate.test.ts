@@ -16,13 +16,13 @@ afterAll(async () => { await o.stop(); });
 describe('the built-in bot', () => {
   it('is made once, named, remembered by a file of Labib’s own, and stays the same bot', () => {
     const bot = o.core.services.bots.require(o.managerId);
-    expect(bot.name).toBe('Office manager');
+    expect(bot.name).toBe('Labib'); // item 49: Labib's own agent, its role the Office manager
     expect(bot.instructions).toContain('Office manager');
     expect(bot.computerUse).toBe(false);
     expect(JSON.parse(readFileSync(join(o.root, 'data', MANAGER_FILE), 'utf8'))).toEqual({ botId: o.managerId, pinnedOnce: true, folder: bot.workspace });
     // the default bot is still there: the manager did not take its place
     expect(o.core.services.bots.list().filter((b) => b.id !== o.managerId).length).toBeGreaterThan(0);
-    expect(o.core.services.bots.list().filter((b) => b.name === 'Office manager')).toHaveLength(1);
+    expect(o.core.services.bots.list().filter((b) => b.name === 'Labib')).toHaveLength(1);
   });
 
   it('is never deleted, not even by the window', async () => {

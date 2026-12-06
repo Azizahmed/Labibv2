@@ -28,6 +28,7 @@ import { VOICE_CLOUD_AR, VOICE_CLOUD_EN } from './voiceCloud/strings';
 import { WORKSPACES_AR, WORKSPACES_EN } from './workspaces/strings';
 import { ACCOUNTS_AR, ACCOUNTS_EN } from './accounts/strings';
 import { RAIL_AR, RAIL_EN } from './rail/strings';
+import { LABIB_AGENT_AR, LABIB_AGENT_EN } from './labibAgent/strings'; // Labib's own agent (item 49)
 import { SUPPORT_AR, SUPPORT_EN } from './support/strings';
 import { CLOUD_PROMO_AR, CLOUD_PROMO_EN } from './cloudPromo/strings';
 import { TASKS_AR, TASKS_EN } from './tasks/strings';
@@ -106,6 +107,7 @@ export const EN: Table = {
   ...WORKSPACES_EN,
   ...ACCOUNTS_EN,
   ...RAIL_EN,
+  ...LABIB_AGENT_EN,
   ...SUPPORT_EN,
   ...CLOUD_PROMO_EN,
   ...TASKS_EN,
@@ -300,6 +302,7 @@ export const AR: Table = {
   ...WORKSPACES_AR,
   ...ACCOUNTS_AR,
   ...RAIL_AR,
+  ...LABIB_AGENT_AR,
   ...SUPPORT_AR,
   ...CLOUD_PROMO_AR,
   ...TASKS_AR,

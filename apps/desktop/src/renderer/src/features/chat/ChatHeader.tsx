@@ -8,6 +8,7 @@ import { BotAvatar, Tooltip, cn } from '../../components/ui';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { t } from '../../lib/i18n'; // LABIB: the header in the interface's language
+import { LabibAgentMark } from '../bots/LabibAgentHost'; // LABIB: Labib's own agent's badge beside its name (item 49)
 
 /**
  * the capsule's one crumb is the capsule's whole face: the raised fill of the sidebar's own controls, a shade deeper
@@ -33,6 +34,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   const work = useWorkMood(bot.id, thread?.id);
   const othersUnread = useStore((s) => s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
   /** a reply waits in one of the bot's other threads */
+  // LABIB: in the interface's language
   const unreadDot = othersUnread ? <span role="img" aria-label={t('labib.app.header.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
 
   // no "Working…" up here (the owner's call, 2026-11-17): the working row under the last message and the avatar's
@@ -53,12 +55,13 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
         <button
           type="button"
           onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
-          aria-label={t('labib.app.header.botAria', { bot: bot.name })}
+          aria-label={t('labib.app.header.botAria', { bot: bot.name }) /* LABIB: in the interface's language */}
           aria-expanded={panelOpen}
           className={cn(CRUMB, CRUMB_LEAD)}
         >
           <BotAvatar bot={bot} size={24} compact mood={needsYou ? 'needs-you' : work ?? 'rest'} className="ab-bot-calm" />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{bot.name}</span>
+          <LabibAgentMark botId={bot.id} /* LABIB: Labib's own agent's badge (item 49) */ />
           {unreadDot}
         </button>
       </Tooltip>

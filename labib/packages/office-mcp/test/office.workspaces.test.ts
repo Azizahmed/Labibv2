@@ -113,7 +113,7 @@ describe('one manager across workspaces', () => {
     expect(readFileSync(join(here.workspace, 'MEMORY.md'), 'utf8')).toContain('bakery called Qamar');
     expect(here.pinned).toBe(true);
     // one manager among this workspace's bots, beside its own default bot; Ada is Personal's only
-    expect(core().services.bots.list().filter((b) => b.name === 'Office manager')).toHaveLength(1);
+    expect(core().services.bots.list().filter((b) => b.name === 'Labib')).toHaveLength(1);
     expect(core().services.bots.list().some((b) => b.id === ada.id)).toBe(false);
     // the state stayed in the computer's own folder: this workspace has no manager file or audit of its own
     expect(existsSync(join(clients.dataDir, MANAGER_FILE))).toBe(false);

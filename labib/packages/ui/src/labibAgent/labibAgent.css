@@ -1,0 +1,11 @@
+/* Labib's own agent's badge (item 49): the mark, small, beside its name; it never shrinks or wraps away from it */
+.lb-agent-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  line-height: 0;
+  margin-inline-start: 4px;
+}
+.lb-agent-badge img { border-radius: 4px; pointer-events: none; }

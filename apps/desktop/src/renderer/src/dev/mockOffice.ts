@@ -5,7 +5,8 @@
  * - `2`: the manager and Labib;
  * - `4`: the manager, Labib, Ledger and Scout.
  * The manager was made after the others, as on a real install, so it comes first only by the sidebar's order. It is
- * named in the window's language, as a computer names it in its system's.
+ * named in the window's language, as a computer names it in its system's: Labib («لبيب»), the system's own agent with
+ * its badge (item 49), and the seed's first bot, Labib too, is the Assistant («المساعد») as office-mcp names it.
  */
 import type { Bot, Message, Snapshot } from '@appubot/protocol';
 // the Office manager's own card words (office-mcp), read from its source so the preview shows what the core sends
@@ -32,7 +33,7 @@ export function mockOffice(s: Snapshot): Snapshot {
   const base = s.bots[0];
   const now = Date.now();
   const manager: Bot = {
-    ...base, id: OFFICE_ID, slug: 'office-manager', name: ar ? 'مدير المكتب' : 'Office manager',
+    ...base, id: OFFICE_ID, slug: 'office-manager', name: ar ? 'لبيب' : 'Labib',
     job: ar ? 'يرى كل المحادثات، ويكلّم أي وكيل، ويضبط لبيب بموافقتك' : 'Sees every conversation, talks to any agent, sets Labib up with your approval',
     color: '#0E7C66', shape: 'hex', avatarStyle: undefined, characterId: undefined, chief: false, computerUse: false, pinned: true,
     workspace: '/Users/sarthak/Labib/office-manager', createdAt: now - 3_600_000, updatedAt: now - 3_600_000,
@@ -45,7 +46,7 @@ export function mockOffice(s: Snapshot): Snapshot {
   const pinned = (b: Bot): boolean => (b.id === IDS.appu ? n >= 2 : b.id === IDS.ledger ? n === 4 : b.pinned);
   return {
     ...s,
-    bots: [...s.bots.map((b) => ({ ...b, pinned: pinned(b) })), ...(n === 4 ? [scout] : []), manager],
+    bots: [...s.bots.map((b) => ({ ...b, pinned: pinned(b), ...(b.id === IDS.appu ? { name: ar ? 'المساعد' : 'Assistant' } : {}) })), ...(n === 4 ? [scout] : []), manager],
     system: { ...s.system, officeManagerId: OFFICE_ID },
   };
 }
