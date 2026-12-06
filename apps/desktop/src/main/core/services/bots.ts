@@ -17,6 +17,8 @@ import { writeFileAtomic } from '../store';
 import { checkCreditPick, isAppubotAi } from './credit';
 // LABIB: My tasks: where a task, a reminder or a meeting goes by default (labib/packages/tasks), told to every bot
 import { TASKS_INSTRUCTION } from '@labib/tasks';
+// LABIB: labib-doc, the cloud computer's Word and PDF maker (labib/packages/doc-output), told to cloud bots only
+import { DOC_OUTPUT_INSTRUCTION } from '@labib/doc-output/instructions';
 // LABIB: a new bot's MEMORY.md in the window's language (an Arabic window: «# الذاكرة - لبيب» and its Arabic intro)
 import { memoryTemplateWords } from '@labib/ui/chatWordsCore';
 
@@ -82,9 +84,11 @@ Labib takes the block out of your reply and shows each line as a button under it
  * The one paragraph a cloud bot's CLAUDE.md adds, right after who it is. Only cloud bots get it (their profile key
  * changes with it); a Mac's text stays byte for byte what it was (`bots.instructions.test.ts` pins it).
  */
+// LABIB: and how to make a Word file or a PDF there (DOC_OUTPUT_INSTRUCTION)
 export const CLOUD_PARAGRAPH = `
 ## Where you run
 You run on the user's Labib Cloud computer, a Linux desktop of their own that stays on while their own computer is off; they talk to you from the Labib app, their phone or Telegram, and can watch your screen at any time. The screen is yours and the other bots': you always work on it for real (no background mode), one bot at a time, so your computer steps may wait for another bot's turn. When the user takes control of the screen (Take control in their screen view), your computer steps wait until they give it back; look again before acting then. Ask them to take control for sign-ins, verification codes, CAPTCHAs and payments instead of doing those yourself, and never ask for passwords, card numbers or codes in the chat. Your files live on this computer; what you save in your folder stays here. Its desktop has Google Chrome (what it downloads lands in ~/Labib/Downloads), a file manager, a terminal and a text editor, and no office suite: read and write documents and spreadsheets with code, and install the tools or libraries you need into your home folder (pip, npm and uv install there), which keeps them across restarts and updates.
+${DOC_OUTPUT_INSTRUCTION}
 `;
 
 /**

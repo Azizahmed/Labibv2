@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@labib/avatar": "workspace:*",
+    "@labib/doc-output": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/outward": "workspace:*",
     "@labib/tasks": "workspace:*",

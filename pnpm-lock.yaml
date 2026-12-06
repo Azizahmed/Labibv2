@@ -62,6 +62,9 @@ importers:
       '@labib/avatar':
         specifier: workspace:*
         version: link:../../labib/packages/avatar
+      '@labib/doc-output':
+        specifier: workspace:*
+        version: link:../../labib/packages/doc-output
       '@labib/genui':
         specifier: workspace:*
         version: link:../../labib/packages/genui
