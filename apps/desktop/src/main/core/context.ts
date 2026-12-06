@@ -414,6 +414,9 @@ export interface CoreDeps {
   packageRunner?: Partial<PackageRunner>;
   /** override the home folder searched for agent profiles (`~/.claude-*`, Synara's) and for the agents' logs Usage reads (tests) */
   homeDir?: string;
+  // LABIB: storage minimization hooks (Electron web HTTP cache sweep, temp dir override in tests)
+  clearWebCache?: () => Promise<void>;
+  storageTmpDir?: string;
   // LABIB: Labib's hosts (CoreDeps seam): the core asks the host and never imports Labib's code
   /**
    * Labib: on a computer whose agents run as a user of their own, hands a file or folder the core made for them (with a

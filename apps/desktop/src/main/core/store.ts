@@ -10,6 +10,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Bot, Channel, FileAttachment, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
@@ -52,7 +53,7 @@ function guardOf(path: string): { dir: string; check: () => boolean } | undefine
 }
 
 /** `mode` applies to the new file (0o600 keeps secrets readable by the user only). */
-export function writeFileAtomic(path: string, data: string, mode?: number): void {
+export function writeFileAtomic(path: string, data: string | Uint8Array, mode?: number): void {
   const guard = guardOf(path);
   if (guard) {
     if (!guard.check()) throw new Error(`${guard.dir} is not available for writing`);
@@ -314,7 +315,13 @@ export class ThreadStore {
     if (list) {
       this.chunks.delete(key);
     } else {
-      try { list = parseMessages(readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`))?.messages); }
+      try {
+        const gz = join(this.archiveDir(id), `${n}.json.gz`);
+        const raw = existsSync(gz)
+          ? (JSON.parse(gunzipSync(readFileSync(gz)).toString('utf8')) as { messages: unknown })
+          : readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`));
+        list = parseMessages(raw?.messages);
+      }
       catch (e) { this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e)); list = []; }
     }
     this.chunks.set(key, list);
@@ -396,7 +403,7 @@ export class ThreadStore {
     const n = (refs[refs.length - 1]?.n ?? 0) + 1;
     let first = Infinity, last = -Infinity;
     for (const m of moved) { first = Math.min(first, m.createdAt); last = Math.max(last, m.createdAt); }
-    writeFileAtomic(join(this.archiveDir(id), `${n}.json`), JSON.stringify({ threadId: id, messages: moved }));
+    writeFileAtomic(join(this.archiveDir(id), `${n}.json.gz`), gzipSync(Buffer.from(JSON.stringify({ threadId: id, messages: moved }), 'utf8')));
     this.refs.set(id, [...refs, { n, count: moved.length, first, last }]);
     messages.splice(0, k);
     this.chunks.set(`${id}#${n}`, moved);

@@ -9,7 +9,7 @@ import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Notification, app, nativeImage, powerMonitor, safeStorage, shell } from 'electron';
+import { Notification, app, nativeImage, powerMonitor, safeStorage, session, shell } from 'electron';
 import { createAgentRuntime } from '@appubot/agent-runtime';
 import { computerUseSupported } from '@appubot/protocol';
 // LABIB: the one seam of the main process (labib/packages/wiring): Labib's parts for `createCore` (the Office manager),
@@ -232,6 +232,7 @@ async function main(): Promise<void> {
     computerStartAfter,
     runtime: (hooks) => createAgentRuntime({ hooks, dataDir: paths.dataDir }),
     imageCodec: jpegCodec,
+    clearWebCache: async () => { await session.fromPartition('persist:labib-web').clearCache(); },
     svgToJpeg,
     pageFont,
     // secrets (the Vault, connectors, chat channels), sealed with the OS keychain; Linux without a keyring (whose

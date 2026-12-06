@@ -29,6 +29,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, appendFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { SHARE_KEY_RE, SHARE_LIMITS, type MethodParams, type MethodResult, type SharedPage } from '@appubot/protocol';
 import { BUSY, GONE, DONT_SHARE, SHARE, SHARE_ERRORS, askShareText, isShare, langOf, type ShareErrorCode } from './strings';
 import { PUBLIC_HEADERS, messageDocument, pagePreview, publicDocument } from './document';
@@ -113,6 +114,29 @@ export interface ShareHostApi {
 export const newShareKey = (): string => randomBytes(32).toString('base64url');
 const newShareId = (): string => `shr_${randomBytes(9).toString('base64url')}`;
 
+/** Rotate `audit.jsonl` once it exceeds 5 MB, keeping at most 10 gzipped archives (`.1.gz` … `.10.gz`). */
+export const SHARE_AUDIT_MAX_BYTES = 5 * 1024 * 1024;
+export const SHARE_AUDIT_MAX_ROTATED = 10;
+
+export function rotateShareAudit(file: string, maxBytes = SHARE_AUDIT_MAX_BYTES, maxFiles = SHARE_AUDIT_MAX_ROTATED): boolean {
+  if (!existsSync(file)) return false;
+  let size = 0;
+  try { size = statSync(file).size; } catch { return false; }
+  if (size <= maxBytes) return false;
+  try { rmSync(`${file}.${maxFiles}.gz`, { force: true }); } catch { /* ignore */ }
+  for (let i = maxFiles - 1; i >= 1; i--) {
+    const src = `${file}.${i}.gz`;
+    if (existsSync(src)) renameSync(src, `${file}.${i + 1}.gz`);
+  }
+  const gz = gzipSync(readFileSync(file));
+  const tmp = `${file}.1.gz.${process.pid}.tmp`;
+  writeFileSync(tmp, gz, { mode: 0o600 });
+  renameSync(tmp, `${file}.1.gz`);
+  try { chmodSync(`${file}.1.gz`, 0o600); } catch { /* not every fs keeps modes */ }
+  rmSync(file, { force: true });
+  return true;
+}
+
 function writePrivate(file: string, text: string): void {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, text, { mode: 0o600 });
@@ -166,6 +190,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
   const audit = (event: 'shared' | 'declined' | 'unanswered' | 'revoked' | 'expired', f: Record<string, unknown>) => {
     try {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
+      rotateShareAudit(auditFile);
       appendFileSync(auditFile, `${JSON.stringify({ at: new Date(now()).toISOString(), event, ...f })}\n`, { mode: 0o600 });
     } catch (e) {
       core.log.warn(`share: the audit could not be written: ${e instanceof Error ? e.message : String(e)}`);
