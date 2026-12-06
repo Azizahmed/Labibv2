@@ -7,14 +7,15 @@
  * settings change; voice models and downloaded agents are only measured (Settings › Voice and Agents remove them).
  */
 import { existsSync, realpathSync } from 'node:fs';
-import { lstat, readdir, rm, stat } from 'node:fs/promises';
+import { lstat, readdir, rm, stat, statfs } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import type { Settings, StorageItem, StorageSummary } from '@appubot/protocol';
+import type { DiskInfo, Settings, StorageItem, StorageSummary } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
 import { agentDirOf } from '../context';
 import { errMsg } from '../util';
+import { measureAgentSessions, pruneIdleAgentSessions } from './agentSessions';
 import { CLOUD_FILES_DIR, cloudFilesSize, copyBytes, sweepCloudFiles } from './cloudFiles';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -37,6 +38,27 @@ const tick = (): Promise<void> => new Promise((r) => setImmediate(r));
 
 function safeReal(p: string): string {
   try { return realpathSync(p); } catch { return resolve(p); }
+}
+
+/** Bytes that will actually be reclaimed when deleting `dir` (only files with nlink <= 1; hardlinked blobs are counted when unlinked in sweepBlobs). */
+async function uniqueFolderBytes(dir: string): Promise<number> {
+  let bytes = 0;
+  const walk = async (d: string): Promise<void> => {
+    let entries;
+    try { entries = await readdir(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) await walk(p);
+      else if (e.isFile()) {
+        try {
+          const st = await lstat(p);
+          if (st.nlink <= 1) bytes += st.size;
+        } catch { /* gone */ }
+      }
+    }
+  };
+  await walk(dir);
+  return bytes;
 }
 
 /** bytes and files under `dir` (symlinks not followed, hardlinks counted once), yielding now and then so a big folder never blocks */
@@ -109,7 +131,8 @@ export class StorageService {
     ctx.s.settings.onChange((next, prev) => {
       const a = next.storage, b = prev.storage;
       // a shorter keep takes effect now, not at the next sweep
-      if ((a.filesDays && a.filesDays !== b.filesDays) || a.logsDays !== b.logsDays || (a.cloudCopyMb ?? 0) < (b.cloudCopyMb ?? 0)) void this.clean().catch(() => undefined);
+      const sessionShorter = (a.sessionDays ?? 0) > 0 && a.sessionDays !== b.sessionDays && ((b.sessionDays ?? 0) === 0 || (a.sessionDays ?? 0) < (b.sessionDays ?? 0));
+      if ((a.filesDays && a.filesDays !== b.filesDays) || a.logsDays !== b.logsDays || (a.cloudCopyMb ?? 0) < (b.cloudCopyMb ?? 0) || sessionShorter) void this.clean().catch(() => undefined);
     });
   }
 
@@ -122,6 +145,23 @@ export class StorageService {
   }
 
   stop(): void { clearTimeout(this.timer); }
+
+  /** Filesystem capacity & pressure watermark for `dataDir` (80% high, 90% critical). */
+  async measureDisk(): Promise<DiskInfo | undefined> {
+    try {
+      const fn = this.ctx.deps?.statfs ?? statfs;
+      const st = await fn(this.ctx.paths.dataDir);
+      const totalBytes = Number(st.blocks) * Number(st.bsize);
+      const freeBytes = Number(st.bavail) * Number(st.bsize);
+      if (!Number.isFinite(totalBytes) || totalBytes <= 0) return undefined;
+      const used = Math.max(0, totalBytes - freeBytes);
+      const usedPct = Math.min(100, Math.max(0, Math.round((used / totalBytes) * 1000) / 10));
+      const pressure: DiskInfo['pressure'] = usedPct >= 90 ? 'critical' : usedPct >= 80 ? 'high' : 'normal';
+      return { totalBytes, freeBytes, usedPct, pressure };
+    } catch {
+      return undefined;
+    }
+  }
 
   async summary(): Promise<StorageSummary> {
     const { dataDir, filesDir, logsDir } = this.ctx.paths;
@@ -141,7 +181,41 @@ export class StorageService {
     // the pages and files kept of AppuBot computers (only where there are some: a cloud computer keeps none)
     const cloudRoot = join(dataDir, CLOUD_FILES_DIR);
     const cloud = cloudFilesSize(cloudRoot);
-    return { items, ...(cloud.count ? { cloudCopies: { ...cloud, path: cloudRoot } } : {}), cleanedAt: this.cleanedAt, freedBytes: this.freedBytes };
+
+    // Chat transcripts & compressed archives
+    const threadsDir = join(dataDir, 'threads');
+    const threadDirSize = await folderSize(threadsDir);
+    let threadsIndexBytes = 0;
+    try { threadsIndexBytes = (await lstat(join(dataDir, 'threads.json'))).size; } catch { /* none yet */ }
+    const threadCount = this.ctx.store.threads?.list?.().length;
+    const threads = { bytes: threadDirSize.bytes + threadsIndexBytes, ...(threadCount !== undefined ? { count: threadCount } : {}), path: threadsDir };
+
+    // Regenerable caches (cloud browser/package caches + files/.incoming)
+    const cacheDirs = [...this.cloudCacheDirs(), join(filesDir, '.incoming')];
+    let cacheBytes = 0, cacheCount = 0;
+    for (const d of cacheDirs) {
+      const sz = await folderSize(d);
+      cacheBytes += sz.bytes;
+      cacheCount += sz.count;
+    }
+    const caches = { bytes: cacheBytes, count: cacheCount, path: cacheDirs[0]! };
+
+    // ACP CLI agent sessions
+    const sessions = await measureAgentSessions(this.ctx);
+
+    // Filesystem pressure
+    const disk = await this.measureDisk();
+
+    return {
+      items,
+      ...(cloud.count ? { cloudCopies: { ...cloud, path: cloudRoot } } : {}),
+      threads,
+      caches,
+      sessions,
+      ...(disk ? { disk } : {}),
+      cleanedAt: this.cleanedAt,
+      freedBytes: this.freedBytes,
+    };
   }
 
   /** One clean-up at a time; a call while one runs gets its result. */
@@ -164,6 +238,18 @@ export class StorageService {
     await runIsolated('temp', () => this.sweepTemp(now));
     await runIsolated('caches', () => this.sweepCaches(now, CACHE_MAX_AGE_MS));
     await runIsolated('inboxes', () => this.sweepInboxes(now, INBOX_MAX_AGE_MS));
+    await runIsolated('sessions', async () => (await pruneIdleAgentSessions(this.ctx, { days: settings.sessionDays ?? 14, now })).freedBytes);
+
+    // Disk-pressure watermark: at >=80% used (high/critical), run an aggressive safe sweep
+    const disk = await this.measureDisk();
+    if (disk && (disk.pressure === 'high' || disk.pressure === 'critical')) {
+      this.ctx.log.warn(`storage: disk pressure ${disk.pressure} (${disk.usedPct}% used); running aggressive sweep`);
+      await runIsolated('pressure-caches', () => this.sweepCaches(now, 0));
+      await runIsolated('pressure-inboxes', () => this.sweepInboxes(now, 0));
+      const aggressiveDays = settings.sessionDays > 0 ? Math.min(settings.sessionDays, 3) : 3;
+      await runIsolated('pressure-sessions', async () => (await pruneIdleAgentSessions(this.ctx, { days: aggressiveDays, now })).freedBytes);
+    }
+
     this.cleanedAt = now;
     this.freedBytes = freed;
     if (freed) this.ctx.log.info(`storage: freed ${Math.round(freed / 1024)} KB`);
@@ -174,7 +260,9 @@ export class StorageService {
     const dir = this.ctx.paths.filesDir;
     const records = this.ctx.store.files.get();
     const cutoff = days > 0 ? now - days * DAY_MS : -Infinity;
-    const old = new Set(records.filter((r) => r.createdAt < cutoff).map((r) => r.id));
+    const oldRecords = records.filter((r) => r.createdAt < cutoff);
+    const old = new Set(oldRecords.map((r) => r.id));
+    const removedHashes = new Set(oldRecords.flatMap((r) => (r.sha256 ? [r.sha256] : [])));
     const kept = new Set(records.filter((r) => !old.has(r.id)).map((r) => r.id));
     let names: string[];
     try { names = await readdir(dir); } catch { return 0; }
@@ -186,12 +274,44 @@ export class StorageService {
         const st = await stat(p);
         if (!st.isDirectory()) continue;
         if (!old.has(name) && now - st.mtimeMs < ORPHAN_GRACE_MS) continue;
-        const { bytes } = await folderSize(p);
+        const uniqueBytes = await uniqueFolderBytes(p);
         await rm(p, { recursive: true, force: true });
-        freed += bytes;
+        freed += uniqueBytes;
       } catch (e) { this.ctx.log.warn(`storage: couldn't remove ${p}`, errMsg(e)); }
     }
     if (old.size) this.ctx.store.files.update((l) => l.filter((r) => !old.has(r.id)));
+    freed += await this.sweepBlobs(now, removedHashes);
+    return freed;
+  }
+
+  /** Reclaim unreferenced content-addressed blobs under `<filesDir>/_blobs/`. */
+  private async sweepBlobs(now: number, removedHashes: ReadonlySet<string>): Promise<number> {
+    const blobsDir = join(this.ctx.paths.filesDir, '_blobs');
+    let entries;
+    try { entries = await readdir(blobsDir, { withFileTypes: true }); } catch { return 0; }
+    const referenced = new Set<string>();
+    for (const r of this.ctx.store.files.get()) if (r.sha256) referenced.add(r.sha256);
+    let freed = 0;
+    for (const e of entries) {
+      if (!e.isFile() || e.isSymbolicLink()) continue;
+      const p = join(blobsDir, e.name);
+      try {
+        const st = await lstat(p);
+        if (e.name.endsWith('.tmp')) {
+          if (now - st.mtimeMs >= ORPHAN_GRACE_MS) {
+            await rm(p, { force: true });
+            freed += st.size;
+          }
+          continue;
+        }
+        // Any remaining hardlink in <filesDir>/<id>/<name> keeps the blob alive
+        if (st.nlink > 1 || referenced.has(e.name)) continue;
+        // Wait ORPHAN_GRACE_MS for unreferenced blobs unless explicitly dropped in this sweep
+        if (!removedHashes.has(e.name) && now - st.mtimeMs < ORPHAN_GRACE_MS) continue;
+        await rm(p, { force: true });
+        freed += st.size;
+      } catch { /* gone or inaccessible */ }
+    }
     return freed;
   }
 

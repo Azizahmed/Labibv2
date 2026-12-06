@@ -30,7 +30,7 @@ import { t } from '../../lib/i18n';
 
 type ImagePart = Extract<Part, { type: 'image' }>;
 
-export const imageSrc = (p: ImagePart): string => (p.data ? `data:${p.mimeType};base64,${p.data}` : p.url ? fileUrl(p.url) : '');
+export const imageSrc = (p: ImagePart): string => (p.data ? `data:${p.mimeType};base64,${p.data}` : p.url ? fileUrl(p.url) : p.fileId ? fileUrl(`/files/${p.fileId}`) : '');
 
 /** A picture in a message: an image part, or a file that is a picture (`sending`: still on its way from here). */
 export type Picture = { part: ImagePart } | { file: FileAttachment; sending?: string };
@@ -60,12 +60,13 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
   const file = 'file' in picture ? picture.file : undefined;
   const part = 'part' in picture ? picture.part : undefined;
   const sending = 'file' in picture ? picture.sending : undefined;
-  const fetched = useFileSrc(file ? (sending !== undefined ? { url: '', mimeType: file.mimeType } : file) : { url: part?.url ?? '', mimeType: part?.mimeType ?? '' });
+  const partUrl = part?.url || (part?.fileId ? `/files/${part.fileId}` : '');
+  const fetched = useFileSrc(file ? (sending !== undefined ? { url: '', mimeType: file.mimeType } : file) : { id: part?.fileId, url: partUrl, mimeType: part?.mimeType ?? '' });
   const src = part?.data ? `data:${part.mimeType};base64,${part.data}` : fetched;
   const remote = useRemoteComputer();
   const progress = progressLabel(useFileProgress(file && sending === undefined ? file : {}));
   const busy = sending !== undefined ? sending : progress;
-  const shapeKey = file ? `${remote ?? 'local'}:${file.id}` : part?.url ? `${remote ?? 'local'}:${part.url}` : undefined;
+  const shapeKey = file ? `${remote ?? 'local'}:${file.id}` : partUrl ? `${remote ?? 'local'}:${partUrl}` : undefined;
   const [shape, setShape] = useState(() => (shapeKey ? mediaShapes.get(shapeKey) : undefined));
   useEffect(() => {
     if (!single || !src) return;

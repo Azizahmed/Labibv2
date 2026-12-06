@@ -311,6 +311,18 @@ export class ChatService {
   }
 
   isBusy(threadId: string): boolean { return !!this.runs.get(threadId)?.inflight; }
+  /** Thread ids with an active, queued, or opening agent session (never pruned while live). */
+  liveThreadIds(): Set<string> {
+    const out = new Set<string>();
+    for (const [id, r] of this.runs) {
+      if (r.inflight || r.opening || r.queue.length > 0) { out.add(id); continue; }
+      if (r.sessionId) {
+        const st = this.ctx.runtime.getSession(r.sessionId)?.state;
+        if (st && st !== 'closed' && st !== 'error') out.add(id);
+      }
+    }
+    return out;
+  }
   /** The turn running in a thread: whose message it answers (`via`, `from`) and how deep a bots' exchange it is (`hop`). */
   runningJob(threadId: string): { via: Via; from?: Message['from']; hop?: number } | undefined {
     const job = this.runs.get(threadId)?.job;
@@ -356,7 +368,8 @@ export class ChatService {
       if (!rec) throw notFound('File', a.id);
       return this.ctx.s.files.ensureInInbox(rec, bot, thread.id);
     });
-    const images = p.images ?? [];
+    const rawImages = p.images ?? [];
+    const images: { mimeType: string; data: string }[] = [];
     const parts: Part[] = [];
     if (text.trim()) parts.push({ type: 'text', text });
     // a spoken message keeps its recording for replay; the bot gets only the words (never an attachment)
@@ -366,7 +379,11 @@ export class ChatService {
       if (!text.trim()) throw new RpcError('invalid_params', 'Nothing was heard in the recording');
       parts.push({ type: 'voice', file: this.ctx.s.files.toAttachment(rec), durationMs: p.voice.durationMs, kind: 'recording', transcript: text });
     }
-    for (const img of images) parts.push({ type: 'image', mimeType: img.mimeType, data: img.data });
+    for (const img of rawImages) {
+      const ext = this.externalizeImage(img, thread.id);
+      parts.push(ext.part);
+      images.push(ext.promptImage);
+    }
     for (const rec of attachments) parts.push({ type: 'file', file: this.ctx.s.files.toAttachment(rec) });
     if (!parts.length) throw new RpcError('invalid_params', 'Message is empty');
 
@@ -1481,7 +1498,8 @@ export class ChatService {
       // something new after the text (a tool, a plan): the text before it was not the reply's last words
       if (!idxMap.has(op.partIndex)) this.settleTail(run);
       const idx = this.mapIdx(idxMap, msg, op.partIndex, op.part);
-      const part = this.mergeTerminalOutput(msg.parts[idx], structuredClone(op.part));
+      let part = this.mergeTerminalOutput(msg.parts[idx], structuredClone(op.part));
+      if (part.type === 'image' && part.data) part = this.externalizeImage({ mimeType: part.mimeType, data: part.data }, threadId).part;
       setPart(msg, idx, part);
       this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
       threads.touchMessage(threadId);
@@ -1853,10 +1871,59 @@ export class ChatService {
     }
   }
 
+  /**
+   * Store an inline base64 image in content-addressed FilesService storage so thread JSON stays small.
+   * Large pasted PNGs (>500 KB) are compressed via `deps.imageCodec` when that produces smaller bytes.
+   */
+  private externalizeImage(
+    img: { mimeType: string; data: string },
+    threadId: string,
+  ): { part: Extract<Part, { type: 'image' }>; promptImage: { mimeType: string; data: string } } {
+    const PNG_COMPRESS_MIN_BYTES = 500 * 1024;
+    let buf: Buffer;
+    try { buf = Buffer.from(img.data, 'base64'); }
+    catch { return { part: { type: 'image', mimeType: img.mimeType, data: img.data }, promptImage: img }; }
+    let storeBuf = buf;
+    let storeMime = img.mimeType;
+    let storeData = img.data;
+    if (img.mimeType === 'image/png' && buf.byteLength > PNG_COMPRESS_MIN_BYTES && this.ctx.deps.imageCodec) {
+      try {
+        const encoded = this.ctx.deps.imageCodec.encode(img.data, { maxDim: 4096, quality: 0.9 });
+        if (encoded) {
+          const encBuf = Buffer.from(encoded.data, 'base64');
+          if (encBuf.byteLength > 0 && encBuf.byteLength < buf.byteLength) {
+            storeBuf = encBuf;
+            storeMime = encoded.mimeType;
+            storeData = encoded.data;
+          }
+        }
+      } catch { /* fall back to original PNG */ }
+    }
+    try {
+      const rec = this.ctx.s.files.storeImage(storeBuf, storeMime, threadId);
+      return {
+        part: { type: 'image', mimeType: rec.mimeType, fileId: rec.id, url: rec.url, data: '' },
+        promptImage: { mimeType: storeMime, data: storeData },
+      };
+    } catch (e) {
+      this.ctx.log.warn('chat: externalizing inline image failed; keeping inline', errMsg(e));
+      return { part: { type: 'image', mimeType: storeMime, data: storeData }, promptImage: { mimeType: storeMime, data: storeData } };
+    }
+  }
+
   /** A turn again for a user message already in the thread (one queued when AppuBot restarted). */
   private jobFor(msg: Message, botId: string): Job {
     const text = msg.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n');
-    const images = msg.parts.flatMap((p) => (p.type === 'image' && p.data ? [{ mimeType: p.mimeType, data: p.data }] : []));
+    const images = msg.parts.flatMap((p) => {
+      if (p.type !== 'image') return [];
+      if (p.data) return [{ mimeType: p.mimeType, data: p.data }];
+      const fid = p.fileId ?? /^\/files\/([^/?#]+)/.exec(p.url ?? '')?.[1];
+      if (!fid) return [];
+      const rec = this.ctx.s.files.getRecord(fid);
+      if (!rec) return [];
+      try { return [{ mimeType: p.mimeType || rec.mimeType, data: readFileSync(rec.storedPath).toString('base64') }]; }
+      catch { return []; }
+    });
     const bot = this.ctx.s.bots.require(botId);
     const attachments = msg.parts.flatMap((p) => {
       if (p.type !== 'file') return [];

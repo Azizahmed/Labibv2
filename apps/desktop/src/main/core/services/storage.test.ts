@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SettingsSchema, type Bot, type Settings } from '@appubot/protocol';
+import { SettingsSchema, StorageSummarySchema, type Bot, type Settings } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import { deepMerge, silentLogger } from '../util';
@@ -18,10 +18,11 @@ interface SetupOpts {
   cloud?: boolean;
   bots?: Pick<Bot, 'id' | 'workspace'>[];
   clearWebCache?: () => Promise<void>;
+  usedPct?: number;
 }
 
 function setup(savedOrOpts: Record<string, unknown> | SetupOpts = {}) {
-  const opts: SetupOpts = ('saved' in savedOrOpts || 'cloud' in savedOrOpts || 'bots' in savedOrOpts || 'clearWebCache' in savedOrOpts)
+  const opts: SetupOpts = ('saved' in savedOrOpts || 'cloud' in savedOrOpts || 'bots' in savedOrOpts || 'clearWebCache' in savedOrOpts || 'usedPct' in savedOrOpts)
     ? (savedOrOpts as SetupOpts)
     : { saved: savedOrOpts as Record<string, unknown> };
   const root = mkdtempSync(join(tmpdir(), 'appubot-storage-'));
@@ -37,10 +38,12 @@ function setup(savedOrOpts: Record<string, unknown> | SetupOpts = {}) {
   let settings = SettingsSchema.parse(opts.saved ?? {});
   let records: FileRecord[] = [];
   const listeners = new Set<(n: Settings, p: Settings) => void>();
+  const usedPct = opts.usedPct ?? 40;
   const ctx = {
     deps: {
       homeDir,
       storageTmpDir,
+      statfs: async () => ({ bsize: 4096, blocks: 1000, bavail: Math.round(1000 * (1 - usedPct / 100)) }),
       ...(opts.clearWebCache ? { clearWebCache: opts.clearWebCache } : {}),
       ...(opts.cloud ? { cloud: { publicUrl: 'https://c.test', controlToken: 'tok', backendUrl: 'https://b.test', backendToken: 'bt', maxLiveSessions: 2 } } : {}),
     },
@@ -116,7 +119,7 @@ describe('StorageService', () => {
   it('cleans up at once when a setting gets shorter', async () => {
     const t = setup();
     const old = t.file('file_old', 40);
-    t.settings.update({ storage: { filesDays: 30, logsDays: 14, cloudCopyMb: 500 } });
+    t.settings.update({ storage: { filesDays: 30, logsDays: 14, cloudCopyMb: 500, sessionDays: 14 } });
     await t.svc.clean();
     expect(existsSync(old)).toBe(false);
   });
@@ -238,5 +241,38 @@ describe('StorageService', () => {
     expect(existsSync(userPlaced)).toBe(true);
     expect(existsSync(missingCanonical)).toBe(true);
     expect(s.freedBytes).toBe(600);
+  });
+
+  it('reports disk pressure watermarks and triggers aggressive safe sweep at >=80% and >=90%', async () => {
+    const botRoot = mkdtempSync(join(tmpdir(), 'appubot-pressure-inbox-'));
+    dirs.push(botRoot);
+    const inbox = join(botRoot, 'inbox');
+    mkdirSync(inbox, { recursive: true });
+
+    const freshBacked = join(inbox, 'fresh-backed.bin');
+    const userFile = join(inbox, 'user-kept.txt');
+    writeFileSync(freshBacked, 'f'.repeat(500));
+    writeFileSync(userFile, 'u'.repeat(500));
+
+    const t = setup({ cloud: true, usedPct: 92, bots: [{ id: 'bot_1', workspace: botRoot }] });
+    t.file('file_fresh', 0, true, { path: freshBacked });
+
+    const freshCache = join(t.homeDir, '.cache', 'pip', 'wheel.whl');
+    const cookies = join(t.homeDir, '.config', 'chromium', 'Default', 'Cookies');
+    for (const f of [freshCache, cookies]) {
+      mkdirSync(join(f, '..'), { recursive: true });
+      writeFileSync(f, 'c'.repeat(300));
+    }
+
+    const summary = await t.svc.clean();
+    expect(StorageSummarySchema.safeParse(summary).success).toBe(true);
+    expect(summary.disk?.pressure).toBe('critical');
+    expect(summary.disk?.usedPct).toBe(92);
+    // Aggressive sweep cleared fresh cache and fresh backed inbox copy while sparing cookies and user-placed files
+    expect(existsSync(freshCache)).toBe(false);
+    expect(existsSync(freshBacked)).toBe(false);
+    expect(existsSync(cookies)).toBe(true);
+    expect(existsSync(userFile)).toBe(true);
+    expect(summary.freedBytes).toBe(800);
   });
 });

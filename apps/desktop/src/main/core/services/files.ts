@@ -1,6 +1,6 @@
 /** File attachments: registry (files.json), uploads into bot inboxes, and delivery of agent files to the user. */
-import { createHmac, randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,6 +8,41 @@ import { machineName, newId, type Bot, type FileAttachment } from '@appubot/prot
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import { mimeFromName, RpcError } from '../util';
+
+const HASH_CHUNK = 1024 * 1024;
+let blobTmpCounter = 0;
+
+function sha256Bytes(data: Uint8Array): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+function sha256File(path: string): string {
+  const hash = createHash('sha256');
+  const fd = openSync(path, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(HASH_CHUNK);
+    for (;;) {
+      const n = readSync(fd, buf, 0, HASH_CHUNK, null);
+      if (n <= 0) break;
+      hash.update(buf.subarray(0, n));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return hash.digest('hex');
+}
+
+function linkOrCopy(src: string, dest: string): void {
+  try { linkSync(src, dest); }
+  catch { copyFileSync(src, dest); }
+}
+
+function imageExt(mimeType: string): string {
+  const sub = mimeType.toLowerCase().split(';')[0]?.split('/')[1] ?? '';
+  if (sub === 'jpeg' || sub === 'jpg') return 'jpg';
+  if (/^(png|webp|gif|bmp|avif|heic|heif|svg\+xml)$/.test(sub)) return sub === 'svg+xml' ? 'svg' : sub;
+  return 'bin';
+}
 
 /** A name every OS can save: no characters Windows refuses (a Telegram song "What?.mp3"), no trailing dots or spaces. */
 export function safeName(name: string): string {
@@ -49,6 +84,51 @@ export class FilesService {
   constructor(private ctx: CoreCtx) {}
 
   private get filesDir(): string { return this.ctx.paths.filesDir; }
+  private get blobsDir(): string { return join(this.filesDir, '_blobs'); }
+
+  /** Store bytes once under `<filesDir>/_blobs/<sha256>` and hardlink `<filesDir>/<id>/<name>` to it. */
+  private storeBlobFromBytes(data: Uint8Array, storedPath: string): string {
+    const hash = sha256Bytes(data);
+    const dir = this.blobsDir;
+    mkdirSync(dir, { recursive: true });
+    const blobPath = join(dir, hash);
+    if (!existsSync(blobPath)) {
+      const tmp = join(dir, `${hash}.${process.pid}.${++blobTmpCounter}.tmp`);
+      writeFileSync(tmp, data);
+      try { renameSync(tmp, blobPath); }
+      catch { try { rmSync(tmp, { force: true }); } catch { /* ignore */ } }
+    }
+    linkOrCopy(blobPath, storedPath);
+    return hash;
+  }
+
+  /** Store a file on disk once under `<filesDir>/_blobs/<sha256>` and hardlink `storedPath` to it. */
+  private storeBlobFromFile(srcPath: string, storedPath: string, moveSource: boolean): string {
+    const hash = sha256File(srcPath);
+    const dir = this.blobsDir;
+    mkdirSync(dir, { recursive: true });
+    const blobPath = join(dir, hash);
+    if (!existsSync(blobPath)) {
+      if (moveSource) {
+        try { renameSync(srcPath, blobPath); }
+        catch {
+          const tmp = join(dir, `${hash}.${process.pid}.${++blobTmpCounter}.tmp`);
+          copyFileSync(srcPath, tmp);
+          try { renameSync(tmp, blobPath); } catch { try { rmSync(tmp, { force: true }); } catch { /* ignore */ } }
+          try { rmSync(srcPath, { force: true }); } catch { /* ignore */ }
+        }
+      } else {
+        const tmp = join(dir, `${hash}.${process.pid}.${++blobTmpCounter}.tmp`);
+        copyFileSync(srcPath, tmp);
+        try { renameSync(tmp, blobPath); }
+        catch { try { rmSync(tmp, { force: true }); } catch { /* ignore */ } }
+      }
+    } else if (moveSource) {
+      try { rmSync(srcPath, { force: true }); } catch { /* ignore */ }
+    }
+    linkOrCopy(blobPath, storedPath);
+    return hash;
+  }
 
   getRecord(id: string): FileRecord | undefined { return this.ctx.store.files.get().find((f) => f.id === id); }
   /** A stored file's record by id (its inbox copy's `path` when a bot has one, its `storedPath` always). */
@@ -108,10 +188,10 @@ export class FilesService {
     const dir = join(this.filesDir, id);
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, name);
-    copyFileSync(rp, storedPath);
+    const sha256 = this.storeBlobFromFile(rp, storedPath, false);
     const rec = this.register({
       id, name, mimeType: mimeFromName(name), size: statSync(storedPath).size, url: `/files/${id}`, path: rp, caption,
-      storedPath, threadId, createdAt: Date.now(),
+      storedPath, threadId, createdAt: Date.now(), sha256,
     });
     const att = this.toAttachment(rec);
     this.ctx.bus.emit('file.created', att);
@@ -136,13 +216,28 @@ export class FilesService {
     const dir = join(this.filesDir, id);
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, name);
-    writeFileSync(storedPath, html, 'utf8');
+    const buf = Buffer.from(html, 'utf8');
+    const sha256 = this.storeBlobFromBytes(buf, storedPath);
     const rec = this.register({
-      id, name, mimeType: 'text/html', size: Buffer.byteLength(html), url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(),
+      id, name, mimeType: 'text/html', size: buf.byteLength, url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(), sha256,
     });
     const att = this.toAttachment(rec);
     this.ctx.bus.emit('file.created', att);
     return att;
+  }
+
+  /** Externalize an inline chat image (pasted or agent-emitted) into content-addressed file storage without inbox copy. */
+  storeImage(data: Uint8Array, mimeType: string, threadId?: string): FileRecord {
+    const id = newId('file');
+    const clean = safeName(`image.${imageExt(mimeType)}`);
+    const dir = join(this.filesDir, id);
+    mkdirSync(dir, { recursive: true });
+    const storedPath = join(dir, clean);
+    const sha256 = this.storeBlobFromBytes(data, storedPath);
+    return this.register({
+      id, name: clean, mimeType: mimeType || 'image/png', size: data.byteLength,
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), sha256,
+    });
   }
 
   pageViewKey(id: string): string {
@@ -163,10 +258,10 @@ export class FilesService {
     const dir = join(this.filesDir, id);
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, clean);
-    writeFileSync(storedPath, data);
+    const sha256 = this.storeBlobFromBytes(data, storedPath);
     let rec: FileRecord = {
       id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: data.byteLength,
-      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(),
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), sha256,
     };
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
     const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
@@ -189,10 +284,10 @@ export class FilesService {
     const dir = join(this.filesDir, id);
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, clean);
-    renameSync(tempPath, storedPath);
+    const sha256 = this.storeBlobFromFile(tempPath, storedPath, true);
     let rec: FileRecord = {
       id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: statSync(storedPath).size,
-      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(),
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), sha256,
     };
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
     const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;

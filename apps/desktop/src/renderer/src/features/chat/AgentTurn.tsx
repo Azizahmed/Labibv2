@@ -146,7 +146,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
 
 /** a picture the turn shows as itself: an image, or a file that is one */
 function pictureOf(part: Part): Picture | undefined {
-  if (part.type === 'image') return part.data || part.url ? { part } : undefined;
+  if (part.type === 'image') return part.data || part.url || part.fileId ? { part } : undefined;
   return part.type === 'file' && isPictureFile(part.file) ? { file: part.file } : undefined;
 }
 

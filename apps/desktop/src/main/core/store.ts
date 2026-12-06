@@ -11,10 +11,10 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import type { Bot, Channel, FileAttachment, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
+import type { Bot, Channel, FileAttachment, Group, Message, Part, Routine, Settings, Thread, Device, PushRegistration, ToolContent } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
-import { compareMessages, historyPage, type HistoryPageOptions } from '@appubot/chat-core';
+import { compareMessages, diffStat, historyPage, type HistoryPageOptions } from '@appubot/chat-core';
 import type { ProviderSpec } from '@appubot/agent-runtime';
 import type { Logger } from './util';
 import { silentLogger } from './util';
@@ -175,11 +175,72 @@ export interface StoredDirectApp {
   /** the app no longer takes the sign-in: connect it again */
   expired?: boolean;
 }
-export interface FileRecord extends FileAttachment { storedPath: string; threadId?: string; createdAt: number }
+export interface FileRecord extends FileAttachment { storedPath: string; threadId?: string; createdAt: number; sha256?: string }
 
 /** An archived chunk of a thread's older messages: `<n>.json` in its archive folder, with their time range. */
 export interface ArchiveRef { n: number; count: number; first: number; last: number }
 interface ThreadFile { thread: Thread; messages: Message[]; archive?: ArchiveRef[] }
+
+export const ARCHIVE_TOOL_MAX = 8192;
+export const ARCHIVE_COMPACT_SUFFIX = '… [compacted in archive]';
+
+function compactToolContent(c: ToolContent): ToolContent {
+  switch (c.type) {
+    case 'text':
+      return c.text.length > ARCHIVE_TOOL_MAX ? { ...c, text: c.text.slice(0, ARCHIVE_TOOL_MAX) + ARCHIVE_COMPACT_SUFFIX } : c;
+    case 'terminal':
+      return (c.output?.length ?? 0) > ARCHIVE_TOOL_MAX ? { ...c, output: c.output!.slice(0, ARCHIVE_TOOL_MAX) + ARCHIVE_COMPACT_SUFFIX } : c;
+    case 'diff': {
+      if ((c.oldText?.length ?? 0) + c.newText.length <= ARCHIVE_TOOL_MAX) return c;
+      const { added, removed } = diffStat(c);
+      return { type: 'text', text: `${c.path}: +${added} -${removed} lines ${ARCHIVE_COMPACT_SUFFIX}` };
+    }
+    default:
+      return c;
+  }
+}
+
+function compactPart(part: Part): Part {
+  if (part.type !== 'tool_call') return part;
+  let changed = false;
+  let rawOutput = part.rawOutput;
+  if (typeof rawOutput === 'string') {
+    if (rawOutput.length > ARCHIVE_TOOL_MAX) {
+      rawOutput = rawOutput.slice(0, ARCHIVE_TOOL_MAX) + ARCHIVE_COMPACT_SUFFIX;
+      changed = true;
+    }
+  } else if (rawOutput !== undefined) {
+    try {
+      const s = JSON.stringify(rawOutput);
+      if (s && s.length > ARCHIVE_TOOL_MAX) {
+        rawOutput = s.slice(0, ARCHIVE_TOOL_MAX) + ARCHIVE_COMPACT_SUFFIX;
+        changed = true;
+      }
+    } catch { /* keep as is */ }
+  }
+  const nextContent = part.content.map((c) => {
+    const out = compactToolContent(c);
+    if (out !== c) changed = true;
+    return out;
+  });
+  return changed ? { ...part, content: nextContent, ...(rawOutput !== undefined ? { rawOutput } : {}) } : part;
+}
+
+/**
+ * Compact oversized `tool_call` payloads when messages move into an immutable `.json.gz` archive chunk.
+ * Never alters hot messages or any non-`tool_call` parts (text, thought, file, image, page, component, app, question).
+ */
+export function compactArchivedMessages(messages: readonly Message[]): Message[] {
+  return messages.map((m) => {
+    let changed = false;
+    const parts = m.parts.map((p) => {
+      const out = compactPart(p);
+      if (out !== p) changed = true;
+      return out;
+    });
+    return changed ? { ...m, parts } : m;
+  });
+}
 
 export interface ThreadStoreOptions {
   debounceMs?: number;
@@ -191,6 +252,8 @@ export interface ThreadStoreOptions {
   hotMaxBytes?: number;
   /** archived chunks kept in memory */
   chunkCache?: number;
+  /** compact oversized `tool_call` payloads when writing archive chunks (default true) */
+  compactArchive?: boolean;
 }
 
 /**
@@ -239,7 +302,13 @@ export class ThreadStore {
 
   constructor(dataDir: string, private log: Logger = silentLogger, opts: ThreadStoreOptions = {}) {
     this.debounceMs = opts.debounceMs ?? 500;
-    this.o = { hotMax: opts.hotMax ?? 600, hotKeep: opts.hotKeep ?? 200, hotMaxBytes: opts.hotMaxBytes ?? 8_000_000, chunkCache: opts.chunkCache ?? 24 };
+    this.o = {
+      hotMax: opts.hotMax ?? 600,
+      hotKeep: opts.hotKeep ?? 200,
+      hotMaxBytes: opts.hotMaxBytes ?? 8_000_000,
+      chunkCache: opts.chunkCache ?? 24,
+      compactArchive: opts.compactArchive ?? true,
+    };
     this.dir = join(dataDir, 'threads');
     mkdirSync(this.dir, { recursive: true });
     const indexPath = join(dataDir, 'threads.json');
@@ -399,16 +468,17 @@ export class ThreadStore {
     while (k < messages.length - keep && messages[k]!.status !== 'streaming') k++;
     if (!k) return false;
     const moved = messages.slice(0, k);
+    const archived = this.o.compactArchive ? compactArchivedMessages(moved) : moved;
     const refs = this.refs.get(id) ?? [];
     const n = (refs[refs.length - 1]?.n ?? 0) + 1;
     let first = Infinity, last = -Infinity;
-    for (const m of moved) { first = Math.min(first, m.createdAt); last = Math.max(last, m.createdAt); }
-    writeFileAtomic(join(this.archiveDir(id), `${n}.json.gz`), gzipSync(Buffer.from(JSON.stringify({ threadId: id, messages: moved }), 'utf8')));
-    this.refs.set(id, [...refs, { n, count: moved.length, first, last }]);
+    for (const m of archived) { first = Math.min(first, m.createdAt); last = Math.max(last, m.createdAt); }
+    writeFileAtomic(join(this.archiveDir(id), `${n}.json.gz`), gzipSync(Buffer.from(JSON.stringify({ threadId: id, messages: archived }), 'utf8')));
+    this.refs.set(id, [...refs, { n, count: archived.length, first, last }]);
     messages.splice(0, k);
-    this.chunks.set(`${id}#${n}`, moved);
+    this.chunks.set(`${id}#${n}`, archived);
     while (this.chunks.size > this.o.chunkCache) this.chunks.delete(this.chunks.keys().next().value!);
-    this.log.info(`store: archived ${moved.length} older messages of thread ${id} (chunk ${n})`);
+    this.log.info(`store: archived ${archived.length} older messages of thread ${id} (chunk ${n})`);
     return true;
   }
 

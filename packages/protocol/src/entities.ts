@@ -546,7 +546,7 @@ export const PartSchema = z.discriminatedUnion('type', [
   /** `said`: a message the bot sent on its own (`send_message`), a chat bubble of its own wherever it falls in the turn */
   z.object({ type: z.literal('text'), text: z.string(), said: z.boolean().optional() }),
   z.object({ type: z.literal('thought'), text: z.string() }),
-  z.object({ type: z.literal('image'), mimeType: z.string(), data: z.string().optional(), url: z.string().optional() }),
+  z.object({ type: z.literal('image'), mimeType: z.string(), data: z.string().optional(), url: z.string().optional(), fileId: Id.optional() }),
   z.object({ type: z.literal('file'), file: FileAttachmentSchema }),
   z.object({
     type: z.literal('tool_call'),
@@ -1210,7 +1210,12 @@ export const SettingsSchema = z.object({
      * in MB: the least recently shown go first (`CLOUD_COPY_MB` choices in Settings › Storage).
      */
     cloudCopyMb: z.number().int().min(50).max(20_000).default(500),
-  }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500 }),
+    /**
+     * Idle ACP CLI session histories (Claude Code, Codex, OpenCode) belonging to threads untouched for more than
+     * `sessionDays` days are pruned (0: keep forever). Chat transcripts stay intact.
+     */
+    sessionDays: z.number().int().min(0).default(14),
+  }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500, sessionDays: 14 }),
   /**
    * LABIB: resting when idle (labib/packages/hibernate, Settings › General): after `afterMinutes` with nothing going on,
    * this computer's Labib quits and leaves a small program that starts it again when it is needed (Linux for now).
@@ -1232,6 +1237,16 @@ export const UNDO_SECONDS_CHOICES = [3, 5, 8, 10, 15, 30] as const;
 export const REST_AFTER_CHOICES = [30, 60, 120, 240, 480] as const;
 
 /* ---------- storage: what AppuBot keeps on this computer (Settings › Storage) ---------- */
+export const DiskPressureSchema = z.enum(['normal', 'high', 'critical']);
+export type DiskPressure = z.infer<typeof DiskPressureSchema>;
+export const DiskInfoSchema = z.object({
+  totalBytes: z.number(),
+  freeBytes: z.number(),
+  usedPct: z.number(),
+  pressure: DiskPressureSchema,
+});
+export type DiskInfo = z.infer<typeof DiskInfoSchema>;
+
 export const StorageItemSchema = z.object({
   id: z.enum(['files', 'logs', 'voice', 'agents']),
   bytes: z.number(),
@@ -1241,6 +1256,7 @@ export const StorageItemSchema = z.object({
   path: z.string(),
 });
 export type StorageItem = z.infer<typeof StorageItemSchema>;
+const StorageExtraPartSchema = z.object({ bytes: z.number(), count: z.number().optional(), path: z.string() });
 export const StorageSummarySchema = z.object({
   items: z.array(StorageItemSchema),
   /**
@@ -1248,6 +1264,14 @@ export const StorageSummarySchema = z.object({
    * absent from a computer that keeps none (not an item, so an app that predates it lists the rest as before).
    */
   cloudCopies: z.object({ bytes: z.number(), count: z.number(), path: z.string() }).optional(),
+  /** chat history & compressed archive chunks (optional top-level for backward compatibility with older clients) */
+  threads: StorageExtraPartSchema.optional(),
+  /** regenerable browser/package/incoming caches (optional top-level for backward compatibility) */
+  caches: StorageExtraPartSchema.optional(),
+  /** ACP agent CLI session histories (optional top-level for backward compatibility) */
+  sessions: StorageExtraPartSchema.optional(),
+  /** filesystem capacity and pressure watermark for `dataDir` */
+  disk: DiskInfoSchema.optional(),
   /** the last clean-up: when, and how much it freed */
   cleanedAt: z.number().optional(),
   freedBytes: z.number().optional(),
