@@ -2,11 +2,13 @@
  * The audit keeps no secret (Jadawel 1171 #62): the computer's known secrets (the Vault's values, agents' keys) are
  * hidden by value, not only key-shaped text, and a call's outcome goes through the same redaction as its arguments.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AUDIT_FILE } from '../src';
-import { auditLine } from '../src/audit';
+import { auditLine, readAudit, rotateAuditFile } from '../src/audit';
 import { startOffice, type Office } from './harness';
 
 /** a Vault value with no key's shape: only the by-value net can catch it */
@@ -32,5 +34,32 @@ describe('the Office manager’s audit', () => {
     const line = auditLine({ botId: 'b', threadId: 't' }, 'office_message', 'error: the reply quoted sk-test-0000-FAKE-KEY-NOT-REAL-0000', { text: 'hi' });
     expect(line.outcome).not.toContain('sk-test-0000-FAKE-KEY-NOT-REAL-0000');
     expect(line.outcome).toContain('<hidden: looks like a key>');
+  });
+
+  it('rotates audit log to gzipped 0600 archives when over cap and retains at most 10', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'office-audit-rot-'));
+    try {
+      const file = join(dir, AUDIT_FILE);
+      for (let round = 1; round <= 12; round++) {
+        const line = auditLine({ botId: 'b', threadId: `t${round}` }, 'office_test', 'ok', { pad: 'x'.repeat(200) });
+        writeFileSync(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+        expect(rotateAuditFile(file, 100, 10)).toBe(true);
+      }
+      // Latest write stays in active file
+      const finalLine = auditLine({ botId: 'b', threadId: 't_final' }, 'office_test', 'ok');
+      writeFileSync(file, `${JSON.stringify(finalLine)}\n`, { mode: 0o600 });
+
+      expect(existsSync(`${file}.1.gz`)).toBe(true);
+      expect(existsSync(`${file}.10.gz`)).toBe(true);
+      expect(existsSync(`${file}.11.gz`)).toBe(false);
+      expect(statSync(`${file}.1.gz`).mode & 0o777).toBe(0o600);
+      expect(gunzipSync(readFileSync(`${file}.1.gz`)).toString('utf8')).toContain('t12');
+      expect(gunzipSync(readFileSync(`${file}.10.gz`)).toString('utf8')).toContain('t3');
+
+      const all = readAudit(file, { includeRotated: true });
+      expect(all.map((l) => l.threadId)).toEqual(['t3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12', 't_final']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -3,7 +3,7 @@
  * are shrunk through the image codec first, and stay a file link when even that doesn't fit.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Bot } from '@appubot/protocol';
@@ -90,5 +90,67 @@ describe('attached images', () => {
     encodedLength = 6_000_000;
     expect(await send(png(6000, 4000, 4_000_000))).toEqual([]);
     expect(encodes.map((e) => e.maxDim)).toEqual([2048, 2048, 2048, 2048, 1536, 1536, 1536, 1536, 1126, 1126, 1126, 1126]);
+  });
+
+  it('externalizes inline pasted images out of thread JSON while still sending base64 to the agent', async () => {
+    const thread = core.services.threads.chatFor(bot.id);
+    const raw = png(320, 240, 4096);
+    const b64 = Buffer.from(raw).toString('base64');
+    const before = runtime.prompts.length;
+    encodes.length = 0;
+
+    const { userMessage } = core.services.chat.send({
+      threadId: thread.id,
+      text: 'check pasted image',
+      images: [{ mimeType: 'image/png', data: b64 }],
+      attachments: [],
+    });
+    await vi.waitFor(() => expect(runtime.prompts.length).toBe(before + 1));
+    await vi.waitFor(() => expect(core.services.threads.require(thread.id).status).toBe('idle'));
+
+    const imgPart = userMessage.parts.find((p) => p.type === 'image');
+    expect(imgPart).toBeTruthy();
+    if (imgPart?.type === 'image') {
+      expect(imgPart.data).toBe('');
+      expect(imgPart.fileId).toMatch(/^file_/);
+      expect(imgPart.url).toBe(`/files/${imgPart.fileId}`);
+      const rec = core.services.files.getRecord(imgPart.fileId!);
+      expect(rec).toBeTruthy();
+      expect(existsSync(rec!.storedPath)).toBe(true);
+      expect(readFileSync(rec!.storedPath).equals(Buffer.from(raw))).toBe(true);
+    }
+
+    // Prompt still receives the inline base64 image block
+    const blocks = runtime.prompts.at(-1)!.blocks;
+    const sentImg = blocks.find((b) => b.type === 'image');
+    expect(sentImg).toEqual({ type: 'image', mimeType: 'image/png', data: b64 });
+
+    // Flushed thread JSON stays small (contains no inline base64 blob)
+    core.ctx.store.threads.flushThread(thread.id);
+    const diskJson = readFileSync(join(root, 'data', 'threads', `${thread.id}.json`), 'utf8');
+    expect(diskJson).not.toContain(b64);
+  });
+
+  it('compresses large pasted PNGs (>500 KB) via imageCodec when smaller while leaving small PNGs untouched', async () => {
+    const thread = core.services.threads.chatFor(bot.id);
+    const bigPng = png(1920, 1080, 600_000);
+    const bigB64 = Buffer.from(bigPng).toString('base64');
+    encodedLength = 4000;
+    encodes.length = 0;
+    const before = runtime.prompts.length;
+
+    const { userMessage } = core.services.chat.send({
+      threadId: thread.id,
+      text: 'big screenshot',
+      images: [{ mimeType: 'image/png', data: bigB64 }],
+      attachments: [],
+    });
+    await vi.waitFor(() => expect(runtime.prompts.length).toBe(before + 1));
+    await vi.waitFor(() => expect(core.services.threads.require(thread.id).status).toBe('idle'));
+
+    expect(encodes).toEqual([{ maxDim: 4096, quality: 0.9 }]);
+    const imgPart = userMessage.parts.find((p) => p.type === 'image');
+    expect(imgPart?.type === 'image' && imgPart.mimeType).toBe('image/jpeg');
+    expect(imgPart?.type === 'image' && imgPart.data).toBe('');
   });
 });

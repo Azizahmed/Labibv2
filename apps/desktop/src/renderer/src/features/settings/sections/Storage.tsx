@@ -3,11 +3,11 @@
 // files and its own logs (`settings.storage`; core `StorageService` deletes what's older, `storage.clean` at once).
 import { useEffect, useState } from 'react';
 import { bytes } from '@appubot/chat-core';
-import { agoWords, showInWords } from '@labib/ui/appWords'; // LABIB: the page in the interface's language
+import { agoWords, iso, showInWords } from '@labib/ui/appWords'; // LABIB: the page in the interface's language
 import { t, tn } from '../../../lib/i18n';
-import type { Settings, StorageItem, StorageSummary } from '@appubot/protocol';
+import type { DiskInfo, Settings, StorageItem, StorageSummary } from '@appubot/protocol';
 import { Button, Icon, Select, cn } from '../../../components/ui';
-import { Bot, Cloud, Eraser, FolderOpen, Mic, Paperclip, ScrollText, type IconComponent } from '../../../components/ui/icons';
+import { AlertTriangle, Bot, Cloud, Eraser, FolderOpen, HardDrive, MessageSquare, Mic, Paperclip, ScrollText, Terminal, type IconComponent } from '../../../components/ui/icons';
 import { RollingText } from '../../../components/rare/AnimatedCounter';
 import { call } from '../../../lib/actions';
 import { remember, useRemembered } from '../../../lib/remembered';
@@ -18,7 +18,7 @@ import { native } from '../../../lib/native';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsGroup, updateSettings } from './shared';
 
 /** a part of what AppuBot keeps: the computer's own items, and what this Mac keeps of AppuBot computers */
-type PartId = StorageItem['id'] | 'cloud';
+type PartId = StorageItem['id'] | 'cloud' | 'threads' | 'caches' | 'sessions';
 interface Part { id: PartId; bytes: number; count?: number; path?: string }
 
 /**
@@ -33,9 +33,13 @@ const PARTS: Record<PartId, { icon: IconComponent; fill: string }> = {
   voice: { icon: Mic, fill: 'bg-[#1baf7a] dark:bg-[#199e70]' },
   agents: { icon: Bot, fill: 'bg-[#eda100] dark:bg-[#c98500]' },
   cloud: { icon: Cloud, fill: 'bg-[#e87ba4] dark:bg-[#d55181]' },
+  threads: { icon: MessageSquare, fill: 'bg-[#6d5ce7] dark:bg-[#7c6ef0]' },
+  caches: { icon: HardDrive, fill: 'bg-[#0e9aa7] dark:bg-[#19b2bf]' },
+  sessions: { icon: Terminal, fill: 'bg-[#9b59b6] dark:bg-[#af7ac5]' },
 };
 
 const FILE_DAYS = [0, 30, 90, 180, 365];
+const SESSION_DAYS = [0, 7, 14, 30, 90];
 /** how much of each AppuBot computer's pages and files this Mac keeps to show them at once (`cloudCopyMb`) */
 const CLOUD_COPY_MB = [250, 500, 1000, 2000, 5000];
 const mbLabel = (mb: number): string => (mb >= 1000 ? `${mb / 1000} GB` : `${mb} MB`);
@@ -47,7 +51,12 @@ const daysLabel = (d: number): string => (d === 0 ? t('labib.app.storage.forever
 
 function countText(part: Part): string {
   if (part.count === undefined) return '';
-  return tn(`labib.app.storage.count.${part.id === 'files' ? 'files' : part.id === 'logs' ? 'logs' : 'items'}`, part.count);
+  const kind = part.id === 'files' ? 'files'
+    : part.id === 'logs' ? 'logs'
+      : part.id === 'threads' ? 'threads'
+        : part.id === 'sessions' ? 'sessions'
+          : 'items';
+  return tn(`labib.app.storage.count.${kind}`, part.count);
 }
 
 /** a part's share of the whole, for people: "under 1%" for a sliver, never "0%" for something that is there */
@@ -136,6 +145,41 @@ function PartRow({ part, total, hot, onHot }: { part: Part; total: number; hot: 
   );
 }
 
+function DiskPressureBanner({ disk, cleaning, onClean }: { disk: DiskInfo; cleaning: boolean; onClean: () => void }) {
+  if (disk.pressure === 'normal') return null;
+  const critical = disk.pressure === 'critical';
+  return (
+    <div
+      role={critical ? 'alert' : 'status'}
+      className={cn(
+        'flex flex-wrap items-center gap-3 rounded-card border px-4 py-3 text-start',
+        critical
+          ? 'border-danger/35 bg-danger/10 text-fg'
+          : 'border-[#eda100]/40 bg-[#eda100]/10 text-fg',
+      )}
+    >
+      <span className={cn('grid size-8 shrink-0 place-items-center rounded-control', critical ? 'bg-danger/15 text-danger' : 'bg-[#eda100]/20 text-[#b87a00] dark:text-[#f2b632]')}>
+        <Icon icon={AlertTriangle} size={16} />
+      </span>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-copy font-medium text-fg">
+          {t(critical ? 'labib.app.storage.diskCriticalTitle' : 'labib.app.storage.diskHighTitle')}
+        </p>
+        <p className="text-note text-fg-2">
+          {t('labib.app.storage.diskDesc', {
+            used: iso(`${Math.round(disk.usedPct)}%`),
+            free: iso(bytes(disk.freeBytes) || '0 B'),
+            total: iso(bytes(disk.totalBytes) || '0 B'),
+          })}
+        </p>
+      </div>
+      <Button size="xs" variant={critical ? 'danger' : 'secondary'} icon={Eraser} loading={cleaning} onClick={onClean} className="ms-auto shrink-0">
+        {t('labib.app.storage.cleanNow')}
+      </Button>
+    </div>
+  );
+}
+
 export function StorageSection() {
   const settings = useStore((s) => s.settings);
   const [cleaning, setCleaning] = useState(false);
@@ -161,10 +205,17 @@ export function StorageSection() {
   const computer = useThisComputer();
   if (!summary || !storage) return <SectionLoading />;
   // every part, the biggest first: the bar and the rows under it in one order
-  const parts: Part[] = [...summary.items, ...(summary.cloudCopies ? [{ id: 'cloud' as const, ...summary.cloudCopies }] : [])].sort((x, y) => y.bytes - x.bytes);
+  const parts: Part[] = [
+    ...summary.items,
+    ...(summary.threads ? [{ id: 'threads' as const, ...summary.threads }] : []),
+    ...(summary.caches ? [{ id: 'caches' as const, ...summary.caches }] : []),
+    ...(summary.sessions ? [{ id: 'sessions' as const, ...summary.sessions }] : []),
+    ...(summary.cloudCopies ? [{ id: 'cloud' as const, ...summary.cloudCopies }] : []),
+  ].sort((x, y) => y.bytes - x.bytes);
   const total = parts.reduce((n, i) => n + i.bytes, 0);
   return (
     <div className="space-y-6">
+      {summary.disk ? <DiskPressureBanner disk={summary.disk} cleaning={cleaning} onClean={() => void clean()} /> : null}
       <SettingsGroup
         // LABIB: in the interface's language
         title={t('labib.app.storage.title')}
@@ -188,6 +239,13 @@ export function StorageSection() {
             {LOG_DAYS.map((d) => <option key={d} value={d}>{daysLabel(d)}</option>)}
           </Select>
         </SettingRow>
+        {storage.sessionDays !== undefined ? (
+          <SettingRow title={t('labib.app.storage.keepSessions')} description={t('labib.app.storage.keepSessionsDesc')}>
+            <Select aria-label={t('labib.app.storage.keepSessions')} fit value={storage.sessionDays} onChange={(e) => set({ sessionDays: Number(e.target.value) })}>
+              {[...new Set([...SESSION_DAYS, storage.sessionDays])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{daysLabel(d)}</option>)}
+            </Select>
+          </SettingRow>
+        ) : null}
         {/* what this Mac keeps of AppuBot computers: only this Mac has such copies (a core from before has no setting) */}
         {!computer.remote && storage.cloudCopyMb !== undefined ? (
           <SettingRow

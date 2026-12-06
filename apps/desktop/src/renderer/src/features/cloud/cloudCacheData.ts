@@ -117,7 +117,7 @@ function isLight(p: Part): boolean {
 function lightPart(p: Part): Part {
   if (isLight(p)) return p;
   switch (p.type) {
-    case 'image': return { type: 'image', mimeType: p.mimeType, ...(p.url ? { url: p.url } : {}) };
+    case 'image': return { type: 'image', mimeType: p.mimeType, ...(p.url ? { url: p.url } : {}), ...(p.fileId ? { fileId: p.fileId } : {}) };
     case 'thought': return { ...p, text: cut(p.text, THOUGHT_MAX) };
     case 'tool_call': return lightTool(p);
     default: return p;

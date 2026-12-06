@@ -124,6 +124,12 @@ export const BACKUP_EXCLUDES: readonly string[] = [
   './home/.labib/voice-models',
   './home/.cache',
   './home/.npm',
+  './home/.local/share/pnpm/store',
+  './home/.config/chromium/Default/Cache',
+  './home/.config/chromium/Default/Code Cache',
+  './home/.config/chromium/Default/GPUCache',
+  './core/.labib/logs',
+  './core/.labib/files/.incoming',
 ];
 
 /**
@@ -132,7 +138,8 @@ export const BACKUP_EXCLUDES: readonly string[] = [
  */
 export function backupScript(bid: string): string {
   const part = `/backups/${bid}.tar.gz.part`;
-  const excludes = BACKUP_EXCLUDES.map((e) => `--exclude=${e}`).join(' ');
+  const quote = (s: string) => (/[\s'"]/.test(s) ? `'${s.replace(/'/g, "'\\''")}'` : s);
+  const excludes = BACKUP_EXCLUDES.map((e) => `--exclude=${quote(e)}`).join(' ');
   return `tar -czf ${part} --anchored ${excludes} -C /data . ; rc=$?; if [ "$rc" -le 1 ]; then mv ${part} /backups/${bid}.tar.gz; else rm -f ${part}; exit "$rc"; fi`;
 }
 

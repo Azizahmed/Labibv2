@@ -65,6 +65,7 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).get(
 let mockEndpoints: ModelEndpoint[] = typeof location !== 'undefined' && new URLSearchParams(location.search).has('endpoints')
   ? [{ id: 'ep_ollama', kind: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', models: ['gemma3:12b', 'qwen3-coder:30b'], keySaved: false, providerKey: 'ollama', createdAt: Date.now() }]
   : [];
+const mockDiskParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('disk') : null;
 const MOCK_STORAGE = {
   items: [
     { id: 'files' as const, bytes: 486_000_000, count: 312, path: '/Users/you/Library/Application Support/Labib/files' },
@@ -72,6 +73,14 @@ const MOCK_STORAGE = {
     { id: 'voice' as const, bytes: 1_020_000_000, path: '/Users/you/Library/Application Support/Labib/voice-models' },
     { id: 'agents' as const, bytes: 214_000_000, path: '/Users/you/Library/Application Support/Labib/agents' },
   ],
+  threads: { bytes: 18_500_000, count: 24, path: '/Users/you/Library/Application Support/Labib/threads' },
+  caches: { bytes: 96_000_000, count: 420, path: '/Users/you/Library/Application Support/Labib/files/.incoming' },
+  sessions: { bytes: 64_200_000, count: 18, path: '/Users/you/.claude/projects' },
+  disk: mockDiskParam === 'critical'
+    ? { totalBytes: 20_000_000_000, freeBytes: 1_400_000_000, usedPct: 93, pressure: 'critical' as const }
+    : mockDiskParam === 'high'
+      ? { totalBytes: 20_000_000_000, freeBytes: 3_200_000_000, usedPct: 84, pressure: 'high' as const }
+      : { totalBytes: 20_000_000_000, freeBytes: 8_400_000_000, usedPct: 58, pressure: 'normal' as const },
 };
 const notFound = (what: string): GatewayError => new GatewayError('not_found', `${what} not found`);
 
@@ -780,7 +789,12 @@ export function createHandlers(g: MockGateway): Handlers {
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },
     'storage.summary': () => MOCK_STORAGE,
-    'storage.clean': () => ({ ...MOCK_STORAGE, cleanedAt: Date.now(), freedBytes: 0 }),
+    'storage.clean': () => ({
+      ...MOCK_STORAGE,
+      caches: { ...MOCK_STORAGE.caches, bytes: 0, count: 0 },
+      cleanedAt: Date.now(),
+      freedBytes: MOCK_STORAGE.caches.bytes,
+    }),
 
     /* ---------- devices & pairing ---------- */
     'devices.list': () => g.db.devices,

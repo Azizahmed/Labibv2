@@ -110,6 +110,7 @@ function pictureOf(p: Part): Picture | null {
   if (p.type === 'image') {
     if (p.data) return { kind: 'data', mimeType: p.mimeType, data: p.data };
     if (p.url) return { kind: 'url', url: p.url, mimeType: p.mimeType };
+    if (p.fileId) return { kind: 'url', url: `/files/${p.fileId}`, mimeType: p.mimeType };
     return null;
   }
   if (p.type === 'file' && isPictureFile(p.file)) return { kind: 'file', file: p.file };

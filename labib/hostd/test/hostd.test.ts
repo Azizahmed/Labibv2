@@ -603,12 +603,15 @@ describe('labib-hostd backups: what is left out, single flight, unfinished archi
     s.fd.onJob = async (c) => { seen = c.spec.Cmd?.[0] ?? ''; return prev(c); };
     await s.hostd.createBackup(v.id, 'nightly');
     for (const p of ['./home/.local/share/claude', './home/.labib/free-agent', './home/.local/share/opencode/bin', './home/.labib/agents', './home/.labib/agent-tmp',
-      './home/.labib/agent-probe', './home/.labib/login-links', './home/.labib/voice-models', './home/.cache', './home/.npm']) {
+      './home/.labib/agent-probe', './home/.labib/login-links', './home/.labib/voice-models', './home/.cache', './home/.npm',
+      './home/.local/share/pnpm/store', './home/.config/chromium/Default/Cache', './home/.config/chromium/Default/GPUCache',
+      './core/.labib/logs', './core/.labib/files/.incoming']) {
       expect(seen, p).toContain(`--exclude=${p} `);
     }
+    expect(seen).toContain("--exclude='./home/.config/chromium/Default/Code Cache' ");
     // nothing that is a sign-in or the person's work is excluded, whole or by a parent
-    for (const keep of ['./home/.claude', './home/.claude.json', './home/.codex', './home/.config', './home/.labib/profiles', './home/.labib/members',
-      './home/.local/share/opencode/auth.json', './home/.local/share/opencode/opencode.db', './workspace', './core']) {
+    for (const keep of ['./home/.claude', './home/.claude.json', './home/.codex', './home/.config', './home/.config/chromium/Default/Cookies', './home/.labib/profiles', './home/.labib/members',
+      './home/.local/share/opencode/auth.json', './home/.local/share/opencode/opencode.db', './workspace', './core', './core/.labib/files/file_1/doc.pdf', './core/.labib-system/devices.json']) {
       expect(BACKUP_EXCLUDES.some((e) => keep === e || keep.startsWith(`${e}/`)), keep).toBe(false);
     }
   });
@@ -626,17 +629,21 @@ describe('labib-hostd backups: what is left out, single flight, unfinished archi
     const root = mkdtempSync(join(tmpdir(), 'hostd-tar-'));
     const files: Record<string, string> = {
       'home/.local/share/claude/versions/1': 'bin', 'home/.labib/free-agent/9/bin/opencode': 'bin', 'home/.cache/x': 'c', 'home/.npm/y': 'n',
+      'home/.local/share/pnpm/store/v3/a': 'p', 'home/.config/chromium/Default/Cache/data_0': 'ch', 'home/.config/chromium/Default/Code Cache/js/a': 'cc',
+      'home/.config/chromium/Default/GPUCache/index': 'gc', 'home/.config/chromium/Default/Cookies': 'ck',
       'home/.local/share/opencode/bin/rg': 'b', 'home/.local/share/opencode/auth.json': 'key', 'home/.claude/.credentials.json': 'cred', 'home/.claude.json': 'j',
-      'home/.codex/auth.json': 'cx', 'home/.labib/profiles/claude-code/ai/token': 't', 'workspace/bot/file.txt': 'work', 'core/.labib/chats.json': '[]',
+      'home/.codex/auth.json': 'cx', 'home/.labib/profiles/claude-code/ai/token': 't', 'workspace/bot/file.txt': 'work',
+      'core/.labib/chats.json': '[]', 'core/.labib/logs/appubot-2026-01-01.log': 'log', 'core/.labib/files/.incoming/up_1.part': 'part',
+      'core/.labib/files/file_1/doc.pdf': 'pdf', 'core/.labib-system/devices.json': '{}',
     };
     for (const [f, c] of Object.entries(files)) { mkdirSync(dirname(join(root, 'data', f)), { recursive: true }); writeFileSync(join(root, 'data', f), c); }
     mkdirSync(join(root, 'backups'));
     expect(runScript(root, 'nightly-20261128T020000000')).toEqual({ code: 0, out: ['nightly-20261128T020000000.tar.gz'] });
     const listed = execFileSync('tar', ['-tzf', join(root, 'backups', 'nightly-20261128T020000000.tar.gz')]).toString().split('\n');
-    for (const keep of ['home/.local/share/opencode/auth.json', 'home/.claude/.credentials.json', 'home/.claude.json', 'home/.codex/auth.json', 'home/.labib/profiles/claude-code/ai/token', 'workspace/bot/file.txt', 'core/.labib/chats.json']) {
+    for (const keep of ['home/.local/share/opencode/auth.json', 'home/.claude/.credentials.json', 'home/.claude.json', 'home/.codex/auth.json', 'home/.config/chromium/Default/Cookies', 'home/.labib/profiles/claude-code/ai/token', 'workspace/bot/file.txt', 'core/.labib/chats.json', 'core/.labib/files/file_1/doc.pdf', 'core/.labib-system/devices.json']) {
       expect(listed, keep).toContain(`./${keep}`);
     }
-    for (const gone of ['home/.local/share/claude/versions/1', 'home/.labib/free-agent/9/bin/opencode', 'home/.cache/x', 'home/.npm/y', 'home/.local/share/opencode/bin/rg']) {
+    for (const gone of ['home/.local/share/claude/versions/1', 'home/.labib/free-agent/9/bin/opencode', 'home/.cache/x', 'home/.npm/y', 'home/.local/share/pnpm/store/v3/a', 'home/.config/chromium/Default/Cache/data_0', 'home/.config/chromium/Default/Code Cache/js/a', 'home/.config/chromium/Default/GPUCache/index', 'home/.local/share/opencode/bin/rg', 'core/.labib/logs/appubot-2026-01-01.log', 'core/.labib/files/.incoming/up_1.part']) {
       expect(listed, gone).not.toContain(`./${gone}`);
     }
     rmSync(root, { recursive: true, force: true });
