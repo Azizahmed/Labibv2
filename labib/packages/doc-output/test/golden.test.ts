@@ -1,17 +1,20 @@
 /**
  * The version guard: labib-doc's add-on (filters/labib-direction.lua and src/ooxml.mjs) run with the real, pinned Weavon
  * release (test/weavon.ts finds or fetches it) on four documents in test/golden/, checking the XML that decides the
- * direction a reader sees. When a new Weavon breaks the add-on, this is the test that says so.
+ * direction a reader sees. When a new Weavon breaks the add-on, this is the test that says so. It also reads the Word,
+ * PowerPoint and Excel files in test/fixtures/read/ (made by python-docx, python-pptx and openpyxl, not by Weavon:
+ * scripts/make-read-fixtures.py) and makes the web pages (filters/labib-read.lua, filters/labib-html.lua and
+ * templates/labib.html).
  *
  * Skipped, with the reason, when the binary cannot be had (no network, not Linux). LABIB_GOLDEN_OUT=<dir> keeps the
  * files it makes, to render them (README.md, "Updating Weavon").
  */
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { convert, DEFAULT_FILTER } from '../src/cli.mjs';
+import { convert, DEFAULT_FILTER, read } from '../src/cli.mjs';
 import { LRM } from '../src/ooxml.mjs';
 import { readZip } from '../src/zip.mjs';
 import { findWeavon } from './weavon';
@@ -181,5 +184,175 @@ describe.skipIf(!weavon)('golden: the direction filter decides block by block', 
   it('takes the document\'s direction from lang when dir is not given', () => {
     expect(blocks('English.\n', ['-M', 'lang=ar'])).toEqual(['Div(dir=ltr lang=en: Para)']);
     expect(blocks('English.\n', [])).toEqual(['Para']);
+  });
+});
+
+/** the cells of each Markdown table row (header, separator and body rows alike) */
+const rows = (md: string) => md.split('\n').filter(l => l.startsWith('|')).map(l => l.slice(1, -1).split('|').map(c => c.trim()));
+
+describe.skipIf(!weavon)('golden: labib-doc read with the pinned Weavon, on files Weavon did not make', () => {
+  const READ = join(__dirname, 'fixtures', 'read');
+  let dir: string;
+  const keep = process.env.LABIB_GOLDEN_OUT;
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'labib-doc-golden-read-')); });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const readFixture = async (name: string) => {
+    const md = await read({ input: join(READ, name) }, { weavon, tmpDir: dir, timeoutMs: 30_000 });
+    if (keep) { mkdirSync(keep, { recursive: true }); writeFileSync(join(keep, `${name}.md`), `${md}\n`); }
+    return md;
+  };
+  /** every text the generator wrote (scripts/make-read-fixtures.py), letter for letter and in the order written */
+  const expectInOrder = (md: string, name: string) => {
+    const texts = JSON.parse(readFileSync(join(READ, `${name.replace(/\.\w+$/, '')}.expected.json`), 'utf8')) as string[];
+    let at = 0;
+    for (const t of texts) {
+      const i = md.indexOf(t, at);
+      expect(i, `"${t}" after offset ${at}`).toBeGreaterThanOrEqual(0);
+      at = i + t.length;
+    }
+    expect(md).not.toMatch(/data:|base64|media\/image|<img|<table|<div/);
+  };
+
+  it.each(['report-ar.docx', 'report-en.docx', 'mixed.docx', 'deck-ar.pptx', 'deck-en.pptx', 'budget-ar.xlsx', 'budget-en.xlsx'])(
+    '%s: every text comes back exactly (Arabic in logical order), in order, with no picture data', async name => {
+      expectInOrder(await readFixture(name), name);
+    });
+
+  it('Arabic Word file: headings, a list, the table\'s rows and columns, diacritics and lam-alef, the picture named', async () => {
+    const md = await readFixture('report-ar.docx');
+    expect(md.startsWith('# تقرير المبيعات للربع الثالث\n')).toBe(true);
+    expect(md).toContain('\n## أبرز الأهداف\n');
+    expect(md).toContain('\n- رفع رضا العملاء إلى ٩٠٪\n');
+    expect(rows(md)).toEqual([
+      ['المنطقة', 'المبيعات (ريال)', 'النمو'], ['---------', '-----------------', '-------'].map(() => expect.stringMatching(/^-+$/)),
+      ['الرياض', '1,250,000', '12%'], ['جدة', '980,500', '9%'], ['الدمام', '615,000', '21%'],
+    ]);
+    expect(md).toContain('قُلْ هُوَ اللَّهُ أَحَدٌ، والإدارة لا تألو جهدًا في خدمة العملاء.');
+    expect(md).toContain('*(image, not read)*');
+  });
+
+  it('mixed Word file: the Arabic line with English names and the English line both intact', async () => {
+    const md = await readFixture('mixed.docx');
+    expect(md).toContain('\nنستخدم Microsoft 365 و Salesforce CRM في إدارة علاقات العملاء منذ عام 2024.\n');
+    expect(md).toContain('\nThe dashboard refreshes every morning at 7:00 and sends a summary by email.\n');
+    expect(rows(md)[0]).toEqual(['البند', 'Item', 'المبلغ (SAR)']);
+  });
+
+  it('Arabic deck: one heading per slide, in order, the bullets, the table and the picture named', async () => {
+    const md = await readFixture('deck-ar.pptx');
+    const slides = [...md.matchAll(/^## (Slide \d+.*)$/gm)].map(m => m[1]);
+    expect(slides).toEqual([
+      'Slide 1: تقرير المبيعات للربع الثالث', 'Slide 2: أبرز الأهداف', 'Slide 3: المبيعات حسب المنطقة',
+      'Slide 4: شعار الشركة', 'Slide 5: الخطوات التالية',
+    ]);
+    const slide = (n: number) => md.split(/^## /m).find(s => s.startsWith(`Slide ${n}`))!;
+    for (const b of ['رفع رضا العملاء إلى ٩٠٪', 'أتمتة إصدار الفواتير', 'افتتاح فرع جديد في الدمام']) expect(slide(2)).toContain(`\n${b}\n`);
+    expect(rows(slide(3))[2]).toEqual(['الرياض', '1,250,000', '12%']);
+    expect(slide(4)).toContain('*(image, not read)*');
+    expect(slide(5)).toContain('لا تأجيل في تسليم التقارير');
+  });
+
+  it('two-sheet Arabic workbook: one section per sheet, in order, Arabic headers, whole numbers without .0, SAR amounts', async () => {
+    const md = await readFixture('budget-ar.xlsx');
+    expect([...md.matchAll(/^## (Sheet .*)$/gm)].map(m => m[1])).toEqual(['Sheet 1: الميزانية', 'Sheet 2: الإيرادات']);
+    const [budget, revenue] = md.split(/^## Sheet 2/m);
+    expect(rows(budget!)[0]).toEqual(['البند', 'المبلغ', 'الكمية', 'ملاحظات']);
+    expect(rows(budget!)[2]).toEqual(['التراخيص', '45000.5', '12', 'تُجدَّد سنويًا']);
+    expect(rows(budget!)[3]).toEqual(['الاستضافة', '12500', '1', 'لا تشمل النسخ الاحتياطي']);
+    expect(rows(revenue!)[0]).toEqual(['الشهر', 'الإيراد', 'العملاء']);
+    expect(rows(revenue!)[3]).toEqual(['فبراير', '135500.75', '362']);
+    expect(md.endsWith('*(This workbook also has 1 picture, not read.)*')).toBe(true);
+  });
+
+  it('a slide without a title and its speaker notes; a merged cell and a two-paragraph cell kept in a pipe table', async () => {
+    const deck = await readFixture('deck-en.pptx');
+    expect(deck.split('\n').filter(l => l.startsWith('## Slide'))).toEqual(['## Slide 1: Quarterly Sales Report', '## Slide 2: Goals', '## Slide 3: Sales by region', '## Slide 4']);
+    expect(deck.endsWith('## Slide 4\n\nThank you. Questions?\n\n> **Speaker notes:**\n>\n> Remind them the figures are before VAT.')).toBe(true);
+    const doc = await readFixture('mixed.docx');
+    const merged = rows(doc.slice(doc.indexOf('| الفترة')));
+    expect(merged[0]).toEqual(['الفترة', '', 'الملاحظات']);
+    expect(merged[2]).toEqual(['الربع الأول', 'Q1', 'تم التسليم / بانتظار الاعتماد']);
+    expect(merged[3]).toEqual(['الربع الثاني', '', '']);
+  });
+
+  it('refuses a PDF without running Weavon', async () => {
+    await expect(read({ input: join(dir, 'x.pdf') }, { weavon, hasProgram: () => false })).rejects.toThrow(/does not read PDFs: Weavon gives their Arabic in reverse order/);
+  });
+});
+
+describe.skipIf(!weavon)('golden: labib-doc --to html with the pinned Weavon', () => {
+  let dir: string;
+  const keep = process.env.LABIB_GOLDEN_OUT;
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'labib-doc-golden-html-')); });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const page = async (input: string, lang?: 'ar' | 'en') => {
+    const name = input.split('/').pop()!.replace(/\.md$/, '');
+    const out = await convert({ input, to: 'html', ...(lang ? { lang } : {}), output: join(dir, `${name}.html`) }, { weavon, tmpDir: dir, timeoutMs: 30_000 });
+    if (keep) { mkdirSync(keep, { recursive: true }); copyFileSync(out, join(keep, `${name}.html`)); }
+    return readFileSync(out, 'utf8');
+  };
+  /** the opening tag of the element that holds this text, the nearest one with a dir */
+  const dirOf = (html: string, text: string) => {
+    const at = html.indexOf(text);
+    if (at < 0) throw new Error(`no "${text}"`);
+    const tags = [...html.slice(0, at).matchAll(/<(\w+)\b[^>]*\sdir="[^"]*"[^>]*>/g)];
+    // the last opened element with a dir that is not closed before the text
+    for (const t of tags.reverse()) {
+      const close = html.indexOf(`</${t[1]}>`, t.index!);
+      if (close < 0 || close > at) return t[0];
+    }
+    return '';
+  };
+  const selfContained = (html: string) => {
+    expect(html).not.toMatch(/<link\b|<script\b[^>]*\ssrc=|@import|url\(\s*["']?https?:/i);
+    expect(html).not.toMatch(/\ssrc="(?!data:)[^"]*"/);
+    expect(html).not.toMatch(/text-align:\s*(left|right)\b/);
+  };
+
+  it('Arabic report: <html lang="ar" dir="rtl">, the English section wrapped left to right, Arabic exactly as written', async () => {
+    const html = await page(join(GOLDEN, 'report-ar.md'));
+    expect(html).toMatch(/^<!DOCTYPE html>\n<html lang="ar" dir="rtl">/);
+    expect(dirOf(html, 'English Section')).toMatch(/\sdir="ltr" lang="en"/);
+    expect(dirOf(html, 'This section is written')).toMatch(/\sdir="ltr" lang="en"/);
+    expect(dirOf(html, 'Excel هو البرنامج')).toBe('<html lang="ar" dir="rtl">');
+    expect(dirOf(html, 'The author keeps')).toBe('<div dir="rtl">');
+    expect(html).toContain('حققت الشركة نمواً في الإيرادات بنسبة 18% بفضل نظام Salesforce CRM الجديد.');
+    expect(html).toContain('<title>تقرير المبيعات للربع الثالث</title>');
+    expect(html).toContain('Noto Naskh Arabic');
+    expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1" />');
+    expect(html).toMatch(/<th style="text-align: end;">المبيعات \(ر\.س\)<\/th>/);
+    selfContained(html);
+  });
+
+  it('English report: <html lang="en" dir="ltr">, the Arabic section wrapped right to left', async () => {
+    const html = await page(join(GOLDEN, 'report-en.md'));
+    expect(html).toMatch(/<html lang="en" dir="ltr">/);
+    expect(dirOf(html, 'ملخص بالعربية')).toMatch(/\sdir="rtl" lang="ar"/);
+    expect(dirOf(html, 'Revenue grew')).toBe('<html lang="en" dir="ltr">');
+    selfContained(html);
+  });
+
+  it('mixed document: only the English paragraph is wrapped', async () => {
+    const html = await page(join(GOLDEN, 'mixed.md'), 'ar');
+    expect(html).toMatch(/<html lang="ar" dir="rtl">/);
+    expect(dirOf(html, 'The dashboard refreshes')).toBe('<div dir="ltr" lang="en">');
+    expect(dirOf(html, 'نستخدم Microsoft 365')).toBe('<html lang="ar" dir="rtl">');
+    selfContained(html);
+  });
+
+  it('embeds a local picture, and leaves out a web one and a missing one with a note', async () => {
+    const src = join(dir, 'pictures');
+    mkdirSync(src, { recursive: true });
+    // a 1×1 PNG
+    writeFileSync(join(src, 'logo.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+    writeFileSync(join(src, 'page.md'), '# صفحة\n\n![الشعار](logo.png)\n\n![صورة من الويب](https://example.com/x.png)\n\n![](gone.png)\n');
+    const html = await page(join(src, 'page.md'));
+    expect(html).toMatch(/<img src="data:image\/png;base64,iVBORw0KGgo/);
+    expect(html).toContain('<span class="labib-note">(image left out: صورة من الويب)</span>');
+    expect(html).toContain('<span class="labib-note">(image missing: gone.png)</span>');
+    expect(html).not.toContain('example.com');
+    selfContained(html);
   });
 });
