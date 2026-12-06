@@ -52,6 +52,33 @@ export function readZip(data) {
 }
 
 /**
+ * The names of a ZIP archive's file entries, from its central directory alone (nothing is inflated); empty when the data
+ * is not a ZIP archive.
+ * @param {Uint8Array} data
+ * @returns {string[]}
+ */
+export function zipNames(data) {
+  const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+  let end = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) {
+    if (buf.readUInt32LE(i) === END) { end = i; break; }
+  }
+  if (end < 0) return [];
+  const count = buf.readUInt16LE(end + 10);
+  let at = buf.readUInt32LE(end + 16);
+  /** @type {string[]} */
+  const names = [];
+  for (let n = 0; n < count; n++) {
+    if (at + 46 > buf.length || buf.readUInt32LE(at) !== CENTRAL) break;
+    const nameLen = buf.readUInt16LE(at + 28);
+    const name = buf.subarray(at + 46, at + 46 + nameLen).toString('utf8');
+    at += 46 + nameLen + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+    if (!name.endsWith('/')) names.push(name);
+  }
+  return names;
+}
+
+/**
  * A ZIP archive of these entries, in this order. `store` keeps them uncompressed, which makes the bytes depend on the
  * contents alone (the committed reference documents are compared byte for byte); otherwise they are deflated.
  * @param {Iterable<[string, string | Uint8Array]>} entries

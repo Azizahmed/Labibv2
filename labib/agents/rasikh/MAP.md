@@ -171,6 +171,7 @@ Each package is private ESM, run as source, and tested with `pnpm --filter @labi
 | `mcp-apps` | `CoreDeps.mcpApps` and `edge` | MCP Apps (`io.modelcontextprotocol/ui`): the CSP the resource declares, plus a permission per app per chat. |
 | `hibernate` | `labibBeforeStart` | After 2 h idle (`settings.rest.afterMinutes`), Labib quits into `labib-sleeper` (about 5.5 MB) and wakes on a routine, the gateway, Telegram, the relay or the tray. Linux only. Slack and Discord keep it awake. Test variables: `LABIB_HIBERNATE_AFTER_MS`, `LABIB_SLEEPER`. |
 | `vm-client` | `createLabibVm` | The client for `labib-vmd`, with `fakeVmd.ts`. Not wired into the desktop app (see §2). |
+| `doc-output` | The cloud computer's image (`/opt/labib/doc`), and `DOC_OUTPUT_INSTRUCTION` in `bots.ts` `CLOUD_PARAGRAPH` | `labib-doc`, plain Node with no packages: Markdown into DOCX, PDF, PPTX or one-file HTML, and `labib-doc read` (Word, PowerPoint, Excel into Markdown). Weavon is pinned in the Dockerfile and never patched; the add-on is Lua filters, `templates/labib.html` and an OOXML post-processor. A new file under `filters/`, `templates/` or `src/` must also be added to the Dockerfile's `COPY` lines. `read` refuses PDFs (Weavon reverses their Arabic). The golden test runs it all against the real Weavon. |
 | `brand` | The renderer theme | `SITE` (the domain setting), `APP`, `COLORS`: navy `#192732`, amber `#C88840`, rust `#B06030`, gold `#E8B868`, light `#D9DCD9`. Also the IBM Plex Sans Arabic font and the icons. |
 
 ## 7. Voice

@@ -1,8 +1,10 @@
 // @ts-check
 /**
- * labib-doc: Markdown into a Word file, a PDF or a PowerPoint deck, in Arabic or English, on Labib's cloud computer.
+ * labib-doc: Markdown into a Word file, a PDF, a PowerPoint deck or a web page, in Arabic or English, on Labib's cloud
+ * computer; and the other way, a Word, PowerPoint or Excel file (or ODT, RTF, EPUB, HTML, CSV) into Markdown to read.
  *
- *   labib-doc <input.md> --to docx|pdf|pptx [--lang ar|en] [-o out]
+ *   labib-doc <input.md> --to docx|pdf|pptx|html [--lang ar|en] [-o out]
+ *   labib-doc read <file> [-o out.md]
  *
  * Weavon makes the DOCX with Labib's reference document for the language (reference/labib-{ar,en}.docx), and the PPTX
  * with its own default deck. For a PDF, LibreOffice (headless, a throwaway profile, a time limit) prints that DOCX;
@@ -14,6 +16,11 @@
  * cannot reach (paragraph and table direction in a deck, table direction in Word). test/golden.test.ts checks both
  * against the pinned Weavon release (see README.md, "Updating Weavon").
  *
+ * A web page (--to html) is Weavon's HTML through Labib's template (templates/labib.html: the brand's colours and fonts,
+ * logical CSS) with the direction filter and filters/labib-html.lua, every local picture embedded, nothing fetched.
+ * Reading (`read`) is Weavon's own reader into GitHub Markdown through filters/labib-read.lua (slides and sheets
+ * numbered, images named but not read, tables kept as pipe tables). PDFs are refused: Weavon gives their Arabic reversed.
+ *
  * Plain JavaScript with Node's built-ins only: the cloud computer runs it as it is, as the agents' user, offline.
  */
 import { spawn } from 'node:child_process';
@@ -23,17 +30,23 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixDocument, fixSlide, isSlidePart } from './ooxml.mjs';
-import { readZip, writeZip } from './zip.mjs';
+import { readZip, writeZip, zipNames } from './zip.mjs';
 
-export const USAGE = `Usage: labib-doc <input.md> --to docx|pdf|pptx [--lang ar|en] [-o <output>]
+export const USAGE = `Usage: labib-doc <input.md> --to docx|pdf|pptx|html [--lang ar|en] [-o <output>]
+       labib-doc read <file> [-o <output.md>]
 
-Makes a Word file (docx), a PDF or a PowerPoint deck (pptx) from Markdown, in Arabic (right to left) or English.
-  --to docx|pdf|pptx  what to make (or give -o a name ending in .docx, .pdf or .pptx)
-  --lang ar|en        the document's language; without it, the front matter's lang:, else the text decides
-  -o <output>         where to write it (default: the input's name with the new extension, beside it)
+Makes a Word file (docx), a PDF, a PowerPoint deck (pptx) or a web page (html) from Markdown, in Arabic (right to left)
+or English.
+  --to docx|pdf|pptx|html  what to make (or give -o a name ending in .docx, .pdf, .pptx or .html)
+  --lang ar|en             the document's language; without it, the front matter's lang:, else the text decides
+  -o <output>              where to write it (default: the input's name with the new extension, beside it)
 English paragraphs in an Arabic document (and Arabic ones in an English document) get their own direction by
 themselves. To set one yourself, put the block between "::: {dir=ltr lang=en}" (or "::: {dir=rtl lang=ar}") and ":::".
-In a deck, each "# heading" starts a new slide.`;
+In a deck, each "# heading" starts a new slide. A web page is one file, with its pictures inside and nothing to fetch.
+
+read turns a Word (.docx), PowerPoint (.pptx) or Excel (.xlsx) file, or .odt, .rtf, .epub, .html, .csv or .tsv, into
+Markdown: headings, lists and tables, "Slide N:" before each slide and "Sheet N:" before each sheet. It prints the text,
+or writes it to -o. Pictures are not read; each is marked "(image, not read)". PDFs are not read.`;
 
 /** a mistake the person or the agent can fix; the message is printed as it is, on one line */
 export class DocError extends Error {
@@ -45,16 +58,22 @@ export class DocError extends Error {
 }
 
 /**
- * @typedef {'docx' | 'pdf' | 'pptx'} Target
+ * @typedef {'docx' | 'pdf' | 'pptx' | 'html'} Target
  * @typedef {'ar' | 'en'} Lang
- * @typedef {{ input: string, to: Target, lang?: Lang, output?: string } | { help: true }} Args
+ * @typedef {{ read: true, input: string, output?: string }} ReadArgs
+ * @typedef {{ input: string, to: Target, lang?: Lang, output?: string } | ReadArgs | { help: true }} Args
  */
+
+const TARGETS = /** @type {const} */ (['docx', 'pdf', 'pptx', 'html']);
+/** @param {string} t @returns {t is Target} */
+const isTarget = t => /** @type {readonly string[]} */ (TARGETS).includes(t);
 
 /**
  * @param {string[]} argv the arguments after the command's name
  * @returns {Args}
  */
 export function parseArgs(argv) {
+  if (argv[0] === 'read') return parseReadArgs(argv.slice(1));
   /** @type {string | undefined} */ let input;
   /** @type {string | undefined} */ let to;
   /** @type {string | undefined} */ let lang;
@@ -83,15 +102,17 @@ export function parseArgs(argv) {
   }
   if (input === undefined) throw new DocError(`give the Markdown file to convert. ${hint()}`, 2);
   if (input === '-') throw new DocError('reading from standard input is not supported; save the Markdown to a file first', 2);
-  const outExt = output ? extname(output).toLowerCase().slice(1) : '';
+  let outExt = output ? extname(output).toLowerCase().slice(1) : '';
+  if (outExt === 'htm') outExt = 'html';
   if (to === undefined) {
-    if (outExt === 'docx' || outExt === 'pdf' || outExt === 'pptx') to = outExt;
-    else throw new DocError(`say what to make: --to docx (Word), --to pdf or --to pptx (PowerPoint). ${hint()}`, 2);
+    if (isTarget(outExt)) to = outExt;
+    else throw new DocError(`say what to make: --to docx (Word), --to pdf, --to pptx (PowerPoint) or --to html (a web page). ${hint()}`, 2);
   }
   to = to.toLowerCase();
   if (to === 'word' || to === 'doc') to = 'docx';
   if (to === 'ppt' || to === 'powerpoint' || to === 'slides' || to === 'deck') to = 'pptx';
-  if (to !== 'docx' && to !== 'pdf' && to !== 'pptx') throw new DocError(`cannot make "${to}"; use --to docx, --to pdf or --to pptx`, 2);
+  if (to === 'htm' || to === 'web' || to === 'page' || to === 'html5') to = 'html';
+  if (!isTarget(to)) throw new DocError(`cannot make "${to}"; use --to docx, --to pdf, --to pptx or --to html`, 2);
   if (output && outExt && outExt !== to) throw new DocError(`the output ${output} ends in .${outExt} but --to is ${to}`, 2);
   if (lang !== undefined) {
     lang = lang.toLowerCase();
@@ -103,6 +124,42 @@ export function parseArgs(argv) {
 }
 
 const hint = () => 'Run labib-doc --help for how to use it.';
+
+/**
+ * `labib-doc read <file> [-o out.md]`
+ * @param {string[]} argv the arguments after `read`
+ * @returns {ReadArgs | { help: true }}
+ */
+function parseReadArgs(argv) {
+  /** @type {string | undefined} */ let input;
+  /** @type {string | undefined} */ let output;
+  for (let i = 0; i < argv.length; i++) {
+    const a = /** @type {string} */ (argv[i]);
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
+    const flag = eq > 0 ? a.slice(0, eq) : a;
+    switch (flag) {
+      case '-h': case '--help': return { help: true };
+      case '-o': case '--output': {
+        if (eq > 0) { output = a.slice(eq + 1); break; }
+        const v = argv[i + 1];
+        if (v === undefined || (v.startsWith('-') && v !== '-')) throw new DocError(`${flag} needs a value. ${hint()}`, 2);
+        output = v;
+        i++;
+        break;
+      }
+      case '--to': case '-t': case '--lang': case '-l':
+        throw new DocError(`read takes only a file and -o; it always gives Markdown, in the file's own language. ${hint()}`, 2);
+      default:
+        if (a.startsWith('-') && a !== '-') throw new DocError(`unknown option ${a}. ${hint()}`, 2);
+        if (input !== undefined) throw new DocError(`give one file to read, not "${input}" and "${a}". ${hint()}`, 2);
+        input = a;
+    }
+  }
+  if (input === undefined) throw new DocError(`give the file to read: labib-doc read <file.docx|pptx|xlsx>. ${hint()}`, 2);
+  if (input === '-') throw new DocError('reading from standard input is not supported; save the file first', 2);
+  if (output === '-') output = undefined;
+  return { read: true, input, ...(output ? { output } : {}) };
+}
 
 /**
  * The YAML front matter at the very start of a Markdown file, if any.
@@ -174,26 +231,37 @@ const firstLine = (/** @type {string} */ s) => s.split('\n').map(l => l.trim()).
 /**
  * @typedef {{
  *   weavon?: string, soffice?: string, referenceDir?: string, filter?: string, tmpDir?: string,
- *   timeoutMs?: number, run?: Runner,
+ *   timeoutMs?: number, run?: Runner, htmlFilter?: string, template?: string, readFilter?: string,
+ *   maxReadBytes?: number, maxPrintBytes?: number, hasProgram?: (cmd: string) => boolean,
  * }} Options
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_REFERENCE_DIR = resolve(HERE, '..', 'reference');
 export const DEFAULT_FILTER = resolve(HERE, '..', 'filters', 'labib-direction.lua');
+export const DEFAULT_HTML_FILTER = resolve(HERE, '..', 'filters', 'labib-html.lua');
+export const DEFAULT_READ_FILTER = resolve(HERE, '..', 'filters', 'labib-read.lua');
+export const DEFAULT_TEMPLATE = resolve(HERE, '..', 'templates', 'labib.html');
 
 /**
  * Weavon's arguments for one conversion; labib-doc and scripts/make-fixtures.ts both use them.
- * @param {{ kind: 'docx' | 'pptx', lang: Lang, reference: string, filter: string, input: string, output: string }} a
+ * @param {{ kind: 'docx' | 'pptx' | 'html', lang: Lang, reference: string, filter: string, input: string, output: string,
+ *   htmlFilter?: string, template?: string }} a
  * @returns {string[]}
  */
 export function weavonArgs(a) {
   // dir: rtl makes every paragraph right to left, so an English document must not get it; ltr overrides a stray
-  // `dir: rtl` in its front matter. The direction filter reads them too.
-  const meta = a.lang === 'ar' ? ['-M', 'lang=ar-SA', '-M', 'dir=rtl'] : ['-M', 'lang=en-US', '-M', 'dir=ltr'];
+  // `dir: rtl` in its front matter. The direction filter reads them too. A page says plain ar or en (<html lang>).
+  const meta = a.kind === 'html'
+    ? (a.lang === 'ar' ? ['-M', 'lang=ar', '-M', 'dir=rtl'] : ['-M', 'lang=en', '-M', 'dir=ltr'])
+    : (a.lang === 'ar' ? ['-M', 'lang=ar-SA', '-M', 'dir=rtl'] : ['-M', 'lang=en-US', '-M', 'dir=ltr']);
+  const kind = a.kind === 'html'
+    ? ['--to=html5', '--standalone', `--template=${a.template ?? DEFAULT_TEMPLATE}`, '--embed-resources', '--wrap=none']
+    : [`--to=${a.kind}`, ...(a.kind === 'docx' ? [`--reference-doc=${a.reference}`] : [])];
+  const filters = [`--lua-filter=${a.filter}`, ...(a.kind === 'html' ? [`--lua-filter=${a.htmlFilter ?? DEFAULT_HTML_FILTER}`] : [])];
   return [
-    '--from=markdown', `--to=${a.kind}`, ...(a.kind === 'docx' ? [`--reference-doc=${a.reference}`] : []), ...meta,
-    `--lua-filter=${a.filter}`, `--resource-path=${dirname(a.input)}`, '--offline', '--quiet', `--output=${a.output}`, a.input,
+    '--from=markdown', ...kind, ...meta,
+    ...filters, `--resource-path=${dirname(a.input)}`, '--offline', '--quiet', `--output=${a.output}`, a.input,
   ];
 }
 
@@ -223,19 +291,26 @@ export async function convert(a, o = {}) {
   if (!existsSync(dirname(output))) throw new DocError(`the folder ${dirname(output)} does not exist`);
   try { accessSync(dirname(output), constants.W_OK); } catch { throw new DocError(`cannot write to the folder ${dirname(output)}; give another place with -o`); }
   const reference = join(referenceDir, `labib-${lang}.docx`);
-  if (a.to !== 'pptx' && !existsSync(reference)) throw new DocError(`Labib's ${lang === 'ar' ? 'Arabic' : 'English'} reference document is missing (${reference})`);
+  if ((a.to === 'docx' || a.to === 'pdf') && !existsSync(reference)) throw new DocError(`Labib's ${lang === 'ar' ? 'Arabic' : 'English'} reference document is missing (${reference})`);
   if (!existsSync(filter)) throw new DocError(`Labib's direction filter for Weavon is missing (${filter})`);
+  const htmlFilter = o.htmlFilter ?? DEFAULT_HTML_FILTER;
+  const template = o.template ?? DEFAULT_TEMPLATE;
+  if (a.to === 'html') {
+    if (!existsSync(template)) throw new DocError(`Labib's web page template is missing (${template})`);
+    if (!existsSync(htmlFilter)) throw new DocError(`Labib's web page filter for Weavon is missing (${htmlFilter})`);
+  }
 
   const work = mkdtempSync(join(o.tmpDir ?? tmpdir(), 'labib-doc-'));
   try {
-    // Weavon makes a Word file (also for a PDF) or a deck
-    const kind = a.to === 'pptx' ? 'pptx' : 'docx';
+    // Weavon makes a Word file (also for a PDF), a deck or a web page
+    const kind = a.to === 'pptx' ? 'pptx' : a.to === 'html' ? 'html' : 'docx';
     const made = join(work, `${basename(output, extname(output))}.${kind}`);
-    const w = await run(weavon, weavonArgs({ kind, lang, reference, filter, input, output: made }), { cwd: dirname(input), timeoutMs });
+    const w = await run(weavon, weavonArgs({ kind, lang, reference, filter, htmlFilter, template, input, output: made }), { cwd: dirname(input), timeoutMs });
     if (w.missing) throw new DocError('Weavon is not installed on this computer (the weavon command was not found)');
     if (w.timedOut) throw new DocError(`Weavon took longer than ${seconds(timeoutMs)} on ${a.input} and was stopped`);
     if (w.code !== 0 || !existsSync(made)) throw new DocError(`Weavon could not convert ${a.input}: ${firstLine(w.stderr) || `exit ${w.code ?? w.signal}`}`);
-    postProcess(made, kind, lang, a.input);
+    if (kind === 'html') writeFileSync(made, logicalAlign(readFileSync(made, 'utf8')));
+    else postProcess(made, kind, lang, a.input);
     if (a.to !== 'pdf') {
       place(made, output);
       return output;
@@ -290,6 +365,15 @@ export function postProcess(file, kind, lang, input) {
 }
 
 /**
+ * A table column's alignment in a web page, logical: Weavon writes a Markdown column's `:--` and `--:` as
+ * `text-align: left` and `right`, which this makes `start` and `end`, so a right-to-left table lines up the same way.
+ * @param {string} html
+ */
+export function logicalAlign(html) {
+  return html.replace(/(<t[hd]\b[^>]*\sstyle="[^"]*text-align:\s*)(left|right)\b/g, (_, head, side) => `${head}${side === 'left' ? 'start' : 'end'}`);
+}
+
+/**
  * Moves a finished file into place (copies it when the work folder is on another disk).
  * @param {string} from @param {string} to
  */
@@ -315,6 +399,122 @@ export function officePipes(profileUrl, uid = process.getuid?.() ?? 0) {
   return ['/tmp', '/var/tmp'].map(dir => join(dir, `OSL_PIPE_${uid}_SingleOfficeIPC_${hash}`));
 }
 
+/** what `read` takes, by file extension: Weavon's input format */
+export const READ_FORMATS = /** @type {const} */ ({
+  docx: 'docx', pptx: 'pptx', xlsx: 'xlsx', odt: 'odt', rtf: 'rtf', epub: 'epub',
+  html: 'html', htm: 'html', xhtml: 'html', csv: 'csv', tsv: 'tsv',
+});
+/** the largest file `read` takes, in MB (LABIB_DOC_READ_MAX_MB changes it) */
+export const READ_MAX_MB = 50;
+/** the longest text `read` prints; longer text must go to a file with -o */
+export const PRINT_MAX_BYTES = 1024 * 1024;
+/** how long Weavon may take to read a file (LABIB_DOC_TIMEOUT_MS changes it) */
+export const READ_TIMEOUT_MS = 60_000;
+
+/** older formats Weavon does not read, and what to ask for instead */
+const OLD_FORMATS = /** @type {Record<string, string>} */ ({ doc: 'docx', ppt: 'pptx', xls: 'xlsx', pps: 'pptx', dot: 'docx' });
+
+/** is a program on PATH? (for the PDF message: pdftotext is suggested only where it is installed) */
+export const onPath = (/** @type {string} */ cmd) => (process.env.PATH ?? '').split(':').some(d => {
+  if (!d) return false;
+  try { accessSync(join(d, cmd), constants.X_OK); return true; } catch { return false; }
+});
+
+/** @param {number} bytes */
+const megabytes = bytes => `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
+
+/**
+ * What Weavon passes over without a trace: charts in a Word file, deck or workbook, and a workbook's pictures (a Word
+ * file's and a deck's pictures are marked where they stand by filters/labib-read.lua). A line saying how many, or ''.
+ * @param {string} file @param {string} from
+ */
+export function unreadNote(file, from) {
+  if (from !== 'docx' && from !== 'pptx' && from !== 'xlsx') return '';
+  /** @type {string[]} */
+  let names;
+  try { names = zipNames(readFileSync(file)); } catch { return ''; }
+  const root = from === 'docx' ? 'word' : from === 'pptx' ? 'ppt' : 'xl';
+  const charts = names.filter(n => new RegExp(`^${root}/charts/chart\\d+\\.xml$`).test(n)).length;
+  const pictures = from === 'xlsx' ? names.filter(n => n.startsWith('xl/media/')).length : 0;
+  const parts = [];
+  if (pictures) parts.push(`${pictures} ${pictures === 1 ? 'picture' : 'pictures'}`);
+  if (charts) parts.push(`${charts} ${charts === 1 ? 'chart' : 'charts'}`);
+  if (!parts.length) return '';
+  const what = from === 'xlsx' ? 'workbook' : from === 'pptx' ? 'deck' : 'document';
+  return `\n\n*(This ${what} also has ${parts.join(' and ')}, not read.)*`;
+}
+
+/**
+ * Reads a Word, PowerPoint or Excel file (or ODT, RTF, EPUB, HTML, CSV or TSV) into Markdown. Returns the Markdown, or,
+ * with an output, the path written.
+ * @param {{ input: string, output?: string }} a
+ * @param {Options} [o]
+ * @returns {Promise<string>}
+ */
+export async function read(a, o = {}) {
+  const run = o.run ?? runProgram;
+  const weavon = o.weavon ?? process.env.LABIB_DOC_WEAVON ?? 'weavon';
+  const filter = o.readFilter ?? process.env.LABIB_DOC_READ_FILTER ?? DEFAULT_READ_FILTER;
+  const timeoutMs = o.timeoutMs ?? (Number(process.env.LABIB_DOC_TIMEOUT_MS) || READ_TIMEOUT_MS);
+  const maxBytes = o.maxReadBytes ?? (Number(process.env.LABIB_DOC_READ_MAX_MB) || READ_MAX_MB) * 1024 * 1024;
+  const maxPrint = o.maxPrintBytes ?? PRINT_MAX_BYTES;
+  const hasProgram = o.hasProgram ?? onPath;
+
+  const input = resolve(a.input);
+  const ext = extname(input).toLowerCase().slice(1);
+  if (ext === 'pdf') {
+    const instead = hasProgram('pdftotext')
+      ? `for its text, run pdftotext -layout ${JSON.stringify(a.input)} - and check the Arabic against the page`
+      : 'ask for the Word or PowerPoint file it was made from';
+    throw new DocError(`labib-doc read does not read PDFs: Weavon gives their Arabic in reverse order; ${instead}`);
+  }
+  if (!existsSync(input)) throw new DocError(`${a.input} does not exist`);
+  if (!statSync(input).isFile()) throw new DocError(`${a.input} is not a file`);
+  const from = /** @type {Record<string, string>} */ (READ_FORMATS)[ext];
+  if (!from) {
+    if (OLD_FORMATS[ext]) throw new DocError(`labib-doc read takes the newer .${OLD_FORMATS[ext]}, not .${ext}; ask for the file saved as .${OLD_FORMATS[ext]}`);
+    if (ext === 'md' || ext === 'markdown' || ext === 'txt') throw new DocError(`${a.input} is already text; read it as it is`);
+    throw new DocError(`labib-doc read cannot read ${ext ? `.${ext} files` : `${a.input} (it has no extension)`}; it reads .docx, .pptx, .xlsx, .odt, .rtf, .epub, .html, .csv and .tsv`);
+  }
+  const size = statSync(input).size;
+  if (size === 0) throw new DocError(`${a.input} is empty`);
+  if (size > maxBytes) throw new DocError(`${a.input} is ${megabytes(size)}; labib-doc read takes files up to ${megabytes(maxBytes)}`);
+  if (!existsSync(filter)) throw new DocError(`Labib's reading filter for Weavon is missing (${filter})`);
+  /** @type {string | undefined} */
+  let output;
+  if (a.output !== undefined) {
+    output = resolve(a.output);
+    if (!extname(output)) output += '.md';
+    if (output === input) throw new DocError('the output would replace the input; give another name with -o');
+    if (!existsSync(dirname(output))) throw new DocError(`the folder ${dirname(output)} does not exist`);
+    try { accessSync(dirname(output), constants.W_OK); } catch { throw new DocError(`cannot write to the folder ${dirname(output)}; give another place with -o`); }
+  }
+
+  const work = mkdtempSync(join(o.tmpDir ?? tmpdir(), 'labib-doc-'));
+  try {
+    const made = join(work, 'read.md');
+    const w = await run(weavon, [
+      `--from=${from}`, '--to=gfm-raw_html', '--wrap=none', `--lua-filter=${filter}`,
+      '--offline', '--quiet', `--output=${made}`, input,
+    ], { cwd: work, timeoutMs });
+    if (w.missing) throw new DocError('Weavon is not installed on this computer (the weavon command was not found)');
+    if (w.timedOut) throw new DocError(`Weavon took longer than ${seconds(timeoutMs)} to read ${a.input} and was stopped; the file may be too large to read whole`);
+    if (w.code !== 0 || !existsSync(made)) throw new DocError(`Weavon could not read ${a.input}: ${firstLine(w.stderr) || `exit ${w.code ?? w.signal}`}`);
+    const text = `${readFileSync(made, 'utf8').replace(/\s+$/, '')}${unreadNote(input, from)}`.trimStart();
+    if (!text) throw new DocError(`found no text in ${a.input}${from === 'docx' || from === 'pptx' ? ' (it may hold only pictures)' : ''}`);
+    if (output) {
+      writeFileSync(made, `${text}\n`);
+      place(made, output);
+      return output;
+    }
+    const bytes = Buffer.byteLength(text);
+    if (bytes > maxPrint) throw new DocError(`the text of ${a.input} is ${megabytes(bytes)}, too long to print; write it to a file with -o <name>.md and read that in parts`);
+    return text;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
 /**
  * @param {string[]} argv
  * @param {Options & { out?: (s: string) => void, err?: (s: string) => void }} [o]
@@ -326,6 +526,7 @@ export async function main(argv, o = {}) {
   try {
     const a = parseArgs(argv);
     if ('help' in a) { out(USAGE); return 0; }
+    if ('read' in a) { out(await read(a, o)); return 0; }
     out(await convert(a, o));
     return 0;
   } catch (e) {

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html$if(lang)$ lang="$lang$"$endif$$if(dir)$ dir="$dir$"$endif$>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="generator" content="labib-doc" />
+$for(author-meta)$
+<meta name="author" content="$author-meta$" />
+$endfor$
+$if(date-meta)$
+<meta name="dcterms.date" content="$date-meta$" />
+$endif$
+<title>$pagetitle$</title>
+<style>
+/* Labib's page: the brand colours of @labib/brand (COLORS), Noto Sans for Latin and Noto Naskh Arabic for Arabic, logical
+   properties only, so one sheet serves right to left and left to right. Nothing is fetched. */
+/* Naskh draws small beside Latin at the same size; this face is the installed Noto Naskh Arabic (local(), never a
+   download), a little larger, for Arabic letters only */
+@font-face { font-family: "Labib Naskh"; src: local("Noto Naskh Arabic"), local("NotoNaskhArabic-Regular"); size-adjust: 112%; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "Labib Naskh"; src: local("Noto Naskh Arabic Bold"), local("NotoNaskhArabic-Bold"); font-weight: 700; size-adjust: 112%; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+:root {
+  --navy: #192732; --mist: #D9DCD9; --amber: #C88840; --rust: #B06030; --gold: #E8B868;
+  --paper: #FFFFFF; --cream: #F7F1E8; --code: #F4F4F2; --line: #E3DED5; --ink: #192732; --muted: #5A6570;
+  --latin: "Noto Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  --arabic: "Labib Naskh", "Noto Naskh Arabic", "Noto Sans Arabic", "Geeza Pro", "Segoe UI", Tahoma;
+  --arabic-heading: "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", "Segoe UI", Tahoma;
+  --mono: "Noto Sans Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0 auto; max-width: 46rem; padding-block: 2.5rem 4rem; padding-inline: 1.25rem;
+  font-family: var(--latin), var(--arabic), sans-serif; font-size: 1.0625rem; line-height: 1.65;
+  text-align: start; overflow-wrap: break-word;
+}
+:lang(ar) { font-family: var(--latin), var(--arabic), serif; line-height: 1.85; }
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--latin), var(--arabic-heading), sans-serif; line-height: 1.35; text-align: start;
+  margin-block: 1.8em 0.6em; break-after: avoid; page-break-after: avoid;
+}
+h1 { color: var(--navy); font-size: 1.75rem; padding-block-end: 0.3em; border-block-end: 2px solid var(--gold); }
+h2 { color: var(--rust); font-size: 1.4rem; }
+h3 { color: var(--navy); font-size: 1.2rem; }
+h4 { color: var(--rust); font-size: 1.05rem; }
+h5, h6 { color: var(--navy); font-size: 1rem; }
+#title-block-header { margin-block-end: 2rem; }
+#title-block-header .title {
+  margin-block: 0 0.4em; font-size: 2.1rem; border-block-end: 3px solid var(--amber); padding-block-end: 0.35em;
+}
+#title-block-header .subtitle, #title-block-header .author, #title-block-header .date {
+  margin-block: 0.15em; color: var(--rust);
+}
+p, ul, ol, dl, blockquote, table, pre, figure { margin-block: 0 1em; }
+ul, ol { padding-inline-start: 1.6em; padding-inline-end: 0; }
+li { margin-block: 0.25em; }
+li > p { margin-block: 0.25em; }
+dt { font-weight: 700; }
+dd { margin-inline-start: 1.6em; margin-inline-end: 0; }
+a { color: var(--rust); text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+strong { font-weight: 700; }
+mark { background: var(--gold); color: var(--ink); }
+hr { border: 0; border-block-start: 1px solid var(--line); margin-block: 2em; }
+blockquote {
+  margin-inline: 0; padding-block: 0.75em; padding-inline: 1em; background: var(--cream);
+  border-inline-start: 4px solid var(--amber); color: var(--navy);
+}
+blockquote > :last-child { margin-block-end: 0; }
+code, pre, kbd, samp { font-family: var(--mono); font-size: 0.9em; }
+code { background: var(--code); color: var(--rust); padding-inline: 0.3em; border-radius: 3px; unicode-bidi: isolate; direction: ltr; }
+pre {
+  background: var(--code); padding: 0.85em 1em; border-radius: 6px; overflow-x: auto; line-height: 1.5;
+  direction: ltr; text-align: start; unicode-bidi: isolate;
+}
+pre code { background: none; color: var(--ink); padding: 0; font-size: 1em; }
+img, svg, video { max-width: 100%; height: auto; }
+figure { margin-inline: 0; text-align: center; }
+figcaption, caption { color: var(--rust); font-style: italic; font-size: 0.92em; margin-block: 0.4em; }
+.labib-table { overflow-x: auto; margin-block: 0 1em; }
+.labib-table > table { margin-block: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+th, td { padding-block: 0.45em; padding-inline: 0.7em; border-block-end: 1px solid var(--line); text-align: start; vertical-align: top; }
+thead th { background: var(--cream); color: var(--navy); border-block-end: 2px solid var(--amber); font-weight: 700; }
+tbody tr:nth-child(even) { background: #FBFAF7; }
+.labib-note { color: var(--muted); font-style: italic; }
+.footnotes { font-size: 0.9em; color: var(--muted); }
+@media (max-width: 40rem) {
+  body { padding-block: 1.5rem 3rem; padding-inline: 1rem; font-size: 1rem; }
+  h1 { font-size: 1.5rem; }
+  #title-block-header .title { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  th, td { padding-inline: 0.55em; }
+}
+@media print {
+  @page { margin: 18mm 16mm; }
+  html { background: none; }
+  body { max-width: none; padding: 0; font-size: 11pt; }
+  a { color: inherit; }
+  tr, img, pre, blockquote, figure { break-inside: avoid; page-break-inside: avoid; }
+  thead { display: table-header-group; }
+  tbody tr:nth-child(even) { background: none; }
+  .labib-table { overflow: visible; }
+}
+</style>
+$for(header-includes)$
+$header-includes$
+$endfor$
+</head>
+<body>
+$for(include-before)$
+$include-before$
+$endfor$
+$if(title)$
+<header id="title-block-header">
+<h1 class="title">$title$</h1>
+$if(subtitle)$
+<p class="subtitle">$subtitle$</p>
+$endif$
+$for(author)$
+<p class="author">$author$</p>
+$endfor$
+$if(date)$
+<p class="date">$date$</p>
+$endif$
+</header>
+$endif$
+$if(toc)$
+<nav id="TOC" role="doc-toc">
+$table-of-contents$
+</nav>
+$endif$
+$body$
+$for(include-after)$
+$include-after$
+$endfor$
+</body>
+</html>
