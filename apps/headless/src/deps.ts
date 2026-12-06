@@ -18,7 +18,9 @@ import { createChatChannels } from '@labib/channels';
 import { createAccountsHost } from '@labib/accounts';
 import { createTasksHost } from '@labib/tasks/host';
 import { createNotesHost } from '@labib/notes/host';
+import { createShareHost, type ShareHostApi } from '@labib/share/host';
 import { RpcError } from '../../desktop/src/main/core/util';
+import { forwardedAddress } from '../../desktop/src/main/core/gateway';
 import { cloudSecretBox } from '../../desktop/src/main/core/secretBox';
 
 export interface BuildOptions {
@@ -26,6 +28,8 @@ export interface BuildOptions {
   edge: GatewayEdge;
   locale: LocaleState;
   log: Logger;
+  /** the share links' host once the core made it: its public route goes on the gateway's edge (start.ts) */
+  onShare?: (host: ShareHostApi) => void;
   /** replaces any dep (tests: a fake agent runtime, no screen) */
   override?: Partial<CoreDeps>;
 }
@@ -94,6 +98,12 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, admins all
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    // Share links (@labib/share): a page a bot showed, at this computer's public address once the person allows it
+    share: (ctx) => {
+      const host = createShareHost(ctx, { fail: (code, message) => new RpcError(code, message), clientIp: (req) => forwardedAddress(req.headers, req.socket.remoteAddress) });
+      o.onShare?.(host);
+      return host;
+    },
     ...(pool && cfg.netHold ? { netHold: (ctx) => (hold = startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ready: readyFile(cfg.netHold!.readyPath), ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log })) } : {}),
     ...o.override,
   };

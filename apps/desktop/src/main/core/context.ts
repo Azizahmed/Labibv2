@@ -323,6 +323,17 @@ export interface NotesHost {
   remove(p: MethodParams<'notes.remove'>, who: TaskCaller): MethodResult<'notes.remove'>;
 }
 
+// LABIB: Share links (labib/packages/share), given by a cloud computer (`CoreDeps.share`, apps/headless): a page a bot
+// showed, published at the computer's own address once the person allows it, listed and revoked by the person and by the
+// bot that shared it (`who`, the same caller as My tasks'). Absent (a desktop, tests): `agent.share.*` and `shares.*`
+// answer `unavailable`.
+export interface ShareHost {
+  create(p: MethodParams<'agent.share.create'>, who: TaskCaller): Promise<MethodResult<'agent.share.create'>>;
+  list(who: TaskCaller): MethodResult<'shares.list'>;
+  revoke(p: MethodParams<'shares.revoke'>, who: TaskCaller): MethodResult<'shares.revoke'>;
+  stop(): void;
+}
+
 // LABIB: the headless computer (apps/headless) answers its own routes on the gateway's port, before the gateway sees them
 export interface GatewayEdge {
   /** true: the request is handled here (the gateway never sees it) */
@@ -357,6 +368,8 @@ export interface CoreDeps {
   undoDelayMs?: number;
   // LABIB: Notes (`NotesHost`), made once the core's services stand
   notes?: (ctx: CoreCtx) => NotesHost;
+  // LABIB: Share links (`ShareHost`), made once the core's services stand; a cloud computer's alone
+  share?: (ctx: CoreCtx) => ShareHost;
   // LABIB: the network hold on a cloud computer (apps/headless `netHold.ts`), made once the core's services stand
   netHold?: (ctx: CoreCtx) => NetHoldHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
@@ -627,6 +640,8 @@ export interface Services {
   tasks?: TasksHost;
   // LABIB: Notes (`CoreDeps.notes`); absent where the app gave none
   notes?: NotesHost;
+  // LABIB: Share links (`CoreDeps.share`); absent where the app gave none (every desktop)
+  share?: ShareHost;
   // LABIB: the countdown with Undo a bot's outward actions wait through (labib/packages/outward); always there
   outward: OutwardGate;
   // LABIB: the network hold (`CoreDeps.netHold`); absent where the app gave none

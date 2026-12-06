@@ -406,6 +406,39 @@ export type Note = z.infer<typeof NoteSchema>;
 /** a note in the list: no body, its first words (`preview`) and its first picture (`image`, a `/files/<id>` or a link) */
 export const NoteSummarySchema = NoteSchema.omit({ body: true }).extend({ preview: z.string().max(400), image: z.string().max(2048).optional() });
 export type NoteSummary = z.infer<typeof NoteSummarySchema>;
+// LABIB: Share links (labib/packages/share): a page a bot showed (`show_page`), published at the cloud computer's own
+// address `https://<id>.c.labib.bot/p/<key>` once the person allows it on a card in the chat. The page stays on the
+// computer (never on the backend); anyone with the link can open it until it expires or is revoked. Every limit is here,
+// so a change is one line (the owner's values, 2026-12-06, until they say otherwise).
+export const SHARE_LIMITS = {
+  /** how long a link works when the bot asks for nothing else */
+  daysDefault: 30,
+  /** the longest a bot may ask for */
+  daysMax: 90,
+  /** links live at once on one computer */
+  liveMax: 50,
+  /** the page's size as it is shared (its pictures built in) */
+  pageBytesMax: 2_000_000,
+  /** views per minute from one visitor's address, and from everyone on one computer */
+  viewsPerMinutePerVisitor: 60,
+  viewsPerMinutePerComputer: 600,
+} as const;
+/** a link's key: 32 random bytes as base64url (256 bits), 43 characters */
+export const SHARE_KEY_RE = /^[A-Za-z0-9_-]{43}$/;
+export const SharedPageSchema = z.object({
+  id: Id,
+  title: z.string().max(120),
+  /** the public link (it carries the key: whoever has it opens the page) */
+  url: z.string(),
+  botId: Id,
+  botName: z.string().optional(),
+  threadId: Id.optional(),
+  bytes: z.number().int().nonnegative(),
+  views: z.number().int().nonnegative().default(0),
+  createdAt: Timestamp,
+  expiresAt: Timestamp,
+});
+export type SharedPage = z.infer<typeof SharedPageSchema>;
 export const NoteInputSchema = z.object({
   title: z.string().trim().max(300).optional(),
   body: z.string().max(NOTE_BODY_MAX).optional(),
@@ -1127,7 +1160,7 @@ export const Methods = {
   'agent.notify': { params: z.object({ title: z.string(), body: z.string().default('') }), result: z.object({ ok: z.literal(true) }) },
   'agent.sendFile': { params: z.object({ path: z.string(), caption: z.string().optional() }), result: FileAttachmentSchema },
   /** A visual reply: self-contained HTML shown in the chat (`page` part); local images by path are built in. */
-  'agent.showPage': { params: z.object({ title: z.string().min(1).max(120), html: z.string().min(1).max(PAGE_HTML_MAX) }), result: z.object({ ok: z.literal(true), bytes: z.number() }) },
+  'agent.showPage': { params: z.object({ title: z.string().min(1).max(120), html: z.string().min(1).max(PAGE_HTML_MAX) }), result: z.object({ ok: z.literal(true), bytes: z.number(), /* LABIB: the page's id, for share_page */ id: Id.optional() }) },
   /**
    * Hear an audio or video file on this computer (a voice note or clip the user sent, a recording in the bot's
    * folder): its words, with this computer's speech model. `language` an ISO code ('auto' or unsent: the model finds it).
@@ -1337,6 +1370,18 @@ export const Methods = {
   // send none and write over the latest text, which they read first.
   'notes.update': { params: z.object({ id: Id, patch: NotePatchSchema, base: Timestamp.optional() }), result: NoteSchema },
   'notes.remove': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  // LABIB: Share links (labib/packages/share), only on a cloud computer (elsewhere `unavailable`). A bot shares a page
+  // it showed in one of its own chats (`pageId`, from show_page), and only once the person taps Share on the card the
+  // core shows (`status`: `declined` or `unanswered` otherwise); it lists and revokes its own links. The person's
+  // devices list and revoke every link (a team member's, those of their own bots).
+  'agent.share.create': {
+    params: z.object({ pageId: Id, days: z.number().int().min(1).max(SHARE_LIMITS.daysMax).optional() }),
+    result: z.object({ status: z.enum(['shared', 'declined', 'unanswered']), share: SharedPageSchema.optional() }),
+  },
+  'agent.share.list': { params: z.object({}).default({}), result: z.object({ items: z.array(SharedPageSchema) }) },
+  'agent.share.revoke': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  'shares.list': { params: z.object({}).default({}), result: z.object({ items: z.array(SharedPageSchema) }) },
+  'shares.revoke': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
 
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come

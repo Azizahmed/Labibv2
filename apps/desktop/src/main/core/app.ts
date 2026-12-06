@@ -191,6 +191,7 @@ export function createCore(deps: CoreDeps): Core {
       s.accounts = deps.accounts?.(ctx); // LABIB: the account pool (labib/packages/accounts), before any turn runs
       s.tasks = deps.tasks?.(ctx); // LABIB: My tasks (labib/packages/tasks), in this workspace's data folder
       s.notes = deps.notes?.(ctx); // LABIB: Notes (labib/packages/notes), in this workspace's data folder
+      s.share = deps.share?.(ctx); // LABIB: Share links (labib/packages/share), a cloud computer's alone
       s.netHold = deps.netHold?.(ctx); // LABIB: the network hold (apps/headless netHold.ts), before any turn runs
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
@@ -263,6 +264,7 @@ export function createCore(deps: CoreDeps): Core {
       s.learning?.stop(); // LABIB: learning's timers and any reflection running
       s.workspaces?.stop(); // LABIB: the workspaces' timers (labib/packages/workspaces)
       s.accounts?.stop(); // LABIB: the account pool's timers (compacting before the cache expires)
+      s.share?.stop(); // LABIB: the share links' expiry sweep
       s.system.stopWatching();
       s.providers.shutdown();
       s.providerUpdates.stop();

@@ -1,0 +1,109 @@
+/**
+ * A shared page as a visitor's browser gets it, and the headers that keep it apart from the computer it is served by.
+ *
+ * The page is the bot's own HTML (its pictures already built in by `show_page`), with the chat's look put in front of
+ * it (the same theme variables the bot wrote it against, light or dark as the visitor's system is). It is served from
+ * the computer's own name (`<id>.c.labib.bot`), so the policy is what isolates it:
+ *  - `sandbox allow-scripts allow-popups…`: the page runs in an opaque origin, never the computer's, so it reads no
+ *    cookie or storage of that name and its requests to it are cross-origin (and refused, as below);
+ *  - `default-src 'none'`: no fetch, socket, frame, image, font or style from anywhere, its inline code and data: alone,
+ *    so it reaches neither the computer's API nor any other site, and sends no visitor's data anywhere;
+ *  - `frame-ancestors 'none'`, `form-action 'none'`, `base-uri 'none'`: nobody frames it, it posts nothing, no base;
+ *  - noindex (a header and a meta), no referrer, no caching, no sniffing, no powerful features.
+ */
+
+import { SITE } from '@labib/brand';
+import { MADE_WITH, type ShareLang } from './strings';
+
+export const PUBLIC_CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  'img-src data: blob:',
+  'media-src data: blob:',
+  'font-src data:',
+  "connect-src 'none'",
+  "frame-src 'none'",
+  "worker-src 'none'",
+  "manifest-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  // links the page carries open in a tab of their own (a link to the page's own sources, a map), as on any site
+  'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox',
+].join('; ');
+
+/** every answer of the public route carries these, the page's and its "not available" alike */
+export const PUBLIC_HEADERS: Readonly<Record<string, string>> = {
+  'content-type': 'text/html; charset=utf-8',
+  'content-security-policy': PUBLIC_CSP,
+  'x-robots-tag': 'noindex, nofollow, noarchive, nosnippet',
+  'referrer-policy': 'no-referrer',
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
+  'permissions-policy': 'accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=(), clipboard-read=(), clipboard-write=()',
+};
+
+const THEME_LIGHT = '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:#ffffff;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);--accent:#C88840;'
+  + '--c1:#C88840;--c2:#2e8eff;--c3:#3f9f1f;--c4:#B06030;--c5:#8a5cf6;--c6:#e0457b;color-scheme:light;';
+const THEME_DARK = '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--bg:#192732;--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);--accent:#E8B868;'
+  + '--c1:#E8B868;--c2:#4c9dff;--c3:#90c85b;--c4:#f58056;--c5:#b48cff;--c6:#ff6f91;color-scheme:dark;';
+const FONT = '"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
+
+/** the look a page starts from (element selectors only and first in the head: the page's own styles win) */
+const BASE = [
+  `:root{${THEME_LIGHT}--font:${FONT};--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--radius:12px;--radius-sm:8px;}`,
+  `@media (prefers-color-scheme:dark){:root{${THEME_DARK}}}`,
+  'html{background:var(--bg);}',
+  'body{margin:0 auto;max-width:960px;padding:24px 16px;background:var(--bg);color:var(--fg);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased;}',
+  'a{color:var(--accent);}',
+  'h1,h2,h3,h4{margin:0 0 .45em;font-weight:600;line-height:1.25;}',
+  'h1{font-size:22px;}h2{font-size:17px;}h3,h4{font-size:15px;}',
+  'p{margin:0 0 .75em;}',
+  'table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;}',
+  'th{text-align:start;font-weight:500;font-size:13px;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--border);}',
+  'td{padding:7px 10px;border-bottom:1px solid var(--border);}',
+  'button,input,select,textarea{font:inherit;color:inherit;}',
+  'code,pre,kbd{font-family:var(--mono);font-size:13px;}',
+  'img,svg,canvas,video{max-width:100%;}',
+].join('');
+
+/** the site the footer links to: Arabic at its root, English under /en/ (labib/site) */
+export const siteFor = (lang: ShareLang): string => `${SITE.web}/${lang === 'en' ? 'en/' : ''}`;
+
+/**
+ * "Made with Labib" / «صُنع بلبيب», small and quiet after the page's content (in the flow, so it never covers it), in the
+ * language the page was shared in and that language's direction, its look inline so the page's own styles leave it be.
+ * A plain link that opens in a tab of its own: nothing loads from anywhere, so the policy stays as strict.
+ */
+export function footerHtml(lang: ShareLang): string {
+  return `<footer data-labib-made dir="${lang === 'ar' ? 'rtl' : 'ltr'}" lang="${lang}" style="all:initial;display:block;margin-block:40px 0;padding-block:12px 0;border-block-start:1px solid var(--border);text-align:center;font:12px/1.5 var(--font);color:var(--muted);">`
+    + `<a href="${escapeHtml(siteFor(lang))}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;font:inherit;">${escapeHtml(MADE_WITH[lang])}</a></footer>`;
+}
+
+const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** the bot's page with the look and the noindex in its head, the share's title when the page has none, and the footer */
+export function publicDocument(html: string, title: string, lang: ShareLang = 'en'): string {
+  const head = '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer">'
+    + (/<title[\s>]/i.test(html) ? '' : `<title>${escapeHtml(title)}</title>`)
+    + `<style>${BASE}</style>`;
+  const footer = footerHtml(lang);
+  // the footer at the end of the body (before its last </body>, or after everything when the page has none)
+  const close = html.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
+  const withFooter = close >= 0 ? html.slice(0, close) + footer + html.slice(close) : html + footer;
+  if (/<head[^>]*>/i.test(withFooter)) return withFooter.replace(/<head[^>]*>/i, (m) => m + head);
+  if (/<html[^>]*>/i.test(withFooter)) return withFooter.replace(/<html[^>]*>/i, (m) => `${m}<head>${head}</head>`);
+  return `<!doctype html><html><head>${head}</head><body>${withFooter}</body></html>`;
+}
+
+/** a short page in both languages (Arabic first), for "not available" and "too many requests" */
+export function messageDocument(m: { title: string; en: string; ar: string }): string {
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + `<meta name="robots" content="noindex, nofollow"><title>${escapeHtml(m.title)}</title><style>${BASE}body{padding-block:15vh;text-align:center;}p{color:var(--muted);}</style></head>`
+    + `<body><p dir="rtl" lang="ar">${escapeHtml(m.ar)}</p><p dir="ltr" lang="en">${escapeHtml(m.en)}</p></body></html>`;
+}

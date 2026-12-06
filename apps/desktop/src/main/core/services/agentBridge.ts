@@ -238,7 +238,7 @@ export class AgentBridgeService {
     const file = this.ctx.s.files.storePage(title.trim(), page, a.threadId);
     const { messageId } = this.ctx.s.chat.appendPart(a.threadId, { type: 'page', title: title.trim(), file });
     this.ctx.s.channels.fileSent(messageId, file);
-    return { ok: true, bytes: file.size };
+    return { ok: true, bytes: file.size, id: file.id }; // LABIB: the page's id, for share_page on a cloud computer
   }
 
   /** `src="/Users/…/chart.png"` (or file://, or a CSS url()) → a data: URL, for files under home or temp, images only. */

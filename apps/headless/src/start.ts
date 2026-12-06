@@ -5,7 +5,8 @@
  */
 import { mkdirSync } from 'node:fs';
 import { createCore, type Core } from '../../desktop/src/main/core/app';
-import type { CloudDeps, CoreDeps } from '../../desktop/src/main/core/context';
+import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/core/context';
+import type { ShareHostApi } from '@labib/share/host';
 import { errMsg, type Logger } from '../../desktop/src/main/core/util';
 import type { HeadlessConfig } from './config';
 import { ControlApi, controlEdge } from './control';
@@ -52,7 +53,14 @@ export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): 
   const cloud: CloudDeps = { publicUrl: cfg.publicUrl, controlToken: cfg.controlToken, backendUrl: cfg.backendUrl, backendToken: cfg.backendToken, maxLiveSessions: cfg.maxLiveSessions };
   let core: Core | null = null;
   const control = new ControlApi({ cfg, cloud, locale, log, core: () => core });
-  const deps = buildDeps(cfg, { cloud, edge: controlEdge(control, { vncPort: cfg.vncPort, voxlPort: cfg.voxlPort, log }), locale, log, ...(o.deps || o.fetch ? { override: { ...(o.fetch ? { fetch: o.fetch, cloudFetch: o.fetch } : {}), ...o.deps } } : {}) });
+  // the share links' public route first (`/p/<key>`, @labib/share), then the control API and the screen
+  let shares: ShareHostApi | undefined;
+  const controlRoutes = controlEdge(control, { vncPort: cfg.vncPort, voxlPort: cfg.voxlPort, log });
+  const edge: GatewayEdge = {
+    request: (req, res) => !!shares?.request(req, res) || !!controlRoutes.request?.(req, res),
+    upgrade: (req, socket, head) => !!controlRoutes.upgrade?.(req, socket, head),
+  };
+  const deps = buildDeps(cfg, { cloud, edge, onShare: (h) => { shares = h; }, locale, log, ...(o.deps || o.fetch ? { override: { ...(o.fetch ? { fetch: o.fetch, cloudFetch: o.fetch } : {}), ...o.deps } } : {}) });
   core = createCore(deps);
   await core.start();
   const heartbeat = new Heartbeat({ cfg, cloud, log, core: () => core, ...(o.fetch ? { fetch: o.fetch } : {}) });
