@@ -18,7 +18,7 @@
 import { create } from 'zustand';
 import type { Message, SpeechLanguage } from '@appubot/protocol';
 import { findVoiceModel } from '@appubot/protocol';
-import { loadConversation, sentShown, showSending, unsentShown } from '../../lib/actions';
+import { loadConversation, questionGone, sentShown, showSending, unsentShown } from '../../lib/actions';
 import { activeComputer, errorMessage, localGateway, rpc, upload } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { getState, isVoiceBarView, mergeConversation, setState, touchConversation, ui, useStore } from '../../lib/store';
@@ -607,14 +607,27 @@ class Session {
     this.settle();
   }
 
+  /** LABIB: answer the question the bot waits on; false when the computer no longer has it (`questionGone`). */
+  private async answered(questionId: string, text: string, sent: Sent): Promise<boolean> {
+    const until = sent.until;
+    // an answer can't be taken back: nothing continues it
+    sent.until = 0;
+    try {
+      await rpc('chat.answer', { questionId, answer: text });
+      return true;
+    } catch (e) {
+      if (!questionGone(e)) throw e;
+      sent.until = until;
+      return false;
+    }
+  }
+
   private async send(text: string, voice: { recordingId: string; durationMs: number } | undefined, clock: TurnClock, sent: Sent): Promise<void> {
     const threadId = this.threadId;
     // the bot waits on a question: the words answer it, and the reply goes on in the same message
     const q = threadId ? openQuestionIn(threadId) : null;
-    if (q && threadId) {
-      // an answer can't be taken back: nothing continues it
-      sent.until = 0;
-      await rpc('chat.answer', { questionId: q.questionId, answer: text });
+    // LABIB: a question the computer no longer has (Labib restarted since): the words go as a message below
+    if (q && threadId && (await this.answered(q.questionId, text, sent))) {
       clock.mark('sent');
       if (this.reply?.id !== q.messageId) {
         this.reply?.clock?.close('answered a question');

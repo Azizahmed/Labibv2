@@ -118,7 +118,7 @@ const isHiddenTool = (p: ToolCallPart) => p.title === 'ToolSearch';
  * A message as transcript text: what was said, each tool call as one line, a question with its answer, and only
  * the names of images and files (never their bytes). Empty when nothing worth repeating is left.
  */
-export function transcriptText(m: Pick<Message, 'role' | 'parts' | 'status' | 'error'>): string {
+export function transcriptText(m: Pick<Message, 'role' | 'parts' | 'status' | 'error'> & { stopReason?: string }): string {
   const out: string[] = [];
   let tools = 0;
   let moreTools = 0;
@@ -177,7 +177,8 @@ export function transcriptText(m: Pick<Message, 'role' | 'parts' | 'status' | 'e
     }
   }
   flushMore();
-  if (m.role === 'agent' && m.status === 'cancelled') out.push('[stopped by the user]');
+  // LABIB: a reply Labib's restart cut off (its question then went unanswered) wasn't stopped by the user (Jadawel 1171 #85)
+  if (m.role === 'agent' && m.status === 'cancelled') out.push(m.stopReason === 'restarted' ? '[cut off when Labib restarted]' : '[stopped by the user]');
   return clip(out.join('\n').replace(/^\s*\n/, '').trimEnd());
 }
 

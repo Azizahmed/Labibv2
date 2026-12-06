@@ -17,6 +17,7 @@ import {
   type Computer, type ComputersFile,
 } from '../core/computers';
 import { codedError, errorCode, isConnected, isTransient, type Conn } from '../core/conn';
+import { answerInWords, type AnswerOutcome } from '../core/answer'; // LABIB: an answer to a question that is gone
 import { applyLanguage, isRtl, resolveLang, translate, type Lang, type LangSetting } from '../core/i18n';
 import { cardAhead, cardCall, type CardPart } from '../core/cards';
 import type { FormValues } from '../core/forms';
@@ -455,8 +456,8 @@ export async function sendToBot(botId: string, text: string, retryId?: string, i
   const threadId = thread.id;
   const list = model.get().data.messages[threadId] ?? [];
   const question = retryId ? undefined : openQuestion(list);
-  if (question) {
-    await l.call('chat.answer', { questionId: question, answer: body, clientId: newLocalId() }).catch(() => undefined);
+  // LABIB: a question the computer no longer has (Labib restarted since it was asked): the words go as a message below
+  if (question && (await answerInWords((questionId, answer) => l.call('chat.answer', { questionId, answer, clientId: newLocalId() }), question, body)) !== 'gone') {
     return { threadId };
   }
   const localId = retryId ?? newLocalId();
@@ -503,9 +504,14 @@ export async function stopTurn(threadId: string): Promise<void> {
   await link?.call('chat.cancel', { threadId }).catch(() => undefined);
 }
 
-/** Answer a multiple-choice question a bot asked (its option, as the person's words). */
-export async function answerQuestion(questionId: string, answer: string): Promise<void> {
-  await link?.call('chat.answer', { questionId, answer, clientId: newLocalId() }).catch(() => undefined);
+/**
+ * Answer a multiple-choice question a bot asked (its option, as the person's words). LABIB: `gone` when the computer
+ * no longer has the question (the card then says to write in the chat box).
+ */
+export async function answerQuestion(questionId: string, answer: string): Promise<AnswerOutcome> {
+  const l = link;
+  if (!l) return 'failed';
+  return answerInWords((id, words) => l.call('chat.answer', { questionId: id, answer: words, clientId: newLocalId() }), questionId, answer);
 }
 
 /** One of the answers a request offers: allow once / always, or reject. Resolves false when it did not go. */

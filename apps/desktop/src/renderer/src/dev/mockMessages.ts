@@ -601,6 +601,22 @@ function midJobThread(id: string, kind: 'note' | 'question' | 'waits'): Message[
   ];
 }
 
+/**
+ * LABIB: Appu asked what to focus on, then Labib restarted (Jadawel 1171 #85). `restarted`: the reply as the computer
+ * keeps it now, cut off by the restart; `gone`: as a window that hasn't heard yet still shows it, its question open,
+ * though the computer no longer has it (`chat.answer` says not found: what is typed goes as a message).
+ */
+export const GONE_QUESTION_ID = 'q_mock_gone';
+function restartedQuestionThread(id: string, kind: 'restarted' | 'gone'): Message[] {
+  const t0 = ago(7 * MIN);
+  return [
+    msg('m_rq_1', id, 'user', t0, [text('Hi! What can you help me with?')]),
+    msg('m_rq_2', id, 'agent', t0 + 4_000, [
+      { type: 'question', questionId: kind === 'gone' ? GONE_QUESTION_ID : 'q_mock_restarted', question: 'What would you like me to focus on first?', options: ['Show me what’s going on across the office', 'Help me set up or adjust my agents', 'Keep an eye on tasks and what needs my attention', 'Connect agents and get them working together'] },
+    ], kind === 'gone' ? { status: 'streaming', updatedAt: t0 + 4_000 } : { status: 'cancelled', stopReason: 'restarted', updatedAt: t0 + 4_000 }),
+  ];
+}
+
 /** What the mock bot offers as the next step (`?followups=`). */
 export const MOCK_FOLLOW_UPS = ['Email it to Acme', 'Make it due in 30 days', 'Do the same for October', 'Send this every month'];
 
@@ -627,6 +643,8 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
     ...(opts.thread === 'work' ? { [IDS.appuWork]: workThread(IDS.appuWork) } : {}),
     ...(opts.thread === 'handoff' ? { [IDS.appuHandoff]: handoffThread(IDS.appuHandoff) } : {}),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? { [IDS.appuMidJob]: midJobThread(IDS.appuMidJob, opts.thread) } : {}),
+    // LABIB: a question Labib's restart closed (`restarted`), or one this window still shows open though the computer no longer has it (`gone`)
+    ...(opts.thread === 'restarted' || opts.thread === 'gone' ? { [IDS.appuQuestion]: restartedQuestionThread(IDS.appuQuestion, opts.thread) } : {}),
     // LABIB: one card of each kind a bot can show, from @labib/genui's samples
     ...(opts.thread === 'cards' ? {
       [IDS.appuCards]: [

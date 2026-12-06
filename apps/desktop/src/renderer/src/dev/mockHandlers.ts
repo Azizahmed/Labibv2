@@ -16,6 +16,7 @@ import type { MockGateway } from './MockGateway';
 import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
 import { HOST_NAME, IDS, LAN_IP, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
 import { resumeAfterPermission, simulateReply } from './mockChat';
+import { GONE_QUESTION_ID } from './mockMessages'; // LABIB: ?thread=gone
 import { createAppsHandlers } from './mockApps';
 import { createConnectorHandlers } from './mockConnectors';
 import { createVoiceHandlers } from './mockVoice';
@@ -308,6 +309,8 @@ export function createHandlers(g: MockGateway): Handlers {
       return OK;
     },
     'chat.answer': (p) => {
+      // LABIB: ?thread=gone: the computer no longer has the question (Labib restarted since it was asked)
+      if (p.questionId === GONE_QUESTION_ID) throw notFound('Question');
       for (const [threadId, list] of Object.entries(g.messages)) {
         for (const m of list) {
           const idx = m.parts.findIndex((x) => x.type === 'question' && x.questionId === p.questionId);

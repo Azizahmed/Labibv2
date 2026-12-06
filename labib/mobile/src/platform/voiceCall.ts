@@ -7,6 +7,7 @@ import { currentChat, findVoiceModel, type Message } from '@appubot/protocol';
 import { newLocalId } from '@appubot/chat-core';
 import { Call, CALL_IDLE, type CallState } from '../core/voice/call';
 import { isConnected } from '../core/conn';
+import { questionGone } from '../core/answer'; // LABIB: a question that is gone
 import { createStore } from '../core/observable';
 import { carefulHearing } from '../core/voice/shared';
 import { readyToHear } from '../core/voice/speechRoute';
@@ -73,7 +74,16 @@ export async function startCall(botId: string, threadId: string | null): Promise
       if (!res?.replyId) throw new Error('send');
       return { threadId: res.threadId, replyId: res.replyId };
     },
-    answer: async (questionId, text) => { await callComputer('chat.answer', { questionId, answer: text, clientId: newLocalId() }); },
+    // LABIB: false when the question is gone (Labib restarted since): the call sends the words as a message
+    answer: async (questionId, text) => {
+      try {
+        await callComputer('chat.answer', { questionId, answer: text, clientId: newLocalId() });
+        return true;
+      } catch (e) {
+        if (questionGone(e)) return false;
+        throw e;
+      }
+    },
     cancel: async (thread) => { await callComputer('chat.cancel', { threadId: thread }); },
     message: messageOf,
     openQuestion: openQuestionIn,

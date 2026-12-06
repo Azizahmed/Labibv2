@@ -90,6 +90,10 @@ export const APP_WORDS_EN: Table = {
   'labib.app.q.asked': '{bot} asked',
   'labib.app.q.own': 'Type your own answer',
   'labib.app.q.ended': 'This question ended without an answer.',
+  // a question Labib's restart closed, and an answer to one that is gone (lib/actions.ts `answerQuestion`)
+  'labib.app.q.restarted': 'Labib restarted before this was answered. Write your answer in the chat box to carry on.',
+  'labib.app.q.gone': 'This question has closed',
+  'labib.app.q.goneHint': 'Nothing is waiting for this answer any more. Write it in the chat box and it goes to the bot as a message.',
   'labib.app.q.toast': 'Question for you',
   // the working row and the work trail (features/chat/AgentTurn.tsx, WorkTrail.tsx)
   'labib.app.work.working': 'Working',
@@ -225,6 +229,9 @@ export const APP_WORDS_AR: Table = {
   'labib.app.q.asked': 'سأل {bot}',
   'labib.app.q.own': 'اكتب إجابتك بنفسك',
   'labib.app.q.ended': 'انتهى هذا السؤال دون إجابة.',
+  'labib.app.q.restarted': 'أُعيد تشغيل لبيب قبل الإجابة عن هذا السؤال. اكتب إجابتك في مربع المحادثة لتكمل.',
+  'labib.app.q.gone': 'أُغلق هذا السؤال',
+  'labib.app.q.goneHint': 'لم يعد هناك ما ينتظر هذه الإجابة. اكتبها في مربع المحادثة وستصل إلى الوكيل رسالةً.',
   'labib.app.q.toast': 'سؤال لك',
   'labib.app.work.working': 'يعمل',
   'labib.app.work.waiting': 'ينتظرك',

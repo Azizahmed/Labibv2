@@ -11,6 +11,7 @@ import {
 import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
 import { drafts } from '../features/chat/attachments';
+import { t } from './i18n'; // LABIB: an answer that didn't go, in the interface's language
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
 export const FIRST_PAGE = 100;
@@ -267,10 +268,19 @@ function openQuestionIn(threadId: string): string | undefined {
 export const usePendingAnswers = create<Record<string, string>>()(() => ({}));
 
 /**
- * Answer a bot's question (its card, or words typed while it waits): shown answered at once, put back (with a small
- * error) if the computer refuses.
+ * LABIB: the computer no longer has the question (`chat.answer` "not found"): Labib restarted since it was asked, or
+ * its turn ended, and nothing waits for the answer any more (Jadawel 1171 #85).
  */
-export async function answerQuestion(questionId: string, answer: string): Promise<boolean> {
+export function questionGone(e: unknown): boolean {
+  return e instanceof GatewayError && e.code === 'not_found';
+}
+
+/**
+ * Answer a bot's question (its card, or words typed while it waits): shown answered at once, put back (with a small
+ * error) if the computer refuses. LABIB: `orSend`: what typed words do when the question is gone (`questionGone`),
+ * sent to the bot as a message instead, so the person is never stuck on a question nobody waits on.
+ */
+export async function answerQuestion(questionId: string, answer: string, orSend?: () => Promise<boolean>): Promise<boolean> {
   usePendingAnswers.setState({ [questionId]: answer });
   const clear = () => usePendingAnswers.setState((s) => { const n = { ...s }; delete n[questionId]; return n; }, true);
   try {
@@ -280,7 +290,13 @@ export async function answerQuestion(questionId: string, answer: string): Promis
     return true;
   } catch (e) {
     clear();
-    toastCallError(e, 'Could not send your answer');
+    // LABIB: never the computer's "Question not found: q_…": the words go as a message, or the card says where to write them
+    if (questionGone(e)) {
+      if (orSend) return orSend();
+      pushToast({ title: t('labib.app.q.gone'), body: t('labib.app.q.goneHint'), level: 'error' });
+      return false;
+    }
+    toastCallError(e, t('labib.app.approval.sendFailed')); // LABIB: in the interface's language
     return false;
   }
 }
@@ -311,12 +327,13 @@ export async function answerForm(questionId: string, values: Record<string, Form
  */
 export async function sendMessage(
   botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[] = [],
-  opts: { blobs?: File[]; direct?: boolean } = {},
+  opts: { blobs?: File[]; direct?: boolean; notAnAnswer?: boolean } = {}, // LABIB: `notAnAnswer`: the question it would answer is gone
 ): Promise<boolean> {
   // the bot is waiting on a question (a new bot setting itself up, an ask_user): typing answers it
-  const waiting = threadId && !images.length && !opts.blobs?.length && text.trim() ? openQuestionIn(threadId) : undefined;
+  const waiting = threadId && !images.length && !opts.blobs?.length && text.trim() && !opts.notAnAnswer ? openQuestionIn(threadId) : undefined;
   if (waiting) {
-    void answerQuestion(waiting, text.trim());
+    // LABIB: a question the computer no longer has (Labib restarted): the words go to the bot as a message
+    void answerQuestion(waiting, text.trim(), () => sendMessage(botId, threadId, text, images, { ...opts, notAnAnswer: true }));
     return true;
   }
   // the bot's first message (no thread yet: the computer picks or makes its chat, the one a new bot greets in), or a

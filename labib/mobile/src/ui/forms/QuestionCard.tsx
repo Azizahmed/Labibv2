@@ -17,6 +17,13 @@ export function QuestionCard({ question, botName, expired = false }: { question:
   const { c } = useTheme();
   const s = useStyles();
   const [chose, setChose] = useState<string | null>(null);
+  // LABIB: the computer no longer has the question (Labib restarted since): the card says where to write instead
+  const [gone, setGone] = useState(false);
+  const pick = (o: string) => {
+    haptics.success();
+    setChose(o);
+    void answerQuestion(question.id, o).then((r) => { if (r === 'gone') { setChose(null); setGone(true); } });
+  };
   if (question.answered || chose) {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs }}>
@@ -31,14 +38,14 @@ export function QuestionCard({ question, botName, expired = false }: { question:
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
         <View style={s.icon}><Icon name="help" size={17} color={c.fg} /></View>
         <View style={{ flex: 1, gap: 2 }}>
-          <AppText size="note" tone="muted">{t(expired ? 'form.asked' : 'form.asks', { bot: botName })}</AppText>
+          <AppText size="note" tone="muted">{t(expired || gone ? 'form.asked' : 'form.asks', { bot: botName })}</AppText>
           <AppText weight="semibold" auto own>{question.text}</AppText>
         </View>
       </View>
-      {expired ? <AppText size="note" tone="muted">{t('form.expired')}</AppText> : (
+      {gone ? <AppText size="note" tone="muted">{t('chat.question.gone')}</AppText> : expired ? <AppText size="note" tone="muted">{t('form.expired')}</AppText> : (
         <View style={{ gap: space.sm }}>
           {question.options.map((o) => (
-            <Button key={o} variant="secondary" label={o} own onPress={() => { haptics.success(); setChose(o); void answerQuestion(question.id, o); }} style={{ justifyContent: 'flex-start' }} />
+            <Button key={o} variant="secondary" label={o} own onPress={() => pick(o)} style={{ justifyContent: 'flex-start' }} />
           ))}
         </View>
       )}
