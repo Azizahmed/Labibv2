@@ -16,8 +16,10 @@ program the core starts (agents, terminals, sign-ins, installs) with no capabili
 
 Documents: the Dockerfile (not `setup.sh`, so a CranL sandbox prepared in place does not get them) adds `labib-doc`
 (`labib/packages/doc-output`, at `/opt/labib/doc`), Weavon v0.2.0 (pinned by SHA-256, at `/opt/labib/weavon`) and Debian's
-LibreOffice Writer without a GUI. `labib-doc report.md --to docx|pdf [--lang ar|en]` writes a Word file in Labib's Arabic
-(right to left) or English style, or a PDF of it; it runs as `labib`, offline, with LibreOffice's profile in a temporary folder.
+LibreOffice Writer without a GUI. `labib-doc report.md --to docx|pdf|pptx [--lang ar|en]` writes a Word file in Labib's
+Arabic (right to left) or English style, a PDF of it, or a PowerPoint deck; it runs as `labib`, offline, with LibreOffice's
+profile in a temporary folder. Weavon is used unmodified; labib-doc's add-on (`filters/labib-direction.lua` and
+`src/ooxml.mjs`, at `/opt/labib/doc`) fixes its Arabic direction. Decks need no LibreOffice, so Impress is not installed.
 
 Build from the repository root: `docker build -f labib/images/computer/Dockerfile -t labib-computer .`; add
 `--build-arg WITH_VOXL=0` to skip voxl's Rust compile (many minutes on a small machine).

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">
+<w:body>
+    <w:p>
+      <w:pPr>
+        <w:pStyle w:val="Title" />
+      </w:pPr>
+      <w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">تقرير المبيعات للربع الثالث</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr>
+        <w:pStyle w:val="Author" />
+      </w:pPr>
+      <w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">لبيب</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr>
+        <w:pStyle w:val="Date" />
+      </w:pPr>
+      <w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">٦ ديسمبر ٢٠٢٦</w:t></w:r>
+    </w:p>
+    <w:p><w:pPr><w:pStyle w:val="Heading1" /><w:bidi /></w:pPr><w:bookmarkStart w:id="1" w:name="_6446976cc04b410c2e59dd9b24aa97cf7ebbc5e" /><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">الملخص التنفيذي</w:t></w:r><w:bookmarkEnd w:id="1" /></w:p>
+    <w:p><w:pPr><w:pStyle w:val="FirstParagraph" /><w:bidi /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">حققت الشركة نمواً في الإيرادات بنسبة 18% بفضل نظام Salesforce CRM الجديد.</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Compact" /><w:numPr><w:ilvl w:val="0" /><w:numId w:val="1001" /></w:numPr><w:bidi /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">رفع رضا العملاء إلى ٩٠٪</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Compact" /><w:numPr><w:ilvl w:val="0" /><w:numId w:val="1001" /></w:numPr><w:bidi /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">خفض زمن المعاملة من 5 أيام إلى يومين</w:t></w:r></w:p>
+    <w:tbl><w:tblPr><w:tblStyle w:val="Table" /><w:tblW w:type="auto" w:w="0" /><w:tblLook w:firstRow="1" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" w:val="0020" /></w:tblPr><w:tblGrid><w:gridCol w:w="4819" /><w:gridCol w:w="4819" /></w:tblGrid><w:tr><w:trPr><w:tblHeader w:val="on" /></w:trPr><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /><w:bidi /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">المنطقة</w:t></w:r></w:p></w:tc><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /><w:bidi /><w:jc w:val="right" /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">المبيعات (ر.س)</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /><w:bidi /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">الرياض</w:t></w:r></w:p></w:tc><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /><w:bidi /><w:jc w:val="right" /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">1,200,000</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /><w:bidi /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">جدة</w:t></w:r></w:p></w:tc><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /><w:bidi /><w:jc w:val="right" /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">950,000</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    <w:p><w:pPr><w:pStyle w:val="Heading2" /></w:pPr><w:bookmarkStart w:id="2" w:name="_d5018e4000a205b909323d885c2edd068c4b140" /><w:r><w:rPr><w:lang w:val="en" /></w:rPr><w:t xml:space="preserve">English Section</w:t></w:r><w:bookmarkEnd w:id="2" /></w:p>
+    <w:p><w:pPr><w:pStyle w:val="FirstParagraph" /></w:pPr><w:r><w:rPr><w:lang w:val="en" /></w:rPr><w:t xml:space="preserve">This section is written in English for the regional partners. Revenue grew 18% this quarter.</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Compact" /><w:numPr><w:ilvl w:val="0" /><w:numId w:val="1002" /></w:numPr></w:pPr><w:r><w:rPr><w:lang w:val="en" /></w:rPr><w:t xml:space="preserve">Partners onboarded: 12</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Compact" /><w:numPr><w:ilvl w:val="0" /><w:numId w:val="1002" /></w:numPr></w:pPr><w:r><w:rPr><w:lang w:val="en" /></w:rPr><w:t xml:space="preserve">Support tickets closed within a day: 94%</w:t></w:r></w:p>
+    <w:tbl><w:tblPr><w:tblStyle w:val="Table" /><w:tblW w:type="auto" w:w="0" /><w:tblLook w:firstRow="1" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" w:val="0020" /></w:tblPr><w:tblGrid><w:gridCol w:w="4819" /><w:gridCol w:w="4819" /></w:tblGrid><w:tr><w:trPr><w:tblHeader w:val="on" /></w:trPr><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /></w:pPr><w:r><w:rPr><w:lang w:val="en" /></w:rPr><w:t xml:space="preserve">Partner</w:t></w:r></w:p></w:tc><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /></w:pPr><w:r><w:rPr><w:lang w:val="en" /></w:rPr><w:t xml:space="preserve">Region</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /></w:pPr><w:r><w:rPr><w:lang w:val="en" /></w:rPr><w:t xml:space="preserve">Aramco Digital</w:t></w:r></w:p></w:tc><w:tc><w:tcPr /><w:p><w:pPr><w:pStyle w:val="Compact" /></w:pPr><w:r><w:rPr><w:lang w:val="en" /></w:rPr><w:t xml:space="preserve">Eastern Province</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    <w:p><w:pPr><w:pStyle w:val="SourceCode" /></w:pPr><w:r><w:rPr><w:rStyle w:val="ExtensionTok" /></w:rPr><w:t xml:space="preserve">labib-doc</w:t></w:r><w:r><w:rPr><w:rStyle w:val="NormalTok" /></w:rPr><w:t xml:space="preserve"> report.md </w:t></w:r><w:r><w:rPr><w:rStyle w:val="AttributeTok" /></w:rPr><w:t xml:space="preserve">--to</w:t></w:r><w:r><w:rPr><w:rStyle w:val="NormalTok" /></w:rPr><w:t xml:space="preserve"> pdf</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Heading2" /><w:bidi /></w:pPr><w:bookmarkStart w:id="3" w:name="_الخاتمة" /><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">الخاتمة</w:t></w:r><w:bookmarkEnd w:id="3" /></w:p>
+    <w:p><w:pPr><w:pStyle w:val="FirstParagraph" /><w:bidi /></w:pPr><w:r><w:rPr><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">Excel هو البرنامج الذي استخدمناه في إعداد هذه الأرقام كلها.</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="FirstParagraph" /><w:bidi /></w:pPr><w:r><w:rPr><w:rtl /><w:lang w:val="ar-SA" /></w:rPr><w:t xml:space="preserve">The author keeps this English line right to left on purpose.</w:t></w:r></w:p>
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838" />
+      <w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0" />
+      <w:bidi />
+    </w:sectPr>
+  </w:body>
+</w:document>

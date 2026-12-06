@@ -290,7 +290,7 @@ describe('the folder a bot works in (Bot.folder)', () => {
 });
 
 // LABIB: labib-doc (labib/packages/doc-output) is on the cloud computer's image only, so only a cloud bot is told of it
-describe('Word files and PDFs on the cloud computer', () => {
+describe('Word files, PDFs and decks on the cloud computer', () => {
   it('tells a cloud bot to make them with labib-doc and send them with send_file, and a desktop bot nothing', () => {
     const plain = core.services.bots.require(bo.id);
     const cloud = renderAgentInstructions(plain, { cloud: true });
@@ -299,7 +299,7 @@ describe('Word files and PDFs on the cloud computer', () => {
     expect(DOC_OUTPUT_INSTRUCTION).toMatch(/labib-doc <file\.md> --to docx/);
     expect(DOC_OUTPUT_INSTRUCTION).toMatch(/send_file/);
     expect(DOC_OUTPUT_INSTRUCTION).toMatch(/::: \{dir=ltr lang=en\}/);
-    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/PowerPoint files are not supported yet/);
+    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/--to pptx/);
     expect(renderAgentInstructions(plain)).not.toContain('labib-doc');
   });
 });

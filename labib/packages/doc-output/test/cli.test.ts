@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { convert, detectLang, DocError, fixDirections, fixTables, main, officePipes, parseArgs } from '../src/cli.mjs';
+import { convert, detectLang, DocError, main, officePipes, parseArgs } from '../src/cli.mjs';
 import { readZip, writeZip } from '../src/zip.mjs';
 
 type Call = { cmd: string; args: string[]; o: { cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs: number } };
@@ -12,13 +12,15 @@ const ok: Result = { code: 0, signal: null, stderr: '', timedOut: false, missing
 const argOf = (args: string[], name: string): string | undefined => args.find(a => a.startsWith(`${name}=`))?.slice(name.length + 1);
 
 /** a stand-in for Weavon and LibreOffice: records the calls and writes what the real ones would */
-function fakeRunner(o: { weavon?: Partial<Result>; soffice?: Partial<Result>; document?: string } = {}) {
+function fakeRunner(o: { weavon?: Partial<Result>; soffice?: Partial<Result>; document?: string; slide?: string } = {}) {
   const calls: Call[] = [];
   const run = async (cmd: string, args: string[], opts: Call['o']): Promise<Result> => {
     calls.push({ cmd, args, o: opts });
     if (cmd === 'weavon') {
       const r = { ...ok, ...o.weavon };
-      if (r.code === 0 && !r.missing && !r.timedOut) {
+      if (r.code === 0 && !r.missing && !r.timedOut && args.includes('--to=pptx')) {
+        writeFileSync(argOf(args, '--output')!, writeZip([['ppt/presentation.xml', '<p:presentation/>'], ['ppt/slides/slide1.xml', o.slide ?? '<p:sld><a:p><a:pPr lvl="0" /><a:r><a:t>بند</a:t></a:r></a:p></p:sld>']]));
+      } else if (r.code === 0 && !r.missing && !r.timedOut) {
         const doc = o.document ?? '<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading2" /></w:pPr><w:r><w:t>English</w:t></w:r></w:p></w:body></w:document>';
         writeFileSync(argOf(args, '--output')!, writeZip([['word/document.xml', doc], ['word/styles.xml', '<w:styles/>']]));
       }
@@ -56,6 +58,9 @@ describe('parseArgs', () => {
     expect(parseArgs(['--to=docx', 'notes.md'])).toEqual({ input: 'notes.md', to: 'docx' });
     expect(parseArgs(['notes.md', '-t', 'DOCX', '-l', 'en-US'])).toEqual({ input: 'notes.md', to: 'docx', lang: 'en' });
     expect(parseArgs(['notes.md', '--to', 'word', '--lang', 'arabic'])).toEqual({ input: 'notes.md', to: 'docx', lang: 'ar' });
+    expect(parseArgs(['deck.md', '--to', 'pptx'])).toEqual({ input: 'deck.md', to: 'pptx' });
+    expect(parseArgs(['deck.md', '--to', 'PowerPoint'])).toEqual({ input: 'deck.md', to: 'pptx' });
+    expect(parseArgs(['deck.md', '-o', 'Deck.PPTX'])).toEqual({ input: 'deck.md', to: 'pptx', output: 'Deck.PPTX' });
   });
 
   it('takes the target from the output name when --to is left out', () => {
@@ -70,9 +75,10 @@ describe('parseArgs', () => {
 
   it.each([
     [[], /give the Markdown file/],
-    [['notes.md'], /say what to make: --to docx \(Word\) or --to pdf/],
+    [['notes.md'], /say what to make: --to docx \(Word\), --to pdf or --to pptx \(PowerPoint\)/],
     [['notes.md', '-o', 'notes.txt'], /say what to make/],
-    [['notes.md', '--to', 'pptx'], /PowerPoint is not supported yet/],
+    [['notes.md', '--to', 'xlsx'], /cannot make "xlsx"; use --to docx, --to pdf or --to pptx/],
+    [['notes.md', '--to', 'pptx', '-o', 'x.pdf'], /ends in \.pdf but --to is pptx/],
     [['notes.md', '--to', 'html'], /cannot make "html"/],
     [['notes.md', '--to'], /--to needs a value/],
     [['notes.md', '--to', '--lang'], /--to needs a value/],
@@ -121,56 +127,6 @@ describe('detectLang', () => {
   });
 });
 
-describe('fixDirections', () => {
-  it('leaves right-to-left paragraphs and the title block alone', () => {
-    const xml = '<w:p><w:pPr><w:pStyle w:val="Title" /></w:pPr><w:r/></w:p>'
-      + '<w:p><w:pPr><w:pStyle w:val="Author" /></w:pPr></w:p>'
-      + '<w:p><w:pPr><w:pStyle w:val="BodyText" /><w:bidi /></w:pPr></w:p>';
-    expect(fixDirections(xml)).toBe(xml);
-  });
-
-  it('marks paragraphs Weavon left unmarked as left to right, in schema order', () => {
-    expect(fixDirections('<w:p><w:pPr><w:pStyle w:val="FirstParagraph" /></w:pPr></w:p>'))
-      .toBe('<w:p><w:pPr><w:pStyle w:val="FirstParagraph" /><w:bidi w:val="0"/></w:pPr></w:p>');
-    expect(fixDirections('<w:p><w:pPr><w:pStyle w:val="Compact" /><w:numPr><w:ilvl w:val="0" /><w:numId w:val="3" /></w:numPr><w:jc w:val="right" /></w:pPr></w:p>'))
-      .toBe('<w:p><w:pPr><w:pStyle w:val="Compact" /><w:numPr><w:ilvl w:val="0" /><w:numId w:val="3" /></w:numPr><w:bidi w:val="0"/><w:jc w:val="right" /></w:pPr></w:p>');
-    expect(fixDirections('<w:p><w:pPr><w:pStyle w:val="Heading2" /><w:spacing w:after="0" /></w:pPr></w:p>'))
-      .toBe('<w:p><w:pPr><w:pStyle w:val="Heading2" /><w:bidi w:val="0"/><w:spacing w:after="0" /></w:pPr></w:p>');
-  });
-
-  it('gives a paragraph without properties a left-to-right direction', () => {
-    expect(fixDirections('<w:p w:rsidR="1"><w:r><w:t>x</w:t></w:r></w:p>')).toBe('<w:p w:rsidR="1"><w:pPr><w:bidi w:val="0"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>');
-    expect(fixDirections('<w:p/>')).toBe('<w:p/>');
-  });
-
-  it('keeps code blocks left to right', () => {
-    expect(fixDirections('<w:p><w:pPr><w:pStyle w:val="SourceCode" /><w:bidi /></w:pPr></w:p>'))
-      .toBe('<w:p><w:pPr><w:pStyle w:val="SourceCode" /><w:bidi w:val="0"/></w:pPr></w:p>');
-  });
-
-  it('does not touch other elements that start with w:p', () => {
-    const xml = '<w:pict/><w:pgSz w:w="1"/>';
-    expect(fixDirections(xml)).toBe(xml);
-  });
-});
-
-describe('fixTables', () => {
-  const cell = (pPr: string) => `<w:tc><w:p><w:pPr>${pPr}</w:pPr></w:p></w:tc>`;
-  const table = (...cells: string[]) => `<w:tbl><w:tblPr><w:tblStyle w:val="Table" /><w:tblW w:type="auto" w:w="0" /></w:tblPr><w:tr>${cells.join('')}</w:tr></w:tbl>`;
-
-  it('keeps a table of left-to-right paragraphs left to right', () => {
-    const ltr = '<w:pStyle w:val="Compact" /><w:bidi w:val="0"/>';
-    expect(fixTables(table(cell(ltr), cell(ltr)))).toContain('<w:tblStyle w:val="Table" /><w:bidiVisual w:val="0"/><w:tblW');
-  });
-
-  it('leaves a right-to-left or mixed table to the reference style', () => {
-    const rtl = '<w:pStyle w:val="Compact" /><w:bidi />';
-    const ltr = '<w:pStyle w:val="Compact" /><w:bidi w:val="0"/>';
-    expect(fixTables(table(cell(rtl), cell(rtl)))).toBe(table(cell(rtl), cell(rtl)));
-    expect(fixTables(table(cell(rtl), cell(ltr)))).toBe(table(cell(rtl), cell(ltr)));
-  });
-});
-
 describe('convert', () => {
   it('makes an Arabic Word file with the Arabic reference, right to left, offline', async () => {
     const input = join(dir, 'تقرير.md');
@@ -186,6 +142,49 @@ describe('convert', () => {
     // the English heading Weavon left unmarked is now left to right
     const doc = readZip(readFileSync(out)).get('word/document.xml')!.toString();
     expect(doc).toContain('<w:pStyle w:val="Heading2" /><w:bidi w:val="0"/>');
+  });
+
+  it('always runs Labib\'s direction filter', async () => {
+    const input = join(dir, 'notes.md');
+    writeFileSync(input, EN);
+    const f = fakeRunner();
+    await convert({ input, to: 'docx' }, opts(f.run));
+    expect(argOf(f.calls[0]!.args, '--lua-filter')).toMatch(/filters\/labib-direction\.lua$/);
+    expect(existsSync(argOf(f.calls[0]!.args, '--lua-filter')!)).toBe(true);
+  });
+
+  it('makes an Arabic deck: no reference document, the filter, and its paragraphs right to left', async () => {
+    const input = join(dir, 'عرض.md');
+    writeFileSync(input, AR);
+    const f = fakeRunner();
+    const out = await convert({ input, to: 'pptx' }, opts(f.run));
+    expect(out).toBe(join(dir, 'عرض.pptx'));
+    expect(f.calls).toHaveLength(1);
+    const args = f.calls[0]!.args;
+    expect(args).toEqual(expect.arrayContaining(['--to=pptx', '-M', 'dir=rtl', 'lang=ar-SA']));
+    expect(argOf(args, '--reference-doc')).toBeUndefined();
+    expect(argOf(args, '--lua-filter')).toMatch(/labib-direction\.lua$/);
+    expect(readZip(readFileSync(out)).get('ppt/slides/slide1.xml')!.toString()).toContain('<a:pPr lvl="0" rtl="1" algn="r"/>');
+    expect(readdirSync(work)).toEqual([]);
+  });
+
+  it('refuses a deck Weavon wrote without slides', async () => {
+    const input = join(dir, 'deck.md');
+    writeFileSync(input, AR);
+    const f = fakeRunner();
+    const run: typeof f.run = async (cmd, args, o) => {
+      writeFileSync(argOf(args, '--output')!, writeZip([['ppt/presentation.xml', '<p:presentation/>']]));
+      return ok;
+    };
+    await expect(convert({ input, to: 'pptx' }, opts(run))).rejects.toThrow(/deck without slides for .*deck\.md/);
+  });
+
+  it('says so when the direction filter is missing', async () => {
+    const input = join(dir, 'notes.md');
+    writeFileSync(input, EN);
+    const f = fakeRunner();
+    await expect(convert({ input, to: 'docx' }, { ...opts(f.run), filter: join(dir, 'none.lua') })).rejects.toThrow(/direction filter for Weavon is missing/);
+    expect(f.calls).toEqual([]);
   });
 
   it('makes an English Word file without right to left anywhere', async () => {
@@ -303,8 +302,8 @@ describe('main', () => {
 
   it('prints one labib-doc: line on a mistake, exit 2 for usage and 1 for a failed conversion', async () => {
     const err: string[] = [];
-    expect(await main(['notes.md', '--to', 'pptx'], { err: s => err.push(s), out: () => {} })).toBe(2);
-    expect(err).toEqual(['labib-doc: PowerPoint is not supported yet; make a Word file (--to docx) or a PDF (--to pdf)']);
+    expect(await main(['notes.md', '--to', 'xlsx'], { err: s => err.push(s), out: () => {} })).toBe(2);
+    expect(err).toEqual(['labib-doc: cannot make "xlsx"; use --to docx, --to pdf or --to pptx']);
     err.length = 0;
     expect(await main([join(dir, 'missing.md'), '--to', 'pdf'], { err: s => err.push(s), out: () => {} })).toBe(1);
     expect(err).toHaveLength(1);
@@ -314,7 +313,7 @@ describe('main', () => {
   it('prints the usage for --help', async () => {
     const out: string[] = [];
     expect(await main(['--help'], { out: s => out.push(s) })).toBe(0);
-    expect(out[0]).toMatch(/^Usage: labib-doc <input\.md> --to docx\|pdf/);
+    expect(out[0]).toMatch(/^Usage: labib-doc <input\.md> --to docx\|pdf\|pptx/);
     expect(out[0]).toContain('::: {dir=ltr lang=en}');
   });
 });

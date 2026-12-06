@@ -283,7 +283,7 @@ Licence: voxl is MIT. libx264 is GPL-2.0-or-later; its source is Debian's `x264`
 
 https://github.com/weavon/weavon (v0.2.0, the release's Linux x86_64 and arm64 binaries, pinned by SHA-256 in `labib/images/computer/Dockerfile`)
 
-Ships in: the cloud computer's image only, as `/opt/labib/weavon/weavon`, which `labib-doc` (`labib/packages/doc-output`) runs to turn Markdown into Word files. It is not in the desktop app or the phone app.
+Ships in: the cloud computer's image only, as `/opt/labib/weavon/weavon`, which `labib-doc` (`labib/packages/doc-output`) runs, unmodified, to turn Markdown into Word files and PowerPoint decks. It is not in the desktop app or the phone app.
 
 Licence: MIT OR Apache-2.0; Labib uses it under MIT. Copyright (c) 2026 The Weavon contributors. Full text: `LICENSE-MIT`, with Weavon's own `THIRD_PARTY_NOTICES.md` for what its binary contains, shipped beside it in `/opt/labib/weavon/`.
 
