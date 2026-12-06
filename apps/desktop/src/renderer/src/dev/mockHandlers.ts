@@ -39,6 +39,13 @@ export type Handlers = { [M in MethodName]: (p: MethodParams<M>) => MethodResult
 const OK = { ok: true } as const;
 /** `cloudAccount.cacheGet`/`cacheSet` in the mock, by team ('' = the person's own) */
 const mockCloudCopies = new Map<string, { data: string; savedAt: number }>();
+// LABIB: kept in the tab's sessionStorage too, so a reload stands for a relaunch: `?cloud=waking&on=cloud` then opens on
+// the copy (My tasks' kept list with "Updating…" while the computer wakes)
+const MOCK_COPIES_KEY = 'appubot.mock.cloudCopies';
+try {
+  for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem(MOCK_COPIES_KEY) ?? '{}') as Record<string, { data: string; savedAt: number }>)) mockCloudCopies.set(k, v);
+} catch { /* no sessionStorage (tests): memory only */ }
+const keepMockCopies = (): void => { try { sessionStorage.setItem(MOCK_COPIES_KEY, JSON.stringify(Object.fromEntries(mockCloudCopies))); } catch { /* memory only */ } };
 /** the Vault (Settings › Vault); `?vault=1` starts with one of each kind */
 type MockVaultItem = VaultItem & { secretValues: Record<string, string> };
 let mockVault: MockVaultItem[] = typeof location !== 'undefined' && new URLSearchParams(location.search).has('vault') ? [
@@ -168,6 +175,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'cloudAccount.cacheGet': (p) => mockCloudCopies.get(p.team ?? '') ?? null,
     'cloudAccount.cacheSet': (p) => {
       if (p.data) mockCloudCopies.set(p.team ?? '', { data: p.data, savedAt: Date.now() }); else mockCloudCopies.delete(p.team ?? '');
+      keepMockCopies(); // LABIB
       return OK;
     },
     // the mock has no gateway to frame a kept page from: its cloud pages show their "can't be shown" line

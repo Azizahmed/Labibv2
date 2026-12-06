@@ -10,11 +10,36 @@ export { dayKey, dueNowCount };
 
 export interface PhoneTasks {
   items: Task[];
+  /** there is a list to show: the computer's, or the one this phone last saw there (`stale`) */
   loaded: boolean;
   /** the computer has no My tasks (an older Labib) */
   unavailable: boolean;
+  /** what is shown is the list last seen there (or nothing yet): the computer's own answer is on its way */
+  stale: boolean;
 }
-export const emptyTasks = (): PhoneTasks => ({ items: [], loaded: false, unavailable: false });
+export const emptyTasks = (): PhoneTasks => ({ items: [], loaded: false, unavailable: false, stale: false });
+
+/**
+ * A computer comes on screen: the list this phone last saw there (this run) shows at once until it answers, or nothing
+ * yet and "Loading" (a sleeping cloud computer takes a while to wake).
+ */
+export const tasksOnArrival = (kept: readonly Task[] | undefined): PhoneTasks => ({ items: kept ? [...kept] : [], loaded: !!kept, unavailable: false, stale: true });
+/** the computer's own list */
+export const tasksAnswered = (items: Task[]): PhoneTasks => ({ items, loaded: true, unavailable: false, stale: false });
+/**
+ * The computer couldn't be asked: an older one has no My tasks; otherwise (the link dropped, still waking) what is shown
+ * stays, the list last seen or "Loading", until the next hello reads it again.
+ */
+export function tasksNotRead(m: PhoneTasks, code: string | undefined): PhoneTasks {
+  if (code === 'unavailable' || code === 'method_not_found') return { items: [], loaded: true, unavailable: true, stale: false };
+  return m.stale ? m : { ...m, loaded: true };
+}
+/** the quiet word over the list: "Loading" before any list, "Updating" over the one last seen, nothing once it answered */
+export function tasksWaiting(m: PhoneTasks): 'loading' | 'updating' | null {
+  if (m.unavailable) return null;
+  if (!m.loaded) return 'loading';
+  return m.stale ? 'updating' : null;
+}
 
 export const STATUSES: readonly TaskStatus[] = ['todo', 'in_progress', 'done'];
 

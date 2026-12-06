@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Task } from '@appubot/protocol';
-import { dueLabel, dueNowCount, statusChange, statusChoices, taskSections, withTask } from './tasks';
+import { dueLabel, dueNowCount, emptyTasks, statusChange, statusChoices, taskSections, tasksAnswered, tasksNotRead, tasksOnArrival, tasksWaiting, withTask } from './tasks';
 import { translate, translatePlural } from './i18n';
 
 let n = 0;
@@ -74,5 +74,40 @@ describe('My tasks on the phone', () => {
     expect(translatePlural('ar', 'tasks.due', 2)).toBe('مهمتان مستحقتان اليوم أو متأخرتان');
     expect(translatePlural('en', 'tasks.due', 3)).toBe('3 due today or overdue');
     expect(translate('ar', 'tasks.capturedBy', { bot: 'Ledger' })).toBe('التقطها Ledger');
+  });
+});
+
+describe('My tasks on the phone while the computer answers (item 49, comment 5)', () => {
+  test('a computer seen before this run: its last list at once, "Updating" until it answers', () => {
+    const kept = [task({ title: 'Renew the Istimara' })];
+    const shown = tasksOnArrival(kept);
+    expect(shown).toMatchObject({ items: kept, loaded: true, stale: true });
+    expect(tasksWaiting(shown)).toBe('updating');
+    const now = tasksAnswered([task({ title: 'Book flights' })]);
+    expect(tasksWaiting(now)).toBeNull();
+  });
+
+  test('a computer not seen yet: "Loading", never a blank list or "No tasks yet"', () => {
+    const shown = tasksOnArrival(undefined);
+    expect(shown).toMatchObject({ items: [], loaded: false });
+    expect(tasksWaiting(shown)).toBe('loading');
+    expect(tasksWaiting(emptyTasks())).toBe('loading');
+  });
+
+  test('a read that fails keeps what is shown; an older computer says it has no My tasks', () => {
+    const kept = tasksOnArrival([task({ title: 'Kept' })]);
+    expect(tasksNotRead(kept, 'not_connected')).toMatchObject({ items: kept.items, stale: true });
+    // nothing seen yet: still "Loading", never "No tasks yet"
+    expect(tasksWaiting(tasksNotRead(tasksOnArrival(undefined), 'not_connected'))).toBe('loading');
+    const old = tasksNotRead(kept, 'method_not_found');
+    expect(old).toMatchObject({ items: [], unavailable: true });
+    expect(tasksWaiting(old)).toBeNull();
+  });
+
+  test('the words in both languages', () => {
+    expect(translate('en', 'tasks.loading')).toBe('Loading your tasks…');
+    expect(translate('ar', 'tasks.loading')).toBe('يجري تحميل مهامك…');
+    expect(translate('en', 'tasks.updating')).toBe('Updating…');
+    expect(translate('ar', 'tasks.updating')).toBe('يجري التحديث…');
   });
 });

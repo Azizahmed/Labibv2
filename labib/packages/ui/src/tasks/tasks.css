@@ -321,3 +321,10 @@ button.lb-tasks-meta { cursor: pointer; }
 .lb-tasks-cardadd { align-self: flex-start; padding-inline: 4px; }
 .lb-tasks-cardinput { width: 100%; box-sizing: border-box; }
 .lb-tasks-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+
+/* a quiet word while the computer's own list is on its way (Page.tsx `waiting`): at the row's far end, before the switches */
+.lb-tasks-waiting { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--ab-muted); font-size: 12px; white-space: nowrap; }
+.lb-tasks-waiting + .lb-tasks-layout, .lb-tasks-waiting + .lb-tasks-syncanchor { margin-inline-start: 12px; }
+.lb-tasks-waitdot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; animation: lb-tasks-wait 1.2s ease-in-out infinite; }
+@keyframes lb-tasks-wait { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) { .lb-tasks-waitdot { animation: none; opacity: 0.6; } }

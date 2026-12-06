@@ -4,7 +4,7 @@
  * the computer on screen: on a team's cloud computer that is the team's list.
  */
 import { useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react';
-import type { Bot, MethodName, MethodParams, MethodResult, Task, TaskPatch, TaskStatus, TaskSyncState } from '@appubot/protocol';
+import { TaskSchema, type Bot, type MethodName, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type TaskSyncState } from '@appubot/protocol';
 import { todayKey } from './model';
 
 export type TasksMethod = Extract<MethodName, `tasks.${string}`>;
@@ -25,6 +25,30 @@ export interface TasksBridge {
   openApps?(): void;
   /** a task sent from a note (Notes' Send to Tasks): the Notes tab on that note */
   openNote?(noteId: string): void;
+  /**
+   * Which computer is on screen (`local`, `cloud:<team>`): an answer that comes after a switch to another one is
+   * dropped, so one computer's list never shows on another's page.
+   */
+  where?(): string;
+  /** the list as this window last saw it on the computer on screen, shown at once while that computer is asked */
+  kept?(): KeptTasks | null;
+  /** keep what the computer on screen just answered, for the next time (a cloud computer's goes in its saved copy) */
+  keep?(k: KeptTasks): void;
+}
+
+/** what the window keeps of a computer's list between visits */
+export interface KeptTasks {
+  items: Task[];
+  sync: TaskSyncState | null;
+}
+
+/** a kept list read back (from a saved copy): the tasks that still read, or null when it isn't one */
+export function readKeptTasks(v: unknown): KeptTasks | null {
+  if (!v || typeof v !== 'object' || !Array.isArray((v as { items?: unknown }).items)) return null;
+  const raw = v as { items: unknown[]; sync?: unknown };
+  const items = raw.items.flatMap((x) => { const r = TaskSchema.safeParse(x); return r.success ? [r.data] : []; });
+  const sync = raw.sync && typeof raw.sync === 'object' && Array.isArray((raw.sync as { apps?: unknown }).apps) ? (raw.sync as TaskSyncState) : null;
+  return { items, sync };
 }
 
 /** one row of the app's menu (apps/desktop's `components/ui/Menu`) */
@@ -60,7 +84,10 @@ export type TasksLayout = 'board' | 'list';
 
 export interface TasksUi {
   items: Task[];
+  /** there is a list to show: the computer's, or the one kept from the last visit (`stale`) */
   loaded: boolean;
+  /** what is shown is the kept list (or nothing yet): the computer's own answer is on its way */
+  stale: boolean;
   /** the computer has no My tasks (an older Labib) */
   unavailable: boolean;
   /** the page is in the main area */
@@ -89,7 +116,7 @@ function storedLayout(): TasksLayout {
 }
 
 const initial = (): TasksUi => ({
-  items: [], loaded: false, unavailable: false, open: false, view: 'tasks', layout: storedLayout(), folded: [], collapsed: [],
+  items: [], loaded: false, stale: false, unavailable: false, open: false, view: 'tasks', layout: storedLayout(), folded: [], collapsed: [],
   schedule: { mode: 'month', anchor: todayKey() }, today: todayKey(), sync: null, flash: null,
 });
 let state: TasksUi = initial();
@@ -131,26 +158,100 @@ export function showTask(id: string): boolean {
 }
 
 let bridgeNow: TasksBridge | null = null;
-let reading: Promise<void> | null = null;
-let again = false;
+
+/** one read at a time; a read asked for meanwhile runs once the current one is done */
+function single(run: (bridge: TasksBridge) => Promise<void>) {
+  let running: Promise<void> | null = null;
+  let again: TasksBridge | null = null;
+  const go = (bridge: TasksBridge): Promise<void> => {
+    if (running) { again = bridge; return running; }
+    const p: Promise<void> = run(bridge).finally(() => {
+      if (running !== p) return;
+      running = null;
+      const next = again;
+      again = null;
+      if (next) void go(next);
+    });
+    running = p;
+    return p;
+  };
+  return { go, reset: () => { running = null; again = null; } };
+}
+
+const refused = (e: { code?: string } | undefined): boolean => e?.code === 'unavailable' || e?.code === 'method_not_found';
+
+/**
+ * A read that failed while the computer's own list is still awaited (its link not quite up yet: a cloud computer waking,
+ * a client a moment from connected) is tried again a few times, each a little later; a reconnect and `tasks.changed`
+ * read it again too.
+ */
+export const RETRY_MS = 1000;
+export const RETRY_MAX = 5;
+let retries = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+function stopRetrying(): void {
+  retries = 0;
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+}
+function retrySoon(bridge: TasksBridge, at: string | undefined): void {
+  if (retries >= RETRY_MAX || retryTimer) return;
+  retries += 1;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (bridge.where?.() === at && state.stale) void reloadTasks(bridge);
+  }, RETRY_MS * retries);
+}
+
+const listRead = single(async (bridge) => {
+  const at = bridge.where?.();
+  try {
+    const r = await bridge.call('tasks.list', { dismissed: false });
+    if (bridge.where?.() !== at) return;
+    stopRetrying();
+    setTasksUi({ items: r.items, loaded: true, stale: false, unavailable: false });
+    bridge.keep?.({ items: r.items, sync: state.sync });
+  } catch (e) {
+    if (bridge.where?.() !== at) return;
+    // an older computer has no My tasks; any other failure (the link not up yet, or dropped) keeps what is shown (the
+    // kept list, or "Loading") and asks again a little later
+    if (refused(e as { code?: string })) { stopRetrying(); setTasksUi({ loaded: true, stale: false, unavailable: true, items: [] }); }
+    else if (state.stale) retrySoon(bridge, at);
+    else if (!state.loaded) setTasksUi({ loaded: true });
+  }
+});
+
+// calendar sync on its own: its answer waits on the person's connected apps (the first listing after a computer wakes
+// reaches Composio), and the list never waits for it
+const syncRead = single(async (bridge) => {
+  const at = bridge.where?.();
+  // only the person sees sync; a member, a limited device or an older computer is refused, and the switch hides
+  const sync = await bridge.call('tasks.sync.get', {}).catch(() => null);
+  if (bridge.where?.() !== at) return;
+  setTasksUi({ sync });
+  if (!state.stale) bridge.keep?.({ items: state.items, sync });
+});
 
 /** reads the list again from the computer on screen (on `tasks.changed`, a reconnect, a switch of computer) */
 export function reloadTasks(bridge: TasksBridge | null = bridgeNow): Promise<void> {
   if (!bridge) return Promise.resolve();
   bridgeNow = bridge;
-  if (reading) { again = true; return reading; }
-  reading = Promise.all([
-    bridge.call('tasks.list', { dismissed: false }).then(
-      (r) => setTasksUi({ items: r.items, loaded: true, unavailable: false }),
-      (e: { code?: string }) => setTasksUi({ loaded: true, ...(e?.code === 'unavailable' || e?.code === 'method_not_found' ? { unavailable: true, items: [] } : {}) }),
-    ),
-    // only the person sees sync; a member, a limited device or an older computer is refused, and the switch hides
-    bridge.call('tasks.sync.get', {}).then((sync) => setTasksUi({ sync }), () => setTasksUi({ sync: null })),
-  ]).then(() => undefined).finally(() => {
-    reading = null;
-    if (again) { again = false; void reloadTasks(bridge); }
-  });
-  return reading;
+  void syncRead.go(bridge);
+  return listRead.go(bridge);
+}
+
+/**
+ * Another computer is on screen (or the page's first look at one): its list as this window last saw it shows at once
+ * (`stale` until the computer answers), or nothing and "Loading" when there is none; never the previous computer's.
+ * Reads still running for the previous one are let go.
+ */
+export function showComputerTasks(bridge: TasksBridge): void {
+  bridgeNow = bridge;
+  listRead.reset();
+  syncRead.reset();
+  stopRetrying();
+  const kept = bridge.kept?.() ?? null;
+  setTasksUi({ items: kept?.items ?? [], loaded: !!kept, stale: true, unavailable: false, sync: kept?.sync ?? null, flash: null });
 }
 
 /** the day moved on (the window stayed open past midnight) */
@@ -233,6 +334,8 @@ export async function setTaskSync(bridge: TasksBridge, app: string | null, faile
 export function resetTasksUi(patch: Partial<TasksUi> = {}): void {
   state = { ...initial(), ...patch };
   bridgeNow = null;
-  reading = null;
+  listRead.reset();
+  syncRead.reset();
+  stopRetrying();
   for (const l of listeners) l();
 }

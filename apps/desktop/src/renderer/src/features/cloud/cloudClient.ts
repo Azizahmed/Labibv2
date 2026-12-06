@@ -452,7 +452,8 @@ function pruneCopies(view: ReturnType<typeof useCloud.getState>['view']): void {
 
 /** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
 export function watchCloudCopies(): () => void {
-  const watched = (st: AppState) => [st.bots, st.threads, st.convo, st.routines, st.skills, st.channels, st.providers, st.settings, st.system, st.devices, st.files, st.characters, st.voice, st.limits, st.selectedBotId, st.threadPick];
+  // LABIB: `remembered` too: My tasks keep the computer's list there (features/tasks/TasksHost.tsx), so it shows at once next time
+  const watched = (st: AppState) => [st.bots, st.threads, st.convo, st.routines, st.skills, st.channels, st.providers, st.settings, st.system, st.devices, st.files, st.characters, st.voice, st.limits, st.selectedBotId, st.threadPick, st.remembered];
   let prev = watched(getState());
   const offStore = useStore.subscribe((st) => {
     const next = watched(st);

@@ -383,6 +383,11 @@
 | `apps/desktop/src/renderer/src/features/bots/LabibAgentHost.tsx` | ملف جديد: `useLabibAgent` و`LabibAgentMark` من `@labib/ui/labibAgent`، الشارة بجانب اسم البوت الذي معرّفه `system.officeManagerId` | شارة وكيل لبيب نفسه (البند 49) | الشريط والاستخدام |
 | `apps/desktop/src/renderer/src/features/bots/LabibAgentHost.test.ts` | ملف اختبار جديد: الشارة في الشريط الجانبي ورأس المحادثة والبطل ووكلاء المتجر لمدير المكتب وحده، واسمه في البطل نص لا حقل، ولا شارة بلا مدير مكتب | يثبت البند 49 | الشريط والاستخدام |
 | `apps/desktop/src/renderer/src/features/chat/ChatHeader.tsx` | (العربية 4) رأس المحادثة بلغة الواجهة؛ (البند 49) `LabibAgentMark` بجانب اسم البوت | الشارة بجانب اسم وكيل لبيب نفسه في رأس المحادثة | العربية 4، الشريط والاستخدام |
+| `apps/desktop/src/renderer/src/features/cloud/cloudClient.ts` | `watchCloudCopies` يراقب `st.remembered` أيضًا، فتُحفظ النسخة المختومة حين تتغير قائمة «مهامي» المحفوظة فيه | تعليق المالك (البند 49، التعليق 5): المهام والجدول تتأخر على الكمبيوتر السحابي؛ صارت آخر قائمة تظهر فورًا من النسخة المحفوظة | c49 |
+| `apps/desktop/src/renderer/src/features/tasks/TasksHost.tsx` | الجسر يعطي `where` و`kept` و`keep` من `keptTasks.ts`، و`TasksRailSlot` يستدعي `showComputerTasks` عند كل تبديل كمبيوتر قبل إعادة القراءة | المهام والجدول تظهر فورًا من آخر قائمة، ولا تظهر قائمة كمبيوتر على صفحة آخر | c49 |
+| `apps/desktop/src/renderer/src/features/tasks/keptTasks.ts` | ملف جديد: قائمة كل كمبيوتر كما رأتها النافذة آخر مرة؛ السحابي في `remembered` (ومنه في نسخته المختومة)، وهذا الجهاز في الذاكرة فقط لا في localStorage | تظهر القائمة فورًا بينما يستيقظ الكمبيوتر السحابي | c49 |
+| `apps/desktop/src/renderer/src/features/tasks/keptTasks.test.ts` | ملف اختبار جديد: القائمة المحفوظة لكل كمبيوتر سحابي في نسخته، وقائمة هذا الجهاز لا تدخل `remembered` | c49 | c49 |
+| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | نسخ الكمبيوتر السحابي المحفوظة في المعاينة تُحفظ أيضًا في sessionStorage للتبويب، فإعادة التحميل تقوم مقام إعادة التشغيل | لقياس ظهور «مهامي» عند فتح لبيب على كمبيوتر سحابي يستيقظ، ولقطات «يجري التحديث…» | c49 |
 
 ## سجل الدمج
 
