@@ -1,0 +1,307 @@
+# MAP: Labib's code, area by area
+
+This map covers what you can't see by listing a folder: the seams, the flows, the reasons behind them and the gotchas. For commands, read the `package.json` scripts. For a package's exports, read its `package.json`. Code is cited by symbol (a function, constant or type) rather than by line number, because line numbers drift. When this map and the code disagree, the code is right; fix this file.
+
+## Contents
+
+1. [The shape](#1-the-shape)
+2. [Seams](#2-seams)
+3. [Desktop core](#3-desktop-core-appsdesktopsrcmain)
+4. [Renderer](#4-renderer-appsdesktopsrcrenderersrc)
+5. [Shared packages](#5-shared-packages-packages)
+6. [Labib packages](#6-labib-packages-labibpackages)
+7. [Voice](#7-voice)
+8. [Cloud](#8-cloud-backend-relay-hosts-cloud-computer)
+9. [Local computer](#9-local-computer-labibvmd)
+10. [Phone](#10-phone-labibmobile)
+11. [Site and legal](#11-site-and-legal)
+12. [Tooling and CI](#12-tooling-and-ci)
+13. [Tests](#13-tests)
+
+## 1. The shape
+
+The repository is a pnpm 11 and turbo monorepo on Node 22 or later. The root `package.json` is still named `appubot`.
+
+| Folder | Whose code | What it is |
+|---|---|---|
+| `apps/desktop` | AppuBot | The Electron app. `src/main/core` is an Electron-free core; `src/renderer` is React. |
+| `apps/headless` | Labib | The same core with no window, running on a cloud computer. |
+| `packages/{protocol,client,chat-core,agent-runtime,mcp-bridge,theme}` | AppuBot | Shared by the desktop app, the headless app, the server and the phone. |
+| `native/appubot-helper` | AppuBot | A Swift helper for macOS. Building it needs `swift`, so `pnpm check` fails on Linux. |
+| `labib/packages/*` | Labib | Labib's features as packages. See §6. |
+| `labib/{server,relay,hostd}` | Labib | The cloud side. See §8. |
+| `labib/vmd` | Labib (Rust) | The local computer and the hibernation sleeper. Not part of the pnpm workspace. |
+| `labib/mobile` | Labib | The phone app (Expo). |
+| `labib/site`, `docs/legal` | Labib | The site and the legal drafts. |
+| `labib/images/computer` | Labib | The cloud computer's image. |
+| `docs/` | Labib | Plans, contracts, the `UPSTREAM.md` register and `BASELINE.md`. |
+| `builds/` | local only | Release checks. Excluded through `.git/info/exclude`, so it is never committed. |
+
+Branches:
+- `upstream` is pristine AppuBot. It is currently at `19ea88b`, v2026.1128.4. There is no upstream remote; its source is `github.com/sarthakguptadev/AppuBot`.
+- `Azizahmed/Labibv2` is the working line. `main` is what CranL deploys, and it lags behind.
+- `origin` is `github.com/Azizahmed/Labibv2` (private).
+
+## 2. Seams
+
+Labib attaches to AppuBot only at these seams. Each one is marked `// LABIB:` in AppuBot's file and has a row in `docs/UPSTREAM.md`.
+
+| Seam | Where | Carries |
+|---|---|---|
+| Main process overrides | `apps/desktop/src/main/index.ts` spreads `...labibMainOverrides()` into `createCore`, then calls `await labibBeforeStart(core)` before `core.start()` | Everything in `@labib/wiring/main` |
+| `CoreDeps` hosts | `apps/desktop/src/main/core/context.ts` | Optional fields: `office`, `genui`, `learning`, `inspector`, `mcpApps`, `edge`, `web`, `chatChannels`, `computerBackends`, `liveScreen`. Each one becomes `Services.<name>` in `core/app.ts` `start()` (`s.office = deps.office?.(ctx)`) |
+| Gateway edge | `core/gateway.ts` `listen` asks `deps.edge` before AppuBot's own handler | MCP Apps views on the gateway port; `/control/*` and the screen on headless |
+| Renderer | `apps/desktop/src/renderer/src/main.tsx` imports `@labib/wiring/renderer` after `index.css` | The brand theme, `installTranslations()` and `mountHire()` |
+| Direct UI imports | Renderer files under `apps/desktop/src/renderer/src/`: `App.tsx`, `main.tsx`, `lib/store.ts`, `components/ui/{BotAvatar,Dialog}.tsx` (BotAvatar a re-export), `components/layout/{Sidebar,RightPanel}.tsx`, `features/apps/{MarketAgents,MarketSkills,marketKit}.tsx`, `features/bots/{BotHero,BotPanel,BrowserTab,CopyBotDialog,NewBotDialog}.tsx`, `features/chat/{AgentTurn,CardPart,Notices}.tsx` and `chat/mcpAppsBridge.ts`, `features/cloud/{CloudWelcome,DesktopView}.tsx`, `features/memory/MemoryPanel.tsx`, `features/promo/LaunchGiftDialog.tsx`, `features/settings/SettingsView.tsx` and `settings/sections/{About,Channels,General,Instructions,Providers,Voice}.tsx`, `features/support/support.ts`, `features/voice/{CallCanvas,Dictation,VoiceView}.tsx` and `voice/{callFace,speech,useVoiceConversation}.ts`, `features/workspaces/WorkspacesHost.tsx`; the mock preview's `dev/{MockGateway,mockCall,mockHandlers,mockMessages}.ts` | Components, strings and helpers from `@labib/ui/*` (and `@labib/genui`, `@labib/avatar`, `@labib/catalogue` for the market and the mocks) |
+| Core and main imports | `core/services/{agentCursor,telegramRunner}.ts` (`@labib/avatar/core`), `core/services/voiceCloud.ts` (`@labib/ui/voiceCloudNotice`, the fallback line's words), `core/gateway.ts` (`isComputerHost` through `@appubot/client`), `electron/deeplinks.ts` and `index.ts` (`@labib/wiring/main`) | Faces, cloud voice's words, Labib's computer addresses, the main seam |
+| Shared packages | `packages/client/src/connect.ts` (`@labib/brand` `isComputerHost`), `packages/protocol` (`@labib/avatar`) | Which hosts are Labib's computers; `avatarStyle` |
+| MCP bridge | `packages/mcp-bridge/src/bridge.ts` calls `registerGenuiTools` and `addWebTools` | The tools bots use for cards and web pages |
+| Protocol | `packages/protocol/src/{entities,wire,groups,cloud}.ts` | `avatarStyle`, `hopsMax`, the `component` and `app` parts, `learned`, `signIn`, and the methods `agent.office`, `agent.ui`, `chat.ui`, `agent.web`, `learning.*`, `inspector.*`, `mcpApps.*` |
+
+Gotchas:
+- A Labib method returns `unavailable` when its host is not injected, which is the case in tests and on headless for most hosts.
+- `apps/headless/src/deps.ts` wires only `genuiFromCore` and `createChatChannels`.
+- **The local VM is not wired into the desktop app.** `createLabibVm` exists in wiring, but `index.ts` calls `labibMainOverrides()` without `vm`. `cloudBackendUrl` is declared and never set.
+- Wiring imports Electron only dynamically, so the core's tests can import the overrides under plain Node.
+
+## 3. Desktop core (`apps/desktop/src/main`)
+
+### Startup and authority
+
+- **`index.ts`** sets the app name to `Labib`, takes the single-instance lock and calls `resolvePaths()`.
+  - Bots live in `~/Labib` (`APPUBOT_BOTS_ROOT`). Data lives in Electron's `userData` (`APPUBOT_DATA_DIR`).
+  - Other dev variables: `APPUBOT_PORT`, `APPUBOT_DEV_INFO` (writes `{url, token}` for `scripts/rpc.mjs`), `APPUBOT_DEV_CAPTURE` (send `kill -USR2` to get a PNG of the window), `APPUBOT_CLOUD_FAKE=<state>`, `APPUBOT_PAIR_WITHOUT_ACCOUNT=1`, `APPUBOT_DEBUG`.
+- **`core/app.ts` `createCore(deps)`** builds the store, the event bus, auth and every service. Construction order matters.
+  - `ctx.runtime` is created after `ChatService` exists.
+  - `start()` resets threads stuck mid-turn, listens on the gateway, starts the routines and Connect, and attaches the Labib hosts.
+- **`core/auth.ts`** has four roles: `owner`, `full` (a paired phone), `limited` and `agent`.
+  - The owner token is new on every launch and is handed over IPC.
+  - An agent token belongs to one ACP session and lives in memory only.
+- **`core/handlers.ts`** decides what each role may call.
+  - `checkRole`: the owner may not call `agent.*`. `full` is denied secrets, `connectors.*`, `mcpApps.*`, `cloudAccount.*` and `github.*`. `inspector.*` is allowed only for the owner on the desktop.
+  - `AGENT_ALLOWED` covers `agent.*`, `computer.act/batch/screenshot/status`, `files.sendToDevices` and `system.ping`. `LIMITED_ALLOWED` is the limited list.
+  - `buildHandlers` maps each method to a service.
+- **`core/gateway.ts`** is Hono plus `ws` on `/ws`, default port 7890.
+  - `peerPolicy` sorts each connection onto a route: `local`, `tailscale`, `lan`, `connect` or `cloud`. Plain LAN reaches only the health check and the encrypted channel.
+  - `hostAllowed` accepts `*.c.labib.bot` and `*.sandbox.cranl.net`.
+  - `onReq` runs: check the role, check hidden turns, check the working state, parse the params with zod, call the handler, and validate the result only when `deps.validate` is on (unpackaged builds). **Schema drift passes silently in production.**
+
+### A chat turn
+
+1. The renderer calls `rpc('chat.send')`. The handler calls `ChatService.send`, which queues a job, and `runTurn` takes it from there.
+2. `openSession` issues an agent token and builds the MCP bridge spec (`bridgeEnv.ts`, stdio, env `APPUBOT_GATEWAY_URL/TOKEN/THREAD_ID/BOT_ID`).
+   - It adds the Office manager's MCP server for the manager's sessions only.
+   - It then calls `runtime.createSession({providerId, cwd: thread.cwd || bot.workspace, mcpServers})` and `runtime.prompt`.
+3. `packages/agent-runtime` spawns the ACP agent (Claude Code, Codex, OpenCode and others). The agent spawns the bridge, and the bridge calls back as role `agent`.
+4. Agent output comes back as `hooks.onTurnOp`. That updates the store and emits `message.*` events on the bus, which the renderer's `lib/events.ts` applies to its zustand store. A permission prompt becomes a `PermissionRequest` event that the person answers with `permissions.respond`.
+5. Idle sessions close after 5 minutes (`SESSION_IDLE_MS`). The desktop caps how many sessions stay live (`DESKTOP_MAX_LIVE_SESSIONS`).
+
+### Services (`core/services`)
+
+| Service | What it does |
+|---|---|
+| `chat` | The biggest file. Sessions, the job queue, steering, permissions, hidden "remember" turns and reaping. |
+| `bots` | Workspaces, the generated `CLAUDE.md`/`AGENTS.md`, and **memory** (`MEMORY.md`). There is no separate memory service. |
+| `skills` | `<ws>/.claude/skills/<name>/SKILL.md`. |
+| `teach` | Records what the person does, then the bot writes a skill from it. |
+| `groups`, `handoffs` | Rooms with a lead, `hopsMax`, and @mentions. |
+| `routines` | Croner schedules. |
+| `goals`, `agentBridge` | `agent.*` and goal loops. |
+| `providers`, `acpRegistry`, `freeAgent`, `nativeInstall`, `limits`, `logins` | Which agents are available, installing them and signing in. OpenCode is the free default. |
+| `computer`, `cuaBackend`, `nativeHelperBackend`, `liveView`, `agentCursor` | Control of the real apps. The Cua driver loads lazily on Linux and Windows. |
+| `composio`, `connectors`, `mcpRemote` | Connected apps (the directory loads lazily) and custom MCP servers. |
+| `vault` | Secrets, sealed with `secretBox`. |
+| `voice`, `voiceEngine`, `voiceHostCore`, `voiceModels`, `nabraText` | Speech. See §7. |
+| `channels`, `telegramRunner` | Telegram through grammY, one runner per bot. Labib's other platforms are in `@labib/channels`. |
+| `connect`, `connectPhone`, `devices`, `push` | The encrypted relay channel, phone pairing, and push through the relay. |
+| `cloudAccount`, `cloudFake`, `cloudCache`, `phonePairing` | The cloud computer as seen from the desktop. Labib added `pairPhone` and `forgetLink`. |
+
+### Data on disk
+
+- **`dataDir`** holds `settings.json` and `bots.json`, plus:
+  - `threads.json` with `threads/<id>.json`, and old messages in `threads/<id>.archive/`.
+  - `groups/`, `routines.json`, `vault.json` and `vault-keys/`.
+  - `labib-office.json` (the manager's id) and `labib-office-audit.jsonl`.
+- **`systemDir`** holds `devices.json`, `connect.json` and `cloud-state.json`.
+- **A bot workspace** is `~/Labib/<slug>/`, holding:
+  - a generated `CLAUDE.md` and `AGENTS.md`, rewritten only while they still start with `<!-- Generated by Labib.`;
+  - `MEMORY.md` (never overwritten);
+  - `inbox/`, `outbox/`, `.claude/skills/`, and `.agents/skills`, a symlink to it.
+- An optional `bot.folder` is the bot's working folder (the "solo agent working folder" feature).
+- **On a cloud computer**, `CorePaths.agentDir` (`agentDirOf()`) moves agent homes out of the core's data, because agents run as user `labib` and the core runs as `labib-core`. `agentOwn` hands files the core creates over to the agents' user.
+
+## 4. Renderer (`apps/desktop/src/renderer/src`)
+
+- **State:** `lib/store.ts` is the zustand store, `lib/events.ts` applies bus events to it, `lib/actions.ts` holds user actions, and `lib/gateway.ts` has `rpc()` and switches between the local and the cloud computer.
+- **i18n:** `lib/i18n.ts` wraps chat-core's `t()`, and `OFFERED` limits the languages to `en` and `ar`. Labib's own strings live in `@labib/ui` (see §6 and `skills/bilingual-ui`).
+- **Mock preview without Electron:** set `VITE_APPUBOT_MOCK=1` and `initGateway` loads `dev/MockGateway.ts`.
+  - `node apps/desktop/bench/renderer.mjs` builds and serves it.
+  - URL switches are listed in the header of `MockGateway.ts`: `?onboarding=1`, `?settings=…`, `?panel=…`, `?cloud=…`, `?theme=dark`, `?bot=…`, `?thread=cards` and `?call=…`.
+  - `dev/mockHandlers.ts` must answer **every** method, and typecheck fails when one is missing.
+
+## 5. Shared packages (`packages/`)
+
+These export TypeScript source (`main: ./src/index.ts`) and have no build step, except `mcp-bridge`.
+
+- **`protocol`** is zod throughout.
+  - `entities.ts` holds the entities, `PROTOCOL_VERSION` and the `PartSchema` parts. `wire.ts` holds the `Methods` table (about 290 entries) and `Events`. Then there are `groups.ts`, `cloud.ts`, `connect.ts` (the Noise-style end-to-end channel), `voiceModels.ts` and `voiceModelFiles.ts`.
+  - It depends on `@labib/avatar`.
+  - The server, the relay, the phone and the desktop all use it, so a change here reaches every one of them.
+- **`client`**: `GatewayClient`, pairing, uploads, relay sessions and `cloudApi`. `isCloudUrl` knows Labib's domains.
+- **`chat-core`**: UI-free transcript logic, `t()`, the translations and `firstStrongDir`. It is shared with the phone.
+- **`agent-runtime`**: ACP sessions and `BUILTIN_PROVIDERS`. Labib added the `trace` option, which feeds the Inspector.
+- **`mcp-bridge`**: the stdio MCP server whose tools are defined in `tools.ts`. **Build it with `pnpm -C packages/mcp-bridge build` before any dev run**, or bots get no tools.
+
+## 6. Labib packages (`labib/packages/`)
+
+Each package is private ESM, run as source, and tested with `pnpm --filter @labib/<pkg> test`.
+
+| Package | Plugs in via | Remember |
+|---|---|---|
+| `wiring` | Both seams | Only typecheck, no tests. |
+| `office-mcp` | `CoreDeps.office`; its tools show up as `mcp__labib-office__*` | **Build it** (`dist/office-mcp.mjs`) for dev. Packaged builds ship it as `resources/bridge/office-mcp.mjs`. There are 16 tools; contract in `docs/contracts/office-manager.md`. Cards (`askPerson`) are answered only through the person's `chat.answer`, even in Auto mode. The audit is JSONL, mode 0600, redacted, written by the host. `safety_rule_*` and hidden work during calls are not built. |
+| `catalogue` | Hire a team and the Marketplace | The `@@@` format (see `skills/catalogue-entry`); every entry is made for Saudi Arabia (owner, 2026-12-04). **A file not listed in `data/index.md` is not loaded.** The renderer bundles the data through `import.meta.glob`. |
+| `avatar` | `BotAvatar`, Telegram profile pictures, the agent cursor | Held to the Rust output by fixtures (`fidelity.test.ts`). Faces: `character=nexo|vita|cloe|malu|yoshi|fred`, or `shape=… colour=0-11`, plus `expression=…`. |
+| `ui` | Direct imports | Strings (`src/i18n.ts`), BotWizard (name and look, instructions, skills, folder, review), Hire (`hireStore`, `HireHost`), `market/`, `CloseButton` (the one ✕, with Esc), the Inspector panel and genui. Tests render with `renderToStaticMarkup`. |
+| `genui` | `CoreDeps.genui`, `agent.ui`/`chat.ui` | `show_component`, `update_component` and `read_component`. Cards live as `component` parts in messages; Telegram and the phone get a text version. |
+| `learning` | `CoreDeps.learning` | Signals in English and Arabic, a cool-down per chat and a daily budget, lessons go into memory with Undo, and secrets are never stored. |
+| `webmcp` | `CoreDeps.web`, `agent.web` | `web_open`, `web_tools`, `web_call` and `web_close`. Uses the `persist:labib-web` session. The first call on a site asks the person. Desktop only. |
+| `channels` | `CoreDeps.chatChannels` (desktop and headless) | Slack, Discord, WhatsApp and Teams. Pairing is owner-only. WhatsApp and Teams need the cloud computer's public `/hooks/<platform>/<id>`. |
+| `inspector` | `CoreDeps.inspector` | Off by default. Turn it on in Settings › About › Developer, then open it with Ctrl+Shift+D. Redacts by name, by value (`knownSecrets`) and by shape. |
+| `mcp-apps` | `CoreDeps.mcpApps` and `edge` | MCP Apps (`io.modelcontextprotocol/ui`): the CSP the resource declares, plus a permission per app per chat. |
+| `hibernate` | `labibBeforeStart` | After 2 h idle (`settings.rest.afterMinutes`), Labib quits into `labib-sleeper` (about 5.5 MB) and wakes on a routine, the gateway, Telegram, the relay or the tray. Linux only. Slack and Discord keep it awake. Test variables: `LABIB_HIBERNATE_AFTER_MS`, `LABIB_SLEEPER`. |
+| `vm-client` | `createLabibVm` | The client for `labib-vmd`, with `fakeVmd.ts`. Not wired into the desktop app (see §2). |
+| `brand` | The renderer theme | `SITE` (the domain setting), `APP`, `COLORS`: navy `#192732`, amber `#C88840`, rust `#B06030`, gold `#E8B868`, light `#D9DCD9`. Also the IBM Plex Sans Arabic font and the icons. |
+
+## 7. Voice
+
+- **Models:** `packages/protocol/src/voiceModels.ts` lists `VOICE_TTS_MODEL_IDS`: `supertonic-3`, `kokoro-en`, `nabra-saudi` (82M, 328 MB) and `nabra-saudi-7m` (33 MB, about 8× faster).
+  - Nabra is Arabic-only and has one voice, `af_msa`. It is credited to oddadmix under Apache 2.0.
+- **Pinned files:** `voiceModelFiles.ts` pins the Hugging Face revisions (`Aziiizco/nabra-saudi-{82m,7m}-sherpa-onnx`) and a sha256 for every file.
+  - The phonemizer is piper-phonemize (espeak-ng, GPL). On the desktop it is downloaded with the model and never shipped. The phone has none (owner's decision, 2026-12-01, Jadawel 1171 #37).
+  - A placeholder revision makes the pin test fail. That is on purpose.
+- **Desktop:** downloads in `voiceModels.ts`, a forked voice host for speech (`voiceHostCore.ts`), and Arabic text into phonemes in `nabraText.ts`. Idle voice processes exit after 30 s.
+- **Phone:** `labib/mobile/src/core/voice/` (`phoneModels.ts`, `phonePack.ts` with `READERS = {ar: 'nabra-saudi', en: 'kokoro-en'}`) and the native Android module `modules/labib-voice` (sherpa-onnx). Voices download after install; the APK carries no model.
+  - No espeak-ng or piper-phonemize in the APK. Nabra Saudi (both sizes) is `computer-reads` on the phone: the paired computer reads, with its Nabra or its cloud voice. The phone itself hears (Nemotron) and reads English (Kokoro).
+  - Guards: `checkNoEspeak` in `modules/labib-voice/android/build.gradle` fails the build on a JNI library with espeak-ng's functions; `src/core/voice/noEspeak.test.ts` checks the sources.
+- **Benchmarks:** `builds/nabra-saudi-7m-check/` and `scripts/voice-latency.mjs`.
+
+## 8. Cloud: backend, relay, hosts, cloud computer
+
+| Piece | Code | Runs at |
+|---|---|---|
+| Backend `labib-api` and its worker | `labib/server`, built from `Dockerfile.server` | CranL, `run.labib.bot` |
+| Relay `labib-relay` | `labib/relay`, built from `Dockerfile.relay` | CranL, `relay.labib.bot`. **One instance only**, because its rooms live in memory |
+| Database | Postgres 17, `labib-db` | CranL, internal |
+| `labib-hostd` | `labib/hostd`, built from `Dockerfile.hostd`, with `deploy/` | Hostinger `76.13.5.113`, `host1.labib.bot` (settings in `/srv/labib/hostd.env`) |
+| Cloud computers | `labib/images/computer` plus `apps/headless` | Containers `lc-<id>` at `<id>.c.labib.bot`, one at a time within Hostinger's memory |
+
+**Backend** (`labib/server`):
+- Built with Hono, zod and `pg`, run through `tsx` with no build step. All routes are in `src/http/app.ts` (`/v1/*` plus HTML pages). The contract is `docs/contracts/backend-api.md`.
+- Adapters are chosen by setting:
+  - `COMPUTE_PROVIDER=host|cranl|fake`, with `COMPUTE_HOSTS` listing the hosts.
+  - `PAYMENT_PROVIDER=edfapay|fake`.
+  - `OTP_SENDER=dev|none`. **No real SMS or email sender exists yet.**
+- Tables are created at startup (`CREATE TABLE IF NOT EXISTS`); there are no migration files.
+- Local run: `cp .env.example .env`, then either set `MEMORY_DB=1` or point at a Postgres, then `pnpm --filter @labib/server dev`. Sign-in codes are printed in the log.
+- The EdfaPay and CranL adapters have never been run against the live services.
+- The test checkout page works only with fake payments, outside production, and for `TEST_CHECKOUT_EMAILS`.
+
+**Relay:**
+- Computers connect on `WS /host` and phones on `WS /join/<room>`.
+- When a phone joins an empty room, the relay asks the backend to wake the computer.
+- `BACKEND_TOKEN` must equal the server's `RELAY_TOKEN`.
+
+**hostd:**
+- A narrow API for create, start, pause, stop, delete, resize, rebuild and backup (keeping the last 7).
+- It reaches Docker only through `docker-socket-proxy`.
+- A watchdog stops computers when the host has less than 800 MB free.
+- `labib-nginx-sync` issues an HTTP-01 certificate for each computer. Namecheap's API is deliberately off.
+
+**Headless** (`apps/headless`):
+- `/control/*` is the API the backend calls; it checks a token. The screen comes over RFB from Xvnc, or from voxl at `/screen/`.
+- `agentUser.ts` (loaded first, through `agentGuard.ts`) runs every child process as `labib`, with no capabilities and `no-new-privs`.
+- The core runs as `labib-core` with six capabilities. Its data is in `/data/core` (mode 0700) and agent homes are in `/data/home/.labib`.
+- `scripts/pack.mjs` bundles it into `/opt/labib/headless`.
+- Run the Docker tests with `LABIB_HEADLESS_DOCKER=1`.
+- Known limit: Antigravity's home folder (mode 0700) breaks it on a cloud computer.
+
+**Image** (`labib/images/computer`):
+- Debian trixie, Xfce on TigerVNC, Chromium, Arabic fonts and voxl. Build with `docker build -f labib/images/computer/Dockerfile .`; `--build-arg WITH_VOXL=0` skips the slow voxl step.
+- The published port is `COMPUTER_PORT=7443`, despite the `EXPOSE` line.
+
+**Before any outside tester** (DEV-PLAN §3, stage F): gVisor on every host, a real OTP sender, the test checkout closed, and `NODE_ENV=production`.
+
+## 9. Local computer (`labib/vmd`)
+
+- **Crates:** `labib-vm-guest` (static musl), `labib-vm` (the `Hypervisor` trait over Cloud Hypervisor/KVM, Virtualization.framework through `macos/labib-vz`, Hyper-V, and a fake), `labib-vmd` (JSON-RPC over stdio, one line each, at most 1 MiB) and `labib-sleeper`.
+- **Toolchain:** Rust edition 2024 with `rust-version` 1.85. Write code without let-chains.
+- **Building:** `build.sh` stages `dist/lib/labib/`, which is gitignored. The AppImage picks up whatever is there.
+- **Tools:** `fetch-vm-tools.sh` pins cloud-hypervisor v54.1 and `CLOUDHV.fd` by sha256.
+- **The door:** the VM asks before it reaches the network (`door.request`, then `door.decide`). A request nobody answers is refused after 120 s.
+- **Machine checks:** `/dev/kvm` exists on the owner's machine (through an ACL). macOS and Windows are checked only in `labib-platforms.yml`.
+
+## 10. Phone (`labib/mobile`)
+
+- **Platform:** Expo SDK 58 with expo-router. The package is `sa.labib.app` and the link scheme is `labib://`.
+- **What it does:** it is a screen onto a computer. It pairs by QR or with `labib://pair`, then shows chats, rooms, approvals, the team, the Marketplace and calls over the end-to-end channel.
+- **Strings:**
+  - The interface text is in `src/core/strings.ts`, `teamStrings.ts` and `voiceStrings.ts`.
+  - `locales/*.json` holds only the iOS permission strings.
+  - The tab bar sets its own direction. Other screens pick up Android's mirroring only at the next launch.
+- **Demo:** `pnpm -C labib/mobile demo` runs a real core with a fake agent.
+- **APK:**
+  - Run `expo prebuild`, then `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`. The APK is signed with the debug key.
+  - `scripts/build-android.sh` builds a debug APK.
+  - `android/` and `ios/` are generated and gitignored.
+- **Usual pattern:** most phone features mirror a desktop feature in the same round of work, and the commits are titled "Phone: …".
+
+## 11. Site and legal
+
+- **Site:** `labib/site` is static. Arabic is `index.html` and English is `en/`.
+- **Legal pages:** `build-legal.mjs` renders `docs/legal/*.md` into `legal/*.html`. The pages are drafts awaiting a lawyer's review.
+
+## 12. Tooling and CI
+
+**Root scripts:**
+- `pnpm check` assumes macOS, because it needs `swift`. On Linux, run CI's sequence instead (AGENTS.md, step 4).
+
+**`scripts/`:**
+- `rpc.mjs` calls one gateway method using the `APPUBOT_DEV_INFO` file.
+- `e2e-smoke.mjs` pairs and chats with a running app.
+- `launch-smoke.mjs` smoke-tests a built app (use `xvfb-run` on Linux).
+- `cu-bench.mjs` and `voice-latency.mjs` are benchmarks.
+- `stamp-version.mjs` and `version-policy.mjs` still point at AppuBot's release repo. Treat any change there as a decision for the owner.
+
+**`labib/scripts/`:**
+- `rebrand.mjs` changes only what a person sees. Run it after every upstream merge; `--check` verifies the result.
+- `upstream-guard.mjs` compares the tree with `refs/heads/upstream`, or with `LABIB_UPSTREAM_REF` when set.
+- `build-appimage.sh [--local] <version>` builds in Docker, or locally with `--local`. Versions look like `YYYY.MMDD.n`.
+
+**Workflows:**
+- `labib-ci.yml` (Linux, on every pull request and on pushes to `main`) and `labib-platforms.yml` (macOS and Windows, only when `labib/vmd/**` changes).
+- AppuBot's own workflows sit in the same folder but are disabled on GitHub.
+
+## 13. Tests
+
+**Desktop:**
+- `apps/desktop/vitest.config.ts` uses a Node environment with a 20 s timeout.
+- It collects tests from `src/main/core/**`, `src/main/electron/**` and `src/renderer/src/{lib,components,features}/**`. A test placed anywhere else is silently never run.
+- Labib's tests in the core go in `core/services/labib.test.ts` or a new `*.test.ts` registered in `UPSTREAM.md`.
+
+**Usual core test:**
+1. Make a temp dir.
+2. Call `createCore({paths, bridgePath: '/nonexistent', runtime: h => new FakeRuntime(h)})`.
+3. Connect a real `GatewayClient` over `ws` (see `gateway.test.ts`).
+
+**Fakes:**
+- `core/testing/fakeRuntime.ts`, `core/testing/fakeRelay.ts`, `core/testing/channelPhone.ts`, `services/cloudFake.ts` and `services/fixtures/`.
+- Elsewhere: `labib/hostd/test/fakeDocker.ts`, the server's fake adapters, and `vm-client`'s `fakeVmd.ts`.
+
+**Opt-in suites:**
+- `LABIB_HOSTD_DOCKER=1` and `LABIB_HEADLESS_DOCKER=1` run against real Docker.
+- `DATABASE_URL` runs the server's Postgres e2e tests.
+
+**Baseline:**
+- `docs/BASELINE.md` lists 3 failures that come from the build environment and predate Labib.
+- Last full run (`builds/2026-11-30-b52731b/REPORT.md`): typecheck 28 of 28 tasks, desktop 1660 passed.
