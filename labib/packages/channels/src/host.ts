@@ -33,6 +33,8 @@ export const PLATFORMS: Record<ChatPlatform, PlatformSpec> = { slack: SLACK, dis
 export const HOOKS_PATH = '/hooks/';
 /** What a channel that needs a webhook says on a computer without a public address. */
 export const NO_PUBLIC_URL = 'This needs a public web address for the platform to deliver messages to, and this computer has none. Connect it on your Labib cloud computer instead.';
+/** What a channel says when its saved credentials can't be opened on this computer (the key that sealed them is gone or another). */
+export const CREDENTIALS_LOCKED = 'Its saved credentials can’t be opened on this computer. Paste them again to reconnect.';
 /** the waits between a start that failed for a passing reason and the next try (then every last one) */
 export const START_RETRY_DELAYS_MS = [15_000, 60_000, 300_000];
 /** the most a file may weigh, either way */
@@ -122,6 +124,7 @@ class Runner {
     const c = this.host.store.get(this.id);
     if (!c || !c.enabled) return;
     const spec = this.host.platforms[c.platform];
+    if (this.host.store.locked(c)) { this.host.save(this.id, { status: 'error', error: CREDENTIALS_LOCKED }); return; }
     const creds = this.host.store.credentials(c);
     const missing = spec.credentials.filter((s) => s.required && !creds[s.key]).map((s) => s.key);
     if (missing.length) { this.host.save(this.id, { status: 'error', error: `Add its ${missing.join(', ')} first.` }); return; }
@@ -272,6 +275,7 @@ export class ChatChannelsService {
     return ChatChannelSchema.parse({
       id: c.id, platform: c.platform, enabled: c.enabled, status: c.status, allowedUsers: c.allowedUsers,
       saved: c.secrets ? Object.keys(this.store.credentials(c)) : [],
+      ...(this.store.locked(c) ? { locked: true } : {}),
       ...(c.botId ? { botId: c.botId } : {}),
       ...(c.error ? { error: c.error } : {}),
       ...(c.handle ? { handle: c.handle } : {}),
@@ -331,7 +335,7 @@ export class ChatChannelsService {
         if (v) creds[k] = v;
         else delete creds[k];
       }
-      patch.secrets = this.store.seal(creds);
+      try { patch.secrets = this.store.seal(creds); } catch (e) { throw new HostError('internal', e instanceof Error ? e.message : String(e)); }
     }
     if (p.botId !== undefined) patch.botId = p.botId;
     if (p.enabled !== undefined) patch.enabled = p.enabled;

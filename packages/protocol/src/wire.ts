@@ -455,6 +455,8 @@ export const ChatChannelSchema = z.object({
   /** what the platform calls the bot (@name, a phone number) once connected */
   handle: z.string().optional(),
   saved: z.array(z.string()).default([]),
+  /** its saved credentials can't be opened on this computer (the key that sealed them is gone or another): paste them again */
+  locked: z.boolean().optional(),
   /** WhatsApp, Teams: where the platform must deliver (this computer's public address); absent without one */
   webhookUrl: z.string().optional(),
   /** WhatsApp: the verify token to type into Meta's webhook settings */

@@ -1,7 +1,10 @@
 /**
  * The chat channels as kept on disk: `<dataDir>/labib-chat-channels.json`, readable by this user only (0600), each
- * channel's credentials sealed with the OS keychain where there is one (`CoreDeps.secretBox`, as the Vault's secrets
- * are), else kept in that file as they are, as Telegram's token is in channels.json.
+ * channel's credentials sealed with `CoreDeps.secretBox` (the OS keychain, or where there is none a key kept apart from
+ * the data folder: apps/desktop/src/main/core/secretBox.ts), as the Vault's secrets are. Credentials an older version kept
+ * as they are are sealed the first time the file is read with a box, and the plain copy is gone with that write.
+ * Credentials that can't be opened (the key that sealed them is gone or another) stay as they are and the channel shows
+ * as locked: connect it again. A token is never logged.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,7 +27,7 @@ export interface StoredChat {
   handle?: string;
   /** WhatsApp: what Meta echoes back when it checks the webhook (made here) */
   verifyToken?: string;
-  /** the credentials, as JSON (sealed where the keychain is there) */
+  /** the credentials, as JSON (sealed by the box: `enc`; as they are only where there is no box, in tests) */
   secrets?: Sealed;
   /** conversation → its thread now (`/new` starts another) */
   threads?: Record<string, string>;
@@ -33,8 +36,10 @@ export interface StoredChat {
 interface FileShape { channels: StoredChat[] }
 
 export class ChatStore {
-  private items: StoredChat[];
+  private items: StoredChat[] = [];
   readonly file: string;
+  /** channels whose credentials could not be opened, said in the log once */
+  private warned = new Set<string>();
 
   constructor(private core: Pick<ChannelsCore, 'paths' | 'deps'>, private log: ChannelsLog) {
     this.file = join(core.paths.dataDir, STORE_FILE);
@@ -45,10 +50,12 @@ export class ChatStore {
     if (!existsSync(this.file)) return [];
     try {
       const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<FileShape>;
-      return (Array.isArray(raw.channels) ? raw.channels : []).filter((c) => c && typeof c.id === 'string' && typeof c.platform === 'string')
+      const items = (Array.isArray(raw.channels) ? raw.channels : []).filter((c) => c && typeof c.id === 'string' && typeof c.platform === 'string')
         .map((c) => ({ ...c, allowedUsers: Array.isArray(c.allowedUsers) ? c.allowedUsers : [], enabled: !!c.enabled, status: c.status ?? 'stopped' }));
+      return this.sealPlain(items);
     } catch (e) {
-      this.log.warn('chat channels: the file could not be read; starting with none', e instanceof Error ? e.message : String(e));
+      // a JSON error quotes the text around it, which could be a token: only its kind
+      this.log.warn('chat channels: the file could not be read; starting with none', e instanceof SyntaxError ? 'not JSON' : e instanceof Error ? e.message : String(e));
       return [];
     }
   }
@@ -85,29 +92,74 @@ export class ChatStore {
     this.write();
   }
 
-  /** a channel's credentials ({} when there are none, or the keychain that sealed them is gone) */
+  /** a channel's credentials ({} when there are none, or they can't be opened: `locked` tells which) */
   credentials(c: StoredChat): Record<string, string> {
+    return this.open(c) ?? {};
+  }
+
+  /** its credentials are kept but can't be opened here (the key that sealed them is gone or another): connect it again */
+  locked(c: StoredChat): boolean {
+    return !!c.secrets && this.open(c) === null;
+  }
+
+  /** the credentials, or null when they can't be opened (said once per channel in the log, without them) */
+  private open(c: StoredChat): Record<string, string> | null {
     if (!c.secrets) return {};
     try {
       const box = this.core.deps.secretBox;
       if (c.secrets.enc && !box) throw new Error('the keychain that sealed them is not available');
       const plain = c.secrets.enc ? box!.decrypt(c.secrets.v) : c.secrets.v;
       const o = JSON.parse(plain) as unknown;
-      return o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {};
+      if (!o || typeof o !== 'object') throw new Error('they are not credentials');
+      this.warned.delete(c.id);
+      return Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
     } catch (e) {
-      this.log.warn(`chat channel ${c.id}: its credentials could not be opened`, e instanceof Error ? e.message : String(e));
-      return {};
+      if (!this.warned.has(c.id)) {
+        this.warned.add(c.id);
+        // a decrypt or parse error never carries the secret; a JSON error on plain text could quote it, so only its kind
+        this.log.warn(`chat channel ${c.id}: its credentials could not be opened; connect it again`, e instanceof SyntaxError ? 'not JSON' : e instanceof Error ? e.message : String(e));
+      }
+      return null;
     }
   }
 
-  /** credentials as kept (sealed where it can) */
+  /** credentials as kept: sealed by the box (one that refuses throws: they are not kept in the clear beside it) */
   seal(creds: Record<string, string>): Sealed | undefined {
     if (!Object.keys(creds).length) return undefined;
     const plain = JSON.stringify(creds);
     const box = this.core.deps.secretBox;
-    if (box) {
-      try { return { v: box.encrypt(plain), enc: true }; } catch (e) { this.log.warn('chat channels: the keychain refused to seal; kept in the 0600 file', e instanceof Error ? e.message : String(e)); }
+    if (!box) return { v: plain };
+    try { return { v: box.encrypt(plain), enc: true }; } catch (e) {
+      this.log.warn('chat channels: the credentials could not be sealed; not saved', e instanceof Error ? e.message : String(e));
+      throw new Error('The credentials could not be encrypted on this computer, so they were not saved.');
     }
-    return { v: plain };
+  }
+
+  /** credentials kept as they are (by an older version, or before there was a box) sealed now; the file rewritten without them */
+  private sealPlain(items: StoredChat[]): StoredChat[] {
+    const box = this.core.deps.secretBox;
+    if (!box || !items.some((c) => c.secrets && !c.secrets.enc)) return items;
+    let sealed = 0;
+    const next = items.map((c) => {
+      if (!c.secrets || c.secrets.enc) return c;
+      try {
+        const v = box.encrypt(c.secrets.v);
+        sealed++;
+        return { ...c, secrets: { v, enc: true as const } };
+      } catch (e) {
+        this.log.warn(`chat channel ${c.id}: its credentials could not be sealed yet; kept as they were`, e instanceof Error ? e.message : String(e));
+        return c;
+      }
+    });
+    if (!sealed) return items;
+    try {
+      this.items = next;
+      this.write();
+      this.log.info(`chat channels: sealed the credentials of ${sealed} channel(s) kept unsealed`);
+      return next;
+    } catch (e) {
+      this.log.warn('chat channels: the sealed credentials could not be written; kept as they were', e instanceof Error ? e.message : String(e));
+      return items;
+    }
   }
 }
