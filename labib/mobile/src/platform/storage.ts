@@ -1,16 +1,18 @@
 /**
- * What the phone keeps. Secrets (a computer's token) go to the secure store (iOS Keychain, Android Keystore); the rest
- * (the computers' addresses, the settings, this phone's own id) is plain app storage.
+ * What the phone keeps. Secrets (a computer's token) go to the secure store (iOS Keychain, Android Keystore), and so does
+ * each computer's last task list (core/tasksKept.ts); the rest (the computers' addresses, the settings, this phone's own
+ * id) is plain app storage.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { WorkspaceSchema, newId, type DeviceIdentity, type Workspace } from '@appubot/protocol';
+import { TaskSchema, WorkspaceSchema, newId, type DeviceIdentity, type Workspace } from '@appubot/protocol';
 import { parseComputersFile, serializeComputersFile, tokenKey, type ComputersFile } from '../core/computers';
 import { parseSettings, serializeSettings, type PhoneSettings } from '../core/settings';
 import { parseLists } from '../core/workspaces';
+import { tasksKeeper } from '../core/tasksKept';
 
 const K = { computers: 'labib.computers.v1', settings: 'labib.settings.v1', device: 'labib.device.v1', workspaces: 'labib.workspaces.v1' } as const;
 
@@ -33,6 +35,12 @@ export const saveWorkspaceLists = (lists: Record<string, Workspace[]>): Promise<
 export const getToken = (id: string): Promise<string | null> => SecureStore.getItemAsync(tokenKey(id));
 export const setToken = (id: string, token: string): Promise<void> => SecureStore.setItemAsync(tokenKey(id), token);
 export const deleteToken = (id: string): Promise<void> => SecureStore.deleteItemAsync(tokenKey(id));
+
+/** each computer's last task list, in the secure store, shown at once at the next launch (core/tasksKept.ts) */
+export const keptTasks = tasksKeeper(
+  { get: (k) => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v), delete: (k) => SecureStore.deleteItemAsync(k) },
+  (raw) => { const r = TaskSchema.safeParse(raw); return r.success ? r.data : null; },
+);
 
 /**
  * This phone as a computer sees it. The id is made once per install and kept (a computer that pairs this phone again

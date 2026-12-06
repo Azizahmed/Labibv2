@@ -2,8 +2,9 @@
  * My tasks («مهامي») on the phone: the desktop's list in its three groups (To do, In progress, Done), which fold and show
  * their counts, subtasks under their task; add a task, tick one off, set it To do, In progress or Done from its status
  * action (the ⋯ on its row, or a long press: a sheet of the three), and Keep or Dismiss one a bot captured. The
- * Schedule stays on the computer for now. Pull down to read the list again. The list last seen on this computer (this
- * run) shows at once with a quiet "Updating…" while the computer answers; before any list, "Loading your tasks…". A switch at the top turns to Notes
+ * Schedule stays on the computer for now. Pull down to read the list again. The list last seen on this computer (kept
+ * after the app is closed: src/core/tasksKept.ts) shows at once with a quiet "Updating…" while the computer answers;
+ * before any list, "Loading your tasks…". A switch at the top turns to Notes
  * («الملاحظات», src/ui/NotesList.tsx), read from the computer only once the person turns to them.
  */
 import { useMemo, useState } from 'react';
