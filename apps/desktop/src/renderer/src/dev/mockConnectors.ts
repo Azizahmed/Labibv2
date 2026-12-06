@@ -2,8 +2,13 @@
  * Dev-only: custom connectors (Settings › Apps) in the mock gateway. `?connectors=1` starts with four: a local server
  * that is connected (one tool switched off), a remote one kept to Appu, one waiting for a sign-in and one that can't
  * be reached. A remote one added here connects unless its address has "down" in it.
+ *
+ * LABIB (#84): their reasons come with the core's codes (`reason`), as core connectors.ts sends them: the home server
+ * that doesn't answer, a local one that stopped (with what it said, folded), and a header given twice is refused by its
+ * code (`data.reason`), so each shows in the interface's language.
  */
 import type { Connector } from '@appubot/protocol';
+import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
 import { IDS, ago, DAY } from './mockIds';
@@ -27,7 +32,8 @@ function seed(): Connector[] {
     { id: 'con_everything', name: 'Everything', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-everything'], headers: [], env: [{ name: 'LOG_LEVEL', saved: true }], bots: 'all', status: 'connected', server: { name: 'example-servers/everything', version: '1.0.0' }, tools: EVERYTHING, createdAt: ago(3 * DAY) },
     { id: 'con_docs', name: 'Docs search', transport: 'http', url: 'https://docs.example.dev/mcp', args: [], headers: [{ name: 'Authorization', saved: true }], env: [], bots: [IDS.appu], status: 'connected', server: { name: 'docs-search', version: '2.3.1' }, tools: [tool('search_docs', 'Search the documentation for a phrase'), tool('fetch_page', 'Read one page of the docs as Markdown'), tool('list_sections', 'The documentation’s table of contents')], createdAt: ago(2 * DAY) },
     { id: 'con_tracker', name: 'Issue tracker', transport: 'sse', url: 'https://mcp.tracker.example/sse', args: [], headers: [], env: [], bots: 'all', status: 'signIn', signedIn: false, tools: [], createdAt: ago(DAY) },
-    { id: 'con_home', name: 'Home server', transport: 'http', url: 'http://homeserver.local:8123/mcp', args: [], headers: [{ name: 'X-Api-Key', saved: true }], env: [], bots: 'all', status: 'error', error: 'Nothing answered at homeserver.local:8123.', tools: [], createdAt: ago(DAY / 2) },
+    { id: 'con_home', name: 'Home server', transport: 'http', url: 'http://homeserver.local:8123/mcp', args: [], headers: [{ name: 'X-Api-Key', saved: true }], env: [], bots: 'all', status: 'error', error: 'Nothing answered at homeserver.local:8123.', reason: { code: 'nothingAnswered', params: { host: 'homeserver.local:8123' } }, tools: [], createdAt: ago(DAY / 2) },
+    { id: 'con_files', name: 'Files', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '~/Documents'], headers: [], env: [], bots: 'all', status: 'error', error: 'It stopped before answering: Error: Access denied - path outside allowed directories: …/notes.md', reason: { code: 'stopped', detail: 'Error: Access denied - path outside allowed directories: …/notes.md' }, tools: [], createdAt: ago(DAY / 3) },
   ];
 }
 
@@ -47,6 +53,12 @@ export function createConnectorHandlers(g: MockGateway): Pick<Handlers, Names> {
   return {
     'connectors.list': () => ({ connectors: list, encrypted: true }),
     'connectors.save': async (p) => {
+      // LABIB (#84): a header given twice is refused by its code, as the core does
+      const seen = new Set<string>();
+      for (const h of p.headers ?? []) {
+        if (seen.has(h.name.toLowerCase())) throw new GatewayError('invalid_params', `The header ${h.name} is there twice.`, { reason: { code: 'twice', params: { name: h.name } } });
+        seen.add(h.name.toLowerCase());
+      }
       const prev = p.id ? find(p.id) : undefined;
       const remote = p.transport !== 'stdio';
       const down = remote && /down/.test(p.url ?? '');
@@ -59,7 +71,7 @@ export function createConnectorHandlers(g: MockGateway): Pick<Handlers, Names> {
       put(c);
       await wait(700);
       return put(down
-        ? { ...c, status: 'error', error: `Nothing answered at ${new URL(p.url!).host}.` }
+        ? { ...c, status: 'error', error: `Nothing answered at ${new URL(p.url!).host}.`, reason: { code: 'nothingAnswered', params: { host: new URL(p.url!).host } } }
         : { ...c, status: 'connected', server: { name: remote ? 'remote-server' : 'local-server', version: '1.0.0' }, tools: c.tools.length ? c.tools : EVERYTHING.slice(0, 5).map((t) => ({ ...t, on: true })) });
     },
     'connectors.remove': (p) => { list = list.filter((c) => c.id !== p.id); emit(); return { ok: true as const }; },

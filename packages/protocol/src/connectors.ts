@@ -44,6 +44,27 @@ export type ConnectorStatus = z.infer<typeof ConnectorStatus>;
 export const ConnectorBots = z.union([z.literal('all'), z.array(Id).max(500)]);
 export type ConnectorBots = z.infer<typeof ConnectorBots>;
 
+/**
+ * LABIB (#84): why a connector can't be used, as a code the window says in its own language (`labib.ft.cn.err.<code>`
+ * in @labib/ui), the names it puts in (`params`: a command's name, a server's host, an HTTP status) and, for a code
+ * whose words can't say it all, what the server or its process said (`detail`), with no secret and no file path.
+ * `error` keeps the same reason in English for windows and bots that read it.
+ */
+export const CONNECTOR_REASON_CODES = [
+  'locked', 'noCommand', 'notAllowedToRun', 'noAnswer', 'stopped', 'startFailed',
+  'needsSignIn', 'refused', 'notMcp', 'serverProblem', 'nothingAnswered', 'hostNotFound', 'certificate', 'tooSlow', 'unreachable', 'failed',
+  'signInEnded', 'signInUnfinished',
+  // refusals of the editor's calls (`connectors.save`, `connectors.signIn`, `connectors.setTool`), in their `data.reason`
+  'twice', 'twiceEnv', 'localNoSignIn', 'cloudSignIn', 'noSignIn', 'signInRefused', 'noTool',
+] as const;
+export type ConnectorReasonCode = (typeof CONNECTOR_REASON_CODES)[number];
+export const ConnectorReasonSchema = z.object({
+  code: z.string(),
+  params: z.record(z.string(), z.string()).optional(),
+  detail: z.string().optional(),
+});
+export type ConnectorReason = z.infer<typeof ConnectorReasonSchema>;
+
 export const ConnectorSchema = z.object({
   id: Id,
   name: z.string(),
@@ -59,6 +80,8 @@ export const ConnectorSchema = z.object({
   status: ConnectorStatus,
   /** why it can't be used now, in plain words */
   error: z.string().optional(),
+  /** LABIB (#84): the same reason as a code, said in the window's language */
+  reason: ConnectorReasonSchema.optional(),
   /** a sign-in is saved for it (the standard MCP sign-in) */
   signedIn: z.boolean().optional(),
   /** the account it is signed in as, when the server says */
