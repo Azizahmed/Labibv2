@@ -4,9 +4,11 @@
  * `<publicUrl>/p/<key>`, for anyone who has the link.
  *
  * Authority is the core's, from who it says calls (`ShareCaller`), never from what a bot writes:
- *  - a bot shares only a page shown in one of its own chats (the page's file belongs to a thread of the calling bot,
- *    and a `page` part of that thread's bot messages carries it), and only once the person taps Share on the card the
- *    core shows in the chat (AgentBridgeService `ask`: only the person answers it, in every approval mode);
+ *  - a bot shares only a page shown in the chat it asks from (the page's file belongs to that thread, of the calling
+ *    bot, and a `page` part of its bot messages carries it), and only once the person taps Share on the card the core
+ *    shows there. The card says which page (its title, when it was shown, how it begins), and only the person whose bot
+ *    it is may answer it: the computer's owner, or a full-access device of the bot's team member (`mayAllow`); anyone
+ *    else's tap is refused and the card stays open. Who answered goes in the audit;
  *  - a bot lists and revokes its own links alone; another bot's link is "not found" to it;
  *  - the person's devices see and revoke every link (a team member's phone, those of their own bots).
  *
@@ -19,15 +21,17 @@
  *
  * The public route (`request`, the headless gateway's edge, before the gateway itself): `GET`/`HEAD /p/<43-char key>`
  * alone, everything about it in `document.ts`. Any other path under `/p/` is a plain "not available"; any path outside
- * it is not this route's, so nothing else of the computer opens to the public through here.
+ * it is not this route's, so nothing else of the computer opens to the public through here. Each visitor has a budget
+ * of their own, checked first; only a request within it and with a well-formed key counts against the computer's, so
+ * one visitor can't use up everyone's.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, appendFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { SHARE_KEY_RE, SHARE_LIMITS, type MethodParams, type MethodResult, type SharedPage } from '@appubot/protocol';
-import { BUSY, GONE, DONT_SHARE, SHARE, askShareText, isShare, langOf } from './strings';
-import { PUBLIC_HEADERS, messageDocument, publicDocument } from './document';
+import { BUSY, GONE, DONT_SHARE, SHARE, SHARE_ERRORS, askShareText, isShare, langOf, type ShareErrorCode } from './strings';
+import { PUBLIC_HEADERS, messageDocument, pagePreview, publicDocument } from './document';
 
 /** the folder in the computer's data folder */
 export const SHARES_DIR = 'labib-shares';
@@ -48,6 +52,9 @@ export interface ShareCaller {
 
 interface FileRec { mimeType: string; storedPath: string; threadId?: string; caption?: string; name: string }
 interface PagePartLike { type: string; file?: { id: string } }
+/** who answered a card in words (the core's `Answerer`; none from Telegram or a chat channel) */
+export interface ShareAnswerer { role: 'owner' | 'full' | 'limited' | 'agent'; deviceId: string; member?: string }
+interface AskHooks { allow?: (by: ShareAnswerer | undefined) => Error | null }
 
 /** what the host needs of the core, as a structural type (the core's `CoreCtx` satisfies it) */
 export interface ShareCore {
@@ -58,15 +65,17 @@ export interface ShareCore {
     files: { getRecord(id: string): FileRec | undefined };
     threads: {
       get(id: string): { botId: string } | undefined;
-      messages(id: string, o?: { before?: number; limit?: number }): { role: string; parts: PagePartLike[] }[];
+      messages(id: string, o?: { before?: number; limit?: number }): { role: string; parts: PagePartLike[]; createdAt: number }[];
     };
     bots: { get(id: string): { name: string; memberId?: string } | undefined };
-    agentBridge: { ask(a: { botId: string; threadId: string }, question: string, options: string[], timeoutSec: number): Promise<{ answer: string | null }> };
+    agentBridge: {
+      open(a: { botId: string; threadId: string }, q: { question: string; options: string[] }, timeoutSec: number, hooks?: AskHooks): Promise<{ answer: string; by?: ShareAnswerer } | null>;
+    };
   };
 }
 
 export interface ShareHostOptions {
-  /** the core's own error (`RpcError`), so the gateway answers with the code */
+  /** the core's own error (`RpcError`), so the gateway answers with the code (a person's notice says it by the code) */
   fail: (code: string, message: string) => Error;
   /** the visitor's address (behind the host's nginx: gateway.ts `forwardedAddress`) */
   clientIp?: (req: IncomingMessage) => string;
@@ -136,6 +145,8 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
   const auditFile = join(dir, 'audit.jsonl');
   const now = o.now ?? Date.now;
   const fail = o.fail;
+  /** a refusal a person meets: its code says it in their language (@labib/ui serverWords) */
+  const refuse = (code: ShareErrorCode): Error => fail(code, SHARE_ERRORS[code].en);
 
   const read = (): Kept[] => {
     try {
@@ -193,27 +204,42 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
       if (!who.agent) throw fail('forbidden', 'No agent session.');
       return live.filter((s) => s.botId === who.agent!.botId);
     }
-    if (who.role === 'limited') throw fail('forbidden', 'Shared pages are the person’s own devices’.');
+    if (who.role === 'limited') throw refuse('share_forbidden');
     if (who.member) return live.filter((s) => core.s.bots.get(s.botId)?.memberId === who.member);
     return live;
   };
 
-  /** the page part this bot showed in that chat, carrying this file */
-  const shownBy = (threadId: string, pageId: string): boolean => {
+  /** when this bot showed that page in that chat (its message's time), or undefined when it didn't */
+  const shownAt = (threadId: string, pageId: string): number | undefined => {
     try {
-      return core.s.threads.messages(threadId, { limit: 5000 }).some((m) => m.role === 'agent' && m.parts.some((p) => p.type === 'page' && p.file?.id === pageId));
-    } catch { return false; }
+      return core.s.threads.messages(threadId, { limit: 5000 }).find((m) => m.role === 'agent' && m.parts.some((p) => p.type === 'page' && p.file?.id === pageId))?.createdAt;
+    } catch { return undefined; }
+  };
+
+  /**
+   * Who may tap Share for this bot: the computer's owner, or a full-access device of the person the bot is (a team
+   * member's bot: that member's; anyone else's: the owner's own, no member). Never a limited device, a bot, another
+   * member, nor an answer with no device (Telegram, a chat channel).
+   */
+  const mayAllow = (botId: string) => (by: ShareAnswerer | undefined): Error | null => {
+    if (!by) return refuse('share_answer_forbidden');
+    if (by.role === 'owner') return null;
+    if (by.role !== 'full') return refuse('share_answer_forbidden');
+    const member = core.s.bots.get(botId)?.memberId;
+    return (by.member ?? undefined) === (member ?? undefined) ? null : refuse('share_answer_forbidden');
   };
 
   async function create(p: MethodParams<'agent.share.create'>, who: ShareCaller): Promise<MethodResult<'agent.share.create'>> {
     if (who.role !== 'agent' || !who.agent) throw fail('forbidden', 'Only a bot shares a page it showed, and the person allows it.');
     const a = who.agent;
     if (!publicBase()) throw fail('unavailable', 'This computer doesn’t know its public address yet. Try again in a minute.');
-    // its own page: a page part of one of its own chats (never one another bot showed, nor a file the person uploaded)
+    // its own page, shown in this very chat (where the card asks): never one another bot showed, one from another of its
+    // chats the person isn't looking at, nor a file the person uploaded
     const rec = core.s.files.getRecord(p.pageId);
     const owner = rec?.threadId ? core.s.threads.get(rec.threadId)?.botId : undefined;
-    if (!rec || rec.mimeType !== 'text/html' || !rec.threadId || owner !== a.botId || !shownBy(rec.threadId, p.pageId) || !existsSync(rec.storedPath)) {
-      throw fail('not_found', `No page ${p.pageId} that you showed. Show it with show_page first, and pass the page_id it answered.`);
+    const at = rec?.threadId === a.threadId && owner === a.botId ? shownAt(a.threadId, p.pageId) : undefined;
+    if (!rec || rec.mimeType !== 'text/html' || at === undefined || !existsSync(rec.storedPath)) {
+      throw fail('not_found', `No page ${p.pageId} that you showed in this chat. Show it here with show_page first, and pass the page_id it answered.`);
     }
     sweep();
     // the same page already shared by this bot: its link, with nothing new to allow
@@ -227,9 +253,16 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     const lang = langOf(core.deps.systemLanguage?.());
     const bot = core.s.bots.get(a.botId)?.name ?? 'The bot';
     const fields = { botId: a.botId, threadId: a.threadId, pageId: p.pageId, bytes, days };
-    const { answer } = await core.s.agentBridge.ask(a, askShareText(lang, { bot, title, days, expiresAt: now() + days * DAY_MS }), [DONT_SHARE[lang], SHARE[lang]], o.askTimeoutSec ?? 600);
-    if (answer === null) { audit('unanswered', fields); return { status: 'unanswered' }; }
-    if (!isShare(answer)) { audit('declined', fields); return { status: 'declined' }; }
+    let preview = '';
+    try { preview = pagePreview(readFileSync(rec.storedPath, 'utf8')); } catch { /* the card says the rest */ }
+    const question = askShareText(lang, { bot, title, days, expiresAt: now() + days * DAY_MS, shownAt: at, ...(preview ? { preview } : {}) });
+    const outcome = await core.s.agentBridge.open(a, { question, options: [DONT_SHARE[lang], SHARE[lang]] }, o.askTimeoutSec ?? 600, { allow: mayAllow(a.botId) });
+    if (outcome === null) { audit('unanswered', fields); return { status: 'unanswered' }; }
+    // who answered (never their words): the role and device, and the member on a team's computer
+    const by = outcome.by ? { role: outcome.by.role, device: outcome.by.deviceId, ...(outcome.by.member ? { member: outcome.by.member } : {}) } : undefined;
+    // the core already refused anyone else's tap; checked again here, so a share never rests on that alone
+    if (mayAllow(a.botId)(outcome.by)) { audit('declined', { ...fields, ...(by ? { by } : {}), refused: true }); return { status: 'declined' }; }
+    if (!isShare(outcome.answer)) { audit('declined', { ...fields, ...(by ? { by } : {}) }); return { status: 'declined' }; }
     // the person allowed it: checked again, since the card waited (another link may have filled the last place)
     sweep();
     if (shares.length >= SHARE_LIMITS.liveMax) throw fail('limit', `This computer already has ${SHARE_LIMITS.liveMax} shared pages.`);
@@ -240,7 +273,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     writePrivate(pageFile(s.id), html);
     shares = [...shares, s];
     save();
-    audit('shared', { id: s.id, ...fields, expiresAt: new Date(s.expiresAt).toISOString() });
+    audit('shared', { id: s.id, ...fields, ...(by ? { by } : {}), expiresAt: new Date(s.expiresAt).toISOString() });
     core.log.info(`share: ${s.id} shared by ${a.botId} until ${new Date(s.expiresAt).toISOString()}`);
     return { status: 'shared', share: view(s) };
   }
@@ -248,7 +281,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
   function revoke(p: MethodParams<'shares.revoke'>, who: ShareCaller): MethodResult<'shares.revoke'> {
     const s = visible(who).find((x) => x.id === p.id);
     // another bot's (or member's) link is as unknown to the caller as one that never was
-    if (!s) throw fail('not_found', `No shared page ${p.id}${who.role === 'agent' ? ' of yours' : ''}.`);
+    if (!s) throw who.role === 'agent' ? fail('not_found', `No shared page ${p.id} of yours.`) : refuse('share_not_found');
     shares = shares.filter((x) => x.id !== s.id);
     drop(s);
     save();
@@ -283,20 +316,23 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
   };
 
   function request(req: IncomingMessage, res: ServerResponse): boolean {
-    let path: string;
-    try { path = new URL(req.url ?? '/', 'http://computer').pathname; } catch { return false; }
+    // the path exactly as sent, never resolved: `/p/../control/status` stays this route's (a 404), and no `..` or
+    // encoding under /p/ reaches anything else of the computer
+    const path = (req.url ?? '/').split('?')[0]!.split('#')[0]!;
     if (path !== '/p' && !path.startsWith(SHARE_PATH)) return false;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       answer(req, res, 405, messageDocument(GONE), { allow: 'GET, HEAD' });
       return true;
     }
     const ip = o.clientIp?.(req) ?? req.socket?.remoteAddress ?? 'unknown';
-    if (!perComputer.hit('all') || !perVisitor.hit(ip)) {
-      answer(req, res, 429, messageDocument(BUSY), { 'retry-after': '60' });
-      return true;
-    }
+    const busy = () => { answer(req, res, 429, messageDocument(BUSY), { 'retry-after': '60' }); return true; };
+    // the visitor's own budget first: one address past it is refused alone, and charges nobody else's
+    if (!perVisitor.hit(ip)) return busy();
     const key = path.slice(SHARE_PATH.length);
-    const s = SHARE_KEY_RE.test(key) ? findByKey(key) : undefined;
+    if (!SHARE_KEY_RE.test(key)) { answer(req, res, 404, messageDocument(GONE)); return true; }
+    // then the computer's, for well-formed keys alone (what reads the links)
+    if (!perComputer.hit('all')) return busy();
+    const s = findByKey(key);
     let html: string | null = null;
     if (s) { try { html = readFileSync(pageFile(s.id), 'utf8'); } catch { html = null; } }
     if (!s || html === null) {

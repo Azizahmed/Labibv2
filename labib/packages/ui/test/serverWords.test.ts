@@ -108,3 +108,15 @@ describe('the core’s Plan limits lines in Arabic (Settings › Usage)', () => 
     expect(limitsStatusWords({ ...base, status: 'error', message: 'ECONNRESET' }, now)).toBe('تعذّرت قراءته: \u2068ECONNRESET\u2069');
   });
 });
+
+describe('a cloud computer’s share links refusals', () => {
+  it('are said by their code, the same words as the share host’s (English) and in Arabic', async () => {
+    const { SHARE_ERRORS } = await import('../../share/src/strings');
+    for (const [code, { en, ar }] of Object.entries(SHARE_ERRORS)) {
+      expect(SERVER_WORDS_EN[`labib.server.error.${code}`], code).toBe(en);
+      expect(SERVER_WORDS_AR[`labib.server.error.${code}`], code).toBe(ar);
+      expect(errorWords(code, en, 'ar'), code).toBe(ar);
+      expect(errorWords(code, en, 'en'), code).toBe(en);
+    }
+  });
+});

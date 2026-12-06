@@ -34,6 +34,7 @@ import { autoTitle, isDefaultTitle } from './threads';
 import { RESUME_PROMPT, type ResumeThread } from './updateRestart';
 import { checkCreditPick } from './credit';
 import { ROUTINE_NOTE_REASON, newNoteState, takeNote, type NoteState } from './notes';
+import type { Answerer } from './agentBridge'; // LABIB: who answered a card
 // LABIB: a shell command that sends, posts, pays or deletes waits the countdown with Undo (labib/packages/outward)
 import { CLAUDE_ASK_RULES, commandSpec } from '@labib/outward';
 
@@ -430,10 +431,10 @@ export class ChatService {
   }
 
   /** The user's answer to a bot's question (`chat.answer`); one sent again with the same `clientId` is taken once. */
-  answer(p: MethodParams<'chat.answer'>, device = 'local'): { ok: true } {
+  answer(p: MethodParams<'chat.answer'>, device = 'local', by?: Answerer): { ok: true } { // LABIB: who answered (a share card checks it)
     const key = p.clientId ? SentIds.key(device, p.clientId) : undefined;
     if (key && this.sentIds.get(key)) return { ok: true };
-    const r = this.ctx.s.agentBridge.answer(p.questionId, p.answer);
+    const r = this.ctx.s.agentBridge.answer(p.questionId, p.answer, by);
     if (key) this.sentIds.note(key, { at: Date.now() });
     return r;
   }

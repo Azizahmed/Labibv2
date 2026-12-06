@@ -32,17 +32,24 @@ const NOT_READY = {
 
 type QuestionPart = Extract<Part, { type: 'question' }>;
 /** How a question was answered: its words, and for a form what was filled in (secrets never kept here). */
-export interface QuestionOutcome { answer: string; values?: FormValues; declined?: boolean; savedId?: string }
+export interface QuestionOutcome { answer: string; values?: FormValues; declined?: boolean; savedId?: string; /* LABIB: who answered in words */ by?: Answerer }
+/**
+ * LABIB: who answered a card in words (`chat.answer` from a device). Telegram and the chat channels answer with none. A
+ * card that only some may answer (a share link: @labib/share) checks it (`OpenHooks.allow`).
+ */
+export interface Answerer { role: Role; deviceId: string; member?: string }
 /** A form's answer as it arrives, with who sent it (a Vault card takes secrets from the owner's devices only). */
 export interface FormSubmission { values: FormValues; savedId?: string; role: Role }
 interface PendingQuestion {
   threadId: string; messageId: string; partIndex: number; part: QuestionPart; resolve: (o: QuestionOutcome | null) => void; timer: ReturnType<typeof setTimeout>;
+  /** LABIB: who may answer it: an error to refuse anyone else with (the card stays open for the right person) */
+  allow?: OpenHooks['allow'];
   /** a form's own handling of a submission (a Vault card saves it); throws to leave the card open with the reason */
   onSubmit?: (s: FormSubmission) => QuestionOutcome | Promise<QuestionOutcome>;
 }
 
 /** The hooks a card may bring to `open`: its submission, and the question's id once it shows (to settle it from outside). */
-export interface OpenHooks { onSubmit?: PendingQuestion['onSubmit']; onOpen?: (questionId: string) => void }
+export interface OpenHooks { onSubmit?: PendingQuestion['onSubmit']; onOpen?: (questionId: string) => void; /* LABIB: who may answer (null: this one may) */ allow?: (by: Answerer | undefined) => Error | null }
 
 /** Turning computer use on fails clearly where it doesn't exist (anywhere but macOS, Windows and Linux). */
 function noComputerUseHere(): void {
@@ -102,7 +109,7 @@ export class AgentBridgeService {
    */
   open(a: AgentContext, q: { question: string; options: string[]; form?: QuestionForm }, timeoutSec: number, hooks?: PendingQuestion['onSubmit'] | OpenHooks): Promise<QuestionOutcome | null> {
     const bot = this.bot(a);
-    const { onSubmit, onOpen } = typeof hooks === 'function' ? { onSubmit: hooks, onOpen: undefined } : hooks ?? {};
+    const { onSubmit, onOpen, allow } = typeof hooks === 'function' ? { onSubmit: hooks, onOpen: undefined, allow: undefined } : hooks ?? {}; // LABIB: allow
     // a hidden turn (AppuBot asking what to remember) never shows in the chat: nobody is there to answer
     if (this.ctx.s.chat.isHiddenTurn(a.threadId)) return Promise.resolve(null);
     const questionId = newId('q');
@@ -111,7 +118,7 @@ export class AgentBridgeService {
     // LABIB: what the notification says ("Ada has a question", "Ada needs Gmail"…) is @labib/ui chatWordsCore `questionTitle`
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.finish(questionId, null), Math.max(5, Math.min(timeoutSec, 3600)) * 1000);
-      this.questions.set(questionId, { threadId: a.threadId, messageId, partIndex, part, resolve, timer, onSubmit });
+      this.questions.set(questionId, { threadId: a.threadId, messageId, partIndex, part, resolve, timer, onSubmit, ...(allow ? { allow } : {}) }); // LABIB: allow
       onOpen?.(questionId);
       this.ctx.s.chat.setWaiting(a.threadId, true);
       this.ctx.bus.emit('question.asked', { threadId: a.threadId, messageId, questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}) });
@@ -129,16 +136,19 @@ export class AgentBridgeService {
   }
 
   /** An answer in words (`chat.answer`). A Vault or Telegram card can't be answered so: its secrets belong on the card. */
-  answer(questionId: string, answer: string): { ok: true } {
+  answer(questionId: string, answer: string, by?: Answerer): { ok: true } { // LABIB: by
     const q = this.questions.get(questionId);
     if (!q) throw notFound('Question', questionId);
+    // LABIB: a card only some may answer refuses anyone else, and stays open for them
+    const refused = q.allow?.(by);
+    if (refused) throw refused;
     if (q.part.form?.kind === 'vault') {
       throw new RpcError('form_required', 'Fill this in on its card in the chat: what you type there goes straight into your Vault, never to the bot. Update Labib if the card has no fields.');
     }
     if (q.part.form?.kind === 'telegram') {
       throw new RpcError('form_required', 'Paste the token on its card in Labib on your computer: it stays there, never in the chat. Update Labib if the card has no field.');
     }
-    this.finish(questionId, { answer });
+    this.finish(questionId, { answer, ...(by ? { by } : {}) }); // LABIB: by
     return { ok: true };
   }
 
@@ -148,6 +158,7 @@ export class AgentBridgeService {
     if (!q) throw notFound('Question', p.questionId);
     const form = q.part.form;
     if (!form) throw new RpcError('invalid_params', 'That question has no form: answer it with chat.answer.');
+    if (q.allow) throw new RpcError('invalid_params', 'Answer that question with chat.answer.'); // LABIB: a guarded card is answered in words alone
     if (p.decline) { this.finish(p.questionId, { answer: formDeclinedText(form), declined: true }); return { ok: true }; }
     if (q.onSubmit) {
       const o = await q.onSubmit({ values: p.values ?? {}, savedId: p.savedId, role });

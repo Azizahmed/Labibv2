@@ -169,7 +169,7 @@ function mainThread(opts: MockOptions): Message[] {
       return [
         msg('m_share_1', th, 'user', ago(2 * MIN), [text(lang === 'ar' ? 'أرسل لي رابطًا لمخطط المصروفات أستطيع إرساله إلى سارة' : 'Give me a link to the spending chart I can send to Sara')]),
         msg('m_share_2', th, 'agent', ago(2 * MIN) + 3_000, [
-          { type: 'question', questionId: 'q_mock_share', question: askShareText(lang, { bot: 'Labib', title: lang === 'ar' ? 'المصروفات حسب الشهر' : 'Spending by month', days: 30, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 }), options: [DONT_SHARE[lang], SHARE[lang]] },
+          { type: 'question', questionId: 'q_mock_share', question: askShareText(lang, { bot: 'Labib', title: lang === 'ar' ? 'المصروفات حسب الشهر' : 'Spending by month', days: 30, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, shownAt: ago(5 * MIN), preview: lang === 'ar' ? 'المصروفات حسب الشهر' : 'Spending by month' }), options: [DONT_SHARE[lang], SHARE[lang]] },
         ], { status: 'streaming' }),
       ];
     })() : []),

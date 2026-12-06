@@ -365,7 +365,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
     'chat.cancel': (p) => s.chat.cancel(p.threadId, { keepQueued: p.keepQueued }),
-    'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId),
+    'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId, { role: cx.role, deviceId: cx.deviceId, ...(cx.member ? { member: cx.member } : {}) }), // LABIB: who answered (a share card checks it)
     'chat.answerForm': (p, cx) => s.chat.answerForm(p, cx.role, cx.deviceId),
     'chat.react': (p) => { s.chat.react(p.threadId, p.messageId, 'user', p.emoji); return { ok: true as const }; },
     // LABIB: the user's click or edit on a bot's card (labib/packages/genui); a button press sends their message as chat.send does

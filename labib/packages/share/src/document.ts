@@ -4,12 +4,16 @@
  * The page is the bot's own HTML (its pictures already built in by `show_page`), with the chat's look put in front of
  * it (the same theme variables the bot wrote it against, light or dark as the visitor's system is). It is served from
  * the computer's own name (`<id>.c.labib.bot`), so the policy is what isolates it:
- *  - `sandbox allow-scripts allow-popups…`: the page runs in an opaque origin, never the computer's, so it reads no
- *    cookie or storage of that name and its requests to it are cross-origin (and refused, as below);
+ *  - `sandbox allow-scripts allow-popups`: the page runs in an opaque origin, never the computer's, so it reads no
+ *    cookie or storage of that name and its requests to it are cross-origin (and refused, as below); a tab it opens
+ *    stays in the same sandbox;
  *  - `default-src 'none'`: no fetch, socket, frame, image, font or style from anywhere, its inline code and data: alone,
- *    so it reaches neither the computer's API nor any other site, and sends no visitor's data anywhere;
+ *    so it reaches neither the computer's API nor any other site in the background;
  *  - `frame-ancestors 'none'`, `form-action 'none'`, `base-uri 'none'`: nobody frames it, it posts nothing, no base;
  *  - noindex (a header and a meta), no referrer, no caching, no sniffing, no powerful features.
+ * What the policy can't stop: the page's own script may still navigate it, or a tab it opens, to another site, and so
+ * carry what is on the page (or what the visitor types into it) away in that address. The person allowed this page as
+ * the bot wrote it; serving shared pages from a domain of their own, apart from the computer's, is the stronger fix.
  */
 
 import { SITE } from '@labib/brand';
@@ -29,8 +33,8 @@ export const PUBLIC_CSP = [
   "form-action 'none'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
-  // links the page carries open in a tab of their own (a link to the page's own sources, a map), as on any site
-  'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox',
+  // links the page carries open in a tab of their own (a link to the page's own sources, a map), in the same sandbox
+  'sandbox allow-scripts allow-popups',
 ].join('; ');
 
 /** every answer of the public route carries these, the page's and its "not available" alike */
@@ -86,6 +90,40 @@ export function footerHtml(lang: ShareLang): string {
 
 const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+/** an element's opening tag by its exact name (`<head>` and `<head lang>`, never `<header>`) */
+const HEAD_OPEN = /<head(\s[^>]*)?>/i;
+const HTML_OPEN = /<html(\s[^>]*)?>/i;
+
+const PREVIEW_MAX = 80;
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+/** what a reader never reads as the page's words: code, styles, templates, pictures, comments */
+const unread = (html: string): string => html
+  .replace(/<!--[\s\S]*?-->/g, ' ')
+  .replace(/<(script|style|template|svg|noscript)[\s>][\s\S]*?<\/\1\s*>/gi, ' ');
+const plainText = (html: string): string => unread(html)
+  .replace(/<[^>]*>/g, ' ')
+  .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return String.fromCodePoint(n); } catch { return ' '; } }
+    return ENTITIES[e.toLowerCase()] ?? m;
+  })
+  // no direction marks or controls of the page's own inside the card's sentence
+  .replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+/**
+ * How the page begins, for the card that asks to share it: its first heading (h1 to h3), else its <title>, else its
+ * first words; at most 80 characters. Empty when it has no text at all.
+ */
+export function pagePreview(page: string): string {
+  const html = unread(page);
+  const heading = /<h[1-3](?:\s[^>]*)?>([\s\S]*?)<\/h[1-3]\s*>/i.exec(html)?.[1];
+  const title = /<title(?:\s[^>]*)?>([\s\S]*?)<\/title\s*>/i.exec(html)?.[1];
+  const body = /<body(?:\s[^>]*)?>([\s\S]*)$/i.exec(html)?.[1] ?? html.replace(/<head(\s[^>]*)?>[\s\S]*?<\/head\s*>/i, ' ');
+  const text = [heading, title, body].map((x) => (x ? plainText(x) : '')).find(Boolean) ?? '';
+  return text.length > PREVIEW_MAX ? `${text.slice(0, PREVIEW_MAX - 1).trimEnd()}…` : text;
+}
+
 /** the bot's page with the look and the noindex in its head, the share's title when the page has none, and the footer */
 export function publicDocument(html: string, title: string, lang: ShareLang = 'en'): string {
   const head = '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -96,8 +134,8 @@ export function publicDocument(html: string, title: string, lang: ShareLang = 'e
   // the footer at the end of the body (before its last </body>, or after everything when the page has none)
   const close = html.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
   const withFooter = close >= 0 ? html.slice(0, close) + footer + html.slice(close) : html + footer;
-  if (/<head[^>]*>/i.test(withFooter)) return withFooter.replace(/<head[^>]*>/i, (m) => m + head);
-  if (/<html[^>]*>/i.test(withFooter)) return withFooter.replace(/<html[^>]*>/i, (m) => `${m}<head>${head}</head>`);
+  if (HEAD_OPEN.test(withFooter)) return withFooter.replace(HEAD_OPEN, (m) => m + head);
+  if (HTML_OPEN.test(withFooter)) return withFooter.replace(HTML_OPEN, (m) => `${m}<head>${head}</head>`);
   return `<!doctype html><html><head>${head}</head><body>${withFooter}</body></html>`;
 }
 

@@ -35,19 +35,35 @@ export function dateText(lang: ShareLang, at: number): string {
   return new Date(at).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export interface AskShare { bot: string; title: string; days: number; expiresAt: number }
+/** a date and time as the person reads it ("6 December 2026 at 14:05"), in the computer's time zone (a cloud computer's TZ is the person's) */
+export function dateTimeText(lang: ShareLang, at: number): string {
+  return new Date(at).toLocaleString(lang === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
 
-/** the card: who shares what, that anyone with the link can open it, until when, and where to revoke it */
+export interface AskShare {
+  bot: string; title: string; days: number; expiresAt: number;
+  /** when the bot showed the page in this chat */
+  shownAt: number;
+  /** the page's first heading (or first words), so the person knows which page it is */
+  preview?: string;
+}
+
+/** the card: who shares what (the page, when it was shown, how it begins), that anyone with the link can open it, until when, and where to revoke it */
 export function askShareText(lang: ShareLang, o: AskShare): string {
+  const shown = dateTimeText(lang, o.shownAt);
   if (lang === 'ar') {
     return [
       `يريد ${iso(o.bot)} مشاركة الصفحة «${iso(o.title)}» برابط.`,
+      '',
+      `الصفحة: عُرضت في هذه المحادثة في ${shown}.${o.preview ? ` تبدأ بـ«${iso(o.preview)}».` : ''}`,
       '',
       `يستطيع أي شخص لديه الرابط فتح هذه الصفحة في المتصفح، دون لبيب ودون تسجيل دخول، حتى ${dateText(lang, o.expiresAt)} (${daysText(lang, o.days)}). يمكنك إلغاء الرابط في أي وقت من الإعدادات › الصفحات المشتركة. تبقى الصفحة على كمبيوتر لبيب الخاص بك.`,
     ].join('\n');
   }
   return [
     `${iso(o.bot)} wants to share the page “${iso(o.title)}” as a link.`,
+    '',
+    `The page: shown in this chat on ${shown}.${o.preview ? ` It begins “${iso(o.preview)}”.` : ''}`,
     '',
     `Anyone who has the link can open this page in a browser, without Labib and without signing in, until ${dateText(lang, o.expiresAt)} (${daysText(lang, o.days)}). You can revoke it at any time in Settings › Shared pages. The page stays on your Labib computer.`,
   ].join('\n');
@@ -69,3 +85,26 @@ export const BUSY = {
   en: 'Too many requests. Try again in a minute.',
   ar: 'طلبات كثيرة. حاول مرة أخرى بعد دقيقة.',
 };
+
+/**
+ * The share host's refusals a person can meet (in a notice), by their code: the core sends the English, and the window says
+ * it by the code through t() (@labib/ui serverWords `labib.server.error.<code>`, the same words; a test keeps them so).
+ */
+export const SHARE_ERRORS = {
+  // a limited device asked for the links
+  share_forbidden: {
+    en: 'Shared pages are managed from your own devices with full access.',
+    ar: 'تُدار الصفحات المشتركة من أجهزتك التي لها وصول كامل.',
+  },
+  // a link that isn't there any more (revoked elsewhere, expired)
+  share_not_found: {
+    en: 'That shared page isn’t there any more.',
+    ar: 'لم تعد هذه الصفحة المشتركة موجودة.',
+  },
+  // the Share card tapped on a device that may not allow it (a limited device, another team member's)
+  share_answer_forbidden: {
+    en: 'Only the bot’s owner can allow sharing this page, from a device with full access.',
+    ar: 'لا يسمح بمشاركة هذه الصفحة إلا صاحب الوكيل، من جهاز له وصول كامل.',
+  },
+} as const satisfies Record<string, { en: string; ar: string }>;
+export type ShareErrorCode = keyof typeof SHARE_ERRORS;

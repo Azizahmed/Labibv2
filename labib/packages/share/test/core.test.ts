@@ -15,9 +15,11 @@ import { createCore, type Core } from '../../../../apps/desktop/src/main/core/ap
 import { buildHandlers, checkRole, type CallCtx } from '../../../../apps/desktop/src/main/core/handlers';
 import { FakeRuntime } from '../../../../apps/desktop/src/main/core/testing/fakeRuntime';
 import { RpcError, silentLogger } from '../../../../apps/desktop/src/main/core/util';
-import { createShareHost, newShareKey, SHARES_DIR, type ShareHostApi } from '../src/host';
+import { forwardedAddress } from '../../../../apps/desktop/src/main/core/gateway';
+import { createShareHost, newShareKey, SHARES_DIR, type ShareAnswerer, type ShareHostApi } from '../src/host';
 import { runShareTool } from '../src/bridge';
 import { PUBLIC_CSP } from '../src/document';
+import { SHARE_ERRORS } from '../src/strings';
 
 const PUBLIC = 'https://cabcdefghijk.c.labib.bot';
 const DAY = 24 * 60 * 60 * 1000;
@@ -44,7 +46,10 @@ const asAgent = (botId: string) => connect(core.ctx.auth.issueAgentToken(agentOf
 const errCode = async (p: Promise<unknown>): Promise<string> => p.then(() => 'none', (e: { code?: string }) => e.code ?? 'error');
 const base = () => `http://127.0.0.1:${core.gateway.port}`;
 
-/** the next card asked in the chat is answered with `answer` (null: left unanswered until it closes) */
+/** the computer's owner, tapping on a card (a cloud computer's owner device) */
+const OWNER: ShareAnswerer = { role: 'owner', deviceId: 'owner-phone' };
+
+/** the next card asked in the chat is answered with `answer` by the owner (null: left unanswered until it closes) */
 function answerNextCard(answer: string | null): Promise<{ question: string; options: string[] }> {
   return new Promise((resolve) => {
     const off = core.ctx.bus.on((e) => {
@@ -52,7 +57,7 @@ function answerNextCard(answer: string | null): Promise<{ question: string; opti
       const q = e.payload as { questionId: string; threadId: string; question: string; options: string[] };
       off();
       resolve({ question: q.question, options: q.options });
-      if (answer !== null) setTimeout(() => core.services.agentBridge.answer(q.questionId, answer), 10);
+      if (answer !== null) setTimeout(() => core.services.agentBridge.answer(q.questionId, answer, OWNER), 10);
       else setTimeout(() => core.services.agentBridge.cancelQuestions(q.threadId), 10);
     });
   });
@@ -119,6 +124,9 @@ describe('sharing needs the person', () => {
     expect(card.question).toMatch(/Anyone who has the link can open this page/);
     expect(card.question).toMatch(/revoke it at any time in Settings › Shared pages/);
     expect(card.question).toContain('30 days');
+    // which page: its title, when it was shown in this chat, and how it begins
+    expect(card.question).toContain('share the page “\u2068Analyst\'s page\u2069”');
+    expect(card.question).toMatch(/The page: shown in this chat on \d{1,2} \w+ \d{4}(,| at) \d{2}:\d{2}\. It begins “\u2068Spending\u2069”\./);
     expect(card.options).toEqual(["Don't share", 'Share']);
     expect(r1).toMatch(/chose not to share/);
     expect((await call('agent.share.list', {}) as { items: SharedPage[] }).items).toEqual([]);
@@ -150,6 +158,8 @@ describe('sharing needs the person', () => {
     expect(r.status).toBe('declined');
     expect(card.question).toContain('يستطيع أي شخص لديه الرابط فتح هذه الصفحة');
     expect(card.question).toContain('30 يومًا');
+    expect(card.question).toContain('الصفحة: عُرضت في هذه المحادثة في');
+    expect(card.question).toContain('تبدأ بـ«\u2068Spending\u2069»');
     expect(card.options).toEqual(['لا تشارك', 'شارك']);
     ar.stop();
   });
@@ -157,6 +167,73 @@ describe('sharing needs the person', () => {
   it('only an agent session shares: the person\'s own call to create is refused in the host too', async () => {
     const { pageId } = await botWithPage('Nobody');
     await expect(host.create({ pageId }, { role: 'owner' })).rejects.toThrow(/Only a bot shares/);
+  });
+});
+
+describe('only the person whose bot it is allows the share', () => {
+  /** the next card's id, once asked */
+  const nextCard = () => new Promise<string>((resolve) => {
+    const off = core.ctx.bus.on((e) => {
+      if (e.event !== 'question.asked') return;
+      off();
+      resolve((e.payload as { questionId: string }).questionId);
+    });
+  });
+  const tap = (questionId: string, cx: CallCtx) => buildHandlers(core.ctx)['chat.answer']({ questionId, answer: 'Share' }, cx);
+
+  it('a limited device, another member\'s device, Telegram or a chat channel can\'t; the card stays open for the owner', async () => {
+    const { bot, pageId } = await botWithPage('Guarded');
+    const asked = nextCard();
+    const pending = host.create({ pageId }, { role: 'agent', agent: agentOf(bot.id) });
+    const q = await asked;
+    // a limited device (chat.answer is open to it): refused, with its own code
+    expect(() => tap(q, { role: 'limited', deviceId: 'kid-tablet' })).toThrow(SHARE_ERRORS.share_answer_forbidden.en);
+    try { tap(q, { role: 'limited', deviceId: 'kid-tablet' }); } catch (e) { expect((e as RpcError).code).toBe('share_answer_forbidden'); }
+    // a team member's full device, for a bot that isn't theirs
+    expect(() => tap(q, { role: 'full', deviceId: 'sara-phone', member: 'm_sara' })).toThrow(SHARE_ERRORS.share_answer_forbidden.en);
+    // an answer with no device behind it (Telegram, WhatsApp)
+    expect(() => core.services.agentBridge.answer(q, 'Share')).toThrow(SHARE_ERRORS.share_answer_forbidden.en);
+    expect(core.services.agentBridge.isOpen(q)).toBe(true);
+    expect(core.services.share!.list({ role: 'owner' }).items.map((s) => s.pageId)).not.toContain(pageId);
+    // the owner: shared, and the audit says who allowed it
+    tap(q, { role: 'owner', deviceId: 'owner-phone' });
+    const r = await pending;
+    expect(r.status).toBe('shared');
+    const line = readFileSync(join(root, 'data', SHARES_DIR, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.id === r.share!.id && l.event === 'shared');
+    expect(line?.by).toEqual({ role: 'owner', device: 'owner-phone' });
+  });
+
+  it('a team member\'s bot: that member\'s own full device may, the owner\'s full device without that member may not', async () => {
+    const { bot, pageId } = await botWithPage('Layla\'s bot');
+    core.ctx.store.bots.update((l) => l.map((b) => (b.id === bot.id ? { ...b, memberId: 'm_layla' } : b)));
+    const asked = nextCard();
+    const pending = host.create({ pageId }, { role: 'agent', agent: agentOf(bot.id) });
+    const q = await asked;
+    expect(() => tap(q, { role: 'full', deviceId: 'owner-laptop' })).toThrow(SHARE_ERRORS.share_answer_forbidden.en);
+    expect(() => tap(q, { role: 'limited', deviceId: 'layla-tablet', member: 'm_layla' })).toThrow(SHARE_ERRORS.share_answer_forbidden.en);
+    tap(q, { role: 'full', deviceId: 'layla-phone', member: 'm_layla' });
+    const r = await pending;
+    expect(r.status).toBe('shared');
+    const line = readFileSync(join(root, 'data', SHARES_DIR, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.id === r.share!.id && l.event === 'shared');
+    expect(line?.by).toEqual({ role: 'full', device: 'layla-phone', member: 'm_layla' });
+  });
+
+  it('a page from another of the bot\'s chats is not found: the card only asks for a page shown where it asks', async () => {
+    const bot = core.services.bots.create({ name: 'Two chats' });
+    const here = agentOf(bot.id);
+    const other = core.services.threads.create({ botId: bot.id, title: 'Older work' });
+    expect(other.id).not.toBe(here.threadId);
+    const old = await core.services.agentBridge.showPage({ botId: bot.id, threadId: other.id }, 'Old page', '<h1>Old numbers</h1>');
+    let asked = false;
+    const off = core.ctx.bus.on((e) => { if (e.event === 'question.asked') asked = true; });
+    await expect(host.create({ pageId: old.id! }, { role: 'agent', agent: here })).rejects.toMatchObject({ code: 'not_found' });
+    off();
+    expect(asked).toBe(false);
+    // from that chat itself it may ask
+    const allowed = answerNextCard("Don't share");
+    const r = await host.create({ pageId: old.id! }, { role: 'agent', agent: { botId: bot.id, threadId: other.id } });
+    expect((await allowed).question).toContain('It begins “\u2068Old numbers\u2069”');
+    expect(r.status).toBe('declined');
   });
 });
 
@@ -209,7 +286,11 @@ describe('the public route', () => {
     expect(PUBLIC_CSP).toContain("default-src 'none'");
     expect(PUBLIC_CSP).toContain("connect-src 'none'");
     expect(PUBLIC_CSP).toContain("frame-ancestors 'none'");
-    expect(PUBLIC_CSP).toMatch(/sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox$/);
+    expect(PUBLIC_CSP).toContain("form-action 'none'");
+    expect(PUBLIC_CSP).toContain("base-uri 'none'");
+    // a tab the page opens stays in its sandbox
+    expect(PUBLIC_CSP).toMatch(/sandbox allow-scripts allow-popups$/);
+    expect(PUBLIC_CSP).not.toContain('escape-sandbox');
     expect(PUBLIC_CSP).not.toContain('allow-same-origin');
     expect(res.headers.get('x-robots-tag')).toMatch(/noindex/);
     expect(res.headers.get('cache-control')).toBe('no-store');
@@ -301,11 +382,11 @@ describe('the public route', () => {
     const audit = readFileSync(join(root, 'data', SHARES_DIR, 'audit.jsonl'), 'utf8');
     expect(audit).toMatch(new RegExp(`"event":"revoked","id":"${b.share.id}"`));
     // the expiry is swept at the next look
-    expect(await errCode(owner.call('shares.revoke', { id: a.share.id }))).toBe('not_found');
+    expect(await errCode(owner.call('shares.revoke', { id: a.share.id }))).toBe('share_not_found');
     clock -= DAY + 1000;
   });
 
-  it('a visitor is limited per minute, and so is the whole computer', async () => {
+  it('a visitor is limited per minute (through the real gateway)', async () => {
     const { path } = await shared('Popular');
     const t0 = clock;
     clock += 61_000; // a fresh window
@@ -314,6 +395,72 @@ describe('the public route', () => {
     expect(statuses.filter((s) => s === 200).length).toBe(SHARE_LIMITS.viewsPerMinutePerVisitor);
     expect(statuses.at(-1)).toBe(429);
     clock = t0;
+  });
+});
+
+describe('the public route\'s limits', () => {
+  /** a host of its own (its own budgets), reading the visitor's address the way a cloud computer does behind nginx */
+  async function limited() {
+    const { pageId, bot } = await botWithPage(`Limits ${Math.random()}`);
+    let t = clock;
+    const h = createShareHost({ ...core.ctx, deps: { ...core.ctx.deps, cloud: { publicUrl: PUBLIC } } }, {
+      fail: (c, m) => new RpcError(c, m), now: () => t, askTimeoutSec: 5,
+      clientIp: (req) => forwardedAddress(req.headers, req.socket.remoteAddress),
+    });
+    const allowed = answerNextCard('Share');
+    const r = await h.create({ pageId }, { role: 'agent', agent: agentOf(bot.id) });
+    await allowed;
+    /** one GET from the host's nginx (the socket is always 127.0.0.1), with the headers the visitor's request ends up with */
+    const visit = (path: string, headers: Record<string, string>): number => {
+      let status = 0;
+      const res = { writeHead(s: number) { status = s; }, end() { /* the body */ } };
+      h.request({ method: 'GET', url: path, headers, socket: { remoteAddress: '127.0.0.1' } } as never, res as never);
+      return status;
+    };
+    return { h, path: new URL(r.share!.url).pathname, visit, tick: (ms: number) => { t += ms; } };
+  }
+  const nginx = (ip: string, more: Record<string, string> = {}) => ({ 'x-forwarded-for': ip, ...more });
+
+  it('one visitor past their limit is refused alone: the others still open the page', async () => {
+    const { h, path, visit } = await limited();
+    const greedy = Array.from({ length: 1000 }, () => visit(path, nginx('203.0.113.66')));
+    expect(greedy.filter((s) => s === 200).length).toBe(SHARE_LIMITS.viewsPerMinutePerVisitor);
+    expect(greedy.at(-1)).toBe(429);
+    // the 940 refused requests charged nobody else: another visitor opens it at once
+    expect(visit(path, nginx('198.51.100.7'))).toBe(200);
+    h.stop();
+  });
+
+  it('malformed keys never count against the computer, and the whole computer has its own limit', async () => {
+    const { h, path, visit, tick } = await limited();
+    // a thousand made-up links from a thousand addresses: 404s, and the computer's budget untouched
+    for (let i = 0; i < 1000; i++) expect(visit(`/p/not-a-key-${i}`, nginx(`10.1.${i >> 8}.${i & 255}`))).toBe(404);
+    expect(visit(path, nginx('198.51.100.8'))).toBe(200);
+    tick(61_000);
+    // well-formed keys from many visitors, each within their own budget: the computer stops at its own
+    const all: number[] = [];
+    for (let v = 0; all.length < SHARE_LIMITS.viewsPerMinutePerComputer + 50; v++) {
+      for (let i = 0; i < 50; i++) all.push(visit(path, nginx(`10.2.${v}.1`)));
+    }
+    expect(all.filter((s) => s === 200).length).toBe(SHARE_LIMITS.viewsPerMinutePerComputer);
+    expect(all.at(-1)).toBe(429);
+    // a minute later, open again
+    tick(61_000);
+    expect(visit(path, nginx('10.3.0.1'))).toBe(200);
+    h.stop();
+  });
+
+  it('a visitor can\'t pick a new address with a header of their own: CF-Connecting-IP or a first X-Forwarded-For entry', async () => {
+    const { h, path, visit } = await limited();
+    const spoofed: number[] = [];
+    for (let i = 0; i < SHARE_LIMITS.viewsPerMinutePerVisitor + 5; i++) {
+      // nginx appends nothing of the visitor's (it replaces X-Forwarded-For); were anything to get through, the last
+      // entry (nginx's) and never CF-Connecting-IP is the one counted
+      spoofed.push(visit(path, { 'cf-connecting-ip': `192.0.2.${i}`, 'x-forwarded-for': `192.0.2.${i}, 203.0.113.9` }));
+    }
+    expect(spoofed.filter((s) => s === 200).length).toBe(SHARE_LIMITS.viewsPerMinutePerVisitor);
+    expect(spoofed.at(-1)).toBe(429);
+    h.stop();
   });
 });
 
@@ -362,8 +509,11 @@ describe('bots keep to their own', () => {
     expect(ids(owner)).toContain(a.share.id);
     expect(ids(omar)).toEqual([a.share.id]);
     expect(ids(sara)).toEqual([]);
-    expect(() => h['shares.revoke']({ id: a.share.id }, sara)).toThrow(/No shared page/);
-    expect(() => core.services.share!.list({ role: 'limited' })).toThrow(/person’s own devices/);
+    expect(() => h['shares.revoke']({ id: a.share.id }, sara)).toThrow(SHARE_ERRORS.share_not_found.en);
+    expect(() => core.services.share!.list({ role: 'limited' })).toThrow(SHARE_ERRORS.share_forbidden.en);
+    // the person's refusals carry their own codes, which the window says in its language
+    try { core.services.share!.list({ role: 'limited' }); } catch (e) { expect((e as RpcError).code).toBe('share_forbidden'); }
+    try { h['shares.revoke']({ id: a.share.id }, sara); } catch (e) { expect((e as RpcError).code).toBe('share_not_found'); }
   });
 
   it('the same page shared again gives its link without a new card', async () => {
