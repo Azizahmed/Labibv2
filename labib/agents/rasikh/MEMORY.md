@@ -1,0 +1,46 @@
+# MEMORY
+
+These are durable facts the code and the git log don't state. Each line is dated, and stale lines are replaced, not kept. Secrets, tokens and personal contact details never go here.
+
+## State of the work
+
+- 2026-12-06: `Azizahmed/Labibv2` and `main` are pushed at `40082b8` (the Weavon add-on for `labib-doc`). CranL deploys `labib-api` from `main`.
+- 2026-12-06: `labib-computer:latest` on `labib-host1` is `234c22dc3384`, built from `40082b8` (3.48 GB, with `voxl`, Weavon, LibreOffice Writer and `labib-doc`). The owner's computer `lc-c072576a34e6` runs it under gVisor `runsc-net` with the network hold and Level 2. Rollback tags `labib-computer:pre-weavonaddon-20261206` and `pre-docoutput-20261206`; hostd is `3610fa4` and was not redeployed. Report: `builds/2026-12-06-host1-40082b8/REPORT.md`.
+- 2026-12-06: The last AppImage check is `builds/2026-12-06-43463b4/` (`2026.1206.4`). Later changes are cloud-computer only.
+- 2026-12-06: Agents on the cloud computer make Word files, PDFs and decks with `labib-doc` (`labib/packages/doc-output`). Weavon stays unmodified and pinned; Labib's fixes are a Lua direction filter and an OOXML post-processor. To update Weavon, change the version and hashes in `labib/images/computer/Dockerfile` and run the package's golden test. Weavon's own PDF engine and `weavon extract` on PDFs get Arabic wrong, so they are not used.
+- 2026-11-28: Upstream AppuBot was last merged at `19ea88b` (v2026.1128.4).
+- 2026-11-28: Phase B.4 is done and verified on host1. The core runs as `labib-core` and the agents run as `labib`. Claude Code and OpenCode install on the first try.
+
+## Decisions (the owner's)
+
+- 2026-11-25: Arabic and English only. Full RTL for AppuBot's own screens is postponed until after launch.
+- 2026-11-27: The domain is `labib.bot`. The backend and relay stay on CranL. Cloud computers run on Hostinger `host1` during the trial. The computer image is local for now and moves to GHCR when hosting moves.
+- 2026-11-27: gVisor before the first outside tester, not before.
+- 2026-11-27: Namecheap's API stays off, because its key controls DNS for all of the owner's domains. Certificates are HTTP-01, one per computer.
+- 2026-11-28: The phone isn't in the app stores, so the store badges are hidden (`PHONE_IN_STORES` is false).
+- 2026-11-30: Every bot gets instructions and skills, written or uploaded, through the create-bot wizard. A bot can also have its own working folder.
+
+## Where Rasikh runs
+
+- 2026-11-30: Rasikh is installed in the owner's Labib (bot `Rasikh`, folder `~/Labib/rasikh`, working folder this repository) and shows only for the owner, under Marketplace › Agents › Yours. The owner chose this over adding `starter.md` to the shipped catalogue.
+- 2026-11-30: Rasikh is also a PandaCode bot in the `labibv2` project (Claude, Opus, `ask`).
+- 2026-11-30: Backups taken before both installs are in `builds/rasikh-install/`.
+
+## Where things are tracked
+
+- Trial notes: the Jadawel table "ملاحظات تجربة لبيب", number 1170. Problems found in testing: table 1171. Commits cite those problems as `#N`, for example `#20`.
+- Release checks: `builds/<date>-<sha>/REPORT.md`, which stays local and is never committed.
+
+## Open items
+
+- 2026-12-01: Open decisions from round 1130 (`builds/features/REVIEW-NOTES.md`): whether Personal's name/mark should stay editable (#6); whether to scope `own`-login profiles per member on team computers (#19); cloud computers (`apps/headless`) still lack an Office manager / per-member manager (#12); an earlier 2A run may have left test sessions in `~/.local/share/opencode/opencode.db` (#11).
+- 2026-12-01: Gotcha: any workspace package in `apps/desktop/package.json` `dependencies` that is imported from Electron's main process (like `@labib/ui/accountsStrings` via `@labib/accounts`) must be in `externalizeDepsPlugin.exclude` in `apps/desktop/electron.vite.config.ts`, or packaged builds crash on launch with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`.
+- 2026-11-30: Agents run with worktree isolation start from `main` (`fda5aaa`), not from `Azizahmed/Labibv2`. Their first step must be `git reset --hard Azizahmed/Labibv2`.
+- `.claude/` is excluded locally through `.git/info/exclude`, so `.claude/agents/rasikh.md` exists only on the owner's machine.
+- The VM is not wired into the desktop app: `createLabibVm` is never called from `index.ts`.
+- There is no real OTP sender (SMS or email), and no EdfaPay or CranL keys yet.
+- `safety_rule_*` and hidden work during calls (PLAN 4.4) are not built.
+- Antigravity won't run on a cloud computer, because of its home folder's mode 0700.
+- `scripts/stamp-version.mjs`, `scripts/version-policy.mjs` and `version-policy.json` still point at AppuBot's release repo.
+- As of 2026-11-25 (PLAN §10, check it again before relying on it): GitHub Actions was not yet enabled for this private repo, though `labib-ci.yml` is ready.
+- As of 2026-11-25 (PLAN §7 and §10): the logo still needed a dark-lettered version for light backgrounds and an icon at 1024 px or larger.
