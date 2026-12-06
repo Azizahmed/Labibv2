@@ -201,6 +201,7 @@ export class ConnectorsService {
     this.file = new JsonFile<StoredConnectors>(join(ctx.paths.dataDir, FILE), () => ({ connectors: [] }), 150, ctx.log, (raw) => ({
       connectors: Array.isArray((raw as StoredConnectors)?.connectors) ? (raw as StoredConnectors).connectors : [],
     }), 0o600);
+    this.sealPlain();
     // a server on this computer may have its sign-in on this computer too (http://localhost)
     this.api = ctx.deps.remoteMcp?.() ?? remoteMcp(ctx.deps.fetch ?? fetch, { loopback: true });
   }
@@ -230,6 +231,39 @@ export class ConnectorsService {
     const next = fn(c);
     this.put(next);
     return next;
+  }
+
+  /**
+   * Values kept as typed (saved while this computer had nothing to seal them with) are sealed the first time the file
+   * is read with a `secretBox`, and the file is written at once without them. One that can't be sealed stays as it was.
+   */
+  private sealPlain(): void {
+    const box = this.ctx.deps.secretBox;
+    if (!box) return;
+    let sealed = 0;
+    const one = <T extends Sealed | undefined>(s: T): T => {
+      if (!s || s.enc) return s;
+      try { const v = box.encrypt(s.v); sealed++; return { v, enc: true } as T; } catch (e) {
+        this.ctx.log.warn('connectors: a saved value could not be sealed; kept as it was', errMsg(e));
+        return s;
+      }
+    };
+    const next = this.all().map((c): StoredConnector => ({
+      ...c,
+      headers: (c.headers ?? []).map((h) => (h.value ? { ...h, value: one(h.value) } : h)),
+      env: (c.env ?? []).map((e) => (e.value ? { ...e, value: one(e.value) } : e)),
+      ...(c.oauth ? {
+        oauth: {
+          ...c.oauth,
+          client: { ...c.oauth.client, ...(c.oauth.client.clientSecret ? { clientSecret: one(c.oauth.client.clientSecret) } : {}) },
+          ...(c.oauth.tokens ? { tokens: { ...c.oauth.tokens, accessToken: one(c.oauth.tokens.accessToken), ...(c.oauth.tokens.refreshToken ? { refreshToken: one(c.oauth.tokens.refreshToken) } : {}) } } : {}),
+        },
+      } : {}),
+    }));
+    if (!sealed) return;
+    this.file.set({ connectors: next });
+    this.file.flush();
+    this.ctx.log.info(`connectors: sealed ${sealed} saved value${sealed === 1 ? '' : 's'} that had been kept as typed`);
   }
 
   private seal(plain: string): Sealed {

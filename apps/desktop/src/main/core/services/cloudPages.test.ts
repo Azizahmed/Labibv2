@@ -18,9 +18,9 @@ const secretBox = {
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
-function fresh(opts: { capMb?: number; box?: boolean } = {}) {
-  const dataDir = mkdtempSync(join(tmpdir(), 'appubot-cloud-pages-'));
-  dirs.push(dataDir);
+function fresh(opts: { capMb?: number; box?: boolean; dataDir?: string } = {}) {
+  const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), 'appubot-cloud-pages-'));
+  if (!opts.dataDir) dirs.push(dataDir);
   let owner: { email?: string; id?: string } | null = { email: 'sam@example.com' };
   const pages = new CloudPages({
     dataDir, owner: () => owner, ...(opts.box === false ? {} : { secretBox }),
@@ -102,5 +102,24 @@ describe('sweepCloudFiles', () => {
     expect(pages.get(undefined, 'c')).not.toBeNull();
     expect(pages.get('acme', 't')).not.toBeNull();
     expect(cloudFilesSize(root).count).toBe(3);
+  });
+});
+
+describe('CloudPages: a page kept as it was before there was a key', () => {
+  it('is sealed on the first read with one, the file rewritten without the plain copy', () => {
+    const before = fresh({ box: false });
+    const kept = before.pages.set(undefined, 'p1', '<h1>test-0000 Revenue</h1>');
+    const file = join(before.dataDir, 'cloud-files', 'own', 'p1', '.page.json');
+    expect(readFileSync(file, 'utf8')).toContain('test-0000');
+
+    const { pages } = fresh({ dataDir: before.dataDir });
+    expect(pages.get(undefined, 'p1')).toMatchObject({ hash: kept.hash, savedAt: kept.savedAt });
+    const text = readFileSync(file, 'utf8');
+    expect(text).not.toContain('test-0000');
+    expect(JSON.parse(text)).toMatchObject({ sealed: true, hash: kept.hash });
+    expect(pages.serve('own', 'p1')).toBe('<h1>test-0000 Revenue</h1>');
+    // the same page checked again keeps it sealed
+    expect(pages.set(undefined, 'p1', '<h1>test-0000 Revenue</h1>').changed).toBe(false);
+    expect(readFileSync(file, 'utf8')).not.toContain('test-0000');
   });
 });

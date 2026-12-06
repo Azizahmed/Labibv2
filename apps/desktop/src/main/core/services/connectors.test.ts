@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +21,7 @@ import { createCore, type Core } from '../app';
 import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
+import { keyedSecretBox } from '../secretBox';
 import { agentToolName, answerContent, botMayUse, connectorSlug, plainReason } from './connectors';
 
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
@@ -332,4 +333,50 @@ describe('custom connectors', () => {
     expect(core.services.connectors.toolsFor(core.services.bots.list()[0]!.id).some((t) => t.name.startsWith('local_tools__'))).toBe(false);
     expect(file()).not.toContain('Local tools');
   }, 30_000);
+});
+
+describe('connectors: values kept as typed before there was a key', () => {
+  it('are sealed on the first read and written at once, with no plain copy left', async () => {
+    const HEADER = 'sk-test-0000-fake-header';
+    const ENV = 'sk-test-0000-fake-env';
+    const SECRET = 'sk-test-0000-fake-client-secret';
+    const ACCESS = 'sk-test-0000-fake-access';
+    const REFRESH = 'sk-test-0000-fake-refresh';
+    const r = mkdtempSync(join(tmpdir(), 'appubot-connectors-plain-'));
+    const dataDir = join(r, 'data');
+    mkdirSync(dataDir, { recursive: true });
+    const base = { args: [], bots: 'all', off: [], tools: [], createdAt: 1 };
+    writeFileSync(join(dataDir, 'connectors.json'), JSON.stringify({ connectors: [
+      { ...base, id: 'con_http', name: 'Http', transport: 'http', url: 'http://127.0.0.1:9/mcp', env: [],
+        headers: [{ name: 'X-Api-Key', value: { v: HEADER } }, { name: 'X-None' }],
+        oauth: { at: { resource: 'http://127.0.0.1:9/mcp' }, client: { clientId: 'cid', redirectUri: 'http://127.0.0.1/cb', clientSecret: { v: SECRET } }, tokens: { accessToken: { v: ACCESS }, refreshToken: { v: REFRESH }, expiresAt: Date.now() + 3_600_000 } } },
+      { ...base, id: 'con_stdio', name: 'Stdio', transport: 'stdio', command: '/nonexistent/server', headers: [], env: [{ name: 'API_KEY', value: { v: ENV } }] },
+    ] }), { mode: 0o600 });
+    const c = createCore({
+      paths: { dataDir, botsRoot: join(r, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(r, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => new FakeRuntime(hooks),
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined, secretBox: keyedSecretBox(new Uint8Array(32).fill(5)),
+      version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, port: 0, quiet: true,
+      computerBackends: () => [], helperTransport: () => null,
+    });
+    try {
+      // sealed as the service is made, before anything else reads or writes the file
+      const text = readFileSync(join(dataDir, 'connectors.json'), 'utf8');
+      for (const v of [HEADER, ENV, SECRET, ACCESS, REFRESH]) expect(text).not.toContain(v);
+      expect(text).not.toContain('test-0000');
+      const svc = c.services.connectors as unknown as { all(): any[]; open(s: { v: string; enc?: boolean }): string };
+      const [http, stdio] = svc.all();
+      expect(http.headers[0].value.enc).toBe(true);
+      expect(http.headers[1].value).toBeUndefined();
+      expect(svc.open(http.headers[0].value)).toBe(HEADER);
+      expect(svc.open(http.oauth.client.clientSecret)).toBe(SECRET);
+      expect(svc.open(http.oauth.tokens.accessToken)).toBe(ACCESS);
+      expect(svc.open(http.oauth.tokens.refreshToken)).toBe(REFRESH);
+      expect(svc.open(stdio.env[0].value)).toBe(ENV);
+      expect(http.oauth.client.clientId).toBe('cid');
+    } finally {
+      await c.stop();
+      rmSync(r, { recursive: true, force: true });
+    }
+  });
 });
