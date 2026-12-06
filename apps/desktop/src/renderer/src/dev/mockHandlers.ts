@@ -28,6 +28,7 @@ import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 import { createAccountsHandlers } from './mockAccounts'; // LABIB: shared agent accounts in the preview
 import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
+import { previewShares } from '@labib/ui/shares'; // LABIB: Settings › Shared pages in the preview
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
@@ -77,6 +78,9 @@ const notFound = (what: string): GatewayError => new GatewayError('not_found', `
 /** teach mode records everywhere but a browser preview of Linux (`?platform=linux`), which shows the Wayland fallback */
 const mockTeachRecords = (): boolean => typeof window === 'undefined' || new URLSearchParams(window.location.search).get('platform') !== 'linux';
 const MOCK_NO_RECORDING = 'Recording needs an X11 (Xorg) session: on Wayland, Labib can\'t see clicks and keys in other apps.';
+
+/** LABIB: the preview's share links (`?shares=none` starts with none) */
+const mockShares = typeof location !== 'undefined' && new URLSearchParams(location.search).get('shares') === 'none' ? [] : previewShares();
 
 export function createHandlers(g: MockGateway): Handlers {
   let registry = MOCK_REGISTRY.map((a) => ({ ...a }));
@@ -1042,6 +1046,17 @@ export function createHandlers(g: MockGateway): Handlers {
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
     'agent.web': () => ({ text: 'Web pages are not part of the preview.', isError: true }), // LABIB: WebMCP's method in the preview
+    // LABIB: Share links (labib/packages/share) in the preview: three bots' links, Revoke takes one away; no bot shares here
+    'shares.list': () => ({ items: mockShares.map((x) => ({ ...x })) }),
+    'shares.revoke': (p) => {
+      const i = mockShares.findIndex((x) => x.id === p.id);
+      if (i < 0) throw new GatewayError('not_found', `No shared page ${p.id}.`);
+      mockShares.splice(i, 1);
+      return OK;
+    },
+    'agent.share.create': () => ({ status: 'declined' as const }),
+    'agent.share.list': () => ({ items: [] }),
+    'agent.share.revoke': (p) => { throw new GatewayError('not_found', `No shared page ${p.id} of yours.`); },
     // LABIB: Browser (the bot panel's Browser tab) in the preview: each bot has two pages, the first one it is working on,
     // and one allowed site. No page is drawn (there is no main process to dock it), so the panel shows its stand-in.
     'web.tabs': (p) => { const w = mockWebOf(p.botId); return { tabs: w.tabs.map((x) => ({ ...x })), sites: w.sites.map((x) => ({ ...x })) }; },

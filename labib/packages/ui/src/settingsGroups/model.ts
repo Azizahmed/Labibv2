@@ -25,7 +25,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   // "Agents" is the page whose id is `providers`; "Computer use" is `computer`
   { id: 'agents', tabs: ['providers', 'instructions', 'voice', 'computer'] },
   // "Telegram" is `channels`; Transfer (bots from this Mac to the cloud computer on screen) beside Import
-  { id: 'integrations', tabs: ['apps', 'channels', 'devices', 'vault', 'storage', 'import', 'transfer'] },
+  // Shared pages (the links bots shared, a cloud computer's alone) last, after the pages the owner listed
+  { id: 'integrations', tabs: ['apps', 'channels', 'devices', 'vault', 'storage', 'import', 'transfer', 'shares'] },
 ];
 
 /** the section's name, in the interface's language */
