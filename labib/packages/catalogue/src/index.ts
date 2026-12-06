@@ -14,5 +14,6 @@ export { foldForSearch, hideKnownSecrets, looksSecret, sha256Hex } from './text'
 export * from './mapping';
 export { runHire, HireFailed, type GatewayCall, type HireMethod, type HirePlanInput, type Hired } from './run';
 export * from './hire';
+export { skillUsers, type SkillUser } from './uses';
 export { parseWhen, writeWhen, cronOf, whenOfCron, lastDue, parseApp, writeApp, WhenLineError, type AppNeed } from './plan';
 export { BUILT_FENCE, readBuilt, draftFromBuilt, builderInstructions, type BuiltAgent } from './builder';

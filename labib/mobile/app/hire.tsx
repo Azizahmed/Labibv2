@@ -1,7 +1,7 @@
 /**
  * Hire a bot (getstream.io/blog/build-grok-bot's "Hire a bot" modal, from Team): the starters of Labib's catalogue,
- * each with its face, name, role and skills, in the app's language. A tap opens one: how it works, its skills, how it
- * runs (its approval level), and Hire, which makes it the way the desktop's new-agent page does (`hireStarter`: the
+ * each with its face, name, role and skills, in the app's language. A tap opens one: how it works, its skills, the apps
+ * it connects to and its routines (the desktop Marketplace's brief), how it runs (its approval level), and Hire, which makes it the way the desktop's new-agent page does (`hireStarter`: the
  * starter's soul, face and skills, all or nothing), then opens its chat.
  */
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { faceToStyle, type StarterCard } from '@labib/catalogue';
 import { errorKey, isConnected } from '../src/core/conn';
-import { hireables, hireEngineOf, NoEngine, type Engine, type Level } from '../src/core/team';
+import { appWords, hireables, hireEngineOf, NoEngine, whenWords, type Engine, type Level } from '../src/core/team';
 import { haptics } from '../src/platform/haptics';
 import { bundledCatalogue } from '../src/platform/catalogue';
 import { canChange, engines, hire } from '../src/platform/team';
@@ -19,13 +19,16 @@ import { AppText, Button, Header, Pill, Screen } from '../src/ui/kit';
 import { Sheet } from '../src/ui/Sheet';
 import { LevelChoice, LevelWarning } from '../src/ui/team';
 import { makeStyles, radius, space, useTheme } from '../src/ui/theme';
+import type { MessageKey } from '../src/core/i18n';
 
 /** A starter's face as a bot's: the catalogue's face line as the avatar style hiring gives it. */
 const faceOf = (card: StarterCard) => ({ id: `starter-${card.id}`, color: '', avatarStyle: faceToStyle(card.face) });
 
 export default function Hire() {
   const router = useRouter();
-  const { t, lang } = useWords();
+  const { t, tn, lang } = useWords();
+  // the brief's words by a key built at run time (a routine's schedule, an app's name)
+  const say = (key: string, p?: Record<string, string | number>) => t(key as MessageKey, p);
   const { c } = useTheme();
   const s = useStyles();
   const bots = useApp((m) => m.data.bots);
@@ -128,6 +131,24 @@ export default function Hire() {
               <View style={{ gap: space.xs }}>
                 <AppText size="small" weight="semibold" tone="muted">{t('hire.skills')}</AppText>
                 <View style={s.chips}>{open.skills.map((sk) => <View key={sk.id} style={s.chip}><AppText size="small" tone="fg2" auto>{sk.title}</AppText></View>)}</View>
+              </View>
+            ) : null}
+            {open.apps.length ? (
+              <View style={{ gap: space.xs }}>
+                <AppText size="small" weight="semibold" tone="muted">{t('brief.apps')}</AppText>
+                <View style={s.chips}>{open.apps.map((a) => <View key={a} style={s.chip}><AppText size="small" tone="fg2" auto>{appWords(a, say)}</AppText></View>)}</View>
+              </View>
+            ) : null}
+            {open.routines.length ? (
+              <View style={{ gap: space.sm }}>
+                <AppText size="small" weight="semibold" tone="muted">{t('brief.routines')}</AppText>
+                {open.routines.map((r, i) => (
+                  <View key={i} style={{ gap: 1 }}>
+                    <AppText size="small" weight="semibold" auto>{r.name || r.what}</AppText>
+                    <AppText size="note" tone="muted">{whenWords(r.when, say, tn)}</AppText>
+                    {r.name && r.what ? <AppText size="small" tone="fg2" auto numberOfLines={3}>{r.what}</AppText> : null}
+                  </View>
+                ))}
               </View>
             ) : null}
             <View style={{ gap: space.xs }}>

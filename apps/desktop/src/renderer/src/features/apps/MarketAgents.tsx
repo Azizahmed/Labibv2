@@ -3,7 +3,8 @@
  * All / Verified / Public, a search, the person's own agents, a few featured, then the shelves. Adding a single agent
  * opens the bot wizard filled in from it (every step still the person's to change); hiring a team opens the hire-a-team
  * wizard (its agents, its folder, the room it makes), the same as Hire a team from the sidebar. Nothing is made in one
- * click. The model is `@labib/ui/market` (tested there).
+ * click. Pressing a row or a featured card opens its brief beside the list (MarketBrief.tsx). The model is
+ * `@labib/ui/market` (tested there).
  *
  * Verified is the bundled catalogue (Labib's own). Public lists nothing: there is no directory anyone can publish to
  * yet. An agent records no catalogue version, so there is no Update.
@@ -12,81 +13,50 @@ import { useMemo, useState } from 'react';
 import { tn } from '@appubot/chat-core';
 import type { Bot as BotRecord } from '@appubot/protocol';
 import { LabibAvatar } from '@labib/avatar';
-import { openTeamHire } from '@labib/ui/hire';
 import {
-  agentPreset, agentRows, bundledCatalogue, catalogueNames, featured, onShelves, passes, search, styleOf,
-  type AgentRow, type FaceLine, type MarketFilter, type Shelf as ShelfId,
+  agentRows, bundledCatalogue, catalogueNames, featured, onShelves, passes, search, styleOf,
+  type AgentRow, type MarketFilter, type Shelf as ShelfId,
 } from '@labib/ui/market';
-import { Pencil, Users } from '../../components/ui/icons';
+import { Pencil } from '../../components/ui/icons';
 import { BotAvatar, cn } from '../../components/ui';
-import { hireBridge } from '../../components/layout/Sidebar';
 import { useLocale, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
+import { AgentAction, BRIEF_FRAME, BriefPanel, Faces, useBriefs, type BriefTarget } from './MarketBrief';
 import { AddPill, BackLink, COLUMNS, FilterTabs, LIST, MarketRow, MarketSearch, PaneHead, Quiet, SCROLLER, SeeAll, Shelf, TOP } from './marketKit';
 
 /** rows on a shelf before See all */
 const SHELF_ROWS = 6;
 const OWN_ROWS = 6;
 
-/** Up to three faces of a team, overlapping, in the space of one. */
-function Faces({ faces, size = 40 }: { faces: FaceLine[]; size?: number }) {
-  if (faces.length === 1) return <LabibAvatar style={styleOf(faces[0]!)} size={size} framed />;
-  const small = Math.round(size * 0.62);
-  return (
-    <span className="relative shrink-0" style={{ width: size, height: size }} aria-hidden>
-      {faces.slice(0, 3).map((f, i) => (
-        <span key={i} className="absolute rounded-full bg-[var(--ab-content)]" style={{ insetInlineStart: [0, size - small, (size - small) / 2][i], top: [0, size * 0.12, size - small][i], zIndex: 3 - i }}>
-          <LabibAvatar style={styleOf(f)} size={small} framed />
-        </span>
-      ))}
-    </span>
-  );
-}
+/** A row opens its brief; its Add / Hire answers on its own. */
+type Open = (b: BriefTarget) => void;
 
-/** What adding a row does: a single agent opens the bot wizard filled in from it, a team its hire wizard. */
-function useAdd(): (row: AgentRow) => void {
-  const lang = useLocale() === 'ar' ? 'ar' : 'en';
-  return (row) => {
-    const c = bundledCatalogue();
-    if (row.kind === 'agent') {
-      // over the Marketplace: its ✕ (or Esc) comes back here, Create opens the new agent's chat (and closes this)
-      ui.openModal({ kind: 'new-bot', preset: agentPreset(c, row.id, lang) });
-      return;
-    }
-    // the full-window wizard; its Back on the first step returns to the Agents section, its one ✕ closes it
-    ui.closeApps();
-    openTeamHire(hireBridge(), row.id, () => ui.openApps('agents'));
-  };
-}
-
-function AgentAction({ row, onAdd }: { row: AgentRow; onAdd: (row: AgentRow) => void }) {
-  const t = useT();
-  return row.kind === 'team'
-    ? <AddPill label={t('labib.market.hire')} icon={Users} onClick={() => onAdd(row)} title={t('labib.market.agents.hireHint', { name: row.name })} />
-    : <AddPill label={t('labib.market.add')} onClick={() => onAdd(row)} title={t('labib.market.agents.addHint', { name: row.name })} />;
-}
-
-function AgentLine({ row, onAdd }: { row: AgentRow; onAdd: (row: AgentRow) => void }) {
+function AgentLine({ row, onOpen }: { row: AgentRow; onOpen: Open }) {
   const t = useT();
   return (
     <MarketRow
       lang={row.lang} picture={<Faces faces={row.faces} />} title={row.name} by={t('labib.market.by', { name: t('labib.market.labib') })}
       line={row.kind === 'team' ? `${t('labib.market.team')} · ${tn('labib.market.members', row.members.length)} · ${row.description}` : row.description}
-      action={<AgentAction row={row} onAdd={onAdd} />}
+      action={<AgentAction row={row} />}
+      onOpen={() => onOpen({ kind: row.kind, id: row.id })} openLabel={t('labib.market.brief.open', { name: row.name })}
     />
   );
 }
 
-/** A featured card: the faces, + Add at the far end, the name, who made it, what it does, and how many skills. */
-function FeaturedCard({ row, onAdd }: { row: AgentRow; onAdd: (row: AgentRow) => void }) {
+/** A featured card: the faces, + Add at the far end, the name, who made it, what it does, and how many skills. Pressing it opens its brief. */
+function FeaturedCard({ row, onOpen }: { row: AgentRow; onOpen: Open }) {
   const t = useT();
   return (
-    <article lang={row.lang} className="squircle flex min-w-0 flex-col gap-2 rounded-card bg-surface-2/60 p-4 shadow-[inset_0_0_0_1px_var(--ab-hairline)]">
+    <article lang={row.lang} className="squircle relative flex min-w-0 flex-col gap-2 rounded-card bg-surface-2/60 p-4 shadow-[inset_0_0_0_1px_var(--ab-hairline)] hover:bg-surface-2">
+      <button
+        type="button" aria-haspopup="dialog" aria-label={t('labib.market.brief.open', { name: row.name })} onClick={() => onOpen({ kind: row.kind, id: row.id })}
+        className="no-drag absolute inset-0 rounded-card focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
+      />
       <div className="flex items-start justify-between gap-2">
         <div className="flex -space-x-2 rtl:space-x-reverse">
           {row.faces.slice(0, 5).map((f, i) => <span key={i} className="rounded-full"><LabibAvatar style={styleOf(f)} size={row.kind === 'team' ? 36 : 44} framed /></span>)}
         </div>
-        <AgentAction row={row} onAdd={onAdd} />
+        <span className="relative inline-flex"><AgentAction row={row} /></span>
       </div>
       <div className="min-w-0">
         <h5 className="truncate text-copy font-semibold text-fg" dir="auto">{row.name}</h5>
@@ -123,7 +93,7 @@ export function MarketAgents() {
   const [filter, setFilter] = useState<MarketFilter>('all');
   const [query, setQuery] = useState('');
   const [shelf, setShelf] = useState<ShelfId | 'yours' | null>(null);
-  const add = useAdd();
+  const briefs = useBriefs();
 
   const q = query.trim();
   const rows = useMemo(() => search(all.filter((r) => passes(filter, r.by)), q), [all, filter, q]);
@@ -151,7 +121,7 @@ export function MarketAgents() {
     const one = shelves.find((s) => s.shelf === shelf);
     body = (
       <Shelf title={shelfName(shelf)} count={one?.rows.length ?? 0}>
-        <div className={COLUMNS}>{(one?.rows ?? []).map((r) => <AgentLine key={r.id} row={r} onAdd={add} />)}</div>
+        <div className={COLUMNS}>{(one?.rows ?? []).map((r) => <AgentLine key={r.id} row={r} onOpen={briefs.show} />)}</div>
       </Shelf>
     );
   } else if (filter === 'public' && !own.length) {
@@ -169,14 +139,14 @@ export function MarketAgents() {
         {picks.length ? (
           <Shelf title={t('labib.market.agents.featured')}>
             <div className="grid grid-cols-1 gap-3 pt-1 @min-[560px]:grid-cols-2 @min-[760px]:grid-cols-3">
-              {picks.map((r) => <FeaturedCard key={r.id} row={r} onAdd={add} />)}
+              {picks.map((r) => <FeaturedCard key={r.id} row={r} onOpen={briefs.show} />)}
             </div>
           </Shelf>
         ) : null}
         {filter === 'public' ? <Quiet>{t('labib.market.agents.publicEmpty')}</Quiet> : null}
         {shelves.map((s) => (
           <Shelf key={s.shelf} title={shelfName(s.shelf)} count={s.rows.length} action={s.rows.length > SHELF_ROWS ? <SeeAll onClick={() => setShelf(s.shelf)} /> : null}>
-            <div className={COLUMNS}>{s.rows.slice(0, SHELF_ROWS).map((r) => <AgentLine key={r.id} row={r} onAdd={add} />)}</div>
+            <div className={COLUMNS}>{s.rows.slice(0, SHELF_ROWS).map((r) => <AgentLine key={r.id} row={r} onOpen={briefs.show} />)}</div>
           </Shelf>
         ))}
       </>
@@ -184,15 +154,18 @@ export function MarketAgents() {
   }
 
   return (
-    <div className={SCROLLER}>
-      <div className={cn(TOP, 'flex flex-col gap-4 pb-2')}>
-        <PaneHead title={t('labib.market.nav.agents')} subtitle={t('labib.market.agents.subtitle')} action={<FilterTabs value={filter} onChange={(f) => { setFilter(f); setShelf(null); }} />} />
-        <div className="flex items-center gap-2">
-          <MarketSearch value={query} placeholder={t('labib.market.agents.search')} onChange={(v) => { setQuery(v); setShelf(null); }} />
+    <div className={BRIEF_FRAME}>
+      <div className={SCROLLER}>
+        <div className={cn(TOP, 'flex flex-col gap-4 pb-2')}>
+          <PaneHead title={t('labib.market.nav.agents')} subtitle={t('labib.market.agents.subtitle')} action={<FilterTabs value={filter} onChange={(f) => { setFilter(f); setShelf(null); }} />} />
+          <div className="flex items-center gap-2">
+            <MarketSearch value={query} placeholder={t('labib.market.agents.search')} onChange={(v) => { setQuery(v); setShelf(null); }} />
+          </div>
+          {shelf ? <div><BackLink label={t('labib.market.nav.agents')} onClick={() => setShelf(null)} /></div> : null}
         </div>
-        {shelf ? <div><BackLink label={t('labib.market.nav.agents')} onClick={() => setShelf(null)} /></div> : null}
+        <div className={cn(LIST, 'pt-2')}>{body}</div>
       </div>
-      <div className={cn(LIST, 'pt-2')}>{body}</div>
+      {briefs.top ? <BriefPanel briefs={briefs} /> : null}
     </div>
   );
 }

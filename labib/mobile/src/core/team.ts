@@ -16,8 +16,8 @@
  * - hiring is the desktop's: `@labib/catalogue`'s starter, `pickStarter`, `hireDraft`, then `runHire` (all or nothing).
  */
 import {
-  hireDraft, initialHire, pickStarter, runHire, setApproval, skillDraft, skillSaveParams, starterCards,
-  type Catalogue, type GatewayCall, type Hired, type Lang, type StarterCard,
+  WEEKDAYS, hireDraft, initialHire, parseApp, pickStarter, runHire, setApproval, skillDraft, skillSaveParams, starterCards,
+  type Catalogue, type GatewayCall, type Hired, type Lang, type RoutineWhen, type StarterCard,
 } from '@labib/catalogue';
 import { cronToSpec, isDefaultThreadTitle, permissionModeKind } from '@appubot/chat-core';
 import { engineName, fullAccessWarns } from '@labib/outward';
@@ -256,6 +256,33 @@ export const addPluginParams = (c: Catalogue, botId: string, skillId: string, la
 export function appsOffWith(appsOff: readonly string[], slug: string, on: boolean): string[] {
   const rest = appsOff.filter((s) => s !== slug);
   return on ? rest : [...rest, slug];
+}
+
+/* ---------- a brief (the marketplace: what a skill or a ready agent is) ---------- */
+
+/** Words by key (the screen's `t`), and a plural by key and count (its `tn`). */
+type Say = (key: string, params?: Record<string, string | number>) => string;
+type SayN = (key: string, count: number) => string;
+
+/** A ready agent's routine schedule in the person's words: "Every Sunday at 09:00", "When you ask". */
+export function whenWords(w: RoutineWhen, t: Say, tn: SayN): string {
+  switch (w.kind) {
+    case 'daily': return t('when.daily', { time: w.time });
+    case 'workdays': return t('when.workdays', { time: w.time });
+    case 'weekly': return t('when.weekly', { day: t('when.dayNames').split(',')[WEEKDAYS.indexOf(w.day)] ?? w.day, time: w.time });
+    case 'monthly': return t('when.monthly', { day: w.day, time: w.time });
+    case 'every': return tn('when.every', w.hours);
+    case 'request': return t('when.request');
+  }
+}
+
+/** An app or site a ready agent connects to, by its name ("Google Calendar", "X in your browser"); else its slug or domain. */
+export function appWords(app: string, t: Say): string {
+  const known = (key: string): string | undefined => { const said = t(key); return said === key ? undefined : said; };
+  const need = parseApp(app);
+  if (!need) return app;
+  if (need.kind === 'site') return t('brief.site', { name: known(`app.site.${need.domain}`) ?? need.domain });
+  return known(`app.name.${need.slug}`) ?? need.slug.replace(/_direct$/, '').replace(/^./, (c) => c.toUpperCase());
 }
 
 /* ---------- routines ---------- */
