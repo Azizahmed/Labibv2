@@ -1,7 +1,10 @@
 /* The new-agent page's ways in, its library, the parts editors, the builder's interview and the connect offer.
    Logical properties throughout, so the same rules lay out right to left in Arabic. */
 
-.lb-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; max-inline-size: 760px; }
+/* the two ways in, centred under their question */
+.lb-opening { display: flex; flex-direction: column; align-items: center; gap: 20px; inline-size: 100%; max-inline-size: 760px; margin-inline: auto; }
+.lb-opening-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; text-align: center; text-wrap: balance; }
+.lb-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; inline-size: 100%; }
 .lb-way { align-items: flex-start; text-align: start; padding: 22px; gap: 10px; min-block-size: 170px; }
 .lb-way h2 { font-size: 17px; }
 .lb-way-icon { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 12px; background: var(--ab-surface-2); font-size: 20px; }
@@ -33,15 +36,22 @@
 .lb-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--ab-accent-soft); font-size: 13px; line-height: 1.5; }
 
 /* the builder's interview: a short chat */
-.lb-interview { display: flex; flex-direction: column; gap: 12px; max-inline-size: 720px; }
+.lb-interview { display: flex; flex-direction: column; gap: 12px; inline-size: 100%; max-inline-size: 720px; margin-inline: auto; }
+.lb-interview-head { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-block-end: 8px; text-align: center; }
+.lb-interview-head .lb-meta { margin: 0; }
 .lb-turns { display: flex; flex-direction: column; gap: 10px; }
 .lb-turn { max-inline-size: 85%; padding: 10px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lb-turn[data-who='builder'] { align-self: flex-start; background: var(--ab-surface-2); }
 .lb-turn[data-who='you'] { align-self: flex-end; background: var(--ab-accent-soft); }
 .lb-turn-who { display: block; margin-block-end: 2px; font-size: 11px; font-weight: 600; color: var(--ab-muted); }
+/* the answer box and Send on one line, the same height; a longer answer grows the box upward and Send stays at its foot */
 .lb-compose { display: flex; gap: 8px; align-items: flex-end; }
-.lb-compose > .lb-field { flex: 1; min-width: 0; }
-.lb-interview-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lb-compose > .lb-compose-field {
+  flex: 1; min-width: 0; height: auto; min-block-size: 40px; max-block-size: 200px; padding-block: 9px; line-height: 22px;
+  resize: none; field-sizing: content; border-radius: var(--radius-control-lg, 12px);
+}
+.lb-compose > .lb-btn { flex-shrink: 0; height: 40px; padding-inline: 18px; border-radius: var(--radius-control-lg, 12px); }
+.lb-interview-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 
 /* once hired: the apps it needs */
 .lb-needs { display: flex; flex-direction: column; gap: 8px; max-inline-size: 640px; }

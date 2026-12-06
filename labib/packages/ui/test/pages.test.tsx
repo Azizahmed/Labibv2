@@ -1,10 +1,12 @@
 import { createElement } from 'react';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import type { GatewayCall } from '@labib/catalogue';
 import { HireGallery } from '../src/HireGallery';
-import { HirePage } from '../src/HirePage';
+import { HirePage, SCRATCH_FACE } from '../src/HirePage';
+import { CURATED, DEFAULT_FACE, body, sameBody, sameStyle } from '@labib/avatar';
 import { TeamWizard } from '../src/TeamWizard';
 import { bundledCatalogue } from '../src/catalogueData';
 import { teamWizard } from '../src/hireActions';
@@ -133,6 +135,64 @@ describe('the new-agent page', () => {
     expect(out).toContain('What should your new agent do?');
     expect(out).toContain('Runs on Claude Code');
     expect(out).toContain('Fill it in myself');
+  });
+
+  it('puts the two ways in the middle of the page, under a centred question', () => {
+    setLocale('en');
+    const out = draw();
+    expect(out).toContain('class="lb-body" data-centred="true"');
+    expect(out).toContain('<div class="lb-opening"><h2 class="lb-opening-title">How do you want to start?</h2><div class="lb-ways">');
+    // the longer pages keep to the top: the library and the form scroll from there
+    expect(draw(openLibrary(initialHire('en')))).not.toContain('data-centred');
+    expect(draw(pickStarter(openLibrary(initialHire('en')), card('creator-sponsorship-hunter')))).not.toContain('data-centred');
+  });
+
+  it('shows Start from scratch with a curated face waiting to be built, not the owl', () => {
+    setLocale('en');
+    const out = draw();
+    const scratch = out.slice(out.indexOf('data-way="scratch"'), out.indexOf('data-way="library"'));
+    expect(scratch).toContain('class="ff-host"');
+    expect(scratch).toContain(`d="${body('hexagon').d}"`);
+    expect(scratch).not.toContain(`d="${body('owl').d}"`);
+    expect(sameBody(SCRATCH_FACE, DEFAULT_FACE)).toBe(false);
+    expect(CURATED.some((c) => sameStyle(c, SCRATCH_FACE))).toBe(true);
+    expect(SCRATCH_FACE).toMatchObject({ shape: 'hexagon', colour: 7, expression: 'attentive' });
+  });
+
+  it('centres the interview, with the answer box and Send side by side and Fill it in myself an outlined button', () => {
+    setLocale('en');
+    const out = draw(openInterview(initialHire('en')));
+    expect(out).toContain('class="lb-body" data-centred="true"');
+    expect(out).toContain('<div class="lb-interview-head"><h2 class="lb-opening-title">Tell the agent builder what you need</h2>');
+    expect(out).toMatch(/<form class="lb-compose"><textarea class="lb-field lb-compose-field"[^>]*rows="1"[^>]*><\/textarea><button type="submit" class="lb-btn" data-variant="primary"[^>]*>Send<\/button><\/form>/);
+    expect(out).toMatch(/<button type="button" class="lb-btn" data-variant="outline" data-manual="true">Fill it in myself<\/button>/);
+  });
+
+  it('draws the interview in Arabic with the same pieces', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    const out = draw(openInterview(initialHire('ar')));
+    expect(out).toContain('class="lb-body" data-centred="true"');
+    expect(out).toContain('أخبر باني الوكلاء بما تحتاج');
+    expect(out).toMatch(/data-variant="outline" data-manual="true">سأملؤه بنفسي<\/button>/);
+    expect(out).toMatch(/data-variant="primary"[^>]*>أرسل<\/button>/);
+    expect(draw()).toContain('<h2 class="lb-opening-title">كيف تريد أن تبدأ؟</h2>');
+    setLocale('en');
+  });
+
+  it('styles the outlined button and the answer row as the app does, in logical properties only', () => {
+    const ui = readFileSync(new URL('../src/ui.css', import.meta.url), 'utf8');
+    const lib = readFileSync(new URL('../src/library/library.css', import.meta.url), 'utf8');
+    // the app's outline button (components/ui/Button.tsx): transparent, a 1px ring, the surface on hover
+    expect(ui).toMatch(/\.lb-btn\[data-variant='outline'\] \{ background: transparent; box-shadow: inset 0 0 0 1px var\(--ab-border\); \}/);
+    // the app's field focus (components/ui/Input.tsx): an ink ring, not the accent
+    expect(ui).toMatch(/\.lb-field:focus \{ box-shadow: inset 0 0 0 1\.5px color-mix\(in srgb, var\(--ab-fg\) 26%, transparent\); \}/);
+    // the answer box and Send are the same height, Send at the box's foot as it grows
+    expect(lib).toMatch(/\.lb-compose \{[^}]*align-items: flex-end;/);
+    expect(lib).toMatch(/\.lb-compose > \.lb-compose-field \{[^}]*min-block-size: 40px;/);
+    expect(lib).toMatch(/\.lb-compose > \.lb-btn \{[^}]*height: 40px;/);
+    expect(ui).toMatch(/\.lb-body\[data-centred\] > \.lb-wrap \{[^}]*margin-block: auto;/);
+    expect(lib).not.toMatch(/(?:margin|padding)-(?:left|right)|text-align: (?:left|right)|\b(?:left|right):/);
   });
 
   it('goes straight to the form when no engine can run the builder', () => {

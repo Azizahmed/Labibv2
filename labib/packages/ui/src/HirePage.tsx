@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@appubot/chat-core';
-import { DEFAULT_FACE, LabibAvatar, lenient } from '@labib/avatar';
+import { DEFAULT_FACE, LabibAvatar, lenient, shapeStyle, withExpression, type AvatarStyle } from '@labib/avatar';
 import {
   CATEGORIES, STEPS, TEMPERAMENTS, addSkill, canHire, categoryCounts, faceToStyle, goBack, goNext, goTo, greetingAs, initialHire,
   nextStep, openChoices, openInterview, openLibrary, pickBuilt, pickScratch, pickStarter, prevStep, removeSkill, searchCards, setApproval,
@@ -29,6 +29,12 @@ import { AppsEditor, KnowledgeEditor, PartsSummary, RoutinesEditor } from './lib
 import { styleOfFace } from './teams';
 import './ui.css';
 import './library/library.css';
+
+/**
+ * Start from scratch's face: a new agent still to be built, so a plain building block waiting to be told what to do (the
+ * blue hexagon, attentive, one of the curated looks in @labib/avatar `CURATED`), not the owl a hired agent starts with.
+ */
+export const SCRATCH_FACE: AvatarStyle = Object.freeze(withExpression(shapeStyle('hexagon', 7), 'attentive'));
 
 const STEP_LABEL: Record<Step, string> = { job: 'labib.agent.step.job', who: 'labib.agent.step.who', work: 'labib.agent.step.work' };
 
@@ -92,6 +98,8 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
   const prev = prevStep(page.step);
   const next = nextStep(page.step);
   const inSteps = page.opening === null && !hired;
+  // the two ways in and the builder's interview are short: they sit in the middle of the page, not at its top
+  const centred = !hired && (page.opening === 'choose' || (page.opening === 'interview' && Boolean(engine)));
 
   return (
     <div ref={root} className="lb-overlay" role="dialog" aria-modal="true" aria-label={t('labib.agent.title')}>
@@ -111,7 +119,7 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
         <span className="lb-spacer" />
       </div>
 
-      <div className="lb-body">
+      <div className="lb-body" data-centred={centred ? 'true' : undefined}>
         <div className="lb-wrap">
           {hired ? (
             <ConnectNeeds name={hired.name} apps={hired.apps} bridge={bridge} onDone={closeHire} />
@@ -176,11 +184,11 @@ type Update = (f: (s: HireState) => HireState) => void;
 /** The two ways in. */
 function Ways({ onScratch, onLibrary }: { onScratch: () => void; onLibrary: () => void }) {
   return (
-    <>
-      <h2 className="lb-section" style={{ margin: 0, fontSize: 20 }}>{t('labib.library.choose.heading')}</h2>
+    <div className="lb-opening">
+      <h2 className="lb-opening-title">{t('labib.library.choose.heading')}</h2>
       <div className="lb-ways">
         <button type="button" className="lb-card lb-way" data-way="scratch" autoFocus onClick={onScratch}>
-          <LabibAvatar style={DEFAULT_FACE} size={44} framed />
+          <LabibAvatar style={SCRATCH_FACE} size={44} framed />
           <h2>{t('labib.library.choose.scratch')}</h2>
           <p>{t('labib.library.choose.scratchHint')}</p>
         </button>
@@ -190,7 +198,7 @@ function Ways({ onScratch, onLibrary }: { onScratch: () => void; onLibrary: () =
           <p>{t('labib.library.choose.libraryHint')}</p>
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
