@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { Connector, ConnectorBots, ConnectorSave } from '@appubot/protocol';
-import { call, toastCallError } from '../../lib/actions';
+import type { Connector, ConnectorBots, ConnectorSave, MethodName, MethodParams, MethodResult } from '@appubot/protocol';
+import { toastCallError } from '../../lib/actions';
+import { pushToast } from '../../lib/store';
+import { reasonWords, refusalReason } from './connectorText';
 import { GatewayError, activeComputer, gateway, onActiveComputer, rpc, type ComputerId } from '../../lib/gateway';
 import { getLocale, t } from '@appubot/chat-core'; // LABIB: the failure titles in the interface's language
 import { iso } from '@labib/ui/appWords';
@@ -77,6 +79,22 @@ export function useConnectors(): ConnectorsState {
 
 export function useConnector(id: string | undefined): Connector | undefined {
   return useConnectorStore((s) => s.list.find((c) => c.id === id));
+}
+
+/**
+ * LABIB (#84): a `connectors.*` call with its failure as a toast: a refusal the core gave by its code (`data.reason`)
+ * said in the interface's language, what the server said kept after it; any other failure as every call says it.
+ */
+async function call<M extends MethodName>(method: M, params: MethodParams<M>, opts: { errorTitle: string; timeoutMs?: number }): Promise<MethodResult<M> | undefined> {
+  const on = activeComputer();
+  try {
+    return await rpc(method, params, opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : undefined);
+  } catch (e) {
+    const why = e instanceof GatewayError ? reasonWords(refusalReason(e.data)) : undefined;
+    if (why && on === activeComputer()) pushToast({ title: opts.errorTitle, body: why.detail ? `${why.line} (${iso(why.detail)})` : why.line, level: 'error' });
+    else if (!why) toastCallError(e, opts.errorTitle, on);
+    return undefined;
+  }
 }
 
 export const saveConnector = async (p: ConnectorSave, name = p.name): Promise<Connector | undefined> =>

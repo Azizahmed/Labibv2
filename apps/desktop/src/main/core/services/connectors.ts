@@ -22,7 +22,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { getPathString, resolveExecutable } from '@appubot/agent-runtime';
 import {
-  newId, type Connector, type ConnectorBots, type ConnectorStatus, type MethodParams, type MethodResult,
+  newId, type Connector, type ConnectorBots, type ConnectorReason, type ConnectorReasonCode, type ConnectorStatus, type MethodParams, type MethodResult,
 } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -88,7 +88,8 @@ interface Link { client: Client; close: () => Promise<void> }
 
 interface Live {
   status: ConnectorStatus;
-  error?: string;
+  /** LABIB: why it can't be used now, as a code (the wire's `reason`, and `error` in English) (#84) */
+  reason?: ConnectorReason;
   link?: Promise<Link>;
   /** what a local server said on stderr lately */
   stderr: string;
@@ -114,13 +115,75 @@ export function botMayUse(bots: ConnectorBots, botId: string): boolean {
   return bots === 'all' || bots.includes(botId);
 }
 
-/** Why a connector can't be used, in plain words, from what went wrong while reaching it. */
 /** LABIB: a connector whose saved values or sign-in the key here can't open (#81); in Arabic by @labib/outward `CORE_ERRORS` */
 export const CONNECTOR_LOCKED = 'Its saved values or sign-in can’t be opened on this computer. Enter them again, or sign in again.';
 
-export function plainReason(e: unknown, c: Pick<StoredConnector, 'transport' | 'url' | 'command'>, stderr = ''): string {
+/**
+ * LABIB (#84): each reason's English, as the core has always said it (the wire's `error`, a bot's failed call). The
+ * window says the code in its own language (`labib.ft.cn.err.<code>` in @labib/ui, the same English); `{detail}`, what
+ * the server or its process said, follows it, or is the whole English where the code alone says nothing.
+ */
+export const CONNECTOR_REASONS_EN: Record<ConnectorReasonCode, string> = {
+  locked: CONNECTOR_LOCKED,
+  noCommand: 'Couldn\'t start “{command}”: there\'s no such command on this computer.',
+  notAllowedToRun: 'Couldn\'t start “{command}”: it isn\'t allowed to run.',
+  noAnswer: 'It started but didn’t answer within a minute.',
+  stopped: 'It stopped before answering.',
+  startFailed: 'It couldn’t start.',
+  needsSignIn: 'It refused the request (HTTP 401): it needs a sign-in, or a token in its headers.',
+  refused: 'It refused the request (HTTP 403): the token or account isn’t allowed to use it.',
+  notMcp: 'Nothing at that address speaks MCP (HTTP {status}). Check the address, or try {other}.',
+  serverProblem: 'The server had a problem (HTTP {status}). Try again later.',
+  nothingAnswered: 'Nothing answered at {host}.',
+  hostNotFound: 'Couldn\'t find {host}: check the address and your connection.',
+  certificate: '{host}\'s certificate isn\'t trusted.',
+  tooSlow: '{host} didn’t answer in time.',
+  unreachable: 'Couldn\'t reach {host}.',
+  failed: 'It couldn’t be reached.',
+  signInEnded: 'Its sign-in ended. Sign in again.',
+  signInUnfinished: 'The sign-in didn\'t finish.',
+  twice: 'The header {name} is there twice.',
+  twiceEnv: 'The variable {name} is there twice.',
+  localNoSignIn: 'A local server has no sign-in: give it what it needs in its environment.',
+  cloudSignIn: 'Sign in to this connector from Labib on your own computer: the sign-in page comes back to the computer it runs on.',
+  noSignIn: '{name} doesn\'t ask for a sign-in. If it wants a token, add it as a header.',
+  signInRefused: '{name} didn\'t let Labib sign in.',
+  noTool: '{name} has no tool called {tool}.',
+};
+
+/** codes whose English is what the server or its process said, when it said something */
+const DETAIL_ONLY = new Set<string>(['startFailed', 'failed']);
+
+/** A reason in English: its words with its names put in, and what was said after them (or alone, `DETAIL_ONLY`). */
+export function reasonText(r: ConnectorReason): string {
+  const words = (CONNECTOR_REASONS_EN as Record<string, string>)[r.code] ?? r.detail ?? r.code;
+  const base = words.replace(/\{(\w+)\}/g, (m, k: string) => r.params?.[k] ?? m);
+  if (!r.detail) return base;
+  return DETAIL_ONLY.has(r.code) ? r.detail : `${base.replace(/\.$/, '')}: ${r.detail}`;
+}
+
+/**
+ * What a server or its process said, as a person may see it: no secret of the connector's (`secrets`, its values as
+ * typed), no token, no address's query or account, and a file's path cut to its name (`…/secrets.key`).
+ */
+export function scrubDetail(text: string, secrets: readonly string[] = []): string {
+  let out = text;
+  for (const v of [...secrets].filter((x) => x.length >= 4).sort((a, b) => b.length - a.length)) out = out.split(v).join('•••');
+  out = out
+    .replace(/\b(Bearer|Basic|token|key|secret|password)([\s=:]+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1$2•••')
+    .replace(/(https?:\/\/)[^\s/@]+@/g, '$1')
+    .replace(/(https?:\/\/[^\s?#'"”)]+)[?#][^\s'"”)]*/g, '$1')
+    .replace(/(^|[\s'"“‘(=,])((?:[A-Za-z]:|~)?(?:[\\/][^\s\\/'"”’),:]+){2,})/g, (_m, pre: string, path: string) => `${pre}…${path.includes('\\') && !path.includes('/') ? '\\' : '/'}${path.split(/[\\/]/).pop()}`);
+  return out.replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+
+/** a command as a person typed it, by its name alone (a path to it says where it lives) */
+const commandName = (command: string | undefined): string => (command ?? '').trim().split(/[\\/]/).pop() || (command ?? '');
+
+/** Why a connector can't be used, as a code with its names, from what went wrong while reaching it. */
+export function connectorReason(e: unknown, c: Pick<StoredConnector, 'transport' | 'url' | 'command'>, stderr = '', secrets: readonly string[] = []): ConnectorReason {
   // LABIB: a saved value the key here can't open says so (its ENOENT is the key's file, not a missing command) (#81)
-  if ((e as { locked?: unknown })?.locked) return CONNECTOR_LOCKED;
+  if ((e as { locked?: unknown })?.locked) return { code: 'locked' };
   const msg = errMsg(e);
   const code = (e as { code?: unknown })?.code;
   // what it says and what it was caused by (fetch's `cause`, a connection's several tries)
@@ -133,28 +196,38 @@ export function plainReason(e: unknown, c: Pick<StoredConnector, 'transport' | '
   };
   walk(e, 0);
   const all = parts.join(' ') || msg;
-  const where = c.url ? (() => { try { return new URL(c.url).host; } catch { return c.url; } })() : '';
+  const host = c.url ? (() => { try { return new URL(c.url).host; } catch { return scrubDetail(c.url); } })() : '';
   const lastSaid = stderr.trim().split('\n').map((l) => l.trim()).filter(Boolean).slice(-1)[0];
+  const said = (text: string): { detail?: string } => { const d = scrubDetail(text, secrets); return d ? { detail: d } : {}; };
   if (c.transport === 'stdio') {
+    const command = { command: commandName(c.command) };
     // Windows starts a command through cmd.exe, which says so itself instead of failing with ENOENT
-    if (/ENOENT/.test(all) || /is not recognized as an internal or external command/i.test(stderr)) return `Couldn't start “${c.command}”: there's no such command on this computer.`;
-    if (/EACCES/.test(all)) return `Couldn't start “${c.command}”: it isn't allowed to run.`;
-    if (/timed out|timeout/i.test(all)) return 'It started but didn’t answer within a minute.';
-    if (/closed|exited|EPIPE/i.test(all)) return lastSaid ? `It stopped before answering: ${lastSaid.slice(0, 200)}` : 'It stopped before answering.';
-    return lastSaid ? `${msg.slice(0, 160)} (${lastSaid.slice(0, 160)})` : msg.slice(0, 300);
+    if (/ENOENT/.test(all) || /is not recognized as an internal or external command/i.test(stderr)) return { code: 'noCommand', params: command };
+    if (/EACCES/.test(all)) return { code: 'notAllowedToRun', params: command };
+    if (/timed out|timeout/i.test(all)) return { code: 'noAnswer' };
+    if (/closed|exited|EPIPE/i.test(all)) return { code: 'stopped', ...(lastSaid ? said(lastSaid.slice(0, 200)) : {}) };
+    return { code: 'startFailed', ...said(lastSaid ? `${msg.slice(0, 160)} (${lastSaid.slice(0, 160)})` : msg.slice(0, 300)) };
   }
   const status = typeof code === 'number' ? code : Number(/HTTP (\d{3})/.exec(all)?.[1] ?? /\b(40[0-9]|50[0-9])\b/.exec(all)?.[1] ?? NaN);
-  if (/Unauthorized/i.test(all) || status === 401) return 'It refused the request (HTTP 401): it needs a sign-in, or a token in its headers.';
-  if (status === 403) return 'It refused the request (HTTP 403): the token or account isn’t allowed to use it.';
-  if (status === 404 || status === 405) return `Nothing at that address speaks MCP (HTTP ${status}). Check the address, or try ${c.transport === 'http' ? 'SSE' : 'streamable HTTP'}.`;
-  if (status >= 500) return `The server had a problem (HTTP ${status}). Try again later.`;
-  if (/ECONNREFUSED|ECONNRESET/.test(all)) return `Nothing answered at ${where}.`;
-  if (/ENOTFOUND|EAI_AGAIN/.test(all)) return `Couldn't find ${where}: check the address and your connection.`;
-  if (/CERT|certificate|self.signed/i.test(all)) return `${where}'s certificate isn't trusted.`;
-  if (/timed out|timeout|aborted/i.test(all)) return `${where} didn’t answer in time.`;
-  if (/fetch failed/i.test(all)) return `Couldn't reach ${where}.`;
-  return msg.slice(0, 300);
+  if (/Unauthorized/i.test(all) || status === 401) return { code: 'needsSignIn' };
+  if (status === 403) return { code: 'refused' };
+  if (status === 404 || status === 405) return { code: 'notMcp', params: { status: String(status), other: c.transport === 'http' ? 'SSE' : 'streamable HTTP' } };
+  if (status >= 500) return { code: 'serverProblem', params: { status: String(status) } };
+  if (/ECONNREFUSED|ECONNRESET/.test(all)) return { code: 'nothingAnswered', params: { host } };
+  if (/ENOTFOUND|EAI_AGAIN/.test(all)) return { code: 'hostNotFound', params: { host } };
+  if (/CERT|certificate|self.signed/i.test(all)) return { code: 'certificate', params: { host } };
+  if (/timed out|timeout|aborted/i.test(all)) return { code: 'tooSlow', params: { host } };
+  if (/fetch failed/i.test(all)) return { code: 'unreachable', params: { host } };
+  return { code: 'failed', ...said(msg.slice(0, 300)) };
 }
+
+/** Why a connector can't be used, in plain English words (a bot's failed call, the wire's `error`). */
+export function plainReason(e: unknown, c: Pick<StoredConnector, 'transport' | 'url' | 'command'>, stderr = '', secrets: readonly string[] = []): string {
+  return reasonText(connectorReason(e, c, stderr, secrets));
+}
+
+/** LABIB (#84): a refusal of the editor's calls with its code, for the window to say in its own language */
+const refusal = (rpcCode: string, reason: ConnectorReason): RpcError => new RpcError(rpcCode, reasonText(reason), { reason });
 
 /** A tool's answer as the bridge hands it on: text and pictures, anything else said in words. */
 export function answerContent(res: { content?: unknown; structuredContent?: unknown; toolResult?: unknown }): MethodResult<'agent.connectors.call'>['content'] {
@@ -289,6 +362,28 @@ export class ConnectorsService {
     }
   }
 
+  /**
+   * LABIB (#84): the connector's secrets as typed, kept out of what a server or its process said before a person or a
+   * bot sees it. One the key here can't open is left out quietly (it can't be in what was said in the clear either).
+   */
+  private secretsOf(c: StoredConnector): string[] {
+    const box = this.ctx.deps.secretBox;
+    const out: string[] = [];
+    const one = (s: Sealed | undefined) => { if (!s) return; try { out.push(s.enc ? box!.decrypt(s.v) : s.v); } catch { /* not opened here */ } };
+    for (const h of c.headers) one(h.value);
+    for (const v of c.env) one(v.value);
+    one(c.oauth?.client.clientSecret);
+    one(c.oauth?.tokens?.accessToken);
+    one(c.oauth?.tokens?.refreshToken);
+    return out;
+  }
+
+  /** what was said, as `detail`, without the connector's secrets or a file's path (#84) */
+  private said(text: string, c: StoredConnector): { detail?: string } {
+    const detail = scrubDetail(text, this.secretsOf(c));
+    return detail ? { detail } : {};
+  }
+
   private liveOf(id: string): Live {
     let l = this.live.get(id);
     if (!l) { l = { status: 'connecting', stderr: '' }; this.live.set(id, l); }
@@ -320,7 +415,8 @@ export class ConnectorsService {
       headers: c.headers.map((h) => ({ name: h.name, saved: !!h.value })),
       env: c.env.map((v) => ({ name: v.name, saved: !!v.value })),
       bots: c.bots, status,
-      ...(l?.error && status !== 'connected' ? { error: l.error } : {}),
+      // LABIB: the reason in English as before, and as its code for the window to say in its language (#84)
+      ...(l?.reason && status !== 'connected' ? { error: reasonText(l.reason), reason: l.reason } : {}),
       ...(c.oauth ? { signedIn: tokens } : {}),
       ...(c.oauth?.account ? { account: c.oauth.account } : {}),
       ...(c.server ? { server: c.server } : {}),
@@ -350,7 +446,7 @@ export class ConnectorsService {
     const keep = <T extends { name: string; value?: Sealed }>(list: T[] | undefined, name: string) => list?.find((x) => x.name === name)?.value;
     const dupe = (names: string[], what: string) => {
       const seen = new Set<string>();
-      for (const n of names) { const k = what === 'header' ? n.toLowerCase() : n; if (seen.has(k)) throw new RpcError('invalid_params', `The ${what} ${n} is there twice.`); seen.add(k); }
+      for (const n of names) { const k = what === 'header' ? n.toLowerCase() : n; if (seen.has(k)) throw refusal('invalid_params', { code: what === 'header' ? 'twice' : 'twiceEnv', params: { name: n } }); seen.add(k); }
     };
     dupe(inHeaders.map((h) => h.name), 'header');
     dupe(inEnv.map((v) => v.name), 'variable');
@@ -402,7 +498,7 @@ export class ConnectorsService {
 
   setTool(id: string, tool: string, on: boolean): Connector {
     const c = this.stored(id);
-    if (!c.tools.some((t) => t.name === tool)) throw new RpcError('not_found', `${c.name} has no tool called ${tool}.`);
+    if (!c.tools.some((t) => t.name === tool)) throw refusal('not_found', { code: 'noTool', params: { name: c.name, tool } });
     this.put({ ...c, off: on ? c.off.filter((t) => t !== tool) : [...new Set([...c.off, tool])] });
     this.emit();
     return this.get(id);
@@ -422,19 +518,20 @@ export class ConnectorsService {
   /** Opens the server's own sign-in page in this computer's browser; it comes back to `/connectors/signed-in`. */
   async signIn(id: string): Promise<{ redirectUrl: string }> {
     const c = this.stored(id);
-    if (c.transport === 'stdio' || !c.url) throw new RpcError('invalid_params', 'A local server has no sign-in: give it what it needs in its environment.');
+    if (c.transport === 'stdio' || !c.url) throw refusal('invalid_params', { code: 'localNoSignIn' });
     // an AppuBot Cloud computer has no browser of the person's for the sign-in to come back to
-    if (this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to this connector from Labib on your own computer: the sign-in page comes back to the computer it runs on.');
+    if (this.ctx.deps.cloud) throw refusal('unsupported', { code: 'cloudSignIn' });
     let at: RemoteSignIn | null;
     try { at = await this.api.signIn(c.url); }
-    catch (e) { throw new RpcError('unavailable', `Couldn't start the sign-in: ${plainReason(e, c)}`); }
-    if (!at) throw new RpcError('invalid_params', `${c.name} doesn't ask for a sign-in. If it wants a token, add it as a header.`);
+    // LABIB: why, by its code (the toast's title already says the sign-in couldn't start) (#84)
+    catch (e) { const reason = connectorReason(e, c, '', this.secretsOf(c)); throw new RpcError('unavailable', `Couldn't start the sign-in: ${reasonText(reason)}`, { reason }); }
+    if (!at) throw refusal('invalid_params', { code: 'noSignIn', params: { name: c.name } });
     const redirectUri = this.redirectUri();
     let client = c.oauth?.client.redirectUri === redirectUri && c.oauth.at.tokenUrl === at.tokenUrl ? c.oauth.client : undefined;
     if (!client) {
       let made: RemoteClient;
       try { made = await this.api.register(at, redirectUri); }
-      catch (e) { throw new RpcError('unavailable', `${c.name} didn't let Labib sign in: ${errMsg(e)}`); }
+      catch (e) { throw refusal('unavailable', { code: 'signInRefused', params: { name: c.name }, ...this.said(errMsg(e), c) }); }
       client = { clientId: made.clientId, authMethod: made.authMethod, redirectUri, ...(made.clientSecret ? { clientSecret: this.seal(made.clientSecret) } : {}) };
       this.put({ ...this.stored(id), oauth: { at, client } });
     }
@@ -474,7 +571,7 @@ export class ConnectorsService {
       this.ctx.log.warn(`connectors: the ${c.name} sign-in did not finish`, errMsg(e));
       const l = this.liveOf(c.id);
       l.status = 'signIn';
-      l.error = `The sign-in didn't finish: ${errMsg(e)}`.slice(0, 300);
+      l.reason = { code: 'signInUnfinished', ...this.said(errMsg(e), c) };
       this.emit();
       return false;
     }
@@ -498,7 +595,7 @@ export class ConnectorsService {
     await this.drop(id);
     const l = this.liveOf(id);
     l.status = 'signIn';
-    l.error = undefined;
+    l.reason = undefined;
     this.emit();
     return this.get(id);
   }
@@ -597,7 +694,7 @@ export class ConnectorsService {
         live.link = undefined;
         if (live.status === 'connected' && c.transport === 'stdio') {
           live.status = 'error';
-          live.error = plainReason(new Error('closed'), c, live.stderr);
+          live.reason = connectorReason(new Error('closed'), c, live.stderr, this.secretsOf(c));
           this.emit();
         }
       };
@@ -612,9 +709,9 @@ export class ConnectorsService {
   async reach(id: string): Promise<void> {
     const live = this.liveOf(id);
     const c = this.stored(id);
-    if (c.oauth && !c.oauth.tokens) { live.status = 'signIn'; live.error = undefined; this.emit(); return; }
+    if (c.oauth && !c.oauth.tokens) { live.status = 'signIn'; live.reason = undefined; this.emit(); return; }
     live.status = 'connecting';
-    live.error = undefined;
+    live.reason = undefined;
     this.emit();
     try {
       const link = await this.link(id);
@@ -639,7 +736,7 @@ export class ConnectorsService {
       const info = link.client.getServerVersion();
       this.patch(id, (now) => ({ ...now, tools, ...(info?.name ? { server: { name: info.name, ...(info.version ? { version: info.version } : {}) } } : {}) }));
       live.status = 'connected';
-      live.error = undefined;
+      live.reason = undefined;
     } catch (e) {
       await this.drop(id);
       const now = this.all().find((x) => x.id === id);
@@ -649,7 +746,7 @@ export class ConnectorsService {
         const at = await this.api.signIn(now.url!).catch(() => null);
         if (at) {
           live.status = 'signIn';
-          live.error = now.oauth?.tokens ? 'Its sign-in ended. Sign in again.' : undefined;
+          live.reason = now.oauth?.tokens ? { code: 'signInEnded' } : undefined;
           if (now.oauth?.tokens) this.put({ ...now, oauth: { at: now.oauth.at, client: now.oauth.client } });
           else if (!now.oauth) this.put({ ...now, oauth: { at, client: { clientId: '', authMethod: 'none', redirectUri: '' } } });
           this.emit();
@@ -657,8 +754,8 @@ export class ConnectorsService {
         }
       }
       live.status = 'error';
-      live.error = plainReason(e, now, live.stderr);
-      this.ctx.log.warn(`connectors: ${now.name} can't be reached`, live.error);
+      live.reason = connectorReason(e, now, live.stderr, this.secretsOf(now));
+      this.ctx.log.warn(`connectors: ${now.name} can't be reached`, reasonText(live.reason));
     }
     this.emit();
   }
@@ -718,13 +815,13 @@ export class ConnectorsService {
         const live = this.liveOf(c.id);
         if ((e as { signIn?: boolean }).signIn) { live.status = 'signIn'; this.emit(); return fail(`${c.name}'s sign-in ended: ask the user to sign in again in Labib → Settings → Apps.`); }
         live.status = 'error';
-        live.error = plainReason(e, c, live.stderr);
+        live.reason = connectorReason(e, c, live.stderr, this.secretsOf(c));
         this.emit();
-        return fail(`${c.name} can't be reached: ${live.error}`);
+        return fail(`${c.name} can't be reached: ${reasonText(live.reason)}`);
       }
       try {
         const res = await link.client.callTool({ name: tool, arguments: args }, undefined, { timeout: CALL_TIMEOUT_MS, resetTimeoutOnProgress: true });
-        if (this.liveOf(c.id).status !== 'connected') { this.liveOf(c.id).status = 'connected'; this.liveOf(c.id).error = undefined; this.emit(); }
+        if (this.liveOf(c.id).status !== 'connected') { this.liveOf(c.id).status = 'connected'; this.liveOf(c.id).reason = undefined; this.emit(); }
         await shown?.(res); // LABIB: MCP Apps
         const content = answerContent(res as Parameters<typeof answerContent>[0]);
         return { content: content.length ? content : [{ type: 'text', text: res.isError ? 'The tool reported an error.' : 'Done (the tool returned nothing).' }], isError: !!res.isError };
@@ -736,7 +833,7 @@ export class ConnectorsService {
           if (/401|Unauthorized/.test(msg) && c.oauth?.tokens) await this.accessToken(c.id, true).catch(() => undefined);
           continue;
         }
-        return fail(`${c.name}: ${plainReason(e, c, this.liveOf(c.id).stderr)}`);
+        return fail(`${c.name}: ${plainReason(e, c, this.liveOf(c.id).stderr, this.secretsOf(c))}`);
       }
     }
   }

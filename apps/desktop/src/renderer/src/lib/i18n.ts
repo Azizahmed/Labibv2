@@ -91,6 +91,13 @@ export const localeStore = { subscribe, getSnapshot: drawnWith };
 /** The interface's current language; a component using it re-renders when it changes, or when its strings come. */
 export function useLocale(): LocaleCode { useSyncExternalStore(subscribe, drawnWith, drawnWith); return getLocale(); }
 
+/**
+ * LABIB (#83): what a memo of translated words is kept by (`useMemo` deps): the language and how many times its strings
+ * changed. A memo kept by its data alone kept the words of the language it was made in («متوسط» after a switch to
+ * English) until its data changed.
+ */
+export function useWordsKey(): string { return useSyncExternalStore(subscribe, drawnWith, drawnWith); }
+
 export function useLanguageSetting(): LanguageSetting { useLocale(); return setting; }
 
 /** `t` for a component: the same function, but the component re-renders when the language changes. */

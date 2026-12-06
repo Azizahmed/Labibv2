@@ -22,7 +22,10 @@ import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { fileSecretBox, keyedSecretBox } from '../secretBox';
-import { CONNECTOR_LOCKED, agentToolName, answerContent, botMayUse, connectorSlug, plainReason } from './connectors';
+import { CONNECTOR_REASON_CODES } from '@appubot/protocol';
+import { GatewayError } from '@appubot/client';
+import { AR as LABIB_AR, EN as LABIB_EN } from '@labib/ui/i18n';
+import { CONNECTOR_LOCKED, CONNECTOR_REASONS_EN, agentToolName, answerContent, botMayUse, connectorReason, connectorSlug, plainReason, reasonText, scrubDetail } from './connectors';
 
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
 const LOCAL = join(__dirname, 'fixtures', 'mcp-local.mjs');
@@ -417,5 +420,64 @@ describe('connectors: the key that sealed their values is missing (#81)', () => 
       await c.stop();
       rmSync(r, { recursive: true, force: true });
     }
+  });
+});
+
+describe('connectors: why one can’t be used, by its code (#84)', () => {
+  const local = { transport: 'stdio' as const, command: 'nopex' };
+  const web = { transport: 'http' as const, url: 'https://mcp.example.com/mcp?key=sk-test-0000-query' };
+
+  it('gives each reason a code and its names, with the English it always had and words the window says it with', () => {
+    // the window's English is the core's, and every code has its Arabic
+    for (const code of CONNECTOR_REASON_CODES) {
+      expect(LABIB_EN[`labib.ft.cn.err.${code}`]).toBe(CONNECTOR_REASONS_EN[code]);
+      expect(LABIB_AR[`labib.ft.cn.err.${code}`]).toMatch(/[\u0600-\u06ff]/);
+    }
+    const enoent = Object.assign(new Error('spawn /home/someone/bin/nopex ENOENT'), { code: 'ENOENT' });
+    expect(connectorReason(enoent, local)).toEqual({ code: 'noCommand', params: { command: 'nopex' } });
+    // a command typed as a path is named by its name alone
+    expect(connectorReason(enoent, { transport: 'stdio', command: '/home/someone/bin/nopex' })).toEqual({ code: 'noCommand', params: { command: 'nopex' } });
+    expect(connectorReason(Object.assign(new Error('x'), { code: 'EACCES' }), local)).toEqual({ code: 'notAllowedToRun', params: { command: 'nopex' } });
+    expect(connectorReason(Object.assign(new Error('Error POSTing to endpoint: nope'), { code: 404 }), web)).toEqual({ code: 'notMcp', params: { status: '404', other: 'SSE' } });
+    expect(connectorReason(Object.assign(new Error('x'), { code: 503 }), web)).toEqual({ code: 'serverProblem', params: { status: '503' } });
+    expect(connectorReason(new Error('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:1') }), web)).toEqual({ code: 'nothingAnswered', params: { host: 'mcp.example.com' } });
+    expect(connectorReason(new Error('getaddrinfo ENOTFOUND mcp.example.com'), web)).toEqual({ code: 'hostNotFound', params: { host: 'mcp.example.com' } });
+    expect(connectorReason(Object.assign(new Error('x'), { code: 401 }), web)).toEqual({ code: 'needsSignIn' });
+    expect(connectorReason(Object.assign(new Error('closed'), { locked: true }), local)).toEqual({ code: 'locked' });
+    // what was said beside a code: no secret of its own, no file's path, no token, no address's query
+    const odd = connectorReason(new Error('bad answer from https://mcp.example.com/mcp?key=sk-test-0000-query reading /home/someone/.config/x/creds.json with Bearer abcdefghijklmnop'), web, '', ['sk-test-0000-query']);
+    expect(odd.code).toBe('failed');
+    expect(odd.detail).toBe('bad answer from https://mcp.example.com/mcp reading …/creds.json with Bearer •••');
+    expect(reasonText(odd)).toBe(odd.detail);
+    expect(scrubDetail('C:\\Users\\someone\\AppData\\tool.exe failed')).toBe('…\\tool.exe failed');
+    expect(reasonText({ code: 'stopped', detail: 'npm ERR! 404' })).toBe('It stopped before answering: npm ERR! 404');
+  });
+
+  it('a local server that stops: its code on the wire, what it said folded in, without its secret or a file’s path', async () => {
+    const SECRET = 'sk-test-0000-crash-env';
+    const script = "process.stderr.write('could not read /home/someone/.config/tool/creds.json with ' + process.env.API_KEY + '\\n'); process.exit(3)";
+    const crashy = await owner.call('connectors.save', { name: 'Crashy', transport: 'stdio', command: process.execPath, args: ['-e', script], env: [{ name: 'API_KEY', value: SECRET }] });
+    try {
+      expect(crashy).toMatchObject({ status: 'error', reason: { code: 'stopped' } });
+      expect(crashy.reason?.detail).toBe('could not read …/creds.json with •••');
+      expect(crashy.error).toBe('It stopped before answering: could not read …/creds.json with •••');
+      // (its arguments are the person's own, shown as typed: the script here names the path itself)
+      expect(JSON.stringify([crashy.reason, crashy.error])).not.toMatch(/sk-test-0000|\/home\/someone/);
+      expect(JSON.stringify(crashy)).not.toContain('sk-test-0000');
+      // a local server has no sign-in: refused by its code
+      const noSignIn = await owner.call('connectors.signIn', { id: crashy.id }).then(() => undefined, (e: unknown) => e);
+      expect(noSignIn).toBeInstanceOf(GatewayError);
+      expect((noSignIn as GatewayError).data).toEqual({ reason: { code: 'localNoSignIn' } });
+    } finally {
+      await owner.call('connectors.remove', { id: crashy.id });
+    }
+  }, 60_000);
+
+  it('refuses the editor’s mistakes by their code, with their names', async () => {
+    const twice = await owner.call('connectors.save', { name: 'Twice', transport: 'http', url: `${remote.base}/keyed`, headers: [{ name: 'X-A', value: '1' }, { name: 'x-a', value: '2' }] }).then(() => undefined, (e: unknown) => e);
+    expect(twice).toBeInstanceOf(GatewayError);
+    expect(twice).toMatchObject({ code: 'invalid_params', message: 'The header x-a is there twice.', data: { reason: { code: 'twice', params: { name: 'x-a' } } } });
+    const vars = await owner.call('connectors.save', { name: 'Vars', transport: 'stdio', command: 'x', env: [{ name: 'A', value: '1' }, { name: 'A', value: '2' }] }).then(() => undefined, (e: unknown) => e);
+    expect(vars).toMatchObject({ message: 'The variable A is there twice.', data: { reason: { code: 'twiceEnv', params: { name: 'A' } } } });
   });
 });

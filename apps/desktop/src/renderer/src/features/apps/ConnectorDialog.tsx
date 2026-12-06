@@ -8,11 +8,10 @@ import {
 } from '../../components/ui';
 import { pushToast, useStore } from '../../lib/store';
 import { checkConnector, removeConnector, saveConnector, setConnectorBots, setConnectorTool, signInConnector, signOutConnector, useConnector } from './connectorsData';
-import { connectorSummary, joinArgs, splitArgs } from './connectorText';
+import { connectorSummary, joinArgs, reasonWords, splitArgs } from './connectorText';
 // LABIB: the dialog in the interface's language (labib.ft.cn.*); names, addresses, commands and configs kept whole
 import { t, tn } from '../../lib/i18n';
 import { iso } from '@labib/ui/appWords';
-import { errorWords } from '@labib/ui/serverWords'; // LABIB: a locked connector's line in Arabic (#81)
 
 /*
  * Settings › Apps › Custom connectors: adding one (a remote server by its address, a local one by its command, or a
@@ -287,6 +286,8 @@ function ConnectorView({ id, onEdit, onRemoved }: { id: string; onEdit: (c: Conn
     void setConnectorBots(c.id, v ? [...new Set([...now, botId])] : now.filter((b) => b !== botId));
   };
   const run = async (what: 'check' | 'signIn', fn: () => Promise<unknown>) => { setBusy(what); await fn(); setBusy(null); };
+  // LABIB: why it can't be used, by the core's code in the interface's language; what the server said folded under it (#84)
+  const why = c.status === 'signIn' || c.status === 'error' ? reasonWords(c.reason, c.error) : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -306,10 +307,16 @@ function ConnectorView({ id, onEdit, onRemoved }: { id: string; onEdit: (c: Conn
             <span dir="auto" className={cn(SETTINGS_ROW_DESCRIPTION, 'selectable block', c.status === 'error' && 'text-danger')}>
               {c.status === 'connected'
                 ? [c.server ? iso(`${c.server.name}${c.server.version ? ` ${c.server.version}` : ''}`) : '', c.account ? t('labib.ft.cn.signedInAs', { account: iso(c.account) }) : c.signedIn ? t('labib.ft.cn.signedIn') : ''].filter(Boolean).join(' · ') || t('labib.ft.cn.ready')
-                : c.status === 'signIn' ? (c.error ?? t('labib.ft.cn.asksSignIn'))
-                  // LABIB: the core's own lines (a locked connector, #81) in the interface's language; the server's as they came
-                  : c.status === 'error' ? (c.error && errorWords(undefined, c.error)) : c.transport === 'stdio' ? t('labib.ft.cn.starting') : t('labib.ft.cn.reaching')}
+                : c.status === 'signIn' ? (why?.line ?? t('labib.ft.cn.asksSignIn'))
+                  : c.status === 'error' ? why?.line : c.transport === 'stdio' ? t('labib.ft.cn.starting') : t('labib.ft.cn.reaching')}
             </span>
+            {why?.detail ? (
+              // LABIB (#84): the server's or its process's own words, as they came (no secret, no file path), folded
+              <details className={cn(SETTINGS_ROW_DESCRIPTION, 'block')}>
+                <summary className="cursor-pointer select-none">{t('labib.ft.cn.err.details')}</summary>
+                <span dir="auto" className="selectable mt-1 block font-mono text-note [overflow-wrap:anywhere]">{why.detail}</span>
+              </details>
+            ) : null}
           </span>
           {c.status === 'signIn'
             ? <Button size="sm" variant="primary" icon={LogIn} loading={busy === 'signIn'} onClick={() => void run('signIn', () => signInConnector(c.id))}>{t('labib.ft.cn.signIn')}</Button>
