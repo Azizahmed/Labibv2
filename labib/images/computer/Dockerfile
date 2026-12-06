@@ -27,9 +27,11 @@ RUN cd labib/vmd && cargo build --locked --release -p labib-egress \
  && install -D -m 0755 target/release/labib-egress /out/labib-egress \
  && install -m 0644 /repo/labib/packages/outward/net-rules.json /out/net-rules.json
 
-# --- stage 3: Weavon (MIT; github.com/weavon/weavon), the Markdown to Word converter labib-doc runs. A pinned release whose
-# SHA-256 is checked here, never a script piped to a shell. Only its DOCX writer is used: its own PDF engine and its PPTX lay
-# Arabic out left to right (builds/2026-12-06-weavon-spike/REPORT.md). Linux x86_64 and arm64 builds exist.
+# --- stage 3: Weavon (MIT; github.com/weavon/weavon), the Markdown to Word and PowerPoint converter labib-doc runs. A pinned
+# release whose SHA-256 is checked here, never a script piped to a shell, used unmodified: Labib's add-on (a Lua filter and
+# an XML post-processor in labib/packages/doc-output) fixes its Arabic direction. Its own PDF engine is not used; it lays
+# Arabic out left to right (builds/2026-12-06-weavon-spike/REPORT.md). Linux x86_64 and arm64 builds exist. To update it,
+# change the version and both hashes here and run doc-output's golden test (labib/packages/doc-output/README.md).
 FROM debian:trixie-slim AS weavon
 ARG TARGETARCH
 ARG WEAVON_VERSION=0.2.0
@@ -63,8 +65,9 @@ COPY --from=headless /out /opt/labib/headless
 # turns the hold on only after its self-test passes, which needs gVisor's NET_ADMIN and NET_RAW (hostd gives them under runsc)
 COPY --from=egress /out/labib-egress /opt/labib/bin/labib-egress
 COPY --from=egress /out/net-rules.json /opt/labib/net-rules.json
-# documents: `labib-doc <input.md> --to docx|pdf [--lang ar|en]` (labib/packages/doc-output), for the agents (user labib),
-# offline. Weavon writes the Word file with Labib's Arabic or English reference document; LibreOffice Writer, without a GUI
+# documents: `labib-doc <input.md> --to docx|pdf|pptx [--lang ar|en]` (labib/packages/doc-output), for the agents (user
+# labib), offline. Weavon writes the Word file with Labib's Arabic or English reference document, or the deck, with Labib's
+# direction filter (filters/) and post-processor (src/ooxml.mjs); LibreOffice Writer, without a GUI
 # and without recommends, prints it to PDF (HarfBuzz shapes the Arabic). The fonts are Debian's Noto (setup.sh installs
 # fonts-noto-core: Noto Naskh Arabic, Noto Sans Arabic, Noto Sans, Noto Serif, Noto Sans Mono), named here so they stay.
 RUN apt-get update -qq \
@@ -73,7 +76,8 @@ RUN apt-get update -qq \
  && soffice --version
 COPY --from=weavon /out/ /opt/labib/weavon/
 COPY labib/packages/doc-output/bin/labib-doc.mjs /opt/labib/doc/bin/
-COPY labib/packages/doc-output/src/cli.mjs labib/packages/doc-output/src/zip.mjs /opt/labib/doc/src/
+COPY labib/packages/doc-output/src/cli.mjs labib/packages/doc-output/src/ooxml.mjs labib/packages/doc-output/src/zip.mjs /opt/labib/doc/src/
+COPY labib/packages/doc-output/filters/labib-direction.lua /opt/labib/doc/filters/
 COPY labib/packages/doc-output/reference/labib-ar.docx labib/packages/doc-output/reference/labib-en.docx /opt/labib/doc/reference/
 RUN ln -sf /opt/labib/weavon/weavon /usr/local/bin/weavon \
  && chmod 0755 /opt/labib/doc/bin/labib-doc.mjs \

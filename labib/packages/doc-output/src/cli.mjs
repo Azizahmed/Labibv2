@@ -1,12 +1,18 @@
 // @ts-check
 /**
- * labib-doc: Markdown into a Word file or a PDF, in Arabic or English, on Labib's cloud computer.
+ * labib-doc: Markdown into a Word file, a PDF or a PowerPoint deck, in Arabic or English, on Labib's cloud computer.
  *
- *   labib-doc <input.md> --to docx|pdf [--lang ar|en] [-o out]
+ *   labib-doc <input.md> --to docx|pdf|pptx [--lang ar|en] [-o out]
  *
- * Weavon makes the DOCX with Labib's reference document for the language (reference/labib-{ar,en}.docx). For a PDF,
- * LibreOffice (headless, a throwaway profile, a time limit) prints that DOCX. Weavon's own PDF engine and its PPTX are
- * not used: they lay Arabic out left to right (builds/2026-12-06-weavon-spike/REPORT.md).
+ * Weavon makes the DOCX with Labib's reference document for the language (reference/labib-{ar,en}.docx), and the PPTX
+ * with its own default deck. For a PDF, LibreOffice (headless, a throwaway profile, a time limit) prints that DOCX;
+ * Weavon's own PDF engine is not used, it lays Arabic out left to right (builds/2026-12-06-weavon-spike/REPORT.md).
+ *
+ * Weavon itself is used as released. Labib's add-on fixes its Arabic gaps through two stable interfaces only: the Lua
+ * filter filters/labib-direction.lua (Pandoc's filter API) gives English blocks in an Arabic document, and Arabic blocks
+ * in an English one, their own direction; src/ooxml.mjs then edits the finished Word or PowerPoint XML for what a filter
+ * cannot reach (paragraph and table direction in a deck, table direction in Word). test/golden.test.ts checks both
+ * against the pinned Weavon release (see README.md, "Updating Weavon").
  *
  * Plain JavaScript with Node's built-ins only: the cloud computer runs it as it is, as the agents' user, offline.
  */
@@ -16,15 +22,18 @@ import { accessSync, constants, copyFileSync, existsSync, mkdtempSync, readFileS
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fixDocument, fixSlide, isSlidePart } from './ooxml.mjs';
 import { readZip, writeZip } from './zip.mjs';
 
-export const USAGE = `Usage: labib-doc <input.md> --to docx|pdf [--lang ar|en] [-o <output>]
+export const USAGE = `Usage: labib-doc <input.md> --to docx|pdf|pptx [--lang ar|en] [-o <output>]
 
-Makes a Word file (docx) or a PDF from Markdown, in Arabic (right to left) or English.
-  --to docx|pdf   what to make (or give -o a name ending in .docx or .pdf)
-  --lang ar|en    the document's language; without it, the front matter's lang:, else the text decides
-  -o <output>     where to write it (default: the input's name with the new extension, beside it)
-In an Arabic document, put an English block between "::: {dir=ltr lang=en}" and ":::".`;
+Makes a Word file (docx), a PDF or a PowerPoint deck (pptx) from Markdown, in Arabic (right to left) or English.
+  --to docx|pdf|pptx  what to make (or give -o a name ending in .docx, .pdf or .pptx)
+  --lang ar|en        the document's language; without it, the front matter's lang:, else the text decides
+  -o <output>         where to write it (default: the input's name with the new extension, beside it)
+English paragraphs in an Arabic document (and Arabic ones in an English document) get their own direction by
+themselves. To set one yourself, put the block between "::: {dir=ltr lang=en}" (or "::: {dir=rtl lang=ar}") and ":::".
+In a deck, each "# heading" starts a new slide.`;
 
 /** a mistake the person or the agent can fix; the message is printed as it is, on one line */
 export class DocError extends Error {
@@ -36,7 +45,7 @@ export class DocError extends Error {
 }
 
 /**
- * @typedef {'docx' | 'pdf'} Target
+ * @typedef {'docx' | 'pdf' | 'pptx'} Target
  * @typedef {'ar' | 'en'} Lang
  * @typedef {{ input: string, to: Target, lang?: Lang, output?: string } | { help: true }} Args
  */
@@ -76,15 +85,13 @@ export function parseArgs(argv) {
   if (input === '-') throw new DocError('reading from standard input is not supported; save the Markdown to a file first', 2);
   const outExt = output ? extname(output).toLowerCase().slice(1) : '';
   if (to === undefined) {
-    if (outExt === 'docx' || outExt === 'pdf') to = outExt;
-    else throw new DocError(`say what to make: --to docx (Word) or --to pdf. ${hint()}`, 2);
+    if (outExt === 'docx' || outExt === 'pdf' || outExt === 'pptx') to = outExt;
+    else throw new DocError(`say what to make: --to docx (Word), --to pdf or --to pptx (PowerPoint). ${hint()}`, 2);
   }
   to = to.toLowerCase();
-  if (to === 'pptx' || to === 'ppt' || to === 'powerpoint') {
-    throw new DocError('PowerPoint is not supported yet; make a Word file (--to docx) or a PDF (--to pdf)', 2);
-  }
   if (to === 'word' || to === 'doc') to = 'docx';
-  if (to !== 'docx' && to !== 'pdf') throw new DocError(`cannot make "${to}"; use --to docx or --to pdf`, 2);
+  if (to === 'ppt' || to === 'powerpoint' || to === 'slides' || to === 'deck') to = 'pptx';
+  if (to !== 'docx' && to !== 'pdf' && to !== 'pptx') throw new DocError(`cannot make "${to}"; use --to docx, --to pdf or --to pptx`, 2);
   if (output && outExt && outExt !== to) throw new DocError(`the output ${output} ends in .${outExt} but --to is ${to}`, 2);
   if (lang !== undefined) {
     lang = lang.toLowerCase();
@@ -121,62 +128,6 @@ export function detectLang(text) {
   const arabic = (prose.match(/[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/g) ?? []).length;
   const latin = (prose.match(/[A-Za-z]/g) ?? []).length;
   return arabic > 0 && arabic * 3 >= latin ? 'ar' : 'en';
-}
-
-/** title-block styles: Weavon leaves their paragraphs unmarked even in a right-to-left document */
-const TITLE_BLOCK = new Set(['Title', 'Subtitle', 'Author', 'Date', 'Abstract', 'AbstractTitle']);
-/** pPr children that come after w:bidi in the schema: a new w:bidi goes before the first of them */
-const AFTER_BIDI = ['adjustRightInd', 'snapToGrid', 'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc',
-  'textDirection', 'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange'];
-const LTR = '<w:bidi w:val="0"/>';
-
-/**
- * An Arabic document's paragraphs inherit right to left from the reference's styles. Weavon marks every paragraph of a
- * `dir: rtl` document with `<w:bidi/>`, except the title block and the paragraphs of a `::: {dir=ltr}` block; those
- * left-to-right ones would inherit right to left, so they are marked left to right here. Code blocks are always left
- * to right.
- * @param {string} xml word/document.xml
- * @returns {string}
- */
-export function fixDirections(xml) {
-  return xml.replace(/<w:p(?=[\s>/])([^>]*?)(\/?)>(\s*<w:pPr>([\s\S]*?)<\/w:pPr>)?/g, (whole, attrs, empty, pPrWhole, pPr) => {
-    if (empty) return whole; // <w:p/>: an empty paragraph has no text to lay out
-    if (pPrWhole === undefined) return `<w:p${attrs}><w:pPr>${LTR}</w:pPr>`;
-    const style = /<w:pStyle w:val="([^"]+)"/.exec(pPr)?.[1];
-    let inner = /** @type {string} */ (pPr);
-    if (style === 'SourceCode') inner = inner.replace(/<w:bidi\b[^>]*\/>/g, '');
-    else if (/<w:bidi\b/.test(inner) || (style && TITLE_BLOCK.has(style))) return whole;
-    return `<w:p${attrs}><w:pPr>${insertBidi(inner)}</w:pPr>`;
-  });
-}
-
-/** tblPr children that come before w:bidiVisual in the schema */
-const BEFORE_VISUAL = /^(?:<w:tblStyle\b[^>]*\/>|<w:tblpPr\b[^>]*\/>|<w:tblOverlap\b[^>]*\/>)*/;
-
-/**
- * A table whose paragraphs all read left to right (a table inside a `::: {dir=ltr}` block) keeps its columns left to
- * right, against the Arabic reference's table style. Run after `fixDirections`. Tables inside tables are left as they are.
- * @param {string} xml word/document.xml
- * @returns {string}
- */
-export function fixTables(xml) {
-  return xml.replace(/<w:tbl>(\s*<w:tblPr>)([\s\S]*?)(<\/w:tblPr>)([\s\S]*?)<\/w:tbl>/g, (whole, open, tblPr, close, rest) => {
-    if (rest.includes('<w:tbl>') || /<w:bidiVisual\b/.test(tblPr)) return whole;
-    const paras = rest.match(/<w:pPr>[\s\S]*?<\/w:pPr>/g) ?? [];
-    if (!paras.length || !paras.every((/** @type {string} */ p) => p.includes(LTR))) return whole;
-    const head = BEFORE_VISUAL.exec(tblPr)?.[0] ?? '';
-    return `<w:tbl>${open}${head}<w:bidiVisual w:val="0"/>${tblPr.slice(head.length)}${close}${rest}</w:tbl>`;
-  });
-}
-
-/** @param {string} pPr */
-function insertBidi(pPr) {
-  let at = pPr.length;
-  for (const name of AFTER_BIDI) {
-    const i = pPr.search(new RegExp(`<w:${name}[\\s/>]`));
-    if (i >= 0 && i < at) at = i;
-  }
-  return pPr.slice(0, at) + LTR + pPr.slice(at);
 }
 
 /**
@@ -222,13 +173,29 @@ const firstLine = (/** @type {string} */ s) => s.split('\n').map(l => l.trim()).
 
 /**
  * @typedef {{
- *   weavon?: string, soffice?: string, referenceDir?: string, tmpDir?: string,
+ *   weavon?: string, soffice?: string, referenceDir?: string, filter?: string, tmpDir?: string,
  *   timeoutMs?: number, run?: Runner,
  * }} Options
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_REFERENCE_DIR = resolve(HERE, '..', 'reference');
+export const DEFAULT_FILTER = resolve(HERE, '..', 'filters', 'labib-direction.lua');
+
+/**
+ * Weavon's arguments for one conversion; labib-doc and scripts/make-fixtures.ts both use them.
+ * @param {{ kind: 'docx' | 'pptx', lang: Lang, reference: string, filter: string, input: string, output: string }} a
+ * @returns {string[]}
+ */
+export function weavonArgs(a) {
+  // dir: rtl makes every paragraph right to left, so an English document must not get it; ltr overrides a stray
+  // `dir: rtl` in its front matter. The direction filter reads them too.
+  const meta = a.lang === 'ar' ? ['-M', 'lang=ar-SA', '-M', 'dir=rtl'] : ['-M', 'lang=en-US', '-M', 'dir=ltr'];
+  return [
+    '--from=markdown', `--to=${a.kind}`, ...(a.kind === 'docx' ? [`--reference-doc=${a.reference}`] : []), ...meta,
+    `--lua-filter=${a.filter}`, `--resource-path=${dirname(a.input)}`, '--offline', '--quiet', `--output=${a.output}`, a.input,
+  ];
+}
 
 /**
  * Makes the document. Returns the path written.
@@ -241,6 +208,7 @@ export async function convert(a, o = {}) {
   const weavon = o.weavon ?? process.env.LABIB_DOC_WEAVON ?? 'weavon';
   const soffice = o.soffice ?? process.env.LABIB_DOC_SOFFICE ?? 'soffice';
   const referenceDir = o.referenceDir ?? process.env.LABIB_DOC_REFERENCES ?? DEFAULT_REFERENCE_DIR;
+  const filter = o.filter ?? process.env.LABIB_DOC_FILTER ?? DEFAULT_FILTER;
   const timeoutMs = o.timeoutMs ?? (Number(process.env.LABIB_DOC_TIMEOUT_MS) || 120_000);
 
   const input = resolve(a.input);
@@ -255,32 +223,24 @@ export async function convert(a, o = {}) {
   if (!existsSync(dirname(output))) throw new DocError(`the folder ${dirname(output)} does not exist`);
   try { accessSync(dirname(output), constants.W_OK); } catch { throw new DocError(`cannot write to the folder ${dirname(output)}; give another place with -o`); }
   const reference = join(referenceDir, `labib-${lang}.docx`);
-  if (!existsSync(reference)) throw new DocError(`Labib's ${lang === 'ar' ? 'Arabic' : 'English'} reference document is missing (${reference})`);
+  if (a.to !== 'pptx' && !existsSync(reference)) throw new DocError(`Labib's ${lang === 'ar' ? 'Arabic' : 'English'} reference document is missing (${reference})`);
+  if (!existsSync(filter)) throw new DocError(`Labib's direction filter for Weavon is missing (${filter})`);
 
   const work = mkdtempSync(join(o.tmpDir ?? tmpdir(), 'labib-doc-'));
   try {
-    const docx = join(work, `${basename(output, extname(output))}.docx`);
-    // dir: rtl makes every paragraph right to left, so an English document must not get it; ltr overrides a stray
-    // `dir: rtl` in its front matter
-    const meta = lang === 'ar' ? ['-M', 'lang=ar-SA', '-M', 'dir=rtl'] : ['-M', 'lang=en-US', '-M', 'dir=ltr'];
-    const w = await run(weavon, [
-      '--from=markdown', '--to=docx', `--reference-doc=${reference}`, ...meta,
-      `--resource-path=${dirname(input)}`, '--offline', '--quiet', `--output=${docx}`, input,
-    ], { cwd: dirname(input), timeoutMs });
+    // Weavon makes a Word file (also for a PDF) or a deck
+    const kind = a.to === 'pptx' ? 'pptx' : 'docx';
+    const made = join(work, `${basename(output, extname(output))}.${kind}`);
+    const w = await run(weavon, weavonArgs({ kind, lang, reference, filter, input, output: made }), { cwd: dirname(input), timeoutMs });
     if (w.missing) throw new DocError('Weavon is not installed on this computer (the weavon command was not found)');
     if (w.timedOut) throw new DocError(`Weavon took longer than ${seconds(timeoutMs)} on ${a.input} and was stopped`);
-    if (w.code !== 0 || !existsSync(docx)) throw new DocError(`Weavon could not convert ${a.input}: ${firstLine(w.stderr) || `exit ${w.code ?? w.signal}`}`);
-    if (lang === 'ar') {
-      const parts = readZip(readFileSync(docx));
-      const doc = parts.get('word/document.xml');
-      if (!doc) throw new DocError(`Weavon wrote a Word file without a document part for ${a.input}`);
-      parts.set('word/document.xml', Buffer.from(fixTables(fixDirections(doc.toString('utf8'))), 'utf8'));
-      writeFileSync(docx, writeZip(parts));
-    }
-    if (a.to === 'docx') {
-      place(docx, output);
+    if (w.code !== 0 || !existsSync(made)) throw new DocError(`Weavon could not convert ${a.input}: ${firstLine(w.stderr) || `exit ${w.code ?? w.signal}`}`);
+    postProcess(made, kind, lang, a.input);
+    if (a.to !== 'pdf') {
+      place(made, output);
       return output;
     }
+    const docx = made;
     // LibreOffice: a profile of its own in the work folder (never the person's), no window, no restore, no lock files
     const profile = `file://${encodeURI(join(work, 'profile'))}`;
     const outDir = join(work, 'pdf');
@@ -305,6 +265,28 @@ export async function convert(a, o = {}) {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+/**
+ * The add-on's edits to the finished file (src/ooxml.mjs), in place.
+ * @param {string} file @param {'docx' | 'pptx'} kind @param {Lang} lang @param {string} input for messages
+ */
+export function postProcess(file, kind, lang, input) {
+  const parts = readZip(readFileSync(file));
+  if (kind === 'docx') {
+    const doc = parts.get('word/document.xml');
+    if (!doc) throw new DocError(`Weavon wrote a Word file without a document part for ${input}`);
+    parts.set('word/document.xml', Buffer.from(fixDocument(doc.toString('utf8'), lang), 'utf8'));
+  } else {
+    let slides = 0;
+    for (const [name, data] of parts) {
+      if (!isSlidePart(name)) continue;
+      if (name.startsWith('ppt/slides/')) slides++;
+      parts.set(name, Buffer.from(fixSlide(data.toString('utf8'), lang), 'utf8'));
+    }
+    if (!slides) throw new DocError(`Weavon wrote a deck without slides for ${input}`);
+  }
+  writeFileSync(file, writeZip(parts));
 }
 
 /**
