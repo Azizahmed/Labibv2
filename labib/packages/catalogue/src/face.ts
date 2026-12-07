@@ -37,10 +37,13 @@ export function parseFaceLine(text: string): FaceLine {
         if (!(FACE_CHARACTERS as readonly string[]).includes(value)) throw new FaceLineError(`no character ${JSON.stringify(value)}`);
         character = value as FaceCharacter;
         break;
-      case 'shape':
-        if (!(FACE_SHAPES as readonly string[]).includes(value)) throw new FaceLineError(`no shape ${JSON.stringify(value)}`);
-        shape = value as FaceShape;
+      case 'shape': {
+        // the owl is retired (wave 2 item 9): a line that still names it wears the circle, in the colour it gives
+        const named = value === 'owl' ? 'circle' : value;
+        if (!(FACE_SHAPES as readonly string[]).includes(named)) throw new FaceLineError(`no shape ${JSON.stringify(value)}`);
+        shape = named as FaceShape;
         break;
+      }
       case 'colour':
         if (!/^\d+$/.test(value) || Number(value) > 255) throw new FaceLineError(`the colour is a swatch 0 to ${FACE_SWATCHES - 1}, not ${JSON.stringify(value)}`);
         colour = Number(value);
@@ -87,8 +90,8 @@ export function writeFaceLine(f: FaceLine): string {
   return parts.join(' ');
 }
 
-/** Labib's default face: the dark gray owl (swatch 0). Used when an agent names no face. */
-export const DEFAULT_FACE: FaceLine = { shape: 'owl', colour: 0, expression: 'own', eyes: 1 };
+/** Labib's default face: the dark gray circle (swatch 0). Used when an agent names no face. */
+export const DEFAULT_FACE: FaceLine = { shape: 'circle', colour: 0, expression: 'own', eyes: 1 };
 
 /** The swatches' colours, by number (Labib (Rust) `labib-avatar` `COLOURS`). */
 export const FACE_COLOURS: readonly string[] = [
@@ -121,10 +124,13 @@ export const faceToStyle = (f: FaceLine): FaceStyle => ({
   character: f.character ?? null, shape: f.shape ?? null, colour: f.colour ?? null, expression: f.expression, eyeSize: f.eyes,
 });
 
-/** The other way: a saved style as a catalogue face line's object (what a picker's pick becomes on the new-agent page). */
-export const styleToFace = (s: FaceStyle): FaceLine => ({
+/**
+ * The other way: a saved style as a catalogue face line's object (what a picker's pick becomes on the new-agent page).
+ * The avatar package still draws the retired owl; a style wearing it becomes the circle here.
+ */
+export const styleToFace = (s: Omit<FaceStyle, 'shape'> & { shape: FaceShape | 'owl' | null }): FaceLine => ({
   ...(s.character !== null ? { character: s.character } : {}),
-  ...(s.shape !== null ? { shape: s.shape } : {}),
+  ...(s.shape !== null ? { shape: s.shape === 'owl' ? 'circle' : s.shape } : {}),
   ...(s.colour !== null ? { colour: s.colour } : {}),
   expression: s.expression,
   eyes: s.eyeSize,

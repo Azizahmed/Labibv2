@@ -9,7 +9,7 @@ import {
   CHARACTERS, DEFAULT_SWATCH, EYE_SIZE_MAX, EYE_SIZE_MIN, EYE_SIZE_STEP, SHAPES, characterLook,
   type Character, type Expression, type Shape,
 } from './catalog';
-import { DEFAULT_FACE, swatchOf } from './faces';
+import { swatchOf } from './faces';
 import { clamp, roundAway } from './num';
 import { bodyKey, type AvatarStyle } from './style';
 
@@ -17,15 +17,6 @@ import { bodyKey, type AvatarStyle } from './style';
 export const pickCharacter = (style: AvatarStyle, character: Character): AvatarStyle => ({
   ...style, character, shape: null, colour: null,
 });
-
-/** The draft with the owl picked from the characters' row: the owl in its own colour, keeping the draft's face and eyes. */
-export const pickOwl = (style: AvatarStyle): AvatarStyle => ({
-  ...style, character: null, shape: 'owl', colour: DEFAULT_FACE.colour,
-});
-
-/** Whether the characters' row shows the owl as picked: the owl shape in its own colour. */
-export const isOwlPick = (style: AvatarStyle): boolean =>
-  style.character === null && style.shape === 'owl' && style.colour === DEFAULT_FACE.colour;
 
 /** The colour a shape picked now is tinted with: the draft's own swatch, a character's nearest one, or the violet. */
 export const tint = (style: AvatarStyle): number => swatchOf(style) ?? DEFAULT_SWATCH;

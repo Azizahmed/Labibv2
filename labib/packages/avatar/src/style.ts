@@ -6,7 +6,7 @@
  * eye size is 0.7..=1.6. A saved style is checked each time it is read.
  */
 import {
-  COLOURS, EYE_SIZE_MAX, EYE_SIZE_MIN, isCharacter, isExpression, isShape,
+  COLOURS, EYE_SIZE_MAX, EYE_SIZE_MIN, isCharacter, isExpression, isShape, retiredShape,
   type Character, type Expression, type Shape,
 } from './catalog';
 
@@ -105,12 +105,23 @@ export function parseStyle(input: unknown): StyleResult {
 }
 
 /**
+ * A saved style as it is worn today: a shape that is no longer offered (the owl) becomes the one that took its
+ * place (the circle), keeping its colour, face and eyes. Any other style is returned as it is.
+ */
+export function currentStyle(style: AvatarStyle): AvatarStyle {
+  if (style.shape === null) return style;
+  const shape = retiredShape(style.shape);
+  return shape === style.shape ? style : { ...style, shape };
+}
+
+/**
  * For a record's optional style field: a style that is missing, unreadable or breaks the rules reads as `null`
- * (the derived face), so one hand-edited style never stops the rest of the file from loading.
+ * (the derived face), so one hand-edited style never stops the rest of the file from loading. A saved owl reads as
+ * the circle in its colour ({@link currentStyle}), so a bot that wore it is moved over as its record loads.
  */
 export function lenient(input: unknown): AvatarStyle | null {
   const r = parseStyle(input);
-  return r.ok ? r.style : null;
+  return r.ok ? currentStyle(r.style) : null;
 }
 
 /** The style as the Rust side saves it (snake_case `eye_size`), for files and wires both read. */

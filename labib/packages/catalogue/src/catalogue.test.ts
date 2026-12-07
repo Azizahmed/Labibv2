@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogue, titleOf, descriptionOf } from './catalogue';
 import { CatalogueFormatError } from './errors';
-import { checkFace, parseFaceLine, writeFaceLine, FaceLineError } from './face';
+import { checkFace, DEFAULT_FACE, parseFaceLine, writeFaceLine, FaceLineError } from './face';
 import { parseEntry, parseIndex } from './parse';
 import { BUILTIN_DIR, loadCatalogueFromDir, readCatalogueFiles } from './node';
 import { composeSoul, sectionsIn } from './soul';
@@ -297,6 +297,15 @@ describe('face lines', () => {
     expect(parseFaceLine('shape=square')).toEqual({ shape: 'square', expression: 'own', eyes: 1 });
     for (const line of ['character=fred expression=happy', 'shape=cloud colour=7 expression=curious eyes=1.1', 'shape=square']) {
       expect(writeFaceLine(parseFaceLine(line))).toBe(line);
+    }
+  });
+
+  it('reads a retired owl as the circle in its colour, and no agent of the data ships with it (wave 2 item 9)', () => {
+    expect(parseFaceLine('shape=owl colour=4 expression=happy')).toEqual({ shape: 'circle', colour: 4, expression: 'happy', eyes: 1 });
+    expect(DEFAULT_FACE).toEqual({ shape: 'circle', colour: 0, expression: 'own', eyes: 1 });
+    for (const e of catalogue.entries) {
+      const plans = isTeam(e) ? e.body.team.agents : isStarter(e) ? [e.body.starter.agent] : [];
+      for (const a of plans) expect((a.face ?? DEFAULT_FACE).shape, e.id).not.toBe('owl');
     }
   });
 

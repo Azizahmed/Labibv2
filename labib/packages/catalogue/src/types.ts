@@ -29,8 +29,9 @@ export const TEMPERAMENTS: readonly Temperament[] = ['calm', 'warm', 'brisk', 'c
 
 /** The avatar kit's names (Labib (Rust) `labib-avatar`). */
 export const FACE_CHARACTERS = ['nexo', 'vita', 'cloe', 'malu', 'yoshi', 'fred'] as const;
+/** The shapes an agent may wear. The owl is no longer one (the owner, wave 2 item 9): a line naming it reads as the circle. */
 export const FACE_SHAPES = [
-  'circle', 'pebble', 'squircle', 'capsule', 'triangle', 'hexagon', 'cloud', 'droplet', 'square', 'diamond', 'pentagon', 'owl',
+  'circle', 'pebble', 'squircle', 'capsule', 'triangle', 'hexagon', 'cloud', 'droplet', 'square', 'diamond', 'pentagon',
 ] as const;
 export const FACE_EXPRESSIONS = [
   'own', 'neutral', 'attentive', 'surprised', 'excited', 'happy', 'laughing', 'angry', 'sad', 'scared', 'suspicious',

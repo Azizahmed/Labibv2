@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AVATAR_STATES, CHARACTERS, COLOURS, CURATED, DEFAULT_FACE, EXPRESSIONS, EYE_SIZE_MAX, EYE_SIZE_MIN, FACES, KIT_SHAPES,
   PICKER_SHAPES, SHAPES, TRANSITIONS, bodyKey, characterStyle, checkStyle, colourForSlot, derivedStyle, faceOf, fluffySvg, hash, hex,
-  lenient, live, nearestSlot, parseFaceLine, parseHex, parseLine, parseStyle, resolveStyle, shade, shapeStyle,
+  avatarForBot, currentStyle, lenient, live, nearestSlot, parseFaceLine, parseHex, parseLine, parseStyle, resolveStyle, shade, shapeStyle,
   studio, styleToWire, surprise, surpriseRandom, swatchOf, withExpression, withEyeSize, writeFaceLine, writeLine,
   PAGE_SWATCHES, body, bodyPath, desaturate,
   type Activity, type AvatarState, type AvatarStyle, type Shape,
@@ -19,8 +19,9 @@ describe('catalog (catalog.test.ts: the lists are the backend\'s)', () => {
     expect(CHARACTERS.join()).toBe('nexo,vita,cloe,malu,yoshi,fred');
     expect(SHAPES.join()).toBe('circle,pebble,squircle,capsule,triangle,hexagon,cloud,droplet,square,diamond,pentagon,owl');
     expect(KIT_SHAPES).toEqual(SHAPES.slice(0, 11));
-    expect(PICKER_SHAPES[0]).toBe('owl');
-    expect([...PICKER_SHAPES].sort()).toEqual([...SHAPES].sort());
+    // the owl is drawn (the crate's list) but no longer offered (the owner, wave 2 item 9)
+    expect(PICKER_SHAPES).toEqual(KIT_SHAPES);
+    expect(PICKER_SHAPES).not.toContain('owl');
     expect(EXPRESSIONS.join()).toBe('own,neutral,attentive,surprised,excited,happy,laughing,angry,sad,scared,suspicious,confused,curious,proud,shy,unimpressed,sleepy');
     expect(COLOURS).toHaveLength(12);
     expect(FACES).toHaveLength(EXPRESSIONS.length - 1);
@@ -177,8 +178,8 @@ describe('pick', () => {
     for (const s of PAGE_SWATCHES) expect(s).toBeLessThan(COLOURS.length);
   });
 
-  it('makes the dark gray owl the default face', () => {
-    expect(DEFAULT_FACE).toEqual({ character: null, shape: 'owl', colour: 0, expression: 'own', eyeSize: 1 });
+  it('makes the dark gray circle the default face', () => {
+    expect(DEFAULT_FACE).toEqual({ character: null, shape: 'circle', colour: 0, expression: 'own', eyeSize: 1 });
     expect(COLOURS[0]).toBe('#4a4a55');
     expect(CURATED[0]).toEqual(DEFAULT_FACE);
     expect(swatchOf(DEFAULT_FACE)).toBe(0);
@@ -268,14 +269,25 @@ describe('studio', () => {
     expect(studio.bodyNumber(characterStyle('nexo'))).not.toBe(studio.bodyNumber(characterStyle('vita')));
   });
 
-  it('picks the owl from the characters\' row in its own colour', () => {
-    const draft = studio.pickExpression(characterStyle('vita'), 'happy');
-    const owl = studio.pickOwl(draft);
-    expect(owl).toMatchObject({ character: null, shape: 'owl', colour: DEFAULT_FACE.colour, expression: 'happy' });
-    expect(studio.isOwlPick(owl)).toBe(true);
-    expect(studio.isOwlPick(DEFAULT_FACE)).toBe(true);
-    expect(studio.isOwlPick(studio.pickColour(owl, 3))).toBe(false);
-    expect(studio.isOwlPick(draft)).toBe(false);
+  it('never offers or surprises with the owl', () => {
+    expect('pickOwl' in studio).toBe(false);
+    let now: AvatarStyle = DEFAULT_FACE;
+    for (let n = 0; n < 2000; n++) {
+      now = surprise(now, n);
+      expect(now.shape, String(n)).not.toBe('owl');
+    }
+  });
+});
+
+describe('a saved owl (wave 2 item 9)', () => {
+  it('reads as the circle in its own colour, face and eyes, wherever a record\'s style is read', () => {
+    const owl = { character: null, shape: 'owl', colour: 5, expression: 'happy', eye_size: 1.2 };
+    expect(lenient(owl)).toEqual({ character: null, shape: 'circle', colour: 5, expression: 'happy', eyeSize: 1.2 });
+    expect(lenient({ shape: 'owl' })).toEqual(shapeStyle('circle'));
+    expect(avatarForBot({ id: 'b1', avatarStyle: { shape: 'owl', colour: 0 } })).toEqual(shapeStyle('circle', 0));
+    expect(currentStyle(characterStyle('fred'))).toEqual(characterStyle('fred'));
+    const cloud = shapeStyle('cloud', 3);
+    expect(currentStyle(cloud)).toBe(cloud);
   });
 });
 

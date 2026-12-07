@@ -1,5 +1,5 @@
 /**
- * What a face can be: six characters, twelve shapes (the kit's eleven and Labib's owl), sixteen expressions (and
+ * What a face can be: six characters, twelve shapes (the kit's eleven and Labib's owl, which is drawn but no longer offered), sixteen expressions (and
  * `own`), twelve colours and an eye size; eight states to show what the agent is doing, and five body transitions
  * for the studio.
  *
@@ -18,8 +18,15 @@ export type Shape = (typeof SHAPES)[number];
 /** The kit's eleven, in its order: what a derived face is picked from. */
 export const KIT_SHAPES: readonly Shape[] = SHAPES.slice(0, 11);
 
-/** (Aziz) The order the pickers show: the owl first, then the kit's. */
-export const PICKER_SHAPES: readonly Shape[] = ['owl', ...KIT_SHAPES];
+/**
+ * The shapes the pickers offer: the kit's eleven. The owl is no longer one to pick (the owner, wave 2 item 9,
+ * 2026-12-07); it stays drawable only so the port keeps the Rust crate's output, and a saved owl reads as the circle
+ * ({@link retiredShape}).
+ */
+export const PICKER_SHAPES: readonly Shape[] = KIT_SHAPES;
+
+/** A shape that is no longer offered, and the one a saved style wearing it switches to (its colour kept). */
+export const retiredShape = (shape: Shape): Shape => (shape === 'owl' ? 'circle' : shape);
 
 /** The face a style asks for. `own` stands for the character's face, or {@link SHAPE_FACE} on a bare shape. */
 export const EXPRESSIONS = [

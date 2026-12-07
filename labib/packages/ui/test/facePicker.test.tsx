@@ -17,6 +17,12 @@ describe('the face picker', () => {
     expect(out).toContain('max="1.6"');
   });
 
+  it('offers no owl among the shapes (wave 2 item 9), in either language', () => {
+    expect(PICKER_SHAPES).not.toContain('owl');
+    expect(html()).not.toMatch(/aria-label="(Owl|بومة)"/);
+    expect(html()).toContain('aria-label="Circle"');
+  });
+
   it('has the Surprise me button', () => {
     expect(html()).toContain('Surprise me');
   });
@@ -38,11 +44,10 @@ describe('the face picker', () => {
 });
 
 describe('what a pick does (the studio\'s operations)', () => {
-  it('a shape takes the colour the face shows; the owl keeps its own', () => {
+  it('a shape takes the colour the face shows', () => {
     const cloud = pickShapeFor(shapeStyle('circle', 4), 'cloud');
     expect(cloud).toMatchObject({ shape: 'cloud', colour: 4, character: null });
     expect(pickShapeFor(characterStyle('fred'), 'cloud').shape).toBe('cloud');
-    expect(pickShapeFor(shapeStyle('cloud', 4), 'owl')).toMatchObject({ shape: 'owl', colour: 0 });
     expect(wearsShape(cloud, 'cloud')).toBe(true);
     expect(wearsShape(characterStyle('fred'), 'cloud')).toBe(false);
   });

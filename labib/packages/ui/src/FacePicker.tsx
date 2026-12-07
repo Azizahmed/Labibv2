@@ -20,10 +20,10 @@ export interface FacePickerProps {
   random?: () => number;
 }
 
-/** What picking `shape` does: the owl is the owl in its own colour, any other shape takes the colour the face shows. */
-export const pickShapeFor = (value: AvatarStyle, shape: Shape): AvatarStyle => (shape === 'owl' ? studio.pickOwl(value) : studio.pickShape(value, shape));
+/** What picking `shape` does: it takes the colour the face shows (the owl is no longer offered: wave 2 item 9). */
+export const pickShapeFor = (value: AvatarStyle, shape: Shape): AvatarStyle => studio.pickShape(value, shape);
 
-/** Whether `value` wears this body: a character, or a shape (the owl whatever its colour). */
+/** Whether `value` wears this body: a character, or a shape. */
 export const wearsCharacter = (value: AvatarStyle, c: Character): boolean => value.character === c;
 export const wearsShape = (value: AvatarStyle, s: Shape): boolean => value.character === null && value.shape === s;
 
@@ -65,7 +65,7 @@ export function FacePicker({ value, onChange, random }: FacePickerProps) {
                 key={s} type="button" role="radio" aria-checked={wearsShape(value, s)} aria-label={name} title={name} className="lb-tile"
                 onClick={() => onChange(pickShapeFor(value, s))}
               >
-                <LabibAvatar style={shapeStyle(s, s === 'owl' ? 0 : studio.tint(value))} size={32} id={`${uid}-s-${s}`} />
+                <LabibAvatar style={shapeStyle(s, studio.tint(value))} size={32} id={`${uid}-s-${s}`} />
               </button>
             );
           })}
