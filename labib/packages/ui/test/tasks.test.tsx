@@ -228,6 +228,22 @@ describe('the page', () => {
     }
   });
 
+  it('keeps its ✕ away from the window\'s own buttons, so one set of buttons shows in either language (wave 2, #4)', () => {
+    for (const lang of ['en', 'ar'] as const) {
+      setLocale(lang);
+      resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
+      const out = page();
+      // the ✕ leads the title row, placed away from the window's buttons (the inline start on Windows and Linux)
+      expect(out).toMatch(/class="lb-tasks-headrow2"><button[^>]*class="lb-close" data-place="away"/);
+      expect(out.indexOf('data-place="away"')).toBeLessThan(out.indexOf('lb-tasks-h1'));
+    }
+    setLocale('en');
+    const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
+    // the title row keeps the window buttons' corner clear, and the ✕ stays beside the title rather than pushing it there
+    expect(css).toMatch(/\.lb-tasks-headrow2 \{[^}]*padding-inline-end: var\(--wco-end/);
+    expect(css).toMatch(/html:not\(\[data-platform='darwin'\]\) \.lb-tasks-headrow2 > \.lb-close \{ margin-inline-end: 0; \}/);
+  });
+
   it('says so on a computer without My tasks', () => {
     resetTasksUi({ loaded: true, unavailable: true, open: true });
     expect(page()).toContain('can’t keep tasks yet');

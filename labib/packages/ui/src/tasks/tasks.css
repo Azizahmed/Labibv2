@@ -13,7 +13,10 @@ html:has(.lb-tasks-head) { --lb-toast-top: 112px; }
 /* the head: the title, the ✕, the view tabs */
 .lb-tasks-head { flex-shrink: 0; padding-inline: 24px; padding-block-start: 18px; border-block-end: 1px solid var(--ab-border-subtle, var(--ab-border)); -webkit-app-region: drag; }
 .lb-tasks-head button { -webkit-app-region: no-drag; }
-.lb-tasks-headrow2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lb-tasks-headrow2 { display: flex; align-items: center; gap: 12px; padding-inline-end: var(--wco-end, 0px); }
+/* the ✕ (place="away") leads, the title right beside it: on Windows and Linux the window's own buttons hold the
+   inline end (the left in Arabic), and on a Mac the ✕ moves to the right on its own (close.css) */
+html:not([data-platform='darwin']) .lb-tasks-headrow2 > .lb-close { margin-inline-end: 0; }
 .lb-tasks-h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; font-weight: 650; }
 .lb-tasks-logo { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--ab-accent); color: var(--ab-primary-fg, #fff); }
 .lb-tasks-tabs { display: flex; align-items: center; gap: 4px; margin-block-start: 12px; }
