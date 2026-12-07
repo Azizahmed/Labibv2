@@ -63,6 +63,8 @@ interface Job {
   after?: number;
   /** the bot's opening line in a new thread (`openThread`): it never notifies, not even when it fails */
   opener?: boolean;
+  /** LABIB: a new bot's greeting (`greet`): what the user writes meanwhile is what it asked for, so it gives way (`steer`) */
+  intro?: boolean;
   /** words for the agent before the message, never stored (a message from another bot or a group: who speaks, the rules) */
   preface?: string;
   /** a message from another bot (`via: 'bot'`): how many replies between bots led here (loop guard) */
@@ -479,6 +481,17 @@ export class ChatService {
     // the user comes first: a hidden turn gives way (it ends cancelled and the queue moves on)
     if (run.hidden && run.sessionId) void this.ctx.runtime.cancel(run.sessionId).catch(() => undefined);
     if (steerable) void this.steer(run, job);
+    // LABIB: not steerable yet (the greeting's session still starting): a turn that gives way to the user does so now
+    else if (this.givesWay(run, job)) this.interrupt(run);
+  }
+
+  /**
+   * LABIB: whether the running turn ends for the message the user just sent (`job`), on any agent: the turn is itself
+   * waiting for the user (a question, an approval), or it is a new bot's greeting, whose question the message answers
+   */
+  private givesWay(run: ThreadRun, job: Job): boolean {
+    if (!job.fresh || !job.userMsg || !run.inflight || run.hidden || run.cancelled) return false;
+    return !!run.job?.intro || this.ctx.s.threads.get(run.threadId)?.status === 'waiting';
   }
 
   /**
@@ -486,6 +499,15 @@ export class ChatService {
    * own message goes in with `MID_JOB_HINT`: answered in a line, and the job goes on.
    */
   private async steer(run: ThreadRun, job: Job): Promise<void> {
+    // LABIB: a turn that is itself waiting for the user (a question, an approval) gets what they wrote as its answer on
+    // every agent, steerable or not: it ends and the message runs next. Taken into that turn instead, the message sat
+    // behind the question the agent still held, unanswered for up to an hour (wave 3: "Tidy my Downloads" sent after
+    // setup arrived while the new bot's greeting waited on its question, and the chat said "Waiting for you"). A new
+    // bot's greeting gives way the same way before it has asked: the message is what it was about to ask for
+    if (this.givesWay(run, job)) {
+      this.interrupt(run);
+      return;
+    }
     let taken = false;
     // a job is in hand (not the bot's own opening line, which just gives way to what the user wrote)
     const midJob = !!job.fresh && !run.job?.opener;
@@ -765,7 +787,7 @@ export class ChatService {
     const thread = this.ctx.s.threads.chatFor(botId);
     const run = this.run(thread.id);
     if (run.job?.quiet || run.queue.some((j) => j.quiet)) return;
-    this.start(thread.id, { agentMessageId: newId('msg'), text: renderIntroPrompt(bot), images: [], attachments: [], via: 'system', quiet: true });
+    this.start(thread.id, { agentMessageId: newId('msg'), text: renderIntroPrompt(bot), images: [], attachments: [], via: 'system', quiet: true, intro: true }); // LABIB: `intro`
   }
 
   private async runTurn(run: ThreadRun, job: Job): Promise<void> {
@@ -2224,6 +2246,9 @@ export class ChatService {
     if (!run?.inflight || !this.ctx.s.threads.get(threadId)) return;
     const stillWaiting = [...this.pending.values()].some((x) => x.req.threadId === threadId);
     this.ctx.s.threads.update(threadId, { status: waiting || stillWaiting ? 'waiting' : 'running' });
+    // LABIB: the turn asks the user while a message of theirs already waits behind it: that message is the answer, so
+    // the turn ends and it runs (else both waited on each other for up to an hour)
+    if (waiting && run.queue.some((j) => this.givesWay(run, j))) this.interrupt(run);
   }
 
   async shutdown(): Promise<void> {
