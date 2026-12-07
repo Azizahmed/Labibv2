@@ -3,9 +3,10 @@
  * note's checklist (`checks`) also offers Send to Tasks on each line not sent yet, and shows In Tasks on a sent one.
  */
 import { useMemo } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { blocks, type Block, type Inline } from '../core/markdownLite';
-import type { TypeRole } from '../core/theme';
+import { FONT_NAMES, type TypeRole } from '../core/theme';
+import { arabicRuns } from '../core/monoText';
 import { Icon } from './Icon';
 import { AppText } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
@@ -28,7 +29,7 @@ function Spans({ items, look }: { items: Inline[]; look: Look }) {
       {items.map((x, i) => {
         if (x.kind === 'bold') return <AppText key={i} size={look.size} weight="semibold" auto own style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
         if (x.kind === 'italic') return <AppText key={i} size={look.size} auto own style={[{ fontStyle: 'italic' }, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
-        if (x.kind === 'code') return <AppText key={i} size={look.size} auto own style={[s.inlineCode, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
+        if (x.kind === 'code') return <AppText key={i} size={look.size} auto own fontText={x.text} style={[s.inlineCode, look.color ? { color: look.color } : null]}><MonoText text={x.text} /></AppText>;
         if (x.kind === 'link') return <AppText key={i} size={look.size} auto own style={{ color: look.color ?? c.link, textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(x.url); }}>{x.text}</AppText>;
         return <AppText key={i} size={look.size} auto own style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
       })}
@@ -70,10 +71,15 @@ function BlockView({ b, look, checks }: { b: Block; look: Look; checks?: Checkli
       return (
         // code reads left to right in any language
         <ScrollView horizontal style={s.code} showsHorizontalScrollIndicator={false}>
-          <AppText selectable size="small" style={[s.mono, { writingDirection: 'ltr', textAlign: 'left' }]}>{b.text}</AppText>
+          <AppText selectable size="small" style={[s.mono, { writingDirection: 'ltr', textAlign: 'left' }]}><MonoText text={b.text} /></AppText>
         </ScrollView>
       );
   }
+}
+
+/** Code's text: its Arabic runs in Noto Naskh Arabic, joined, and the rest in the monospace face (core/monoText.ts). */
+function MonoText({ text }: { text: string }) {
+  return <>{arabicRuns(text).map((r, i) => (r.arabic ? <Text key={i} style={{ fontFamily: FONT_NAMES.naskh.regular }}>{r.text}</Text> : r.text))}</>;
 }
 
 /** `size`: the text's role (the chat's bubbles read at body size); `color`: words on a coloured bubble (yours). */
