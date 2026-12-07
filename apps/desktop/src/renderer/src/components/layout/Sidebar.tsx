@@ -32,7 +32,8 @@ import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy 
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
 import { WorkspacePanelSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the chats panel's top (findings #72, #73)
 import { LabibMark, LabibRail, PanelToggleButton, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start: Labib's mark, the chats panel's toggle (findings #72, #73, #76)
-import { ChatsRailSlot, UsageRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
+import { SettingsUser } from '../../features/settings/settingsIcons'; // LABIB: the signed-out avatar
+import { ChatsRailSlot, RoutinesRailSlot, SettingsRailSlot, UsageRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 import { LabibAgentMark } from '../../features/bots/LabibAgentHost'; // LABIB: Labib's own agent's badge beside its name (item 49)
 import { PlusMenu } from '../../features/rail/PlusMenu'; // LABIB: the + beside the workspace switcher: Search, New agent, Hire a team
@@ -511,7 +512,8 @@ function AccountButton({ down }: { down: boolean }) {
           >
             <span className="relative grid size-[35px] shrink-0 place-items-center">
               {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
-                : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2"><Icon icon={Settings} size={16} /></span>}
+                // LABIB: a person's outline, signed out: Settings has its own gear above it now (wave 3, #5)
+                : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2"><Icon icon={SettingsUser} size={16} /></span>}
               <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
               {down ? <span className="absolute end-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
             </span>
@@ -531,7 +533,11 @@ export function Sidebar() {
   const unread = useStore((s) => s.unread);
   const pending = useStore((s) => s.pendingPermissions);
   const width = useStore((s) => s.sidebarWidth);
-  const chatsOpen = useChatsPanelOpen(); // LABIB: the chats panel beside the rail closes from the rail's chats icon (finding #73)
+  // LABIB: the chats panel beside the rail closes from the rail's chats icon (finding #73), and gives way to Settings'
+  // own column while Settings shows (wave 3, #4); it comes back as it was
+  const panelOpen = useChatsPanelOpen();
+  const inSettings = useStore((s) => s.settingsSection !== null);
+  const chatsOpen = panelOpen && !inSettings;
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   const conn = useStore((s) => s.conn);
@@ -567,9 +573,10 @@ export function Sidebar() {
     // LABIB: the icon rail at the sidebar's start (@labib/ui/rail, the owner's reference, 2026-12-01), the list beside it
     // at its own width: the sidebar is the rail's width wider (LABIB: the rail alone while the chats panel is closed)
     <aside className="relative flex h-full shrink-0" style={{ width: (chatsOpen ? width : 0) + RAIL_WIDTH }}>
-      {/* LABIB: top to bottom: Labib's mark; the panel toggle, Chats and My tasks (search, New agent and Hire a team are in the
-          + menu beside the workspace switcher, the owner's mock, 2026-12-04); a flexible space; a short line, the
-          computer picker, Connect apps (the Marketplace), Usage (item 49) and the person's avatar last (Settings in its menu) */}
+      {/* LABIB: top to bottom: Labib's mark; the panel toggle, Chats, My tasks, Routines, the computer picker and Connect apps
+          (the Marketplace) (wave 3, #5; search, New agent and Hire a team are in the + menu beside the workspace switcher,
+          the owner's mock, 2026-12-04); a flexible space; a short line, Usage (item 49), Settings and the person's avatar
+          last (Settings in its menu too) */}
       <LabibRail
         label={t('labib.rail.label')}
         mac={IS_MAC}
@@ -581,12 +588,16 @@ export function Sidebar() {
           <ChatsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           {/* LABIB: My tasks («مهامي»): the page in the main area; its badge counts open tasks due today or overdue */}
           <TasksRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
-        </>}
-        bottom={<>
+          {/* LABIB: Routines, then the computer and the apps (wave 3, #5, the owner's reference: chat, Tasks, Routines,
+              computer, apps) */}
+          <RoutinesRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <span className="lb-rail-plain"><ComputerMenu /></span>
           <ConnectApps />
-          {/* LABIB: Usage under the Marketplace (the owner, item 49): Settings › Usage in one press */}
+        </>}
+        bottom={<>
+          {/* LABIB: the foot keeps Usage (Settings › Usage in one press, item 49), Settings and the account (wave 3, #5) */}
           <UsageRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
+          <SettingsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <AccountButton down={down} />
         </>}
       />

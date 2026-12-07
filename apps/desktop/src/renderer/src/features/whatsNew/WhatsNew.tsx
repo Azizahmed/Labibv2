@@ -57,6 +57,9 @@ export function markWhatsNewSeen(): void {
   useWhatsNew.setState({ card: undefined });
 }
 
+/** LABIB: whether this version's notes are still unseen (Settings' column marks What's new with a dot, wave 3 #4) */
+export const useWhatsNewUnseen = (): boolean => useWhatsNew((s) => !!s.card);
+
 /** The command palette's "What's new": this version's notes (every release if none). */
 export function openWhatsNew(): void {
   const v = notesFor(RELEASES, installed())?.version;

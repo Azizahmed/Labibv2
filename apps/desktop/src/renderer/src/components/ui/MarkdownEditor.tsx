@@ -1,6 +1,7 @@
 import { memo, useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { CodeFrame } from '../rare/CodeBlock';
 import { markdownTokens } from './markdownTokens';
+import { firstStrongDir } from '@appubot/chat-core'; // LABIB: an editor whose text sets its direction (wave 3, #3a)
 import './markdownEditor.css';
 
 /** One line of the picture under the text field: its pieces, coloured. Kept per line, so typing redraws one. */
@@ -21,7 +22,16 @@ const Line = memo(function Line({ text }: { text: string }) {
  * and the keyboard are the field's own and the colours follow each keystroke. Long lines wrap under their own text,
  * clear of the numbers. Size it with `className` (a min and max height: the frame scrolls inside).
  */
-export function MarkdownEditor({ value, onChange, onKeyDown, label, ariaLabel, placeholder, accent, className, lineNumbers = true, spellCheck = false, maxLength, footer, disabled }: {
+/**
+ * LABIB: the direction an editor that follows its text reads in (wave 3, #3a): the text's first strong character, as
+ * `dir="auto"` decides, else its placeholder's (so «تعليمات لكل وكيل» starts at the right while the field is empty),
+ * else the page's (undefined).
+ */
+export function editorDir(value: string, placeholder?: string): 'rtl' | 'ltr' | undefined {
+  return firstStrongDir(value) ?? (placeholder ? firstStrongDir(placeholder) : null) ?? undefined;
+}
+
+export function MarkdownEditor({ value, onChange, onKeyDown, label, ariaLabel, placeholder, accent, className, lineNumbers = true, spellCheck = false, maxLength, footer, disabled, followText = false }: {
   value: string;
   onChange: (value: string) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -39,6 +49,12 @@ export function MarkdownEditor({ value, onChange, onKeyDown, label, ariaLabel, p
   /** a row under the text, inside the frame (a count, Save) */
   footer?: ReactNode;
   disabled?: boolean;
+  /**
+   * LABIB: plain-language text in any language (Settings › Instructions): the field reads the way its text does, and
+   * each line its own way (Arabic from the right, English from the left), the coloured lines under it in step. Only
+   * without line numbers, whose gutter sits on the left.
+   */
+  followText?: boolean;
 }) {
   const lines = useMemo(() => value.split('\n'), [value]);
   return (
@@ -52,7 +68,8 @@ export function MarkdownEditor({ value, onChange, onKeyDown, label, ariaLabel, p
       style={accent ? ({ '--ab-bot': accent } as CSSProperties) : undefined}
       footer={footer}
     >
-      <div className="md-edit">
+      {/* LABIB: the text's direction on both layers, so the caret stays on its words (followText) */}
+      <div className="md-edit" {...(followText && !lineNumbers ? { dir: editorDir(value, placeholder), 'data-follow': '' } : {})}>
         <pre aria-hidden><code>{lines.map((l, i) => <Line key={i} text={l} />)}</code></pre>
         <textarea
           value={value}

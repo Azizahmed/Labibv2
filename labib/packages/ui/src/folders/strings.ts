@@ -25,6 +25,14 @@ export const FOLDERS_EN: Table = {
   'labib.folders.missing': 'Install bubblewrap (the “bwrap” package) to keep every agent to these folders.',
   'labib.folders.cloud': 'Your cloud computer keeps each agent to its own space already. These folders apply to this computer.',
   'labib.folders.pickOnComputer': 'Choose folders on the computer itself.',
+  // a folder ready to add, from a starter that needs it ("Tidy my Downloads", wave 3 #3c)
+  'labib.folders.ready': 'Ready to add',
+  'labib.folders.readyBody': 'Agents can’t open this folder yet. Allow it and {name} can start.',
+  'labib.folders.readyBodyAll': 'Agents can’t open this folder yet. Allow it here.',
+  'labib.folders.allow': 'Allow',
+  'labib.folders.allowedNow': 'Allowed. Agents can open it from their next message.',
+  // under the starter, while Downloads isn't allowed: one tap opens Settings › Folders with it ready
+  'labib.folders.downloadsFirst': 'Allow agents to open Downloads first, in one tap.',
 };
 
 export const FOLDERS_AR: Table = {
@@ -48,4 +56,10 @@ export const FOLDERS_AR: Table = {
   'labib.folders.missing': 'ثبّت bubblewrap (الحزمة «bwrap») ليبقى كل وكيل داخل هذه المجلدات.',
   'labib.folders.cloud': 'كمبيوترك السحابي يُبقي كل وكيل في مساحته من قبل. هذه المجلدات لهذا الكمبيوتر.',
   'labib.folders.pickOnComputer': 'اختر المجلدات من الكمبيوتر نفسه.',
+  'labib.folders.ready': 'جاهز للإضافة',
+  'labib.folders.readyBody': 'لا يستطيع الوكلاء فتح هذا المجلد بعد. اسمح به ليبدأ {name}.',
+  'labib.folders.readyBodyAll': 'لا يستطيع الوكلاء فتح هذا المجلد بعد. اسمح به من هنا.',
+  'labib.folders.allow': 'اسمح',
+  'labib.folders.allowedNow': 'تم السماح. يستطيع الوكلاء فتحه من رسالتهم التالية.',
+  'labib.folders.downloadsFirst': 'اسمح أولًا للوكلاء بفتح مجلد التنزيلات، بنقرة واحدة.',
 };

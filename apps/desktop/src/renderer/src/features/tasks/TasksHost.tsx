@@ -85,12 +85,13 @@ const KIT: TasksKit = {
   Menu: Menu as unknown as TasksKit['Menu'],
 };
 
-// navigating anywhere else (a bot, a chat, a room, settings) leaves the page, as it leaves settings
+// navigating anywhere else (a bot, a chat, a room) leaves the page, as it leaves settings; Settings closes it itself, after
+// noting it was open so its back control returns here (features/settings/settingsPlace.ts, wave 3 #4)
 let wrapped = false;
 function leaveOnNavigation(): void {
   if (wrapped) return;
   wrapped = true;
-  for (const k of ['selectBot', 'selectGroup', 'openThread', 'openSettings'] as const) {
+  for (const k of ['selectBot', 'selectGroup', 'openThread'] as const) {
     const was = ui[k] as (...a: unknown[]) => void;
     (ui as Record<string, unknown>)[k] = (...a: unknown[]) => { closeTasks(); return was(...a); };
   }

@@ -67,7 +67,6 @@ export const WORKSPACES_EN: Table = {
   'labib.workspaces.error.desktop_only': 'Do this from Labib on your computer. Anything that spends money or archives a team is done there.',
   'labib.workspaces.error.other': 'That didn’t work: {message}',
   // Settings › Workspace › General
-  'labib.workspaces.settings.nav': 'General',
   'labib.workspaces.settings.desc': 'This workspace’s name and people',
   'labib.workspaces.settings.group': 'Workspace',
   'labib.workspaces.nameHint': 'Shown in the switcher, banners and invites.',
@@ -177,7 +176,6 @@ export const WORKSPACES_AR: Table = {
   'labib.workspaces.error.unavailable': 'لا يستطيع هذا الكمبيوتر فعل ذلك بعد.',
   'labib.workspaces.error.desktop_only': 'افعل هذا من لبيب على كمبيوترك، فكل ما ينفق مالًا أو يؤرشف فريقًا يُفعل هناك.',
   'labib.workspaces.error.other': 'لم ينجح ذلك: {message}',
-  'labib.workspaces.settings.nav': 'عام',
   'labib.workspaces.settings.desc': 'اسم مساحة العمل ومن يستخدمها',
   'labib.workspaces.settings.group': 'مساحة العمل',
   'labib.workspaces.nameHint': 'يظهر في المبدّل واللافتات والدعوات.',

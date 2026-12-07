@@ -24,7 +24,8 @@ export async function runRoutineNow(r: Routine): Promise<void> {
   await openThread(thread.id);
 }
 
-function RoutineRow({ r, now }: { r: Routine; now: number }) {
+// LABIB: exported for the Routines page in the main area (wave 3 #5)
+export function RoutineRow({ r, now }: { r: Routine; now: number }) {
   const toggle = (enabled: boolean) => {
     void optimisticCall('routines.update', { id: r.id, patch: { enabled } }, [{ kind: 'patch', coll: 'routines', id: r.id, fields: { enabled } }], {
       errorTitle: t('labib.ft.rt.updateFailed') /* LABIB: Arabic */, answered: (x) => ({ coll: 'routines', entity: x }),
@@ -56,7 +57,8 @@ function RoutineRow({ r, now }: { r: Routine; now: number }) {
           <Icon icon={r.deliverTo === 'notify' ? Bell : CalendarClock} size={15} />
         </span>
         <span className={cn('min-w-0 flex-1', !r.enabled && 'opacity-60')}>
-          <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:match-parent]">{r.name}</span>
+          {/* LABIB: the name starts where the row reads (Chromium reads match-parent only with its prefix; wave 3, #5) */}
+          <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:-webkit-match-parent]">{r.name}</span>
           {/* LABIB: the schedule and the line in the interface's language, logical alignment */}
           <span className="block truncate text-note text-fg-2">{cronWords(r.schedule)}</span>
           <span className="mt-0.5 block truncate text-note text-muted">
@@ -87,6 +89,22 @@ function RoutineRow({ r, now }: { r: Routine; now: number }) {
   );
 }
 
+/**
+ * LABIB: reads every routine on the computer on screen into the store (the panel and the Routines page, wave 3 #5);
+ * `busy` follows the read. Returns the cleanup that drops a late answer.
+ */
+export function readRoutines(busy: (on: boolean) => void): () => void {
+  let alive = true;
+  busy(true);
+  const from = activeComputer();
+  void call('routines.list', {}, { errorTitle: t('labib.ft.rt.loadFailed') /* LABIB: Arabic */ }).then((list) => {
+    if (!alive) return;
+    busy(false);
+    if (list) { setState({ routines: list }); remember('loaded:routines', true, from); }
+  });
+  return () => { alive = false; };
+}
+
 /** Scheduled prompts for the selected bot. */
 export function RoutinesPanel() {
   const bot = useStore(selectSelectedBot);
@@ -96,17 +114,7 @@ export function RoutinesPanel() {
   // read on this computer before: the kept list shows at once, and an empty one says so rather than spinning
   const readBefore = useStore((s) => !!s.remembered['loaded:routines']);
 
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    const from = activeComputer();
-    void call('routines.list', {}, { errorTitle: t('labib.ft.rt.loadFailed') /* LABIB: Arabic */ }).then((list) => {
-      if (!alive) return;
-      setLoading(false);
-      if (list) { setState({ routines: list }); remember('loaded:routines', true, from); }
-    });
-    return () => { alive = false; };
-  }, []);
+  useEffect(() => readRoutines(setLoading), []); // LABIB: shared with the Routines page
 
   const routines = useMemo(
     () => all.filter((r) => r.botId === bot?.id).sort((a, b) => Number(b.enabled) - Number(a.enabled) || (a.nextRunAt ?? Infinity) - (b.nextRunAt ?? Infinity)),

@@ -10,7 +10,8 @@ import { native } from '../../../lib/native';
 import { useStore } from '../../../lib/store';
 import { t } from '../../../lib/i18n';
 import { useCloudLink } from '../../cloud/cloudClient';
-import { FoldersSettings, type FoldersBridge, type FoldersKit } from '@labib/ui/folders';
+import { FoldersSettings, folderToAllow, type FoldersBridge, type FoldersKit } from '@labib/ui/folders';
+import { carryOnStarter, waitingStarter } from './folderStarter';
 import { ROW_DIVIDERS, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsGroup, updateSettings } from './shared';
 
 const KIT: FoldersKit = {
@@ -31,5 +32,10 @@ export function FoldersSection() {
     ...(here ? { pick: async () => (await native().pickFiles({ directories: true }).catch(() => [] as string[]))[0] ?? null } : {}),
     status: () => rpc('fileAccess.status', {}),
   }), [here]);
-  return <FoldersSettings kit={KIT} bridge={bridge} rules={rules} agents={agents} />;
+  // a folder a starter needs, ready to add ("Tidy my Downloads": folderStarter.ts), for the starter's agent
+  const target = useStore((s) => s.settingsTarget);
+  const path = here ? folderToAllow(target) : null;
+  const starter = waitingStarter();
+  const ready = useMemo(() => (path ? { path, ...(starter?.path === path ? { botId: starter.botId } : {}) } : null), [path, starter]);
+  return <FoldersSettings key={path ?? ''} kit={KIT} bridge={bridge} rules={rules} agents={agents} ready={ready} onAllowed={() => { if (path) carryOnStarter(path); }} />;
 }

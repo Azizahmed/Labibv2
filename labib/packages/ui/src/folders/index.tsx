@@ -11,6 +11,7 @@ import { t } from '@appubot/chat-core';
 import type { FileAccessStatus, FolderRule } from '@appubot/protocol';
 
 export { FOLDERS_AR, FOLDERS_EN } from './strings';
+export { allowFolderTarget, downloadsFolder, folderAllowedFor, folderToAllow } from './downloads';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface FoldersKit {
@@ -65,11 +66,36 @@ export function statusLine(s: FileAccessStatus | null): { text: string; warn: bo
   return { text: s.why === 'missing' ? `${t('labib.folders.rulesOnly')} ${t('labib.folders.missing')}` : t('labib.folders.rulesOnly'), warn: true };
 }
 
-export function FoldersSettings({ kit, bridge, rules, agents }: { kit: FoldersKit; bridge: FoldersBridge; rules: readonly FolderRule[]; agents: readonly AgentName[] }) {
+/**
+ * A folder ready to add, from a starter that needs it (wave 3, #3c: "Tidy my Downloads" while Downloads isn't allowed):
+ * a row at the top of the list says so, for the starter's agent (another may be picked), and Allow adds it in one tap.
+ */
+export interface ReadyFolder {
+  path: string;
+  /** the agent the starter was for: the folder is for it alone unless another choice is made */
+  botId?: string;
+}
+
+export function FoldersSettings({ kit, bridge, rules, agents, ready, onAllowed }: {
+  kit: FoldersKit; bridge: FoldersBridge; rules: readonly FolderRule[]; agents: readonly AgentName[];
+  ready?: ReadyFolder | null;
+  /** after Allow added the ready folder (the starter carries on) */
+  onAllowed?: () => void;
+}) {
   const { SettingsGroup, Button, Select, Icon } = kit;
   const [status, setStatus] = useState<FileAccessStatus | null>(null);
   const [forBot, setForBot] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const readyAgent = ready?.botId ? agents.find((a) => a.id === ready.botId) : undefined;
+  const [readyFor, setReadyFor] = useState(readyAgent?.id ?? '');
+  const waiting = !!ready && !rules.some((r) => r.path === ready.path && (!r.botIds?.length || !readyFor || r.botIds.includes(readyFor)));
+  const allow = async (): Promise<void> => {
+    if (!ready) return;
+    const next = addFolder(rules, ready.path, readyFor);
+    if (!next.already && !(await bridge.save(next.rules))) return;
+    setNote(t('labib.folders.allowedNow'));
+    onAllowed?.();
+  };
   useEffect(() => {
     let live = true;
     bridge.status().then((s) => { if (live) setStatus(s); }, () => undefined);
@@ -91,7 +117,26 @@ export function FoldersSettings({ kit, bridge, rules, agents }: { kit: FoldersKi
   return (
     <SettingsGroup title={t('labib.folders.title')} anchor="Folders agents may use" description={t('labib.folders.intro')} bare>
       <div className={kit.card} data-folders>
-        {rules.length === 0 ? (
+        {ready && waiting ? (
+          <div className={kit.row} data-folder-ready={ready.path}>
+            <div className="flex flex-wrap items-center gap-3">
+              <Icon icon={kit.icons.folder} size={17} className="shrink-0 text-accent" />
+              <div className="min-w-0 flex-1 space-y-0.5 text-start">
+                <p className={`${kit.rowTitle} truncate`} title={ready.path}><bdi dir="ltr">{ready.path}</bdi></p>
+                <p className={kit.rowDescription}>{readyAgent ? t('labib.folders.readyBody', { name: `\u2068${readyAgent.name}\u2069` /* kept whole in right to left */ }) : t('labib.folders.readyBodyAll')}</p>
+              </div>
+              <label className="flex min-w-0 items-center gap-2">
+                <span className={kit.rowDescription}>{t('labib.folders.for')}</span>
+                <Select fit value={readyFor} onChange={(e: { target: { value: string } }) => setReadyFor(e.target.value)} aria-label={t('labib.folders.for')}>
+                  <option value="">{t('labib.folders.everyAgent')}</option>
+                  {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </Select>
+              </label>
+              <Button size="sm" variant="primary" icon={kit.icons.add} onClick={() => void allow()} aria-label={`${t('labib.folders.allow')} ${ready.path}`}>{t('labib.folders.allow')}</Button>
+            </div>
+          </div>
+        ) : null}
+        {rules.length === 0 && !(ready && waiting) ? (
           <div className={kit.row}><p className={`${kit.rowDescription} text-start`}>{t('labib.folders.empty')}</p></div>
         ) : rules.map((r, i) => (
           <div key={`${r.path}-${i}`} className={kit.row} data-folder={r.path}>
