@@ -28,7 +28,7 @@ Plurals use the six Arabic forms `_zero _one _two _few _many _other`, read with 
 - Arrows, back, send and chevrons mirror in RTL, while icons with no direction stay as they are.
 - Motion `x` values and arrow-key navigation flip too.
 - Chat content takes its direction from its first strong character: `firstStrongDir` in `packages/chat-core/src/textDirection.ts`, and `dir="auto"` on inputs. Code blocks are always LTR.
-- In Arabic the sidebar sits on the right, under the window's own buttons on Windows and Linux (`--wco-right`).
+- In Arabic the sidebar sits on the right. On Windows and Linux the window buttons are the renderer's own (`@labib/ui/windowButtons`), at the end side: right in English, left in Arabic; keep that corner clear with `--wco-end` and the top with `--wco-top`, never a physical side.
 - Close buttons use the shared `CloseButton`, on the side away from the window's buttons.
 - On the phone, screens set their own direction (`ui/kit.tsx` `Screen`). Android's mirroring changes only at the next launch, so anything outside a screen sets its direction from the language itself.
 

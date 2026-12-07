@@ -87,8 +87,9 @@ export const themeBackground = (): string => (nativeTheme.shouldUseDarkColors ? 
  */
 const TOP_STRIP = 64;
 /**
- * Windows and Linux: minimize / maximize / close drawn by the system over the page's top-right corner, as tall as the
- * chat header (the renderer keeps that corner clear: --wco-right in index.css), on the header's own colour.
+ * The system's minimize / maximize / close over the page's top-right corner, as tall as the chat header, on the
+ * header's own colour. LABIB: no Labib window asks for them any more (the renderer draws its own, @labib/ui
+ * windowButtons, at the end side, and keeps that corner clear with --wco-end); kept for ipc.ts's colour sync.
  */
 export const titleBarOverlay = (): TitleBarOverlayOptions => {
   const d = nativeTheme.shouldUseDarkColors;
