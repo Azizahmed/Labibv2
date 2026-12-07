@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, threadTitle } from '@appubot/chat-core';
 import { rosterPreviewWords } from '@labib/ui/appWords'; // LABIB: a row's own words in the interface's language
-// LABIB: Hire a team beside +, the bot wizard, and the icon rail with Usage and Settings in the account menu
+// LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
 import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, LogOut, Mail, Pencil, Pin, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
@@ -33,7 +33,6 @@ import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
 import { WorkspacePanelSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the chats panel's top (findings #72, #73)
 import { LabibMark, LabibRail, PanelToggleButton, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start: Labib's mark, the chats panel's toggle (findings #72, #73, #76)
 import { ChatsRailSlot, UsageRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
-import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon in the avatar's menu (Settings › Usage's own)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 import { LabibAgentMark } from '../../features/bots/LabibAgentHost'; // LABIB: Labib's own agent's badge beside its name (item 49)
 import { PlusMenu } from '../../features/rail/PlusMenu'; // LABIB: the + beside the workspace switcher: Search, New agent, Hire a team
@@ -460,7 +459,7 @@ function ConnectApps() {
  * this hover bro on name"). The name is grey at rest and turns white under the pointer and while the menu is open.
  * The picture is the round buttons' size with their edge, centred on their line, so the foot reads as one row of circles.
  * LABIB: the rail's last icon (the owner's reference, 2026-12-01): the picture alone (unchanged), its name in its
- * tooltip and label; its menu holds Usage beside Settings ("add to the below icon both the usage and settings").
+ * tooltip and label. Usage is the rail's own icon under the Marketplace, not a row here (the owner, item 4, 2026-12-07).
  */
 function AccountButton({ down }: { down: boolean }) {
   const t = useT();
@@ -483,7 +482,6 @@ function AccountButton({ down }: { down: boolean }) {
     ...(planRows.length ? ['separator' as const] : []),
     { label: t('labib.accountMenu.mobile'), icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
     { label: t('labib.support.email'), icon: Mail, onSelect: emailSupport }, // LABIB: support is email only (no Crisp chat)
-    { label: t('settings.page.usage'), icon: SettingsChart, onSelect: () => ui.openSettings('usage') }, // LABIB: Usage, beside Settings (the owner, 2026-12-01)
     { label: t('common.settings'), icon: Settings, hint: <span dir="ltr" className="text-note text-muted">{shortcut(',')}</span> /* LABIB: the shortcut reads left to right in Arabic too */, onSelect: () => ui.openSettings() },
     ...(view?.signedIn ? ['separator' as const, { label: t('labib.accountMenu.logOut'), icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
   ];
@@ -562,7 +560,7 @@ export function Sidebar() {
     <aside className="relative flex h-full shrink-0" style={{ width: (chatsOpen ? width : 0) + RAIL_WIDTH }}>
       {/* LABIB: top to bottom: Labib's mark; the panel toggle, Chats and My tasks (search, New agent and Hire a team are in the
           + menu beside the workspace switcher, the owner's mock, 2026-12-04); a flexible space; a short line, the
-          computer picker, Connect apps (the Marketplace), Usage (item 49) and the person's avatar last (Usage and Settings in its menu) */}
+          computer picker, Connect apps (the Marketplace), Usage (item 49) and the person's avatar last (Settings in its menu) */}
       <LabibRail
         label={t('labib.rail.label')}
         mac={IS_MAC}
@@ -600,7 +598,7 @@ export function Sidebar() {
                 <li key={x.bot.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}>
                   <BotTile bot={x.bot} selected={selectedGroupId === null && x.bot.id === selectedBotId} unread={x.unread} presence={x.presence} />
                 </li>
-              // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Usage and Settings in the account menu
+              // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
               ) : (
                 <li key={x.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}><GroupPinTile group={x} selected={x.id === selectedGroupId} /></li>
               ))}

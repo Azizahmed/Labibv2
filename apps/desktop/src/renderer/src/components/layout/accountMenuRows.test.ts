@@ -41,7 +41,7 @@ describe('the account menu', async () => {
   const { Sidebar } = await import('./Sidebar');
   const { getState, setState } = await import('../../lib/store');
   const { PhoneAppDialog } = await import('../../features/settings/PhoneApps');
-  // LABIB: Usage and Settings sit under the rail's account icon (the owner's call)
+  // LABIB: Settings sits under the rail's account icon, Usage on the rail itself (the owner's call)
   const { PHONE_DOWNLOAD_URL, PHONE_IN_STORES } = await import('../../lib/links');
   const account = (state: Parameters<typeof mockCloudView>[0]) => {
     const view = mockCloudView(state);
@@ -67,16 +67,14 @@ describe('the account menu', async () => {
     expect(rows[0]).toBe('Get Labib for mobile');
   });
 
-  // LABIB: the rail's last icon, the avatar, holds both Usage and Settings (the owner, 2026-12-01), each opening its own page
-  it('has Usage just above Settings, each opening its page', () => {
+  // LABIB: the rail's last icon, the avatar, has Settings and no Usage row (the owner, item 4, 2026-12-07): Usage is the
+  // rail's own icon under the Marketplace, and the search finds it there
+  it('has no Usage row, and Settings opens its page', () => {
     const rows = account('running');
-    const at = (label: string) => rows.findIndex((r) => r !== 'separator' && r.label === label);
-    expect(at('Usage')).toBeGreaterThan(-1);
-    expect(at('Settings')).toBe(at('Usage') + 1);
-    const pick = (label: string) => (rows[at(label)] as Exclude<Row, 'separator'>).onSelect();
-    pick('Usage');
-    expect(getState().settingsSection).toBe('usage');
-    pick('Settings');
+    expect(labels(rows)).not.toContain('Usage');
+    const settings = rows.find((r): r is Exclude<Row, 'separator'> => r !== 'separator' && r.label === 'Settings');
+    expect(settings).toBeTruthy();
+    settings!.onSelect();
     expect(getState().settingsSection).toBe('general');
     setState({ settingsSection: null });
   });

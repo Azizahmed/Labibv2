@@ -72,7 +72,8 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
 }
 
 /** A line of the hero that is a field once clicked: the name, the job. */
-function InlineField({ value, placeholder, label, max, required, onSave, className }: {
+// LABIB: exported, so a team's panel (features/groups/TeamPanel) names its team the same way
+export function InlineField({ value, placeholder, label, max, required, onSave, className }: {
   value: string;
   /** what an empty one reads (a job not written yet) */
   placeholder?: string;
