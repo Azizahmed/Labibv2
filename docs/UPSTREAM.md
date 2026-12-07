@@ -23,6 +23,7 @@
 
 | الملف | التعديل | السبب | المرحلة |
 |---|---|---|---|
+| `features/chat/UserMessage.tsx`، `AgentTurn.tsx`، `Answered.tsx`، `MessageActions.tsx`، `features/groups/GroupView.tsx`، `themes/messages.css`، `index.css`، و`features/chat/chatSides.ts` و`chatSides.test.ts` (ملفان جديدان) (تحت `apps/desktop/src/renderer/src/`) | أصناف `rtl:` من `chatSides.ts` على صفوف الرسائل: رسالتك وسطورها (لم تُرسل، حاول مجددًا، عدّل، احذف) على اليمين، وفقاعات الوكيل وصورته واسمه وسطر عمله وبطاقاته (`.chat-generative`) على اليسار؛ `MessageActions` تأخذ `physical`؛ زوايا الفقاعات وذيولها في سمة الرسائل عادت إلى جهات AppuBot الأصلية | طلب المالك (الموجة 2، البند 2): في العربية رسائل الشخص يمينًا وردود الوكلاء يسارًا كما في الإنجليزية، والنص داخل الفقاعة من اليمين إلى اليسار | الموجة 2 (2026-12-07) |
 | `apps/desktop/src/main/core/services/policy.ts` | `share_page` و`list_shared_pages` و`revoke_shared_page` في `OWN_TOOLS` | `share_page` يسأل الشخص في بطاقته هو، فلا سؤال ثانٍ قبله | روابط المشاركة (2026-12-06) |
 | `apps/desktop/src/renderer/src/features/settings/settingsIcons.tsx` | أيقونة `SettingsLink` (رابط Lucide) | صف «الصفحات المشتركة» في الإعدادات | روابط المشاركة (2026-12-06) |
 | `apps/desktop/src/renderer/src/features/settings/sections/Shares.tsx` | ملف جديد: صفحة «الصفحات المشتركة» تربط `@labib/ui/shares` بأجزاء الإعدادات و`rpc` | الصفحة في الإعدادات على الكمبيوتر السحابي | روابط المشاركة (2026-12-06) |

@@ -7,7 +7,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/icons';
-import { Icon } from '../../components/ui';
+import { Icon, cn } from '../../components/ui';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
 import { useT, t as say, useLocale } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
@@ -16,6 +16,7 @@ import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from './Bubble';
 import { ChatMarkdown } from './Markdown';
 import { MessageActions } from './MessageActions';
+import { SENT_SIDE, SENT_SIDE_COLUMN, SENT_SIDE_LINE, SIDE_ROW } from './chatSides'; // LABIB: your messages on the right in Arabic too
 import { ReactionChip } from './Reactions';
 import { FileTile, ImageBox, PathChip, isPictureFile, type Picture } from './MediaParts';
 import { useCloudFiles } from '../cloud/cloudClient';
@@ -60,13 +61,13 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
   if (look === 'quiet') return null;
   if (look === 'pending') {
     return (
-      <div className="flex h-6 items-center justify-end gap-1 pe-0.5 text-[11px] text-muted" role="status">
+      <div className={cn('flex h-6 items-center justify-end gap-1 pe-0.5 text-[11px] text-muted', SENT_SIDE_LINE)} role="status">
         <Icon icon={Clock} size={11} />{waitingText(q)}
       </div>
     );
   }
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-danger" role="alert" title={q.error}>
+    <div className={cn('flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-danger', SENT_SIDE_LINE)} role="alert" title={q.error}>
       <Icon icon={AlertCircle} size={12} />{say('labib.app.c.notSent') /* LABIB: Arabic */}
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>{say('labib.app.c.tryAgain')}</button>
       <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>{say('labib.app.c.edit')}</button>
@@ -90,7 +91,7 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
   }, []);
   if (!shown) return null;
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
+    <div className={cn('flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted', SENT_SIDE_LINE)} role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{say('labib.app.c.waits', { bot: botName ? iso(botName) : say('labib.app.c.yourBot') }) /* LABIB: Arabic */}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{say('labib.app.c.stopRead')}</button>
     </div>
@@ -138,8 +139,8 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
 
   return (
     // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
-    <div data-image-gallery className="flex w-full justify-end">
-      <div className="group/msg flex max-w-[80%] min-w-0 flex-col items-end gap-px">
+    <div data-image-gallery className={cn('flex w-full justify-end', SENT_SIDE)}>
+      <div className={cn('group/msg flex max-w-[80%] min-w-0 flex-col items-end gap-px', SENT_SIDE_COLUMN)}>
         {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
         {pictures.length ? <div className="mb-1"><ImageBox pictures={pictures} /></div> : null}
         {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
@@ -148,8 +149,8 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
           <VoiceNote key={v.file.id} part={v} color={botColor} className="mb-1" />
         ))}
         {body || paths.length ? (
-          <div className="flex max-w-full min-w-0 items-center gap-1.5">
-            <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" />
+          <div className={cn('flex max-w-full min-w-0 items-center gap-1.5', SIDE_ROW)}>
+            <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" physical />
             {themed ? (
               <Bubble side="out" at={msg.createdAt} pending={!!pending} className={`w-max max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}>{inside}</Bubble>
             ) : (
@@ -161,12 +162,12 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
               </div>
             )}
           </div>
-        ) : <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" />}
+        ) : <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" physical />}
         {/* under the bubble, always shown: the bot's reaction, and "Routine" on a prompt a routine sent (you didn't type
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (
           // Messages theme: the reaction rides the bubble's bottom edge, a line of its own only when there is more to say
-          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pe-0.5 text-[11px] leading-[1.625] text-muted'}>
+          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : cn('flex h-6 items-center justify-end gap-2 pe-0.5 text-[11px] leading-[1.625] text-muted', SENT_SIDE_LINE)}>
             {themed ? null : <ReactionChip msg={msg} by="bot" botName={botName} />}
             {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />{say('labib.app.c.routine') /* LABIB: Arabic */}</span> : null}
             {/* another bot wrote it (message_bot, a group): it sits in your bubble, so say whose it is */}

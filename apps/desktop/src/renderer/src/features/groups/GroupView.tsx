@@ -31,6 +31,8 @@ import { useAppearancePrefs, useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 import { SENT_BUBBLE } from '../chat/UserMessage';
+import { AGENT_SIDE_BLOCK, AGENT_SIDE_COLUMN, AGENT_SIDE_NAME, SIDE_ROW, detailsAlign } from '../chat/chatSides'; // LABIB: English's sides in Arabic too (owner, wave 2 #2)
+import { pageIsRtl } from '../../components/ui/menuKeys';
 import { CRUMB, CRUMB_CAPSULE, CRUMB_LEAD, CRUMB_TEXT, HEADER_STRIP } from '../chat/ChatHeader';
 import { loadGroup, updateGroup, sendGroupMessage, stopGroup } from './groups'; // LABIB: New thread, Delete and the threads are the team panel's (item 3)
 
@@ -77,7 +79,7 @@ function MessageDetails({ m }: { m: GroupMessage }) {
   return (
     <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
       <Menu
-        align={m.from.kind === 'user' ? 'end' : 'start'}
+        align={detailsAlign(m.from.kind === 'user' ? 'left' : 'right', pageIsRtl()) /* LABIB: into the room's middle, whatever the language */}
         trigger={(props) => <button {...props} type="button" aria-label={t('labib.ft.gr.details') /* LABIB: Arabic */} className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
         items={[
           // LABIB: Arabic
@@ -114,7 +116,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
     return (
       // the room's grey and ink, resolved here (a custom property's var() is read where it is set), so the bubble below
       // can set --ab-fg for its own text without its fill following it
-      <div className={cn('group/msg flex w-full items-center justify-end gap-1.5 px-1', gap)} style={{ '--ab-room-sent': 'color-mix(in srgb, var(--ab-fg) 13%, var(--ab-content))', '--ab-room-sent-ink': 'var(--ab-fg)' } as React.CSSProperties}>
+      <div className={cn('group/msg flex w-full items-center justify-end gap-1.5 px-1', SIDE_ROW, gap) /* LABIB: on the right in Arabic too */} style={{ '--ab-room-sent': 'color-mix(in srgb, var(--ab-fg) 13%, var(--ab-content))', '--ab-room-sent-ink': 'var(--ab-fg)' } as React.CSSProperties}>
         <MessageDetails m={m} />
         {themed ? (
           // the Messages theme: the theme's own bubble, the run's last one with the tail
@@ -136,7 +138,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
   }
   const name = groupAuthorName(m.from);
   return (
-    <div className={cn('group/msg flex w-full items-start gap-2 px-1', gap)}>
+    <div className={cn('group/msg flex w-full items-start gap-2 px-1', SIDE_ROW, gap) /* LABIB: picture, name and bubble on the left in Arabic too */}>
       <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
       {themed ? (
         <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">
@@ -144,9 +146,9 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
           <ChatMarkdown text={text} />
         </Bubble>
       ) : (
-      <div className="flex min-w-0 flex-1 flex-col items-start">
-        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
-        <div className="flex max-w-full min-w-0 items-center gap-1.5">
+      <div className={cn('flex min-w-0 flex-1 flex-col items-start', AGENT_SIDE_COLUMN)}>
+        {first ? <div className={cn('mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold', AGENT_SIDE_NAME)} style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+        <div className={cn('flex max-w-full min-w-0 items-center gap-1.5', SIDE_ROW)}>
           <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
             <ChatMarkdown text={text} />
           </div>
@@ -167,7 +169,7 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   const t = useT(); // LABIB: in the interface's language, as a chat's working row
   if (!bot) return null;
   return (
-    <div ref={syncAnimationsToTimelineOrigin} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
+    <div ref={syncAnimationsToTimelineOrigin} role="status" className={cn('flex w-fit items-center gap-2 px-1 py-1', SIDE_ROW, AGENT_SIDE_BLOCK) /* LABIB: the agents' side, the left, in Arabic too */}>
       <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />
       <span className={cn('text-copy leading-normal text-muted', !needsYou && 'shimmer-group')}>
         {needsYou ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : <>{t('labib.app.work.botWorking', { bot: iso(bot.name) })} · <span className="tabular-nums"><LiveElapsed since={since} /></span></>}
@@ -207,7 +209,7 @@ function RoomAsks({ group, chatId }: { group: Group; chatId: string }) {
   return (
     <>
       {asks.map(({ part, bot }) => (
-        <div key={part.questionId} className="flex w-full items-end gap-2 px-1 pb-3.5">
+        <div key={part.questionId} className={cn('flex w-full items-end gap-2 px-1 pb-3.5', SIDE_ROW)}>
           <span className="w-[26px] shrink-0">{bot ? <BotAvatar bot={bot} size={26} mood="needs-you" /> : null}</span>
           <div className="min-w-0 max-w-[88%] flex-1">
             {part.form ? <FormCard part={part} botName={bot?.name ?? 'A bot'} botId={bot?.id} expired={false} /> : <QuestionCard part={part} botName={bot?.name ?? 'A bot'} expired={false} />}
