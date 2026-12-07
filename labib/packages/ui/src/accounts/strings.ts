@@ -219,7 +219,7 @@ export const ACCOUNTS_AR: Record<string, string> = {
   'labib.accounts.login.address': 'عنوان الصفحة الأخيرة',
   'labib.accounts.login.send': 'تسجيل الدخول',
   'labib.accounts.login.waiting': 'بانتظار موافقتك…',
-  'labib.accounts.login.done': 'تم تسجيل الدخول، ويمكن للوكلاء استخدام هذا الحساب الآن.',
+  'labib.accounts.login.done': 'سُجّل الدخول، ويستطيع الوكلاء استخدام هذا الحساب الآن.',
   'labib.accounts.login.failed': 'لم يكتمل تسجيل الدخول.',
   'labib.accounts.login.retry': 'حاول مجددًا',
   'labib.accounts.login.close': 'إغلاق',

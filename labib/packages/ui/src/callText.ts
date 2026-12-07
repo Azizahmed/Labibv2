@@ -32,7 +32,7 @@ export const CALL_AR: Table = {
   'labib.call.interrupt': 'مقاطعة',
   'labib.call.tapToInterrupt': 'اضغط للمقاطعة',
   'labib.call.mute': 'كتم',
-  'labib.call.unmute': 'إلغاء الكتم',
+  'labib.call.unmute': 'إلغاء كتم الصوت',
   'labib.call.end': 'إنهاء المكالمة',
   'labib.call.retry': 'إعادة المحاولة',
   'labib.call.stopped': 'توقّف الصوت',

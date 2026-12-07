@@ -196,7 +196,7 @@ describe('connecting what a hired agent needs', () => {
     expect(en).toContain('>Done<');
     await arabic();
     const ar = renderToStaticMarkup(createElement(ConnectNeeds, { name: 'حصة', apps: ['gmail', 'site:x.com'], bridge, onDone: () => {} }));
-    expect(ar).toContain('تم توظيف حصة');
+    expect(ar).toContain('وظّفت حصة');
     expect(ar).toContain('>اربط<');
     expect(ar).toContain('سجّل دخولك في إكس في متصفحك مرة واحدة');
     setLocale('en');

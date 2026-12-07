@@ -105,7 +105,7 @@ describe('a bot’s outward action on the notices', () => {
     expect(h.cards.get(outwardNoticeId('h1'))!.title).toBe('Rasikh على وشك الدفع');
     expect(h.cards.get(outwardNoticeId('h1'))!.actions![0]!.label).toBe('تراجع');
     o.settled({ id: 'h1', threadId: 't1', botId: 'b1', kind: 'pay', outcome: 'undone' });
-    expect(h.cards.get(outwardNoticeId('h1'))).toMatchObject({ title: 'تم التراجع', body: 'لم يُدفع شيء.' });
+    expect(h.cards.get(outwardNoticeId('h1'))).toMatchObject({ title: 'أُلغي', body: 'لم يُدفع شيء.' });
   });
 
   it('says what it runs in Arabic from its parts, and keeps the computer’s words from an older one', async () => {

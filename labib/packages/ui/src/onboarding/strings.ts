@@ -430,7 +430,7 @@ export const ONBOARDING_AR: Table = {
   'labib.setup.pair.e2e': 'مشفّر من طرف إلى طرف، ويعمل في البيت وخارجه.',
   'labib.setup.pair.tailscale': 'يعمل على شبكة Wi-Fi نفسها، وخارجها عبر Tailscale.',
   'labib.setup.pair.wifi': 'يعمل حين يكون جوالك على شبكة Wi-Fi نفسها التي يتصل بها {machine}.',
-  'labib.setup.pair.paired': 'تم الاقتران',
+  'labib.setup.pair.paired': 'مقترن',
   'labib.setup.pair.qr': 'رمز QR للاقتران',
   'labib.setup.pair.expired': 'انتهت صلاحية الرمز',
   'labib.setup.pair.newCode': 'رمز جديد',
@@ -497,7 +497,7 @@ export const ONBOARDING_AR: Table = {
   'labib.cloudPane.cantReach': 'تعذّر الوصول إلى {computer}',
   'labib.cloudPane.noAnswer': 'لم يستجب بعد، ولبيب يواصل المحاولة.',
   'labib.cloudPane.back': 'عُد إلى {machine}',
-  'labib.cloudPane.yourComputer': 'كمبيوتر لبيب الخاص بك',
+  'labib.cloudPane.yourComputer': 'كمبيوترك في لبيب',
   'labib.cloudPane.tryAgain': 'حاول مجددًا',
   'labib.cloudPane.settings': 'إعدادات الحساب',
 };
