@@ -1,13 +1,14 @@
 /**
  * What a chat draws, as the desktop's answers view (apps/desktop/.../chat/AgentTurn.tsx `REPLY_BUBBLE`,
- * UserMessage.tsx `SENT_BUBBLE`): the person's message in a bubble of the bot's colour at the end; the bot's reply as
- * text bubbles on its own grey wash at the start, its cards, pictures, files and forms between them in order, its work
+ * UserMessage.tsx `SENT_BUBBLE`): the person's message in a bubble of the bot's colour on the right; the bot's reply as
+ * text bubbles on its own grey wash on the left (the same sides in Arabic: core/chatSides.ts), its cards, pictures, files and forms between them in order, its work
  * folded to one "Worked for …" line above; notes and what it learned as quiet lines.
  */
 import { memo, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { sentBubble } from '@appubot/chat-core';
 import type { Bot } from '@appubot/protocol';
+import { chatSides } from '../core/chatSides';
 import { durationText, failedWords, liveStep, spotIn, stepWords, stepsTally, type Block, type BubbleSpot, type Row, type RoomRow, type Step } from '../core/chatView';
 import { retrySend, undoLearned } from '../platform/app';
 import { haptics } from '../platform/haptics';
@@ -125,7 +126,8 @@ function NoteLine({ text, level, learned }: { text: string; level: 'info' | 'war
 /** The bot's words in its bubble (a run of them shares corners). */
 function ReplyBubble({ text, spot }: { text: string; spot: BubbleSpot }) {
   const s = useStyles();
-  return <View style={[s.reply, corners(spot, 'start', radius.reply)]}><Markdown text={text} /></View>;
+  const side = chatSides(useWords().rtl); // the left in Arabic too, so its joined corners are on the left
+  return <View style={[s.reply, corners(spot, side.corner, radius.reply)]}><Markdown text={text} /></View>;
 }
 
 function BlockView({ b, bot, threadId, messageId, live, spot }: { b: Block; bot?: Pick<Bot, 'name'>; threadId: string; messageId: string; live: boolean; spot: BubbleSpot }) {
@@ -144,15 +146,16 @@ function BlockView({ b, bot, threadId, messageId, live, spot }: { b: Block; bot?
 }
 
 export const RowView = memo(function RowView({ row, bot, threadId }: { row: Row; bot?: Pick<Bot, 'id' | 'name' | 'color'>; threadId?: string }) {
-  const { t, lang } = useWords();
+  const { t, lang, rtl } = useWords();
   const s = useStyles();
+  const side = chatSides(rtl); // yours on the right, the agent's on the left, in Arabic too
   if (row.kind === 'notice') {
     return <View style={{ alignItems: 'center' }}><NoteLine text={row.text} level={row.level} {...(row.learned ? { learned: row.learned } : {})} /></View>;
   }
   if (row.kind === 'user') {
     const look = sentBubble(bot?.color ?? GREY);
     return (
-      <View style={s.mineWrap}>
+      <View style={[s.mineWrap, { alignItems: side.mine }]}>
         {row.pictures.length ? <Pictures pictures={row.pictures} /> : null}
         {row.text || row.files.length ? (
           <View style={[s.mine, { backgroundColor: look.fill }, row.state === 'sending' && { opacity: 0.7 }]}>
@@ -171,14 +174,14 @@ export const RowView = memo(function RowView({ row, bot, threadId }: { row: Row;
   const texts = row.blocks.filter((b) => b.kind === 'text');
   const live = row.streaming;
   return (
-    <View style={s.bot}>
+    <View style={[s.bot, { alignItems: side.agent }]}>
       {row.from ? <AppText size="note" tone="muted">{row.from}</AppText> : null}
       {row.steps.length ? <WorkLine steps={row.steps} live={live} {...(row.workedMs !== undefined ? { workedMs: row.workedMs } : {})} /> : null}
       {row.blocks.map((b) => (
         <BlockView key={b.key} b={b} bot={bot} threadId={threadId ?? ''} messageId={row.id} live={live} spot={b.kind === 'text' ? spotIn(texts.indexOf(b), texts.length) : 'only'} />
       ))}
       {row.working && !row.steps.length ? (
-        <View style={s.typing}>
+        <View style={[s.typing, { flexDirection: side.row }]}>
           {bot ? <BotFace bot={bot} size={22} activity={{ turn: 'thinking' }} /> : null}
           <AppText size="small" tone="muted">{t('chat.working')}</AppText>
         </View>
@@ -189,23 +192,24 @@ export const RowView = memo(function RowView({ row, bot, threadId }: { row: Row;
   );
 });
 
-/** A room's message: yours at the end; a bot's in the reply bubble with its face and name; the room's own notes centred. */
+/** A room's message: yours on the right; a bot's in the reply bubble with its face and name; the room's own notes centred. */
 export const RoomView = memo(function RoomView({ row, bots }: { row: RoomRow; bots: readonly Pick<Bot, 'id' | 'name' | 'color'>[] }) {
   const s = useStyles();
+  const side = chatSides(useWords().rtl); // yours on the right, a bot's face, name and bubble on the left, in Arabic too
   if (row.author === 'system') return <View style={{ alignItems: 'center' }}><NoteLine text={row.text} level="info" /></View>;
   if (row.author === 'you') {
     const look = sentBubble(GREY);
     return (
-      <View style={s.mineWrap}>
+      <View style={[s.mineWrap, { alignItems: side.mine }]}>
         <View style={[s.mine, { backgroundColor: look.fill }, row.sending && { opacity: 0.7 }]}><Markdown text={row.text} color={look.ink} /></View>
       </View>
     );
   }
   const bot = bots.find((b) => b.id === row.botId);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
+    <View style={{ flexDirection: side.row, alignItems: 'flex-end', gap: space.sm }}>
       {bot ? <BotFace bot={bot} size={28} /> : <View style={{ width: 28 }} />}
-      <View style={[s.bot, { flex: 1 }]}>
+      <View style={[s.bot, { alignItems: side.agent, flex: 1 }]}>
         <AppText size="note" weight="semibold" tone="muted">{row.name}</AppText>
         <ReplyBubble text={row.text} spot="only" />
       </View>
@@ -214,9 +218,9 @@ export const RoomView = memo(function RoomView({ row, bots }: { row: RoomRow; bo
 });
 
 const useStyles = makeStyles((t) => ({
-  mineWrap: { alignItems: 'flex-end', gap: space.xs },
+  mineWrap: { gap: space.xs }, // its side: chatSides
   mine: { maxWidth: '84%', borderRadius: radius.sent, paddingHorizontal: space.md, paddingVertical: 8, gap: space.sm },
-  bot: { alignItems: 'flex-start', gap: space.sm, alignSelf: 'stretch' },
+  bot: { gap: space.sm, alignSelf: 'stretch' }, // its side: chatSides
   reply: { maxWidth: '88%', backgroundColor: t.c.agentBubble, paddingHorizontal: space.md, paddingVertical: 8 },
   work: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
   steps: { backgroundColor: t.c.surface2, borderRadius: radius.controlLg, padding: space.md, gap: space.sm, alignSelf: 'stretch' },

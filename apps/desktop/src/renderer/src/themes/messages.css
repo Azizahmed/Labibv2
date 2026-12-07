@@ -91,11 +91,13 @@ html[data-theme="messages"] {
 }
 .chat-bubble--in { --bubble-fill: var(--ab-bubble-in); --bubble-line: var(--ab-bubble-in-line); }
 .chat-bubble--out { --bubble-fill: var(--ab-bubble-out); --bubble-line: var(--ab-bubble-out-line); }
-/* bubbles of one run that aren't its last: the corner toward the next one tightens */
-.chat-bubble--in[data-spot="first"], .chat-bubble--in[data-spot="middle"] { border-end-start-radius: 7px; } /* LABIB: logical, the bot's side is the right in Arabic */
-.chat-bubble--in[data-spot="middle"], .chat-bubble--in[data-spot="last"] { border-start-start-radius: 7px; }
-.chat-bubble--out[data-spot="first"], .chat-bubble--out[data-spot="middle"] { border-end-end-radius: 7px; }
-.chat-bubble--out[data-spot="middle"], .chat-bubble--out[data-spot="last"] { border-start-end-radius: 7px; }
+/* bubbles of one run that aren't its last: the corner toward the next one tightens. LABIB: the bot's bubbles sit on
+   the left and yours on the right in Arabic too (owner, wave 2 #2: features/chat/chatSides.ts), so these corners and
+   the tails below keep AppuBot's physical sides in either language; only the words inside read right to left. */
+.chat-bubble--in[data-spot="first"], .chat-bubble--in[data-spot="middle"] { border-bottom-left-radius: 7px; } /* physical */
+.chat-bubble--in[data-spot="middle"], .chat-bubble--in[data-spot="last"] { border-top-left-radius: 7px; } /* physical */
+.chat-bubble--out[data-spot="first"], .chat-bubble--out[data-spot="middle"] { border-bottom-right-radius: 7px; } /* physical */
+.chat-bubble--out[data-spot="middle"], .chat-bubble--out[data-spot="last"] { border-top-right-radius: 7px; } /* physical */
 
 /* The tail: the corner on the sender's side drooping into a point. An SVG over that corner, under the bubble's
    content (z-index -1 in the bubble's own stacking context) and over its background and border: it fills the corner
@@ -107,9 +109,6 @@ html[data-theme="messages"] {
   bottom: calc(-8px - var(--ab-bubble-hair)); left: calc(-1 * var(--ab-bubble-hair));
 }
 .chat-bubble--out > .chat-bubble-tail { left: auto; right: calc(-1 * var(--ab-bubble-hair)); transform: scaleX(-1); }
-/* LABIB: in Arabic the bot's bubbles sit on the right and yours on the left, so the tails swap sides */
-.chat-bubble:dir(rtl) > .chat-bubble-tail { left: auto; right: calc(-1 * var(--ab-bubble-hair)); transform: scaleX(-1); }
-.chat-bubble--out:dir(rtl) > .chat-bubble-tail { right: auto; left: calc(-1 * var(--ab-bubble-hair)); transform: none; }
 .chat-bubble-tail g { transform: translate(calc(var(--ab-bubble-hair) / 2), calc(var(--ab-bubble-hair) / -2)); }
 .chat-bubble-tail .fill { fill: var(--bubble-fill); }
 .chat-bubble-tail .line { fill: none; stroke: var(--bubble-line); stroke-width: var(--ab-bubble-hair); stroke-linecap: round; stroke-linejoin: round; }
@@ -140,6 +139,9 @@ html[data-theme="messages"] {
 .chat-reaction-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin-top: -15px; }
 .chat-reaction-row--out { justify-content: flex-end; padding-inline-end: 9px; }
 .chat-reaction-row--in { justify-content: flex-start; padding-inline-start: 12px; }
+/* LABIB: the bubbles keep their sides in Arabic (above), so each reaction stays on its bubble's side */
+.chat-reaction-row--out:dir(rtl) { justify-content: flex-start; padding-inline: 9px 0; }
+.chat-reaction-row--in:dir(rtl) { justify-content: flex-end; padding-inline: 0 12px; }
 html[data-theme="messages"] .chat-reaction {
   height: 24px; padding: 0 8px; border: var(--ab-bubble-hair) solid var(--ab-bubble-out-line);
   background: var(--ab-bubble-out); box-shadow: none; font-size: 14px;

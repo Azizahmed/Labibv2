@@ -2,13 +2,20 @@
  * Labib's look over AppuBot's tokens (packages/theme/src/tokens.css): the accent becomes the owl's amber, and Arabic
  * text gets Noto Naskh Arabic (SIL OFL 1.1, assets/fonts/NotoNaskhArabic-OFL.txt), one variable file for weights 400
  * to 700. Its range is Arabic only, so a Latin letter falls through to the face after it and English keeps its font.
- * The chat's stack (index.css --font-chat) takes it first too. Loaded after AppuBot's CSS by labib/wiring/renderer.ts.
+ * The chat's stack (index.css --font-chat) takes it first too, and so does the code face (--font-mono). Loaded after
+ * AppuBot's CSS by labib/wiring/renderer.ts.
  */
 @font-face { font-family: 'Noto Naskh Arabic'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('../assets/fonts/NotoNaskhArabic-Variable.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
 
 :root {
   --font-sans: "Geist Variable", "Geist", "Noto Naskh Arabic", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-chat: "Noto Naskh Arabic", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Geist Variable", "Noto Sans Devanagari", sans-serif;
+  /* Code, commands, the Markdown editors (Settings › Instructions among them), their placeholders and any font-mono field:
+     an Arabic letter in a monospace face is drawn one cell each, apart and unjoined (wave 2 #14). Naskh's range is Arabic
+     only, so it takes the Arabic and every Latin letter, digit and space falls through to JetBrains Mono as before.
+     --ab-font-mono is the Notes editor's name for the same face. */
+  --font-mono: "Noto Naskh Arabic", "JetBrains Mono Variable", "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
+  --ab-font-mono: var(--font-mono);
   --ab-accent: #c88840; --ab-accent-strong: #b06030; --ab-accent-soft: rgba(200, 136, 64, .14);
   --ab-link: #b06030; --ab-ring: color-mix(in srgb, #c88840 70%, transparent);
 }

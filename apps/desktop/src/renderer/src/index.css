@@ -338,6 +338,9 @@ html[data-glass="off"] body { background-image: none; }
    where it would read as a shine; quieter still over your own colour */
 :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .16), transparent); }
 .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .06), transparent); }
+/* LABIB: the agent's cards in a chat or a team's room (a question, a form, what went wrong: `.chat-generative`, at most
+   34rem wide) stay on the agent's side, the left, in Arabic too, as its bubbles do (features/chat/chatSides.ts) */
+.chat-generative:dir(rtl) { margin-inline-start: auto; }
 .dark :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .03), transparent); }
 .dark .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .01), transparent); }
 /* your message in the bot's colour: everything inside takes the bubble's ink (set inline as --ab-fg/--ab-link) */

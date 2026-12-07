@@ -1,6 +1,7 @@
 /**
  * The My tasks page («مهامي»), in the main area where the chat usually is: its title, the view tabs Tasks · Schedule ·
- * Notes (Gantt comes in the next round: the owner's decision 5), and the view. The one ✕ closes it (and Escape).
+ * Notes (Gantt comes in the next round: the owner's decision 5), and the view. The one ✕ closes it (and Escape); it sits
+ * away from the window's own buttons (the inline start on Windows and Linux), never under them.
  * Notes (the owner's gonote, with its CodeMirror editor) is loaded the first time its tab opens, never before.
  * Tasks is a board (a column per state, cards dragged between them) or the list, by the Board | List switch beside the
  * tabs; the window remembers the one picked.
@@ -56,8 +57,9 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
     <div className="lb-tasks">
       <header className="lb-tasks-head">
         <div className="lb-tasks-headrow2">
+          {/* the page reaches the window's top edge: its ✕ sits away from the window's own buttons (CloseButton.tsx) */}
+          <CloseButton place="away" onClose={closeTasks} label={t('labib.tasks.close')} />
           <h1 className="lb-tasks-h1"><span className="lb-tasks-logo"><ListChecks size={15} /></span>{t('labib.tasks.title')}</h1>
-          <CloseButton onClose={closeTasks} label={t('labib.tasks.close')} />
         </div>
         <div className="lb-tasks-tabs" role="tablist" aria-label={t('labib.tasks.views')}>
           {VIEWS.filter((v) => v.id !== 'notes' || notes).map(({ id, icon: Icon }) => (

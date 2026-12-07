@@ -29,6 +29,7 @@ import { QuestionCard } from './QuestionCard';
 import { FormCard } from './FormCard';
 import { ReactionChip } from './Reactions';
 import { MessageActions } from './MessageActions';
+import { AGENT_SIDE_BLOCK, AGENT_SIDE_BOX, AGENT_SIDE_NAME, AGENT_SIDE_SELF, SIDE_ROW } from './chatSides'; // LABIB: the agents' replies on the left in Arabic too
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
@@ -77,9 +78,10 @@ interface Ctx {
 /** A text message's corners (16px): bubbles of one run join like a messaging app's, the corners between them on the bot's side tightened to 4px. */
 export const BUBBLE_CORNERS: Record<BubbleSpot, string> = {
   only: 'squircle rounded-[16px]',
-  first: 'squircle rounded-[16px] rounded-es-[4px]',
-  middle: 'squircle rounded-[16px] rounded-s-[4px]',
-  last: 'squircle rounded-[16px] rounded-ss-[4px]',
+  // LABIB: the bot's bubbles stay on the left in Arabic (chatSides.ts), so the tight corners stay on the left too
+  first: 'squircle rounded-[16px] rounded-es-[4px] rtl:rounded-es-[16px] rtl:rounded-ee-[4px]',
+  middle: 'squircle rounded-[16px] rounded-s-[4px] rtl:rounded-s-[16px] rtl:rounded-e-[4px]',
+  last: 'squircle rounded-[16px] rounded-ss-[4px] rtl:rounded-ss-[16px] rtl:rounded-se-[4px]',
 };
 
 /** The reply's text bubbles in order, each with its place in the run (the corners of a chat's grouped messages). */
@@ -103,7 +105,7 @@ function ReplyBubble({ children, actions, spot = 'only', at }: { children: React
   const themed = useMessagesTheme();
   // each bubble with its own hover actions on its right, centred on it
   return (
-    <div className="group/msg flex min-w-0 items-center justify-start gap-1.5">
+    <div className={cn('group/msg flex min-w-0 items-center justify-start gap-1.5', SIDE_ROW) /* LABIB: on the left in Arabic too */}>
       {themed ? (
         // the theme's bubble: the run's last one carries the tail, a settled one its time
         <Bubble side="in" spot={spot} at={at} className="w-fit max-w-[88%]">{children}</Bubble>
@@ -130,13 +132,13 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     }
     case 'thought': return <ThoughtRow text={part.text} />;
     case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
-    case 'file': return <FileTile file={part.file} />;
+    case 'file': return ctx.bubble ? <div className={AGENT_SIDE_BOX}><FileTile file={part.file} /></div> : <FileTile file={part.file} />; // LABIB: the reply's side in Arabic
     case 'page': return <PagePart part={part} />;
     // LABIB: a bot's card (show_component), the reply's width
     case 'component': return ctx.threadId && ctx.messageId ? <CardPart part={part} threadId={ctx.threadId} messageId={ctx.messageId} /> : null;
     case 'app': return <McpAppCard part={part} bridge={mcpAppsBridge} />; // LABIB: MCP Apps
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
-    case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
+    case 'voice': return <VoiceNote part={part} color={ctx.botColor} className={cn('self-start', ctx.bubble && AGENT_SIDE_SELF)} />;
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
     case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} restarted={ctx.restarted} />;
     case 'system': return <Notice part={part} />;
@@ -160,7 +162,7 @@ function blocks(items: Indexed[], ctx: Ctx): ReactNode[] {
       const run: Picture[] = [first];
       let next: Picture | undefined;
       while (k + 1 < items.length && (next = pictureOf(items[k + 1]!.part))) { run.push(next); k++; }
-      out.push(<ImageBox key={`img${item.index}`} pictures={run} />);
+      out.push(ctx.bubble ? <div key={`img${item.index}`} className={AGENT_SIDE_BOX}><ImageBox pictures={run} /></div> : <ImageBox key={`img${item.index}`} pictures={run} />); // LABIB: the reply's side in Arabic
     } else if (item.part.type === 'image') {
       continue;
     } else {
@@ -291,7 +293,7 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
   return (
     <AiStatus
       ref={syncAnimationsToTimelineOrigin}
-      className="py-1"
+      className={cn('py-1', SIDE_ROW, AGENT_SIDE_BLOCK) /* LABIB: the agent's side, the left, in Arabic too */}
       state={needsYou ? 'needs-you' : 'working'}
       states={WORKING_STATES}
       label={label}
@@ -361,14 +363,14 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
         // its bubbles, each with its own actions on its right (copy copies that bubble; react reacts to the reply)
         <Flow
           list={answer}
-          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer), bubbleActions: (_i, text) => <MessageActions text={text} msg={msg} at={endAt} side="right" sentLabel="Replied" /> }}
+          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer), bubbleActions: (_i, text) => <MessageActions text={text} msg={msg} at={endAt} side="right" physical sentLabel="Replied" /> /* LABIB: beside a bubble that stays on the left in Arabic */ }}
         />
       ) : answer.length ? <Flow list={answer} ctx={ctx} /> : null}
       {/* what went wrong and what fixes it, as a card (never a red line): FailureCard.tsx */}
       {failed ? <div className={answer.length ? 'mt-1.5' : undefined}><FailureCard msg={msg} botName={ctx.botName} /></div> : null}
       {changes.length && !answers ? <ChangesCard files={changes} cwd={cwd} /> : null}
       {/* your reaction stays visible under the reply; click it to take it back */}
-      {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : 'mt-1'}><ReactionChip msg={msg} by="user" /></div> : null}
+      {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : cn('mt-1', answers && 'rtl:text-end') /* LABIB: under the reply, on the left in Arabic too */}><ReactionChip msg={msg} by="user" /></div> : null}
       {answerText && !answers ? (
         // the full view: the same actions under the turn, shown while it is hovered; the first pulls left by its own
         // inset so its glyph lines up with the text
@@ -388,10 +390,10 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
 function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>; children: ReactNode }) {
   const bot = useStore((s) => s.bots.find((b) => b.id === from.botId));
   return (
-    <div className="flex items-start gap-2">
+    <div className={cn('flex items-start gap-2', SIDE_ROW) /* LABIB: picture and name on the left in Arabic too */}>
       <span className="w-[28px] shrink-0"><BotAvatar bot={bot} size={28} still /></span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
+        <div className={cn('mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold', AGENT_SIDE_NAME)} style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
         {children}
       </div>
     </div>

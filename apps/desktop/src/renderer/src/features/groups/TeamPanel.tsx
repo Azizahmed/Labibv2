@@ -6,7 +6,7 @@
  * opens that agent's own panel; Edit team at its top and Delete team, asked first, under the list) and Computer, the
  * computer's screen, on a remote computer only as before. RightPanel draws its ✕ and width around it. A row's name, job
  * and last message each take their own direction (dir="auto"), so an English line in the Arabic panel is cut at its own
- * end, not its start; the full-width ones keep the panel's alignment while they fit ([text-align:match-parent]).
+ * end, not its start; the full-width ones keep the panel's alignment while they fit ([text-align:-webkit-match-parent]).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { currentGroupChat, groupChats, stripMarkdown, type Bot, type Group, type GroupChat } from '@appubot/protocol';
@@ -16,7 +16,7 @@ import { jobWords } from '@labib/ui/chatWords';
 import { MessageSquare, Pencil, SquarePen, Trash2 } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Spinner, cn, type TabItem } from '../../components/ui';
 import { PanelTabs } from '../../components/ui/PanelTabs';
-import { PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
+import { NEW_CHAT_ROW, PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { InlineField } from '../bots/BotHero';
 import { ComputerPanel } from '../cloud/ComputerPanel';
@@ -77,7 +77,7 @@ function TeamThreads({ group }: { group: Group }) {
   };
   return (
     <div className="flex h-full flex-col">
-      <PanelHeader actions={<Button variant="secondary" size="sm" icon={SquarePen} loading={starting} onClick={() => void start()}>{t('labib.ft.gr.newThread')}</Button>} />
+      <PanelHeader className={NEW_CHAT_ROW} /* LABIB: at the start, as in the agent's panel */ actions={<Button variant="secondary" size="sm" icon={SquarePen} loading={starting} onClick={() => void start()}>{t('labib.ft.gr.newThread')}</Button>} />
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24">
         {chats.length ? (
           <div role="listbox" aria-label={t('labib.ft.team.threadsOf', { name: iso(group.name) })}>
@@ -101,7 +101,7 @@ function TeamThreads({ group }: { group: Group }) {
                     {busy.has(c.id) ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
                     <time className="shrink-0 text-note tabular-nums text-muted">{rosterTime(c.lastActiveAt ?? c.createdAt, now)}</time>
                   </span>
-                  <span dir="auto" className="truncate text-ui leading-[17px] text-muted [text-align:match-parent]">{preview || t('labib.app.thread.noMessages')}</span>
+                  <span dir="auto" className="truncate text-ui leading-[17px] text-muted [text-align:-webkit-match-parent]">{preview || t('labib.app.thread.noMessages')}</span>
                 </button>
               );
             })}
@@ -134,7 +134,7 @@ export function TeamMembers({ group, members }: { group: Group; members: Bot[] }
                     <span dir="auto" className="min-w-0 truncate text-copy font-medium text-fg">{b.name}</span>
                     {b.id === group.leadId ? <span className="shrink-0 rounded-full bg-surface-2 px-1.5 text-note text-muted">{t('labib.ft.gr.lead')}</span> : null}
                   </span>
-                  {b.job ? <span dir="auto" className="truncate text-ui leading-[17px] text-muted [text-align:match-parent]">{jobWords(b.job)}</span> : null}
+                  {b.job ? <span dir="auto" className="truncate text-ui leading-[17px] text-muted [text-align:-webkit-match-parent]">{jobWords(b.job)}</span> : null}
                 </span>
               </button>
             </li>
