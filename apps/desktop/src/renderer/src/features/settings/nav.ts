@@ -62,6 +62,10 @@ export const SETTINGS_NAV_GROUPS: { id: SettingsGroupId; label: string }[] = [
  */
 export const SHOW_COMPUTER_SETTINGS = COMPUTER_USE;
 
+/** LABIB: the Connectivity page's name (`labib.set.title.connectivity`), which its search row is found by too */
+export const CONNECTIVITY_TITLE = 'Connectivity';
+const CONNECTIVITY_KEY = 'labib.set.title.connectivity';
+
 /** Settings › Vault's section: the search finds it by this title. */
 export const VAULT_TITLE = 'Saved items';
 /** Settings › Apps' own MCP servers */
@@ -87,7 +91,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('apps', AppsAdd),
   page('vault', SettingsVault),
   page('voice', SettingsMic),
-  page('channels', SettingsSend),
+  // LABIB: Telegram's page is Connectivity now, as it holds Slack, Discord, WhatsApp and Teams too (wave 2, #12)
+  { id: 'channels', icon: SettingsSend, get label() { return t(CONNECTIVITY_KEY); }, get description() { return t('labib.set.connectivity.desc'); } },
   page('transfer', SettingsUpload),
   page('import', SettingsDownload),
   page('general', SettingsGear),
@@ -307,6 +312,8 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'transfer', title: TRANSFER_VAULT_TITLE, keywords: 'transfer vault passwords logins api keys contact bring copy carry from mac' },
   { section: 'transfer', title: TRANSFER_GIT_TITLE, keywords: 'transfer git github token sign in ssh key commit name email gh' },
   { section: 'transfer', title: TRANSFER_FILES_TITLE, keywords: 'transfer files folders mac read write save changes access documents desktop link lend' },
+  // LABIB: the page itself, found by the systems it connects
+  { section: 'channels', title: CONNECTIVITY_TITLE, keywords: 'telegram slack discord whatsapp microsoft teams messaging chat channels connect تيليجرام واتساب' },
   { section: 'channels', title: 'Telegram bot', keywords: 'channel messaging enable' },
   { section: 'channels', title: 'Bot token', keywords: 'telegram botfather' },
   { section: 'channels', title: 'Allowed users', keywords: 'telegram username pair' },

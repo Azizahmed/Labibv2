@@ -126,3 +126,22 @@ html[data-labib-theme="labib"] .lb-btn[data-variant="primary"]:disabled { box-sh
 html[data-labib-theme="labib"] :is(button, a, [role="radio"], [role="tab"], [role="switch"]):focus-visible {
   outline: 2px solid var(--ab-ring); outline-offset: 2px;
 }
+
+/*
+ * Settings (apps/desktop features/settings/settings.css) draws itself in the reference's neutral greys, white and
+ * #121212, whatever the look; under the Labib theme it takes the kit's palette instead, as the app round it does
+ * (wave 2, #7): the page the cream (dark: the green-black ground), the menu down its side the sidebar's sunken tone,
+ * the cards raised on the page, the kit's lines, and a switch that is on in the accent. Tokens only, so a background
+ * tint chosen under Appearance still carries into it, and light and dark follow `.dark`.
+ */
+html[data-labib-theme="labib"] .settings-sheet {
+  --ab-content: var(--ab-tone-page); --ab-fg: var(--lb-ink); --ab-fg-2: color-mix(in srgb, var(--lb-ink) 82%, transparent);
+  --ab-muted: var(--lb-ink-muted); --ab-hairline: var(--lb-line);
+  --st-card: var(--ab-tone-raised); --st-card-edge: var(--lb-line); --st-card-hover: color-mix(in srgb, var(--lb-ink) 4%, var(--ab-tone-raised));
+  --st-selected: color-mix(in srgb, var(--lb-ink) 9%, transparent); --st-hover: color-mix(in srgb, var(--lb-ink) 5%, transparent);
+  --st-divider: var(--lb-line); --st-field-edge: var(--lb-line);
+  --st-button: color-mix(in srgb, var(--lb-ink) 6%, var(--ab-tone-raised)); --st-button-hover: color-mix(in srgb, var(--lb-ink) 10%, var(--ab-tone-raised));
+  --st-button-edge: var(--lb-line);
+  --st-label: var(--lb-ink-muted); --st-on: var(--ab-accent); --st-off: var(--lb-line); --st-avatar: var(--lb-surface-sunken);
+}
+html[data-labib-theme="labib"] .settings-sheet > nav { background: var(--ab-tone-side); }

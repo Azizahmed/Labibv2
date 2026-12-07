@@ -161,4 +161,37 @@ describe('the tab row', () => {
     expect(css).not.toMatch(/(?:^|[\s;{])(?:left|right|margin-left|margin-right|padding-left|padding-right|border-left|border-right|text-align)\s*:/m);
     expect(t('labib.settings.tabs', { section: 'Integrations & data' })).toBe('Integrations & data pages');
   });
+
+  /** a rule's body by its exact selector */
+  const css = readFileSync(join(__dirname, '../src/settingsGroups/settingsGroups.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (selector: string): string => {
+    const at = css.indexOf(`${selector} {`);
+    expect(at, selector).toBeGreaterThanOrEqual(0);
+    return css.slice(at, css.indexOf('}', at));
+  };
+
+  it('is centred on one line, scrolling sideways rather than wrapping (wave 2, #10)', () => {
+    const row = rule('.lb-settings-tabs');
+    expect(row).toMatch(/flex-wrap: nowrap/);
+    expect(row).toMatch(/overflow-x: auto/);
+    expect(row).not.toMatch(/justify-content: center/); // it would cut off the start of a row too wide to fit
+    expect(rule('.lb-settings-tab:first-child')).toMatch(/margin-inline-start: auto/);
+    expect(rule('.lb-settings-tab:last-child')).toMatch(/margin-inline-end: auto/);
+    expect(rule('.lb-settings-tab')).toMatch(/flex: none/);
+    // tight enough for Integrations & data's eight tabs in the window's width
+    expect(Number(/column-gap: (\d+)px/.exec(row)![1])).toBeLessThanOrEqual(8);
+    expect(Number(/padding-inline: (\d+)px/.exec(rule('.lb-settings-tab'))![1])).toBeLessThanOrEqual(6);
+  });
+
+  it('marks the open tab with its underline alone, a ring for the keyboard only (wave 2, #10)', () => {
+    expect(rule('.lb-settings-tab:focus')).toMatch(/outline: none/);
+    const ring = rule(".lb-settings-tabs .lb-settings-tab[role='tab']:focus-visible");
+    expect(ring).toMatch(/outline: 2px solid var\(--ab-ring\)/);
+    expect(ring).toMatch(/outline-offset: -2px/);
+    // no box anywhere else: only :focus-visible draws an outline, and the open tab no border but its line
+    for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      if (/outline:\s*(?!none)\S/.test(m[2]!)) expect(m[1]!.trim()).toMatch(/:focus-visible$/);
+    }
+    expect(rule(".lb-settings-tab[aria-selected='true']")).not.toMatch(/outline|box-shadow|border:/);
+  });
 });
