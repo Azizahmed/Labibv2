@@ -12,20 +12,11 @@
 }
 /* macOS in English: the traffic lights (16px in, 15px down) sit over the rail's top */
 html:not([dir='rtl']) .lb-rail[data-mac] { padding-block-start: 44px; }
-/* Windows and Linux in Arabic: the window's own buttons sit over the rail (the window's right) */
-html[dir='rtl'][data-platform='win32'] .lb-rail, html[dir='rtl'][data-platform='linux'] .lb-rail {
-  padding-block-start: calc(10px + var(--wco-top, 0px));
-  position: relative;
-}
 /*
- * The system draws those buttons on one block of one colour (@labib/ui titleBar), wider than the rail: over the rail's
- * top and the chats panel's. Under the block the rail shows the panel's tone (the window's coat) instead of its own
- * tint and edge, so the block sits on one tone rather than ending in the middle of a second one.
+ * Windows and Linux: Labib draws the window's buttons at the top strip's inline end (@labib/ui windowButtons), the side
+ * away from the rail in either language, and the headers there keep clear by --wco-end. So the rail and the chats
+ * panel start at the window's top in Arabic as in English: no --wco-top room here.
  */
-html[dir='rtl'][data-platform='win32'] .lb-rail::before, html[dir='rtl'][data-platform='linux'] .lb-rail::before {
-  content: ''; position: absolute; inset-block-start: 0; inset-inline: 0 -1px; block-size: var(--wco-top, 0px);
-  background: var(--ab-coat); pointer-events: none;
-}
 
 .lb-rail-mark:empty { display: none; }
 .lb-rail-mark { display: grid; place-items: center; margin-block-end: 14px; }
@@ -66,15 +57,11 @@ html[dir='rtl'] .lb-rail-flip { transform: scaleX(-1); }
 
 /*
  * The chats panel's top beside the rail (finding #72): the workspace button ("Personal"), full width. It drags the
- * window around the button. In Arabic on Windows and Linux the window's own buttons (wider than the rail) sit over the
- * panel's top too, so the button goes under them.
+ * window around the button.
  */
 .lb-rail-panelbar {
   display: flex; align-items: center; flex-shrink: 0; min-height: 64px; padding: 10px 10px 6px;
   -webkit-app-region: drag;
-}
-html[dir='rtl'][data-platform='win32'] .lb-rail-panelbar, html[dir='rtl'][data-platform='linux'] .lb-rail-panelbar {
-  padding-block-start: calc(6px + var(--wco-top, 0px));
 }
 
 /*

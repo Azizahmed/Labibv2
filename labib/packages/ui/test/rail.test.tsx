@@ -51,12 +51,20 @@ describe('the icon rail', () => {
   });
 
   it('is 60px wide, and its CSS is logical only, so it mirrors in Arabic', () => {
-    // (the chats panel's top goes under the window's own buttons in Arabic on Windows and Linux)
     expect(RAIL_WIDTH).toBe(60);
     const css = readFileSync(join(__dirname, '../src/rail/rail.css'), 'utf8');
     expect(css).toContain(`width: ${RAIL_WIDTH}px`);
     expect(css).toContain('border-inline-end: 1px solid');
     expect(css).not.toMatch(/(?:margin|padding|border)-(?:left|right)\b|\b(?:left|right):|text-align: (?:left|right)/);
+  });
+
+  it('starts at the window\'s top in Arabic as in English on Windows and Linux: the window\'s buttons sit at the other end', () => {
+    // Labib draws them at the top strip's inline end (windowButtons.css), away from the rail; the headers there clear them
+    const css = readFileSync(join(__dirname, '../src/rail/rail.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toContain('--wco-top');
+    expect(css).not.toMatch(/\[dir='rtl'\]\[data-platform/);
+    const buttons = readFileSync(join(__dirname, '../src/windowButtons/windowButtons.css'), 'utf8');
+    expect(buttons).toContain('inset-inline-end: 0');
   });
 
   it('has its words in English and in Arabic', async () => {

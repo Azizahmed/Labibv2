@@ -198,7 +198,8 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
         className={TILE_BUTTON}
       >
         <span className="grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}><GroupTile members={members} size={PINNED_AVATAR} /></span>
-        <span className={cn(TILE_NAME, 'max-w-full')}>{group.name}</span>
+        {/* LABIB: a name keeps its own direction, so an English one is cut at its own end in Arabic */}
+        <span dir="auto" className={cn(TILE_NAME, 'max-w-full')}>{group.name}</span>
       </button>
       <GroupRowMenu group={group} className="top-1.5 end-1.5" />
     </div>
@@ -308,7 +309,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
           ) : null}
         </span>
         <span className="flex max-w-full min-w-0 items-center">
-          <span className={TILE_NAME}>{bot.name}</span>
+          <span dir="auto" className={TILE_NAME}>{bot.name}</span>
           <LabibAgentMark botId={bot.id} size={12} /* LABIB: Labib's own agent's badge (item 49) */ />
         </span>
       </button>

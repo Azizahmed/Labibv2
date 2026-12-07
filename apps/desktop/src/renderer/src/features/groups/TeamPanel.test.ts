@@ -66,6 +66,17 @@ describe('a team\'s side panel', async () => {
     expect(teamAbout(group, [])).toBe('No bots yet');
   });
 
+  it('isolates each name in the members line once, in Arabic, so none of them goes blank', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 30));
+    const line = teamAbout(group, teamMembers(group, bots));
+    setLocale('en');
+    // a name wrapped twice (FSI FSI … PDI PDI) is drawn 0 px wide when Noto Naskh leads the font stack
+    expect(line).not.toMatch(/\u2068\u2068|\u2069\u2069/);
+    for (const name of ['Adel', 'Rana', 'Hisham']) expect(line).toContain(`\u2068${name}\u2069`);
+    expect(line).toContain('بقيادة');
+  });
+
   it('lists the members, each opening its own panel, with Edit team and Delete team', () => {
     const html = renderToStaticMarkup(createElement(TeamMembers, { group, members: teamMembers(group, bots) }));
     for (const name of ['Adel', 'Rana', 'Hisham']) expect(html).toContain(`aria-label="Open ${name}’s panel"`);
@@ -73,6 +84,20 @@ describe('a team\'s side panel', async () => {
     expect(html).toContain('>Lead<');
     expect(html).toContain('Edit team');
     expect(html).toContain('Delete team');
+  });
+
+  it('cuts an English name, job or message at its own end in the Arabic panel', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 30));
+    const members = renderToStaticMarkup(createElement(TeamMembers, { group, members: teamMembers(group, bots) }));
+    const threads = panel();
+    setLocale('en');
+    // each one-line text is its own paragraph (dir="auto" on the element that truncates), not a <bdi> inside an RTL one
+    expect(members).toMatch(/<span dir="auto" class="[^"]*truncate[^"]*">Adel<\/span>/);
+    expect(members).toMatch(/<span dir="auto" class="[^"]*truncate[^"]*">Drafts customer replies<\/span>/);
+    expect(threads).toMatch(/<span dir="auto" class="[^"]*truncate[^"]*">Refund for order 1182<\/span>/);
+    expect(threads).toMatch(/<span dir="auto" class="[^"]*truncate[^"]*">Sent the refund<\/span>/);
+    expect(members + threads).not.toMatch(/truncate[^"]*"><bdi>/);
   });
 
   it('opens a member\'s own panel from the team\'s', () => {

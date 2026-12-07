@@ -56,7 +56,7 @@ function RoutineRow({ r, now }: { r: Routine; now: number }) {
           <Icon icon={r.deliverTo === 'notify' ? Bell : CalendarClock} size={15} />
         </span>
         <span className={cn('min-w-0 flex-1', !r.enabled && 'opacity-60')}>
-          <span className="block truncate text-copy font-medium text-fg">{r.name}</span>
+          <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:match-parent]">{r.name}</span>
           {/* LABIB: the schedule and the line in the interface's language, logical alignment */}
           <span className="block truncate text-note text-fg-2">{cronWords(r.schedule)}</span>
           <span className="mt-0.5 block truncate text-note text-muted">

@@ -4,8 +4,9 @@
  * the team's picture, its name (changed where it stands, BotHero's `InlineField`) and who is in it, then the panel's
  * tabs (`PanelTabs`): Threads (New thread at its top, then the team's threads, a click opens one), Members (each member
  * opens that agent's own panel; Edit team at its top and Delete team, asked first, under the list) and Computer, the
- * computer's screen, on a remote computer only as before. RightPanel draws its ✕ and width around it. Names and
- * messages sit in <bdi>, so a row lines up with the panel's language whatever language the name is in.
+ * computer's screen, on a remote computer only as before. RightPanel draws its ✕ and width around it. A row's name, job
+ * and last message each take their own direction (dir="auto"), so an English line in the Arabic panel is cut at its own
+ * end, not its start; the full-width ones keep the panel's alignment while they fit ([text-align:match-parent]).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { currentGroupChat, groupChats, stripMarkdown, type Bot, type Group, type GroupChat } from '@appubot/protocol';
@@ -52,7 +53,7 @@ export function teamMembers(group: Group, bots: Bot[]): Bot[] {
 /** who is in the team, under its name: "Adel, Rana and Hisham, led by Rana" */
 export function teamAbout(group: Group, members: Bot[]): string {
   if (!members.length) return t('labib.ft.gr.noBotsYet');
-  const who = listWords(members.map((b) => iso(b.name)));
+  const who = listWords(members.map((b) => b.name)); // listWords isolates each name itself: twice hides it in Naskh
   const lead = members.find((b) => b.id === group.leadId);
   return lead ? t('labib.ft.team.led', { who, lead: iso(lead.name) }) : who;
 }
@@ -95,12 +96,12 @@ function TeamThreads({ group }: { group: Group }) {
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="min-w-0 truncate text-copy text-fg"><bdi>{chatName(c)}</bdi></span>
+                    <span dir="auto" className="min-w-0 truncate text-copy text-fg">{chatName(c)}</span>
                     <span className="min-w-1 flex-1" />
                     {busy.has(c.id) ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
                     <time className="shrink-0 text-note tabular-nums text-muted">{rosterTime(c.lastActiveAt ?? c.createdAt, now)}</time>
                   </span>
-                  <span className="truncate text-ui leading-[17px] text-muted"><bdi>{preview || t('labib.app.thread.noMessages')}</bdi></span>
+                  <span dir="auto" className="truncate text-ui leading-[17px] text-muted [text-align:match-parent]">{preview || t('labib.app.thread.noMessages')}</span>
                 </button>
               );
             })}
@@ -130,10 +131,10 @@ export function TeamMembers({ group, members }: { group: Group; members: Bot[] }
                 <BotAvatar bot={b} size={32} still={!group.working.includes(b.id)} mood={group.working.includes(b.id) ? 'working' : 'rest'} />
                 <span className="flex min-w-0 flex-1 flex-col gap-px">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="min-w-0 truncate text-copy font-medium text-fg"><bdi>{b.name}</bdi></span>
+                    <span dir="auto" className="min-w-0 truncate text-copy font-medium text-fg">{b.name}</span>
                     {b.id === group.leadId ? <span className="shrink-0 rounded-full bg-surface-2 px-1.5 text-note text-muted">{t('labib.ft.gr.lead')}</span> : null}
                   </span>
-                  {b.job ? <span className="truncate text-ui leading-[17px] text-muted"><bdi>{jobWords(b.job)}</bdi></span> : null}
+                  {b.job ? <span dir="auto" className="truncate text-ui leading-[17px] text-muted [text-align:match-parent]">{jobWords(b.job)}</span> : null}
                 </span>
               </button>
             </li>
