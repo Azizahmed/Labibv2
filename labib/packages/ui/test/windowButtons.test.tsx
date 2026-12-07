@@ -42,4 +42,12 @@ describe('the window buttons', () => {
     expect(css).toMatch(/\.lb-window-buttons \{[^}]*inset-inline-end: 0/);
     expect(css).not.toMatch(/(^|[\s;{])(left|right)\s*:/m);
   });
+
+  it('says their hover labels in the new language the moment it changes, without a restart (wave 3 #3b)', () => {
+    // App.tsx, which holds them, doesn't draw again on a switch of language: the buttons listen for it themselves
+    const src = readFileSync(join(__dirname, '../src/windowButtons/WindowButtons.tsx'), 'utf8');
+    const body = src.slice(src.indexOf('export function WindowButtons'));
+    expect(body).toMatch(/^\s*useLang\(\);/m);
+    expect(body.indexOf('useLang()')).toBeLessThan(body.indexOf('return ('));
+  });
 });
