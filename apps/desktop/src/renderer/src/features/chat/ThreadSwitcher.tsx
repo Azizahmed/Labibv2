@@ -72,7 +72,8 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
               {unread ? <span role="img" aria-label={tr('sidebar.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
               <time className="shrink-0 text-note tabular-nums text-muted transition-opacity group-hover/thread:opacity-0">{rosterTime(t.updatedAt, now)}</time>
             </span>
-            <span dir="auto" className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('labib.app.thread.noMessages')}</span>
+            {/* LABIB: its own direction for its own cut (dir=auto), and the panel's alignment while it fits, as the title's (owner, wave 2 #13) */}
+            <span dir="auto" className={cn('truncate text-ui leading-[17px] [text-align:-webkit-match-parent]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('labib.app.thread.noMessages')}</span>
           </button>
           {/* hover actions sit over the time */}
           <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">
