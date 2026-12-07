@@ -131,10 +131,11 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   const shown = useShownPages();
   const searching = query.trim().length > 0;
 
-  // LABIB: four rows, one per section (the owner's ask 2026-12-04); a row opens its section on the tab last open in it
+  // LABIB: four rows, one per section (the owner's ask 2026-12-04); a row opens its section on the tab last open in it.
+  // 10px between them, so each reads as an entry of its own (wave 2, #6)
   const group = settingsGroupOf(active)?.id ?? 'general';
   const rows = (
-    <ul className="flex flex-col gap-0.5">
+    <ul className="flex flex-col gap-2.5">
       {SETTINGS_GROUPS.map(({ id }) => {
         const on = !searching && id === group; // LABIB: the open section's row
         return (
@@ -245,8 +246,9 @@ function SettingsResults({ results, at, setAt, onPick }: {
 }
 
 /**
- * LABIB: the section's page: its name (✕ sits at the overlay's top end) and its pages as tabs across the top (the
- * owner's ask 2026-12-04), then the open tab's settings scrolling below them.
+ * LABIB: the section's page: its pages as tabs, centred across the top (the owner's asks 2026-12-04 and wave 2), then
+ * the open tab's settings scrolling below them. Its name is the region's, for screen readers (✕ sits at the overlay's
+ * top end).
  */
 function SettingsContent() {
   const t = useT();
@@ -292,13 +294,13 @@ function SettingsContent() {
   }, [section, target]);
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* LABIB: logical paddings and the tab row. A header row above the scroller, so ✕ never sits on the scrollbar or a card: the section's name and its tabs on
-          the content's start edge (the same gutter as the scroller below, so they line up), ✕ level with the name */}
-      <div className="relative me-1.5 shrink-0 overflow-hidden pt-8 [scrollbar-gutter:stable]">
-        <header className="mx-auto flex w-full max-w-4xl flex-col ps-[45px] pe-14">
-          {/* LABIB: the section's name; each page's line stays its tab's tooltip and the search's */}
-          <h1 className="text-[20px] leading-6 font-medium text-fg">{settingsGroupLabel(group.id)}</h1>
+    // LABIB: the section's region, named for screen readers; no title on screen, as the side menu already shows the
+    // section chosen (wave 2, #11)
+    <section aria-label={settingsGroupLabel(group.id)} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* LABIB: logical paddings and the tab row. A header row above the scroller, so ✕ never sits on the scrollbar or a card: the tabs
+          start the page, centred, below ✕ (wave 2, #10); each page's line stays its tab's tooltip and the search's */}
+      <div className="relative me-1.5 shrink-0 overflow-hidden pt-12 [scrollbar-gutter:stable]">
+        <header className="mx-auto flex w-full max-w-4xl flex-col px-5">
           <SettingsTabs section={settingsGroupLabel(group.id)} tabs={tabs} value={section} onChange={(id) => ui.openSettings(id as SettingsSection)} />
         </header>
       </div>
@@ -309,7 +311,7 @@ function SettingsContent() {
           <Page key={section} />
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
