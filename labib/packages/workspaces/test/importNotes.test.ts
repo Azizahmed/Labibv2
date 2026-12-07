@@ -27,7 +27,7 @@ describe('the notes a copied bot brings', () => {
     const ar = NOTES.map((n) => plain(importNote('ar', n)));
     for (const [i, line] of ar.entries()) expect(line, NOTES[i]).toMatch(/[؀-ۿ]/);
     expect(ar[0]).toBe('كان يعمل على Codex هناك، وهو غير موجود على هذا الكمبيوتر، فصار يعمل هنا على OpenCode. غيّره من إعداداته.');
-    expect(ar[2]).toBe('سجّل الدخول إلى Claude Code هنا (الإعدادات › الوكلاء)، فتسجيلات الدخول تبقى على كل كمبيوتر.');
+    expect(ar[2]).toBe('سجّل الدخول إلى Claude Code هنا (الإعدادات › المحرّكات)، فتسجيلات الدخول تبقى على كل كمبيوتر.');
     expect(ar[4]).toBe('تعذّر ضبط الروتين «Morning brief» هنا: bad schedule');
     expect(ar[6]).toContain('@ada_bot');
     expect(ar[7]).toContain('Gmail، Notion وSlack');
@@ -76,7 +76,7 @@ describe('unpacking a bot copied here', () => {
       const text = plain((lines[0]!.part as { text: string }).text);
       expect(text.split('\n')).toEqual([
         'نُسخ Ada (copy) إلى هنا من مساحة عمل أخرى. أمور قليلة تحتاج إلى ضبطها هنا يدويًا:',
-        '• سجّل الدخول إلى Claude Code هنا (الإعدادات › الوكلاء)، فتسجيلات الدخول تبقى على كل كمبيوتر.',
+        '• سجّل الدخول إلى Claude Code هنا (الإعدادات › المحرّكات)، فتسجيلات الدخول تبقى على كل كمبيوتر.',
         '• روتيناته هنا لكنها متوقفة: شغّلها حين تريد أن يشغّلها هذا الكمبيوتر.',
       ]);
     } finally { rmSync(root, { recursive: true, force: true }); }

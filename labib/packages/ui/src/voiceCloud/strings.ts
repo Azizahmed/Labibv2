@@ -133,7 +133,7 @@ export const VOICE_CLOUD_EN: Record<string, string> = {
 
 export const VOICE_CLOUD_AR: Record<string, string> = {
   'labib.voiceCloud.group': 'الأصوات السحابية',
-  'labib.voiceCloud.groupDesc': 'يمكن لبوتاتك أن تسمعك وتتكلم عبر واجهة برمجة لدى مزوّد، بدل النماذج التي على هذا الكمبيوتر. تستخدم مفتاحك الخاص، ويُحفظ في الخزنة.',
+  'labib.voiceCloud.groupDesc': 'يستطيع وكلاؤك أن يسمعوك ويتكلموا عبر واجهة برمجة لدى مزوّد، بدل النماذج التي على هذا الكمبيوتر. تستخدم مفتاحك الخاص، ويُحفظ في الخزنة.',
   'labib.voiceCloud.empty': 'لا مزوّد بعد. أضف ElevenLabs أو Fish Audio أو Google Live أو أي خدمة تتبع واجهة OpenAI للصوت.',
   'labib.voiceCloud.add': 'أضف مزوّدًا',
   'labib.voiceCloud.fallback': 'إن تعذّر الوصول إلى المزوّد أو رفض المفتاح، يتولى نموذج هذا الكمبيوتر المهمة تلقائيًا.',
@@ -228,13 +228,13 @@ export const VOICE_CLOUD_AR: Record<string, string> = {
   'labib.voiceCloud.hearing': 'السمع عبر',
   'labib.voiceCloud.hearingDesc': 'ما يحوّل كلامك إلى نص.',
   'labib.voiceCloud.speaking': 'النطق عبر',
-  'labib.voiceCloud.speakingDesc': 'ما يقرأ ردود بوتاتك بصوت مسموع.',
+  'labib.voiceCloud.speakingDesc': 'ما يقرأ ردود وكلائك بصوت مسموع.',
   'labib.voiceCloud.thisComputer': 'هذا الكمبيوتر',
   'labib.voiceCloud.hears': 'يسمع',
   'labib.voiceCloud.speaks': 'ينطق',
 
   'labib.voiceCloud.privacyTitle': 'سيخرج صوتك من هذا الكمبيوتر',
-  'labib.voiceCloud.privacyBody': 'مع {provider} يُرسَل ما تقوله إلى {provider} ليُفهم، وتُرسَل ردود بوتاتك إليه لتُقرأ بصوت مسموع. وكان ذلك كله حتى الآن يبقى على هذا الكمبيوتر.',
+  'labib.voiceCloud.privacyBody': 'مع {provider} يُرسَل ما تقوله إلى {provider} ليُفهم، وتُرسَل ردود وكلائك إليه لتُقرأ بصوت مسموع. وكان ذلك كله حتى الآن يبقى على هذا الكمبيوتر.',
   'labib.voiceCloud.privacyOk': 'استخدم {provider}',
   'labib.voiceCloud.privacyCancel': 'ليس الآن',
 
@@ -242,7 +242,7 @@ export const VOICE_CLOUD_AR: Record<string, string> = {
   'labib.voiceCloud.bot.default': 'كما في الإعدادات',
   'labib.voiceCloud.bot.local': 'هذا الكمبيوتر · {model}',
   'labib.voiceCloud.bot.gone': '{voice} (لم يعد متاحًا)',
-  'labib.voiceCloud.bot.saveError': 'تعذّر تغيير صوت البوت',
+  'labib.voiceCloud.bot.saveError': 'تعذّر تغيير صوت الوكيل',
 
   'labib.voiceCloud.why.network': 'لا اتصال',
   'labib.voiceCloud.why.auth': 'رُفض المفتاح',

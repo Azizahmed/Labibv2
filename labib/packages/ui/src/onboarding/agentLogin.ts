@@ -185,7 +185,7 @@ export const AGENT_LOGIN_AR: Table = {
   'labib.agentLogin.finishOnDesktop': 'أكمل تسجيل الدخول على سطح مكتبه',
   'labib.agentLogin.onDesktop': 'سجّل الدخول على سطح مكتبه',
   'labib.agentLogin.onDesktopHint': 'تسجيل دخوله الخاص، على شاشة كمبيوترك في لبيب',
-  'labib.agentLogin.refreshFailed': 'تعذّر التحقق من الوكلاء',
+  'labib.agentLogin.refreshFailed': 'تعذّر التحقق من المحرّكات',
   'labib.authMethod.claude-ai-login.name': 'اشتراك Claude',
   'labib.authMethod.claude-ai-login.hint': 'سجّل الدخول بخطة Claude Pro أو Max في متصفحك.',
   'labib.authMethod.chat-gpt.name': 'خطة ChatGPT',

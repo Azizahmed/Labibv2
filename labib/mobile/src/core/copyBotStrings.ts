@@ -27,14 +27,14 @@ export const copyBotEn = {
 
 export const copyBotAr: Record<keyof typeof copyBotEn, string> = {
   'copy.actions': '{name}',
-  'copy.settings': 'إعدادات البوت',
+  'copy.settings': 'إعدادات الوكيل',
   'copy.menu': 'انسخ إلى…',
   'copy.title': 'نسخ {name}',
   'copy.moveTitle': 'نقل {name}',
   'copy.to': 'إلى مساحة عمل أخرى على {computer}',
   'copy.personal': 'مساحة العمل الشخصية',
   'copy.none': 'ليس على {computer} مساحة عمل أخرى تنسخه إليها.',
-  'copy.cloudLine': 'النسخ إلى كمبيوتر سحابي يكون من نافذة الكمبيوتر، فهي التي تحمل البوت بين الكمبيوترات.',
+  'copy.cloudLine': 'النسخ إلى كمبيوتر سحابي يكون من نافذة الكمبيوتر، فهي التي تحمل الوكيل بين الكمبيوترات.',
   'copy.goes': 'يُنسخ إعداده ووجهه وذاكرته ومهاراته وملفاته. وتبقى هنا مفاتيح الخزنة والتطبيقات المربوطة وتيليجرام.',
   'copy.routines': 'روتيناته (تصل متوقفة)',
   'copy.chats': 'محادثاته',
@@ -44,6 +44,6 @@ export const copyBotAr: Record<keyof typeof copyBotEn, string> = {
   'copy.done': 'نُسخ إلى {workspace}، وتجده هناك حين تفتحها.',
   'copy.doneMove': 'نُقل إلى {workspace}، وتجده هناك حين تفتحها، ولم يعد هنا.',
   'copy.failed': 'تعذّر نسخه: {reason}',
-  'copy.viewOnly': 'هذا الجوال للمشاهدة فقط، ونسخ البوت لجوال بصلاحية كاملة.',
+  'copy.viewOnly': 'هذا الجوال للمشاهدة فقط، ونسخ الوكيل لجوال بصلاحية كاملة.',
   'copy.nameIfTaken': '{name} (نسخة)',
 };
