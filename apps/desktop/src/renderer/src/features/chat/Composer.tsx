@@ -148,7 +148,7 @@ function Tile({ onRemove, label, children }: { onRemove: () => void; label: stri
   return (
     <div className="group/tile relative size-16 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-2" title={label}>
       {children}
-      <button type="button" aria-label={say('labib.app.c.remove', { what: label }) /* LABIB: Arabic */} onClick={onRemove} className="ab-pill absolute top-1 right-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm hover:text-fg">
+      <button type="button" aria-label={say('labib.app.c.remove', { what: label }) /* LABIB: Arabic */} onClick={onRemove} className="ab-pill absolute top-1 end-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm hover:text-fg">
         <Icon icon={X} size={11} />
       </button>
     </div>
@@ -508,11 +508,11 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               <AddButton files={!remote} extra={plainItems} onFiles={attachFiles} focus={ta} />
             ) : <AddButton onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}
           </div>
-          <div className={cn('chat-composer-field min-w-0 py-[3.5px] [grid-area:field]', plain && 'pl-2.5')}>
+          <div className={cn('chat-composer-field min-w-0 py-[3.5px] [grid-area:field]', plain && 'ps-2.5')}>
             {quotes.length ? (
               <div className="mt-1 mb-2 flex flex-col gap-1.5">
                 {quotes.map((q) => (
-                  <div key={q} className="group/quote flex items-start gap-2 rounded-control border-l-2 border-[var(--ab-accent)] bg-surface-2 py-1.5 pr-1.5 pl-2.5">
+                  <div key={q} className="group/quote flex items-start gap-2 rounded-control border-s-2 border-[var(--ab-accent)] bg-surface-2 py-1.5 pe-1.5 ps-2.5">
                     <p className="line-clamp-2 min-w-0 flex-1 text-ui leading-snug text-fg-2">{q}</p>
                     <button type="button" aria-label={say('labib.app.c.removeQuote') /* LABIB: Arabic */} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:text-fg">
                       <Icon icon={X} size={11} />
@@ -600,8 +600,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           keeps its own model picker here (`footer`). */}
       {/* with the row on, in a narrow chat: the mode's label truncates first, and the model picker drops its profile's
           name, its context size, then its effort, below this row's container widths, so the model's name stays */}
-      {plain ? (footer ? <div className="@container mt-1 flex items-center justify-end gap-2 pr-1">{footer}</div> : null) : !COMPOSER_PICKERS ? null : (
-        <div className="@container mt-1 flex items-center justify-between gap-2 pr-1 pl-0">
+      {plain ? (footer ? <div className="@container mt-1 flex items-center justify-end gap-2 pe-1">{footer}</div> : null) : !COMPOSER_PICKERS ? null : (
+        <div className="@container mt-1 flex items-center justify-between gap-2 pe-1 ps-0">
           <div className="flex min-w-0 items-center"><ModePicker thread={thread} /></div>
           <div className="flex max-w-[75%] min-w-0 shrink-0 items-center justify-end gap-1">
             <ThreadModelPicker thread={thread} />

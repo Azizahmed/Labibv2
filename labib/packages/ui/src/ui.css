@@ -91,10 +91,10 @@
 @keyframes lb-in { from { opacity: 0; transform: scale(.992); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lb-overlay { animation: none; } }
 .lb-bar { display: flex; align-items: center; gap: 12px; padding-block: 14px; padding-inline: 20px 20px; border-block-end: 1px solid var(--ab-hairline, var(--ab-border-subtle)); }
-/* the window's own controls sit on the physical edge, whatever the language: the traffic lights at the left on a Mac, the
-   window buttons at the right on Windows and Linux (apps/desktop/src/main/electron/window.ts); the bar clears them and drags the window */
+/* the window's own controls: the traffic lights at the physical left on a Mac, whatever the language; Labib's window
+   buttons at the inline end on Windows and Linux (windowButtons, the left in Arabic); the bar clears them and drags the window */
 html[data-platform='darwin'] .lb-bar { padding-left: 84px; } /* physical */
-html[data-platform='win32'] .lb-bar, html[data-platform='linux'] .lb-bar { padding-right: 150px; } /* physical */
+html[data-platform='win32'] .lb-bar, html[data-platform='linux'] .lb-bar { padding-inline-end: calc(var(--wco-end, 116px) + 20px); }
 .lb-bar { -webkit-app-region: drag; }
 .lb-bar > * { -webkit-app-region: no-drag; }
 .lb-bar h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }

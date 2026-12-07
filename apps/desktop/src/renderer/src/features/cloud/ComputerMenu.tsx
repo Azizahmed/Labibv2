@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Check, ChevronsUpDown, Cloud, Laptop, Plus } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, cn, type MenuItem } from '../../components/ui';
 import { useMacName } from '../../lib/macName';
@@ -75,15 +76,17 @@ export function ComputerMenu({ inSettings = false }: {
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
   const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late });
 
+  // LABIB: the tick leads the row, before the computer's mark, so in Arabic it reads first, on the right beside the
+  // name (owner, 2026-12-07); a row with no tick keeps its room so the marks stay in one column
   const check = (on: boolean) => <Icon icon={Check} size={14} className={cn('shrink-0 text-fg', on ? '' : 'invisible')} />;
+  const lead = (on: boolean, mark: ReactNode) => <>{check(on)}{mark}</>;
   const row = (t: CloudTarget): MenuItem => {
     const on = onCloud && t.team === team;
     return {
       label: t.name,
-      leading: switching && on ? <Spinner size={14} className="shrink-0 text-muted" /> : <CloudMark team={t.team ? (t.teamName ?? t.name) : undefined} size={16} warn={t.warn} />,
+      leading: lead(on, switching && on ? <Spinner size={14} className="shrink-0 text-muted" /> : <CloudMark team={t.team ? (t.teamName ?? t.name) : undefined} size={16} warn={t.warn} />),
       current: on,
       onSelect: () => void switchComputer('cloud', t.team),
-      hint: check(on),
     };
   };
   const addComputer = () => {
@@ -91,11 +94,11 @@ export function ComputerMenu({ inSettings = false }: {
     ui.openSettings('billing', settingAnchorId(BILLING_PLANS_TITLE));
   };
   const items: (MenuItem | 'separator')[] = [
-    ...(listsMac ? [{ label: macName, icon: Laptop, current: !onCloud, onSelect: () => void switchComputer('local'), hint: check(!onCloud) }] : []),
+    ...(listsMac ? [{ label: macName, leading: lead(!onCloud, <Icon icon={Laptop} size={16} className="shrink-0 text-muted" />), current: !onCloud, onSelect: () => void switchComputer('local') }] : []),
     ...(own ? [row(own)] : []),
-    ...(ownPending ? [{ label: ownComputerName(view), leading: <Spinner size={14} className="shrink-0 text-muted" />, disabled: true, onSelect: () => {} }] : []),
+    ...(ownPending ? [{ label: ownComputerName(view), leading: lead(false, <Spinner size={14} className="shrink-0 text-muted" />), disabled: true, onSelect: () => {} }] : []),
     ...teams.map(row),
-    ...(addOwn ? [{ label: t('labib.app.computer.add'), leading: <AddComputerIcon />, onSelect: addComputer }] : []), // LABIB: in the interface's language
+    ...(addOwn ? [{ label: t('labib.app.computer.add'), leading: lead(false, <AddComputerIcon />), onSelect: addComputer }] : []), // LABIB: in the interface's language
   ];
   const mark = busy ? <Spinner size={inSettings ? 15 : 13} className="shrink-0 text-muted" />
     : onCloud ? <CloudMark team={team ? (shown?.teamName ?? label) : undefined} size={16} warn={shown?.warn} />
@@ -117,7 +120,7 @@ export function ComputerMenu({ inSettings = false }: {
             aria-label={/* LABIB: in the interface's language */ t('labib.app.computer.settingsFor', { name: iso(label) })}
             className={cn(
               // Settings' nav row (SettingsView), with a hairline round it: it picks whose settings these are
-              'no-drag flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] pr-2 pl-[9px] text-left outline-none shadow-[inset_0_0_0_1px_var(--st-field-edge)]',
+              'no-drag flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] pe-2 ps-[9px] text-start outline-none shadow-[inset_0_0_0_1px_var(--st-field-edge)]',
               'hover:bg-[var(--st-hover)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', p['aria-expanded'] && 'bg-[var(--st-selected)] hover:bg-[var(--st-selected)]',
             )}
           >
@@ -151,7 +154,7 @@ export function ComputerMenu({ inSettings = false }: {
           )}
         >
           {mark}
-          <span aria-hidden className="absolute top-px right-px size-2 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" />
+          <span aria-hidden className="absolute top-px end-px size-2 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" />
         </button>
       )}
     />

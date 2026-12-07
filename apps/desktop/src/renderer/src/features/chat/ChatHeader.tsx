@@ -18,13 +18,13 @@ export const CRUMB = 'ab-edge ab-pill no-drag squircle flex h-10 min-w-0 items-c
 /**
  * The header's strip: three columns, so the capsule sits in the chat's middle whatever is at its right. 64px tall (main's `TOP_STRIP`: the capsule keeps 12px above it, as from the sides) and
  * a drag region like the sidebar's strip beside it; at the window's right edge (no side panel) the buttons keep clear
- * of Windows' and Linux's window buttons (`--wco-right`, set by the caller).
+ * of Windows' and Linux's window buttons (`--wco-end`, set by the caller; the left in Arabic).
  */
-export const HEADER_STRIP = 'app-header drag grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2 pr-3 pl-3';
+export const HEADER_STRIP = 'app-header drag grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2 pe-3 ps-3';
 /** The breadcrumb's capsule: the strip's middle column, holding its one crumb. */
 export const CRUMB_CAPSULE = 'no-drag flex min-w-0 max-w-full items-center';
 /** the crumb's content: an avatar of 24px (the bot, a group's members) and the name in 14px medium, 7.5px before the avatar and 13.5 after the name */
-export const CRUMB_LEAD = 'shrink-0 pr-[13.5px] pl-[7.5px]';
+export const CRUMB_LEAD = 'shrink-0 pe-[13.5px] ps-[7.5px]';
 /** the name in it */
 export const CRUMB_TEXT = 'truncate text-copy font-medium leading-5 text-fg';
 export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefined }) {
@@ -45,7 +45,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
         : null;
 
   return (
-    <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
+    <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingInlineEnd: 'calc(12px + var(--wco-end))' }} /* LABIB: the window's buttons' side */>
       {/* the left third stays empty: room to drag the window by */}
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>

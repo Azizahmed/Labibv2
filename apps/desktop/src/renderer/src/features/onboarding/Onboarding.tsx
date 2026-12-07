@@ -46,7 +46,7 @@ function savedStep(): string | null {
   try { return localStorage.getItem(STEP_KEY); } catch { return null; }
 }
 
-const LOGO_LEFT = IS_MAC ? 'left-[97px]' : 'left-5';
+const LOGO_LEFT = IS_MAC ? 'left-[97px]' : 'start-5';
 /** a step slides in from the side it comes from, a little, and fades */
 const SLIDE = {
   enter: (dir: number) => ({ opacity: 0, x: 24 * dir }),

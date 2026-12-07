@@ -199,7 +199,9 @@ export function PasswordInput({
 
   return (
     <div data-slot="password-input" data-visible={visible} className={cn('relative flex w-full flex-col', disabled && 'pointer-events-none opacity-50', className)}>
+      {/* LABIB: a secret is typed left to right in Arabic too: the masked dots and the caret are placed from the left */}
       <div
+        dir="ltr"
         data-slot="password-input-field"
         className={cn(
           'relative flex items-center bg-[#F4F4F9] text-black shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.05)] dark:bg-[#262626] dark:text-white dark:shadow-none',

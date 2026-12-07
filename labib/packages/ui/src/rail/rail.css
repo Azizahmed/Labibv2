@@ -14,7 +14,7 @@
 html:not([dir='rtl']) .lb-rail[data-mac] { padding-block-start: 44px; }
 /* Windows and Linux in Arabic: the window's own buttons sit over the rail (the window's right) */
 html[dir='rtl'][data-platform='win32'] .lb-rail, html[dir='rtl'][data-platform='linux'] .lb-rail {
-  padding-block-start: calc(10px + env(titlebar-area-height, 0px));
+  padding-block-start: calc(10px + var(--wco-top, 0px));
   position: relative;
 }
 /*
@@ -23,7 +23,7 @@ html[dir='rtl'][data-platform='win32'] .lb-rail, html[dir='rtl'][data-platform='
  * tint and edge, so the block sits on one tone rather than ending in the middle of a second one.
  */
 html[dir='rtl'][data-platform='win32'] .lb-rail::before, html[dir='rtl'][data-platform='linux'] .lb-rail::before {
-  content: ''; position: absolute; inset-block-start: 0; inset-inline: 0 -1px; block-size: env(titlebar-area-height, 0px);
+  content: ''; position: absolute; inset-block-start: 0; inset-inline: 0 -1px; block-size: var(--wco-top, 0px);
   background: var(--ab-coat); pointer-events: none;
 }
 
@@ -74,7 +74,7 @@ html[dir='rtl'] .lb-rail-flip { transform: scaleX(-1); }
   -webkit-app-region: drag;
 }
 html[dir='rtl'][data-platform='win32'] .lb-rail-panelbar, html[dir='rtl'][data-platform='linux'] .lb-rail-panelbar {
-  padding-block-start: calc(6px + env(titlebar-area-height, 0px));
+  padding-block-start: calc(6px + var(--wco-top, 0px));
 }
 
 /*

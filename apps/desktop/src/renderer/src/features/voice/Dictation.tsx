@@ -30,7 +30,7 @@ const BARS = 18;
 /** The mic's level while it listens: the last `BARS` readings as bars, and the time. */
 function ListeningStrip({ levels, elapsed }: { levels: number[]; elapsed: number }) {
   return (
-    <span aria-hidden className="flex h-7 shrink-0 items-center gap-2 pr-1 pl-1.5">
+    <span aria-hidden className="flex h-7 shrink-0 items-center gap-2 pe-1 ps-1.5">
       <span className="flex h-5 items-center gap-[2px]">
         {Array.from({ length: BARS }, (_, i) => {
           const v = levels[levels.length - BARS + i] ?? 0;

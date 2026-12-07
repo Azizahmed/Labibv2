@@ -268,7 +268,7 @@ export const CHROME_TRIGGER = cn(
  * The field trigger (bot editor, Settings): the app's input as a pill, its choice from the left, the chevron at the
  * end. It fills its wrapper; a wrapper of auto width (Settings' rows) makes it hug what it says.
  */
-export const FIELD_TRIGGER = cn(FIELD_CLASS, 'field-trigger ab-pill flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-control ps-3 pe-2.5 text-left whitespace-nowrap');
+export const FIELD_TRIGGER = cn(FIELD_CLASS, 'field-trigger ab-pill flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-control ps-3 pe-2.5 text-start whitespace-nowrap');
 
 /**
  * The agents' tab row: it scrolls sideways when the tabs don't fit, with an arrow at the end that has more (shown on
@@ -591,7 +591,7 @@ export function ModelPicker({
                 onMouseLeave={() => { cancelHover(); setHoverCard((h) => (h?.key === r.key ? null : h)); }}
                 onClick={() => choose(r)}
                 className={cn(
-                  'group/row squircle flex h-9 cursor-default items-center gap-2 rounded-control pr-1 pl-2.5 text-copy',
+                  'group/row squircle flex h-9 cursor-default items-center gap-2 rounded-control pe-1 ps-2.5 text-copy',
                   ROW_PRESS, i === active ? ROW_ON : cur ? 'bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]' : '',
                 )}
               >

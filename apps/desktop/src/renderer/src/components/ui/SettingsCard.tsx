@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from
 import type { IconComponent } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
-import { radioTarget } from './menuKeys';
+import { pageIsRtl, radioTarget } from './menuKeys';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from './Tabs';
 
 /*
@@ -31,7 +31,7 @@ export const SETTINGS_ROW_DESCRIPTION = 'settings-row-desc max-w-2xl text-ui lea
 export const SETTINGS_SECTION_TITLE = 'settings-section-title flex min-h-7 items-center gap-2 text-title font-semibold tracking-ui text-fg';
 /** A row that is a button (a menu of choices drawn as a card): Settings' nav hover, a quiet fill. */
 export const SETTINGS_ROW_BUTTON =
-  'flex w-full items-center gap-3 text-left outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] ' +
+  'flex w-full items-center gap-3 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] ' +
   'focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 
 /** Card shell for groups that draw their own rows. */
@@ -84,7 +84,7 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
   const groupRef = useRef<HTMLDivElement>(null);
   const onSegmentKey = (e: ReactKeyboardEvent) => {
     const at = options.findIndex((o) => o.value === value);
-    const next = radioTarget(e.key, at, options.length);
+    const next = radioTarget(e.key, at, options.length, pageIsRtl()) /* LABIB: ← is next in Arabic */;
     if (next === null) return;
     const target = options[next];
     if (!target) return;

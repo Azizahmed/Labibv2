@@ -78,10 +78,10 @@ const TILE_ON = 'bg-surface-3 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
 /** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
-const TILE_UNREAD = 'absolute -right-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+const TILE_UNREAD = 'absolute -end-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
-const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracking-ui text-fg';
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
@@ -122,7 +122,7 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
   return (
     <span aria-hidden className="flex shrink-0 items-center">
       {shown.map((b, k) => (
-        <span key={b.id} className="grid shrink-0 place-items-center" style={{ marginLeft: k ? -Math.round(size * 0.38) : 0, zIndex: k + 1 }}>
+        <span key={b.id} className="grid shrink-0 place-items-center" style={{ marginInlineStart: k ? -Math.round(size * 0.38) : 0, zIndex: k + 1 }} /* LABIB: logical */>
           <BotAvatar bot={b} size={size} still />
         </span>
       ))}
@@ -165,7 +165,7 @@ function GroupRowMenu({ group, className }: { group: Group; className?: string }
   // a computer from before groups could be pinned: no Pin there (it would never stick)
   const pins = useStore((s) => !!s.system?.groupPins);
   return (
-    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 right-1.5 -translate-y-1/2')}>
+    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
         trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={say('labib.app.c.actionsFor', { name: group.name }) /* LABIB: Arabic */} data-group-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
         items={[
@@ -200,7 +200,7 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
         <span className="grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}><GroupTile members={members} size={PINNED_AVATAR} /></span>
         <span className={cn(TILE_NAME, 'max-w-full')}>{group.name}</span>
       </button>
-      <GroupRowMenu group={group} className="top-1.5 right-1.5" />
+      <GroupRowMenu group={group} className="top-1.5 end-1.5" />
     </div>
   );
 }
@@ -258,7 +258,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
   const groups = useStore((s) => s.groupsSupported);
   const t = useT();
   return (
-    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 right-1.5 -translate-y-1/2')}>
+    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
         trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={t('sidebar.actions', { name: bot.name })} data-bot-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
         items={[
@@ -312,7 +312,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
           <LabibAgentMark botId={bot.id} size={12} /* LABIB: Labib's own agent's badge (item 49) */ />
         </span>
       </button>
-      <BotRowMenu bot={bot} className="top-1.5 right-1.5" />
+      <BotRowMenu bot={bot} className="top-1.5 end-1.5" />
     </div>
   );
 }
@@ -338,7 +338,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
 
   if (renaming) {
     return (
-      <li className="ml-1.5 flex h-7 w-[calc(100%-6px)] items-center pl-[15px]">
+      <li className="ms-1.5 flex h-7 w-[calc(100%-6px)] items-center ps-[15px]">
         <input
           ref={input}
           value={draft}
@@ -376,7 +376,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
         {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
         {unread ? <span role="img" aria-label={say('labib.chat.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
       </button>
-      <span className="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100">
+      <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100">
         <Menu
           trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={tr('sidebar.actions', { name: threadTitle(t) })} data-thread-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
           items={[
@@ -411,7 +411,7 @@ function BotThreads({ bot }: { bot: Bot }) {
 
   // a hairline drops from the bot's avatar (its centre: the row's 8px inset + half the 36px avatar) and the titles
   // line up with the bot's name (54px in); rows hover inside the line, quieter than the bot row's own fill
-  const ROW = 'no-drag ml-1.5 flex h-7 w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-row pr-2 pl-[21px] text-left text-ui leading-normal outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+  const ROW = 'no-drag ms-1.5 flex h-7 w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-[21px] text-start text-ui leading-normal outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
   return (
     <ul className="mt-0.5 mb-2 ms-[26px] flex flex-col border-s border-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" aria-label={say('labib.app.c.threadsOf', { name: bot.name }) /* LABIB: Arabic */}>
       {threads.slice(0, shown).map((t) => {
@@ -506,7 +506,7 @@ function AccountButton({ down }: { down: boolean }) {
               {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
                 : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2"><Icon icon={Settings} size={16} /></span>}
               <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
-              {down ? <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
+              {down ? <span className="absolute end-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
             </span>
             {/* LABIB: no name beside the picture on the rail: it is in the tooltip and the label */}
           </button>

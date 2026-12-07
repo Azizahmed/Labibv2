@@ -62,7 +62,7 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
             type="button"
             tabIndex={-1}
             onClick={onOpen}
-            className="squircle flex w-full min-w-0 flex-col gap-px rounded-row px-2.5 py-2 text-left outline-none"
+            className="squircle flex w-full min-w-0 flex-col gap-px rounded-row px-2.5 py-2 text-start outline-none"
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <span className={cn('min-w-0 truncate text-copy', unread ? 'font-semibold text-fg' : 'text-fg')}>{threadTitle(t)}</span>
@@ -75,7 +75,7 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
             <span className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('labib.app.thread.noMessages')}</span>
           </button>
           {/* hover actions sit over the time */}
-          <span className="pointer-events-none absolute top-1 right-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">
+          <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">
             {/* LABIB: in the interface's language */}
             <Tooltip label={tr('common.rename')}>
               <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={tr('labib.app.thread.rename')} tabIndex={-1} onClick={onRename} />

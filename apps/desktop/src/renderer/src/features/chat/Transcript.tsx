@@ -542,7 +542,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         className={cn(
           // Synara floats the arrow 8px above the composer's top edge (plus the wrapper's own 4px), centred on the
           // column (the scrollbar's 10px track sits to its right)
-          'pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center py-1 pr-2.5 transition-[opacity,translate] duration-[220ms] ease-out motion-reduce:transition-none',
+          'pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center py-1 pe-2.5 transition-[opacity,translate] duration-[220ms] ease-out motion-reduce:transition-none',
           showJump ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
         )}
       >

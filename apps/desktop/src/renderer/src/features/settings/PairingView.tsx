@@ -239,7 +239,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
               key={i}
               className={cn(
                 'ab-pill flex h-10 w-8 items-center justify-center rounded-[8px] bg-surface-2 font-mono text-[20px] font-medium text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline),inset_0_-1px_0_var(--ab-hairline)]',
-                i === 3 && 'ml-2',
+                i === 3 && 'ms-2',
                 expired && 'text-muted line-through',
               )}
             >

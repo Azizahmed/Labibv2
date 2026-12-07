@@ -350,7 +350,7 @@ export function SegmentPicker({
         if (isWord(seg)) {
           const at = clampTo(Number(texts[seg.id]), 0, seg.options.length - 1);
           return (
-            <SquircleSegment key={seg.id} leftRadius={left(i)} rightRadius={innerRadius} style={style} className={cn(SURFACE, scale.box, 'flex items-center', i === 0 && 'pl-2')}>
+            <SquircleSegment key={seg.id} leftRadius={left(i)} rightRadius={innerRadius} style={style} className={cn(SURFACE, scale.box, 'flex items-center', i === 0 && 'ps-2')}>
               <motion.button
                 type="button"
                 data-slot="duration-picker-word"
@@ -374,7 +374,7 @@ export function SegmentPicker({
           );
         }
         return (
-          <SquircleSegment key={seg.id} leftRadius={left(i)} rightRadius={innerRadius} style={style} className={cn(SURFACE, scale.box, 'relative flex items-center gap-1', i === 0 && 'pl-2')}>
+          <SquircleSegment key={seg.id} leftRadius={left(i)} rightRadius={innerRadius} style={style} className={cn(SURFACE, scale.box, 'relative flex items-center gap-1', i === 0 && 'ps-2')}>
             <NumberField
               seg={seg}
               text={texts[seg.id] ?? ''}

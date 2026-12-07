@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from './cn';
+import { alignedLeft, pageIsRtl } from './menuKeys'; // LABIB: right to left
 
 const GAP = 6;
 const EDGE = 8;
@@ -40,7 +41,7 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
       const above = r.top - GAP - EDGE, below = vh - r.bottom - GAP - EDGE;
       const up = side === 'top' ? h <= above || above >= below : h > below && above > below;
       const top = up ? r.top - GAP - h : r.bottom + GAP;
-      const left = align === 'end' ? r.right - w : r.left;
+      const left = alignedLeft(r, w, align, pageIsRtl()); // LABIB: start is the trigger's right edge in Arabic
       setPos({
         top: Math.min(Math.max(top, EDGE), Math.max(EDGE, vh - EDGE - h)),
         left: Math.min(Math.max(left, EDGE), Math.max(EDGE, vw - EDGE - w)),

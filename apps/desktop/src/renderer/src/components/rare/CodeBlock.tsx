@@ -127,6 +127,7 @@ export function CodeFrame({ code, label, showLineNumbers = true, wrap = false, a
     <div
       data-slot="code-block"
       data-lines={showLineNumbers && lines > 1}
+      dir="ltr" // LABIB: code reads left to right in Arabic too
       data-wrap={wrap}
       className={cn('rare-code group relative flex flex-col overflow-hidden rounded-2xl border border-(--cb-border) bg-(--cb-bg) text-left', className)}
       style={{ '--cb-gutter-width': `${String(lines).length}ch`, ...style } as React.CSSProperties}

@@ -123,10 +123,10 @@ export function RightPanel() {
   // opens and closes at once, like T3 Code's panels
   if (!open) return null;
   return (
-    <aside ref={panel} style={{ width }} className="app-panel relative flex h-full shrink-0 flex-col pl-1.5">
+    <aside ref={panel} style={{ width }} className="app-panel relative flex h-full shrink-0 flex-col ps-1.5">
       <div className="content-card flex h-full flex-col overflow-hidden" style={{ width: width - 6 }}>
         {/* LABIB: the one ✕, on the side away from the window's own buttons (@labib/ui CloseButton) */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end pr-[calc(10px+var(--wco-right))] pl-2.5">
+        <div className="drag flex h-16 shrink-0 items-center justify-end pe-[calc(10px+var(--wco-end))] ps-2.5">
           <CloseButton place="away" onClose={() => setState({ rightOpen: false })} />
         </div>
         {bot && !inGroup ? (

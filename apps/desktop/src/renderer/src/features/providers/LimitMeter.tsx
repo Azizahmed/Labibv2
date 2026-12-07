@@ -37,7 +37,7 @@ export function ModelLimitBadge({ limits, now }: { limits: ModelLimits; now: num
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5" title={`${limitLeftText(limits.left)} of ${limits.binding.label}`}>
       <LimitMeter left={limits.left} tone={limits.tone} />
-      <span className={cn('w-7 text-right text-[11px] tabular-nums', TONE_TEXT[limits.tone])}>{text}</span>
+      <span className={cn('w-7 text-end text-[11px] tabular-nums', TONE_TEXT[limits.tone])}>{text}</span>
     </span>
   );
 }

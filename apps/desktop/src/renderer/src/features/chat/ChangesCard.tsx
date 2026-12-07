@@ -41,7 +41,7 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-3 bg-[color-mix(in_srgb,var(--ab-user-bubble)_40%,transparent)] px-3 py-1.5 text-left text-copy"
+        className="flex w-full items-center justify-between gap-3 bg-[color-mix(in_srgb,var(--ab-user-bubble)_40%,transparent)] px-3 py-1.5 text-start text-copy"
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <Icon icon={FileEdit} size={14} className="text-muted/70" />

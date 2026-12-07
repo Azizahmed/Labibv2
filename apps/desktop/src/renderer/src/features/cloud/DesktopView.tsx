@@ -244,7 +244,7 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
     <>
       {/* the top: the traffic lights' row, which drags the window, and only ✕ (LABIB: on the side away from the window's
           own buttons: the right on a Mac, the left on Windows and Linux) */}
-      <header className="drag relative flex shrink-0 items-center justify-end pr-[calc(8px+var(--wco-right))] pl-2" style={{ height: VIEWER_HEADER_H }}>
+      <header className="drag relative flex shrink-0 items-center justify-end pe-[calc(8px+var(--wco-end))] ps-2" style={{ height: VIEWER_HEADER_H }}>
         {/* LABIB: the high-definition view (voxl), when this computer runs it: its page in the browser */}
         <HdView />
         {/* LABIB: the one ✕, on the side away from the window's own buttons (@labib/ui CloseButton) */}

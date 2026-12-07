@@ -2,11 +2,11 @@
  * The one close control of the desktop window: every panel, overlay, page, wizard and dialog closes with this ✕ and
  * nothing else (no second "Close" or "Cancel" beside it), and Escape does the same.
  *
- * Why it moves: on Windows and Linux the system draws the window's own buttons (minimize, maximize and its ✕, which
- * hides Labib) over the window's top-right corner (`titleBarOverlay`, apps/desktop/src/main/electron/window.ts); on a
+ * Why it moves: on Windows and Linux the window's own buttons (minimise, maximise and its ✕, which hides Labib) sit in
+ * the top strip's inline-end corner (`WindowButtons`, ./windowButtons: the right in English, the left in Arabic); on a
  * Mac the traffic lights sit at the top left. A ✕ of ours beside them reads as a second close of the same thing. So a
- * surface that reaches the window's top edge puts its ✕ on the side away from the window's buttons, whatever the
- * language: the left on Windows and Linux, the right on a Mac (`place="away"`, close.css). A card or dialog in the middle
+ * surface that reaches the window's top edge puts its ✕ on the side away from the window's buttons: the inline start
+ * on Windows and Linux, the right on a Mac (`place="away"`, close.css). A card or dialog in the middle
  * of the window keeps it at its own top end corner (`place="end"`, the default).
  *
  *   <header className="flex …"><CloseButton place="away" onClose={close} /><h1>…</h1></header>

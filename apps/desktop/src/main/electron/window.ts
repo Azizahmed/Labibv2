@@ -176,8 +176,10 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
         vibrancy: 'under-window' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
       }
       : {
+        // LABIB: no system buttons (titleBarOverlay): Chromium puts those on the right whatever the language, and in
+        // Arabic they belong on the left. The window draws its own at the top strip's inline end (@labib/ui
+        // windowButtons, mounted in App.tsx), which follow the language at once.
         titleBarStyle: 'hidden' as const,
-        titleBarOverlay: titleBarOverlay(),
         autoHideMenuBar: true,
         backgroundColor: themeBackground(),
         ...(process.platform === 'linux' ? { icon: appIconPath() } : {}),

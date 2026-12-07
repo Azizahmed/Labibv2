@@ -55,7 +55,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
           gap={4}
           line={1.5}
           className={cn(
-            'top-2 left-2 text-fg transition-opacity duration-150',
+            'top-2 start-2 text-fg transition-opacity duration-150',
             open ? 'opacity-50' : 'opacity-0 group-hover/avatar:opacity-30 group-focus-visible/avatar:opacity-50',
           )}
         />

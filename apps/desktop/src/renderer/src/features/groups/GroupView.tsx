@@ -53,7 +53,7 @@ function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
   return (
     // the chat's own header (ChatHeader): a clear strip, the group alone in the capsule, and at the right its ⋯,
     // which also lists the room's threads
-    <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
+    <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingInlineEnd: 'calc(12px + var(--wco-end))' }} /* LABIB: the window's buttons' side */>
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>
       {/* LABIB: Arabic */}
@@ -163,7 +163,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
         </Bubble>
       ) : (
       <div className="flex min-w-0 flex-1 flex-col items-start">
-        {first ? <div className="mb-1 max-w-full truncate pl-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
         <div className="flex max-w-full min-w-0 items-center gap-1.5">
           <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
             <ChatMarkdown text={text} />

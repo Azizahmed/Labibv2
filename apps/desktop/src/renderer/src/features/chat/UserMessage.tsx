@@ -59,13 +59,13 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
   if (look === 'quiet') return null;
   if (look === 'pending') {
     return (
-      <div className="flex h-6 items-center justify-end gap-1 pr-0.5 text-[11px] text-muted" role="status">
+      <div className="flex h-6 items-center justify-end gap-1 pe-0.5 text-[11px] text-muted" role="status">
         <Icon icon={Clock} size={11} />{waitingText(q)}
       </div>
     );
   }
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pr-0.5 text-[11px] text-danger" role="alert" title={q.error}>
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-danger" role="alert" title={q.error}>
       <Icon icon={AlertCircle} size={12} />{say('labib.app.c.notSent') /* LABIB: Arabic */}
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>{say('labib.app.c.tryAgain')}</button>
       <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>{say('labib.app.c.edit')}</button>
@@ -89,7 +89,7 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
   }, []);
   if (!shown) return null;
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pr-0.5 text-[11px] text-muted" role="status">
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{say('labib.app.c.waits', { bot: botName ? iso(botName) : say('labib.app.c.yourBot') }) /* LABIB: Arabic */}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{say('labib.app.c.stopRead')}</button>
     </div>
@@ -164,7 +164,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (
           // Messages theme: the reaction rides the bubble's bottom edge, a line of its own only when there is more to say
-          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pr-0.5 text-[11px] leading-[1.625] text-muted'}>
+          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pe-0.5 text-[11px] leading-[1.625] text-muted'}>
             {themed ? null : <ReactionChip msg={msg} by="bot" botName={botName} />}
             {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />{say('labib.app.c.routine') /* LABIB: Arabic */}</span> : null}
             {/* another bot wrote it (message_bot, a group): it sits in your bubble, so say whose it is */}

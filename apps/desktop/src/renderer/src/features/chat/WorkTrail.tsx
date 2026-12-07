@@ -518,7 +518,7 @@ export const WorkTrail = memo(function WorkTrail({ msg, endAt }: { msg: Message;
       out.push(
         <FoldRegion key={`fold-${foldKey}`} folded={!open} startOpen={settleFromLive && !open}>
           {() => span.map((entry, k) => (
-            <div key={entry.key} className={cn('wt-fold-rail flow-root pl-5', k === span.length - 1 && 'wt-fold-tail')}>
+            <div key={entry.key} className={cn('wt-fold-rail flow-root ps-5', k === span.length - 1 && 'wt-fold-tail')}>
               {row(entry, fold.start + k)}
             </div>
           ))}

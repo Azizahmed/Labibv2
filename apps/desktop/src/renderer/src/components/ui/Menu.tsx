@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronRight, type LucideIcon } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
-import { menuTarget } from './menuKeys';
+import { alignedLeft, besideLeft, menuTarget, pageIsRtl, subMenuKeys } from './menuKeys'; // LABIB: right to left
 
 export interface MenuItem {
   label: string;
@@ -34,7 +34,7 @@ export const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
  * Shared by the app's other lists that read as menus.
  */
 export const MENU_ITEM =
-  'squircle flex h-9 w-full items-center gap-2.5 rounded-control-sm px-2.5 text-left text-copy outline-none disabled:opacity-40';
+  'squircle flex h-9 w-full items-center gap-2.5 rounded-control-sm px-2.5 text-start text-copy outline-none disabled:opacity-40';
 export const MENU_ITEM_IDLE = cn('text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]', ROW_HOVER, ROW_PRESS);
 export const MENU_ITEM_DANGER = 'text-danger hover:bg-danger-soft focus-visible:bg-danger-soft';
 /** A separator between groups of a menu: the Settings cards' row hairline. */
@@ -87,7 +87,8 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
     const h = menu.current?.offsetHeight ?? 0;
     let top = r.bottom + 6;
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-    const left = align === 'end' ? Math.max(8, r.right - w) : Math.min(r.left, window.innerWidth - w - 8);
+    // LABIB: start and end follow the reading direction (in Arabic `end` lines up with the trigger's left edge)
+    const left = Math.min(Math.max(8, alignedLeft(r, w, align, pageIsRtl())), window.innerWidth - w - 8);
     setPos({ top, left });
   }, [open, align]);
 
@@ -110,7 +111,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
     if (!sub) { setSubPos(null); return; }
     const w = subMenu.current?.offsetWidth ?? 200;
     const h = subMenu.current?.offsetHeight ?? 0;
-    const left = sub.rect.right + 4 + w > window.innerWidth - 8 ? Math.max(8, sub.rect.left - 4 - w) : sub.rect.right + 4;
+    const left = besideLeft(sub.rect, w, window.innerWidth, pageIsRtl()); // LABIB: to the left in Arabic
     setSubPos({ top: Math.max(8, Math.min(sub.rect.top - MENU_PAD / 2, window.innerHeight - h - 8)), left });
     if (sub.focus) menuItems(subMenu.current)[0]?.focus({ preventScroll: true });
   }, [sub]);
@@ -136,7 +137,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
     const focused = document.activeElement as HTMLElement;
     const index = Number(focused?.dataset.index);
     const it = items[index];
-    if (e.key === 'ArrowRight' && it && it !== 'separator' && it.items) { e.preventDefault(); openSub(index, focused, true); return; }
+    if (e.key === subMenuKeys(pageIsRtl()).open && it && it !== 'separator' && it.items) { e.preventDefault(); openSub(index, focused, true); return; } // LABIB: ← in Arabic
     const to = menuTarget(e.key, list.indexOf(focused), list.length);
     if (to === null) return;
     e.preventDefault();
@@ -146,7 +147,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
 
   const onSubKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'Tab') { e.preventDefault(); close(true); return; }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); closeSub(true); return; }
+    if (e.key === subMenuKeys(pageIsRtl()).close) { e.preventDefault(); closeSub(true); return; } // LABIB: → in Arabic
     const list = menuItems(subMenu.current);
     const to = menuTarget(e.key, list.indexOf(document.activeElement as HTMLElement), list.length);
     if (to === null) return;
@@ -208,7 +209,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
                     {it.leading ?? (it.icon ? <Icon icon={it.icon} size={16} className={it.danger ? '' : 'text-muted'} /> : null)}
                     <span className="flex-1">{it.label}</span>
                     {it.hint}
-                    {it.items ? <Icon icon={ChevronRight} size={14} className="-me-0.5 text-muted" /> : null}
+                    {it.items ? <Icon icon={ChevronRight} size={14} className="-me-0.5 text-muted rtl:-scale-x-100" /> : null}
                   </button>
                 ),
               )}

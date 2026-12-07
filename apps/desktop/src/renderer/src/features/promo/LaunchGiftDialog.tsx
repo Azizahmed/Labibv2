@@ -178,8 +178,8 @@ function useEnds(promo: PromoStatus): string {
 function TopBar({ promo, onClose }: { promo: PromoStatus; onClose?: () => void }) {
   const ends = useEnds(promo);
   return (
-    // beside macOS's traffic lights; Windows and Linux have their window buttons on the right (--wco-right)
-    <div className={cn('relative flex h-16 shrink-0 items-center gap-2.5 pr-[calc(14px+var(--wco-right))]', IS_MAC ? 'pl-[97px]' : 'pl-5')}>
+    // beside macOS's traffic lights; Windows and Linux have their window buttons at the inline end (--wco-end, the left in Arabic)
+    <div className={cn('relative flex h-16 shrink-0 items-center gap-2.5 pe-[calc(14px+var(--wco-end))]', IS_MAC ? 'pl-[97px]' : 'ps-5')}>
       <Logo size={22} className="rounded-[6px]" />
       <span className="text-copy font-medium text-fg">{LAUNCH_GIFT.eyebrow}</span>
       {ends ? <span className="ab-pill squircle rounded-[6px] bg-accent-soft px-2 py-0.5 text-note font-medium text-accent">{ends}</span> : null}

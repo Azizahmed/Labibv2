@@ -77,9 +77,9 @@ interface Ctx {
 /** A text message's corners (16px): bubbles of one run join like a messaging app's, the corners between them on the bot's side tightened to 4px. */
 export const BUBBLE_CORNERS: Record<BubbleSpot, string> = {
   only: 'squircle rounded-[16px]',
-  first: 'squircle rounded-[16px] rounded-bl-[4px]',
-  middle: 'squircle rounded-[16px] rounded-l-[4px]',
-  last: 'squircle rounded-[16px] rounded-tl-[4px]',
+  first: 'squircle rounded-[16px] rounded-es-[4px]',
+  middle: 'squircle rounded-[16px] rounded-s-[4px]',
+  last: 'squircle rounded-[16px] rounded-ss-[4px]',
 };
 
 /** The reply's text bubbles in order, each with its place in the run (the corners of a chat's grouped messages). */
@@ -344,8 +344,8 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       ) : null}
       {L.hasWork && !answers ? (
         <div className="mb-3">
-          <div className="-ml-0.5 pb-2 text-copy leading-normal text-muted">
-            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-left hover:text-fg">
+          <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
+            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-start hover:text-fg">
               <span className="inline-flex min-w-0 items-center gap-1">
                 <span>{label}</span>
                 <DisclosureChevron open={open} className="text-muted/70" />
@@ -371,7 +371,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       {answerText && !answers ? (
         // the full view: the same actions under the turn, shown while it is hovered; the first pulls left by its own
         // inset so its glyph lines up with the text
-        <div className="group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ml-[0.4375em]">
+        <div className="group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ms-[0.4375em]">
           <MessageActions text={answerText} msg={msg} at={endAt} side="right" sentLabel="Replied" className="group-hover/turn:opacity-100" />
         </div>
       ) : null}
@@ -390,7 +390,7 @@ function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>;
     <div className="flex items-start gap-2">
       <span className="w-[28px] shrink-0"><BotAvatar bot={bot} size={28} still /></span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-1 max-w-full truncate pl-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
+        <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
         {children}
       </div>
     </div>

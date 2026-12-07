@@ -18,8 +18,10 @@ export function menuTarget(key: string, at: number, count: number): number | nul
  * choice and wrap around, ←/↑ step to the previous choice and wrap around, Home/End jump to the ends. null: the
  * key isn't the group's to handle.
  */
-export function radioTarget(key: string, at: number, count: number): number | null {
+export function radioTarget(key: string, at: number, count: number, rtl = false): number | null {
   if (count <= 0) return null;
+  // LABIB: in Arabic the choices run right to left, so ← is the next one and → the one before
+  if (rtl && (key === 'ArrowLeft' || key === 'ArrowRight')) key = key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
   switch (key) {
     case 'ArrowRight':
     case 'ArrowDown': return (at + 1) % count;
@@ -30,3 +32,30 @@ export function radioTarget(key: string, at: number, count: number): number | nu
     default: return null;
   }
 }
+
+/* ---------- LABIB: right to left (Arabic) ---------- */
+
+/** Whether the interface reads right to left now (lib/i18n.ts sets `<html dir>` from the language). */
+export const pageIsRtl = (): boolean => typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+
+/**
+ * The left edge of a menu or popover lined up with its trigger: `start` on the side the reading begins (the trigger's
+ * left in English, its right in Arabic), `end` on the other.
+ */
+export function alignedLeft(anchor: { left: number; right: number }, width: number, align: 'start' | 'end', rtl: boolean): number {
+  return (align === 'end') !== rtl ? anchor.right - width : anchor.left;
+}
+
+/**
+ * The left edge of a submenu beside its item: on the side the reading goes (right in English, left in Arabic), or the
+ * other side when there is no room there.
+ */
+export function besideLeft(item: { left: number; right: number }, width: number, viewport: number, rtl: boolean, gap = 4, edge = 8): number {
+  const after = item.right + gap, before = item.left - gap - width;
+  if (rtl) return before >= edge ? before : Math.min(after, viewport - edge - width);
+  return after + width > viewport - edge ? Math.max(edge, before) : after;
+}
+
+/** The arrow key that opens a submenu (the way the reading goes) and the one that closes it. */
+export const subMenuKeys = (rtl: boolean): { open: string; close: string } =>
+  (rtl ? { open: 'ArrowLeft', close: 'ArrowRight' } : { open: 'ArrowRight', close: 'ArrowLeft' });

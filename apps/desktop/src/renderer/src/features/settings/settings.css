@@ -36,14 +36,17 @@
 .settings-sheet [data-slot="switch"] { width: 32px; height: 20px; background: var(--st-off); transition: none; }
 .settings-sheet [data-slot="switch"][aria-checked="false"]:hover { background: color-mix(in srgb, var(--st-off), var(--ab-fg) 7%); }
 .settings-sheet [data-slot="switch"][aria-checked="true"] { background: var(--st-on); }
-.settings-sheet [data-slot="switch"] > span { left: 2px; width: 16px; height: 16px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
+.settings-sheet [data-slot="switch"] > span { inset-inline-start: 2px; /* LABIB: right in Arabic */ width: 16px; height: 16px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
 .settings-sheet [data-slot="switch"][aria-checked="true"] > span { --tw-translate-x: 12px; }
 .settings-sheet [data-slot="switch"]:active > span { width: 18px; }
 .settings-sheet [data-slot="switch"][aria-checked="true"]:active > span { --tw-translate-x: 10px; }
+/* LABIB: in Arabic the thumb slides left */
+.settings-sheet [data-slot="switch"][aria-checked="true"]:dir(rtl) > span { --tw-translate-x: -12px; }
+.settings-sheet [data-slot="switch"][aria-checked="true"]:active:dir(rtl) > span { --tw-translate-x: -10px; }
 
 /* selects and the model and permission pickers: a 28px pill with a hairline round it on the card's own fill, a small chevron */
 .settings-sheet select[data-slot="select"] {
-  height: 28px; border-radius: 9999px; padding: 0 28px 0 11px; font-size: 15px; line-height: 20px;
+  height: 28px; border-radius: 9999px; padding-block: 0; padding-inline: 11px 28px; font-size: 15px; line-height: 20px; /* LABIB: logical, the chevron sits at the end */
   background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
 .settings-sheet .field-trigger {
@@ -51,7 +54,7 @@
   background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
 .settings-sheet :is(select[data-slot="select"], .field-trigger):hover { background: var(--st-card-hover); }
-.settings-sheet select[data-slot="select"] + svg { right: 10px; width: 12px; height: 12px; color: var(--ab-fg); }
+.settings-sheet select[data-slot="select"] + svg { inset-inline-end: 10px; /* LABIB */ width: 12px; height: 12px; color: var(--ab-fg); }
 
 /* buttons on a page: 32px pills, a grey fill with a hairline, a 15px label */
 .settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="sm"], [data-size="md"], [data-size="lg"]) {
