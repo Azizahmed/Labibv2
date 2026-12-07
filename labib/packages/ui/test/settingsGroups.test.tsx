@@ -29,7 +29,7 @@ describe('the four sections', () => {
     const tabs = (id: string) => SETTINGS_GROUPS.find((g) => g.id === id)!.tabs;
     expect(tabs('general')).toEqual(['general', 'appearance', 'about', 'whats-new']);
     expect(tabs('account').slice(0, 4)).toEqual(['account', 'billing', 'usage', 'permissions']);
-    expect(tabs('agents')).toEqual(['providers', 'instructions', 'voice', 'computer']);
+    expect(tabs('agents')).toEqual(['providers', 'instructions', 'voice', 'computer', 'folders']); // Folders: the folders agents may use, after his
     expect(tabs('integrations').slice(0, 6)).toEqual(['apps', 'channels', 'devices', 'vault', 'storage', 'import']);
     // the pages he did not list sit after his, in the closest section
     expect(tabs('account').slice(4)).toEqual(['team', 'workspace']);
@@ -52,7 +52,7 @@ describe('the four sections', () => {
 
   it('show only the tabs that show here', () => {
     expect(settingsGroupTabs('account', (p) => p !== 'team' && p !== 'workspace')).toEqual(['account', 'billing', 'usage', 'permissions']);
-    expect(settingsGroupTabs('agents', (p) => p !== 'computer')).toEqual(['providers', 'instructions', 'voice']);
+    expect(settingsGroupTabs('agents', (p) => p !== 'computer' && p !== 'folders')).toEqual(['providers', 'instructions', 'voice']);
   });
 });
 

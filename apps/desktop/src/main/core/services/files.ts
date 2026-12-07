@@ -167,13 +167,17 @@ export class FilesService {
     return rec;
   }
 
-  /** Path policy for files the agent wants to deliver: must exist, be a file, and live under $HOME or a temp dir. */
-  checkDeliverablePath(p: string): string {
+  /**
+   * Path policy for files the agent wants to deliver: must exist, be a file, and live under $HOME or a temp dir.
+   * LABIB: `botThread`, the chat of the bot handing it over: then also inside that bot's folders (`FileAccessService`).
+   */
+  checkDeliverablePath(p: string, botThread?: string): string {
     if (!p || !isAbsolute(p)) throw new RpcError('invalid_params', 'Path must be absolute');
     if (!existsSync(p)) throw new RpcError('not_found', `File not found: ${p}`);
     const rp = real(p);
     const roots = process.platform === 'win32' ? [homedir(), tmpdir()] : [homedir(), '/tmp', '/private/tmp', tmpdir()];
     if (!roots.some((r) => isUnder(rp, r))) throw new RpcError('forbidden', `Refusing to send files outside your home folder or ${process.platform === 'win32' ? 'the temp folder' : '/tmp'}: ${p}`);
+    if (botThread) this.ctx.s.fileAccess.checkHandOver(botThread, rp); // LABIB: only from a folder the bot may use
     const st = statSync(rp);
     if (!st.isFile()) throw new RpcError('invalid_params', `Not a file: ${p}`);
     if (st.size > 2 * 1024 * 1024 * 1024) throw new RpcError('invalid_params', 'File is larger than 2 GB');
@@ -181,8 +185,9 @@ export class FilesService {
   }
 
   /** Agent → user: copy the file into the files store, attach it to the chat, notify devices. */
-  sendToDevices(path: string, caption: string | undefined, threadId: string | undefined): FileAttachment {
-    const rp = this.checkDeliverablePath(path);
+  // LABIB: `fromBot`: a bot's own call, held to its folders
+  sendToDevices(path: string, caption: string | undefined, threadId: string | undefined, fromBot = false): FileAttachment {
+    const rp = this.checkDeliverablePath(path, fromBot ? threadId : undefined);
     const id = newId('file');
     const name = safeName(basename(rp));
     const dir = join(this.filesDir, id);

@@ -1,10 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+// LABIB: mkdirSync, for the folders test
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
-import { AgentAuthError, AgentBusyError, createAgentRuntime, type AgentRuntime, type ElicitationAnswer, type ElicitationAsk, type McpServer, type PermissionAsk, type SessionInfo, type TurnOp } from './index';
+// LABIB: SessionFolders, for the folders test
+import { AgentAuthError, AgentBusyError, createAgentRuntime, type AgentRuntime, type ElicitationAnswer, type ElicitationAsk, type McpServer, type PermissionAsk, type SessionFolders, type SessionInfo, type TurnOp } from './index';
 
 const FAKE = resolve(fileURLToPath(new URL('.', import.meta.url)), '../test/fake-agent.mjs');
 
@@ -248,6 +250,37 @@ describe('runtime against fake ACP agent', () => {
     await runtime.prompt(info.id, [{ type: 'text', text: 'fs' }]);
     expect(readFileSync(join(dir, 'note.txt'), 'utf8')).toBe('line1\nline2\nline3');
     expect(ops.some((o) => o.op.op === 'delta' && o.op.delta === 'read:line2')).toBe(true);
+  }, 30000);
+
+  // LABIB: the folders an agent may use (`CreateSessionOptions.folders`, labib/packages/file-access)
+  it('refuses a file read or a terminal outside the folders the session may use, and runs the agent through its wrap', async () => {
+    runtime = makeRuntime();
+    const own = join(dir, 'own');
+    const elsewhere = join(dir, 'Downloads');
+    mkdirSync(own, { recursive: true });
+    mkdirSync(elsewhere, { recursive: true });
+    writeFileSync(join(own, 'mine.txt'), 'mine');
+    writeFileSync(join(elsewhere, 'bank.txt'), 'secret');
+    const wrapped: string[] = [];
+    const folders: SessionFolders = {
+      check(path, write) { if (!path.startsWith(own)) throw new Error(`Refused: ${path} (${write ? 'write' : 'read'})`); },
+      wrap(launch) { wrapped.push(launch.command); return launch; },
+      env: (env) => ({ ...env, FOLDERS_RULE: 'on' }),
+    };
+    const info = await runtime.createSession({ providerId: 'fake', cwd: own, folders });
+    expect(wrapped).toEqual([process.execPath]);
+    const said = async (text: string): Promise<string> => {
+      ops = [];
+      await runtime.prompt(info.id, [{ type: 'text', text }]);
+      return ops.map((o) => o.op).filter((o) => o.op === 'delta').map((o) => (o as { delta: string }).delta).join('');
+    };
+    expect(await said(`fs-read:${join(elsewhere, 'bank.txt')}`)).toMatch(/^refused:.*Refused: .*bank\.txt \(read\)/);
+    expect(await said(`fs-read:${join(own, 'mine.txt')}`)).toBe('read:mine');
+    expect(await said(`terminal-at:${elsewhere}`)).toMatch(/^exit=126 out=Refused: /);
+    expect(await said(`terminal-at:${own}`)).toBe('exit=0 out=hi');
+    // a terminal runs through the wrap too
+    expect(wrapped.length).toBe(2);
+    expect(await said('env:FOLDERS_RULE')).toContain('on');
   }, 30000);
 
   it('cancels an in-flight prompt and rejects concurrent prompts as busy', async () => {

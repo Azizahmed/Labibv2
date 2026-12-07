@@ -26,7 +26,7 @@ describe('the four sections', () => {
     const named = (g: string) => SETTINGS_GROUPS.find((x) => x.id === g)!.tabs.map(label);
     expect(named('general')).toEqual(['General', 'Appearance', 'About', 'What’s new']);
     expect(named('account').slice(0, 4)).toEqual(['Account', 'Billing', 'Usage', 'Permissions']);
-    expect(named('agents')).toEqual(['Agents', 'Instructions', 'Voice', 'Computer use']);
+    expect(named('agents')).toEqual(['Agents', 'Instructions', 'Voice', 'Computer use', 'Folders']); // LABIB: Folders, the folders agents may use
     expect(named('integrations').slice(0, 6)).toEqual(['Apps', 'Telegram', 'Devices', 'Vault', 'Storage', 'Import']);
   });
 

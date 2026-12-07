@@ -23,7 +23,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   // who administers them, after the four the owner listed
   { id: 'account', tabs: ['account', 'billing', 'usage', 'permissions', 'team', 'workspace'] },
   // "Agents" is the page whose id is `providers`; "Computer use" is `computer`
-  { id: 'agents', tabs: ['providers', 'instructions', 'voice', 'computer'] },
+  // Folders: the folders agents may open on this computer (labib/packages/file-access), after the pages the owner listed
+  { id: 'agents', tabs: ['providers', 'instructions', 'voice', 'computer', 'folders'] },
   // "Telegram" is `channels`; Transfer (bots from this Mac to the cloud computer on screen) beside Import
   // Shared pages (the links bots shared, a cloud computer's alone) last, after the pages the owner listed
   { id: 'integrations', tabs: ['apps', 'channels', 'devices', 'vault', 'storage', 'import', 'transfer', 'shares'] },

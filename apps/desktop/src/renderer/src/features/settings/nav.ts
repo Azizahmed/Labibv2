@@ -100,6 +100,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('storage', SettingsDrive),
   // LABIB: Settings › Shared pages (@labib/ui/shares), its words Labib's (`labib.shares.*`)
   { id: 'shares', icon: SettingsLink, get label() { return t('labib.shares.nav'); }, get description() { return t('labib.shares.desc'); } },
+  // LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders), its words Labib's (`labib.folders.*`)
+  { id: 'folders', icon: SettingsDrive, get label() { return t('labib.folders.nav'); }, get description() { return t('labib.folders.desc'); } },
 ];
 
 export function settingsPage(id: SettingsSection): SettingsPage {
@@ -123,6 +125,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('ai', 'usage'),
   row('ai', 'instructions'),
   row('ai', 'voice'),
+  row('ai', 'folders'), // LABIB: the folders agents may use
   // what bots reach and what reaches them: apps and the Vault's saved logins beside them first
   row('connections', 'apps'),
   row('connections', 'vault'),

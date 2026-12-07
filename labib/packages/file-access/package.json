@@ -1,0 +1,21 @@
+{
+  "name": "@labib/file-access",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The folders an agent may use on the person's own computer: its own folder, its working folder and the folders the person allows in Settings. Checked in the core for every path an agent hands it, and on Linux every agent process runs in a bubblewrap sandbox that hides the rest.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

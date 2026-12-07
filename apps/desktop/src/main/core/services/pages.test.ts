@@ -86,7 +86,8 @@ describe('pageDocument', () => {
 
 describe('show_page', () => {
   it('keeps the page as a part, with local images built in', async () => {
-    const img = join(root, 'dot.png');
+    // LABIB: in the bot's own folder: a picture from another folder of the home is left out (labib/packages/file-access)
+    const img = join(bot.workspace, 'dot.png');
     writeFileSync(img, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
     const res = await core.services.agentBridge.showPage({ threadId: thread.id, botId: bot.id }, 'Spending by month', `<img src="${img}"><img src="/etc/hosts">`);
     expect(res.ok).toBe(true);

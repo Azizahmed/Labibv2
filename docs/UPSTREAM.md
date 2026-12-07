@@ -379,6 +379,18 @@
 | `apps/desktop/src/renderer/src/features/providers/loginWords.ts` | سطر الحساب يمرّ على `loginDetailWords`: «نماذج مجانية · لا يلزم حساب» للوكيل المجاني | صف OpenCode كان «Free models · No account needed» | آخر الكلمات |
 | `apps/desktop/src/renderer/src/components/layout/UpdateRequired.tsx` | سطر التطبيق نفسه (`STOPPED_MESSAGE`) بالعربية، ورسالة سياسة الإصدارات كما جاءت بـ`dir="auto"` (نص إنجليزي واحد بلا رمز ولا ترجمة) | شاشة «التحديث مطلوب» | آخر الكلمات |
 | `apps/desktop/src/renderer/src/features/featuresArabic.test.ts` | اختبارات سطر الوكيل المجاني، ووصف كل وكيل مدمج، وأسطر الميكروفون والنسخة المتوقفة، وفحص المصدر لقائمة المجموعة و`audio.ts` و`Providers.tsx` و`UpdateRequired.tsx` | ما بقي بالإنجليزية في تقرير 2026-12-04 | آخر الكلمات |
+| `apps/desktop/src/main/core/services/files.ts` | `checkDeliverablePath(p, botThread?)`: ما يسلّمه بوت (إرسال ملف للأجهزة) يمرّ على `fileAccess.checkHandOver`؛ `sendToDevices` يأخذ `fromBot` | وكيل اختبار قرأ `~/Downloads` الحقيقي للمالك | المجلدات المسموحة |
+| `apps/desktop/src/main/core/services/fileAccess.ts` | ملف جديد: `FileAccessService` يبني سياسة مجلدات كل بوت (مجلده ومجلد عمله وما سمح به الشخص) ويعطي الجلسة `SessionFolders`، ويرفض التسليم خارجها برسالة الرفض | الوصول إلى ملفات الحاسوب مقصور على مجلدات الوكيل | المجلدات المسموحة |
+| `apps/desktop/src/main/core/services/fileAccess.test.ts` | ملف اختبار جديد: إرسال الملف والتفريغ الصوتي وصور الصفحات مرفوضة خارج المجلدات، والمجلدات العامة والخاصة ببوت، وفقرة التعليمات، و`ls` حقيقي داخل bwrap، والجوال ممنوع من تغييرها | يثبت الرفض في كل طريق | المجلدات المسموحة |
+| `apps/desktop/src/main/core/services/pages.test.ts` | صورة الاختبار انتقلت إلى `bot.workspace` (الصور خارج مجلدات البوت تُترك الآن) | الصفحات تتبع المجلدات المسموحة | المجلدات المسموحة |
+| `apps/desktop/src/renderer/src/dev/mockFolders.ts` | ملف جديد للمعاينة: `?folders=1|rules` | لقطات إعدادات المجلدات | المجلدات المسموحة |
+| `apps/desktop/src/renderer/src/features/settings/sections/Folders.tsx` | ملف جديد: قسم «المجلدات» في قدرات الوكلاء، يغلّف `FoldersSettings` من `@labib/ui/folders` | مكان رؤية المجلدات المسموحة وتعديلها | المجلدات المسموحة |
+| `packages/agent-runtime/src/index.ts` | `createSession` يمرّر بيئة المحرّك على `folders.env` (إعداد OpenCode) | حصر المحرّكات في المجلدات | المجلدات المسموحة |
+| `packages/agent-runtime/src/providers.ts` | `providerSessionMeta(spec, ask?, files?)` يضيف قواعد `deny` و`additionalDirectories` لـClaude Code | حصر Claude Code بإعداداته | المجلدات المسموحة |
+| `packages/agent-runtime/src/terminals.ts` | `TerminalManagerOptions.folders`: مجلد الطرفية يُفحص أولًا (رفض بخروج 126)، والأمر يُغلَّف بصندوق bwrap | أوامر الطرفية تبقى داخل المجلدات | المجلدات المسموحة |
+| `packages/agent-runtime/src/fake-agent.test.ts` | اختبار: قراءة ملف وطرفية خارج المجلدات مرفوضتان برسالة الرفض | يثبت الرفض في ACP | المجلدات المسموحة |
+| `packages/agent-runtime/src/providers.test.ts` | اختبار قواعد `deny` و`additionalDirectories` لـClaude Code | يثبت إعداد Claude Code | المجلدات المسموحة |
+| `packages/agent-runtime/test/fake-agent.mjs` | أمران جديدان للوكيل المزيّف: `fs-read:<path>` و`terminal-at:<dir>` | اختبار الرفض | المجلدات المسموحة |
 
 ## سجل الدمج
 

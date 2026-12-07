@@ -13,6 +13,7 @@
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
  *               LABIB: ?workspaces=1|studio|busy (Personal, Studio, Acme's team and an archived one; start in Studio; a
  *               switch refused while two bots work: dev/mockHandlers.ts)
+ *               LABIB: ?folders=1|rules (Settings › Agent capabilities › Folders: two folders allowed; rules: agents not sandboxed here)
  *               LABIB: ?outward=send|post|pay|delete (Appu starts an outward action: its countdown with Undo; &undo=30 sets its seconds),
  *               ?outward=shell|web|click|telegram (the same for a shell command, a page's tool or button, a Telegram group), ?outward=all
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
@@ -49,6 +50,7 @@ import { openAgentPage } from '@labib/ui/accounts';
 import { mockLibraryOption, seedLibraryPreview } from './mockLibrary'; // LABIB: the agent library in the preview
 import { plusActions } from '../features/rail/PlusMenu'; // LABIB: ?library=agent opens New agent as the + menu does
 import { seedLeftovers } from './mockLeftovers'; // LABIB: the release check's leftovers in the preview
+import { mockFoldersOption } from './mockFolders'; // LABIB: Settings › Agent capabilities › Folders
 import { mockFullAccessOption, mockOutwardOption, quietForNotices } from './mockOutward'; // LABIB: a bot's outward action counting down with Undo, and the Full access warning
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
@@ -243,6 +245,7 @@ export class MockGateway implements GatewayLike {
 
     openBot(this.opts.bot && this.db.bots.some((b) => b.id === this.opts.bot) ? this.opts.bot : IDS.appu);
     mockOutwardOption(this); // LABIB: `?outward=send|post|pay|delete`
+    mockFoldersOption(this); // LABIB: `?folders=1|rules`
     mockFullAccessOption(this); // LABIB: `?fullaccess=panel|menu|settings|hire`
     if (this.opts.thread === 'media') void openThread(IDS.appuMedia);
     if (this.opts.thread === 'routines') void openThread(IDS.appuRoutines);

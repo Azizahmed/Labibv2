@@ -30,7 +30,8 @@ export interface GenuiCore {
     send(p: { threadId: string; text: string }, via: 'desktop' | 'mobile', opts: { preface?: string; device?: string }): { userMessage: Message; agentMessageId: string };
     onTurnCompleted(fn: (e: { threadId: string; message: Message; status: string }) => void): () => void;
   };
-  files: { checkDeliverablePath(path: string): string };
+  /** `botThread`: the chat of the bot whose card it is, held to the folders that bot may use */
+  files: { checkDeliverablePath(path: string, botThread?: string): string };
   fetch?: typeof fetch;
   /** the computer's language, for the words a card's text version adds (its content is the bot's) */
   lang?: () => CardLang;
@@ -103,7 +104,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
   }
 
   /** An image a card names: an https one fetched, a local one read (home or temp), both built in as data: URLs. */
-  async function imageUrl(ref: string, budget: { left: number }): Promise<string | undefined> {
+  async function imageUrl(ref: string, budget: { left: number }, threadId: string): Promise<string | undefined> {
     if (ref.startsWith('data:image/')) return ref.length <= IMAGE_MAX * 1.4 ? ref : undefined;
     try {
       if (/^https:\/\//i.test(ref)) {
@@ -120,7 +121,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
         } finally { clearTimeout(t); }
       }
       const raw = ref.startsWith('file://') ? decodeURIComponent(ref.slice(7)) : ref;
-      const path = core.files.checkDeliverablePath(raw);
+      const path = core.files.checkDeliverablePath(raw, threadId);
       const type = IMAGE_TYPES[extname(path).toLowerCase()];
       if (!type) return undefined;
       const size = (await stat(path)).size;
@@ -134,12 +135,12 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
   }
 
   /** Cards' images built in; one that can't be (too big, not an image, unreachable) is dropped, never shown broken. */
-  async function withImages(kind: string, props: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async function withImages(kind: string, props: Record<string, unknown>, threadId: string): Promise<Record<string, unknown>> {
     const budget = { left: IMAGES_TOTAL };
     if (kind === 'cards' && Array.isArray(props.items)) {
       const items = await Promise.all((props.items as Record<string, unknown>[]).map(async (it) => {
         if (typeof it.image !== 'string' || it.image.startsWith('data:')) return it;
-        const url = await imageUrl(it.image, budget);
+        const url = await imageUrl(it.image, budget, threadId);
         const { image: _, ...rest } = it;
         return url ? { ...rest, image: url } : rest;
       }));
@@ -148,7 +149,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
     if (kind === 'ui' && Array.isArray(props.components)) {
       const components = await Promise.all((props.components as Record<string, unknown>[]).map(async (c) => {
         if (c.component !== 'Image' || typeof c.url !== 'string' || c.url.startsWith('data:')) return c;
-        const url = await imageUrl(c.url, budget);
+        const url = await imageUrl(c.url, budget, threadId);
         return url ? { ...c, url } : { ...c, url: '' };
       }));
       return { ...props, components };
@@ -171,7 +172,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
     if (status === 'ready') {
       const c = checkProps(kind, props);
       if (!c.ok) return { text: `Not shown. ${c.error}. Fix the props and call show_component again.`, isError: true };
-      props = await withImages(kind, c.props);
+      props = await withImages(kind, c.props, a.threadId);
     } else {
       // a loading or failed card may come before its data: only its heading is taken
       props = Object.fromEntries(Object.entries(props).filter(([k]) => k === 'title' || k === 'subtitle'));
@@ -200,7 +201,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
     if (status === 'ready') {
       const c = checkProps(was.kind, props);
       if (!c.ok) return { text: `Not changed. ${c.error}.`, isError: true };
-      props = await withImages(was.kind, c.props);
+      props = await withImages(was.kind, c.props, a.threadId);
     }
     const message = u.message ?? (status === was.status ? was.message : undefined);
     const part = partOf({ id: was.id, kind: was.kind, status, ...(message ? { message } : {}), props, rev: was.rev + 1, ...(was.picks ? { picks: was.picks } : {}) });

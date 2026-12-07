@@ -34,6 +34,7 @@ import { CLOUD_PROMO_AR, CLOUD_PROMO_EN } from './cloudPromo/strings';
 import { TASKS_AR, TASKS_EN } from './tasks/strings';
 import { NOTES_AR, NOTES_EN } from './notes/strings';
 import { SHARES_AR, SHARES_EN } from './shares/strings'; // Settings › Shared pages
+import { FOLDERS_AR, FOLDERS_EN } from './folders/strings'; // Settings › Agent capabilities › Folders
 import { THEME_AR, THEME_EN } from './theme/strings';
 import { SETTINGS_WORDS_AR, SETTINGS_WORDS_EN } from './words/settings'; // Settings and the Vault (العربية 6)
 import { SETTINGS_GROUPS_AR, SETTINGS_GROUPS_EN } from './settingsGroups/strings';
@@ -116,6 +117,7 @@ export const EN: Table = {
   ...TASKS_EN,
   ...NOTES_EN,
   ...SHARES_EN,
+  ...FOLDERS_EN,
   ...THEME_EN,
   ...SETTINGS_WORDS_EN,
   // Settings' four sections and their tab row
@@ -316,6 +318,7 @@ export const AR: Table = {
   ...TASKS_AR,
   ...NOTES_AR,
   ...SHARES_AR,
+  ...FOLDERS_AR,
   ...THEME_AR,
   ...SETTINGS_WORDS_AR,
   ...SETTINGS_GROUPS_AR,

@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { cmdLaunch, comspec, killTree, launchSpec, mergeEnv, pathKey, processGroup, whichSync, type Launch } from './spawn';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
+import type { SessionFolders } from './types'; // LABIB: the session's folders
 import type {
   CreateTerminalRequest,
   CreateTerminalResponse,
@@ -37,6 +38,8 @@ export interface TerminalManagerOptions {
   env: NodeJS.ProcessEnv;
   onOutput(terminalId: string, chunk: string): void;
   onExit?(terminalId: string, status: ExitStatus): void;
+  // LABIB: the session's folders (`CreateSessionOptions.folders`): a terminal starts only in one it may use, confined
+  folders?: Pick<SessionFolders, 'check' | 'wrap'>;
 }
 
 function shellPath(): string {
@@ -76,7 +79,12 @@ export class TerminalManager {
     const id = `term_${randomUUID()}`;
     const limit = req.outputByteLimit && req.outputByteLimit > 0 ? req.outputByteLimit : DEFAULT_OUTPUT_BYTE_LIMIT;
     const env = mergeEnv([this.opts.env, Object.fromEntries((req.env ?? []).map((v) => [v.name, v.value]))]);
-    const run = terminalLaunch(req.command, req.args ?? [], env);
+    const cwd = req.cwd || this.opts.cwd;
+    // LABIB: a folder it may not use is refused like a command that can't start, with the line it passes on
+    let refused: string | undefined;
+    try { this.opts.folders?.check(cwd, false); } catch (err) { refused = (err as Error).message; }
+    const plain = terminalLaunch(req.command, req.args ?? [], env);
+    const run = this.opts.folders && refused === undefined ? { ...plain, ...this.opts.folders.wrap(plain, cwd) } : plain;
 
     let resolveExit!: (s: ExitStatus) => void;
     const exited = new Promise<ExitStatus>((r) => (resolveExit = r));
@@ -90,10 +98,16 @@ export class TerminalManager {
       this.opts.onExit?.(id, status);
     };
 
+    // LABIB: refused: its line as the output, and no process
+    if (refused !== undefined) {
+      this.append(entry, `${refused}\n`);
+      finish({ exitCode: 126, signal: null });
+      return { terminalId: id };
+    }
     let child: ChildProcess;
     try {
       child = spawn(run.command, run.args, {
-        cwd: req.cwd || this.opts.cwd,
+        cwd, // LABIB: checked above
         env,
         shell: false,
         detached: processGroup(),

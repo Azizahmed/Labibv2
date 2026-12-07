@@ -19,6 +19,7 @@ import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, free
 import { AGENT_IMAGE_TYPES, agentDisplayName, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { AgentAuthError, elicitationContent, permissionChoice } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
+import type { FileAccessService } from './fileAccess'; // LABIB: the folders agents may use
 import type { CoreCtx } from '../context';
 import type { Role } from '../auth';
 import { systemDirOf } from '../context';
@@ -1122,14 +1123,25 @@ export class ChatService {
       macFiles: this.ctx.s.macFiles.linkedName(),
       launcher: this.ctx.deps.bridgeLauncher,
     });
+    // LABIB: the folders this bot's agent may use (labib/packages/file-access): its sandbox, its file requests checked,
+    // Claude Code's and OpenCode's own rules; nothing on a cloud computer
+    const mcpServers = [mcp, ...(this.ctx.s.office?.mcpServers({ botId: bot.id, threadId: thread.id, token, port: this.ctx.gateway.port, bridgePath: this.ctx.paths.bridgePath, launcher: this.ctx.deps.bridgeLauncher }) ?? [])];
+    const loginEnv = this.ctx.s.logins.loginEnv(scope);
+    let folders: Awaited<ReturnType<FileAccessService['forSession']>>;
+    try {
+      folders = await this.ctx.s.fileAccess.forSession(bot, thread, thread.providerId, thread.cwd || bot.workspace, mcpServers, loginEnv.loginHome);
+    } catch (e) {
+      this.ctx.auth.revokeAgentToken(token);
+      throw e;
+    }
     const opts = {
       providerId: thread.providerId,
       cwd: thread.cwd || bot.workspace,
       // LABIB: the Office manager's own tools, as a second MCP server, for its sessions only (`OfficeHost.mcpServers`)
-      mcpServers: [mcp, ...(this.ctx.s.office?.mcpServers({ botId: bot.id, threadId: thread.id, token, port: this.ctx.gateway.port, bridgePath: this.ctx.paths.bridgePath, launcher: this.ctx.deps.bridgeLauncher }) ?? [])],
+      mcpServers,
       // LABIB: Claude Code's cache and context settings (`AccountsHost.sessionEnv`)
       env: { ...this.ctx.s.accounts?.sessionEnv(thread.providerId), APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id },
-      ...this.ctx.s.logins.loginEnv(scope),
+      ...loginEnv,
       modeId: thread.modeId,
       // a model that has left the free tier is never asked for again: the chat starts on a free one that answers
       modelId: isRetiredModel(thread.modelId) ? undefined : thread.modelId,
@@ -1141,6 +1153,7 @@ export class ChatService {
       // LABIB: Claude Code asks before a shell command that sends, posts, pays or deletes, so the core can hold it
       // (`onPermission`; labib/packages/outward); OpenCode gets the same rules in its inline config (modelEndpoints.ts)
       claudeAsk: CLAUDE_ASK_RULES,
+      ...(folders ? { folders } : {}),
     };
     let info: SessionInfo | undefined;
     const resumeId = thread.acpSessionId;

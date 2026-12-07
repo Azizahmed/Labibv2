@@ -1,6 +1,7 @@
 /** Shared types for the core: injected dependencies and the service registry. */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { OutwardGate } from '@labib/outward'; // LABIB: outward actions' countdown
+import type { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import type { Duplex } from 'node:stream';
 import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appubot/agent-runtime'; // LABIB: AcpTrace (InspectorHost)
 import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost, ChatChannelsHost)
@@ -650,6 +651,8 @@ export interface Services {
   outward: OutwardGate;
   // LABIB: the network hold (`CoreDeps.netHold`); absent where the app gave none
   netHold?: NetHoldHost;
+  // LABIB: the folders each bot's agent may use (labib/packages/file-access); always there, idle on a cloud computer
+  fileAccess: FileAccessService;
 }
 
 /**

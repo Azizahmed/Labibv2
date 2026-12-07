@@ -86,6 +86,22 @@ export interface CreateSessionOptions extends LoginEnv {
   // LABIB: shell commands that send, post, pay or delete (labib/packages/outward `CLAUDE_ASK_RULES`)
   /** Claude Code permission `ask` rules added to the settings its adapter gets: it asks before these in any mode */
   claudeAsk?: readonly string[];
+  // LABIB: the folders the agent may use on this computer (labib/packages/file-access `sessionFolders`)
+  /** where the agent may read and write: its own process and terminals run confined, its file requests are checked */
+  folders?: SessionFolders;
+}
+
+// LABIB: see `CreateSessionOptions.folders`; the same shape as `@labib/file-access` `SessionFolders`
+/** The folders a session's agent may use, as the host decides them (the runtime only applies them). */
+export interface SessionFolders {
+  /** throws, with the refusal the agent passes on, when the agent may not read (or change) `path` */
+  check(path: string, write: boolean): void;
+  /** a process the agent starts (the agent itself, a terminal), run confined; as it is where that can't be done */
+  wrap(launch: { command: string; args: string[] }, cwd: string): { command: string; args: string[] };
+  /** Claude Code's permission rules for the folders, added to its session settings */
+  claude?: { deny: string[]; additionalDirectories: string[] };
+  /** the agent's environment with the engine's own folder rules (OpenCode's inline config) */
+  env(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv;
 }
 
 // LABIB: see `CreateSessionOptions.trace`

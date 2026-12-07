@@ -12,6 +12,7 @@ import {
   AGENT_METHODS,
   CLIENT_METHODS,
   PROTOCOL_VERSION,
+  RequestError, // LABIB: a refused path's own words reach the agent (`checkFolder`)
   client,
   ndJsonStream,
   type AuthMethod,
@@ -257,6 +258,8 @@ export class AgentSession {
     this.terminals = new TerminalManager({
       cwd: opts.cwd,
       env: spawnSpec.env,
+      // LABIB: its terminals run in its folders' sandbox, from a folder it may use
+      ...(opts.folders ? { folders: opts.folders } : {}),
       onOutput: (terminalId, chunk) => {
         this.assembler.appendTerminalOutput(terminalId, chunk);
         this.emitOp({ op: 'terminal_output', terminalId, chunk });
@@ -277,7 +280,9 @@ export class AgentSession {
 
   /** Spawn the agent and run the ACP handshake (no session yet). The caller closes it on failure. */
   private async connect(): Promise<InitializeResponse> {
-    const child = spawnCommand(this.spawnSpec.command, this.spawnSpec.args, {
+    // LABIB: the agent runs confined to its folders where the host can do that (`CreateSessionOptions.folders`)
+    const launch = this.opts.folders ? this.opts.folders.wrap({ command: this.spawnSpec.command, args: this.spawnSpec.args }, this.opts.cwd) : this.spawnSpec;
+    const child = spawnCommand(launch.command, launch.args, {
       cwd: this.opts.cwd,
       env: this.spawnSpec.env,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -408,7 +413,7 @@ export class AgentSession {
       const mcpServers = toAcpMcpServers(this.opts.mcpServers ?? [], init.agentCapabilities?.mcpCapabilities, (msg) => this.hooks.log('warn', `[${this.spec.id}] ${msg}`));
 
       // what this agent's sessions start with beyond plain ACP (Claude Code: its model catalog)
-      const sessionMeta = providerSessionMeta(this.spec, this.opts.claudeAsk); // LABIB: outward commands' ask rules
+      const sessionMeta = providerSessionMeta(this.spec, this.opts.claudeAsk, this.opts.folders?.claude); // LABIB: outward commands' ask rules, the folders it may not open
       const meta = sessionMeta ? { _meta: sessionMeta } : {};
       let modes: SessionModeState | null | undefined;
       let configOptions: SessionConfigOption[] | null | undefined;
@@ -749,7 +754,14 @@ export class AgentSession {
     }
   }
 
+  // LABIB: `CreateSessionOptions.folders`: a path the agent may not use is refused with the host's words (a plain
+  // throw would reach the agent as "Internal error", and it couldn't tell the person why)
+  private checkFolder(path: string, write: boolean): void {
+    try { this.opts.folders?.check(path, write); } catch (err) { throw new RequestError(-32000, errorMessage(err)); }
+  }
+
   private async readTextFile(params: ReadTextFileRequest): Promise<ReadTextFileResponse> {
+    this.checkFolder(params.path, false); // LABIB: only a folder it may use
     const text = await readFile(params.path, 'utf8');
     if (params.line == null && params.limit == null) return { content: text };
     const lines = text.split('\n');
@@ -759,6 +771,7 @@ export class AgentSession {
   }
 
   private async writeTextFile(params: WriteTextFileRequest): Promise<WriteTextFileResponse> {
+    this.checkFolder(params.path, true); // LABIB: only a folder it may use
     await mkdir(dirname(params.path), { recursive: true });
     await writeFile(params.path, params.content, 'utf8');
     return {};

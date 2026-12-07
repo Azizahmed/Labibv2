@@ -61,6 +61,7 @@ import { createHelperTransport } from './services/nativeHelper';
 import { traceMark } from './startupTrace';
 // LABIB: a bot's outward actions wait with Undo (labib/packages/outward); always on, so no app can leave it out
 import { createOutwardGate } from '@labib/outward';
+import { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import { newId } from '@appubot/protocol';
 
 export interface Core {
@@ -102,6 +103,7 @@ export function createCore(deps: CoreDeps): Core {
   s.bots = new BotsService(ctx);
   s.threads = new ThreadsService(ctx);
   s.files = new FilesService(ctx);
+  s.fileAccess = new FileAccessService(ctx); // LABIB: the folders each bot's agent may use (labib/packages/file-access)
   s.voice = new VoiceService(ctx);
   s.usage = new UsageService(ctx);
   s.limits = new LimitsService(ctx);

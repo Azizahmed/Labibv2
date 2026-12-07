@@ -126,6 +126,15 @@ describe('providerSessionMeta: Claude Code model catalog', () => {
 
   it('gives other agents nothing extra', () => {
     expect(providerSessionMeta(codex)).toBeUndefined();
+    expect(providerSessionMeta(codex, [], { deny: ['Read(//h/Downloads/**)'], additionalDirectories: [] })).toBeUndefined();
+  });
+
+  // LABIB: the folders it may use (`CreateSessionOptions.folders`)
+  it('denies Claude Code the locked folders and gives it the allowed ones, beside the ask rules', () => {
+    const meta = providerSessionMeta(claude, ['Bash(curl:*)'], { deny: ['Read(//h/Downloads/**)', 'Edit(//h/Downloads/**)'], additionalDirectories: ['/h/Projects'] }) as
+      { claudeCode: { options: { additionalDirectories: string[]; settings: { permissions: Record<string, string[]> } } } };
+    expect(meta.claudeCode.options.settings.permissions).toEqual({ ask: ['Bash(curl:*)'], deny: ['Read(//h/Downloads/**)', 'Edit(//h/Downloads/**)'], additionalDirectories: ['/h/Projects'] });
+    expect(meta.claudeCode.options.additionalDirectories).toEqual(['/h/Projects']);
   });
 });
 

@@ -291,13 +291,22 @@ export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.Pro
  * gets Synara's model catalog as extra picker rows (protocol `claudeSessionSettings`), so it lists the older versions
  * too, not only each family's newest (AppuBot AI: only the Sonnet and Haiku ones).
  */
-export function providerSessionMeta(spec: ProviderSpec, ask?: readonly string[]): Record<string, unknown> | undefined {
+// LABIB: `files`, the folders the session may not open and the extra ones it may (labib/packages/file-access)
+export function providerSessionMeta(spec: ProviderSpec, ask?: readonly string[], files?: { deny: string[]; additionalDirectories: string[] }): Record<string, unknown> | undefined {
   if (providerBase(spec.id) !== 'claude-code') return undefined;
   // AppuBot AI (the launch bonus) pays for Sonnet and Haiku only: the older Fable and Opus rows aren't added
   const settings = spec.id === APPUBOT_AI_PROVIDER_ID ? claudeSessionSettings(creditModelAllowed) : claudeSessionSettings();
   // LABIB: ask rules (`CreateSessionOptions.claudeAsk`) in this programmatic tier, above any settings file a bot can
   // write; Claude Code asks for an ask rule's command even in Bypass permissions, so the core sees it before it runs
-  return { claudeCode: { options: { settings: ask?.length ? { ...settings, permissions: { ask: [...ask] } } : settings } } };
+  // LABIB: and the folders it may not open (`CreateSessionOptions.folders`), denied to its file tools in every mode,
+  // with the allowed ones as its extra working folders
+  const permissions = {
+    ...(ask?.length ? { ask: [...ask] } : {}),
+    ...(files?.deny.length ? { deny: [...files.deny] } : {}),
+    ...(files?.additionalDirectories.length ? { additionalDirectories: [...files.additionalDirectories] } : {}),
+  };
+  const options = { settings: Object.keys(permissions).length ? { ...settings, permissions } : settings };
+  return { claudeCode: { options: files?.additionalDirectories.length ? { ...options, additionalDirectories: [...files.additionalDirectories] } : options } };
 }
 
 /** Default interactive login command per provider (used when the agent did not advertise terminal auth). */
