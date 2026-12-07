@@ -47,6 +47,7 @@ export function InstructionsSection() {
           ariaLabel={t('instructions.title')}
           placeholder={t('instructions.placeholder')}
           lineNumbers={false}
+          followText // LABIB: Arabic types from the right, English from the left (wave 3, #3a)
           spellCheck
           onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && dirty && !busy) { e.preventDefault(); void save(); } }}
           className="max-h-[32rem] min-h-[15rem]"
