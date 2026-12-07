@@ -113,6 +113,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
       description={botName ? t('labib.ft.rt.willRun', { bot: botName }) : undefined}
       footer={
         <>
+          {/* LABIB: Labib's words through t()/lo(), in Arabic too */}
           <Button variant="ghost" onClick={onClose}>{t('labib.ft.rt.cancel')}</Button>
           <Button variant="primary" loading={saving} disabled={!valid} onClick={() => void submit()}>
             {t(isNew ? 'labib.ft.rt.create' : 'labib.ft.rt.save')}
@@ -125,6 +126,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
         <Field label={t('labib.ft.rt.name')}>
           <Input autoFocus data-autofocus dir="auto" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('labib.ft.rt.namePlaceholder')} maxLength={80} />
         </Field>
+        {/* LABIB: Labib's words through t()/lo(), in Arabic too; the prompt takes its own direction */}
         <Field label={t('labib.ft.rt.prompt')} hint={t('labib.ft.rt.promptHint')}>
           <Textarea
             dir="auto"
@@ -132,6 +134,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
             onChange={(e) => setPrompt(e.target.value)}
             minRows={4}
             maxHeight={220}
+            /* LABIB: Labib's words through t()/lo(), in Arabic too */
             placeholder={t('labib.ft.rt.promptPlaceholder')}
           />
         </Field>
@@ -145,6 +148,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
               // switching to Advanced starts from what was picked, so it's a small edit rather than a blank field
               patchSched(freq === 'custom' ? { freq, cron: schedule || sched.cron } : { freq });
             }}>
+              {/* LABIB: Labib's words through t()/lo(), in Arabic too */}
               {FREQS.map((f) => <option key={f.id} value={f.id}>{t(`labib.ft.rt.freq.${f.id}`)}</option>)}
             </Select>
             {sched.freq === 'hourly' ? (
@@ -218,6 +222,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
               <option value="thread">{t('labib.ft.rt.deliverThread')}</option>
             </Select>
           </CardRow>
+          {/* LABIB: Labib's words through t()/lo(), in Arabic too */}
           <CardRow title={t('labib.ft.rt.enabled')} description={t('labib.ft.rt.enabledHint')}>
             <Switch checked={enabled} onChange={setEnabled} label={t('labib.ft.rt.enabled')} />
           </CardRow>

@@ -43,6 +43,7 @@ function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' 
 function waitingText(q: QueuedSend): string {
   if (q.state === 'uploading') {
     const n = q.files?.length ?? 0;
+    // LABIB: Labib's words through t()/lo(), in Arabic too
     return n > 1 ? lo('labib.lo.send.uploadingOf', { n: Math.min((q.uploaded ?? 0) + 1, n), total: n }) : lo('labib.lo.send.uploading');
   }
   if (q.state === 'sending') return lo('labib.lo.send.sending');
@@ -53,7 +54,7 @@ function waitingText(q: QueuedSend): string {
 /** A file's line on a message still on its way: uploaded, uploading, or waiting its turn. */
 function fileSending(q: QueuedSend, i: number): string {
   if (q.state === 'failed') return '';
-  if (i < (q.uploaded ?? 0)) return lo('labib.lo.send.uploaded');
+  if (i < (q.uploaded ?? 0)) return lo('labib.lo.send.uploaded'); // LABIB: Labib's words through t()/lo(), in Arabic too
   return q.state === 'uploading' && i === (q.uploaded ?? 0) ? lo('labib.lo.send.uploading') : '';
 }
 
@@ -61,7 +62,7 @@ function fileSending(q: QueuedSend, i: number): string {
 function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'failed' }) {
   if (look === 'quiet') return null;
   if (look === 'pending') {
-    return (
+    return ( // LABIB: your lines stay on your side (chatSides, wave 2)
       <div className={cn('flex h-6 items-center justify-end gap-1 pe-0.5 text-[11px] text-muted', SENT_SIDE_LINE)} role="status">
         <Icon icon={Clock} size={11} />{waitingText(q)}
       </div>
@@ -141,7 +142,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
   const marked = msg.via === 'routine' || (msg.via === 'bot' && !!msg.from);
 
   return (
-    // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
+    // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts) — LABIB: your message on your side (chatSides, wave 2)
     <div data-image-gallery className={cn('flex w-full justify-end', SENT_SIDE)}>
       <div className={cn('group/msg flex max-w-[80%] min-w-0 flex-col items-end gap-px', SENT_SIDE_COLUMN)}>
         {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
@@ -164,7 +165,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
             )}
           </div>
         ) : <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" physical />}
-        {/* under the bubble, always shown: the bot's reaction, and "Routine" on a prompt a routine sent (you didn't type
+        {/* LABIB: the actions above sit on your side (`physical`, wave 2). Under the bubble, always shown: the bot's reaction, and "Routine" on a prompt a routine sent (you didn't type
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (
           // Messages theme: the reaction rides the bubble's bottom edge, a line of its own only when there is more to say

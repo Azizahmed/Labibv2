@@ -58,6 +58,7 @@ export function GroupHeader({ group }: { group: Group; chat: GroupChat }) {
       <div className={CRUMB_CAPSULE}>
         <HeaderIdentity picture={<GroupTile members={members} size={24} bare />} name={group.name} role={roleLine(group)} label={t('labib.app.header.botAria', { bot: group.name })} />
       </div>
+      {/* LABIB: the team's end: its screen and panel buttons (HeaderTools, wave 3) */}
       <div className="flex min-w-0 items-center justify-end">
         <HeaderButtons screen={remote} team />
       </div>
@@ -152,7 +153,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
           {first ? <div className="mb-0.5 truncate text-ui leading-5 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
           <ChatMarkdown text={text} />
         </Bubble>
-      ) : (
+      ) : ( // LABIB: an agent's reply on the agents' side (chatSides, wave 2)
       <div className={cn('flex min-w-0 flex-1 flex-col items-start', AGENT_SIDE_COLUMN)}>
         {first ? <div className={cn('mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold', AGENT_SIDE_NAME)} style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
         <div className={cn('flex max-w-full min-w-0 items-center gap-1.5', SIDE_ROW)}>
@@ -215,7 +216,7 @@ function RoomAsks({ group, chatId }: { group: Group; chatId: string }) {
   if (!asks.length) return null;
   return (
     <>
-      {asks.map(({ part, bot }) => (
+      {asks.map(({ part, bot }) => ( // LABIB: its questions on the agents' side (chatSides, wave 2)
         <div key={part.questionId} className={cn('flex w-full items-end gap-2 px-1 pb-3.5', SIDE_ROW)}>
           <span className="w-[26px] shrink-0">{bot ? <BotAvatar bot={bot} size={26} mood="needs-you" /> : null}</span>
           <div className="min-w-0 max-w-[88%] flex-1">
@@ -332,6 +333,7 @@ function GroupLanding({ group, members, loaded, onPick }: { group: Group; member
         </p>
         {loaded && members.length ? (
           <div className="mt-6 flex flex-wrap justify-center gap-2">
+            {/* LABIB: suggestions written in either language (dir=auto) */}
             {suggestions.map((s) => (
               <button
                 key={s}

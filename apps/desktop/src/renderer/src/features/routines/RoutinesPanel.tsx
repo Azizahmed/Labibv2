@@ -20,7 +20,7 @@ export async function runRoutineNow(r: Routine): Promise<void> {
   const thread = await call('routines.runNow', { id: r.id }, { errorTitle: t('labib.ft.rt.runFailed') });
   if (!thread) return;
   setState((s) => ({ threads: upsertBy(s.threads, thread, byId) }));
-  pushToast({ title: t('labib.ft.rt.running', { name: r.name }), level: 'info', threadId: thread.id });
+  pushToast({ title: t('labib.ft.rt.running', { name: r.name }), level: 'info', threadId: thread.id }); // LABIB: Labib's words through t()/lo(), in Arabic too
   await openThread(thread.id);
 }
 
@@ -40,6 +40,7 @@ export function RoutineRow({ r, now }: { r: Routine; now: number }) {
       confirmLabel: t('labib.ft.rt.deleteConfirm'),
       danger: true,
       onConfirm: () => {
+        // LABIB: Labib's words through t()/lo(), in Arabic too
         void optimisticCall('routines.delete', { id: r.id }, [{ kind: 'remove', coll: 'routines', id: r.id }], { errorTitle: t('labib.ft.rt.deleteFailed') });
       },
     });
@@ -51,6 +52,7 @@ export function RoutineRow({ r, now }: { r: Routine; now: number }) {
       <button
         type="button"
         onClick={() => ui.openModal({ kind: 'routine', routineId: r.id })}
+        /* LABIB: the row reads from the start side */
         className="flex min-w-0 flex-1 items-start gap-2.5 rounded-row text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
       >
         <span className={cn('ab-pill mt-px flex size-7 shrink-0 items-center justify-center rounded-[8px]', r.enabled ? 'bg-surface-2 text-fg-2' : 'bg-surface-2 text-muted')}>
@@ -72,6 +74,7 @@ export function RoutineRow({ r, now }: { r: Routine; now: number }) {
         <Menu
           trigger={(p) => (
             <Button
+              /* LABIB: Labib's words through t()/lo(), in Arabic too */
               variant="ghost" size="icon-xs" icon={MoreHorizontal} aria-label={t('labib.ft.rt.options', { name: r.name })} aria-haspopup="menu"
               aria-expanded={p['aria-expanded']} onClick={p.onClick} className="ms-1"
             />
@@ -80,6 +83,7 @@ export function RoutineRow({ r, now }: { r: Routine; now: number }) {
             { label: t('labib.ft.rt.runNow'), icon: Play, onSelect: () => void runRoutineNow(r) },
             { label: t('labib.ft.rt.edit'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'routine', routineId: r.id }) },
             ...(r.lastThreadId ? [{ label: t('labib.ft.rt.openInChat'), icon: MessageSquare, onSelect: () => void openThread(r.lastThreadId!) }] : []),
+            // LABIB: Labib's words through t()/lo(), in Arabic too
             'separator',
             { label: t('labib.ft.rt.delete'), icon: Trash2, danger: true, onSelect: remove },
           ]}
@@ -146,6 +150,7 @@ export function RoutinesPanel() {
               title={t('labib.ft.rt.none')}
               body={
                 <div className="flex flex-col gap-3">
+                  {/* LABIB: Labib's words through t()/lo(), in Arabic too */}
                   <span>{t('labib.ft.rt.noneBody')}</span>
                   <ul className="flex flex-col gap-1 text-start">
                     {routineExamples().map((ex) => (

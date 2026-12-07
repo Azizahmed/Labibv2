@@ -52,6 +52,7 @@ export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel
         type="button"
         aria-label={dismissLabel}
         onClick={onDismiss}
+        /* LABIB: the dismiss dot sits at the end corner, in Arabic too */
         className="absolute -top-1.5 -end-1.5 hidden size-[18px] place-items-center rounded-full bg-surface-3 text-muted shadow-[0_0_0_2px_var(--ab-content)] outline-none hover:text-fg focus-visible:grid group-hover/pill:grid"
       >
         <Icon icon={X} size={10} strokeWidth={2.5} />
@@ -154,10 +155,10 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
   return (
     <>
       {picked.followUps.map((line) => (
-        <SetupPill key={`follow-up:${line}`} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel={t('labib.chat.suggest.hide')} />
+        <SetupPill key={`follow-up:${line}`} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel={t('labib.chat.suggest.hide')} /> // LABIB: follow-up pills, with a dismiss label in Labib's words
       ))}
       {picked.suggestions.map((s) => (
-        <SetupPill key={s.id} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel={t('labib.chat.suggest.hide')} />
+        <SetupPill key={s.id} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel={t('labib.chat.suggest.hide')} /> // LABIB: `run` goes through folderStarter for "Tidy my Downloads" (wave 3)
       ))}
     </>
   );

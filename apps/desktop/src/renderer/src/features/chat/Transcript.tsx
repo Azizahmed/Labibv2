@@ -418,7 +418,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         return page.messages.length;
       } catch (e) {
         // the connection dropping isn't worth a toast: scrolling up again once it's back asks again
-        if (!connectionDropped(e)) pushToast({ title: lo('labib.lo.chat.earlierFailed'), body: e instanceof Error ? e.message : undefined, level: 'error' });
+        if (!connectionDropped(e)) pushToast({ title: lo('labib.lo.chat.earlierFailed'), body: e instanceof Error ? e.message : undefined, level: 'error' }); // LABIB: Labib's words through t()/lo(), in Arabic too
         return 0;
       } finally {
         fetching.current = null;
@@ -558,6 +558,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         className={cn(
           // Synara floats the arrow 8px above the composer's top edge (plus the wrapper's own 4px), centred on the
           // column (the scrollbar's 10px track sits to its right)
+          // LABIB: the jump arrow keeps clear of the scrollbar at the end side
           'pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center py-1 pe-2.5 transition-[opacity,translate] duration-[220ms] ease-out motion-reduce:transition-none',
           showJump ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
         )}
