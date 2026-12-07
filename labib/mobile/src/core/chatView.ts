@@ -54,6 +54,8 @@ export type Row =
       pictures: Picture[];
       /** `sent`, or while it is on its way / failed to go (a local copy that the computer has not confirmed yet) */
       state: 'sent' | 'sending' | 'failed';
+      /** a spoken message: its length and its waveform's seed (the recording's id), drawn over the words heard (wave 3 #1) */
+      voice?: { ms: number; seed: string };
       createdAt: number;
     }
   | {
@@ -75,6 +77,8 @@ export type Row =
       question?: Question;
       /** the bot that wrote it when it is another bot's answer (a hand-off) */
       from?: string;
+      /** that bot's id, for its face and colour (wave 3 #1) */
+      fromId?: string;
       createdAt: number;
     }
   | { kind: 'notice'; id: string; text: string; level: 'info' | 'warning' | 'error'; learned?: { id: string; undone: boolean }; createdAt: number };
@@ -178,7 +182,11 @@ export function rowOf(m: Message, failed: ReadonlySet<string> = NONE): Row | nul
     const voice = m.parts.find((p) => p.type === 'voice');
     const text = body || (voice && voice.type === 'voice' ? voice.transcript ?? '' : '');
     if (!text && !files.length && !pictures.length) return null;
-    return { kind: 'user', id: m.id, text, files, pictures, state: failed.has(m.id) ? 'failed' : isLocalId(m.id) ? 'sending' : 'sent', createdAt: m.createdAt };
+    return {
+      kind: 'user', id: m.id, text, files, pictures, state: failed.has(m.id) ? 'failed' : isLocalId(m.id) ? 'sending' : 'sent',
+      ...(voice && voice.type === 'voice' ? { voice: { ms: voice.durationMs, seed: voice.file.id } } : {}),
+      createdAt: m.createdAt,
+    };
   }
   const live = running(m);
   const steps = m.parts.flatMap((p) => (p.type === 'tool_call' ? [stepOf(p, live)] : []));
@@ -206,7 +214,7 @@ export function rowOf(m: Message, failed: ReadonlySet<string> = NONE): Row | nul
     ...(m.status === 'error' ? { error: m.error ?? '' } : {}),
     stopped: m.status === 'cancelled',
     ...(question ? { question } : {}),
-    ...(m.from ? { from: m.from.name } : {}),
+    ...(m.from ? { from: m.from.name, fromId: m.from.botId } : {}),
     createdAt: m.createdAt,
   };
 }
@@ -296,4 +304,49 @@ export function roomRows(messages: readonly GroupMessage[], you = 'You'): RoomRo
       sending: m.id.startsWith('local:'),
     }];
   });
+}
+
+/* ---------- the chat's look of wave 3 (the desktop's features/chat/ReplyHead.tsx, @labib/ui/chatLook) ---------- */
+
+/**
+ * The agent replies that start a run of one agent's replies, by row id: its face and name go over them. The chat's first
+ * reply, and one from another agent than the reply before it (a hand-off's answer); the person's messages between two
+ * replies of the same agent don't start a new run.
+ */
+export function replyHeads(rows: readonly Row[]): Set<string> {
+  const heads = new Set<string>();
+  let last: string | null = null;
+  for (const r of rows) {
+    if (r.kind !== 'agent') continue;
+    const who = r.from ?? '';
+    if (who !== last) heads.add(r.id);
+    last = who;
+  }
+  return heads;
+}
+
+/** A room's bot messages that start a run of one bot's messages (its face and name over them), by row id. */
+export function roomHeads(rows: readonly RoomRow[]): Set<string> {
+  const heads = new Set<string>();
+  rows.forEach((r, i) => {
+    const prev = rows[i - 1];
+    if (r.author === 'bot' && !(prev?.author === 'bot' && prev.botId === r.botId)) heads.add(r.id);
+  });
+  return heads;
+}
+
+/** A spoken message's waveform, drawn from its recording's id (the sound isn't stored): `n` bar heights from 0.2 to 1. */
+export function waveBars(seed: string, n = 28): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return Array.from({ length: n }, () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+    return 0.2 + ((h % 1000) / 1000) * 0.8;
+  });
+}
+
+/** "0:04": a spoken message's length. */
+export function clipLength(ms: number): string {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }

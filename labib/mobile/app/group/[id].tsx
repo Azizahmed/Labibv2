@@ -3,7 +3,8 @@ import { currentGroupChat } from '@appubot/protocol';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
-import { roomRows } from '../../src/core/chatView';
+import { roomHeads, roomRows } from '../../src/core/chatView';
+import { roleLine } from '../../src/core/team';
 import { groupNoteWords } from '../../src/core/groupNotes';
 import { isConnected } from '../../src/core/conn';
 import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app';
@@ -37,16 +38,19 @@ export default function GroupRoom() {
   }, [id, chatId, connected]);
 
   // LABIB: the core's own notes in the room ("Goal paused: …", "Stopped.") in the app's language, as on the desktop
-  const rows = useMemo(() => roomRows(messages, t('chat.you')).map((r) => (r.author === 'system' ? { ...r, text: groupNoteWords(r.text, lang) } : r)).reverse(), [messages, t, lang]);
+  const inOrder = useMemo(() => roomRows(messages, t('chat.you')).map((r) => (r.author === 'system' ? { ...r, text: groupNoteWords(r.text, lang) } : r)), [messages, t, lang]);
+  const rows = useMemo(() => [...inOrder].reverse(), [inOrder]);
+  // a bot's face and name in its colour over the first of its run (wave 3 #1)
+  const heads = useMemo(() => roomHeads(inOrder), [inOrder]);
   const busy = (group?.working.length ?? 0) > 0;
   const members = useMemo(() => (group?.botIds ?? []).slice(0, 3).flatMap((b) => bots.find((x) => x.id === b) ?? []), [group, bots]);
 
   const head = (
     <View style={s.pill} accessibilityRole="header">
       <View style={{ flexDirection: 'row' }}>{members.map((b, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={22} /></View>)}</View>
-      <View style={{ flexShrink: 1 }}>
-        <AppText weight="semibold" size="small" numberOfLines={1} auto>{group?.name ?? ''}</AppText>
-      </View>
+      <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 0, maxWidth: '60%' }}>{group?.name ?? ''}</AppText>
+      {/* its short description on the same line, the first to give way (wave 3 #2, the desktop's header) */}
+      {group && roleLine(group) ? <AppText size="note" tone="muted" numberOfLines={1} auto style={{ flexShrink: 1 }}>{roleLine(group)}</AppText> : null}
       {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
     </View>
   );
@@ -73,7 +77,7 @@ export default function GroupRoom() {
           ListFooterComponent={state?.loading ? <ActivityIndicator style={{ padding: space.lg }} color={c.muted} /> : undefined}
           onEndReachedThreshold={0.4}
           onEndReached={() => { if (id && state?.loaded && state.hasMore) void loadGroupHistory(id, chatId); }}
-          renderItem={({ item }) => <RoomView row={item} bots={bots} />}
+          renderItem={({ item }) => <RoomView row={item} bots={bots} head={heads.has(item.id)} />}
           keyboardShouldPersistTaps="handled"
         />
         <Composer

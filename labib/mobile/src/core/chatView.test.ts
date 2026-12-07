@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import type { GroupMessage, Message, Part } from '@appubot/protocol';
-import { blocksOf, durationText, failedWords, isBusy, isPictureFile, liveStep, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, workedFor } from './chatView';
+import { blocksOf, clipLength, durationText, failedWords, isBusy, isPictureFile, liveStep, replyHeads, roomHeads, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, waveBars, workedFor, type Row, type RoomRow } from './chatView';
 
 const msg = (id: string, role: Message['role'], parts: Part[], over: Partial<Message> = {}): Message => ({ id, threadId: 't1', role, parts, status: 'complete', via: 'desktop', createdAt: 1, updatedAt: 1, ...over });
 const text = (t: string): Part => ({ type: 'text', text: t });
@@ -203,5 +203,42 @@ describe('a failed turn’s own words', () => {
     const card = readFileSync(join(__dirname, '../ui/forms/FormCard.tsx'), 'utf8');
     expect(card).not.toContain("setError(r.message || t('form.failed'))");
     expect(card).toContain('failedWords(message, lang)');
+  });
+});
+
+describe("the chat's look on the phone (wave 3 #1)", () => {
+  const agent = (id: string, from?: string): Row => ({ kind: 'agent', id, text: 'hi', blocks: [], steps: [], streaming: false, working: false, stopped: false, ...(from ? { from } : {}), createdAt: 0 });
+  const user = (id: string): Row => ({ kind: 'user', id, text: 'hi', files: [], pictures: [], state: 'sent', createdAt: 0 });
+
+  it('names the agent over its first reply, and again only when another agent answers', () => {
+    expect([...replyHeads([user('u1'), agent('a1'), user('u2'), agent('a2'), agent('a3', 'Ledger'), user('u3'), agent('a4')])]).toEqual(['a1', 'a3', 'a4']);
+  });
+
+  it("names a room's bot over the first of its run", () => {
+    const r = (id: string, author: RoomRow['author'], botId?: string): RoomRow => ({ id, author, name: botId ?? 'You', text: 'x', createdAt: 0, sending: false, ...(botId ? { botId } : {}) });
+    expect([...roomHeads([r('1', 'you'), r('2', 'bot', 'a'), r('3', 'bot', 'a'), r('4', 'bot', 'b'), r('5', 'you'), r('6', 'bot', 'b')])]).toEqual(['2', '4', '6']);
+  });
+
+  it("keeps a spoken message's length and its waveform's seed, so its bubble draws the waveform over the words heard", () => {
+    const m = { id: 'm1', threadId: 't', role: 'user', via: 'phone', status: 'complete', createdAt: 0, updatedAt: 0, parts: [
+      { type: 'voice', file: { id: 'f_rec', name: 'r.ogg', mimeType: 'audio/ogg', size: 1, url: '/f' }, durationMs: 4_000, kind: 'recording', transcript: 'وش عندي مهام؟' },
+      { type: 'text', text: 'وش عندي مهام؟' },
+    ] } as unknown as Message;
+    const row = rowOf(m);
+    expect(row).toMatchObject({ kind: 'user', text: 'وش عندي مهام؟', voice: { ms: 4_000, seed: 'f_rec' } });
+    expect(clipLength(4_000)).toBe('0:04');
+    const bars = waveBars('f_rec');
+    expect(bars).toHaveLength(28);
+    expect(bars).toEqual(waveBars('f_rec'));
+    expect(Math.min(...bars)).toBeGreaterThanOrEqual(0.2);
+    expect(Math.max(...bars)).toBeLessThanOrEqual(1);
+  });
+
+  it("draws your bubble in the theme's surface tone and the agent's words with no bubble", () => {
+    const src = readFileSync(join(__dirname, '../ui/Bubbles.tsx'), 'utf8');
+    expect(src).not.toContain('sentBubble');
+    expect(src).toMatch(/mine: \{[^}]*backgroundColor: t\.c\.surface2/);
+    expect(src).toMatch(/reply: \{ alignSelf: 'stretch' \}/);
+    expect(src).toContain("t('chat.look.worked', { time: durationText(workedMs, lang) })");
   });
 });

@@ -11,6 +11,7 @@ import { officeCardsThread } from './mockOffice'; // LABIB: the Office manager's
 import { APPU_WS, DAY, FILM_IDS, FILM_PIXEL_CHAT, HOUR, IDS, MIN, ago } from './mockIds';
 import { frameImage } from './mockFrame';
 import { DONT_SHARE, SHARE, askShareText, langOf } from '@labib/share'; // LABIB: the share card in the preview (`?share=card`)
+import { voiceThread } from './mockVoiceThread'; // LABIB: `?thread=voice` (wave 3 #1)
 
 type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
@@ -673,6 +674,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
         } as unknown as Message['parts'][number]], { status: 'streaming', updatedAt: ago(MIN) + 2_000 }),
       ],
     } : {}),
+    ...(opts.thread === 'voice' ? { [IDS.appuVoice]: voiceThread(IDS.appuVoice) } : {}), // LABIB: the chat's look (wave 3 #1)
     ...(opts.thread === 'office' ? { [IDS.appuCards]: officeCardsThread(IDS.appuCards, ago(2 * MIN)) } : {}), // LABIB: the Office manager's cards
     ...(opts.thread === 'failed' ? {
       [IDS.appuFailed]: [

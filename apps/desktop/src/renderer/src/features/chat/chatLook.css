@@ -1,0 +1,13 @@
+/* LABIB: whole file. The chat's look of wave 3 (ReplyHead.tsx): your message in the theme's quiet surface tone, the
+   agent's reply as plain text on the page; the type of a text message in either, as the bubbles had it (index.css). */
+.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown { font-size: 15px; letter-spacing: .01em; }
+.chat-bubble-quiet .chat-markdown { line-height: 20px; }
+.chat-reply-flat.chat-markdown { line-height: 22px; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) :is(p, ul, ol, blockquote, pre, .chat-markdown-table, .chat-markdown-codeblock) { margin: 10px 0; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) > :first-child { margin-top: 0; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) > :last-child { margin-bottom: 0; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) li + li { margin-top: 2px; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) :is(h1, h2, h3, h4, h5, h6) { margin: 18px 0 0; font-size: 15px; line-height: 22px; letter-spacing: .01em; }
+/* a spoken message inside your bubble: the bubble is its ground, so the player's own pill steps back */
+.chat-bubble-quiet .chat-voice-in-bubble > div:first-child { background: transparent; }
+.chat-bubble-quiet .chat-voice-in-bubble { max-width: 100%; }

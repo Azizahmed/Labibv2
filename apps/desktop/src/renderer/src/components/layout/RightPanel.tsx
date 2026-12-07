@@ -127,7 +127,9 @@ export function RightPanel() {
     <aside ref={panel} style={{ width }} className="app-panel relative flex h-full shrink-0 flex-col ps-1.5">
       <div className="content-card flex h-full flex-col overflow-hidden" style={{ width: width - 6 }}>
         {/* LABIB: the one ✕, on the side away from the window's own buttons (@labib/ui CloseButton) */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end pe-[calc(10px+var(--wco-end))] ps-2.5">
+        {/* LABIB: a small title, "Agent" («الوكيل») or "Team" («الفريق»), filling the row so it always sits beside ✕ (wave 3 #2) */}
+        <div className="drag flex h-16 shrink-0 items-center gap-2 pe-[calc(10px+var(--wco-end))] ps-4">
+          <h2 className="min-w-0 flex-1 truncate text-copy font-medium text-fg-2">{t(inGroup ? 'labib.chatLook.panel.team' : 'labib.chatLook.panel.agent')}</h2>
           <CloseButton place="away" onClose={() => setState({ rightOpen: false })} />
         </div>
         {bot && !inGroup ? (

@@ -20,6 +20,7 @@ import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
 import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 import { separatorsWords } from '@labib/ui/chatWords'; // LABIB: the date between messages in the interface's language
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
+import { replyGroupHeads } from '@labib/ui/chatLook'; // LABIB: which replies carry their agent's picture and name (wave 3 #1)
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
  * loaded, `GROW` at a time, then loads older pages */
@@ -66,8 +67,10 @@ export function NewDivider() {
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false }: {
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, head }: {
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
+  /** LABIB: the first reply of an agent's run: its picture and name go over it (wave 3 #1) */
+  head?: boolean;
   /** the first reply you hadn't seen when the chat opened: the NEW line goes above it */
   isNew?: boolean;
 }) {
@@ -88,7 +91,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
       {separator ? <Separator label={separator} /> : null}
       {isNew ? <NewDivider /> : null}
       <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5')}>
-        {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} />
+        {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} head={head} /* LABIB: wave 3 #1 */ />
           : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} />}
       </div>
     </>
@@ -190,6 +193,17 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     () => (foldSig ? foldItems(threadId, visible, separators) : visible.map((id, index): TranscriptItem => ({ kind: 'message', key: rowKeyOf(id), id, index }))),
     [foldSig, threadId, visible, separators],
   );
+  // LABIB: who wrote each row on screen, as a short signature (it changes only when a row comes or goes), and from it
+  // the replies that start an agent's run: its picture and name go over them (wave 3 #1)
+  const authors = useStore((s) => {
+    const byId = s.convo[threadId]?.byId;
+    return visible.map((id) => { const m = byId?.[id]; return !m ? '' : m.role === 'agent' ? `a${m.from?.botId ?? ''}` : 'u'; }).join('|');
+  });
+  const heads = useMemo(() => {
+    const rows = authors ? authors.split('|').map((k) => (k === '' ? null : k === 'u' ? { role: 'user' as const } : { role: 'agent' as const, botId: k.slice(1) })) : [];
+    const flags = replyGroupHeads(rows);
+    return new Set(visible.filter((_, i) => flags[i]));
+  }, [authors, visible]);
 
   const glideFrame = useRef<number | null>(null);
   const toBottom = useCallback((smooth = false) => {
@@ -518,12 +532,12 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} />
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} head={heads.has(item.id) /* LABIB: wave 3 #1 */} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}
               <RoutineFoldLine fold={item}>
-                {() => item.ids.map((id) => <Row key={rowKeyOf(id)} threadId={threadId} id={id} botName={botName} cwd={cwd} separator={null} />)}
+                {() => item.ids.map((id) => <Row key={rowKeyOf(id)} threadId={threadId} id={id} botName={botName} cwd={cwd} separator={null} head={heads.has(id) /* LABIB: wave 3 #1 */} />)}
               </RoutineFoldLine>
             </div>
           )))}

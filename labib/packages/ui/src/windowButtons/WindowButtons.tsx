@@ -8,6 +8,7 @@
  * In Arabic the order mirrors too: close is the outer button on either side. A Mac keeps its traffic lights.
  */
 import { t } from '@appubot/chat-core';
+import { useLang } from '../lang';
 import './windowButtons.css';
 
 export type WindowAction = 'minimize' | 'maximize' | 'close';
@@ -26,6 +27,8 @@ const GLYPH: Record<WindowAction, string> = {
 };
 
 export function WindowButtons({ onAction }: { onAction: (action: WindowAction) => void }) {
+  // the hover labels follow a live switch of language at once: App.tsx, where these sit, doesn't draw again for it
+  useLang();
   return (
     <div className="lb-window-buttons" role="group">
       {WINDOW_BUTTONS.map(({ action, label }) => (

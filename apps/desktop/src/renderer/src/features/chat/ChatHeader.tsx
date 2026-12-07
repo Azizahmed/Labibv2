@@ -3,12 +3,20 @@
 // threads display on top"): it opens and closes the side panel, whose first tab lists the bot's threads, and a dot on
 // it says a reply waits in another of them. New thread is ⌘N, the palette and that tab. The group room's header is
 // the same strip and capsule (GroupView).
+// LABIB: wave 3 #2 (owner's reference wave3-02): the capsule became the agent's picture, name and role line on one line,
+// with a row of icon buttons at the strip's end (voice, the screen, the browser, the panel: HeaderTools.tsx); a team's
+// room has the same header. CRUMB* stay for the tests and the Labib pages that borrow the capsule's look.
 import type { Bot, Thread } from '@appubot/protocol';
-import { BotAvatar, Tooltip, cn } from '../../components/ui';
-import { setState, ui, useStore } from '../../lib/store';
+import { BotAvatar } from '../../components/ui'; // LABIB: Tooltip and cn went with the capsule (wave 3 #2)
+import { useStore } from '../../lib/store'; // LABIB: opening the panel is HeaderTools' now (wave 3 #2)
 import { useWorkMood } from '../../lib/workMood';
 import { t } from '../../lib/i18n'; // LABIB: the header in the interface's language
 import { LabibAgentMark } from '../bots/LabibAgentHost'; // LABIB: Labib's own agent's badge beside its name (item 49)
+import { HeaderButtons, HeaderIdentity } from './HeaderTools'; // LABIB: the header of wave 3 #2: name and role line, and its icon buttons
+import { roleLine } from '@labib/ui/appWords'; // LABIB: the agent's short description (wave 2's role line)
+import { useCloudLink } from '../cloud/cloudClient'; // LABIB: the screen on a cloud computer, the browser on this one
+import { useVoiceRoute } from '../voice/macVoice'; // LABIB: the voice button where voice can be heard
+import { startVoice } from '../voice/useVoiceConversation'; // LABIB: what the voice button does
 
 /**
  * the capsule's one crumb is the capsule's whole face: the raised fill of the sidebar's own controls, a shade deeper
@@ -27,6 +35,8 @@ export const CRUMB_CAPSULE = 'no-drag flex min-w-0 max-w-full items-center';
 export const CRUMB_LEAD = 'shrink-0 pe-[13.5px] ps-[7.5px]';
 /** the name in it */
 export const CRUMB_TEXT = 'truncate text-copy font-medium leading-5 text-fg';
+/** LABIB: dev: `?screen=<state>` stands for a cloud computer in the mock (as RightPanel reads it) */
+const MOCK_SCREEN = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('screen');
 export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefined }) {
   const panelOpen = useStore((s) => s.rightOpen);
   // the thread on screen's state
@@ -44,30 +54,24 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
     : thread?.status === 'error' ? <span className="text-danger">{t('labib.app.header.error')}</span>
         : null;
 
+  // LABIB: wave 3 #2: the agent's picture, name and role line on one line, and the icon buttons at the end
+  const remote = useCloudLink((s) => s.computer === 'cloud') || MOCK_SCREEN;
+  const hears = useVoiceRoute().hear !== null;
   return (
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingInlineEnd: 'calc(12px + var(--wco-end))' }} /* LABIB: the window's buttons' side */>
-      {/* the left third stays empty: room to drag the window by */}
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>
-      {/* the bot opens the side panel on its first tab (its threads; its settings are the next one) and closes it again */}
-      {/* LABIB: in the interface's language */}
-      <Tooltip label={t(panelOpen ? 'labib.app.header.hideDetails' : 'labib.app.header.botDetails')}>
-        <button
-          type="button"
-          onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
-          aria-label={t('labib.app.header.botAria', { bot: bot.name }) /* LABIB: in the interface's language */}
-          aria-expanded={panelOpen}
-          className={cn(CRUMB, CRUMB_LEAD)}
-        >
-          <BotAvatar bot={bot} size={24} compact mood={needsYou ? 'needs-you' : work ?? 'rest'} className="ab-bot-calm" />
-          <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{bot.name}</span>
-          <LabibAgentMark botId={bot.id} /* LABIB: Labib's own agent's badge (item 49) */ />
-          {unreadDot}
-        </button>
-      </Tooltip>
+        <HeaderIdentity
+          picture={<><BotAvatar bot={bot} size={24} compact mood={needsYou ? 'needs-you' : work ?? 'rest'} className="ab-bot-calm" />{unreadDot}</>}
+          name={bot.name}
+          extra={<LabibAgentMark botId={bot.id} />}
+          role={roleLine(bot)}
+          label={t('labib.app.header.botAria', { bot: bot.name })}
+        />
       </div>
-      <div className="flex min-w-0 items-center justify-end">
+      <div className="flex min-w-0 items-center justify-end gap-2">
         {status ? <span className="min-w-0 shrink truncate text-note text-muted">{status}</span> : null}
+        <HeaderButtons voice={hears ? () => startVoice(bot.id, thread?.id ?? null) : undefined} screen={remote} browser={!remote} />
       </div>
     </header>
   );
