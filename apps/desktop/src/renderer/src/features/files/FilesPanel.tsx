@@ -102,7 +102,7 @@ function PageTile({ f }: { f: FileAttachment }) {
         ) : null}
         <TileActions f={f} />
       </span>
-      <span className={TILE_NAME}>{title}</span>
+      <span dir="auto" className={TILE_NAME}>{title}</span>
     </button>
   );
 }
@@ -120,7 +120,7 @@ function ImageTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
         <RevealImg src={src} cells={24} onError={() => setBroken(true)} className="absolute inset-0 size-full" imgClassName="size-full object-cover" />
         <TileActions f={f} />
       </span>
-      <span className={TILE_NAME}>{title}</span>
+      <span dir="auto" className={TILE_NAME}>{title}</span>
     </button>
   );
 }
@@ -137,7 +137,7 @@ function VideoTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
         <span className={cn(wide ? WIDE_BOX : TILE_BOX, 'bg-black')}>
           <ClipPlayer src={src} autoPlay className="absolute inset-0 size-full max-h-none rounded-none" />
         </span>
-        <span className={TILE_NAME}>{title}</span>
+        <span dir="auto" className={TILE_NAME}>{title}</span>
       </div>
     );
   }
@@ -153,7 +153,7 @@ function VideoTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
         </span>
         <TileActions f={f} />
       </span>
-      <span className={TILE_NAME}>{title}</span>
+      <span dir="auto" className={TILE_NAME}>{title}</span>
     </button>
   );
 }
@@ -179,7 +179,7 @@ function AudioRow({ f }: { f: FileAttachment }) {
             <Icon icon={Music} size={16} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-copy font-medium text-fg">{f.name}</span>
+            <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:match-parent]">{f.name}</span>
             <span className="block truncate text-note text-muted">
               {/* LABIB: the kind in the interface's language, the size kept whole */}
               {busy ? <span className="tabular-nums">{progressWords(busy)}</span> : <>{fileKindWords(fileKindLabel(f))} · <span className="tabular-nums">{iso(bytes(f.size))}</span></>}{f.caption ? ` · ${f.caption}` : ''}
@@ -237,7 +237,7 @@ function FileRow({ f }: { f: FileAttachment }) {
           <Icon icon={pdf ? FileText : File} size={16} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-copy font-medium text-fg">{f.name}</span>
+          <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:match-parent]">{f.name}</span>
           <span className="block truncate text-note text-muted">
             {/* LABIB: the kind in the interface's language, the size kept whole */}
             {busy ? <span className="tabular-nums">{progressWords(busy)}</span> : <>{fileKindWords(fileKindLabel(f))} · <span className="tabular-nums">{iso(bytes(f.size))}</span></>}{f.caption ? ` · ${f.caption}` : ''}

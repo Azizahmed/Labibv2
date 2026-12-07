@@ -136,10 +136,10 @@ export function SkillsPanel() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate font-mono text-ui font-medium text-fg">{k.name}</span>
+                        <span dir="auto" className="min-w-0 flex-1 truncate font-mono text-ui font-medium text-fg [text-align:match-parent]">{k.name}</span>
                         <Badge tone={src.tone}>{t(src.label) /* LABIB: in the interface's language */}</Badge>
                       </span>
-                      {k.description ? <span className="mt-0.5 line-clamp-2 block text-note leading-snug text-fg-2">{k.description}</span> : null}
+                      {k.description ? <span dir="auto" className="mt-0.5 line-clamp-2 block text-note leading-snug text-fg-2 [text-align:match-parent]">{k.description}</span> : null}
                       <span className="mt-0.5 block text-note text-muted">{t('labib.app.skills.updated', { ago: ago(k.updatedAt, now) }) /* LABIB: in the interface's language */}</span>
                     </span>
                   </button>
