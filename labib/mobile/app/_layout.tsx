@@ -23,10 +23,16 @@ setupNotifications();
 void SplashScreen.preventAutoHideAsync();
 
 const FONTS = {
+  // the Labib theme's English (IBM Plex Sans Arabic, SIL OFL 1.1)
   'PlexArabic-Regular': require('@labib/brand/assets/fonts/IBMPlexSansArabic-Regular.ttf'),
   'PlexArabic-Medium': require('@labib/brand/assets/fonts/IBMPlexSansArabic-Medium.ttf'),
   'PlexArabic-SemiBold': require('@labib/brand/assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
   'PlexArabic-Bold': require('@labib/brand/assets/fonts/IBMPlexSansArabic-Bold.ttf'),
+  // Arabic text (Noto Naskh Arabic, SIL OFL 1.1: assets/fonts/NotoNaskhArabic-OFL.txt), its static weights
+  'NaskhArabic-Regular': require('../assets/fonts/NotoNaskhArabic-Regular.ttf'),
+  'NaskhArabic-Medium': require('../assets/fonts/NotoNaskhArabic-Medium.ttf'),
+  'NaskhArabic-SemiBold': require('../assets/fonts/NotoNaskhArabic-SemiBold.ttf'),
+  'NaskhArabic-Bold': require('../assets/fonts/NotoNaskhArabic-Bold.ttf'),
   // the desktop's Latin face (Geist, SIL OFL 1.1: assets/fonts/Geist-OFL.txt), static weights cut from its variable font
   'Geist-Regular': require('../assets/fonts/Geist-Regular.ttf'),
   'Geist-Medium': require('../assets/fonts/Geist-Medium.ttf'),

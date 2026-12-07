@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { LABIB_ACCENT, LABIB_TOKENS } from '@labib/brand';
-import { appearanceOverride, chartColor, DARK, familyFor, hasArabic, isThemeSetting, LABIB_DARK, LABIB_LIGHT, LIGHT, lineFor, paletteOf, resolveScheme, startsArabic } from './theme';
+import { appearanceOverride, chartColor, DARK, familyFor, hasArabic, isThemeSetting, latinRuns, LABIB_DARK, LABIB_LIGHT, LIGHT, lineFor, paletteOf, resolveScheme, startsArabic } from './theme';
 
 describe('light or dark', () => {
   test('a chosen scheme is itself, whatever the phone says', () => {
@@ -91,12 +91,20 @@ describe('the Labib theme (finding #71)', () => {
 });
 
 describe('type', () => {
-  test('Arabic words take Plex, the rest Geist; the app’s own words follow its language', () => {
-    expect(familyFor('en', 'شريحة اتصال')).toBe('plex');
+  test('Arabic words take Naskh, the rest Geist; the app’s own words follow its language', () => {
+    expect(familyFor('en', 'شريحة اتصال')).toBe('naskh');
     expect(familyFor('ar', 'Renew passport')).toBe('geist');
-    expect(familyFor('ar')).toBe('plex');
+    expect(familyFor('ar')).toBe('naskh');
     expect(familyFor('en')).toBe('geist');
-    expect(familyFor('en', 'Call محمد')).toBe('plex');
+    expect(familyFor('en', 'Call محمد')).toBe('naskh');
+  });
+  test('an Arabic text’s Latin words come apart, to be set in the Latin face', () => {
+    expect(latinRuns('اسأل Labib عن Gmail أو Google Drive.')).toEqual([
+      { text: 'اسأل ', latin: false }, { text: 'Labib', latin: true }, { text: ' عن ', latin: false },
+      { text: 'Gmail', latin: true }, { text: ' أو ', latin: false }, { text: 'Google Drive.', latin: true },
+    ]);
+    expect(latinRuns('لم تُرسَل')).toEqual([{ text: 'لم تُرسَل', latin: false }]);
+    expect(latinRuns('١٢ رسالة')).toEqual([{ text: '١٢ رسالة', latin: false }]);
   });
   test('a text’s direction by its first letter', () => {
     expect(startsArabic('  ١٢ مرحبا')).toBe(true);
@@ -104,6 +112,8 @@ describe('type', () => {
     expect(hasArabic('hello')).toBe(false);
   });
   test('Arabic gets a taller line', () => {
-    expect(lineFor('body', 'plex')).toBeGreaterThan(lineFor('body', 'geist'));
+    expect(lineFor('body', 'naskh')).toBeGreaterThan(lineFor('body', 'geist'));
+    // Naskh's own height (1.07em above, 0.63em below): a 16px body line holds 27px
+    expect(lineFor('body', 'naskh')).toBeGreaterThanOrEqual(27);
   });
 });

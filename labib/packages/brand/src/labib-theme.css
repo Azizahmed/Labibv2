@@ -6,8 +6,8 @@
  * (Settings › Appearance › Theme); loaded after AppuBot's CSS and theme.css by labib/wiring/renderer.ts.
  *
  * Fonts (SIL OFL 1.1, bundled unmodified): Barlow Condensed for Latin display headings only (BarlowCondensed-OFL.txt;
- * no Arabic glyphs, so an Arabic heading falls to Plex), and IBM Plex Sans Arabic for all other text in both scripts,
- * as "Labib Plex": the same files as theme.css's faces, without their Arabic-only range.
+ * no Arabic glyphs), IBM Plex Sans Arabic for Latin text as "Labib Plex", and Noto Naskh Arabic (theme.css, Arabic
+ * range only) ahead of both for every Arabic letter.
  */
 @font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url('../assets/fonts/BarlowCondensed-SemiBold.ttf') format('truetype'); unicode-range: U+0000-024F, U+2000-206F, U+20AC, U+2122; }
 @font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/BarlowCondensed-Bold.ttf') format('truetype'); unicode-range: U+0000-024F, U+2000-206F, U+20AC, U+2122; }
@@ -17,10 +17,10 @@
 @font-face { font-family: 'Labib Plex'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Bold.ttf') format('truetype'); }
 
 html[data-labib-theme="labib"] {
-  /* type: Plex for text in both scripts, Barlow Condensed for Latin display headings */
-  --font-sans: "Labib Plex", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-chat: "Labib Plex", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Barlow Condensed", "Labib Plex", "IBM Plex Sans Arabic", "Arial Narrow", sans-serif;
+  /* type: Naskh for Arabic, Plex for Latin text, Barlow Condensed for Latin display headings */
+  --font-sans: "Noto Naskh Arabic", "Labib Plex", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-chat: "Noto Naskh Arabic", "Labib Plex", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Noto Naskh Arabic", "Labib Plex", "Arial Narrow", sans-serif;
   --tracking-display: 0.01em; --tracking-heading: 0;
 
   /* shape: controls 8 (radius-md), cards and dialogs 14 (radius-lg) */

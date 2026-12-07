@@ -51,8 +51,8 @@ describe('the Labib theme’s CSS', () => {
   it('uses the kit’s corners and type', () => {
     expect(prop(light, '--radius-card')).toBe('14px');
     expect(prop(light, '--radius-control')).toBe('8px');
-    expect(prop(light, '--font-display')).toMatch(/^"Barlow Condensed", "Labib Plex"/);
-    expect(prop(light, '--font-sans')).toMatch(/^"Labib Plex"/);
+    expect(prop(light, '--font-display')).toMatch(/^"Barlow Condensed", "Noto Naskh Arabic", "Labib Plex"/);
+    expect(prop(light, '--font-sans')).toMatch(/^"Noto Naskh Arabic", "Labib Plex"/);
   });
 
   it('applies only under the attribute, so the app’s own look stays the default', () => {

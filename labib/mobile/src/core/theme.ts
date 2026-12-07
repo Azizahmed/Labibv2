@@ -217,17 +217,19 @@ export const chartColor = (p: Pick<Palette, 'chart'>, i: number): string => p.ch
 /* ---------- type ---------- */
 
 /**
- * The desktop's type: Geist for Latin, IBM Plex Sans Arabic for Arabic (brand theme.css). A phone's font can't fall
- * back to Plex for Arabic letters inside a Geist line, so each piece of text takes one: the app's own words by the
- * app's language, a bot's or a person's words by their own letters.
+ * The desktop's type: Geist for Latin, Noto Naskh Arabic for Arabic (brand theme.css); the Labib theme's Latin is IBM
+ * Plex Sans Arabic. A phone's font can't fall back to Naskh for Arabic letters inside a Geist line, so each piece of
+ * text takes one: the app's own words by the app's language, a bot's or a person's words by their own letters.
+ * Naskh ships as static weights (assets/fonts, SIL OFL 1.1): a phone can't pick a weight from the variable file.
  */
-export type FontFamily = 'geist' | 'plex';
+export type FontFamily = 'geist' | 'plex' | 'naskh';
 export type Weight = 'regular' | 'medium' | 'semibold' | 'bold';
 
 /** Names as `useFonts` registers them (app/_layout.tsx). */
 export const FONT_NAMES: Record<FontFamily, Record<Weight, string>> = {
   geist: { regular: 'Geist-Regular', medium: 'Geist-Medium', semibold: 'Geist-SemiBold', bold: 'Geist-Bold' },
   plex: { regular: 'PlexArabic-Regular', medium: 'PlexArabic-Medium', semibold: 'PlexArabic-SemiBold', bold: 'PlexArabic-Bold' },
+  naskh: { regular: 'NaskhArabic-Regular', medium: 'NaskhArabic-Medium', semibold: 'NaskhArabic-SemiBold', bold: 'NaskhArabic-Bold' },
 };
 
 const ARABIC = /[؀-ۿݐ-ݿࡰ-ࣿﭐ-﷿ﹰ-﻿]/;
@@ -250,8 +252,28 @@ export const hasArabic = (text: string): boolean => ARABIC.test(text);
 
 /** The family for a piece of text: its own letters when it is someone's words, else the app's language. */
 export function familyFor(lang: 'ar' | 'en', text?: string): FontFamily {
-  if (text !== undefined && text !== '') return hasArabic(text) ? 'plex' : 'geist';
-  return lang === 'ar' ? 'plex' : 'geist';
+  if (text !== undefined && text !== '') return hasArabic(text) ? 'naskh' : 'geist';
+  return lang === 'ar' ? 'naskh' : 'geist';
+}
+
+const LATIN_WORD = /[A-Za-z\u00C0-\u024F][\w\u00C0-\u024F'’.@/:&+#-]*/;
+const LATIN_RUN = new RegExp(`${LATIN_WORD.source}(?:[ \\t]+${LATIN_WORD.source})*`, 'g');
+
+/**
+ * An Arabic text's Latin words, to set in the Latin face: Naskh has Latin letters of its own (serif ones), so without
+ * this an English name inside an Arabic line would change look. Runs of Latin words with the spaces between them;
+ * the rest (Arabic, digits, punctuation) stays as it is.
+ */
+export function latinRuns(text: string): { text: string; latin: boolean }[] {
+  const out: { text: string; latin: boolean }[] = [];
+  let at = 0;
+  for (const m of text.matchAll(LATIN_RUN)) {
+    if (m.index > at) out.push({ text: text.slice(at, m.index), latin: false });
+    out.push({ text: m[0], latin: true });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), latin: false });
+  return out;
 }
 
 /** The type roles (tokens.css: note 12, ui 13, copy 14, lead 15, title 16, heading 22, h2 28), a touch larger for a phone. */
@@ -266,8 +288,12 @@ export const TYPE = {
 } as const;
 export type TypeRole = keyof typeof TYPE;
 
-/** Arabic letters sit taller than Latin ones: Plex needs more line height for the same size. */
-export const lineFor = (role: TypeRole, family: FontFamily): number => Math.round(TYPE[role].line * (family === 'plex' ? 1.12 : 1));
+/**
+ * Arabic letters sit taller than Latin ones. Naskh's marks reach 1.07em above the line and 0.63em below (Geist's
+ * 1.0 and 0.3), so its lines are a fifth taller, about its own natural height, and a hamza or a kasra isn't cut off.
+ */
+const TALLER: Record<FontFamily, number> = { geist: 1, plex: 1.12, naskh: 1.2 };
+export const lineFor = (role: TypeRole, family: FontFamily): number => Math.round(TYPE[role].line * TALLER[family]);
 
 /** tokens.css radii: controls 10/12, a card 16, a sheet 22; the chat's bubbles 18 (yours) and 16 (the bot's). */
 export const RADIUS = { sm: 8, control: 10, controlLg: 12, card: 16, sent: 18, reply: 16, sheet: 22, pill: 999 } as const;
