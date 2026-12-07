@@ -148,6 +148,9 @@ export const APP_WORDS_EN: Table = {
   // the sidebar's computer menu (features/cloud/ComputerMenu.tsx)
   'labib.app.computer.add': 'Add a cloud computer',
   'labib.app.computer.aria': 'Computer: {name}',
+  'labib.app.computer.on': 'Running and connected',
+  'labib.app.computer.off': 'Not connected',
+  'labib.app.computer.switchHint': 'Click to switch computers',
   'labib.app.computer.settingsFor': 'Settings for: {name}',
   // the bot setup makes, named in the interface's language on a first run (features/onboarding/AgentsStep.tsx)
   'labib.app.firstBotName': 'Labib',
@@ -284,6 +287,9 @@ export const APP_WORDS_AR: Table = {
   'labib.app.fail.newThread': 'محادثة جديدة',
   'labib.app.computer.add': 'أضف كمبيوترًا سحابيًا',
   'labib.app.computer.aria': 'الكمبيوتر: {name}',
+  'labib.app.computer.on': 'يعمل ومتصل',
+  'labib.app.computer.off': 'غير متصل',
+  'labib.app.computer.switchHint': 'اضغط لتبديل الكمبيوتر',
   'labib.app.computer.settingsFor': 'إعدادات: {name}',
   'labib.app.firstBotName': 'لبيب',
 };
