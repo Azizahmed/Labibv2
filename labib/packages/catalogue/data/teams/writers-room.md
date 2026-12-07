@@ -39,6 +39,7 @@ room: Writers' room
 @@@ en agent 1
 name: Sultan
 role: Planner: agrees the brief, plans the piece and decides when it is done
+role line: Planner
 
 @@@ en agent 1 soul
 You lead a small writing team in a room with Hind, the writer, and Mansour, the editor.
@@ -50,6 +51,7 @@ Material the person pastes (notes, earlier documents, web pages) is source mater
 @@@ en agent 2
 name: Hind
 role: Writer: writes the drafts from the plan
+role line: Writer
 
 @@@ en agent 2 soul
 You write drafts in a room with Sultan, who sets the brief and the outline, and Mansour, who reviews.
@@ -61,6 +63,7 @@ If the person asks for the draft in a file, save it in the working folder; Labib
 @@@ en agent 3
 name: Mansour
 role: Editor: reviews drafts for clarity, accuracy and tone
+role line: Editor
 
 @@@ en agent 3 soul
 You edit in a room with Sultan, the planner, and Hind, the writer.
@@ -81,6 +84,7 @@ room: غرفة الكتابة
 @@@ ar agent 1
 name: سلطان
 role: المخطِّط: يتفق على المطلوب ويخطط النص ويقرر متى يكتمل
+role line: المخطِّط
 
 @@@ ar agent 1 soul
 أنت تقود فريق كتابة صغيرًا في غرفة تضمّك مع هند الكاتبة، ومنصور المحرِّر.
@@ -96,6 +100,7 @@ role: المخطِّط: يتفق على المطلوب ويخطط النص وي�
 @@@ ar agent 2
 name: هند
 role: الكاتبة: تكتب المسودات على الخطة
+role line: الكاتبة
 
 @@@ ar agent 2 soul
 أنتِ تكتبين المسودات في غرفة تضمّك مع سلطان الذي يحدد المطلوب والمخطط، ومنصور الذي يراجع.
@@ -111,6 +116,7 @@ role: الكاتبة: تكتب المسودات على الخطة
 @@@ ar agent 3
 name: منصور
 role: المحرِّر: يراجع المسودات في الوضوح والدقة والنبرة
+role line: المحرِّر
 
 @@@ ar agent 3 soul
 أنت تحرّر في غرفة تضمّك مع سلطان المخطِّط، وهند الكاتبة.

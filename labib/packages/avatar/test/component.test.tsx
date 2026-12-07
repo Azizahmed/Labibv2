@@ -24,7 +24,7 @@ describe('LabibAvatar', () => {
     expect(html({ style: DEFAULT_FACE, id: 'd' })).toContain('width:40px;height:40px');
   });
 
-  it('derives the face from the slug when it has no style, and wears the owl with neither', () => {
+  it('derives the face from the slug when it has no style, and wears the default circle with neither', () => {
     expect(html({ slug: 'bot-42', id: 's' })).toContain(styleSvg(derivedStyle('bot-42'), { id: 's' }));
     expect(html({ id: 's' })).toContain(styleSvg(DEFAULT_FACE, { id: 's' }));
     expect(html({ style: null, slug: 'bot-42', id: 's' })).toContain(styleSvg(derivedStyle('bot-42'), { id: 's' }));

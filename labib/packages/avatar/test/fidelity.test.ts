@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   CURATED, DEFAULT_FACE, PAGE_SWATCHES, bodyKey, colourForSlot, derivedStyle, fluffySvg, hash, live, nearestSlot,
-  parseLine, parseStyle, lenient, resolveStyle, studio, surprise, swatchOf, writeLine,
+  currentStyle, parseLine, parseStyle, lenient, resolveStyle, sameBody, studio, surprise, swatchOf, writeLine,
   type AvatarState, type AvatarStyle, type Activity,
 } from '../src';
 import derivedFixture from './fixtures/derived.json';
@@ -117,20 +117,30 @@ describe('fidelity: live', () => {
   });
 });
 
+// Labib no longer offers the owl (the owner, wave 2 item 9): where the crate picks or draws it, Labib wears the circle
+// in the same colour (`currentStyle`). Everything else is the crate's, exactly.
 describe('fidelity: pick and studio', () => {
-  it('has the same curated looks, default face and swatches', () => {
-    expect(CURATED.map((c) => ({ ...c }))).toEqual(pickFixture.curated.map((c) => fromWire(c as Wire)));
-    expect({ ...DEFAULT_FACE }).toEqual(fromWire(pickFixture.default_face as Wire));
+  it('has the same curated looks, default face and swatches (the owl worn as the circle)', () => {
+    expect(CURATED.map((c) => ({ ...c }))).toEqual(pickFixture.curated.map((c) => currentStyle(fromWire(c as Wire))));
+    expect({ ...DEFAULT_FACE }).toEqual(currentStyle(fromWire(pickFixture.default_face as Wire)));
     expect([...PAGE_SWATCHES]).toEqual(pickFixture.page_swatches);
   });
 
-  it('surprises the same way for the same nonce', () => {
+  it('surprises the same way for the same nonce, never with the owl', () => {
     expect(pickFixture.surprises).toHaveLength(25);
+    let compared = 0;
     for (const { now, next } of pickFixture.surprises) {
       pickFixture.nonces.forEach((nonce, i) => {
-        expect(surprise(fromWire(now as Wire), nonce), `${JSON.stringify(now)} nonce ${nonce}`).toEqual(fromWire(next[i] as Wire));
+        const got = surprise(fromWire(now as Wire), nonce);
+        expect(got.shape, `${JSON.stringify(now)} nonce ${nonce}`).not.toBe('owl');
+        const want = currentStyle(fromWire(next[i] as Wire));
+        // the crate's owl, worn as the circle, can be the body it started from: Labib then draws again
+        if (sameBody(want, fromWire(now as Wire))) return;
+        expect(got, `${JSON.stringify(now)} nonce ${nonce}`).toEqual(want);
+        compared++;
       });
     }
+    expect(compared).toBeGreaterThan(600);
   });
 
   it('applies the studio pickers the same way', () => {
@@ -141,8 +151,6 @@ describe('fidelity: pick and studio', () => {
       expect(studio.tint(s), at).toBe(row.tint);
       expect(swatchOf(s), at).toBe(row.swatch_of);
       expect(studio.bodyNumber(s), at).toBe(row.body_number);
-      expect(studio.isOwlPick(s), at).toBe(row.is_owl_pick);
-      expect(studio.pickOwl(s), at).toEqual(fromWire(row.pick_owl as Wire));
       expect(bodyKey(s), at).toEqual(row.body_key);
       const characters = ['nexo', 'vita', 'cloe', 'malu', 'yoshi', 'fred'] as const;
       characters.forEach((c, i) => expect(studio.pickCharacter(s, c), `${at} ${c}`).toEqual(fromWire(row.pick_character[i] as Wire)));

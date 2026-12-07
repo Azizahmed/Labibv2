@@ -122,6 +122,13 @@ function oneLine(n: number, what: string, v: string, max: number): string {
   return t;
 }
 
+/** a role line: one line of at most `ROLE_LINE_WORDS` words and `ROLE_LINE_MAX` characters */
+function roleLineOf(n: number, v: string): string {
+  const t = oneLine(n, 'the role line', v.replace(/\s+/g, ' '), L.ROLE_LINE_MAX);
+  if (t.split(' ').length > L.ROLE_LINE_WORDS) fail(n, `the role line is at most ${L.ROLE_LINE_WORDS} words`);
+  return t;
+}
+
 function versionOf(n: number, v: string): number {
   const x = /^\d+$/.test(v) ? Number(v) : NaN;
   if (!Number.isInteger(x) || x < 1 || x > L.VERSION_MAX) return fail(n, `the version is a whole number from 1 to ${L.VERSION_MAX}`);
@@ -419,7 +426,7 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
   const plans = new Map<number, AgentPlan>();
   interface FaceDraft {
     fields?: { title: string; description: string; room: string | undefined };
-    agents: Map<number, { who?: { name: string; role: string }; soul?: string; knowledge?: string[]; routines: Map<number, RoutineWords> }>;
+    agents: Map<number, { who?: { name: string; role: string; roleLine: string }; soul?: string; knowledge?: string[]; routines: Map<number, RoutineWords> }>;
     line: number;
   }
   const whens = new Map<number, Map<number, RoutineWhen>>();
@@ -484,15 +491,16 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
     } else if (w.length === 3 && w[1] === 'agent') {
       const lang = langOf(s, languages);
       const i = agentNumber(s.line, w[2]!);
-      const f = fieldsOf(s, ['name', 'role']);
+      const f = fieldsOf(s, ['name', 'role', 'role line']);
       const nm = f.need('name');
       const name = oneLine(nm.n, 'the name', nm.v, L.AGENT_NAME_MAX);
       if (reserved(name)) fail(nm.n, `${JSON.stringify(name)} is a name Labib keeps for itself`);
       const r = f.get('role');
       const role = r && r.v ? oneLine(r.n, 'the role', r.v, L.ROLE_MAX) : '';
+      const rl = f.get('role line');
       const slot = slotOf(faceOf(lang), i);
       if (slot.who) fail(s.line, `[${nameOf(s)}] is given twice`);
-      slot.who = { name, role };
+      slot.who = { name, role, roleLine: rl && rl.v ? roleLineOf(rl.n, rl.v) : '' };
     } else if (w.length === 4 && w[1] === 'agent' && (w[3] === 'soul' || w[3] === 'instructions')) {
       const lang = langOf(s, languages);
       const i = agentNumber(s.line, w[2]!);
@@ -536,13 +544,13 @@ function teamBody(sections: Section[], languages: Lang[], head: number): Team {
       if (!slot || !slot.who || slot.soul === undefined) return fail(head, `agent ${i + 1} has no [${lang} agent ${i + 1}] and its soul`);
       if (slot.soul.trim() === '') fail(head, `agent ${i + 1} has no soul in ${lang}`);
       const routines = wordsInOrder(slot.routines, plans.get(i)!.routines.length, lang, head, `agent ${i + 1}: `);
-      agents.push({ name: slot.who.name, role: slot.who.role, soul: slot.soul, knowledge: slot.knowledge ?? [], routines });
+      agents.push({ name: slot.who.name, role: slot.who.role, roleLine: slot.who.roleLine, soul: slot.soul, knowledge: slot.knowledge ?? [], routines });
     }
     if ([...d.agents.keys()].some((k) => k >= count)) fail(head, 'a language section names an agent the team does not have');
     const lower = agents.map((a) => a.name.toLowerCase());
     for (let i = 1; i < lower.length; i++) if (lower.slice(0, i).includes(lower[i]!)) fail(d.line, 'two agents of the team have the same name');
     let all = `${title}\n${description}\n${roomName ?? ''}`;
-    for (const a of agents) all += `\n${a.name}\n${a.role}\n${a.soul}\n${a.knowledge.join('\n')}\n${a.routines.map((r) => `${r.name}\n${r.what}`).join('\n')}`;
+    for (const a of agents) all += `\n${a.name}\n${a.role}\n${a.roleLine}\n${a.soul}\n${a.knowledge.join('\n')}\n${a.routines.map((r) => `${r.name}\n${r.what}`).join('\n')}`;
     noSecret(d.line, all);
     out[lang] = { title, description, room: roomName, agents };
   }
@@ -561,7 +569,7 @@ function checkQuestion(q: FirstQuestion): string | undefined {
 
 function starterBody(sections: Section[], languages: Lang[], head: number): Starter {
   interface Draft {
-    who?: { name: string; role: string };
+    who?: { name: string; role: string; roleLine: string };
     work?: string;
     first?: string;
     question?: { text: string; note: string; line: number };
@@ -608,12 +616,13 @@ function starterBody(sections: Section[], languages: Lang[], head: number): Star
     switch (rest) {
       case '': {
         if (d.who) twice(s);
-        const f = fieldsOf(s, ['name', 'role']);
+        const f = fieldsOf(s, ['name', 'role', 'role line']);
         const nm = f.need('name');
         const name = oneLine(nm.n, 'the name', nm.v, L.AGENT_NAME_MAX);
         if (reserved(name)) fail(nm.n, `${JSON.stringify(name)} is a name Labib keeps for itself`);
         const r = f.need('role');
-        d.who = { name, role: oneLine(r.n, 'the role', r.v, L.ROLE_MAX) };
+        const rl = f.get('role line');
+        d.who = { name, role: oneLine(r.n, 'the role', r.v, L.ROLE_MAX), roleLine: rl && rl.v ? roleLineOf(rl.n, rl.v) : '' };
         d.line = s.line;
         break;
       }
@@ -667,11 +676,11 @@ function starterBody(sections: Section[], languages: Lang[], head: number): Star
     }
     const knowledge = d.knowledge ?? [];
     const routines = wordsInOrder(d.routines, plan.agent.routines.length, lang, head, '');
-    let all = `${d.who.name}\n${d.who.role}\n${work}\n${firstWords}\n${knowledge.join('\n')}`;
+    let all = `${d.who.name}\n${d.who.role}\n${d.who.roleLine}\n${work}\n${firstWords}\n${knowledge.join('\n')}`;
     for (const r of routines) all += `\n${r.name}\n${r.what}`;
     if (question) all += `\n${question.text}\n${question.note}\n${question.choices.join('\n')}`;
     noSecret(d.line, all);
-    faces[lang] = { name: d.who.name, role: d.who.role, work, firstWords, question, knowledge, routines };
+    faces[lang] = { name: d.who.name, role: d.who.role, roleLine: d.who.roleLine, work, firstWords, question, knowledge, routines };
   }
   return { agent: plan.agent, temperament: plan.temperament, faces };
 }

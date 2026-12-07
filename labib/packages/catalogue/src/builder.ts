@@ -75,7 +75,7 @@ export function readBuilt(reply: string, skillIds: readonly string[]): BuiltAgen
 /** The page's draft from what the builder drafted (skills as the page's chips): every part still open to change. */
 export function draftFromBuilt(b: BuiltAgent, chips: readonly SkillChip[]): Draft {
   return {
-    starterId: undefined, name: b.name, role: b.role, face: DEFAULT_FACE, temperament: 'warm', work: b.work.trim() ? b.work : undefined,
+    starterId: undefined, name: b.name, role: b.role, roleLine: '', face: DEFAULT_FACE, temperament: 'warm', work: b.work.trim() ? b.work : undefined,
     skills: b.skills.map((id) => chips.find((c) => c.id === id)).filter((c): c is SkillChip => !!c),
     greeting: undefined, question: undefined, fromName: b.name,
     knowledge: [...b.knowledge], routines: b.routines.map((r) => ({ ...r })), apps: [...b.apps],

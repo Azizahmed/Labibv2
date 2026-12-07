@@ -168,7 +168,7 @@ export function mockGroup(film = false): Group {
       createdAt: ago(3 * DAY), updatedAt: ago(MIN), lastActiveAt: ago(MIN),
     };
   }
-  return { id: GROUP_ID, name: 'Launch team', botIds: [IDS.appu, IDS.ledger], lastMessagePreview: 'Labib: All set: the venue is booked and the budget sheet is updated.', working: [], workingIn: {}, chats: [], createdAt: ago(3 * DAY), updatedAt: ago(10 * MIN), lastActiveAt: ago(10 * MIN) };
+  return { id: GROUP_ID, name: 'Launch team', role: 'Product launch' /* LABIB: its role line */, botIds: [IDS.appu, IDS.ledger], lastMessagePreview: 'Labib: All set: the venue is booked and the budget sheet is updated.', working: [], workingIn: {}, chats: [], createdAt: ago(3 * DAY), updatedAt: ago(10 * MIN), lastActiveAt: ago(10 * MIN) };
 }
 export function mockGroupMessages(film = false): GroupMessage[] {
   const t0 = ago(film ? 24 * MIN : 42 * MIN);
@@ -210,6 +210,7 @@ const bots: Bot[] = [
   },
   {
     id: IDS.ledger, slug: 'ledger', name: 'Ledger', emoji: '🧾', color: '#2E8EFF', shape: 'squircle', job: 'Bookkeeping and invoices',
+    role: 'Bookkeeper', // LABIB: its role line (wave 2 item 3); Labib has none yet, so its row shows the start of its job
     instructions: 'You keep the books for AppGrowthKit. Categorise expenses, track GST and prepare monthly summaries.',
     // the bookkeeper has no business in the code
     providerId: 'codex', modelId: 'opus', modeId: 'auto', effort: 'high', fast: false, workspace: LEDGER_WS, computerUse: false, autoApprove: 'never', appsOff: ['github'], pinned: false, chief: false,

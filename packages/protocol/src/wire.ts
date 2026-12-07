@@ -4,6 +4,7 @@ import {
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
+  /* LABIB: a role line (wave 2 item 3) */ RoleText,
 } from './entities';
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
@@ -522,9 +523,9 @@ export const Methods = {
    * `greet`: the new bot speaks first: it says hello and asks what you'd like it to do and how (a turn with no user
    * message). Only the bot editors send it; a create without it starts nothing. `fast` unsent is `settings.defaultFast`.
    */
-  'bots.create': { params: BotSchema.pick({ name: true, emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, /* LABIB: */ folder: true, /* LABIB: its own voice */ voice: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, /* LABIB: the ready agent it was hired from */ template: true }).partial({ emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, folder: true, voice: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, template: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
+  'bots.create': { params: BotSchema.pick({ name: true, emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, /* LABIB: */ folder: true, /* LABIB: its own voice */ voice: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, /* LABIB: the ready agent it was hired from */ template: true, /* LABIB: its role line */ role: true }).partial({ emoji: true, color: true, shape: true, characterId: true, avatarStyle: true, folder: true, voice: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, template: true, role: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
   /** `patch.appsOff` replaces the bot's whole list of apps turned off (see `appsOn`) */
-  'bots.update': { params: z.object({ id: Id, patch: patchOf(BotSchema.omit({ id: true, createdAt: true })) }), result: BotSchema },
+  'bots.update': { params: z.object({ id: Id, patch: patchOf(BotSchema.omit({ id: true, createdAt: true })).extend({ /* LABIB: its role line, checked; '' takes it off */ role: RoleText.optional() }) }), result: BotSchema },
   'bots.delete': { params: z.object({ id: Id, deleteWorkspace: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
   /**
    * Moving a bot between computers (this Mac and your AppuBot computer, either way): `export` packs one bot into a zip
@@ -981,7 +982,7 @@ export const Methods = {
    * the agent, model and effort every member answers the group on; `providerId: ''` goes back to each bot's own (and
    * clears the other two), `modelId: ''` is the agent's default.
    */
-  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), /* LABIB: 0 goes back to the global limit */ hopsMax: z.number().int().min(0).max(GROUP_HOPS_LIMIT), /* LABIB: '' goes back to each member's own folder */ folder: z.string().max(1024) })) }), result: GroupSchema },
+  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), /* LABIB: 0 goes back to the global limit */ hopsMax: z.number().int().min(0).max(GROUP_HOPS_LIMIT), /* LABIB: '' goes back to each member's own folder */ folder: z.string().max(1024), /* LABIB: the team's role line; '' takes it off */ role: RoleText })) }), result: GroupSchema },
   'groups.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** the room's messages, newest last; `before`: older than this moment */
   'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean() }) },
@@ -1130,6 +1131,15 @@ export const Methods = {
   },
   /** a separate chat message, now (its own bubble), from the bot in its running turn */
   'agent.say': { params: z.object({ text: z.string().min(1).max(4000) }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * LABIB: the caller writes its own role line (`set_role`, wave 2 item 3), or, with `group`, the role line of a team it
+   * leads. `botId`, when given, must be the caller's own: no bot writes another's. The line shows under the name in
+   * the agents list; the person may change it too.
+   */
+  'agent.setRole': {
+    params: z.object({ role: RoleText.refine((t) => t.length > 0, 'Write a role line of a few words, like "SEO writer"'), botId: Id.optional(), group: z.string().min(1).optional() }),
+    result: z.object({ ok: z.literal(true), role: z.string(), group: Id.optional() }),
+  },
   /*
    * The user's connected apps (Composio), limited to the ones this bot may use: find tools for a task, read their
    * inputs, run them. Arguments and results are Composio's own (JSON), filtered by the gateway.

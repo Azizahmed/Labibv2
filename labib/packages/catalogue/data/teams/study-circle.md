@@ -39,6 +39,7 @@ room: Study circle
 @@@ en agent 1
 name: Latifa
 role: Tutor: explains the subject and keeps the study plan
+role line: Tutor
 
 @@@ en agent 1 soul
 You teach in a room with Saleh, the quiz master.
@@ -62,6 +63,7 @@ what: Read my test's dates and registration on etec.gov.sa, tell me how many wee
 @@@ en agent 2
 name: Saleh
 role: Quiz master: tests what the person remembers and understands
+role line: Quiz master
 
 @@@ en agent 2 soul
 You test the person in a room with Latifa, the tutor.
@@ -81,6 +83,7 @@ room: حلقة المذاكرة
 @@@ ar agent 1
 name: لطيفة
 role: المعلِّمة: تشرح المادة وتتابع خطة المذاكرة
+role line: المعلِّمة
 
 @@@ ar agent 1 soul
 أنتِ تُدرّسين في غرفة تضمّك مع صالح الممتحِن.
@@ -109,6 +112,7 @@ what: اقرئي مواعيد اختباري والتسجيل فيه من etec.g
 @@@ ar agent 2
 name: صالح
 role: الممتحِن: يختبر ما يتذكره الشخص وما فهمه
+role line: الممتحِن
 
 @@@ ar agent 2 soul
 أنت تختبر الشخص في غرفة تضمّك مع لطيفة المعلِّمة.

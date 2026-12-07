@@ -110,6 +110,7 @@ describe('the operations office, in Arabic', () => {
     expect(botCreateParams(lamia, 'claude-code')).toEqual({
       name: 'لمياء',
       job: 'قائدة العمليات',
+      role: 'قائدة العمليات',
       instructions: lamia.create.instructions,
       color: '#ef3b3b',
       shape: 'pill',

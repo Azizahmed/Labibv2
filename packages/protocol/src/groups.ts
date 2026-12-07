@@ -8,7 +8,7 @@
  * before AppuBot pauses them.
  */
 import { z } from 'zod';
-import { GoalSchema, Id, Timestamp } from './entities';
+import { GoalSchema, Id, SavedRole, Timestamp } from './entities';
 
 /**
  * One of a group's threads: the room starts a new conversation (`groups.newChat`) the way a bot starts a new thread,
@@ -47,6 +47,8 @@ export const GroupSchema = z.object({
   folder: z.string().optional(),
   /** pinned to the top of the roster as a tile, like a pinned bot (`Bot.pinned`); any device sees it. Absent: not pinned */
   pinned: z.boolean().optional(),
+  /** LABIB: the team's role line, written by its lead or the person (`ROLE_LIMITS`, wave 2 item 3); absent: none yet */
+  role: SavedRole,
   lastMessagePreview: z.string().default(''),
   /** bots taking a turn on the room's latest messages right now */
   working: z.array(Id).default([]),

@@ -206,6 +206,30 @@ export const BOT_COLORS = ['#FF4A5A', '#E87031', '#FFA826', '#16C47A', '#1FBFAE'
 /** The palette's names, in order (what a bot calls its colours; any #RRGGBB works too). */
 export const BOT_COLOR_NAMES = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'grey'] as const;
 
+/**
+ * LABIB: a role line (wave 2 item 3): what an agent or a team does, in at most five words ("Writer", "SEO writer",
+ * "NDI document collector"), shown under its name in the agents list. An agent writes its own (`agent.setRole`), a
+ * team's lead writes the team's, and the person may change either. Spaces are tidied; at most five words and
+ * `ROLE_LIMITS.chars` characters, on one line.
+ */
+export const ROLE_LIMITS = { words: 5, chars: 40 } as const;
+/** a role line with its spaces tidied: one space between words, none at the ends */
+export const tidyRole = (text: string): string => text.replace(/\s+/g, ' ').trim();
+/** what is wrong with a role line, in words an agent or a person can act on; null when it is fine (`''` is fine: none) */
+export function roleProblem(text: string): string | null {
+  const t = tidyRole(text);
+  if (t.length > ROLE_LIMITS.chars) return `A role line is at most ${ROLE_LIMITS.chars} characters, like "SEO writer"`;
+  if (t && t.split(' ').length > ROLE_LIMITS.words) return `A role line is at most ${ROLE_LIMITS.words} words, like "SEO writer"`;
+  return null;
+}
+/** a role line as a request gives it: tidied, and refused when too long (`''` takes it off in an update) */
+export const RoleText = z.string().max(400).transform(tidyRole).superRefine((t, c) => {
+  const problem = roleProblem(t);
+  if (problem) c.addIssue({ code: 'custom', message: problem });
+});
+/** a role line as a saved record holds it: one that is missing or breaks the rules reads as absent, never an error */
+export const SavedRole = z.unknown().transform((v) => (typeof v === 'string' && !roleProblem(v) && tidyRole(v) ? tidyRole(v) : undefined)).optional();
+
 /** LABIB: where a bot hired from the catalogue came from (`Bot.template`). */
 export const BotTemplateSchema = z.object({ id: z.string().min(1).max(80), apps: z.array(z.string().min(1).max(120)).max(16).default([]) });
 export type BotTemplate = z.infer<typeof BotTemplateSchema>;
@@ -281,6 +305,8 @@ export const BotSchema = z.object({
    * routines failed or missed its time. Absent: made from scratch, or on a computer that predates it.
    */
   template: BotTemplateSchema.optional(),
+  /** LABIB: its role line, under its name in the agents list (`ROLE_LIMITS`); absent: not written yet */
+  role: SavedRole,
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

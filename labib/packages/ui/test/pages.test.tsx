@@ -147,7 +147,7 @@ describe('the new-agent page', () => {
     expect(draw(pickStarter(openLibrary(initialHire('en')), card('creator-sponsorship-hunter')))).not.toContain('data-centred');
   });
 
-  it('shows Start from scratch with a curated face waiting to be built, not the owl', () => {
+  it('shows Start from scratch with a curated face waiting to be built, not the default face', () => {
     setLocale('en');
     const out = draw();
     const scratch = out.slice(out.indexOf('data-way="scratch"'), out.indexOf('data-way="library"'));

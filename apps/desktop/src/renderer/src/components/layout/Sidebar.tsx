@@ -2,7 +2,7 @@ import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in t
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, threadTitle } from '@appubot/chat-core';
-import { rosterPreviewWords } from '@labib/ui/appWords'; // LABIB: a row's own words in the interface's language
+import { roleLine, rosterRoleWords } from '@labib/ui/appWords'; // LABIB: a row's role line in place of its last message (wave 2 item 3)
 // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
 import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, LogOut, Mail, Pencil, Pin, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
@@ -83,6 +83,9 @@ const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracking-ui text-fg';
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
+// LABIB: a role line sits under the name at the row's start, even an English one in Arabic (its own direction only
+// decides where it is cut)
+const ROLE_LINE = 'max-w-full self-start';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
@@ -148,9 +151,10 @@ function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
           <span className="flex min-w-0 items-center gap-2">
             <span dir="auto" className={ROW_NAME}>{group.name}</span>
           </span>
-          {/* LABIB: a message keeps its own direction (dir="auto"); a line of ours with names in it stays in the window's */}
-          <span dir={!working.length && group.lastMessagePreview ? 'auto' : undefined} className={cn(ROW_PREVIEW, PREVIEW_INK)}>
-            {working.length ? say('labib.app.c.working', { names: listWords(working) }) : group.lastMessagePreview || (members.length ? listWords(members.map((b) => b.name)) : say('labib.app.c.noBotsYet')) /* LABIB: Arabic */}
+          {/* LABIB: the team's role line in place of the room's last message (wave 2 item 3), in its own direction; a line of
+              ours with names in it stays in the window's */}
+          <span dir={!working.length && group.role ? 'auto' : undefined} data-role-line="" className={cn(ROW_PREVIEW, ROLE_LINE, PREVIEW_INK)}>
+            {working.length ? say('labib.app.c.working', { names: listWords(working) }) : roleLine(group) || (members.length ? listWords(members.map((b) => b.name)) : say('labib.app.c.noBotsYet')) /* LABIB: Arabic */}
           </span>
         </span>
       </button>
@@ -210,8 +214,11 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
 const THREADS_SHOWN = 5;
 const THREADS_MORE = 10;
 
-/** A bot: its latest message (from whichever of its threads), an unread dot for any of them, its presence. */
-function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }: {
+/**
+ * A bot: its latest message (from whichever of its threads), an unread dot for any of them, its presence. LABIB: under
+ * its name its role line in a few words, in place of the last message (wave 2 item 3, the owner's decision).
+ */
+function BotRow({ bot, selected, unread, presence, expanded, onToggle }: {
   bot: Bot; latest: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
   /** its threads are listed under it; clicking the bot that is already open shows or hides them */
   expanded: boolean; onToggle: () => void;
@@ -242,8 +249,8 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
             <span className="min-w-1 flex-1" />
             {unread ? <span role="img" aria-label={say('labib.chat.unread') /* LABIB: Arabic */} className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
           </span>
-          <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
-            {rosterPreviewWords(bot, latest, presence) /* LABIB: in the interface's language */}
+          <span dir="auto" data-role-line="" className={cn(ROW_PREVIEW, ROLE_LINE, unread ? 'text-fg-2' : PREVIEW_INK)}>
+            {rosterRoleWords(bot, presence) /* LABIB: its role line (wave 2 item 3), in the interface's language */}
           </span>
         </span>
       </button>

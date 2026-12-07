@@ -16,7 +16,7 @@ import { safeId, styleSvg } from './render';
 import type { AvatarStyle } from './style';
 
 export interface LabibAvatarProps {
-  /** The face to draw. Without it the face is derived from `slug`, or is the default owl when there is no slug either. */
+  /** The face to draw. Without it the face is derived from `slug`, or is the default face (the dark gray circle) when there is no slug either. */
   style?: AvatarStyle | null;
   /** A handle that never changes (a bot's id): the face it derives, when `style` is absent. */
   slug?: string;

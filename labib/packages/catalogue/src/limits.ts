@@ -19,6 +19,9 @@ export const ROOM_NAME_MAX = 60;
 export const MAX_MEMBERS = 8;
 export const AGENT_NAME_MAX = 40;
 export const ROLE_MAX = 120;
+/** a role line (`role line:`, wave 2 item 3): the few words under an agent's name in the agents list (the protocol's `ROLE_LIMITS`) */
+export const ROLE_LINE_MAX = 40;
+export const ROLE_LINE_WORDS = 5;
 /** an agent's soul (or a starter's work) */
 export const AGENT_INSTRUCTIONS_MAX = 4_000;
 /** names no agent of the catalogue has, in any case: Labib's own */

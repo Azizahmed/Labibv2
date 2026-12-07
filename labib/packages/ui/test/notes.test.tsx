@@ -195,14 +195,17 @@ describe('the slash menu, tables and direction', () => {
 describe('the page', () => {
   const tasks: TasksBridge = { call: (async () => ({ items: [] })) as TasksBridge['call'], useBots: () => [], useTeamName: () => 'Personal', openChat: () => {}, toast: () => {}, confirm: () => {} };
 
-  it('shows Notes beside Tasks and Schedule only when the window gives it the computer\'s notes', () => {
+  it('shows the tabs Tasks, Notes, Calendar in that order, Notes only when the window gives it the computer\'s notes', () => {
     setTasksUi({ loaded: true });
     expect(renderToStaticMarkup(h(TasksPage, { bridge: tasks, kit: KIT }))).not.toContain('data-view="notes"');
     const out = renderToStaticMarkup(h(TasksPage, { bridge: tasks, kit: KIT, notes: bookBridge().bridge }));
-    expect(out.indexOf('data-view="tasks"')).toBeLessThan(out.indexOf('data-view="schedule"'));
-    expect(out.indexOf('data-view="schedule"')).toBeLessThan(out.indexOf('data-view="notes"'));
+    expect(out.indexOf('data-view="tasks"')).toBeLessThan(out.indexOf('data-view="notes"'));
+    expect(out.indexOf('data-view="notes"')).toBeLessThan(out.indexOf('data-view="schedule"'));
+    expect(out).toMatch(/>Tasks<\/button>.*>Notes<\/button>.*>Calendar<\/button>/s);
     setLocale('ar');
-    expect(renderToStaticMarkup(h(TasksPage, { bridge: tasks, kit: KIT, notes: bookBridge().bridge }))).toContain('الملاحظات');
+    const ar = renderToStaticMarkup(h(TasksPage, { bridge: tasks, kit: KIT, notes: bookBridge().bridge }));
+    expect(ar).toMatch(/>المهام<\/button>.*>الملاحظات<\/button>.*>التقويم<\/button>/s);
+    expect(ar).not.toContain('الجدول');
   });
 
   it('draws the list and the open note, in English and in Arabic', async () => {

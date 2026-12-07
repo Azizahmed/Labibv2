@@ -18,7 +18,7 @@ import { BotAvatar, Button, EmptyState, Spinner, cn, type TabItem } from '../../
 import { PanelTabs } from '../../components/ui/PanelTabs';
 import { NEW_CHAT_ROW, PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
 import { GroupTile } from '../../components/layout/Sidebar';
-import { InlineField } from '../bots/BotHero';
+import { InlineField, RoleField } from '../bots/BotHero';
 import { ComputerPanel } from '../cloud/ComputerPanel';
 import { useNow } from '../../lib/hooks';
 import { t } from '../../lib/i18n';
@@ -176,6 +176,8 @@ export function TeamPanel({ remote }: { remote: boolean }) {
               onSave={(name) => void updateGroup(group.id, { name })}
               className="font-display text-title font-medium tracking-heading text-fg"
             />
+            {/* LABIB: the team's role line (wave 2 item 3): its lead writes it, the person may change it */}
+            <RoleField id={group.id} value={group.role} placeholder={t('labib.role.addTeam')} onSave={(role) => void updateGroup(group.id, { role })} />
             <p className="line-clamp-2 px-2 py-0.5 text-center text-ui leading-snug text-muted">{teamAbout(group, members)}</p>
           </div>
         </div>

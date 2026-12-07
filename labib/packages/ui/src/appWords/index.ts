@@ -383,6 +383,26 @@ export function listWords(names: string[], joiner: 'and' | 'or' = 'and', lang: L
 /* ---------- a bot's row in the sidebar ---------- */
 
 /**
+ * LABIB: what an agent or a team does, in a few words (wave 2 item 3): its role line, or, until it has written one,
+ * the start of its job (its first five words, "…" when there is more); '' when it has neither.
+ */
+export function roleLine(x: { role?: string; job?: string }): string {
+  const role = x.role?.replace(/\s+/g, ' ').trim();
+  if (role) return role;
+  const words = (x.job ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  return words.length > 5 ? `${words.slice(0, 5).join(' ')}…` : words.join(' ');
+}
+
+/**
+ * LABIB: a bot row's second line in the agents list (wave 2 item 3, the owner's decision): its role line in place of
+ * the last message, "Needs you…" while it waits on the person, nothing while it has neither a role line nor a job.
+ */
+export function rosterRoleWords(bot: { role?: string; job?: string }, presence: string | null | undefined): string {
+  if (presence === 'needs-you') return `${t('sidebar.needsYou')}…`;
+  return roleLine(bot);
+}
+
+/**
  * A bot row's second line (chat-core `rosterPreview`: "Needs you…", "Working…", the last message, the bot's job, "Say
  * hi") in the window's language: its own three words in Arabic, the message and the job as they were written.
  */

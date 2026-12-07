@@ -32,7 +32,7 @@ import './library/library.css';
 
 /**
  * Start from scratch's face: a new agent still to be built, so a plain building block waiting to be told what to do (the
- * blue hexagon, attentive, one of the curated looks in @labib/avatar `CURATED`), not the owl a hired agent starts with.
+ * blue hexagon, attentive, one of the curated looks in @labib/avatar `CURATED`), not the dark gray circle a hired agent starts with.
  */
 export const SCRATCH_FACE: AvatarStyle = Object.freeze(withExpression(shapeStyle('hexagon', 7), 'attentive'));
 

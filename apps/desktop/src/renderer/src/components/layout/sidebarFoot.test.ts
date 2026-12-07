@@ -71,6 +71,54 @@ describe('sidebar foot', async () => {
     expect(buttons[0]).toContain('class="lb-rail-plus');
   });
 
+  // LABIB: the computer picker's dot is the computer's status (wave 2 item 8), not the blue dot that was always there
+  it('marks the computer picker with a status dot, green while connected and gray otherwise, and says so in its name', async () => {
+    Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
+    const { useStore } = await import('../../lib/store');
+    // a static render reads the store's first state
+    const first = useStore.getInitialState();
+    const was = first.conn;
+    try {
+      Object.assign(first, { conn: 'connected' });
+      let picker = /<button[^>]*data-computer-menu=""[^>]*>[\s\S]*?<\/button>/.exec(render())![0];
+      expect(picker).toContain('data-computer-dot="on"');
+      expect(picker).toMatch(/aria-label="Computer: [^"]*\. Running and connected"/);
+      expect(picker).toContain('bg-success');
+      expect(picker).not.toContain('bg-unread');
+      Object.assign(first, { conn: 'reconnecting' });
+      picker = /<button[^>]*data-computer-menu=""[^>]*>[\s\S]*?<\/button>/.exec(render())![0];
+      expect(picker).toContain('data-computer-dot="off"');
+      expect(picker).toMatch(/aria-label="Computer: [^"]*\. Not connected"/);
+      expect(picker).not.toContain('bg-success');
+    } finally {
+      Object.assign(first, { conn: was });
+    }
+  });
+
+  // LABIB: under each agent's name its role line, in place of its last message (wave 2 item 3, the owner's decision)
+  it('shows each agent\'s role line under its name, not its last message, and the start of its job until it has one', async () => {
+    Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
+    const { useStore } = await import('../../lib/store');
+    const { BotSchema, ThreadSchema, GroupSchema } = await import('@appubot/protocol');
+    const first = useStore.getInitialState();
+    const was = { bots: first.bots, threads: first.threads, groups: first.groups };
+    const now = Date.now();
+    const bot = (id: string, name: string, extra: object) => BotSchema.parse({ id, slug: id, name, workspace: `/w/${id}`, providerId: 'claude-code', createdAt: now, updatedAt: now, ...extra });
+    const sara = bot('bot_sara', 'Sara', { role: 'SEO writer', job: 'Writes the blog' });
+    const omar = bot('bot_omar', 'Omar', { job: 'Collects the NDI documents for every domain and checks them' });
+    const thread = (id: string, botId: string) => ThreadSchema.parse({ id, botId, title: 'Chat', providerId: 'claude-code', cwd: '/w', status: 'idle', source: 'desktop', lastMessagePreview: 'The last thing it said', createdAt: now, updatedAt: now });
+    const team = GroupSchema.parse({ id: 'grp_c', name: 'Customer care', role: 'Answers customers', botIds: [sara.id, omar.id], lastMessagePreview: 'Samira: the last room message', createdAt: now, updatedAt: now });
+    try {
+      Object.assign(first, { bots: [sara, omar], threads: [thread('t_s', sara.id), thread('t_o', omar.id)], groups: [team] });
+      const lines = [...render().matchAll(/<span dir="auto" data-role-line=""[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
+      expect(lines).toEqual(['SEO writer', 'Collects the NDI documents for…', 'Answers customers']);
+      expect(render()).not.toContain('The last thing it said');
+      expect(render()).not.toContain('the last room message');
+    } finally {
+      Object.assign(first, was);
+    }
+  });
+
   // LABIB: the chats icon closes the chats panel (finding #73): the rail alone, the chat takes the rest of the window
   it('closes the chats panel from the rail, leaving the rail alone, and opens it again', async () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });

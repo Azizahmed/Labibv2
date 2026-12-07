@@ -133,6 +133,7 @@ export class GroupsService {
     if (patch.hopsMax !== undefined) { if (patch.hopsMax) next.hopsMax = patch.hopsMax; else delete next.hopsMax; } // LABIB: 0 is the global limit again
     if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = roomFolder(patch.folder); else delete next.folder; } // LABIB: '' is each member's own folder again
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
+    if (patch.role !== undefined) { if (patch.role) next.role = patch.role; else delete next.role; } // LABIB: its role line; '' takes it off
     // the model every member answers on: another agent drops the model and effort picked for the last one
     if (patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
     else if (patch.providerId !== undefined) {

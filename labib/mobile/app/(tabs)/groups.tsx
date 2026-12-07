@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import type { Group } from '@appubot/protocol';
 import { refresh } from '../../src/platform/app';
+import { roleLine } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -55,7 +56,8 @@ export default function Groups() {
                   {working ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.75 }] }} /> : null}
                 </View>
                 <AppText size="small" tone="muted" numberOfLines={1} auto>
-                  {working ? t('groups.working') : item.lastMessagePreview || tn('groups.members', item.botIds.length)}
+                  {/* the team's role line in place of the room's last message (wave 2 item 3) */}
+                  {working ? t('groups.working') : roleLine(item) || tn('groups.members', item.botIds.length)}
                 </AppText>
               </View>
             </Pressable>

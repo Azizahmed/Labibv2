@@ -7,7 +7,7 @@
  * bot is told about making Word files and PDFs (`labib-doc`).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BotSchema, GROUP_HOPS_MAX, Methods, type Bot, type GroupMessage } from '@appubot/protocol';
@@ -64,6 +64,29 @@ describe('a bot’s face (avatarStyle)', () => {
     for (const broken of [{ shape: 'blob' }, { character: 'fred', colour: 3 }, { shape: 'owl', eyeSize: 5 }, 'owl', 7, {}]) {
       const made = core.services.bots.create(createParams({ name: 'Broken', providerId: ada.providerId, avatarStyle: broken }));
       expect('avatarStyle' in made).toBe(false);
+    }
+  });
+
+  it('a bot saved wearing the owl wears the circle in its own colour once its record loads (wave 2 item 9)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'labib-owl-'));
+    const dataDir = join(dir, 'data');
+    mkdirSync(dataDir, { recursive: true });
+    const saved = { ...ada, id: 'bot_owl', slug: 'owl', name: 'Owl', workspace: join(dir, 'bots', 'owl'), avatarStyle: { character: null, shape: 'owl', colour: 6, expression: 'curious', eye_size: 1.1 } };
+    writeFileSync(join(dataDir, 'bots.json'), JSON.stringify([saved]));
+    const other = createCore({
+      paths: { dataDir, botsRoot: join(dir, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(dir, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => new FakeRuntime(hooks),
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+      version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, quiet: true,
+      computerBackends: () => [], helperTransport: () => null,
+    });
+    try {
+      expect(other.services.bots.require('bot_owl').avatarStyle).toEqual({ character: null, shape: 'circle', colour: 6, expression: 'curious', eyeSize: 1.1 });
+      // and a phone or an older app asking for the owl now gets the circle
+      const made = other.services.bots.create(createParams({ name: 'Asked', providerId: ada.providerId, avatarStyle: { shape: 'owl', colour: 2 } }));
+      expect(made.avatarStyle).toMatchObject({ shape: 'circle', colour: 2 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

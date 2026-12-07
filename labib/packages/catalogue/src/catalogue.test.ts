@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogue, titleOf, descriptionOf } from './catalogue';
 import { CatalogueFormatError } from './errors';
-import { checkFace, parseFaceLine, writeFaceLine, FaceLineError } from './face';
+import { checkFace, DEFAULT_FACE, parseFaceLine, writeFaceLine, FaceLineError } from './face';
 import { parseEntry, parseIndex } from './parse';
 import { BUILTIN_DIR, loadCatalogueFromDir, readCatalogueFiles } from './node';
 import { composeSoul, sectionsIn } from './soul';
+import { planStarter, planTeam } from './mapping';
 import { looksSecret, sha256Hex } from './text';
 import { LANGS, isSkill, isStarter, isTeam } from './types';
 
@@ -87,6 +88,38 @@ describe('the data', () => {
     }
   });
 
+  it('gives every agent a role line of at most five words in English and Arabic, which its hire carries', () => {
+    const arabic = /[؀-ۿ]/;
+    const good = (line: string, what: string) => {
+      expect(line.trim(), what).not.toBe('');
+      expect(line.split(' ').length, what).toBeLessThanOrEqual(5);
+      expect(line.length, what).toBeLessThanOrEqual(40);
+    };
+    let seen = 0;
+    for (const e of catalogue.entries) {
+      if (isStarter(e)) {
+        for (const lang of LANGS) {
+          const f = e.body.starter.faces[lang]!;
+          good(f.roleLine, `${e.id} ${lang}`);
+          expect(arabic.test(f.roleLine), `${e.id} ${lang}`).toBe(lang === 'ar');
+          expect(planStarter(catalogue, e, lang).create.role, `${e.id} ${lang} hire`).toBe(f.roleLine);
+          seen++;
+        }
+      } else if (isTeam(e)) {
+        for (const lang of LANGS) {
+          const plan = planTeam(catalogue, e, lang);
+          e.body.team.faces[lang]!.agents.forEach((a, i) => {
+            good(a.roleLine, `${e.id} ${lang} ${i + 1}`);
+            expect(arabic.test(a.roleLine), `${e.id} ${lang} ${i + 1}`).toBe(lang === 'ar');
+            expect(plan.bots[i]!.create.role, `${e.id} ${lang} ${i + 1} hire`).toBe(a.roleLine);
+            seen++;
+          });
+        }
+      }
+    }
+    expect(seen).toBe(2 * 85);
+  });
+
   it('reads the same from folder contents as from the loader', () => {
     const { indexText, files } = readCatalogueFiles();
     expect(loadCatalogue(indexText, files).entries.map((e) => e.sha256)).toEqual(catalogue.entries.map((e) => e.sha256));
@@ -146,7 +179,7 @@ describe('what the parser reads', () => {
     const e = parseEntry(text);
     if (!isTeam(e)) throw new Error('not a team');
     expect(e.body.team.room).toBeUndefined();
-    expect(e.body.team.faces['en']!.agents[0]).toEqual({ name: 'Solo', role: '', soul: 'Work alone.', knowledge: [], routines: [] });
+    expect(e.body.team.faces['en']!.agents[0]).toEqual({ name: 'Solo', role: '', roleLine: '', soul: 'Work alone.', knowledge: [], routines: [] });
     expect(e.body.team.agents[0]!.engine).toBe('codex');
   });
 
@@ -180,6 +213,13 @@ describe('what the parser refuses', () => {
     refuses('', 0, /must start with/);
     refuses('@@@ labib-catalogue-index 1\nid: x\n', 1, /must start with "@@@ labib-catalogue-entry 1"/);
     expect(() => parseIndex('@@@ labib-catalogue-entry 1\n')).toThrow(/must start with/);
+  });
+
+  it('refuses a role line longer than five words or 40 characters', () => {
+    const head = `${entryHead('team')}@@@ agent 1\n\n\n@@@ en\ntitle: T\ndescription: D\n\n@@@ en agent 1\nname: A\n`;
+    refuses(`${head}role line: one two three four five six\n\n@@@ en agent 1 soul\nWork.\n`, 16, /at most 5 words/);
+    refuses(`${head}role line: ${'x'.repeat(41)}\n\n@@@ en agent 1 soul\nWork.\n`, 16, /role line/);
+    expect(parseEntry(`${head}role line: Note   taker\n\n@@@ en agent 1 soul\nWork.\n`).body).toMatchObject({ team: { faces: { en: { agents: [{ roleLine: 'Note taker' }] } } } });
   });
 
   it('refuses stray @@@ lines and unnamed sections', () => {
@@ -297,6 +337,15 @@ describe('face lines', () => {
     expect(parseFaceLine('shape=square')).toEqual({ shape: 'square', expression: 'own', eyes: 1 });
     for (const line of ['character=fred expression=happy', 'shape=cloud colour=7 expression=curious eyes=1.1', 'shape=square']) {
       expect(writeFaceLine(parseFaceLine(line))).toBe(line);
+    }
+  });
+
+  it('reads a retired owl as the circle in its colour, and no agent of the data ships with it (wave 2 item 9)', () => {
+    expect(parseFaceLine('shape=owl colour=4 expression=happy')).toEqual({ shape: 'circle', colour: 4, expression: 'happy', eyes: 1 });
+    expect(DEFAULT_FACE).toEqual({ shape: 'circle', colour: 0, expression: 'own', eyes: 1 });
+    for (const e of catalogue.entries) {
+      const plans = isTeam(e) ? e.body.team.agents : isStarter(e) ? [e.body.starter.agent] : [];
+      for (const a of plans) expect((a.face ?? DEFAULT_FACE).shape, e.id).not.toBe('owl');
     }
   });
 

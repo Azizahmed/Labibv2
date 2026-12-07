@@ -54,13 +54,13 @@ const SHAPES_EN: Table = {
   'labib.face.shape.circle': 'Circle', 'labib.face.shape.pebble': 'Pebble', 'labib.face.shape.squircle': 'Squircle',
   'labib.face.shape.capsule': 'Capsule', 'labib.face.shape.triangle': 'Triangle', 'labib.face.shape.hexagon': 'Hexagon',
   'labib.face.shape.cloud': 'Cloud', 'labib.face.shape.droplet': 'Droplet', 'labib.face.shape.square': 'Square',
-  'labib.face.shape.diamond': 'Diamond', 'labib.face.shape.pentagon': 'Pentagon', 'labib.face.shape.owl': 'Owl',
+  'labib.face.shape.diamond': 'Diamond', 'labib.face.shape.pentagon': 'Pentagon',
 };
 const SHAPES_AR: Table = {
   'labib.face.shape.circle': 'دائرة', 'labib.face.shape.pebble': 'حصاة', 'labib.face.shape.squircle': 'مربّع مدوّر',
   'labib.face.shape.capsule': 'كبسولة', 'labib.face.shape.triangle': 'مثلّث', 'labib.face.shape.hexagon': 'سداسي',
   'labib.face.shape.cloud': 'سحابة', 'labib.face.shape.droplet': 'قطرة', 'labib.face.shape.square': 'مربّع',
-  'labib.face.shape.diamond': 'معيّن', 'labib.face.shape.pentagon': 'خماسي', 'labib.face.shape.owl': 'بومة',
+  'labib.face.shape.diamond': 'معيّن', 'labib.face.shape.pentagon': 'خماسي',
 };
 const EXPR_EN: Table = {
   'labib.face.expr.own': 'Its own', 'labib.face.expr.neutral': 'Neutral', 'labib.face.expr.attentive': 'Attentive',

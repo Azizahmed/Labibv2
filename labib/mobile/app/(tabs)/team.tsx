@@ -11,7 +11,7 @@ import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { buildRoster, type RosterRow } from '@appubot/chat-core';
 import type { Bot } from '@appubot/protocol';
 import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
-import { levelOf, teamPinned } from '../../src/core/team';
+import { levelOf, roleLine, teamPinned } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -52,7 +52,7 @@ export default function Team() {
       <Pressable
         key={bot.id}
         accessibilityRole="button"
-        accessibilityLabel={`${bot.name}. ${bot.job}`}
+        accessibilityLabel={`${bot.name}. ${roleLine(bot)}`}
         accessibilityHint={t('team.settings', { name: bot.name })}
         onPress={() => { haptics.tick(); router.push({ pathname: '/bot/[id]', params: { id: bot.id } }); }}
         onLongPress={() => { haptics.press(); setHeld(bot); }}
@@ -70,7 +70,8 @@ export default function Team() {
           <AppText weight="semibold" auto numberOfLines={1} style={{ textAlign: 'center', flexShrink: 1 }}>{bot.name}</AppText>
           <LabibAgentBadge botId={bot.id} />
         </View>
-        <AppText size="note" tone="muted" auto numberOfLines={2} style={{ textAlign: 'center', minHeight: 32 }}>{bot.job}</AppText>
+        {/* its role line (wave 2 item 3), as the computer's agents list shows it */}
+        <AppText size="note" tone="muted" auto numberOfLines={2} style={{ textAlign: 'center', minHeight: 32 }}>{roleLine(bot)}</AppText>
         <LevelPill level={levelOf(bot)} />
       </Pressable>
     );

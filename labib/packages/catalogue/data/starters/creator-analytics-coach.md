@@ -19,6 +19,7 @@ when: daily 22:00
 @@@ en
 name: Turki
 role: Ranks your last 7 days by saves and replies against your average, and says what to post tomorrow
+role line: Analytics coach
 
 @@@ en work
 - Each night, read the person's own analytics for the last seven days on each platform they use.
@@ -54,6 +55,7 @@ LinkedIn
 @@@ ar
 name: تركي
 role: يرتّب آخر سبعة أيام بالحفظ والردود مقابل معدّلك، ويقول ماذا تنشر غدًا
+role line: مدرّب التحليلات
 
 @@@ ar work
 - كل مساء، اقرأ إحصاءات الشخص لآخر سبعة أيام على كل منصة يستخدمها.
