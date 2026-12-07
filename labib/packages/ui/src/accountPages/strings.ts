@@ -946,7 +946,7 @@ export const ACCOUNT_PAGES_AR: Table = {
   'labib.acct.where.cloud': 'في السحابة فقط',
   'labib.acct.where.cloudLine': 'يتوقف {mac} عن تشغيل الوكلاء: تتوقف روتيناته وبوتات Telegram فيه، ويخرج من قائمة الكمبيوترات.',
   'labib.acct.where.both': 'السحابة و{thisMachine}',
-  'labib.acct.where.bothLine': 'يعمل الوكلاء في المكانين، ولكلٍّ منهما روتيناته وبوتات Telegram الخاصة به.',
+  'labib.acct.where.bothLine': 'يعمل الوكلاء في المكانين، ولكلٍّ منهما روتيناته وبوتات Telegram التي له.',
   'labib.acct.where.noneCan': 'لا يستطيع أي من كمبيوتراتك السحابية العمل الآن، لذا يشغّل {mac} وكلاءه كما كان حتى يستطيع أحدها.',
   'labib.acct.where.nothingDeleted': 'لا يُحذف شيء. ارجع متى شئت فيعود كل ما على {thisMachine} إلى العمل كما كان.',
   'labib.acct.sharedWith': 'مشترك مع {people}',
@@ -1089,7 +1089,7 @@ export const ACCOUNT_PAGES_AR: Table = {
   'labib.usage.timeRange': 'المدة',
   'labib.usage.readAgain': 'اقرأ مجددًا',
   'labib.usage.couldntRead': 'تعذّرت قراءة الاستخدام.',
-  'labib.usage.noHistory': 'لا سجلّ للوكلاء على {computer} بعد. حين يستخدم وكيلٌ Claude Code أو Codex أو Grok أو OpenCode أو GitHub Copilot أو Gemini CLI أو Pi، يظهر استخدامه هنا.',
+  'labib.usage.noHistory': 'لا سجلّ للمحرّكات على {computer} بعد. حين يستخدم وكيلٌ Claude Code أو Codex أو Grok أو OpenCode أو GitHub Copilot أو Gemini CLI أو Pi، يظهر استخدامه هنا.',
   'labib.usage.estCost': 'التكلفة التقديرية',
   'labib.usage.atApi': 'بأسعار API',
   'labib.usage.tokensSub': '{out} مكتوبة · {cache} من الذاكرة المؤقتة',
@@ -1099,8 +1099,8 @@ export const ACCOUNT_PAGES_AR: Table = {
   'labib.usage.byModel': 'حسب النموذج',
   'labib.usage.byAgent': 'حسب الوكيل',
   'labib.usage.model': 'النموذج',
-  'labib.usage.agent': 'الوكيل',
-  'labib.usage.footnote': 'التكاليف تقديرية بأسعار API العامة (رُوجعت في {date})، أو التكلفة التي سجّلها الوكيل بنفسه (Grok، وOpenCode أو Pi حين يعرفانها)، وليست فاتورتك: في الاشتراك تدفع ثمن الخطة. النماذج التي لا سعر معروفًا لها تُحسب توكناتها فقط.',
+  'labib.usage.agent': 'المحرّك',
+  'labib.usage.footnote': 'التكاليف تقديرية بأسعار API العامة (رُوجعت في {date})، أو التكلفة التي سجّلها المحرّك بنفسه (Grok، وOpenCode أو Pi حين يعرفانها)، وليست فاتورتك: في الاشتراك تدفع ثمن الخطة. النماذج التي لا سعر معروفًا لها تُحسب توكناتها فقط.',
 
   // Team (CloudTeams.tsx): invites, seats, the team's card, people, removing, inviting, danger zone
   'labib.team.invite.by': '{who} دعاك إلى {team} على لبيب',

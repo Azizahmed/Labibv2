@@ -113,7 +113,7 @@ export const WIZARD_EN: Table = {
 };
 
 export const WIZARD_AR: Table = {
-  'labib.wizard.title.create': 'أنشئ بوتًا جديدًا',
+  'labib.wizard.title.create': 'أنشئ وكيلًا جديدًا',
   'labib.wizard.title.edit': 'عدّل {name}',
   'labib.wizard.steps': 'الخطوات',
   'labib.wizard.stepOf': 'الخطوة {n} من {total}',
@@ -131,10 +131,10 @@ export const WIZARD_AR: Table = {
   'labib.wizard.saving': 'يُحفظ…',
   'labib.wizard.loading': 'تُحمَّل مهاراته…',
   'labib.wizard.editRow': 'عدّل خطوة بخطوة',
-  'labib.wizard.editMenu': 'عدّل البوت…',
+  'labib.wizard.editMenu': 'عدّل الوكيل…',
 
   'labib.wizard.name.label': 'الاسم',
-  'labib.wizard.name.placeholder': 'سمِّ البوت',
+  'labib.wizard.name.placeholder': 'سمِّ الوكيل',
   'labib.wizard.name.reroll': 'اسم آخر',
   'labib.wizard.name.required': 'اكتب له اسمًا.',
   'labib.wizard.name.tooLong': 'اجعل الاسم أقل من {max} حرفًا.',
@@ -170,7 +170,7 @@ export const WIZARD_AR: Table = {
   'labib.wizard.skills.nameHint': 'حروف إنجليزية صغيرة وأرقام وشرطات، مثل file-monthly-invoices.',
   'labib.wizard.skills.description': 'متى تُستخدم',
   'labib.wizard.skills.descriptionPlaceholder': 'نزّل فواتير هذا الشهر ورتّبها حسب المورّد.',
-  'labib.wizard.skills.descriptionHint': 'جملة واحدة. يقرؤها البوت ليقرر متى تنطبق المهارة.',
+  'labib.wizard.skills.descriptionHint': 'جملة واحدة. يقرؤها الوكيل ليقرر متى تنطبق المهارة.',
   'labib.wizard.skills.body': 'الخطوات (SKILL.md)',
   'labib.wizard.skills.template': '## متى تُستخدم\nصف الموقف الذي تنطبق فيه هذه المهارة.\n\n## الخطوات\n1. الخطوة الأولى\n2. الخطوة الثانية\n3. تحقّق من النتيجة\n\n## ملاحظات\n- ما يجب الانتباه له\n',
   'labib.wizard.skills.written': 'مكتوبة هنا',
@@ -183,7 +183,7 @@ export const WIZARD_AR: Table = {
   'labib.wizard.skills.leftOut_few': '{count} ملفات أخرى بجانب SKILL.md لا تُحفظ.',
   'labib.wizard.skills.leftOut_many': '{count} ملفًا آخر بجانب SKILL.md لا تُحفظ.',
   'labib.wizard.skills.leftOut_other': '{count} ملف آخر بجانب SKILL.md لا تُحفظ.',
-  'labib.wizard.skills.max': 'يأخذ البوت هنا {max} مهارة على الأكثر.',
+  'labib.wizard.skills.max': 'يأخذ الوكيل هنا {max} مهارة على الأكثر.',
   'labib.wizard.problem.nameMissing': 'سمِّها.',
   'labib.wizard.problem.nameFormat': 'استخدم من 2 إلى 41 حرفًا إنجليزيًا صغيرًا أو رقمًا أو شرطة، تبدأ بحرف أو رقم.',
   'labib.wizard.problem.nameTaken': 'هذا الاسم لمهارة أخرى.',
@@ -230,7 +230,7 @@ export const WIZARD_AR: Table = {
   'labib.wizard.review.removed_many': 'ستُزال {count} مهارة.',
   'labib.wizard.review.removed_other': 'ستُزال {count} مهارة.',
 
-  'labib.wizard.error.create': 'تعذّر إنشاء البوت: {error}',
+  'labib.wizard.error.create': 'تعذّر إنشاء الوكيل: {error}',
   'labib.wizard.error.save': 'تعذّر الحفظ: {error}',
-  'labib.wizard.error.leftover': 'تعذّر التراجع عن جزء منه. راجع بوتاتك.',
+  'labib.wizard.error.leftover': 'تعذّر التراجع عن جزء منه. راجع وكلاءك.',
 };

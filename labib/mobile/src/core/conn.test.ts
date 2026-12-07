@@ -39,6 +39,6 @@ describe('errors in the person’s words', () => {
     const e = codedError('no_opener');
     expect(errorCode(e)).toBe('no_opener');
     expect(errorKey(e)).toBe('err.no_opener');
-    expect(translate('ar', errorKey(e))).toBe('لا يوجد على هذا الهاتف تطبيق يفتح هذا الملف.');
+    expect(translate('ar', errorKey(e))).toBe('لا يوجد على هذا الجوال تطبيق يفتح هذا الملف.');
   });
 });
