@@ -27,7 +27,7 @@ describe('the four sections', () => {
     expect(named('general')).toEqual(['General', 'Appearance', 'About', 'What’s new']);
     expect(named('account').slice(0, 4)).toEqual(['Account', 'Billing', 'Usage', 'Permissions']);
     expect(named('agents')).toEqual(['Agents', 'Instructions', 'Voice', 'Computer use']);
-    expect(named('integrations').slice(0, 6)).toEqual(['Apps', 'Telegram', 'Devices', 'Vault', 'Storage', 'Import']);
+    expect(named('integrations').slice(0, 6)).toEqual(['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Import']); // LABIB: Telegram's page is Connectivity (wave 2, #12)
   });
 
   it('take every search result to a page on a tab', () => {

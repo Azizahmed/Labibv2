@@ -1,6 +1,7 @@
-// LABIB: whole file (wave 2, #6 #10 #11): Settings as the owner asked to see it. The side menu's four sections sit
+// LABIB: whole file (wave 2, #6 #10 #11 #12): Settings as the owner asked to see it. The side menu's four sections sit
 // apart; a section's page starts with its tabs, centred, and no title repeating the section the menu already shows
-// chosen (its name stays the region's, for screen readers).
+// chosen (its name stays the region's, for screen readers); and Integrations & data's Telegram tab is Connectivity, in
+// the tab row and the search, in English and in Arabic.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -8,11 +9,17 @@ import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import { installTranslations } from '@labib/ui/i18n';
 import { setState, ui, useStore, type SettingsSection } from '../../lib/store';
 import { SettingsModal } from './SettingsView';
+import { settingsPage } from './nav';
+import { searchSettings, settingRows } from './settingsSearch';
 
-beforeAll(() => {
+beforeAll(async () => {
   (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} };
   installTranslations();
   addTranslations(TRANSLATIONS);
+  // Labib's Arabic is merged in a moment after the language first changes (@labib/ui i18n's mergeArabic)
+  setLocale('ar', false);
+  for (let i = 0; i < 100 && settingsPage('channels').label !== 'التواصل'; i++) await new Promise((r) => setTimeout(r, 10));
+  setLocale('en', false);
 });
 afterEach(() => { setLocale('en', false); ui.closeSettings(); Object.assign(useStore.getInitialState(), { settingsSection: null }); });
 
@@ -49,5 +56,28 @@ describe('a section’s page', () => {
     const html = draw('instructions');
     expect(html).toMatch(/<header class="[^"]*\bpx-5\b[^"]*"><div role="tablist"/);
     expect(html).not.toMatch(/<header class="[^"]*\b(?:ps|pe)-/);
+  });
+});
+
+describe('the Connectivity tab (#12)', () => {
+  it('is Telegram’s page renamed, in the tab row', () => {
+    expect(settingsPage('channels').label).toBe('Connectivity');
+    expect(draw('channels')).toMatch(/id="settings-tab-channels"[^>]*>Connectivity</);
+    setLocale('ar', false);
+    expect(settingsPage('channels').label).toBe('التواصل');
+    expect(draw('channels')).toMatch(/id="settings-tab-channels"[^>]*>التواصل</);
+  });
+
+  it('is what the search finds for it and for the systems on it, its settings shown on it', () => {
+    const first = (q: string) => searchSettings(settingRows(), q)[0];
+    expect(first('connectivity')).toMatchObject({ key: 'tab:channels', label: 'Connectivity' });
+    expect(first('whatsapp')).toMatchObject({ key: 'tab:channels' });
+    expect(first('microsoft teams')).toMatchObject({ key: 'tab:channels' });
+    expect(searchSettings(settingRows(), 'bot token').find((r) => r.section === 'channels')?.trail).toBe('Connectivity');
+    expect(settingRows().filter((r) => r.label === 'Connectivity')).toHaveLength(1);
+    setLocale('ar', false);
+    expect(first('التواصل')).toMatchObject({ key: 'tab:channels', label: 'التواصل' });
+    expect(first('واتساب')).toMatchObject({ key: 'tab:channels' });
+    expect(settingRows().filter((r) => r.section === 'channels' && r.key.startsWith('setting:')).every((r) => r.trail === 'التواصل')).toBe(true);
   });
 });

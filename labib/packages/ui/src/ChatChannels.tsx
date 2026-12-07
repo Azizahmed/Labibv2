@@ -1,5 +1,5 @@
 /**
- * Settings › Channels beside Telegram: Slack, Discord, WhatsApp and Microsoft Teams, a group each, a card per bot of
+ * Settings › Connectivity (the tab that was Telegram), beside Telegram: Slack, Discord, WhatsApp and Microsoft Teams, a group each, a card per bot of
  * the person's own there (connect, switch off, pair, allowed users, disconnect). It draws with the app's own settings
  * parts (`kit`, from apps/desktop's Channels.tsx) so it reads like Telegram's cards, and reaches the computer through
  * `bridge` (`chatChannels.*`). WhatsApp and Teams need a public address to deliver to: on a computer without one their

@@ -319,6 +319,11 @@ const ROWS: Row[] = [
   ['pair.appStore', 'Download on the App Store', 'حمّله من App Store'],
   ['pair.googlePlay', 'Get it on Google Play', 'احصل عليه من Google Play'],
 
+  /* ---------- Settings › Connectivity, the tab that was Telegram (sections/Channels.tsx, wave 2 #12): its name (also the
+     search's title for it), its line, and Telegram's own heading (SettingsGroup says its title through `title.*`) beside Slack's, Discord's, WhatsApp's and Teams' ---------- */
+  ['title.connectivity', 'Connectivity', 'التواصل'],
+  ['connectivity.desc', 'Reach your agents from Telegram, Slack, Discord, WhatsApp and Microsoft Teams.', 'تواصل مع وكلائك عبر تيليجرام وSlack وDiscord وواتساب وMicrosoft Teams.'],
+  ['title.telegram', 'Telegram', 'تيليجرام'],
   /* ---------- Settings › Telegram (sections/Channels.tsx) ---------- */
   ['tg.couldNotUpdate', 'Could not update Telegram', 'تعذّر تحديث تيليجرام'],
   ['tg.notSetUp', 'Not set up', 'غير مُعدّ'],
