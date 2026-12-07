@@ -46,13 +46,12 @@
 @keyframes pop-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes message-enter { from { opacity: 0; transform: translateY(3px) scale(.992); } to { opacity: 1; transform: none; } }
 
-/* Windows and Linux: the system's window buttons sit over the window's top-right corner (titleBarOverlay in
-   electron/window.ts); --wco-right is their width, which the header under them keeps clear. 0 on macOS, whose
-   traffic lights are at the top left. Outside Electron (browser preview) the fallback is Windows' 3 × 46px. */
-:root { --wco-right: 0px; }
-html[data-platform="win32"], html[data-platform="linux"] {
-  --wco-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)));
-}
+/* LABIB: Windows and Linux: the window's own buttons (@labib/ui windowButtons) sit in the top strip's inline-end corner,
+   the right in English and the left in Arabic; --wco-end is their width, which the header under them keeps clear (on
+   its inline end, so it mirrors with them), and --wco-top the strip's height. 0 on macOS, whose traffic lights are at
+   the top left. */
+:root { --wco-end: 0px; --wco-top: 0px; }
+html[data-platform="win32"], html[data-platform="linux"] { --wco-end: 116px; --wco-top: 64px; }
 
 @utility drag { -webkit-app-region: drag; }
 @utility no-drag { -webkit-app-region: no-drag; }
@@ -128,7 +127,7 @@ body {
 /* solid, the sidebar is flat like the chat (no grain): its darker tone alone parts the two */
 .app-main { padding: 0; }
 html[data-glass="off"] body { background-image: none; }
-.app-panel { padding-left: 0; }
+.app-panel { padding-inline-start: 0; } /* LABIB: logical */
 .app-panel > .content-card { width: 100% !important; box-shadow: inset .5px 0 0 var(--ab-hairline); }
 .app-header { box-shadow: none; }
 /* find in chat (ThreadSearch): every match, and the current one */
@@ -226,7 +225,7 @@ html[data-glass="off"] body { background-image: none; }
 }
 
 .stream-caret {
-  display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em;
+  display: inline-block; width: 2px; height: 1.05em; margin-inline-start: 2px; vertical-align: -0.15em;
   background: var(--ab-accent); border-radius: 1px; animation: var(--animate-caret);
 }
 

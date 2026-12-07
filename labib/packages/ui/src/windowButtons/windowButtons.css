@@ -1,0 +1,18 @@
+/* The window's own buttons on Windows and Linux (WindowButtons.tsx): at the top strip's inline end, the right in English
+   and the left in Arabic, centred in the 64px strip (TOP_STRIP in apps/desktop/src/main/electron/window.ts). 24px
+   circles like the system's, 8px apart, 14px from the edge: 116px in all, the renderer's --wco-end. Over everything,
+   dialogs included, as the system's were. */
+.lb-window-buttons {
+  position: fixed; inset-block-start: 0; inset-inline-end: 0; z-index: 1000;
+  display: flex; align-items: center; gap: 8px; block-size: 64px; padding-inline: 14px;
+  -webkit-app-region: no-drag;
+}
+.lb-window-button {
+  display: grid; place-items: center; inline-size: 24px; block-size: 24px; padding: 0; border: 0; border-radius: 9999px;
+  background: color-mix(in srgb, var(--ab-fg, #1d1d1f) 8%, transparent); color: var(--ab-fg-2, var(--ab-fg, #1d1d1f));
+  cursor: default; transition: background-color .12s ease, color .12s ease;
+}
+.lb-window-button:hover { background: color-mix(in srgb, var(--ab-fg, #1d1d1f) 15%, transparent); color: var(--ab-fg, #1d1d1f); }
+.lb-window-button:active { background: color-mix(in srgb, var(--ab-fg, #1d1d1f) 22%, transparent); }
+.lb-window-button:focus-visible { outline: 2px solid var(--ab-ring, currentColor); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .lb-window-button { transition: none; } }

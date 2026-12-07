@@ -140,10 +140,10 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
 
   return (
     <>
-      {/* beside macOS's traffic lights; Windows and Linux have their window buttons on the right (--wco-right).
+      {/* beside macOS's traffic lights; Windows and Linux have their window buttons at the inline end (--wco-end).
           LABIB: the one ✕ on the side away from them (the right on a Mac, the left elsewhere, before the logo) */}
       <div className="drag relative flex h-16 shrink-0 items-center justify-center">
-        <div className={cn('absolute top-5', IS_MAC ? 'left-[97px]' : 'left-16')}><Logo size={24} /></div>
+        <div className={cn('absolute top-5', IS_MAC ? 'left-[97px]' : 'start-16')}><Logo size={24} /></div>
         <Progress at={at + 1} of={steps.length} />
         {/* LABIB: one close button, away from the window's own */}
         <CloseButton place="corner" disabled={busy} onClose={onClose} />

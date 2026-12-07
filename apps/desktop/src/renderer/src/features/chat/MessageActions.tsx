@@ -50,7 +50,7 @@ function sentRows(msg: Message): DetailRow[] {
   return info.rows.map((r, i) => ({
     label: r.text,
     icon: i === 0 ? SOURCE_ICONS[info.source] : ROW_ICONS[r.label] ?? Info,
-    hint: r.note ? <span className="pl-3 text-muted">{r.note}</span> : undefined,
+    hint: r.note ? <span className="ps-3 text-muted">{r.note}</span> : undefined,
   }));
 }
 

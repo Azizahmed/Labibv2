@@ -244,7 +244,7 @@ export const LIBRARY_AR: Table = {
   'labib.builder.noEngine': 'لا يوجد مزوّد ذكاء اصطناعي جاهز لتشغيل باني الوكلاء، فهذا النموذج لتملأه بنفسك. أعدّ مزوّدًا من الإعدادات لتستخدم الباني.',
   'labib.builder.failed': 'توقف الباني: {error} تستطيع أن تملأه بنفسك.',
 
-  'labib.connect.heading': 'تم توظيف {name}',
+  'labib.connect.heading': 'وظّفت {name}',
   'labib.connect.lede': 'يعمل على أفضل وجه حين تكون هذه مربوطة. اربط الناقص الآن، أو لاحقًا من التطبيقات.',
   'labib.connect.connected': 'مربوط',
   'labib.connect.connect': 'اربط',

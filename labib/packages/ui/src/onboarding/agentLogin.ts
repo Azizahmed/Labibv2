@@ -2,7 +2,7 @@
  * Signing an AI agent in, from setup's AI step and Settings › Agents: the key dialog (KeysDialog), the in-app sign-in
  * on this computer and on the cloud computer (CloudAgentLogin: SignInDialog, CloudSignInDialog, Claude's token) and an
  * agent's account menu (ProviderRow). `{name}` is the agent ("Claude Code"), `{computer}` and `{machine}` a whole phrase
- * ("your Labib computer", "this Mac"; كمبيوتر لبيب الخاص بك, هذا الجهاز), `{method}` the agent's own name for a login.
+ * ("your Labib computer", "this Mac"; كمبيوترك في لبيب, هذا الجهاز), `{method}` the agent's own name for a login.
  * Spread into ./strings.ts.
  */
 import { getLocale, t } from '@appubot/chat-core';
@@ -138,7 +138,7 @@ export const AGENT_LOGIN_AR: Table = {
   'labib.agentLogin.removeKey.confirm': 'أزِل',
   'labib.agentLogin.removeKey.failed': 'تعذّرت إزالة مفتاح {name}',
   'labib.agentLogin.token.title': 'سجّل الدخول بحسابك في Claude',
-  'labib.agentLogin.token.line': 'استخدم حساب Claude المسجَّل دخوله على {machine}. يُحفظ الرمز على كمبيوتر لبيب الخاص بك فقط، ولا يقرؤه هناك غير لبيب، ولا يُرسَل إلا إلى {name}.',
+  'labib.agentLogin.token.line': 'استخدم حساب Claude المسجَّل دخوله على {machine}. يُحفظ الرمز على كمبيوترك في لبيب فقط، ولا يقرؤه هناك غير لبيب، ولا يُرسَل إلا إلى {name}.',
   'labib.agentLogin.token.step1': '1. أنشئ رمزًا على {machine}',
   'labib.agentLogin.token.runIn': 'شغّله في {terminal}',
   'labib.agentLogin.token.hint': 'يفتح متصفحك لتوافق، ثم يطبع رمزًا يبدأ بـ{prefix}.',
@@ -147,19 +147,19 @@ export const AGENT_LOGIN_AR: Table = {
   'labib.agentLogin.token.notTaken': 'لم يقبل {name} هذا الرمز. شغّل الأمر من جديد والصق الرمز الجديد.',
   'labib.agentLogin.token.paste': 'الصق رمز تسجيل الدخول',
   'labib.agentLogin.title': 'سجّل الدخول إلى {name}',
-  'labib.agentLogin.line.browser': 'أكمل تسجيل الدخول بحسابك في متصفحك على {machine}، وسيعيده لبيب إلى كمبيوتر لبيب الخاص بك.',
+  'labib.agentLogin.line.browser': 'أكمل تسجيل الدخول بحسابك في متصفحك على {machine}، وسيعيده لبيب إلى كمبيوترك في لبيب.',
   'labib.agentLogin.line.hereCode': 'سجّل الدخول بحسابك في الصفحة التي فتحها {name} في متصفحك، وبهذا تنتهي. وإن لم تُفتح صفحة، فافتح الرابط وسجّل الدخول ثم الصق الرمز الذي يظهر لك.',
   'labib.agentLogin.line.code': 'افتح الرابط وسجّل الدخول بحسابك، ثم الصق الرمز الذي يظهر لك.',
   'labib.agentLogin.line.address': 'افتح الرابط وسجّل الدخول. لن تُفتح الصفحة الأخيرة: انسخ عنوانها من شريط العنوان والصقه هنا.',
   'labib.agentLogin.line.device': 'افتح الرابط على هذا الكمبيوتر أو على جوالك، وسجّل الدخول بحسابك، ثم أدخل الرمز.',
   'labib.agentLogin.done': 'تم',
   'labib.agentLogin.signedInHere': 'سُجّل دخول {name}',
-  'labib.agentLogin.signedInCloud': 'سُجّل دخول {name} على كمبيوتر لبيب الخاص بك',
+  'labib.agentLogin.signedInCloud': 'سُجّل دخول {name} على كمبيوترك في لبيب',
   'labib.agentLogin.doneHere': 'سُجّل الدخول. يستطيع الوكلاء على {name} العمل الآن.',
-  'labib.agentLogin.doneCloud': 'سُجّل الدخول. يعمل الوكلاء على {name} الآن على كمبيوتر لبيب الخاص بك.',
+  'labib.agentLogin.doneCloud': 'سُجّل الدخول. يعمل الوكلاء على {name} الآن على كمبيوترك في لبيب.',
   'labib.agentLogin.didntStart': 'لم يبدأ {name} تسجيل الدخول.',
   'labib.agentLogin.tryAgain': 'حاول مجددًا',
-  'labib.agentLogin.finishing': 'يجري إكمال تسجيل الدخول على كمبيوتر لبيب الخاص بك…',
+  'labib.agentLogin.finishing': 'يجري إكمال تسجيل الدخول على كمبيوترك في لبيب…',
   'labib.agentLogin.waitingBrowser': 'بانتظار تسجيل دخولك في المتصفح…',
   'labib.agentLogin.openAgain': 'افتح الصفحة مجددًا',
   'labib.agentLogin.useCode': 'استخدم رمزًا بدلًا من ذلك',
@@ -184,7 +184,7 @@ export const AGENT_LOGIN_AR: Table = {
   'labib.agentLogin.notInstalled': 'لم يُثبَّت {name}',
   'labib.agentLogin.finishOnDesktop': 'أكمل تسجيل الدخول على سطح مكتبه',
   'labib.agentLogin.onDesktop': 'سجّل الدخول على سطح مكتبه',
-  'labib.agentLogin.onDesktopHint': 'تسجيل دخوله الخاص، على شاشة كمبيوتر لبيب الخاص بك',
+  'labib.agentLogin.onDesktopHint': 'تسجيل دخوله الخاص، على شاشة كمبيوترك في لبيب',
   'labib.agentLogin.refreshFailed': 'تعذّر التحقق من الوكلاء',
   'labib.authMethod.claude-ai-login.name': 'اشتراك Claude',
   'labib.authMethod.claude-ai-login.hint': 'سجّل الدخول بخطة Claude Pro أو Max في متصفحك.',

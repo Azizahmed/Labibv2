@@ -45,6 +45,8 @@ import { APP_WORDS_AR, APP_WORDS_EN } from './appWords/strings';
 import { MORE_WORDS_AR, MORE_WORDS_EN } from './appWords/more';
 import { LAST_WORDS_AR, LAST_WORDS_EN } from './appWords/last';
 import { CHAT_WORDS_AR, CHAT_WORDS_EN } from './chatWords/strings';
+import { WINDOW_BUTTONS_AR, WINDOW_BUTTONS_EN } from './windowButtons/strings';
+import { LEFTOVERS_AR, LEFTOVERS_EN } from './words/leftovers';
 
 type Table = Record<string, string>;
 
@@ -130,6 +132,10 @@ export const EN: Table = {
   ...MORE_WORDS_EN,
   ...LAST_WORDS_EN,
   ...CHAT_WORDS_EN,
+  // the window's own minimise, maximise and close on Windows and Linux
+  ...WINDOW_BUTTONS_EN,
+  // the last English the window drew by itself (a message on its way, toasts, confirmations)
+  ...LEFTOVERS_EN,
   // the face picker
   'labib.face.tab': 'Faces',
   'labib.face.surprise': 'Surprise me',
@@ -321,6 +327,8 @@ export const AR: Table = {
   ...MORE_WORDS_AR,
   ...LAST_WORDS_AR,
   ...CHAT_WORDS_AR,
+  ...WINDOW_BUTTONS_AR,
+  ...LEFTOVERS_AR,
   'labib.face.tab': 'الوجوه',
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',

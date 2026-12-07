@@ -7,7 +7,7 @@ through the relay when the phone is elsewhere. No chat is stored anywhere but on
 
 App identity: **Labib / لبيب**, bundle id and package `sa.labib.app`, scheme `labib` (`app.config.js`). Arabic and
 English only; Arabic is right to left. It looks like the desktop app, in light and dark: the desktop's colour tokens with
-Labib's amber from `@labib/brand`, Geist for Latin and IBM Plex Sans Arabic for Arabic, the bots' faces from `@labib/avatar`
+Labib's amber from `@labib/brand`, Geist for Latin and Noto Naskh Arabic for Arabic, the bots' faces from `@labib/avatar`
 (drawn with react-native-svg), and the bots' cards drawn natively from `@labib/genui`'s data.
 
 ## What it does (and what it does not yet)

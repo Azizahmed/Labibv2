@@ -11,7 +11,7 @@ import {
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { FONT_NAMES, familyFor, lineFor, textDir, TYPE, type TypeRole, type Weight } from '../core/theme';
+import { FONT_NAMES, familyFor, latinRuns, lineFor, textDir, TYPE, type TypeRole, type Weight } from '../core/theme';
 import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
 import { Icon, type IconName } from './Icon';
@@ -102,7 +102,11 @@ export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, 
     color: t.c[tone === 'onAccent' ? 'onAccent' : tone],
     ...(auto ? own ?? { textAlign: 'auto', writingDirection: 'auto' } : {}),
   };
-  return <Text {...rest} style={[base, style]}>{children}</Text>;
+  // Naskh's own Latin letters are serif: an English word inside Arabic words keeps the Latin face
+  const body = family === 'naskh' && typeof children === 'string' && /[A-Za-z]/.test(children)
+    ? latinRuns(children).map((r, i) => (r.latin ? <Text key={i} style={{ fontFamily: FONT_NAMES[t.look === 'labib' ? 'plex' : 'geist'][weight] }}>{r.text}</Text> : r.text))
+    : children;
+  return <Text {...rest} style={[base, style]}>{body}</Text>;
 }
 
 export type ButtonVariant = 'primary' | 'strong' | 'secondary' | 'ghost' | 'danger' | 'soft';

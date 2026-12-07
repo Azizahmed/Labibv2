@@ -81,7 +81,7 @@ function AllowedUsers({ kit, channel, ui, save }: { kit: ChatChannelsKit; channe
       {channel.allowedUsers.length ? (
         <div className="flex flex-wrap gap-1.5">
           {channel.allowedUsers.map((u) => (
-            <span key={u} dir="ltr" className="ab-pill squircle inline-flex items-center gap-1 rounded-control-sm bg-surface-2 py-1 pr-1 pl-2.5 font-mono text-ui text-fg">
+            <span key={u} dir="ltr" className="ab-pill squircle inline-flex items-center gap-1 rounded-control-sm bg-surface-2 py-1 pe-1 ps-2.5 font-mono text-ui text-fg">
               {u}
               <button type="button" aria-label={t('labib.channels.removeUser', { user: u })} className="ab-pill flex size-5 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"
                 onClick={() => void save({ allowedUsers: channel.allowedUsers.filter((x) => x !== u) })}>

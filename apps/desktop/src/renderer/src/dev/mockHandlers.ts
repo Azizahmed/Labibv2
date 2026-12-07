@@ -288,6 +288,7 @@ export function createHandlers(g: MockGateway): Handlers {
 
     /* ---------- chat ---------- */
     'chat.send': (p) => {
+      if (g.opts.unsent) throw new Error('The computer turned the message away'); // LABIB: ?unsent=1
       // a named thread continues (and becomes the bot's current one); else the current thread takes it
       const named = p.threadId ? g.thread(p.threadId) : undefined;
       const t = named ?? chatFor(p.botId ?? '');

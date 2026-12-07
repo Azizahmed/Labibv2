@@ -10,7 +10,7 @@
   box-shadow: var(--ab-shadow-pop, 0 0 24px rgba(0, 0, 0, .18)); border-inline-start: 1px solid var(--ab-hairline, var(--ab-border));
   font-size: 12px; line-height: 1.4;
   /* Windows and Linux: the window's controls sit over the top corner (as tall as the top strip) */
-  padding-block-start: env(titlebar-area-height, 0px);
+  padding-block-start: var(--wco-top, 0px);
 }
 /* a Mac: clear of the traffic lights when the panel docks on their side (Arabic) */
 .lb-insp[data-mac] { padding-block-start: 36px; }

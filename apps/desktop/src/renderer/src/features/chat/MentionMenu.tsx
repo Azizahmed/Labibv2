@@ -6,7 +6,7 @@ import { memo } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { Users } from '../../components/ui/icons';
 import { BotAvatar, Icon, MENU_ITEM, ROW_ON, ROW_PRESS, cn } from '../../components/ui';
-import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 /** one row: a bot, or everyone in a group room */
 export type MentionItem = { kind: 'bot'; bot: Bot } | { kind: 'everyone' };
@@ -15,6 +15,7 @@ export const mentionName = (it: MentionItem): string => (it.kind === 'bot' ? it.
 
 /** The choices for what was typed after @, floating over the @ itself (`at`: from the composer's left and bottom). */
 export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick, onHover }: { items: MentionItem[]; active: number; at: { left: number; bottom: number }; onPick: (it: MentionItem) => void; onHover: (i: number) => void }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   if (!items.length) return null;
   return (
     <div

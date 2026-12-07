@@ -615,7 +615,7 @@ function badWords(on: boolean, notEmail: boolean): string {
 
 function Chip({ label, bad, title, onRemove }: { label: string; bad?: boolean; title?: string; onRemove: () => void }) {
   return (
-    <span title={title} className={cn('ab-pill squircle inline-flex h-6 max-w-full items-center gap-1 rounded-md pr-0.5 pl-2 text-ui', bad ? 'bg-warning-soft text-warning' : 'bg-surface-3 text-fg')}>
+    <span title={title} className={cn('ab-pill squircle inline-flex h-6 max-w-full items-center gap-1 rounded-md pe-0.5 ps-2 text-ui', bad ? 'bg-warning-soft text-warning' : 'bg-surface-3 text-fg')}>
       <span className="truncate">{label}</span>
       <button type="button" aria-label={tr('labib.ft.teams.removeChip', { name: label }) /* LABIB: in the interface's language */} onClick={(e) => { e.stopPropagation(); onRemove(); }} className="ab-pill flex size-5 items-center justify-center rounded text-current opacity-60 hover:opacity-100">
         <Icon icon={X} size={11} />
@@ -656,7 +656,7 @@ export function LoginsGroup({ t }: { t: CloudTeamView }) {
               disabled={!admin || busy}
               onClick={() => { if (!on) void setTeamLogins(team.id, o.id); }}
               className={cn(
-                'ab-press squircle relative flex flex-col items-start gap-2.5 rounded-card p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)]',
+                'ab-press squircle relative flex flex-col items-start gap-2.5 rounded-card p-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)]',
                 on ? 'bg-[color-mix(in_srgb,var(--ab-accent)_8%,var(--ab-surface))] shadow-[inset_0_0_0_2px_var(--ab-accent)]'
                   : 'bg-surface shadow-raised',
                 admin && !on && 'hover:shadow-raised-hover',
@@ -666,9 +666,9 @@ export function LoginsGroup({ t }: { t: CloudTeamView }) {
             >
               <RowIcon><Icon icon={card.icon} size={16} /></RowIcon>
               {admin ? (
-                <span aria-hidden className={cn('absolute top-4 right-4 size-4 rounded-full border-[1.5px]', on ? 'border-[5px] border-accent' : 'border-[color-mix(in_srgb,var(--ab-fg)_25%,transparent)]')} />
+                <span aria-hidden className={cn('absolute top-4 end-4 size-4 rounded-full border-[1.5px]', on ? 'border-[5px] border-accent' : 'border-[color-mix(in_srgb,var(--ab-fg)_25%,transparent)]')} />
               ) : null}
-              {on && busy ? <Spinner size={14} className="absolute top-4 right-4 text-muted" /> : null}
+              {on && busy ? <Spinner size={14} className="absolute top-4 end-4 text-muted" /> : null}
               <span>
                 <span className="block text-copy font-semibold text-fg">{card.title}</span>
                 <span className="mt-1 block text-ui leading-5 text-muted">{o.description}</span>

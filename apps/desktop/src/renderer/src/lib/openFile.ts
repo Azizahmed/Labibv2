@@ -1,6 +1,7 @@
 import type { FileAttachment } from '@appubot/protocol';
 import { call } from './actions';
 import { openRemoteFile, remoteComputer } from '../features/cloud/remoteFiles';
+import { t as lo } from './i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /**
  * Open a file in its own Mac app (Preview, QuickTime, the PDF reader…), the way a double-click in Finder would. A
@@ -15,5 +16,5 @@ export function openFile(f: FileAttachment): void {
 /** The same for a file known only by its id (a tool's link to `/files/<id>`): never a URL handed to the browser. */
 export function openFileById(id: string, name: string): void {
   if (remoteComputer()) { void openRemoteFile({ id, name }); return; }
-  void call('files.open', { id }, { errorTitle: `Could not open ${name}` });
+  void call('files.open', { id }, { errorTitle: lo('labib.lo.chat.openNamedFailed', { name }) });
 }

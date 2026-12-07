@@ -7,7 +7,7 @@ import { splitByRanges, type SearchRange } from './paletteSearch';
 import { t as say } from '../../lib/i18n'; // LABIB: the footer in the interface's language
 
 /** a rounded rectangle, the palette's corners less the list's 8px (22 − 8 = 14), darker while pressed */
-export const PALETTE_ROW = 'squircle flex min-h-9 w-full items-center gap-2.5 rounded-pop px-2 py-1.5 text-left outline-none active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
+export const PALETTE_ROW = 'squircle flex min-h-9 w-full items-center gap-2.5 rounded-pop px-2 py-1.5 text-start outline-none active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 /** the highlighted row's wash (the pointer moves it, so it stays light) */
 export const PALETTE_ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)]';
 

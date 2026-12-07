@@ -10,7 +10,7 @@ import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/
 import { Icon } from '../../components/ui';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
-import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
+import { useT, t as say, useLocale } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
 import { useStore } from '../../lib/store';
 import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from './Bubble';
@@ -23,6 +23,7 @@ import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
@@ -40,18 +41,18 @@ function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' 
 function waitingText(q: QueuedSend): string {
   if (q.state === 'uploading') {
     const n = q.files?.length ?? 0;
-    return n > 1 ? `Uploading ${Math.min((q.uploaded ?? 0) + 1, n)} of ${n}…` : 'Uploading…';
+    return n > 1 ? lo('labib.lo.send.uploadingOf', { n: Math.min((q.uploaded ?? 0) + 1, n), total: n }) : lo('labib.lo.send.uploading');
   }
-  if (q.state === 'sending') return 'Sending…';
-  if (isLocalId(q.threadId)) return 'Starting the chat…';
-  return q.key === MAC_KEY ? 'Waiting for Labib…' : 'Waiting for your Labib computer…';
+  if (q.state === 'sending') return lo('labib.lo.send.sending');
+  if (isLocalId(q.threadId)) return lo('labib.lo.send.starting');
+  return lo(q.key === MAC_KEY ? 'labib.lo.send.waitLabib' : 'labib.lo.send.waitComputer');
 }
 
 /** A file's line on a message still on its way: uploaded, uploading, or waiting its turn. */
 function fileSending(q: QueuedSend, i: number): string {
   if (q.state === 'failed') return '';
-  if (i < (q.uploaded ?? 0)) return 'Uploaded';
-  return q.state === 'uploading' && i === (q.uploaded ?? 0) ? 'Uploading…' : '';
+  if (i < (q.uploaded ?? 0)) return lo('labib.lo.send.uploaded');
+  return q.state === 'uploading' && i === (q.uploaded ?? 0) ? lo('labib.lo.send.uploading') : '';
 }
 
 /** Under a message still on its way (lib/outbox.ts): a small clock once it has waited a second, or "Not sent". */
@@ -59,13 +60,13 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
   if (look === 'quiet') return null;
   if (look === 'pending') {
     return (
-      <div className="flex h-6 items-center justify-end gap-1 pr-0.5 text-[11px] text-muted" role="status">
+      <div className="flex h-6 items-center justify-end gap-1 pe-0.5 text-[11px] text-muted" role="status">
         <Icon icon={Clock} size={11} />{waitingText(q)}
       </div>
     );
   }
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pr-0.5 text-[11px] text-danger" role="alert" title={q.error}>
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-danger" role="alert" title={q.error}>
       <Icon icon={AlertCircle} size={12} />{say('labib.app.c.notSent') /* LABIB: Arabic */}
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>{say('labib.app.c.tryAgain')}</button>
       <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>{say('labib.app.c.edit')}</button>
@@ -89,7 +90,7 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
   }, []);
   if (!shown) return null;
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pr-0.5 text-[11px] text-muted" role="status">
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{say('labib.app.c.waits', { bot: botName ? iso(botName) : say('labib.app.c.yourBot') }) /* LABIB: Arabic */}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{say('labib.app.c.stopRead')}</button>
     </div>
@@ -104,6 +105,7 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
 export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: { msg: Message; botName?: string; /** the bot is still on the job before it and reads it after (`WaitsForBot`) */ waiting?: boolean }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
   const botColor = useStore((s) => s.bots.find((b) => b.id === s.threads.find((t) => t.id === msg.threadId)?.botId)?.color);
@@ -164,7 +166,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (
           // Messages theme: the reaction rides the bubble's bottom edge, a line of its own only when there is more to say
-          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pr-0.5 text-[11px] leading-[1.625] text-muted'}>
+          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pe-0.5 text-[11px] leading-[1.625] text-muted'}>
             {themed ? null : <ReactionChip msg={msg} by="bot" botName={botName} />}
             {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />{say('labib.app.c.routine') /* LABIB: Arabic */}</span> : null}
             {/* another bot wrote it (message_bot, a group): it sits in your bubble, so say whose it is */}

@@ -24,17 +24,18 @@ html[data-shape='squircle'] .lb-close { border-radius: 9px; -electron-corner-smo
 @media (prefers-reduced-motion: reduce) { .lb-close { transition: none; } .lb-close:active:not(:disabled) { transform: none; } }
 
 /* away: a child of a flex row, first or last so it ends on the side away from the window's buttons; its outer margin
-   takes any room left when it is alone in the row (a panel's top strip) */
-.lb-close[data-place='away'] { order: -1; margin-right: auto; }
-.lb-close[data-place='away']:dir(rtl) { order: 99; }
-html[data-platform='darwin'] .lb-close[data-place='away'] { order: 99; margin-right: 0; margin-left: auto; }
+   takes any room left when it is alone in the row (a panel's top strip). Windows and Linux: Labib's own buttons sit at
+   the inline end (@labib/ui windowButtons, the left in Arabic), so away is the inline start in either language. A Mac's
+   traffic lights stay at the physical left, so away is the right: the end in English, the start in Arabic. */
+.lb-close[data-place='away'] { order: -1; margin-inline-end: auto; }
+html[data-platform='darwin'] .lb-close[data-place='away'] { order: 99; margin-inline-end: 0; margin-left: auto; }
 html[data-platform='darwin'] .lb-close[data-place='away']:dir(rtl) { order: -1; }
 
 /* corner: the same side, in the top corner of a positioned surface (--lb-close-inset moves it in) */
-.lb-close[data-place='corner'] { position: absolute; z-index: 1; top: var(--lb-close-inset, 16px); left: var(--lb-close-inset, 16px); }
-html[data-platform='darwin'] .lb-close[data-place='corner'] { left: auto; right: var(--lb-close-inset, 16px); }
+.lb-close[data-place='corner'] { position: absolute; z-index: 1; top: var(--lb-close-inset, 16px); inset-inline-start: var(--lb-close-inset, 16px); }
+html[data-platform='darwin'] .lb-close[data-place='corner'] { inset-inline-start: auto; right: var(--lb-close-inset, 16px); } /* physical: the traffic lights' other side */
 
 /* A card in the middle of the window (Settings, every dialog) keeps clear of the window's top strip on Windows and
-   Linux, where the system's buttons are drawn (env(titlebar-area-height), 0 on a Mac): as much room under it as over
+   Linux, where the window's buttons are drawn (--wco-top, the renderer's index.css; 0 on a Mac): as much room under it as over
    it, so the card stays centred and its ✕ is never under, or beside, the window's own. */
-:root { --lb-modal-gap: max(24px, env(titlebar-area-height, 0px)); }
+:root { --lb-modal-gap: max(24px, var(--wco-top, 0px)); }

@@ -87,8 +87,9 @@ export const themeBackground = (): string => (nativeTheme.shouldUseDarkColors ? 
  */
 const TOP_STRIP = 64;
 /**
- * Windows and Linux: minimize / maximize / close drawn by the system over the page's top-right corner, as tall as the
- * chat header (the renderer keeps that corner clear: --wco-right in index.css), on the header's own colour.
+ * The system's minimize / maximize / close over the page's top-right corner, as tall as the chat header, on the
+ * header's own colour. LABIB: no Labib window asks for them any more (the renderer draws its own, @labib/ui
+ * windowButtons, at the end side, and keeps that corner clear with --wco-end); kept for ipc.ts's colour sync.
  */
 export const titleBarOverlay = (): TitleBarOverlayOptions => {
   const d = nativeTheme.shouldUseDarkColors;
@@ -176,8 +177,10 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
         vibrancy: 'under-window' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
       }
       : {
+        // LABIB: no system buttons (titleBarOverlay): Chromium puts those on the right whatever the language, and in
+        // Arabic they belong on the left. The window draws its own at the top strip's inline end (@labib/ui
+        // windowButtons, mounted in App.tsx), which follow the language at once.
         titleBarStyle: 'hidden' as const,
-        titleBarOverlay: titleBarOverlay(),
         autoHideMenuBar: true,
         backgroundColor: themeBackground(),
         ...(process.platform === 'linux' ? { icon: appIconPath() } : {}),

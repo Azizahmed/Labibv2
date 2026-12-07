@@ -373,7 +373,7 @@ export const ar: Record<string, string> = {
   'common.undo': 'تراجع',
 
   'tabs.bots': 'البوتات',
-  'tabs.groups': 'المجموعات',
+  'tabs.groups': 'الفرق',
   'tabs.approvals': 'الموافقات',
   'tabs.settings': 'الإعدادات',
 
@@ -557,8 +557,8 @@ export const ar: Record<string, string> = {
   'approvals.allowed': 'سُمح',
   'approvals.rejected': 'رُفض',
 
-  'groups.empty.title': 'لا توجد مجموعات بعد',
-  'groups.empty.body': 'المجموعة غرفة يعمل فيها عدة بوتات ويتحدثون معًا. أنشئ واحدة في لبيب على كمبيوترك.',
+  'groups.empty.title': 'لا توجد فرق بعد',
+  'groups.empty.body': 'الفريق غرفة يعمل فيها عدة وكلاء ويتحدثون معًا. أنشئ فريقًا في لبيب على كمبيوترك.',
   'groups.members_zero': 'لا أعضاء',
   'groups.members_one': 'عضو واحد',
   'groups.members_two': 'عضوان',
@@ -566,7 +566,7 @@ export const ar: Record<string, string> = {
   'groups.members_many': '{count} عضوًا',
   'groups.members_other': '{count} عضو',
   'groups.working': 'البوتات تعمل…',
-  'groups.placeholder': 'اكتب للمجموعة (@الاسم يحدد من يجيب)',
+  'groups.placeholder': 'اكتب للفريق (@الاسم يحدد من يجيب)',
   'groups.room.empty': 'لم يُقل شيء هنا بعد.',
 
   'settings.computer': 'الكمبيوتر',

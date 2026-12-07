@@ -28,7 +28,7 @@ export function thisComputer(remote: boolean, teamName: string | undefined | nul
 
 /**
  * LABIB: `name` in the window's language, for a sentence of Labib's strings: "this Mac" / هذا الجهاز, "your Labib
- * computer" / كمبيوتر لبيب الخاص بك, a team's computer kept whole as it is named.
+ * computer" / كمبيوترك في لبيب, a team's computer kept whole as it is named.
  */
 export function computerPhrase(c: ThisComputer, lang: string = getLocale()): string {
   if (lang !== 'ar') return c.name;

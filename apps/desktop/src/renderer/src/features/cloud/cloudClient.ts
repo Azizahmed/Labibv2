@@ -39,6 +39,7 @@ import { cloudOnlyNow } from './cloudOnly';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 export { IDLE_CLOSE_MS };
 
@@ -263,7 +264,7 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
       useCloudLink.setState({ conn: state, error: err });
       if (activeComputer() === 'cloud') setState({ conn: state, connError: err });
       // a computer that refuses this Mac (or speaks another version) takes nothing: what waits shows "Not sent"
-      if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? 'Your Labib computer refused this message.');
+      if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? lo('labib.lo.send.refusedComputer'));
       // LABIB: the computer dropped this Mac's pairing (it was made room for another device, or removed): pair again, once
       if (state === 'unauthorized' && client.refusal === 'revoked') void pairAgainOnce(made?.info.team);
       // a computer coming up reads as waking in Settings and the switcher meanwhile: once it answers, its state is read

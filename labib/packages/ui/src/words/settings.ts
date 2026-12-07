@@ -224,7 +224,7 @@ const ROWS: Row[] = [
   ['dev.name', 'Device name', 'اسم الجهاز'],
   ['dev.saveName', 'Save name', 'احفظ الاسم'],
   ['dev.sameWifiTip', 'Same Wi-Fi as {thisMachine}, without Tailscale', 'على شبكة Wi-Fi نفسها التي عليها {thisMachine}، دون Tailscale'],
-  ['dev.tailscaleTip', 'Over your private Tailscale network', 'عبر شبكة Tailscale الخاصة بك'],
+  ['dev.tailscaleTip', 'Over your private Tailscale network', 'عبر شبكتك الخاصة على Tailscale'],
   ['dev.versionTip', 'The Labib version it ran when it last connected', 'إصدار لبيب الذي كان يعمل عليه عند آخر اتصال'],
   ['dev.version', 'Labib {version}', 'لبيب {version}'],
   ['dev.pushTip', 'Turn them on in Labib on the phone: Settings › Notifications', 'فعّلها في لبيب على الهاتف: الإعدادات › الإشعارات'],
@@ -338,7 +338,7 @@ const ROWS: Row[] = [
   ['tg.openChat', 'Open the chat in Telegram', 'افتح المحادثة في تيليجرام'],
   ['tg.tokenPlaceholder', 'Saved. Paste a new token to replace it', 'محفوظ. الصق رمزًا جديدًا ليحلّ محلّه'],
   ['tg.tokenHelp', 'Create a bot with {botfather} in Telegram (one per Labib bot) and paste its token here. It stays on {computer}.', 'أنشئ بوتًا عبر {botfather} في تيليجرام (بوتًا لكل وكيل في لبيب) والصق رمزه هنا. يبقى على {computer}.'],
-  ['tg.pairTitle', 'Pair your Telegram account', 'اقرن حساب تيليجرام الخاص بك'],
+  ['tg.pairTitle', 'Pair your Telegram account', 'اربط حسابك في تيليجرام'],
   ['tg.pairBody', 'Send {command} to {who} to add yourself to its allowed users.', 'أرسل {command} إلى {who} لتضيف نفسك إلى مستخدميه المسموح لهم.'],
   ['tg.noBots', 'No bots yet', 'لا وكلاء بعد'],
   ['tg.noBotsBody', 'Each bot you make gets a card here to connect it to Telegram.', 'يحصل كل وكيل تنشئه على بطاقة هنا لربطه بتيليجرام.'],
@@ -530,7 +530,7 @@ const ROWS: Row[] = [
   ['credits.used.Agent Client Protocol', 'How Labib talks to every agent, and the registry behind More agents.', 'كيف يتحدث لبيب إلى كل وكيل، والسجلّ وراء «وكلاء آخرون».'],
   ['credits.used.Cua', 'Computer use: how a bot sees and works an app’s window.', 'استخدام الكمبيوتر: كيف يرى الوكيل نافذة التطبيق ويعمل فيها.'],
   ['credits.used.sherpa-onnx', 'Hearing and speaking on your own computer.', 'السمع والكلام على كمبيوترك نفسه.'],
-  ['credits.used.noVNC', 'Showing your Labib computer’s screen in the app.', 'عرض شاشة كمبيوتر لبيب الخاص بك في التطبيق.'],
+  ['credits.used.noVNC', 'Showing your Labib computer’s screen in the app.', 'عرض شاشة كمبيوترك في لبيب داخل التطبيق.'],
   ['credits.used.Electron and Expo', 'What the desktop app and the phone app are built with.', 'ما بُني به تطبيق سطح المكتب وتطبيق الهاتف.'],
 
   /* ---------- Settings › Apps and Custom connectors (sections/Apps.tsx, Connectors.tsx) ---------- */
@@ -543,7 +543,7 @@ const ROWS: Row[] = [
   ['conn.notAllowed', 'Only the team’s admins can add connectors to this computer.', 'لا يستطيع إضافة الموصّلات إلى هذا الكمبيوتر إلا مشرفو الفريق.'],
   ['conn.restart', 'Labib on {thisMachine} needs a restart to add connectors (Settings › About).', 'يحتاج لبيب على {thisMachine} إلى إعادة تشغيل ليضيف الموصّلات (الإعدادات › حول).'],
   ['conn.older', 'This computer’s Labib is older and can’t add connectors yet. Update it in Settings › Account › Manage.', 'لبيب على هذا الكمبيوتر أقدم من أن يضيف الموصّلات بعد. حدّثه من الإعدادات › الحساب › إدارة.'],
-  ['conn.desc', 'Your own MCP servers: one at an address, or one this computer starts. Their tools go to the bots you choose.', 'خوادم MCP الخاصة بك: خادم على عنوان، أو خادم يشغّله هذا الكمبيوتر. وتذهب أدواتها إلى الوكلاء الذين تختارهم.'],
+  ['conn.desc', 'Your own MCP servers: one at an address, or one this computer starts. Their tools go to the bots you choose.', 'خوادم MCP التي تملكها: خادم على عنوان، أو خادم يشغّله هذا الكمبيوتر. وتذهب أدواتها إلى الوكلاء الذين تختارهم.'],
   ['conn.none', 'None yet. Add a server by its address, a command, or a config from another app.', 'لا شيء بعد. أضف خادمًا بعنوانه، أو بأمر، أو بإعداد من تطبيق آخر.'],
 
   /* ---------- Settings › General (sections/General.tsx) ---------- */

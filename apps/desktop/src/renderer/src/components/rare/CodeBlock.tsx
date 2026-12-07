@@ -16,7 +16,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Copy } from '../ui/icons';
 import { cn } from '../ui/cn';
 import './codeBlock.css';
-import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 const TAP_SPRING = { type: 'spring', stiffness: 500, damping: 30 } as const;
 const SWAP_SPRING = { type: 'spring', duration: 0.3, bounce: 0 } as const;
@@ -45,6 +45,7 @@ export function CodeHeaderButton({ pressed, className, children, ...props }: Com
  * code with every token, and the button's springs and presence would be drawn again each time for nothing.
  */
 export const CodeCopyButton = memo(function CodeCopyButton({ code: codeRef, floating }: { code: { readonly current: string }; floating?: boolean }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -126,6 +127,7 @@ export function CodeFrame({ code, label, showLineNumbers = true, wrap = false, a
   return (
     <div
       data-slot="code-block"
+      dir="ltr" // LABIB: code reads left to right in Arabic too
       data-lines={showLineNumbers && lines > 1}
       data-wrap={wrap}
       className={cn('rare-code group relative flex flex-col overflow-hidden rounded-2xl border border-(--cb-border) bg-(--cb-bg) text-left', className)}

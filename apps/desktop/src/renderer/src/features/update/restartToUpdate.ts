@@ -6,6 +6,7 @@ import { confirm } from '../../lib/actions';
 import { activeComputer, localGateway } from '../../lib/gateway';
 import { macCall } from '../../lib/thisMac';
 import { getState } from '../../lib/store';
+import { t as lo, tn as lon } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /** how many of this Mac's bots are mid-turn (the store's threads are the screen computer's: a cloud computer's don't stop) */
 async function macWorking(): Promise<number> {
@@ -16,13 +17,13 @@ async function macWorking(): Promise<number> {
 
 /** restart into the downloaded version, asking first while bots are working (they stop) */
 export async function restartToUpdate(version: string | undefined): Promise<void> {
-  const install = async () => { await macCall('system.installUpdate', {}, { errorTitle: 'Could not install the update' }); };
+  const install = async () => { await macCall('system.installUpdate', {}, { errorTitle: lo('labib.lo.update.installFailed') }); };
   const working = await macWorking();
   if (!working) return void install();
   confirm({
-    title: 'Restart to update?',
-    body: `${working} bot${working === 1 ? ' is' : 's are'} working right now and will stop. Labib opens again${version ? ` with version ${version}` : ''}.`,
-    confirmLabel: 'Restart',
+    title: lo('labib.lo.update.restartTitle'),
+    body: `${lon('labib.lo.update.working', working)} ${version ? lo('labib.lo.update.reopensVersion', { version }) : lo('labib.lo.update.reopens')}`,
+    confirmLabel: lo('labib.lo.update.restart'),
     onConfirm: install,
   });
 }

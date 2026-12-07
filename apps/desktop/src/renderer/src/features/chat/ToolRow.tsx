@@ -12,7 +12,7 @@ import { useStore } from '../../lib/store';
 import { DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { groupSummaryWords, sentenceWords, toolMetaWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
-import { t, tn } from '../../lib/i18n';
+import { t, tn, useLocale } from '../../lib/i18n';
 import { ChatMarkdown } from './Markdown';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
 import {
@@ -115,6 +115,7 @@ function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType
 }
 
 export const ToolRow = memo(function ToolRow({ part, settled, interrupted, endedAt }: RowProps) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const running = isRunning(part, settled);
   const meta = toolMeta(part, { settled, interrupted, endedAt });
   const awaiting = useStore((s) => running && s.pendingPermissions.some((p) => p.toolCallId === part.toolCallId));
@@ -187,6 +188,7 @@ export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, f
 
 /** Reasoning as a work row (Synara's reasoning entry): no icon, its last readable line, the whole text when opened. */
 export const ThoughtRow = memo(function ThoughtRow({ text }: { text: string }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const line = thoughtLine(text);
   if (!line) return null;
   const content = (

@@ -12,6 +12,7 @@ import type { CloudAccountView, Settings, Snapshot } from '@appubot/protocol';
 import { errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { getState, pushToast } from '../../lib/store';
 import { useCloud } from './cloudAccount';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /** this Mac's `settings.cloudOnly` (null until read) */
 export const useMacCloudOnly = create<{ chosen: boolean | null }>(() => ({ chosen: null }));
@@ -80,7 +81,7 @@ export async function setCloudOnly(on: boolean): Promise<boolean> {
     return true;
   } catch (e) {
     useMacCloudOnly.setState({ chosen: was });
-    pushToast({ title: 'Couldn’t change where your bots work', body: errorMessage(e), level: 'error' });
+    pushToast({ title: lo('labib.lo.cloud.whereFailed'), body: errorMessage(e), level: 'error' });
     return false;
   }
 }

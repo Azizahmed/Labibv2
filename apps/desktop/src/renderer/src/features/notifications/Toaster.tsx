@@ -48,7 +48,7 @@ function Lead({ t }: { t: Toast }) {
   const box = { width: TOAST_TILE, height: TOAST_TILE };
   // LABIB: something running for it (`busy`, a loading notice): a small spinning ring on the logo's or the face's corner
   const spin = t.busy ? (
-    <span aria-hidden className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-white shadow-[0_0_0_1.5px_#fff] dark:bg-[#1C1C1E] dark:shadow-[0_0_0_1.5px_#1C1C1E]">
+    <span aria-hidden className="absolute -end-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-white shadow-[0_0_0_1.5px_#fff] dark:bg-[#1C1C1E] dark:shadow-[0_0_0_1.5px_#1C1C1E]">
       <span className="size-2.5 animate-spin rounded-full border-[1.5px] border-[#868593] border-t-transparent motion-reduce:animate-none" />
     </span>
   ) : null;
@@ -58,7 +58,7 @@ function Lead({ t }: { t: Toast }) {
       <span className="relative flex shrink-0 items-center justify-center" style={box}>
         <BotAvatar bot={bot} size={32} />
         {spin ?? (t.level !== 'info' ? (
-          <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-white shadow-[0_0_0_1.5px_#fff] dark:bg-[#1C1C1E] dark:shadow-[0_0_0_1.5px_#1C1C1E]">
+          <span className="absolute -end-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-white shadow-[0_0_0_1.5px_#fff] dark:bg-[#1C1C1E] dark:shadow-[0_0_0_1.5px_#1C1C1E]">
             <span style={{ color: l.color }} className="flex"><Icon icon={l.icon} size={12} /></span>
           </span>
         ) : null)}

@@ -11,6 +11,7 @@ import { Icon, Tooltip, cn } from '../../components/ui';
 import { EMOJI_SURFACE, EmojiBar, useEmojiBurst } from '../../components/rare/EmojiReaction';
 import { optimisticCall } from '../../lib/optimistic';
 import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /**
  * Set (or take back, `emoji` null) the user's reaction: at once on screen, kept over what the computer says until it
@@ -19,7 +20,7 @@ import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface'
 export async function reactTo(msg: Message, emoji: string | null): Promise<void> {
   const prev = msg.reactions ?? [];
   const next = [...prev.filter((r) => r.by !== 'user'), ...(emoji ? [{ emoji, by: 'user' as const, at: Date.now() }] : [])];
-  await optimisticCall('chat.react', { threadId: msg.threadId, messageId: msg.id, emoji }, [{ kind: 'reactions', threadId: msg.threadId, messageId: msg.id, reactions: next }], { errorTitle: 'Could not react' });
+  await optimisticCall('chat.react', { threadId: msg.threadId, messageId: msg.id, emoji }, [{ kind: 'reactions', threadId: msg.threadId, messageId: msg.id, reactions: next }], { errorTitle: lo('labib.lo.chat.reactFailed') });
 }
 
 const EDGE = 8;
@@ -146,7 +147,7 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
 export function ReactionChip({ msg, by, botName }: { msg: Message; by: 'user' | 'bot'; botName?: string }) {
   const emoji = reactionBy(msg, by);
   if (!emoji) return null;
-  const label = by === 'user' ? `You reacted ${emoji}. Click to remove` : `${botName ?? 'The bot'} reacted ${emoji}`;
+  const label = by === 'user' ? lo('labib.lo.chat.youReacted', { emoji }) : lo('labib.lo.chat.botReacted', { bot: botName ?? lo('labib.lo.chat.theBot'), emoji });
   // `chat-reaction`: the Messages theme redraws it as a chip on the bubble's edge (themes/messages.css)
   const CHIP = 'chat-reaction ab-pill squircle inline-flex h-6 items-center rounded-control-sm border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-surface))] px-2 text-copy leading-none shadow-[0_1px_2px_rgba(0,0,0,.08)]';
   return by === 'user' ? (

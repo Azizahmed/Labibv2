@@ -85,8 +85,8 @@ export const LABIB_SHAPE = {
   space: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48, 16: 64 },
 } as const;
 
-/** The kit's type: Barlow Condensed for Latin display headings, IBM Plex Sans Arabic for everything else. */
+/** The kit's type: Barlow Condensed for Latin display headings, Noto Naskh Arabic for Arabic, IBM Plex Sans Arabic for the rest. */
 export const LABIB_FONTS = {
-  display: '"Barlow Condensed", "Labib Plex", "IBM Plex Sans Arabic", "Arial Narrow", sans-serif',
-  sans: '"Labib Plex", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif',
+  display: '"Barlow Condensed", "Noto Naskh Arabic", "Labib Plex", "Arial Narrow", sans-serif',
+  sans: '"Noto Naskh Arabic", "Labib Plex", system-ui, -apple-system, "Segoe UI", sans-serif',
 } as const;

@@ -8,6 +8,7 @@ import { RECONNECT_GIVE_UP, autoStart, rateOver, reconnectDelayMs, stepQuality, 
 import { CLIPBOARD_MAX, PREVIEW_LEVELS, PREVIEW_PACE_MS, XK_CONTROL_L, controlUntil, localControl, screenRefused, screenUrl, shortcutKeysym, type ScreenPhase } from './screenView';
 import { ViewerChannel } from './viewerChannel';
 import { ScreenWants } from './screenWants';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /*
  * The screen of your AppuBot computer (or a team's), one connection for every view of it in this window: the side
@@ -377,7 +378,7 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
     if (m.mine) client?.focus();
     if (m.mine && !had) void sendMacClipboard();
     // before the picture, an error is the screen's own (it couldn't start); once live, it's about taking control
-    if (m.error && useScreen.getState().phase === 'connected') pushToast({ title: 'Couldn’t take control', body: m.error, level: 'warning' });
+    if (m.error && useScreen.getState().phase === 'connected') pushToast({ title: lo('labib.lo.cloud.controlFailed'), body: m.error, level: 'warning' });
     else if (m.error) said = m.error;
   });
   channel = ch;

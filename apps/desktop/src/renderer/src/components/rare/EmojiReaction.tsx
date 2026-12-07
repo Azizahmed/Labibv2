@@ -15,7 +15,7 @@ import { memo, useCallback, useRef, useState, type KeyboardEvent, type ReactNode
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '../ui/cn';
-import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 export const EMOJI_SURFACE = 'bg-[#F4F4F9] dark:bg-[#262626]';
 
@@ -88,6 +88,7 @@ function makeParticles(emoji: string, seed: number, from: DOMRect): Particle[] {
 
 // memo, a parent render restarts the flight and replays its delay
 const BurstEmoji = memo(function BurstEmoji({ particle, size, onDone }: { particle: Particle; size: number; onDone: (id: number) => void }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   return (
     <motion.span
       className="pointer-events-none fixed will-change-transform"

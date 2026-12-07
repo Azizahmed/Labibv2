@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { agentChoices, offeredModels, type MethodResult } from '@appubot/protocol';
 import { call } from '../../lib/actions';
 import { useStore } from '../../lib/store';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 export type Choices = MethodResult<'providers.choices'>;
 const asked = new Map<string, Promise<Choices | undefined>>();
@@ -39,7 +40,7 @@ export function useChoices(providerId: string, enabled = true): Choices & { load
     let live = true;
     let p = asked.get(providerId);
     if (!p) {
-      p = call('providers.choices', { id: providerId }, { errorTitle: 'Could not read the agent\'s models', timeoutMs: 60_000 });
+      p = call('providers.choices', { id: providerId }, { errorTitle: lo('labib.lo.providers.modelsFailed'), timeoutMs: 60_000 });
       asked.set(providerId, p);
       void p.then((v) => { if (v?.models.length) fetchedChoices.set(providerId, v); else asked.delete(providerId); });
     }

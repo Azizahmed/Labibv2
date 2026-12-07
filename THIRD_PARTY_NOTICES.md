@@ -303,11 +303,19 @@ Ships in: the cloud computer's image only, installed from Debian. Labib's refere
 
 Licence: SIL Open Font License 1.1. Copyright 2012 Google Inc. and the Noto project authors. Full text: `/usr/share/doc/fonts-noto-core/copyright` in the image, and https://openfontlicense.org.
 
+### Noto Naskh Arabic
+
+https://github.com/notofonts/arabic
+
+Ships in: the desktop app (`labib/packages/brand/assets/fonts/NotoNaskhArabic-Variable.ttf`, the variable font, weights 400 to 700) and the phone app (`labib/mobile/assets/fonts`, Regular, Medium, SemiBold and Bold), unmodified. Labib's typeface for all Arabic text.
+
+Licence: SIL Open Font License 1.1. Copyright 2022 The Noto Project Authors. Full text: `labib/packages/brand/assets/fonts/NotoNaskhArabic-OFL.txt`.
+
 ### IBM Plex Sans Arabic
 
 https://github.com/IBM/plex
 
-Ships in: the desktop app (`labib/packages/brand/assets/fonts`), the phone app and the website (`labib/site/assets`), Labib's Arabic typeface.
+Ships in: the desktop app (`labib/packages/brand/assets/fonts`), the phone app and the website (`labib/site/assets`): the Labib theme's Latin text, and the website's Arabic typeface.
 
 Licence: SIL Open Font License 1.1. Copyright © 2017 IBM Corp. with Reserved Font Name "Plex". Full text: `labib/packages/brand/assets/fonts/IBMPlexSansArabic-OFL.txt`.
 

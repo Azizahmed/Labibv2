@@ -122,7 +122,7 @@ function BotTab({ value, characters, supported, onChange }: {
                 selected={on || managing === c.id} onClick={() => onChange({ characterId: c.id })}
                 onContextMenu={(e) => { e.preventDefault(); setManaging(c.id); }} />
               <button type="button" aria-label={`Rename or delete ${c.name}`} onClick={() => setManaging(c.id)}
-                className="absolute -top-1 -right-1 hidden size-[18px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_12%,var(--ab-surface))] text-muted shadow-[0_0_0_.5px_var(--ab-hairline),0_1px_3px_rgba(0,0,0,.15)] hover:text-fg group-hover/ch:flex">
+                className="absolute -top-1 -end-1 hidden size-[18px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_12%,var(--ab-surface))] text-muted shadow-[0_0_0_.5px_var(--ab-hairline),0_1px_3px_rgba(0,0,0,.15)] hover:text-fg group-hover/ch:flex">
                 <Icon icon={Pencil} size={10} />
               </button>
             </span>

@@ -18,7 +18,7 @@ import { cachedHighlight, highlight, resolveLang } from './highlight';
 import { remarkAlerts, type AlertKind } from './remarkAlerts';
 import { MermaidSvg, useMermaid } from './MermaidDiagram';
 import { galleryProps, openGalleryAt } from './imageGallery';
-import { t as say } from '../../lib/i18n'; // LABIB: the code block's and alerts' words in the interface's language (labib.chat.md.*)
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the code block's and alerts' words in the interface's language (labib.chat.md.*)
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
 
 export function CopyButton({ text, className, label = say('labib.chat.md.copy') /* LABIB: Arabic */, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
@@ -247,6 +247,7 @@ export function markdownTree(text: string, math: boolean): ReactElement {
 export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, variant = 'assistant', className }: {
   text: string; streaming?: boolean; variant?: MarkdownVariant; className?: string;
 }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const isStreaming = !!streaming;
   const math = useAppearancePrefs().math;
   const smoothed = useSmoothStreamedText(text, isStreaming);

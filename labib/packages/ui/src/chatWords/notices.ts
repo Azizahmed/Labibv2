@@ -79,7 +79,8 @@ const TITLES: Rule[] = [
 ];
 
 /** "“a”, “b” and 2 more" (chat-core `skippedRoutinesText`) */
-const listWords = (list: string) => list.replace(/ and (\d+) more$/, ' و$1 غيرها').replace(/”, “/g, '»، «').replace(/“/g, '«').replace(/”/g, '»');
+// each name isolated (FSI … PDI), so an English routine's name keeps its place in an Arabic line
+const listWords = (list: string) => list.replace(/ and (\d+) more$/, ' و$1 غيرها').replace(/”, “/g, '\u2069»، «\u2068').replace(/“/g, '«\u2068').replace(/”/g, '\u2069»');
 
 /** a person's name as the core says it, or its stand-in */
 const someone = (who: string) => (who === 'A user' ? 'مستخدم' : who === 'Someone' ? 'شخص ما' : iso(who));

@@ -20,6 +20,7 @@ import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
+import { WindowButtons } from '@labib/ui/windowButtons'; // LABIB: the window's own buttons, on the left in Arabic
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
@@ -85,6 +86,8 @@ export default function App() {
       <Toaster />
       <TooltipHost />
       <ConnectionOverlay />
+      {/* LABIB: Windows and Linux: minimise, maximise and close at the top strip's inline end (the left in Arabic) */}
+      {native().platform !== 'darwin' && !isVoiceBarView() ? <WindowButtons onAction={(a) => native().windowControl(a)} /> : null}
     </MotionConfig>
   );
 }

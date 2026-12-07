@@ -70,7 +70,7 @@ export function ClipPlayer({ src, shapeKey, autoPlay, className }: { src: string
         className="size-full cursor-pointer object-contain"
       />
       {/* LABIB: a clip's controls run left to right as its track is measured (play, track, time), labels in Arabic */}
-      <div dir="ltr" className="absolute inset-x-0 bottom-0 flex h-10 items-center gap-2 bg-gradient-to-t from-black/70 to-transparent pt-2 pr-3 pl-1.5 text-white">
+      <div dir="ltr" className="absolute inset-x-0 bottom-0 flex h-10 items-center gap-2 bg-gradient-to-t from-black/70 to-transparent pt-2 pe-3 ps-1.5 text-white">
         <button type="button" aria-label={t(playing ? 'labib.ft.clip.pause' : 'labib.ft.clip.play')} onClick={toggle} className="flex size-6 shrink-0 items-center justify-center rounded-[7px] hover:bg-white/15">
           <Icon icon={playing ? Pause : Play} size={14} />
         </button>

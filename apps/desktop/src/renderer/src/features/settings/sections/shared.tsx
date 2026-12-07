@@ -64,7 +64,7 @@ export function InfoRow({ label, children, mono }: { label: ReactNode; children:
   return (
     <div className={cn(SETTINGS_ROW, 'flex min-h-[45px] items-center justify-between gap-4')}>
       <div className={cn(SETTINGS_ROW_TITLE, 'shrink-0')}>{label}</div>
-      <div className={cn('selectable flex min-w-0 justify-end text-right text-copy leading-snug break-words text-muted', mono && 'font-mono text-note')}>
+      <div className={cn('selectable flex min-w-0 justify-end text-end text-copy leading-snug break-words text-muted', mono && 'font-mono text-note')}>
         {children}
       </div>
     </div>

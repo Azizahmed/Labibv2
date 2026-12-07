@@ -1,6 +1,8 @@
 // Optimistic actions (lib/optimistic.ts through actions.ts): shown at once, kept over stale events, put back when the
 // computer refuses.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { installTranslations } from '@labib/ui/i18n'; // LABIB: the toasts' words (labib.lo.*)
+installTranslations();
 import type { Message, PermissionRequest, Thread } from '@appubot/protocol';
 
 const rpcMock = vi.hoisted(() => vi.fn());

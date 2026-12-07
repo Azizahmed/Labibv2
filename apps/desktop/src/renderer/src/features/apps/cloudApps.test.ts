@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { installTranslations } from '@labib/ui/i18n'; // LABIB: the toasts' words (labib.lo.*)
+installTranslations();
 import type { AppsStatus } from '@appubot/protocol';
 
 /* The window's two gateways as cloudApps sees them: `rpc` goes to the computer on screen, the cloud's client is its own. */
@@ -114,7 +116,7 @@ describe('Apps on the cloud computer, from this window', () => {
     h.rpc.mockRejectedValueOnce(new Error('Couldn’t reach Composio'));
     expect(await startCloudConnect({ slug: 'gmail', name: 'Gmail' })).toBe(false);
     expect(h.opened).toEqual([]);
-    expect(h.toasts.at(-1)).toMatchObject({ title: "Couldn't connect Gmail", level: 'error' });
+    expect(h.toasts.at(-1)).toMatchObject({ title: 'Couldn’t connect Gmail', level: 'error' });
   });
 
   it('tells when an app’s sign-in has ended', () => {

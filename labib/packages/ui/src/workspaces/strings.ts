@@ -128,7 +128,7 @@ export const WORKSPACES_AR: Table = {
   'labib.workspaces.menu.new': 'مساحة عمل جديدة',
   'labib.workspaces.menu.settings': 'إعدادات مساحة العمل',
   'labib.workspaces.menu.plan': 'الخطة',
-  'labib.workspaces.menu.mute': 'الكتم',
+  'labib.workspaces.menu.mute': 'الإشعارات',
   'labib.workspaces.menu.muteOn': 'كتم الإشعارات',
   'labib.workspaces.menu.muteOff': 'كل الإشعارات',
   'labib.workspaces.muted': 'كُتمت {name}',

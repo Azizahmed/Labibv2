@@ -10,7 +10,7 @@ import { openFileById } from '../../lib/openFile';
 import { useStore } from '../../lib/store';
 import { ChatMarkdown, CopyButton } from './Markdown';
 import { basename, collapse, diffLines, diffStats, rawCommand, toolOutput, type ToolCallPart } from '@appubot/chat-core';
-import { t as say, tn as sayN } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { t as say, tn as sayN, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
 export function DiffStat({ added, removed, className }: { added: number; removed: number; className?: string }) {
   if (!added && !removed) return null;
@@ -33,7 +33,7 @@ export function TerminalBlock({ command, output, maxHeight }: { command?: string
         {command ? <><span className="text-muted select-none">$ </span><span className="text-fg">{command}</span>{text ? '\n' : ''}</> : null}
         {text || (command ? null : <span className="text-muted">{say('labib.app.c.noOutput') /* LABIB: Arabic */}</span>)}
       </pre>
-      {text || command ? <CopyButton text={command ? `$ ${command}\n${text}` : text} iconOnly className="absolute top-1.5 right-1.5 bg-[color:var(--ab-popover)] opacity-0 transition-opacity group-hover/block:opacity-100" /> : null}
+      {text || command ? <CopyButton text={command ? `$ ${command}\n${text}` : text} iconOnly className="absolute top-1.5 end-1.5 bg-[color:var(--ab-popover)] opacity-0 transition-opacity group-hover/block:opacity-100" /> : null}
     </div>
   );
 }
@@ -59,6 +59,7 @@ function CodeLines({ text }: { text: string }) {
 }
 
 export const DiffBlock = memo(function DiffBlock({ path, oldText, newText, maxHeight }: { path: string; oldText: string | null; newText: string; maxHeight?: number }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const lines = useMemo(() => diffLines(oldText, newText), [oldText, newText]);
   const rows = useMemo(() => collapse(lines), [lines]);
   const stats = useMemo(() => diffStats(lines), [lines]);
@@ -67,7 +68,7 @@ export const DiffBlock = memo(function DiffBlock({ path, oldText, newText, maxHe
       <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-note">
         <span className="min-w-0 truncate font-mono text-fg-2" title={path}>{basename(path)}</span>
         {oldText === null ? <span className="text-muted">{say('labib.app.c.newFileLong') /* LABIB: Arabic */}</span> : null}
-        <DiffStat added={stats.added} removed={stats.removed} className="ml-auto" />
+        <DiffStat added={stats.added} removed={stats.removed} className="ms-auto" />
       </div>
       <pre className="selectable overflow-auto pb-2 font-mono text-note leading-[1.6]" style={{ maxHeight: maxHeight ?? 352 }}>
         {rows.map((r, i) =>

@@ -33,7 +33,7 @@ import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync'
 import { useStore } from '../../lib/store';
 import { DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
-import { t as tr, tn as trn, useT } from '../../lib/i18n'; // LABIB: the live line's words
+import { t as tr, tn as trn, useT, useLocale } from '../../lib/i18n'; // LABIB: the live line's words
 import { sentenceWords, toolMetaWords, turnHeaderWords, workSummaryWords } from '@labib/ui/appWords'; // LABIB: the settled header too, and the trail's sentences
 import { ChatMarkdown } from './Markdown';
 import { PlanChecklist } from './Notices';
@@ -321,6 +321,7 @@ const FILE_KINDS = new Set<ToolCallPart['kind']>(['read', 'edit', 'delete', 'mov
  * something to show opens onto it.
  */
 const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCallPart; opts: TrailOptions; running: boolean }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const [open, setOpen] = useState(false);
   const state = toolState(part, opts);
   const failed = state === 'rejected';
@@ -477,6 +478,7 @@ const NO_AWAITING: ReadonlySet<string> = new Set();
  * behind the line. A memo on the message: a finished turn's trail never draws again while another streams.
  */
 export const WorkTrail = memo(function WorkTrail({ msg, endAt }: { msg: Message; endAt: number }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const settled = msg.status !== 'streaming';
   const interrupted = msg.status === 'cancelled' || msg.status === 'error';
   const thread = useStore((s) => s.threads.find((t) => t.id === msg.threadId));
@@ -518,7 +520,7 @@ export const WorkTrail = memo(function WorkTrail({ msg, endAt }: { msg: Message;
       out.push(
         <FoldRegion key={`fold-${foldKey}`} folded={!open} startOpen={settleFromLive && !open}>
           {() => span.map((entry, k) => (
-            <div key={entry.key} className={cn('wt-fold-rail flow-root pl-5', k === span.length - 1 && 'wt-fold-tail')}>
+            <div key={entry.key} className={cn('wt-fold-rail flow-root ps-5', k === span.length - 1 && 'wt-fold-tail')}>
               {row(entry, fold.start + k)}
             </div>
           ))}

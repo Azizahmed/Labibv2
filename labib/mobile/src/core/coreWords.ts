@@ -30,7 +30,7 @@ const WORDS: [string, string][] = [
   ['Permissions', 'الأذونات'], ['Chief', 'القائد'], ['It will send', 'سيرسل'], ['When', 'الموعد'], ['Turned on', 'التشغيل'],
   ['Off', 'متوقف'], ['(none)', '(لا شيء)'], ['Yes', 'نعم'], ['No', 'لا'], ['Approve for me', 'وافق عنّي'],
   ['Full access: runs everything without asking', 'وصول كامل: ينفّذ كل شيء دون أن يسأل'],
-  ['Yes: messages every bot at once and leads its groups', 'نعم: يراسل كل الوكلاء معًا ويقود مجموعاته'],
+  ['Yes: messages every bot at once and leads its groups', 'نعم: يراسل كل الوكلاء معًا ويقود فِرقه'],
 ];
 const AR = new Map(WORDS);
 

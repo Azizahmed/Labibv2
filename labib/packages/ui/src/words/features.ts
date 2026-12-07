@@ -1273,7 +1273,7 @@ export const FEATURE_WORDS_AR: Table = {
   'labib.ft.notice.settingUp': 'جارٍ إعداد Claude…',
   'labib.ft.notice.retryIn': 'لم تكتمل المحاولة الأولى، وستُعاد بعد {s} ث. تنتظرها الرسائل التي ترسلها.',
   'labib.ft.notice.retryNow': 'لم تكتمل المحاولة الأولى، وتُعاد الآن. تنتظرها الرسائل التي ترسلها.',
-  'labib.ft.notice.gettingReady': 'جارٍ تجهيز Claude على كمبيوتر لبيب الخاص بك، نحو دقيقة. تُرسل رسائلك حين يجهز.',
+  'labib.ft.notice.gettingReady': 'جارٍ تجهيز Claude على كمبيوترك في لبيب، نحو دقيقة. تُرسل رسائلك حين يجهز.',
   'labib.ft.notice.tryAgain': 'حاول مجددًا',
   'labib.ft.teams.removeChip': 'أزل {name}',
   'labib.ft.teams.loginsLine': 'حسابات Claude وChatGPT وغيرها من حسابات الذكاء الاصطناعي التي يستخدمها وكلاء الفريق.',
@@ -1290,7 +1290,7 @@ export const FEATURE_WORDS_AR: Table = {
   'labib.ft.login.error': 'خطأ',
   'labib.ft.login.installed': 'مثبّت',
   'labib.ft.login.cantCheck': 'تعذّر التحقق من تسجيل الدخول',
-  'labib.ft.login.cloudNote': 'تعمل هذه الوكلاء على كمبيوتر لبيب الخاص بك وتسجّل الدخول بحساباتك، كما على {machine}. لا تنتقل تسجيلات الدخول التي أُجريت على {here}.',
+  'labib.ft.login.cloudNote': 'يعمل هؤلاء الوكلاء على كمبيوترك في لبيب ويسجّلون الدخول بحساباتك، كما على {machine}. لا تنتقل تسجيلات الدخول التي أُجريت على {here}.',
   /* ---------- the built-in agents' descriptions ---------- */
   'labib.ft.engine.claude-code': 'وكيل البرمجة من ⁨Anthropic⁩. يعمل باشتراكك في ⁨Claude⁩ أو بمفتاح ⁨API⁩.',
   'labib.ft.engine.codex': 'وكيل البرمجة من ⁨OpenAI⁩. يعمل بخطتك في ⁨ChatGPT⁩ أو بمفتاح ⁨API⁩.',
