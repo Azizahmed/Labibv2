@@ -261,6 +261,27 @@ class FakeAgent {
       await new Promise(() => {});
     }
 
+    // LABIB: a read (`fs-read:<path>`) or a terminal (`terminal-at:<dir>`) wherever the test asks, and what came back
+    if (text.startsWith('fs-read:')) {
+      let said;
+      try {
+        const r = await this.conn.request(CLIENT_METHODS.fs_read_text_file, { sessionId: sid, path: text.slice(8) });
+        said = `read:${r.content}`;
+      } catch (e) {
+        said = `refused:${e?.message ?? e}`;
+      }
+      await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: said } });
+      return { stopReason: 'end_turn' };
+    }
+    if (text.startsWith('terminal-at:')) {
+      const term = await this.conn.createTerminal({ sessionId: sid, command: 'echo hi', args: [], cwd: text.slice(12) });
+      const exit = await term.waitForExit();
+      const out = await term.currentOutput();
+      await term.release();
+      await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `exit=${exit.exitCode} out=${out.output.trim()}` } });
+      return { stopReason: 'end_turn' };
+    }
+
     if (text === 'fs') {
       const path = `${s.cwd}/note.txt`;
       await this.conn.request(CLIENT_METHODS.fs_write_text_file, { sessionId: sid, path, content: 'line1\nline2\nline3' });

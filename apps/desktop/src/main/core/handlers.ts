@@ -184,6 +184,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // LABIB: and a cloud voice provider's key is typed on the computer only (the owner's phone may still pick, test and rename one)
       if (method === 'voice.cloud.save' && carriesSecret(params, 'key')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
+      // LABIB: which folders bots may open is set on the computer itself, never widened from a phone
+      if (method === 'settings.update' && params && typeof params === 'object' && 'fileAccess' in params) deny();
       // LABIB: a new team, or a join request accepted, spends money: the computer's own window only (deleting a team: its handler)
       if (method === 'workspaces.team' || (method === 'workspaces.answer' && (params as { approve?: unknown } | undefined)?.approve === true)) throw desktopOnly();
       return;
@@ -609,7 +611,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit }),
     'files.open': (p) => s.files.open(p.id),
     'files.pageView': (p) => s.files.pageView(p.id),
-    'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId),
+    // LABIB: a bot's own call is held to its folders (`agent`)
+    'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId, !!cx.agent),
 
     // LABIB: MCP Apps (`CoreDeps.mcpApps`, labib/packages/mcp-apps): the window's frame of an `app` part
     'mcpApps.view': (p) => mcpApps().view(p.appId),
@@ -732,6 +735,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'settings.get': () => s.settings.get(),
     // LABIB: the cloud voice providers change through `voice.cloud.*` alone (their keys, their addresses)
     'settings.update': (p) => s.settings.update(withoutCloud(p)),
+    'fileAccess.status': () => s.fileAccess.status(), // LABIB: Settings › Agent capabilities › Folders
     'system.info': () => s.system.info(),
     'system.openPath': (p) => s.system.openPath(p.path),
     'system.ping': () => s.system.ping(),

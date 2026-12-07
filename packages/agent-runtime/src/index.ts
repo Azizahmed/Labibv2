@@ -182,7 +182,9 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
         const existing = sessions.get(o.resumeSessionId);
         if (existing && existing.alive && existing.info.state !== 'closed' && existing.info.state !== 'error') return existing.snapshot();
       }
-      const spawnSpec = await buildSpawnSpec(spec, o.env, o);
+      const built = await buildSpawnSpec(spec, o.env, o);
+      // LABIB: the engine's own rules for the folders it may use (OpenCode's inline config)
+      const spawnSpec = o.folders ? { ...built, env: o.folders.env(built.env) } : built;
       const session = new AgentSession(spec, spawnSpec, { ...o, cwd }, hooks, {
         onInitialized: (init) => onInitialized(spec.id, init),
         onAuthRequired: (methods, message) => {

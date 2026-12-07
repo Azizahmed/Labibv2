@@ -236,7 +236,7 @@ export class AgentBridgeService {
   }
 
   sendFile(a: AgentContext, path: string, caption?: string): FileAttachment {
-    return this.ctx.s.files.sendToDevices(path, caption, a.threadId);
+    return this.ctx.s.files.sendToDevices(path, caption, a.threadId, true); // LABIB: held to its folders
   }
 
   /**
@@ -245,7 +245,7 @@ export class AgentBridgeService {
    */
   async showPage(a: AgentContext, title: string, html: string): Promise<MethodResult<'agent.showPage'>> {
     this.ctx.s.threads.require(a.threadId);
-    const page = await this.embedLocalImages(html);
+    const page = await this.embedLocalImages(html, a.threadId); // LABIB: only pictures from its folders
     const file = this.ctx.s.files.storePage(title.trim(), page, a.threadId);
     const { messageId } = this.ctx.s.chat.appendPart(a.threadId, { type: 'page', title: title.trim(), file });
     this.ctx.s.channels.fileSent(messageId, file);
@@ -253,7 +253,8 @@ export class AgentBridgeService {
   }
 
   /** `src="/Users/…/chart.png"` (or file://, or a CSS url()) → a data: URL, for files under home or temp, images only. */
-  private async embedLocalImages(html: string): Promise<string> {
+  // LABIB: `botThread`: only pictures from a folder that bot may use
+  private async embedLocalImages(html: string, botThread?: string): Promise<string> {
     const found = new Map<string, string>();
     const PATH = /(src\s*=\s*["']|url\(\s*["']?)((?:file:\/\/)?\/[^"')\s]+|[A-Za-z]:\\[^"')]+)/g;
     let total = 0;
@@ -261,7 +262,7 @@ export class AgentBridgeService {
       const raw = m[2]!;
       if (found.has(raw)) continue;
       let p = raw.startsWith('file://') ? decodeURIComponent(raw.slice(7)) : raw;
-      try { p = this.ctx.s.files.checkDeliverablePath(p); } catch { continue; }
+      try { p = this.ctx.s.files.checkDeliverablePath(p, botThread); } catch { continue; } // LABIB: the bot's folders
       const mime = mimeFromName(p);
       if (!mime.startsWith('image/')) continue;
       const size = statSync(p).size;
@@ -276,11 +277,10 @@ export class AgentBridgeService {
 
   /** The words of an audio or video file on this computer (home folder or temp), heard here (`VoiceService`). */
   async transcribe(a: AgentContext, path: string, language?: string): Promise<MethodResult<'agent.transcribe'>> {
-    void a;
     let rp: string;
-    try { rp = this.ctx.s.files.checkDeliverablePath(path); } catch (e) {
-      // its wording is about sending files
-      if (e instanceof RpcError && e.code === 'forbidden') throw new RpcError('forbidden', `Can only hear files in your home folder or the temp folder: ${path}`);
+    try { rp = this.ctx.s.files.checkDeliverablePath(path, a.threadId); /* LABIB: held to its folders */ } catch (e) {
+      // its wording is about sending files (LABIB: a folder it may not use keeps its own words, the line it passes on)
+      if (e instanceof RpcError && e.code === 'forbidden' && !e.message.startsWith('Refused:')) throw new RpcError('forbidden', `Can only hear files in your home folder or the temp folder: ${path}`);
       throw e;
     }
     if (statSync(rp).size > HEAR_MAX_BYTES) throw new RpcError('invalid_params', `That file is larger than ${HEAR_MAX_BYTES / 1024 / 1024} MB`);

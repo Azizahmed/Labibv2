@@ -18,6 +18,7 @@
     "@labib/genui": "workspace:*",
     "@labib/notes": "workspace:*",
     "@labib/share": "workspace:*",
+    "@labib/file-access": "workspace:*",
     "@labib/outward": "workspace:*",
     "@labib/tasks": "workspace:*",
     "jpeg-js": "^0.4.4",

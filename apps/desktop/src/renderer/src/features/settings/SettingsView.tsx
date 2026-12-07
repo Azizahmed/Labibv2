@@ -49,6 +49,7 @@ import { useCloud } from '../cloud/cloudAccount';
 // LABIB: Settings › Workspace (@labib/ui/workspaces): its page, its heading and whether this computer has workspaces
 import { WorkspaceSettingsSection, useWorkspaceSettingsShown } from '../workspaces/WorkspacesHost';
 import { SharesSection } from './sections/Shares'; // LABIB: Settings › Shared pages (@labib/ui/shares)
+import { FoldersSection } from './sections/Folders'; // LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders)
 
 /*
  * Settings is a centred overlay over the dimmed app, about 898×700, drawn as the reference's Settings is (the owner's call
@@ -82,6 +83,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   // LABIB: Settings' close button stays clear of the window's buttons on Linux and of the search in Arabic
   workspace: WorkspaceSettingsSection, // LABIB
   shares: SharesSection, // LABIB: the links bots shared on a cloud computer
+  folders: FoldersSection, // LABIB: the folders agents may use on this computer
 };
 
 /*
@@ -115,7 +117,8 @@ function useShownPages(): (id: SettingsSection) => boolean {
   const workspaces = useWorkspaceSettingsShown(); // LABIB: the Workspace group only where this computer keeps workspaces
   return (id) => !(id === 'workspace' && !workspaces) && !(id === 'voice' && lacks.voice && !speaks)
     && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud)
-    && !(id === 'shares' && !onCloud); // LABIB: share links are a cloud computer's alone
+    && !(id === 'shares' && !onCloud) // LABIB: share links are a cloud computer's alone
+    && !(id === 'folders' && onCloud); // LABIB: and the folders agents may use are this computer's alone
 }
 
 /** The left column: the search field on top, the computer switcher, then the pages. */

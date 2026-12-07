@@ -1,7 +1,8 @@
 import { z } from 'zod';
+// LABIB: FileAccessStatusSchema, for `fileAccess.status`
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
@@ -1497,6 +1498,8 @@ export const Methods = {
   /* settings & system */
   'settings.get': { params: Empty, result: SettingsSchema },
   'settings.update': { params: patchOf(SettingsSchema), result: SettingsSchema },
+  // LABIB: how well agents are kept to their folders here (Settings › Agent capabilities › Folders)
+  'fileAccess.status': { params: Empty, result: FileAccessStatusSchema },
   'system.info': { params: Empty, result: SystemInfoSchema },
   'system.openPath': { params: z.object({ path: z.string() }), result: z.object({ ok: z.literal(true) }) },
   'system.ping': { params: Empty, result: z.object({ pong: z.literal(true), ts: Timestamp }) },

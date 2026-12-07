@@ -2,6 +2,7 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
+import { mockFileAccessStatus } from './mockFolders'; // LABIB: Settings › Agent capabilities › Folders
 import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, botFolderName, currentChat, messagePreview, newId, slugify,
@@ -1226,6 +1227,7 @@ export function createHandlers(g: MockGateway): Handlers {
 
     /* ---------- settings & system ---------- */
     'settings.get': () => g.db.settings,
+    'fileAccess.status': () => mockFileAccessStatus(), // LABIB: Settings › Agent capabilities › Folders
     'settings.update': (p) => {
       const cur = g.db.settings;
       const next = SettingsSchema.parse({

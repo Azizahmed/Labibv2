@@ -1145,6 +1145,19 @@ export type ChatView = z.infer<typeof ChatView>;
 /** `settings.globalInstructions` at most: Telegram-sized, not a novel, so every bot's file stays readable for the agent. */
 export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 
+/** LABIB: one folder agents may use (`Settings.fileAccess`): its full path, and the bots it is for (none: every bot) */
+export const FolderRuleSchema = z.object({ path: z.string().min(1).max(1024), botIds: z.array(Id).max(200).optional() });
+export type FolderRule = z.infer<typeof FolderRuleSchema>;
+/** LABIB: at most this many allowed folders */
+export const FILE_ACCESS_FOLDERS_MAX = 100;
+/**
+ * LABIB: how well agents are kept to their folders on this computer (`fileAccess.status`): `sandboxed` (Linux with
+ * bubblewrap: everything they run), `rules` (only Claude Code's and OpenCode's own rules and Labib's tools: `why` says
+ * what is missing), `cloud` (a cloud computer, kept apart its own way).
+ */
+export const FileAccessStatusSchema = z.object({ level: z.enum(['sandboxed', 'rules', 'cloud']), why: z.enum(['platform', 'missing', 'blocked']).optional() });
+export type FileAccessStatus = z.infer<typeof FileAccessStatusSchema>;
+
 export const SettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).default('system'),
   defaultProviderId: Id.default('claude-code'),
@@ -1255,6 +1268,14 @@ export const SettingsSchema = z.object({
    * Undo before it runs (labib/packages/outward, Settings › General). The core reads it; no bot can change it.
    */
   undoSeconds: z.number().int().min(3).max(30).default(8),
+  /**
+   * LABIB: the folders agents may use on this computer besides their own folder and working folder (Settings › Agent
+   * capabilities › Folders, labib/packages/file-access): each for every agent, or only for the bots in `botIds`. The
+   * core reads it and no bot can change it; a paired phone can't either (handlers.ts). The cloud computer ignores it.
+   */
+  fileAccess: z.object({
+    folders: z.array(FolderRuleSchema).max(FILE_ACCESS_FOLDERS_MAX).default([]),
+  }).default({ folders: [] }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 /** LABIB: the countdowns Settings › General offers for outward actions (`Settings.undoSeconds`) */

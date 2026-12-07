@@ -47,6 +47,7 @@
     "./notes": "./src/notes/index.ts",
     "./notes/host": "./src/notes/host.ts",
     "./shares": "./src/shares/index.tsx",
+    "./folders": "./src/folders/index.tsx",
     "./theme": "./src/theme/index.ts",
     "./titleBar": "./src/titleBar/index.ts",
     "./titleBarColors": "./src/titleBar/colors.ts",
