@@ -12,6 +12,7 @@ import { FilesPanel } from '../../features/files/FilesPanel';
 import { ComputerPanel } from '../../features/cloud/ComputerPanel';
 import { ComputerPromo } from '../../features/cloud/ComputerPromo';
 import { useCloudLink } from '../../features/cloud/cloudClient';
+import { TeamPanel } from '../../features/groups/TeamPanel'; // LABIB: a team's own panel (item 3)
 import { BrowserTab } from '../../features/bots/BrowserTab'; // LABIB: the Browser tab (the bot's pages in the Labib browser)
 import { useBrowserTabLabel } from '@labib/ui/BrowserPanel'; // LABIB: its word, in the interface's language
 import { ResizeHandle } from './ResizeHandle';
@@ -90,8 +91,8 @@ function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
  * the window's own buttons, and Escape while the focus is in the panel), then the bot's avatar, name
  * and job, each changed where it stands (features/bots/BotHero.tsx), with the tabs in words under them (Threads, the
  * first and the one the header opens; Computer on a remote computer; Advanced, with its own row under it: Details,
- * everything it runs on and its instructions; Skills, Memory, Routines, Files), then the tab, which carries no heading of its own. A group's room has no bot of its own, so only the
- * computer's screen (a remote computer) shows beside it, bare.
+ * everything it runs on and its instructions; Skills, Memory, Routines, Files), then the tab, which carries no heading of its own. LABIB: a team's room shows the team's own
+ * panel in the same frame (features/groups/TeamPanel: its picture, name and members, Threads, Members, Computer).
  */
 export function RightPanel() {
   const wantOpen = useStore((s) => s.rightOpen);
@@ -107,8 +108,8 @@ export function RightPanel() {
   const said = <T extends string>(items: TabItem<T>[]): TabItem<T>[] => items.map((x) => (TAB_WORD[x.id] ? { ...x, label: t(TAB_WORD[x.id]!) } : x)); // LABIB: in the interface's language
   const tops = said(remote ? [THREADS_TAB, COMPUTER_TAB, ADVANCED_TAB] : [THREADS_TAB, COMPUTER_TAB, { ...BROWSER_TAB, label: browserLabel }, ADVANCED_TAB]); // LABIB: Browser on this computer
   if (top === 'advanced') lastAdvanced = tab;
-  // a group's room has no bot of its own: only a remote computer's screen shows beside it
-  const open = wantOpen && (!inGroup || (tab === 'computer' && remote));
+  // LABIB: a team's room has its own panel (features/groups/TeamPanel, item 3), opened by its name as a bot's is
+  const open = wantOpen;
   const wanted = useStore((s) => s.rightWidth);
   const chatsOpen = useChatsPanelOpen(); // LABIB: the chats panel beside the rail closes from the rail (finding #73)
   const sidebar = useStore((s) => (chatsOpen ? s.sidebarWidth : 0)) + RAIL_WIDTH; // LABIB: the sidebar's icon rail sits beside the list (@labib/ui/rail), the rail alone while the chats panel is closed
@@ -139,7 +140,7 @@ export function RightPanel() {
             ) : null}
           </div>
         ) : null}
-        <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>
+        {inGroup ? <TeamPanel remote={remote} /> /* LABIB: a team's own panel (item 3) */ : <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>}
       </div>
       {/* LABIB: its label in the interface's language */}
       <ResizeHandle side="start" label={t('labib.app.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />

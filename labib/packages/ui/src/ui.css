@@ -13,6 +13,17 @@
 .lb-bot-dot[data-presence='working'] { background: var(--ab-accent); }
 .lb-bot-dot[data-presence='needs-you'] { background: var(--ab-attention); }
 
+/* ------------------------------------------------------------------ the side panel */
+/*
+ * The agent's and the team's side panel (RightPanel's `.app-panel`) wears the agents list's tone, the window's coat
+ * (`--ab-coat`, painted by <body>), not the chat's `--ab-content` (the owner's item 7, 2026-12-07): a step darker in
+ * light and dark and in every theme, the Labib theme too, since each sets the coat. The card lets the coat through
+ * rather than painting it again, which would darken it twice over glass. Its one hairline faces the chat, which sits
+ * on its start side: the left in English, the right in Arabic.
+ */
+.app-panel > .content-card { background: transparent; }
+html[dir='rtl'] .app-panel > .content-card { box-shadow: inset -.5px 0 0 var(--ab-hairline); }
+
 /* ------------------------------------------------------------------ shared controls */
 .lb-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding-inline: 14px;

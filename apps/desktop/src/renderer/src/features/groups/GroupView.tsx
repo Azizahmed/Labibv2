@@ -1,20 +1,19 @@
 // A group's room (features/groups): the bots' conversation with each other and the user. The header is the chat's
-// (the group's picture and name, which open its settings, its thread ▾ once it has a name; ⋯ New thread, Delete), then one
+// (the group's picture and name; LABIB: which open the team's panel, TeamPanel, item 3), then one
 // thread's messages spaced as a chat's (yours at the right; each bot's at the left in grouped bubbles, its avatar beside
 // the run's last one, who and when behind a ⋯; AppuBot's notes centred), who is working in this thread (a row per
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
+import { currentGroupChat, groupChatOf, groupChats, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
 import { getLocale, groupAuthorName, linkMentions, splitFileLines } from '@appubot/chat-core';
 import { separatorsWords } from '@labib/ui/chatWords';
 import { groupNoteWords } from '@labib/ui/groupNotes'; // LABIB: the room's date lines in the interface's language
 import { Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
-import { Copy, Monitor, MoreHorizontal, SquarePen, Trash2, Users } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { Copy, MoreHorizontal, Users } from '../../components/ui/icons'; // LABIB: the ⋯ menu's icons went with it (item 3)
+import { BotAvatar, Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { setState, ui, useStore } from '../../lib/store';
-import { useCloudLink } from '../cloud/cloudClient';
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
 import { LiveElapsed } from '../chat/LiveTimer';
@@ -33,54 +32,37 @@ import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 import { SENT_BUBBLE } from '../chat/UserMessage';
 import { CRUMB, CRUMB_CAPSULE, CRUMB_LEAD, CRUMB_TEXT, HEADER_STRIP } from '../chat/ChatHeader';
-import { deleteGroup, loadGroup, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
+import { loadGroup, updateGroup, sendGroupMessage, stopGroup } from './groups'; // LABIB: New thread, Delete and the threads are the team panel's (item 3)
 
 
 function timeOf(t: number): string { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
 
-/** a group thread's name: its first message, else what was said last, else "New thread" */
-function chatName(c: GroupChat): string {
-  return c.title || (c.lastMessagePreview ? stripMarkdown(c.lastMessagePreview).slice(0, 48) : t('labib.ft.gr.newThread')); // LABIB: Arabic
-}
-
-function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
+// LABIB: exported for its test (features/groups/TeamPanel.test.ts)
+export function GroupHeader({ group }: { group: Group; chat: GroupChat }) {
   const allBots = useStore((s) => s.bots);
   const members = group.botIds.map((id) => allBots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const panelOpen = useStore((s) => s.rightOpen);
-  // the computer's screen is the one thing the side panel has for a room (a remote computer's)
-  const remote = useCloudLink((s) => s.computer === 'cloud');
-  const chats = groupChats(group);
   return (
-    // the chat's own header (ChatHeader): a clear strip, the group alone in the capsule, and at the right its ⋯,
-    // which also lists the room's threads
+    // the chat's own header (ChatHeader): a clear strip and the group alone in the capsule
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>
-      {/* LABIB: Arabic */}
-      <Tooltip label={t('labib.ft.gr.settings')}>
-        <button type="button" onClick={() => ui.openModal({ kind: 'group', groupId: group.id })} aria-label={t('labib.ft.gr.settingsOf', { name: group.name })} className={cn(CRUMB, CRUMB_LEAD)}>
+      {/* LABIB: the team's name opens and closes the team's panel (TeamPanel) as a bot's name opens the bot's (item 3):
+          its threads, members, New thread, the computer's screen, Edit and Delete live there, not in a ⋯ menu */}
+      <Tooltip label={t(panelOpen ? 'labib.app.header.hideDetails' : 'labib.ft.team.details')}>
+        <button
+          type="button"
+          onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
+          aria-label={t('labib.app.header.botAria', { bot: group.name })}
+          aria-expanded={panelOpen}
+          className={cn(CRUMB, CRUMB_LEAD)}
+        >
           <GroupTile members={members} size={24} bare />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{group.name}</span>
         </button>
       </Tooltip>
       </div>
-      <div className="chat-header-buttons no-drag flex items-center justify-self-end gap-0.5">
-        <Menu
-          trigger={(p) => <Button {...p} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={t('labib.ft.gr.actions') /* LABIB: Arabic */} className="chat-header-button" />}
-          items={[
-            // the room's threads, the latest first (they sat beside the group's name in the capsule until 2026-11-17)
-            ...(chats.length > 1 ? [
-              ...[...chats].reverse().map((c) => ({ label: chatName(c), current: c.id === chat.id, hint: c.id === chat.id ? '✓' : undefined, onSelect: () => void openGroupChat(group.id, c.id) })),
-              'separator' as const,
-            ] : []),
-            // LABIB: Arabic
-            { label: t('labib.ft.gr.newThread'), icon: SquarePen, onSelect: () => void newGroupChat(group.id) },
-            ...(remote ? [{ label: t(panelOpen ? 'labib.ft.gr.hideScreen' : 'labib.ft.gr.showScreen'), icon: Monitor, onSelect: () => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('computer')) }] : []),
-            'separator' as const,
-            { label: t('labib.ft.gr.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) }, // LABIB: Arabic
-          ]}
-        />
-      </div>
+      <span aria-hidden />
     </header>
   );
 }
