@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
@@ -23,6 +23,9 @@ import { markOnce } from '../../lib/perfMarks';
 import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
 import { TasksMain, useTasksOpen } from '../../features/tasks/TasksHost'; // LABIB: My tasks' page in the main area
+import { RoutinesPage } from '../../features/routines/RoutinesPage'; // LABIB: the Routines page in the main area (wave 3, #5)
+import { useRoutinesOpen } from '../../features/routines/routinesPage';
+import '../../features/settings/settingsPlace'; // LABIB: Settings returns to where the person was (wave 3, #4)
 
 function useShortcuts(): void {
   const cmd = (e: KeyboardEvent) => e.metaKey || e.ctrlKey;
@@ -62,25 +65,23 @@ function useReadTracking(): void {
 }
 
 // Settings (its pages, Billing's plan cards, Team…) isn't needed to show the chat: its code loads in a quiet moment
-// after launch, or at once when it is opened first
-const SettingsModal = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsModal));
+// after launch, or at once when it is opened first. LABIB: a page in the main area now (wave 3, #4), in the chat's place
+const SettingsPage = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsPage));
 
-function SettingsHost() {
-  const open = useStore((s) => s.settingsSection !== null);
-  const [wanted, setWanted] = useState(open);
-  if (open && !wanted) setWanted(true);
+function usePreloadSettings(): void {
   useEffect(() => {
-    const id = requestIdleCallback(() => setWanted(true), { timeout: 5000 });
+    const id = requestIdleCallback(() => void SettingsPage.preload(), { timeout: 5000 });
     return () => cancelIdleCallback(id);
   }, []);
-  // once loaded it stays mounted: it opens and closes (with its fade) by itself
-  return wanted ? <SettingsModal /> : null;
 }
 
 export function MainLayout() {
   const selectedThreadId = useStore((s) => s.selectedThreadId);
   const groupOpen = useStore((s) => s.selectedGroupId !== null);
   const tasksOpen = useTasksOpen(); // LABIB: My tasks (@labib/ui/tasks) takes the chat's place while it is open
+  const routinesOpen = useRoutinesOpen(); // LABIB: and the Routines page (wave 3, #5)
+  const settingsOpen = useStore((s) => s.settingsSection !== null); // LABIB: and Settings (wave 3, #4)
+  usePreloadSettings();
   useShortcuts();
   useReadTracking();
   useWhatsNewAutoOpen();
@@ -122,10 +123,14 @@ export function MainLayout() {
           <ReconnectBanner />
           <CloudSyncStrip />
           <TeachBanner />
-          {cloudWaiting ? (
+          {settingsOpen ? (
+            <SettingsPage /> /* LABIB: Settings, a page in the main area (wave 3, #4), there while a cloud computer wakes too */
+          ) : cloudWaiting ? (
             <CloudPane />
           ) : tasksOpen ? (
             <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */
+          ) : routinesOpen ? (
+            <RoutinesPage /> /* LABIB: every agent's routines (wave 3, #5) */
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">
               <GroupView />
@@ -136,9 +141,8 @@ export function MainLayout() {
             </div>
           )}
         </section>
-        <RightPanel />
+        {settingsOpen ? null : <RightPanel /> /* LABIB: Settings fills the main area (wave 3, #4) */}
       </main>
-      <SettingsHost />
       <DesktopView />
       <MoveBotDialog />
       {/* LABIB: no Crisp support chat widget here */}

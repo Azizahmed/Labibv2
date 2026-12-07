@@ -104,3 +104,27 @@ describe('Usage in the palette', async () => {
     setLocale('en');
   });
 });
+
+// LABIB: Routines in the palette (wave 3, #5): the rail's new entry is in the search list too, and opens the Routines page
+describe('Routines in the palette', async () => {
+  beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
+  (await import('@labib/ui/i18n')).installTranslations();
+  const { TRANSLATIONS, addTranslations, setLocale, t } = await import('@appubot/chat-core');
+  addTranslations(TRANSLATIONS);
+  const { setState } = await import('../../lib/store');
+  const { closeRoutines, routinesOpen } = await import('../../features/routines/routinesPage');
+  const { findActions, listedActions } = await import('./QuickSwitcher');
+
+  beforeEach(() => { setLocale('en'); closeRoutines(); setState({ settingsSection: null }); });
+
+  it('lists Routines with no query and opens the Routines page, found by its words in either language', async () => {
+    expect(listedActions().find((r) => r.key === 'action:routines')?.label).toBe('Routines');
+    for (const q of ['routines', 'schedule', 'الروتينات', 'جدولة']) expect(findActions(q).map((r) => r.key), q).toContain('action:routines');
+    findActions('routines')[0]!.run!();
+    expect(routinesOpen()).toBe(true);
+    setLocale('ar');
+    await vi.waitFor(() => expect(t('labib.rail.routines')).toBe('الروتينات'));
+    expect(listedActions().find((r) => r.key === 'action:routines')?.label).toBe('الروتينات');
+    setLocale('en');
+  });
+});

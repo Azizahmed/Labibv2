@@ -80,8 +80,9 @@ const page = (id: SettingsSection, icon: LucideIcon): SettingsPage => ({
 });
 
 export const SETTINGS_PAGES: SettingsPage[] = [
-  // LABIB: Settings › Workspace › General (@labib/ui/workspaces); its words are Labib's (`labib.workspaces.settings.*`)
-  { id: 'workspace', icon: SettingsGear, get label() { return t('labib.workspaces.settings.nav'); }, get description() { return t('labib.workspaces.settings.desc'); } },
+  // LABIB: Settings › Workspace (@labib/ui/workspaces); its words are Labib's (`labib.workspaces.settings.*`). Named
+  // Workspace, with people for its icon: its page stands on its own in Settings' column now, beside General (wave 3, #4)
+  { id: 'workspace', icon: SettingsUsers, get label() { return t('labib.workspaces.settings.group'); }, get description() { return t('labib.workspaces.settings.desc'); } },
   page('account', SettingsUser),
   page('billing', SettingsCard),
   page('team', SettingsUsers),

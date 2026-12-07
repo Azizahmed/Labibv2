@@ -20,7 +20,8 @@ import { cloudLacks } from '../../features/cloud/cloudView';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
 import { plusActions } from '../../features/rail/PlusMenu'; // LABIB: New agent and Hire a team, the + menu's own actions
 import { openUsage } from '../../features/rail/RailHost'; // LABIB: Usage, the rail's own action (item 49)
-import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon
+import { openRoutines } from '../../features/routines/routinesPage'; // LABIB: Routines, the rail's own entry (wave 3, #5)
+import { SettingsChart, SettingsZap } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon, Routines' lightning
 import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
@@ -159,6 +160,8 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     a('apps', AppsAdd, t('labib.app.qs.apps'), () => ui.openApps(), undefined, 'integrations gmail slack connect apps'),
     // LABIB: Usage, as the rail's foot has it under the Marketplace (item 49; rail entries are in the search, 2026-12-05)
     a('usage', SettingsChart, t('settings.page.usage'), () => openUsage(), undefined, 'usage limits plan credits quota how much used الاستخدام استخدام الحدود الرصيد'),
+    // LABIB: Routines, as the rail has it after My tasks (wave 3, #5): every agent's routines in the main area
+    a('routines', SettingsZap, t('labib.rail.routines'), () => openRoutines(), undefined, 'routines routine schedule scheduled recurring every morning daily cron automations الروتينات روتين جدولة مواعيد'),
     a('pair', QrCode, t('labib.app.qs.pair'), () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices pair a phone'),
     // teach mode records the user's clicks and keys: where computer use runs
     // LABIB: the actions' labels in Arabic, English kept in the keywords

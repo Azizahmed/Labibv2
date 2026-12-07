@@ -1,5 +1,5 @@
-// LABIB: Settings in four sections, each a page with its pages as tabs across the top (@labib/ui/settingsGroups): every
-// page Settings had still opens, on its section and tab, from the menu, the search and every link that opened it.
+// LABIB: Settings in four groups, every page listed under its group's heading in Settings' column (@labib/ui/settingsGroups,
+// wave 3 #4): every page Settings had still opens, in its group, from the column, the search and every link that opened it.
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,36 +8,37 @@ import { SETTINGS_PAGES, SETTINGS_SEARCH_ENTRIES, BILLING_PLANS_TITLE, PERMISSIO
 import { settingRows } from './settingsSearch';
 import { getState, ui, type SettingsSection } from '../../lib/store';
 
-/** where Settings is open: its section and tab */
+/** where Settings is open: its group and page */
 const at = () => {
   const s = getState().settingsSection;
   return [s ? settingsGroupOf(s)?.id : null, s] as const;
 };
 
-describe('the four sections', () => {
-  it('give every page Settings has one section and one tab', () => {
-    const tabs = SETTINGS_GROUPS.flatMap((g) => g.tabs);
-    expect([...tabs].sort()).toEqual(SETTINGS_PAGES.map((p) => p.id).sort());
+describe('the four groups', () => {
+  it('give every page Settings has one group', () => {
+    const pages = SETTINGS_GROUPS.flatMap((g) => g.pages);
+    expect([...pages].sort()).toEqual(SETTINGS_PAGES.map((p) => p.id).sort());
     for (const p of SETTINGS_PAGES) expect(settingsGroupOf(p.id), p.id).not.toBeNull();
   });
 
-  it('put the owner’s tabs under his sections, by their names', () => {
+  it('put the owner’s pages under his groups, by their names, in his order', () => {
     const label = (id: string) => SETTINGS_PAGES.find((p) => p.id === id)!.label;
-    const named = (g: string) => SETTINGS_GROUPS.find((x) => x.id === g)!.tabs.map(label);
+    const named = (g: string) => SETTINGS_GROUPS.find((x) => x.id === g)!.pages.map(label);
     expect(named('general')).toEqual(['General', 'Appearance', 'About', 'What’s new']);
-    expect(named('account').slice(0, 4)).toEqual(['Account', 'Billing', 'Usage', 'Permissions']);
+    expect(named('account')).toEqual(['Account', 'Billing', 'Usage', 'Permissions', 'Workspace', 'Team']);
     expect(named('agents')).toEqual(['Agents', 'Instructions', 'Voice', 'Computer use', 'Folders']); // LABIB: Folders, the folders agents may use
-    expect(named('integrations').slice(0, 6)).toEqual(['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Import']); // LABIB: Telegram's page is Connectivity (wave 2, #12)
+    // LABIB: Telegram's page is Connectivity (wave 2, #12); Shared pages after Import, then any other page
+    expect(named('integrations')).toEqual(['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Import', 'Shared pages', 'Transfer']);
   });
 
-  it('take every search result to a page on a tab', () => {
+  it('take every search result to a page in a group', () => {
     for (const e of SETTINGS_SEARCH_ENTRIES) expect(settingsGroupOf(e.section), e.title).not.toBeNull();
     for (const r of settingRows()) expect(settingsGroupOf(r.section), r.key).not.toBeNull();
   });
 });
 
 describe('links into Settings', () => {
-  it('land on their section and tab', () => {
+  it('land on their group and page', () => {
     const open = (section: Parameters<typeof ui.openSettings>[0], target?: string) => { ui.openSettings(section, target); return [...at(), getState().settingsTarget]; };
     // ⌘, and the menu's Settings
     expect(open(undefined)).toEqual(['general', 'general', null]);
@@ -63,7 +64,7 @@ describe('links into Settings', () => {
     ui.closeSettings();
   });
 
-  it('name only pages a section has, wherever they are in the app', () => {
+  it('name only pages a group has, wherever they are in the app', () => {
     // every `openSettings('<page>')` in the window's code (QuickSwitcher, Sidebar, the chat, the cloud's notices…)
     const root = join(__dirname, '../..');
     const files: string[] = [];

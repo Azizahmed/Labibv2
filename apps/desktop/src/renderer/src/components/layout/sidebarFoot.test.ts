@@ -46,7 +46,7 @@ describe('sidebar foot', async () => {
   // the panel toggle, Chats (#76) and My tasks at its top (findings #72, #73); the computer picker, the Marketplace and the
   // avatar last at its foot, under a short line. Search, New agent and Hire a team left the rail for the + menu beside the
   // workspace button at the list's top (no workspace button here: no workspaces in this test)
-  it('puts Labib\'s mark, the panel toggle, Chats and My tasks at the rail\'s top, the computer, the Marketplace and the avatar at its foot, and the + at the list\'s top', () => {
+  it('puts Labib\'s mark, the panel toggle, Chats, My tasks, Routines, the computer and the Marketplace at the rail\'s top, Usage, Settings and the avatar at its foot, and the + at the list\'s top', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     // LABIB: the sidebar's buttons moved to the icon rail
     const html = render();
@@ -54,12 +54,13 @@ describe('sidebar foot', async () => {
     const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');
     expect(top).toMatch(/class="lb-rail-mark"><img src="data:image\/svg\+xml;[^"]*" [^>]*alt="Labib"/); // LABIB: Labib's mark (the theme's markSvg), not the workspace's
     const order = [...top!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
-    expect(order).toEqual(['Hide chats', 'Chats', expect.stringMatching(/^My tasks/)]); // LABIB: My tasks («مهامي»), its badge's count in its name
+    // LABIB: wave 3 change 5: chat, Tasks, Routines, the computer, apps; usage, Settings and the avatar at the foot
+    expect(order).toEqual(['Hide chats', 'Chats', expect.stringMatching(/^My tasks/), 'Routines', expect.stringMatching(/^Computer: /), 'Marketplace']); // LABIB: My tasks («مهامي»), its badge's count in its name
     expect(top).not.toMatch(/aria-label="(Search|New bot|New agent|Hire a team)"/);
     expect(foot).toContain('lb-rail-line');
     const labels = [...foot!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
     // LABIB: Usage under the Marketplace, above the avatar (item 49)
-    expect(labels).toEqual([expect.stringMatching(/^Computer: /), 'Marketplace', 'Usage', expect.stringMatching(/, Settings$/)]);
+    expect(labels).toEqual(['Usage', 'Settings', expect.stringMatching(/, Settings$/)]);
     const list = html.slice(railEnd).split('<nav')[0]!;
     expect(list).toContain('lb-rail-panelbar'); // LABIB: the workspace button's place (findings #72, #73)
     // LABIB: the + beside it, its only button: a menu button, closed

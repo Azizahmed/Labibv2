@@ -43,3 +43,6 @@ export const SettingsSearch = lucide('SettingsSearch', circle(11, 11, 8), 'M21 2
 export const SettingsX = lucide('SettingsX', 'M18 6L6 18', 'M6 6l12 12');
 export const SettingsCopy = lucide('SettingsCopy', 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z', 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2');
 export const SettingsChevronDown = lucide('SettingsChevronDown', 'M6 9l6 6 6-6');
+// LABIB: Settings' back control (its column, wave 3 #4) and Routines' lightning on the rail (wave 3 #5), Lucide's
+export const SettingsArrowLeft = lucide('SettingsArrowLeft', 'M12 19l-7-7 7-7', 'M19 12H5');
+export const SettingsZap = lucide('SettingsZap', 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z');

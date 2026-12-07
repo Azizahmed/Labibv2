@@ -48,11 +48,12 @@ function cronOf(st: SchedState): string | null {
 }
 
 /** Create or edit a routine for the selected bot. */
-export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onClose: () => void; routineId?: string }) {
+// LABIB: `botId`, a new routine for that agent rather than the selected one (the Routines page, wave 3 #5)
+export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { open: boolean; onClose: () => void; routineId?: string; botId?: string }) {
   const computer = useThisComputer();
   const routine = useStore((s) => (routineId ? s.routines.find((r) => r.id === routineId) : undefined));
   const botName = useStore((s) => {
-    const id = routine?.botId ?? s.selectedBotId;
+    const id = routine?.botId ?? forBot ?? s.selectedBotId; // LABIB: or the agent the page named
     return s.bots.find((b) => b.id === id)?.name;
   });
   const isNew = !routineId;
@@ -79,7 +80,7 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
   const schedule = cronOf(sched) ?? '';
   const cronOk = !!schedule;
   const human = cronOk ? cronWords(schedule) : ''; // LABIB: in the interface's language
-  const valid = name.trim().length > 0 && prompt.trim().length > 0 && cronOk && (!isNew || !!getState().selectedBotId);
+  const valid = name.trim().length > 0 && prompt.trim().length > 0 && cronOk && (!isNew || !!(forBot ?? getState().selectedBotId)); // LABIB: the agent the page named
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -88,7 +89,7 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
     const fields = { name: name.trim(), prompt: prompt.trim(), schedule, deliverTo, enabled };
     let res: Routine | undefined;
     if (isNew) {
-      const botId = getState().selectedBotId;
+      const botId = forBot ?? getState().selectedBotId; // LABIB: the agent the page named
       if (!botId) { setSaving(false); return; }
       // LABIB: in the interface's language
       res = await call('routines.create', { botId, ...fields }, { errorTitle: t('labib.ft.rt.createFailed'), success: t('labib.ft.rt.created') });

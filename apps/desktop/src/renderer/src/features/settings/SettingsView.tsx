@@ -1,20 +1,16 @@
 import { useT } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
 import { X } from '../../components/ui/icons';
-import { SettingsSearch } from './settingsIcons';
-import { CloseButton } from '@labib/ui/CloseButton'; // LABIB: the one close, the same in every dialog, panel and page
+import { SettingsArrowLeft, SettingsSearch } from './settingsIcons'; // LABIB: the column's back control
 import './settings.css';
-import { Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
+import { Icon, Kbd, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { ui, useStore, type SettingsSection } from '../../lib/store';
 import { SHOW_COMPUTER_SETTINGS, transferTitle, settingsPage } from './nav';
-// LABIB: Settings in four sections, each a page with its pages as tabs across the top (@labib/ui/settingsGroups)
-import {
-  SETTINGS_GROUPS, SETTINGS_TAB_PANEL, SettingsTabs, rememberSettingsTab, settingsGroupEntry, settingsGroupLabel, settingsGroupOf, settingsTabId,
-  type SettingsGroupId,
-} from '@labib/ui/settingsGroups';
-import { SettingsGear, SettingsUser } from './settingsIcons';
-import { AppsAdd, Bot, type LucideIcon } from '../../components/ui/icons';
+// LABIB: Settings' four groups, every page listed under its group's heading (@labib/ui/settingsGroups, wave 3 #4)
+import { SETTINGS_GROUPS, settingsGroupLabel, settingsGroupPages } from '@labib/ui/settingsGroups';
+import { agentLimits } from '@appubot/chat-core'; // LABIB: Usage's dot while an agent's plan runs low
+import { useWhatsNewUnseen } from '../whatsNew/WhatsNew'; // LABIB: What's new's dot after an update
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
 import { shortcut } from '../../lib/platform';
@@ -52,11 +48,12 @@ import { SharesSection } from './sections/Shares'; // LABIB: Settings › Shared
 import { FoldersSection } from './sections/Folders'; // LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders)
 
 /*
- * Settings is a centred overlay over the dimmed app, about 898×700, drawn as the reference's Settings is (the owner's call
- * 2026-11-27, measured from his screenshot: settings.css holds its colours): Esc, ✕ or a click outside closes it, and
- * it opens and closes in one frame. A 197px nav down its left (search with "/", 32px rows, 15px labels, Lucide's
- * icons) and the section's page beside it: a 20px title, then small grey labels over rounded cards of 48px rows; ✕ at
- * the top right.
+ * LABIB: whole file reworked (wave 3, #4, the owner's reference 2026-12-07). Settings is a page in the main area beside
+ * the rail, no longer a sheet over the dimmed app: a column down the start side (the right in Arabic) holds the title,
+ * the search (⌘F / Ctrl F, and "/"), the computer picker and every page under its group's heading, each with its icon
+ * and a dot where there is something new; the page picked fills the other side, centred at a comfortable width, with
+ * its title, its one line and its cards. Esc (once a field has let go) or the column's back control returns to where
+ * the person was (settingsPlace.ts). settings.css holds its colours, and the Labib theme's own (labib-theme.css).
  */
 
 const PAGES: Record<SettingsSection, ComponentType> = {
@@ -80,28 +77,23 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   team: TeamSection,
   transfer: TransferSection,
   import: ImportSection,
-  // LABIB: Settings' close button stays clear of the window's buttons on Linux and of the search in Arabic
   workspace: WorkspaceSettingsSection, // LABIB
   shares: SharesSection, // LABIB: the links bots shared on a cloud computer
   folders: FoldersSection, // LABIB: the folders agents may use on this computer
 };
 
 /*
- * The nav's rows, the reference's: 32px, 2px apart, a 16px icon and a 15px label in the text colour, 10px corners; a light
- * fill under the pointer, and the chosen or pressed one the darker fill, in place.
+ * The column's rows: at least 34px, a 16px icon and a 15px label in the text colour, 10px corners; a light fill under
+ * the pointer, and the open page's the darker fill, in place.
  */
 const NAV_ROW =
-  // LABIB: at least 32px, and a section's name may take a second line
-  'no-drag relative flex min-h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] py-1.5 text-start text-[15px] leading-5 text-fg select-none outline-none ' +
+  'no-drag relative flex min-h-[34px] w-full min-w-0 items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-start text-[15px] leading-5 text-fg select-none outline-none ' +
   'focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] focus-visible:ring-inset';
 const NAV_ROW_IDLE = 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]';
 const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
 
-// LABIB: the sections' icons in the menu (Lucide's, as the pages had)
-const GROUP_ICONS: Record<SettingsGroupId, LucideIcon> = { general: SettingsGear, account: SettingsUser, agents: Bot, integrations: AppsAdd };
-
-/** LABIB: whether a page is a tab here: shown, and Computer use only where it exists (a link to it still opens it) */
-const tabShown = (id: SettingsSection, shown: (id: SettingsSection) => boolean): boolean => shown(id) && (id !== 'computer' || SHOW_COMPUTER_SETTINGS);
+/** whether a page is listed here: shown, and Computer use only where it exists (a link to it still opens it) */
+const listed = (id: SettingsSection, shown: (id: SettingsSection) => boolean): boolean => shown(id) && (id !== 'computer' || SHOW_COMPUTER_SETTINGS);
 
 /** Which pages show here: Voice on a cloud computer only once it reads aloud, no Account/Billing without the account service, Team only on a team. */
 function useShownPages(): (id: SettingsSection) => boolean {
@@ -114,14 +106,26 @@ function useShownPages(): (id: SettingsSection) => boolean {
   const onTeam = useCloud((s) => !!s.view?.signedIn && !!s.view.teams?.length);
   // Transfer brings bots from this Mac to the AppuBot computer on screen: only there (one way)
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
-  const workspaces = useWorkspaceSettingsShown(); // LABIB: the Workspace group only where this computer keeps workspaces
+  const workspaces = useWorkspaceSettingsShown(); // LABIB: the Workspace page only where this computer keeps workspaces
   return (id) => !(id === 'workspace' && !workspaces) && !(id === 'voice' && lacks.voice && !speaks)
     && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud)
     && !(id === 'shares' && !onCloud) // LABIB: share links are a cloud computer's alone
     && !(id === 'folders' && onCloud); // LABIB: and the folders agents may use are this computer's alone
 }
 
-/** The left column: the search field on top, the computer switcher, then the pages. */
+/**
+ * LABIB: the pages with something new on them, each marked by a dot in the column: Permissions while the system still has
+ * to allow something (as before), What's new after an update until its notes are seen, and Usage while an agent's plan
+ * is running low or used up.
+ */
+function useNews(): (id: SettingsSection) => boolean {
+  const permissions = usePermissionsNeeded();
+  const whatsNew = useWhatsNewUnseen();
+  const usage = useStore((s) => s.limits.some((l) => { const tone = agentLimits(l, Date.now())?.tone; return tone === 'low' || tone === 'out'; }));
+  return (id) => (id === 'permissions' && permissions) || (id === 'whats-new' && whatsNew) || (id === 'usage' && usage);
+}
+
+/** The column: the title and back, the search field, the computer picker, then every page under its group's heading. */
 function SettingsNav({ query, setQuery, input, onSearchKey }: {
   query: string; setQuery: (q: string) => void;
   input: RefObject<HTMLInputElement | null>;
@@ -129,74 +133,88 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
 }) {
   const t = useT();
   const active = useStore((s) => s.settingsSection) ?? 'general';
-  // its row carries a dot while a permission is missing
-  const permissionsNeeded = usePermissionsNeeded();
   const shown = useShownPages();
+  const news = useNews();
   const searching = query.trim().length > 0;
 
-  // LABIB: four rows, one per section (the owner's ask 2026-12-04); a row opens its section on the tab last open in it.
-  // 10px between them, so each reads as an entry of its own (wave 2, #6)
-  const group = settingsGroupOf(active)?.id ?? 'general';
-  const rows = (
-    <ul className="flex flex-col gap-2.5">
-      {SETTINGS_GROUPS.map(({ id }) => {
-        const on = !searching && id === group; // LABIB: the open section's row
-        return (
-          <li key={id}>
-            {/* LABIB: a section's row, its icon and name (two lines at most), Permissions' dot on Account & administration */}
-            <button
-              type="button"
-              aria-current={on ? 'page' : undefined}
-              className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
-              // LABIB: the section opens on its last tab
-              onClick={() => { setQuery(''); ui.openSettings(settingsGroupEntry(id, (p) => tabShown(p as SettingsSection, shown)) as SettingsSection); }}
-            >
-              <Icon icon={GROUP_ICONS[id]} size={16} className="shrink-0" />
-              <span className="min-w-0 flex-1 text-start">{settingsGroupLabel(id)}</span>
-              {id === 'account' && permissionsNeeded ? <span aria-label={t('settings.needsAttention')} className="ms-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-
-  // LABIB: 216px wide (was 197px), for the sections' longer names
   return (
-    <nav aria-label={t('settings.nav.aria')} className="flex w-[216px] shrink-0 flex-col border-e border-[var(--st-divider)]">
-      {/* the top: the search field, always there (the owner's call 2026-11-27: "like command K but for it"), a nav
-          row's size and shape with a hairline round it */}
-      <div className="shrink-0 px-3 pt-[17px] pb-2">
-        <label className="no-drag flex h-8 w-full items-center gap-2 rounded-[10px] px-[9px] text-[15px] text-muted shadow-[inset_0_0_0_1px_var(--st-field-edge)] hover:bg-[var(--st-hover)] focus-within:bg-[var(--st-hover)]">
+    <nav aria-label={t('labib.settings.nav')} className="flex w-[264px] shrink-0 flex-col border-e border-[var(--st-divider)]">
+      {/* the title, with the back control before it (to where the person was: settingsPlace.ts); the strip drags the window */}
+      <div className="drag flex shrink-0 items-center gap-1.5 px-3 pt-4 pb-3">
+        <button
+          type="button"
+          aria-label={t('labib.settings.back')}
+          title={t('labib.settings.back')}
+          onClick={ui.closeSettings}
+          className="no-drag flex size-8 shrink-0 items-center justify-center rounded-[10px] text-muted outline-none hover:bg-[var(--st-hover)] hover:text-fg focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)]"
+        >
+          <Icon icon={SettingsArrowLeft} size={17} className="rtl:-scale-x-100" />
+        </button>
+        <h1 className="min-w-0 truncate text-[19px] leading-6 font-semibold text-fg">{t('labib.settings.title')}</h1>
+      </div>
+      {/* the search field, always there ("like command K but for it"), a row's shape with a hairline round it */}
+      <div className="shrink-0 px-3 pb-2">
+        <label className="no-drag flex h-9 w-full items-center gap-2 rounded-[10px] px-2.5 text-[15px] text-muted shadow-[inset_0_0_0_1px_var(--st-field-edge)] hover:bg-[var(--st-hover)] focus-within:bg-[var(--st-hover)]">
           <Icon icon={SettingsSearch} size={16} className="shrink-0" />
           <input
             ref={input}
             type="search"
+            dir="auto"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onSearchKey}
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
-            placeholder={t('common.search')}
-            aria-label={t('settings.search.aria')}
+            placeholder={t('labib.settings.search')}
+            aria-label={t('labib.settings.search')}
             role="combobox"
             aria-expanded={searching}
             aria-controls={RESULTS_ID}
             aria-autocomplete="list"
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-fg outline-none [text-align:start] placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
           />
           {searching ? (
             <button type="button" aria-label={t('settings.search.clear')} onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(''); input.current?.focus(); }} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded text-muted hover:text-fg">
               <Icon icon={X} size={12} />
             </button>
-          ) : <Kbd>{shortcut('F')}</Kbd>}
+          ) : <Kbd className="bg-transparent shadow-[inset_0_0_0_1px_var(--st-field-edge)]"><bdi dir="ltr">{shortcut('F')}</bdi></Kbd>}
         </label>
       </div>
-      <div className="no-drag min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">
+      <div className="no-drag min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-4">
         {/* whose settings these are: this Mac, the person's cloud computer or a team's (nothing where there is only this one) */}
-        <div className="pb-2 empty:hidden"><ComputerMenu inSettings /></div>
-        {rows}
+        <div className="pb-1 empty:hidden"><ComputerMenu inSettings /></div>
+        {SETTINGS_GROUPS.map((g) => {
+          const pages = settingsGroupPages(g.id, (p) => listed(p as SettingsSection, shown)) as SettingsSection[];
+          if (!pages.length) return null;
+          const heading = `settings-group-${g.id}`;
+          return (
+            <section key={g.id} aria-labelledby={heading} className="pt-3">
+              <h2 id={heading} className="px-2.5 pb-1 text-[13px] leading-5 text-[var(--st-label)]">{settingsGroupLabel(g.id)}</h2>
+              <ul className="flex flex-col gap-0.5">
+                {pages.map((id) => {
+                  const page = settingsPage(id);
+                  const on = !searching && id === active;
+                  return (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        aria-current={on ? 'page' : undefined}
+                        data-settings-page={id}
+                        className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
+                        onClick={() => { setQuery(''); ui.openSettings(id); }}
+                      >
+                        <Icon icon={page.icon} size={16} className="shrink-0 text-fg-2" />
+                        <span className="min-w-0 flex-1 truncate">{page.label}</span>
+                        {news(id) ? <span role="img" aria-label={t('labib.settings.news')} className="ms-auto size-2 shrink-0 rounded-full bg-attention" /> : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
       </div>
     </nav>
   );
@@ -207,7 +225,7 @@ const RESULTS_ID = 'settings-search-results';
 /**
  * Settings' search, the ⌘K palette's list over every setting on every page (features/settings/settingsSearch.ts):
  * each row its page's icon, its name with the matched words in semibold and where it is, the highlight moved by the
- * arrows and the pointer; Enter or a click opens it (SettingsModal `pick`).
+ * arrows and the pointer; Enter or a click opens it on its page (SettingsPage `pick`).
  */
 function SettingsResults({ results, at, setAt, onPick }: {
   results: SettingResult[]; at: number; setAt: (i: number) => void; onPick: (r: SettingResult) => void;
@@ -216,8 +234,8 @@ function SettingsResults({ results, at, setAt, onPick }: {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-index="${at}"]`)?.scrollIntoView({ block: 'nearest' }); }, [at]);
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-14">
-      <div ref={list} id={RESULTS_ID} role="listbox" aria-label={t('settings.search.results')} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-16">
+      <div ref={list} id={RESULTS_ID} role="listbox" aria-label={t('settings.search.results')} className="mx-auto min-h-0 w-full max-w-[760px] flex-1 overflow-y-auto overscroll-contain px-6 pb-2">
         {results.map((r, i) => (
           <button
             key={r.key}
@@ -249,39 +267,26 @@ function SettingsResults({ results, at, setAt, onPick }: {
 }
 
 /**
- * LABIB: the section's page: its pages as tabs, centred across the top (the owner's asks 2026-12-04 and wave 2), then
- * the open tab's settings scrolling below them. Its name is the region's, for screen readers (✕ sits at the overlay's
- * top end).
+ * The page picked: its title and its one line, centred at a comfortable width, then its cards scrolling below them. A
+ * strip at the top drags the window and keeps clear of its own buttons (`--wco-top`, on Windows and Linux).
  */
 function SettingsContent() {
   const t = useT();
-  const shown = useShownPages(); // LABIB: which tabs show here
   const section = useStore((s) => s.settingsSection) ?? 'general';
   const target = useStore((s) => s.settingsTarget);
   const onCloud = useCloudLink((c) => c.computer === 'cloud');
-  const Page = PAGES[section]; // LABIB: the page alone (its title is the section's now)
+  const page = settingsPage(section);
+  const Page = PAGES[section];
   const scroller = useRef<HTMLDivElement>(null);
   const macName = useMacName();
-  // LABIB: the section this page is a tab of, its tabs that show here (the open one always), and the tab kept as the
-  // section's last
-  const group = settingsGroupOf(section) ?? SETTINGS_GROUPS[0]!;
-  const permissionsNeeded = usePermissionsNeeded();
-  const tabs = group.tabs.filter((id) => id === section || tabShown(id as SettingsSection, shown)).map((id) => {
-    const p = settingsPage(id as SettingsSection);
-    return {
-      id,
-      // the workspace's own page is "General" in its old group; here it is the Workspace tab
-      label: id === 'workspace' ? t('labib.workspaces.settings.group') : p.label,
-      // Transfer's names the Mac the bots come from ("Transfer from Sarthak’s MacBook Pro")
-      title: id === 'transfer' ? transferTitle(macName) : id === 'general' && onCloud ? t('settings.page.general.desc.cloud') : p.description,
-      after: id === 'permissions' && permissionsNeeded ? <span aria-label={t('settings.needsAttention')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : undefined,
-    };
-  });
-  useEffect(() => { rememberSettingsTab(section); }, [section]);
+  // Transfer's names the Mac the bots come from ("Transfer from Sarthak’s MacBook Pro"); General on a cloud computer
+  // says what it holds there
+  const title = section === 'transfer' ? transferTitle(macName) : page.label;
+  const line = section === 'general' && onCloud ? t('settings.page.general.desc.cloud') : page.description;
 
-  // each section starts at the top
+  // each page starts at the top
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [section]);
-  // search results scroll their row into view once the section has rendered, and it lights up for a moment
+  // search results scroll their row into view once the page has rendered, and it lights up for a moment
   useEffect(() => {
     if (!target) return;
     const frame = requestAnimationFrame(() => {
@@ -297,38 +302,29 @@ function SettingsContent() {
   }, [section, target]);
 
   return (
-    // LABIB: the section's region, named for screen readers; no title on screen, as the side menu already shows the
-    // section chosen (wave 2, #11)
-    <section aria-label={settingsGroupLabel(group.id)} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* LABIB: logical paddings and the tab row. A header row above the scroller, so ✕ never sits on the scrollbar or a card: the tabs
-          start the page, centred, below ✕ (wave 2, #10); each page's line stays its tab's tooltip and the search's */}
-      <div className="relative me-1.5 shrink-0 overflow-hidden pt-12 [scrollbar-gutter:stable]">
-        <header className="mx-auto flex w-full max-w-4xl flex-col px-5">
-          <SettingsTabs section={settingsGroupLabel(group.id)} tabs={tabs} value={section} onChange={(id) => ui.openSettings(id as SettingsSection)} />
-        </header>
-      </div>
-      {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's (LABIB: the
-          tab's panel, logical paddings) */}
-      <div ref={scroller} id={SETTINGS_TAB_PANEL} role="tabpanel" aria-labelledby={settingsTabId(section)} tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
-        <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[22px] ps-8 pe-4 pb-9">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div aria-hidden className="drag h-[max(20px,var(--wco-top))] shrink-0" />
+      {/* inset from the card's bottom edge: the scrollbar floats inside, like the chat's */}
+      <div ref={scroller} tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
+        <div className="settings-page mx-auto flex w-full max-w-[760px] flex-col gap-7 px-8 pt-6 pb-12">
+          <header className="flex flex-col gap-1.5 px-[3px]">
+            <h1 className="text-[26px] leading-8 font-semibold text-fg">{title}</h1>
+            <p className="text-[15px] leading-[22px] text-muted">{line}</p>
+          </header>
           <Page key={section} />
         </div>
       </div>
-    </section>
+    </div>
   );
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 /**
- * Settings over the dimmed app (the owner's call 2026-11-27, after the reference's; from 2026-11-14 it filled the window):
- * an ≈898×700 panel, smaller windows keep a 24px margin. It opens and closes in one frame. Escape (once a field has
- * let go), ✕ or a click on the dimmed app closes it, and Tab stays inside it.
+ * Settings, a page in the main area beside the rail (wave 3, #4): the column and the page picked. Escape (once a field
+ * has let go) goes back to where the person was; ⌘F / Ctrl F or "/" go to the search.
  */
-export function SettingsModal() {
+export function SettingsPage() {
   const t = useT();
   const open = useStore((s) => s.settingsSection !== null);
-  const popup = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const shown = useShownPages();
   const [query, setQuery] = useState('');
@@ -338,20 +334,21 @@ export function SettingsModal() {
   const current = results[Math.min(at, results.length - 1)];
   useEffect(() => { setAt(0); }, [query]);
 
-  // Escape closes, unless a dialog or menu owns it; inside a field it only lets go of the field (the search field's
-  // own Escape clears it, then closes: `onSearchKey`)
+  // Escape goes back, unless a dialog or menu owns it; inside a field it only lets go of the field (the search field's
+  // own Escape clears it, then goes back: `onSearchKey`)
   useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => {
     const el = document.activeElement;
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) el.blur();
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLElement && el.isContentEditable)) el.blur();
     else ui.closeSettings();
   }, open);
-  // the search field takes the keyboard as Settings opens, and on ⌘F or "/" (as in T3 Code) while it is open
-  useEffect(() => { if (open) input.current?.focus({ preventScroll: true }); else setQuery(''); }, [open]);
+  useEffect(() => { if (!open) setQuery(''); }, [open]);
+  // ⌘F / Ctrl F or "/" (as in T3 Code) go to the search while Settings is open
   useEffect(() => {
     if (!open) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       const find = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f';
-      const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
+      const el = document.activeElement;
+      const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable);
       if (!(find || (e.key === '/' && !typing)) || isDialogOpen()) return;
       e.preventDefault();
       e.stopPropagation();
@@ -376,7 +373,7 @@ export function SettingsModal() {
       e.preventDefault();
       if (current) pick(current);
     } else if (e.key === 'Escape') {
-      // a query clears first; an empty field closes Settings
+      // a query clears first; an empty field goes back
       e.preventDefault();
       e.stopPropagation();
       if (query) setQuery('');
@@ -384,37 +381,11 @@ export function SettingsModal() {
     }
   };
 
-  // Tab goes round the panel's own controls, never to the app behind it
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Tab' || e.defaultPrevented || !popup.current) return;
-    const items = Array.from(popup.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((x) => x.offsetParent !== null && x.tabIndex >= 0);
-    if (!items.length) return;
-    const first = items[0]!, last = items[items.length - 1]!;
-    const at = document.activeElement;
-    if (e.shiftKey && (at === first || at === popup.current)) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
-  };
-
   if (!open) return null;
   return (
-    // LABIB: Settings' close button stays clear of the window's buttons on Linux and of the search in Arabic
-    <div className="fixed inset-0 z-40 flex items-center justify-center px-6 py-[var(--lb-modal-gap,24px)]">
-      <div aria-hidden className={cn('absolute inset-0', MODAL_BACKDROP)} onMouseDown={ui.closeSettings} />
-      <div
-        ref={popup}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('common.settings')}
-        tabIndex={-1}
-        onKeyDown={onKey}
-        // LABIB: Settings' close button stays clear of the window's buttons on Linux and of the search in Arabic
-        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,calc(100vh-2*var(--lb-modal-gap,24px)))] w-[min(898px,calc(100vw-48px))] min-h-0 min-w-0 overflow-hidden rounded-[16px] outline-none')}
-      >
-        <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
-        {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}
-        {/* LABIB: Settings' close button stays clear of the window's buttons on Linux and of the search in Arabic */}
-        <CloseButton onClose={ui.closeSettings} className="absolute top-2.5 end-2.5" />
-      </div>
+    <div role="region" aria-label={t('labib.settings.title')} className="settings-sheet flex min-h-0 min-w-0 flex-1 bg-[var(--ab-content)] text-fg">
+      <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
+      {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}
     </div>
   );
 }

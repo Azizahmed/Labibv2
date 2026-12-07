@@ -143,5 +143,6 @@ html[data-labib-theme="labib"] .settings-sheet {
   --st-button: color-mix(in srgb, var(--lb-ink) 6%, var(--ab-tone-raised)); --st-button-hover: color-mix(in srgb, var(--lb-ink) 10%, var(--ab-tone-raised));
   --st-button-edge: var(--lb-line);
   --st-label: var(--lb-ink-muted); --st-on: var(--ab-accent); --st-off: var(--lb-line); --st-avatar: var(--lb-surface-sunken);
+  --st-column: var(--ab-tone-side); /* the column down Settings' start side (wave 3, #4): the sidebar's tone, as below */
 }
 html[data-labib-theme="labib"] .settings-sheet > nav { background: var(--ab-tone-side); }
