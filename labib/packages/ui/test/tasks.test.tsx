@@ -178,13 +178,14 @@ describe('changes', () => {
 describe('the page', () => {
   const page = () => renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
 
-  it('has the Tasks and Schedule views and no Gantt (the next round), and the reference\'s columns', () => {
+  it('has the Tasks and Calendar views (once Schedule) and no Gantt (the next round), and the reference\'s columns', () => {
     resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = page();
     expect(out).toContain('My tasks');
     expect(out.match(/role="tab"/g)).toHaveLength(2);
     expect(out).toContain('>Tasks</button>');
-    expect(out).toContain('>Schedule</button>');
+    expect(out).toContain('>Calendar</button>');
+    expect(out).not.toContain('>Schedule</button>');
     expect(out).not.toMatch(/gantt/i);
     for (const c of ['Name', 'Assignee', 'Priority', 'Due', 'Team']) expect(out).toContain(`role="columnheader" class="lb-tasks-cell">${c}<`);
     for (const g of ['To do', 'In progress', 'Done']) expect(out).toContain(g);
@@ -209,7 +210,7 @@ describe('the page', () => {
     setLocale('ar');
     resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = page();
-    for (const s of ['مهامي', 'المهام', 'الجدول', 'الاسم', 'المسؤول', 'الأولوية', 'الاستحقاق', 'الفريق', 'للتنفيذ', 'قيد التنفيذ', 'منجزة', 'التقطها Ledger', 'افتح المحادثة', 'أبقِها', 'تجاهلها', 'أضف مهمة', 'اليوم', 'عاجلة']) expect(out, s).toContain(s);
+    for (const s of ['مهامي', 'المهام', 'التقويم', 'الاسم', 'المسؤول', 'الأولوية', 'الاستحقاق', 'الفريق', 'للتنفيذ', 'قيد التنفيذ', 'منجزة', 'التقطها Ledger', 'افتح المحادثة', 'أبقِها', 'تجاهلها', 'أضف مهمة', 'اليوم', 'عاجلة']) expect(out, s).toContain(s);
     expect(out).not.toMatch(/[٠-٩]/);
     expect(out).not.toContain('Captured by');
   });

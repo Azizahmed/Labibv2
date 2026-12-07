@@ -11,7 +11,7 @@ const tags = z.array(z.string().trim().min(1).max(40)).max(30);
 export const NOTE_TOOLS = {
   note_list: {
     description:
-      'The person\'s notes in Labib (Notes, beside My tasks and Schedule): ids, titles, tags, first words and when each last changed, the latest first. Give `query` to search titles, words and tags (Arabic and English), or `tag` to keep one tag\'s. Read only.',
+      'The person\'s notes in Labib (the Notes tab of My tasks, beside Tasks and Calendar): ids, titles, tags, first words and when each last changed, the latest first. Give `query` to search titles, words and tags (Arabic and English), or `tag` to keep one tag\'s. Read only.',
     input: z.object({
       query: z.string().trim().max(200).optional().describe('Words to search for'),
       tag: z.string().trim().min(1).max(40).optional().describe('Only the notes with this tag'),

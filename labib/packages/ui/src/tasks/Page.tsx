@@ -1,6 +1,6 @@
 /**
- * The My tasks page («مهامي»), in the main area where the chat usually is: its title, the view tabs Tasks · Schedule ·
- * Notes (Gantt comes in the next round: the owner's decision 5), and the view. The one ✕ closes it (and Escape).
+ * The My tasks page («مهامي»), in the main area where the chat usually is: its title, the view tabs Tasks · Notes ·
+ * Calendar («التقويم», once Schedule) (Gantt comes in the next round: the owner's decision 5), and the view. The one ✕ closes it (and Escape).
  * Notes (the owner's gonote, with its CodeMirror editor) is loaded the first time its tab opens, never before.
  * Tasks is a board (a column per state, cards dragged between them) or the list, by the Board | List switch beside the
  * tabs; the window remembers the one picked.
@@ -19,10 +19,11 @@ import { SyncButton } from './Pickers';
 import { Schedule } from './Schedule';
 import './tasks.css';
 
+// Tasks, Notes, Calendar (the owner, wave 2 item 5). The calendar's id stays `schedule`: only its name changed.
 const VIEWS: { id: TasksView; icon: typeof ListChecks }[] = [
   { id: 'tasks', icon: ListChecks },
-  { id: 'schedule', icon: CalendarIcon },
   { id: 'notes', icon: NotesIcon },
+  { id: 'schedule', icon: CalendarIcon },
 ];
 
 const LAYOUTS: { id: TasksLayout; icon: typeof ListChecks }[] = [
