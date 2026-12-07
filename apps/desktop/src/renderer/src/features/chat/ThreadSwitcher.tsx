@@ -65,14 +65,14 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
             className="squircle flex w-full min-w-0 flex-col gap-px rounded-row px-2.5 py-2 text-start outline-none"
           >
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className={cn('min-w-0 truncate text-copy', unread ? 'font-semibold text-fg' : 'text-fg')}>{threadTitle(t)}</span>
+              <span dir="auto" className={cn('min-w-0 truncate text-copy', unread ? 'font-semibold text-fg' : 'text-fg')}>{threadTitle(t)}</span>
               <span className="min-w-1 flex-1" />
               {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
               {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} /* LABIB: in the interface's language */ className="size-2 shrink-0 rounded-full bg-attention" /> : null}
               {unread ? <span role="img" aria-label={tr('sidebar.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
               <time className="shrink-0 text-note tabular-nums text-muted transition-opacity group-hover/thread:opacity-0">{rosterTime(t.updatedAt, now)}</time>
             </span>
-            <span className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('labib.app.thread.noMessages')}</span>
+            <span dir="auto" className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('labib.app.thread.noMessages')}</span>
           </button>
           {/* hover actions sit over the time */}
           <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">

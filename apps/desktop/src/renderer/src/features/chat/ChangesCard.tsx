@@ -10,6 +10,7 @@ import { DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { DiffStat } from './ToolDetails';
 import { basename, type FileChange } from '@appubot/chat-core';
 import { t as say, tn as sayN } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 const MAX_FILES = 5;
 
@@ -59,8 +60,8 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
           const rel = relative(f.path, cwd);
           const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
           return (
-            <div key={f.path} className="group/file-row flex items-center gap-2 border-t border-border-subtle py-1.5 pr-2 pl-3 text-copy">
-              <button type="button" title={f.path} onClick={() => void call('system.openPath', { path: f.path }, { errorTitle: 'Could not open the file' })} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+            <div key={f.path} className="group/file-row flex items-center gap-2 border-t border-border-subtle py-1.5 pe-2 ps-3 text-copy">
+              <button type="button" title={f.path} onClick={() => void call('system.openPath', { path: f.path }, { errorTitle: lo('labib.lo.chat.openFileFailed') })} className="flex min-w-0 flex-1 items-center gap-2 text-start">
                 <Icon icon={FileText} size={15} className="text-muted" />
                 <span className="shrink-0 text-fg underline-offset-2 group-hover/file-row:underline">{basename(f.path)}</span>
                 {dir ? <span className="min-w-0 truncate text-muted">{dir}</span> : null}

@@ -7,6 +7,7 @@ import { errorMessage, rpc } from '../../lib/gateway';
 import { setState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { listenForAppsSignIn, onCloud, startCloudConnect, startCloudSignIn } from './cloudApps';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /* Data for the Apps directory: a catalog cache (the gateway has the whole directory, shipped with the app; a query
    asked before shows at once when sections remount, and is asked again behind it after a few minutes), the Composio sign-in, the user's connections, the
@@ -138,7 +139,7 @@ const setStarting = (slug: string, on: boolean): void => useAppsUi.setState((s) 
 });
 
 export async function loadAppsStatus(): Promise<void> {
-  const s = await call('apps.status', undefined, { errorTitle: 'Could not load Apps' });
+  const s = await call('apps.status', undefined, { errorTitle: lo('labib.lo.apps.loadFailed') });
   if (s) setState({ apps: s });
 }
 
@@ -194,7 +195,7 @@ export function useConnectedApps(): { slugs: string[]; toolkits: AppToolkit[]; l
  * Shown at once; put back if the gateway refuses.
  */
 export async function setAppOn(bot: Bot, slug: string, on: boolean): Promise<void> {
-  await updateBot(bot, { appsOff: withAppOn(bot, slug, on) }, { errorTitle: `Couldn't change ${bot.name}'s apps` });
+  await updateBot(bot, { appsOff: withAppOn(bot, slug, on) }, { errorTitle: lo('labib.lo.apps.botAppsFailed', { bot: bot.name }) });
 }
 
 /** Start connecting an app: Composio's page for it (sign-in, or the key it needs) in the browser. */
@@ -209,7 +210,7 @@ export async function startConnect(t: AppToolkit): Promise<boolean> {
   // the cloud's link page opens here, in this computer's browser; this Mac's in its own (the gateway opens it)
   const res = onCloud()
     ? await startCloudConnect(t)
-    : await call('apps.connect', { slug: t.slug }, { errorTitle: `Couldn't connect ${t.name}` });
+    : await call('apps.connect', { slug: t.slug }, { errorTitle: lo('labib.lo.apps.connectFailed', { app: t.name }) });
   setStarting(t.slug, false);
   if (res) void loadConnections();
   return !!res;
@@ -222,7 +223,7 @@ export function accountName(c: Pick<AppConnection, 'label' | 'alias'>, index: nu
 
 /** Of an app with several accounts, make this one the one the bots use when they aren't told which. */
 export async function makeDefault(t: Pick<AppToolkit, 'name'>, c: AppConnection): Promise<void> {
-  if (await call('apps.setDefault', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: `Couldn't change ${t.name}'s default account` })) await loadConnections();
+  if (await call('apps.setDefault', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: lo('labib.lo.apps.defaultFailed', { app: t.name }) })) await loadConnections();
 }
 
 /** Remove one account of an app that has several; the others stay. */
@@ -233,7 +234,7 @@ export function removeAccount(t: Pick<AppToolkit, 'name'>, c: AppConnection, nam
     confirmLabel: 'Remove',
     danger: true,
     onConfirm: async () => {
-      await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: `Couldn't remove ${name}` });
+      await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: lo('labib.lo.apps.removeFailed', { name }) });
       await loadConnections();
     },
   });
@@ -242,15 +243,13 @@ export function removeAccount(t: Pick<AppToolkit, 'name'>, c: AppConnection, nam
 export function disconnect(t: Pick<AppToolkit, 'name'>, conns: AppConnection[]): void {
   const several = conns.filter((c) => c.status === 'ACTIVE').length > 1 ? `${conns.length === 2 ? 'both' : `all ${conns.length}`} ${t.name} accounts` : t.name;
   confirm({
-    title: `Disconnect ${t.name}?`,
-    body: conns.every((c) => isDirectApp(c.slug))
-      ? `Your bots lose access to ${t.name}. You can add it again any time.`
-      : `Your bots lose access to ${several}. You can add it again any time.`,
-    confirmLabel: 'Disconnect',
+    title: lo('labib.lo.apps.disconnectTitle', { app: t.name }),
+    body: lo('labib.lo.apps.disconnectBody', { app: conns.every((c) => isDirectApp(c.slug)) ? t.name : several }),
+    confirmLabel: lo('labib.lo.apps.disconnect'),
     danger: true,
     onConfirm: async () => {
       for (const c of conns) {
-        if (!(await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: `Couldn't disconnect ${t.name}` }))) break;
+        if (!(await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: lo('labib.lo.apps.disconnectFailed', { app: t.name }) }))) break;
       }
       await loadConnections();
     },
@@ -268,9 +267,9 @@ export async function signIn(): Promise<void> {
 /** Signs out of Composio on this computer, after a confirm (the connections stay in the account): "Disconnect all apps". */
 export function signOut(): void {
   confirm({
-    title: 'Disconnect all apps?',
-    body: 'Your bots lose access to every connected app until you connect one again.',
-    confirmLabel: 'Disconnect all',
+    title: lo('labib.lo.apps.signOutTitle'),
+    body: lo('labib.lo.apps.signOutBody'),
+    confirmLabel: lo('labib.lo.apps.signOutConfirm'),
     danger: true,
     onConfirm: async () => {
       const s = await call('apps.signOut', undefined, { errorTitle: "Couldn't sign out" });

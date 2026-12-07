@@ -21,6 +21,7 @@ import type { ComputerStatus, Message, Part, ToolContent, Thread } from '@appubo
 import type { ToolCallPart } from '@appubot/chat-core';
 import type { AppState, Conversation } from '../../lib/store';
 import { LOCAL_PREFIX, isLocalId, type QueuedSend } from '../../lib/outbox';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 const VERSION = 1;
 /** recent chats whose messages are kept, and how many of each */
@@ -204,7 +205,7 @@ export function restoreComputer(json: string, now = Date.now()): RestoredCompute
   const outbox = (Array.isArray(d.outbox) ? d.outbox : [])
     .filter((q) => q && typeof q.localId === 'string' && q.localId.startsWith(LOCAL_PREFIX) && typeof q.threadId === 'string')
     // one older than QUEUED_MAX_AGE_MS waits for the person's Try again; the rest go out once the computer answers
-    .map((q): QueuedSend => (q.state === 'failed' || now - q.sentAt > QUEUED_MAX_AGE_MS ? { ...q, state: 'failed', error: q.error ?? 'Not sent' } : { ...q, state: 'queued', error: undefined }));
+    .map((q): QueuedSend => (q.state === 'failed' || now - q.sentAt > QUEUED_MAX_AGE_MS ? { ...q, state: 'failed', error: q.error ?? lo('labib.lo.send.notSent') } : { ...q, state: 'queued', error: undefined }));
   return { state: { ...stateOf(d), hydrated: true }, outbox, savedAt: d.savedAt };
 }
 

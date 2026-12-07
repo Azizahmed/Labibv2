@@ -78,6 +78,8 @@ export interface MockOptions {
   thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'cards' | 'office' | 'restarted' | 'gone'; // LABIB: 'cards', a bot's cards; 'office', the Office manager's approval cards; 'restarted' / 'gone', a question Labib's restart closed / one this window still shows open (Jadawel 1171 #85)
   /** `?longname=1`: Appu has a very long name (truncation in the header, roster and composer) */
   longName: boolean;
+  /** LABIB: every send is turned away (`?unsent=1`), so a message shows "Not sent" and its actions */
+  unsent: boolean;
   /**
    * `?followups=1..4`: the newest reply of Appu's main chat came with that many follow-ups of the bot's own (the first
    * pills under it), and so does every reply the mock bot gives after it
@@ -138,6 +140,7 @@ export function readOptions(): MockOptions {
     // LABIB: the preview's Labib switches (cards, the Office manager)
     thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', /* LABIB */ 'cards', 'office', 'restarted', 'gone'] as const).find((x) => x === q.get('thread')),
     longName: q.get('longname') === '1',
+    unsent: q.get('unsent') === '1', // LABIB: every send is turned away, so a message shows "Not sent" and its actions
     followUps: Math.max(0, Math.min(4, Number(q.get('followups')) || 0)),
     pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
     profile: q.get('profile')?.trim() || undefined,

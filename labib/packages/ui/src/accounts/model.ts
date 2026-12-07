@@ -52,7 +52,7 @@ export function accountMenu(a: Pick<AgentAccount, 'isDefault'>, readOnly: boolea
 /** the bots on it, as faces: the first few drawn, how many more, and every name for its tooltip */
 export function facesOf<B extends Pick<Bot, 'id' | 'name'>>(a: Pick<AgentAccount, 'usedBy'>, bots: readonly B[], shown = 4): { faces: B[]; more: number; names: string } {
   const on = a.usedBy.flatMap((id) => bots.filter((b) => b.id === id));
-  return { faces: on.slice(0, shown), more: Math.max(0, on.length - shown), names: on.map((b) => b.name).join('، ') };
+  return { faces: on.slice(0, shown), more: Math.max(0, on.length - shown), names: on.map((b) => `\u2068${b.name}\u2069`).join('، ') }; // each name isolated (FSI … PDI): English names keep their order in Arabic
 }
 
 const locale = (lang: Lang): string => (lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB');

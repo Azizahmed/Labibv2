@@ -1,4 +1,4 @@
-import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
+import { useT, t as say, useLocale } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
 // Prompt composer (Synara's chat composer, MIT; behaviour from Akeru's BotPromptComposer): a raised glass pill with
 // + at the left (it attaches files, nothing else), the editor (one line, growing with the draft) and at the right the
 // mic (dictation: what you say is added to the draft) and the round button: send, voice mode while the draft is empty
@@ -42,6 +42,7 @@ import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, type QuoteRequest } from './QuoteSelection';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 export interface ComposerProps {
   thread?: Thread;
@@ -205,6 +206,7 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
   onBlobs?: (files: globalThis.File[]) => void;
   focus: RefObject<HTMLTextAreaElement | null>;
 }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const t = useT();
   const attach = async () => {
     if (onBlobs) { pickBrowserFiles(onBlobs); return; }
@@ -232,7 +234,7 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
         </button>
       )}
       items={[
-        ...(files ? [{ label: 'Attach files…', icon: Paperclip, onSelect: () => void attach() }, 'separator' as const] : []),
+        ...(files ? [{ label: lo('labib.lo.chat.attachFiles'), icon: Paperclip, onSelect: () => void attach() }, 'separator' as const] : []),
         ...extra,
       ]}
     />
@@ -442,7 +444,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** Files to carry over to a remote computer (the size check happens here, so a file too big is refused at once). */
   const keepFiles = useCallback((picked: globalThis.File[]) => {
     const big = tooBig(picked);
-    if (big) pushToast({ title: `${big.name} is too big to attach`, body: 'Files up to 200 MB can be sent to your Labib computer.', level: 'error' });
+    if (big) pushToast({ title: lo('labib.lo.chat.tooBig', { name: big.name }), body: lo('labib.lo.chat.tooBigBody'), level: 'error' });
     const ok = picked.filter((f) => f !== big);
     if (ok.length) setFiles((cur) => [...cur, ...ok]);
   }, []);
@@ -458,7 +460,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     else {
       const found = others.map((f) => native().pathForFile(f)).filter(Boolean);
       if (found.length) setPaths((cur) => Array.from(new Set([...cur, ...found])));
-      if (found.length < others.length) pushToast({ title: 'Use + to attach files', body: 'Some of these files couldn’t be attached here.', level: 'info' });
+      if (found.length < others.length) pushToast({ title: lo('labib.lo.chat.usePlus'), body: lo('labib.lo.chat.usePlusBody'), level: 'info' });
     }
     // pictures too big for the agent are shrunk, HEIC converted; one by one, so big photos aren't all decoded at once
     const failed: globalThis.File[] = [];
@@ -469,11 +471,11 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     }
     if (!failed.length) return;
     // what can't go in as an image still reaches the bot as a file
-    if (remote) { keepFiles(failed); pushToast({ title: 'Attached as a file', body: 'This picture couldn’t go in as an image, so the bot gets the file to open.', level: 'info' }); return; }
+    if (remote) { keepFiles(failed); pushToast({ title: lo('labib.lo.chat.asFile'), body: lo('labib.lo.chat.asFileBody'), level: 'info' }); return; }
     const asFiles = failed.map((f) => native().pathForFile(f)).filter(Boolean);
     if (asFiles.length) setPaths((cur) => Array.from(new Set([...cur, ...asFiles])));
-    if (asFiles.length === failed.length) pushToast({ title: 'Attached as a file', body: 'This picture couldn’t go in as an image, so the bot gets the file to open.', level: 'info' });
-    else pushToast({ title: 'Could not attach image', body: 'This picture couldn’t be read here. Save it to a file and attach it with +.', level: 'error' });
+    if (asFiles.length === failed.length) pushToast({ title: lo('labib.lo.chat.asFile'), body: lo('labib.lo.chat.asFileBody'), level: 'info' });
+    else pushToast({ title: lo('labib.lo.chat.imageFailed'), body: lo('labib.lo.chat.imageFailedBody'), level: 'error' });
   };
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {

@@ -17,6 +17,7 @@ import { CLOUD_READY_TIMEOUT_MS } from '@appubot/client';
 import { LOCAL_PREFIX, TRANSIENT_CODES, isLocalId, localMessages, localTime, newLocalId, type LocalFile } from '@appubot/chat-core';
 import type { Message } from '@appubot/protocol';
 import { GatewayError, errorMessage, uploadTo, type GatewayLike } from './gateway';
+import { t as lo } from './i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 export { LOCAL_PREFIX, isLocalId, newLocalId };
 
@@ -261,8 +262,7 @@ export function failWaiting(reason: string, key: string | null = screenKey()): v
 /** after the connection dropped mid-send, the next try (unless the computer's hello comes first) */
 const RETRY_MS = 1000;
 
-const noAnswer = (key: string): string =>
-  key === MAC_KEY ? 'Labib didn’t answer in time. Try again.' : 'Your Labib computer didn’t answer in time. Try again.';
+const noAnswer = (key: string): string => lo(key === MAC_KEY ? 'labib.lo.send.noAnswerLabib' : 'labib.lo.send.noAnswerComputer');
 
 /** Upload what a message carries that isn't uploaded yet; returns the attachments, or throws. */
 async function uploadFiles(c: GatewayLike, q: QueuedSend): Promise<{ id: string }[]> {
@@ -317,7 +317,7 @@ export function pumpOutbox(now = Date.now()): void {
             if (!useOutbox.getState().sends[cur.localId]) continue;
           } else if (cur.files?.length && !cur.blobs?.length && attachments.length < cur.files.length) {
             // its files' bytes are gone (it came back from a saved copy): it can't go as it was
-            markFailed(cur, 'Attach the files again to send this.');
+            markFailed(cur, lo('labib.lo.send.reattach'));
             continue;
           }
           patch(cur.localId, { state: 'sending' });

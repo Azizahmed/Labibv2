@@ -24,6 +24,7 @@ import { SettingsChart } from '../../features/settings/settingsIcons'; // LABIB:
 import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
+import { listWords } from '@labib/ui/appWords'; // LABIB: names joined in the interface's language
 
 /** a sub-page of the palette: a list to pick from, which the root search reaches too ("Theme: Dark") */
 type PageId = 'theme' | 'model' | 'effort' | 'new-thread' | 'settings';
@@ -289,7 +290,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     const groupRows: Row[] = [...(groups ?? [])]
       .sort((x, y) => (y.lastActiveAt ?? y.createdAt) - (x.lastActiveAt ?? x.createdAt))
       .map((x) => {
-        const members = x.botIds.map(botName).filter(Boolean).join(', ');
+        const members = listWords(x.botIds.map(botName).filter(Boolean)); // LABIB: «Ada وBen», each name isolated
         return { key: `group:${x.id}`, icon: Users, label: x.name, sub: x.lastMessagePreview ? stripMarkdown(x.lastMessagePreview) : members, time: x.lastActiveAt, find: [keywords(members, 0.4)], run: () => ui.selectGroup(x.id), verb: 'Open' };
       });
     const actionRows = actions(selectedBotId, sub);
@@ -504,17 +505,17 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
                   {r.hit ? (
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="flex min-w-0 items-baseline gap-2">
-                        <span className="truncate text-copy text-fg">{r.label}</span>
-                        {r.sub ? <span className="max-w-[45%] shrink-0 truncate text-note text-muted/80">{r.sub}</span> : null}
+                        <span dir="auto" className="truncate text-copy text-fg">{r.label}</span>
+                        {r.sub ? <span dir="auto" className="max-w-[45%] shrink-0 truncate text-note text-muted/80">{r.sub}</span> : null}
                       </span>
-                      <span className="truncate text-note text-muted">
+                      <span dir="auto" className="truncate text-note text-muted">
                         <span className="font-medium text-fg-2">{r.hit.who}:</span> <Marked text={r.hit.text} ranges={r.hit.ranges} />
                       </span>
                     </span>
                   ) : (
                     <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                      <span className="max-w-[65%] shrink-0 truncate text-copy text-fg"><Marked text={r.label} ranges={r.ranges} /></span>
-                      {r.sub ? <span className="min-w-0 truncate text-note text-muted">{r.sub}</span> : null}
+                      <span dir="auto" className="max-w-[65%] shrink-0 truncate text-copy text-fg"><Marked text={r.label} ranges={r.ranges} /></span>
+                      {r.sub ? <span dir="auto" className="min-w-0 truncate text-note text-muted">{r.sub}</span> : null}
                     </span>
                   )}
                   {r.time ? <span className="shrink-0 text-note tabular-nums text-muted">{ageWords(r.time) /* LABIB: «4 د» in Arabic */}</span> : null}

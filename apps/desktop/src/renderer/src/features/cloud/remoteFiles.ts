@@ -20,6 +20,7 @@ import { cloudConnection, useCloud } from './cloudAccount';
 import { forgetLegacyPages } from './remotePages';
 import { RemoteFileLoader, THUMB_EDGE, computerKey, lostComputers, previewable, refKey, remoteRef, type RemoteFileDeps, type RemoteProgress, type RemoteRef } from './remoteFileCore';
 import { forgetShown } from '../../lib/imageCache';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 export { progressLabel } from './remoteFileCore';
 
@@ -245,7 +246,7 @@ export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | '
     if (got.path && typeof rf === 'function') await rf({ op: 'open', ref });
     else if (got.bytes) browserSave(got.bytes, ref.name, file.mimeType);
   } catch (e) {
-    pushToast({ level: 'error', title: `Could not open ${file.name}`, body: errorMessage(e) });
+    pushToast({ level: 'error', title: lo('labib.lo.chat.openNamedFailed', { name: file.name }), body: errorMessage(e) });
   }
 }
 
@@ -259,7 +260,7 @@ export async function downloadRemoteFile(file: Partial<Pick<FileAttachment, 'id'
     if (got.path && typeof rf === 'function') await rf({ op: 'download', ref });
     else if (got.bytes) browserSave(got.bytes, ref.name, file.mimeType);
   } catch (e) {
-    pushToast({ level: 'error', title: `Could not download ${file.name}`, body: errorMessage(e) });
+    pushToast({ level: 'error', title: lo('labib.lo.chat.downloadNamedFailed', { name: file.name }), body: errorMessage(e) });
   }
 }
 

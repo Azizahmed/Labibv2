@@ -12,6 +12,7 @@ import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSe
 import { optimistic, settleChange, showChanges } from './optimistic';
 import { drafts } from '../features/chat/attachments';
 import { t } from './i18n'; // LABIB: an answer that didn't go, in the interface's language
+import { t as lo } from './i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
 export const FIRST_PAGE = 100;
@@ -85,7 +86,7 @@ export async function loadConversation(threadId: string): Promise<void> {
       return;
     }
     loadTries.delete(threadId);
-    pushToast({ title: 'Could not load the thread', body: errorMessage(e), level: 'error' });
+    pushToast({ title: lo('labib.lo.thread.loadFailed'), body: errorMessage(e), level: 'error' });
   }
 }
 
@@ -166,7 +167,7 @@ export function openBotDetails(botId: string): void {
 export async function openThread(threadId: string): Promise<void> {
   let t = getState().threads.find((x) => x.id === threadId);
   if (!t) {
-    const res = await call('threads.get', { id: threadId }, { errorTitle: 'Could not open the thread' });
+    const res = await call('threads.get', { id: threadId }, { errorTitle: lo('labib.lo.thread.openFailed') });
     if (!res) return;
     upsertThreads([res.thread]);
     t = res.thread;
@@ -420,7 +421,7 @@ export async function renameThread(threadId: string, title: string): Promise<boo
   const res = await optimistic(
     [{ kind: 'patch', coll: 'threads', id: threadId, fields: { title: next } }],
     () => whenUp(() => rpc('threads.rename', { id: threadId, title: next })),
-    { errorTitle: 'Could not rename the thread', answered: (r) => ({ coll: 'threads', entity: r }) },
+    { errorTitle: lo('labib.lo.thread.renameFailed'), answered: (r) => ({ coll: 'threads', entity: r }) },
   );
   return !!res;
 }
@@ -430,16 +431,16 @@ export function deleteThread(threadId: string): void {
   const s = getState();
   const t = s.threads.find((x) => x.id === threadId);
   if (!t) return;
-  const bot = s.bots.find((b) => b.id === t.botId)?.name ?? 'the bot';
+  const bot = s.bots.find((b) => b.id === t.botId)?.name ?? lo('labib.lo.thread.theBot');
   confirm({
-    title: 'Delete this thread?',
-    body: `Its messages are removed from Labib. What ${bot} saved to memory stays.`,
-    confirmLabel: 'Delete', danger: true,
+    title: lo('labib.lo.thread.deleteTitle'),
+    body: lo('labib.lo.thread.deleteBody', { bot }),
+    confirmLabel: lo('labib.lo.thread.delete'), danger: true,
     onConfirm: () => {
       void optimistic(
         [{ kind: 'remove', coll: 'threads', id: threadId }],
         () => whenUp(() => rpc('threads.delete', { id: threadId })),
-        { errorTitle: 'Could not delete the thread' },
+        { errorTitle: lo('labib.lo.thread.deleteFailed') },
       );
     },
   });
@@ -459,7 +460,7 @@ export function deleteBot(bot: { id: string; name: string }, opts: { body: strin
       void optimistic(
         [{ kind: 'remove', coll: 'bots', id: bot.id }],
         () => whenUp(() => rpc('bots.delete', { id: bot.id, ...(opts.deleteWorkspace !== undefined ? { deleteWorkspace: opts.deleteWorkspace } : {}) })),
-        { errorTitle: `Could not delete ${bot.name}` },
+        { errorTitle: lo('labib.lo.bot.deleteFailed', { name: bot.name }) },
       );
     },
   });

@@ -147,9 +147,10 @@ function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
-            <span className={ROW_NAME}>{group.name}</span>
+            <span dir="auto" className={ROW_NAME}>{group.name}</span>
           </span>
-          <span className={cn(ROW_PREVIEW, PREVIEW_INK)}>
+          {/* LABIB: a message keeps its own direction (dir="auto"); a line of ours with names in it stays in the window's */}
+          <span dir={!working.length && group.lastMessagePreview ? 'auto' : undefined} className={cn(ROW_PREVIEW, PREVIEW_INK)}>
             {working.length ? say('labib.app.c.working', { names: listWords(working) }) : group.lastMessagePreview || (members.length ? listWords(members.map((b) => b.name)) : say('labib.app.c.noBotsYet')) /* LABIB: Arabic */}
           </span>
         </span>
@@ -236,12 +237,12 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
         <BotAvatar bot={bot} size={AVATAR} presence={presence} compact mood={presence === 'working' ? work ?? 'working' : undefined} />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
-            <span className={ROW_NAME}>{bot.name}</span>
+            <span dir="auto" className={ROW_NAME}>{bot.name}</span>
             <LabibAgentMark botId={bot.id} /* LABIB: Labib's own agent's badge (item 49) */ />
             <span className="min-w-1 flex-1" />
             {unread ? <span role="img" aria-label={say('labib.chat.unread') /* LABIB: Arabic */} className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
           </span>
-          <span className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
+          <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
             {rosterPreviewWords(bot, latest, presence) /* LABIB: in the interface's language */}
           </span>
         </span>
@@ -370,7 +371,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
         className={cn(rowClass, onScreen ? 'font-medium text-fg' : unread ? 'text-fg-2 hover:text-fg' : 'text-muted hover:text-fg-2')}
       >
         {/* the thread on screen is the one in full ink (unread ones have their dot) */}
-        <span className="min-w-0 flex-1 truncate">{threadTitle(t)}</span>
+        <span dir="auto" className="min-w-0 flex-1 truncate">{threadTitle(t)}</span>
         {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
         {/* LABIB: in the interface's language */}
         {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}

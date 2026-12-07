@@ -4,8 +4,9 @@ import { formatTokens } from '@appubot/chat-core';
 import { Button, Popover, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { wantCommands } from './threadCommands';
-import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /*
  * How full the chat's context is (Synara's ring beside the model): the agent's own count (`Thread.context`, from ACP
@@ -17,6 +18,7 @@ const R = 7;
 const C = 2 * Math.PI * R;
 
 export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?: Thread; bot?: Bot }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const ctx = thread?.context;
@@ -26,11 +28,11 @@ export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?:
   const tone = share >= 0.95 ? 'text-danger' : share >= 0.8 ? 'text-warning' : 'text-fg-2';
   const canCompact = thread.commands.some((c) => c.name === 'compact');
   const busy = thread.status === 'running' || thread.status === 'waiting';
-  const name = bot?.name ?? 'The bot';
+  const name = bot?.name ?? lo('labib.lo.chat.theBot');
 
   const compact = async () => {
     setOpen(false);
-    await call('chat.send', { threadId: thread.id, text: '/compact', attachments: [], images: [] }, { errorTitle: 'Could not compact the chat' });
+    await call('chat.send', { threadId: thread.id, text: '/compact', attachments: [], images: [] }, { errorTitle: lo('labib.lo.chat.compactFailed') });
   };
 
   return (

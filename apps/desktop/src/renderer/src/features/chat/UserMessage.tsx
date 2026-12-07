@@ -10,7 +10,7 @@ import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/
 import { Icon } from '../../components/ui';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
-import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
+import { useT, t as say, useLocale } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
 import { useStore } from '../../lib/store';
 import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from './Bubble';
@@ -23,6 +23,7 @@ import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
@@ -40,18 +41,18 @@ function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' 
 function waitingText(q: QueuedSend): string {
   if (q.state === 'uploading') {
     const n = q.files?.length ?? 0;
-    return n > 1 ? `Uploading ${Math.min((q.uploaded ?? 0) + 1, n)} of ${n}…` : 'Uploading…';
+    return n > 1 ? lo('labib.lo.send.uploadingOf', { n: Math.min((q.uploaded ?? 0) + 1, n), total: n }) : lo('labib.lo.send.uploading');
   }
-  if (q.state === 'sending') return 'Sending…';
-  if (isLocalId(q.threadId)) return 'Starting the chat…';
-  return q.key === MAC_KEY ? 'Waiting for Labib…' : 'Waiting for your Labib computer…';
+  if (q.state === 'sending') return lo('labib.lo.send.sending');
+  if (isLocalId(q.threadId)) return lo('labib.lo.send.starting');
+  return lo(q.key === MAC_KEY ? 'labib.lo.send.waitLabib' : 'labib.lo.send.waitComputer');
 }
 
 /** A file's line on a message still on its way: uploaded, uploading, or waiting its turn. */
 function fileSending(q: QueuedSend, i: number): string {
   if (q.state === 'failed') return '';
-  if (i < (q.uploaded ?? 0)) return 'Uploaded';
-  return q.state === 'uploading' && i === (q.uploaded ?? 0) ? 'Uploading…' : '';
+  if (i < (q.uploaded ?? 0)) return lo('labib.lo.send.uploaded');
+  return q.state === 'uploading' && i === (q.uploaded ?? 0) ? lo('labib.lo.send.uploading') : '';
 }
 
 /** Under a message still on its way (lib/outbox.ts): a small clock once it has waited a second, or "Not sent". */
@@ -104,6 +105,7 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
 export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: { msg: Message; botName?: string; /** the bot is still on the job before it and reads it after (`WaitsForBot`) */ waiting?: boolean }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
   const botColor = useStore((s) => s.bots.find((b) => b.id === s.threads.find((t) => t.id === msg.threadId)?.botId)?.color);

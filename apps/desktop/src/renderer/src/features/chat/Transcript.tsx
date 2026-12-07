@@ -19,6 +19,7 @@ import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
 import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 import { separatorsWords } from '@labib/ui/chatWords'; // LABIB: the date between messages in the interface's language
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
  * loaded, `GROW` at a time, then loads older pages */
@@ -70,6 +71,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
   /** the first reply you hadn't seen when the chat opened: the NEW line goes above it */
   isNew?: boolean;
 }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const msg = useStore((s) => s.convo[threadId]?.byId[id]);
   // a message of yours the bot hasn't read yet because it is still on the job before it (only the chat's last few can be)
   const waiting = useStore((s) => {
@@ -402,7 +404,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         return page.messages.length;
       } catch (e) {
         // the connection dropping isn't worth a toast: scrolling up again once it's back asks again
-        if (!connectionDropped(e)) pushToast({ title: 'Could not load earlier messages', body: e instanceof Error ? e.message : undefined, level: 'error' });
+        if (!connectionDropped(e)) pushToast({ title: lo('labib.lo.chat.earlierFailed'), body: e instanceof Error ? e.message : undefined, level: 'error' });
         return 0;
       } finally {
         fetching.current = null;

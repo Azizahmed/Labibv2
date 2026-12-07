@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import type { SlashCommand } from '@appubot/protocol';
 import { ROW_ON, ROW_PRESS, cn } from '../../components/ui';
-import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 const NONE: SlashCommand[] = [];
 
@@ -14,6 +14,7 @@ export function filterCommands(commands: SlashCommand[], text: string): SlashCom
 
 /** Slash-command suggestions floating above the composer. */
 export const SlashMenu = memo(function SlashMenu({ items, active, onPick, onHover }: { items: SlashCommand[]; active: number; onPick: (c: SlashCommand) => void; onHover: (i: number) => void }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   if (!items.length) return null;
   return (
     // past 8 commands it scrolls (half of the 9th shows), following the one picked with the arrow keys

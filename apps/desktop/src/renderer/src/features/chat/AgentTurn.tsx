@@ -19,7 +19,7 @@ import { mcpAppsBridge } from './mcpAppsBridge'; // LABIB: MCP Apps
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { iso, stepWords } from '@labib/ui/appWords'; // LABIB: the working row in the interface's language (release check 6cb8435, Found B)
-import { useT, t as say, tn as sayN } from '../../lib/i18n'; // LABIB: in the interface's language (`say`: labib.app.c.*)
+import { useT, t as say, tn as sayN, useLocale } from '../../lib/i18n'; // LABIB: in the interface's language (`say`: labib.app.c.*)
 import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
 import { VoiceNote } from '../voice/VoiceNote';
@@ -281,6 +281,7 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
   /** what the bot is doing now, in plain words */
   step?: string;
 }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const thread = useStore((s) => s.threads.find((t) => t.id === threadId));
   const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? thread?.botId)));
   const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && t.source !== 'group' && t.status === 'waiting') : thread?.status === 'waiting'));
@@ -426,6 +427,7 @@ function useSettlePhase(streaming: boolean): Phase {
 }
 
 export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: Message; botName: string; cwd?: string }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const streaming = msg.status === 'streaming';
   // the answers view, always: `settings.chatView`'s Synara "everything" layout is no longer the desktop's (its switch was
   // hidden and the store moves it back to answers); the bot's work shows as the trail above the reply instead

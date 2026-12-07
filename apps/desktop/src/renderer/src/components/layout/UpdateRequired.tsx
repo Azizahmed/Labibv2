@@ -6,6 +6,7 @@ import { macCall, useAppUpdate } from '../../lib/thisMac';
 import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 import { STOPPED_MESSAGE } from '@appubot/chat-core'; // LABIB: the stop's own line, said in Arabic
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 const DOWNLOAD_PAGE = 'https://labib.azoz.cloud/download';
 
@@ -23,7 +24,7 @@ export function UpdateRequired() {
   const openDownloads = () => void native().openExternal(DOWNLOAD_PAGE);
   const checkAgain = async () => {
     setAsking(true);
-    await macCall('system.checkForUpdate', {}, { errorTitle: 'Could not check for updates' });
+    await macCall('system.checkForUpdate', {}, { errorTitle: lo('labib.lo.update.checkFailed') });
     setAsking(false);
   };
 

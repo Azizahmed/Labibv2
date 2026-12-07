@@ -9,6 +9,8 @@ import { setThreadEffort, setThreadFast, setThreadMode, setThreadModel, switchTh
 import { getState, useStore } from '../../lib/store';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { PermissionPicker } from '../providers/PermissionPicker';
+import { t as lo, useLocale } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
+import { iso } from '@labib/ui/appWords';
 
 /** The chat's permission mode, left of the footer like Synara's permissions trigger. */
 export const ModePicker = memo(function ModePicker({ thread: reported, variant = 'chrome', side = 'top', align, className, onMode }: {
@@ -16,6 +18,7 @@ export const ModePicker = memo(function ModePicker({ thread: reported, variant =
   /** told a pick after it went to the chat (the side panel saves it as the bot's own too) */
   onMode?: (modeId: string) => void;
 }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   // what was picked shows at once and stays while the computer catches up (lib/choices.ts)
   const thread = useThreadChoices(reported);
   const modes = thread?.modes ?? [];
@@ -43,9 +46,9 @@ function switchAgent(thread: Thread, providerId: string, modelId: string): void 
   if (!bot) return;
   const agent = s.providers.find((p) => p.id === providerId)?.name ?? providerId;
   confirm({
-    title: `Switch ${bot.name} to ${agent}?`,
-    body: `This chat continues on ${agent}.`,
-    confirmLabel: 'Switch',
+    title: lo('labib.lo.chat.switchTitle', { bot: iso(bot.name), agent: iso(agent) }),
+    body: lo('labib.lo.chat.switchBody', { agent: iso(agent) }),
+    confirmLabel: lo('labib.lo.chat.switch'),
     onConfirm: () => switchThreadAgent(thread, bot, providerId, modelId, agent),
   });
 }
@@ -56,6 +59,7 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
   /** told a model picked on the same agent after it went to the chat (the side panel saves it as the bot's own too) */
   onModel?: (modelId: string) => void;
 }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   // what was picked shows at once and stays while the computer catches up (lib/choices.ts)
   const thread = useThreadChoices(reported);
   // reset goes to Settings' effort for new bots (a pick here already becomes the bot's own effort)

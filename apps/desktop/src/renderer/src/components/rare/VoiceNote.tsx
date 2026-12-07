@@ -35,7 +35,7 @@ import {
   type Transition,
 } from "motion/react";
 import { cn } from "../ui/cn";
-import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
+import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 const GLOW: Transition = { duration: 0.5, ease: [0.22, 1, 0.36, 1] };
 const ICON: Transition = { type: "spring", duration: 0.34, bounce: 0.2 };
@@ -757,6 +757,7 @@ const Bars = memo(function Bars({
   metrics: (typeof SIZES)[keyof typeof SIZES];
   className: string;
 }) {
+  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   return (
     <div
       className="flex h-full w-full items-center"

@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import type { ProviderLimits } from '@appubot/protocol';
 import { call } from '../../lib/actions';
 import { getState, setState, useStore } from '../../lib/store';
+import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 let inflight: Promise<void> | null = null;
 let lastStaleAt = 0;
@@ -20,7 +21,7 @@ export function refreshLimits(mode: 'stale' | 'force' = 'stale', ids?: string[])
   if (mode === 'stale' && Date.now() - lastStaleAt < STALE_ASK_MS) return inflight ?? Promise.resolve();
   if (inflight && mode === 'stale') return inflight;
   lastStaleAt = Date.now();
-  const p = call('providers.limits', { refresh: mode, ...(ids ? { ids } : {}) }, { timeoutMs: 90_000, ...(mode === 'force' ? { errorTitle: 'Could not read the plan limits' } : {}) })
+  const p = call('providers.limits', { refresh: mode, ...(ids ? { ids } : {}) }, { timeoutMs: 90_000, ...(mode === 'force' ? { errorTitle: lo('labib.lo.providers.limitsFailed') } : {}) })
     .then((res) => {
       if (!res) return;
       if (ids) {
