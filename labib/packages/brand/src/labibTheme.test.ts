@@ -70,6 +70,26 @@ describe('the Labib theme’s CSS', () => {
     expect(css).toMatch(/font-family: 'Barlow Condensed'[^}]*unicode-range: U\+0000-024F/);
     expect(readFileSync(join(pkg, 'assets/fonts/BarlowCondensed-OFL.txt'), 'utf8')).toMatch(/^Copyright 2017 The Barlow Project Authors[\s\S]*SIL OPEN FONT LICENSE Version 1\.1/);
   });
+
+  it('draws Settings in the kit’s palette, not the reference’s greys, with tokens alone (wave 2, #7)', () => {
+    const sheet = rule('html[data-labib-theme="labib"] .settings-sheet');
+    // the page the cream (dark: the green-black ground), the menu down its side the sidebar's sunken tone, cards raised
+    expect(prop(sheet, '--ab-content')).toBe('var(--ab-tone-page)');
+    expect(prop(rule('html[data-labib-theme="labib"] .settings-sheet > nav'), 'background')).toBe('var(--ab-tone-side)');
+    expect(prop(sheet, '--st-card')).toBe('var(--ab-tone-raised)');
+    expect(prop(sheet, '--ab-fg')).toBe('var(--lb-ink)');
+    expect(prop(sheet, '--st-on')).toBe('var(--ab-accent)');
+    // every colour Settings fixes for itself (light and .dark) is the kit's here, and none of them a fixed colour
+    const settings = readFileSync(join(pkg, '../../../apps/desktop/src/renderer/src/features/settings/settings.css'), 'utf8');
+    const fixed = (selector: string) => {
+      const at = settings.indexOf(`${selector} {`);
+      return [...settings.slice(at, settings.indexOf('}', at)).matchAll(/(--[\w-]+):\s*#/g)].map((m) => m[1]!);
+    };
+    const greys = new Set([...fixed('.settings-sheet'), ...fixed('.dark .settings-sheet')]);
+    expect(greys.size).toBeGreaterThan(10);
+    for (const name of greys) expect(prop(sheet, name), name).toMatch(/^(?:var|color-mix)\(/);
+    expect(sheet).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+  });
 });
 
 describe('the logo', () => {
