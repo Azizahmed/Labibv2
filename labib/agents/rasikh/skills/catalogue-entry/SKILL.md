@@ -24,7 +24,7 @@ languages: en, ar
 
 **Starter:**
 - `@@@ agent` holds `engine` (claude-code | codex | openai-compatible | any), `skills` (up to 8 skill ids), `asks` (write, edit, delete, command, network), `face` and `temperament` (calm | warm | brisk | careful).
-- `@@@ en` holds `name` and `role`.
+- `@@@ en` holds `name`, `role` and `role line` (what it does in at most five words and 40 characters, shown under its name in the agents list; the agent can rewrite it with `set_role`).
 - `@@@ en work` is a bulleted body: what the agent does, and its guardrails.
 - `@@@ en first words` is what the agent says first.
 - `@@@ en question` holds `text` and `note`.
@@ -35,7 +35,7 @@ languages: en, ar
 - `@@@ room` holds `answers` (everyone | lead | auto), `hops` (1–10) and `lead` (a 1-based number). It is required when there are two or more agents.
 - `@@@ agent N` (N from 1 to 6, no gaps) holds the same fields as a starter's agent.
 - `@@@ en` holds `title`, `description` and `room`.
-- `@@@ en agent N` holds `name` and `role`.
+- `@@@ en agent N` holds `name`, `role` and `role line` (as a starter's).
 - `@@@ en agent N soul` is the agent's soul, at most 4000 characters.
 - Then the same sections again for `ar`.
 

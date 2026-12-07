@@ -30,7 +30,9 @@ export const pickAllowOnce = (options: Option[]): string | undefined => pickOpti
  */
 const OWN_TOOLS = new Set(['apps_search', 'apps_tool_schemas', 'ask_user', 'ask_form', 'vault_request', 'apps_request', 'telegram_request', 'send_message', 'show_page', 'send_voice', 'transcribe_audio', 'react', 'remember', 'update_memory', 'forget', 'read_memory', 'list_bots', 'get_bot', 'update_bot', 'create_bot', 'read_bot_history', 'list_routines', 'create_routine', 'update_routine', 'delete_routine', 'message_bot', 'message_bots', 'list_groups', 'post_to_group', 'create_group', 'start_goal', 'finish_goal', 'vault_list', 'vault_fill', 'vault_key',
   // LABIB: Share links (labib/packages/share): share_page asks the person on its own card, so no second ask before it
-  'share_page', 'list_shared_pages', 'revoke_shared_page']);
+  'share_page', 'list_shared_pages', 'revoke_shared_page',
+  // LABIB: a bot's own role line (wave 2 item 3): its own setting, like its memory
+  'set_role']);
 const SETUP_TOOLS = new Set([...OWN_TOOLS, 'save_skill']);
 
 /** The bridge tool a permission request is for (`mcp__appubot__ask_user`, `appubot.ask_user`, OpenCode's `appubot_ask_user`, Cursor's `appubot-ask_user: ask_user`…), if it is one. */

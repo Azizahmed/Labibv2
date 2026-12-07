@@ -435,6 +435,27 @@ export class AgentBridgeService {
     return this.ctx.s.groups.list().filter((g) => me.chief || g.botIds.includes(me.id)).map((g) => this.groupView(g));
   }
 
+  /**
+   * LABIB: the caller writes its own role line (`set_role`, wave 2 item 3), or with `group` the role line of a team it
+   * leads. Only ever its own: a `botId` that isn't the caller's is refused, and only the team's lead writes the team's.
+   * The line is checked by the protocol (`RoleText`: at most five words); it needs no Allow, like the bot's memory.
+   */
+  setRole(a: AgentContext, p: MethodParams<'agent.setRole'>): MethodResult<'agent.setRole'> {
+    if (p.botId && p.botId !== a.botId) throw new RpcError('forbidden', 'You can write only your own role line');
+    const me = this.bot(a);
+    if (p.group) {
+      const g = this.ctx.s.groups.find(p.group);
+      if (!g) throw notFound('Group', p.group);
+      const members = g.botIds.map((id) => this.ctx.s.bots.get(id)).filter((b): b is Bot => !!b).map((b) => ({ id: b.id, name: b.name, chief: b.chief }));
+      const lead = groupLead(g, members);
+      if (!lead || lead.id !== me.id) throw new RpcError('forbidden', lead ? `Only ${lead.name}, who leads ${g.name}, writes its role line` : `${g.name} has no lead to write its role line; the user can set it`);
+      this.ctx.s.groups.update(g.id, { role: p.role });
+      return { ok: true, role: p.role, group: g.id };
+    }
+    this.ctx.s.bots.update(me.id, { role: p.role });
+    return { ok: true, role: p.role };
+  }
+
   /** Post to a group from the caller's own chat (in a group turn its reply is posted by itself). */
   postToGroup(a: AgentContext, ref: string, text: string): MethodResult<'agent.groups.post'> {
     // inside a group's conversation the reply is the post (and counts toward the room's pause); a second way in would

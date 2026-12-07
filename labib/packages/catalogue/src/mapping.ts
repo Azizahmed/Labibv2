@@ -208,6 +208,8 @@ export interface ReadyParts {
   routines?: readonly RoutineDraft[];
   /** the catalogue entry it was hired from (`<team>:<n>` for a team's member); undefined: made from scratch */
   templateId?: string;
+  /** its role line (wave 2 item 3), at most five words: under its name in the agents list until it writes its own */
+  roleLine?: string;
 }
 
 /** The routines of a plan with their words in one language, paired by order. */
@@ -228,6 +230,7 @@ export function makeBotDraft(
     providerId: providerFor(plan.engine, opts.availableProviders),
     create: {
       name, job: role, instructions, ...interimLook(face), avatarStyle: faceToStyle(face), ...(mode ? { modeId: mode } : {}),
+      ...(parts.roleLine ? { role: parts.roleLine } : {}),
       // the health check knows a hired ready agent by this (and a scratch agent that was given apps by its apps)
       ...(parts.templateId || apps.length > 0 ? { template: { id: parts.templateId ?? 'scratch', apps } } : {}),
     },
@@ -246,7 +249,7 @@ export function planTeam(catalogue: Catalogue, entry: TeamEntry, lang: Lang, opt
     const instructions = composeSoul({ name: words.name, role: words.role, person: opts.person, temperament: 'calm', work: words.soul, arabic: lang === 'ar' });
     const skills = plan.skills.map((id) => skillDraft(catalogue, id, lang));
     return makeBotDraft(`${entry.id}:${i + 1}`, lang, words.name, words.role, instructions, plan, skills, opts, {
-      knowledge: words.knowledge, routines: routineDrafts(plan.routines, words.routines), templateId: `${entry.id}:${i + 1}`,
+      knowledge: words.knowledge, routines: routineDrafts(plan.routines, words.routines), templateId: `${entry.id}:${i + 1}`, roleLine: words.roleLine,
     });
   });
   let group: GroupDraft | undefined;
@@ -273,7 +276,7 @@ export function planStarter(catalogue: Catalogue, entry: StarterEntry, lang: Lan
   const instructions = composeSoul({ name: words.name, role: words.role, person: opts.person, temperament, work: words.work, arabic: lang === 'ar' });
   const skills = agent.skills.map((id) => skillDraft(catalogue, id, lang));
   const bot = makeBotDraft(`${entry.id}:1`, lang, words.name, words.role, instructions, agent, skills, opts, {
-    knowledge: words.knowledge, routines: routineDrafts(agent.routines, words.routines), templateId: entry.id,
+    knowledge: words.knowledge, routines: routineDrafts(agent.routines, words.routines), templateId: entry.id, roleLine: words.roleLine,
   });
   return { ...bot, temperament, firstWords: words.firstWords, question: words.question };
 }

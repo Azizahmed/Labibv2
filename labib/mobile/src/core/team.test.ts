@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { loadCatalogueFromDir } from '@labib/catalogue/node';
 import type { Bot, Message, Routine, Skill, Thread } from '@appubot/protocol';
 import {
-  NoEngine, agoParts, appWords, appsOffWith, engineFor, hireEngineOf, hireStarter, hireables, levelOf, ownLevelWarning, marketplace, modeFor, pluginsOf, requestFor,
+  NoEngine, agoParts, appWords, roleLine, appsOffWith, engineFor, hireEngineOf, hireStarter, hireables, levelOf, ownLevelWarning, marketplace, modeFor, pluginsOf, requestFor,
   routineRows, routineSlug, scheduleWords, shelves, teachDraft, teachPrompt, teamPinned, threadRows, whenWords,
 } from './team';
 import { translate, translatePlural, type MessageKey } from './i18n';
@@ -307,5 +307,15 @@ describe('the Team grid’s pinned row', () => {
   });
   test('nothing pinned: the grid as before', () => {
     expect(shape(teamPinned(rowsOf([]), 'manager'))).toEqual({ pinned: [], rest: ['appu', 'ledger', 'manager', 'inbox', 'notes'] });
+  });
+});
+
+describe('the role line (wave 2 item 3)', () => {
+  test('is the role, else the first five words of the job, else nothing, as the computer\'s agents list has it', () => {
+    expect(roleLine({ role: '  SEO   writer ', job: 'Writes the blog' })).toBe('SEO writer');
+    expect(roleLine({ role: 'جامع وثائق المؤشر', job: '' })).toBe('جامع وثائق المؤشر');
+    expect(roleLine({ job: 'Collects the NDI documents for every domain' })).toBe('Collects the NDI documents for…');
+    expect(roleLine({ job: '' })).toBe('');
+    expect(roleLine({ role: 'Answers customers' })).toBe('Answers customers');
   });
 });

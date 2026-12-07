@@ -160,6 +160,8 @@ describe('hiring from any step once named', () => {
         Methods['bots.create'].params.parse(params);
         expect(params.name).toBe(card.name);
         expect(params.job).toBe(card.role);
+        expect(params.role, `${card.id} ${lang}`).toBe(card.roleLine);
+        expect(card.roleLine).not.toBe('');
         expect(params.modeId).toBe('auto');
         expect(params.instructions).toContain(card.work);
         expect(hired.bot.skills.map((x) => x.id)).toEqual(card.skills.map((x) => x.id));
@@ -167,6 +169,14 @@ describe('hiring from any step once named', () => {
         expect(hired.question).toEqual(card.question);
       }
     }
+  });
+
+  it('drops the starter’s role line once the person rewrites the role, so the agent writes its own', () => {
+    const card = starterCards(catalogue, 'en').find((c) => c.id === 'translator')!;
+    const same = setRole(pickStarter(initialHire('en'), card), card.role);
+    expect(botCreateParams(hireDraft(same, catalogue).bot, 'claude-code').role).toBe('Arabic-English translator');
+    const changed = setRole(same, 'Translates legal contracts');
+    expect(botCreateParams(hireDraft(changed, catalogue).bot, 'claude-code').role).toBeUndefined();
   });
 
   it('hires from scratch from the Job step, using the Work step’s choices', () => {

@@ -369,6 +369,14 @@ export const botTools = {
     description: 'The groups you are in (every group, for a chief): bots that talk with each other in a room of their own to get work done together, each with its members and who leads it. The user makes groups in Labib; a message in a group reaches the bots it names with @Name, else the lead (the user\'s messages) or everyone (the lead\'s).',
     input: z.object({}),
   },
+  // LABIB: a role line (wave 2 item 3): the bot's own, or its group's when it leads it
+  set_role: {
+    description: 'Write your role line: what you do in at most five words ("Writer", "Marketing", "SEO writer", "NDI document collector"), in the user\'s language, shown under your name in Labib\'s list of agents. Write it from your job and instructions when you have none, and change it only when your work changes; the user may change it too. With `group` (a group you lead, by name or id from list_groups) it writes that group\'s role line instead. Only ever your own, or your group\'s.',
+    input: z.object({
+      role: z.string().min(1).max(40).describe('At most five words, e.g. "SEO writer"'),
+      group: z.string().min(1).optional().describe('A group you lead, by name or id: write its role line instead of yours'),
+    }),
+  },
   post_to_group: {
     description: 'Post a message to a group you are in (by name or id from list_groups), from your own chat: to hand the group work, ask a member something (@Name) or tell everyone (a lead\'s message with no @Name reaches every member). In a group conversation you don\'t need this: your reply is posted to the room by itself.',
     input: z.object({ group: z.string().min(1).describe("The group's name or id"), text: z.string().min(1).max(20000) }),

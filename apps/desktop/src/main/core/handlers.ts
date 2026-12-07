@@ -84,6 +84,8 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
   // LABIB: any agent session may knock; the handler below answers the Office manager's alone
   'agent.office',
+  // LABIB: a bot's own role line, or its team's when it leads it (set_role, wave 2 item 3); the core checks whose
+  'agent.setRole',
   // LABIB: a bot's cards (labib/packages/genui); the host only finds cards in the calling bot's own chat
   'agent.ui',
   // LABIB: WebMCP: a bot's web pages and their tools (`CoreDeps.web`); the host checks the tab's chat and the user's Allow
@@ -624,6 +626,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return { ok: true as const };
     },
     'agent.notify': (p, cx) => s.agentBridge.notify(agentCtx(cx), p.title, p.body),
+    'agent.setRole': (p, cx) => s.agentBridge.setRole(agentCtx(cx), p), // LABIB: a role line (wave 2 item 3)
     'agent.apps.search': (p, cx) => botApps(cx).search(agentCtx(cx).botId, p.queries),
     'agent.apps.schemas': (p, cx) => botApps(cx).schemas(agentCtx(cx).botId, p.tool_slugs),
     // LABIB: sending, posting, paying or deleting waits its countdown with Undo first (labib/packages/outward); a tool the

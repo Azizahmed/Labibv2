@@ -19,6 +19,8 @@ import { iso } from '@labib/ui/appWords';
 import { LabibAgentBadge } from '@labib/ui/labibAgent'; // LABIB: Labib's own agent's badge (item 49)
 import { useLabibAgent } from './LabibAgentHost';
 import { jobWords } from '@labib/ui/chatWords'; // the first bot's job, as the chat's rows say it
+import { ROLE_LIMITS, roleProblem } from '@appubot/protocol'; // LABIB: the role line's rule (wave 2 item 3)
+import { pushToast } from '../../lib/store';
 
 const NAME_MAX = 60;
 const JOB_MAX = 120;
@@ -129,6 +131,27 @@ export function InlineField({ value, placeholder, label, max, required, onSave, 
   );
 }
 
+/**
+ * LABIB: a role line changed where it stands (wave 2 item 3): an agent's under its name, or a team's in its panel. The
+ * agent writes its own; the person may change it here. More than five words is turned down with a word, not sent.
+ */
+export function RoleField({ id, value, placeholder, onSave }: { id: string; value: string | undefined; placeholder: string; onSave: (role: string) => void }) {
+  return (
+    <InlineField
+      key={`role:${id}`}
+      value={value ?? ''}
+      placeholder={placeholder}
+      label={t('labib.role.label')}
+      max={ROLE_LIMITS.chars}
+      onSave={(role) => {
+        if (roleProblem(role)) { pushToast({ title: t('labib.role.tooLong'), level: 'error' }); return; }
+        onSave(role);
+      }}
+      className="text-ui font-medium leading-snug text-fg-2"
+    />
+  );
+}
+
 export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
   const labib = useLabibAgent(bot.id); // LABIB: Labib's own agent: its name is fixed and wears the badge (item 49)
   return (
@@ -150,6 +173,8 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('labib.ft.bot.renameFailed') }) /* LABIB: in the interface's language */}
           className="font-display text-title font-medium tracking-heading text-fg"
         />}
+        {/* LABIB: its role line, in at most five words (wave 2 item 3): the agent writes it, the person may change it */}
+        <RoleField id={bot.id} value={bot.role} placeholder={t('labib.role.add')} onSave={(role) => void updateBot(bot, { role }, { errorTitle: t('labib.role.failed') })} />
         <InlineField
           key={`job:${bot.id}`}
           value={jobWords(bot.job ?? '') /* LABIB: in the interface's language */}

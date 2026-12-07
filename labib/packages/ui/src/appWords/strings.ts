@@ -151,6 +151,11 @@ export const APP_WORDS_EN: Table = {
   'labib.app.computer.on': 'Running and connected',
   'labib.app.computer.off': 'Not connected',
   'labib.app.computer.switchHint': 'Click to switch computers',
+  'labib.role.label': 'Role',
+  'labib.role.add': 'Add a role (up to five words)',
+  'labib.role.addTeam': 'Add the team’s role (up to five words)',
+  'labib.role.tooLong': 'A role is five words at most',
+  'labib.role.failed': 'Couldn’t save the role',
   'labib.app.computer.settingsFor': 'Settings for: {name}',
   // the bot setup makes, named in the interface's language on a first run (features/onboarding/AgentsStep.tsx)
   'labib.app.firstBotName': 'Labib',
@@ -290,6 +295,11 @@ export const APP_WORDS_AR: Table = {
   'labib.app.computer.on': 'يعمل ومتصل',
   'labib.app.computer.off': 'غير متصل',
   'labib.app.computer.switchHint': 'اضغط لتبديل الكمبيوتر',
+  'labib.role.label': 'الدور',
+  'labib.role.add': 'أضف دورًا (خمس كلمات على الأكثر)',
+  'labib.role.addTeam': 'أضف دور الفريق (خمس كلمات على الأكثر)',
+  'labib.role.tooLong': 'الدور خمس كلمات على الأكثر',
+  'labib.role.failed': 'تعذّر حفظ الدور',
   'labib.app.computer.settingsFor': 'إعدادات: {name}',
   'labib.app.firstBotName': 'لبيب',
 };

@@ -669,6 +669,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const next: Group = { ...prev, ...(p.patch.name !== undefined ? { name: p.patch.name } : {}), ...(p.patch.botIds ? { botIds: p.patch.botIds } : {}), updatedAt: Date.now() };
       if (p.patch.leadId !== undefined) { if (p.patch.leadId) next.leadId = p.patch.leadId; else delete next.leadId; }
       if (p.patch.pinned !== undefined) { if (p.patch.pinned) next.pinned = true; else delete next.pinned; }
+      if (p.patch.role !== undefined) { if (p.patch.role) next.role = p.patch.role; else delete next.role; } // LABIB: its role line
       if (p.patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
       else if (p.patch.providerId !== undefined) { if (p.patch.providerId !== prev.providerId) { delete next.modelId; delete next.effort; } next.providerId = p.patch.providerId; }
       if (p.patch.modelId !== undefined) { if (p.patch.modelId) next.modelId = p.patch.modelId; else delete next.modelId; }
@@ -1101,6 +1102,7 @@ export function createHandlers(g: MockGateway): Handlers {
       return OK;
     },
     'agent.say': () => ({ ok: true as const }),
+    'agent.setRole': (p) => ({ ok: true as const, role: p.role }), // LABIB: a bot's role line (wave 2 item 3)
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),
     'agent.apps.execute': () => ({ text: '{"successful":true}' }),

@@ -28,6 +28,7 @@ when: request
 @@@ en
 name: Hamad
 role: Keeps a small business's books in SAR and its ZATCA duties on time: VAT returns, e-invoicing and zakat
+role line: Bookkeeper and ZATCA filings
 
 @@@ en work
 - Keep simple books for the business in Saudi riyals: sales, expenses, VAT collected and paid, cash and bank, and what is owed both ways. Check them against the bank each month and list every difference.
@@ -76,6 +77,7 @@ I keep books but VAT is with my accountant
 @@@ ar
 name: حمد
 role: يمسك دفاتر المنشأة الصغيرة بالريال ويضبط التزاماتها لدى هيئة الزكاة والضريبة والجمارك في وقتها
+role line: الدفاتر والزكاة والضريبة
 
 @@@ ar work
 - أمسك للمنشأة دفاتر بسيطة بالريال السعودي: المبيعات، والمصروفات، والضريبة المحصلة والمدفوعة، والنقد والبنك، وما لها وما عليها. وطابقها مع البنك كل شهر واسرد كل فرق.

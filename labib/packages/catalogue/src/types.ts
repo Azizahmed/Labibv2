@@ -132,6 +132,8 @@ export interface RoutineWords {
 export interface AgentFace {
   name: string;
   role: string;
+  /** its role line: what it does in at most five words, under its name in the agents list (`role line:`); '' when none */
+  roleLine: string;
   /** how this member works, in its language (`@@@ <lang> agent N soul`; older files say `instructions`) */
   soul: string;
   /** the lines its memory starts with (`@@@ <lang> agent N knowledge`); empty: none */
@@ -176,6 +178,8 @@ export interface StarterFace {
   name: string;
   /** one line: what they do */
   role: string;
+  /** what they do in at most five words, under their name in the agents list (`role line:`); '' when none */
+  roleLine: string;
   /** what the job asks of them: carried into "How you work" of the soul */
   work: string;
   /** what they say first, waiting in their first conversation */

@@ -69,6 +69,8 @@ export interface StarterCard {
   lang: Lang;
   name: string;
   role: string;
+  /** what it does in at most five words, under its name in the agents list; '' when none */
+  roleLine: string;
   work: string;
   firstWords: string;
   question: FirstQuestion | undefined;
@@ -109,7 +111,7 @@ export function starterCards(c: Catalogue, lang: Lang): StarterCard[] {
     for (const f of Object.values(faces)) hay += ` ${f.name} ${f.role} ${f.work} ${f.routines.map((r) => r.name).join(' ')}`;
     for (const s of skills) hay += ` ${s.title} ${s.description}`;
     return {
-      id: entry.id, lang: l, name: face.name, role: face.role, work: face.work, firstWords: face.firstWords, question: face.question,
+      id: entry.id, lang: l, name: face.name, role: face.role, roleLine: face.roleLine, work: face.work, firstWords: face.firstWords, question: face.question,
       face: agent.face ?? DEFAULT_FACE, temperament, engine: agent.engine, asks: [...agent.asks], skills,
       knowledge: [...face.knowledge], routines: routineDrafts(agent.routines, face.routines), apps: [...agent.apps],
       tags: [...entry.tags], category: categoryOf(entry.tags), categories: categoriesOf(entry.tags), hay: foldForSearch(hay),
@@ -141,6 +143,8 @@ export interface Draft {
   starterId: string | undefined;
   name: string;
   role: string;
+  /** the starter's role line, kept until the person changes the role (then the agent writes its own) */
+  roleLine: string;
   face: FaceLine;
   /** what the soul starts from; undefined is a blank page */
   temperament: Temperament | undefined;
@@ -161,13 +165,13 @@ export interface Draft {
 
 /** Start from scratch: no name, the default face, the calm temperament. */
 export const scratchDraft = (face: FaceLine = DEFAULT_FACE): Draft => ({
-  starterId: undefined, name: '', role: '', face, temperament: 'calm', work: undefined, skills: [], greeting: undefined, question: undefined, fromName: '',
+  starterId: undefined, name: '', role: '', roleLine: '', face, temperament: 'calm', work: undefined, skills: [], greeting: undefined, question: undefined, fromName: '',
   knowledge: [], routines: [], apps: [],
 });
 
 /** Everything a starter says. */
 export const draftFromStarter = (c: StarterCard): Draft => ({
-  starterId: c.id, name: c.name, role: c.role, face: c.face, temperament: c.temperament,
+  starterId: c.id, name: c.name, role: c.role, roleLine: c.roleLine, face: c.face, temperament: c.temperament,
   work: c.work.trim() ? c.work : undefined, skills: [...c.skills], greeting: c.firstWords.trim() ? c.firstWords : undefined,
   question: c.question, fromName: c.name,
   knowledge: [...c.knowledge], routines: c.routines.map((r) => ({ ...r })), apps: [...c.apps],
@@ -266,7 +270,8 @@ export const goBack = (s: HireState): HireState => ({ ...s, step: prevStep(s.ste
 export const setQuery = (s: HireState, query: string): HireState => ({ ...s, query });
 export const setLang = (s: HireState, lang: Lang): HireState => ({ ...s, lang });
 export const setName = (s: HireState, name: string): HireState => ({ ...s, draft: { ...s.draft, name } });
-export const setRole = (s: HireState, role: string): HireState => ({ ...s, draft: { ...s.draft, role } });
+export const setRole = (s: HireState, role: string): HireState =>
+  ({ ...s, draft: { ...s.draft, role, roleLine: role === s.draft.role ? s.draft.roleLine : '' } });
 export const setFace = (s: HireState, face: FaceLine): HireState => ({ ...s, draft: { ...s.draft, face } });
 export const setTemperament = (s: HireState, temperament: Temperament | undefined): HireState => ({ ...s, draft: { ...s.draft, temperament } });
 export const setProvider = (s: HireState, providerId: string | undefined): HireState => ({ ...s, providerId });
@@ -321,7 +326,7 @@ export function hireDraft(s: HireState, c: Catalogue, opts: MappingOptions = {})
   const made = makeBotDraft(
     `${d.starterId ?? 'new'}:1`, arabic ? 'ar' : 'en', name, role, instructions,
     { engine: 'any', skills: [], asks: [], face: d.face, apps: d.apps, routines: [] }, skills, opts,
-    { knowledge: d.knowledge, routines: d.routines.filter((r) => r.what.trim()), templateId: d.starterId },
+    { knowledge: d.knowledge, routines: d.routines.filter((r) => r.what.trim()), templateId: d.starterId, roleLine: d.roleLine },
   );
   const bot: BotDraft = { ...made, providerId: s.providerId, create: { ...made.create, modeId: s.approval === 'auto' ? 'auto' : 'bypassPermissions' } };
   return { bot, greeting: greetingAs(d, name), question: d.question };

@@ -410,7 +410,16 @@ server.registerTool('list_groups', { description: B.list_groups.description, inp
   try {
     await waitConnected();
     const list = await client.call('agent.groups.list', {});
-    return text(list.length ? list.map((g) => `${g.name} (${g.id}): ${g.members.map((m) => m.name + (g.lead === m.name ? ' (lead)' : '')).join(', ')}${g.lastMessagePreview ? ` · last: ${g.lastMessagePreview}` : ''}`).join('\n') : 'No groups yet. The user makes them in Labib, or ask with create_group.');
+    // LABIB: and its role line, or that it has none yet (set_role writes it when you lead it)
+    return text(list.length ? list.map((g) => `${g.name} (${g.id}): ${g.members.map((m) => m.name + (g.lead === m.name ? ' (lead)' : '')).join(', ')}${g.role ? ` · role: ${g.role}` : ' · no role line yet'}${g.lastMessagePreview ? ` · last: ${g.lastMessagePreview}` : ''}`).join('\n') : 'No groups yet. The user makes them in Labib, or ask with create_group.');
+  } catch (e) { return err(e); }
+});
+// LABIB: a role line (wave 2 item 3): the core keeps it to the caller's own, or its group's when it leads it
+server.registerTool('set_role', { description: B.set_role.description, inputSchema: B.set_role.input.shape }, async ({ role, group }) => {
+  try {
+    await waitConnected();
+    const r = await client.call('agent.setRole', { role, ...(group ? { group } : {}) });
+    return text(r.group ? `The group's role line is now "${r.role}".` : `Your role line is now "${r.role}".`);
   } catch (e) { return err(e); }
 });
 server.registerTool('post_to_group', { description: B.post_to_group.description, inputSchema: B.post_to_group.input.shape }, async ({ group, text: t }) => {

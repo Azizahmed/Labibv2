@@ -82,6 +82,20 @@ export function agoParts(ts: number, now = Date.now()): { unit: 'now' | 'min' | 
   return d < 7 ? { unit: 'd', n: d } : { unit: 'date', n: 0 };
 }
 
+/* ---------- the role line ---------- */
+
+/**
+ * What an agent or a team does, in a few words (wave 2 item 3, as the computer's sidebar has it): its role line, or,
+ * until it has written one, the start of its job (its first five words, "…" when there is more); '' with neither.
+ * The Team grid shows it under each agent's name, and the Groups tab under each team's, in place of the last message.
+ */
+export function roleLine(x: { role?: string; job?: string }): string {
+  const role = x.role?.replace(/\s+/g, ' ').trim();
+  if (role) return role;
+  const words = (x.job ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  return words.length > 5 ? `${words.slice(0, 5).join(' ')}…` : words.join(' ');
+}
+
 /* ---------- the Team grid's pinned row ---------- */
 
 /** tiles in a row of the Team grid */
