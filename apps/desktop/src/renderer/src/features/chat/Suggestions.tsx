@@ -28,6 +28,7 @@ import { useVoiceRoute } from '../voice/macVoice';
 import { startVoice } from '../voice/useVoiceConversation';
 import { suggestionWords } from '@labib/ui/chatWords'; // LABIB: the pills in the interface's language
 import { t, useLocale } from '../../lib/i18n'; // LABIB: Arabic
+import { runDownloadsStarter } from '../settings/sections/folderStarter'; // LABIB: Tidy up my Downloads checks the folders first (wave 3, #3c)
 
 /**
  * One pill: an icon and what pressing it does, in a row that wraps (the owner's call, 2026-11-17). Its small ✕, shown
@@ -133,6 +134,8 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
   const followUpAway = (line: string) => { hiddenFollowUps.add(`${seed}\n${followUpKey(line)}`); hiddenRows.add(row); redraw((n) => n + 1); };
   const run = (id: SuggestionId, label: string, kind: 'ask' | 'setup') => {
     away(id);
+    // LABIB: Tidy up my Downloads folder checks the folders first (wave 3, #3c): Settings › Folders with Downloads ready
+    if (kind === 'ask' && id === 'downloads') { void runDownloadsStarter(bot.id, threadId, label); return; }
     if (kind === 'ask') { void sendMessage(bot.id, threadId, label, []); return; }
     switch (id) {
       case 'apps': ui.openApps(); break;

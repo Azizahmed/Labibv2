@@ -12,6 +12,7 @@ import { sendMessage } from '../../lib/actions';
 import { COMPUTER_USE, MACHINE, PLATFORM } from '../../lib/platform';
 import { ui, useStore } from '../../lib/store';
 import { StepShell } from './StepShell';
+import { runDownloadsStarter, useDownloadsToAllow } from '../settings/sections/folderStarter'; // LABIB: Tidy my Downloads checks the folders first
 
 const SHEETS = PLATFORM === 'darwin' ? 'Numbers' : PLATFORM === 'win32' ? 'Excel' : 'LibreOffice Calc';
 
@@ -19,8 +20,9 @@ const SHEETS = PLATFORM === 'darwin' ? 'Numbers' : PLATFORM === 'win32' ? 'Excel
  * what to try first: one that reads files, one in an app (computer use), one on a schedule. LABIB: in the window's
  * language, the prompt too, so the bot is asked in the language the person reads
  */
-const tries = (): { icon: IconComponent; title: string; prompt: string }[] => [
-  { icon: FolderSearch, title: t('labib.setup.done.tidy'), prompt: t('labib.setup.done.tidyPrompt') },
+const tries = (): { icon: IconComponent; title: string; prompt: string; downloads?: true }[] => [
+  // LABIB: `downloads`: it works in the person's Downloads, which agents may not open yet (wave 3, #3c)
+  { icon: FolderSearch, title: t('labib.setup.done.tidy'), prompt: t('labib.setup.done.tidyPrompt'), downloads: true },
   ...(COMPUTER_USE ? [{ icon: MousePointerClick, title: t('labib.setup.done.budget', { app: SHEETS }), prompt: t('labib.setup.done.budgetPrompt', { app: SHEETS }) }] : []),
   { icon: CalendarClock, title: t('labib.setup.done.briefing'), prompt: t('labib.setup.done.briefingPrompt') },
 ];
@@ -48,10 +50,18 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
   }, []);
 
   // a prompt goes first, so the bot answers it rather than greeting (it only greets an empty chat)
-  const tryIt = async (prompt: string) => {
+  // LABIB: Tidy my Downloads checks the folders first (wave 3, #3c): while Downloads isn't allowed, setup finishes and
+  // Settings › Folders opens with it ready to add; Allow sends the prompt then (folderStarter.ts)
+  const downloads = useDownloadsToAllow(bot?.id);
+  const tryIt = async (prompt: string, needsDownloads = false) => {
     if (!bot || sending) return;
     setSending(prompt);
     ui.selectBot(bot.id);
+    if (needsDownloads && downloads) {
+      if (await onFinish()) void runDownloadsStarter(bot.id, null, prompt);
+      else setSending(null);
+      return;
+    }
     const sent = await sendMessage(bot.id, null, prompt);
     if (!sent || !(await onFinish())) setSending(null);
   };
@@ -75,7 +85,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
       <div className={cn('grid w-full gap-3', TRY.length === 3 ? 'min-[760px]:grid-cols-3' : 'min-[760px]:grid-cols-2')}>
         {TRY.map((it, i) => (
           <motion.button
-            key={it.title} type="button" disabled={!bot || !!sending} onClick={() => void tryIt(it.prompt)}
+            key={it.title} type="button" disabled={!bot || !!sending} onClick={() => void tryIt(it.prompt, it.downloads) /* LABIB: Downloads checked first */}
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.15 + 0.07 * i, ease: [0.25, 1, 0.5, 1] }}
             className={cn(
               'glass-raised squircle group flex flex-col rounded-[18px] p-4 text-start hover:bg-surface-2 disabled:pointer-events-none',
@@ -87,7 +97,8 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
               {sending === it.prompt ? <Spinner size={14} className="text-muted" /> : <Icon icon={ArrowRight} size={15} className="text-muted opacity-0 transition-[opacity,translate] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />}
             </span>
             <span className="mt-3 text-copy font-medium text-fg">{it.title}</span>
-            <span className="mt-1 line-clamp-2 text-note leading-snug text-muted">{t('labib.setup.done.quoted', { prompt: it.prompt })}</span>
+            {/* LABIB: while Downloads isn't allowed, the card says one tap allows it first (wave 3, #3c) */}
+            <span className="mt-1 line-clamp-2 text-note leading-snug text-muted">{it.downloads && downloads ? t('labib.folders.downloadsFirst') : t('labib.setup.done.quoted', { prompt: it.prompt })}</span>
           </motion.button>
         ))}
       </div>
