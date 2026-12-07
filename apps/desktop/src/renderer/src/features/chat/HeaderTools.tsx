@@ -18,8 +18,12 @@ const PanelSide = createIcon(SidebarRightIcon, 'PanelSide');
 export const HEAD_ID = 'no-drag ab-pill flex h-10 min-w-0 max-w-full items-center gap-2 rounded-control-lg px-2.5 hover:bg-fg/5 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 /** the name: 14px medium, never shrunk before the role line */
 export const HEAD_NAME = 'max-w-[14rem] shrink-0 truncate text-copy font-medium leading-5 text-fg';
-/** the role line: muted and smaller, the first to give way */
-export const HEAD_ROLE = 'min-w-0 truncate text-note leading-5 text-muted';
+/**
+ * the role line: muted and smaller, the first to give way: cut short with an ellipsis at its own end where room runs
+ * short, and gone where the header is too narrow for more than a letter or two of it (LABIB, wave 3 follow-up: with
+ * the agent panel open it showed as "Y…"; `@container/head` is the header strip, `HEADER_STRIP`)
+ */
+export const HEAD_ROLE = 'hidden min-w-0 truncate text-note leading-5 text-muted @[22rem]/head:block';
 /** The row of icon buttons at the header's end. */
 export const HEAD_TOOLS = 'no-drag flex shrink-0 items-center gap-0.5';
 /** One icon button: 32px, muted, a soft fill under the pointer and while its panel is open. */

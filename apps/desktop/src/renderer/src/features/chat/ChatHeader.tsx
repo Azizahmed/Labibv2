@@ -28,7 +28,10 @@ export const CRUMB = 'ab-edge ab-pill no-drag squircle flex h-10 min-w-0 items-c
  * a drag region like the sidebar's strip beside it; at the window's right edge (no side panel) the buttons keep clear
  * of Windows' and Linux's window buttons (`--wco-end`, set by the caller; the left in Arabic).
  */
-export const HEADER_STRIP = 'app-header drag grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2 pe-3 ps-3';
+// LABIB: the end column never narrower than its buttons (wave 3 follow-up): with the agent panel open, two equal side
+// columns left the buttons less room than they take, and they spilled over the role line. Where room runs short the
+// middle gives way instead (the role line first, with its ellipsis), and the capsule sits a little off the middle.
+export const HEADER_STRIP = 'app-header @container/head drag grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(min-content,1fr)] items-center gap-2 pe-3 ps-3';
 /** The breadcrumb's capsule: the strip's middle column, holding its one crumb. */
 export const CRUMB_CAPSULE = 'no-drag flex min-w-0 max-w-full items-center';
 /** the crumb's content: an avatar of 24px (the bot, a group's members) and the name in 14px medium, 7.5px before the avatar and 13.5 after the name */
@@ -69,6 +72,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           label={t('labib.app.header.botAria', { bot: bot.name })}
         />
       </div>
+      {/* LABIB: the one-line header's end: a status, then the agent's buttons (HeaderTools, wave 3) */}
       <div className="flex min-w-0 items-center justify-end gap-2">
         {status ? <span className="min-w-0 shrink truncate text-note text-muted">{status}</span> : null}
         <HeaderButtons voice={hears ? () => startVoice(bot.id, thread?.id ?? null) : undefined} screen={remote} browser={!remote} />
