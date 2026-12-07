@@ -11,9 +11,9 @@ import { groupNoteWords } from '@labib/ui/groupNotes'; // LABIB: the room's date
 import { Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
 import { Copy, MoreHorizontal, Users } from '../../components/ui/icons'; // LABIB: the ⋯ menu's icons went with it (item 3)
-import { BotAvatar, Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { BotAvatar, Icon, Menu, cn, type MenuItem } from '../../components/ui'; // LABIB: no Tooltip, the header's buttons carry their own (wave 3 #2)
 import { GroupTile } from '../../components/layout/Sidebar';
-import { setState, ui, useStore } from '../../lib/store';
+import { useStore } from '../../lib/store'; // LABIB: the panel opens from HeaderTools (wave 3 #2)
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
 import { LiveElapsed } from '../chat/LiveTimer';
@@ -33,8 +33,11 @@ import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 // LABIB: no SENT_BUBBLE here, your message in a room is the chat's quiet bubble (wave 3 #1)
 import { AGENT_SIDE_BLOCK, AGENT_SIDE_COLUMN, AGENT_SIDE_NAME, SIDE_ROW, detailsAlign } from '../chat/chatSides'; // LABIB: English's sides in Arabic too (owner, wave 2 #2)
 import { pageIsRtl } from '../../components/ui/menuKeys';
-import { CRUMB, CRUMB_CAPSULE, CRUMB_LEAD, CRUMB_TEXT, HEADER_STRIP } from '../chat/ChatHeader';
+import { CRUMB_CAPSULE, HEADER_STRIP } from '../chat/ChatHeader'; // LABIB: the capsule's look went with wave 3 #2
 import { QUIET_BUBBLE, ReplyHead } from '../chat/ReplyHead'; // LABIB: the chat's look in a team's room too (wave 3 #1)
+import { HeaderButtons, HeaderIdentity } from '../chat/HeaderTools'; // LABIB: the chat's header in a team's room (wave 3 #2)
+import { roleLine } from '@labib/ui/appWords'; // LABIB: the team's role line in its header (wave 3 #2)
+import { useCloudLink } from '../cloud/cloudClient'; // LABIB: the screen button on a cloud computer only
 import { loadGroup, updateGroup, sendGroupMessage, stopGroup } from './groups'; // LABIB: New thread, Delete and the threads are the team panel's (item 3)
 
 
@@ -45,27 +48,19 @@ export function GroupHeader({ group }: { group: Group; chat: GroupChat }) {
   const allBots = useStore((s) => s.bots);
   const members = group.botIds.map((id) => allBots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const panelOpen = useStore((s) => s.rightOpen);
+  // LABIB: wave 3 #2: the team's tile, name and role line, and its icon buttons: the screen (its panel's Computer tab, a
+  // cloud computer only) and the team panel; a team has no call and no browser of its own
+  const remote = useCloudLink((s) => s.computer === 'cloud') || (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('screen'));
   return (
-    // the chat's own header (ChatHeader): a clear strip and the group alone in the capsule
+    // the chat's own header (ChatHeader): a clear strip, the team in its middle and its buttons at the end
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingInlineEnd: 'calc(12px + var(--wco-end))' }} /* LABIB: the window's buttons' side */>
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>
-      {/* LABIB: the team's name opens and closes the team's panel (TeamPanel) as a bot's name opens the bot's (item 3):
-          its threads, members, New thread, the computer's screen, Edit and Delete live there, not in a ⋯ menu */}
-      <Tooltip label={t(panelOpen ? 'labib.app.header.hideDetails' : 'labib.ft.team.details')}>
-        <button
-          type="button"
-          onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
-          aria-label={t('labib.app.header.botAria', { bot: group.name })}
-          aria-expanded={panelOpen}
-          className={cn(CRUMB, CRUMB_LEAD)}
-        >
-          <GroupTile members={members} size={24} bare />
-          <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{group.name}</span>
-        </button>
-      </Tooltip>
+        <HeaderIdentity picture={<GroupTile members={members} size={24} bare />} name={group.name} role={roleLine(group)} label={t('labib.app.header.botAria', { bot: group.name })} />
       </div>
-      <span aria-hidden />
+      <div className="flex min-w-0 items-center justify-end">
+        <HeaderButtons screen={remote} team />
+      </div>
     </header>
   );
 }

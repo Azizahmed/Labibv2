@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { cards } from '../../src/core/approvals';
 import { isBusy, replyHeads, rowsOf } from '../../src/core/chatView';
+import { roleLine } from '../../src/core/team';
 import { isConnected } from '../../src/core/conn';
 import { loadHistory, openThread, sendToBot, stopTurn } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
@@ -80,10 +81,10 @@ export default function BotChat() {
       onPress={bot ? () => { haptics.tick(); router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } : undefined}
     >
       {bot ? <BotFace bot={bot} size={24} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
-      <View style={{ flexShrink: 1 }}>
-        <AppText weight="semibold" size="small" numberOfLines={1} auto>{bot?.name ?? ''}</AppText>
-      </View>
+      <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 0, maxWidth: '60%' }}>{bot?.name ?? ''}</AppText>
       <LabibAgentBadge botId={bot?.id} />
+      {/* its short description on the same line, the first to give way (wave 3 #2, the desktop's header) */}
+      {bot && roleLine(bot) ? <AppText size="note" tone="muted" numberOfLines={1} auto style={{ flexShrink: 1 }}>{roleLine(bot)}</AppText> : null}
       {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }], marginStart: -4 }} /> : <Icon name="chevron-down" size={14} color={c.muted} />}
     </Pressable>
   );

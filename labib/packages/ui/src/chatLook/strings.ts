@@ -1,6 +1,7 @@
 /**
  * The chat's look of wave 3 (`labib.chatLook.*`): the line over an agent's reply ("worked 3.2 sec · 1 tool action")
- * and the button that opens its steps. Spread into i18n.ts.
+ * and the button that opens its steps (#1); the chat header's icon buttons and the agent panel's title (#2). Spread into
+ * i18n.ts.
  */
 type Table = Record<string, string>;
 
@@ -15,6 +16,15 @@ export const CHAT_LOOK_EN: Table = {
   'labib.chatLook.hr': 'hr',
   'labib.chatLook.day': 'd',
   'labib.chatLook.underSecond': 'under a second',
+  'labib.chatLook.header.voice': 'Talk by voice',
+  'labib.chatLook.header.screen': 'The computer’s screen',
+  'labib.chatLook.header.browser': 'Browser',
+  'labib.chatLook.header.openPanel': 'Open the agent panel',
+  'labib.chatLook.header.closePanel': 'Close the agent panel',
+  'labib.chatLook.header.openTeamPanel': 'Open the team panel',
+  'labib.chatLook.header.closeTeamPanel': 'Close the team panel',
+  'labib.chatLook.panel.agent': 'Agent',
+  'labib.chatLook.panel.team': 'Team',
 };
 
 export const CHAT_LOOK_AR: Table = {
@@ -32,4 +42,13 @@ export const CHAT_LOOK_AR: Table = {
   'labib.chatLook.hr': 'س',
   'labib.chatLook.day': 'ي',
   'labib.chatLook.underSecond': 'أقل من ثانية',
+  'labib.chatLook.header.voice': 'تحدّث بالصوت',
+  'labib.chatLook.header.screen': 'شاشة الكمبيوتر',
+  'labib.chatLook.header.browser': 'المتصفح',
+  'labib.chatLook.header.openPanel': 'افتح لوحة الوكيل',
+  'labib.chatLook.header.closePanel': 'أغلق لوحة الوكيل',
+  'labib.chatLook.header.openTeamPanel': 'افتح لوحة الفريق',
+  'labib.chatLook.header.closeTeamPanel': 'أغلق لوحة الفريق',
+  'labib.chatLook.panel.agent': 'الوكيل',
+  'labib.chatLook.panel.team': 'الفريق',
 };

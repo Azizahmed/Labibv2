@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { roomHeads, roomRows } from '../../src/core/chatView';
+import { roleLine } from '../../src/core/team';
 import { groupNoteWords } from '../../src/core/groupNotes';
 import { isConnected } from '../../src/core/conn';
 import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app';
@@ -47,9 +48,9 @@ export default function GroupRoom() {
   const head = (
     <View style={s.pill} accessibilityRole="header">
       <View style={{ flexDirection: 'row' }}>{members.map((b, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={22} /></View>)}</View>
-      <View style={{ flexShrink: 1 }}>
-        <AppText weight="semibold" size="small" numberOfLines={1} auto>{group?.name ?? ''}</AppText>
-      </View>
+      <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 0, maxWidth: '60%' }}>{group?.name ?? ''}</AppText>
+      {/* its short description on the same line, the first to give way (wave 3 #2, the desktop's header) */}
+      {group && roleLine(group) ? <AppText size="note" tone="muted" numberOfLines={1} auto style={{ flexShrink: 1 }}>{roleLine(group)}</AppText> : null}
       {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
     </View>
   );

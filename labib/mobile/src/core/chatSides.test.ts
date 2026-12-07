@@ -25,3 +25,13 @@ describe("the chat's sides (owner, wave 2 #2)", () => {
     expect(src).not.toMatch(/bot: \{[^}]*alignItems/);
   });
 });
+
+describe("the chat header's role line (owner, wave 3 #2)", () => {
+  it("shows an agent's and a team's short description on the name's line, muted and on one line", () => {
+    for (const file of ['../../app/bot/[id].tsx', '../../app/group/[id].tsx']) {
+      const src = readFileSync(join(__dirname, file), 'utf8');
+      expect(src).toContain("import { roleLine } from '../../src/core/team'");
+      expect(src).toMatch(/<AppText size="note" tone="muted" numberOfLines=\{1\} auto style=\{\{ flexShrink: 1 \}\}>\{roleLine\((bot|group)\)\}<\/AppText>/);
+    }
+  });
+});
