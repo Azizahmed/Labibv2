@@ -12,12 +12,13 @@ describe("the chat's sides (owner, wave 2 #2)", () => {
     expect(chatSides(true)).toEqual({ mine: 'flex-start', agent: 'flex-end', row: 'row-reverse', corner: 'end' });
   });
 
-  it('is what a chat and a room draw with: your column, the agent\'s column, its face and its corners', () => {
+  it('is what a chat and a room draw with: your column, the agent\'s column and its face (no bubble corners since wave 3)', () => {
     const src = readFileSync(join(__dirname, '../ui/Bubbles.tsx'), 'utf8');
     expect(src).toContain('chatSides(rtl)');
     expect(src).toMatch(/\[s\.mineWrap, \{ alignItems: side\.mine \}\]/);
     expect(src).toMatch(/\[s\.bot, \{ alignItems: side\.agent \}/);
-    expect(src).toContain('corners(spot, side.corner, radius.reply)');
+    // wave 3 #1: the agent's words are plain text, so no joined corners are left to keep on its side
+    expect(src).not.toContain('corners(spot');
     expect(src).toContain("flexDirection: side.row");
     // no fixed side left in the styles for either column
     expect(src).not.toMatch(/mineWrap: \{[^}]*alignItems/);

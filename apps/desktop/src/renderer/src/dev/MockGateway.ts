@@ -248,6 +248,7 @@ export class MockGateway implements GatewayLike {
     mockFoldersOption(this); // LABIB: `?folders=1|rules`
     mockFullAccessOption(this); // LABIB: `?fullaccess=panel|menu|settings|hire`
     if (this.opts.thread === 'media') void openThread(IDS.appuMedia);
+    if (this.opts.thread === 'voice') void openThread(IDS.appuVoice); // LABIB: wave 3 #1
     if (this.opts.thread === 'routines') void openThread(IDS.appuRoutines);
     if (this.opts.thread === 'work') void openThread(IDS.appuWork);
     if (this.opts.thread === 'failed') void openThread(IDS.appuFailed);

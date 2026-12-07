@@ -3,7 +3,7 @@ import { currentGroupChat } from '@appubot/protocol';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
-import { roomRows } from '../../src/core/chatView';
+import { roomHeads, roomRows } from '../../src/core/chatView';
 import { groupNoteWords } from '../../src/core/groupNotes';
 import { isConnected } from '../../src/core/conn';
 import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app';
@@ -37,7 +37,10 @@ export default function GroupRoom() {
   }, [id, chatId, connected]);
 
   // LABIB: the core's own notes in the room ("Goal paused: …", "Stopped.") in the app's language, as on the desktop
-  const rows = useMemo(() => roomRows(messages, t('chat.you')).map((r) => (r.author === 'system' ? { ...r, text: groupNoteWords(r.text, lang) } : r)).reverse(), [messages, t, lang]);
+  const inOrder = useMemo(() => roomRows(messages, t('chat.you')).map((r) => (r.author === 'system' ? { ...r, text: groupNoteWords(r.text, lang) } : r)), [messages, t, lang]);
+  const rows = useMemo(() => [...inOrder].reverse(), [inOrder]);
+  // a bot's face and name in its colour over the first of its run (wave 3 #1)
+  const heads = useMemo(() => roomHeads(inOrder), [inOrder]);
   const busy = (group?.working.length ?? 0) > 0;
   const members = useMemo(() => (group?.botIds ?? []).slice(0, 3).flatMap((b) => bots.find((x) => x.id === b) ?? []), [group, bots]);
 
@@ -73,7 +76,7 @@ export default function GroupRoom() {
           ListFooterComponent={state?.loading ? <ActivityIndicator style={{ padding: space.lg }} color={c.muted} /> : undefined}
           onEndReachedThreshold={0.4}
           onEndReached={() => { if (id && state?.loaded && state.hasMore) void loadGroupHistory(id, chatId); }}
-          renderItem={({ item }) => <RoomView row={item} bots={bots} />}
+          renderItem={({ item }) => <RoomView row={item} bots={bots} head={heads.has(item.id)} />}
           keyboardShouldPersistTaps="handled"
         />
         <Composer

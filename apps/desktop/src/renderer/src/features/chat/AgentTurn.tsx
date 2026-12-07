@@ -39,6 +39,8 @@ import { useStore } from '../../lib/store';
 import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
 import { WorkTrail } from './WorkTrail';
 import { Bubble, type BubbleSpot } from './Bubble';
+import { ReplyHead } from './ReplyHead'; // LABIB: the line over a reply, its picture, name and what it took (wave 3 #1)
+import { replyMetaWords } from '@labib/ui/chatLook'; // LABIB: "worked 3.2 sec · 1 tool action" in the interface's language
 
 /** How long a turn that just ended keeps its live layout before folding (Synara's ACTIVE_TURN_LAYOUT_SETTLE_DELAY_MS). */
 export const SETTLE_HOLD_MS = 180;
@@ -62,6 +64,10 @@ interface Ctx {
   folded?: boolean;
   /** the answers-only chat view: reply text sits in a bubble */
   bubble?: boolean;
+  /** LABIB: the answers view outside the Messages theme (wave 3 #1): the reply's text is plain on the page, no bubble */
+  flat?: boolean;
+  /** LABIB: the turn's words, so a voice reply's transcript shows under it only when they don't already say it */
+  said?: string;
   /** a settled reply's hover actions for one of its bubbles (by part index, with that bubble's text) */
   bubbleActions?: (index: number, text: string) => ReactNode;
   /** where each reply bubble sits in its run of bubbles (by part index), for its corners */
@@ -126,9 +132,9 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     case 'text': {
       if (!part.text.trim()) return null;
       const text = ctx.mentions ? linkMentions(part.text, ctx.mentions) : part.text;
-      return ctx.bubble
+      return ctx.bubble && !ctx.flat // LABIB: plain text outside the Messages theme (wave 3 #1)
         ? <ReplyBubble spot={ctx.bubbleRun?.get(index)} at={ctx.stampAt} actions={ctx.bubbleActions?.(index, part.text)}><ChatMarkdown text={text} streaming={isLast} /></ReplyBubble>
-        : <ChatMarkdown text={text} streaming={isLast} />;
+        : <ChatMarkdown text={text} streaming={isLast} className={ctx.flat ? 'chat-reply-flat' : undefined /* LABIB: a text message's type, no bubble (wave 3 #1) */} />;
     }
     case 'thought': return <ThoughtRow text={part.text} />;
     case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
@@ -138,7 +144,18 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     case 'component': return ctx.threadId && ctx.messageId ? <CardPart part={part} threadId={ctx.threadId} messageId={ctx.messageId} /> : null;
     case 'app': return <McpAppCard part={part} bridge={mcpAppsBridge} />; // LABIB: MCP Apps
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
-    case 'voice': return <VoiceNote part={part} color={ctx.botColor} className={cn('self-start', ctx.bubble && AGENT_SIDE_SELF)} />;
+    case 'voice': {
+      const note = <VoiceNote part={part} color={ctx.botColor} className={cn('self-start', ctx.bubble && AGENT_SIDE_SELF)} />;
+      // LABIB: the waveform with its transcript under it (wave 3 #1), unless the reply's own words already say it
+      const words = part.transcript?.trim();
+      if (!ctx.flat || !words || ctx.said?.includes(words)) return note;
+      return (
+        <div className={cn('flex w-fit max-w-full flex-col gap-1', AGENT_SIDE_BLOCK)}>
+          {note}
+          <p dir="auto" className="max-w-[264px] ps-1 text-copy leading-5 text-muted">{words}</p>
+        </div>
+      );
+    }
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
     case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} restarted={ctx.restarted} />;
     case 'system': return <Notice part={part} />;
@@ -338,7 +355,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
   const folded = { ...ctx, folded: true };
 
   return (
-    <div className={cn('group/turn flex flex-col', answers ? 'pb-3.5' : 'pb-2')}>
+    <div className={cn('group/turn flex flex-col', answers && ctx.flat && answerText ? 'pb-1.5' /* LABIB: the actions' row under the reply takes the rest (wave 3 #1) */ : answers ? 'pb-3.5' : 'pb-2')}>
       {fold !== 'none' && L.hasWork && !open ? (
         // the work as it read live, closing above the new header so the turn doesn't jump shut in one frame
         <div aria-hidden inert className="pointer-events-none mb-3 select-none">
@@ -359,7 +376,10 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
           <div aria-hidden className="h-px w-full bg-border" />
         </div>
       ) : null}
-      {answer.length && answers ? (
+      {answer.length && answers && ctx.flat ? (
+        // LABIB: plain text, the actions under it (wave 3 #1)
+        <Flow list={answer} ctx={ctx} />
+      ) : answer.length && answers ? (
         // its bubbles, each with its own actions on its right (copy copies that bubble; react reacts to the reply)
         <Flow
           list={answer}
@@ -371,6 +391,13 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       {changes.length && !answers ? <ChangesCard files={changes} cwd={cwd} /> : null}
       {/* your reaction stays visible under the reply; click it to take it back */}
       {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : cn('mt-1', answers && 'rtl:text-end') /* LABIB: under the reply, on the left in Arabic too */}><ReactionChip msg={msg} by="user" /></div> : null}
+      {answerText && answers && ctx.flat ? (
+        // LABIB: under the reply, small icon actions (react, copy, ⋯), shown while it is hovered (wave 3 #1); on the
+        // agent's side, the left, in Arabic too, in English's order so react stays first
+        <div className={cn('group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ms-[0.4375em] rtl:justify-end rtl:[&>div>*:first-child]:ms-0 rtl:[&>div>*:last-child]:-me-[0.4375em]')}>
+          <MessageActions text={answerText} msg={msg} at={endAt} side="right" physical sentLabel="Replied" className="group-hover/turn:opacity-100" />
+        </div>
+      ) : null}
       {answerText && !answers ? (
         // the full view: the same actions under the turn, shown while it is hovered; the first pulls left by its own
         // inset so its glyph lines up with the text
@@ -397,6 +424,37 @@ function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>;
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * LABIB: the line over a reply outside the Messages theme (wave 3 #1, ReplyHead.tsx): on the first reply of an agent's
+ * run its picture and name (another agent's answer in its colour), and on a settled turn what it took ("worked 3.2 sec
+ * · 1 tool action ›"), which opens the turn's steps as the chat's tool rows. With the work trail on, the trail under it
+ * says what the turn took and holds the steps, so the line only names the agent.
+ */
+function TurnHead({ msg, ctx, head, live, endAt, trail }: { msg: Message; ctx: Ctx; head: boolean; live: boolean; endAt: number; trail: boolean }) {
+  const [open, setOpen] = useState(false);
+  const bot = useStore((s) => s.bots.find((b) => b.id === ctx.botId));
+  const L = useMemo(() => layoutTurn(msg.parts), [msg.parts]);
+  const work = useMemo(() => chunkWork(L.work), [L.work]);
+  const tools = useMemo(() => L.work.filter((x) => x.part.type === 'tool_call').length, [L.work]);
+  const steps = !live && !trail && L.hasWork;
+  const meta = live || trail ? undefined : replyMetaWords(turnHeader(msg, endAt), endAt - msg.createdAt, tools);
+  // a reply in a run, with nothing it ran: no line at all, like the reference's plain replies
+  if (!head && !steps) return null;
+  return (
+    <>
+      <ReplyHead
+        bot={bot}
+        name={head ? (msg.from?.name ?? bot?.name ?? ctx.botName) : undefined}
+        colored={!!msg.from}
+        meta={head || steps ? meta : undefined}
+        open={open}
+        onToggle={steps ? () => setOpen((o) => !o) : undefined}
+      />
+      {steps ? <DisclosureRegion open={open} className="mb-2 space-y-1.5">{foldedRows(work, { ...ctx, folded: true })}</DisclosureRegion> : null}
+    </>
   );
 }
 
@@ -428,7 +486,11 @@ function useSettlePhase(streaming: boolean): Phase {
   return phase;
 }
 
-export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: Message; botName: string; cwd?: string }) {
+export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd, head }: {
+  msg: Message; botName: string; cwd?: string;
+  /** LABIB: the first reply of an agent's run (@labib/ui/chatLook `replyGroupHeads`): its picture and name go over it */
+  head?: boolean;
+}) {
   useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const streaming = msg.status === 'streaming';
   // the answers view, always: `settings.chatView`'s Synara "everything" layout is no longer the desktop's (its switch was
@@ -447,6 +509,8 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
   // a hand-off's answer is the bot's that gave it (`Message.from`), not the chat's own bot's
   const botId = msg.from?.botId ?? useStore.getState().threads.find((t) => t.id === msg.threadId)?.botId;
   const bots = useStore((s) => s.bots);
+  // LABIB: outside the Messages theme a reply is plain text under a line with its agent and what it took (wave 3 #1)
+  const flat = !useMessagesTheme();
   const ctx: Ctx = {
     settled: !streaming,
     interrupted: msg.status === 'cancelled' || msg.status === 'error',
@@ -458,6 +522,8 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
     botId,
     botColor: useStore.getState().bots.find((b) => b.id === botId)?.color,
     bubble: answers,
+    flat, // LABIB: wave 3 #1
+    said: flat ? msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n') : undefined, // LABIB: wave 3 #1
     mentions: bots,
     threadId: msg.threadId, messageId: msg.id, // LABIB: a card's clicks
   };
@@ -465,11 +531,13 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
   // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
   return (
     <div data-quotable data-image-gallery className="contents">
+      {/* LABIB: the line over the reply, and the turn's steps it opens (wave 3 #1) */}
+      {flat ? <TurnHead msg={msg} ctx={ctx} head={!!head} live={live} endAt={endAt} trail={trail} /> : null}
       {/* one trail across the turn's live and settled layouts, so it folds its work away as the turn ends */}
       {trail && !msg.from ? <WorkTrail msg={msg} endAt={endAt} /> : null}
       {live
         ? <LiveTurn msg={msg} ctx={ctx} ended={phase === 'hold'} answers={answers} trail={trail} />
-        : msg.from ? (
+        : msg.from && !flat /* LABIB: outside the Messages theme the line over the reply names the agent (wave 3 #1) */ ? (
           <HandoffAnswer from={msg.from}>
             <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold="none" answers={answers} trail={trail} />
           </HandoffAnswer>

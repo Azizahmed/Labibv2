@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { cards } from '../../src/core/approvals';
-import { isBusy, rowsOf } from '../../src/core/chatView';
+import { isBusy, replyHeads, rowsOf } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
 import { loadHistory, openThread, sendToBot, stopTurn } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
@@ -60,7 +60,10 @@ export default function BotChat() {
 
   const failed = useMemo(() => new Set(Object.keys(failedSends)), [failedSends]);
   // newest first: the list is inverted, so the newest sits at the bottom and older pages load as one scrolls up
-  const rows = useMemo(() => rowsOf(messages, failed).reverse(), [messages, failed]);
+  const inOrder = useMemo(() => rowsOf(messages, failed), [messages, failed]);
+  const rows = useMemo(() => [...inOrder].reverse(), [inOrder]);
+  // the replies that start an agent's run: its face and name go over them (wave 3 #1)
+  const heads = useMemo(() => replyHeads(inOrder), [inOrder]);
   const busy = isBusy(messages);
   const asking = useMemo(() => !!openQuestion(messages), [messages]);
   const waiting = useMemo(() => cards(pending.filter((p) => p.threadId === threadId), bots), [pending, threadId, bots]);
@@ -123,7 +126,7 @@ export default function BotChat() {
           renderItem={({ item }) => (
             // a long press on a message: its sheet (Teach as a routine); a card's own buttons keep their taps
             <Pressable onLongPress={item.kind === 'notice' ? undefined : () => { haptics.press(); setLongPressed(item.id); }} delayLongPress={350} accessibilityHint={t('msg.teach')}>
-              <RowView row={item} bot={bot} threadId={threadId} />
+              <RowView row={item} bot={bot} threadId={threadId} head={heads.has(item.id)} {...(item.kind === 'agent' && item.fromId ? { from: bots.find((b) => b.id === item.fromId) } : {})} />
             </Pressable>
           )}
           keyboardShouldPersistTaps="handled"

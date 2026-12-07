@@ -30,10 +30,11 @@ import { DitherBackground } from '../chat/DitherBackground';
 import { useAppearancePrefs, useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
-import { SENT_BUBBLE } from '../chat/UserMessage';
+// LABIB: no SENT_BUBBLE here, your message in a room is the chat's quiet bubble (wave 3 #1)
 import { AGENT_SIDE_BLOCK, AGENT_SIDE_COLUMN, AGENT_SIDE_NAME, SIDE_ROW, detailsAlign } from '../chat/chatSides'; // LABIB: English's sides in Arabic too (owner, wave 2 #2)
 import { pageIsRtl } from '../../components/ui/menuKeys';
 import { CRUMB, CRUMB_CAPSULE, CRUMB_LEAD, CRUMB_TEXT, HEADER_STRIP } from '../chat/ChatHeader';
+import { QUIET_BUBBLE, ReplyHead } from '../chat/ReplyHead'; // LABIB: the chat's look in a team's room too (wave 3 #1)
 import { loadGroup, updateGroup, sendGroupMessage, stopGroup } from './groups'; // LABIB: New thread, Delete and the threads are the team panel's (item 3)
 
 
@@ -125,10 +126,8 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
             {text ? <ChatMarkdown text={text} variant="user" /> : null}
           </Bubble>
         ) : (
-        <div
-          className={cn(SENT_BUBBLE, 'max-w-[80%]')}
-          style={{ backgroundColor: mine.fill, color: mine.ink, '--ab-fg': mine.ink, '--ab-link': mine.ink } as React.CSSProperties}
-        >
+        // LABIB: the theme's quiet surface tone, not the team's colour (wave 3 #1)
+        <div className={cn(QUIET_BUBBLE, 'max-w-[80%]')}>
           {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
           {text ? <ChatMarkdown text={text} variant="user" /> : null}
         </div>
@@ -137,6 +136,19 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
     );
   }
   const name = groupAuthorName(m.from);
+  if (!themed) {
+    // LABIB: outside the Messages theme an agent's message is plain text under a line with its picture and its name in
+    // its colour, on the first of its run (wave 3 #1, ReplyHead.tsx); ⋯ at the line's end while hovered
+    return (
+      <div className={cn('group/msg flex w-full min-w-0 flex-col px-1', gap)}>
+        {first ? <ReplyHead bot={bot} name={name} colored /> : null}
+        <div className={cn('flex w-full min-w-0 items-start gap-1.5', SIDE_ROW)}>
+          <div className="min-w-0 flex-1"><ChatMarkdown text={text} className="chat-reply-flat" /></div>
+          <MessageDetails m={m} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cn('group/msg flex w-full items-start gap-2 px-1', SIDE_ROW, gap) /* LABIB: picture, name and bubble on the left in Arabic too */}>
       <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>

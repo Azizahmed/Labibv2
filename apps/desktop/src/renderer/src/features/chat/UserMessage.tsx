@@ -8,7 +8,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
-import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
+import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, splitFileLines } from '@appubot/chat-core'; // LABIB: no `sentBubble`, your bubble is the theme's quiet tone (wave 3 #1)
 import { call } from '../../lib/actions';
 import { useT, t as say, useLocale } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
 import { useStore } from '../../lib/store';
@@ -25,6 +25,7 @@ import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend 
 import { editUnsent } from './editSend';
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
+import { QUIET_BUBBLE } from './ReplyHead'; // LABIB: your bubble in the theme's quiet surface tone (wave 3 #1)
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
@@ -110,7 +111,6 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
   const botColor = useStore((s) => s.bots.find((b) => b.id === s.threads.find((t) => t.id === msg.threadId)?.botId)?.color);
-  const bubble = sentBubble(botColor ?? '#8e8e93');
   const raw = msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
   const { body: words, paths } = splitFileLines(raw);
   // @Name of one of the bots (a task handed to it: chat-core handoff.ts) as that bot's chip, as in a group room
@@ -126,9 +126,12 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
     ...files.flatMap((f, i) => (isPictureFile(f.file) ? [{ file: f.file, sending: pending ? fileSending(pending, i) : undefined }] : [])),
   ];
   const themed = useMessagesTheme();
+  // LABIB: outside the Messages theme a spoken message is one bubble: its recording over the words heard (wave 3 #1)
+  const voiceInside = !themed && voices.length > 0;
   // the bubble's inside, the same in either theme
   const inside = (
     <>
+      {voiceInside ? voices.map((v) => <VoiceNote key={v.file.id} part={v} color={botColor} className="chat-voice-in-bubble -mx-1.5 mb-1 flex last:mb-0" />) : null /* LABIB: wave 3 #1 */}
       {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
       {body ? <ChatMarkdown text={body} variant="user" /> : null}
     </>
@@ -145,19 +148,17 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
         {pictures.length ? <div className="mb-1"><ImageBox pictures={pictures} /></div> : null}
         {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
         {/* a spoken message: its recording over the words that were heard */}
-        {voices.map((v) => (
+        {voiceInside ? null /* LABIB: inside the bubble (wave 3 #1) */ : voices.map((v) => (
           <VoiceNote key={v.file.id} part={v} color={botColor} className="mb-1" />
         ))}
-        {body || paths.length ? (
+        {body || paths.length || voiceInside /* LABIB: wave 3 #1 */ ? (
           <div className={cn('flex max-w-full min-w-0 items-center gap-1.5', SIDE_ROW)}>
             <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" physical />
             {themed ? (
               <Bubble side="out" at={msg.createdAt} pending={!!pending} className={`w-max max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}>{inside}</Bubble>
             ) : (
-              <div
-                className={`${SENT_BUBBLE} max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}
-                style={{ backgroundColor: bubble.fill, color: bubble.ink, '--ab-fg': bubble.ink, '--ab-link': bubble.ink } as React.CSSProperties}
-              >
+              // LABIB: the theme's quiet surface tone and the page's ink, not the agent's colour (wave 3 #1)
+              <div className={`${QUIET_BUBBLE} max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}>
                 {inside}
               </div>
             )}
