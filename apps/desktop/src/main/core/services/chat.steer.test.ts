@@ -167,6 +167,63 @@ describe('a message sent while the bot works', () => {
     expect(messages().find((m) => m.id === slow.id)?.status).toBe('cancelled');
     expect(text(messages().at(-1))).toBe('Understood.');
   });
+
+  // LABIB: on an agent that takes messages mid-turn too (OpenCode, Claude Code, Codex). Taken into a turn still holding
+  // its question, the message sat behind it: "Tidy my Downloads", sent after setup while the new bot's greeting waited
+  // on "What would you like me to focus on first?", got no answer and the chat said "Waiting for you" (wave 3 check)
+  it('ends a turn waiting for the user on an agent that could take the message, instead of steering it in', async () => {
+    runtime.steering = true;
+    runtime.reply = (t) => (t.includes('Downloads') ? 'Here is what you can delete.' : undefined);
+    const steeredBefore = runtime.steered.length;
+    const prompts = await startSlowTurn();
+    const asking = messages().at(-1)!;
+    core.services.chat.setWaiting(thread.id, true);
+    send('Look through my Downloads and tell me what I could safely delete.');
+    await vi.waitFor(() => expect(runtime.prompts.length).toBe(prompts + 1));
+    await idle();
+    expect(runtime.steered.length).toBe(steeredBefore);
+    expect(messages().find((m) => m.id === asking.id)?.status).toBe('cancelled');
+    expect(text(messages().at(-1))).toBe('Here is what you can delete.');
+    // the message went in as itself, not as a mid-job aside
+    expect(promptText(prompts)).not.toContain(MID_JOB_HINT);
+  });
+
+  // LABIB: the same message while the waiting turn has not asked yet: one already waiting behind a turn (an agent that
+  // can't take it mid-turn) ends that turn as soon as it asks the user, rather than both waiting on each other
+  it('ends the turn it waits behind as soon as that turn asks the user', async () => {
+    runtime.reply = (t) => (t.includes('neither') ? 'Understood.' : undefined);
+    const prompts = await startSlowTurn();
+    const slow = messages().at(-1)!;
+    send('neither, do it the other way');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(runtime.prompts.length).toBe(prompts);
+    core.services.chat.setWaiting(thread.id, true);
+    await vi.waitFor(() => expect(runtime.prompts.length).toBe(prompts + 1));
+    await idle();
+    expect(messages().find((m) => m.id === slow.id)?.status).toBe('cancelled');
+    expect(text(messages().at(-1))).toBe('Understood.');
+  });
+
+  // LABIB: a new bot's greeting is a question to the user (what to focus on first): a message they send while it is
+  // still being written is the answer, on every agent, and the greeting gives way to it (the setup's "Tidy my Downloads")
+  it('ends a new bot’s greeting for the first message the user sends, before or after it has asked', async () => {
+    runtime.steering = true;
+    runtime.reply = (t) => (t.includes('Downloads') ? 'Your Downloads has one note in it.' : undefined);
+    const steeredBefore = runtime.steered.length;
+    const fresh = core.services.bots.create({ name: 'Greeter', job: 'slow careful filing', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    const before = runtime.prompts.length;
+    core.services.chat.greet(fresh.id);
+    await vi.waitFor(() => expect(runtime.prompts.length).toBe(before + 1));
+    const chat = core.services.threads.chatFor(fresh.id);
+    const greeting = core.services.threads.messages(chat.id, { limit: 5 }).at(-1)!;
+    expect(greeting.role).toBe('agent');
+    core.services.chat.send({ threadId: chat.id, text: 'Look through my Downloads and tell me what I could safely delete.', attachments: [], images: [] });
+    await vi.waitFor(() => expect(core.services.threads.require(chat.id).status).toBe('idle'));
+    const after = core.services.threads.messages(chat.id, { limit: 10 });
+    expect(runtime.steered.length).toBe(steeredBefore);
+    expect(after.find((m) => m.id === greeting.id)?.status).toBe('cancelled');
+    expect(text(after.at(-1))).toBe('Your Downloads has one note in it.');
+  });
 });
 
 describe('what the bot sends on its own while it works (send_message)', () => {

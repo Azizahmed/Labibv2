@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HEAD_BUTTON, HEAD_ID, HEAD_NAME, HEAD_ROLE, HEAD_TOOLS } from './HeaderTools';
+import { HEADER_STRIP } from './ChatHeader';
 
 const SRC = join(__dirname, '../..');
 const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
@@ -40,6 +41,16 @@ describe("the chat's header (wave 3 #2)", () => {
     const panel = read('components/layout/RightPanel.tsx');
     expect(panel).toContain("{t(inGroup ? 'labib.chatLook.panel.team' : 'labib.chatLook.panel.agent')}</h2>");
     expect(panel).toMatch(/<\/h2>\s*<CloseButton place="away"/);
+  });
+
+  // LABIB: wave 3 follow-up: with the agent panel open the buttons spilled over the role line (two equal side columns
+  // gave the end one less room than its buttons take); the end column now keeps their width and the middle gives way
+  it('never lets the buttons run over the name and role line: the end column keeps their width, the middle truncates', () => {
+    const cols = /grid-cols-\[([^\]]+)\]/.exec(HEADER_STRIP)?.[1]?.split('_');
+    expect(cols).toEqual(['minmax(0,1fr)', 'minmax(0,auto)', 'minmax(min-content,1fr)']);
+    expect(HEAD_TOOLS).toContain('shrink-0');
+    expect(HEAD_ID).toContain('min-w-0');
+    expect(HEAD_ROLE).toMatch(/\bmin-w-0\b.*\btruncate\b/);
   });
 
   it('uses no physical side, so it mirrors in Arabic', () => {

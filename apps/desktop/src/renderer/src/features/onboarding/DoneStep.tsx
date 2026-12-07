@@ -57,6 +57,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
     if (!bot || sending) return;
     setSending(prompt);
     ui.selectBot(bot.id);
+    // LABIB: "Tidy my Downloads" asks to allow Downloads first, then starts (folderStarter, wave 3)
     if (needsDownloads && downloads) {
       if (await onFinish()) void runDownloadsStarter(bot.id, null, prompt);
       else setSending(null);
@@ -68,6 +69,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
 
   return (
     <StepShell
+      /* LABIB: Labib's words through t()/lo(), in Arabic too */
       title={t('labib.setup.done.title')}
       body={bot ? t('labib.setup.done.body', { name: iso(bot.name) }) : t('labib.setup.done.bodyNoBot')}
       hero={
@@ -76,7 +78,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
         </motion.div>
       }
       onBack={onBack}
-      actions={
+      actions={ // LABIB: Labib's words through t()/lo(), in Arabic too
         <Button size="lg" variant="primary" iconRight={ArrowRight} loading={finishing && !sending} disabled={!!sending} onClick={() => { if (bot) ui.selectBot(bot.id); void onFinish(); }} className={MIRROR_ARROW} autoFocus>
           {bot ? t('labib.setup.done.sayHi', { name: iso(bot.name) }) : t('labib.setup.done.start')}
         </Button>
@@ -106,9 +108,11 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
         <motion.button
           type="button" onClick={onCloud} disabled={!!sending}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.45 }}
+          /* LABIB: the cloud line reads from the start side */
           className="ab-pill squircle group mx-auto mt-5 flex max-w-full items-center gap-2.5 rounded-control px-3.5 py-2 text-start text-ui text-muted hover:bg-surface-2 hover:text-fg disabled:pointer-events-none"
         >
           <Icon icon={Cloud} size={16} className="shrink-0 text-accent" />
+          {/* LABIB: Labib's words through t()/lo(), in Arabic too; the arrow turns in Arabic */}
           <span className="min-w-0">{t('labib.setup.done.cloudLine', { machine: machinePhrase('your', MACHINE) })}</span>
           <span className="shrink-0 font-medium text-accent">{cloudPromoCta(trialDays)}</span>
           <Icon icon={ArrowRight} size={14} className="shrink-0 text-accent transition-[translate] duration-150 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />

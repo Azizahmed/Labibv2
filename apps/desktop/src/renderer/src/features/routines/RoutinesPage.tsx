@@ -41,11 +41,13 @@ export function RoutinesPage() {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-routines-page>
       <header className="drag flex shrink-0 items-center gap-3 border-b border-[var(--ab-border-subtle,var(--ab-border))] px-6 pt-[18px] pb-4 pe-[calc(24px+var(--wco-end))]">
         <CloseButton place="away" onClose={closeRoutines} />
-        <h1 className="flex min-w-0 items-center gap-2.5 text-[19px] leading-6 font-semibold text-fg">
+        {/* the title keeps its width and the line beside it gives way first, with its ellipsis (wave 3 follow-up: with the
+            agent panel open both shrank together and the title came down to its first letter) */}
+        <h1 className="flex shrink-0 items-center gap-2.5 text-[19px] leading-6 font-semibold text-fg">
           <span className="ab-pill flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-accent-soft text-accent"><SettingsZap size={15} /></span>
-          <span className="truncate">{t('labib.rail.routines')}</span>
+          <span className="whitespace-nowrap">{t('labib.rail.routines')}</span>
         </h1>
-        <p className="hidden min-w-0 truncate text-note text-muted md:block">{t('labib.routines.desc')}</p>
+        <p className="hidden min-w-0 flex-1 truncate text-start text-note text-muted md:block">{t('labib.routines.desc')}</p>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-6 pt-6 pb-12">

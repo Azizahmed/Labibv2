@@ -65,6 +65,18 @@ describe('the Routines page', async () => {
     expect(html).toContain('Morning brief');
   });
 
+  // LABIB: wave 3 follow-up: with the agent panel open the title and the line beside it shrank together, down to
+  // «ا…»; the title keeps its width and the line gives way with its ellipsis
+  it('keeps its title whole and lets the line beside it give way first', () => {
+    const html = renderToStaticMarkup(createElement(RoutinesPage));
+    const h1 = /<h1 class="([^"]*)"/.exec(html)![1]!.split(' ');
+    expect(h1).toContain('shrink-0');
+    expect(h1).not.toContain('min-w-0');
+    expect(html).not.toMatch(/<span class="truncate">Routines<\/span>/);
+    const line = new RegExp(`<p class="([^"]*)">${t('labib.routines.desc')}</p>`).exec(html)![1]!.split(' ');
+    expect(line).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'truncate']));
+  });
+
   it('is a lightning on the rail named Routines, pressed while the page shows, and الروتينات in Arabic', async () => {
     const slot = () => renderToStaticMarkup(createElement(RoutinesRailSlot, { className: 'lb-rail-btn' }));
     expect(slot()).toContain('aria-label="Routines" aria-pressed="false"');
