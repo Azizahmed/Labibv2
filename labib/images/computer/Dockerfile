@@ -69,13 +69,16 @@ COPY --from=egress /out/net-rules.json /opt/labib/net-rules.json
 # (labib/packages/doc-output), for the agents (user labib), offline. Weavon writes the Word file with Labib's Arabic or
 # English reference document, the deck, or the web page (templates/labib.html), with Labib's direction filter (filters/)
 # and post-processor (src/ooxml.mjs), and reads Word, PowerPoint and Excel files through filters/labib-read.lua into
-# Markdown. No pdftotext here: `read` refuses PDFs (Weavon reverses their Arabic). LibreOffice Writer, without a GUI
+# Markdown. `read` refuses PDFs (Weavon reverses their Arabic): poppler-utils' `pdftotext` reads them instead, for the
+# agents' reference files (labib/packages/knowledge, whose golden test checks its Arabic comes out in reading order) and
+# as `read`'s suggestion. poppler-utils is GPL: it is in this image only, never the desktop app. LibreOffice Writer, without a GUI
 # and without recommends, prints it to PDF (HarfBuzz shapes the Arabic). The fonts are Debian's Noto (setup.sh installs
 # fonts-noto-core: Noto Naskh Arabic, Noto Sans Arabic, Noto Sans, Noto Serif, Noto Sans Mono), named here so they stay.
 RUN apt-get update -qq \
- && apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui fonts-noto-core >/dev/null \
+ && apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui fonts-noto-core poppler-utils >/dev/null \
  && rm -rf /var/lib/apt/lists/* \
- && soffice --version
+ && soffice --version \
+ && pdftotext -v 2>&1 | head -1
 COPY --from=weavon /out/ /opt/labib/weavon/
 COPY labib/packages/doc-output/bin/labib-doc.mjs /opt/labib/doc/bin/
 COPY labib/packages/doc-output/src/cli.mjs labib/packages/doc-output/src/ooxml.mjs labib/packages/doc-output/src/zip.mjs /opt/labib/doc/src/

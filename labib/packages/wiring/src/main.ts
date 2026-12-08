@@ -45,6 +45,7 @@ import { createChatChannels, type ChannelsCore, type ChatChannelsService } from 
 import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@labib/accounts';
 import { createTasksHost, type TasksCore, type TasksHostApi } from '@labib/tasks/host';
 import { createNotesHost, type NotesCore, type NotesHostApi } from '@labib/notes/host';
+import { createKnowledgeHost, type KnowledgeCore, type KnowledgeHostApi } from '@labib/knowledge/host'; // LABIB: an agent's reference files
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import { readReport, rememberTitleBar, restoreTitleBar, serialiseTitleBar } from '@labib/ui/titleBarColors';
@@ -87,6 +88,8 @@ export interface LabibMainOverrides {
   tasks?: (ctx: TasksCore) => TasksHostApi;
   /** Notes (`CoreDeps.notes`, @labib/notes): the person's notes in the workspace's data folder, `notes.*` */
   notes?: (ctx: NotesCore) => NotesHostApi;
+  /** an agent's reference files (`CoreDeps.knowledge`, @labib/knowledge): `knowledge.*` and its search tools */
+  knowledge?: (ctx: KnowledgeCore) => KnowledgeHostApi;
 }
 
 export interface LabibVmOptions {
@@ -158,6 +161,9 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    // an agent's reference files, searched by its file_search / file_outline / file_read_section (@labib/knowledge); the
+    // desktop reads Word, PowerPoint, Excel, OpenDocument, HTML, RTF and text with Labib's own readers, PDFs not yet
+    knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'desktop' }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

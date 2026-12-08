@@ -1,0 +1,31 @@
+{
+  "name": "@labib/knowledge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An agent's reference files: their text extracted on the computer (no model, no outside service), split by headings, slides and sheets, kept once per file in SQLite with a full-text index that matches Arabic word forms and English plurals, and the three tools an agent searches, outlines and reads them with.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./bridge": "./src/bridge.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/protocol": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@appubot/agent-runtime": "workspace:*",
+    "@appubot/client": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
+  }
+}

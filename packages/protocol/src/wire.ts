@@ -438,6 +438,62 @@ export const SHARE_LIMITS = {
   viewsPerMinutePerVisitor: 60,
   viewsPerMinutePerComputer: 600,
 } as const;
+// LABIB: an agent's reference files (labib/packages/knowledge): what one file, one agent and one tool call may hold
+export const KNOWLEDGE_LIMITS = {
+  /** a file larger than this is listed but not searchable */
+  fileBytesMax: 25 * 1024 * 1024,
+  /** files one agent keeps (its reference files and the chat attachments it was sent) */
+  filesPerAgent: 500,
+  /** hits one search gives at most */
+  searchMax: 10,
+  /** the most of a file one read gives: lines, and bytes */
+  readLinesMax: 200,
+  readBytesMax: 8 * 1024,
+  /** a hit's words around what matched */
+  snippetChars: 250,
+  /** the list of reference files at the start of a chat */
+  prefaceCharsMax: 1500,
+} as const;
+/**
+ * Where a file stands: `indexing` (waiting or being read), `ready` (searchable), `image_only` (pictures or a scanned
+ * PDF: no text to search), `too_large` (over `fileBytesMax`), `unsupported` (a kind this computer can't read, PDFs on
+ * the desktop app among them), `failed` (it couldn't be read), `blocked` (a secret's kind: .env, keys, certificates).
+ */
+export const KnowledgeStatusSchema = z.enum(['indexing', 'ready', 'image_only', 'too_large', 'unsupported', 'failed', 'blocked']);
+export type KnowledgeStatus = z.infer<typeof KnowledgeStatusSchema>;
+export const KnowledgeFileSchema = z.object({
+  /** the stored file's id (`files.*`), also the id the agent's tools take */
+  fileId: Id,
+  name: z.string(),
+  mimeType: z.string(),
+  size: z.number().int().nonnegative(),
+  addedAt: Timestamp,
+  /** added as a reference (Add files or a pin) rather than only sent in a chat */
+  reference: z.boolean(),
+  pinned: z.boolean(),
+  status: KnowledgeStatusSchema,
+  /** what was found: headings, slides, sheets, pages and lines, once it is searchable */
+  counts: z.object({ headings: z.number().int(), slides: z.number().int(), sheets: z.number().int(), pages: z.number().int(), lines: z.number().int() }).partial().optional(),
+});
+export type KnowledgeFile = z.infer<typeof KnowledgeFileSchema>;
+export const KnowledgeHitSchema = z.object({
+  fileId: Id,
+  name: z.string(),
+  /** the headings over the hit, outermost first ("Budget › Salaries"), or a slide's or sheet's */
+  heading: z.string(),
+  startLine: z.number().int().positive(),
+  endLine: z.number().int().positive(),
+  snippet: z.string(),
+});
+export type KnowledgeHit = z.infer<typeof KnowledgeHitSchema>;
+export const KnowledgeOutlineItemSchema = z.object({
+  kind: z.enum(['heading', 'slide', 'sheet', 'page']),
+  level: z.number().int().min(1).max(6),
+  title: z.string(),
+  startLine: z.number().int().positive(),
+  endLine: z.number().int().positive(),
+});
+export type KnowledgeOutlineItem = z.infer<typeof KnowledgeOutlineItemSchema>;
 /** a link's key: 32 random bytes as base64url (256 bits), 43 characters */
 export const SHARE_KEY_RE = /^[A-Za-z0-9_-]{43}$/;
 export const SharedPageSchema = z.object({
@@ -1446,6 +1502,29 @@ export const Methods = {
   'shares.list': { params: z.object({}).default({}), result: z.object({ items: z.array(SharedPageSchema) }) },
   'shares.revoke': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
 
+  // LABIB: an agent's reference files (labib/packages/knowledge, `CoreDeps.knowledge`). The person's window (the owner,
+  // or a full phone: a team member only for their own agents) lists, adds, pins, removes and reads again an agent's
+  // files by `botId`; an agent searches, outlines and reads only its own, by the bot id of its session (never a param).
+  // `add` takes files already stored on this computer (`files.*` ids): never a path. `pin` adds the file as a reference
+  // when it isn't one; `remove` drops it from that agent alone (its text goes when no agent keeps it).
+  'knowledge.list': { params: z.object({ botId: Id }), result: z.object({ items: z.array(KnowledgeFileSchema) }) },
+  'knowledge.add': { params: z.object({ botId: Id, fileIds: z.array(Id).min(1).max(50) }), result: z.object({ items: z.array(KnowledgeFileSchema) }) },
+  'knowledge.pin': { params: z.object({ botId: Id, fileId: Id, pinned: z.boolean() }), result: z.object({ ok: z.literal(true) }) },
+  'knowledge.remove': { params: z.object({ botId: Id, fileId: Id }), result: z.object({ ok: z.literal(true) }) },
+  'knowledge.reindex': { params: z.object({ botId: Id, fileId: Id.optional() }), result: z.object({ ok: z.literal(true) }) },
+  'agent.knowledge.search': {
+    params: z.object({ query: z.string().trim().min(1).max(300), fileId: Id.optional(), limit: z.number().int().min(1).max(KNOWLEDGE_LIMITS.searchMax).default(5) }),
+    result: z.object({ hits: z.array(KnowledgeHitSchema), indexing: z.number().int().nonnegative() }),
+  },
+  'agent.knowledge.outline': {
+    params: z.object({ fileId: Id }),
+    result: z.object({ fileId: Id, name: z.string(), status: KnowledgeStatusSchema, lines: z.number().int().nonnegative(), items: z.array(KnowledgeOutlineItemSchema) }),
+  },
+  'agent.knowledge.read': {
+    params: z.object({ fileId: Id, startLine: z.number().int().positive(), endLine: z.number().int().positive() }),
+    result: z.object({ fileId: Id, name: z.string(), startLine: z.number().int().positive(), endLine: z.number().int().nonnegative(), lines: z.number().int().nonnegative(), text: z.string(), header: z.string().optional(), cut: z.boolean() }),
+  },
+
   // LABIB: the developer Inspector (labib/packages/inspector), for the computer's own window only (handlers.ts `checkRole`).
   // `read`: the entries after `after` (a `seq`), of one chat or of all; with `waitMs`, it waits that long for one to come
   // (the panel's live view). `set`: switch it on or off (off drops what it kept), or clear a chat's entries (or all).
@@ -1689,6 +1768,8 @@ export const Events = {
   // LABIB: Notes changed (made, edited, removed): read `notes.list` again, and the open note when `id` is it. Carries no
   // words, so a team member's window never hears another member's private note
   'notes.changed': z.object({ at: Timestamp, id: Id.optional() }),
+  // LABIB: an agent's reference files changed (one added, pinned, removed, or its reading finished)
+  'knowledge.changed': z.object({ at: Timestamp, botId: Id }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
 } as const;

@@ -11,6 +11,8 @@ These are durable facts the code and the git log don't state. Each line is dated
 - 2026-11-28: Upstream AppuBot was last merged at `19ea88b` (v2026.1128.4).
 - 2026-11-28: Phase B.4 is done and verified on host1. The core runs as `labib-core` and the agents run as `labib`. Claude Code and OpenCode install on the first try.
 
+- 2026-12-08: Wave 3 change 3, an agent's reference files (`labib/packages/knowledge`, branch `feat/w3-knowledge`): the agent searches inside the files the person added for it (and the ones sent in its chats) with `file_search`, `file_outline` and `file_read_section`, with no embeddings or outside API. On three measured tasks it read 3,091 tokens instead of 63,087 (20.4×, `bench/measure.ts`). The cloud image gains poppler-utils for PDFs.
+
 ## Decisions (the owner's)
 
 - 2026-11-25: Arabic and English only. Full RTL for AppuBot's own screens is postponed until after launch.
@@ -18,6 +20,7 @@ These are durable facts the code and the git log don't state. Each line is dated
 - 2026-11-27: gVisor before the first outside tester, not before.
 - 2026-11-27: Namecheap's API stays off, because its key controls DNS for all of the owner's domains. Certificates are HTTP-01, one per computer.
 - 2026-11-28: The phone isn't in the app stores, so the store badges are hidden (`PHONE_IN_STORES` is false).
+- 2026-12-08: Reference files: no vector database, embeddings or outside API; Arabic matched by light stemming; PDFs searchable only where a golden test passes (cloud `pdftotext`, not the desktop); `pdftotext` never in the AppImage; no OCR (a scanned PDF is «صور فقط»); the list given to an agent has names, kinds, dates and counts, never text from inside a file.
 - 2026-11-30: Every bot gets instructions and skills, written or uploaded, through the create-bot wizard. A bot can also have its own working folder.
 
 ## Where Rasikh runs

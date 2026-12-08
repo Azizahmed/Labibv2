@@ -196,6 +196,10 @@ export function createCore(deps: CoreDeps): Core {
       s.tasks = deps.tasks?.(ctx); // LABIB: My tasks (labib/packages/tasks), in this workspace's data folder
       s.notes = deps.notes?.(ctx); // LABIB: Notes (labib/packages/notes), in this workspace's data folder
       s.share = deps.share?.(ctx); // LABIB: Share links (labib/packages/share), a cloud computer's alone
+      // LABIB: an agent's reference files (labib/packages/knowledge); the agents that have some are told of their tools in
+      // their instructions, written before this host stood
+      s.knowledge = deps.knowledge?.(ctx);
+      for (const b of s.bots.list()) if (s.knowledge?.hasReferences(b.id)) s.bots.scaffold(b, false);
       s.netHold = deps.netHold?.(ctx); // LABIB: the network hold (apps/headless netHold.ts), before any turn runs
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
@@ -269,6 +273,7 @@ export function createCore(deps: CoreDeps): Core {
       s.workspaces?.stop(); // LABIB: the workspaces' timers (labib/packages/workspaces)
       s.accounts?.stop(); // LABIB: the account pool's timers (compacting before the cache expires)
       s.share?.stop(); // LABIB: the share links' expiry sweep
+      s.knowledge?.stop(); // LABIB: reference files: the reading queue stops, the database closes
       s.system.stopWatching();
       s.providers.shutdown();
       s.providerUpdates.stop();

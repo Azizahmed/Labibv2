@@ -16,6 +16,7 @@
     "@appubot/client": "workspace:*",
     "@appubot/protocol": "workspace:*",
     "@labib/genui": "workspace:*",
+    "@labib/knowledge": "workspace:*",
     "@labib/notes": "workspace:*",
     "@labib/share": "workspace:*",
     "@labib/tasks": "workspace:*",

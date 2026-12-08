@@ -100,6 +100,9 @@ const AGENT_ALLOWED = new Set<MethodName>([
   // LABIB: Share links (share_page, list_shared_pages, revoke_shared_page): a bot shares only a page of its own chats and
   // only once the person taps Share on the card; it lists and revokes its own links (labib/packages/share, by its bot id)
   'agent.share.create', 'agent.share.list', 'agent.share.revoke',
+  // LABIB: an agent's reference files (file_search, file_outline, file_read_section): only its own, by the bot id of its
+  // session in the core (labib/packages/knowledge); adding, pinning and removing stay with the person
+  'agent.knowledge.search', 'agent.knowledge.outline', 'agent.knowledge.read',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -267,6 +270,30 @@ function notesOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['notes']> {
 function shareOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['share']> {
   if (!s.share) throw new RpcError('unavailable', 'Share links come with a Labib cloud computer.');
   return s.share;
+}
+// LABIB: an agent's reference files are Labib's (`CoreDeps.knowledge`); a core without them says so
+function knowledgeOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['knowledge']> {
+  if (!s.knowledge) throw new RpcError('unavailable', 'Reference files aren’t on this computer.');
+  return s.knowledge;
+}
+/**
+ * LABIB: the agent a window's `knowledge.*` call names, when the caller may work with it: on a team's computer a member
+ * only with their own agents (or the team's, which belong to no member). Then, after a change, the agent's instructions
+ * are written again when it gained its first reference file or lost its last (they name its tools only then).
+ */
+async function withKnowledgeBot<T>(s: CoreCtx['s'], botId: string, cx: CallCtx, change: () => T | Promise<T>): Promise<T> {
+  const bot = s.bots.get(botId);
+  if (!bot || (cx.member && bot.memberId && bot.memberId !== cx.member)) throw new RpcError('not_found', `Agent not found: ${botId}`);
+  const k = knowledgeOf(s);
+  const had = k.hasReferences(botId);
+  const out = await change();
+  if (k.hasReferences(botId) !== had) s.bots.scaffold(s.bots.get(botId) ?? bot, false);
+  return out;
+}
+/** LABIB: the calling agent's own bot id, from its session (an agent's `knowledge` calls never name one) */
+function agentBotId(cx: CallCtx): string {
+  if (!cx.agent?.botId) throw new RpcError('forbidden', 'Only an agent session may search its files.');
+  return cx.agent.botId;
 }
 const taskCaller = (cx: CallCtx) => ({ role: cx.role, ...(cx.member ? { member: cx.member } : {}), ...(cx.agent ? { agent: cx.agent } : {}) });
 
@@ -457,6 +484,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'notes.remove': (p, cx) => notesOf(s).remove(p, taskCaller(cx)),
     // LABIB: Share links (labib/packages/share): the host decides by who calls (a bot: its own links only; the person: all,
     // a team member: their own bots'); a limited device never reaches them (`LIMITED_ALLOWED` leaves them out)
+    // LABIB: an agent's reference files (labib/packages/knowledge)
+    'knowledge.list': (p, cx) => withKnowledgeBot(s, p.botId, cx, () => knowledgeOf(s).list(p)),
+    'knowledge.add': (p, cx) => withKnowledgeBot(s, p.botId, cx, () => knowledgeOf(s).add(p)),
+    'knowledge.pin': (p, cx) => withKnowledgeBot(s, p.botId, cx, () => knowledgeOf(s).pin(p)),
+    'knowledge.remove': (p, cx) => withKnowledgeBot(s, p.botId, cx, () => knowledgeOf(s).remove(p)),
+    'knowledge.reindex': (p, cx) => withKnowledgeBot(s, p.botId, cx, () => knowledgeOf(s).reindex(p)),
+    'agent.knowledge.search': (p, cx) => knowledgeOf(s).search(agentBotId(cx), p),
+    'agent.knowledge.outline': (p, cx) => knowledgeOf(s).outline(agentBotId(cx), p),
+    'agent.knowledge.read': (p, cx) => knowledgeOf(s).read(agentBotId(cx), p),
     'agent.share.create': (p, cx) => shareOf(s).create(p, taskCaller(cx)),
     'agent.share.list': (_p, cx) => shareOf(s).list(taskCaller(cx)),
     'agent.share.revoke': (p, cx) => shareOf(s).revoke(p, taskCaller(cx)),

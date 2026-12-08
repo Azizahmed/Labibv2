@@ -21,8 +21,9 @@ Arabic (right to left) or English style, a PDF of it, or a PowerPoint deck; it r
 profile in a temporary folder. Weavon is used unmodified; labib-doc's add-on (`filters/labib-direction.lua` and
 `src/ooxml.mjs`, at `/opt/labib/doc`) fixes its Arabic direction. Decks need no LibreOffice, so Impress is not installed.
 `labib-doc report.md --to html` makes a one-file web page (`templates/labib.html`), and `labib-doc read <file>` turns a
-Word, PowerPoint or Excel file the person sends into Markdown for the agent (`filters/labib-read.lua`). There is no
-`pdftotext` in the image; `read` refuses PDFs, because Weavon gives their Arabic in reverse order.
+Word, PowerPoint or Excel file the person sends into Markdown for the agent (`filters/labib-read.lua`). `read` refuses
+PDFs, because Weavon gives their Arabic in reverse order; poppler-utils' `pdftotext` (GPL, in this image only) reads them
+for an agent's reference files (`labib/packages/knowledge`), whose golden test checks the Arabic comes out in order.
 
 Build from the repository root: `docker build -f labib/images/computer/Dockerfile -t labib-computer .`; add
 `--build-arg WITH_VOXL=0` to skip voxl's Rust compile (many minutes on a small machine).

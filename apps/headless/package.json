@@ -17,6 +17,7 @@
     "@labib/channels": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/notes": "workspace:*",
+    "@labib/knowledge": "workspace:*",
     "@labib/share": "workspace:*",
     "@labib/file-access": "workspace:*",
     "@labib/outward": "workspace:*",

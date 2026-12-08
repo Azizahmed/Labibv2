@@ -29,6 +29,7 @@ import { remember } from '../../lib/remembered';
 import { t } from '../../lib/i18n';
 import { iso, showInWords } from '@labib/ui/appWords';
 import { fileKindWords, progressWords } from './fileWords';
+import { KeepAsReference, ReferenceFiles, useReferenceFiles } from './ReferenceFiles'; // LABIB: the agent's reference files
 
 /** a tile's picture: the reply bubble's fill behind it, the panel's own corner; 4:3 two to a row, 2:1 where it takes
  * the whole row (a page, or a picture or clip alone), so it is a short card, never a poster */
@@ -222,7 +223,8 @@ function AudioRow({ f }: { f: FileAttachment }) {
 }
 
 /** A document or a sound: its name, kind and size, with Open and where it is kept under the pointer. */
-function FileRow({ f }: { f: FileAttachment }) {
+// LABIB: `keep`, the action that makes it one of the agent on screen's reference files (ReferenceFiles.tsx)
+function FileRow({ f, keep }: { f: FileAttachment; keep?: ReactNode }) {
   // in the app where it can be shown (text, Markdown, a table), else in its own app
   const open = () => openInApp(f);
   // a remote computer's file: Download (into this Mac's Downloads) instead of showing it in Finder
@@ -250,6 +252,7 @@ function FileRow({ f }: { f: FileAttachment }) {
         <Tooltip label={t('labib.ft.files.open')}>
           <Button variant="ghost" size="icon-sm" icon={ExternalLink} aria-label={t('labib.ft.files.openName', { name: f.name })} onClick={open} />
         </Tooltip>
+        {keep /* LABIB: make it a reference file of the agent on screen */}
         {remote ? (
           <Tooltip label={t('labib.ft.files.download')}>
             <Button variant="ghost" size="icon-sm" icon={Download} aria-label={t('labib.ft.files.downloadName', { name: f.name })} onClick={() => void downloadRemoteFile(f)} />
@@ -302,6 +305,9 @@ function Section({ sec, count, children }: { sec: (typeof SECTIONS)[number]; cou
 /** Recent files sent or received by bots (live-updated via file.created). */
 export function FilesPanel() {
   const files = useStore((s) => s.files);
+  // LABIB: the agent on screen's reference files (ReferenceFiles.tsx), first in the tab
+  const bot = useStore((s) => selectSelectedBot(s));
+  const refs = useReferenceFiles(bot?.id);
   const [loading, setLoading] = useState(false);
   // read on this computer before: the kept list shows at once, and an empty one says so rather than spinning
   const readBefore = useStore((s) => !!s.remembered['loaded:files']);
@@ -341,6 +347,7 @@ export function FilesPanel() {
     <div className="flex h-full flex-col">
       <PanelHeader />
       <div className="flex-1 overflow-y-auto px-2.5 pb-4">
+        {bot ? <ReferenceFiles bot={bot} /> : null /* LABIB: the agent's reference files first */}
         {files.length === 0 ? (
           loading && !readBefore ? (
             <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div>
@@ -362,7 +369,7 @@ export function FilesPanel() {
                 <Section key={sec.kind} sec={sec} count={items.length}>
                   {sec.kind === 'audio' || sec.kind === 'file' ? (
                     <ul className="flex flex-col gap-px">
-                      {items.map((f) => <li key={f.id}>{sec.kind === 'audio' ? <AudioRow f={f} /> : <FileRow f={f} />}</li>)}
+                      {items.map((f) => <li key={f.id}>{sec.kind === 'audio' ? <AudioRow f={f} /> : <FileRow f={f} keep={bot ? <KeepAsReference bot={bot} file={f} refs={refs} /> : null /* LABIB: make it a reference file */} />}</li>)}
                     </ul>
                   ) : (
                     // pictures and clips two to a row (a lone one across both); a visual across the whole row, where it reads

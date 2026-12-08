@@ -35,6 +35,7 @@ import { previewSharedAgent } from '@labib/ui/agentShare'; // LABIB: sharing an 
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
+import { createKnowledgeHandlers } from './mockKnowledge'; // LABIB: an agent's reference files in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
 let mockChatChannels: ChatChannel[] = []; // LABIB: the preview's other chat channels
@@ -1107,6 +1108,7 @@ export function createHandlers(g: MockGateway): Handlers {
       mockShares.splice(i, 1);
       return OK;
     },
+    ...createKnowledgeHandlers(g), // LABIB: an agent's reference files (Files panel) and its search tools
     // LABIB: sharing an agent in the preview: what goes is the preview's Ledger with the bot's own name, a link adds a row to
     // Settings › Shared pages, a link or a file opens to Ledger, and Add makes the agent (on Auto) in the roster
     'bots.share.contents': (p) => { const b = bot(p.id); return { ...previewSharedAgent(), name: b.name, job: b.job, instructions: b.instructions || previewSharedAgent().instructions, avatarStyle: b.avatarStyle }; },

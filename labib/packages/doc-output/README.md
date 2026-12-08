@@ -10,7 +10,7 @@ learn about both from `DOC_OUTPUT_INSTRUCTION` (`src/instructions.ts`).
 | Takes | `.docx`, `.pptx`, `.xlsx`, `.odt`, `.rtf`, `.epub`, `.html`/`.htm`, `.csv`, `.tsv` (by extension) |
 |---|---|
 | Gives | GitHub Markdown on standard output, or in the file `-o` names (`.md` is added when it has no extension) |
-| Refuses | PDFs: Weavon gives their Arabic in reverse (visual) order (`builds/2026-12-06-weavon-spike/REPORT.md`). The message suggests `pdftotext -layout` only when `pdftotext` is on the PATH; the cloud computer's image does not have it, so there it asks for the Word or PowerPoint file instead. Also `.doc`, `.ppt`, `.xls` (asks for the newer format) and Markdown or text (already text) |
+| Refuses | PDFs: Weavon gives their Arabic in reverse (visual) order (`builds/2026-12-06-weavon-spike/REPORT.md`). The message suggests `pdftotext -layout` only when `pdftotext` is on the PATH; the cloud computer's image has it (poppler-utils, for an agent's reference files, `labib/packages/knowledge`), so there it suggests it too. Also `.doc`, `.ppt`, `.xls` (asks for the newer format) and Markdown or text (already text) |
 | Limits | 50 MB per file (`LABIB_DOC_READ_MAX_MB`), 60 s for Weavon (`LABIB_DOC_TIMEOUT_MS`), and 1 MB printed: a longer text must go to `-o` and be read in parts |
 
 How: Weavon's own reader, `weavon --from=<format> --to=gfm-raw_html --wrap=none`, with `filters/labib-read.lua`. That path

@@ -295,6 +295,14 @@ Ships in: the cloud computer's image only, installed from Debian, unmodified. `l
 
 Licence: MPL-2.0, with parts under other licences listed in the packages' `/usr/share/doc/libreoffice-*/copyright`. Its source is Debian's `libreoffice` source package (https://sources.debian.org/src/libreoffice/).
 
+### poppler-utils (cloud computer image only)
+
+https://poppler.freedesktop.org (Debian's `poppler-utils` package, from the Debian release the image is built on)
+
+Ships in: the cloud computer's image only, installed from Debian, unmodified. Labib runs its `pdftotext` as a separate program, as the agents' user, to read the text of PDFs an agent keeps as reference files (`labib/packages/knowledge`). It is not in the desktop app or the phone app: there Labib reads Word, PowerPoint, Excel, OpenDocument, HTML and RTF files with its own code, and lists PDFs without searching them.
+
+Licence: GPL-2.0-or-later (poppler) and GPL-2.0 parts from xpdf. Its source is Debian's `poppler` source package (https://sources.debian.org/src/poppler/); the copyright file is `/usr/share/doc/poppler-utils/copyright` in the image.
+
 ### Noto fonts (cloud computer image only)
 
 https://notofonts.github.io (Debian's `fonts-noto-core`: Noto Naskh Arabic, Noto Sans Arabic, Noto Sans, Noto Serif and Noto Sans Mono among others)
