@@ -867,6 +867,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@labib/avatar':
+        specifier: workspace:*
+        version: link:../avatar
       '@labib/brand':
         specifier: workspace:*
         version: link:../brand

@@ -30,9 +30,10 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { SHARE_KEY_RE, SHARE_LIMITS, type MethodParams, type MethodResult, type SharedPage } from '@appubot/protocol';
+import { AGENT_SHARE, SHARE_KEY_RE, SHARE_LIMITS, type AgentSharePreview, type MethodParams, type MethodResult, type SharedPage } from '@appubot/protocol';
 import { BUSY, GONE, DONT_SHARE, SHARE, SHARE_ERRORS, askShareText, isShare, langOf, type ShareErrorCode } from './strings';
 import { PUBLIC_HEADERS, messageDocument, pagePreview, publicDocument } from './document';
+import { AGENT_PAGE_HEADERS, agentCardOf, agentDocument, agentPackageHeaders, readerLang, type AgentCard } from './agentPage';
 
 /** the folder in the computer's data folder */
 export const SHARES_DIR = 'labib-shares';
@@ -99,10 +100,17 @@ interface Kept {
   expiresAt: number;
   /** the person's language when they allowed it: the footer's */
   lang?: 'en' | 'ar';
+  /** LABIB: an agent the person shared (`createAgent`): its page's card; its package is `agents/<id>.zip` */
+  kind?: 'agent';
+  agent?: AgentCard;
+  /** the package's file name, as the download names it */
+  slug?: string;
 }
 
 export interface ShareHostApi {
   create(p: MethodParams<'agent.share.create'>, who: ShareCaller): Promise<MethodResult<'agent.share.create'>>;
+  /** an agent the person shares (the core packed it and checked it is theirs): its link, made or refreshed */
+  createAgent(p: { botId: string; days?: number; pkg: Buffer; preview: AgentSharePreview; slug: string }, who: ShareCaller): SharedPage;
   list(who: ShareCaller): MethodResult<'shares.list'>;
   revoke(p: MethodParams<'shares.revoke'>, who: ShareCaller): MethodResult<'shares.revoke'>;
   /** the public route: true when the request was this route's (answered here) */
@@ -197,7 +205,12 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     }
   };
   const pageFile = (id: string) => join(pagesDir, `${id}.html`);
-  const drop = (s: Kept) => { try { rmSync(pageFile(s.id), { force: true }); } catch { /* gone */ } };
+  const agentsDir = join(dir, 'agents');
+  const agentFile = (id: string) => join(agentsDir, `${id}.zip`);
+  const drop = (s: Kept) => {
+    try { rmSync(pageFile(s.id), { force: true }); } catch { /* gone */ }
+    try { rmSync(agentFile(s.id), { force: true }); } catch { /* gone */ }
+  };
 
   /** expired links leave (their page file with them) */
   const sweep = () => {
@@ -216,7 +229,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
   const view = (s: Kept): SharedPage => {
     const bot = core.s.bots.get(s.botId);
     return {
-      id: s.id, title: s.title, url: `${publicBase()}${SHARE_PATH}${s.key}`, botId: s.botId, ...(bot ? { botName: bot.name } : {}),
+      id: s.id, kind: s.kind ?? 'page', title: s.title, url: `${publicBase()}${SHARE_PATH}${s.key}`, botId: s.botId, ...(bot ? { botName: bot.name } : {}),
       ...(s.threadId ? { threadId: s.threadId } : {}), bytes: s.bytes, views: s.views, createdAt: s.createdAt, expiresAt: s.expiresAt,
     };
   };
@@ -303,6 +316,40 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     return { status: 'shared', share: view(s) };
   }
 
+  /**
+   * An agent the person shares from its panel: their click is the approval, so there is no card. The core packed it and
+   * checked the agent is theirs; checked again here by who calls (never a bot, never a limited device; a team member
+   * their own agents). The package is kept as it is now (a snapshot: later edits reach nobody who added it). The same
+   * agent shared again keeps its link (the same address) with the agent as it is now and a new expiry.
+   */
+  function createAgent(p: { botId: string; days?: number; pkg: Buffer; preview: AgentSharePreview; slug: string }, who: ShareCaller): SharedPage {
+    if (who.role !== 'owner' && who.role !== 'full') throw fail('forbidden', 'Only the person shares an agent, from its panel.');
+    if (who.member && core.s.bots.get(p.botId)?.memberId !== who.member) throw fail('forbidden', 'Only the person whose agent this is can share it.');
+    if (!publicBase()) throw fail('unavailable', 'This computer doesn’t know its public address yet. Try again in a minute.');
+    if (p.pkg.length > AGENT_SHARE.packageBytesMax) throw fail('agent_share_too_large', 'The agent is too large to share.');
+    sweep();
+    const days = Math.min(Math.max(1, p.days ?? SHARE_LIMITS.daysDefault), SHARE_LIMITS.daysMax);
+    const t = now();
+    const lang = langOf(core.deps.systemLanguage?.());
+    const already = shares.find((s) => s.kind === 'agent' && s.botId === p.botId);
+    if (!already && shares.length >= SHARE_LIMITS.liveMax) throw fail('limit', `This computer already has ${SHARE_LIMITS.liveMax} shared links. Revoke some in Settings › Shared pages.`);
+    const s: Kept = {
+      ...(already ?? { id: newShareId(), key: newShareKey(), views: 0, createdAt: t }),
+      kind: 'agent', title: p.preview.name.slice(0, 120) || 'Agent', botId: p.botId, pageId: '', bytes: p.pkg.length,
+      expiresAt: t + days * DAY_MS, lang, agent: agentCardOf(p.preview), slug: p.slug,
+    };
+    delete s.threadId;
+    mkdirSync(agentsDir, { recursive: true, mode: 0o700 });
+    const tmp = `${agentFile(s.id)}.${process.pid}.tmp`;
+    writeFileSync(tmp, p.pkg, { mode: 0o600 });
+    renameSync(tmp, agentFile(s.id));
+    shares = [...shares.filter((x) => x.id !== s.id), s];
+    save();
+    audit('shared', { id: s.id, kind: 'agent', botId: p.botId, bytes: s.bytes, days, by: { role: who.role, ...(who.member ? { member: who.member } : {}) }, ...(already ? { refreshed: true } : {}), expiresAt: new Date(s.expiresAt).toISOString() });
+    core.log.info(`share: agent ${s.id} ${already ? 'refreshed' : 'shared'} for ${p.botId} until ${new Date(s.expiresAt).toISOString()}`);
+    return view(s);
+  }
+
   function revoke(p: MethodParams<'shares.revoke'>, who: ShareCaller): MethodResult<'shares.revoke'> {
     const s = visible(who).find((x) => x.id === p.id);
     // another bot's (or member's) link is as unknown to the caller as one that never was
@@ -358,6 +405,8 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     // then the computer's, for well-formed keys alone (what reads the links)
     if (!perComputer.hit('all')) return busy();
     const s = findByKey(key);
+    // LABIB: a shared agent: its own page in the reader's language, or its package (`?get=package`, what the app fetches)
+    if (s?.kind === 'agent') return agentRequest(req, res, s);
     let html: string | null = null;
     if (s) { try { html = readFileSync(pageFile(s.id), 'utf8'); } catch { html = null; } }
     if (!s || html === null) {
@@ -369,8 +418,27 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     return true;
   }
 
+  function agentRequest(req: IncomingMessage, res: ServerResponse, s: Kept): boolean {
+    const query = (req.url ?? '').split('#')[0]!.split('?')[1] ?? '';
+    if (query === 'get=package') {
+      let pkg: Buffer;
+      try { pkg = readFileSync(agentFile(s.id)); } catch { answer(req, res, 404, messageDocument(GONE)); return true; }
+      if (req.method === 'GET') { s.views++; viewsDirty = true; }
+      res.writeHead(200, agentPackageHeaders(s.slug ?? 'agent', pkg.length));
+      res.end(req.method === 'HEAD' ? undefined : pkg);
+      return true;
+    }
+    if (!s.agent || !existsSync(agentFile(s.id))) { answer(req, res, 404, messageDocument(GONE)); return true; }
+    if (req.method === 'GET') { s.views++; viewsDirty = true; }
+    const accept = req.headers['accept-language'];
+    const lang = readerLang(Array.isArray(accept) ? accept.join(',') : accept, s.lang ?? 'en');
+    answer(req, res, 200, agentDocument(s.agent, { link: `${publicBase()}${SHARE_PATH}${s.key}`, lang, expiresAt: s.expiresAt }), AGENT_PAGE_HEADERS);
+    return true;
+  }
+
   return {
     create,
+    createAgent,
     list: (who) => ({ items: visible(who).sort((a, b) => b.createdAt - a.createdAt).map(view) }),
     revoke,
     request,

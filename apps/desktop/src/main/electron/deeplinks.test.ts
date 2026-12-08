@@ -77,6 +77,19 @@ describe('handling a link', async () => {
     expect(h.cloudLinks).toEqual([]);
   });
 
+  // LABIB: a shared agent's page's "Add to Labib"
+  it('opens Add a shared agent on a shared agent’s link, and on nothing else', () => {
+    const link = `https://ab12cd34ef.c.labib.bot/p/${'K'.repeat(43)}`;
+    handle(`labib://agent/add?link=${encodeURIComponent(link)}`, () => undefined);
+    expect(h.sent).toEqual([{ channel: 'appubot:navigate', payload: { to: 'agent', id: link } }]);
+    h.sent.length = 0;
+    for (const bad of [`labib://agent/add?link=${encodeURIComponent('https://evil.example/p/' + 'K'.repeat(43))}`, `labib://agent/add?link=${encodeURIComponent('http://ab12.c.labib.bot/p/' + 'K'.repeat(43))}`, 'labib://agent/add', 'labib://agent/remove?link=x']) {
+      handle(bad, () => undefined);
+    }
+    expect(h.sent).toEqual([]);
+    expect(h.cloudLinks).toEqual([]);
+  });
+
   it('still takes the cloud’s own links to the core and Settings › Cloud', () => {
     handle('labib://cloud/checkout-done', () => undefined);
     expect(h.cloudLinks).toEqual(['labib://cloud/checkout-done']);

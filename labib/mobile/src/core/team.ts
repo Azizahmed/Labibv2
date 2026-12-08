@@ -5,9 +5,8 @@
  *
  * Everything runs on Labib's own backend and data model:
  * - a thread is a `Thread` of a bot (group threads stay in Groups);
- * - the approval level is the bot's permission mode (`Bot.modeId`): Labib has two, Approve for me (`auto`), which asks
- *   before it changes things and never sends through the person's apps without them (`actsInAccounts`), and Full
- *   access (`bypassPermissions`), which runs on its own;
+ * - the approval level is the bot's permission mode (`Bot.modeId`): the computer's four choices, Ask first (`default`),
+ *   Accept edits (`acceptEdits`), Auto (`auto`) and Full access (`bypassPermissions`), each on its engine's own ids;
  * - a plugin is one of the catalogue's skills on the bot (`skills.save`, named by its id, as hiring saves them), or one
  *   of the apps connected on the computer, on or off for the bot (`Bot.appsOff`);
  * - a routine the person teaches from a message is a skill (`routine-…`) the bot writes itself with its own
@@ -17,11 +16,11 @@
  */
 import {
   WEEKDAYS, hireDraft, initialHire, parseApp, pickStarter, runHire, setApproval, skillDraft, skillSaveParams, starterCards,
-  type Catalogue, type GatewayCall, type Hired, type Lang, type RoutineWhen, type StarterCard,
+  type Approval, type Catalogue, type GatewayCall, type Hired, type Lang, type RoutineWhen, type StarterCard,
 } from '@labib/catalogue';
-import { cronToSpec, isDefaultThreadTitle, permissionModeKind } from '@appubot/chat-core';
+import { cronToSpec, isDefaultThreadTitle } from '@appubot/chat-core';
 import { engineName, fullAccessWarns } from '@labib/outward';
-import { providerBase, shownPreview, stripMarkdown, type Bot, type Message, type Routine, type Skill, type Thread } from '@appubot/protocol';
+import { PERMISSION_CHOICES, engineModeId, permissionChoiceOf, providerBase, shownPreview, stripMarkdown, type Bot, type Message, type PermissionChoice, type Routine, type Skill, type Thread } from '@appubot/protocol';
 
 /* ---------- threads ---------- */
 
@@ -123,31 +122,32 @@ export function teamPinned<R extends { bot: Pick<Bot, 'id' | 'pinned'> }>(
 /* ---------- approval level ---------- */
 
 /**
- * How a bot runs: `asks` (Approve for me: it does the safe work and waits for the person, in Approvals, before it
- * changes files, runs commands or sends anything through their apps) or `own` (Full access: everything without asking).
+ * How a bot runs: one of the four permission choices, as on the computer (protocol `PERMISSION_CHOICES`, stored as
+ * Claude Code's ids): `default` (Ask first), `acceptEdits` (Accept edits), `auto` (Auto) or `bypassPermissions` (Full access).
  */
-export type Level = 'asks' | 'own';
-export const LEVELS: readonly Level[] = ['asks', 'own'];
+export type Level = PermissionChoice;
+export const LEVELS: readonly Level[] = PERMISSION_CHOICES;
 
 /**
- * A bot's level from its mode. No mode: Claude Code and Codex start on a mode that asks; any other agent ran on its
- * own before it had a choice (the agent runtime's `toOfferedMode`).
+ * A bot's level from its mode (any engine's id for a choice). No mode: the mode its engine starts on, Claude Code's
+ * ask (Ask first) and Codex's auto review (Auto); any other agent ran on its own before it had a choice (the agent
+ * runtime's `toOfferedMode`). A mode that is none of the four (an old plan) is moved to Auto on the computer.
  */
 export function levelOf(bot: Pick<Bot, 'providerId' | 'modeId'>): Level {
-  const kind = bot.modeId ? permissionModeKind(bot.modeId) : undefined;
-  if (kind === 'bypass') return 'own';
-  if (kind === 'auto') return 'asks';
-  if (bot.modeId) return 'asks';
+  const choice = permissionChoiceOf(bot.modeId);
+  if (choice) return choice;
+  if (bot.modeId) return 'auto';
   const base = providerBase(bot.providerId);
-  return base === 'claude-code' || base === 'codex' ? 'asks' : 'own';
+  return base === 'claude-code' ? 'default' : base === 'codex' ? 'auto' : 'bypassPermissions';
 }
 
 /** The mode id for a level on the bot's agent: Codex's own ids, Claude Code's for every other (the core maps them). */
 export function modeFor(level: Level, providerId: string): string {
-  const codex = providerBase(providerId) === 'codex';
-  if (level === 'own') return codex ? 'agent-full-access' : 'bypassPermissions';
-  return codex ? 'agent' : 'auto';
+  return engineModeId(providerId, level);
 }
+
+/** The New agent page's name for a level (`@labib/catalogue` `Approval`). */
+const APPROVAL_OF: Record<Level, Approval> = { default: 'ask', acceptEdits: 'edits', auto: 'auto', bypassPermissions: 'full' };
 
 /* ---------- hiring ---------- */
 
@@ -170,12 +170,12 @@ export function hireEngineOf(card: StarterCard, providers: readonly Engine[], de
 }
 
 /**
- * The warning under "Runs on its own" for an engine whose terminal commands skip the countdown (Codex, Cursor, Grok,
+ * The warning under Full access for an engine whose terminal commands skip the countdown (Codex, Cursor, Grok,
  * Copilot, an agent the person added), with the engine's name when known; null when there is nothing to warn about
  * (it asks, its engine is held, or the engine isn't known yet).
  */
 export function ownLevelWarning(level: Level, providerId: string | undefined, providers: readonly Engine[] = []): { engine?: string } | null {
-  if (!fullAccessWarns(providerId, level === 'own')) return null;
+  if (!fullAccessWarns(providerId, level === 'bypassPermissions')) return null;
   const engine = providers.find((p) => p.id === providerId)?.name || engineName(providerId);
   return engine ? { engine } : {};
 }
@@ -214,7 +214,7 @@ export async function hireStarter(o: {
   const card = starterCards(o.catalogue, o.lang).find((c) => c.id === o.starterId);
   if (!card) throw new Error(`the catalogue has no starter ${o.starterId}`);
   const available = o.providers.filter((p) => p.installed && p.enabled).map((p) => p.id);
-  const page = setApproval(pickStarter(initialHire(o.lang), card, available), o.level === 'own' ? 'full' : 'auto');
+  const page = setApproval(pickStarter(initialHire(o.lang), card, available), APPROVAL_OF[o.level]);
   const { bot } = hireDraft(page, o.catalogue, { availableProviders: available });
   const hired = await runHire({ bots: [bot], group: undefined }, o.call, engine);
   return { ...hired, botId: hired.botIds[bot.key]! };

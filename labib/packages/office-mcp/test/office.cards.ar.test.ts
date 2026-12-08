@@ -23,7 +23,7 @@ async function propose(tool: string, args: Record<string, unknown>) {
 }
 const answer = (card: EventPayload<'question.asked'>, a: string) => o.core.services.agentBridge.answer(card.questionId, a);
 /** no Latin words on the card beyond the names, ids and values it quotes */
-const english = /\b(suggests|wants|asks|Allow|Approve for me|Full access|was|now|Name|Job|Pinned|setting|page)\b/;
+const english = /\b(suggests|wants|asks|Allow|Approve for me|Auto|Full access|was|now|Name|Job|Pinned|setting|page)\b/;
 
 describe('the Office manager’s cards in Arabic', () => {
   it('a setting: Arabic title, the setting’s Arabic name and values, Arabic answers; «اسمح» applies it', async () => {
@@ -48,7 +48,7 @@ describe('the Office manager’s cards in Arabic', () => {
   it('a safety change and a settings page', async () => {
     const a = await propose('safety_mode', { bot: 'Ada', mode: 'auto' });
     expect(a.card.question).toContain('يقترح لبيب تغييرًا في الأمان:');
-    expect(a.card.question).toContain('• وضع الموافقة لدى Ada: «وافق عنّي» (الآن: «وصول كامل»)');
+    expect(a.card.question).toContain('• وضع الموافقة لدى Ada: «تلقائي» (الآن: «وصول كامل»)');
     expect(a.card.question).not.toMatch(english);
     answer(a.card, 'لا تسمح');
     await a.done;

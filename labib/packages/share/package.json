@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Share links: a page a bot showed, published at a Labib cloud computer's own address (/p/<key>) once the person allows it on a card, isolated from everything else the computer serves, with an expiry, Revoke, an audit and the bots' share tools.",
+  "description": "Share links: a page a bot showed, or an agent the person shared, published at a Labib cloud computer's own address (/p/<key>) once the person allows it on a card, isolated from everything else the computer serves, with an expiry, Revoke, an audit and the bots' share tools.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@appubot/protocol": "workspace:*",
+    "@labib/avatar": "workspace:*",
     "@labib/brand": "workspace:*",
     "zod": "^4.6.7"
   },

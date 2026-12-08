@@ -11,7 +11,7 @@ import { TeamWizard } from '../src/TeamWizard';
 import { bundledCatalogue } from '../src/catalogueData';
 import { teamWizard } from '../src/hireActions';
 import { goToStep, swapMember, type WizardStep } from '../src/teamWizard';
-import { goTo, initialHire, openInterview, openLibrary, pickStarter, setApproval, setProvider, starterCards, type HireState } from '@labib/catalogue';
+import { APPROVALS, APPROVAL_MODE, goTo, initialHire, openInterview, openLibrary, pickStarter, setApproval, setProvider, starterCards, type Approval, type HireState } from '@labib/catalogue';
 import { installTranslations } from '../src/i18n';
 import type { HireBridge } from '../src/hireStore';
 
@@ -240,7 +240,7 @@ describe('the new-agent page', () => {
       { id: 'codex', name: 'Codex', installed: true, enabled: true },
       { id: 'opencode', name: 'OpenCode', installed: true, enabled: true },
     ];
-    const work = (approval: 'auto' | 'full', providerId?: string) => setApproval(setProvider(goTo(pickStarter(openLibrary(initialHire('en')), card('creator-sponsorship-hunter')), 'work'), providerId), approval);
+    const work = (approval: Approval, providerId?: string) => setApproval(setProvider(goTo(pickStarter(openLibrary(initialHire('en')), card('creator-sponsorship-hunter')), 'work'), providerId), approval);
 
     it('warns under the approvals for Codex on Full access, naming it and what keeps the countdown, and blocks nothing', () => {
       setLocale('en');
@@ -248,16 +248,35 @@ describe('the new-agent page', () => {
       expect(out).toContain('role="note"');
       expect(out).toContain('No countdown for \u2068Codex\u2069’s commands');
       expect(out).toContain('terminal commands and scripts without asking, so one could send, post, pay or delete');
-      expect(out).toContain('Approve for me asks you before such commands, and Claude Code and OpenCode hold them with Undo');
+      expect(out).toContain('Ask first asks you before every command, and Claude Code and OpenCode hold them with Undo');
       expect(out).toMatch(/data-variant="primary"[^>]*>Hire</);
       expect(out).not.toMatch(/data-variant="primary"[^>]*disabled/);
     });
 
-    it('says nothing on Approve for me, or for Claude Code and OpenCode on Full access', () => {
+    it('says nothing on Auto, or for Claude Code and OpenCode on Full access', () => {
       setLocale('en');
       expect(draw(work('auto', 'codex'), bridge(engines))).not.toContain('No countdown');
       expect(draw(work('full', 'claude-code'), bridge(engines))).not.toContain('No countdown');
       expect(draw(work('full', 'opencode'), bridge(engines))).not.toContain('No countdown');
+    });
+
+    it('offers the four permission choices as cards, the chosen one checked, each made its own mode', () => {
+      setLocale('en');
+      const out = draw(work('edits', 'codex'), bridge(engines));
+      const radios = [...out.matchAll(/role="radio" aria-checked="(true|false)"[^>]*class="lb-perm"/g)].map((m) => m[1]);
+      expect(radios).toEqual(['false', 'true', 'false', 'false']);
+      for (const name of ['Ask first', 'Accept edits', 'Auto', 'Full access']) expect(out).toContain(`<span class="lb-perm-name">${name}</span>`);
+      expect(out).toContain('Changes files freely. Asks before anything else.');
+      expect(APPROVALS.map((a) => APPROVAL_MODE[a])).toEqual(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
+    });
+
+    it('says the four in Arabic', async () => {
+      setLocale('ar');
+      await new Promise((r) => setTimeout(r, 50));
+      const out = draw(work('ask', 'codex'), bridge(engines));
+      for (const name of ['يستأذن أولًا', 'قبول التعديلات', 'تلقائي', 'وصول كامل']) expect(out).toContain(`<span class="lb-perm-name">${name}</span>`);
+      expect(out).toContain('يستأذنك قبل أن يغيّر الملفات أو يشغّل الأوامر.');
+      setLocale('en');
     });
 
     it('warns about Settings’ default engine when none is picked', () => {
@@ -273,7 +292,7 @@ describe('the new-agent page', () => {
       const out = draw(work('full', 'codex'), bridge(engines));
       expect(out).toContain('أوامر \u2068Codex\u2069 لا تنتظر العدّ التنازلي');
       expect(out).toContain('يشغّل \u2068Codex\u2069 أوامر الطرفية والسكربتات دون أن يسأل');
-      expect(out).toContain('«وافق عنّي» يستأذنك');
+      expect(out).toContain('ومع «يستأذن أولًا» يُطلب إذنك قبل كل أمر');
       setLocale('en');
     });
   });

@@ -15,7 +15,7 @@ import { claudeFileSettings, withOpenCodeFolders } from './engines';
 import { FolderRefused, allowedFoldersFor, allows, privatePlaces, unique, type FolderPolicy, type FolderRule } from './policy';
 import { confineLaunch, engineDirs, programPaths, sandboxStatus, type Launch, type SandboxStatus } from './sandbox';
 
-export { REFUSAL, FolderRefused, allowedFoldersFor, allows, inside, insideAny, mayHandOver, privatePlaces, realPath, refusalMessage, type FolderPolicy, type FolderRule } from './policy';
+export { REFUSAL, FolderRefused, allowedFoldersFor, allows, inPersonFolders, inside, insideAny, mayHandOver, privatePlaces, realPath, refusalMessage, type FolderPolicy, type FolderRule } from './policy';
 export { ENGINE_HOME_ENTRIES, confineLaunch, engineDirs, findBwrap, lockedFolders, programPaths, programRoot, sandboxArgs, sandboxStatus, type Launch, type SandboxStatus } from './sandbox';
 export { claudeFileSettings, openCodeExternalDirectory, withOpenCodeFolders } from './engines';
 

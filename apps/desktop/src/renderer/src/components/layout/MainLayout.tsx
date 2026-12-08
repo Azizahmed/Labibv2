@@ -17,6 +17,8 @@ import { Sidebar } from './Sidebar';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
 import { MoveBotDialog } from '../../features/bots/MoveBotDialog';
+import { ShareAgentDialog } from '../../features/bots/ShareAgentDialog'; // LABIB: Share agent (its panel)
+import { AddSharedAgentDialog } from '../../features/bots/AddSharedAgentDialog'; // LABIB: Add a shared agent
 import { useCloudLink, watchCloudCopies, watchCloudVisibility } from '../../features/cloud/cloudClient';
 import { CloudSyncStrip } from '../../features/cloud/CloudSyncStrip';
 import { markOnce } from '../../lib/perfMarks';
@@ -145,6 +147,9 @@ export function MainLayout() {
       </main>
       <DesktopView />
       <MoveBotDialog />
+      {/* LABIB: sharing an agent by link or file, and adding one */}
+      <ShareAgentDialog />
+      <AddSharedAgentDialog />
       {/* LABIB: no Crisp support chat widget here */}
     </div>
   );

@@ -449,6 +449,15 @@
 | `apps/desktop/src/renderer/src/lib/events.ts` | `knowledge.changed` يعيد قراءة الملفات المرجعية | ملفات الوكيل المرجعية: يبحث فيها ويقرأ الجزء الذي يحتاجه فقط | الموجة 3، التغيير 3 (2026-12-08) |
 | `apps/desktop/src/renderer/src/dev/mockKnowledge.ts` | ملف جديد: الملفات المرجعية في المعاينة (`?knowledge=empty` بلا ملفات) | ملفات الوكيل المرجعية: يبحث فيها ويقرأ الجزء الذي يحتاجه فقط | الموجة 3، التغيير 3 (2026-12-08) |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | ردود المعاينة للطرق الثماني من `mockKnowledge.ts` | ملفات الوكيل المرجعية: يبحث فيها ويقرأ الجزء الذي يحتاجه فقط | الموجة 3، التغيير 3 (2026-12-08) |
+| `packages/protocol/src/agentShare.ts` | ملف جديد: حدود مشاركة الوكيل ومخططاتها، و`parseAgentShareUrl` (https فقط، `*.c.labib.bot/p/<43>`)، وروابط `labib://agent/add` | الوكيل المشترك يُقرأ ويُفحص في مكان واحد | مشاركة الوكيل |
+| `apps/desktop/src/main/core/services/agentShare.ts` | ملف جديد: `AgentShareService` يحزم الاسم والوصف والمظهر والتعليمات والمهارات فقط (بلا ذاكرة ولا محادثات ولا ملفات ولا روتينات ولا تطبيقات ولا أسرار)، ويجلب الرابط بحد 5 م.ب دون تحويلات، ويضيفه على «تلقائي» (ومعه `app.ts` و`context.ts` و`handlers.ts` و`botBundle.ts` في صفوفها) | مشاركة وكيل برابط أو ملف وإضافته بعد عرضه كاملًا | مشاركة الوكيل |
+| `apps/desktop/src/main/core/services/agentShare.test.ts` | ملف اختبار جديد: ما يُحزم وما لا يُحزم أبدًا، وملف مهارة يشبه السر، والمضيفون المسموحون، والحد، واللقطة، والإلغاء، والأدوار، وتكرار الاسم، والوضع التلقائي | يثبت مشاركة الوكيل | مشاركة الوكيل |
+| `apps/desktop/src/renderer/src/features/bots/ShareAgentDialog.tsx` | ملف جديد: «مشاركة الوكيل» من لوحة الوكيل: ما سيُرسَل بالضبط، ثم «أنشئ رابطًا» أو «احفظه ملفًا»، و«انسخ الرابط» (ومعه `BotPanel.tsx` و`MainLayout.tsx` و`icons.tsx` في صفوفها) | مشاركة الوكيل | مشاركة الوكيل |
+| `apps/desktop/src/renderer/src/features/bots/AddSharedAgentDialog.tsx` | ملف جديد: «إضافة وكيل مشترك» من المتجر › الوكلاء ومن `labib://agent/add`: رابط أو ملف، ثم الوكيل كاملًا، ثم «إضافة إلى لبيب» (ومعه `MarketAgents.tsx` و`App.tsx` و`deeplinks.ts` و`preload` في صفوفها) | إضافة وكيل شاركه أحدهم | مشاركة الوكيل |
+| `packages/chat-core/src/providers.ts` | `permissionModeKind` و`shownMode` و`genericModeId` بالخيارات الأربعة (`permissionChoiceOf` من `@appubot/protocol`): يستأذن أولًا، قبول التعديلات، تلقائي، وصول كامل | أربعة خيارات للأذونات على كل محرّك | الخيارات الأربعة للأذونات |
+| `packages/chat-core/src/providers.test.ts` | اختبارات الخيارات الأربعة لـClaude Code وCodex وغيرهما | يثبت الخيارات الأربعة | الخيارات الأربعة للأذونات |
+| `apps/desktop/src/main/core/gateway.test.ts` | وكيل يغيّر خيار وكيل آخر إلى ما هو أوسع يظهر بطاقة للشخص، وإلى ما هو أضيق يُطبَّق دونها | يثبت أن التوسيع يحتاج الشخص | الخيارات الأربعة للأذونات |
+| `apps/desktop/src/main/core/services/chat.otherAgents.test.ts` | «يستأذن أولًا» و«قبول التعديلات» يطبّقهما لبيب على محرّك عام وعلى OpenCode، والخيار يبقى حين ينتقل الوكيل إلى محرّك آخر | يثبت ما يطبّقه لبيب | الخيارات الأربعة للأذونات |
 
 ## سجل الدمج
 

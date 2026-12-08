@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { loadCatalogueFromDir } from '@labib/catalogue/node';
 import type { Bot, Message, Routine, Skill, Thread } from '@appubot/protocol';
 import {
-  NoEngine, agoParts, appWords, roleLine, appsOffWith, engineFor, hireEngineOf, hireStarter, hireables, levelOf, ownLevelWarning, marketplace, modeFor, pluginsOf, requestFor,
+  LEVELS, NoEngine, agoParts, appWords, roleLine, appsOffWith, engineFor, hireEngineOf, hireStarter, hireables, levelOf, ownLevelWarning, marketplace, modeFor, pluginsOf, requestFor,
   routineRows, routineSlug, scheduleWords, shelves, teachDraft, teachPrompt, teamPinned, threadRows, whenWords,
 } from './team';
 import { translate, translatePlural, type MessageKey } from './i18n';
@@ -53,19 +53,29 @@ describe('the Threads list', () => {
 });
 
 describe('the approval level', () => {
-  test('Approve for me asks; Full access runs on its own, on each agent’s own ids', () => {
-    expect(levelOf({ providerId: 'claude-code', modeId: 'auto' })).toBe('asks');
-    expect(levelOf({ providerId: 'claude-code', modeId: 'bypassPermissions' })).toBe('own');
-    expect(levelOf({ providerId: 'codex', modeId: 'agent' })).toBe('asks');
-    expect(levelOf({ providerId: 'codex@work', modeId: 'agent-full-access' })).toBe('own');
-    expect(modeFor('own', 'codex@work')).toBe('agent-full-access');
-    expect(modeFor('asks', 'codex')).toBe('agent');
-    expect(modeFor('own', 'claude-code')).toBe('bypassPermissions');
-    expect(modeFor('asks', 'gemini')).toBe('auto');
+  test('the four choices, on each agent’s own ids', () => {
+    expect(levelOf({ providerId: 'claude-code', modeId: 'default' })).toBe('default');
+    expect(levelOf({ providerId: 'claude-code', modeId: 'acceptEdits' })).toBe('acceptEdits');
+    expect(levelOf({ providerId: 'claude-code', modeId: 'auto' })).toBe('auto');
+    expect(levelOf({ providerId: 'claude-code', modeId: 'bypassPermissions' })).toBe('bypassPermissions');
+    expect(levelOf({ providerId: 'codex', modeId: 'read-only' })).toBe('default');
+    expect(levelOf({ providerId: 'codex', modeId: 'workspace-write' })).toBe('acceptEdits');
+    expect(levelOf({ providerId: 'codex', modeId: 'agent' })).toBe('auto');
+    expect(levelOf({ providerId: 'codex@work', modeId: 'agent-full-access' })).toBe('bypassPermissions');
+    expect(levelOf({ providerId: 'cursor', modeId: 'acceptEdits' })).toBe('acceptEdits');
+    expect(modeFor('bypassPermissions', 'codex@work')).toBe('agent-full-access');
+    expect(modeFor('default', 'codex')).toBe('read-only');
+    expect(modeFor('acceptEdits', 'codex')).toBe('workspace-write');
+    expect(modeFor('auto', 'codex')).toBe('agent');
+    expect(modeFor('bypassPermissions', 'claude-code')).toBe('bypassPermissions');
+    expect(modeFor('default', 'gemini')).toBe('default');
+    expect(LEVELS).toEqual(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
   });
-  test('no mode: Claude Code and Codex ask, the other agents ran on their own', () => {
-    expect(levelOf({ providerId: 'claude-code', modeId: undefined })).toBe('asks');
-    expect(levelOf({ providerId: 'gemini', modeId: undefined })).toBe('own');
+  test('no mode: the mode its engine starts on (Claude Code asks first, Codex reviews); the other agents ran on their own', () => {
+    expect(levelOf({ providerId: 'claude-code', modeId: undefined })).toBe('default');
+    expect(levelOf({ providerId: 'codex', modeId: undefined })).toBe('auto');
+    expect(levelOf({ providerId: 'gemini', modeId: undefined })).toBe('bypassPermissions');
+    expect(levelOf({ providerId: 'claude-code', modeId: 'plan' })).toBe('auto');
   });
 });
 
@@ -76,16 +86,16 @@ describe('running on its own with an engine whose commands skip the countdown', 
     { id: 'my-agent', installed: true, enabled: true, name: 'My agent' },
   ];
   test('warns for Codex, Cursor, Grok, Copilot and an added agent on its own, with the computer’s name for it', () => {
-    expect(ownLevelWarning('own', 'codex', engines)).toEqual({ engine: 'Codex' });
-    expect(ownLevelWarning('own', 'my-agent', engines)).toEqual({ engine: 'My agent' });
-    expect(ownLevelWarning('own', 'grok')).toEqual({ engine: 'Grok' });
-    expect(ownLevelWarning('own', 'someone-elses')).toEqual({});
+    expect(ownLevelWarning('bypassPermissions', 'codex', engines)).toEqual({ engine: 'Codex' });
+    expect(ownLevelWarning('bypassPermissions', 'my-agent', engines)).toEqual({ engine: 'My agent' });
+    expect(ownLevelWarning('bypassPermissions', 'grok')).toEqual({ engine: 'Grok' });
+    expect(ownLevelWarning('bypassPermissions', 'someone-elses')).toEqual({});
   });
   test('says nothing when it asks, for Claude Code and OpenCode, or before the engine is known', () => {
-    expect(ownLevelWarning('asks', 'codex', engines)).toBeNull();
-    expect(ownLevelWarning('own', 'claude-code', engines)).toBeNull();
-    expect(ownLevelWarning('own', 'opencode@x')).toBeNull();
-    expect(ownLevelWarning('own', undefined)).toBeNull();
+    expect(ownLevelWarning('auto', 'codex', engines)).toBeNull();
+    expect(ownLevelWarning('bypassPermissions', 'claude-code', engines)).toBeNull();
+    expect(ownLevelWarning('bypassPermissions', 'opencode@x')).toBeNull();
+    expect(ownLevelWarning('bypassPermissions', undefined)).toBeNull();
   });
   test('the hire sheet warns about the engine hiring uses: the starter’s own, else the computer’s default', async () => {
     const reviewer = hireables(catalogue, 'en', []).find((h) => h.card.id === 'code-reviewer')!.card;
@@ -99,7 +109,7 @@ describe('running on its own with an engine whose commands skip the countdown', 
       if (method === 'bots.create') { made.push(params); return bot('b9', { name: String(params.name) }); }
       return method === 'bots.memory.get' ? { memory: '', path: '/x' } : { ok: true };
     }) as never;
-    await hireStarter({ catalogue, starterId: 'researcher', lang: 'en', level: 'own', call, providers: engines, defaultProviderId: 'codex' });
+    await hireStarter({ catalogue, starterId: 'researcher', lang: 'en', level: 'bypassPermissions', call, providers: engines, defaultProviderId: 'codex' });
     expect(made[0]).toMatchObject({ providerId: hireEngineOf(researcher, engines, 'codex') });
   });
   test('its words, in English and Arabic: what can happen, and what keeps the countdown', () => {
@@ -132,7 +142,7 @@ describe('hiring a bot', () => {
       if (method === 'bots.memory.get') return { memory: '# Memory\n', path: '/x/MEMORY.md' };
       return method === 'bots.create' ? bot('b1', { name: String(params.name) }) : { ok: true };
     }) as never;
-    const hired = await hireStarter({ catalogue, starterId: 'researcher', lang: 'ar', level: 'own', call, providers, defaultProviderId: 'claude-code' });
+    const hired = await hireStarter({ catalogue, starterId: 'researcher', lang: 'ar', level: 'bypassPermissions', call, providers, defaultProviderId: 'claude-code' });
     expect(hired.botId).toBe('b1');
     const create = calls[0]!;
     expect(create.method).toBe('bots.create');
@@ -151,9 +161,9 @@ describe('hiring a bot', () => {
       if (method === 'bots.memory.get') return { memory: '# Memory\n', path: '/x/MEMORY.md' };
       return method === 'bots.create' ? bot('b2', { name: String(params.name) }) : { ok: true };
     }) as never;
-    await hireStarter({ catalogue, starterId: 'translator', lang: 'en', level: 'asks', call, providers, defaultProviderId: undefined });
+    await hireStarter({ catalogue, starterId: 'translator', lang: 'en', level: 'auto', call, providers, defaultProviderId: undefined });
     expect(calls[0]).toBe('bots.create');
-    await expect(hireStarter({ catalogue, starterId: 'translator', lang: 'en', level: 'asks', call, providers: [], defaultProviderId: undefined })).rejects.toBeInstanceOf(NoEngine);
+    await expect(hireStarter({ catalogue, starterId: 'translator', lang: 'en', level: 'auto', call, providers: [], defaultProviderId: undefined })).rejects.toBeInstanceOf(NoEngine);
   });
   test('a failed skill takes the bot back (all or nothing)', async () => {
     const calls: string[] = [];
@@ -162,7 +172,7 @@ describe('hiring a bot', () => {
       if (method === 'skills.save') throw new Error('disk full');
       return method === 'bots.create' ? bot('b3') : { ok: true };
     }) as never;
-    await expect(hireStarter({ catalogue, starterId: 'researcher', lang: 'en', level: 'asks', call, providers, defaultProviderId: 'claude-code' })).rejects.toThrow(/disk full/);
+    await expect(hireStarter({ catalogue, starterId: 'researcher', lang: 'en', level: 'auto', call, providers, defaultProviderId: 'claude-code' })).rejects.toThrow(/disk full/);
     expect(calls).toEqual(['bots.create', 'skills.save', 'bots.delete']);
   });
 });

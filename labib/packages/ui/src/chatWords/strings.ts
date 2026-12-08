@@ -188,6 +188,8 @@ export const CHAT_WORDS_EN: Table = {
   'labib.chat.row.none': '(none)',
   'labib.chat.row.computerOn': 'On: this computer’s apps, mouse and keyboard',
   'labib.chat.row.fullAccess': 'Full access: runs everything without asking',
+  'labib.chat.row.acceptEdits': 'Accept edits: changes files freely and asks before anything else',
+  'labib.chat.row.auto': 'Auto: goes ahead with safe actions and asks about the rest',
   'labib.chat.row.chiefYes': 'Yes: messages every bot at once and leads its groups',
 
   // what the form says is wrong (chat-core forms.ts `fieldProblem`)
@@ -553,6 +555,8 @@ export const CHAT_WORDS_AR: Table = {
   'labib.chat.row.none': '(لا شيء)',
   'labib.chat.row.computerOn': 'مفعّل: تطبيقات هذا الكمبيوتر والماوس ولوحة المفاتيح',
   'labib.chat.row.fullAccess': 'وصول كامل: ينفّذ كل شيء دون أن يسأل',
+  'labib.chat.row.acceptEdits': 'قبول التعديلات: يغيّر الملفات بحرية ويستأذن قبل أي شيء آخر',
+  'labib.chat.row.auto': 'تلقائي: يمضي في الخطوات الآمنة ويسأل عن الباقي',
   'labib.chat.row.chiefYes': 'نعم: يراسل كل الوكلاء معًا ويقود فِرقه',
 
   'labib.chat.problem.required': 'مطلوب',

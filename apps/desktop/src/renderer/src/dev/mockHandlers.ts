@@ -9,14 +9,14 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { readSkillPackage, SkillPackageError } from '@labib/ui/skillPackage'; // LABIB: Marketplace › Upload skill
 import { CORE_ERRORS } from '@labib/outward'; // LABIB: a locked Vault item's refusal, the core's words (#81)
 import { cardAfterEvent, type ComponentPart } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import type { MockGateway } from './MockGateway';
 import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
-import { HOST_NAME, IDS, LAN_IP, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
+import { HOST_NAME, IDS, LAN_IP, CODEX_MODES, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
 import { resumeAfterPermission, simulateReply } from './mockChat';
 import { GONE_QUESTION_ID } from './mockMessages'; // LABIB: ?thread=gone
 import { createAppsHandlers } from './mockApps';
@@ -31,6 +31,7 @@ import { createAccountsHandlers } from './mockAccounts'; // LABIB: shared agent 
 import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
 import { previewShares } from '@labib/ui/shares'; // LABIB: Settings › Shared pages in the preview
+import { previewSharedAgent } from '@labib/ui/agentShare'; // LABIB: sharing an agent in the preview
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
@@ -386,7 +387,8 @@ export function createHandlers(g: MockGateway): Handlers {
 
     /* ---------- providers ---------- */
     'providers.list': () => g.db.providers,
-    'providers.choices': (p) => (p.id === 'codex' ? { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 mini' }], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: [] } : { models: [], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: MODES }),
+    // LABIB: four permission choices
+    'providers.choices': (p) => (p.id === 'codex' ? { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 mini' }], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: CODEX_MODES } : { models: [], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: MODES }),
     'providers.refresh': () => {
       const now = Date.now();
       g.db.providers = g.db.providers.map((p) => (p.auth ? { ...p, auth: { ...p.auth, checkedAt: now } } : p));
@@ -1107,6 +1109,37 @@ export function createHandlers(g: MockGateway): Handlers {
       return OK;
     },
     ...createKnowledgeHandlers(g), // LABIB: an agent's reference files (Files panel) and its search tools
+    // LABIB: sharing an agent in the preview: what goes is the preview's Ledger with the bot's own name, a link adds a row to
+    // Settings › Shared pages, a link or a file opens to Ledger, and Add makes the agent (on Auto) in the roster
+    'bots.share.contents': (p) => { const b = bot(p.id); return { ...previewSharedAgent(), name: b.name, job: b.job, instructions: b.instructions || previewSharedAgent().instructions, avatarStyle: b.avatarStyle }; },
+    'bots.share.file': (p) => {
+      const b = bot(p.id);
+      const contents = { ...previewSharedAgent(), name: b.name, job: b.job };
+      // something the window can really fetch, so a mock Save runs to its end
+      return { file: { id: `file_agent_${b.id}`, name: `${b.slug}.labib-agent`, mimeType: 'application/vnd.labib.agent+zip', size: contents.bytes, url: 'data:application/vnd.labib.agent+zip;base64,UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==' }, contents };
+    },
+    'bots.share.link': (p) => {
+      const b = bot(p.id);
+      const now = Date.now();
+      const old = mockShares.find((x) => x.kind === 'agent' && x.botId === b.id);
+      const share = { id: old?.id ?? `shr_${b.id}`, kind: 'agent' as const, title: b.name, url: old?.url ?? `https://c7k2m9q4x1za.c.labib.bot/p/${mockShareKey(b.id)}`, botId: b.id, botName: b.name, bytes: 1830, views: old?.views ?? 0, createdAt: old?.createdAt ?? now, expiresAt: now + 30 * 86_400_000 };
+      if (old) mockShares.splice(mockShares.indexOf(old), 1);
+      mockShares.unshift(share);
+      return { share, contents: { ...previewSharedAgent(), name: b.name, job: b.job } };
+    },
+    'bots.share.open': (p) => {
+      if (p.url !== undefined && !parseAgentShareUrl(p.url)) throw new GatewayError('agent_share_link', 'That isn’t a link to a shared Labib agent.');
+      const { leftOut: _l, ...preview } = previewSharedAgent();
+      return { fileId: 'file_shared_agent', preview, ...(p.url ? { from: new URL(p.url).hostname } : {}) };
+    },
+    'bots.share.add': (p) => {
+      const { name, job, instructions, avatarStyle } = previewSharedAgent();
+      const taken = new Set(g.db.bots.map((b) => b.name.toLowerCase()));
+      const wanted = taken.has(name.toLowerCase()) ? (p.nameIfTaken ?? name) : name;
+      const now = Date.now();
+      const slug = botFolderName(wanted);
+      return { bot: putBot(BotSchema.parse({ name: wanted, job, instructions, avatarStyle, providerId: g.db.settings.defaultProviderId, modeId: 'auto', computerUse: false, id: newId('bot'), slug, workspace: `/Users/sarthak/Labib/${slug}`, createdAt: now, updatedAt: now })) };
+    },
     'agent.share.create': () => ({ status: 'declined' as const }),
     'agent.share.list': () => ({ items: [] }),
     'agent.share.revoke': (p) => { throw new GatewayError('not_found', `No shared page ${p.id} of yours.`); },
@@ -1387,4 +1420,12 @@ function mockToneWav(): string {
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin);
+}
+
+/** LABIB: a made-up but real-looking 43-character share key, the same for the same agent */
+function mockShareKey(seed: string): string {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  let h = 2166136261, out = '';
+  for (let i = 0; i < 43; i++) { h = Math.imul(h ^ seed.charCodeAt(i % seed.length) ^ i, 16777619) >>> 0; out += abc[h & 63]; }
+  return out;
 }

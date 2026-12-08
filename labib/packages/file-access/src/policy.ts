@@ -108,6 +108,15 @@ export function allows(policy: FolderPolicy, path: string, write: boolean): bool
 }
 
 /**
+ * Whether `path` is in the person's folders for the agent (its own folder, its working folder, the chat's, the ones
+ * allowed for it), a link judged by where it points: what Accept edits lets an agent change without asking. Its
+ * program's own folders and anywhere else don't count.
+ */
+export function inPersonFolders(policy: Pick<FolderPolicy, 'folders'>, path: string): boolean {
+  return isAbsolute(path) && insideAny(realPath(path), policy.folders.flatMap(both));
+}
+
+/**
  * Whether a file an agent hands the core (to send, hear or put in a page) is one it may give: inside the person's
  * folders for it, or a temp folder outside the private places. Its program's own folders don't count: nobody sends those.
  */

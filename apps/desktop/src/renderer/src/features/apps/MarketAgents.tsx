@@ -19,8 +19,9 @@ import {
   agentRows, bundledCatalogue, catalogueNames, featured, onShelves, passes, search, styleOf,
   type AgentRow, type MarketFilter, type Shelf as ShelfId,
 } from '@labib/ui/market';
-import { Pencil } from '../../components/ui/icons';
-import { BotAvatar, cn } from '../../components/ui';
+import { Link, Pencil } from '../../components/ui/icons';
+import { BotAvatar, Button, cn } from '../../components/ui';
+import { openAddSharedAgent } from '../bots/AddSharedAgentDialog'; // LABIB: Add a shared agent
 import { useLocale, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { AgentAction, BRIEF_FRAME, BriefPanel, Faces, useBriefs, type BriefTarget } from './MarketBrief';
@@ -162,6 +163,8 @@ export function MarketAgents() {
           <PaneHead title={t('labib.market.nav.agents')} subtitle={t('labib.market.agents.subtitle')} action={<FilterTabs value={filter} onChange={(f) => { setFilter(f); setShelf(null); }} />} />
           <div className="flex items-center gap-2">
             <MarketSearch value={query} placeholder={t('labib.market.agents.search')} onChange={(v) => { setQuery(v); setShelf(null); }} />
+            {/* LABIB: an agent someone shared, by its link or its file */}
+            <Button variant="secondary" icon={Link} onClick={() => openAddSharedAgent()}>{t('labib.agentShare.add.button')}</Button>
           </div>
           {shelf ? <div><BackLink label={t('labib.market.nav.agents')} onClick={() => setShelf(null)} /></div> : null}
         </div>

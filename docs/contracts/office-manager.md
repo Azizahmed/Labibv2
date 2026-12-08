@@ -37,7 +37,7 @@ Auto; it can never settle a request, accept a card, see a secret, or skip the au
   `refused: office_only`. The host checks again (`call`), a second lock.
 - The manager's tools are a second MCP server (`labib-office`, `dist/office-mcp.mjs`), added to the manager's sessions and no
   other bot's (`OfficeHost.mcpServers`). It carries the same session token the AppuBot bridge does.
-- The bot is built in: `bots.delete` of it is `forbidden`. It starts on Approve for me with computer use off.
+- The bot is built in: `bots.delete` of it is `forbidden`. It starts on Auto with computer use off.
 - Every office call is a line of `<systemDir>/labib-office-audit.jsonl` (time, bot, thread, the workspace open when it ran
   (`workspace`), another workspace it named (`target`), tool, outcome, the arguments with key-looking words hidden), written
   by the host in the main process. One log for the person's one manager, whichever workspace is open.
@@ -86,7 +86,7 @@ workspace (`docs/contracts/workspaces.md`).
 | `office_message` | says something to any bot through AppuBot's own `message_bot` path; waits for the reply for at most five minutes (`answered`, `still_running`, `stopped`, `sent`) | no |
 | `office_present` | shows Markdown (up to 16,000 characters, no hidden or direction-changing characters) as the manager's own message in the chat its turn runs in | no |
 | `setting_list`, `setting_suggest` | the plain preferences (default engine, model and effort, theme, chat view, notifications, voice language) | **yes** |
-| `safety_list`, `safety_mode` | each bot's approval mode; suggest `auto` (Approve for me) for one bot or for new bots | **yes** |
+| `safety_list`, `safety_mode` | each bot's approval mode (`ask-first`, `accept-edits`, `auto`, `full-access`); suggest `auto` (Auto) for one bot on Full access or for new bots starting on it; a bot on Ask first or Accept edits is left as it is | **yes** |
 | `safety_open` | asks the person to open a page where only they act (providers, vault, storage, updates, phone) | **yes** |
 | `catalogue_teams`, `hire_team` | the ready-made teams; hires one (bots, skills, room), all or nothing, through `@labib/catalogue`'s `runHire` | **yes** |
 | `office_create_bot`, `office_create_routine` | AppuBot's own bot and routine cards | **yes** |
@@ -114,7 +114,7 @@ until the person answers "Allow". No agent session may call `chat.answer`, `chat
 
 ## Not built, and why
 
-- `safety_rule_add` / `safety_rule_remove`: AppuBot has no approval rules, only the two modes (Approve for me, Full access).
+- `safety_rule_add` / `safety_rule_remove`: AppuBot has no approval rules, only the four permission choices (Ask first, Accept edits, Auto, Full access).
 - `your_name`, `engine_enabled.<engine>`, `browser_*`, `voice_speed`, UI `language`: AppuBot's settings do not have them (the
   language is the window's own). `engine_enabled` is the person's own switch.
 - `safety_open` agrees on a card and brings Labib to the front, and tells the manager which page to name; opening the page itself

@@ -90,14 +90,14 @@ describe('settings', () => {
 describe('safety is always a card, even in Auto', () => {
   it('an approval mode: a card even when every mode of the app is on Auto; accepted, it applies the person’s step', async () => {
     o.core.services.settings.update({ approvals: { policy: 'auto' } as never });
-    // the manager's own mode is Approve for me
+    // the manager's own mode is Auto
     expect(o.core.services.bots.require(o.managerId).modeId).toBe('auto');
     expect(o.core.services.bots.require(ada.id).modeId).toBe('bypassPermissions');
     const { card, done } = await propose('safety_mode', { bot: 'Ada', mode: 'auto' });
-    expect(card.question).toContain("Ada's approval mode: Approve for me (now Full access)");
+    expect(card.question).toContain("Ada's approval mode: Auto (now Full access)");
     expect(o.core.services.bots.require(ada.id).modeId).toBe('bypassPermissions');
     person(card, 'Allow');
-    expect((await done).text).toContain('Ada is on Approve for me');
+    expect((await done).text).toContain('Ada is on Auto');
     expect(o.core.services.bots.require(ada.id).modeId).toBe('auto');
   });
 
@@ -112,7 +112,7 @@ describe('safety is always a card, even in Auto', () => {
   it('the mode new bots start with is a card too', async () => {
     expect(o.core.services.settings.get().defaultModeId).toBe('bypassPermissions');
     const { card, done } = await propose('safety_mode', { bot: 'default', mode: 'auto' });
-    expect(card.question).toContain('New bots start on: Approve for me');
+    expect(card.question).toContain('New bots start on: Auto');
     person(card, 'Allow');
     await done;
     expect(o.core.services.settings.get().defaultModeId).toBe('auto');
@@ -124,6 +124,20 @@ describe('safety is always a card, even in Auto', () => {
     await o.core.services.bots.delete(tmp.id, true);
     person(card, 'Allow');
     expect((await done).text).toContain('is gone');
+  });
+
+  it('a bot on Ask first or Accept edits is never moved to Auto: only Full access is made safer, with no card', async () => {
+    const w = watchCards();
+    for (const modeId of ['default', 'acceptEdits']) {
+      o.core.services.bots.update(ada.id, { modeId });
+      const r = await o.core.services.office!.call(o.manager, 'safety_mode', { bot: 'Ada', mode: 'auto' });
+      expect(r.isError).toBeFalsy();
+      expect(r.text).toContain('nothing to make safer');
+      expect(o.core.services.bots.require(ada.id).modeId).toBe(modeId);
+    }
+    w.stop();
+    expect(w.cards).toEqual([]);
+    o.core.services.bots.update(ada.id, { modeId: 'bypassPermissions' });
   });
 
   it('Full access, bypass, yolo and anything but auto are refused before any card', async () => {

@@ -9,7 +9,7 @@ import {
   agentUpdateNotice, agentUpdateVersions, formatDuration, goalStatusLine,
   type AgentUpdateOffer, type AgentUpdateStage, type GoalUnit, type RoutineFold, type TurnHeader,
 } from '@appubot/chat-core';
-import type { CloudTeamLogins, Goal, PermissionRequest } from '@appubot/protocol';
+import { permissionChoiceOf, type CloudTeamLogins, type Goal, type PermissionChoice, type PermissionRequest } from '@appubot/protocol';
 import { TOOL_VERBS, toolVerbKey } from './last';
 import { refusalWords, toolPhraseText } from '@labib/outward';
 import { iso } from '../onboarding';
@@ -21,35 +21,23 @@ type Lang = string;
 
 /* ---------- permission modes ---------- */
 
-/** Each agent's Auto and Bypass ids (as the desktop's PermissionPicker reads them). */
-const MODE_KIND: Record<string, 'auto' | 'bypass'> = { auto: 'auto', agent: 'auto', bypassPermissions: 'bypass', 'agent-full-access': 'bypass' };
-
-/** the agent runtime's descriptions (agent-runtime providers.ts `PROVIDER_MODES`), by their English */
-const MODE_DESC: Record<string, string> = {
-  'Looks around on its own and asks you before it changes files or runs commands': 'labib.app.mode.desc.auto',
-  "Claude Code's auto mode: a classifier approves or blocks each action and asks you when unsure": 'labib.app.mode.desc.claudeAuto',
-  'Codex reviews each action and asks you only for ones it finds unsafe': 'labib.app.mode.desc.codexAuto',
-  'Runs every action without asking, with full access to your computer': 'labib.app.mode.desc.full',
-};
+/** a choice's words (appWords/strings.ts): `labib.app.mode.<choice>` and `labib.app.mode.desc.<choice>` */
+const choiceKey = (c: PermissionChoice): string => `labib.app.mode.${c}`;
 
 /**
- * A permission mode as the picker shows it: "Approve for me" and "Full access" by their kind, in Arabic «وافق عنّي» and
- * «وصول كامل» (the one name the New agent page and Settings use too), their descriptions by the runtime's words.
+ * A permission mode as the picker shows it: one of the four choices (any engine's id for it: Codex's `agent` is Auto)
+ * by its name and line in the interface's language, in English too, so every engine says the same; an engine's own
+ * mode that isn't one of them keeps the engine's words.
  */
-export function modeWords<M extends { id: string; name: string; description?: string }>(m: M, lang: Lang = getLocale()): M {
-  if (lang !== 'ar') return m;
-  const kind = MODE_KIND[m.id];
-  const desc = m.description ? MODE_DESC[m.description] : undefined;
-  return {
-    ...m,
-    ...(kind ? { name: t(kind === 'auto' ? 'labib.agent.work.auto' : 'labib.agent.work.full') } : {}),
-    ...(desc ? { description: t(desc) } : {}),
-  };
+export function modeWords<M extends { id: string; name: string; description?: string }>(m: M, _lang: Lang = getLocale()): M {
+  const c = permissionChoiceOf(m.id);
+  if (!c) return m;
+  return { ...m, name: t(choiceKey(c)), description: t(`labib.app.mode.desc.${c}`) };
 }
 
-/** A mode kind's name before the agent says which modes it has (`auto`, `bypass`), in the window's language. */
-export function modeKindName(kind: 'auto' | 'bypass'): string {
-  return t(kind === 'auto' ? 'labib.agent.work.auto' : 'labib.agent.work.full');
+/** A choice's name before the agent says which modes it has, in the window's language. */
+export function modeKindName(choice: PermissionChoice): string {
+  return t(choiceKey(choice));
 }
 
 /* ---------- efforts ---------- */

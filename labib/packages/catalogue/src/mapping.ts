@@ -11,7 +11,7 @@
  *  - skills                     -> `skills.save` `{ botId, name, description, body }` once per skill per bot
  *  - room                       -> `groups.create` `{ name, botIds, leadId, hopsMax, folder }`
  *  - engine: any                -> providerId left out (AppuBot's default applies); a named engine only when installed
- *  - asks                       -> `bots.create` `modeId: 'auto'` ("Approve for me"); no asks: left out
+ *  - asks                       -> `bots.create` `modeId: 'auto'` (Auto); no asks: left out
  *  - face                       -> `bots.create` `avatarStyle` (a plain object in the avatar package's saved-style form); the
  *                                  `FaceLine` is kept on the draft too, plus an AppuBot shape/colour for computers that predate Labib
  *  - knowledge                  -> appended to the new bot's memory (`bots.memory.get`, then `bots.memory.set`)
@@ -44,7 +44,7 @@ export const MAPPING_NOTES = {
     'AppuBot sends a message that names nobody to the group lead when there is one, else to every member. `answers: lead` ' +
     'maps to leadId; `everyone` leaves leadId out; `auto` (a model picks who answers) has no equivalent and uses the lead.',
   asks:
-    'AppuBot has two approval levels per bot (modeId `auto` = "Approve for me", `bypassPermissions` = "Full access"). Any ' +
+    'Labib has four permission choices per bot (modeId `default` = Ask first, `acceptEdits` = Accept edits, `auto` = Auto, `bypassPermissions` = Full access). Any ' +
     'ask maps to `auto`; which kind (write, edit, delete, command, network) is lost. No asks: modeId is left out.',
   engine:
     "`any` leaves providerId out so Settings' default agent applies. `claude-code` and `codex` are used only when the " +
@@ -179,7 +179,7 @@ export function interimLook(face: FaceLine): { shape?: NonNullable<BotCreatePara
 /** A team's hop limit as the protocol takes it: a whole number from 1 to `GROUP_HOPS_LIMIT`. */
 export const hopsOf = (hops: number): number => Math.min(GROUP_HOPS_LIMIT, Math.max(1, Math.round(hops)));
 
-/** `auto` (Approve for me) when the agent asks for anything; no choice made (AppuBot's default) when it asks for nothing. */
+/** `auto` (Auto) when the agent asks for anything; no choice made (AppuBot's default) when it asks for nothing. */
 export function modeFor(asks: readonly AskKind[]): 'auto' | undefined {
   return asks.length > 0 ? 'auto' : undefined;
 }

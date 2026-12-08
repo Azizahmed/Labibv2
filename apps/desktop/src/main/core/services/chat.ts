@@ -158,8 +158,17 @@ const REACTION_AFTER_TURN_MS = 800;
 const CLIENT_SEND_TTL_MS = 24 * 60 * 60_000;
 /** how many are remembered at most */
 const CLIENT_SEND_MAX = 500;
-/** What Approve for me lets an agent on AppuBot's approvals do without asking: looking, never changing. */
+/** What every choice lets an agent on Labib's approvals do without asking: looking, never changing. */
 const APPROVED_KINDS: ReadonlySet<string> = new Set(['read', 'search', 'think']);
+// LABIB: Accept edits on Labib's approvals: the kinds that change files (wave 3, change 5)
+const FILE_CHANGE_KINDS: ReadonlySet<string> = new Set(['edit', 'delete', 'move']);
+/**
+ * LABIB: engines that run file changes and commands without asking when left to themselves, and that Labib makes ask
+ * about them (OpenCode, through its inline config: modelEndpoints.ts `openCodeConfig`), so Ask first and Accept edits
+ * can hold them. On Auto those go through as they did before (`FREE_RUN_KINDS`).
+ */
+const ASKS_FOR_LABIB: ReadonlySet<string> = new Set(['opencode']);
+const FREE_RUN_KINDS: ReadonlySet<string> = new Set(['edit', 'delete', 'move', 'execute']);
 /** A hidden "what to remember?" turn is given up after this long. */
 const HIDDEN_TURN_MS = 120_000;
 /** How long a job runs past its first step before the line the bot wrote ahead of it shows as a note (`armOpeningNote`). */
@@ -233,6 +242,8 @@ export class ChatService {
   /** sessions AppuBot runs for itself (drawing a character): their ops go to the listener, never to a chat */
   private sideSessions = new Map<string, (op: TurnOp) => void>();
   private pending = new Map<string, PendingPermission>();
+  /** LABIB: a permission choice on its way to a live agent, by thread (`setMode`, `noAutoHere`) */
+  private modePicks = new Map<string, string>();
   private completedListeners = new Set<(e: TurnCompleted) => void>();
   /** the user's reactions on a thread's replies the bot hasn't heard about yet */
   private reactionNotes = new Map<string, { messageId: string; emoji: string; preview: string }[]>();
@@ -1259,7 +1270,8 @@ export class ChatService {
       ...(info.fastAvailable ? { fast: info.fastEnabled } : {}),
     }, false);
     for (const op of early) if (op.op === 'title') this.onTurnOp(info.id, op);
-    this.bypassIfNoAuto(thread.id, info.id, info.currentModeId);
+    // LABIB: four permission choices
+    this.noAutoHere(thread.id, (now ?? thread).modeId, info.currentModeId);
     return info.id;
   }
 
@@ -1333,16 +1345,17 @@ export class ChatService {
   }
 
   /**
-   * Permissions are Auto or Bypass only. Claude Code's adapter puts a session whose model can't do Auto on Accept edits
-   * instead (AppuBot never offers that mode, so seeing it means that fallback): the chat goes to Bypass, and Auto
-   * leaves its picker (the bot keeps Auto, for chats on a model that has it).
+   * LABIB: Claude Code's adapter puts a session whose model can't do Auto on Accept edits instead. When Auto was asked for
+   * (`asked`) and Accept edits came back, that is the fallback: the chat stays on Accept edits, the safer of the two,
+   * and Auto leaves its picker (the bot keeps Auto, for chats on a model that has it). The person picks Full access
+   * themselves if they want it. (Before Accept edits was a choice of its own, the chat was moved up to Full access.)
    */
-  private bypassIfNoAuto(threadId: string, sessionId: string, currentModeId: string | undefined): void {
+  private noAutoHere(threadId: string, asked: string | undefined, currentModeId: string | undefined): void {
     const t = this.ctx.s.threads.get(threadId);
-    if (!t || currentModeId !== 'acceptEdits' || providerBase(t.providerId) !== 'claude-code') return;
-    this.ctx.log.info(`thread ${threadId}: its model has no Auto mode; running it in Bypass permissions`);
-    this.ctx.s.threads.update(threadId, { modeId: 'bypassPermissions', modes: t.modes.filter((m) => m.id !== 'auto') });
-    void this.ctx.runtime.setMode(sessionId, 'bypassPermissions').catch((e) => this.ctx.log.warn(`switching ${threadId} to Bypass permissions failed`, errMsg(e)));
+    // LABIB: four permission choices
+    if (!t || asked !== 'auto' || currentModeId !== 'acceptEdits' || providerBase(t.providerId) !== 'claude-code') return;
+    this.ctx.log.info(`thread ${threadId}: its model has no Auto mode; it stays on Accept edits`);
+    if (t.modes.some((m) => m.id === 'auto')) this.ctx.s.threads.update(threadId, { modes: t.modes.filter((m) => m.id !== 'auto') });
   }
 
   /**
@@ -1497,10 +1510,14 @@ export class ChatService {
       case 'commands':
         threads.update(threadId, { commands: op.commands }, false);
         return;
-      case 'mode_changed':
+      // LABIB: four permission choices
+      case 'mode_changed': {
+        // what was asked for: a pick still on its way to the agent, else what the chat was on
+        const asked = this.modePicks.get(threadId) ?? threads.get(threadId)?.modeId;
         threads.update(threadId, { modeId: op.modeId }, false);
-        this.bypassIfNoAuto(threadId, sessionId, op.modeId);
+        this.noAutoHere(threadId, asked, op.modeId);
         return;
+      } // LABIB: four permission choices
       case 'title':
         if (op.title.trim()) threads.update(threadId, { title: op.title.trim().slice(0, 120) }, false);
         return;
@@ -2078,10 +2095,12 @@ export class ChatService {
   async setMode(threadId: string, modeId: string): Promise<Thread> {
     const sid = this.liveSession(threadId);
     if (sid) {
+      // LABIB: the agent may say it changed before this returns: a person's own Accept edits is not Claude Code's fallback
+      this.modePicks.set(threadId, modeId);
       try {
         const info = await this.ctx.runtime.setMode(sid, modeId);
         return this.ctx.s.threads.update(threadId, { modeId: info.currentModeId ?? modeId, modes: info.modes.length ? info.modes : this.ctx.s.threads.require(threadId).modes });
-      } catch (e) { return this.keepForRestart(threadId, 'mode', e, { modeId }); }
+      } catch (e) { return this.keepForRestart(threadId, 'mode', e, { modeId }); } finally /* LABIB: four permission choices */ { if (this.modePicks.get(threadId) === modeId) this.modePicks.delete(threadId); }
     }
     return this.ctx.s.threads.update(threadId, { modeId });
   }
@@ -2174,6 +2193,29 @@ export class ChatService {
     return { action: 'accept', content: elicitationContent(ask.fields, values) };
   }
 
+  /**
+   * LABIB: what an agent on Labib's approvals may do without asking the person, by the chat's choice (wave 3, change 5):
+   * - Full access: everything (the engine's own no-questions mode is on where it has one);
+   * - Auto: reads, searches, thinking and Labib's own tools (running app tools acts in the person's accounts, so not
+   *   those), and, on an engine that runs edits and commands without asking when left to itself (`ASKS_FOR_LABIB`), those
+   *   too, as it ran before it was made to ask;
+   * - Accept edits: reads, searches and thinking, and a file change whose every file is in the bot's folders;
+   * - Ask first: reads, searches and thinking only.
+   * A choice never reaches past a check the core makes: an outward command, the Office manager's authority, a folder
+   * the agent may not use (refused by the runtime before any ask) are decided elsewhere.
+   */
+  private letsThrough(bot: Bot, thread: Thread, ask: PermissionAsk): boolean {
+    const choice = permissionChoice(thread.providerId, thread.modeId);
+    if (choice === 'bypassPermissions') return true;
+    if (APPROVED_KINDS.has(ask.kind)) return true;
+    if (choice === 'auto') {
+      if (ask.bridgeTool) return !actsInAccounts(ask.bridgeTool);
+      return ASKS_FOR_LABIB.has(providerBase(thread.providerId)) && FREE_RUN_KINDS.has(ask.kind);
+    }
+    if (choice === 'acceptEdits') return !ask.bridgeTool && FILE_CHANGE_KINDS.has(ask.kind) && this.ctx.s.fileAccess.inBotFolders(bot, thread, ask.paths ?? []);
+    return false;
+  }
+
   private onPermission(ask: PermissionAsk): Promise<string | null> {
     const threadId = this.sessionToThread.get(ask.sessionId);
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
@@ -2195,7 +2237,7 @@ export class ChatService {
     }
     // LABIB: a shell command that sends, posts, pays or deletes (labib/packages/outward `commandSpec`; the agents are made
     // to ask about these, `claudeAsk` and OpenCode's config). On Full access it waits the countdown with Undo where it
-    // would have run without a word, then goes; Undo or a stopped turn answers Reject. On Approve for me the person
+    // would have run without a word, then goes; Undo or a stopped turn answers Reject. On every other choice the person
     // answers it below, like any command that changes something. Only the core's gate times it; no agent reaches it.
     const outward = commandOf(ask);
     const spec = outward ? commandSpec(outward) : null;
@@ -2204,15 +2246,14 @@ export class ChatService {
       // (LABIB: once it goes, the network hold lets its first request through without a second card, `NetHoldHost`)
       if (allow) return this.ctx.s.outward.holdAs({ threadId: thread.id, botId: bot.id }, spec, async () => { this.ctx.s.netHold?.commandWent(thread.id, outward!); return allow; }, () => pickReject(ask.options) ?? null);
     }
-    // An agent with no Auto or Bypass mode of its own (Cursor, the ACP registry's) is on AppuBot's approvals: Full
-    // access says yes to everything; Approve for me to reads, searches and AppuBot's own tools (the bot was given
-    // those, but running app tools acts in the user's accounts), and asks you about the rest
-    // (LABIB: never an outward command, which the person answers on Approve for me)
-    if (!spec && !hasPermissionModes(thread.providerId) && (thread.modeId !== 'auto' || (ask.bridgeTool && !actsInAccounts(ask.bridgeTool)) || APPROVED_KINDS.has(ask.kind))) {
+    // An agent with no permission levels of its own (OpenCode, Cursor, the ACP registry's) is on Labib's approvals: the
+    // choice says what goes through without the person (`letsThrough`), and they are asked about the rest
+    // (LABIB: never an outward command, which the person answers on every choice but Full access)
+    if (!spec && !hasPermissionModes(thread.providerId) && this.letsThrough(bot, thread, ask)) {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }
-    // No approval rules of AppuBot's own: the agent's permission mode (Auto or Bypass permissions)
+    // LABIB: No approval rules of Labib's own: the agent's permission mode (Claude Code's or Codex's own four)
     // decides what it asks about, and whatever it asks waits for you, like in its own CLI.
     const kind = ToolKind.safeParse(ask.kind).success ? (ask.kind as PermissionRequest['kind']) : 'other';
     const req: PermissionRequest = {

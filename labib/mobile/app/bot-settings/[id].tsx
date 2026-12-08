@@ -1,8 +1,9 @@
 /**
  * A bot's settings and plugins (getstream.io/blog/build-grok-bot's bot settings): its face and job; how it runs (its
  * approval level); its plugins (the catalogue's skills on it, the apps connected on the computer, each on or off for
- * it) and the marketplace; its routines (taught from a message, or scheduled on the computer); a new thread. A phone
- * paired to view only sees it all and changes nothing.
+ * it) and the marketplace; its routines (taught from a message, or scheduled on the computer); Share agent (a link
+ * anyone with Labib adds it from, app/agent/share); a new thread. A phone paired to view only sees it all and changes
+ * nothing.
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -161,6 +162,19 @@ export default function BotSettings() {
             />
           ))}
         </Section>
+
+        {allowed ? (
+          <Section>
+            <Row
+              last
+              icon="link"
+              label={t('agentShare.row')}
+              value={t('agentShare.row.hint')}
+              onPress={connected ? () => { haptics.press(); router.push({ pathname: '/agent/share/[id]', params: { id: bot.id } }); } : undefined}
+              trailing={<Icon name="chevron-right" size={18} color={c.faint} />}
+            />
+          </Section>
+        ) : null}
 
         <Section title={t('bot.threads')}>
           <Row

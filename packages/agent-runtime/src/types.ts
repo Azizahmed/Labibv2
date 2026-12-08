@@ -185,6 +185,10 @@ export interface PermissionAsk {
   content: ToolContent[];
   rawInput?: unknown;
   options: PermissionOption[];
+  // LABIB: Accept edits on an agent Labib answers for (ChatService `onPermission`) lets a change through only inside
+  // the bot's folders
+  /** the files the call reads or changes (its locations and diffs), absolute: relative ones resolved from the session's folder */
+  paths?: string[];
 }
 
 export interface RuntimeHooks {

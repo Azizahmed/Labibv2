@@ -2,7 +2,8 @@
 import { readFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { extname } from 'node:path';
-import { appOn, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type Skill } from '@appubot/protocol';
+// LABIB: four permission choices
+import { appOn, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type Skill, type PermissionChoice } from '@appubot/protocol';
 import { botCardFields, goalCardFields, cleanFormValues, cronToHuman, fileValueId, formAnswerText, formDeclinedText, formProblems, groupLead, renderBotMessagePreface, replyTextOf, routineFormCron, routineFormFields, routineFormSpec, transcriptText, withoutSecrets, type FormValues } from '@appubot/chat-core';
 import { permissionChoice } from '@appubot/agent-runtime';
 import type { AgentContext, Role } from '../auth';
@@ -56,6 +57,16 @@ function noComputerUseHere(): void {
   if (computerUseSupported(process.platform)) return;
   throw new RpcError('unavailable', `Computer use is only available on macOS, Windows and Linux; it can't be turned on on this ${machineName(process.platform)}.`);
 }
+
+// LABIB: the four permission choices on a change card (wave 3, change 5), from the one that asks most to Full access
+const CHOICE_RANK: Record<PermissionChoice, number> = { default: 0, acceptEdits: 1, auto: 2, bypassPermissions: 3 };
+const CHOICE_NAME: Record<PermissionChoice, string> = { default: 'Ask first', acceptEdits: 'Accept edits', auto: 'Auto', bypassPermissions: 'Full access' };
+const CHOICE_ROW: Record<PermissionChoice, string> = {
+  default: 'Ask first',
+  acceptEdits: 'Accept edits: changes files freely and asks before anything else',
+  auto: 'Auto: goes ahead with safe actions and asks about the rest',
+  bypassPermissions: 'Full access: runs everything without asking',
+};
 
 export class AgentBridgeService {
   private questions = new Map<string, PendingQuestion>();
@@ -654,8 +665,12 @@ export class AgentBridgeService {
     if (p.computerUse === true && !bot.computerUse) changes.push({ label: 'Computer use', value: `On: this ${machineName(process.platform)}'s apps, mouse and keyboard`, was: 'Off', grants: true });
     const appsOn = appsTurnOn.filter((slug) => !appOn(bot, slug));
     if (appsOn.length) changes.push({ label: 'Apps', value: appsOn.map((slug) => this.ctx.s.composio.appName(slug)).join(', '), grants: true });
-    if (p.modeId !== undefined && permissionChoice(bot.providerId, p.modeId) === 'bypassPermissions' && permissionChoice(bot.providerId, bot.modeId) !== 'bypassPermissions') {
-      changes.push({ label: 'Permissions', value: 'Full access: runs everything without asking', was: 'Approve for me', grants: true });
+    // LABIB: a choice that asks the person less (Full access above all, as before) waits for their Allow; a stricter one doesn't
+    const wantChoice = p.modeId !== undefined ? permissionChoice(bot.providerId, p.modeId) : undefined;
+    // none: Claude Code or Codex on the mode it starts on, which asks (so anything looser asks the person, as before)
+    const hasChoice = permissionChoice(bot.providerId, bot.modeId) ?? 'default';
+    if (wantChoice && CHOICE_RANK[wantChoice] > CHOICE_RANK[hasChoice]) {
+      changes.push({ label: 'Permissions', value: CHOICE_ROW[wantChoice], was: CHOICE_NAME[hasChoice], grants: true });
     }
     if (p.providerId !== undefined && p.providerId !== bot.providerId) changes.push({ label: 'Runs on', value: this.agentName(p.providerId), was: this.agentName(bot.providerId), grants: true });
     if (p.chief === true && !bot.chief) changes.push({ label: 'Chief', value: 'Yes: messages every bot at once and leads its groups', was: 'No', grants: true });

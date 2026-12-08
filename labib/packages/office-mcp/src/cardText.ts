@@ -43,8 +43,8 @@ export const CARD_TEXT: Record<CardLang, CardText> = {
     setting: (who) => `${who} suggests a change to a setting:`,
     settingLine: (label, shown, was) => `• ${label}: ${shown} (now ${was})`,
     safety: (who) => `${who} suggests a safety change:`,
-    newBotsAuto: '• New bots start on: Approve for me (now Full access)',
-    botAuto: (bot) => `• ${bot}'s approval mode: Approve for me (now Full access)`,
+    newBotsAuto: '• New bots start on: Auto (now Full access)',
+    botAuto: (bot) => `• ${bot}'s approval mode: Auto (now Full access)`,
     openPage: (who) => `${who} asks you to open a settings page:`,
     openPageNote: 'Whatever is typed there, you type: the Office manager never sees it.',
     pages: {
@@ -73,8 +73,8 @@ export const CARD_TEXT: Record<CardLang, CardText> = {
     setting: (who) => `يقترح ${who} تغيير إعداد:`,
     settingLine: (label, shown, was) => `• ${label}: ${shown} (الآن: ${was})`,
     safety: (who) => `يقترح ${who} تغييرًا في الأمان:`,
-    newBotsAuto: '• يبدأ الوكلاء الجدد على: «وافق عنّي» (الآن: «وصول كامل»)',
-    botAuto: (bot) => `• وضع الموافقة لدى ${bot}: «وافق عنّي» (الآن: «وصول كامل»)`,
+    newBotsAuto: '• يبدأ الوكلاء الجدد على: «تلقائي» (الآن: «وصول كامل»)',
+    botAuto: (bot) => `• وضع الموافقة لدى ${bot}: «تلقائي» (الآن: «وصول كامل»)`,
     openPage: (who) => `يطلب منك ${who} فتح صفحة في الإعدادات:`,
     openPageNote: 'ما يُكتب هناك تكتبه أنت بنفسك: لا يراه مدير المكتب أبدًا.',
     pages: {
