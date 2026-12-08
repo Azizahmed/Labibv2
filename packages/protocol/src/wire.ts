@@ -13,6 +13,7 @@ import { ProviderLimitsSchema } from './limits';
 import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
 import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
+import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'; // LABIB: sharing an agent
 import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import {
@@ -441,6 +442,8 @@ export const SHARE_LIMITS = {
 export const SHARE_KEY_RE = /^[A-Za-z0-9_-]{43}$/;
 export const SharedPageSchema = z.object({
   id: Id,
+  /** LABIB: what the link shares: a page a bot showed, or an agent the person shared (`bots.share.link`) */
+  kind: z.enum(['page', 'agent']).default('page'),
   title: z.string().max(120),
   /** the public link (it carries the key: whoever has it opens the page) */
   url: z.string(),
@@ -561,6 +564,26 @@ export const Methods = {
   'bots.import': { params: z.object({ fileId: Id, /** the bot's name here (default: as it was) */ name: z.string().optional(), /** keep its routines running here (default on) */ routines: z.boolean().optional(),
     /** LABIB: the name to take when a bot here already has it ("Ada (copy)"; a number is added when that is taken too) */
     nameIfTaken: z.string().max(200).optional() }), result: BotImportResultSchema },
+  // LABIB: sharing an agent (protocol `agentShare.ts`): what would go (`contents`), packed as a file (`file`, handed out
+  // as `/files/<id>?download=1`) or as a link on a cloud computer (`link`, a share link of kind `agent`: Settings › Shared
+  // pages lists and revokes it; `unavailable` elsewhere). The person's own click is the approval: the owner's and a full
+  // device's (a team member's: their own agents), never a limited device's or a bot's. Adding one: `open` reads a link
+  // (fetched only from `https://<id>.c.labib.bot/p/<key>`) or an uploaded file into a preview kept on this computer
+  // (`fileId`), shown in full before `add` makes the agent from that same copy.
+  'bots.share.contents': { params: z.object({ id: Id }), result: AgentShareContentsSchema },
+  'bots.share.file': { params: z.object({ id: Id }), result: z.object({ file: FileAttachmentSchema, contents: AgentShareContentsSchema }) },
+  'bots.share.link': {
+    params: z.object({ id: Id, days: z.number().int().min(1).max(SHARE_LIMITS.daysMax).optional() }),
+    result: z.object({ share: SharedPageSchema, contents: AgentShareContentsSchema }),
+  },
+  'bots.share.open': {
+    params: z.object({ url: z.string().max(300).optional(), fileId: Id.optional() }),
+    result: z.object({ fileId: Id, preview: AgentSharePreviewSchema, /** the computer it came from (a link's), for the preview's "from" */ from: z.string().optional() }),
+  },
+  'bots.share.add': {
+    params: z.object({ fileId: Id, /** the name to take when an agent here already has it ("Ada (copy)") */ nameIfTaken: z.string().max(200).optional() }),
+    result: z.object({ bot: BotSchema }),
+  },
   // LABIB: Copy to… another workspace on this computer (labib/packages/workspaces `copy.ts`, through `WorkspacesHost`): the
   // bot is packed here (`bots.export`'s bundle) into that workspace's `pending-imports/`, and unpacked when it next opens,
   // with its face, its working folder and `nameIfTaken`. `removeAfter`: it goes from here once the bundle is safely

@@ -24,6 +24,8 @@ export * from './accounts';
 export * from './cloud';
 export * from './viewerControl';
 export * from './transfer';
+// LABIB: sharing an agent by link or file (wave 3, change 4)
+export * from './agentShare';
 export * from './groups';
 export * from './freeModels';
 export * from './carry';

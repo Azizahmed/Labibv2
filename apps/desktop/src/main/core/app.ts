@@ -52,6 +52,7 @@ import { StorageService } from './services/storage';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { BotBundleService } from './services/botBundle';
+import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
 import { GitHubService } from './services/github';
 import { MacLinkService } from './services/macLink';
 import { MacFilesService } from './services/macFiles';
@@ -150,6 +151,7 @@ export function createCore(deps: CoreDeps): Core {
   s.channels = new ChannelsService(ctx);
   s.cloudExport = new CloudExportService(ctx);
   s.botBundle = new BotBundleService(ctx);
+  s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
   s.github = new GitHubService(ctx);
   s.macLink = new MacLinkService(ctx);
   s.macFiles = new MacFilesService(ctx);

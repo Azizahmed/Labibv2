@@ -12,6 +12,7 @@ import { tasksAr, tasksEn } from './tasksStrings';
 import { notesAr, notesEn } from './notesStrings';
 import { sharesAr, sharesEn } from './sharesStrings';
 import { outwardAr, outwardEn } from './outwardStrings';
+import { agentShareAr, agentShareEn } from './agentShareStrings';
 
 export const en = {
   // voice: a call, dictation, Settings > Voice (voiceStrings.ts)
@@ -30,6 +31,8 @@ export const en = {
   ...sharesEn,
   // a bot's outward action counting down with Undo (outwardStrings.ts)
   ...outwardEn,
+  // sharing an agent as a link, and adding one someone shared (agentShareStrings.ts)
+  ...agentShareEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
   ...teamEn,
   'common.back': 'Back',
@@ -369,6 +372,7 @@ export const ar: Record<string, string> = {
   ...notesAr,
   ...sharesAr,
   ...outwardAr,
+  ...agentShareAr,
   ...teamAr,
   'common.back': 'رجوع',
   'common.cancel': 'إلغاء',

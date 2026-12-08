@@ -3,10 +3,13 @@ type Table = Record<string, string>;
 
 export const SHARES_EN: Table = {
   'labib.shares.nav': 'Shared pages',
-  'labib.shares.desc': 'Pages your bots shared as links, and Revoke',
+  'labib.shares.desc': 'Pages and agents shared as links, and Revoke',
   'labib.shares.title': 'Shared pages',
   'labib.shares.intro': 'Anyone who has one of these links can open its page in a browser, without signing in, until it expires. Revoke a link to stop it at once.',
-  'labib.shares.empty': 'No shared pages. When a bot shares a page as a link, with your OK, it shows here.',
+  'labib.shares.empty': 'No shared links. When a bot shares a page with your OK, or you share an agent, it shows here.',
+  'labib.shares.kind.page': 'Page',
+  'labib.shares.kind.agent': 'Agent',
+  'labib.shares.revokeBodyAgent': 'Whoever opens the link from now on finds nothing. Anyone who already added the agent keeps their copy.',
   'labib.shares.loading': 'Loading…',
   'labib.shares.unavailable': 'Shared pages come with a Labib cloud computer.',
   'labib.shares.failedToLoad': 'Couldn’t read the shared pages. Try again in a moment.',
@@ -28,10 +31,13 @@ export const SHARES_EN: Table = {
 
 export const SHARES_AR: Table = {
   'labib.shares.nav': 'الصفحات المشتركة',
-  'labib.shares.desc': 'الصفحات التي شاركها وكلاؤك بروابط، وإلغاؤها',
+  'labib.shares.desc': 'الصفحات والوكلاء المشتركون بروابط، وإلغاؤها',
   'labib.shares.title': 'الصفحات المشتركة',
   'labib.shares.intro': 'يستطيع أي شخص لديه أحد هذه الروابط فتح صفحته في المتصفح دون تسجيل دخول حتى تنتهي صلاحيته. ألغِ الرابط لإيقافه فورًا.',
-  'labib.shares.empty': 'لا توجد صفحات مشتركة. حين يشارك وكيل صفحةً برابط بموافقتك، تظهر هنا.',
+  'labib.shares.empty': 'لا توجد روابط مشتركة. حين يشارك وكيل صفحةً بموافقتك، أو تشارك أنت وكيلًا، يظهر هنا.',
+  'labib.shares.kind.page': 'صفحة',
+  'labib.shares.kind.agent': 'وكيل',
+  'labib.shares.revokeBodyAgent': 'من يفتح الرابط بعد الآن لن يجد شيئًا. ومن أضاف الوكيل من قبل تبقى نسخته لديه.',
   'labib.shares.loading': 'جارٍ التحميل…',
   'labib.shares.unavailable': 'الصفحات المشتركة متاحة مع كمبيوتر لبيب السحابي.',
   'labib.shares.failedToLoad': 'تعذّرت قراءة الصفحات المشتركة. حاول مرة أخرى بعد قليل.',

@@ -1,5 +1,6 @@
 /**
- * Shared pages: the links bots shared on the cloud computer this phone is on (labib/packages/share), each with its bot,
+ * Shared pages: the links bots shared on the cloud computer this phone is on (labib/packages/share), a page or an agent
+ * shared by link (app/agent/share), each with its kind, its bot,
  * when it expires and how often it was opened; Send link hands the link to the system's share sheet (copy is there
  * too), Revoke stops it at once after asking. The computer decides which links this phone sees.
  */
@@ -34,7 +35,7 @@ export default function SharedPages() {
   useEffect(() => { void load(); }, [load]);
 
   const revoke = (p: SharedPage) =>
-    Alert.alert(t('shares.revoke.title', { title: p.title }), t('shares.revoke.body'), [
+    Alert.alert(t('shares.revoke.title', { title: p.title }), t(p.kind === 'agent' ? 'shares.revoke.bodyAgent' : 'shares.revoke.body'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('shares.revoke.confirm'), style: 'destructive',
@@ -63,7 +64,7 @@ export default function SharedPages() {
           <View style={s.card}>
             <AppText weight="semibold" numberOfLines={2} auto>{item.title}</AppText>
             <AppText size="small" tone="muted">
-              {[t('shares.by', { name: item.botName ?? t('shares.aBot') }), t('shares.expires', { date: shareDate(item.expiresAt, lang) }), item.views === 0 ? t('shares.views_zero') : tn('shares.views', item.views)].join(' · ')}
+              {[t(item.kind === 'agent' ? 'shares.kind.agent' : 'shares.kind.page'), t('shares.by', { name: item.botName ?? t('shares.aBot') }), t('shares.expires', { date: shareDate(item.expiresAt, lang) }), item.views === 0 ? t('shares.views_zero') : tn('shares.views', item.views)].join(' · ')}
             </AppText>
             <AppText size="note" tone="muted" numberOfLines={1} style={{ writingDirection: 'ltr' }}>{item.url}</AppText>
             <View style={s.actions}>

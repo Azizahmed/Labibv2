@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { offersFastMode, type Bot } from '@appubot/protocol';
 // LABIB: whose logins a team bot uses is said by @labib/ui/appWords (botLoginsWords)
-import { AlertCircle, ChevronLeft, ChevronRight } from '../../components/ui/icons';
+import { AlertCircle, ChevronLeft, ChevronRight, Share2 } from '../../components/ui/icons';
 import { EmptyState, Icon, MarkdownEditor, Select, SettingsCard, Switch, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
@@ -30,6 +30,7 @@ import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 import { BotVoiceRow, type BotVoiceBridge } from '@labib/ui/voiceCloud';
 import { FullAccessNote } from '@labib/ui/notices'; // LABIB: Full access on an engine the countdown can't hold
 import { rpc } from '../../lib/gateway';
+import { openShareAgent } from './ShareAgentDialog'; // LABIB: Share agent
 const LABIB_VOICE_BRIDGE: BotVoiceBridge = { voices: (id) => rpc('voice.cloud.voices', { id }).then((r) => r.voices, () => undefined) };
 
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
@@ -268,6 +269,17 @@ export function BotPanel() {
           <span className={ROW_LABEL}>{t('labib.wizard.editRow')}</span>
           <span className="flex-1" />
           <Icon icon={ChevronRight} size={15} className={ONWARD} />
+        </button>
+        {/* LABIB: Share agent: what goes (name, description, look, instructions, skills), then a link or a file */}
+        <button
+          type="button"
+          onClick={() => openShareAgent(bot)}
+          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+          data-share-agent=""
+        >
+          <span className={ROW_LABEL}>{t('labib.agentShare.row')}</span>
+          <span className="flex-1" />
+          <Icon icon={Share2} size={15} className="shrink-0 text-muted" />
         </button>
         {ctx ? (
           <Row label={t('labib.app.bot.context') /* LABIB: in the interface's language */}>

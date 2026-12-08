@@ -20,6 +20,7 @@ import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
+import { openAddSharedAgent } from './features/bots/AddSharedAgentDialog'; // LABIB: a shared agent's link
 import { WindowButtons } from '@labib/ui/windowButtons'; // LABIB: the window's own buttons, on the left in Arabic
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
@@ -37,6 +38,8 @@ export default function App() {
   useEffect(() => native().onNavigate(({ to, id }) => {
     // LABIB: a team's join link: Join a workspace, its code filled in (the person still asks to join)
     if (to === 'join') { openJoin(id); return; }
+    // LABIB: a shared agent's link (`labib://agent/add?link=…`): Add a shared agent, read at once (nothing is added unasked)
+    if (to === 'agent') { if (id) openAddSharedAgent(id); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     if (to === 'settings') { if (getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud') ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
