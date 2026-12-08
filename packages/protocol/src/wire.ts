@@ -712,6 +712,17 @@ export const Methods = {
    * (nothing of that shows in its chat), then its agent is let go (a later message there resumes it).
    */
   'threads.start': { params: z.object({ botId: Id }), result: ThreadSchema },
+  /**
+   * LABIB: the agent's voice conversation (wave 4): the one thread its spoken calls go to (`Thread.voice`), made on
+   * first use. It never becomes the agent's current chat, so voice turns stay out of its chat (the window's Home tab).
+   */
+  'threads.voice': { params: z.object({ botId: Id }), result: ThreadSchema },
+  /**
+   * LABIB: a call in the agent's voice conversation ended (its tab closed, End call, the agent left; the phone's call
+   * screen): the agent is asked in a turn nobody sees what from the call to remember, as a chat left for another is.
+   * Once its turns are done, and only when the call had turns since it last did (a second word is a no-op).
+   */
+  'threads.callEnded': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** One thread's messages, a page at a time from the newest backwards (conversation order); `before` is the oldest the caller has. */
   'threads.history': {
     params: z.object({ id: Id, before: HistoryCursor.optional(), limit: z.number().int().min(1).max(500).default(100) }),

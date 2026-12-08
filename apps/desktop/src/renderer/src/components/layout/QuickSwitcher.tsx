@@ -14,7 +14,7 @@ import { settingRows as settingSearchRows } from '../../features/settings/settin
 import { updateSettings } from '../../features/settings/sections/shared';
 import { openFind } from '../../features/chat/ThreadSearch';
 import { SUPPORT_EMAIL, emailSupport } from '../../features/support/support'; // LABIB: support is email
-import { startVoice } from '../../features/voice/useVoiceConversation';
+import { openConversation } from '../../features/chat/conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
 import { currentVoiceRoute } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
@@ -153,7 +153,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     // Arabic with and without its marks: the search keeps a shadda or tanween as typed)
     a('new-bot', Plus, t('labib.rail.newAgent'), () => plusActions.newAgent(), undefined, 'new create add agent bot وكيل جديد أنشئ أضف روبوت'),
     a('hire', Users, t('labib.hire.open'), () => plusActions.hire(), undefined, 'hire team teams gallery ready-made وظّف فريقًا وظف توظيف فريق فرق'),
-    ...(botId && voice ? [a('voice', AudioLines, t('labib.app.qs.talk'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call talk to this bot')] : []),
+    ...(botId && voice ? [a('voice', AudioLines, t('labib.app.qs.talk'), () => void openConversation(botId, { call: true }), undefined, 'voice speak call talk to this bot')] : []),
     ...(s.selectedThreadId ? [a('find', Search, t('labib.app.qs.find'), openFind, shortcut('F'), 'search find in chat')] : []),
     ...page('model', t('labib.app.qs.switchModel'), 'agent llm switch model'),
     ...page('effort', t('labib.app.qs.effortMore'), 'thinking think reasoning effort'),

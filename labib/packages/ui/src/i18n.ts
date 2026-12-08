@@ -37,6 +37,7 @@ import { SHARES_AR, SHARES_EN } from './shares/strings'; // Settings › Shared 
 import { AGENT_SHARE_AR, AGENT_SHARE_EN } from './agentShare/strings'; // sharing an agent by link or file
 import { FOLDERS_AR, FOLDERS_EN } from './folders/strings'; // Settings › Agent capabilities › Folders
 import { CHAT_LOOK_AR, CHAT_LOOK_EN } from './chatLook/strings'; // the chat's look and the agent header (wave 3)
+import { CHAT_TABS_AR, CHAT_TABS_EN } from './chatTabs/strings'; // the chat's Home and Conversation tabs (wave 4)
 import { THEME_AR, THEME_EN } from './theme/strings';
 import { SETTINGS_WORDS_AR, SETTINGS_WORDS_EN } from './words/settings'; // Settings and the Vault (العربية 6)
 import { SETTINGS_GROUPS_AR, SETTINGS_GROUPS_EN } from './settingsGroups/strings';
@@ -122,6 +123,7 @@ export const EN: Table = {
   ...AGENT_SHARE_EN,
   ...FOLDERS_EN,
   ...CHAT_LOOK_EN,
+  ...CHAT_TABS_EN,
   ...THEME_EN,
   ...SETTINGS_WORDS_EN,
   // Settings' four sections and their tab row
@@ -325,6 +327,7 @@ export const AR: Table = {
   ...AGENT_SHARE_AR,
   ...FOLDERS_AR,
   ...CHAT_LOOK_AR,
+  ...CHAT_TABS_AR,
   ...THEME_AR,
   ...SETTINGS_WORDS_AR,
   ...SETTINGS_GROUPS_AR,

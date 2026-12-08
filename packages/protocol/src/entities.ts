@@ -376,6 +376,13 @@ export const ThreadSchema = z.object({
   groupId: Id.optional(),
   /** which of the group's threads (absent: its first, whose id is the group's) */
   groupChatId: Id.optional(),
+  /**
+   * LABIB: the agent's voice conversation (wave 4): the thread a spoken call with it goes to, shown in the window's
+   * Conversation tab (and the phone's call screen) rather than in its chat. An ordinary thread otherwise, one per agent
+   * (`threads.voice`); it is never the agent's current chat nor in its thread lists (`currentChat`, `botThreads`), and
+   * it keeps `lastActiveAt` 0 so an app that predates the mark never opens it as the chat either.
+   */
+  voice: z.boolean().optional(),
   /** a goal it works toward on its own (`start_goal`) */
   goal: GoalSchema.optional(),
   lastMessagePreview: z.string().default(''),

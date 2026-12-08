@@ -21,7 +21,7 @@ import { findVoiceModel } from '@appubot/protocol';
 import { loadConversation, questionGone, sentShown, showSending, unsentShown } from '../../lib/actions';
 import { activeComputer, errorMessage, localGateway, rpc, upload } from '../../lib/gateway';
 import { native } from '../../lib/native';
-import { getState, isVoiceBarView, mergeConversation, setState, touchConversation, ui, useStore } from '../../lib/store';
+import { getState, isVoiceBarView, mergeConversation, voiceCallOffScreen, setState, touchConversation, ui, useStore } from '../../lib/store';
 import { capturePcm, closeStream, createMeter, createRecorder, openMic, recordingToPcm16, setMicDevice, toBase64, type Meter, type PcmCapture, type Recording } from './audio';
 import { VERIFY_PRE_MS, VoiceLevel, novelty, ownWords, verifyCutIn } from './bargeIn';
 import { playEarcon } from './earcons';
@@ -42,6 +42,7 @@ import { VadFeed, VoiceActivity } from './vad';
 import { voiceLog } from './voiceLog';
 import { voiceNotice } from '@labib/ui/voiceCloud'; // LABIB: cloud voice's fallback line
 import { pushToast } from '../../lib/store'; // LABIB
+import { noteCallEnded } from './callEnded'; // LABIB: what was said in a call is remembered (wave 4)
 
 /** how often the speech models' lease is renewed while voice mode is open (it runs out after `VOICE_WARM_MS`) */
 const WARM_EVERY_MS = 20_000;
@@ -783,6 +784,8 @@ class Session {
   }
 
   end(): void {
+    // LABIB: once per call: the computer remembers what was said in it (wave 4)
+    if (this.alive) noteCallEnded(this.threadId);
     this.alive = false;
     this.offSpeaker();
     if (this.warmTimer) clearInterval(this.warmTimer);
@@ -863,8 +866,8 @@ function watch(): void {
     const vm = s.voiceMode;
     if (!vm || !session) return;
     // the main window leaves voice mode when the chat goes off screen; the menu bar's call window has no chat to leave
-    const elsewhere = !isVoiceBarView() && (s.settingsSection !== null || s.selectedBotId !== vm.botId
-      || (s.selectedThreadId !== null && s.selectedThreadId !== vm.threadId));
+    // LABIB: a call in the agent's voice conversation (wave 4) goes on while Home is on screen, and ends with its tab
+    const elsewhere = !isVoiceBarView() && voiceCallOffScreen(s, vm);
     if (elsewhere) { endVoice(); return; }
     if (s.conn !== prev.conn) session.onConn(s.conn);
     if (s.convo !== prev.convo) session.onConvo();

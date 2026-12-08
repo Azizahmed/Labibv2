@@ -4,7 +4,7 @@ import type {
   AppsStatus, Bot, Channel, Character, ComputerFrame, ComputerStatus, Device, EventPayload, FileAttachment, Message, NotificationAccess, PairingInfo,
   PermissionRequest, Provider, Routine, Settings, Skill, Snapshot, SystemInfo, TeachSession, Thread, VoiceStatus, ProviderLimits, Group, GroupMessage,
 } from '@appubot/protocol';
-import { currentChat, currentGroupChat } from '@appubot/protocol';
+import { currentChat, currentGroupChat, voiceThread } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
 import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
@@ -188,6 +188,12 @@ export interface AppState {
   /** the thread the user opened per bot (in memory): selecting the bot again shows it, not the current one */
   threadPick: Record<string, string>;
   /**
+   * LABIB: the chat's Conversation tab per agent (wave 4, features/chat/ChatTabs): absent, closed (only Home shows);
+   * `open`, in the bar beside Home; `shown`, the tab on screen (its voice thread is then `selectedThreadId`).
+   * Device-local and kept across launches.
+   */
+  voiceTab: Record<string, VoiceTab>;
+  /**
    * threads with an agent reply the user hasn't seen (device-local, persisted): the first such reply's message id, where
    * the chat's "NEW" line goes (`true` from before 2026-11-27, or a reply with no id: unread, no line)
    */
@@ -217,6 +223,22 @@ export interface AppState {
   voiceMode: { botId: string; threadId: string | null } | null;
 }
 
+/** LABIB: the Conversation tab of an agent's chat: in the bar, or the one on screen (wave 4). */
+export type VoiceTab = 'open' | 'shown';
+const VOICE_TAB_KEY = 'labib:voiceTab:v1';
+function loadVoiceTabs(): Record<string, VoiceTab> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(VOICE_TAB_KEY) ?? '{}') as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(raw).filter((e): e is [string, VoiceTab] => e[1] === 'open' || e[1] === 'shown'));
+  } catch { return {}; }
+}
+/** Kept by the main window only (the menu bar's call window shares its storage). */
+export function saveVoiceTabs(v: Record<string, VoiceTab>): void {
+  try {
+    if (!isVoiceBarView()) localStorage.setItem(VOICE_TAB_KEY, JSON.stringify(v));
+  } catch { /* storage unavailable */ }
+}
+
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;
 const UNREAD_KEY = 'appubot:unread:v1';
@@ -237,12 +259,36 @@ export function chatThreadFor(s: Pick<AppState, 'threads'>, botId: string | null
   return botId ? (currentChat(s.threads, botId)?.id ?? null) : null;
 }
 
-/** The thread a bot shows: its pick while that still is one of its threads (a Telegram chat too), else its current one. */
-export function threadFor(s: Pick<AppState, 'threads' | 'threadPick'>, botId: string | null): string | null {
+/**
+ * The thread a bot shows: its pick while that still is one of its threads (a Telegram chat too), else its current one.
+ * LABIB: its voice conversation while the Conversation tab is the one on screen (wave 4); a pick is never that thread
+ * (Home shows the chat).
+ */
+export function threadFor(s: Pick<AppState, 'threads' | 'threadPick'> & { voiceTab?: AppState['voiceTab'] }, botId: string | null): string | null {
   if (!botId) return null;
+  if (s.voiceTab?.[botId] === 'shown') {
+    const v = voiceThread(s.threads, botId);
+    if (v) return v.id;
+  }
   const pick = s.threadPick[botId];
   const t = pick ? s.threads.find((x) => x.id === pick) : undefined;
-  return t && t.botId === botId ? t.id : chatThreadFor(s, botId);
+  return t && t.botId === botId && !t.voice ? t.id : chatThreadFor(s, botId);
+}
+
+/**
+ * Whether a call in the main window has lost its place on screen and ends: settings over the chat, another agent, or
+ * another thread. LABIB (wave 4): a call in the agent's voice conversation goes on while Home is on screen, and ends
+ * when its Conversation tab closes.
+ */
+export function voiceCallOffScreen(s: Pick<AppState, 'threads' | 'settingsSection' | 'selectedBotId' | 'selectedThreadId' | 'voiceTab'>, vm: { botId: string; threadId: string | null }): boolean {
+  if (s.settingsSection !== null || s.selectedBotId !== vm.botId) return true;
+  if (vm.threadId && isVoiceThread(s, vm.threadId)) return !s.voiceTab[vm.botId];
+  return s.selectedThreadId !== null && s.selectedThreadId !== vm.threadId;
+}
+
+/** LABIB: whether a thread is an agent's voice conversation (its Conversation tab's, wave 4). */
+export function isVoiceThread(s: Pick<AppState, 'threads'>, threadId: string): boolean {
+  return !!s.threads.find((x) => x.id === threadId)?.voice;
 }
 
 /** Whether a thread is a Telegram chat (read in Telegram: its replies don't turn unread; its approvals dock with its bot). */
@@ -312,7 +358,7 @@ const initial: AppState = {
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
-  selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: {}, unread: loadUnread(),
+  selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: {}, voiceTab: loadVoiceTabs(), unread: loadUnread(),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
   settingsSection: null, settingsTarget: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   voiceMode: null, // LABIB: no Crisp support chat widget
@@ -362,7 +408,7 @@ export function hydrate(snap: Snapshot): void {
     const botIds = new Set(bots.map((b) => b.id));
     const selectedBotId = s.selectedBotId && botIds.has(s.selectedBotId) ? s.selectedBotId : (snap.bots[0]?.id ?? null);
     const threads = [...fullThreads(snap.threads, s.threads), ...s.threads.filter((t) => isLocalCopy(t.id))];
-    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick }, selectedBotId);
+    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick, voiceTab: s.voiceTab }, selectedBotId);
     const selectedGroupId = s.selectedGroupId && (snap.groups ?? []).some((g) => g.id === s.selectedGroupId) ? s.selectedGroupId : null;
     return {
       ...panelFor(s, selectedBotId, selectedGroupId),
@@ -681,11 +727,32 @@ export const ui = {
     setState((s) => {
       const t = s.threads.find((x) => x.id === threadId);
       if (!t) return {};
+      // LABIB: the voice conversation shows in its own tab (wave 4); any other thread on the Home tab
+      const voiceTab = voiceTabAfter(s.voiceTab, t.botId, t.voice ? 'shown' : s.voiceTab[t.botId] ? 'open' : undefined);
+      if (t.voice) {
+        return {
+          ...panelFor(s, t.botId, null), voiceTab,
+          selectedBotId: t.botId, selectedGroupId: null, selectedThreadId: t.id,
+          settingsSection: null, settingsTarget: null, appsOpen: false,
+        };
+      }
       return {
+        voiceTab,
         ...panelFor(s, t.botId, null),
         selectedBotId: t.botId, selectedGroupId: null, selectedThreadId: t.id, threadPick: { ...s.threadPick, [t.botId]: t.id },
         settingsSection: null, settingsTarget: null, appsOpen: false,
       };
+    });
+  },
+  /**
+   * LABIB: the Conversation tab of an agent's chat (wave 4): `shown` puts it on screen (its voice thread must be in the
+   * store by then), `open` leaves it in the bar with Home on screen, `undefined` closes it. The thread on screen follows.
+   */
+  setVoiceTab(botId: string, tab: VoiceTab | undefined): void {
+    setState((s) => {
+      const voiceTab = voiceTabAfter(s.voiceTab, botId, tab);
+      if (voiceTab === s.voiceTab) return {};
+      return { voiceTab, ...(s.selectedBotId === botId ? { selectedThreadId: threadFor({ ...s, voiceTab }, botId) } : {}) };
     });
   },
   /** Re-derive the thread on screen after threads change (a first message made one, the picked one was deleted). */
@@ -722,6 +789,16 @@ export const ui = {
   openModal(modal: Modal): void { setState({ modal }); },
   closeModal(): void { setState({ modal: null }); },
 };
+
+/** LABIB: the per-agent Conversation tab map with one agent's changed (the same object when nothing changes), kept. */
+function voiceTabAfter(all: Record<string, VoiceTab>, botId: string, tab: VoiceTab | undefined): Record<string, VoiceTab> {
+  if (all[botId] === tab) return all;
+  const next = { ...all };
+  if (tab) next[botId] = tab;
+  else delete next[botId];
+  saveVoiceTabs(next);
+  return next;
+}
 
 /* ---------- selectors ---------- */
 export const selectSelectedBot = (s: AppState): Bot | undefined => s.bots.find((b) => b.id === s.selectedBotId);

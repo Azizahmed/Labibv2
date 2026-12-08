@@ -4,6 +4,9 @@
  */
 export const voiceEn = {
   'voice.call': 'Voice call',
+  // LABIB: the agent's voice conversation (wave 4): a call's thread, opened from the call screen
+  'voice.conversation': 'Conversation',
+  'voice.conversation.hint': 'What was said in your calls with {name}',
   'voice.phase.starting': 'Getting ready…',
   'voice.phase.listening': 'Listening…',
   'voice.phase.transcribing': 'Hearing you…',
@@ -160,6 +163,8 @@ export const voiceEn = {
 // every English key, and Arabic's plural forms English doesn't have (vs.speaks.langs_zero …)
 export const voiceAr: Record<keyof typeof voiceEn, string> & Record<string, string> = {
   'voice.call': 'مكالمة صوتية',
+  'voice.conversation': 'المحادثة',
+  'voice.conversation.hint': 'ما قيل في مكالماتك مع {name}',
   'voice.phase.starting': 'جارٍ التجهيز…',
   'voice.phase.listening': 'أستمع إليك…',
   'voice.phase.transcribing': 'أفهم ما قلت…',

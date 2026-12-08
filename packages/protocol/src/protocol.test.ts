@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, BatchFrameSchema, ClientFrameSchema, GATEWAY_FEATURES, ServerFrameSchema, ConnectFrameSchema, HelloErrorFrameSchema, HelloFrameSchema, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, protocolMatch, buildPairUrl, parsePairUrl, applyDelta, stripMarkdown, currentChat, botThreads, appOn, appsOn, withAppOn, Methods, Events, MessageSchema, BotSchema, AppsStatusSchema, AppToolkitSchema, AppConnectionSchema } from './index';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, BatchFrameSchema, ClientFrameSchema, GATEWAY_FEATURES, ServerFrameSchema, ConnectFrameSchema, HelloErrorFrameSchema, HelloFrameSchema, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, protocolMatch, buildPairUrl, parsePairUrl, applyDelta, stripMarkdown, currentChat, botThreads, voiceThread, ThreadSchema, appOn, appsOn, withAppOn, Methods, Events, MessageSchema, BotSchema, AppsStatusSchema, AppToolkitSchema, AppConnectionSchema } from './index';
 
 test('pair url round-trips', () => {
   const url = buildPairUrl({ hosts: ['100.91.133.6', 'mac.tail.ts.net'], port: 7890, code: '123456', hostName: 'Mac' });
@@ -53,6 +53,21 @@ test('currentChat follows the thread started or sent to last; botThreads lists a
   assert.equal(currentChat([t('x', 1, { lastActiveAt: 9 }), t('y', 2, { lastActiveAt: 9 })], 'b1')?.id, 'y');
   const list = botThreads([t('a', 1, { updatedAt: 3 }), t('b', 2, { updatedAt: 8 }), t('tg', 4, { updatedAt: 20, source: 'channel' }), { ...t('c', 1), botId: 'b2' }], 'b1');
   assert.deepEqual(list.map((x) => x.id), ['tg', 'b', 'a']);
+});
+
+// LABIB (wave 4): the agent's voice conversation has its own tab: never the chat, never in its thread list
+test('the voice conversation is never the current chat nor listed, voiceThread finds it, and older readers drop the mark', () => {
+  const t = (id: string, createdAt: number, extra: { lastActiveAt?: number; voice?: boolean } = {}) =>
+    ({ id, botId: 'b1', createdAt, updatedAt: createdAt, source: 'desktop' as const, ...extra });
+  const threads = [t('chat', 1, { lastActiveAt: 5 }), t('talk', 2, { lastActiveAt: 9, voice: true })];
+  assert.equal(currentChat(threads, 'b1')?.id, 'chat');
+  assert.deepEqual(botThreads(threads, 'b1').map((x) => x.id), ['chat']);
+  assert.equal(voiceThread(threads, 'b1')?.id, 'talk');
+  assert.equal(voiceThread(threads, 'b2'), undefined);
+  assert.equal(voiceThread([t('chat', 1)], 'b1'), undefined);
+  const parsed = ThreadSchema.parse({ id: 'talk', botId: 'b1', title: 'x', providerId: 'p', cwd: '/', createdAt: 1, updatedAt: 1, voice: true });
+  assert.equal(parsed.voice, true);
+  assert.equal('threads.voice' in Methods, true);
 });
 
 test('apps: status never carries tokens, catalog pages default, connect takes a slug, agent calls are bounded', () => {

@@ -16,7 +16,7 @@ import { basename, firstStrongDir, mentionChoices, mentionQuery, openQuestion, s
 import { isSendKey } from '../../lib/appearance';
 import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
-import { startVoice } from '../voice/useVoiceConversation';
+import { openConversation } from './conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
 import { DictateButton } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
 import { drafts, withFileLines, type PendingImage } from './attachments';
@@ -576,7 +576,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             <DictateButton round onText={onVoiceText} className={cn(ROUND, 'chat-round')} style={roundStyle} />
           ) : voiceSlot && bot ? (
             <Tooltip label={t('composer.voice')} side="top">
-              <button type="button" aria-label={t('composer.voice')} onClick={() => startVoice(bot.id, thread?.id ?? null)} className={cn(ROUND, 'chat-round')} style={roundStyle}>
+              <button type="button" aria-label={t('composer.voice')} onClick={() => void openConversation(bot.id, { call: true })} className={cn(ROUND, 'chat-round')} style={roundStyle}>
                 <Icon icon={VoiceWave} size={16} />
               </button>
             </Tooltip>

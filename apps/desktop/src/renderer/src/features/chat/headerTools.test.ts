@@ -28,7 +28,8 @@ describe("the chat's header (wave 3 #2)", () => {
     expect(tools).toContain("onClick={() => toggleTab('browser')}");
     expect(tools).toMatch(/<HeadButton icon=\{PanelSide\} mirror label=\{panel\} pressed=\{open\}/);
     const header = read('features/chat/ChatHeader.tsx');
-    expect(header).toContain('<HeaderButtons voice={hears ? () => startVoice(bot.id, thread?.id ?? null) : undefined} screen={remote} browser={!remote} />');
+    // LABIB: wave 4: the voice button opens the Conversation tab and starts the call there
+    expect(header).toContain('<HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} screen={remote} browser={!remote} />');
   });
 
   it('gives a team the same header: its tile, name and role line, the screen and its panel (no call, no browser)', () => {
@@ -47,10 +48,19 @@ describe("the chat's header (wave 3 #2)", () => {
   // gave the end one less room than its buttons take); the end column now keeps their width and the middle gives way
   it('never lets the buttons run over the name and role line: the end column keeps their width, the middle truncates', () => {
     const cols = /grid-cols-\[([^\]]+)\]/.exec(HEADER_STRIP)?.[1]?.split('_');
-    expect(cols).toEqual(['minmax(0,1fr)', 'minmax(0,auto)', 'minmax(min-content,1fr)']);
+    // LABIB: wave 4: the start column keeps the chat's tabs whole the same way
+    expect(cols).toEqual(['minmax(min-content,1fr)', 'minmax(0,auto)', 'minmax(min-content,1fr)']);
     expect(HEAD_TOOLS).toContain('shrink-0');
     expect(HEAD_ID).toContain('min-w-0');
     expect(HEAD_ROLE).toMatch(/\bmin-w-0\b.*\btruncate\b/);
+  });
+
+  // LABIB: wave 4 #1: the agent's picture left the header; its name and role line stay, the tabs take the start
+  it("drops the agent's picture from the header and puts the chat's tabs at its start", () => {
+    const header = read('features/chat/ChatHeader.tsx');
+    expect(header).not.toMatch(/<BotAvatar\b/);
+    expect(header).toContain('name={bot.name}');
+    expect(header).toMatch(/<header className=\{HEADER_STRIP\}[^]*?<ChatTabs bot=\{bot\} \/>[^]*?<HeaderIdentity/);
   });
 
   it('uses no physical side, so it mirrors in Arabic', () => {
