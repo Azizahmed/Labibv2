@@ -1,9 +1,8 @@
-import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { IconComponent } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
-import { pageIsRtl, radioTarget } from './menuKeys';
-import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from './Tabs';
+import { Segmented } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 
 /*
  * The Settings window's building blocks (T3 Code's settingsLayout.tsx / SettingsGroup.tsx, in AppuBot colours), shared
@@ -77,46 +76,15 @@ export function CardSection({ title, action, children, className, bare }: {
   );
 }
 
-/** A handful of choices in place of a select: segments on a track, the chosen one a raised chip. */
-export function SettingsSegmented<T extends string>({ value, onChange, options, label }: {
-  value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string;
+/**
+ * A handful of choices in place of a select: the app's one bar (@labib/ui Segmented, wave 4), the chosen one a filled
+ * block; the arrows pick (← is the next one in Arabic), only the chosen one is in the Tab order.
+ */
+export function SettingsSegmented<T extends string>({ value, onChange, options, label, fill }: {
+  value: T; onChange: (v: T) => void; options: { value: T; label: string; icon?: IconComponent; extra?: ReactNode; disabled?: boolean }[]; label: string;
+  /** stretch across the width it is given */
+  fill?: boolean;
 }) {
-  const groupRef = useRef<HTMLDivElement>(null);
-  const onSegmentKey = (e: ReactKeyboardEvent) => {
-    const at = options.findIndex((o) => o.value === value);
-    const next = radioTarget(e.key, at, options.length, pageIsRtl()) /* LABIB: ← is next in Arabic */;
-    if (next === null) return;
-    const target = options[next];
-    if (!target) return;
-    e.preventDefault();
-    onChange(target.value);
-    groupRef.current?.querySelectorAll('button')[next]?.focus();
-  };
-  return (
-    <div
-      ref={groupRef}
-      role="radiogroup"
-      aria-label={label}
-      className={cn(SEGMENT_TRACK, 'flex w-full sm:inline-flex sm:w-auto')}
-      onKeyDown={onSegmentKey}
-    >
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            tabIndex={active ? 0 : -1}
-            className={cn(SEGMENT, SEGMENT_SIZE.md, 'flex-1 sm:flex-none', active ? 'text-fg' : 'text-muted hover:text-fg')}
-            onClick={() => onChange(o.value)}
-          >
-            {active ? <SegmentChip /> : null}
-            <span className="relative">{o.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
+  const items = options.map((o) => ({ id: o.value, label: o.label, extra: o.extra, disabled: o.disabled, icon: o.icon ? <Icon icon={o.icon} size={15} /> : undefined }));
+  return <Segmented label={label} items={items} value={value} onChange={onChange} fill={fill} />;
 }

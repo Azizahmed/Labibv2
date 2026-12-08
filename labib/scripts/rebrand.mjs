@@ -222,8 +222,6 @@ export const PICTURES = {
   'apps/desktop/resources/installerHeader.bmp': 'icons/installerHeader.bmp',
   'apps/desktop/resources/installerSidebar.bmp': 'icons/installerSidebar.bmp',
   'apps/desktop/resources/background.tiff': 'icons/background.tiff',
-  // the app's logo inside it follows the chosen theme, so it keeps the original look's owl (the icon is the mark)
-  'apps/desktop/src/renderer/src/assets/app-icon.png': 'icons/logo-original-512.png',
   'apps/desktop/src/renderer/src/assets/cloud-promo.webp': 'icons/cloud-promo.webp',
 };
 

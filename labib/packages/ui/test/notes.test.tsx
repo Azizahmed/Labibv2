@@ -197,14 +197,14 @@ describe('the page', () => {
 
   it('shows the tabs Tasks, Notes, Calendar in that order, Notes only when the window gives it the computer\'s notes', () => {
     setTasksUi({ loaded: true });
-    expect(renderToStaticMarkup(h(TasksPage, { bridge: tasks, kit: KIT }))).not.toContain('data-view="notes"');
+    expect(renderToStaticMarkup(h(TasksPage, { bridge: tasks, kit: KIT }))).not.toContain('data-id="notes"');
     const out = renderToStaticMarkup(h(TasksPage, { bridge: tasks, kit: KIT, notes: bookBridge().bridge }));
-    expect(out.indexOf('data-view="tasks"')).toBeLessThan(out.indexOf('data-view="notes"'));
-    expect(out.indexOf('data-view="notes"')).toBeLessThan(out.indexOf('data-view="schedule"'));
-    expect(out).toMatch(/>Tasks<\/button>.*>Notes<\/button>.*>Calendar<\/button>/s);
+    expect(out.indexOf('data-id="tasks"')).toBeLessThan(out.indexOf('data-id="notes"'));
+    expect(out.indexOf('data-id="notes"')).toBeLessThan(out.indexOf('data-id="schedule"'));
+    expect(out).toMatch(/>Tasks<\/span><\/button>.*>Notes<\/span><\/button>.*>Calendar<\/span><\/button>/s);
     setLocale('ar');
     const ar = renderToStaticMarkup(h(TasksPage, { bridge: tasks, kit: KIT, notes: bookBridge().bridge }));
-    expect(ar).toMatch(/>المهام<\/button>.*>الملاحظات<\/button>.*>التقويم<\/button>/s);
+    expect(ar).toMatch(/>المهام<\/span><\/button>.*>الملاحظات<\/span><\/button>.*>التقويم<\/span><\/button>/s);
     expect(ar).not.toContain('الجدول');
   });
 

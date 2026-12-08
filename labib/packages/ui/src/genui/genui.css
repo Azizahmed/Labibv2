@@ -179,9 +179,7 @@
 .lb-a2-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .lb-a2-chip { height: 28px; padding-inline: 12px; border-radius: 999px; border: 0; font: inherit; font-size: 13px; cursor: pointer; background: var(--ab-surface-2); color: var(--ab-fg); }
 .lb-a2-chip[aria-pressed='true'] { background: var(--ab-accent); color: #fff; }
-.lb-a2-tabs { display: flex; gap: 4px; border-block-end: 1px solid var(--ab-border-subtle); margin-block-end: 8px; overflow-x: auto; }
-.lb-a2-tab { border: 0; background: transparent; font: inherit; font-size: 13px; padding: 6px 10px; cursor: pointer; color: var(--ab-muted); border-block-end: 2px solid transparent; margin-block-end: -1px; white-space: nowrap; }
-.lb-a2-tab[aria-selected='true'] { color: var(--ab-fg); border-block-end-color: var(--ab-accent); font-weight: 600; }
+.lb-a2-tabs { margin-block-end: 8px; }
 .lb-a2-slider { display: flex; align-items: center; gap: 10px; }
 .lb-a2-slider input { flex: 1; accent-color: var(--ab-accent); }
 .lb-a2-modal { margin-block-start: 6px; padding: 12px; border-radius: 12px; background: var(--ab-surface-2); }

@@ -3,7 +3,8 @@
  * you, and one button to pair. Shown whenever no computer is paired; the pairing screen does the rest.
  */
 import { useRouter } from 'expo-router';
-import { Image, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { BrandLogo } from '../src/ui/BrandLogo';
 import { haptics } from '../src/platform/haptics';
 import { useWords } from '../src/ui/hooks';
 import { Icon, type IconName } from '../src/ui/Icon';
@@ -19,16 +20,14 @@ const POINTS: { icon: IconName; key: 'welcome.point.chat' | 'welcome.point.appro
 export default function Welcome() {
   const router = useRouter();
   const { t } = useWords();
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const s = useStyles();
   return (
     <Screen edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={s.page}>
         <View style={s.hero}>
-          <Image
-            source={scheme === 'dark' ? require('@labib/brand/assets/labib-logo-transparent.png') : require('../assets/brand/logo-on-light.png')}
-            style={s.logo} resizeMode="contain" accessibilityLabel={t('welcome.logo')}
-          />
+          {/* the new brand kit's logo (the mark and LABIB), in place of the owl (wave 4) */}
+          <BrandLogo width={200} label={t('welcome.logo')} />
           <AppText weight="bold" size="hero" style={{ textAlign: 'center' }}>{t('welcome.title')}</AppText>
           <AppText tone="muted" size="lead" style={{ textAlign: 'center' }}>{t('welcome.body')}</AppText>
         </View>
@@ -52,7 +51,6 @@ export default function Welcome() {
 const useStyles = makeStyles((t) => ({
   page: { flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.xxl },
   hero: { alignItems: 'center', gap: space.md },
-  logo: { width: 230, height: 128 },
   points: { gap: space.md },
   point: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.card, backgroundColor: t.c.surface2 },
   pointIcon: { width: 40, height: 40, borderRadius: radius.controlLg, backgroundColor: t.c.accentSoft, alignItems: 'center', justifyContent: 'center' },

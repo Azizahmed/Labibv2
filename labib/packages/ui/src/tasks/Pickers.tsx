@@ -11,6 +11,7 @@ import { BotAvatar } from '../BotAvatar';
 import { useLang } from '../lang';
 import { setTaskSync, useTasksUi, type TasksBridge, type TasksKit } from './host';
 import { CalendarIcon, Check, ChevronEnd, ChevronStart, CircleCheck, CircleDashed, Clock, Flag, RefreshCw, User } from './icons';
+import { Segmented } from '../segmented';
 import {
   DURATIONS, PRIORITIES, STATUSES, clockStyle, dayNumber, dueLabel, durationWords, longDay, monthGrid, monthTitle, moveDay, shiftAnchor, timeChoices,
   timeWords, weekdayNames,
@@ -118,12 +119,11 @@ export function DateTimePanel({ due, time, duration, today, onChange, onDone }: 
         </div>
       </div>
       {time ? (
-        <div className="lb-dtp-len" role="group" aria-label={t('labib.tasks.length')}>
-          <span className="lb-dtp-label">{t('labib.tasks.length')}</span>
-          <button type="button" className="lb-dtp-chip" aria-pressed={!duration} onClick={() => onChange({ duration: null })}>{t('labib.tasks.noLength')}</button>
-          {DURATIONS.map((m) => (
-            <button key={m} type="button" className="lb-dtp-chip" aria-pressed={duration === m} onClick={() => onChange({ duration: m })}><bdi>{durationWords(m, lang)}</bdi></button>
-          ))}
+        <div className="lb-dtp-len">
+          <span className="lb-dtp-label" aria-hidden>{t('labib.tasks.length')}</span>
+          {/* the lengths in the app's one bar (../segmented, wave 4) */}
+          <Segmented size="sm" label={t('labib.tasks.length')} value={duration ? String(duration) : 'none'} onChange={(id) => onChange({ duration: id === 'none' ? null : Number(id) })}
+            items={[{ id: 'none', label: t('labib.tasks.noLength') }, ...DURATIONS.map((m) => ({ id: String(m), label: durationWords(m, lang) }))]} />
         </div>
       ) : null}
       <div className="lb-dtp-foot">

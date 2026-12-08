@@ -17,6 +17,9 @@ export const APP_WORDS_EN: Table = {
   'labib.app.panel.routines': 'Routines',
   'labib.app.panel.files': 'Files',
   'labib.app.panel.resize': 'Resize side panel',
+  // what a screen reader calls the panel's two rows of tabs (wave 4: the app's one bar)
+  'labib.app.panel.tabs': 'Panel sections',
+  'labib.app.panel.advancedTabs': 'Advanced sections',
   // its Details tab (features/bots/BotPanel.tsx)
   'labib.app.bot.model': 'Model',
   'labib.app.bot.permissions': 'Permissions',
@@ -176,6 +179,8 @@ export const APP_WORDS_AR: Table = {
   'labib.app.panel.routines': 'الروتينات',
   'labib.app.panel.files': 'الملفات',
   'labib.app.panel.resize': 'غيّر عرض اللوحة الجانبية',
+  'labib.app.panel.tabs': 'أقسام اللوحة',
+  'labib.app.panel.advancedTabs': 'الأقسام المتقدّمة',
   'labib.app.bot.model': 'النموذج',
   'labib.app.bot.permissions': 'الأذونات',
   'labib.app.bot.computerUse': 'استخدام الكمبيوتر',

@@ -19,15 +19,8 @@ html:has(.lb-tasks-head) { --lb-toast-top: 112px; }
 html:not([data-platform='darwin']) .lb-tasks-headrow2 > .lb-close { margin-inline-end: 0; }
 .lb-tasks-h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; font-weight: 650; }
 .lb-tasks-logo { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--ab-accent); color: var(--ab-primary-fg, #fff); }
-.lb-tasks-tabs { display: flex; align-items: center; gap: 4px; margin-block-start: 12px; }
-.lb-tasks-tab {
-  display: inline-flex; align-items: center; gap: 7px; padding-block: 8px 10px; padding-inline: 6px; margin-inline-end: 10px;
-  border: 0; border-block-end: 2px solid transparent; background: none; color: var(--ab-muted); font: inherit; font-weight: 550; cursor: pointer;
-}
-/* the tabs' icons take the app's icon colour (finding #70): the muted ink, the text's own on the open tab */
-.lb-tasks-tab svg { color: inherit; }
-.lb-tasks-tab[aria-selected='true'] { color: var(--ab-fg); border-block-end-color: var(--ab-fg); }
-.lb-tasks-tab:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 2px; border-radius: 4px; }
+.lb-tasks-tabs { display: flex; align-items: center; gap: 8px; margin-block: 12px 10px; }
+/* the views and the switches are the app's one bar (../segmented/segmented.css): its icons take the text colour (finding #70) */
 .lb-tasks-body { flex: 1 1 0%; min-height: 0; overflow: auto; padding-inline: 16px; padding-block: 6px 32px; }
 .lb-tasks-empty { color: var(--ab-muted); padding-block: 14px; padding-inline: 12px; margin: 0; }
 
@@ -123,9 +116,6 @@ button.lb-tasks-meta { cursor: pointer; }
 /* the Schedule */
 .lb-tasks-schedule { display: flex; flex-direction: column; gap: 12px; padding-block-start: 12px; min-width: 640px; }
 .lb-tasks-caltool { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.lb-tasks-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--ab-fg) 7%, transparent); }
-.lb-tasks-seg button { border: 0; background: none; color: var(--ab-muted); font: inherit; font-size: 13px; font-weight: 550; padding-block: 5px; padding-inline: 12px; border-radius: 6px; cursor: pointer; }
-.lb-tasks-seg button[aria-pressed='true'] { background: var(--ab-content); color: var(--ab-fg); box-shadow: var(--ab-shadow-edge, 0 0 0 1px var(--ab-border)); }
 .lb-tasks-calnav, .lb-tasks-today { display: inline-grid; place-items: center; height: 30px; min-width: 30px; border: 1px solid var(--ab-border); border-radius: 7px; background: none; color: var(--ab-fg); font: inherit; font-size: 13px; padding-inline: 8px; cursor: pointer; }
 .lb-tasks-calnav:hover, .lb-tasks-today:hover { background: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
 .lb-tasks-caltitle { margin: 0; margin-inline-start: 6px; font-size: 16px; font-weight: 650; }
@@ -225,7 +215,7 @@ button.lb-tasks-meta { cursor: pointer; }
 .lb-dtp-day[data-outside] { color: var(--ab-muted); }
 .lb-dtp-day[data-today] { font-weight: 700; color: var(--ab-accent-strong, var(--ab-accent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-accent) 45%, transparent); }
 .lb-dtp-day[aria-selected='true'] { background: var(--ab-accent); color: var(--ab-primary-fg, #fff); font-weight: 650; box-shadow: none; }
-.lb-dtp-day:focus-visible, .lb-dtp-time:focus-visible, .lb-dtp-chip:focus-visible, .lb-dtp-link:focus-visible, .lb-dtp-done:focus-visible, .lb-dtp-nav:focus-visible, .lb-sync-app:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 1px; }
+.lb-dtp-day:focus-visible, .lb-dtp-time:focus-visible, .lb-dtp-link:focus-visible, .lb-dtp-done:focus-visible, .lb-dtp-nav:focus-visible, .lb-sync-app:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 1px; }
 .lb-dtp-side { display: flex; flex-direction: column; gap: 6px; width: 112px; padding-inline-start: 12px; border-inline-start: 1px solid color-mix(in srgb, var(--ab-fg) 8%, transparent); }
 .lb-dtp-label { font-size: 11px; font-weight: 600; color: var(--ab-muted); padding-inline-start: 4px; padding-block: 5px; }
 .lb-dtp-times { display: flex; flex-direction: column; gap: 1px; height: 236px; overflow-y: auto; overscroll-behavior: contain; position: relative; }
@@ -234,9 +224,6 @@ button.lb-tasks-meta { cursor: pointer; }
 .lb-dtp-time[aria-selected='true'] { background: color-mix(in srgb, var(--ab-fg) 10%, transparent); font-weight: 650; }
 .lb-dtp-len { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding-block-start: 8px; border-block-start: 1px solid color-mix(in srgb, var(--ab-fg) 8%, transparent); }
 .lb-dtp-len .lb-dtp-label { padding-inline-end: 4px; }
-.lb-dtp-chip { height: 26px; border: 1px solid var(--ab-border); border-radius: 999px; background: none; color: var(--ab-fg); font: inherit; font-size: 12px; padding-inline: 10px; cursor: pointer; }
-.lb-dtp-chip:hover { background: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
-.lb-dtp-chip[aria-pressed='true'] { background: var(--ab-fg); color: var(--ab-content); border-color: transparent; }
 .lb-dtp-foot { display: flex; align-items: center; gap: 4px; padding-block-start: 8px; border-block-start: 1px solid color-mix(in srgb, var(--ab-fg) 8%, transparent); }
 .lb-dtp-link { height: 30px; border: 0; border-radius: var(--radius-control-sm, 8px); background: none; color: var(--ab-fg); font: inherit; font-size: 13px; padding-inline: 10px; cursor: pointer; }
 .lb-dtp-link:hover:not(:disabled) { background: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
@@ -279,7 +266,6 @@ button.lb-tasks-meta { cursor: pointer; }
 
 /* the Board | List switch beside the tabs */
 .lb-tasks-layout { margin-inline-start: auto; -webkit-app-region: no-drag; }
-.lb-tasks-layout button { display: inline-flex; align-items: center; gap: 6px; }
 .lb-tasks-layout + .lb-tasks-syncanchor { margin-inline-start: 8px; }
 
 /* the board: a column per state from the start side, cards dragged between them */

@@ -90,8 +90,6 @@ describe('the app icon is Labib\'s mark', () => {
       ...PICTURES,
       // Labib's own: Windows' .ico and Linux's icon set (electron-builder.yml)
       'apps/desktop/resources/icon.ico': 'icons/icon.ico',
-      // the original look's owl alone, for the logo on a team's tile (the renderer's LogoMark)
-      'apps/desktop/src/renderer/src/assets/labib-owl.png': 'icons/owl-original-512.png',
       ...Object.fromEntries(readdirSync(join(ICONS, 'png')).map((f) => [`apps/desktop/resources/icons/${f}`, `icons/png/${f}`])),
     };
     for (const [to, from] of Object.entries(copies)) expect(read(to).equals(readFileSync(join(BRAND, from))), to).toBe(true);
@@ -106,6 +104,8 @@ describe('the app icon is Labib\'s mark', () => {
     expect(yml).toMatch(/^win:[\s\S]*?^ {2}icon: resources\/icon\.ico$/m);
     expect(yml).toMatch(/^linux:[\s\S]*?^ {2}icon: resources\/icons$/m);
     for (const gone of ['apps/desktop/resources/AppuBot.icon', 'apps/desktop/resources/compiled-icon/Assets.car']) expect(existsSync(join(ROOT, gone)), gone).toBe(false);
+    // the owl is shown nowhere in the app any more (the owner, wave 4): its in-app pictures are gone too
+    for (const gone of ['apps/desktop/src/renderer/src/assets/app-icon.png', 'apps/desktop/src/renderer/src/assets/labib-owl.png']) expect(existsSync(join(ROOT, gone)), gone).toBe(false);
   });
 
   it('every icon is drawn in the mark\'s colours alone, at every size', () => {

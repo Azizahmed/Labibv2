@@ -279,6 +279,8 @@ export const en = {
   'card.unknown': 'This card needs a newer version of Labib. Here it is in words:',
   'card.addTask': 'Add an item',
   'card.add': 'Add',
+  // what a screen reader calls a card's row of tabs (wave 4: the app's one bar)
+  'card.tabs': 'Sections',
   'card.removeTask': 'Remove',
   'card.done': '{n} of {total} done',
   'card.empty': 'Nothing here yet',
@@ -627,6 +629,7 @@ export const ar: Record<string, string> = {
   'card.unknown': 'هذه البطاقة تحتاج إصدارًا أحدث من لبيب. هذا محتواها كتابةً:',
   'card.addTask': 'أضف عنصرًا',
   'card.add': 'أضف',
+  'card.tabs': 'الأقسام',
   'card.removeTask': 'احذف',
   'card.done': 'أُنجز {n} من {total}',
   'card.empty': 'لا شيء هنا بعد',

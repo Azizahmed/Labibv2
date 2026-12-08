@@ -5,6 +5,8 @@ export const GENUI_EN: Record<string, string> = {
   'labib.genui.unknown': 'This card needs a newer version of Labib. Here it is in words:',
   'labib.genui.addTask': 'Add an item',
   'labib.genui.add': 'Add',
+  // what a screen reader calls a card's row of tabs when the agent gave it no name (wave 4: the app's one bar)
+  'labib.genui.tabs': 'Sections',
   'labib.genui.removeTask': 'Remove',
   'labib.genui.done': '{n} of {total} done',
   'labib.genui.empty': 'Nothing here yet',
@@ -44,6 +46,7 @@ export const GENUI_AR: Record<string, string> = {
   'labib.genui.unknown': 'هذه البطاقة تحتاج إصدارًا أحدث من لبيب. هذا محتواها كتابةً:',
   'labib.genui.addTask': 'أضف عنصرًا',
   'labib.genui.add': 'أضف',
+  'labib.genui.tabs': 'الأقسام',
   'labib.genui.removeTask': 'احذف',
   'labib.genui.done': 'أُنجز {n} من {total}',
   'labib.genui.empty': 'لا شيء هنا بعد',

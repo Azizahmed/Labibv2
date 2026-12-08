@@ -4,7 +4,7 @@
  * closes it (and Escape); it sits away from the window's own buttons (the inline start on Windows and Linux), never under them.
  * Notes (the owner's gonote, with its CodeMirror editor) is loaded the first time its tab opens, never before.
  * Tasks is a board (a column per state, cards dragged between them) or the list, by the Board | List switch beside the
- * tabs; the window remembers the one picked.
+ * tabs; the window remembers the one picked. Both rows are the app's one bar (../segmented).
  * A computer's list as this window last saw it shows at once, with a quiet "Updating…" until the computer answers
  * (`stale`, host.ts `showComputerTasks`); the Schedule's month shows before any list is here, saying it is loading.
  */
@@ -18,6 +18,7 @@ import { TaskBoard } from './Board';
 import { TaskList } from './List';
 import { SyncButton } from './Pickers';
 import { Schedule } from './Schedule';
+import { Segmented } from '../segmented';
 import './tasks.css';
 
 // Tasks, Notes, Calendar (the owner, wave 2 item 5). The calendar's id stays `schedule`: only its name changed.
@@ -62,28 +63,23 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
           <CloseButton place="away" onClose={closeTasks} label={t('labib.tasks.close')} />
           <h1 className="lb-tasks-h1"><span className="lb-tasks-logo"><ListChecks size={15} /></span>{t('labib.tasks.title')}</h1>
         </div>
-        <div className="lb-tasks-tabs" role="tablist" aria-label={t('labib.tasks.views')}>
-          {VIEWS.filter((v) => v.id !== 'notes' || notes).map(({ id, icon: Icon }) => (
-            <button key={id} type="button" role="tab" aria-selected={view === id} data-view={id} className="lb-tasks-tab" onClick={() => setTasksUi({ view: id })}>
-              <Icon size={15} />{t(`labib.tasks.view.${id}`)}
-            </button>
-          ))}
+        <div className="lb-tasks-tabs">
+          {/* the views and the Board | List switch in the app's one bar (Segmented, wave 4), the open one a filled block */}
+          <Segmented kind="tabs" label={t('labib.tasks.views')} controls="lb-tasks-panel" value={view} onChange={(id) => setTasksUi({ view: id })}
+            items={VIEWS.filter((v) => v.id !== 'notes' || notes).map(({ id, icon: Icon }) => ({ id, label: t(`labib.tasks.view.${id}`), icon: <Icon size={15} /> }))} />
           {waiting ? (
             <span className="lb-tasks-waiting" role="status" {...(waiting === 'updating' ? { title: t('labib.tasks.updatingHint') } : {})}>
               <span className="lb-tasks-waitdot" aria-hidden />{t(waiting === 'updating' ? 'labib.tasks.updating' : 'labib.tasks.loading')}
             </span>
           ) : null}
           {view === 'tasks' ? (
-            <div className="lb-tasks-seg lb-tasks-layout" role="group" aria-label={t('labib.tasks.layout')}>
-              {LAYOUTS.map(({ id, icon: Icon }) => (
-                <button key={id} type="button" aria-pressed={layout === id} data-layout={id} onClick={() => setTasksLayout(id)}><Icon size={14} />{t(`labib.tasks.layout.${id}`)}</button>
-              ))}
-            </div>
+            <Segmented className="lb-tasks-layout" size="sm" label={t('labib.tasks.layout')} value={layout} onChange={setTasksLayout}
+              items={LAYOUTS.map(({ id, icon: Icon }) => ({ id, label: t(`labib.tasks.layout.${id}`), icon: <Icon size={14} /> }))} />
           ) : null}
           {view !== 'notes' ? <SyncButton bridge={bridge} kit={kit} /> : null}
         </div>
       </header>
-      <div className="lb-tasks-body" role="tabpanel" {...(view === 'notes' ? { 'data-view': 'notes' } : {})}>
+      <div className="lb-tasks-body" id="lb-tasks-panel" role="tabpanel" aria-label={t(`labib.tasks.view.${view}`)} {...(view === 'notes' ? { 'data-view': 'notes' } : {})}>
         {view === 'notes' && notes ? <Suspense fallback={<p className="lb-tasks-empty">{t('labib.notes.loading')}</p>}><NotesView bridge={notes} kit={kit} /></Suspense>
           : unavailable ? <p className="lb-tasks-empty">{t('labib.tasks.unavailable')}</p>
           : view === 'schedule' ? <Schedule bridge={bridge} />

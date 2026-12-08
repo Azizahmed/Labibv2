@@ -181,7 +181,7 @@ export function TeamPanel({ remote }: { remote: boolean }) {
             <p className="line-clamp-2 px-2 py-0.5 text-center text-ui leading-snug text-muted">{teamAbout(group, members)}</p>
           </div>
         </div>
-        <div className="mt-3"><PanelTabs items={items} value={shown} onChange={setTab} /></div>
+        <div className="mt-3"><PanelTabs label={t('labib.app.panel.tabs')} items={items} value={shown} onChange={setTab} /></div>
       </div>
       <div className="min-h-0 flex-1">
         {shown === 'threads' ? <TeamThreads group={group} /> : shown === 'members' ? <TeamMembers group={group} members={members} /> : <ComputerPanel />}

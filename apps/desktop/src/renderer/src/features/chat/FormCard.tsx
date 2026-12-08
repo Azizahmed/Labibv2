@@ -30,6 +30,7 @@ import { onCloud } from '../apps/cloudApps';
 // LABIB: the card's words, and the core's (labels, rows, answer lines, schedules), in the interface's language (labib.chat.*)
 import { answerLineWords, appCardWords, coreWords, cronWords, declineWords, declinedWords, eyebrowWords, fieldWords, formTitleWords, rowWords, submitWords, telegramStepsWords } from '@labib/ui/chatWords';
 import { t, useLocale } from '../../lib/i18n';
+import { Segmented } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 
 type QuestionPart = Extract<Part, { type: 'question' }>;
 
@@ -488,21 +489,10 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
         ) : null}
 
         {vault && vault.saved.length ? (
-          <div className="ab-pill squircle flex gap-1 self-start rounded-control-sm bg-surface-2 p-0.5 text-note font-medium" role="tablist">
-            {(['saved', 'new'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={mode === m}
-                disabled={disabled}
-                onClick={() => { setMode(m); setError(null); }}
-                className={cn('ab-pill squircle h-6 rounded-[6px] px-3', mode === m ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
-              >
-                {m === 'saved' ? t('labib.chat.form.useSaved', { count: vault.saved.length }) : t('labib.chat.form.addNew') /* LABIB: Arabic */}
-              </button>
-            ))}
-          </div>
+          // LABIB: the app's one bar (@labib/ui Segmented, wave 4), its words in Arabic too
+          <Segmented kind="tabs" size="sm" className="self-start" label={t('labib.chat.form.savedOrNew')} value={mode}
+            onChange={(m) => { setMode(m); setError(null); }}
+            items={(['saved', 'new'] as const).map((m) => ({ id: m, disabled, label: m === 'saved' ? t('labib.chat.form.useSaved', { count: vault.saved.length }) : t('labib.chat.form.addNew') }))} />
         ) : null}
 
         {vault && mode === 'saved' ? (

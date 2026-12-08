@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { installTranslations } from '../src/i18n';
-import { THEME_KEY, ThemeTiles, ThemedLogo, applyLabibTheme, labibTheme, paintTheme, readTheme } from '../src/theme';
+import { LabibLogo, THEME_KEY, ThemeTiles, applyLabibTheme, labibTheme, paintTheme, readTheme } from '../src/theme';
 
 class MemoryStorage {
   data = new Map<string, string>();
@@ -100,30 +100,24 @@ describe('the tiles', () => {
   });
 });
 
-describe('the logo inside the app follows the look (the owner, 2026-12-04)', () => {
-  const draw = (look?: 'default' | 'labib', decorative?: boolean) =>
-    renderToStaticMarkup(h(ThemedLogo, { size: 40, original: '/owl.png', look, decorative }));
+describe('the logo inside the app is the new mark in every look (the owner, wave 4, 2026-12-08)', () => {
+  const draw = (decorative?: boolean) => renderToStaticMarkup(h(LabibLogo, { size: 40, decorative }));
 
-  it('is the mark in the Labib theme and the owl in the original look, never AppuBot\'s visor', () => {
-    const labib = draw('labib');
-    expect(labib).toContain('src="data:image/svg+xml;charset=utf-8,');
-    expect(labib).toContain(encodeURIComponent('fill="#779878"'));
-    expect(labib).toContain('data-look="labib"');
-    expect(draw('default')).toContain('src="/owl.png"');
-    for (const html of [labib, draw('default')]) expect(html).not.toMatch(/visor|appubot/i);
-  });
-
-  it('follows the look on screen when none is given, and switches with it', () => {
-    labibTheme.set('labib');
-    expect(draw()).toContain('data-look="labib"');
+  it('is the brand kit\'s mark in the original look and in the Labib theme, never the owl or AppuBot\'s visor', () => {
+    for (const look of ['default', 'labib'] as const) {
+      labibTheme.set(look);
+      const html = draw();
+      expect(html).toContain('src="data:image/svg+xml;charset=utf-8,');
+      expect(html).toContain(encodeURIComponent('fill="#779878"'));
+      expect(html).not.toMatch(/owl|\.png|visor|appubot/i);
+    }
     labibTheme.set('default');
-    expect(draw()).toContain('data-look="default"');
   });
 
   it('is named Labib in English and لبيب in Arabic, and silent where something beside it says what it is', () => {
-    expect(draw('labib')).toContain('alt="Labib"');
+    expect(draw()).toContain('alt="Labib"');
     setLocale('ar');
-    expect(draw('labib')).toContain('alt="لبيب"');
-    expect(draw('labib', true)).toContain('alt=""');
+    expect(draw()).toContain('alt="لبيب"');
+    expect(draw(true)).toContain('alt=""');
   });
 });

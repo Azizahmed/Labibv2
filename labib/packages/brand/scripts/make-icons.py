@@ -2,8 +2,8 @@
 """Labib's app icons and installer art, rendered from the vector mark (assets/logo/labib-mark.svg, make-logo.mjs).
 
 The owner's decision (2026-12-04): the app icon is the brand kit's mark (sage face, cream ring, two eye slots, extruded
-down and right) for everyone, whatever theme they pick. The logo inside the app keeps following the chosen theme, so
-the original look's pictures (the owl tile the app shows as its logo, the cloud picture) are still made here, apart.
+down and right) for everyone, whatever theme they pick. Since wave 4 (2026-12-08) the logo inside the app is the mark
+too, in every look; the old owl pictures are still made here, apart, but nothing in the app or on the phone shows them.
 
 Writes assets/icons/:
   icon.svg                 the icon as a vector (the mark on a 1024 canvas, the desktop margin)
@@ -17,7 +17,7 @@ Writes assets/icons/:
   installerHeader.bmp, installerSidebar.bmp, background.tiff
                            the Windows installer's pictures and the macOS .dmg window
   logo-original-512.png, owl-original-512.png, cloud-promo.webp
-                           the original look's in-app logo (the owl's tile, and the owl alone) and cloud picture, not icons
+                           the old owl's tile and the owl alone (shown nowhere since wave 4) and the cloud picture
 
 Usage: python3 labib/packages/brand/scripts/make-icons.py   (needs Pillow; nothing else)
 Then copy them where the app takes them (labib/scripts/rebrand.mjs PICTURES lists each; the brand test checks them).
@@ -158,10 +158,9 @@ def owl_wordmark(height: int) -> Image.Image:
 
 def original_look() -> None:
     bird = owl()
-    # the app's in-app logo in the original look (apps/desktop/src/renderer/src/assets/app-icon.png)
+    # the old owl's tile (until wave 4 the original look's in-app logo; shown nowhere now)
     tile(512, bird).save(os.path.join(OUT, 'logo-original-512.png'))
-    # the owl alone on transparent, for where the logo sits on a colour of its own (a team's tile,
-    # apps/desktop/src/renderer/src/assets/labib-owl.png)
+    # the owl alone on transparent (until wave 4 a team's tile in the original look; shown nowhere now)
     scale = 512 / max(bird.size)
     alone = bird.resize((round(bird.width * scale), round(bird.height * scale)), Image.LANCZOS)
     square = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
