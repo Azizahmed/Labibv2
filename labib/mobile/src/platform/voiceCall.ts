@@ -3,7 +3,7 @@
  * platform/voice.ts, hearing on the phone or the computer, `chat.send` / `chat.answer` through the app's model, and the
  * chat as the phone holds it. One call at a time.
  */
-import { currentChat, findVoiceModel, type Message } from '@appubot/protocol';
+import { findVoiceModel, type Message } from '@appubot/protocol';
 import { newLocalId } from '@appubot/chat-core';
 import { Call, CALL_IDLE, type CallState } from '../core/voice/call';
 import { isConnected } from '../core/conn';
@@ -12,7 +12,8 @@ import { createStore } from '../core/observable';
 import { carefulHearing } from '../core/voice/shared';
 import { readyToHear } from '../core/voice/speechRoute';
 import { createVoiceLog } from '../core/voice/voiceLog';
-import { callComputer, model, sendToBot } from './app';
+import { callComputer, model, sendToBot, voiceChatFor } from './app';
+import { callThreadOf } from '../core/voice/callThread'; // LABIB: the voice conversation (wave 4)
 import {
   computerFallback, currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
   speaker, voiceStore, warm,
@@ -69,8 +70,9 @@ export async function startCall(botId: string, threadId: string | null): Promise
     hear: (pcm, timeoutMs) => hear(pcm, timeoutMs),
     speaker,
     connected: () => isConnected(model.get().conn),
+    // LABIB: in the call's thread, the bot's voice conversation (wave 4), never its chat
     send: async (text, thread) => {
-      const res = await sendToBot(botId, text);
+      const res = await sendToBot(botId, text, undefined, thread ?? undefined);
       if (!res?.replyId) throw new Error('send');
       return { threadId: res.threadId, replyId: res.replyId };
     },
@@ -149,7 +151,12 @@ export const interruptCall = (): void => call?.interrupt(false);
 export const muteCall = (muted: boolean): void => call?.setMuted(muted);
 export const retryCall = (): void => { if (call) void call.start(); };
 
-/** The chat a call for this bot talks in (its current one, made by its first message when it has none). */
-export const callThread = (botId: string): string | null => currentChat(model.get().data.threads, botId)?.id ?? null;
+/**
+ * The chat a call for this bot talks in: LABIB: its voice conversation (wave 4), else (a computer from before) its
+ * current one, made by its first message when it has none.
+ */
+export const callThread = (botId: string): string | null => callThreadOf(model.get().data.threads, botId);
+/** LABIB: the same, its voice conversation made on the computer first when it has none yet (wave 4). */
+export const callThreadFor = async (botId: string): Promise<string | null> => (await voiceChatFor(botId)) ?? callThread(botId);
 
 export { models as voiceModels };

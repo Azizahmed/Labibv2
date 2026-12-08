@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Alert, Animated, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { CallCanvas } from '../../src/ui/voice/CallCanvas';
 import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
-import { callStore, callThread, endCall, interruptCall, muteCall, retryCall, startCall } from '../../src/platform/voiceCall';
+import { callStore, callThreadFor, endCall, interruptCall, muteCall, retryCall, startCall } from '../../src/platform/voiceCall';
 import { callNotices, callWaiting } from '../../src/core/voice/callNotice';
 import { computerHears } from '../../src/core/voice/speechRoute';
 import { currentPackState, currentRoute, loadVoice, micPermission, needsSetup, refreshComputerVoice, speaker, voiceStore } from '../../src/platform/voice';
@@ -64,7 +64,9 @@ export default function VoiceCall() {
         const choice = await setup.ask({ canComputer: computerHears(voiceStore.get().computer) });
         if (choice === 'later' && !currentRoute().hear) { if (alive) router.back(); return; }
       }
-      if (alive) await startCall(id, callThread(id));
+      // LABIB: in the bot's voice conversation (wave 4), made now when it has none
+      const thread = alive ? await callThreadFor(id) : null;
+      if (alive) await startCall(id, thread);
     })();
     return () => { alive = false; endCall(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,11 +95,19 @@ export default function VoiceCall() {
   // the face's own colour: the ring and the canvas's sketches
   const tint = useMemo(() => (bot ? faceColourOf(bot) : c.accent), [bot, c.accent]);
   const caption = s.phase === 'speaking' ? s.said : s.heard;
+  // LABIB: the call's thread when it is the bot's voice conversation (wave 4)
+  const conversation = useApp((m) => (s.threadId && m.data.threads.some((x) => x.id === s.threadId && x.voice) ? s.threadId : null));
 
   return (
     <Screen edges={['top', 'bottom']}>
       {setup.sheet}
-      <Header back title={name} subtitle={t('voice.call')} />
+      {/* LABIB: what was said in this and earlier calls: the voice conversation, in the chat screen (wave 4) */}
+      <Header
+        back title={name} subtitle={t('voice.call')}
+        trailing={conversation ? (
+          <Button size="sm" variant="ghost" label={t('voice.conversation')} accessibilityLabel={t('voice.conversation.hint', { name })} onPress={() => router.push({ pathname: '/bot/[id]', params: { id: id!, thread: conversation } })} />
+        ) : undefined}
+      />
       <View style={styles.top}>
         <Pressable
           accessibilityRole="button"

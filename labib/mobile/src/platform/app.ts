@@ -9,7 +9,7 @@
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
 import { heard, OUTWARD_RESULT_MS } from '../core/outward';
-import { currentChat, mergeHosts, newId, type EventName, type GroupMessage, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, voiceThread, type EventName, type GroupMessage, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
@@ -440,6 +440,23 @@ async function chatFor(botId: string, threadId?: string): Promise<Thread> {
   const made = await link!.call('threads.create', { botId });
   patchData((d) => ({ ...d, threads: upsert(d.threads, made) }));
   return made;
+}
+
+/**
+ * LABIB: the bot's voice conversation (wave 4, `threads.voice`), made on first use: where a call's turns go. Null from a
+ * computer that predates it (or with no line): the call then talks in the bot's chat.
+ */
+export async function voiceChatFor(botId: string): Promise<string | null> {
+  const have = voiceThread(model.get().data.threads, botId);
+  if (have) return have.id;
+  if (!link) return null;
+  try {
+    const made = await link.call('threads.voice', { botId });
+    patchData((d) => ({ ...d, threads: upsert(d.threads, made) }));
+    return made.id;
+  } catch {
+    return null;
+  }
 }
 
 /**
