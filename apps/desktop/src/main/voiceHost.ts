@@ -3,7 +3,8 @@
  * model and its CPU-heavy passes never sit in the app's own process. Started by `voiceEngine.ts` with `fork` under
  * Electron-as-Node (`ELECTRON_RUN_AS_NODE=1`, advanced serialization so PCM arrives as an Int16Array); each request
  * says what to do, each answer carries its id. Ends when the app lets go of it (IPC disconnect).
- * Built to out/main/voiceHost.js (electron.vite.config.ts); no Electron, no app code but the host core.
+ * Built on its own to out/main/voiceHost.js, one self-contained file (scripts/voiceHost.mjs): it runs from
+ * app.asar.unpacked, beside nothing else of the app; no Electron, no app code but the host core.
  */
 import { VoiceHostCore, type HostRequest } from './core/services/voiceHostCore';
 

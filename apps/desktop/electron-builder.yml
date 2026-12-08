@@ -50,11 +50,10 @@ asarUnpack:
   # its .node binary is dlopen'ed from a real file
   - "**/node_modules/uiohook-napi/**"
   # voice: sherpa-onnx's addon (and the onnxruntime libraries beside it) is dlopen'ed from a real file by the voice
-  # host, which runs as an Electron-as-Node child from out/main/voiceHost.js, read from a real file too
+  # host, which runs as an Electron-as-Node child from out/main/voiceHost.js, read from a real file too. The host is one
+  # self-contained file (scripts/voiceHost.mjs checks it at build time): nothing else of out/main is unpacked beside it
   - "**/node_modules/sherpa-onnx-*/**"
   - "out/main/voiceHost.js"
-  # and the code it shares with main (Rollup splits it into a chunk the host requires), or the host dies at once
-  - "out/main/chunks/**"
 mac:
   category: public.app-category.productivity
   # the Swift helper (computer use, teach mode) is macOS only

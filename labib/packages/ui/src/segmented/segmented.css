@@ -26,6 +26,10 @@
   -webkit-app-region: no-drag;
 }
 .lb-seg::-webkit-scrollbar { display: none; }
+/* scrolled: the side that hides more fades out, so the row reads as going on (Segmented sets these only then) */
+.lb-seg[data-more-right] { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.lb-seg[data-more-left] { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+.lb-seg[data-more-left][data-more-right] { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .dark .lb-seg {
   --lb-seg-bar: color-mix(in srgb, var(--ab-fg) 5%, transparent);
   --lb-seg-block: rgba(0, 0, 0, .42);

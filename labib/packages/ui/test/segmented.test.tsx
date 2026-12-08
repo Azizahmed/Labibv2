@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Segmented, segmentTarget } from '../src/segmented';
+import { Segmented, hiddenSides, scrollToShow, segmentTarget } from '../src/segmented';
 
 const ITEMS = [
   { id: 'threads', label: 'Threads' },
@@ -97,6 +97,31 @@ describe('the bar', () => {
   });
 });
 
+// a row wider than its room (the English agent panel at the 1040-px window: 334 px in 272) scrolls inside its bar
+describe('a row wider than its room', () => {
+  it('fades the sides that hide more of it, left to right and right to left, and none when it fits', () => {
+    expect(hiddenSides(0, 268, 272, false)).toEqual({ left: false, right: false });
+    expect(hiddenSides(0, 334, 272, false)).toEqual({ left: false, right: true });
+    expect(hiddenSides(30, 334, 272, false)).toEqual({ left: true, right: true });
+    expect(hiddenSides(62, 334, 272, false)).toEqual({ left: true, right: false });
+    // right to left it starts at its right end, scrollLeft running down to minus the overflow
+    expect(hiddenSides(0, 334, 272, true)).toEqual({ left: true, right: false });
+    expect(hiddenSides(-62, 334, 272, true)).toEqual({ left: false, right: true });
+  });
+
+  it('scrolls just enough to show the chosen entry whole, and not at all when it shows', () => {
+    const row = { left: 1000, right: 1272 };
+    expect(scrollToShow(row, { left: 1010, right: 1090 })).toBe(0);
+    // Advanced, cut off at the end: in, with a little room beside it
+    expect(scrollToShow(row, { left: 1240, right: 1330 })).toBe(58 + 16);
+    expect(scrollToShow(row, { left: 960, right: 1040 })).toBe(-40 - 16);
+  });
+
+  it('draws no fade while it fits, as before', () => {
+    expect(render()).not.toContain('data-more');
+  });
+});
+
 describe('its look (segmented.css)', () => {
   const css = readFileSync(join(__dirname, '../src/segmented/segmented.css'), 'utf8');
   it('is a shaded rounded bar with the chosen entry a filled block, in light and in dark', () => {
@@ -110,6 +135,11 @@ describe('its look (segmented.css)', () => {
     expect(css).toContain('var(--ab-fg)');
     expect(css).toContain('var(--ab-muted)');
     expect(css).toContain('var(--ab-tone-raised');
+  });
+  it('scrolls a row too wide for its room, fading only the side that hides more', () => {
+    expect(css).toMatch(/\.lb-seg \{[^}]*max-width: 100%[^}]*overflow-x: auto/);
+    expect(css).toMatch(/\.lb-seg\[data-more-right\] \{ mask-image/);
+    expect(css).toMatch(/\.lb-seg\[data-more-left\] \{ mask-image/);
   });
   it('lays out with logical properties only, so it mirrors in Arabic', () => {
     expect(css).not.toMatch(/(margin|padding)-(left|right)|\b(left|right):|text-align: (left|right)/);

@@ -1,7 +1,8 @@
 import { Methods } from '@appubot/protocol';
 import { describe, expect, it } from 'vitest';
 import {
-  addSkill, canHire, draftFromStarter, goBack, goNext, goTo, greetingAs, hireDraft, initialHire, nextStep, pickFirst, pickScratch,
+  addSkill, APPROVAL_MODE, APPROVALS, approvalOf, canHire, draftFromStarter, goBack, goNext, goTo, greetingAs, hireDraft, initialHire,
+  nextStep, pickBuilt, pickFirst, pickScratch,
   pickStarter, prevStep, removeSkill, scratchDraft, searchCards, setApproval, setFolder, setName, setProvider, setQuery, setRole,
   setTemperament, skillChips, starterCards, stepIndex, STEPS,
 } from './hire';
@@ -135,6 +136,37 @@ describe('picking a starter', () => {
     expect(pickFirst(initialHire('en'), cards)!.draft.starterId).toBeUndefined();
     expect(pickFirst(setQuery(initialHire('en'), 'translat'), cards)!.draft.starterId).toBe('translator');
     expect(pickFirst(setQuery(initialHire('en'), 'zzzz'), cards)).toBeUndefined();
+  });
+});
+
+describe("Settings' permission for new bots", () => {
+  const cards = starterCards(catalogue, 'en');
+  const rafiq = cards.find((c) => c.id === 'day-planner')!;
+
+  it('reads each of the four modes as its card, and anything else as Auto', () => {
+    expect(APPROVALS.map((a) => approvalOf(APPROVAL_MODE[a]))).toEqual(['ask', 'edits', 'auto', 'full']);
+    expect(approvalOf(undefined)).toBe('auto');
+    expect(approvalOf('plan')).toBe('auto');
+  });
+
+  it('starts every way in on it, not on Auto: scratch, a starter, the builder and Enter in the search', () => {
+    for (const a of APPROVALS) {
+      const start = initialHire('en', a);
+      expect(start.approval).toBe(a);
+      expect(pickScratch(start).approval).toBe(a);
+      expect(pickStarter(start, rafiq).approval).toBe(a);
+      expect(pickBuilt(start, scratchDraft()).approval).toBe(a);
+      expect(pickFirst(setQuery(start, 'translat'), cards)!.approval).toBe(a);
+      // and the agent is made on it
+      const hired = hireDraft(setName(pickScratch(start), 'Sam'), catalogue);
+      expect(hired.bot.create.modeId).toBe(APPROVAL_MODE[a]);
+    }
+  });
+
+  it('keeps the person’s own pick, and goes back to the default with the next way in', () => {
+    const picked = setApproval(pickScratch(initialHire('en', 'edits')), 'full');
+    expect(picked.approval).toBe('full');
+    expect(pickStarter(picked, rafiq).approval).toBe('edits');
   });
 });
 

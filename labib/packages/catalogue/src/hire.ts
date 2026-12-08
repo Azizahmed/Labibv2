@@ -233,6 +233,14 @@ export const APPROVALS: readonly Approval[] = ['ask', 'edits', 'auto', 'full'];
 export const APPROVAL_MODE: Readonly<Record<Approval, string>> = { ask: 'default', edits: 'acceptEdits', auto: 'auto', full: 'bypassPermissions' };
 
 /**
+ * The permission choice for a mode id: Settings' "Permissions for new bots" (`defaultModeId`) as the card it checks.
+ * An id that is none of the four (absent, or an agent's own) starts on Auto.
+ */
+export function approvalOf(modeId: string | undefined): Approval {
+  return APPROVALS.find((a) => APPROVAL_MODE[a] === modeId) ?? 'auto';
+}
+
+/**
  * What the page opens on before its steps: the two ways in (`choose`), or the builder's interview (`interview`); null:
  * the steps themselves (the library is the Job step).
  */
@@ -249,6 +257,8 @@ export interface HireState {
   /** "Work" step: the agent (provider id); undefined: AppuBot's default applies */
   providerId: string | undefined;
   approval: Approval;
+  /** Settings' permission for new bots (`approvalOf(defaultModeId)`): what every way in starts `approval` on */
+  defaultApproval: Approval;
   /**
    * "Work" step: the folder it works in. AppuBot fixes a bot's folder at creation (`~/AppuBot/<slug>`) and `bots.create`
    * has no folder, so this is kept for the page but not sent (`MAPPING_NOTES`).
@@ -256,8 +266,9 @@ export interface HireState {
   folder: string | undefined;
 }
 
-export const initialHire = (lang: Lang): HireState => ({
-  opening: 'choose', step: 'job', lang, query: '', draft: scratchDraft(), providerId: undefined, approval: 'auto', folder: undefined,
+/** The page as it opens; `defaultApproval`: Settings' permission for new bots, which every way in starts on. */
+export const initialHire = (lang: Lang, defaultApproval: Approval = 'auto'): HireState => ({
+  opening: 'choose', step: 'job', lang, query: '', draft: scratchDraft(), providerId: undefined, approval: defaultApproval, defaultApproval, folder: undefined,
 });
 
 /** Browse the library: the Job step's cards, by shelf and search. */
@@ -283,23 +294,26 @@ export const setProvider = (s: HireState, providerId: string | undefined): HireS
 export const setApproval = (s: HireState, approval: Approval): HireState => ({ ...s, approval });
 export const setFolder = (s: HireState, folder: string | undefined): HireState => ({ ...s, folder });
 
-/** Picks a starter (its words fill the draft, its engine and asks the Work step) and moves on to "Who". */
+/**
+ * Picks a starter (its words fill the draft, its engine the Work step) and moves on to "Who". It starts on Settings'
+ * permission for new bots, like every way in.
+ */
 export function pickStarter(s: HireState, card: StarterCard, available?: readonly string[]): HireState {
   return {
     ...s, opening: null, step: 'who', draft: draftFromStarter(card),
     providerId: (card.engine === 'claude-code' || card.engine === 'codex') && available?.includes(card.engine) ? card.engine : undefined,
-    approval: card.asks.length > 0 ? 'auto' : 'full',
+    approval: s.defaultApproval,
   };
 }
 
 /** Starts from scratch and moves on to "Who". */
 export const pickScratch = (s: HireState): HireState => ({
-  ...s, opening: null, step: 'who', draft: scratchDraft(), providerId: undefined, approval: 'auto',
+  ...s, opening: null, step: 'who', draft: scratchDraft(), providerId: undefined, approval: s.defaultApproval,
 });
 
 /** The builder's draft fills the page (its words, skills, routines, apps), on "Who" for review: nothing is hired yet. */
 export const pickBuilt = (s: HireState, draft: Draft): HireState => ({
-  ...s, opening: null, step: 'who', draft, providerId: undefined, approval: 'auto',
+  ...s, opening: null, step: 'who', draft, providerId: undefined, approval: s.defaultApproval,
 });
 
 /** Enter in the gallery's search: the first card it lets through, a blank page when nothing is typed, else nothing. */

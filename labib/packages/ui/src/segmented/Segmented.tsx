@@ -12,7 +12,7 @@
  * (segmented.css), so the row mirrors in Arabic; its colours are the theme's tokens, so it follows the original look and
  * the Labib theme, light and dark.
  */
-import { useRef, type HTMLAttributes, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import './segmented.css';
 
 export interface SegmentItem<T extends string> {
@@ -78,6 +78,30 @@ export function segmentTarget(key: string, at: number, count: number, rtl = fals
   return null;
 }
 
+/**
+ * A row wider than its room scrolls sideways: which physical sides hide more of it (`left`, `right`), from its scroll
+ * position. Both false when it fits.
+ */
+export function hiddenSides(scrollLeft: number, scrollWidth: number, clientWidth: number, rtl: boolean): { left: boolean; right: boolean } {
+  const over = scrollWidth - clientWidth;
+  if (over <= 1) return { left: false, right: false };
+  // right to left, the row starts scrolled to its right end and scrollLeft runs from 0 down to -over
+  const fromLeft = rtl ? over + scrollLeft : scrollLeft;
+  return { left: fromLeft > 1, right: fromLeft < over - 1 };
+}
+
+/**
+ * How far to scroll a row whose box is `row` so the entry `entry` (both from getBoundingClientRect) shows whole, with
+ * `margin` beside it: negative to the left, positive to the right, 0 when it already shows.
+ */
+export function scrollToShow(row: { left: number; right: number }, entry: { left: number; right: number }, margin = 16): number {
+  if (entry.left < row.left) return entry.left - row.left - margin;
+  if (entry.right > row.right) return entry.right - row.right + margin;
+  return 0;
+}
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 /** Whether the row reads right to left: its own direction (a screen can set it), else the page's. */
 function isRtl(el: HTMLElement | null): boolean {
   if (!el) return typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
@@ -90,6 +114,29 @@ export function Segmented<T extends string>({
   const row = useRef<HTMLDivElement>(null);
   const tabs = kind === 'tabs';
   const chosen = items.findIndex((it) => it.id === value);
+  // a row wider than its room scrolls (segmented.css): the sides hiding more fade out, and the chosen entry stays in view
+  const [hidden, setHidden] = useState({ left: false, right: false });
+  const words = items.map((it) => it.label).join('\u0000');
+  useIsoLayoutEffect(() => {
+    const el = row.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const next = hiddenSides(el.scrollLeft, el.scrollWidth, el.clientWidth, isRtl(el));
+      setHidden((h) => (h.left === next.left && h.right === next.right ? h : next));
+    };
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    el.addEventListener('scroll', measure, { passive: true });
+    return () => { seen.disconnect(); el.removeEventListener('scroll', measure); };
+  }, [words]);
+  useIsoLayoutEffect(() => {
+    const el = row.current;
+    const entry = el?.querySelectorAll<HTMLElement>('.lb-seg-item')[chosen];
+    if (!el || !entry || el.scrollWidth <= el.clientWidth + 1) return;
+    const by = scrollToShow(el.getBoundingClientRect(), entry.getBoundingClientRect());
+    if (by) el.scrollLeft += by;
+  }, [chosen, words]);
   // the one entry in the Tab order: the chosen one, or the first that can be picked when none is chosen
   const focusable = chosen >= 0 && !items[chosen]?.disabled ? chosen : items.findIndex((it) => !it.disabled);
 
@@ -115,6 +162,8 @@ export function Segmented<T extends string>({
       className={className ? `lb-seg ${className}` : 'lb-seg'}
       data-size={size}
       data-fill={fill || undefined}
+      data-more-left={hidden.left || undefined}
+      data-more-right={hidden.right || undefined}
       onKeyDown={onKey}
     >
       {items.map((it, i) => {

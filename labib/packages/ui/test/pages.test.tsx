@@ -5,13 +5,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import type { GatewayCall } from '@labib/catalogue';
 import { HireGallery } from '../src/HireGallery';
-import { HirePage, SCRATCH_FACE } from '../src/HirePage';
+import { HirePage, SCRATCH_FACE, startingHire } from '../src/HirePage';
 import { CURATED, DEFAULT_FACE, body, sameBody, sameStyle } from '@labib/avatar';
 import { TeamWizard } from '../src/TeamWizard';
 import { bundledCatalogue } from '../src/catalogueData';
 import { teamWizard } from '../src/hireActions';
 import { goToStep, swapMember, type WizardStep } from '../src/teamWizard';
-import { APPROVALS, APPROVAL_MODE, goTo, initialHire, openInterview, openLibrary, pickStarter, setApproval, setProvider, starterCards, type Approval, type HireState } from '@labib/catalogue';
+import { APPROVALS, APPROVAL_MODE, goTo, initialHire, openInterview, openLibrary, pickScratch, pickStarter, setApproval, setProvider, starterCards, type Approval, type HireState } from '@labib/catalogue';
 import { installTranslations } from '../src/i18n';
 import type { HireBridge } from '../src/hireStore';
 
@@ -277,6 +277,18 @@ describe('the new-agent page', () => {
       for (const name of ['يستأذن أولًا', 'قبول التعديلات', 'تلقائي', 'وصول كامل']) expect(out).toContain(`<span class="lb-perm-name">${name}</span>`);
       expect(out).toContain('يستأذنك قبل أن يغيّر الملفات أو يشغّل الأوامر.');
       setLocale('en');
+    });
+
+    it('starts on Settings’ permission for new bots, not on Auto', () => {
+      setLocale('en');
+      const checked = (out: string) => [...out.matchAll(/role="radio" aria-checked="(true|false)"[^>]*class="lb-perm"/g)].map((m) => m[1]);
+      const opened = (defaultModeId: string | undefined, way: (s: HireState) => HireState) =>
+        draw(goTo(way(startingHire('en', { ...bridge(engines), defaultModeId })), 'work'), bridge(engines));
+      expect(checked(opened('acceptEdits', pickScratch))).toEqual(['false', 'true', 'false', 'false']);
+      expect(checked(opened('default', (s) => pickStarter(openLibrary(s), card('creator-sponsorship-hunter'))))).toEqual(['true', 'false', 'false', 'false']);
+      expect(checked(opened('bypassPermissions', pickScratch))).toEqual(['false', 'false', 'false', 'true']);
+      // a computer from before Settings had the choice: Auto, as before
+      expect(checked(opened(undefined, pickScratch))).toEqual(['false', 'false', 'true', 'false']);
     });
 
     it('warns about Settings’ default engine when none is picked', () => {

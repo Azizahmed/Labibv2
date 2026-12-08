@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'node:path';
 import { noticesPlugin } from './scripts/notices.mjs';
+import { voiceHostPlugin } from './scripts/voiceHost.mjs';
 
 // Everything we ship is minified and has no source maps (a map carries the whole original source, and electron-builder.yml's
 // `!**/*.map` didn't keep main's out of the installer): the app's own code isn't readable in it, like other production
@@ -12,10 +13,12 @@ import { noticesPlugin } from './scripts/notices.mjs';
 export default defineConfig({
   main: {
     // LABIB: '@labib/wiring', '@labib/ui' (strings imported by @labib/accounts) and '@labib/tasks' (bots.ts's TASKS_INSTRUCTION) are TypeScript source in the workspace, so they are bundled like the other workspace packages
-    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@labib/avatar', '@labib/genui', '@labib/ui', '@labib/wiring', '@labib/tasks', '@labib/doc-output', '@labib/notes', '@labib/knowledge', '@labib/outward', '@labib/file-access', '@modelcontextprotocol/sdk'] /* LABIB: its TypeScript source is bundled, as the protocol that imports it */ }), noticesPlugin('main')],
+    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@labib/avatar', '@labib/genui', '@labib/ui', '@labib/wiring', '@labib/tasks', '@labib/doc-output', '@labib/notes', '@labib/knowledge', '@labib/outward', '@labib/file-access', '@modelcontextprotocol/sdk'] /* LABIB: its TypeScript source is bundled, as the protocol that imports it */ }), noticesPlugin('main'), voiceHostPlugin()],
     resolve: { alias: { '@main': resolve('src/main') } },
-    // voiceHost: the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js)
-    build: { rollupOptions: { input: { index: resolve('src/main/index.ts'), voiceHost: resolve('src/main/voiceHost.ts') } }, minify: true },
+    // voiceHost, the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js), is
+    // not an input here: it runs from app.asar.unpacked, so voiceHostPlugin builds it on its own as one self-contained
+    // file and fails the build if it requires anything else (scripts/voiceHost.mjs)
+    build: { rollupOptions: { input: { index: resolve('src/main/index.ts') } }, minify: true },
   },
   preload: {
     plugins: [externalizeDepsPlugin(), noticesPlugin('preload')],

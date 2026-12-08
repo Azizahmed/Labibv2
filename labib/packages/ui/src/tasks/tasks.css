@@ -19,7 +19,10 @@ html:has(.lb-tasks-head) { --lb-toast-top: 112px; }
 html:not([data-platform='darwin']) .lb-tasks-headrow2 > .lb-close { margin-inline-end: 0; }
 .lb-tasks-h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; font-weight: 650; }
 .lb-tasks-logo { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--ab-accent); color: var(--ab-primary-fg, #fff); }
-.lb-tasks-tabs { display: flex; align-items: center; gap: 8px; margin-block: 12px 10px; }
+.lb-tasks-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px 10px; }
+/* too narrow for one line (the agent panel open in a small window): the switch moves to a line of its own, whole, rather
+   than both bars squeezing into scrolling; a bar wider than the whole line still scrolls (segmented.css) */
+.lb-tasks-tabs > .lb-seg { flex-shrink: 0; }
 /* the views and the switches are the app's one bar (../segmented/segmented.css): its icons take the text colour (finding #70) */
 .lb-tasks-body { flex: 1 1 0%; min-height: 0; overflow: auto; padding-inline: 16px; padding-block: 6px 32px; }
 .lb-tasks-empty { color: var(--ab-muted); padding-block: 14px; padding-inline: 12px; margin: 0; }
