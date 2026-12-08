@@ -139,6 +139,7 @@ Gotchas:
   - `node apps/desktop/bench/renderer.mjs` builds and serves it.
   - URL switches are listed in the header of `MockGateway.ts`: `?onboarding=1`, `?settings=…`, `?panel=…`, `?cloud=…`, `?theme=dark`, `?bot=…`, `?thread=cards` and `?call=…`.
   - `dev/mockHandlers.ts` must answer **every** method, and typecheck fails when one is missing.
+- **Bars of choices:** every tab row and switch is `@labib/ui/segmented` `Segmented`. A bar wider than its room scrolls inside itself, fades the hidden side and keeps the chosen entry in view; its wrapper must be no wider than the room (`max-w-full`, or the agent panel's `-mx-3 max-w-[calc(100%+24px)]`), or a centred bar spills past both edges. The narrowest case is the agent panel (280 px) at the 1040-px first-start window.
 
 ## 5. Shared packages (`packages/`)
 

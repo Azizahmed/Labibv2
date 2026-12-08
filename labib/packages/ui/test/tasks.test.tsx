@@ -463,8 +463,14 @@ describe('the tabs\' icons (finding #70)', () => {
     const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
     expect(out).toMatch(/role="tablist"[^>]*class="lb-seg"/);
   });
-});
 
+  it('puts the Board | List switch on a line of its own when both bars don\'t fit (the agent panel open in a 1040-px window)', () => {
+    const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
+    expect(css).toMatch(/\.lb-tasks-tabs \{[^}]*flex-wrap: wrap/);
+    // whole bars wrap; neither squeezes down into scrolling
+    expect(css).toMatch(/\.lb-tasks-tabs > \.lb-seg \{ flex-shrink: 0; \}/);
+  });
+});
 
 describe('In progress: the board, the drop, the status menu and the keys', () => {
   /** a kit whose menus keep their items by the trigger's label, so a test picks from one as a person would */
