@@ -369,6 +369,9 @@ export class ChatService {
     const attachments: FileRecord[] = (p.attachments ?? []).map((a) => {
       const rec = this.ctx.s.files.getRecord(a.id);
       if (!rec) throw notFound('File', a.id);
+      // LABIB: an attachment becomes searchable by the agent (labib/packages/knowledge), read in the background; it is
+      // not one of its reference files (those the person adds or pins)
+      void this.ctx.s.knowledge?.attach(bot.id, rec.id);
       return this.ctx.s.files.ensureInInbox(rec, bot, thread.id);
     });
     const rawImages = p.images ?? [];
@@ -822,6 +825,10 @@ export class ChatService {
         // none, and a turn of AppuBot's own has no message to put them before), and the bot's memory first of all
         convo = job.userMsg && conversationPreface(threads.conversationBefore(thread, job.userMsg), { botName: bot.name });
         if (convo) blocks.unshift({ type: 'text', text: convo });
+        // LABIB: beside the memory, the agent's reference files by name, kind, date and counts only (no words from
+        // inside them), with how to search them (labib/packages/knowledge); none when it has none
+        const files = this.ctx.s.knowledge?.preface(bot.id);
+        if (files) blocks.unshift({ type: 'text', text: files });
         const memory = this.ctx.s.bots.memoryPreface(bot);
         if (memory) blocks.unshift({ type: 'text', text: memory });
       }
@@ -1107,7 +1114,9 @@ export class ChatService {
     const apps = this.ctx.s.composioFor(scope).botApps(bot).length > 0;
     // the custom connectors' tools it may use (the bridge offers them as its own): a change restarts the agent, like apps
     const connectorsKey = this.ctx.s.connectors.signature(bot.id);
-    const appsKey = `${apps ? 'apps' : ''}\n${connectorsKey}`;
+    // LABIB: and its reference-file tools, offered only while it has reference files (labib/packages/knowledge)
+    const knowledge = !!this.ctx.s.knowledge?.hasReferences(bot.id);
+    const appsKey = `${apps ? 'apps' : ''}\n${connectorsKey}${knowledge ? '\nknowledge' : ''}`;
     // macOS, Windows and Linux (computerUseSupported): elsewhere the bridge offers no computer tools
     const computerUse = bot.computerUse && this.ctx.s.settings.get().computer.enabled && computerUseSupported(process.platform);
     // a change of logins (the team's setting, the bot's person) restarts the agent with its conversation resumed
@@ -1140,6 +1149,7 @@ export class ChatService {
       computerUse,
       apps,
       connectors: !!connectorsKey,
+      knowledge, // LABIB: file_search, file_outline, file_read_section
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
       macFiles: this.ctx.s.macFiles.linkedName(),

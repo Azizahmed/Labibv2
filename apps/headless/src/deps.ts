@@ -18,6 +18,7 @@ import { createChatChannels } from '@labib/channels';
 import { createAccountsHost } from '@labib/accounts';
 import { createTasksHost } from '@labib/tasks/host';
 import { createNotesHost } from '@labib/notes/host';
+import { createKnowledgeHost } from '@labib/knowledge/host';
 import { createShareHost, type ShareHostApi } from '@labib/share/host';
 import { RpcError } from '../../desktop/src/main/core/util';
 import { forwardedAddress } from '../../desktop/src/main/core/gateway';
@@ -98,6 +99,9 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, admins all
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    // an agent's reference files (@labib/knowledge): read with the image's `labib-doc read` and `pdftotext`, which run as
+    // the agents' user on a copy given to it
+    knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'cloud', ...(cfg.agentUser ? { own: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}) }),
     // Share links (@labib/share): a page a bot showed, at this computer's public address once the person allows it
     share: (ctx) => {
       const host = createShareHost(ctx, { fail: (code, message) => new RpcError(code, message), clientIp: (req) => forwardedAddress(req.headers, req.socket.remoteAddress) });

@@ -17,6 +17,7 @@
     "@labib/genui": "workspace:*",
     "@labib/hibernate": "workspace:*",
     "@labib/inspector": "workspace:*",
+    "@labib/knowledge": "workspace:*",
     "@labib/learning": "workspace:*",
     "@labib/mcp-apps": "workspace:*",
     "@labib/office-mcp": "workspace:*",

@@ -34,6 +34,7 @@ import { previewShares } from '@labib/ui/shares'; // LABIB: Settings › Shared 
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
+import { createKnowledgeHandlers } from './mockKnowledge'; // LABIB: an agent's reference files in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
 let mockChatChannels: ChatChannel[] = []; // LABIB: the preview's other chat channels
@@ -1105,6 +1106,7 @@ export function createHandlers(g: MockGateway): Handlers {
       mockShares.splice(i, 1);
       return OK;
     },
+    ...createKnowledgeHandlers(g), // LABIB: an agent's reference files (Files panel) and its search tools
     'agent.share.create': () => ({ status: 'declined' as const }),
     'agent.share.list': () => ({ items: [] }),
     'agent.share.revoke': (p) => { throw new GatewayError('not_found', `No shared page ${p.id} of yours.`); },

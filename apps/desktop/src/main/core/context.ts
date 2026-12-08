@@ -324,6 +324,29 @@ export interface NotesHost {
   remove(p: MethodParams<'notes.remove'>, who: TaskCaller): MethodResult<'notes.remove'>;
 }
 
+// LABIB: an agent's reference files (labib/packages/knowledge), given by the app (`CoreDeps.knowledge`): the files the
+// person added for an agent, read on this computer and searchable by that agent alone. The window's calls name the agent
+// (`botId`, checked in handlers.ts against the caller's team member); an agent's calls take its session's bot id, never a
+// param. Absent (tests, an app that gave none): `knowledge.*` answers `unavailable` and no agent gets the tools.
+export interface KnowledgeHost {
+  list(p: MethodParams<'knowledge.list'>): MethodResult<'knowledge.list'>;
+  add(p: MethodParams<'knowledge.add'>): Promise<MethodResult<'knowledge.add'>>;
+  pin(p: MethodParams<'knowledge.pin'>): Promise<MethodResult<'knowledge.pin'>>;
+  remove(p: MethodParams<'knowledge.remove'>): MethodResult<'knowledge.remove'>;
+  reindex(p: MethodParams<'knowledge.reindex'>): MethodResult<'knowledge.reindex'>;
+  search(botId: string, p: MethodParams<'agent.knowledge.search'>): MethodResult<'agent.knowledge.search'>;
+  outline(botId: string, p: MethodParams<'agent.knowledge.outline'>): MethodResult<'agent.knowledge.outline'>;
+  read(botId: string, p: MethodParams<'agent.knowledge.read'>): MethodResult<'agent.knowledge.read'>;
+  /** a file sent to the agent in a chat: searchable, not one of its reference files */
+  attach(botId: string, fileId: string): Promise<void>;
+  /** the agent has reference files: its bridge offers the three tools, its instructions name them */
+  hasReferences(botId: string): boolean;
+  /** the list of its reference files that opens a new session, or null */
+  preface(botId: string): string | null;
+  forgetBot(botId: string): void;
+  stop(): void;
+}
+
 // LABIB: Share links (labib/packages/share), given by a cloud computer (`CoreDeps.share`, apps/headless): a page a bot
 // showed, published at the computer's own address once the person allows it, listed and revoked by the person and by the
 // bot that shared it (`who`, the same caller as My tasks'). Absent (a desktop, tests): `agent.share.*` and `shares.*`
@@ -371,6 +394,8 @@ export interface CoreDeps {
   notes?: (ctx: CoreCtx) => NotesHost;
   // LABIB: Share links (`ShareHost`), made once the core's services stand; a cloud computer's alone
   share?: (ctx: CoreCtx) => ShareHost;
+  // LABIB: an agent's reference files (`KnowledgeHost`), made once the core's services stand
+  knowledge?: (ctx: CoreCtx) => KnowledgeHost;
   // LABIB: the network hold on a cloud computer (apps/headless `netHold.ts`), made once the core's services stand
   netHold?: (ctx: CoreCtx) => NetHoldHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
@@ -647,6 +672,8 @@ export interface Services {
   notes?: NotesHost;
   // LABIB: Share links (`CoreDeps.share`); absent where the app gave none (every desktop)
   share?: ShareHost;
+  // LABIB: an agent's reference files (`CoreDeps.knowledge`); absent where the app gave none
+  knowledge?: KnowledgeHost;
   // LABIB: the countdown with Undo a bot's outward actions wait through (labib/packages/outward); always there
   outward: OutwardGate;
   // LABIB: the network hold (`CoreDeps.netHold`); absent where the app gave none
