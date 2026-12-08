@@ -10,7 +10,7 @@ import { create } from 'zustand';
 import type { AgentSharePreview, Bot } from '@appubot/protocol';
 import { AGENT_SHARE } from '@appubot/protocol';
 import { avatarForBot } from '@labib/avatar/core';
-import { AgentContentsView, agentShareError } from '@labib/ui/agentShare';
+import { AgentContentsView, agentShareError, arrivesText } from '@labib/ui/agentShare';
 import { iso } from '@labib/ui/appWords';
 import { AlertTriangle, ArrowRight, CircleCheck, Info, ShieldCheck, Upload } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, Icon, Input, Spinner } from '../../components/ui';
@@ -117,7 +117,7 @@ export function AddSharedAgentDialog() {
             <div className="flex flex-col gap-2 text-note">
               <span className="text-muted" dir="auto">{opened.from ? t('labib.agentShare.add.from', { host: iso(opened.from) }) : t('labib.agentShare.add.fromFile', { file: iso(opened.fileName ?? '') })}</span>
               <div className="flex gap-2 rounded-lg border border-warning/30 bg-warning/[.06] p-2.5 text-fg" data-agent-warn=""><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0 text-warning" /><span>{t('labib.agentShare.add.warn')}</span></div>
-              <div className="flex gap-2 text-muted"><Icon icon={ShieldCheck} size={14} className="mt-0.5 shrink-0" /><span>{t('labib.agentShare.add.arrives')}</span></div>
+              <div className="flex gap-2 text-muted"><Icon icon={ShieldCheck} size={14} className="mt-0.5 shrink-0" /><span>{arrivesText()}</span></div>
             </div>
           )}
         />

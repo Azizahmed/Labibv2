@@ -100,7 +100,7 @@ export default function AddSharedAgent() {
               </View>
               <View style={{ flexDirection: 'row', gap: space.sm }}>
                 <Icon name="shield" size={18} color={c.muted} />
-                <AppText size="small" tone="muted" style={{ flex: 1 }}>{t('agentShare.add.arrives')}</AppText>
+                <AppText size="small" tone="muted" style={{ flex: 1 }}>{t('agentShare.add.arrives', { mode: t('level.auto'), desc: t('level.auto.body'), full: t('level.bypassPermissions') })}</AppText>
               </View>
               <AgentContents contents={opened.preview} />
               {failed ? <AppText size="small" tone="danger">{failed}</AppText> : null}

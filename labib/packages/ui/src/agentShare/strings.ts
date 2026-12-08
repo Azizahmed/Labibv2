@@ -58,7 +58,8 @@ export const AGENT_SHARE_EN: Table = {
   'labib.agentShare.add.from': 'Shared from {host}',
   'labib.agentShare.add.fromFile': 'From the file {file}',
   'labib.agentShare.add.warn': 'Read its instructions and skills before you add it: they become orders to your own agent.',
-  'labib.agentShare.add.arrives': 'It arrives on Auto (it asks you before risky actions, never Full access), runs on your own agent and sign-in, and can’t use the computer until you turn that on.',
+  // the permission picker's own Auto name and description (appWords `labib.app.mode.auto`, `.desc.auto`), so the two agree
+  'labib.agentShare.add.arrives': 'It arrives on {mode}: {desc} It never starts on {full}, runs on your own model login, and doesn’t use the computer until you turn that on.',
   'labib.agentShare.add.add': 'Add to Labib',
   'labib.agentShare.add.adding': 'Adding…',
   'labib.agentShare.add.another': 'Choose another',
@@ -138,7 +139,7 @@ export const AGENT_SHARE_AR: Table = {
   'labib.agentShare.add.from': 'مشارَك من {host}',
   'labib.agentShare.add.fromFile': 'من الملف {file}',
   'labib.agentShare.add.warn': 'اقرأ تعليماته ومهاراته قبل إضافته: ستصبح أوامر لوكيلك أنت.',
-  'labib.agentShare.add.arrives': 'يصل على الوضع التلقائي (يستأذنك قبل الإجراءات الخطرة، ولا يحصل على الوصول الكامل)، ويعمل بوكيلك وتسجيل دخولك أنت، ولا يستخدم الكمبيوتر حتى تفعّل ذلك.',
+  'labib.agentShare.add.arrives': 'يصل على «{mode}»: {desc} ولا يبدأ أبدًا على «{full}»، ويعمل بحساب النموذج الخاص بك، ولا يستخدم الكمبيوتر حتى تفعّل ذلك.',
   'labib.agentShare.add.add': 'إضافة إلى لبيب',
   'labib.agentShare.add.adding': 'جارٍ الإضافة…',
   'labib.agentShare.add.another': 'اختر غيره',

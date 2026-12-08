@@ -39,7 +39,8 @@ export const agentShareEn = {
   'agentShare.add.reading': 'Reading the agent…',
   'agentShare.add.from': 'Shared from {host}',
   'agentShare.add.warn': 'Read its instructions and skills before you add it: they become orders to your own agent.',
-  'agentShare.add.arrives': 'It arrives on Auto (it asks you before risky actions, never Full access), runs on your own model login, and doesn’t use the computer until you turn that on.',
+  // the permission picker's own Auto name and description (teamStrings `level.auto`, `level.auto.body`), so the two agree
+  'agentShare.add.arrives': 'It arrives on {mode}: {desc} It never starts on {full}, runs on your own model login, and doesn’t use the computer until you turn that on.',
   'agentShare.add.add': 'Add to Labib',
   'agentShare.add.another': 'Choose another',
   'agentShare.add.done': '{name} is now one of your agents.',
@@ -96,7 +97,7 @@ export const agentShareAr: Record<keyof typeof agentShareEn, string> = {
   'agentShare.add.reading': 'جارٍ قراءة الوكيل…',
   'agentShare.add.from': 'مشارَك من {host}',
   'agentShare.add.warn': 'اقرأ تعليماته ومهاراته قبل إضافته: ستصبح أوامر لوكيلك أنت.',
-  'agentShare.add.arrives': 'يصل على الوضع التلقائي (يستأذنك قبل الإجراءات الخطرة، ولا يحصل على الوصول الكامل)، ويعمل بحساب النموذج الخاص بك، ولا يستخدم الكمبيوتر حتى تفعّل ذلك.',
+  'agentShare.add.arrives': 'يصل على «{mode}»: {desc} ولا يبدأ أبدًا على «{full}»، ويعمل بحساب النموذج الخاص بك، ولا يستخدم الكمبيوتر حتى تفعّل ذلك.',
   'agentShare.add.add': 'إضافة إلى لبيب',
   'agentShare.add.another': 'اختر غيره',
   'agentShare.add.done': 'أصبح {name} أحد وكلائك.',

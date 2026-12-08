@@ -7,6 +7,7 @@ import { agentDeepLink } from '@appubot/protocol';
 import { agentLinkFromParams, agentShareErrorKey, pastedAgentLink } from './agentShare';
 import { agentShareAr, agentShareEn } from './agentShareStrings';
 import { ar, en } from './strings';
+import { translate } from './i18n';
 
 const LINK = `https://ab12cd34ef.c.labib.bot/p/${'Z'.repeat(43)}`;
 
@@ -57,5 +58,16 @@ describe('a shared agent on the phone', () => {
     expect(arabic).not.toMatch(/الهاتف/);
     expect(agentShareAr['agentShare.row']).toBe('مشاركة الوكيل');
     expect(agentShareAr['agentShare.add.add']).toBe('إضافة إلى لبيب');
+  });
+});
+
+describe('how an added agent arrives on the phone', () => {
+  test('says Auto and Full access in the level picker’s own words', () => {
+    for (const lang of ['en', 'ar'] as const) {
+      const w = translate(lang, 'agentShare.add.arrives', { mode: translate(lang, 'level.auto'), desc: translate(lang, 'level.auto.body'), full: translate(lang, 'level.bypassPermissions') });
+      expect(w).toContain(translate(lang, 'level.auto.body'));
+      expect(w).not.toMatch(/\{\w+\}/);
+    }
+    expect(translate('ar', 'level.auto.body')).toBe('يمضي في الخطوات الآمنة وحده، ويسألك عن الباقي.');
   });
 });

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { installTranslations } from '../src/i18n';
-import { AGENT_SHARE_AR, AGENT_SHARE_EN, AgentContentsView, agentShareError, previewSharedAgent, skillsText } from '../src/agentShare';
+import { AGENT_SHARE_AR, AGENT_SHARE_EN, AgentContentsView, agentShareError, arrivesText, previewSharedAgent, skillsText } from '../src/agentShare';
 import { SharesSettings, previewShares, type SharesKit } from '../src/shares';
 
 beforeAll(async () => {
@@ -84,5 +84,14 @@ describe('Settings › Shared pages', () => {
     const ar = renderToStaticMarkup(h(SharesSettings, { kit: KIT, bridge: { list: async () => items, revoke: async () => true, copy: () => undefined, confirm: () => undefined }, initial: items }));
     expect(ar).toContain('<bdi>وكيل</bdi>');
     expect(ar).toContain('<bdi>صفحة</bdi>');
+  });
+});
+
+describe('how an added agent arrives', () => {
+  it('says Auto and Full access in the permission picker’s own words, in both languages', () => {
+    expect(arrivesText()).toBe('It arrives on Auto: Goes ahead with safe actions on its own and asks you about the rest. It never starts on Full access, runs on your own model login, and doesn’t use the computer until you turn that on.');
+    setLocale('ar');
+    expect(arrivesText()).toBe('يصل على «تلقائي»: يمضي في الخطوات الآمنة وحده، ويسألك عن الباقي. ولا يبدأ أبدًا على «وصول كامل»، ويعمل بحساب النموذج الخاص بك، ولا يستخدم الكمبيوتر حتى تفعّل ذلك.');
+    expect(arrivesText()).toContain(t('labib.app.mode.desc.auto'));
   });
 });

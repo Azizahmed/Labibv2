@@ -14,6 +14,8 @@ import { Writable } from 'node:stream';
 import { permissionChoice } from '@appubot/agent-runtime';
 import { AGENT_SHARE, newId, parseAgentDeepLink, parseAgentShareUrl, type Message } from '@appubot/protocol';
 import { createShareHost, type ShareHostApi } from '@labib/share/host';
+import { AUTO_MODE_WORDS } from '@labib/share';
+import { APP_WORDS_AR, APP_WORDS_EN } from '@labib/ui/appWordsStrings';
 import { createCore, type Core } from '../app';
 import { buildHandlers, checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
@@ -317,5 +319,12 @@ describe('a package', () => {
     const bad = receiver.services.files.upload(await zipOf({ ...base, 'workspace/MEMORY.md': 'x' }), 'y.labib-agent', AGENT_SHARE.mime);
     await expect(receiver.services.agentShare.open({ fileId: bad.id })).rejects.toMatchObject({ code: 'agent_share_invalid' });
     expect(receiver.services.files.getRecord(bad.id)).toBeUndefined();
+  });
+});
+
+describe('the words for how an added agent arrives', () => {
+  it('are the permission picker’s own Auto name and description, on the link page too', () => {
+    expect(AUTO_MODE_WORDS.en).toEqual({ name: APP_WORDS_EN['labib.app.mode.auto'], desc: APP_WORDS_EN['labib.app.mode.desc.auto'] });
+    expect(AUTO_MODE_WORDS.ar).toEqual({ name: APP_WORDS_AR['labib.app.mode.auto'], desc: APP_WORDS_AR['labib.app.mode.desc.auto'] });
   });
 });

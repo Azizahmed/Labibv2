@@ -40,6 +40,7 @@
     "./onboarding": "./src/onboarding/index.ts",
     "./serverWords": "./src/serverWords/index.ts",
     "./appWords": "./src/appWords/index.ts",
+    "./appWordsStrings": "./src/appWords/strings.ts",
     "./permissions": "./src/permissions/index.ts",
     "./chatWords": "./src/chatWords/index.ts",
     "./groupNotes": "./src/words/groupNotes.ts",

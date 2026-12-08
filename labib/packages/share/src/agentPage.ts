@@ -67,6 +67,16 @@ export function readerLang(acceptLanguage: string | undefined, fallback: ShareLa
   return fallback;
 }
 
+/**
+ * The permission picker's own name and description for Auto (@labib/ui appWords `labib.app.mode.auto` and
+ * `labib.app.mode.desc.auto`; the phone's `level.auto`): a shared agent arrives on it, and the page says so in the
+ * same words (apps/desktop agentShare.test.ts holds them equal)
+ */
+export const AUTO_MODE_WORDS = {
+  en: { name: 'Auto', desc: 'Goes ahead with safe actions on its own and asks you about the rest.' },
+  ar: { name: 'تلقائي', desc: 'يمضي في الخطوات الآمنة وحده، ويسألك عن الباقي.' },
+} as const;
+
 export const AGENT_PAGE_WORDS: Record<ShareLang, {
   title: (name: string) => string; skills: string; noSkills: string; add: string; download: string;
   how: string; get: string; safe: string; until: (date: string) => string; sharedAgent: string;
@@ -80,7 +90,7 @@ export const AGENT_PAGE_WORDS: Record<ShareLang, {
     download: 'Download the file',
     how: 'Add to Labib opens Labib on this device. On a device without it, download the file and add it in Labib: Marketplace › Agents › Add a shared agent.',
     get: 'Don’t have Labib yet? Get it',
-    safe: 'Before anything is added, Labib shows you its instructions and skills in full. It arrives as a copy, on Auto (it asks before acting for you), and uses your own sign-in. Its maker’s memory, chats, files and keys never come with it.',
+    safe: `Before anything is added, Labib shows you its instructions and skills in full. It arrives as a copy, on ${AUTO_MODE_WORDS.en.name}: ${AUTO_MODE_WORDS.en.desc} It uses your own sign-in, and its maker’s memory, chats, files and keys never come with it.`,
     until: (date) => `This link works until ${date}.`,
   },
   ar: {
@@ -92,7 +102,7 @@ export const AGENT_PAGE_WORDS: Record<ShareLang, {
     download: 'نزّل الملف',
     how: 'يفتح زر «إضافة إلى لبيب» تطبيق لبيب على هذا الجهاز. وعلى جهاز ليس فيه لبيب، نزّل الملف ثم أضفه من لبيب: المتجر › الوكلاء › إضافة وكيل مشترك.',
     get: 'ليس لديك لبيب بعد؟ احصل عليه',
-    safe: 'قبل إضافة أي شيء يعرض عليك لبيب تعليماته ومهاراته كاملة. يصلك نسخةً على وضع «تلقائي» (يستأذنك قبل أن يتصرف عنك)، ويعمل بتسجيل دخولك أنت. لا تأتي معه أبدًا ذاكرة صاحبه ولا محادثاته ولا ملفاته ولا مفاتيحه.',
+    safe: `قبل إضافة أي شيء يعرض عليك لبيب تعليماته ومهاراته كاملة. يصلك نسخةً على «${AUTO_MODE_WORDS.ar.name}»: ${AUTO_MODE_WORDS.ar.desc} ويعمل بتسجيل دخولك أنت، ولا تأتي معه أبدًا ذاكرة صاحبه ولا محادثاته ولا ملفاته ولا مفاتيحه.`,
     until: (date) => `يعمل هذا الرابط حتى ${date}.`,
   },
 };

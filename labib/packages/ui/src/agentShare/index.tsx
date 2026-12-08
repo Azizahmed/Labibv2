@@ -24,6 +24,9 @@ export function agentShareError(e: unknown, fallback: string): string {
 export const skillsText = (n: number): string => (n === 0 ? t('labib.agentShare.skills_zero') : tn('labib.agentShare.skills', n));
 
 /** a size as a person reads it */
+/** how an added agent arrives, in the permission picker's own words for Auto and Full access (they can't disagree) */
+export const arrivesText = (): string => t('labib.agentShare.add.arrives', { mode: t('labib.app.mode.auto'), desc: t('labib.app.mode.desc.auto'), full: t('labib.app.mode.bypassPermissions') });
+
 export function sizeText(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${Math.ceil(bytes / 1000)} KB`;
