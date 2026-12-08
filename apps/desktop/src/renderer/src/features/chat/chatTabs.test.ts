@@ -1,7 +1,8 @@
 /**
  * LABIB (wave 4): the chat's tabs. Home is the agent's chat and has no ✕; Conversation, its voice conversation, opens
  * (made on the computer the first time), closes and opens again with what was said; a call runs in that thread, never
- * in Home; a call goes on while Home is on screen and ends when its tab closes.
+ * in Home; a call goes on while Home is on screen and ends when its tab closes; its end is told to the computer, which
+ * has the agent remember what was said.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -36,10 +37,12 @@ describe("the chat's tabs (wave 4)", async () => {
   const { ChatTabs, chatTabsOf } = await import('./ChatTabs');
   const { closeConversation, openConversation, showHome } = await import('./conversationTab');
   const { getState, setState, mergeConversation } = store;
+  const { noteCallEnded } = await import('../voice/callEnded');
 
   beforeEach(() => {
     setState({ bots: [bot], threads: [home], selectedBotId: 'b1', selectedThreadId: home.id, selectedGroupId: null, settingsSection: null, threadPick: {}, voiceTab: {}, voiceMode: null, convo: {}, convoLru: [], unread: {} });
     gateway.rpc.mockImplementation(async (method: string) => {
+      if (method === 'threads.callEnded') return { ok: true };
       if (method !== 'threads.voice') throw new Error(`unexpected ${method}`);
       return talk;
     });
@@ -119,4 +122,20 @@ describe("the chat's tabs (wave 4)", async () => {
     setState({ voiceTab: { b1: 'shown' }, selectedBotId: 'b2' });
     expect(store.voiceCallOffScreen(getState(), vm)).toBe(true);
   });
+
+  it('tells the computer a call in the Conversation thread ended, once per call, so the agent remembers it', async () => {
+    await openConversation('b1');
+    noteCallEnded(talk.id);
+    expect(gateway.rpc).toHaveBeenCalledWith('threads.callEnded', { id: talk.id });
+    // a call in the chat (a computer from before the tab), or none: no word (leaving the chat does it there)
+    gateway.rpc.mockClear();
+    noteCallEnded(home.id);
+    noteCallEnded(null);
+    expect(gateway.rpc).not.toHaveBeenCalled();
+    // every way a call ends goes through the session's end, which says it once (only while the call was alive)
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../voice/useVoiceConversation.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/end\(\): void \{\s*\/\/[^\n]*\n\s*if \(this\.alive\) noteCallEnded\(this\.threadId\);\s*this\.alive = false;/);
+  });
 });
+

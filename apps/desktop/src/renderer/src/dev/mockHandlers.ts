@@ -249,6 +249,7 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('thread.updated', t);
       return t;
     })(),
+    'threads.callEnded': (p) => { g.thread(p.id); return OK; }, // LABIB: the computer remembers from the call (wave 4)
     'threads.start': (p) => {
       const cur = currentChat(g.db.threads, p.botId);
       // an empty current thread is reused

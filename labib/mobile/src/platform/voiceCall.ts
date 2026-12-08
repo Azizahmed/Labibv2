@@ -13,7 +13,7 @@ import { carefulHearing } from '../core/voice/shared';
 import { readyToHear } from '../core/voice/speechRoute';
 import { createVoiceLog } from '../core/voice/voiceLog';
 import { callComputer, model, sendToBot, voiceChatFor } from './app';
-import { callThreadOf } from '../core/voice/callThread'; // LABIB: the voice conversation (wave 4)
+import { callEndedThread, callThreadOf } from '../core/voice/callThread'; // LABIB: the voice conversation (wave 4)
 import {
   computerFallback, currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
   speaker, voiceStore, warm,
@@ -143,6 +143,9 @@ export function endCall(): void {
     c.end();
     endAudioSession();
     log('call ended');
+    // LABIB: the bot remembers what was said in the call (wave 4), once per call
+    const ended = callEndedThread(model.get().data.threads, c.threadId);
+    if (ended) void callComputer('threads.callEnded', { id: ended }, { background: true }).catch(() => undefined);
   }
   callStore.set((s) => ({ ...s, ...CALL_IDLE, botId: null, fallback: { hear: null, speak: null } }));
 }

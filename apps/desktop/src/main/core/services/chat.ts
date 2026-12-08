@@ -645,6 +645,17 @@ export class ChatService {
     return this.ctx.s.threads.require(threadId);
   }
 
+  /**
+   * LABIB: a call in the agent's voice conversation ended (`threads.callEnded`, wave 4). That thread is never left for
+   * another, so this is when what was said in the call is remembered: the same hidden turn as a chat left (`leave`),
+   * after any turn still running, and only when the call had turns since it last did (`saveMemoryFrom`).
+   */
+  callEnded(threadId: string): void {
+    const thread = this.ctx.s.threads.require(threadId);
+    if (!thread.voice) throw new RpcError('invalid_params', "That is not the bot's voice conversation");
+    this.leave(thread);
+  }
+
   private makeCurrent(thread: Thread, now: number): void {
     const was = currentChat(this.ctx.s.threads.conversationThreads(thread.botId), thread.botId);
     // later than the one it replaces even within the same millisecond (or with the clock set back)

@@ -1,8 +1,8 @@
 /**
  * LABIB (wave 4): an agent's voice conversation is a thread of its own (`threads.voice`, `Thread.voice`), the window's
  * Conversation tab. It is made once and found again with what was said in it; a spoken turn sent there stays there and
- * never makes it the agent's current chat, so the chat (the Home tab) is left as it was; the agent's own session may
- * not ask for it.
+ * never makes it the agent's current chat, so the chat (the Home tab) is left as it was; when a call ends the agent is
+ * asked what to remember from it, as a chat left for another is; the agent's own session may not ask for either.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
 import { botThreads, currentChat, type Bot, type Message } from '@appubot/protocol';
-import type { McpServerStdio } from '@appubot/agent-runtime';
+import type { McpServerStdio, PromptBlock } from '@appubot/agent-runtime';
 import { createCore, type Core } from './app';
 import { FakeRuntime } from './testing/fakeRuntime';
 import { silentLogger } from './util';
@@ -32,6 +32,8 @@ function connect(token: string, id: string): Promise<GatewayClient> {
 }
 const words = (ms: Message[]) => ms.flatMap((m) => m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])));
 const messagesOf = async (id: string) => (await owner.call('threads.get', { id })).messages;
+/** the hidden turn that asks the agent what to remember (`renderMemorySavePrompt`) */
+const isMemorySave = (blocks: PromptBlock[]) => blocks.some((b) => b.type === 'text' && b.text.includes('The user has moved on from this thread'));
 
 /** One turn through the gateway, answered by the fake agent: the thread it went to. */
 async function turn(params: { botId?: string; threadId?: string }, text: string): Promise<string> {
@@ -104,10 +106,33 @@ describe("an agent's voice conversation (wave 4)", () => {
     expect(words(await messagesOf(again.id))).toContain('Said in the call');
   });
 
+  // LABIB: the chat's remember step ran when the person moved to another chat; the voice conversation is never left
+  // that way, so the end of a call runs it (`threads.callEnded`)
+  it('remembers what was said in a call when it ends: once per call, and only when the call had turns', async () => {
+    const sid = (await owner.call('threads.get', { id: voice })).thread.acpSessionId;
+    const saves = () => runtime.prompts.filter((p) => p.sessionId === sid && isMemorySave(p.blocks)).length;
+    expect(saves()).toBe(0);
+    await owner.call('threads.callEnded', { id: voice });
+    await vi.waitFor(() => expect(saves()).toBe(1), { timeout: 8000 });
+    // the call's end said twice (the menu bar's window and the main one), or a call with no turns: nothing more
+    await owner.call('threads.callEnded', { id: voice });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(saves()).toBe(1);
+    // the next call, with a turn: remembered again when it ends
+    await turn({ botId: bot.id, threadId: voice }, 'Said in the next call');
+    await owner.call('threads.callEnded', { id: voice });
+    await vi.waitFor(() => expect(saves()).toBe(2), { timeout: 8000 });
+    // only for the voice conversation: the chat remembers when it is left
+    await expect(owner.call('threads.callEnded', { id: home })).rejects.toMatchObject({ code: 'invalid_params' });
+    // nothing of the hidden turn shows in the call's thread
+    expect(words(await messagesOf(voice)).some((w) => w.includes('moved on from this thread'))).toBe(false);
+  });
+
   it("isn't the agent's own to ask for", async () => {
     const created = runtime.created.filter((c) => c.env?.APPUBOT_THREAD_ID === voice).at(-1)!;
     const agent = await connect((created.mcpServers![0]! as McpServerStdio).env.APPUBOT_TOKEN!, 'agent-voice');
     await expect(agent.call('threads.voice', { botId: bot.id })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(agent.call('threads.callEnded', { id: voice })).rejects.toMatchObject({ code: 'forbidden' });
     agent.close();
   });
 });

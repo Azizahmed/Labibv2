@@ -58,7 +58,7 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
-  'threads.start', 'threads.warm', 'threads.goal', /* LABIB: talking to a bot by voice (wave 4) */ 'threads.voice',
+  'threads.start', 'threads.warm', 'threads.goal', /* LABIB: talking to a bot by voice (wave 4) */ 'threads.voice', 'threads.callEnded',
   'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', /* LABIB: the user's clicks on a bot's card */ 'chat.ui', 'permissions.list', 'permissions.respond', /* LABIB: Undo on a bot's outward action */ 'outward.list', 'outward.undo', 'providers.list', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
@@ -382,6 +382,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.create': (p) => s.threads.chatFor(s.bots.require(p.botId).id),
     // LABIB: the agent's voice conversation, made on first use (wave 4)
     'threads.voice': (p) => s.threads.voiceFor(s.bots.require(p.botId).id),
+    // LABIB: a call there ended: what was said in it is remembered (wave 4)
+    'threads.callEnded': (p) => { s.chat.callEnded(p.id); return { ok: true as const }; },
     'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile'),
     'threads.get': (p) => s.threads.getWithMessages(p.id),
     'threads.commands': (p) => {
