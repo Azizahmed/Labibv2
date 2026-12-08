@@ -34,6 +34,7 @@ import { CLOUD_PROMO_AR, CLOUD_PROMO_EN } from './cloudPromo/strings';
 import { TASKS_AR, TASKS_EN } from './tasks/strings';
 import { NOTES_AR, NOTES_EN } from './notes/strings';
 import { SHARES_AR, SHARES_EN } from './shares/strings'; // Settings › Shared pages
+import { AGENT_SHARE_AR, AGENT_SHARE_EN } from './agentShare/strings'; // sharing an agent by link or file
 import { FOLDERS_AR, FOLDERS_EN } from './folders/strings'; // Settings › Agent capabilities › Folders
 import { CHAT_LOOK_AR, CHAT_LOOK_EN } from './chatLook/strings'; // the chat's look and the agent header (wave 3)
 import { THEME_AR, THEME_EN } from './theme/strings';
@@ -118,6 +119,7 @@ export const EN: Table = {
   ...TASKS_EN,
   ...NOTES_EN,
   ...SHARES_EN,
+  ...AGENT_SHARE_EN,
   ...FOLDERS_EN,
   ...CHAT_LOOK_EN,
   ...THEME_EN,
@@ -320,6 +322,7 @@ export const AR: Table = {
   ...TASKS_AR,
   ...NOTES_AR,
   ...SHARES_AR,
+  ...AGENT_SHARE_AR,
   ...FOLDERS_AR,
   ...CHAT_LOOK_AR,
   ...THEME_AR,

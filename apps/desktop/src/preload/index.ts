@@ -62,7 +62,7 @@ const api: AppuBotDesktopApi = {
   },
   endVoiceBar: () => ipcRenderer.send('appubot:voiceBarHangUp'),
   onNavigate: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'join' /* LABIB: a team's join link */; id?: string }) => cb(to);
+    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'join' /* LABIB: a team's join link */ | 'agent' /* LABIB: a shared agent's link */; id?: string }) => cb(to);
     ipcRenderer.on('appubot:navigate', h);
     return () => ipcRenderer.off('appubot:navigate', h);
   },

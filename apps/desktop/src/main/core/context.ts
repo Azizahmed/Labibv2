@@ -7,6 +7,7 @@ import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appu
 import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost, ChatChannelsHost)
 import type { FileAttachment } from '@appubot/protocol'; // LABIB: the chat channels' host (`ChatChannelsHost`)
 import type { Bot, Thread } from '@appubot/protocol'; // LABIB: the account pool's host (`AccountsHost`)
+import type { AgentSharePreview } from '@appubot/protocol'; // LABIB: an agent shared as a link (`ShareHost.createAgent`)
 import type { Store } from './store';
 import type { EventBus } from './events';
 import type { AgentContext, Auth } from './auth';
@@ -59,6 +60,7 @@ import type { StorageService } from './services/storage';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
 import type { BotBundleService } from './services/botBundle';
+import type { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent by link or file
 import type { CloudAccountService } from './services/cloudAccount';
 import type { LoginsService, LoginScope } from './services/logins';
 import type { CreditService } from './services/credit';
@@ -332,6 +334,11 @@ export interface ShareHost {
   create(p: MethodParams<'agent.share.create'>, who: TaskCaller): Promise<MethodResult<'agent.share.create'>>;
   list(who: TaskCaller): MethodResult<'shares.list'>;
   revoke(p: MethodParams<'shares.revoke'>, who: TaskCaller): MethodResult<'shares.revoke'>;
+  /**
+   * LABIB: an agent the person shares (`bots.share.link`): its package as packed now (the link's snapshot) and what it
+   * shows; the core checked who asks and which agent is theirs. The same agent again: its live link, unchanged.
+   */
+  createAgent(p: { botId: string; days?: number; pkg: Buffer; preview: AgentSharePreview; slug: string }, who: TaskCaller): MethodResult<'shares.list'>['items'][number];
   stop(): void;
 }
 
@@ -615,6 +622,8 @@ export interface Services {
   cloudExport: CloudExportService;
   /** one bot packed for another computer, and unpacked from one (`bots.export` / `bots.import`) */
   botBundle: BotBundleService;
+  /** LABIB: one agent shared as a link or a file, and added from one (`bots.share.*`) */
+  agentShare: AgentShareService;
   /** git's name and email and the GitHub sign-in, carried between the person's computers (`services/github.ts`) */
   github: GitHubService;
   /** this computer's folders lent to the bots on another of the person's computers (`services/macLink.ts`) */

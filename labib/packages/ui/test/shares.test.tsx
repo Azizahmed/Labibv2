@@ -40,8 +40,8 @@ describe('Settings › Shared pages', () => {
     expect(html).toContain('Not opened yet');
     expect(html).toContain('dir="ltr"');
     expect(html).toContain('https://c7k2m9q4x1za.c.labib.bot/p/');
-    expect(html.match(/Copy link/g)).toHaveLength(3);
-    expect(html.match(/>Revoke</g)).toHaveLength(3);
+    expect(html.match(/Copy link/g)).toHaveLength(4);
+    expect(html.match(/>Revoke</g)).toHaveLength(4);
     // logical CSS only: nothing tied to left or right
     expect(html).not.toMatch(/\b(ml|mr|pl|pr|left|right)-|text-(left|right)/);
   });
@@ -60,7 +60,7 @@ describe('Settings › Shared pages', () => {
   });
 
   it('says so when there are none, or when the computer has no share links', async () => {
-    expect(renderToStaticMarkup(h(SharesSettings, { kit: KIT, bridge: bridge(), initial: [] }))).toContain('No shared pages.');
+    expect(renderToStaticMarkup(h(SharesSettings, { kit: KIT, bridge: bridge(), initial: [] }))).toContain('No shared links.');
     // the computer's answer: `unavailable` (a desktop), shown as such once loaded
     const list = vi.fn(async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); });
     expect(renderToStaticMarkup(h(SharesSettings, { kit: KIT, bridge: bridge({ list }) }))).toContain('Loading…');

@@ -323,6 +323,19 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
+    // LABIB: sharing an agent (services/agentShare.ts): the person's own click is the approval; a team member shares only
+    // their own agents (checked in the service by member id). A link is a cloud computer's share link (`CoreDeps.share`,
+    // `unavailable` on a desktop, asked before anything is packed); the link keeps the package as packed now.
+    'bots.share.contents': (p, cx) => s.agentShare.contents(p.id, cx.member),
+    'bots.share.file': (p, cx) => s.agentShare.file(p.id, cx.member),
+    'bots.share.link': async (p, cx) => {
+      const host = shareOf(s);
+      const { bytes, contents, bot } = await s.agentShare.pack(p.id, cx.member);
+      const { leftOut: _left, blocked: _blocked, ...preview } = contents;
+      return { share: host.createAgent({ botId: bot.id, ...(p.days ? { days: p.days } : {}), pkg: bytes, preview, slug: bot.slug }, taskCaller(cx)), contents };
+    },
+    'bots.share.open': (p) => s.agentShare.open(p),
+    'bots.share.add': (p, cx) => s.agentShare.add(p, cx.member),
     'bots.copyToWorkspace': (p) => workspacesOf(s).copyBot(p), // LABIB: Copy to… another workspace (labib/packages/workspaces)
     'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, nameIfTaken: p.nameIfTaken /* LABIB: Copy to… */, ...(cx.member ? { member: cx.member } : {}) }),
     'bots.memory.get': (p) => s.bots.getMemory(p.id),

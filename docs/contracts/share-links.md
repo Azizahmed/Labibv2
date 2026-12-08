@@ -94,3 +94,51 @@ the share and page ids, the bot, the chat, sizes and times. Never the key, the p
 
 `share_page {page_id, days?}`, `list_shared_pages {}`, `revoke_shared_page {id}`. `show_page` answers the page's
 `page_id` there.
+
+## A shared agent (`kind: 'agent'`; the owner's decisions, 2026-12-08)
+
+A person shares one of their agents as a link: anyone with Labib who opens it sees what the agent does and which
+skills it has, and adds a copy with one button. It reuses everything above (the cloud computer's own address, the
+43-character key, `<dataDir>/labib-shares/`, revoke, expiry, the 50 live links, the view limits, the audit, Settings ›
+Shared pages, hostd waking a sleeping computer). Nothing is hosted on the backend. Without a cloud computer the agent
+is shared as a file instead (`bots.share.file`, a `.labib-agent` zip the person sends however they like).
+
+**What goes, and only that:** the name, the short description, the avatar (and its character, `character.json`), the
+instructions, and the files of its skills (`.claude/skills/<name>/…`, SKILL.md first). **Never:** memory, chats, files,
+routines, connectors, Vault values, sign-ins, model logins, the working folder. A skill file that looks like a secret
+(by its name, `.env`, `*.pem`, `credentials…`; by its shape, private keys and the usual token forms; or because it holds
+one of this computer's Vault values or model logins) is left out; a SKILL.md that is left out drops its whole skill.
+Instructions that look like they hold a secret block the share (`agent_share_secret`) until the person takes it out.
+The sharer sees exactly what goes, and what was left out and why, before the link or the file is made
+(`bots.share.contents`).
+
+**A snapshot.** The package is made when the link is; later changes don't reach anyone. Sharing the same agent again
+refreshes the same link (same key, a new package and a new expiry). Revoke deletes the package: the link answers 404
+and nobody can add from it any more; those who added it keep their copy.
+
+**The page** (`GET /p/<key>` of an agent share) is the share package's own (`@labib/share` `agentPage.ts`): no script
+at all (`default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none';
+frame-ancestors 'none'`), in the reader's language by their `Accept-Language` (Arabic or English, the sharer's language
+otherwise), Labib's mark, the agent's face, name, description and skills by name (what the sharer wrote is text,
+never markup), **Add to Labib** (`labib://agent/add?link=<this link>`, desktop and phone), **Download the file**
+(`?get=package`: the zip as an attachment, with a sandbox CSP), the expiry, and the «صُنع بلبيب» footer. nginx passes
+the query on to the computer; hostd's knock sees only the path, so `?get=package` wakes a sleeping computer as well.
+
+**Adding** (`bots.share.open` then `bots.share.add`, on the receiver's computer):
+
+- A link is fetched by the receiver's core only when it is `https://<label>.c.labib.bot/p/<43 chars>` exactly
+  (`parseAgentShareUrl` in `packages/protocol/src/agentShare.ts`: no other host, port, user, query or fragment), with
+  `?get=package` appended, redirects not followed, a timeout, and the body read with a 5 MB cap. A 404 or 410 is
+  `agent_share_gone`, a 429 `agent_share_busy`, the waking page is retried a few times, anything else
+  `agent_share_unreachable`.
+- The zip is read strictly: only `manifest.json`, `bot.json`, `character.json` and `workspace/.claude/skills/<skill>/…`
+  entries; sizes checked from the central directory before anything is inflated (2 MB a file, 10 MB in all, 300 files,
+  50 skills); every skill has a SKILL.md; the JSON is checked against the schemas. Anything else is
+  `agent_share_invalid`. Nothing in it is run.
+- The receiver sees the instructions and every skill file in full before Add.
+- Added, it is a new agent on **Auto** (`modeId: 'auto'`, "approve for me", never Full access), on the receiver's
+  default model login, with computer use off. A name already taken gets "(copy)" («(نسخة)»).
+
+**Who may:** `bots.share.contents`, `.file`, `.link`: the owner, a full device, or a team member's device for their own
+agents (the share host checks the bot's member again); `bots.share.open`, `.add`: owner and full devices. Limited
+devices and bots: nothing (`LIMITED_ALLOWED`, `AGENT_ALLOWED` leave `bots.share.*` out).

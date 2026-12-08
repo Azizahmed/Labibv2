@@ -48,6 +48,7 @@
     "./notes": "./src/notes/index.ts",
     "./notes/host": "./src/notes/host.ts",
     "./shares": "./src/shares/index.tsx",
+    "./agentShare": "./src/agentShare/index.tsx",
     "./folders": "./src/folders/index.tsx",
     "./chatLook": "./src/chatLook/index.ts",
     "./theme": "./src/theme/index.ts",

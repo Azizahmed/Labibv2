@@ -494,10 +494,14 @@ export class ZipReader {
 
   entries(): ZipEntry[] { return [...this.byName.values()]; }
 
-  /** an entry's bytes, or undefined when there's no such entry */
-  read(name: string): Buffer | undefined {
+  /**
+   * an entry's bytes, or undefined when there's no such entry. LABIB: `max` refuses an entry bigger than that before
+   * inflating it and stops inflating there (a shared agent's package: no zip bomb gets past it)
+   */
+  read(name: string, max: number = ENTRY_MAX): Buffer | undefined {
     const e = this.byName.get(name);
     if (!e) return undefined;
+    if (e.size > max) throw new Error(`a zip entry too large: ${name}`); // LABIB: a shared agent's package asks for less
     const h = e.offset;
     if (h + 30 > this.buf.length || this.buf.readUInt32LE(h) !== 0x04034b50) throw new Error(`a damaged zip entry: ${name}`);
     const nameLen = this.buf.readUInt16LE(h + 26), extraLen = this.buf.readUInt16LE(h + 28);
@@ -505,7 +509,7 @@ export class ZipReader {
     const raw = this.buf.subarray(start, start + e.csize);
     if (e.method === 0) return Buffer.from(raw);
     if (e.method === 8) {
-      const out = inflateRawSync(raw, { maxOutputLength: ENTRY_MAX });
+      const out = inflateRawSync(raw, { maxOutputLength: Math.max(1, Math.min(ENTRY_MAX, max)) }); // LABIB: never past what was asked
       if (out.length !== e.size) throw new Error(`a damaged zip entry: ${name}`);
       return out;
     }
