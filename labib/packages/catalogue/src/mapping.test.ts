@@ -153,7 +153,7 @@ describe('the pieces of the mapping', () => {
     expect(botCreateParams(lamia, 'opencode').providerId).toBe('opencode');
   });
 
-  it('maps any ask to Approve for me, and no ask to the default', () => {
+  it('maps any ask to Auto, and no ask to the default', () => {
     expect(modeFor(['write'])).toBe('auto');
     expect(modeFor(['network', 'delete'])).toBe('auto');
     expect(modeFor([])).toBeUndefined();

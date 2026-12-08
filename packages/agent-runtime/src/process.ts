@@ -4,7 +4,8 @@
  */
 import type { ChildProcess } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+// LABIB: four permission choices
+import { dirname, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
 import { Readable, Transform, Writable } from 'node:stream';
@@ -54,7 +55,8 @@ import {
 } from './errors';
 import { TurnAssembler, bridgeToolFromInput, bridgeToolName, extractConfig } from './normalize';
 import type { ExtractedConfig } from './normalize';
-import { APPROVAL_MODES, agentModeFor, providerModes, providerSessionMeta } from './providers';
+// LABIB: four permission choices
+import { APPROVAL_MODES, agentModeFor, providerModes, providerSessionMeta, toOfferedMode } from './providers';
 import { APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, creditModelAllowed, hasPermissionModes, type SessionMode, type SessionModel } from '@appubot/protocol';
 import { TerminalManager } from './terminals';
 import { killGroup, killTree, processGroup, spawnCommand } from './spawn';
@@ -218,14 +220,14 @@ export class AgentSession {
   /** modes came from `modes` (session/set_mode) rather than config options */
   private nativeModes = false;
   /**
-   * The agent's own modes aren't permission levels (all but Claude Code and Codex): `info.modes` are AppuBot's
+   * LABIB: The agent's own modes aren't permission levels (all but Claude Code and Codex): `info.modes` are Labib's four
    * `APPROVAL_MODES` and `info.currentModeId` the user's choice, which `applyApproval` turns into one of the agent's own
    * modes, kept here.
    */
   private readonly approvals: boolean;
   private agentModes: SessionMode[] = [];
   private agentModeId?: string;
-  /** the mode the agent came up on (Approve for me goes back to it from a no-questions one) */
+  /** LABIB: the mode the agent came up on (any choice but Full access goes back to it from a no-questions one) */
   private agentStartModeId?: string;
   /** `login` is running: a sign-in page the agent opens (`quirks.ts`) goes to the user's browser */
   private signingIn = false;
@@ -246,7 +248,8 @@ export class AgentSession {
       providerId: spec.id,
       cwd: opts.cwd,
       modes: this.approvals ? APPROVAL_MODES.map((m) => ({ ...m })) : [],
-      ...(this.approvals ? { currentModeId: opts.modeId === 'auto' ? 'auto' : 'bypassPermissions' } : {}),
+      // LABIB: one of Labib's four (`toOfferedMode`: anything else, none included, ran as Full access before there was a choice)
+      ...(this.approvals ? { currentModeId: toOfferedMode(spec.id, opts.modeId) } : {}),
       models: [],
       efforts: [],
       fastAvailable: false,
@@ -702,6 +705,12 @@ export class AgentSession {
       content: part?.content ?? [],
       ...(part?.rawInput !== undefined ? { rawInput: part.rawInput } : params.toolCall.rawInput != null ? { rawInput: params.toolCall.rawInput } : {}),
       options: params.options.map((o) => ({ optionId: o.optionId, name: o.name, kind: o.kind })),
+      ...((): { paths?: string[] } => {
+        // LABIB: the files it touches, for Accept edits (`PermissionAsk.paths`)
+        const raw = [...(part?.locations ?? params.toolCall.locations ?? []).map((l) => l.path), ...(part?.content ?? []).flatMap((c) => (c.type === 'diff' ? [c.path] : []))];
+        const paths = [...new Set(raw.filter((p) => !!p).map((p) => resolvePath(this.opts.cwd, p)))];
+        return paths.length ? { paths } : {};
+      })(),
     };
 
     let cancelHook!: () => void;

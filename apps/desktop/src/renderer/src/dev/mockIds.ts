@@ -54,10 +54,17 @@ export const TS_DNS = 'sarthaks-mbp.tail1234.ts.net';
 export const LAN_IP = '192.168.1.24';
 export const PORT = 7890;
 
-/** Claude Code's modes as the Mac sends them (agent-runtime `providerModes`: Auto and Bypass only, with AppuBot's wording) */
+/** Claude Code's modes as the computer sends them (agent-runtime `providerModes`: its own four, with Labib's wording) */
 export const MODES: SessionMode[] = [
-  { id: 'auto', name: 'Approve for me', description: "Claude Code's auto mode: a classifier approves or blocks each action and asks you when unsure" },
-  { id: 'bypassPermissions', name: 'Full access', description: 'Runs every action without asking, with full access to your computer' },
+  // LABIB: four permission choices
+  { id: 'default', name: 'Ask first', description: 'Asks before changing files or running commands.' },
+  { id: 'acceptEdits', name: 'Accept edits', description: 'Changes files freely. Asks before anything else.' },
+  { id: 'auto', name: 'Auto', description: 'Goes ahead with safe actions on its own and asks you about the rest.' },
+  { id: 'bypassPermissions', name: 'Full access', description: 'Runs everything without asking.' },
+];
+/** Codex's own four (codex-acp's read-only, workspace access, auto review and full access) */
+export const CODEX_MODES: SessionMode[] = [
+  { ...MODES[0]!, id: 'read-only' }, { ...MODES[1]!, id: 'workspace-write' }, { ...MODES[2]!, id: 'agent' }, { ...MODES[3]!, id: 'agent-full-access' },
 ];
 export const MODELS: SessionModel[] = [{ id: 'sonnet', name: 'Sonnet' }, { id: 'opus', name: 'Opus' }];
 export const EFFORTS: SessionModel[] = [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }, { id: 'xhigh', name: 'Xhigh' }, { id: 'max', name: 'Max' }];

@@ -1,10 +1,12 @@
 /**
- * Agents other than Claude Code and Codex (Cursor, the ACP registry's). Without permission levels of their own they
- * are on AppuBot's approvals: Full access says yes to everything they ask, Approve for me lets reads through and asks
- * the user about the rest. One that doesn't read the bot's CLAUDE.md/AGENTS.md gets its instructions in the first
+ * LABIB: Agents other than Claude Code and Codex (OpenCode, Cursor, the ACP registry's). Without permission levels of their
+ * own they are on Labib's approvals, four choices: Full access says yes to everything they ask, Auto lets reads and
+ * Labib's own tools through, Accept edits reads and file changes inside the bot's folders, Ask first reads only, and
+ * the user is asked about the rest. One that doesn't read the bot's CLAUDE.md/AGENTS.md gets its instructions in the first
  * message of a session.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+// LABIB: four permission choices
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,10 +53,18 @@ async function turn(bot: Bot): Promise<'asked' | 'done'> {
 }
 
 describe("Labib's approvals", () => {
-  it('offers every agent Approve for me and Full access', async () => {
+  // LABIB: four permission choices
+  afterEach(() => { runtime.askKind = 'execute'; runtime.askPaths = undefined; runtime.askBridgeTool = undefined; });
+
+  it('offers every agent the four choices', async () => {
     const bot = botOn('auto');
     expect(bot.modeId).toBe('auto');
-    expect((await core.services.providers.choices('other')).modes.map((m) => m.id)).toEqual(['auto', 'bypassPermissions']);
+    // LABIB: four permission choices
+    expect((await core.services.providers.choices('other')).modes.map((m) => [m.id, m.name])).toEqual([
+      ['default', 'Ask first'], ['acceptEdits', 'Accept edits'], ['auto', 'Auto'], ['bypassPermissions', 'Full access'],
+    ]);
+    expect(botOn('default').modeId).toBe('default');
+    expect(botOn('acceptEdits').modeId).toBe('acceptEdits');
   });
 
   it('runs everything without asking on Full access', async () => {
@@ -62,12 +72,73 @@ describe("Labib's approvals", () => {
     expect(await turn(botOn('bypassPermissions'))).toBe('done');
   });
 
-  it('asks before a command on Approve for me, and lets a read through', async () => {
+  // LABIB: four permission choices
+  it('asks before a command on Auto, and lets a read and a Labib tool through', async () => {
     runtime.askKind = 'execute';
     const bot = botOn('auto');
     expect(await turn(bot)).toBe('asked');
     runtime.askKind = 'read';
     expect(await turn(bot)).toBe('done');
+    // LABIB: four permission choices
+    runtime.askKind = 'execute';
+    runtime.askBridgeTool = 'save_skill';
+    expect(await turn(bot)).toBe('done');
+  });
+
+  it('asks before every file change, command and Labib tool on Ask first, and lets reads through', async () => {
+    const bot = botOn('default');
+    runtime.askKind = 'edit';
+    runtime.askPaths = [join(bot.workspace, 'notes.md')];
+    expect(await turn(bot)).toBe('asked');
+    runtime.askKind = 'execute';
+    runtime.askPaths = undefined;
+    expect(await turn(bot)).toBe('asked');
+    runtime.askBridgeTool = 'save_skill';
+    expect(await turn(bot)).toBe('asked');
+    runtime.askBridgeTool = undefined;
+    runtime.askKind = 'read';
+    expect(await turn(bot)).toBe('done');
+  });
+
+  it("lets file changes inside the bot's folders through on Accept edits, and asks about everything else", async () => {
+    const bot = botOn('acceptEdits');
+    runtime.askKind = 'edit';
+    runtime.askPaths = [join(bot.workspace, 'notes.md'), join(bot.workspace, 'sub', 'b.md')];
+    expect(await turn(bot)).toBe('done');
+    runtime.askKind = 'delete';
+    runtime.askPaths = [join(bot.workspace, 'old.md')];
+    expect(await turn(bot)).toBe('done');
+    // one file outside its folders, or none named: the person decides
+    runtime.askKind = 'edit';
+    runtime.askPaths = [join(bot.workspace, 'notes.md'), join(root, 'elsewhere.md')];
+    expect(await turn(bot)).toBe('asked');
+    runtime.askPaths = [join(bot.workspace, '..', 'escape.md')];
+    expect(await turn(bot)).toBe('asked');
+    runtime.askPaths = undefined;
+    expect(await turn(bot)).toBe('asked');
+    // commands, web requests and Labib tools still ask
+    runtime.askKind = 'execute';
+    runtime.askPaths = [join(bot.workspace, 'notes.md')];
+    expect(await turn(bot)).toBe('asked');
+    runtime.askKind = 'fetch';
+    expect(await turn(bot)).toBe('asked');
+    runtime.askKind = 'read';
+    runtime.askPaths = [join(root, 'elsewhere.md')];
+    expect(await turn(bot)).toBe('done');
+  });
+
+  it('holds OpenCode on Ask first and lets its edits and commands through on Auto, as it ran before it was made to ask', async () => {
+    const on = (modeId: string) => core.services.bots.create({ name: `OpenCode ${modeId}`, providerId: 'opencode', modeId } as Parameters<typeof core.services.bots.create>[0]);
+    const auto = on('auto');
+    runtime.askKind = 'edit';
+    runtime.askPaths = [join(root, 'anywhere.md')];
+    expect(await turn(auto)).toBe('done');
+    runtime.askKind = 'execute';
+    expect(await turn(auto)).toBe('done');
+    const first = on('default');
+    expect(await turn(first)).toBe('asked');
+    runtime.askKind = 'edit';
+    expect(await turn(first)).toBe('asked');
   });
 
   it("asks an agent's question as a question, even on Full access, and answers with the option picked", async () => {
@@ -86,8 +157,8 @@ describe("Labib's approvals", () => {
     expect(core.services.chat.listPermissions().some((p) => p.threadId === thread.id)).toBe(false);
     core.services.agentBridge.answer(question!.questionId, 'blue');
     await vi.waitFor(() => expect(core.services.threads.require(thread.id).status).toBe('idle'));
+    // LABIB: four permission choices
     expect(runtime.lastChoice).toBe('2');
-    runtime.askKind = 'execute';
   });
 
   it('keeps the choice when a bot moves between agents', () => {
@@ -96,6 +167,11 @@ describe("Labib's approvals", () => {
     expect(core.services.bots.update(bot.id, { providerId: 'codex' }).modeId).toBe('agent');
     expect(core.services.bots.update(bot.id, { modeId: 'agent-full-access' }).modeId).toBe('agent-full-access');
     expect(core.services.bots.update(bot.id, { providerId: 'other' }).modeId).toBe('bypassPermissions');
+    // LABIB: four permission choices
+    expect(core.services.bots.update(bot.id, { modeId: 'acceptEdits' }).modeId).toBe('acceptEdits');
+    expect(core.services.bots.update(bot.id, { providerId: 'codex' }).modeId).toBe('workspace-write');
+    expect(core.services.bots.update(bot.id, { modeId: 'read-only' }).modeId).toBe('read-only');
+    expect(core.services.bots.update(bot.id, { providerId: 'claude-code' }).modeId).toBe('default');
   });
 });
 

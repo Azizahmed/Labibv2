@@ -16,7 +16,7 @@ import { CORE_ERRORS } from '@labib/outward'; // LABIB: a locked Vault item's re
 import { cardAfterEvent, type ComponentPart } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import type { MockGateway } from './MockGateway';
 import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
-import { HOST_NAME, IDS, LAN_IP, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
+import { HOST_NAME, IDS, LAN_IP, CODEX_MODES, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
 import { resumeAfterPermission, simulateReply } from './mockChat';
 import { GONE_QUESTION_ID } from './mockMessages'; // LABIB: ?thread=gone
 import { createAppsHandlers } from './mockApps';
@@ -385,7 +385,8 @@ export function createHandlers(g: MockGateway): Handlers {
 
     /* ---------- providers ---------- */
     'providers.list': () => g.db.providers,
-    'providers.choices': (p) => (p.id === 'codex' ? { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 mini' }], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: [] } : { models: [], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: MODES }),
+    // LABIB: four permission choices
+    'providers.choices': (p) => (p.id === 'codex' ? { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 mini' }], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: CODEX_MODES } : { models: [], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: MODES }),
     'providers.refresh': () => {
       const now = Date.now();
       g.db.providers = g.db.providers.map((p) => (p.auth ? { ...p, auth: { ...p.auth, checkedAt: now } } : p));

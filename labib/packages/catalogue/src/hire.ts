@@ -224,8 +224,13 @@ export function whenOfKind(prev: RoutineWhen, kind: RoutineWhen['kind']): Routin
   }
 }
 
-/** The approval choices AppuBot has: Approve for me (`auto`) and Full access (`bypassPermissions`). */
-export type Approval = 'auto' | 'full';
+/**
+ * The four permission choices a new agent can start on: Ask first (`ask`), Accept edits (`edits`), Auto (`auto`) and
+ * Full access (`full`), made `bots.create`'s `default`, `acceptEdits`, `auto` and `bypassPermissions` (`APPROVAL_MODE`).
+ */
+export type Approval = 'ask' | 'edits' | 'auto' | 'full';
+export const APPROVALS: readonly Approval[] = ['ask', 'edits', 'auto', 'full'];
+export const APPROVAL_MODE: Readonly<Record<Approval, string>> = { ask: 'default', edits: 'acceptEdits', auto: 'auto', full: 'bypassPermissions' };
 
 /**
  * What the page opens on before its steps: the two ways in (`choose`), or the builder's interview (`interview`); null:
@@ -328,7 +333,7 @@ export function hireDraft(s: HireState, c: Catalogue, opts: MappingOptions = {})
     { engine: 'any', skills: [], asks: [], face: d.face, apps: d.apps, routines: [] }, skills, opts,
     { knowledge: d.knowledge, routines: d.routines.filter((r) => r.what.trim()), templateId: d.starterId, roleLine: d.roleLine },
   );
-  const bot: BotDraft = { ...made, providerId: s.providerId, create: { ...made.create, modeId: s.approval === 'auto' ? 'auto' : 'bypassPermissions' } };
+  const bot: BotDraft = { ...made, providerId: s.providerId, create: { ...made.create, modeId: APPROVAL_MODE[s.approval] } };
   return { bot, greeting: greetingAs(d, name), question: d.question };
 }
 

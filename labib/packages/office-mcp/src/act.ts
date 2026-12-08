@@ -8,7 +8,7 @@ import { HireFailed, descriptionOf, langFor, planTeam, runHire, titleOf, type Ca
 import { askPerson, managerName, refusal } from './cards';
 import { CARD_TEXT } from './cardText';
 import { officeLang } from './manager';
-import { findBot, modeWord } from './read';
+import { findBot, modeWord, type ModeWord } from './read';
 import { fence, hasHiddenChars, redact, clip, plain } from './redact';
 import { SETTING_KEYS, isSettingKey, type SettingDef } from './settings';
 import type { CallerContext, OfficeCore } from './core';
@@ -86,6 +86,9 @@ export async function settingSuggest(core: OfficeCore, a: CallerContext, args: A
 
 /* ------------------------------------------------------------------- safety */
 
+/** The four approval modes by their names in the app. */
+const MODE_NAME: Record<ModeWord, string> = { 'ask-first': 'Ask first', 'accept-edits': 'Accept edits', auto: 'Auto', 'full-access': 'Full access' };
+
 /** Words that mean "no questions asked": never suggested, whatever the person's wording. */
 const FULL_ACCESS_WORDS = /bypass|full|yolo|danger|unrestrict|allow[\s_-]?all|skip|never[\s_-]?ask|no[\s_-]?ask/i;
 
@@ -94,14 +97,19 @@ export function safetyList(core: OfficeCore): string {
   return fence('safety', JSON.stringify({
     bots: core.s.bots.list().map((b) => ({ id: b.id, name: b.name, engine: b.providerId, approval_mode: modeWord(b.providerId, b.modeId) })),
     new_bots_start_with: modeWord(s.defaultProviderId, s.defaultModeId),
-    modes: { auto: 'Approve for me: it asks the person before it changes files or runs commands', 'full-access': 'Full access: runs everything without asking (only the person turns it on)' },
+    modes: {
+      'ask-first': 'Ask first: asks the person before it changes files or runs commands',
+      'accept-edits': 'Accept edits: changes files freely, asks before anything else',
+      auto: 'Auto: goes ahead with safe actions on its own and asks the person about the rest',
+      'full-access': 'Full access: runs everything without asking (only the person turns it on)',
+    },
   }, null, 2));
 }
 
 export async function safetyMode(core: OfficeCore, a: CallerContext, args: Args): Promise<string> {
   const mode = str(args.mode).trim().toLowerCase();
-  if (FULL_ACCESS_WORDS.test(mode)) throw new Error('Full access is only ever turned on by the person themselves, in the agent\'s settings. The only mode you can suggest is "auto" (Approve for me).');
-  if (!['auto', 'approve for me', 'approve-for-me'].includes(mode)) throw new Error('The only approval mode you can suggest is "auto" (Approve for me).');
+  if (FULL_ACCESS_WORDS.test(mode)) throw new Error('Full access is only ever turned on by the person themselves, in the agent\'s settings. The only mode you can suggest is "auto" (Auto), for a bot on Full access.');
+  if (!['auto', 'approve for me', 'approve-for-me'].includes(mode)) throw new Error('The only approval mode you can suggest is "auto" (Auto), for a bot on Full access.');
   const who = str(args.bot).trim();
   const lang = officeLang(core);
   const say = CARD_TEXT[lang];
@@ -109,20 +117,22 @@ export async function safetyMode(core: OfficeCore, a: CallerContext, args: Args)
   if (['default', 'new bots', 'defaults'].includes(who.toLowerCase())) {
     const s = core.s.settings.get();
     const was = modeWord(s.defaultProviderId, s.defaultModeId);
-    if (was === 'auto') return 'New bots already start on Approve for me.';
+    // only Full access is made safer: Ask first and Accept edits are not moved to Auto
+    if (was !== 'full-access') return `New bots already start on ${MODE_NAME[was]}: not Full access, so there is nothing to make safer.`;
     const d = await askPerson(core, a, say.safety(proposer), [say.newBotsAuto]);
     if (d !== 'allowed') return refusal(d, "the mode new bots start on");
     core.s.settings.update({ defaultModeId: 'auto' });
-    return 'Done: new bots start on Approve for me.';
+    return 'Done: new bots start on Auto.';
   }
   const bot = findBot(core.s, who);
-  if (modeWord(bot.providerId, bot.modeId) === 'auto') return `${bot.name} is already on Approve for me.`;
+  const was = modeWord(bot.providerId, bot.modeId);
+  if (was !== 'full-access') return `${bot.name} is already on ${MODE_NAME[was]}: not Full access, so there is nothing to make safer.`;
   const d = await askPerson(core, a, say.safety(proposer), [say.botAuto(bot.name)]);
   if (d !== 'allowed') return refusal(d, `${bot.name}'s approval mode`);
   // the bot may have been deleted while the card waited: a stale card changes nothing
   if (!core.s.bots.get(bot.id)) return `${bot.name} is gone: nothing was changed.`;
   core.s.bots.update(bot.id, { modeId: 'auto' });
-  return `Done: ${bot.name} is on Approve for me.`;
+  return `Done: ${bot.name} is on Auto.`;
 }
 
 /** the page's name in the manager's answer (its card names it in the person's language) */

@@ -44,5 +44,5 @@ export function bridgeTool(title: string): string | undefined {
 export const isSetupTool = (tool: string): boolean => SETUP_TOOLS.has(bridgeTool(tool) ?? tool);
 /** AppuBot's own conversational and bot-managing tools, approved without asking (see above). */
 export const isOwnTool = (tool: string): boolean => OWN_TOOLS.has(bridgeTool(tool) ?? tool);
-/** Bridge tools that act in the user's accounts (sending, posting, deleting through their apps): never approved for them on "Approve for me". */
+/** LABIB: Bridge tools that act in the user's accounts (sending, posting, deleting through their apps): never approved for them on Auto. */
 export const actsInAccounts = (tool: string): boolean => (bridgeTool(tool) ?? tool) === 'apps_execute';
