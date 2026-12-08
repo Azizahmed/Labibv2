@@ -11,9 +11,9 @@ import { t } from '@appubot/chat-core';
 import { DEFAULT_FACE, LabibAvatar, lenient, shapeStyle, withExpression, type AvatarStyle } from '@labib/avatar';
 import {
   CATEGORIES, STEPS, TEMPERAMENTS, addSkill, canHire, categoryCounts, faceToStyle, goBack, goNext, goTo, greetingAs, initialHire,
-  APPROVALS, APPROVAL_MODE, nextStep, openChoices, openInterview, openLibrary, pickBuilt, pickScratch, pickStarter, prevStep, removeSkill, searchCards, setApproval,
+  APPROVALS, APPROVAL_MODE, approvalOf, nextStep, openChoices, openInterview, openLibrary, pickBuilt, pickScratch, pickStarter, prevStep, removeSkill, searchCards, setApproval,
   setFace, setLang, setName, setProvider, setQuery, setRole, setTemperament, setWork, skillChips, starterCards, styleToFace, updateDraft,
-  type Approval, type Category, type Draft, type HireState, type Hired, type SkillChip, type StarterCard, type Step, type Temperament,
+  type Approval, type Category, type Draft, type HireState, type Hired, type Lang, type SkillChip, type StarterCard, type Step, type Temperament,
 } from '@labib/catalogue';
 import { bundledCatalogue } from './catalogueData';
 import { CloseButton, useCloseOnEscape } from './CloseButton';
@@ -40,6 +40,9 @@ import './library/library.css';
  */
 export const SCRATCH_FACE: AvatarStyle = Object.freeze(withExpression(shapeStyle('hexagon', 7), 'attentive'));
 
+/** The page as it opens from `bridge`: every way in starts on Settings' permission for new bots. */
+export const startingHire = (lang: Lang, bridge: HireBridge): HireState => initialHire(lang, approvalOf(bridge.defaultModeId));
+
 const STEP_LABEL: Record<Step, string> = { job: 'labib.agent.step.job', who: 'labib.agent.step.who', work: 'labib.agent.step.work' };
 
 /** Why the form shows a line at its top: the builder drafted it, or no engine could run the builder. */
@@ -56,7 +59,7 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
   const catalogue = useMemo(() => bundledCatalogue(), []);
   const available = useMemo(() => usableProviders(bridge).map((p) => p.id), [bridge]);
   const engine = defaultEngine(bridge);
-  const [page, setPage] = useState<HireState>(() => initial ?? initialHire(lang));
+  const [page, setPage] = useState<HireState>(() => initial ?? startingHire(lang, bridge));
   const [shelf, setShelf] = useState<Category | null>(null);
   const [note, setNote] = useState<FormNote>(null);
   const [busy, setBusy] = useState(false);

@@ -55,6 +55,8 @@ export const hireBridge = (): HireBridge => ({
   call: rpc,
   providers: getState().providers,
   defaultProviderId: getState().settings?.defaultProviderId ?? 'claude-code',
+  // Settings' "Permissions for new bots": the choice New agent starts on
+  defaultModeId: getState().settings?.defaultModeId,
   onHired: (hired) => {
     if (hired.groupId) { ui.selectGroup(hired.groupId); return; }
     const first = Object.values(hired.botIds)[0];

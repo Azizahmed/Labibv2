@@ -21,6 +21,8 @@ export interface HireBridge {
   providers: readonly ProviderChoice[];
   /** Settings' default agent for new bots */
   defaultProviderId: string;
+  /** Settings' permission mode for new bots (`defaultModeId`): the choice New agent starts on (absent: Auto) */
+  defaultModeId?: string;
   /** called once a hire is done, before the pages close (the app selects what was made) */
   onHired?: (hired: Hired, what: 'team' | 'agent') => void;
   /** the person's agents on that computer, which a team can take in (absent: none offered) */
