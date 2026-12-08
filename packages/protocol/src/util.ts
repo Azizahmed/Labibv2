@@ -17,10 +17,11 @@ export const threadActiveAt = (t: ActiveFields): number => t.lastActiveAt ?? t.c
  * apps open a bot on it. Starting a thread (`threads.start`) or sending in an older one makes it current. Shared by
  * the desktop core (`threads.chatFor`), the desktop UI and mobile.
  */
-export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'createdAt' | 'id' | 'lastActiveAt'>>(threads: readonly T[], botId: string): T | undefined {
+// LABIB: the agent's voice conversation (`Thread.voice`, wave 4) is never its current chat: it has a tab of its own
+export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'createdAt' | 'id' | 'lastActiveAt'> & { voice?: boolean }>(threads: readonly T[], botId: string): T | undefined {
   let best: T | undefined;
   for (const t of threads) {
-    if (t.botId !== botId || t.source === 'channel' || t.source === 'group') continue;
+    if (t.botId !== botId || t.source === 'channel' || t.source === 'group' || t.voice) continue;
     if (!best) { best = t; continue; }
     const a = threadActiveAt(t);
     const b = threadActiveAt(best);
@@ -30,13 +31,24 @@ export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'created
 }
 
 /**
+ * LABIB: the agent's voice conversation (`Thread.voice`, wave 4): the thread its spoken calls go to, if it has one yet
+ * (the oldest, should a computer ever hold two).
+ */
+export function voiceThread<T extends Pick<Thread, 'botId' | 'createdAt'> & { voice?: boolean }>(threads: readonly T[], botId: string): T | undefined {
+  let best: T | undefined;
+  for (const t of threads) if (t.botId === botId && t.voice && (!best || t.createdAt < best.createdAt)) best = t;
+  return best;
+}
+
+/**
  * A bot's threads for its thread list, its Telegram chats included: the latest activity first (`updatedAt`: its last
  * message, a reply finishing). Shared by the desktop's sidebar and thread switcher and the phone's threads sheet.
  */
-export function botThreads<T extends Pick<Thread, 'botId' | 'source' | 'updatedAt' | 'createdAt' | 'id'>>(threads: readonly T[], botId: string): T[] {
-  // a bot's thread for a group belongs to the room, never to its own list
+export function botThreads<T extends Pick<Thread, 'botId' | 'source' | 'updatedAt' | 'createdAt' | 'id'> & { voice?: boolean }>(threads: readonly T[], botId: string): T[] {
+  // a bot's thread for a group belongs to the room, never to its own list; LABIB: nor does its voice conversation (it
+  // has its own tab, wave 4)
   return threads
-    .filter((t) => t.botId === botId && t.source !== 'group')
+    .filter((t) => t.botId === botId && t.source !== 'group' && !t.voice)
     .sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }
 

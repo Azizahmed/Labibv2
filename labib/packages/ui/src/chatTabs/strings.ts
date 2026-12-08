@@ -1,0 +1,38 @@
+/**
+ * The chat's tabs (wave 4, `labib.chatTabs.*`): Home, the agent's chat as before, and Conversation, its voice
+ * conversation in a thread of its own (the call, and what was said in earlier calls); the agent panel's row that opens
+ * it again. Spread into i18n.ts.
+ */
+type Table = Record<string, string>;
+
+export const CHAT_TABS_EN: Table = {
+  'labib.chatTabs.list': 'Tabs of {name}’s chat',
+  'labib.chatTabs.home': 'Home',
+  'labib.chatTabs.conversation': 'Conversation',
+  'labib.chatTabs.close': 'Close the Conversation tab',
+  'labib.chatTabs.live': 'A call is on',
+  'labib.chatTabs.unread': 'New reply',
+  'labib.chatTabs.openFailed': 'Couldn’t open the conversation',
+  'labib.chatTabs.panelRow': 'Voice conversation',
+  'labib.chatTabs.region': 'Voice conversation with {name}',
+  'labib.chatTabs.empty.title': 'Talk with {name}',
+  'labib.chatTabs.empty.body': 'What you say in a voice call, and what {name} answers, stays here.',
+  'labib.chatTabs.start': 'Start a voice call',
+  'labib.chatTabs.noVoice': 'Talking by voice isn’t available on this computer yet.',
+};
+
+export const CHAT_TABS_AR: Table = {
+  'labib.chatTabs.list': 'تبويبات المحادثة مع {name}',
+  'labib.chatTabs.home': 'الرئيسية',
+  'labib.chatTabs.conversation': 'المحادثة',
+  'labib.chatTabs.close': 'أغلق تبويب المحادثة',
+  'labib.chatTabs.live': 'مكالمة جارية',
+  'labib.chatTabs.unread': 'ردّ جديد',
+  'labib.chatTabs.openFailed': 'تعذّر فتح المحادثة',
+  'labib.chatTabs.panelRow': 'المحادثة الصوتية',
+  'labib.chatTabs.region': 'المحادثة الصوتية مع {name}',
+  'labib.chatTabs.empty.title': 'تحدّث مع {name}',
+  'labib.chatTabs.empty.body': 'ما تقوله في المكالمة الصوتية وما يجيب به {name} يبقى هنا.',
+  'labib.chatTabs.start': 'ابدأ مكالمة صوتية',
+  'labib.chatTabs.noVoice': 'التحدث بالصوت غير متاح على هذا الكمبيوتر بعد.',
+};

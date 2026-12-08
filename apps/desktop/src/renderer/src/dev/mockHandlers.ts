@@ -5,7 +5,7 @@
 import { mockFileAccessStatus } from './mockFolders'; // LABIB: Settings › Agent capabilities › Folders
 import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
-  BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, botFolderName, currentChat, messagePreview, newId, slugify,
+  BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, botFolderName, currentChat, messagePreview, newId, slugify, voiceThread,
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
@@ -241,6 +241,14 @@ export function createHandlers(g: MockGateway): Handlers {
     /* ---------- threads ---------- */
     'threads.list': (p) => g.db.threads.filter((t) => !p?.botId || t.botId === p.botId).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, p?.limit ?? 100),
     'threads.create': (p) => chatFor(p.botId),
+    // LABIB: the agent's voice conversation, made on first use (wave 4)
+    'threads.voice': (p) => voiceThread(g.db.threads, p.botId) ?? (() => {
+      const t = newThreadFor(bot(p.botId), newId('th'), 'New thread', { voice: true, lastActiveAt: 0 });
+      g.db.threads = [...g.db.threads, t];
+      g.messages[t.id] = [];
+      g.emit('thread.updated', t);
+      return t;
+    })(),
     'threads.start': (p) => {
       const cur = currentChat(g.db.threads, p.botId);
       // an empty current thread is reused
@@ -296,7 +304,7 @@ export function createHandlers(g: MockGateway): Handlers {
       // a named thread continues (and becomes the bot's current one); else the current thread takes it
       const named = p.threadId ? g.thread(p.threadId) : undefined;
       const t = named ?? chatFor(p.botId ?? '');
-      if (t.source !== 'channel') g.patchThread(t.id, { lastActiveAt: Date.now() });
+      if (t.source !== 'channel' && !t.voice) g.patchThread(t.id, { lastActiveAt: Date.now() }); // LABIB: a call's turns leave the chat as it was
       // a spoken message keeps its recording (voice mode)
       const rec = p.voice ? g.files.find((f) => f.id === p.voice!.recordingId) : undefined;
       if (p.voice && !rec) throw notFound('File');

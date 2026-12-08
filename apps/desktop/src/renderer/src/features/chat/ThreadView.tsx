@@ -30,6 +30,8 @@ import { useCloudLacks } from '../cloud/useCloudLacks';
 import { AgentHealthSlot } from '../agentHealth/AgentHealthHost'; // LABIB: a library agent's missing app or missed routine
 import { iso } from '@labib/ui/appWords'; // LABIB: the waiting line in the interface's language (release check 6cb8435)
 import { machineParams, t as tr, tn, useT } from '../../lib/i18n'; // LABIB: in the interface's language
+import { ConversationView } from './ConversationView'; // LABIB: the Conversation tab with no call on (wave 4)
+import { useVoiceRoute } from '../voice/macVoice'; // LABIB: whether a call can start there
 
 const NONE: PermissionRequest[] = [];
 
@@ -107,7 +109,13 @@ export function ThreadView() {
   // voice mode for this bot's chat takes the column over (it shows the models' download itself); else a download runs
   // in the background
   const reduce = useReducedMotion();
-  const voiceHere = useStore((s) => !!bot && s.voiceMode?.botId === bot.id);
+  // LABIB: wave 4: the call shows in the tab of its thread, the Conversation tab (a call on a computer from before the
+  // tab runs in the chat, as it did)
+  const voiceHere = useStore((s) => {
+    const vm = s.voiceMode;
+    return !!bot && vm?.botId === bot.id && (vm.threadId === (thread?.id ?? null) || (vm.threadId === null && !thread?.voice));
+  });
+  const hears = useVoiceRoute().hear !== null;
   const voiceDownload = useVoiceDownload();
   // on the cloud computer: waking, payment on hold, plan ended (features/cloud)
   const cloudNotice = useCloudNoticeKind();
@@ -236,6 +244,16 @@ export function ThreadView() {
             transition={{ duration: reduce ? 0 : 0.2, ease: 'easeOut' }}
           >
             <VoiceView bot={bot} approvals={docked.length ? [...docked, ...elsewhere] : elsewhere} threadId={thread?.id} /> {/* LABIB: every approval of this bot and its open cards, in the call */}
+          </motion.div>
+        ) : thread?.voice ? (
+          // LABIB: the Conversation tab with no call on: what was said in earlier calls, and a button to start one (wave 4)
+          <motion.div
+            key={`conversation:${thread.id}`}
+            className="flex min-h-0 flex-1 flex-col"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.15, ease: 'easeOut' }}
+          >
+            <ConversationView bot={bot} thread={thread} docked={docked} hears={hears} />
           </motion.div>
         ) : (
           <motion.div

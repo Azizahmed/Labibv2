@@ -21,7 +21,7 @@ import { findVoiceModel } from '@appubot/protocol';
 import { loadConversation, questionGone, sentShown, showSending, unsentShown } from '../../lib/actions';
 import { activeComputer, errorMessage, localGateway, rpc, upload } from '../../lib/gateway';
 import { native } from '../../lib/native';
-import { getState, isVoiceBarView, mergeConversation, setState, touchConversation, ui, useStore } from '../../lib/store';
+import { getState, isVoiceBarView, mergeConversation, voiceCallOffScreen, setState, touchConversation, ui, useStore } from '../../lib/store';
 import { capturePcm, closeStream, createMeter, createRecorder, openMic, recordingToPcm16, setMicDevice, toBase64, type Meter, type PcmCapture, type Recording } from './audio';
 import { VERIFY_PRE_MS, VoiceLevel, novelty, ownWords, verifyCutIn } from './bargeIn';
 import { playEarcon } from './earcons';
@@ -863,8 +863,8 @@ function watch(): void {
     const vm = s.voiceMode;
     if (!vm || !session) return;
     // the main window leaves voice mode when the chat goes off screen; the menu bar's call window has no chat to leave
-    const elsewhere = !isVoiceBarView() && (s.settingsSection !== null || s.selectedBotId !== vm.botId
-      || (s.selectedThreadId !== null && s.selectedThreadId !== vm.threadId));
+    // LABIB: a call in the agent's voice conversation (wave 4) goes on while Home is on screen, and ends with its tab
+    const elsewhere = !isVoiceBarView() && voiceCallOffScreen(s, vm);
     if (elsewhere) { endVoice(); return; }
     if (s.conn !== prev.conn) session.onConn(s.conn);
     if (s.convo !== prev.convo) session.onConvo();

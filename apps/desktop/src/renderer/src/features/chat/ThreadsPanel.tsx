@@ -6,7 +6,9 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { botThreads } from '@appubot/protocol';
-import { MessageSquare, SquarePen } from '../../components/ui/icons';
+import { AudioLines, MessageSquare, SquarePen } from '../../components/ui/icons';
+import { Icon, cn } from '../../components/ui';
+import { openConversation } from './conversationTab'; // LABIB: the Voice conversation row (wave 4)
 import { Button, EmptyState } from '../../components/ui';
 import { NEW_CHAT_ROW, PanelHeader } from '../../components/layout/PanelChrome'; // LABIB: New chat at the start
 import { openThread, startThread } from '../../lib/actions';
@@ -50,6 +52,8 @@ export function ThreadsPanel() {
       <PanelHeader className={NEW_CHAT_ROW} actions={<Button variant="secondary" size="sm" icon={SquarePen} loading={starting} onClick={() => void newThread()}>{say('labib.app.c.newThread') /* LABIB: Arabic */}</Button>} />
       {/* room under the last row for the support bubble in the window's corner */}
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24">
+        {/* LABIB: the agent's voice conversation, its own tab in the chat (wave 4): opened again from here */}
+        <VoiceConversationRow botId={bot.id} />
         {threads.length ? (
           <div role="listbox" aria-label={say('labib.app.c.threadsOf', { name: bot.name }) /* LABIB: Arabic */}>
             {threads.map((t) => (
@@ -71,5 +75,30 @@ export function ThreadsPanel() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * LABIB: the agent's voice conversation (wave 4): the row that opens the chat's Conversation tab, what was said in its
+ * calls (no call starts from here: the tab's own button starts one). In full ink while that tab is on screen.
+ */
+export function VoiceConversationRow({ botId }: { botId: string }) {
+  const onScreen = useStore((s) => s.selectedBotId === botId && !!s.threads.find((t) => t.id === s.selectedThreadId)?.voice);
+  const live = useStore((s) => s.voiceMode?.botId === botId);
+  return (
+    <button
+      type="button"
+      data-voice-conversation=""
+      aria-current={onScreen || undefined}
+      onClick={() => void openConversation(botId)}
+      className={cn(
+        'squircle mb-1 flex h-10 w-full min-w-0 items-center gap-2 rounded-row px-2.5 text-start text-copy outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+        onScreen ? 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] text-fg' : 'text-fg-2',
+      )}
+    >
+      <Icon icon={AudioLines} size={16} className="shrink-0 text-muted" />
+      <span className="min-w-0 flex-1 truncate">{say('labib.chatTabs.panelRow')}</span>
+      {live ? <span role="img" aria-label={say('labib.chatTabs.live')} className="size-2 shrink-0 animate-pulse rounded-full bg-danger" /> : null}
+    </button>
   );
 }

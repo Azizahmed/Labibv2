@@ -407,7 +407,8 @@ export class ChatService {
     const now = Date.now();
     // the thread sent to is the bot's current one now; the one it replaces is left (a Telegram chat or a group's
     // thread never becomes current)
-    if (thread.source !== 'channel' && thread.source !== 'group') this.makeCurrent(thread, now);
+    // LABIB: nor does the agent's voice conversation (wave 4): a call's turns leave its chat as it was
+    if (thread.source !== 'channel' && thread.source !== 'group' && !thread.voice) this.makeCurrent(thread, now);
     const userMsg: Message = { id: newId('msg'), threadId: thread.id, role: 'user', parts, status: 'complete', via, ...(opts.from ? { from: opts.from } : {}), ...(opts.routine && via === 'routine' ? { routine: opts.routine } : {}), ...(p.clientId ? { clientId: p.clientId } : {}), createdAt: now, updatedAt: now };
     this.ctx.s.threads.addMessage(userMsg);
     if (isDefaultTitle(thread.title) && text.trim()) this.ctx.s.threads.rename(thread.id, autoTitle(text));
@@ -601,7 +602,8 @@ export class ChatService {
    * paused AppuBot computer; a message the user sends meanwhile takes the turn over like any other.
    */
   private openThread(thread: Thread, bot: Bot, recheck = true, afterSetup = false): void {
-    if (!this.ctx.deps.threadOpeners || thread.source === 'channel' || thread.source === 'group') return;
+    // LABIB: nor in the voice conversation (wave 4): the person speaks first there
+    if (!this.ctx.deps.threadOpeners || thread.source === 'channel' || thread.source === 'group' || thread.voice) return;
     if (!this.ctx.s.threads.isEmpty(thread.id)) return;
     const run = this.run(thread.id);
     if (run.inflight || run.queue.length) return;
@@ -637,6 +639,8 @@ export class ChatService {
     const thread = this.ctx.s.threads.require(threadId);
     if (thread.source === 'channel') throw new RpcError('invalid_params', 'That chat is from an older Telegram conversation and cannot be continued');
     if (thread.source === 'group') throw new RpcError('invalid_params', "That is the bot's thread for a group and cannot be continued on its own");
+    // LABIB: the voice conversation has its own place (wave 4)
+    if (thread.voice) throw new RpcError('invalid_params', "That is the bot's voice conversation and cannot become its chat");
     this.makeCurrent(thread, Date.now());
     return this.ctx.s.threads.require(threadId);
   }
@@ -753,10 +757,12 @@ export class ChatService {
    * idle ones are let go (each agent is a process of its own). A message there later resumes its session.
    */
   private async trimSessions(botId: string): Promise<void> {
+    const liveAt = (t: Thread) => (t.voice ? t.updatedAt : threadActiveAt(t));
     // an agent still starting (a new thread's) counts as up
     const live = this.ctx.s.threads.conversationThreads(botId)
       .filter((t) => { const r = this.runs.get(t.id); return !!(r?.sessionId || r?.opening); })
-      .sort((a, b) => threadActiveAt(b) - threadActiveAt(a) || b.createdAt - a.createdAt);
+      // LABIB: the voice conversation is never current (lastActiveAt 0): its last message says how recent it is (wave 4)
+      .sort((a, b) => liveAt(b) - liveAt(a) || b.createdAt - a.createdAt);
     for (const t of live.slice(LIVE_THREADS_PER_BOT)) {
       const run = this.runs.get(t.id)!;
       if (run.inflight || run.queue.length || run.opening || run.leaving || !run.sessionId) continue;

@@ -1,12 +1,12 @@
 /**
  * LABIB, dev-only: a voice call in the mock window, for the call's canvas (features/voice/CallCanvas.tsx).
- *   ?call=1       the call opens on the chat on screen (Appu's) (`&approval=0`: no approval waiting, so the canvas is empty)
+ *   ?call=1       the call opens in the Conversation tab of the agent on screen (Appu's) (`&approval=0`: no approval waiting, so the canvas is empty)
  *   ?call=cards   …and Appu builds cards while you talk: a table (loading, then filled in), a chart, then an expense
  *                 to approve or reject (its buttons go back to the bot as `chat.ui`, as a real card's do)
  */
 import { newId, type Message, type Part } from '@appubot/protocol';
 import { cardPart, checkProps } from '@labib/genui';
-import { startVoice } from '../features/voice/useVoiceConversation';
+import { openConversation } from '../features/chat/conversationTab'; // LABIB: the call in its own tab (wave 4)
 import { getState } from '../lib/store';
 import type { MockGateway } from './MockGateway';
 import { IDS } from './mockIds';
@@ -38,12 +38,15 @@ const APPROVAL = {
 };
 
 export function startMockCall(g: MockGateway, how: string): void {
-  // the chat on screen (showing another one would end the call)
-  const s = getState();
-  const botId = s.selectedBotId ?? IDS.appu;
-  const threadId = s.selectedThreadId ?? IDS.main;
-  startVoice(botId, threadId);
-  if (how !== 'cards') return;
+  // the agent on screen, in its Conversation tab (wave 4)
+  const botId = getState().selectedBotId ?? IDS.appu;
+  void openConversation(botId, { call: true }).then(() => {
+    const threadId = getState().voiceMode?.threadId;
+    if (threadId && how === 'cards') playCards(g, threadId);
+  });
+}
+
+function playCards(g: MockGateway, threadId: string): void {
   const now = () => Date.now();
   const userId = newId('m');
   const agentId = newId('m');

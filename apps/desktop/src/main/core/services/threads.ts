@@ -3,7 +3,7 @@
  * session (ChatService); its current one (`chatFor`: started or sent to last) takes turns that name no thread, and
  * `history` still reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
-import { ThreadSchema, currentChat, messagePreview, newId, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
+import { ThreadSchema, currentChat, messagePreview, voiceThread, newId, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { notFound } from '../util';
@@ -24,6 +24,8 @@ export function autoTitle(text: string): string {
 export interface CreateThreadOptions {
   botId: string; title?: string; cwd?: string;
   source?: Thread['source']; routineId?: string; channel?: string; groupId?: string; groupChatId?: string;
+  /** LABIB: the agent's voice conversation (`Thread.voice`, wave 4) */
+  voice?: boolean;
 }
 
 export class ThreadsService {
@@ -41,6 +43,14 @@ export class ThreadsService {
   /** The bot's current thread (started or sent to last, Telegram chats aside), created on first use. */
   chatFor(botId: string): Thread {
     return currentChat(this.store.list(), botId) ?? this.create({ botId });
+  }
+
+  /**
+   * LABIB: the agent's voice conversation (`threads.voice`, wave 4): the thread its spoken calls go to, made on first
+   * use. Never its current chat (`currentChat` passes it by, `markActive` leaves it), so the chat stays free of them.
+   */
+  voiceFor(botId: string): Thread {
+    return voiceThread(this.store.list(), botId) ?? this.create({ botId, voice: true });
   }
 
   /** All of a bot's threads but Telegram chats. */
@@ -82,8 +92,9 @@ export class ThreadsService {
   /** The thread was sent to: it becomes (or stays) its bot's current one. */
   markActive(id: string, at = Date.now()): Thread {
     const t = this.require(id);
-    // a group thread never becomes current (it keeps lastActiveAt 0, so older apps never pick it either)
-    if (t.source === 'group') return t;
+    // a group thread never becomes current (it keeps lastActiveAt 0, so older apps never pick it either); LABIB: nor
+    // does the agent's voice conversation (wave 4)
+    if (t.source === 'group' || t.voice) return t;
     return this.update(id, { lastActiveAt: Math.max(at, t.lastActiveAt ?? 0) });
   }
 
@@ -125,11 +136,13 @@ export class ThreadsService {
       channel: o.channel,
       groupId: o.groupId,
       ...(o.groupChatId ? { groupChatId: o.groupChatId } : {}),
+      ...(o.voice ? { voice: true } : {}),
       createdAt: now,
       updatedAt: now,
       // a thread started now is its bot's current one; a group thread never is: 0, which older apps (whose
       // currentChat doesn't know group threads) sort last, so they never open one as the bot's chat
-      lastActiveAt: o.source === 'group' ? 0 : now,
+      // (LABIB: the voice conversation too, wave 4)
+      lastActiveAt: o.source === 'group' || o.voice ? 0 : now,
     });
     this.store.put(thread);
     this.ctx.bus.emit('thread.updated', thread);

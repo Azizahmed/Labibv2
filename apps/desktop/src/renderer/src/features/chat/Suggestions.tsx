@@ -25,7 +25,7 @@ import { loadAppsStatus, loadConnections, useAppsUi } from '../apps/appsData';
 import { useCloudOfferEligible } from '../cloud/cloudOffer';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useVoiceRoute } from '../voice/macVoice';
-import { startVoice } from '../voice/useVoiceConversation';
+import { openConversation } from './conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
 import { suggestionWords } from '@labib/ui/chatWords'; // LABIB: the pills in the interface's language
 import { t, useLocale } from '../../lib/i18n'; // LABIB: Arabic
 import { runDownloadsStarter } from '../settings/sections/folderStarter'; // LABIB: Tidy up my Downloads checks the folders first (wave 3, #3c)
@@ -142,7 +142,7 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
       case 'apps': ui.openApps(); break;
       case 'phone': ui.openModal({ kind: 'pair' }); break;
       case 'telegram': ui.openSettings('channels'); break;
-      case 'voice': startVoice(bot.id, threadId); break;
+      case 'voice': void openConversation(bot.id, { call: true }); break;
       case 'teach': ui.openModal({ kind: 'teach' }); break;
       case 'group': ui.openModal({ kind: 'group' }); break;
       case 'import': ui.openSettings('import'); break;

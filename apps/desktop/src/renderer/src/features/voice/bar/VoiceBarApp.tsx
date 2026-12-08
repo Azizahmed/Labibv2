@@ -1,12 +1,15 @@
 // The page of the menu bar's voice call window (`?view=voicebar&bot=<id>`, electron/voiceBar.ts): it connects to the
-// gateway like the main window, then talks with the bot in its current thread (voice mode, `startVoice`) through the
-// call card (CallBar). The window fits the page (`voiceBarSize`, bottom edge kept) and lets clicks through around
+// gateway like the main window, then talks with the bot in its voice conversation (LABIB, wave 4: `threads.voice`, the
+// main window's Conversation tab; a computer from before has none, and the call goes to the bot's current thread as it
+// did) through the call card (CallBar). The window fits the page (`voiceBarSize`, bottom edge kept) and lets clicks through around
 // the card (`voiceBarIgnore`). An approval for the call's thread can't be answered here: a line above it opens AppuBot.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { useGatewayBoot } from '../../../lib/boot';
 import { native } from '../../../lib/native';
-import { chatThreadFor, setState, useStore } from '../../../lib/store';
+import { chatThreadFor, setState, upsertThreads, useStore } from '../../../lib/store';
+import { voiceThread } from '@appubot/protocol';
+import { rpc } from '../../../lib/gateway';
 import { useThemeSync } from '../../../lib/theme';
 import { percent, readiness } from '../models';
 import { endVoice, startVoice, useVoiceState } from '../useVoiceConversation';
@@ -20,7 +23,7 @@ export function VoiceBarApp({ botId }: { botId: string }) {
   const connected = useStore((st) => st.conn === 'connected');
   const bot = useStore((st) => st.bots.find((b) => b.id === botId) ?? null);
   // the call's thread: voice mode's (its first message makes one), else the bot's current thread
-  const threadId = useStore((st) => (st.voiceMode?.botId === botId ? st.voiceMode.threadId : null) ?? chatThreadFor(st, botId));
+  const threadId = useStore((st) => (st.voiceMode?.botId === botId ? st.voiceMode.threadId : null) ?? voiceThread(st.threads, botId)?.id ?? chatThreadFor(st, botId));
   const thread = useStore((st) => st.threads.find((t) => t.id === threadId) ?? null);
   const needsYou = useStore((st) => st.pendingPermissions.some((p) => p.threadId === threadId));
   const status = useVoiceState((v) => v.phase);
@@ -39,10 +42,16 @@ export function VoiceBarApp({ botId }: { botId: string }) {
   useEffect(() => {
     if (started.current || !hydrated || !connected || !bot) return;
     started.current = true;
-    const thread = chatThreadFor(useStore.getState(), bot.id);
-    // the window's store hydrated onto the first bot: it shows the called one (its conversation is kept loaded)
-    setState({ selectedBotId: bot.id, selectedThreadId: thread });
-    startVoice(bot.id, thread);
+    void (async () => {
+      // LABIB: the bot's voice conversation (wave 4), else (a computer from before) its current thread
+      const thread = await rpc('threads.voice', { botId: bot.id }).then(
+        (t) => { upsertThreads([t]); return t.id; },
+        () => chatThreadFor(useStore.getState(), bot.id),
+      );
+      // the window's store hydrated onto the first bot: it shows the called one (its conversation is kept loaded)
+      setState({ selectedBotId: bot.id, selectedThreadId: thread });
+      startVoice(bot.id, thread);
+    })();
   }, [hydrated, connected, bot]);
 
   useEffect(() => () => endVoice(), []);
