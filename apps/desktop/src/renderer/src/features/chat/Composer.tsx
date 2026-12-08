@@ -38,10 +38,9 @@ const NO_COMMANDS: SlashCommand[] = [];
 const NO_BOTS: Bot[] = [];
 const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
-import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, type QuoteRequest } from './QuoteSelection';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
-import { tooBig } from './remoteAttachments';
+import { splitDropped, tooBig } from './remoteAttachments'; // LABIB: `splitDropped`
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 export interface ComposerProps {
@@ -49,12 +48,12 @@ export interface ComposerProps {
   bot?: Bot;
   draftKey: string;
   placeholder?: string;
-  /** `files`: on a remote computer, the files attached (their bytes go over first: remoteAttachments.ts) */
+  /** `files`: the files attached (their bytes go over first: remoteAttachments.ts; LABIB: on this computer too) */
   onSend: (text: string, images: { mimeType: string; data: string }[], files?: File[]) => Promise<boolean>;
   autoFocus?: boolean;
   /** an approval panel is docked on top of the composer */
   docked?: boolean;
-  /** a group's room: + is a menu of Attach files (by path) and the caller's rows, no dictation mic, no pickers row under the pill, pasted pictures and dropped files left out */
+  /** a group's room: + is a menu of Attach files and the caller's rows, no dictation mic, no pickers row under the pill, pasted pictures go as files */
   plain?: boolean;
   /** with no thread (a group's room): Stop in Send's place while nothing is typed, and what it does */
   onStop?: () => void;
@@ -246,9 +245,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
   const [images, setImages] = useState<PendingImage[]>([]);
   const [paths, setPaths] = useState<string[]>([]);
-  /** on a remote computer (your AppuBot computer, a team's): the files themselves, since a path here means nothing there */
+  /** the files themselves (LABIB: on every computer, uploaded before the message goes: lib/outbox.ts) */
   const [files, setFiles] = useState<File[]>([]);
-  const remote = !!useRemoteComputer();
   const [quotes, setQuotes] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [active, setActive] = useState(0);
@@ -441,7 +439,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     }
   };
 
-  /** Files to carry over to a remote computer (the size check happens here, so a file too big is refused at once). */
+  /** Files to carry over to the computer (the size check happens here, so a file too big is refused at once). */
   const keepFiles = useCallback((picked: globalThis.File[]) => {
     const big = tooBig(picked);
     if (big) pushToast({ title: lo('labib.lo.chat.tooBig', { name: big.name }), body: lo('labib.lo.chat.tooBigBody'), level: 'error' });
@@ -450,18 +448,13 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   }, []);
 
   /**
-   * Dropped or pasted files: pictures go in as images, any other file (a song, a PDF…) is attached by its path, or, on
-   * a remote computer, as the file itself.
+   * Dropped or pasted files: pictures go in as images, any other file (a song, a PDF, a .skill…) as the file itself.
+   * LABIB: on this computer too, not by its path: the file is copied into the bot's inbox, which a bot may read (it may
+   * not read the rest of the person's disk: @labib/file-access). A group's room takes pictures as files too.
    */
   const addFiles = async (files: globalThis.File[]) => {
-    const imgs = files.filter(isImageFile);
-    const others = files.filter((f) => !isImageFile(f));
-    if (remote) keepFiles(others);
-    else {
-      const found = others.map((f) => native().pathForFile(f)).filter(Boolean);
-      if (found.length) setPaths((cur) => Array.from(new Set([...cur, ...found])));
-      if (found.length < others.length) pushToast({ title: lo('labib.lo.chat.usePlus'), body: lo('labib.lo.chat.usePlusBody'), level: 'info' });
-    }
+    const { images: imgs, files: rest } = splitDropped(files, plain, isImageFile);
+    keepFiles(rest);
     // pictures too big for the agent are shrunk, HEIC converted; one by one, so big photos aren't all decoded at once
     const failed: globalThis.File[] = [];
     for (const f of imgs) {
@@ -471,11 +464,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     }
     if (!failed.length) return;
     // what can't go in as an image still reaches the bot as a file
-    if (remote) { keepFiles(failed); pushToast({ title: lo('labib.lo.chat.asFile'), body: lo('labib.lo.chat.asFileBody'), level: 'info' }); return; }
-    const asFiles = failed.map((f) => native().pathForFile(f)).filter(Boolean);
-    if (asFiles.length) setPaths((cur) => Array.from(new Set([...cur, ...asFiles])));
-    if (asFiles.length === failed.length) pushToast({ title: lo('labib.lo.chat.asFile'), body: lo('labib.lo.chat.asFileBody'), level: 'info' });
-    else pushToast({ title: lo('labib.lo.chat.imageFailed'), body: lo('labib.lo.chat.imageFailedBody'), level: 'error' });
+    keepFiles(failed);
+    pushToast({ title: lo('labib.lo.chat.asFile'), body: lo('labib.lo.chat.asFileBody'), level: 'info' });
   };
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -505,10 +495,11 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
         >
           {/* the parts by grid area (index.css .chat-composer): + | the draft | the buttons, the draft on a row of its own once tall */}
           <div className="flex [grid-area:add]">
+            {/* LABIB: the files themselves on every computer (a group's room too): each lands in the bot's inbox */}
             {plain ? (
-              // a group's room: files by path on this Mac (the bots read them there), and the caller's rows
-              <AddButton files={!remote} extra={plainItems} onFiles={attachFiles} focus={ta} />
-            ) : <AddButton onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}
+              // a group's room: files, and the caller's rows
+              <AddButton extra={plainItems} onFiles={attachFiles} onBlobs={keepFiles} focus={ta} />
+            ) : <AddButton onFiles={attachFiles} onBlobs={keepFiles} focus={ta} />}
           </div>
           <div className={cn('chat-composer-field min-w-0 py-[3.5px] [grid-area:field]', plain && 'ps-2.5')}>
             {quotes.length ? (

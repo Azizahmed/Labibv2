@@ -412,6 +412,18 @@ export type NoteSummary = z.infer<typeof NoteSummarySchema>;
 // address `https://<id>.c.labib.bot/p/<key>` once the person allows it on a card in the chat. The page stays on the
 // computer (never on the backend); anyone with the link can open it until it expires or is revoked. Every limit is here,
 // so a change is one line (the owner's values, 2026-12-06, until they say otherwise).
+/** LABIB: an uploaded skill's limits (`skills.install`): the package as sent, and what it unpacks to. */
+export const SKILL_UPLOAD = {
+  /** the .md / .skill / .zip file as picked */
+  packageMax: 10 * 1024 * 1024,
+  /** every file inside, unpacked, together */
+  unpackedMax: 50 * 1024 * 1024,
+  /** files inside a package */
+  filesMax: 500,
+  /** the SKILL.md itself */
+  skillMdMax: 512 * 1024,
+} as const;
+
 export const SHARE_LIMITS = {
   /** how long a link works when the bot asks for nothing else */
   daysDefault: 30,
@@ -958,6 +970,22 @@ export const Methods = {
   'skills.get': { params: z.object({ botId: Id, name: z.string() }), result: SkillSchema },
   'skills.save': { params: z.object({ botId: Id, name: z.string(), description: z.string().default(''), body: z.string() }), result: SkillSchema },
   'skills.delete': { params: z.object({ botId: Id, name: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * LABIB: a skill the person uploads (Marketplace › Skills › Upload skill), into each agent named: `package`, a
+   * SKILL.md (`.md`) or a `.skill`/`.zip` package (SKILL.md at its root or in one top folder, with its other files), its
+   * bytes in base64 (`SKILL_UPLOAD.packageMax` at most); or `from`, one agent's skill folder copied whole. A skill of
+   * that name already there is `conflict` unless `replace`. Refused with `invalid_params` and a reason
+   * (`skill:<reason>`, `SkillPackageReason`) when the package isn't a safe, valid skill.
+   */
+  'skills.install': {
+    params: z.object({
+      botIds: z.array(Id).min(1).max(100),
+      package: z.object({ fileName: z.string().min(1).max(255), data: z.string().max(Math.ceil(SKILL_UPLOAD.packageMax / 3) * 4 + 4) }).optional(),
+      from: z.object({ botId: Id, name: z.string().min(1).max(100) }).optional(),
+      replace: z.boolean().default(false),
+    }),
+    result: z.array(SkillSchema),
+  },
   /** one of this computer's shared skills (`bots.exportable`), its SKILL.md read */
   'skills.getShared': { params: z.object({ name: z.string() }), result: SharedSkillTextSchema },
   'teach.start': { params: z.object({ botId: Id, name: z.string(), goal: z.string().default('') }), result: TeachSessionSchema },
@@ -988,7 +1016,8 @@ export const Methods = {
   /** the room's messages, newest last; `before`: older than this moment */
   'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean() }) },
   /** the user posts to the room: @Name picks who answers (else the lead, or every member) */
-  'groups.send': { params: z.object({ id: Id, chatId: Id.optional(), text: z.string().min(1).max(20000), clientId: z.string().max(100).optional() }), result: GroupMessageSchema },
+  // LABIB: `attachments`, files uploaded first (`POST /api/files`): each member gets them in its inbox; with files the text may be empty
+  'groups.send': { params: z.object({ id: Id, chatId: Id.optional(), text: z.string().max(20000).default(''), clientId: z.string().max(100).optional(), attachments: z.array(FileAttachmentSchema.pick({ id: true })).max(20).default([]) }), result: GroupMessageSchema },
   /** stop every member's turn on the room and the bots' exchange */
   'groups.stop': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** a group thread's goal (none named: the current thread's): pause or resume it, stop it, or clear a finished one away */

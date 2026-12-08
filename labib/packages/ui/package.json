@@ -14,6 +14,7 @@
     "./CloseButton": "./src/CloseButton.tsx",
     "./windowButtons": "./src/windowButtons/index.ts",
     "./BotWizard": "./src/botWizard/index.ts",
+    "./skillPackage": "./src/botWizard/skillPackage.ts",
     "./hire": "./src/hireStore.ts",
     "./mount": "./src/HireHost.tsx",
     "./i18n": "./src/i18n.ts",

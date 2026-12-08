@@ -14,7 +14,7 @@ export const TEXT_FILE_MAX = 512 * 1024;
 /** a zip read whole */
 export const ZIP_FILE_MAX = 20 * 1024 * 1024;
 export const TEXT_ACCEPT = '.md,.markdown,.txt,text/markdown,text/plain';
-export const SKILL_ACCEPT = '.md,.markdown,.txt,.zip,text/markdown,text/plain,application/zip';
+export const SKILL_ACCEPT = '.md,.markdown,.txt,.zip,.skill,text/markdown,text/plain,application/zip'; // LABIB w4: a `.skill` package is a zip
 
 /** A picked file, as the wizard reads it: its path (a folder's files carry theirs, `webkitRelativePath`). */
 export interface PickedFile {
@@ -38,24 +38,11 @@ export type ReadSkill = Omit<SkillDraft, 'key' | 'origin'>;
 const baseName = (p: string): string => p.split('/').filter(Boolean).pop() ?? p;
 const dirOf = (p: string): string => p.split('/').slice(0, -1).join('/');
 const isText = (p: string): boolean => /\.(md|markdown|txt)$/i.test(p);
-const isZip = (p: string): boolean => /\.zip$/i.test(p);
+const isZip = (p: string): boolean => /\.(zip|skill)$/i.test(p);
 const isSkillMd = (p: string): boolean => baseName(p).toLowerCase() === 'skill.md';
 
-/** A SKILL.md's frontmatter (name, description) and its text (the same reading as the computer's `parseSkillMd`). */
-export function parseSkillMd(raw: string): { name?: string; description: string; body: string } {
-  const m = /^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(raw);
-  if (!m) return { description: '', body: raw.replace(/^﻿/, '') };
-  const fm: Record<string, string> = {};
-  for (const line of m[1]!.split(/\r?\n/)) {
-    const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
-    if (!kv) continue;
-    let v = kv[2]!.trim();
-    if (v.startsWith('"') && v.endsWith('"')) { try { v = JSON.parse(v) as string; } catch { v = v.slice(1, -1); } }
-    else if (v.startsWith("'") && v.endsWith("'")) v = v.slice(1, -1).replace(/''/g, "'");
-    fm[kv[1]!] = v;
-  }
-  return { ...(fm.name ? { name: fm.name } : {}), description: fm.description ?? '', body: m[2] ?? '' };
-}
+export { parseSkillMd } from './skillMd'; // pure: the computer reads uploaded skills with it too (skillPackage.ts)
+import { parseSkillMd } from './skillMd';
 
 class Unreadable extends Error {
   constructor(readonly reason: UploadReason) { super(reason); }
@@ -139,7 +126,7 @@ export async function readSkillUploads(picked: readonly PickedFile[]): Promise<{
       }
       const inside = entries.map((e) => ({ path: e.path, size: e.size, bytes: () => e.bytes() }));
       // a zip of a single SKILL.md at its root is named after the zip
-      await skillsInTree(inside, f.path.replace(/\.zip$/i, ''), skills, problems);
+      await skillsInTree(inside, f.path.replace(/\.(zip|skill)$/i, ''), skills, problems);
       continue;
     }
     if (!isText(f.path)) { problems.push({ file: f.path, reason: 'kind' }); continue; }

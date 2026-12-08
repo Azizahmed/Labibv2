@@ -1,7 +1,7 @@
 /**
  * LABIB: the Marketplace's Skills (the owner's design, 2026-11-30). All / Verified / Public; a search that also takes a
  * skill's GitHub link (the folder's SKILL.md is read from GitHub's raw files, then given to the agents picked); Create
- * skill (the skill editor, for an agent picked from a menu); the person's own skills, one row per name with "On N of M"
+ * skill (the skill editor, for an agent picked from a menu); Upload skill (a SKILL.md or a .skill package, MarketUpload.tsx); the person's own skills, one row per name with "On N of M"
  * (which of their agents have it, each switched on or off in place); then Labib's catalogue on shelves, each with Add
  * (pick the agents that get it). Pressing a catalogue skill opens its brief beside the list (MarketBrief.tsx).
  *
@@ -24,6 +24,7 @@ import { setState, ui, useStore } from '../../lib/store';
 import { BackLink, COLUMNS, FilterTabs, LIST, MarketRow, MarketSearch, PaneHead, Quiet, SCROLLER, SeeAll, Shelf, TOP } from './marketKit';
 import { BRIEF_FRAME, BriefPanel, useBriefs, type BriefTarget } from './MarketBrief';
 import { SHELF_LOOK, SkillAction, SkillTile } from './marketSkillKit';
+import { UploadSkillButton, UploadedSkill, type Uploaded } from './MarketUpload'; // wave 4: Upload skill
 
 const SHELF_ROWS = 6;
 const OWN_ROWS = 6;
@@ -139,6 +140,7 @@ export function MarketSkills() {
   const [query, setQuery] = useState('');
   const [shelf, setShelf] = useState<ShelfId | 'yours' | null>(null);
   const linked = useLinkedSkill(query);
+  const [uploaded, setUploaded] = useState<Uploaded | null>(null);
   const briefs = useBriefs();
 
   // every agent's skills, read again as the section opens (the window keeps them live after that)
@@ -204,10 +206,14 @@ export function MarketSkills() {
           <div className="flex items-center gap-2">
             <MarketSearch value={query} busy={linked?.state === 'reading'} placeholder={t('labib.market.skills.search')} onChange={(v) => { setQuery(v); setShelf(null); }} />
             <CreateSkill />
+            <UploadSkillButton onRead={(u) => { setUploaded(u); setShelf(null); }} />
           </div>
           {shelf ? <div><BackLink label={t('labib.market.nav.skills')} onClick={() => setShelf(null)} /></div> : null}
         </div>
-        <div className={cn(LIST, 'pt-2')}>{body}</div>
+        <div className={cn(LIST, 'pt-2')}>
+          {uploaded ? <UploadedSkill up={uploaded} held={held} onClose={() => setUploaded(null)} /> : null}
+          {body}
+        </div>
       </div>
       {briefs.top ? <BriefPanel briefs={briefs} /> : null}
     </div>

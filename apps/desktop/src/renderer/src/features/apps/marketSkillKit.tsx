@@ -38,11 +38,33 @@ export function SkillTile({ icon, bg, size = 40 }: { icon: LucideIcon; bg?: stri
   );
 }
 
-/** Where a skill's text comes from when it is switched on for another agent. */
-export type TextSource = { kind: 'catalogue'; id: string } | { kind: 'held'; name: string } | { kind: 'given'; name: string; description: string; body: string };
+/**
+ * Where a skill's text comes from when it is switched on for another agent. `package`: a skill the person uploaded
+ * (MarketUpload.tsx), installed whole with its files (`skills.install`).
+ */
+export type TextSource =
+  | { kind: 'catalogue'; id: string } | { kind: 'held'; name: string } | { kind: 'given'; name: string; description: string; body: string }
+  | { kind: 'package'; name: string; fileName: string; data: string };
+
+const codeOf = (e: unknown): string | undefined => (e && typeof e === 'object' && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : undefined);
+
+/**
+ * A skill one agent has, given to another: its folder copied whole (its scripts and references too: `skills.install
+ * from`); a computer from before that method gets its SKILL.md alone, as before.
+ */
+async function copyHeld(name: string, from: string, to: string): Promise<Skill> {
+  try {
+    const [saved] = await rpc('skills.install', { botIds: [to], from: { botId: from, name } });
+    if (saved) return saved;
+  } catch (e) {
+    if (codeOf(e) !== 'unknown_method') throw e;
+  }
+  const k = await rpc('skills.get', { botId: from, name });
+  return rpc('skills.save', { botId: to, name: k.name, description: k.description, body: k.body ?? '' });
+}
 
 /** The text to write: the catalogue's, a copy of an agent's that has it, or what was read from a link. */
-async function textOf(src: TextSource, lang: 'en' | 'ar', from: string | undefined): Promise<{ name: string; description: string; body: string }> {
+async function textOf(src: Exclude<TextSource, { kind: 'package' }>, lang: 'en' | 'ar', from: string | undefined): Promise<{ name: string; description: string; body: string }> {
   if (src.kind === 'catalogue') return catalogueSkillText(bundledCatalogue(), src.id, lang);
   if (src.kind === 'given') return src;
   if (!from) throw new Error('no agent has it');
@@ -65,13 +87,23 @@ function AgentPicker({ name, title, source, held, anchor, open, onClose, removab
   const have = holders(held, name);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const failed = (bot: BotRecord, e: unknown) => pushToast({ level: 'error', title: t('labib.market.skills.failed', { name: title, bot: bot.name, error: errorMessage(e) }) });
+  const failed = (bot: BotRecord, e: unknown) => pushToast({
+    level: 'error',
+    title: codeOf(e) === 'conflict' ? t('labib.market.skills.taken', { name: title, bot: bot.name }) // LABIB w4: never replaced without asking
+      : codeOf(e) === 'unknown_method' ? t('labib.market.skills.needsUpdate')
+        : t('labib.market.skills.failed', { name: title, bot: bot.name, error: errorMessage(e) }),
+  });
 
   const turnOn = async (bot: BotRecord) => {
     setBusy(bot.id);
     try {
-      const text = await textOf(source, lang, [...have][0]);
-      const saved = await rpc('skills.save', { botId: bot.id, name: text.name, description: text.description, body: text.body });
+      const from = [...have][0];
+      // LABIB w4: an uploaded skill goes whole (its files too); one an agent has is copied whole from it
+      const saved = source.kind === 'package'
+        ? (await rpc('skills.install', { botIds: [bot.id], package: { fileName: source.fileName, data: source.data } }))[0]!
+        : source.kind === 'held' && from
+          ? await copyHeld(source.name, from, bot.id)
+          : await textOf(source as Exclude<TextSource, { kind: 'package' }>, lang, from).then((text) => rpc('skills.save', { botId: bot.id, name: text.name, description: text.description, body: text.body }));
       setState((s) => ({ skills: upsertBy(s.skills, saved, skillKey) }));
     } catch (e) { failed(bot, e); }
     setBusy(null);

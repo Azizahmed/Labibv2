@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 // LABIB: a room's own hop limit and the folder a team works in
 import { isAbsolute, join } from 'node:path';
-import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
+import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type FileAttachment, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
 import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -204,9 +204,16 @@ export class GroupsService {
       if (again) return again;
     }
     void via;
+    // LABIB: the files the person attached (uploaded first): each member that answers gets them in its own inbox
+    const files = (p.attachments ?? []).map((a) => {
+      const rec = this.ctx.s.files.getRecord(a.id);
+      if (!rec) throw notFound('File', a.id);
+      return this.ctx.s.files.toAttachment(rec);
+    });
+    if (!(p.text ?? '').trim() && !files.length) throw new RpcError('invalid_params', 'Message is empty');
     // writing in a thread makes it the current one
     if (currentGroupChat(g).id !== chat.id) g = this.save({ ...g, chats: groupChats(g), currentChatId: chat.id });
-    return this.post(g, chat.id, { kind: 'user' }, p.text, 0, p.clientId);
+    return this.post(g, chat.id, { kind: 'user' }, p.text ?? '', 0, p.clientId, files); // LABIB: `files`
   }
 
   /** One of the group's threads by id (none: the current one). */
@@ -290,18 +297,18 @@ export class GroupsService {
    * Append a message to the room, tell the apps, and give it to the members who answer it (each a quiet turn in its
    * own thread for the group). `hop`: how many bot messages since the user's last (a user's is 0).
    */
-  private post(g: Group, chatId: string, from: GroupAuthor, text: string, hop: number, clientId?: string): GroupMessage {
+  private post(g: Group, chatId: string, from: GroupAuthor, text: string, hop: number, clientId?: string, files: FileAttachment[] = []): GroupMessage { // LABIB: `files`
     const members = this.members(g);
     const lead = groupLead(g, members);
     const mentions = mentionedBots(text, members);
-    const msg: GroupMessage = { id: newId('gm'), groupId: g.id, ...(chatId !== g.id ? { chatId } : {}), from, text: text.trim(), mentions: mentions.map((b) => b.id), hop, ...(clientId ? { clientId } : {}), createdAt: Date.now() };
+    const msg: GroupMessage = { id: newId('gm'), groupId: g.id, ...(chatId !== g.id ? { chatId } : {}), from, text: text.trim(), mentions: mentions.map((b) => b.id), hop, ...(clientId ? { clientId } : {}), ...(files.length ? { files } : {}) /* LABIB */, createdAt: Date.now() };
     const file = this.file(g.id, chatId);
     file.update((l) => { l.push(msg); if (l.length > GROUP_MESSAGES_MAX) l.splice(0, l.length - GROUP_MESSAGES_MAX); });
     this.ctx.bus.emit('group.message', msg);
     const current = this.require(g.id);
-    const preview = groupPreview(msg);
+    const preview = groupPreview({ ...msg, text: msg.text || files.map((f) => f.name).join(', ') }); // LABIB: files alone show by name
     // a thread is titled by the user's first message in it
-    const chats = groupChats(current).map((c) => (c.id === chatId ? { ...c, lastMessagePreview: preview, lastActiveAt: msg.createdAt, ...(!c.title && from.kind === 'user' ? { title: chatTitle(msg.text) } : {}) } : c));
+    const chats = groupChats(current).map((c) => (c.id === chatId ? { ...c, lastMessagePreview: preview, lastActiveAt: msg.createdAt, ...(!c.title && from.kind === 'user' ? { title: chatTitle(msg.text || files[0]?.name || '') } : {}) } : c));
     this.save({ ...current, chats, lastMessagePreview: preview, lastActiveAt: msg.createdAt, updatedAt: msg.createdAt });
     if (from.kind === 'system') return msg;
     // a bot reporting to the room with nobody named is news for the user: a notice, as a finished turn is
@@ -441,7 +448,9 @@ export class GroupsService {
     // one bot's message keeps its author on the stored message; several read as "Bo: … / Cy: …"
     const from = msgs.length === 1 && msg.from.kind === 'bot' && msg.from.botId ? { botId: msg.from.botId, name: msg.from.name ?? 'A bot' } : undefined;
     const via = msgs.every((m) => m.from.kind === 'bot') ? 'bot' : 'desktop';
-    const r = this.ctx.s.chat.send({ threadId: thread.id, text: joinGroupMessages(msgs), attachments: [], images: [] }, via, { quiet: true, ...(from ? { from } : {}), preface, hop });
+    // LABIB: the person's attached files go with it, into this member's inbox (ChatService.send `ensureInInbox`)
+    const attachments = msgs.flatMap((m) => (m.from.kind === 'user' ? m.files ?? [] : [])).map((f) => ({ id: f.id }));
+    const r = this.ctx.s.chat.send({ threadId: thread.id, text: joinGroupMessages(msgs), attachments, images: [] }, via, { quiet: true, ...(from ? { from } : {}), preface, hop });
     this.pending.set(r.agentMessageId, { groupId: g.id, chatId, botId: to.id, hop });
     this.setWorking(g.id, to.id, true, chatId);
   }
