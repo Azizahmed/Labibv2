@@ -1,23 +1,21 @@
-// LABIB: Labib's logo inside the app follows the look picked in Settings › Appearance (@labib/ui/theme `ThemedLogo`): the
-// Labib theme's mark, or the original look's owl. The app icon is the mark for everyone (the owner, 2026-12-04). AppuBot's
-// marks (its icon's visor and eyes, chat-core `APP_MARK`) are its trademark and are no longer drawn here.
-import { ThemedLogo } from '@labib/ui/theme';
-import owlTile from '../../assets/app-icon.png';
-import owl from '../../assets/labib-owl.png';
+// LABIB: Labib's logo inside the app is the new brand kit's mark in every look, light and dark (@labib/ui/theme
+// `LabibLogo`; the owner, wave 4, 2026-12-08: the new logo replaces the owl everywhere). AppuBot's marks (its icon's
+// visor and eyes, chat-core `APP_MARK`) are its trademark and are never drawn here.
+import { LabibLogo } from '@labib/ui/theme';
 
-/** Labib's logo: the mark (Labib theme) or the owl's tile (the original look, labib/packages/brand logo-original-512.png). */
+/** Labib's logo: the mark (Settings › About, the connecting screen, onboarding, What's new…). */
 export function Logo({ size = 40, className }: { size?: number; className?: string }) {
-  return <ThemedLogo size={size} original={owlTile} className={className} />;
+  return <LabibLogo size={size} className={className} />;
 }
 
 /**
- * LABIB: the logo alone, set inside whatever fill sits behind it: a team's tile wears it on the team's colour. The mark
- * (Labib theme) carries its own sage and cream; the original look's owl stands without its navy tile.
+ * LABIB: the logo set inside whatever fill sits behind it: a team's tile wears the mark (its own sage and cream) on the
+ * team's colour.
  */
 export function LogoMark({ size = 40, className }: { size?: number; className?: string }) {
   return (
     <span aria-hidden className={`flex size-full items-center justify-center ${className ?? ''}`}>
-      <ThemedLogo size={Math.round(size * 0.66)} original={owl} decorative />
+      <LabibLogo size={Math.round(size * 0.66)} decorative />
     </span>
   );
 }

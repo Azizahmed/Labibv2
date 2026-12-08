@@ -7,7 +7,8 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { BrandLogo } from '../src/ui/BrandLogo';
 import { errorCode, errorKey, pairingDetail } from '../src/core/conn';
 import type { MessageKey } from '../src/core/i18n';
 import { isAbort, isPairLink, manualPairing, pairBack, pairShown, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
@@ -34,7 +35,7 @@ export default function Pair() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { t, rtl } = useWords();
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const s = useStyles();
   const paired = useApp(hasComputer);
   const [mode, setMode] = useState<Mode>('home');
@@ -125,14 +126,13 @@ export default function Pair() {
   const working = phase.kind === 'working';
   const confirmCloud = phase.kind === 'confirm' && !!phase.info.connectKey && !!cloudAddress(phase.info);
   const confirmShown = phase.kind === 'confirm' ? pairShown(phase.info) : null;
-  const logo = scheme === 'dark' ? require('@labib/brand/assets/labib-logo-transparent.png') : require('../assets/brand/logo-on-light.png');
   const back = () => (router.canGoBack() ? router.back() : router.replace(paired ? '/' : '/welcome'));
 
   if (working) {
     return (
       <Screen edges={['top', 'bottom']}>
         <View style={s.center}>
-          <Image source={logo} style={s.logoSmall} resizeMode="contain" />
+          <BrandLogo width={150} />
           <ActivityIndicator color={c.accent} size="large" />
           <AppText weight="semibold" size="heading" style={{ textAlign: 'center' }}>{t(phase.step === 'finding' ? 'pair.step.finding' : 'pair.step.pairing', { name: phase.name })}</AppText>
           <AppText tone="muted" style={{ textAlign: 'center' }}>{t(phase.cloud ? 'pair.step.hint.cloud' : 'pair.step.hint')}</AppText>
@@ -184,7 +184,7 @@ export default function Pair() {
         </View>
         <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
           <View style={s.hero}>
-            <Image source={logo} style={s.logo} resizeMode="contain" />
+            <BrandLogo width={180} />
             <AppText weight="bold" size="title" style={{ textAlign: 'center' }}>{t(paired ? 'computers.add' : 'pair.title')}</AppText>
             <AppText tone="muted" style={{ textAlign: 'center' }}>{t('pair.subtitle')}</AppText>
           </View>
@@ -280,8 +280,6 @@ export default function Pair() {
 const useStyles = makeStyles((t) => ({
   page: { padding: space.lg, gap: space.xl, flexGrow: 1 },
   hero: { alignItems: 'center', gap: space.sm },
-  logo: { width: 180, height: 100 },
-  logoSmall: { width: 150, height: 84 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xl },
   camera: { flex: 1, marginHorizontal: space.lg, borderRadius: radius.sheet, overflow: 'hidden', backgroundColor: '#000' },
   frame: { position: 'absolute', top: '25%', alignSelf: 'center', width: 240, height: 240, borderWidth: 3, borderColor: t.c.accent, borderRadius: radius.sheet },
