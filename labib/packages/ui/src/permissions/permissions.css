@@ -1,0 +1,23 @@
+/*
+ * The four permission cards (PermissionCards.tsx): a radio mark, a bold name and one line, the chosen card in the
+ * accent. Logical properties only, so Arabic reads right to left with the same rules.
+ */
+.lb-perms { display: flex; flex-direction: column; gap: 6px; }
+.lb-perm {
+  display: flex; align-items: flex-start; gap: 10px; inline-size: 100%; padding-block: 10px; padding-inline: 12px;
+  border: 0; border-radius: var(--radius-control, 10px); background: var(--ab-surface-2); color: var(--ab-fg);
+  box-shadow: inset 0 0 0 1px var(--ab-hairline, var(--ab-border-subtle, transparent));
+  font: inherit; text-align: start; cursor: pointer; transition: background-color .15s, box-shadow .15s;
+}
+.lb-perm:hover:not([aria-checked='true']) { background: var(--ab-surface-3); }
+.lb-perm:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 1px; }
+.lb-perm[aria-checked='true'] { background: var(--ab-accent-soft); box-shadow: inset 0 0 0 1.5px var(--ab-accent); cursor: default; }
+.lb-perm-mark {
+  flex: none; inline-size: 16px; block-size: 16px; margin-block-start: 1px; border-radius: 9999px;
+  box-shadow: inset 0 0 0 1.5px var(--ab-muted); background: transparent;
+}
+.lb-perm[aria-checked='true'] .lb-perm-mark { box-shadow: inset 0 0 0 1.5px var(--ab-accent); background: radial-gradient(circle, var(--ab-accent) 0 4px, transparent 4.5px); }
+.lb-perm-text { display: flex; flex-direction: column; gap: 2px; min-inline-size: 0; flex: 1; }
+.lb-perm-name { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.lb-perm[aria-checked='true'] .lb-perm-name { color: var(--ab-accent-strong, var(--ab-accent)); }
+.lb-perm-desc { font-size: 12px; line-height: 1.35; color: var(--ab-muted); }

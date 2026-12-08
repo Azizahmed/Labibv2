@@ -134,8 +134,8 @@ describe('runtime against fake ACP agent', () => {
     const info = await runtime.createSession({ providerId: 'fake', cwd: dir });
     expect(info.id).toMatch(/^fake-/);
     expect(info.state).toBe('ready');
-    // an agent without permission levels of its own is on AppuBot's two choices: none saved is Full access
-    expect(info.modes.map((m) => m.id)).toEqual(['auto', 'bypassPermissions']);
+    // LABIB: an agent without permission levels of its own gets the four choices, which Labib applies; Full access unless chosen
+    expect(info.modes.map((m) => m.id)).toEqual(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
     expect(info.currentModeId).toBe('bypassPermissions');
     expect(info.models).toEqual([{ id: 'fast', name: 'Fast model' }, { id: 'smart', name: 'Smart model', description: 'slower' }]);
     expect(info.currentModelId).toBe('fast');

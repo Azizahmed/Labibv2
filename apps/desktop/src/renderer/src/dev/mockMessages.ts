@@ -265,13 +265,15 @@ function mainThread(opts: MockOptions): Message[] {
           },
         },
         {
-          type: 'question', questionId: 'q_mock_bot_change', question: 'Labib wants to change itself:\n\n• Permissions: Full access (was Approve for me)\n• Apps: Gmail', options: ['Allow', 'Don’t allow'],
+          // LABIB: four permission choices
+          type: 'question', questionId: 'q_mock_bot_change', question: 'Labib wants to change itself:\n\n• Permissions: Full access (was Auto)\n• Apps: Gmail', options: ['Allow', 'Don’t allow'],
           form: {
             kind: 'bot', fields: [],
             bot: {
               action: 'update', name: 'Labib', color: '#E87031', shape: 'circle', self: true,
               changes: [
-                { label: 'Permissions', value: 'Full access: runs everything without asking', was: 'Approve for me', grants: true },
+                // LABIB: four permission choices
+                { label: 'Permissions', value: 'Full access: runs everything without asking', was: 'Auto', grants: true },
                 { label: 'Apps', value: 'Gmail', grants: true },
                 { label: 'Job', value: 'Books travel and files the GST returns', was: 'Books travel', grants: false },
               ],

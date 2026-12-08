@@ -440,7 +440,7 @@ export class BotsService {
       if (next.modelId && !creditModelAllowed(next.modelId)) delete next.modelId;
       next.fast = false;
     }
-    // the same choice (Approve for me, Full access) as the new agent's own ids (Claude Code's Auto is `auto`, Codex's
+    // LABIB: the same choice (Ask first, Accept edits, Auto, Full access) as the new agent's own ids (Claude Code's Auto is `auto`, Codex's
     // `agent`); empty is the agent's default (Full access on one with AppuBot's approvals)
     const moved = next.providerId !== prev.providerId && patch.modeId === undefined;
     const modeId = toOfferedMode(next.providerId, patch.modeId === '' ? undefined : moved ? permissionChoice(prev.providerId, prev.modeId) : next.modeId);

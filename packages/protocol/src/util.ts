@@ -204,13 +204,46 @@ export const POSTHOG = { host: 'https://us.i.posthog.com' } as const;
 // LABIB: no Crisp support chat (it went to AppuBot's inbox with the customer's email and name): Labib's support is email (labib/packages/brand SITE.support)
 
 /**
- * Agents whose session modes are permission levels (Claude Code: Auto / Bypass permissions; Codex: read-only / auto /
- * full access): AppuBot offers their own Auto and Bypass. Other agents' modes are ways of working (Cursor's Agent /
- * Plan / Ask) or their own levels (Gemini's yolo): they get AppuBot's two choices instead, which AppuBot applies itself
- * (agent-runtime `APPROVAL_MODES`). Every agent has a "Permissions" picker either way.
+ * Agents whose session modes are permission levels (Claude Code: ask / accept edits / auto / bypass permissions;
+ * Codex: read-only / workspace access / auto review / full access): Labib offers their own four. Other agents' modes
+ * are ways of working (Cursor's Agent / Plan / Ask) or their own levels (Gemini's yolo): they get Labib's four choices
+ * instead, which Labib applies itself (agent-runtime `APPROVAL_MODES`). Every agent has a "Permissions" picker either way.
  */
 export const PERMISSION_MODE_AGENTS: ReadonlySet<string> = new Set(['claude-code', 'codex']);
 export const hasPermissionModes = (providerId: string): boolean => PERMISSION_MODE_AGENTS.has(providerBase(providerId));
+
+// LABIB: four permission choices for every agent (wave 3, change 5), as Orca's picker has them
+/**
+ * The four permission choices, in picker order, stored as Claude Code's ids (Settings' default, a bot on an engine
+ * without levels of its own): Ask first (`default`), Accept edits (`acceptEdits`), Auto (`auto`), Full access
+ * (`bypassPermissions`). A permission choice is about what the agent's engine asks the person; it never lets an agent
+ * past a check the core makes (the Office manager's authority, outward actions' countdown, the folders it may use).
+ */
+export type PermissionChoice = 'default' | 'acceptEdits' | 'auto' | 'bypassPermissions';
+export const PERMISSION_CHOICES: readonly PermissionChoice[] = ['default', 'acceptEdits', 'auto', 'bypassPermissions'];
+
+/** Each permission-level agent's own id for a choice (Claude Code's are the choices' own). */
+const ENGINE_MODE_IDS: Readonly<Record<string, Readonly<Record<PermissionChoice, string>>>> = {
+  'claude-code': { default: 'default', acceptEdits: 'acceptEdits', auto: 'auto', bypassPermissions: 'bypassPermissions' },
+  // codex-acp's own modes: read-only asks before changing files, workspace access changes the workspace's files,
+  // `agent` is its "Auto review", `agent-full-access` its "Full access"
+  codex: { default: 'read-only', acceptEdits: 'workspace-write', auto: 'agent', bypassPermissions: 'agent-full-access' },
+};
+
+/** Any agent's mode id as one of the four choices (`agent` is Auto, `read-only` Ask first…), undefined for a mode that isn't one. */
+export function permissionChoiceOf(modeId: string | undefined): PermissionChoice | undefined {
+  if (!modeId) return undefined;
+  for (const ids of Object.values(ENGINE_MODE_IDS)) {
+    const hit = PERMISSION_CHOICES.find((c) => ids[c] === modeId);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/** `choice` as `providerId`'s own mode id: Codex's ids on Codex, the choice's own (Claude Code's) on every other agent. */
+export function engineModeId(providerId: string, choice: PermissionChoice): string {
+  return ENGINE_MODE_IDS[providerBase(providerId)]?.[choice] ?? choice;
+}
 
 /**
  * The computer AppuBot runs on, as people call it (`platform` is Node's `process.platform`): "Mac", "PC" on Windows,

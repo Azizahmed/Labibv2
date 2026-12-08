@@ -22,42 +22,54 @@ const arabic = (s: string): boolean => /[؀-ۿ]/.test(s);
 const RUNTIME = readFileSync(join(__dirname, '../../../../packages/agent-runtime/src/providers.ts'), 'utf8');
 
 describe('permission modes', () => {
-  it('name Approve for me «وافق عنّي» and Full access «وصول كامل», as the New agent page does', () => {
-    const modes = [
-      { id: 'agent', name: 'Approve for me', description: 'Codex reviews each action and asks you only for ones it finds unsafe' },
-      { id: 'agent-full-access', name: 'Full access', description: 'Runs every action without asking, with full access to your computer' },
-    ];
-    const [auto, full] = modes.map((m) => modeWords(m, 'ar'));
-    expect(auto!.name).toBe('وافق عنّي');
-    expect(full!.name).toBe('وصول كامل');
-    expect(auto!.name).toBe(t('labib.agent.work.auto'));
-    expect(auto!.description).toBe('يراجع Codex كل إجراء، ولا يسألك إلا عمّا يراه غير آمن');
-    expect(modeWords(modes[0]!, 'en')).toBe(modes[0]);
-    // before Codex says its modes, Settings' button said "Bypass" in both languages
-    expect(modeKindName('bypass')).toBe('وصول كامل');
+  const CHOICES = ['default', 'acceptEdits', 'auto', 'bypassPermissions'] as const;
+
+  it('name the four choices the same way on every engine, in Arabic and English', () => {
+    // Codex's own ids for them, as the runtime sends them in English
+    const codex = ['read-only', 'workspace-write', 'agent', 'agent-full-access'].map((id) => ({ id, name: id, description: 'engine words' }));
+    expect(codex.map((m) => modeWords(m, 'ar').name)).toEqual(['يستأذن أولًا', 'قبول التعديلات', 'تلقائي', 'وصول كامل']);
+    expect(modeWords(codex[2]!, 'ar').description).toBe('يمضي في الخطوات الآمنة وحده، ويسألك عن الباقي.');
+    // an engine's own mode that is none of the four keeps its words
+    const plan = { id: 'plan', name: 'Plan', description: 'Plans first' };
+    expect(modeWords(plan, 'ar')).toBe(plan);
+    expect(modeKindName('bypassPermissions')).toBe('وصول كامل');
     setLocale('en');
-    expect(modeKindName('bypass')).toBe('Full access');
-    expect(modeKindName('auto')).toBe('Approve for me');
+    expect(codex.map((m) => modeWords(m).name)).toEqual(['Ask first', 'Accept edits', 'Auto', 'Full access']);
+    expect(CHOICES.map((c) => t(`labib.app.mode.desc.${c}`))).toEqual([
+      'Asks before changing files or running commands.',
+      'Changes files freely. Asks before anything else.',
+      'Goes ahead with safe actions on its own and asks you about the rest.',
+      'Runs everything without asking.',
+    ]);
+    expect(modeKindName('auto')).toBe('Auto');
   });
 
-  it('has Arabic for every description the agent runtime writes', () => {
-    const descriptions = [...RUNTIME.matchAll(/\{ id: '[\w-]+', name: '[^']+', description: (?:'([^']+)'|"([^"]+)"|FULL_ACCESS) \}/g)].map((m) => m[1] ?? m[2] ?? 'Runs every action without asking, with full access to your computer');
-    expect(descriptions.length).toBeGreaterThanOrEqual(6);
-    for (const d of new Set(descriptions)) {
-      const said = modeWords({ id: 'auto', name: 'Approve for me', description: d }, 'ar').description!;
-      expect(arabic(said), d).toBe(true);
+  it('say what the choices do: no rules the person sets, no sandbox, in either language', () => {
+    for (const lang of ['en', 'ar'] as const) {
+      setLocale(lang);
+      for (const c of CHOICES) expect(t(`labib.app.mode.desc.${c}`)).not.toMatch(/rules|sandbox|قواعد|عزل|صندوق/i);
     }
+    setLocale('ar');
   });
 
-  it('the Settings line names Approve for me the same way', () => {
-    expect(t('labib.app.settings.permissionsDesc')).toContain('«وافق عنّي»');
-    expect(t('labib.app.settings.permissionsDesc')).not.toContain('نيابةً');
+  it('the runtime writes the same English words the window says', () => {
+    setLocale('en');
+    for (const c of CHOICES) {
+      expect(RUNTIME).toContain(`'${t(`labib.app.mode.${c}`)}'`);
+      expect(RUNTIME).toContain(`'${t(`labib.app.mode.desc.${c}`)}'`);
+    }
+    setLocale('ar');
+  });
+
+  it('the Settings line names the choices the same way', () => {
+    expect(t('labib.app.settings.permissionsDesc')).toContain('«يستأذن أولًا»');
+    expect(t('labib.app.settings.permissionsDesc')).toContain('«وصول كامل»');
     expect(read('features/settings/sections/General.tsx')).toContain("description={t('labib.app.settings.permissionsDesc')}");
   });
 
   it('the picker has no English of its own', () => {
     const src = read('features/providers/PermissionPicker.tsx');
-    expect(src).not.toMatch(/'Bypass'|'Auto'|"Agent's default"|'Loading…'|label = 'Permissions'/);
+    expect(src).not.toMatch(/'Bypass'|'Auto'|'Ask first'|'Accept edits'|"Agent's default"|'Loading…'|label = 'Permissions'/);
     expect(src).toContain('modeWords(m)');
   });
 });

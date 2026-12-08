@@ -28,8 +28,12 @@ const WORDS: [string, string][] = [
   // a bot's or routine's rows
   ['Runs on', 'يعمل على'], ['Computer use', 'استخدام الكمبيوتر'], ['Job', 'الوظيفة'], ['Instructions', 'التعليمات'], ['Apps', 'التطبيقات'],
   ['Permissions', 'الأذونات'], ['Chief', 'القائد'], ['It will send', 'سيرسل'], ['When', 'الموعد'], ['Turned on', 'التشغيل'],
-  ['Off', 'متوقف'], ['(none)', '(لا شيء)'], ['Yes', 'نعم'], ['No', 'لا'], ['Approve for me', 'وافق عنّي'],
+  ['Off', 'متوقف'], ['(none)', '(لا شيء)'], ['Yes', 'نعم'], ['No', 'لا'],
+  // the permission choices on a change card (an older card's "Approve for me" is Auto by its earlier name)
+  ['Approve for me', 'تلقائي'], ['Ask first', 'يستأذن أولًا'], ['Accept edits', 'قبول التعديلات'], ['Auto', 'تلقائي'], ['Full access', 'وصول كامل'],
   ['Full access: runs everything without asking', 'وصول كامل: ينفّذ كل شيء دون أن يسأل'],
+  ['Accept edits: changes files freely and asks before anything else', 'قبول التعديلات: يغيّر الملفات بحرية ويستأذن قبل أي شيء آخر'],
+  ['Auto: goes ahead with safe actions and asks about the rest', 'تلقائي: يمضي في الخطوات الآمنة ويسأل عن الباقي'],
   ['Yes: messages every bot at once and leads its groups', 'نعم: يراسل كل الوكلاء معًا ويقود فِرقه'],
 ];
 const AR = new Map(WORDS);

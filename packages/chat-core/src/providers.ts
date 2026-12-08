@@ -5,7 +5,8 @@
  * Marks: Claude's starburst keeps Anthropic's clay; the others are monochrome and drawn in the text colour, so they
  * flip with the theme. Paths from Synara's Icons.tsx (MIT) and Simple Icons (CC0).
  */
-import { FREE_MODELS_ACCOUNT, PROMO_AGENT_NAME, PROMO_PROFILE_NAME, providerBase, type Provider } from '@appubot/protocol';
+// LABIB: four permission choices
+import { FREE_MODELS_ACCOUNT, PROMO_AGENT_NAME, PROMO_PROFILE_NAME, permissionChoiceOf, providerBase, type PermissionChoice, type Provider } from '@appubot/protocol';
 
 export interface ProviderMarkPath {
   d: string;
@@ -131,29 +132,28 @@ export function agentDisplayName(a: AgentLike, all: readonly AgentLike[]): strin
 /* ---------- permission modes ---------- */
 
 /**
- * AppuBot offers each permission-level agent's Auto ("Approve for me") and Bypass ("Full access") only. Their ids per
- * agent: Claude Code's `auto`/`bypassPermissions`, Codex's `agent`/`agent-full-access`. Settings' default is stored as
- * Claude Code's.
+ * LABIB: Labib offers four permission choices on every agent (protocol `PERMISSION_CHOICES`): Claude Code's ids are the
+ * choices' own (`default`, `acceptEdits`, `auto`, `bypassPermissions`), Codex's are `read-only`, `workspace-write`,
+ * `agent`, `agent-full-access`, every other agent is on the choices' own. Settings' default is stored as Claude Code's.
  */
-const MODE_KIND: Readonly<Record<string, 'auto' | 'bypass'>> = { auto: 'auto', agent: 'auto', bypassPermissions: 'bypass', 'agent-full-access': 'bypass' };
-const GENERIC_MODE: Readonly<Record<'auto' | 'bypass', string>> = { auto: 'auto', bypass: 'bypassPermissions' };
 
-/** Whether a mode id is an Auto or a Bypass mode (undefined for any other). */
-export function permissionModeKind(id: string): 'auto' | 'bypass' | undefined {
-  return MODE_KIND[id];
+/** LABIB: Which of the four choices a mode id is (any engine's), undefined for any other. */
+export function permissionModeKind(id: string): PermissionChoice | undefined {
+  return permissionChoiceOf(id);
 }
 
-/** `value` as one of `modes`: itself, else that agent's mode of the same kind (Claude Code's `auto` is Codex's `agent`). */
+/** LABIB: `value` as one of `modes`: itself, else that agent's mode for the same choice (Claude Code's `auto` is Codex's `agent`). */
 export function shownMode(modes: readonly { id: string }[], value: string): string {
   if (modes.some((m) => m.id === value)) return value;
-  const kind = MODE_KIND[value];
-  return (kind && modes.find((m) => MODE_KIND[m.id] === kind)?.id) || value;
+  // LABIB: four permission choices
+  const choice = permissionChoiceOf(value);
+  return (choice && modes.find((m) => permissionChoiceOf(m.id) === choice)?.id) || value;
 }
 
 /** A mode as Claude Code's id (how Settings' `defaultModeId` is stored); other ids unchanged. */
 export function genericModeId(id: string): string {
-  const kind = MODE_KIND[id];
-  return kind ? GENERIC_MODE[kind] : id;
+  // LABIB: four permission choices
+  return permissionChoiceOf(id) ?? id;
 }
 
 /** The built-in agents whose own CLI login can run on a computer for another device (`providers.deviceLogin.*`). */

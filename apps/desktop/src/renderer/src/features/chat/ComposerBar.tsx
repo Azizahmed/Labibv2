@@ -1,4 +1,4 @@
-// A chat's own pickers: the permission mode (Approve for me / Full access), and the agent, model and reasoning effort
+// A chat's own pickers: the permission mode (Ask first, Accept edits, Auto, Full access), and the agent, model and reasoning effort
 // in one model picker. They sat in a row under the composer (28px chrome buttons) until 2026-11-17 and are fields of the
 // side panel's Details tab now (features/bots/BotPanel.tsx), each the value at the end of its row.
 import { memo } from 'react';
@@ -22,7 +22,7 @@ export const ModePicker = memo(function ModePicker({ thread: reported, variant =
   // what was picked shows at once and stays while the computer catches up (lib/choices.ts)
   const thread = useThreadChoices(reported);
   const modes = thread?.modes ?? [];
-  // Approve for me and Full access: the agent's own (Claude Code, Codex) or AppuBot's (every other agent)
+  // the four permission choices: the agent's own (Claude Code, Codex) or Labib's (every other agent)
   if (!thread || modes.length < 2) return null;
   return (
     <PermissionPicker

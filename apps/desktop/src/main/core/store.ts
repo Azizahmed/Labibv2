@@ -257,8 +257,8 @@ export interface ThreadStoreOptions {
 }
 
 /**
- * A thread's modes cut to the ones AppuBot offers for its agent (lists saved before a change keep the old ones), and
- * its mode moved onto one of them (Auto for an older Ask permissions).
+ * A thread's modes cut to the ones Labib offers for its agent (lists saved before a change keep the old ones), and
+ * its mode moved onto one of them (agent-runtime `toOfferedMode`: Ask first and Accept edits stay as they are).
  */
 function withOfferedModes(t: Thread): Thread {
   const modes = providerModes(t.providerId, t.modes);
@@ -570,7 +570,7 @@ export class Store {
       const r = raw as { voice?: unknown } | null;
       const p = SettingsSchema.safeParse(r && typeof r === 'object' && r.voice ? { ...r, voice: tidyVoiceSettings(r.voice) } : raw);
       // the chat shows answers only for now (the switch is hidden in both apps): a saved "everything" goes back
-      // permissions are Auto or Bypass only: an older default of Ask permissions (or anything else) becomes Auto
+      // one of the four permission choices: a mode no longer offered (a plan) becomes Auto, none Full access
       return p.success
         ? {
           ...p.data, chatView: 'answers', defaultModeId: toOfferedMode(p.data.defaultProviderId, p.data.defaultModeId) || 'bypassPermissions',
@@ -582,7 +582,7 @@ export class Store {
     // bots saved by older versions get the fields added since (each as its default)
     this.bots = new JsonFile<Bot[]>(f('bots.json'), () => [], 150, log, (raw) => (Array.isArray(raw) ? raw : []).map((b: unknown) => {
       const p = BotSchema.safeParse(b);
-      // a bot on a mode AppuBot no longer offers (Ask permissions…) moves to Auto
+      // a bot on a mode Labib no longer offers (a plan…) moves to Auto; Ask first and Accept edits stay
       return p.success ? creditTidyBot({ ...p.data, modeId: toOfferedMode(p.data.providerId, p.data.modeId) }) : (b as Bot);
     }));
     // owner-only: token hashes and phones' push tokens
