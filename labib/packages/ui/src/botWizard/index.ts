@@ -3,3 +3,4 @@ export * from './model';
 export * from './files';
 export * from './save';
 export { WizardBody, WizardProgress, stepLabel, wizardFooter, type EditorProps, type RenderEditor, type WizardBodyProps, type WizardUpdate } from './BotWizard';
+export * from './skillPackage';

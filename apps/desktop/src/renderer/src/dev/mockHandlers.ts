@@ -11,6 +11,7 @@ import {
 } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
+import { readSkillPackage, SkillPackageError } from '@labib/ui/skillPackage'; // LABIB: Marketplace › Upload skill
 import { CORE_ERRORS } from '@labib/outward'; // LABIB: a locked Vault item's refusal, the core's words (#81)
 import { cardAfterEvent, type ComponentPart } from '@labib/genui'; // LABIB: a bot's cards in the preview
 import type { MockGateway } from './MockGateway';
@@ -298,6 +299,12 @@ export function createHandlers(g: MockGateway): Handlers {
       const rec = p.voice ? g.files.find((f) => f.id === p.voice!.recordingId) : undefined;
       if (p.voice && !rec) throw notFound('File');
       const voice: Part[] = rec ? [{ type: 'voice', file: rec, durationMs: p.voice!.durationMs, kind: 'recording', transcript: p.text }] : [];
+      // LABIB: attached files (uploaded first) as the message's file parts, each in the bot's inbox as the computer puts it
+      for (const a of p.attachments ?? []) {
+        const f = g.files.find((x) => x.id === a.id);
+        if (!f) throw notFound('File');
+        voice.push({ type: 'file', file: { ...f, path: `${bot(t.botId).workspace}/inbox/${f.name}` } });
+      }
       // "@Ledger …" in a bot's chat: Ledger takes it (the gateway's HandoffService), its answer comes back here in its name
       const handoff = t.source === 'channel' ? null : handoffNext({ text: p.text, from: 'user', chatBotId: t.botId, bots: g.db.bots, hop: 0 });
       if (!handoff?.to.length) return startRun(t.id, p.text, 'desktop', p.images ?? [], voice);
@@ -556,6 +563,30 @@ export function createHandlers(g: MockGateway): Handlers {
       return k;
     },
     'skills.save': (p) => saveSkill(p.botId, p.name, p.description ?? '', p.body),
+    // LABIB: Marketplace › Upload skill: read and checked as the computer does (@labib/ui/skillPackage), a name taken asks first
+    'skills.install': async (p) => {
+      let name: string;
+      let description = '';
+      let body = '';
+      if (p.package) {
+        const bytes = Uint8Array.from(atob(p.package.data), (ch) => ch.charCodeAt(0));
+        let pkg;
+        try { pkg = await readSkillPackage(p.package.fileName, bytes); } catch (e) {
+          if (e instanceof SkillPackageError) throw new GatewayError('invalid_params', e.message);
+          throw e;
+        }
+        name = pkg.name; description = pkg.description;
+        body = new TextDecoder().decode(pkg.files.find((f) => f.path === 'SKILL.md')!.bytes).replace(/^---[\s\S]*?\n---\n?/, '').trim();
+      } else {
+        const src = g.db.skills.find((k) => k.botId === p.from!.botId && k.name === p.from!.name);
+        if (!src) throw notFound('Skill');
+        name = src.name; description = src.description; body = src.body ?? '';
+      }
+      const targets = p.botIds.filter((id) => id !== p.from?.botId);
+      const taken = targets.filter((id) => g.db.skills.some((k) => k.botId === id && k.name === name));
+      if (taken.length && !p.replace) throw new GatewayError('conflict', `skill:exists ${name}`);
+      return targets.map((id) => saveSkill(id, name, description, body));
+    },
     'skills.delete': (p) => {
       g.db.skills = g.db.skills.filter((k) => !(k.botId === p.botId && k.name === p.name));
       g.emit('skill.deleted', { botId: p.botId, name: p.name });
@@ -683,13 +714,16 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('group.removed', { id: p.id });
       return OK;
     },
-    'groups.send': (p) => {
+    'groups.send': (q) => {
+      const p = { ...q, text: q.text ?? '' }; // LABIB: a message of files alone has no words
       const grp = (g.db.groups ?? []).find((x) => x.id === p.id);
       if (!grp) throw notFound('Group');
       const now = Date.now();
       const chatId = p.chatId ?? currentGroupChat(grp).id;
       const at = chatId !== grp.id ? { chatId } : {};
-      const msg: GroupMessage = { id: newId('gm'), groupId: grp.id, ...at, from: { kind: 'user' }, text: p.text, mentions: [], hop: 0, ...(p.clientId ? { clientId: p.clientId } : {}), createdAt: now };
+      // LABIB: attached files (uploaded first) ride on the message
+      const files = (p.attachments ?? []).map((a) => { const f = g.files.find((x) => x.id === a.id); if (!f) throw notFound('File'); return f; });
+      const msg: GroupMessage = { id: newId('gm'), groupId: grp.id, ...at, from: { kind: 'user' }, text: p.text, mentions: [], hop: 0, ...(p.clientId ? { clientId: p.clientId } : {}), ...(files.length ? { files } : {}), createdAt: now };
       groupMessages[chatId] = [...(groupMessages[chatId] ?? []), msg];
       g.emit('group.message', msg);
       const chats = groupChats(grp).map((c) => (c.id === chatId ? { ...c, title: c.title || p.text.slice(0, 48), lastMessagePreview: `You: ${p.text}`.slice(0, 200), lastActiveAt: now } : c));

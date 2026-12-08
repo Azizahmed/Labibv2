@@ -9,7 +9,7 @@ import { getLocale, groupAuthorName, linkMentions, splitFileLines } from '@appub
 import { separatorsWords } from '@labib/ui/chatWords';
 import { groupNoteWords } from '@labib/ui/groupNotes'; // LABIB: the room's date lines in the interface's language
 import { Separator } from '../chat/Transcript';
-import { PathChip } from '../chat/MediaParts';
+import { FileTile, ImageBox, PathChip, isPictureFile } from '../chat/MediaParts'; // LABIB: the files a person attaches in a room
 import { Copy, MoreHorizontal, Users } from '../../components/ui/icons'; // LABIB: the ⋯ menu's icons went with it (item 3)
 import { BotAvatar, Icon, Menu, cn, type MenuItem } from '../../components/ui'; // LABIB: no Tooltip, the header's buttons carry their own (wave 3 #2)
 import { GroupTile } from '../../components/layout/Sidebar';
@@ -31,7 +31,7 @@ import { useAppearancePrefs, useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 // LABIB: no SENT_BUBBLE here, your message in a room is the chat's quiet bubble (wave 3 #1)
-import { AGENT_SIDE_BLOCK, AGENT_SIDE_COLUMN, AGENT_SIDE_NAME, SIDE_ROW, detailsAlign } from '../chat/chatSides'; // LABIB: English's sides in Arabic too (owner, wave 2 #2)
+import { AGENT_SIDE_BLOCK, AGENT_SIDE_COLUMN, AGENT_SIDE_NAME, SENT_SIDE_COLUMN, SIDE_ROW, detailsAlign } from '../chat/chatSides'; // LABIB: English's sides in Arabic too (owner, wave 2 #2)
 import { pageIsRtl } from '../../components/ui/menuKeys';
 import { CRUMB_CAPSULE, HEADER_STRIP } from '../chat/ChatHeader'; // LABIB: the capsule's look went with wave 3 #2
 import { QUIET_BUBBLE, ReplyHead } from '../chat/ReplyHead'; // LABIB: the chat's look in a team's room too (wave 3 #1)
@@ -110,12 +110,19 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
   const inRun = sameRun(m, next);
   const spot = first ? (inRun ? 'first' : 'only') : inRun ? 'middle' : 'last';
   if (m.from.kind === 'user') {
-    return (
-      // the room's grey and ink, resolved here (a custom property's var() is read where it is set), so the bubble below
-      // can set --ab-fg for its own text without its fill following it
-      <div className={cn('group/msg flex w-full items-center justify-end gap-1.5 px-1', SIDE_ROW, gap) /* LABIB: on the right in Arabic too */} style={{ '--ab-room-sent': 'color-mix(in srgb, var(--ab-fg) 13%, var(--ab-content))', '--ab-room-sent-ink': 'var(--ab-fg)' } as React.CSSProperties}>
-        <MessageDetails m={m} />
-        {themed ? (
+    // LABIB: the files attached (`GroupMessage.files`): pictures as themselves, the rest as tiles (name, size, icon),
+    // over the words; "Uploading…" while the copy shown here is on its way
+    const files = m.files ?? [];
+    const sending = m.id.startsWith('local:') ? t('labib.lo.send.uploading') : undefined;
+    const pictures = files.filter(isPictureFile);
+    const attached = files.length ? (
+      <>
+        {pictures.length ? <ImageBox pictures={pictures.map((file) => ({ file, sending }))} /> : null}
+        {files.filter((f) => !isPictureFile(f)).map((f) => <FileTile key={f.id} file={f} sending={sending} />)}
+      </>
+    ) : null;
+    const words = text || paths.length;
+    const bubble = !words ? null : themed ? (
           // the Messages theme: the theme's own bubble, the run's last one with the tail
           <Bubble side="out" at={m.createdAt} spot={spot} className="w-max max-w-[80%]">
             {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
@@ -127,7 +134,14 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
           {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
           {text ? <ChatMarkdown text={text} variant="user" /> : null}
         </div>
-        )}
+        );
+    return (
+      // the room's grey and ink, resolved here (a custom property's var() is read where it is set), so the bubble below
+      // can set --ab-fg for its own text without its fill following it
+      <div className={cn('group/msg flex w-full items-center justify-end gap-1.5 px-1', SIDE_ROW, gap) /* LABIB: on the right in Arabic too */} style={{ '--ab-room-sent': 'color-mix(in srgb, var(--ab-fg) 13%, var(--ab-content))', '--ab-room-sent-ink': 'var(--ab-fg)' } as React.CSSProperties}>
+        <MessageDetails m={m} />
+        {/* LABIB: with files, they stand over the words in one column on your side */}
+        {attached ? <div data-image-gallery className={cn('flex max-w-[80%] min-w-0 flex-col items-end gap-1', SENT_SIDE_COLUMN)}>{attached}{bubble}</div> : bubble}
       </div>
     );
   }
@@ -294,7 +308,7 @@ function RoomComposer({ group, chatId, working, members }: { group: Group; chatI
           mentionable={members}
           footer={<GroupModelPicker group={group} />}
           onVoiceText={(text) => void sendGroupMessage(group.id, chatId, text)}
-          onSend={async (text) => { await sendGroupMessage(group.id, chatId, text); return true; }}
+          onSend={async (text, _images, files) => { await sendGroupMessage(group.id, chatId, text, files); return true; } /* LABIB: attached files go too */}
         />
       </div>
     </div>

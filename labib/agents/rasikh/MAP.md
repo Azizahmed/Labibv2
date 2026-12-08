@@ -94,7 +94,8 @@ Gotchas:
    - It then calls `runtime.createSession({providerId, cwd: thread.cwd || bot.workspace, mcpServers})` and `runtime.prompt`.
 3. `packages/agent-runtime` spawns the ACP agent (Claude Code, Codex, OpenCode and others). The agent spawns the bridge, and the bridge calls back as role `agent`.
 4. Agent output comes back as `hooks.onTurnOp`. That updates the store and emits `message.*` events on the bus, which the renderer's `lib/events.ts` applies to its zustand store. A permission prompt becomes a `PermissionRequest` event that the person answers with `permissions.respond`.
-5. Idle sessions close after 5 minutes (`SESSION_IDLE_MS`). The desktop caps how many sessions stay live (`DESKTOP_MAX_LIVE_SESSIONS`).
+5. **Attachments (wave 4):** the window sends every attached file as itself, on this computer too (never a `Files: /path` line: the bot may not read the person's disk, see `file-access`). The outbox uploads it first (`POST /api/files`, through the channel to a cloud computer), `chat.send {attachments}` copies it into the bot's `inbox/` (`FilesService.ensureInInbox`) and `buildBlocks` names that path in the turn. A team's room does the same with `groups.send {attachments}`: each answering member gets its own inbox copy. 200 MB a file (`ATTACH_MAX_BYTES`). The phone's composer has no attach button.
+6. Idle sessions close after 5 minutes (`SESSION_IDLE_MS`). The desktop caps how many sessions stay live (`DESKTOP_MAX_LIVE_SESSIONS`).
 
 ### Services (`core/services`)
 
@@ -102,7 +103,7 @@ Gotchas:
 |---|---|
 | `chat` | The biggest file. Sessions, the job queue, steering, permissions, hidden "remember" turns and reaping. |
 | `bots` | Workspaces, the generated `CLAUDE.md`/`AGENTS.md`, and **memory** (`MEMORY.md`). There is no separate memory service. |
-| `skills` | `<ws>/.claude/skills/<name>/SKILL.md`. |
+| `skills`, `skillInstall` | `<ws>/.claude/skills/<name>/SKILL.md`. Labib's `skillInstall.ts` answers `skills.install` (Marketplace › Upload skill): a SKILL.md or a `.skill` zip sent as base64 in the call, checked again on the computer by `@labib/ui/skillPackage` (frontmatter name and description, `SKILL_UPLOAD` sizes, no `..`, absolute path or symlink), staged in `.claude/.skill-incoming-*` and moved into place; a taken name is `conflict` unless `replace`. `from` copies one agent's skill folder whole. |
 | `teach` | Records what the person does, then the bot writes a skill from it. |
 | `groups`, `handoffs` | Rooms with a lead, `hopsMax`, and @mentions. |
 | `routines` | Croner schedules. |

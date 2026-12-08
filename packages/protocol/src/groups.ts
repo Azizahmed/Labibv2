@@ -8,7 +8,7 @@
  * before AppuBot pauses them.
  */
 import { z } from 'zod';
-import { GoalSchema, Id, SavedRole, Timestamp } from './entities';
+import { FileAttachmentSchema, GoalSchema, Id, SavedRole, Timestamp } from './entities'; // LABIB: `FileAttachmentSchema`, the files a person attaches in a room
 
 /**
  * One of a group's threads: the room starts a new conversation (`groups.newChat`) the way a bot starts a new thread,
@@ -94,6 +94,8 @@ export const GroupMessageSchema = z.object({
   hop: z.number().int().nonnegative().default(0),
   /** a user message's id on the device that sent it (`groups.send clientId`) */
   clientId: z.string().max(100).optional(),
+  /** LABIB: the files the person attached (`groups.send attachments`): each member gets them in its own inbox */
+  files: z.array(FileAttachmentSchema).optional(),
   createdAt: Timestamp,
 });
 export type GroupMessage = z.infer<typeof GroupMessageSchema>;

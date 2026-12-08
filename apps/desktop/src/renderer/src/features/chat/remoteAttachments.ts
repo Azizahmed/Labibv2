@@ -12,3 +12,14 @@ export const ATTACH_MAX_BYTES = 200 * 1024 * 1024;
 export function tooBig(files: readonly File[]): File | undefined {
   return files.find((f) => f.size > ATTACH_MAX_BYTES);
 }
+
+/**
+ * LABIB: what dropped or pasted files go in as: a picture as an image the agent sees (not in a team's room, `plain`,
+ * whose messages carry files only), anything else as the file itself, on this computer too. Never as a path on this
+ * disk: the computer copies the file into the bot's inbox, which the bot may read, while the rest of the person's disk
+ * may be closed to it (@labib/file-access), and a cloud computer can't read this disk at all.
+ */
+export function splitDropped<F>(files: readonly F[], plain: boolean, isImage: (f: F) => boolean): { images: F[]; files: F[] } {
+  if (plain) return { images: [], files: [...files] };
+  return { images: files.filter(isImage), files: files.filter((f) => !isImage(f)) };
+}

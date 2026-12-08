@@ -10,6 +10,7 @@ import { encodeOggOpus } from './audio/opus';
 import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
 import { notRunText } from '@labib/outward'; // LABIB: what a bot hears when its outward action didn't run
 import { refuseOfficeRename } from './services/officeName'; // LABIB: Labib's own agent keeps its name (item 49)
+import { installSkill } from './services/skillInstall'; // LABIB: Marketplace › Upload skill (wave 4)
 
 export interface CallCtx {
   role: Role;
@@ -534,6 +535,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'skills.get': (p) => s.skills.get(p.botId, p.name),
     'skills.save': (p) => s.skills.save(p.botId, p.name, p.description, p.body),
     'skills.delete': (p) => s.skills.delete(p.botId, p.name),
+    // LABIB: an uploaded skill (or one agent's copied whole) into agents' folders: the person's (owner, full phone);
+    // a limited device and a bot never (LIMITED_ALLOWED and AGENT_ALLOWED leave it out)
+    'skills.install': (p) => installSkill(ctx, p),
     'skills.getShared': (p) => s.botBundle.sharedSkill(p.name),
     'teach.start': (p) => s.teach.start(p.botId, p.name, p.goal),
     'teach.stop': (p) => s.teach.stop(p.id, p.cancel),

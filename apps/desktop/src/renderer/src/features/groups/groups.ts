@@ -2,7 +2,7 @@
 // message arrives: lib/events.ts swaps it by clientId), making and changing groups. The computer tells who is working
 // (`Group.working`) and what the bots say (`group.message`).
 import { currentGroupChat, groupChats, type Group, type GroupMessage, type MethodParams } from '@appubot/protocol';
-import { rpc } from '../../lib/gateway';
+import { rpc, upload } from '../../lib/gateway'; // LABIB: `upload`, a room's attached files
 import { toastCallError } from '../../lib/actions';
 import { t as tr } from '../../lib/i18n'; // LABIB: the failures and the delete confirmation in the interface's language (labib.ft.gr.*)
 import { byId, getState, setState, ui, upsertBy } from '../../lib/store';
@@ -26,16 +26,23 @@ export async function loadGroup(groupId: string, chatId: string): Promise<void> 
   } catch (e) { toastCallError(e, tr('labib.ft.gr.readFailed') /* LABIB */); }
 }
 
-/** Post to one of the group's threads: shown at once, sent behind. */
-export async function sendGroupMessage(groupId: string, chatId: string, text: string): Promise<void> {
+/**
+ * Post to one of the group's threads: shown at once, sent behind. LABIB: `files`, attached in the composer: uploaded to
+ * the computer first (`POST /api/files`, through the channel to a remote one), then each member that answers gets them
+ * in its own inbox (the core's GroupsService).
+ */
+export async function sendGroupMessage(groupId: string, chatId: string, text: string, files: readonly File[] = []): Promise<void> {
   const t = text.trim();
-  if (!t) return;
+  if (!t && !files.length) return;
   const clientId = `local:g${Date.now().toString(36)}${(seq++).toString(36)}`;
   const at = chatId !== groupId ? { chatId } : {};
-  const copy: GroupMessage = { id: clientId, groupId, ...at, from: { kind: 'user' }, text: t, mentions: [], hop: 0, clientId, createdAt: Date.now() };
+  const shown = files.map((f, i) => ({ id: `${clientId}:${i}`, name: f.name, mimeType: f.type || 'application/octet-stream', size: f.size, url: '' }));
+  const copy: GroupMessage = { id: clientId, groupId, ...at, from: { kind: 'user' }, text: t, mentions: [], hop: 0, clientId, ...(shown.length ? { files: shown } : {}), createdAt: Date.now() };
   setState((s) => ({ groupMessages: { ...s.groupMessages, [chatId]: [...(s.groupMessages[chatId] ?? []), copy] } }));
   try {
-    const m = await rpc('groups.send', { id: groupId, ...at, text: t, clientId });
+    const attachments: { id: string }[] = [];
+    for (const f of files) attachments.push({ id: (await upload(f, f.name)).id });
+    const m = await rpc('groups.send', { id: groupId, ...at, text: t, clientId, attachments });
     setState((s) => ({ groupMessages: { ...s.groupMessages, [chatId]: (s.groupMessages[chatId] ?? []).map((x) => (x.id === clientId ? m : x)).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i) } }));
   } catch (e) {
     setState((s) => ({ groupMessages: { ...s.groupMessages, [chatId]: (s.groupMessages[chatId] ?? []).filter((x) => x.id !== clientId) } }));
