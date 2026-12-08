@@ -65,6 +65,8 @@ export const CHAT_WORDS_EN: Table = {
   'labib.chat.form.willSend': 'It will send {bot} this, on its own:',
   'labib.chat.form.useSaved': 'Use one you saved ({count})',
   'labib.chat.form.addNew': 'Add a new one',
+  // what a screen reader calls the Saved | Add a new one row (wave 4: the app's one bar)
+  'labib.chat.form.savedOrNew': 'A saved one or a new one',
   'labib.chat.form.adjust': 'Adjust the schedule…',
   'labib.chat.form.mayUse': '{bot} may use it in this chat, without seeing its secrets.',
   'labib.chat.form.intoVault': 'Goes straight into your Vault. {bot} never sees it.',
@@ -437,6 +439,7 @@ export const CHAT_WORDS_AR: Table = {
   'labib.chat.form.willSend': 'سيرسل إلى {bot} هذا من تلقاء نفسه:',
   'labib.chat.form.useSaved': 'استخدم واحدًا محفوظًا ({count})',
   'labib.chat.form.addNew': 'أضف جديدًا',
+  'labib.chat.form.savedOrNew': 'محفوظ أو جديد',
   'labib.chat.form.adjust': 'عدّل الموعد…',
   'labib.chat.form.mayUse': 'يمكن لـ {bot} استخدامه في هذه المحادثة دون أن يرى أسراره.',
   'labib.chat.form.intoVault': 'يذهب مباشرة إلى خزنتك، ولا يراه {bot} أبدًا.',

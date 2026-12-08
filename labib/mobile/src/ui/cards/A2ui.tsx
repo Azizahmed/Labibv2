@@ -17,6 +17,8 @@ import { haptics } from '../../platform/haptics';
 import { Icon, type IconName } from '../Icon';
 import { AppText, Button, Chip, Field, IconButton } from '../kit';
 import { Markdown } from '../Markdown';
+import { Segmented } from '../Segmented';
+import { useWords } from '../hooks';
 import { makeStyles, radius, space, useTheme } from '../theme';
 import { DatePicker, TimePicker } from '../forms/pickers';
 import { useCardEnv } from './context';
@@ -129,6 +131,7 @@ function Component({ c, scope, depth, style }: { c: A2uiComponent; scope: string
   const env = useCardEnv();
   const st = useStyles();
   const { c: color } = useTheme();
+  const { t } = useWords(); // the tab row's name for a screen reader
   const val = (k: string) => evalValue(c[k], s.model, scope, s.locale);
   const str = (k: string) => asText(val(k));
   const [tab, setTab] = useState(0);
@@ -181,12 +184,10 @@ function Component({ c, scope, depth, style }: { c: A2uiComponent; scope: string
       const cur = tabs[Math.min(tab, tabs.length - 1)];
       return (
         <View style={style}>
-          <View style={st.tabs} accessibilityRole="tablist">
-            {tabs.map((tb, i) => (
-              <Pressable key={i} accessibilityRole="tab" accessibilityState={{ selected: i === tab }} onPress={() => setTab(i)} style={[st.tab, i === tab && { borderBottomColor: color.accent }]}>
-                <AppText size="small" weight={i === tab ? 'semibold' : 'regular'} tone={i === tab ? 'fg' : 'muted'}>{asText(evalValue(tb.title, s.model, scope, s.locale))}</AppText>
-              </Pressable>
-            ))}
+          {/* the app's one bar (../Segmented, wave 4), the open tab a filled block */}
+          <View style={st.tabs}>
+            <Segmented kind="tabs" size="sm" label={t('card.tabs')} value={String(Math.min(tab, tabs.length - 1))} onChange={(id) => setTab(Number(id))}
+              items={tabs.map((tb, i) => ({ id: String(i), label: asText(evalValue(tb.title, s.model, scope, s.locale)) }))} />
           </View>
           {cur && typeof cur.child === 'string' ? <Node id={cur.child} scope={scope} depth={depth + 1} /> : null}
         </View>
@@ -321,8 +322,7 @@ const useStyles = makeStyles((t) => ({
   card: { padding: space.md, borderRadius: radius.controlLg, backgroundColor: t.c.surface2, minWidth: 0 },
   img: { backgroundColor: t.c.surface3, maxWidth: '100%' },
   missing: { height: 14, borderRadius: 6, backgroundColor: t.c.surface2 },
-  tabs: { flexDirection: 'row', gap: 4, borderBottomWidth: 1, borderBottomColor: t.c.borderSubtle, marginBottom: space.sm },
-  tab: { paddingHorizontal: 10, paddingVertical: 8, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
+  tabs: { marginBottom: space.sm },
   modal: { marginTop: 6, padding: space.md, borderRadius: radius.controlLg, backgroundColor: t.c.surface2 },
   field: { gap: 6, minWidth: 0, flexGrow: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

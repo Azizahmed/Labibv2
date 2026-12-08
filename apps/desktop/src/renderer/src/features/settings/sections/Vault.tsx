@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { VAULT_SECRETS, cardBrand, type MethodParams, type VaultContact, type VaultItem, type VaultKind, type VaultSecretField } from '@appubot/protocol';
 import { ChevronDown, Contact, CreditCard, Eye, EyeOff, KeyRound, LockKeyhole, type LucideIcon } from '../../../components/ui/icons';
 import { Button, Dialog, Field, Icon, Input, Menu, Textarea, cn } from '../../../components/ui';
-import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../../components/ui/Tabs';
+import { Segmented } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 import { call } from '../../../lib/actions';
 import { useCloudUpToDate, useThisComputer } from '../../cloud/thisComputer';
 import { VAULT_TITLE } from '../nav';
@@ -112,17 +112,9 @@ export function VaultSection() {
         )}
       >
         <div className="flex flex-col gap-3">
-          <div role="tablist" aria-label={st('vault.showTabs') /* LABIB: in the interface's language */} className={cn(SEGMENT_TRACK, 'w-fit flex-wrap')}>
-            {tabs.map((t) => (
-              <button
-                key={t.id} type="button" role="tab" aria-selected={filter === t.id} onClick={() => setFilter(t.id)}
-                className={cn(SEGMENT, SEGMENT_SIZE.md, filter === t.id ? 'text-fg' : 'text-muted hover:text-fg')}
-              >
-                {filter === t.id ? <SegmentChip /> : null}
-                <span className="relative inline-flex items-center gap-2">{t.label}<span className="font-medium tabular-nums text-muted">{count(t.id)}</span></span>
-              </button>
-            ))}
-          </div>
+          {/* LABIB: the app's one bar (@labib/ui Segmented, wave 4); its words in the interface's language */}
+          <Segmented kind="tabs" label={st('vault.showTabs')} value={filter} onChange={setFilter} className="self-start"
+            items={tabs.map((t) => ({ id: t.id, label: t.label, extra: <span className="tabular-nums text-muted">{count(t.id)}</span> }))} />
           {!items ? <SectionLoading /> : shown.length ? (
             <SettingsCard>{shown.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setEditing({ kind: i.kind, item: i })} onRemove={() => void remove(i)} />)}</SettingsCard>
           ) : (

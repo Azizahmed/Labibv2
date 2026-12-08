@@ -9,9 +9,9 @@
 .lb-way h2 { font-size: 17px; }
 .lb-way-icon { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 12px; background: var(--ab-surface-2); font-size: 20px; }
 
-.lb-shelves { display: flex; flex-wrap: wrap; gap: 6px; }
-.lb-shelf { display: inline-flex; align-items: center; gap: 6px; }
-.lb-shelf .lb-count { font-size: 11px; color: var(--ab-muted); }
+/* the shelves are the app's one bar (../segmented): it keeps to its words' width */
+.lb-shelves { align-self: flex-start; }
+.lb-shelves .lb-count { font-size: 11px; font-weight: 500; color: var(--ab-muted); font-variant-numeric: tabular-nums; }
 .lb-libcard { align-items: stretch; text-align: start; }
 .lb-libcard-head { display: flex; align-items: center; gap: 10px; }
 .lb-libcard-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

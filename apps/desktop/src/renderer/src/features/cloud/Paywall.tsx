@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   PAYWALL_WHERE, clampMembers, getLocale, paywallCss, paywallIconPaths, paywallView, stepPeople, trialDaysOf,
   type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PaywallWhere, type PlanRow,
@@ -12,6 +12,7 @@ import {
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
 import { t } from '@appubot/chat-core';
+import { Segmented as SegmentedBar } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 import { emailSupport } from '../support/support'; // LABIB: support is email only (no Crisp chat), its label through t()
 import { paywallStart } from './cloudAccount';
 import { SOLD_OUT_TEXT } from './names';
@@ -104,7 +105,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
               value={v.interval}
               onChange={choice.setInterval}
               // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-              options={v.intervals.map((i) => ({ value: i, label: i === 'yearly' ? <>{paywallIntervalWords(i)} <span className="pw-save">{t('labib.pw.saving')}</span></> : paywallIntervalWords(i) }))}
+              options={v.intervals.map((i) => ({ value: i, label: paywallIntervalWords(i), extra: i === 'yearly' ? <span className="pw-save">{t('labib.pw.saving')}</span> : undefined }))}
             />
           ) : null}
         </div>
@@ -162,35 +163,12 @@ function Icon({ name, size = 16 }: { name: PaywallIcon; size?: number }) {
   );
 }
 
-/** `.seg`: a radio group pill, arrow keys and one tab stop */
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    const to = e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : step ? (i + step + options.length) % options.length : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    onChange(options[to]!.value);
-    refs.current[to]?.focus();
-  };
-  return (
-    <div role="radiogroup" aria-label={label} className="pw-seg">
-      {options.map((o, i) => (
-        <button
-          key={o.value}
-          ref={(el) => { refs.current[i] = el; }}
-          type="button"
-          role="radio"
-          aria-checked={o.value === value}
-          tabIndex={o.value === value ? 0 : -1}
-          onClick={() => onChange(o.value)}
-          onKeyDown={(e) => onKey(e, i)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
+/**
+ * LABIB: a radio group in the app's one bar (@labib/ui Segmented, wave 4): arrow keys (← the next one in Arabic) and one
+ * tab stop; `extra` sits after an option's words (Yearly's saving).
+ */
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; extra?: ReactNode }[]; onChange: (v: T) => void }) {
+  return <SegmentedBar label={label} value={value} onChange={onChange} items={options.map((o) => ({ id: o.value, label: o.label, extra: o.extra }))} />;
 }
 
 /* ---------- one plan's cell ---------- */

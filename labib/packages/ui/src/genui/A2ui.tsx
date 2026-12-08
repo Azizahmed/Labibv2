@@ -3,7 +3,9 @@
 // and shows on the phone); a Button's event goes to the bot after those writes, with its context resolved then.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { asText, buttonAction, evalValue, getAt, resolvePath, setAt, templateOf, type A2uiComponent, type A2uiSurface } from '@labib/genui';
+import { t } from '@appubot/chat-core';
 import { dirOf, useCardEnv } from './context';
+import { Segmented } from '../segmented';
 
 interface Surface {
   byId: Map<string, A2uiComponent>;
@@ -147,9 +149,9 @@ function Component({ c, scope, depth, style }: { c: A2uiComponent; scope: string
       const cur = tabs[Math.min(tab, tabs.length - 1)];
       return (
         <div style={style}>
-          <div className="lb-a2-tabs" role="tablist">
-            {tabs.map((tb, i) => <button key={i} type="button" role="tab" className="lb-a2-tab" aria-selected={i === tab} onClick={() => setTab(i)}>{asText(evalValue(tb.title, s.model, scope, s.locale))}</button>)}
-          </div>
+          {/* the app's one bar (../segmented, wave 4), the open tab a filled block */}
+          <Segmented kind="tabs" size="sm" className="lb-a2-tabs" label={t('labib.genui.tabs')} value={String(Math.min(tab, tabs.length - 1))} onChange={(id) => setTab(Number(id))}
+            items={tabs.map((tb, i) => ({ id: String(i), label: asText(evalValue(tb.title, s.model, scope, s.locale)) }))} />
           {cur && typeof cur.child === 'string' && <Node id={cur.child} scope={scope} depth={depth + 1} />}
         </div>
       );

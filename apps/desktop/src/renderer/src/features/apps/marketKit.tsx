@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search, ShieldCheck, X, type LucideIcon } from '../../components/ui/icons';
 import { Icon, Spinner, Tooltip, cn } from '../../components/ui';
-import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
+import { Segmented } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 import { useT } from '../../lib/i18n';
 import type { MarketFilter } from '@labib/ui/market';
 
@@ -152,22 +152,11 @@ export function FilterTabs({ value, onChange }: { value: MarketFilter; onChange:
     { id: 'verified', label: t('labib.market.filter.verified'), icon: ShieldCheck, hint: t('labib.market.filter.verifiedHint') },
     { id: 'public', label: t('labib.market.filter.public') },
   ];
+  // LABIB: the app's one bar (@labib/ui Segmented, wave 4); Verified's hint in a tooltip of the app's own
   return (
-    <div role="radiogroup" aria-label={t('labib.market.filter')} className={cn(SEGMENT_TRACK, 'shrink-0')}>
-      {items.map((it) => {
-        const on = it.id === value;
-        const chip = (
-          <button
-            key={it.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(it.id)}
-            className={cn(SEGMENT, SEGMENT_SIZE.md, on ? 'text-fg' : 'text-muted hover:text-fg')}
-          >
-            {on ? <SegmentChip /> : null}
-            <span className="relative inline-flex items-center gap-1">{it.icon ? <Icon icon={it.icon} size={13} /> : null}{it.label}</span>
-          </button>
-        );
-        return it.hint ? <Tooltip key={it.id} label={it.hint}>{chip}</Tooltip> : chip;
-      })}
-    </div>
+    <Segmented label={t('labib.market.filter')} value={value} onChange={onChange} className="shrink-0"
+      items={items.map((it) => ({ id: it.id, label: it.label, icon: it.icon ? <Icon icon={it.icon} size={13} /> : undefined }))}
+      wrap={(entry, it) => { const hint = items.find((x) => x.id === it.id)?.hint; return hint ? <Tooltip label={hint}>{entry}</Tooltip> : entry; }} />
   );
 }
 

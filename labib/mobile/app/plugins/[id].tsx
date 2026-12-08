@@ -22,6 +22,7 @@ import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Button, Chip, Empty, Field, Header, Pill, Screen } from '../../src/ui/kit';
+import { Segmented } from '../../src/ui/Segmented';
 import { Sheet } from '../../src/ui/Sheet';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 import type { MessageKey } from '../../src/core/i18n';
@@ -124,9 +125,8 @@ export default function Plugins() {
       <Stack.Screen options={{ animation: 'slide_from_bottom' }} />
       <Header back title={t('plugins.title')} subtitle={bot ? t('plugins.for', { name: bot.name }) : undefined} />
       <View style={{ paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.sm }}>
-        <View style={s.tabs}>
-          {TABS.map((k) => <Chip key={k} label={t(TAB_LABEL[k])} on={tab === k} onPress={() => setTab(k)} />)}
-        </View>
+        {/* Apps, Agents, Skills in the app's one bar (ui/Segmented, wave 4), as on the computer */}
+        <Segmented kind="tabs" fill label={t('plugins.title')} value={tab} onChange={setTab} items={TABS.map((k) => ({ id: k, label: t(TAB_LABEL[k]) }))} />
         <Field value={query} onChangeText={setQuery} placeholder={t('plugins.search')} returnKeyType="search" autoCorrect={false} />
         {tab === 'skills' ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
@@ -270,7 +270,6 @@ export default function Plugins() {
 }
 
 const useStyles = makeStyles((t) => ({
-  tabs: { flexDirection: 'row', gap: space.sm },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.card,
     backgroundColor: t.c.raised, borderWidth: 0.5, borderColor: t.c.hairline,

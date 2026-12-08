@@ -16,7 +16,8 @@ import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
-import { AppText, Button, Chip, Empty, Field, Header, Screen } from '../../src/ui/kit';
+import { AppText, Button, Empty, Field, Header, Screen } from '../../src/ui/kit';
+import { Segmented } from '../../src/ui/Segmented';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { NotesList } from '../../src/ui/NotesList';
@@ -118,9 +119,10 @@ export default function Tasks() {
       <Header title={side === 'notes' ? t('notes.title') : t('tasks.title')} subtitle={side === 'tasks' && due ? tn('tasks.due', due) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
-      <View style={s.switch} accessibilityRole="radiogroup" accessibilityLabel={t('notes.switch')}>
-        <Chip label={t('tasks.title')} on={side === 'tasks'} onPress={() => setSide('tasks')} />
-        <Chip label={t('notes.tab')} on={side === 'notes'} onPress={() => setSide('notes')} />
+      {/* Tasks | Notes in the app's one bar (ui/Segmented, wave 4), as My tasks' tabs on the computer */}
+      <View style={s.switch}>
+        <Segmented kind="tabs" label={t('notes.switch')} value={side} onChange={setSide}
+          items={[{ id: 'tasks', label: t('tasks.title') }, { id: 'notes', label: t('notes.tab') }]} />
       </View>
       {side === 'notes' ? <NotesList /> : tasks.unavailable ? <Empty icon="tasks" title={t('tasks.title')} body={t('tasks.unavailable')} /> : (
         <SectionList

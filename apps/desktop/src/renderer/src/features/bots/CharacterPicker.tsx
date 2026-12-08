@@ -61,7 +61,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {supported ? <div className="self-start"><PanelTabs<Tab> items={LOOK_TABS} value={tab} onChange={setTab} /></div> : null}
+      {supported ? <div className="self-start"><PanelTabs<Tab> label="Look" items={LOOK_TABS} value={tab} onChange={setTab} /></div> : null}
 
       {/* one height for the three tabs, so the popover never changes size between them */}
       <div className={cn(supported && '-m-1 h-[184px] overflow-y-auto p-1')}>

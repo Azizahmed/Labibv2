@@ -23,6 +23,7 @@ import { refreshLimits, useNow } from './useLimits';
 import { useEffortNames } from './effortNames'; // LABIB: the efforts' names in the language now (#83)
 import { backInWords, leftWords } from '@labib/ui/accountPages';
 import { t, t as tr, useT, useWordsKey } from '../../lib/i18n';
+import { Segmented, type SegmentItem } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 
 type Option = { id: string; name: string; description?: string };
 export interface ModelPick { providerId?: string; modelId?: string; effort?: string; fast?: boolean }
@@ -271,41 +272,42 @@ export const CHROME_TRIGGER = cn(
 export const FIELD_TRIGGER = cn(FIELD_CLASS, 'field-trigger ab-pill flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-control ps-3 pe-2.5 text-start whitespace-nowrap');
 
 /**
- * The agents' tab row: it scrolls sideways when the tabs don't fit, with an arrow at the end that has more (shown on
+ * The agents' tab row, the app's one bar (@labib/ui Segmented, wave 4): the open agent a filled block with its name, the
+ * rest their icons. It scrolls sideways when the tabs don't fit, with an arrow at the end that has more (shown on
  * hover, over a fade), and keeps the open tab in view.
  */
-function TabStrip({ active, children }: { active: string; children: ReactNode }) {
-  const row = useRef<HTMLDivElement>(null);
+function TabStrip<T extends string>({ active, items, onChange, label }: { active: T; items: SegmentItem<T>[]; onChange: (id: T) => void; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
+  const bar = () => box.current?.querySelector<HTMLElement>('.lb-seg') ?? null;
   const measure = () => {
-    const el = row.current;
+    const el = bar();
     if (el) setMore({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
   };
   useLayoutEffect(() => {
-    row.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    bar()?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     measure();
   }, [active]);
   useEffect(() => {
-    const el = row.current;
+    const el = bar();
     if (!el) return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    el.addEventListener('scroll', measure, { passive: true });
+    return () => { ro.disconnect(); el.removeEventListener('scroll', measure); };
   }, []);
-  const scroll = (dir: -1 | 1) => row.current?.scrollBy({ left: dir * 140, behavior: 'smooth' });
-  const ARROW = 'absolute top-1.5 bottom-0 z-10 flex w-9 items-center opacity-0 transition-opacity duration-150 group-hover/tabs:opacity-100 focus-visible:opacity-100';
+  const scroll = (dir: -1 | 1) => bar()?.scrollBy({ left: dir * 140, behavior: 'smooth' });
+  const ARROW = 'absolute top-1.5 bottom-1.5 z-10 flex w-9 items-center opacity-0 transition-opacity duration-150 group-hover/tabs:opacity-100 focus-visible:opacity-100';
   return (
-    <div className="group/tabs hairline-b relative shrink-0">
-      <div ref={row} role="tablist" aria-label={t('labib.ft.mp.agents') /* LABIB: in the interface's language */} onScroll={measure} className="flex items-stretch gap-0.5 overflow-x-auto px-1.5 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {children}
-      </div>
+    <div ref={box} className="group/tabs hairline-b relative shrink-0 p-1.5">
+      <Segmented kind="tabs" size="sm" fill label={label} items={items} value={active} onChange={onChange} />
       {more.left ? (
-        <button type="button" aria-label={t('labib.ft.mp.scrollLeft') /* LABIB */} onClick={() => scroll(-1)} className={cn(ARROW, 'left-0 justify-start bg-[linear-gradient(to_right,var(--ab-popover)_55%,transparent)] pl-1')}>
+        <button type="button" aria-label={t('labib.ft.mp.scrollLeft') /* LABIB */} onClick={() => scroll(-1)} className={cn(ARROW, 'left-1.5 justify-start rounded-l-[10px] bg-[linear-gradient(to_right,var(--ab-popover)_55%,transparent)] pl-1')}>
           <span className="flex size-6 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg"><Icon icon={ChevronLeft} size={14} /></span>
         </button>
       ) : null}
       {more.right ? (
-        <button type="button" aria-label={t('labib.ft.mp.scrollRight') /* LABIB */} onClick={() => scroll(1)} className={cn(ARROW, 'right-0 justify-end bg-[linear-gradient(to_left,var(--ab-popover)_55%,transparent)] pr-1')}>
+        <button type="button" aria-label={t('labib.ft.mp.scrollRight') /* LABIB */} onClick={() => scroll(1)} className={cn(ARROW, 'right-1.5 justify-end rounded-r-[10px] bg-[linear-gradient(to_left,var(--ab-popover)_55%,transparent)] pr-1')}>
           <span className="flex size-6 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg"><Icon icon={ChevronRight} size={14} /></span>
         </button>
       ) : null}
@@ -524,8 +526,11 @@ export function ModelPicker({
       </span>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side={side} align={align} label={label} className="squircle w-[320px] rounded-card">
         {/* agents (and the favourites) */}
-        <TabStrip active={tab}>
-          {tabs.map((t) => {
+        <TabStrip
+          active={tab}
+          label={tr('labib.ft.mp.agents') /* LABIB: in the interface's language */}
+          onChange={(id) => { setTab(id); setQuery(''); }}
+          items={tabs.map((t) => {
             const id = t === FAVS ? FAVS : t.id;
             const on = tab === id;
             // LABIB: in the interface's language
@@ -533,28 +538,17 @@ export function ModelPicker({
             const short = t === FAVS ? tr('labib.app.model.favourites') : profileLabel(t, providers) || t.name;
             // an amber dot on an agent at 20% or less, red when something of it is used up
             const dot = t === FAVS ? undefined : agentLimits(limitsOf(t.id), now)?.tone;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                aria-label={name}
-                title={name}
-                onClick={() => { setTab(id); setQuery(''); }}
-                className={cn(
-                  'relative flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-t-lg px-2 text-note outline-none focus-visible:bg-surface-2',
-                  on ? 'text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg',
-                )}
-              >
-                {t === FAVS ? <Icon icon={Star} size={14} className={cn(on && 'text-accent [&_path]:fill-current')} /> : <AgentGlyph agent={t} size={14} className={on ? undefined : 'opacity-80'} />}
-                {on ? <span className="max-w-[120px] truncate font-medium">{short}</span> : null}
-                {dot && dot !== 'ok' ? <span aria-label={tr(dot === 'out' ? 'labib.app.model.usedUp' : 'labib.app.model.low') /* LABIB: in the interface's language */} className={cn('absolute top-1 end-1 size-1.5 rounded-full', dot === 'out' ? 'bg-danger' : 'bg-attention')} /> : null}
-                {on ? <span aria-hidden className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-accent" /> : null}
-              </button>
-            );
+            return {
+              id,
+              // the open one says its short name; the rest are their icons, named in full for a screen reader
+              label: on ? short : name,
+              hint: name,
+              iconOnly: !on,
+              icon: t === FAVS ? <Icon icon={Star} size={14} className={cn(on && 'text-accent [&_path]:fill-current')} /> : <AgentGlyph agent={t} size={14} className={on ? undefined : 'opacity-80'} />,
+              extra: dot && dot !== 'ok' ? <span aria-label={tr(dot === 'out' ? 'labib.app.model.usedUp' : 'labib.app.model.low') /* LABIB: in the interface's language */} className={cn('absolute top-1 end-1 size-1.5 rounded-full', dot === 'out' ? 'bg-danger' : 'bg-attention')} /> : undefined,
+            };
           })}
-        </TabStrip>
+        />
         {/* the plan's shared windows, for agents with limits (the list gives up its room: see below) */}
         {hasPlanLine ? <PlanLineRow limits={limitsOf(tab)} now={now} className="hairline-b" /> : null}
 
