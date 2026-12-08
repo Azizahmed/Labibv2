@@ -48,9 +48,11 @@ export function findBot(view: { bots: { list(): Bot[] } }, ref: string): Bot {
   return bot;
 }
 
-/** The approval mode as a word of the app's two choices. */
-export function modeWord(providerId: string, modeId: string | undefined): 'auto' | 'full-access' {
-  return permissionChoice(providerId, modeId) === 'bypassPermissions' ? 'full-access' : 'auto';
+/** The approval mode as a word of the app's four choices (none: Claude Code or Codex on the mode it starts on, which asks first). */
+export type ModeWord = 'ask-first' | 'accept-edits' | 'auto' | 'full-access';
+export function modeWord(providerId: string, modeId: string | undefined): ModeWord {
+  const c = permissionChoice(providerId, modeId);
+  return c === 'bypassPermissions' ? 'full-access' : c === 'auto' ? 'auto' : c === 'acceptEdits' ? 'accept-edits' : 'ask-first';
 }
 
 /** Questions the person has not answered yet (a card or an ask), found in the threads that are waiting. */

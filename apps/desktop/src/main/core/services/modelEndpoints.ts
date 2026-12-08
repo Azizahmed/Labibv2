@@ -60,6 +60,9 @@ export function providerKeyFor(e: Pick<ModelEndpoint, 'kind' | 'name'>, taken: S
  * OpenCode 1 has no such tool and ignores the rule; OpenCode 2.0 and 2.1 (`version`) have no other way to a server's
  * tools than Code Mode, so there it stays on.
  */
+/** OpenCode's shell rules: every command asks (the last rule that matches wins, and every rule here asks) */
+const OPENCODE_PERMISSION_BASH: Readonly<Record<string, 'ask'>> = { '*': 'ask', ...OPENCODE_BASH_RULES };
+
 export function openCodeConfig(endpoints: StoredEndpoint[], version?: string): string {
   const provider = Object.fromEntries(endpoints.map((e) => [e.providerKey, {
     npm: '@ai-sdk/openai-compatible',
@@ -72,8 +75,10 @@ export function openCodeConfig(endpoints: StoredEndpoint[], version?: string): s
     $schema: 'https://opencode.ai/config.json',
     // LABIB: OpenCode asks before a shell command that sends, posts, pays or deletes, so the core can hold it with the
     // countdown and Undo (labib/packages/outward `OPENCODE_BASH_RULES`, ChatService `onPermission`); this inline config
-    // comes after the user's and the project's own files, which a bot can write
-    permission: { ...(codeModeOnly ? {} : { execute: 'deny' }), bash: OPENCODE_BASH_RULES },
+    // comes after the user's and the project's own files, which a bot can write. It asks before every file change and
+    // command too (left to itself it runs them without a word), so Ask first and Accept edits can hold them; on Auto and
+    // Full access the core says yes for the person (ChatService `letsThrough`)
+    permission: { ...(codeModeOnly ? {} : { execute: 'deny' }), edit: 'ask', bash: OPENCODE_PERMISSION_BASH },
     ...(endpoints.length ? { provider } : {}),
   });
 }

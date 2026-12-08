@@ -7,7 +7,8 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { LOGOUT_ARGS, checkLogin, type CliInvocation, type Login } from './login';
 import { getPathString, resolveExecutable } from './path';
 import { cmdShimTarget, directExecutable, killTree, mergeEnv, processGroup, spawnCommand, withPath } from './spawn';
-import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, PROFILE_HOME_ENV, claudeSessionSettings, creditModelAllowed, providerBase, type SessionMode } from '@appubot/protocol';
+// LABIB: four permission choices
+import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, PERMISSION_CHOICES, PROFILE_HOME_ENV, claudeSessionSettings, creditModelAllowed, engineModeId, permissionChoiceOf, providerBase, type PermissionChoice, type SessionMode } from '@appubot/protocol';
 import type { ProviderSpec, ProviderStatus } from './types';
 
 export const NODE_COMMAND = '$node';
@@ -111,76 +112,77 @@ export const BUILTIN_PROVIDERS: ProviderSpec[] = [
 ];
 
 /**
- * The permission modes AppuBot offers per agent, in picker order, with its own wording (Synara's): Auto as "Approve for
- * me" (the agent approves safe actions itself and asks about the rest) and Bypass as "Full access" (runs everything
- * without asking), nothing else. The app's pickers show these names and descriptions as they are. Claude Code's ask,
- * plan and accept-edits are hidden, as are Codex's read-only. Every other agent gets `APPROVAL_MODES`, which AppuBot
- * applies itself (`AgentSession`, ChatService's approvals). Saved chats and bots on a hidden mode move to Auto
- * (`toOfferedMode`).
+ * LABIB: The four permission choices Labib offers for every agent, in picker order, with one wording for all of them (Orca's
+ * picker's): Ask first, Accept edits, Auto and Full access (protocol `PERMISSION_CHOICES`). Claude Code and Codex get
+ * them as their own modes (`PROVIDER_MODES`; Claude Code's plan and Codex's others stay hidden). Every other agent gets
+ * `APPROVAL_MODES`, which Labib applies itself (`AgentSession`, ChatService's approvals). The app's pickers say these
+ * names and descriptions in the interface's language (`@labib/ui/appWords` `modeWords`).
  */
-const FULL_ACCESS = 'Runs every action without asking, with full access to your computer';
+// LABIB: four permission choices
+const MODE_WORDS: Record<PermissionChoice, { name: string; description: string }> = {
+  default: { name: 'Ask first', description: 'Asks before changing files or running commands.' },
+  acceptEdits: { name: 'Accept edits', description: 'Changes files freely. Asks before anything else.' },
+  // the engine itself (Claude Code's classifier, Codex's auto review) or Labib decides what is safe
+  auto: { name: 'Auto', description: 'Goes ahead with safe actions on its own and asks you about the rest.' },
+  bypassPermissions: { name: 'Full access', description: 'Runs everything without asking.' },
+};
+const modesOf = (providerId: string): SessionMode[] => PERMISSION_CHOICES.map((c) => ({ id: engineModeId(providerId, c), ...MODE_WORDS[c] }));
+
 /**
- * The two choices of an agent whose own modes aren't permission levels (Cursor's Agent / Plan / Ask, Gemini's
+ * The four choices of an agent whose own modes aren't permission levels (Cursor's Agent / Plan / Ask, Gemini's
  * default / yolo…). Full access switches the agent to its own no-questions mode when it has one (`isNoAskMode`) and
- * AppuBot says yes to whatever it still asks; Approve for me keeps it on a mode that asks, and AppuBot lets reads,
- * searches and its own tools through and asks you about the rest. Stored as Claude Code's ids, like Settings' default.
+ * LABIB: Labib says yes to whatever it still asks; the other three keep it on a mode that asks, and Labib answers for the
+ * person what the choice lets through (ChatService `onPermission`). Stored as Claude Code's ids, like Settings' default.
  */
-export const APPROVAL_MODES: readonly SessionMode[] = [
-  { id: 'auto', name: 'Approve for me', description: 'Looks around on its own and asks you before it changes files or runs commands' },
-  { id: 'bypassPermissions', name: 'Full access', description: FULL_ACCESS },
-];
+export const APPROVAL_MODES: readonly SessionMode[] = modesOf('');
 const PROVIDER_MODES: Record<string, SessionMode[]> = {
-  'claude-code': [
-    { id: 'auto', name: 'Approve for me', description: "Claude Code's auto mode: a classifier approves or blocks each action and asks you when unsure" },
-    { id: 'bypassPermissions', name: 'Full access', description: FULL_ACCESS },
-  ],
-  // codex-acp's own modes: `agent` is its "Auto review" (asks only for actions it finds unsafe), `agent-full-access`
-  // its "Full access"; read-only and workspace-write stay hidden
-  codex: [
-    { id: 'agent', name: 'Approve for me', description: 'Codex reviews each action and asks you only for ones it finds unsafe' },
-    { id: 'agent-full-access', name: 'Full access', description: FULL_ACCESS },
-  ],
+  // LABIB: four permission choices
+  'claude-code': modesOf('claude-code'),
+  codex: modesOf('codex'),
 };
 
-/** Each agent's own ids for Auto and Bypass (Settings' default is stored as Claude Code's: `auto`, `bypassPermissions`). */
-const AUTO_MODE: Record<string, string> = { 'claude-code': 'auto', codex: 'agent' };
-const BYPASS_MODE: Record<string, string> = { 'claude-code': 'bypassPermissions', codex: 'agent-full-access' };
-
 /**
- * A mode on an agent with an offered list: kept when offered, else that agent's Auto (an older Ask permissions, a
- * plan, or the generic `auto` of Settings' default on Codex, whose Auto is `agent`). On the other agents only `auto`
- * means Approve for me: anything else, none included (their own mode ids, or none, from before they had these
- * choices), is Full access, as they ran then.
+ * LABIB: A mode as one of the agent's four (the migration of saved chats, bots and Settings' default). On Claude Code and
+ * Codex: kept when offered, a choice saved under the other's id moved to this one's (Settings' `auto` is Codex's
+ * `agent`), anything else (a plan, a mode since retired) Auto. On the other agents a choice's own id is kept, and
+ * anything else, none included (their own mode ids, or none, from before they had these choices), is Full access, as
+ * they ran then.
  */
 export function toOfferedMode(providerId: string, modeId: string | undefined): string | undefined {
   const base = providerBase(providerId);
   const allowed = PROVIDER_MODES[base];
-  if (!allowed) return modeId === 'auto' ? 'auto' : 'bypassPermissions';
+  if (!allowed) return (PERMISSION_CHOICES as readonly string[]).includes(modeId ?? '') ? modeId : 'bypassPermissions';
   if (!modeId || allowed.some((m) => m.id === modeId)) return modeId;
-  if (modeId === 'bypassPermissions' || modeId === 'agent-full-access') return BYPASS_MODE[base] ?? modeId;
-  return AUTO_MODE[base] ?? modeId;
+  // LABIB: four permission choices
+  return engineModeId(base, permissionChoiceOf(modeId) ?? 'auto');
 }
 
 /**
- * `modeId` of `providerId` as AppuBot's own choice, `auto` (Approve for me) or `bypassPermissions` (Full access): what
- * a bot keeps when it moves to another agent (`toOfferedMode` then makes it that agent's own).
+ * LABIB: `modeId` of `providerId` as Labib's own choice (Claude Code's id): what a bot keeps when it moves to another agent
+ * (`toOfferedMode` then makes it that agent's own).
  */
-export function permissionChoice(providerId: string, modeId: string | undefined): 'auto' | 'bypassPermissions' | undefined {
+export function permissionChoice(providerId: string, modeId: string | undefined): PermissionChoice | undefined {
   const offered = toOfferedMode(providerId, modeId);
-  if (!offered) return undefined;
-  return offered === BYPASS_MODE[providerBase(providerId)] || offered === 'bypassPermissions' ? 'bypassPermissions' : 'auto';
+  // LABIB: four permission choices
+  return offered ? permissionChoiceOf(offered) : undefined;
 }
 
-/** The modes to show for `providerId`: its allowlist (only those the agent reports), else AppuBot's `APPROVAL_MODES`. */
+/** LABIB: The modes to show for `providerId`: its own four (only those the agent reports), else Labib's `APPROVAL_MODES`. */
 export function providerModes(providerId: string, modes: SessionMode[]): SessionMode[] {
   const allowed = PROVIDER_MODES[providerBase(providerId)];
   if (!allowed) return APPROVAL_MODES.map((m) => ({ ...m }));
-  return allowed.filter((m) => modes.some((x) => x.id === m.id));
+  // LABIB: four permission choices
+  return allowed.filter((m) => modes.some((x) => x.id === m.id)).map((m) => ({ ...m }));
 }
 
 /** An agent's own mode that never asks: Gemini's and Antigravity's `yolo`, a "Bypass permissions", a "Full access"… */
 export function isNoAskMode(m: SessionMode): boolean {
   return /\b(yolo|bypass|full[\s_-]?access|dangerous(ly)?|skip[\s_-]?permissions|allow[\s_-]?all|unrestricted)\b|^(yolo|bypassPermissions|agent-full-access|full-auto)$/i.test(`${m.id} ${m.name}`);
+}
+
+/** LABIB: An agent's own mode that makes file changes without asking: Gemini's `autoEdit`, an "Accept edits"… */
+function isAutoEditMode(m: SessionMode): boolean {
+  return /\b(auto[\s_-]?edits?|accept[\s_-]?edits?)\b|^(autoEdit|acceptEdits)$/i.test(`${m.id} ${m.name}`);
 }
 
 /** An agent's own mode that is a way of working rather than of asking (a plan, Cursor's Ask, read-only): never picked for it. */
@@ -189,16 +191,23 @@ function isSideMode(m: SessionMode): boolean {
 }
 
 /**
- * The agent's own mode to put it on for AppuBot's choice (`APPROVAL_MODES`), or undefined to leave it where it is.
- * Full access: its no-questions mode, if it has one. Approve for me: off such a mode, back to the one it started on
- * (else its first plain one); any other mode stays (a mode that asks).
+ * LABIB: The agent's own mode to put it on for Labib's choice (`APPROVAL_MODES`), or undefined to leave it where it is.
+ * Full access: its no-questions mode, if it has one. Ask first, Accept edits and Auto: off such a mode (and, for the
+ * first two, off one that accepts edits by itself), back to the one it started on (else its first plain one); any
+ * other mode stays (a mode that asks).
  */
 export function agentModeFor(choice: string | undefined, modes: SessionMode[], currentId: string | undefined, startId: string | undefined): string | undefined {
   const current = modes.find((m) => m.id === currentId);
-  if (choice === 'auto') {
-    if (!current || !isNoAskMode(current)) return undefined;
+  // LABIB: four permission choices
+  if (choice && choice !== 'bypassPermissions') {
+    // Ask first and Accept edits also leave a mode that accepts edits by itself (Gemini's auto edit): Labib decides
+    // which edits go through, so the agent has to ask about them
+    const strict = choice === 'default' || choice === 'acceptEdits';
+    const off = (m: SessionMode): boolean => isNoAskMode(m) || (strict && isAutoEditMode(m));
+    if (!current || !off(current)) return undefined;
     const start = modes.find((m) => m.id === startId);
-    return (start && !isNoAskMode(start) ? start : modes.find((m) => !isNoAskMode(m) && !isSideMode(m)))?.id;
+    // LABIB: four permission choices
+    return (start && !off(start) ? start : modes.find((m) => !off(m) && !isSideMode(m)))?.id;
   }
   if (current && isNoAskMode(current)) return undefined;
   return modes.find(isNoAskMode)?.id;

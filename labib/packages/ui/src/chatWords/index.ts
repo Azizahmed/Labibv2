@@ -179,6 +179,8 @@ const FIXED: Record<string, string> = {
   Permissions: 'row.permissions', Chief: 'row.chief', 'It will send': 'row.willSend', When: 'row.when', 'Turned on': 'row.turnedOn',
   'Off': 'row.off', '(none)': 'row.none', Yes: 'form.yes', No: 'form.no',
   'Full access: runs everything without asking': 'row.fullAccess', 'Yes: messages every bot at once and leads its groups': 'row.chiefYes',
+  // the permission choices on a change card (agentBridge's `CHOICE_ROW`, `CHOICE_NAME`)
+  'Accept edits: changes files freely and asks before anything else': 'row.acceptEdits', 'Auto: goes ahead with safe actions and asks about the rest': 'row.auto',
   // what the form says is wrong (chat-core forms.ts `fieldProblem`, agentBridge's goal checks)
   Required: 'problem.required', 'Not an email address': 'problem.email', 'Not a web address': 'problem.url', 'Not a number': 'problem.number',
   'Not a phone number': 'problem.phone', 'Pick a date': 'problem.date', 'Pick a time': 'problem.time', 'Pick one': 'problem.pickOne',
@@ -196,7 +198,11 @@ export function coreWords(text: string | undefined, lang: Lang = getLocale()): s
   const key = FIXED[text];
   if (key) return t(`labib.chat.${key}`);
   if (text === 'On') return t('labib.chat.row.on');
-  if (text === 'Approve for me') return t('labib.agent.work.auto');
+  // a choice's name (an older card's "Approve for me" is Auto by its earlier name)
+  if (text === 'Approve for me' || text === 'Auto') return t('labib.app.mode.auto');
+  if (text === 'Ask first') return t('labib.app.mode.default');
+  if (text === 'Accept edits') return t('labib.app.mode.acceptEdits');
+  if (text === 'Full access') return t('labib.app.mode.bypassPermissions');
   if (/^On: this (Mac|PC|computer)['’]s apps, mouse and keyboard$/.test(text)) return t('labib.chat.row.computerOn');
   if (DAY_INDEX[text] !== undefined && (SHORT_DAYS as readonly string[]).includes(text)) return dayWord(text);
   let m: RegExpExecArray | null;

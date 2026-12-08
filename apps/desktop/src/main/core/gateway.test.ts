@@ -566,6 +566,23 @@ describe('gateway', () => {
     expect((await agent.call('agent.bots.update', { patch: { computerUse: false } })).bot.computerUse).toBe(false);
     core.services.bots.update(helper.id, { computerUse: true });
 
+    // LABIB: a permission choice that asks the person less waits for their Allow (Full access as before); a stricter one doesn't
+    core.services.bots.update(helper.id, { modeId: 'default' });
+    q = waitEvent(owner, 'question.asked', (x) => x.threadId === helperChat);
+    const looser = agent.call('agent.bots.update', { patch: { modeId: 'auto' } });
+    const ask7 = await q;
+    expect(ask7.form?.bot?.changes).toEqual([{ label: 'Permissions', value: 'Auto: goes ahead with safe actions and asks about the rest', was: 'Ask first', grants: true }]);
+    await owner.call('chat.answer', { questionId: ask7.questionId, answer: 'Allow' });
+    expect((await looser).bot.modeId).toBe('auto');
+    expect((await agent.call('agent.bots.update', { patch: { modeId: 'acceptEdits' } })).bot.modeId).toBe('acceptEdits');
+    q = waitEvent(owner, 'question.asked', (x) => x.threadId === helperChat);
+    const full = agent.call('agent.bots.update', { patch: { modeId: 'bypassPermissions' } });
+    const ask8 = await q;
+    expect(ask8.form?.bot?.changes).toEqual([{ label: 'Permissions', value: 'Full access: runs everything without asking', was: 'Accept edits', grants: true }]);
+    await owner.call('chat.answer', { questionId: ask8.questionId, answer: "Don't allow" });
+    await expect(full).rejects.toMatchObject({ code: 'forbidden' });
+    expect(core.services.bots.require(helper.id).modeId).toBe('acceptEdits');
+
     // a new bot, once the user allows it; it starts quiet
     q = waitEvent(owner, 'question.asked', (x) => x.threadId === helperChat);
     const made = agent.call('agent.bots.create', { name: 'Scout', job: 'Finds flights' });
@@ -604,8 +621,9 @@ describe('gateway', () => {
     expect(all.messages.some((m) => m.text.includes('list my files please'))).toBe(true);
     expect(all.messages.some((m) => m.text === 'Hello world\n  · Ran Run ls\nDone.')).toBe(true);
     const mine = await agent.call('agent.bots.history', {});
-    // its greeting plus the six questions it asked (three about Other, computer use, another agent, a new bot)
-    expect(mine.messages.map((m) => m.via)).toEqual(Array(7).fill('system'));
+    // LABIB: its greeting plus the eight questions it asked (three about Other, computer use, another agent, two permission
+    // choices, a new bot)
+    expect(mine.messages.map((m) => m.via)).toEqual(Array(9).fill('system'));
     expect(mine.messages[1]!.text).toContain('Helper wants to change Other:');
     agent.close();
     await owner.call('bots.delete', { id: other.id });

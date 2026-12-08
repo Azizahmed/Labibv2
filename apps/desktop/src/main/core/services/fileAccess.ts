@@ -11,7 +11,7 @@
 import { homedir } from 'node:os';
 import { getPathString, type McpServer, type SessionFolders } from '@appubot/agent-runtime';
 import { providerBase, type Bot, type FileAccessStatus, type Thread } from '@appubot/protocol';
-import { confinement, folderPolicy, mayHandOver, refusalMessage, sessionFolders, type FolderPolicy } from '@labib/file-access';
+import { confinement, folderPolicy, inPersonFolders, mayHandOver, refusalMessage, sessionFolders, type FolderPolicy } from '@labib/file-access';
 import type { CoreCtx } from '../context';
 import { agentDirOf } from '../context';
 import { RpcError } from '../util';
@@ -55,6 +55,17 @@ export class FileAccessService {
     const programs = mcpServers.flatMap((m) => (m.type === 'http' ? [] : [m.command, ...m.args]));
     const policy = this.policy(bot, thread, { programs, path: await getPathString().catch(() => process.env.PATH ?? ''), ...(loginHome ? { loginHome } : {}) });
     return sessionFolders(policy, providerBase(providerId), cwd);
+  }
+
+  /**
+   * Whether every one of `paths` is in the bot's folders (its own, its working folder, the chat's, the ones allowed for
+   * it): what Accept edits lets its agent change without asking (ChatService `onPermission`). On a cloud computer too:
+   * the choice means the same there.
+   */
+  inBotFolders(bot: Bot, thread: Pick<Thread, 'cwd'>, paths: readonly string[]): boolean {
+    if (!paths.length) return false;
+    const policy = this.policy(bot, thread);
+    return paths.every((p) => inPersonFolders(policy, p));
   }
 
   /**

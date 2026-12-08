@@ -1,3 +1,4 @@
+// LABIB: whole file (the four permission choices, per engine, both ways)
 import { describe, expect, it } from 'vitest';
 import { APPUBOT_AI_PROVIDER_ID, CLAUDE_MODEL_CATALOG, profileId, providerBase } from '@appubot/protocol';
 import { createAgentRuntime } from './index';
@@ -6,54 +7,101 @@ import { APPROVAL_MODES, BUILTIN_PROVIDERS, builtinInstallHint, emptyStatus, wit
 const CLAUDE = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'].map((id) => ({ id, name: id }));
 
 describe('providerModes', () => {
-  it('offers Claude Code only Auto and Bypass, in that order and with our names', () => {
+  const FOUR = ['Ask first', 'Accept edits', 'Auto', 'Full access'];
+
+  it('offers Claude Code its own four, in picker order and with our names (its plan stays hidden)', () => {
     expect(providerModes('claude-code', CLAUDE).map((m) => [m.id, m.name])).toEqual([
-      ['auto', 'Approve for me'],
+      ['default', 'Ask first'],
+      ['acceptEdits', 'Accept edits'],
+      ['auto', 'Auto'],
       ['bypassPermissions', 'Full access'],
     ]);
   });
 
   it('drops a mode the agent does not report (bypass as root)', () => {
-    expect(providerModes('claude-code', CLAUDE.filter((m) => m.id !== 'bypassPermissions')).map((m) => m.id)).toEqual(['auto']);
+    expect(providerModes('claude-code', CLAUDE.filter((m) => m.id !== 'bypassPermissions')).map((m) => m.id)).toEqual(['default', 'acceptEdits', 'auto']);
   });
 
-  it("offers Codex its Auto review (as Approve for me) and Full access, and other agents Labib's two", () => {
+  it("offers Codex its own four (read-only, workspace access, auto review, full access), and other agents Labib's four", () => {
     const codex = ['read-only', 'workspace-write', 'agent', 'agent-full-access'].map((id) => ({ id, name: id }));
-    expect(providerModes('codex', codex).map((m) => [m.id, m.name])).toEqual([['agent', 'Approve for me'], ['agent-full-access', 'Full access']]);
+    expect(providerModes('codex', codex).map((m) => [m.id, m.name])).toEqual([
+      ['read-only', 'Ask first'], ['workspace-write', 'Accept edits'], ['agent', 'Auto'], ['agent-full-access', 'Full access'],
+    ]);
     const cursor = [{ id: 'agent', name: 'Agent' }, { id: 'plan', name: 'Plan' }];
-    expect(providerModes('cursor', cursor).map((m) => [m.id, m.name])).toEqual([['auto', 'Approve for me'], ['bypassPermissions', 'Full access']]);
+    expect(providerModes('cursor', cursor).map((m) => [m.id, m.name])).toEqual([
+      ['default', 'Ask first'], ['acceptEdits', 'Accept edits'], ['auto', 'Auto'], ['bypassPermissions', 'Full access'],
+    ]);
     expect(providerModes('antigravity-acp', [])).toEqual(APPROVAL_MODES);
   });
 
-  it('moves a saved mode Labib no longer offers to Auto', () => {
-    expect(toOfferedMode('claude-code', 'default')).toBe('auto');
+  it('says the same four things on every agent, never "your rules" or a sandbox', () => {
+    const codex = ['read-only', 'workspace-write', 'agent', 'agent-full-access'].map((id) => ({ id, name: id }));
+    const lists = [providerModes('claude-code', CLAUDE), providerModes('codex', codex), [...APPROVAL_MODES]];
+    for (const l of lists) expect(l.map((m) => m.name)).toEqual(FOUR);
+    expect(new Set(lists.flatMap((l) => l.map((m) => m.description))).size).toBe(4);
+    for (const m of lists.flat()) expect(m.description).not.toMatch(/rules|sandbox/i);
+  });
+});
+
+describe('saved permission modes', () => {
+  it('keeps Claude Code on what it has: Ask first and Accept edits are no longer moved to Auto', () => {
+    expect(toOfferedMode('claude-code', 'default')).toBe('default');
+    expect(toOfferedMode('claude-code', 'acceptEdits')).toBe('acceptEdits');
+    expect(toOfferedMode('claude-code', 'auto')).toBe('auto');
     expect(toOfferedMode('claude-code@work', 'bypassPermissions')).toBe('bypassPermissions');
     expect(toOfferedMode('claude-code', undefined)).toBeUndefined();
-    // the other agents: their own ids (or none) from before they had the two choices ran as Full access
-    expect(toOfferedMode('cursor', 'plan')).toBe('bypassPermissions');
-    expect(toOfferedMode('cursor', undefined)).toBe('bypassPermissions');
-    expect(toOfferedMode('cursor', 'auto')).toBe('auto');
-    // Settings' default is Claude Code's ids: on Codex it becomes Codex's own
+    // a plan is still not offered: Auto
+    expect(toOfferedMode('claude-code', 'plan')).toBe('auto');
+  });
+
+  it('moves a choice saved as the other engine\'s id onto this one (Settings\' default is Claude Code\'s ids)', () => {
+    expect(toOfferedMode('codex', 'default')).toBe('read-only');
+    expect(toOfferedMode('codex', 'acceptEdits')).toBe('workspace-write');
     expect(toOfferedMode('codex', 'auto')).toBe('agent');
     expect(toOfferedMode('codex', 'bypassPermissions')).toBe('agent-full-access');
+    expect(toOfferedMode('codex', 'read-only')).toBe('read-only');
+    expect(toOfferedMode('claude-code', 'workspace-write')).toBe('acceptEdits');
     expect(toOfferedMode('claude-code', 'agent-full-access')).toBe('bypassPermissions');
   });
 
-  it('keeps the same choice on another agent', () => {
+  it("keeps the other agents' choices, and runs their old own ids (or none) as Full access, as before", () => {
+    for (const c of ['default', 'acceptEdits', 'auto', 'bypassPermissions']) expect(toOfferedMode('cursor', c)).toBe(c);
+    expect(toOfferedMode('cursor', 'plan')).toBe('bypassPermissions');
+    expect(toOfferedMode('cursor', 'agent')).toBe('bypassPermissions');
+    expect(toOfferedMode('cursor', undefined)).toBe('bypassPermissions');
+    expect(toOfferedMode('opencode', 'default')).toBe('default');
+  });
+
+  it('keeps the same choice on another agent, both ways', () => {
+    const engines = ['claude-code', 'codex', 'cursor', 'opencode'];
+    for (const from of engines) for (const to of engines) for (const c of ['default', 'acceptEdits', 'auto', 'bypassPermissions'] as const) {
+      const own = toOfferedMode(from, c);
+      expect(permissionChoice(from, own)).toBe(c);
+      expect(permissionChoice(to, toOfferedMode(to, permissionChoice(from, own)))).toBe(c);
+    }
     expect(toOfferedMode('cursor', permissionChoice('codex', 'agent'))).toBe('auto');
     expect(toOfferedMode('codex', permissionChoice('gemini', 'auto'))).toBe('agent');
+    expect(toOfferedMode('codex', permissionChoice('claude-code', 'acceptEdits'))).toBe('workspace-write');
+    expect(toOfferedMode('claude-code', permissionChoice('codex', 'read-only'))).toBe('default');
     expect(toOfferedMode('claude-code', permissionChoice('codex', 'agent-full-access'))).toBe('bypassPermissions');
     expect(permissionChoice('claude-code', undefined)).toBeUndefined();
   });
+});
 
+describe('agentModeFor', () => {
   it("finds the agent's own mode for each choice", () => {
     const gemini = ['default', 'autoEdit', 'yolo', 'plan'].map((id) => ({ id, name: id }));
     expect(agentModeFor('bypassPermissions', gemini, 'default', 'default')).toBe('yolo');
     expect(agentModeFor('bypassPermissions', gemini, 'yolo', 'default')).toBeUndefined();
     expect(agentModeFor('auto', gemini, 'yolo', 'default')).toBe('default');
     expect(agentModeFor('auto', gemini, 'autoEdit', 'default')).toBeUndefined();
-    // started on its no-questions mode: Approve for me takes its first plain one
+    // started on its no-questions mode: Auto takes its first plain one
     expect(agentModeFor('auto', gemini, 'yolo', 'yolo')).toBe('default');
+    // Ask first and Accept edits also leave a mode that accepts edits by itself; Auto leaves it be
+    expect(agentModeFor('default', gemini, 'autoEdit', 'default')).toBe('default');
+    expect(agentModeFor('acceptEdits', gemini, 'autoEdit', 'autoEdit')).toBe('default');
+    expect(agentModeFor('default', gemini, 'yolo', 'default')).toBe('default');
+    expect(agentModeFor('default', gemini, 'default', 'default')).toBeUndefined();
     const cursor = [{ id: 'agent', name: 'Agent' }, { id: 'plan', name: 'Plan' }, { id: 'ask', name: 'Ask' }];
     expect(agentModeFor('bypassPermissions', cursor, 'agent', 'agent')).toBeUndefined();
     expect(isNoAskMode({ id: 'bypass', name: 'Bypass Permissions' })).toBe(true);
@@ -75,7 +123,7 @@ describe('profiles', () => {
   });
 
   it('gets its agent’s modes', () => {
-    expect(providerModes('claude-code@work', CLAUDE).map((m) => m.id)).toEqual(['auto', 'bypassPermissions']);
+    expect(providerModes('claude-code@work', CLAUDE).map((m) => m.id)).toEqual(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
   });
 
   it('is listed by the runtime next to the built-ins, and dropped when its built-in is unknown', () => {

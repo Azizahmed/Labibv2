@@ -96,7 +96,7 @@ export const OFFICE_TOOLS = {
     { readOnly: true },
   ),
   safety_mode: tool(
-    'Suggest an approval mode for one bot, or for new bots ("default"). The only mode you can suggest is "auto" (Approve for me: it asks the person before it changes files or runs commands). Full access is only ever turned on by the person themselves. Always a card the person accepts, even in Auto.',
+    'Suggest an approval mode for one bot, or for new bots ("default"). The only mode you can suggest is "auto" (Auto: it goes ahead with safe actions and asks the person about the rest), and only for a bot on Full access; Ask first and Accept edits already ask more. Full access is only ever turned on by the person themselves. Always a card the person accepts, even in Auto.',
     {
       bot: z.string().min(1).max(200).describe('A bot by id or name, or "default" for the mode new bots start with'),
       mode: z.string().min(1).max(40).describe('"auto"'),

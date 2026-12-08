@@ -1,5 +1,6 @@
 /** In-memory AgentRuntime used by tests: streams a scripted turn incl. a permission request. */
-import { APPROVAL_MODES, mergeBuiltin, profileSpec } from '@appubot/agent-runtime';
+// LABIB: four permission choices
+import { APPROVAL_MODES, mergeBuiltin, profileSpec, providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { hasPermissionModes } from '@appubot/protocol';
 import type { AgentRuntime, CreateSessionOptions, PromptBlock, PromptResult, ProviderSpec, ProviderStatus, RuntimeHooks, SessionInfo } from '@appubot/agent-runtime';
 
@@ -10,6 +11,9 @@ export const FAKE_PROVIDERS: ProviderSpec[] = [
 
 /** session ids are unique across runtimes: a new core's runtime can't resume another one's sessions */
 let sessionSeq = 0;
+
+/** LABIB: the modes Claude Code and Codex report (each keeps its own: `providerModes`) */
+const OWN_MODES = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions', 'read-only', 'workspace-write', 'agent', 'agent-full-access'].map((id) => ({ id, name: id }));
 
 export class FakeRuntime implements AgentRuntime {
   sessions = new Map<string, SessionInfo>();
@@ -36,7 +40,11 @@ export class FakeRuntime implements AgentRuntime {
   /** the model offers fast mode (Claude Code's `fast` option) */
   fastOffered = true;
   /** the kind of tool the scripted turn asks permission for */
-  askKind: 'execute' | 'read' | 'edit' | 'question' = 'execute';
+  askKind: 'execute' | 'read' | 'edit' | 'delete' | 'fetch' | 'question' = 'execute';
+  /** LABIB: the files the scripted turn's ask touches (`PermissionAsk.paths`: Accept edits checks them) */
+  askPaths: string[] | undefined;
+  /** LABIB: the Labib tool the scripted turn's ask is for (`PermissionAsk.bridgeTool`) */
+  askBridgeTool: string | undefined;
   /** LABIB: the command the scripted turn asks to run (an outward one waits the countdown, labib/packages/outward) */
   askCommand = 'ls';
   /** what the last permission request was answered with */
@@ -106,10 +114,11 @@ export class FakeRuntime implements AgentRuntime {
     if (this.gate) await this.gate;
     const info: SessionInfo = {
       id, providerId: opts.providerId, cwd: opts.cwd, state: 'ready',
-      // like the real runtime: an agent without permission levels of its own is on AppuBot's two choices
+      // like the real runtime: an agent without permission levels of its own is on Labib's four choices
       ...(hasPermissionModes(opts.providerId)
-        ? { modes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }], currentModeId: 'default' }
-        : { modes: APPROVAL_MODES.map((m) => ({ ...m })), currentModeId: opts.modeId === 'auto' ? 'auto' : 'bypassPermissions' }),
+        // LABIB: (Claude Code's and Codex's own four, as the runtime offers them: their plans and the rest stay hidden)
+        ? { modes: providerModes(opts.providerId, OWN_MODES), currentModeId: 'default' }
+        : { modes: APPROVAL_MODES.map((m) => ({ ...m })), currentModeId: toOfferedMode(opts.providerId, opts.modeId) }),
       models: [{ id: 'm1', name: 'Model 1' }], currentModelId: opts.modelId ?? 'm1', commands: [],
       efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }],
       currentEffortId: opts.effortId ?? 'high',
@@ -160,6 +169,7 @@ export class FakeRuntime implements AgentRuntime {
       : {
           // LABIB: the command asked about (`askCommand`)
           sessionId, toolCallId: 't1', title: 'Run ls', kind: this.askKind, content: [], rawInput: { command: this.askCommand },
+          ...(this.askPaths ? { paths: this.askPaths } : {}), ...(this.askBridgeTool ? { bridgeTool: this.askBridgeTool } : {}),
           options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'reject', name: 'Reject', kind: 'reject_once' }],
         });
     this.lastChoice = choice;

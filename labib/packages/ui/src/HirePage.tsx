@@ -11,7 +11,7 @@ import { t } from '@appubot/chat-core';
 import { DEFAULT_FACE, LabibAvatar, lenient, shapeStyle, withExpression, type AvatarStyle } from '@labib/avatar';
 import {
   CATEGORIES, STEPS, TEMPERAMENTS, addSkill, canHire, categoryCounts, faceToStyle, goBack, goNext, goTo, greetingAs, initialHire,
-  nextStep, openChoices, openInterview, openLibrary, pickBuilt, pickScratch, pickStarter, prevStep, removeSkill, searchCards, setApproval,
+  APPROVALS, APPROVAL_MODE, nextStep, openChoices, openInterview, openLibrary, pickBuilt, pickScratch, pickStarter, prevStep, removeSkill, searchCards, setApproval,
   setFace, setLang, setName, setProvider, setQuery, setRole, setTemperament, setWork, skillChips, starterCards, styleToFace, updateDraft,
   type Approval, type Category, type Draft, type HireState, type Hired, type SkillChip, type StarterCard, type Step, type Temperament,
 } from '@labib/catalogue';
@@ -22,6 +22,9 @@ import { failureText, hireAgent } from './hireActions';
 import { closeHire, defaultEngine, showHirePage, usableProviders, type HireBridge } from './hireStore';
 import { useLang } from './lang';
 import { FullAccessNote } from './notices/FullAccessNote';
+import { PermissionCards } from './permissions';
+import { modeKindName } from './appWords';
+import type { PermissionChoice } from '@appubot/protocol';
 import { BuilderInterview } from './library/BuilderInterview';
 import type { AnyCall } from './library/builder';
 import { ConnectNeeds } from './library/ConnectNeeds';
@@ -321,7 +324,11 @@ function WorkStep({ page, update, bridge }: { page: HireState; update: Update; b
   const providers = usableProviders(bridge);
   // the engine the agent will run on: the one picked, else Settings' default (what Hire uses)
   const engine = page.providerId ?? defaultEngine(bridge);
-  const approvals: { id: Approval; label: string }[] = [{ id: 'auto', label: t('labib.agent.work.auto') }, { id: 'full', label: t('labib.agent.work.full') }];
+  // the four permission choices as cards, in the interface's language (the agent's settings show the same)
+  const approvals = APPROVALS.map((id) => {
+    const choice = APPROVAL_MODE[id] as PermissionChoice;
+    return { id, name: modeKindName(choice), description: t(`labib.app.mode.desc.${choice}`) };
+  });
   const edit = (f: (d: Draft) => Draft) => update((p) => updateDraft(p, f));
   return (
     <>
@@ -334,13 +341,7 @@ function WorkStep({ page, update, bridge }: { page: HireState; update: Update; b
       </div>
       <div>
         <span className="lb-label" id="lb-approvals">{t('labib.agent.work.approvals')}</span>
-        <div className="lb-chips" role="radiogroup" aria-labelledby="lb-approvals">
-          {approvals.map((a) => (
-            <button key={a.id} type="button" role="radio" className="lb-chip" aria-checked={page.approval === a.id} onClick={() => update((p) => setApproval(p, a.id))}>
-              <span>{a.label}</span>
-            </button>
-          ))}
-        </div>
+        <PermissionCards labelledBy="lb-approvals" cards={approvals} value={page.approval} onPick={(id) => update((p) => setApproval(p, id as Approval))} />
         {/* Full access on an engine whose commands the countdown can't hold: what can happen, blocking nothing */}
         <FullAccessNote providerId={engine} engine={providers.find((p) => p.id === engine)?.name} full={page.approval === 'full'} />
       </div>

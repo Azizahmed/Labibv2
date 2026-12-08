@@ -39,7 +39,7 @@ export default function Hire() {
   const catalogue = useMemo(() => bundledCatalogue(), []);
   const list = useMemo(() => hireables(catalogue, lang, bots), [catalogue, lang, bots]);
   const [open, setOpen] = useState<StarterCard | null>(null);
-  const [level, setLevel] = useState<Level>('asks');
+  const [level, setLevel] = useState<Level>('auto');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // the computer's agents, so "Runs on its own" can say when the engine's commands skip the countdown
@@ -55,7 +55,7 @@ export default function Hire() {
     haptics.tick();
     setOpen(card);
     // the starter's own: one that asks before it writes or runs anything asks; one that never needs to runs on its own
-    setLevel(card.asks.length > 0 ? 'asks' : 'own');
+    setLevel(card.asks.length > 0 ? 'auto' : 'bypassPermissions');
     setError(null);
   };
   // opened on one starter (the marketplace's Agents): its sheet comes up at once

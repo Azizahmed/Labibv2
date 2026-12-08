@@ -439,6 +439,10 @@
 | `apps/desktop/src/main/core/services/agentShare.test.ts` | ملف اختبار جديد: ما يُحزم وما لا يُحزم أبدًا، وملف مهارة يشبه السر، والمضيفون المسموحون، والحد، واللقطة، والإلغاء، والأدوار، وتكرار الاسم، والوضع التلقائي | يثبت مشاركة الوكيل | مشاركة الوكيل |
 | `apps/desktop/src/renderer/src/features/bots/ShareAgentDialog.tsx` | ملف جديد: «مشاركة الوكيل» من لوحة الوكيل: ما سيُرسَل بالضبط، ثم «أنشئ رابطًا» أو «احفظه ملفًا»، و«انسخ الرابط» (ومعه `BotPanel.tsx` و`MainLayout.tsx` و`icons.tsx` في صفوفها) | مشاركة الوكيل | مشاركة الوكيل |
 | `apps/desktop/src/renderer/src/features/bots/AddSharedAgentDialog.tsx` | ملف جديد: «إضافة وكيل مشترك» من المتجر › الوكلاء ومن `labib://agent/add`: رابط أو ملف، ثم الوكيل كاملًا، ثم «إضافة إلى لبيب» (ومعه `MarketAgents.tsx` و`App.tsx` و`deeplinks.ts` و`preload` في صفوفها) | إضافة وكيل شاركه أحدهم | مشاركة الوكيل |
+| `packages/chat-core/src/providers.ts` | `permissionModeKind` و`shownMode` و`genericModeId` بالخيارات الأربعة (`permissionChoiceOf` من `@appubot/protocol`): يستأذن أولًا، قبول التعديلات، تلقائي، وصول كامل | أربعة خيارات للأذونات على كل محرّك | الخيارات الأربعة للأذونات |
+| `packages/chat-core/src/providers.test.ts` | اختبارات الخيارات الأربعة لـClaude Code وCodex وغيرهما | يثبت الخيارات الأربعة | الخيارات الأربعة للأذونات |
+| `apps/desktop/src/main/core/gateway.test.ts` | وكيل يغيّر خيار وكيل آخر إلى ما هو أوسع يظهر بطاقة للشخص، وإلى ما هو أضيق يُطبَّق دونها | يثبت أن التوسيع يحتاج الشخص | الخيارات الأربعة للأذونات |
+| `apps/desktop/src/main/core/services/chat.otherAgents.test.ts` | «يستأذن أولًا» و«قبول التعديلات» يطبّقهما لبيب على محرّك عام وعلى OpenCode، والخيار يبقى حين ينتقل الوكيل إلى محرّك آخر | يثبت ما يطبّقه لبيب | الخيارات الأربعة للأذونات |
 
 ## سجل الدمج
 

@@ -66,8 +66,11 @@ describe('agent profiles and permission modes', () => {
     expect(agentDisplayName(all[2]!, all)).toBe('Codex');
   });
 
-  it('shows a saved mode as the agent\'s own mode of the same kind', () => {
-    const codex = [{ id: 'agent' }, { id: 'agent-full-access' }];
+  // LABIB: four permission choices
+  it('shows a saved mode as the agent\'s own mode for the same choice', () => {
+    const codex = [{ id: 'read-only' }, { id: 'workspace-write' }, { id: 'agent' }, { id: 'agent-full-access' }];
+    expect(shownMode(codex, 'default')).toBe('read-only');
+    expect(shownMode(codex, 'acceptEdits')).toBe('workspace-write');
     expect(shownMode(codex, 'auto')).toBe('agent');
     expect(shownMode(codex, 'bypassPermissions')).toBe('agent-full-access');
     expect(shownMode(codex, 'agent')).toBe('agent');
@@ -76,11 +79,16 @@ describe('agent profiles and permission modes', () => {
   });
 
   it('stores modes as Claude Code ids', () => {
+    // LABIB: four permission choices
+    expect(genericModeId('read-only')).toBe('default');
+    expect(genericModeId('workspace-write')).toBe('acceptEdits');
     expect(genericModeId('agent')).toBe('auto');
     expect(genericModeId('agent-full-access')).toBe('bypassPermissions');
     expect(genericModeId('bypassPermissions')).toBe('bypassPermissions');
     expect(genericModeId('plan')).toBe('plan');
-    expect(permissionModeKind('agent-full-access')).toBe('bypass');
+    // LABIB: four permission choices
+    expect(permissionModeKind('agent-full-access')).toBe('bypassPermissions');
+    expect(permissionModeKind('acceptEdits')).toBe('acceptEdits');
     expect(permissionModeKind('plan')).toBeUndefined();
   });
 });
