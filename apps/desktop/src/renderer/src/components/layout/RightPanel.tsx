@@ -135,10 +135,10 @@ export function RightPanel() {
         {bot && !inGroup ? (
           <div className="-mt-3 flex shrink-0 flex-col items-center px-4 pb-4">
             <BotHero bot={bot} working={working} />
-            <div className="mt-3"><PanelTabs items={tops} value={top} onChange={(t) => ui.openRight(t === 'advanced' ? lastAdvanced : t)} /></div>
+            <div className="mt-3"><PanelTabs label={t('labib.app.panel.tabs')} items={tops} value={top} onChange={(t) => ui.openRight(t === 'advanced' ? lastAdvanced : t)} /></div>
             {top === 'advanced' ? (
               // 8px into the side padding each way: the five fit on one line at the panel's own width (they wrap in a narrower one)
-              <div className="-mx-2 mt-1.5 max-w-[calc(100%+16px)]"><PanelTabs small items={said(ADVANCED) /* LABIB: in the interface's language */} value={tab} onChange={(t) => ui.openRight(t)} /></div>
+              <div className="-mx-2 mt-1.5 max-w-[calc(100%+16px)]"><PanelTabs small label={t('labib.app.panel.advancedTabs')} items={said(ADVANCED) /* LABIB: in the interface's language */} value={tab} onChange={(t) => ui.openRight(t)} /></div>
             ) : null}
           </div>
         ) : null}

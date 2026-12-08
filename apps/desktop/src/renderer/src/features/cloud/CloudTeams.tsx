@@ -15,6 +15,7 @@ import { AlertTriangle, ChevronDown, Copy, KeyRound, LogOut, Minus, MoreHorizont
 import { Badge, Button, CachedImg, Dialog, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { ui } from '../../lib/store';
+import { Segmented } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 import { SettingsGroup } from '../settings/sections/shared';
 import { TEAM_LOGINS_TITLE, TEAM_PEOPLE_TITLE } from '../settings/nav';
 import {
@@ -323,10 +324,12 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
       <div className="squircle overflow-hidden rounded-card bg-surface shadow-raised">
         <div className="flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-3 py-2.5">
           {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
-          <div role="tablist" aria-label={tr('labib.team.people')} className="flex gap-0.5">
-            <TabButton on={tab === 'all'} onClick={() => setTab('all')} label={tr('labib.team.everyone')} count={everyone} />
-            {admin && invitedCount ? <TabButton on={tab === 'invited'} onClick={() => setTab('invited')} label={tr('labib.team.invited')} count={invitedCount} /> : null}
-          </div>
+          {/* LABIB: the app's one bar (@labib/ui Segmented, wave 4) */}
+          <Segmented kind="tabs" size="sm" label={tr('labib.team.people')} value={tab} onChange={setTab}
+            items={[
+              { id: 'all' as const, label: tr('labib.team.everyone'), extra: <span className="text-muted tabular-nums">{everyone}</span> },
+              ...(admin && invitedCount ? [{ id: 'invited' as const, label: tr('labib.team.invited'), extra: <span className="text-muted tabular-nums">{invitedCount}</span> }] : []),
+            ]} />
           <span className="flex-1" />
           <label className="relative w-56 max-w-[45%]">
             {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
@@ -387,21 +390,6 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
       </div>
       <RemoveDialog view={view} t={t} removing={removing} onClose={() => setRemoving(null)} />
     </SettingsGroup>
-  );
-}
-
-function TabButton({ on, onClick, label, count }: { on: boolean; onClick: () => void; label: string; count: number }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={on}
-      onClick={onClick}
-      className={cn('ab-pill squircle h-7 rounded-md px-2.5 text-copy outline-none focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)]', on ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
-    >
-      {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
-      {label}<span className="ms-1.5 text-muted tabular-nums">{count}</span>
-    </button>
   );
 }
 

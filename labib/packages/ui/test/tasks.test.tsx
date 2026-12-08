@@ -183,9 +183,9 @@ describe('the page', () => {
     const out = page();
     expect(out).toContain('My tasks');
     expect(out.match(/role="tab"/g)).toHaveLength(2);
-    expect(out).toContain('>Tasks</button>');
-    expect(out).toContain('>Calendar</button>');
-    expect(out).not.toContain('>Schedule</button>');
+    expect(out).toContain('>Tasks</span></button>');
+    expect(out).toContain('>Calendar</span></button>');
+    expect(out).not.toContain('>Schedule</span></button>');
     expect(out).not.toMatch(/gantt/i);
     for (const c of ['Name', 'Assignee', 'Priority', 'Due', 'Team']) expect(out).toContain(`role="columnheader" class="lb-tasks-cell">${c}<`);
     for (const g of ['To do', 'In progress', 'Done']) expect(out).toContain(g);
@@ -371,7 +371,7 @@ describe('the pickers (finding #69)', () => {
     expect(out).toMatch(/aria-selected="true"[^>]*data-time="17:00"/);
     expect(out).toContain('>All day</button>');
     expect(out).toContain('aria-label="Length"');
-    expect(out).toMatch(/aria-pressed="true"[^>]*><bdi>1 h<\/bdi>/);
+    expect(out).toMatch(/role="radio" aria-checked="true"[^>]*data-id="60"[^>]*>.*?>1 h<\/span>/);
     expect(out).not.toContain('type="date"');
     // with no time, no lengths
     expect(renderToStaticMarkup(h(DateTimePanel, { due: '2026-12-02', today: TODAY, onChange: () => {}, onDone: () => {} }))).not.toContain('aria-label="Length"');
@@ -454,12 +454,14 @@ describe('calendar sync in the page (finding #67)', () => {
 });
 
 describe('the tabs\' icons (finding #70)', () => {
-  it('take the app\'s icon colour: no purple, no pink', () => {
-    const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
-    const tabs = css.split('\n').filter((l) => l.includes('.lb-tasks-tab'));
-    expect(tabs.join('\n')).not.toMatch(/#a855f7|#ec4899/i);
-    expect(css).toContain('.lb-tasks-tab svg { color: inherit; }');
-    expect(css).toMatch(/\.lb-tasks-tab \{[^}]*color: var\(--ab-muted\)/);
+  it('take the app\'s icon colour: no purple, no pink (the tabs are the app\'s one bar, Segmented)', () => {
+    const css = readFileSync(join(__dirname, '../src/segmented/segmented.css'), 'utf8');
+    expect(css).not.toMatch(/#a855f7|#ec4899/i);
+    // the icon sets no colour of its own: it takes the entry's, muted until chosen
+    expect(css).not.toMatch(/\.lb-seg-icon[^{]*\{[^}]*color:/);
+    expect(css).toMatch(/\.lb-seg-item \{[^}]*color: var\(--ab-muted\)/);
+    const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
+    expect(out).toMatch(/role="tablist"[^>]*class="lb-seg"/);
   });
 });
 
@@ -493,7 +495,7 @@ describe('In progress: the board, the drop, the status menu and the keys', () =>
       const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
       // the board is the Tasks tab's first layout; the columns are in reading order (the grid puts the first at the start side)
       expect([...out.matchAll(/class="lb-tasks-col" data-status="(\w+)"/g)].map((m) => m[1])).toEqual(['todo', 'in_progress', 'done']);
-      expect(out).toMatch(/aria-pressed="true" data-layout="board"/);
+      expect(out).toMatch(/role="radio" aria-checked="true"[^>]*data-id="board"/);
       expect(out.match(/class="lb-tasks-card"/g)).toHaveLength(items.length);
       expect(out.match(/draggable="true"/g)).toHaveLength(items.length);
       expect(out).toContain(lang === 'ar' ? 'ضمن «Website assets»' : 'Under “Website assets”');

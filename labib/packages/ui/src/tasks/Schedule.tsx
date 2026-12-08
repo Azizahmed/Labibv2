@@ -18,6 +18,7 @@ import type { Task, TaskPatch } from '@appubot/protocol';
 import { useLang } from '../lang';
 import { TASK_DRAG_TYPE, changeTask, setTasksUi, useTasksUi, type TasksBridge } from './host';
 import { ChevronEnd, ChevronStart, Clock } from './icons';
+import { Segmented } from '../segmented';
 import {
   HOUR_PX, clockStyle, dayNumber, durationWords, layoutDay, longDay, minutesOf, monthGrid, monthTitle, shiftAnchor, tasksByDay, timeAt, timeWords,
   weekDays, weekdayNames,
@@ -113,11 +114,8 @@ export function Schedule({ bridge }: { bridge: TasksBridge }) {
   return (
     <div className="lb-tasks-schedule">
       <div className="lb-tasks-caltool">
-        <div className="lb-tasks-seg" role="group" aria-label={t('labib.tasks.view.schedule')}>
-          {(['month', 'week'] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => go({ mode: m })}>{t(`labib.tasks.${m}`)}</button>
-          ))}
-        </div>
+        <Segmented size="sm" label={t('labib.tasks.view.schedule')} value={mode} onChange={(m) => go({ mode: m })}
+          items={(['month', 'week'] as const).map((m) => ({ id: m, label: t(`labib.tasks.${m}`) }))} />
         <button type="button" className="lb-tasks-calnav" aria-label={t('labib.tasks.prev')} onClick={() => go({ anchor: shiftAnchor(anchor, mode, -1) })}><ChevronStart size={16} /></button>
         <button type="button" className="lb-tasks-calnav" aria-label={t('labib.tasks.next')} onClick={() => go({ anchor: shiftAnchor(anchor, mode, 1) })}><ChevronEnd size={16} /></button>
         <button type="button" className="lb-tasks-today" onClick={() => go({ anchor: today })}>{t('labib.tasks.goToday')}</button>

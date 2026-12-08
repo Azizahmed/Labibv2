@@ -1,0 +1,108 @@
+/*
+ * Segmented (Segmented.tsx): a shaded rounded bar, the chosen entry a filled block inside it. Taken from the owner's
+ * Light / Dark / System example (2026-12-08): in dark the bar is a shade lighter than the page and the block darker
+ * than the bar; in light the bar is a grey shade and the block the raised white (the Labib theme's own cream), lifted a
+ * hair. Always rounded rectangles, whatever the Buttons shape in Appearance (a block, not a pill). The colours are the
+ * theme's tokens, so it follows the original look and the Labib theme. Unlayered: a caller's classes place it only.
+ */
+.lb-seg {
+  --lb-seg-bar: color-mix(in srgb, var(--ab-fg) 5.5%, transparent);
+  --lb-seg-block: var(--ab-tone-raised, #fff);
+  --lb-seg-lift: 0 0 0 .5px color-mix(in srgb, var(--ab-fg) 9%, transparent), 0 1px 2px color-mix(in srgb, var(--ab-fg) 10%, transparent);
+  --lb-seg-h: 30px;
+  --lb-seg-pad: 12px;
+  --lb-seg-size: var(--text-ui, 13px);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--lb-seg-bar);
+  vertical-align: middle;
+  /* a row wider than its room scrolls sideways rather than wrapping into a second bar */
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-app-region: no-drag;
+}
+.lb-seg::-webkit-scrollbar { display: none; }
+.dark .lb-seg {
+  --lb-seg-bar: color-mix(in srgb, var(--ab-fg) 5%, transparent);
+  --lb-seg-block: rgba(0, 0, 0, .42);
+  --lb-seg-lift: inset 0 0 0 .5px rgba(255, 255, 255, .035);
+}
+.lb-seg[data-size='sm'] { --lb-seg-h: 26px; --lb-seg-pad: 10px; --lb-seg-size: var(--text-note, 12px); border-radius: 10px; padding: 2px; }
+.lb-seg[data-size='lg'] { --lb-seg-h: 34px; --lb-seg-pad: 14px; --lb-seg-size: var(--text-copy, 14px); border-radius: 13px; }
+.lb-seg[data-fill] { display: flex; width: 100%; }
+.lb-seg[data-fill] .lb-seg-item { flex: 1 1 0%; min-width: 0; }
+
+.lb-seg-wrap { display: contents; }
+
+.lb-seg-item {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--lb-seg-h);
+  padding-inline: var(--lb-seg-pad);
+  margin: 0;
+  border: 0;
+  border-radius: calc(var(--lb-seg-h) * .3);
+  background: transparent;
+  color: var(--ab-muted);
+  font: inherit;
+  font-size: var(--lb-seg-size);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: color 120ms ease, background-color 120ms ease;
+  -webkit-app-region: no-drag;
+}
+.lb-seg-item:hover:not(:disabled) { color: var(--ab-fg); }
+.lb-seg-item[data-on] {
+  background: var(--lb-seg-block);
+  color: var(--ab-fg);
+  font-weight: 600;
+  box-shadow: var(--lb-seg-lift);
+}
+.lb-seg-item:disabled { opacity: .45; cursor: default; }
+/* keyboard focus: a ring inside the entry, clear of the bar's edge */
+.lb-seg-item:focus-visible { box-shadow: var(--lb-seg-lift), inset 0 0 0 1.5px var(--ab-ring, color-mix(in srgb, var(--ab-fg) 35%, transparent)); }
+
+.lb-seg-icon { display: inline-flex; flex: none; align-items: center; }
+.lb-seg-icon svg { width: 15px; height: 15px; }
+.lb-seg[data-size='sm'] .lb-seg-icon svg { width: 13px; height: 13px; }
+
+/* the words, and under them a hidden semibold copy that holds the width the chosen one needs */
+.lb-seg-text { display: inline-flex; flex-direction: column; align-items: center; min-width: 0; }
+.lb-seg-text::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+.lb-seg[data-fill] .lb-seg-text { overflow: hidden; text-overflow: ellipsis; }
+
+.lb-seg-badge {
+  min-width: 16px;
+  padding-inline: 5px;
+  border-radius: 9999px;
+  background: var(--ab-accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.lb-seg-extra { display: inline-flex; align-items: center; font-weight: 500; }
+/* an entry that is its icon alone: square-ish, the icon centred */
+.lb-seg-item[data-bare] { min-width: var(--lb-seg-h); padding-inline: 0; }

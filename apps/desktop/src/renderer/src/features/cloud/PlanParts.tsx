@@ -37,7 +37,7 @@ export function CloudTile({ team, size = 40, warn, className }: { team?: string 
 }
 
 /**
- * A team itself (its page's header, an invite, its payments): Labib's logo (LABIB: `LogoMark`, the mark or the owl with the
+ * A team itself (its page's header, an invite, its payments): Labib's logo (LABIB: `LogoMark`, the brand kit's mark in every
  * look, in place of AppuBot's visor and eyes) on the team's own colour (`teamTint`, from its name), the tile's shape, so each team has its own colour. Its computer is a
  * `CloudTile` in that colour.
  * `warn` rings it amber (on hold or suspended: the switcher).

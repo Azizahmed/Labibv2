@@ -54,6 +54,7 @@
     "./folders": "./src/folders/index.tsx",
     "./chatLook": "./src/chatLook/index.ts",
     "./theme": "./src/theme/index.ts",
+    "./segmented": "./src/segmented/index.ts",
     "./titleBar": "./src/titleBar/index.ts",
     "./titleBarColors": "./src/titleBar/colors.ts",
     "./settingsGroups": "./src/settingsGroups/index.ts",

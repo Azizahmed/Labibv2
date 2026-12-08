@@ -80,6 +80,7 @@ export function AboutSection() {
       {/* the app: its icon, its name over its version, and where its update stands in one quiet line; the button sits
           level with the middle of the card */}
       <SettingsCard divided={false} className={cn(SETTINGS_ROW, 'flex items-center gap-4')}>
+        {/* LABIB: the new brand kit's mark (the app icon's), in every look (wave 4) */}
         <Logo size={48} className="shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           {/* LABIB: in the interface's language, the version kept whole */}

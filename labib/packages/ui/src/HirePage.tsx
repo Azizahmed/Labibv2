@@ -30,6 +30,7 @@ import type { AnyCall } from './library/builder';
 import { ConnectNeeds } from './library/ConnectNeeds';
 import { AppsEditor, KnowledgeEditor, PartsSummary, RoutinesEditor } from './library/Parts';
 import { styleOfFace } from './teams';
+import { Segmented } from './segmented';
 import './ui.css';
 import './library/library.css';
 
@@ -224,16 +225,12 @@ function Library({ page, cards, shelf, setShelf, update, available }: {
           update((p) => pickStarter(p, shown[0]!, available));
         }}
       />
-      <div className="lb-shelves" role="radiogroup" aria-label={t('labib.library.shelves')}>
-        <button type="button" role="radio" className="lb-chip lb-shelf" aria-checked={shelf === null} onClick={() => setShelf(null)}>
-          <span>{t('labib.library.all')}</span><span className="lb-count">{cards.length}</span>
-        </button>
-        {CATEGORIES.map((c) => (
-          <button key={c} type="button" role="radio" className="lb-chip lb-shelf" data-shelf={c} aria-checked={shelf === c} onClick={() => setShelf(c)}>
-            <span>{t(`labib.library.cat.${c}`)}</span><span className="lb-count">{counts[c]}</span>
-          </button>
-        ))}
-      </div>
+      {/* the shelves in the app's one bar (./segmented, wave 4), each with its count */}
+      <Segmented className="lb-shelves" label={t('labib.library.shelves')} value={shelf ?? 'all'} onChange={(id) => setShelf(id === 'all' ? null : id)}
+        items={[
+          { id: 'all' as const, label: t('labib.library.all'), extra: <span className="lb-count">{cards.length}</span> },
+          ...CATEGORIES.map((c) => ({ id: c, label: t(`labib.library.cat.${c}`), extra: <span className="lb-count">{counts[c]}</span> })),
+        ]} />
       <div className="lb-cards">
         {shown.map((c) => (
           <article key={c.id} className="lb-card lb-libcard" data-starter={c.id} data-category={c.category} lang={c.lang} dir={c.lang === 'ar' ? 'rtl' : 'ltr'}>
@@ -278,17 +275,12 @@ function WhoStep({ page, update, chips }: { page: HireState; update: Update; chi
         <p className="lb-hint">{t('labib.agent.who.workHint')}</p>
       </div>
       <div>
-        <span className="lb-label" id="lb-manner">{t('labib.agent.who.manner')}</span>
-        <div className="lb-chips" role="radiogroup" aria-labelledby="lb-manner">
-          {TEMPERAMENTS.map((m: Temperament) => (
-            <button key={m} type="button" role="radio" className="lb-chip" aria-checked={d.temperament === m} onClick={() => update((p) => setTemperament(p, m))}>
-              <span>{t(`labib.agent.manner.${m}`)}</span>
-            </button>
-          ))}
-          <button type="button" role="radio" className="lb-chip" aria-checked={d.temperament === undefined} onClick={() => update((p) => setTemperament(p, undefined))}>
-            <span>{t('labib.agent.who.blank')}</span>
-          </button>
-        </div>
+        <span className="lb-label">{t('labib.agent.who.manner')}</span>
+        <Segmented label={t('labib.agent.who.manner')} value={d.temperament ?? 'blank'} onChange={(m) => update((p) => setTemperament(p, m === 'blank' ? undefined : m))}
+          items={[
+            ...TEMPERAMENTS.map((m: Temperament) => ({ id: m, label: t(`labib.agent.manner.${m}`) })),
+            { id: 'blank' as const, label: t('labib.agent.who.blank') },
+          ]} />
       </div>
       <div>
         <span className="lb-label">{t('labib.agent.who.skills')}</span>

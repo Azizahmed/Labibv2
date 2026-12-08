@@ -98,7 +98,7 @@ describe('the new-agent page', () => {
     expect(out).toContain('1. Job');
     expect(out).toContain('3. How it works');
     expect(out.match(/data-starter="/g)).toHaveLength(23);
-    for (const c of ['creators', 'business', 'work', 'study', 'home']) expect(out).toContain(`data-shelf="${c}"`);
+    for (const c of ['creators', 'business', 'work', 'study', 'home']) expect(out).toContain(`data-id="${c}"`);
     expect(out).toContain('Search the library');
     expect(out.match(/data-part="skills"/g)).toHaveLength(23);
     expect(out.match(/data-part="knowledge"/g)).toHaveLength(23);
