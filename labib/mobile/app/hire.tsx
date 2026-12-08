@@ -2,7 +2,8 @@
  * Hire a bot (getstream.io/blog/build-grok-bot's "Hire a bot" modal, from Team): the starters of Labib's catalogue,
  * each with its face, name, role and skills, in the app's language. A tap opens one: how it works, its skills, the apps
  * it connects to and its routines (the desktop Marketplace's brief), how it runs (its approval level), and Hire, which makes it the way the desktop's new-agent page does (`hireStarter`: the
- * starter's soul, face and skills, all or nothing), then opens its chat.
+ * starter's soul, face and skills, all or nothing), then opens its chat. Under the starters, Add a shared agent
+ * (app/agent/add).
  */
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -15,6 +16,7 @@ import { bundledCatalogue } from '../src/platform/catalogue';
 import { canChange, engines, hire } from '../src/platform/team';
 import { BotFace } from '../src/ui/BotFace';
 import { useApp, useWords } from '../src/ui/hooks';
+import { Icon } from '../src/ui/Icon';
 import { AppText, Button, Header, Pill, Screen } from '../src/ui/kit';
 import { Sheet } from '../src/ui/Sheet';
 import { LevelChoice, LevelWarning } from '../src/ui/team';
@@ -92,6 +94,16 @@ export default function Hire() {
         data={list}
         keyExtractor={(h) => h.card.id}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}
+        ListFooterComponent={
+          <Pressable accessibilityRole="button" accessibilityLabel={t('agentShare.add.row')} onPress={() => router.push('/agent/add')} style={({ pressed }) => [s.card, s.shared, pressed && { backgroundColor: c.surface2 }]}>
+            <Icon name="link" size={22} color={c.fg2} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText weight="semibold">{t('agentShare.add.row')}</AppText>
+              <AppText size="small" tone="muted">{t('agentShare.add.row.hint')}</AppText>
+            </View>
+            <Icon name="chevron-right" size={18} color={c.faint} />
+          </Pressable>
+        }
         renderItem={({ item: { card, hired } }) => (
           <Pressable accessibilityRole="button" accessibilityLabel={`${card.name}. ${card.role}`} onPress={() => show(card)} style={({ pressed }) => [s.card, pressed && { backgroundColor: c.surface2 }]}>
             <BotFace bot={faceOf(card)} size={56} />
@@ -174,6 +186,8 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.card,
     backgroundColor: t.c.raised, borderWidth: 0.5, borderColor: t.c.hairline,
   },
+  // LABIB: Add a shared agent, under the starters
+  shared: { marginTop: space.md, backgroundColor: 'transparent', borderStyle: 'dashed', borderWidth: 1.5, borderColor: t.c.border },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   chip: { backgroundColor: t.c.surface2, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2, maxWidth: 180 },
 }));
