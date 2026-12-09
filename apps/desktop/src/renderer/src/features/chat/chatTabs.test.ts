@@ -200,6 +200,16 @@ describe("the chat's tabs (wave 4)", async () => {
     expect(css).toMatch(/\.lb-tab\[data-on\]:not\(\[data-fixed\]\) \{ min-width: 112px; \}/);
   });
 
+  // re-check of b849cc9: with "·" and "Home" in `display: contents` spans their text ran together in one flex item, so
+  // the tab's gap fell before the dot only ("Assistant ·Home", «Assistant ·الرئيسية»)
+  it('reads "Name · Home" with the gap on both sides of the dot', async () => {
+    const { HOME_FULL_ONLY } = await import('./ChatTabs');
+    expect(HOME_FULL_ONLY.split(/\s+/)).not.toContain('contents');
+    const html = tabsHtml();
+    // the dot and "Home" are flex items of their own, each a sibling of the name
+    expect(html).toContain(`<span aria-hidden="true" class="text-muted ${HOME_FULL_ONLY}">·</span><span class="${HOME_FULL_ONLY}">Home</span>`);
+  });
+
   it('puts the "+" right after Home, named and with a tooltip, before the other tabs', async () => {
     ui.openTab('b1', older.id);
     const html = tabsHtml();

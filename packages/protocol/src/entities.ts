@@ -383,6 +383,12 @@ export const ThreadSchema = z.object({
    * it keeps `lastActiveAt` 0 so an app that predates the mark never opens it as the chat either.
    */
   voice: z.boolean().optional(),
+  /**
+   * LABIB: a thread the desktop's new tab started (wave 5 fix: "+", Ctrl+N, the panel's New thread, `threads.start`
+   * `quiet`). Its bot never opens it, from any path (an app showing it empty asks `threads.start` again without
+   * `quiet`): it stays "New thread", with no turn spent, until the person writes.
+   */
+  quiet: z.boolean().optional(),
   /** a goal it works toward on its own (`start_goal`) */
   goal: GoalSchema.optional(),
   lastMessagePreview: z.string().default(''),
