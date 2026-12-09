@@ -253,8 +253,9 @@ export function createHandlers(g: MockGateway): Handlers {
     'threads.start': (p) => {
       const cur = currentChat(g.db.threads, p.botId);
       // an empty current thread is reused
-      if (!p.fresh && cur && !g.threadMessages(cur.id).length) return g.patchThread(cur.id, { lastActiveAt: Date.now() });
-      return newThread(p.botId);
+      if (!p.fresh && cur && !g.threadMessages(cur.id).length) return g.patchThread(cur.id, { lastActiveAt: Date.now(), ...(p.quiet ? { quiet: true } : {}) });
+      const made = newThread(p.botId);
+      return p.quiet ? g.patchThread(made.id, { quiet: true }) : made;
     },
     'threads.history': (p) => {
       g.thread(p.id);

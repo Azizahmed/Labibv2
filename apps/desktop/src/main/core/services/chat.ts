@@ -578,7 +578,9 @@ export class ChatService {
    * replaces is left (see `leave`). The bot opens the thread itself (`openThread`), so it never sits empty.
    * LABIB: `fresh` (wave 5, the desktop's "+" tab): a new thread even when the current one is untouched. `quiet`
    * (wave 5 fix, the desktop's new thread tab): the bot doesn't open it (no turn spent, its title stays "New thread"
-   * until the person's first message); it answers once the person has written.
+   * until the person's first message); it answers once the person has written. The thread is marked `quiet`, so a
+   * later `threads.start` without it (the window's ThreadView asks for the empty thread it shows) doesn't open it
+   * either.
    */
   startThread(botId: string, source: 'desktop' | 'mobile' = 'desktop', fresh = false, quiet = false): Thread {
     const bot = this.ctx.s.bots.require(botId);
@@ -587,10 +589,11 @@ export class ChatService {
     const prevRun = prev && this.runs.get(prev.id);
     if (!fresh && prev && threads.isUntouched(prev.id) && !prevRun?.queue.length) {
       // one still empty (from before the bot opened threads, or its opening line couldn't be said then) is opened now
+      if (quiet && !prev.quiet && threads.isEmpty(prev.id)) threads.update(prev.id, { quiet: true }, false);
       if (!quiet) this.openThread(prev, bot);
       return threads.require(prev.id);
     }
-    const thread = threads.create({ botId: bot.id, source });
+    const thread = threads.create({ botId: bot.id, source, ...(quiet ? { quiet: true } : {}) });
     if (prev) this.leave(prev);
     this.warmThread(thread, bot);
     if (!quiet) this.openThread(thread, bot);
@@ -608,6 +611,8 @@ export class ChatService {
     // LABIB: nor in the voice conversation (wave 4): the person speaks first there
     if (!this.ctx.deps.threadOpeners || thread.source === 'channel' || thread.source === 'group' || thread.voice) return;
     if (!this.ctx.s.threads.isEmpty(thread.id)) return;
+    // LABIB (wave 5 fix): a thread the desktop's new tab started stays quiet until the person writes (`Thread.quiet`)
+    if (this.ctx.s.threads.get(thread.id)?.quiet) return;
     const run = this.run(thread.id);
     if (run.inflight || run.queue.length) return;
     if (this.ctx.s.appUpdate?.stopped || !this.ctx.s.system.cloudWorking()) return;

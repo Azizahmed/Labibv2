@@ -55,8 +55,11 @@ export function HomeFace({ bot }: { bot: Bot }) {
 }
 /** Home's name: cut shorter in a short bar, gone in a very short one (the tab is then its picture alone) */
 export const HOME_NAME = 'max-w-36 truncate font-semibold @max-[420px]/tabs:max-w-24 @max-[300px]/tabs:hidden';
-/** what only a roomy bar shows: "· Home" */
-export const HOME_FULL_ONLY = 'contents @max-[420px]/tabs:hidden';
+/**
+ * what only a roomy bar shows: "· Home". Each part stays a flex item of its own, never `display: contents` (its text
+ * would join the next part's in one anonymous item, and the tab's gap would no longer fall between them: "·Home")
+ */
+export const HOME_FULL_ONLY = '@max-[420px]/tabs:hidden';
 /** Labib's own agent's badge beside the name: goes with the name */
 export const HOME_MARK = 'contents @max-[300px]/tabs:hidden';
 

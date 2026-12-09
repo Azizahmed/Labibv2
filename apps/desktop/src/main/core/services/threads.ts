@@ -26,6 +26,8 @@ export interface CreateThreadOptions {
   source?: Thread['source']; routineId?: string; channel?: string; groupId?: string; groupChatId?: string;
   /** LABIB: the agent's voice conversation (`Thread.voice`, wave 4) */
   voice?: boolean;
+  /** LABIB: never opened by its bot (`Thread.quiet`, wave 5 fix) */
+  quiet?: boolean;
 }
 
 export class ThreadsService {
@@ -137,6 +139,7 @@ export class ThreadsService {
       groupId: o.groupId,
       ...(o.groupChatId ? { groupChatId: o.groupChatId } : {}),
       ...(o.voice ? { voice: true } : {}),
+      ...(o.quiet ? { quiet: true } : {}),
       createdAt: now,
       updatedAt: now,
       // a thread started now is its bot's current one; a group thread never is: 0, which older apps (whose

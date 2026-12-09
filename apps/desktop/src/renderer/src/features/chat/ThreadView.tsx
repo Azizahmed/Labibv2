@@ -176,16 +176,19 @@ export function ThreadView() {
   const botId = bot?.id;
   const threadId = thread?.id;
   const idle = !thread || thread.status === 'idle';
+  // LABIB (wave 5 fix): a thread the new tab started ("+", Ctrl+N, New thread) waits for the person (`Thread.quiet`;
+  // the core won't open it either)
+  const quietTab = !!thread?.quiet;
   const isCurrent = useStore((s) => !!botId && (!threadId || currentChat(s.threads, botId)?.id === threadId));
   useEffect(() => {
-    if (!botId || !connected || !idle || !isCurrent || !(isEmpty || !threadId)) return;
+    if (!botId || !connected || !idle || quietTab || !isCurrent || !(isEmpty || !threadId)) return;
     // a thread still on its way to the computer (New thread just pressed) is opened by that very call
     if (threadId?.startsWith('local:')) return;
     const key = threadId ?? `bot:${botId}`;
     if (opened.current.has(key)) return;
     opened.current.add(key);
     void rpc('threads.start', { botId }).catch(() => undefined);
-  }, [botId, threadId, connected, idle, isCurrent, isEmpty]);
+  }, [botId, threadId, connected, idle, quietTab, isCurrent, isEmpty]);
 
   if (!bot) {
     return (
