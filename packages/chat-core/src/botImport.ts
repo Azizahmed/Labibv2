@@ -229,15 +229,21 @@ export function parseImport(raw: string): ImportFile {
   return { from: top ? line(top.from, 60) : '', bots, notes };
 }
 
-/** A name for an imported bot that no bot here has yet: "Ada", else "Ada (imported)", "Ada (imported 2)"… */
-export function importName(name: string, taken: string[]): string {
+/** "imported", "imported 2"…: the English mark an imported bot's taken name gets */
+const importedMark = (i: number): string => (i === 1 ? 'imported' : `imported ${i}`);
+
+/**
+ * A name for an imported bot that no bot here has yet: "Ada", else "Ada (imported)", "Ada (imported 2)"…
+ * LABIB: `mark` gives that word in the interface's language («مستورد»).
+ */
+export function importName(name: string, taken: string[], mark: (i: number) => string = importedMark): string {
   const has = (n: string) => taken.some((t) => t.trim().toLowerCase() === n.toLowerCase());
   if (!has(name)) return name;
   for (let i = 1; i < 50; i++) {
-    const n = `${name} (${i === 1 ? 'imported' : `imported ${i}`})`;
+    const n = `${name} (${mark(i)})`;
     if (!has(n)) return n;
   }
-  return `${name} (imported ${Date.now() % 1000})`;
+  return `${name} (${mark(Date.now() % 1000)})`;
 }
 
 /** The imported facts as a MEMORY.md of our own (dated entries, repeats dropped); '' when there are none. */

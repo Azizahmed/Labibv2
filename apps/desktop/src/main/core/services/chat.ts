@@ -39,6 +39,9 @@ import type { Answerer } from './agentBridge'; // LABIB: who answered a card
 // LABIB: a shell command that sends, posts, pays or deletes waits the countdown with Undo (labib/packages/outward)
 import { CLAUDE_ASK_RULES, commandSpec } from '@labib/outward';
 
+/** LABIB: a chat whose agent's engine is no longer on this computer (outward `engineGone` says it in Arabic) */
+export const ENGINE_GONE = 'This agent’s engine is no longer available. Pick another in its settings.';
+
 type Via = Message['via'];
 type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
@@ -1117,7 +1120,11 @@ export class ChatService {
     if (run.opening) return run.opening;
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
-    const p = this.openSession(run, thread, bot).finally(() => {
+    // LABIB: an agent whose engine is gone (a custom agent deleted, or one a bot was left on) fails in words a person can
+    // act on, in both languages (labib/packages/outward `engineGone`), never the engine's raw id
+    const p = this.openSession(run, thread, bot).catch((e: unknown) => {
+      throw /^Unknown provider\b/i.test(errMsg(e)) || errMsg(e) === ENGINE_GONE ? new RpcError('not_found', ENGINE_GONE) : e;
+    }).finally(() => {
       if (run.opening === p) run.opening = undefined;
       this.armIdleTimer(run);
     });

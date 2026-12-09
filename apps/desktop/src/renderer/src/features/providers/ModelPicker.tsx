@@ -354,7 +354,8 @@ export function ModelPicker({
   const threads = useStore((s) => s.threads);
   const allLimits = useStore((s) => s.limits);
   const agents = useAgents(providerId, allowAgentSwitch);
-  const agent = agents.find((a) => a.id === providerId) ?? { id: providerId, name: providerId };
+  // LABIB: an engine no longer on this computer is named in words, never by its raw id
+  const agent = agents.find((a) => a.id === providerId) ?? { id: providerId, name: t('labib.app.model.engineGone') };
   const current = useChoices(providerId, !ownModels);
   const curModels = ownModels ?? current.models;
   // LABIB: drawn again when the language changes, and the memos below made again in it (#83)

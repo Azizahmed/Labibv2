@@ -80,6 +80,8 @@ export const APP_WORDS_EN: Table = {
   'labib.app.model.usedUp': 'Used up',
   'labib.app.model.low': 'Running low',
   'labib.app.model.off': 'Off',
+  // a chat whose agent's engine is no longer on this computer: named in words, never by its raw id
+  'labib.app.model.engineGone': 'Engine no longer available',
   'labib.app.model.main': 'Main',
   // efforts as the agents name them (protocol DEFAULT_EFFORTS, Claude Code's and Codex's own)
   'labib.app.effort.minimal': 'Minimal',
@@ -236,6 +238,7 @@ export const APP_WORDS_AR: Table = {
   'labib.app.model.usedUp': 'نفد',
   'labib.app.model.low': 'يوشك على النفاد',
   'labib.app.model.off': 'متوقّف',
+  'labib.app.model.engineGone': 'محرّك لم يعد متاحًا',
   'labib.app.model.main': 'الرئيسي',
   'labib.app.effort.minimal': 'أدنى',
   'labib.app.effort.low': 'منخفض',
