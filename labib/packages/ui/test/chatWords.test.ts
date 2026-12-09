@@ -13,7 +13,7 @@ import type { FormChange, QuestionForm } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
   ageWords, answerLineWords, appCardWords, coreWords, cronWords, declineWords, eyebrowWords, fieldWords, firstBotJob, formTitleWords,
-  goalNoteWords, rowWords, scheduleTextWords, separatorWords, submitWords, suggestionWords, telegramStepsWords, voiceNameWords,
+  goalNoteWords, rowWords, scheduleTextWords, separatorWords, submitWords, suggestionWords, telegramStepsWords, writtenInArabic, voiceNameWords,
 } from '../src/chatWords';
 import { goalWhyWords, noticeWords, questionTitle, setWindowLanguage, windowLanguage } from '../src/chatWords/core';
 
@@ -151,8 +151,19 @@ describe('the suggestion pills', () => {
     }
     expect(suggestionWords('what-can-you-do', 'Labib')).toBe('ماذا يمكنك أن تفعل لي؟');
     expect(plain(suggestionWords('telegram', 'Labib')!)).toBe('تحدّث مع Labib على تيليجرام');
+  });
+
+  it('say agents and a team in English, and are Arabic in an English window when the chat is held in Arabic', () => {
     setLocale('en');
-    expect(suggestionWords('morning', 'Labib')).toBeUndefined();
+    expect(suggestionWords('team-ask', 'Labib')).toBe('Put my agents in a team');
+    expect(suggestionWords('group', 'Labib')).toBe('Make a team of agents');
+    for (const id of ['team-ask', 'group', 'import', 'cloud', 'morning', 'inbox-bot'] as const) expect(suggestionWords(id, 'Labib'), id).not.toMatch(/\bbots?\b|\bgroup\b/i);
+    expect(suggestionWords('team-ask', 'Labib', 'en', true)).toBe('اجمع وكلائي في فريق');
+    expect(suggestionWords('group', 'Labib', 'en', true)).toBe('أنشئ فريق وكلاء');
+    expect(plain(suggestionWords('telegram', 'Labib', 'en', true)!)).toBe('تحدّث مع Labib على تيليجرام');
+    expect(writtenInArabic('اعرض لي نتيجة المباراة')).toBe(true);
+    expect(writtenInArabic('show me the score')).toBe(false);
+    expect(writtenInArabic(undefined)).toBe(false);
   });
 });
 

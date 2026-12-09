@@ -26,7 +26,7 @@ import { useCloudOfferEligible } from '../cloud/cloudOffer';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useVoiceRoute } from '../voice/macVoice';
 import { openConversation } from './conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
-import { suggestionWords } from '@labib/ui/chatWords'; // LABIB: the pills in the interface's language
+import { suggestionWords, writtenInArabic } from '@labib/ui/chatWords'; // LABIB: the pills in the interface's language, or the chat's when it is Arabic
 import { t, useLocale } from '../../lib/i18n'; // LABIB: Arabic
 import { runDownloadsStarter } from '../settings/sections/folderStarter'; // LABIB: Tidy up my Downloads checks the folders first (wave 3, #3c)
 
@@ -76,9 +76,9 @@ const hiddenFollowUps = new Set<string>();
 const hiddenRows = new Set<string>();
 
 /** What is known about this person and bot, for `pickSuggestions`; a fact not read yet stays undefined. */
-function useFacts(bot: Bot): SuggestionFacts {
-  const lang = useLocale(); // LABIB: the pills' words follow the interface's language
-  const say = useMemo(() => (lang === 'ar' ? suggestionWords : undefined), [lang]);
+function useFacts(bot: Bot, arabicChat = false): SuggestionFacts {
+  const lang = useLocale(); // LABIB: the pills' words are Labib's (agents, a team) in the interface's language, Arabic too when the chat is held in it (item 75)
+  const say = useMemo(() => (id: SuggestionId, name: string) => suggestionWords(id, name, lang, arabicChat), [lang, arabicChat]);
   const hydrated = useStore((s) => s.hydrated);
   const bots = useStore((s) => s.bots.length);
   const firstBot = useStore((s) => s.bots[0]?.id);
@@ -101,9 +101,9 @@ function useFacts(bot: Bot): SuggestionFacts {
   }, [conn, apps?.configured, !!connections]);
   const connected = useMemo(() => (connections ? activeSlugs(connections) : undefined), [connections]);
   const appSlugs = useMemo(() => connected?.filter((slug) => appOn(bot, slug)), [connected, bot.appsOff]);
-  if (!hydrated) return { botName: bot.name, bots, routines, ...(say ? { say } : {}) };
+  if (!hydrated) return { botName: bot.name, bots, routines, say };
   return {
-    botName: bot.name, bots, routines, groups, phonePaired, telegram, ...(say ? { say } : {}), // LABIB: `say`
+    botName: bot.name, bots, routines, groups, phonePaired, telegram, say, // LABIB: `say`
     appsSignedIn: apps ? apps.configured : undefined,
     apps: apps?.configured ? appSlugs : undefined,
     connected: apps?.configured ? connected : undefined,
@@ -120,7 +120,6 @@ function useFacts(bot: Bot): SuggestionFacts {
  * redraw, in another window and after a restart.
  */
 export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot: Bot; threadId: string; seed: string; room: number; followUps?: readonly string[] }) {
-  const facts = useFacts(bot);
   const [, redraw] = useState(0);
   // what the person wrote in this chat: nothing they already asked is offered again
   const conv = useStore((s) => s.convo[threadId]);
@@ -128,6 +127,7 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
     const m = conv.byId[id];
     return m?.role === 'user' ? [m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join(' ')] : [];
   }) : []), [conv]);
+  const facts = useFacts(bot, writtenInArabic(sent[sent.length - 1])); // LABIB: a chat held in Arabic gets Arabic pills in an English window
   const offered = useMemo(() => cleanFollowUps(followUps ?? []).filter((line) => !hiddenFollowUps.has(`${seed}\n${followUpKey(line)}`)), [followUps, seed, hiddenFollowUps.size]);
   const picked = useMemo(() => pickPills({ facts, seed: `${bot.id}:${seed}`, room, hide: hidden, followUps: offered, sent }), [facts, seed, room, bot.id, hidden.size, offered, sent]);
   const row = `${threadId}\n${seed}`;
