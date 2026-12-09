@@ -1,7 +1,8 @@
 /**
  * The chat's tabs (wave 4, `labib.chatTabs.*`): Home, the agent's chat as before, and Conversation, its voice
  * conversation in a thread of its own (the call, and what was said in earlier calls); the agent panel's row that opens
- * it again. Spread into i18n.ts.
+ * it again. Wave 5: Home reads the agent's name, a "+" opens a new thread in a tab, and each thread tab closes.
+ * Spread into i18n.ts.
  */
 type Table = Record<string, string>;
 
@@ -19,6 +20,10 @@ export const CHAT_TABS_EN: Table = {
   'labib.chatTabs.empty.body': 'What you say in a voice call, and what {name} answers, stays here.',
   'labib.chatTabs.start': 'Start a voice call',
   'labib.chatTabs.noVoice': 'Talking by voice isn’t available on this computer yet.',
+  // wave 5: the agent's threads as tabs
+  'labib.chatTabs.homeOf': '{name}, Home',
+  'labib.chatTabs.newTab': 'New thread',
+  'labib.chatTabs.closeTab': 'Close {name}',
 };
 
 export const CHAT_TABS_AR: Table = {
@@ -35,4 +40,7 @@ export const CHAT_TABS_AR: Table = {
   'labib.chatTabs.empty.body': 'ما تقوله في المكالمة الصوتية وما يجيب به {name} يبقى هنا.',
   'labib.chatTabs.start': 'ابدأ مكالمة صوتية',
   'labib.chatTabs.noVoice': 'التحدث بالصوت غير متاح على هذا الكمبيوتر بعد.',
+  'labib.chatTabs.homeOf': '{name}، الرئيسية',
+  'labib.chatTabs.newTab': 'محادثة جديدة',
+  'labib.chatTabs.closeTab': 'أغلق {name}',
 };

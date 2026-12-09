@@ -384,7 +384,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.voice': (p) => s.threads.voiceFor(s.bots.require(p.botId).id),
     // LABIB: a call there ended: what was said in it is remembered (wave 4)
     'threads.callEnded': (p) => { s.chat.callEnded(p.id); return { ok: true as const }; },
-    'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile'),
+    'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile', p.fresh === true), // LABIB: `fresh` (wave 5)
     'threads.get': (p) => s.threads.getWithMessages(p.id),
     'threads.commands': (p) => {
       const t = s.threads.get(p.id);

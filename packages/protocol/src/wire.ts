@@ -711,7 +711,9 @@ export const Methods = {
    * returned instead. The thread it replaces, when its agent is idle, is asked in the background what to remember
    * (nothing of that shows in its chat), then its agent is let go (a later message there resumes it).
    */
-  'threads.start': { params: z.object({ botId: Id }), result: ThreadSchema },
+  // LABIB: `fresh` (wave 5, the desktop's "+" tab): a new thread even where the current one is still empty (that one
+  // is already on screen there); older computers ignore it and hand back the empty one
+  'threads.start': { params: z.object({ botId: Id, fresh: z.boolean().optional() }), result: ThreadSchema },
   /**
    * LABIB: the agent's voice conversation (wave 4): the one thread its spoken calls go to (`Thread.voice`), made on
    * first use. It never becomes the agent's current chat, so voice turns stay out of its chat (the window's Home tab).

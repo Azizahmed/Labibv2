@@ -1,18 +1,19 @@
 // What the UI does over the gateway. A bot has threads, each its own agent session; the transcript shows one at a
 // time (the bot's pick, else its current thread). "New thread" starts a fresh session that knows only the bot's
 // memory; sending in an older thread makes it the current one again.
-import { BotSchema, type Bot, type FormValue, type Message, type MethodName, type MethodParams, type MethodResult, type Thread } from '@appubot/protocol';
+import { BotSchema, currentChat, type Bot, type FormValue, type Message, type MethodName, type MethodParams, type MethodResult, type Thread } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, TRANSIENT_CODES, chatsToPrefetch, openQuestion } from '@appubot/chat-core';
 import { create } from 'zustand';
 import { GatewayError, activeComputer, errorMessage, rpc, type ComputerId } from './gateway';
 import {
-  byId, dropLocalReply, getState, keepConversationLast, upsertBy, mergeConversation, moveConversation, pushToast, replaceLocal, setState, settleSent, touchConversation, ui, upsertThreads,
+  byId, dropLocalReply, getState, homeThreadFor, keepConversationLast, upsertBy, mergeConversation, moveConversation, pushToast, replaceLocal, setState, settleSent, touchConversation, ui, upsertThreads,
 } from './store';
 import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
 import { drafts } from '../features/chat/attachments';
 import { t } from './i18n'; // LABIB: an answer that didn't go, in the interface's language
 import { t as lo } from './i18n'; // LABIB: in the interface's language (labib.lo.*)
+import { dropThreadTabs, hasTab, renameTab, showHome as showHomeTab, showTab as showTabOf, tabsOf } from './chatTabs'; // LABIB: the chat's tabs (wave 5)
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
 export const FIRST_PAGE = 100;
@@ -199,6 +200,13 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
   const s = getState();
   const bot = s.bots.find((b) => b.id === botId);
   const before = s.selectedThreadId;
+  // LABIB (wave 5): a new thread opens in a tab of its own, after the agent's others (Home's, for an agent with none
+  // yet); the computer hands back its empty current chat instead of a new one, unless that is on screen here already
+  // (Home's thread or a tab's), so the bar's "+" always gives a new tab
+  const beforeOn = tabsOf(s.chatTabs, botId).on;
+  const cur = currentChat(s.threads.filter((x) => !isLocalId(x.id)), botId);
+  const home = homeThreadFor(s, botId);
+  const fresh = !!cur && (cur.id === home || hasTab(s.chatTabs, botId, cur.id));
   const now = Date.now();
   const local: Thread = {
     id: newLocalId(now), botId, title: NEW_THREAD_TITLE, providerId: bot?.providerId ?? '', cwd: '', status: 'idle',
@@ -207,7 +215,8 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
     lastMessagePreview: '', createdAt: now, updatedAt: now, lastActiveAt: now,
   };
   const resolve = track(local.id);
-  setState((st) => ({ threads: [...st.threads, local] }));
+  // LABIB: Home keeps the thread it shows (pinned before the new one, now the agent's newest, could take its place)
+  setState((st) => ({ threads: [...st.threads, local], ...(home && !st.threadPick[botId] ? { threadPick: { ...st.threadPick, [botId]: home } } : {}) }));
   ui.openThread(local.id);
   touchConversation(local.id);
   mergeConversation(local.id, [], { newest: true, hasMore: false });
@@ -215,20 +224,27 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
   try {
     const real = await realId(botId);
     if (!real) throw new Error('The bot wasn’t made.');
-    t = await whenUp(() => rpc('threads.start', { botId: real }));
+    t = await whenUp(() => rpc('threads.start', { botId: real, ...(fresh ? { fresh: true } : {}) }));
   } catch (e) {
     resolve(null);
-    dropStartedThread(local.id, before);
+    dropStartedThread(local.id, before, botId, beforeOn);
     toastCallError(e, 'Could not start a new thread');
     return undefined;
   }
   // the computer's thread takes the shown one's place: on screen, with what was typed into it meanwhile
-  setState((st) => ({
-    threads: st.threads.filter((x) => x.id !== local.id),
-    threadPick: Object.fromEntries(Object.entries(st.threadPick).map(([b, id]) => [b, id === local.id ? t.id : id])),
-    selectedThreadId: st.selectedThreadId === local.id ? t.id : st.selectedThreadId,
-  }));
+  setState((st) => {
+    const threads = st.threads.filter((x) => x.id !== local.id);
+    const threadPick = Object.fromEntries(Object.entries(st.threadPick).map(([b, id]) => [b, id === local.id ? t.id : id]));
+    // LABIB: its tab takes the computer's id (wave 5); a computer that gave back Home's own empty chat shows Home
+    const home = homeThreadFor({ threads: [...threads, t], threadPick, chatTabs: st.chatTabs }, botId);
+    return {
+      threads, threadPick,
+      chatTabs: renameTab(st.chatTabs, botId, local.id, t.id, home === local.id ? null : home),
+      selectedThreadId: st.selectedThreadId === local.id ? t.id : st.selectedThreadId,
+    };
+  });
   upsertThreads([t]);
+  ui.syncSelection(); // LABIB: the tab on screen's thread (wave 5)
   moveConversation(local.id, t.id);
   const d = drafts.get(`thread:${local.id}`);
   if (d) { drafts.set(`thread:${t.id}`, d); drafts.delete(`thread:${local.id}`); }
@@ -239,7 +255,7 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
 }
 
 /** A new chat the computer refused: it goes, the one before it is back on screen, and what was typed in it isn't lost. */
-function dropStartedThread(localId: string, before: string | null): void {
+function dropStartedThread(localId: string, before: string | null, botId: string, beforeOn: string | null): void {
   const words = Object.values(useOutbox.getState().sends).filter((q) => q.threadId === localId).sort((a, b) => a.sentAt - b.sentAt);
   for (const q of words) discardQueued(q.localId);
   const typed = [drafts.get(`thread:${localId}`) ?? '', ...words.map((q) => q.text)].filter((x) => x.trim()).join('\n\n');
@@ -250,9 +266,12 @@ function dropStartedThread(localId: string, before: string | null): void {
     const convo = { ...st.convo };
     delete convo[localId];
     const pickFor = Object.entries(st.threadPick).filter(([, id]) => id !== localId);
+    // LABIB: its tab goes, and the tab on screen before it is back (wave 5)
+    const tabs = dropThreadTabs(st.chatTabs, localId);
+    const chatTabs = beforeOn ? showTabOf(tabs, botId, beforeOn) : showHomeTab(tabs, botId);
     return {
       threads: st.threads.filter((x) => x.id !== localId), convo, convoLru: st.convoLru.filter((id) => id !== localId),
-      threadPick: Object.fromEntries(pickFor),
+      threadPick: Object.fromEntries(pickFor), chatTabs,
       ...(st.selectedThreadId === localId ? { selectedThreadId: back } : {}),
     };
   });

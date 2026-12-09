@@ -13,6 +13,12 @@ export const RELEASES: readonly ReleaseNotes[] = [
     version: '2026.1209.1',
     features: [
       {
+        id: 'thread-tabs',
+        title: 'Threads open as tabs',
+        description: 'An agent’s threads open as tabs beside Home, and + starts a new one. A closed tab’s thread stays in the panel’s Threads tab, and each agent keeps its own tabs after a restart.',
+        ar: { title: 'المحادثات تُفتح في تبويبات', description: 'تُفتح محادثات الوكيل في تبويبات بجانب «الرئيسية»، وزر + يبدأ محادثة جديدة. وتبقى محادثة التبويب المغلق في تبويب «المحادثات» باللوحة، ولكل وكيل تبويباته حتى بعد إعادة التشغيل.' },
+      },
+      {
         id: 'about-whats-new',
         title: 'What’s new lives in About',
         description: 'Settings › About now holds What’s new and the credits, and About sits on its own at the bottom of the Settings list.',
