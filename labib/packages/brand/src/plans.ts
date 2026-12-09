@@ -3,12 +3,21 @@
  * (labib/server/src/plans.ts, served to the app) is what a person is shown and charged; this copy feeds what has no
  * backend to ask: the window's mock preview and the core's dev fake backend (APPUBOT_CLOUD_FAKE). plans.test.ts holds
  * it equal to the backend's table.
+ *
+ * `PLAN_AGENTS_AT_ONCE` is what the plan cards say in place of the machine's CPU and memory (the catalog carries no
+ * such number): the backend's `agentsAtOnce`, which the cloud computer holds to. The same test holds it equal too.
  */
 export const PLAN_CURRENCY = 'SAR';
 
 export const PLAN_MONTHLY_HALALAS = {
   starter: 8_900, pro: 19_900, max: 29_900, ultra: 40_900,
   team: 19_900, business: 29_900, scale: 40_900,
+} as const;
+
+/** the most agents working at the same time on each plan's computer (a Work plan's is its personal twin's) */
+export const PLAN_AGENTS_AT_ONCE = {
+  starter: 2, pro: 5, max: 11, ultra: 25,
+  team: 5, business: 11, scale: 25,
 } as const;
 
 /** what each member after the first adds a month to a Work plan */

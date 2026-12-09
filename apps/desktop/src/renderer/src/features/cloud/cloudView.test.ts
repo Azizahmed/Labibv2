@@ -75,14 +75,15 @@ describe('words', async () => {
   });
   it('the plan card: title, shape, price, billing, a scheduled change, the kept disk', () => {
     const card = planCard(view(), 'asleep', now)!;
-    expect(card).toMatchObject({ title: 'Pro · Monthly', shape: '8 GB RAM · 4 vCPU · 20 GB disk', actualShape: '', price: '$49 a month', scheduled: '', attention: false });
+    expect(card).toMatchObject({ title: 'Pro · Monthly', shape: 'Up to 5 agents at the same time · 20 GB of storage', actualShape: '', price: '$49 a month', scheduled: '', attention: false });
     expect(card.billing).toMatch(/^Renews on /);
     expect(planCard(view(), 'ending', now)!.billing).toMatch(/^Ends on /);
     expect(planCard(view(), 'past-due', now)!).toMatchObject({ billing: 'The last payment didn’t go through', attention: true });
     const sched = planCard(view({ sub: { scheduledChange: { plan: 'starter', interval: 'monthly', at: now + 10 * DAY } } }), 'asleep', now)!;
     expect(sched.scheduled).toMatch(/^Changes to Starter · Monthly on /);
     const kept = planCard(view({ computer: { plan: { ...PLAN, id: 'starter', name: 'Starter', shape: { cpu: 2, memory: 4, disk: 12 } } }, machine: { shape: { cpu: 2, memory: 4, disk: 40 } } }), 'asleep', now)!;
-    expect(kept.actualShape).toBe('4 GB RAM · 2 vCPU · 40 GB disk');
+    // LABIB: only the storage is said (a plan reads as agents at the same time, never CPU or memory)
+    expect(kept).toMatchObject({ shape: 'Up to 2 agents at the same time · 12 GB of storage', actualShape: '40 GB of storage' });
     expect(planCard(view({ sub: null }), 'no-plan', now)).toBeNull();
     expect(planName(view(), 'max')).toBe('Max');
     expect(planName({ signedIn: true, paired: false }, 'max')).toBe('Max');
@@ -90,7 +91,7 @@ describe('words', async () => {
   it('the picker lists what the catalog prices at an interval, in its order', () => {
     expect(pickerPlans(view(), 'monthly').map((p) => `${p.name} ${p.price}`)).toEqual(['Starter $19 a month', 'Pro $49 a month', 'Max $89 a month']);
     expect(pickerPlans(view(), 'yearly').map((p) => p.id)).toEqual(['starter', 'pro']);
-    expect(pickerPlans(view(), 'monthly')[1]!.shape).toBe('8 GB RAM · 4 vCPU · 20 GB disk');
+    expect(pickerPlans(view(), 'monthly')[1]!.shape).toBe('Up to 5 agents at the same time · 20 GB of storage'); // LABIB
     expect(pickerPlans({ signedIn: true, paired: false }, 'monthly')).toEqual([]);
   });
   it('turns off what a cloud computer lacks, nothing on a Mac', () => {

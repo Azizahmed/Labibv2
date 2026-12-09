@@ -8,10 +8,14 @@ import {
  * INCLUDED: what the customer is charged is what the catalog shows.
  *
  * AppuBot's plan ids are kept (the client validates them strictly: `CloudPlanId`), with Labib's tiers behind them:
- *   starter = أساسي 89, pro = احترافي 199, max = متقدم 299, ultra = أعمال 409.
- * Work plans (Team, Business, Scale) take the shape and base price of Pro, Max and Ultra, plus 75 SAR a month for every
+ *   starter = أساسي 89, pro = احترافي 199, max = متقدم 299, ultra = قصوى 409.
+ * Work plans (Team فريق, Business مؤسسة, Scale شركة: in Saudi Arabia a مؤسسة is smaller than a شركة) take the shape and base price of Pro, Max and Ultra, plus 75 SAR a month for every
  * member after the first (PLAN.md section 6: "75 ر.س لكل عضو إضافي"). Assumption: PLAN.md does not name the Work
  * plans; this mapping is ours. Yearly is ten months' price ("two months free").
+ *
+ * What a person reads about a plan is how many agents work at the same time (`agentsAtOnce`: 2, 5, 11, 25; a Work plan's
+ * is its personal twin's), never the machine's CPU or memory. The computer holds to that number: every heartbeat's answer
+ * carries it (`ComputersService.heartbeat`), and the core refuses a turn past it (ChatService `makeRoomForSession`).
  */
 export const CURRENCY = 'SAR';
 export const VAT_RATE = 0.15;
@@ -21,19 +25,21 @@ export interface PlanDef {
   id: CloudPlanId; name: string; nameAr: string; blurb: string; shape: CloudShape;
   /** the monthly price, VAT included, in halalas (a Work plan's: the base, the first member included) */
   monthly: number;
+  /** the most agents working at the same time on the plan's computer */
+  agentsAtOnce: number;
   /** order of size, for up/down */
   rank: number;
   maxMembers?: number;
 }
 
 export const PLANS: Record<CloudPlanId, PlanDef> = {
-  starter: { id: 'starter', name: 'Starter', nameAr: 'أساسي', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: 8_900, rank: 1 },
-  pro: { id: 'pro', name: 'Pro', nameAr: 'احترافي', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, rank: 2 },
-  max: { id: 'max', name: 'Max', nameAr: 'متقدم', blurb: 'Many bots at once, heavy websites, long jobs and big files, all in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, rank: 3 },
-  ultra: { id: 'ultra', name: 'Ultra', nameAr: 'أعمال', blurb: 'The biggest computer in the cloud, for bots that never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, rank: 4 },
-  team: { id: 'team', name: 'Team', nameAr: 'فريق', blurb: 'A small team sharing bots, routines and apps on one computer in the cloud.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, rank: 1, maxMembers: 5 },
-  business: { id: 'business', name: 'Business', nameAr: 'شركة', blurb: 'A growing team with busy bots all day, on one computer in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, rank: 2, maxMembers: 15 },
-  scale: { id: 'scale', name: 'Scale', nameAr: 'مؤسسة', blurb: 'The biggest computer in the cloud, for teams whose bots never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, rank: 3, maxMembers: 30 },
+  starter: { id: 'starter', name: 'Starter', nameAr: 'أساسي', blurb: 'Your agents keep working in the cloud while your computer is off.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: 8_900, agentsAtOnce: 2, rank: 1 },
+  pro: { id: 'pro', name: 'Pro', nameAr: 'احترافي', blurb: 'For agents that spend the day in a browser and your apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, rank: 2 },
+  max: { id: 'max', name: 'Max', nameAr: 'متقدم', blurb: 'For many agents at once, heavy websites and long jobs.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, rank: 3 },
+  ultra: { id: 'ultra', name: 'Ultra', nameAr: 'قصوى', blurb: 'Our largest plan, for a whole team of agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, rank: 4 },
+  team: { id: 'team', name: 'Team', nameAr: 'فريق', blurb: 'A small team sharing agents, routines and apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, rank: 1, maxMembers: 5 },
+  business: { id: 'business', name: 'Business', nameAr: 'مؤسسة', blurb: 'A growing team whose agents are busy all day.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, rank: 2, maxMembers: 15 },
+  scale: { id: 'scale', name: 'Scale', nameAr: 'شركة', blurb: 'Our largest team plan, for a company with many agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, rank: 3, maxMembers: 30 },
 };
 export const PERSONAL_ORDER: CloudPlanId[] = ['starter', 'pro', 'max', 'ultra'];
 export const WORK_ORDER: CloudWorkPlanId[] = ['team', 'business', 'scale'];

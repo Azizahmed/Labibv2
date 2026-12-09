@@ -59,8 +59,9 @@ describe('account pages', async () => {
     const order = ['Starter plan', 'Pro plan', 'Max plan', 'Ultra plan', 'Free plan'].map((n) => free.indexOf(`aria-label="${n}"`));
     expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
     expect(free).toContain('Most popular');
-    expect(free).toContain('Your Labib computer in the cloud');
-    expect(free).toContain('Launch offer: higher Claude allowance');
+    // LABIB: each plan as everything in the one before plus what is new, agents at the same time, no CPU or memory
+    for (const line of ['Everything in Free, plus', 'Everything in Starter, plus', 'Up to 2 agents at the same time', 'Up to 25 agents at the same time', '15 minutes of voice']) expect(free).toContain(line);
+    for (const gone of ['vCPU', 'GB memory', 'Unlimited bots', 'No hour limits', 'Launch offer']) expect(free).not.toContain(gone);
     expect(free).toContain('2 months free');
     expect(free).toContain('Start a team');
     expect(free).not.toContain('Cancel plan');

@@ -7,7 +7,7 @@
  */
 import type { CloudAccountView, CloudCredit, CloudInterval, CloudPlanId, CloudPrice, CloudTeam, CloudTeamMember, CloudTeamView, CloudWorkCatalogPlan, SystemInfo } from '@appubot/protocol';
 import {
-  CLOUD_ENDED_KEEP_DAYS, priceText, shapeText, workPrice,
+  CLOUD_ENDED_KEEP_DAYS, priceText, workPrice,
   personalPaywall as cardsPersonal, workPaywall as cardsWork, paywallIntervals as intervalsOf,
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   type PaywallCard, type PaywallKind,
@@ -17,7 +17,7 @@ import type { BadgeTone } from '../../components/ui';
 import { COMPUTER_NAME, exportOnlyText, onHoldText } from './names';
 // LABIB: every line here in the interface's language (t('labib.acct.*')), prices, dates and counts through Labib's words
 import { t, tn } from '@appubot/chat-core';
-import { computerWords, dateWords, intervalWords, iso, keepDaysWords, moneyWords, perWords, planWords, priceAWord, priceWords, peopleWords, shapeWords } from '@labib/ui/accountPages';
+import { computerWords, dateWords, intervalWords, iso, keepDaysWords, moneyWords, perWords, planSizeWords, planWords, priceAWord, priceWords, peopleWords } from '@labib/ui/accountPages';
 import { serverLineWords } from '@labib/ui/serverWords'; // LABIB: the backend's progress and failure lines
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudOnly.ts`). */
@@ -81,9 +81,9 @@ export function computerMenuStatus(v: CloudAccountView | null | undefined): { wa
 export interface PlanCard {
   /** "Pro · Monthly" */
   title: string;
-  /** "4 vCPU · 8 GB RAM · 20 GB disk" */
+  /** LABIB: "Up to 5 agents at the same time · 20 GB storage": the plan as a person reads it, never CPU or memory */
   shape: string;
-  /** the instance's own size when it differs from the plan's (a downgrade keeps a larger disk), else '' */
+  /** LABIB: the instance's own storage when it differs from the plan's (a downgrade keeps a larger disk), else '' */
   actualShape: string;
   /** "$49 a month" ('' without a catalog price) */
   price: string;
@@ -101,9 +101,9 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
   if (!sub) return null;
   const plan = v?.computer?.plan;
   const name = plan ? planWords(plan.id, plan.name) : planName(v, sub.plan); // LABIB: the plan as the site names it
-  const shape = plan?.shape ? shapeWords(plan.shape) : ''; // LABIB: in the interface's language
+  const shape = plan?.shape ? planSizeWords(plan.id, plan.shape.disk) : ''; // LABIB: agents at the same time and storage, in the interface's language
   const actual = v?.computer?.computer?.shape;
-  const differs = !!actual && !!plan?.shape && (actual.cpu !== plan.shape.cpu || actual.memory !== plan.shape.memory || actual.disk !== plan.shape.disk);
+  const differs = !!actual && !!plan?.shape && actual.disk !== plan.shape.disk; // LABIB: only the storage is said
   const attention = phase === 'on-hold' || phase === 'past-due';
   // LABIB: in the interface's language
   const billing = phase === 'ending' ? t('labib.acct.card.endsOn', { date: dateWords(sub.periodEnd, now) })
@@ -114,7 +114,7 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
   return {
     title: t('labib.acct.planTitle', { plan: name, interval: intervalWords(sub.interval) }), // LABIB: in the interface's language
     shape,
-    actualShape: differs && actual ? shapeWords(actual) : '',
+    actualShape: differs && actual ? planSizeWords(undefined, actual.disk) : '', // LABIB
     price: plan?.price ? priceAWord(plan.price) : '',
     billing,
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
@@ -137,7 +137,7 @@ function scheduledChange(name: string, interval: CloudInterval, at: number, now:
 
 /** The plans the picker can sell at an interval (those the catalog prices), in the catalog's order. */
 export function pickerPlans(v: CloudAccountView | null | undefined, interval: CloudInterval): { id: CloudPlanId; name: string; blurb: string; shape: string; price: string }[] {
-  return (v?.catalog?.plans ?? []).filter((p) => p[interval]).map((p) => ({ id: p.id, name: p.name, blurb: p.blurb, shape: shapeText(p.shape), price: priceText(p[interval]!) }));
+  return (v?.catalog?.plans ?? []).filter((p) => p[interval]).map((p) => ({ id: p.id, name: p.name, blurb: p.blurb, shape: planSizeWords(p.id, p.shape.disk) /* LABIB: no CPU or memory */, price: priceText(p[interval]!) }));
 }
 
 /** What `SystemInfo.cloud` turns off: a cloud computer is Linux in a data centre (plan §4.2). */
@@ -222,7 +222,7 @@ export function teamCard(v: CloudAccountView, tm: CloudTeamView, now = Date.now(
     role: t(team.role === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member'),
     price: price ? priceAWord(price) : card?.price ?? '',
     per: price ? perWords(price) : '',
-    shape: work ? shapeWords(work.shape) : card?.shape ?? '',
+    shape: work ? planSizeWords(work.id, work.shape.disk) : card?.shape ?? '', // LABIB
     billing: card?.billing ?? '',
     scheduled,
     attention: card?.attention ?? false,

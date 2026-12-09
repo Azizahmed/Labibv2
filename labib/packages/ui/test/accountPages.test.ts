@@ -6,13 +6,19 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import {
-  backupLabelWords, computerWords, dateWords, displayWords, freeCardWords, limitsSourcesWords, moneyWords, perWords, planWords, repairAskWords,
-  repairOptionWords, resetWords, rowWords, updateLineWords, windowLabelWords,
+  backupLabelWords, computerWords, dateWords, displayWords, freeCardWords, limitsSourcesWords, moneyWords, perWords, planRows, planSizeWords, planWords, repairAskWords,
+  repairOptionWords, resetWords, updateLineWords, windowLabelWords,
 } from '../src/accountPages';
+import type { PlanRow } from '@appubot/chat-core';
 import { AR, EN } from '../src/i18n';
 import { STRINGS } from '../../../site/lib/strings';
 
 const FSI = '\u2068', PDI = '\u2069', NBSP = '\u00a0';
+/** a paid card's rows as chat-core `paywall.ts` writes them: only the storage (and a team's members and seat price) is read */
+const CHAT_CORE_ROWS: PlanRow[] = [
+  { icon: 'chip', text: '8 GB memory · 4 vCPU' }, { icon: 'storage', text: '20 GB storage' }, { icon: 'moonSleep', text: 'Sleeps when idle, wakes in seconds' },
+  { icon: 'infinity', text: 'No hour limits' }, { icon: 'claude', text: 'Launch offer: higher Claude allowance' }, { icon: 'bolt', text: 'Unlimited bots, about 8 working at once' },
+];
 const price = { amount: 49_900, currency: 'SAR', display: 'SAR 499', interval: 'month' as const };
 
 describe('account pages’ words', () => {
@@ -24,7 +30,9 @@ describe('account pages’ words', () => {
     expect(moneyWords(39_800, 'SAR')).toBe('SAR 398');
     expect(perWords(price)).toBe('SAR 499 / month');
     expect(displayWords('499 SAR')).toBe('499 SAR'); // English is never rewritten
-    expect(rowWords({ icon: 'chip', text: '8 GB memory · 4 vCPU' }).text).toBe('8 GB memory · 4 vCPU');
+    // what a plan gives is Labib's own wording: agents at the same time and storage, never the machine's CPU or memory
+    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['Up to 5 agents at the same time', 'Room for busy websites all day', '20 GB of storage']);
+    expect(planSizeWords('pro', 20)).toBe('Up to 5 agents at the same time · 20 GB of storage');
     expect(computerWords({ team: 'Acme' })).toBe('Acme Cloud Computer');
     expect(windowLabelWords('Week · Opus')).toBe('Week · Opus');
     expect(freeCardWords().name).toBe('Free');
@@ -40,12 +48,12 @@ describe('account pages’ words', () => {
     expect(displayWords('SAR 89')).toBe(`${FSI}89${NBSP}ر.س${PDI}`);
     expect(displayWords('499 SAR')).toBe(`${FSI}499${NBSP}ر.س${PDI}`);
     expect(displayWords('$49')).toBe(`${FSI}$49${PDI}`);
-    expect(rowWords({ icon: 'chip', text: '8 GB memory · 4 vCPU' }).text).toBe(`ذاكرة ${FSI}8 GB${PDI} · ${FSI}4 vCPU${PDI}`);
-    expect(rowWords({ icon: 'tag', text: 'SAR 199 + SAR 75 per extra member' }).text).toBe(`${FSI}199${NBSP}ر.س${PDI} + ${FSI}75${NBSP}ر.س${PDI} لكل عضو إضافي`);
-    expect(rowWords({ icon: 'claude', text: 'Launch offer: much higher Claude allowance, shared' }).text).toBe('عرض الإطلاق: رصيد Claude أكبر بكثير ومشترك');
-    expect(rowWords({ icon: 'bolt', text: 'Unlimited bots, about 15 or more working at once' }).text).toBe(`وكلاء بلا حد، يعمل منهم نحو ${FSI}15${PDI} أو أكثر معًا`);
-    // a row this file doesn't know stays as it was, set apart (never guessed)
-    expect(rowWords({ icon: 'check', text: 'Something new' }).text).toBe(`${FSI}Something new${PDI}`);
+    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['حتى 5 وكلاء في الوقت نفسه', 'يتّسع للعمل في المواقع المزدحمة طوال اليوم', `مساحة تخزين ${FSI}20 GB${PDI}`]);
+    expect(planRows('business', [...CHAT_CORE_ROWS, { icon: 'users', text: 'Up to 15 members' }, { icon: 'tag', text: 'SAR 299 + SAR 75 per extra member' }]).map((r) => r.text))
+      .toEqual(['حتى 15 عضوًا', 'حتى 11 وكيلًا في الوقت نفسه', `مساحة تخزين ${FSI}20 GB${PDI}`, `${FSI}299${NBSP}ر.س${PDI} + ${FSI}75${NBSP}ر.س${PDI} لكل عضو إضافي`]);
+    expect(planSizeWords('starter', 12)).toBe(`حتى وكيلين في الوقت نفسه · مساحة تخزين ${FSI}12 GB${PDI}`);
+    // a plan Labib doesn't name says its storage and nothing it would have to guess
+    expect(planRows('enterprise', CHAT_CORE_ROWS).map((r) => r.text)).toEqual([`مساحة تخزين ${FSI}20 GB${PDI}`]);
     expect(computerWords({ team: 'Acme' })).toBe(`الكمبيوتر السحابي لفريق ${FSI}Acme${PDI}`);
     expect(windowLabelWords('Week · Opus')).toBe(`أسبوعي · ${FSI}Opus${PDI}`);
     expect(windowLabelWords('7-day')).toMatch(/7/);

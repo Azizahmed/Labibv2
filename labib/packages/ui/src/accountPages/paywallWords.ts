@@ -1,15 +1,22 @@
 /**
  * Settings › Billing's plan cards in the interface's language. AppuBot draws them from chat-core `paywall.ts`
  * (`paywallView`, `FREE_CARD`, `CUSTOM_CARD`), in English only and shared with the phone and the website, so they stay
- * as they are: English is returned untouched, and in Arabic each cell is said again here, by its plan id (the blurb)
- * and by what its English row is (a row's shape is fixed in `paywall.ts`; one this file doesn't know is kept, set
- * apart, rather than guessed). Prices read `89 ر.س` with Latin digits, as everywhere else in Labib.
+ * as they are. Their prices, buttons and badges are kept in English and said again here in Arabic (a line this file
+ * doesn't know is kept, set apart, rather than guessed); prices read `89 ر.س` with Latin digits, as everywhere else in
+ * Labib.
+ *
+ * What a plan GIVES is Labib's own in both languages (the owner's wording, the site's too: labib/site/lib/strings.ts
+ * `plan.*`): how many agents work at the same time (@labib/brand `PLAN_AGENTS_AT_ONCE`), each plan as "Everything in
+ * <the one before>, plus", storage, and never the machine's CPU or memory. So a card's blurb and rows are built here by
+ * its plan id (`planRows`), and chat-core's own rows ("8 GB memory · 4 vCPU", "Unlimited bots", "No hour limits", the
+ * launch offer) are read only for the numbers the catalog gave them: storage, members, the price per member.
  */
 import {
-  CUSTOM_CARD, FREE_CARD, getLocale, stepperText, t, tn,
+  CUSTOM_CARD, getLocale, stepperText, t, tn,
   type PaywallCell, type PaywallKind, type PaywallView, type PaywallWhere, type PlanRow,
 } from '@appubot/chat-core';
 import type { CloudInterval } from '@appubot/protocol';
+import { PLAN_AGENTS_AT_ONCE } from '@labib/brand';
 import { planWords } from './cloudWords';
 import { iso, keepDaysWords, moneyWords, peopleWords } from './words';
 
@@ -29,8 +36,26 @@ export function displayWords(display: string): string {
 export const paywallKindWords = (k: PaywallKind): string => t(`labib.pw.kind.${k}`);
 /** the Monthly | Yearly switch */
 export const paywallIntervalWords = (i: CloudInterval): string => t(i === 'yearly' ? 'labib.acct.yearly' : 'labib.acct.monthly');
-/** the muted line over a paid card's rows */
-export const paywallSpecWords = (k: PaywallKind): string => t(`labib.pw.spec.${k}`);
+/** the plan each paid plan builds on ("Everything in Starter, plus"); the first Work plan builds on none */
+const BEFORE: Record<string, string> = { starter: 'free', pro: 'starter', max: 'pro', ultra: 'max', business: 'team', scale: 'business' };
+/**
+ * the muted line over a paid card's rows: "Everything in Starter, plus" for a plan that builds on another, else whose
+ * computer it is
+ */
+export function paywallSpecWords(k: PaywallKind, id?: string): string {
+  const before = id ? BEFORE[id] : undefined;
+  if (!before) return t(`labib.pw.spec.${k}`);
+  return t('labib.pw.everything', { plan: t(`labib.plan.${before}`) });
+}
+/** "Up to 5 agents at the same time" («حتى 5 وكلاء في الوقت نفسه», the count agreeing: وكيلين، 11 وكيلًا) */
+export const agentsAtOnceWords = (n: number): string => tn('labib.plan.agents', n);
+/** the most agents a plan's computer works at the same time (undefined for a plan Labib doesn't name) */
+export const planAgentsAtOnce = (id: string | undefined): number | undefined => (id ? (PLAN_AGENTS_AT_ONCE as Record<string, number>)[id] : undefined);
+/** a plan's size as a person reads it: "Up to 5 agents at the same time · 20 GB storage" (no CPU, no memory) */
+export function planSizeWords(id: string | undefined, disk: number | undefined): string {
+  const n = planAgentsAtOnce(id);
+  return [n ? agentsAtOnceWords(n) : '', disk ? t('labib.pw.row.storage', { disk: iso(`${disk} GB`) }) : ''].filter(Boolean).join(' · ');
+}
 /** where a card's bots run (the icon's label) */
 export const paywallWhereWords = (w: PaywallWhere): string => t(`labib.pw.where.${w}`);
 /** the stepper's "1 person" / "5 people" */
@@ -82,45 +107,44 @@ function buttonWords(label: string, name: string): string {
   return upTo(label) ?? iso(label);
 }
 
-const SIZES: Record<string, string> = { generous: 'generous', higher: 'higher', 'much higher': 'muchHigher', highest: 'highest' };
+const STORAGE = /^(\d+) GB storage$/;
+const PER_MEMBER = /^(.+) \+ (.+) per extra member$/;
 
-/** one row of a paid card, by the English chat-core gave it */
-export function rowWords(row: PlanRow): PlanRow {
-  if (!isAr()) return row;
-  const s = row.text;
-  const fixed: Record<string, string> = {
-    'Sleeps when idle, wakes in seconds': 'sleeps', 'No hour limits': 'noLimits', 'Phone and desktop apps': 'apps',
-    'Shared bots, routines and apps': 'shared', 'Everyone signs in with their own email': 'ownEmail', 'Admin and member roles': 'roles',
-  };
-  const say = (text: string): PlanRow => ({ ...row, text });
-  if (fixed[s]) return say(t(`labib.pw.row.${fixed[s]}`));
-  let m = /^(\d+) GB memory · (\d+) vCPU$/.exec(s);
-  if (m) return say(t('labib.pw.row.spec', { memory: iso(`${m[1]} GB`), cpu: iso(`${m[2]} vCPU`) }));
-  m = /^(\d+) GB storage$/.exec(s);
-  if (m) return say(t('labib.pw.row.storage', { disk: iso(`${m[1]} GB`) }));
-  m = /^Launch offer: (?:(generous|higher|much higher|highest) )?Claude allowance(, shared)?$/.exec(s);
-  if (m) {
-    const size = m[1] ? t(`labib.pw.size.${SIZES[m[1]]}`) : '';
-    return say(t(m[2] ? 'labib.pw.row.creditShared' : 'labib.pw.row.credit', { size }).replace(/\s+/g, ' ').trim());
-  }
-  m = /^Unlimited bots, about (.+?) working at once(, shared by the team)?$/.exec(s);
-  if (m) {
-    const more = /^(.+) or more$/.exec(m[1]!);
-    const n = more ? t('labib.pw.orMore', { n: iso(more[1]!) }) : iso(m[1]!);
-    return say(t(m[2] ? 'labib.pw.row.botsShared' : 'labib.pw.row.bots', { n }));
-  }
-  m = /^(.+) \+ (.+) per extra member$/.exec(s);
-  if (m) return say(t('labib.pw.row.perMember', { base: displayWords(m[1]!), per: displayWords(m[2]!) }));
-  const up = upTo(s);
-  return say(up ?? iso(s));
+/**
+ * a paid card's rows, by its plan: what it adds to the plan before it. The storage, the members and the price per member
+ * are the catalog's, read from the rows chat-core wrote them into; everything else chat-core says about the machine
+ * (memory, vCPU, sleeping, hours, the launch offer, "unlimited") is left out.
+ */
+export function planRows(id: string, rows: readonly PlanRow[]): PlanRow[] {
+  const find = (re: RegExp): RegExpExecArray | null => { for (const r of rows) { const m = re.exec(r.text); if (m) return m; } return null; };
+  const out: PlanRow[] = [];
+  const add = (icon: PlanRow['icon'], text: string | null | undefined): void => { if (text) out.push({ icon, text }); };
+  const agents = planAgentsAtOnce(id);
+  const disk = find(STORAGE);
+  const storage = disk ? t('labib.pw.row.storage', { disk: iso(`${disk[1]} GB`) }) : null;
+  const members = rows.map((r) => upTo(r.text)).find(Boolean);
+  const per = find(PER_MEMBER);
+  if (id === 'starter') add('cloud', t('labib.pw.row.cloud'));
+  if (members) add('users', members);
+  if (agents) add('bolt', agentsAtOnceWords(agents));
+  if (id === 'starter') { add('send', t('labib.pw.row.channels')); add('phone', t('labib.pw.row.phone')); add('sparkle', t('labib.pw.row.share')); }
+  if (id === 'pro') add('grid', t('labib.pw.row.busy'));
+  if (id === 'max') add('grid', t('labib.pw.row.heavy'));
+  add('storage', storage);
+  if (per) add('tag', t('labib.pw.row.perMember', { base: displayWords(per[1]!), per: displayWords(per[2]!) }));
+  if (id === 'team') { add('grid', t('labib.pw.row.shared')); add('key', t('labib.pw.row.ownEmail')); add('shield', t('labib.pw.row.roles')); }
+  return out;
 }
 
-/** the blurb a plan's id has in Arabic, else the catalog's own set apart */
+/** the blurb Labib writes for a plan's id, else the catalog's own (set apart in Arabic) */
 function blurbWords(id: string, blurb: string): string {
   const key = `labib.pw.blurb.${id}`;
   const said = t(key);
   return said === key ? iso(blurb) : said;
 }
+
+/** a paid card in English: chat-core's own, with what the plan gives as Labib words it */
+const cellPlan = (c: PaywallCell): PaywallCell => ({ ...c, blurb: blurbWords(c.id, c.blurb), rows: planRows(c.id, c.rows) });
 
 /** a paid card as drawn, in Arabic */
 function cellWords(c: PaywallCell, v: PaywallView): PaywallCell {
@@ -140,38 +164,43 @@ function cellWords(c: PaywallCell, v: PaywallView): PaywallCell {
     sub: subWords(c.sub),
     ...(c.badge ? { badge: { ...c.badge, text: badgeWords(c.badge.text) } } : {}),
     ...(c.offText ? { offText: buttonWords(c.offText, name) } : {}),
-    rows: c.rows.map(rowWords),
+    rows: planRows(c.id, c.rows),
     button: { ...c.button, label, aria },
   };
 }
 
-/** chat-core's `paywallView` in the interface's language (English as it is) */
+/** chat-core's `paywallView` in the interface's language, each card saying what its plan gives in Labib's words */
 export function paywallViewWords(v: PaywallView): PaywallView {
-  return isAr() ? { ...v, cells: v.cells.map((c) => cellWords(c, v)) } : v;
+  return { ...v, cells: v.cells.map((c) => (isAr() ? cellWords(c, v) : cellPlan(c))) };
 }
 
 type Card = { name: string; price: string; per?: string; sub: string; blurb: string; rows: PlanRow[] };
 
-/** the Free card (under the Personal plans) */
+/** the Free card (under the Personal plans): Labib's own lines in both languages */
 export function freeCardWords(): Card {
-  if (!isAr()) return FREE_CARD;
-  const rows = ['own', 'bots', 'use', 'telegram', 'routines', 'systems'];
   return {
     name: t('labib.pw.free.name'), price: moneyWords(0, 'SAR'), per: t('labib.pw.free.per'), sub: t('labib.pw.free.sub'),
     blurb: t('labib.pw.free.blurb'),
-    rows: FREE_CARD.rows.map((r, i) => ({ ...r, text: rows[i] ? t(`labib.pw.free.row.${rows[i]}`) : iso(r.text) })),
+    rows: [
+      { icon: 'laptop', text: t('labib.pw.free.row.own') },
+      ...['bots', 'channels', 'ai', 'voice'].map((k) => ({ icon: 'check' as const, text: t(`labib.pw.free.row.${k}`) })),
+    ],
   };
 }
 
-/** the Custom card (last on Work) */
+/** where a team bigger than the largest plan writes */
+const SUPPORT_EMAIL = 'support@labib.bot';
+
+/** the Custom card (last on Work): a team past the largest plan writes to us */
 export function customCardWords(): Card {
-  if (!isAr()) return CUSTOM_CARD;
-  const rows = ['people', 'bigger', 'setup', 'line'];
+  const n = /(\d+)/.exec(CUSTOM_CARD.rows[0]?.text ?? '')?.[1] ?? '';
   return {
-    name: t('labib.pw.custom.name'), price: t('labib.pw.custom.price'), sub: t('labib.pw.custom.sub'), blurb: t('labib.pw.custom.blurb'),
-    rows: CUSTOM_CARD.rows.map((r, i) => {
-      const n = /(\d+)/.exec(r.text)?.[1] ?? '';
-      return { ...r, text: rows[i] ? t(`labib.pw.custom.row.${rows[i]}`, { n: iso(n) }) : iso(r.text) };
-    }),
+    name: t('labib.pw.custom.name'), price: t('labib.pw.custom.price'), sub: t('labib.pw.custom.sub'),
+    blurb: t('labib.pw.custom.blurb', { n: iso(n), email: iso(SUPPORT_EMAIL) }),
+    rows: [
+      { icon: 'users', text: t('labib.pw.custom.row.people', { n: iso(n) }) },
+      { icon: 'bolt', text: t('labib.pw.custom.row.bigger') },
+      { icon: 'sparkle', text: t('labib.pw.custom.row.setup') },
+    ],
   };
 }

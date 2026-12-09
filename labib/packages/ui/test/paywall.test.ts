@@ -4,7 +4,7 @@
  * card the app can show from a catalog shaped like the backend's (SAR, its plan names) and fails on any line still in
  * English, so a line chat-core adds is caught.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, paywallView, setLocale } from '@appubot/chat-core';
 import type { CloudCatalog, CloudShape } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
@@ -35,7 +35,7 @@ const CATALOG: CloudCatalog = {
 };
 
 /** what may stay in Latin letters in an Arabic line: product names, units, digits (plan names read as the site says them) */
-const LATIN_OK = /\b(GB|vCPU|Claude|Telegram|Mac|Windows|Linux|PC)\b/g;
+const LATIN_OK = /\b(GB|Telegram|Slack|Discord|WhatsApp|Microsoft Teams|support@labib\.bot)\b/g;
 const english = (line: string): boolean => /[A-Za-z]/.test(line.replace(LATIN_OK, ''));
 
 /** every line the cards show or speak in Arabic, for each way they are drawn */
@@ -60,7 +60,7 @@ function everyArabicLine(): string[] {
     const v = paywallViewWords(raw);
     lines.add(paywallPeopleWords(v.people));
     for (const c of v.cells) {
-      for (const s of [c.name, c.price, c.per, c.struck, c.sub, c.blurb, c.badge?.text, c.button.label, c.button.aria, ...c.rows.map((r) => r.text)]) if (s) lines.add(s);
+      for (const s of [c.name, c.price, c.per, c.struck, c.sub, c.blurb, c.badge?.text, c.button.label, c.button.aria, paywallSpecWords(v.kind, c.id), ...c.rows.map((r) => r.text)]) if (s) lines.add(s);
     }
   }
   for (const card of [freeCardWords(), customCardWords()]) for (const s of [card.name, card.price, card.per, card.sub, card.blurb, ...card.rows.map((r) => r.text)]) if (s) lines.add(s);
@@ -69,6 +69,61 @@ function everyArabicLine(): string[] {
   for (const w of ['cloud', 'own'] as const) lines.add(paywallWhereWords(w));
   return [...lines];
 }
+
+/** nothing a person reads on a plan card names the machine or promises what isn't so */
+const SPEC = /vCPU|\bCPU\b|\bRAM\b|\bcores?\b|memory|unlimited|no hour limits|never stop|in seconds|bots?\b|ذاكرة|أنوية|نواة|معالج|بلا حد|غير محدود|لا يتوقف|بوت|AppuBot/i;
+const FSI = '\u2068', PDI = '\u2069';
+const plain = (s: string): string => s.replace(/[\u2068\u2069]/g, '');
+/** the support address ends in `.bot`: it is not the word */
+const spec = (l: string): boolean => SPEC.test(l.replace('support@labib.bot', ''));
+const cards = (kind: 'personal' | 'work', members = 5) => paywallViewWords(paywallView(CATALOG, { mode: 'buy', kind, interval: 'monthly', members })).cells
+  .map((c) => ({ id: c.id, name: c.name, over: paywallSpecWords(kind, c.id), blurb: c.blurb, rows: c.rows.map((r) => plain(r.text)) }));
+
+describe('what each plan gives, as a person reads it', () => {
+  const say = async (lang: 'ar' | 'en') => { setLocale(lang); await new Promise((r) => setTimeout(r, 50)); };
+  afterEach(() => say('ar'));
+
+  it('in English: agents at the same time, each plan as everything in the one before plus what is new, and no CPU or memory', async () => {
+    await say('en');
+    const free = freeCardWords();
+    expect(free).toMatchObject({ name: 'Free', price: 'SAR 0' });
+    expect(free.rows.map((r) => r.text)).toEqual(['Your own computer', 'As many agents as you like', 'Routines, Telegram, Slack and Discord', 'AI models included, or use your own account', '15 minutes of voice']);
+    expect(cards('personal').map((c) => [c.name, c.over, c.rows])).toEqual([
+      ['Starter', 'Everything in Free, plus', ['A cloud computer of your own, working around the clock', 'Up to 2 agents at the same time', 'WhatsApp and Microsoft Teams', 'Your agents on your phone, even with your computer off', 'Share an agent with a link', '12 GB of storage']],
+      ['Pro', 'Everything in Starter, plus', ['Up to 5 agents at the same time', 'Room for busy websites all day', '20 GB of storage']],
+      ['Max', 'Everything in Pro, plus', ['Up to 11 agents at the same time', 'Room for heavy websites and long jobs', '40 GB of storage']],
+      ['Ultra', 'Everything in Max, plus', ['Up to 25 agents at the same time', '80 GB of storage']],
+    ]);
+    expect(cards('work').map((c) => [c.name, c.over, c.rows])).toEqual([
+      ['Team', 'Your team’s Labib computer in the cloud', ['Up to 5 members', 'Up to 5 agents at the same time', '20 GB of storage', 'SAR 199 + SAR 49 per extra member', 'Shared agents, routines and apps', 'Each member signs in with their own account', 'Admin and member roles']],
+      ['Business', 'Everything in Team, plus', ['Up to 15 members', 'Up to 11 agents at the same time', '40 GB of storage', 'SAR 299 + SAR 49 per extra member']],
+      ['Scale', 'Everything in Business, plus', ['Up to 30 members', 'Up to 25 agents at the same time', '80 GB of storage', 'SAR 409 + SAR 49 per extra member']],
+    ]);
+    const custom = customCardWords();
+    expect(custom.blurb).toBe('More than 30 members? Contact us at support@labib.bot.');
+    const all = [free, custom].flatMap((c) => [c.blurb, ...c.rows.map((r) => r.text)]).concat(cards('personal').concat(cards('work')).flatMap((c) => [c.over, c.blurb, ...c.rows]));
+    expect(all.filter(spec)).toEqual([]);
+  });
+
+  it('in Arabic: «حتى N وكلاء في الوقت نفسه» with the count agreeing, قصوى for Ultra, and the teams فريق، مؤسسة، شركة', () => {
+    expect(freeCardWords().rows.map((r) => r.text)).toEqual(['جهازك أنت', 'أنشئ من الوكلاء ما تشاء', 'الروتينات، وTelegram وSlack وDiscord', 'نماذج ذكاء اصطناعي جاهزة، أو استخدم حسابك', '15 دقيقة من المحادثة الصوتية']);
+    expect(cards('personal').map((c) => [c.name, c.over, c.rows])).toEqual([
+      ['أساسي', 'كل ما في «مجاني»، ومعه', ['كمبيوتر سحابي خاص بك يعمل على مدار الساعة', 'حتى وكيلين في الوقت نفسه', 'WhatsApp وMicrosoft Teams', 'وكلاؤك على جوالك، حتى وجهازك مغلق', 'شارك وكيلك برابط', 'مساحة تخزين 12 GB']],
+      ['احترافي', 'كل ما في «أساسي»، ومعه', ['حتى 5 وكلاء في الوقت نفسه', 'يتّسع للعمل في المواقع المزدحمة طوال اليوم', 'مساحة تخزين 20 GB']],
+      ['متقدم', 'كل ما في «احترافي»، ومعه', ['حتى 11 وكيلًا في الوقت نفسه', 'يتّسع للمواقع الثقيلة والمهام الطويلة', 'مساحة تخزين 40 GB']],
+      ['قصوى', 'كل ما في «متقدم»، ومعه', ['حتى 25 وكيلًا في الوقت نفسه', 'مساحة تخزين 80 GB']],
+    ]);
+    const work = cards('work');
+    expect(work.map((c) => [c.name, c.over, c.rows.slice(0, 3)])).toEqual([
+      ['فريق', 'كمبيوتر لبيب لفريقك في السحابة', ['حتى 5 أعضاء', 'حتى 5 وكلاء في الوقت نفسه', 'مساحة تخزين 20 GB']],
+      ['مؤسسة', 'كل ما في «فريق»، ومعه', ['حتى 15 عضوًا', 'حتى 11 وكيلًا في الوقت نفسه', 'مساحة تخزين 40 GB']],
+      ['شركة', 'كل ما في «مؤسسة»، ومعه', ['حتى 30 عضوًا', 'حتى 25 وكيلًا في الوقت نفسه', 'مساحة تخزين 80 GB']],
+    ]);
+    expect(work[0]!.rows.slice(4)).toEqual(['وكلاء وروتينات وتطبيقات يتشاركها الفريق', 'كل عضو يدخل بحسابه الخاص', 'صلاحيات للمشرف وللعضو']);
+    expect(customCardWords().blurb).toBe(`أكثر من ${FSI}30${PDI} عضوًا؟ تواصل معنا على ${FSI}support@labib.bot${PDI}.`);
+    expect(everyArabicLine().filter(spec)).toEqual([]);
+  });
+});
 
 describe('the plan cards in Arabic', () => {
   it('say every line in Arabic: names, prices, specs, trials, buttons and their spoken names', () => {
