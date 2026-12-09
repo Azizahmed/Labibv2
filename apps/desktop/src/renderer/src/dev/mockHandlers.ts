@@ -270,6 +270,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'threads.rename': (p) => g.patchThread(p.id, { title: p.title }),
     'threads.delete': (p) => {
       g.thread(p.id);
+      if (p.ifEmpty && g.threadMessages(p.id).length) return { ok: true as const, kept: true }; // LABIB: wave 5 fix
       g.runs.drop(p.id);
       g.db.threads = g.db.threads.filter((t) => t.id !== p.id);
       g.db.pendingPermissions = g.db.pendingPermissions.filter((x) => x.threadId !== p.id);

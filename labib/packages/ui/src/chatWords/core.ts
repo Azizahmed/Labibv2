@@ -12,12 +12,23 @@ let language: WindowLanguage = 'en';
 /** What the window said its language is (`en` until it says). */
 export const windowLanguage = (): WindowLanguage => language;
 
+const languageWatchers = new Set<(lang: WindowLanguage) => void>();
+
 /** Keep the window's language; anything but Arabic reads as English. Returns whether it changed. */
 export function setWindowLanguage(next: unknown): boolean {
   const lang: WindowLanguage = next === 'ar' ? 'ar' : 'en';
   if (lang === language) return false;
   language = lang;
+  for (const w of languageWatchers) {
+    try { w(lang); } catch { /* one watcher's trouble isn't the others' */ }
+  }
   return true;
+}
+
+/** Called whenever the window's language changes (the tray menu is drawn again in it); returns the way to stop. */
+export function onWindowLanguage(watch: (lang: WindowLanguage) => void): () => void {
+  languageWatchers.add(watch);
+  return () => { languageWatchers.delete(watch); };
 }
 
 /** first strong isolate … pop: a bot's or app's Latin name kept in its own order inside an Arabic line */
@@ -76,3 +87,5 @@ export function memoryTemplateWords(botName: string, english: string, lang: Wind
 
 // the core's own notices (NotificationsService.notify) and a goal's pause note, in the window's language
 export { goalWhyWords, noticeWords, pushWords } from './notices';
+// the menu bar / tray menu (wave 5 release fix: it stayed English in an Arabic window)
+export { trayWords, type LidState, type TrayWords } from './tray';

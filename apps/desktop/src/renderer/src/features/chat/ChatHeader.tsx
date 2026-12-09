@@ -76,7 +76,8 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   return (
     <header className={AGENT_HEADER_STRIP} style={panelOpen ? undefined : { paddingInlineEnd: 'calc(12px + var(--wco-end))' }} /* LABIB: the window's buttons' side */>
       {/* LABIB: the chat's tabs at the start (wave 4), filling the strip up to its buttons (wave 5) */}
-      <div className="flex min-w-0 items-center justify-start"><ChatTabs bot={bot} /></div>
+      {/* LABIB: `@container/tabs`: the column's width tells Home when to give way (ChatTabs `HomeFace`, wave 5 fix) */}
+      <div className="@container/tabs flex min-w-0 items-center justify-start"><ChatTabs bot={bot} /></div>
       {/* LABIB: the one-line header's end: a status, a reply waiting in a thread not open as a tab, then the agent's
           buttons (HeaderTools, wave 3) */}
       <div className="flex items-center justify-end gap-2">

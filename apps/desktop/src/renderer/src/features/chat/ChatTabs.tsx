@@ -12,7 +12,7 @@ import { LabibLogo } from '@labib/ui/theme';
 import { Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Icon, Tooltip } from '../../components/ui';
 import { ui, upsertThreads, useStore } from '../../lib/store';
-import { openThread, startThread } from '../../lib/actions';
+import { closeThreadTab, openThread, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { VOICE, tabsOf, type AgentTabs } from '../../lib/chatTabs';
 import { t, useT } from '../../lib/i18n';
@@ -31,20 +31,34 @@ export function chatTabsOf(o: { tabs: AgentTabs; threads: readonly Pick<Thread, 
   return { tabs: [HOME, ...tabs], current: o.tabs.on && tabs.includes(o.tabs.on) ? o.tabs.on : HOME };
 }
 
-/** Home's face: the agent's own picture, or Labib's mark where it has none of its own (the only tab with a picture). */
-function HomeFace({ bot }: { bot: Bot }) {
+/**
+ * Home's face: the agent's own face, the one the agents list and its panel draw (its chosen look, else the default
+ * face it was given; wave 5 fix: an agent that never picked a look showed Labib's mark here); the mark only for
+ * something with no face at all. It is the only tab with a picture.
+ * Where the bar is short of room (the 1040-px window with the chat list and the agent panel open) Home gives way first,
+ * so the tab on screen keeps its words and its ✕: under 420 px of bar it drops "· Home" and shortens the name, under
+ * 300 px it is the picture alone (its name and "Home" stay its accessible name and tooltip). `@container/tabs` is the
+ * header's tab column (ChatHeader).
+ */
+export function HomeFace({ bot }: { bot: Bot }) {
   return (
     <>
       <span className="inline-flex size-[18px] shrink-0 items-center justify-center" aria-hidden>
-        {bot.avatarStyle ? <BotAvatar bot={bot} size={18} still /> : <LabibLogo size={18} decorative />}
+        {bot.id ? <BotAvatar bot={bot} size={18} still /> : <LabibLogo size={18} decorative />}
       </span>
-      <span dir="auto" className="max-w-36 truncate font-semibold">{bot.name}</span>
-      <LabibAgentMark botId={bot.id} />
-      <span aria-hidden className="text-muted">·</span>
-      <span>{t('labib.chatTabs.home')}</span>
+      <span dir="auto" className={HOME_NAME}>{bot.name}</span>
+      <span className={HOME_MARK}><LabibAgentMark botId={bot.id} /></span>
+      <span aria-hidden className={`text-muted ${HOME_FULL_ONLY}`}>·</span>
+      <span className={HOME_FULL_ONLY}>{t('labib.chatTabs.home')}</span>
     </>
   );
 }
+/** Home's name: cut shorter in a short bar, gone in a very short one (the tab is then its picture alone) */
+export const HOME_NAME = 'max-w-36 truncate font-semibold @max-[420px]/tabs:max-w-24 @max-[300px]/tabs:hidden';
+/** what only a roomy bar shows: "· Home" */
+export const HOME_FULL_ONLY = 'contents @max-[420px]/tabs:hidden';
+/** Labib's own agent's badge beside the name: goes with the name */
+export const HOME_MARK = 'contents @max-[300px]/tabs:hidden';
 
 const dotOf = (kind: 'live' | 'unread') => (
   <span data-dot={kind} className={kind === 'live' ? 'block size-1.5 animate-pulse rounded-full bg-danger' : 'block size-1.5 rounded-full bg-unread'} />
@@ -76,7 +90,11 @@ export function ChatTabs({ bot }: { bot: Bot }) {
   }, [missing, hydrated, bot.id]);
 
   const items = useMemo((): TabStripItem<string>[] => tabs.map((id) => {
-    if (id === HOME) return { id, label: t('labib.chatTabs.homeOf', { name: bot.name }), content: <HomeFace bot={bot} />, fixed: true };
+    if (id === HOME) {
+      const label = t('labib.chatTabs.homeOf', { name: bot.name });
+      // its words as a tooltip too: in a short bar Home is the agent's picture alone
+      return { id, label, hint: label, content: <HomeFace bot={bot} />, fixed: true };
+    }
     if (id === VOICE) {
       const v = voiceThread(threads, bot.id);
       // a call on (red, beating), else a reply not seen there (the unread colour); said aloud after the tab's words
@@ -102,7 +120,7 @@ export function ChatTabs({ bot }: { bot: Bot }) {
   };
   const close = (id: string) => {
     if (id === VOICE) closeConversation(bot.id);
-    else ui.closeTab(bot.id, id);
+    else closeThreadTab(bot.id, id); // LABIB (wave 5 fix): a thread never written in goes with its tab
   };
   const add = async () => {
     if (adding) return;

@@ -49,6 +49,7 @@ describe("the chat's tabs (wave 4)", async () => {
   });
   const store = await import('../../lib/store');
   const { ChatTabs, chatTabsOf } = await import('./ChatTabs');
+  const { BotAvatar } = await import('../../components/ui');
   const { closeConversation, openConversation, showHome } = await import('./conversationTab');
   const actions = await import('../../lib/actions');
   const { tabsOf, VOICE } = await import('../../lib/chatTabs');
@@ -64,6 +65,7 @@ describe("the chat's tabs (wave 4)", async () => {
       if (method === 'threads.start') { made++; return { ...home, id: `thr_new${made}`, title: 'New thread', createdAt: 10 + made, lastActiveAt: 10 + made, fresh: p.fresh }; }
       if (method === 'threads.history') return { messages: [], hasMore: false };
       if (method === 'threads.list') return getState().threads.filter((x) => x.botId === p.botId);
+      if (method === 'threads.delete') return { ok: true };
       throw new Error(`unexpected ${method}`);
     });
   });
@@ -162,17 +164,40 @@ describe("the chat's tabs (wave 4)", async () => {
   });
   // ---------- wave 5 ----------
 
-  it("reads Home as the agent's picture and name, with no ✕; the Labib mark where it has no picture of its own", () => {
+  it("reads Home as the agent's face and name, with no ✕: the face the agents list draws, chosen look or not", () => {
     let html = tabsHtml();
     expect(html).toContain('aria-label="Echo, Home"');
     expect(html).toContain('>Echo<');
     expect(html).toContain('>Home<');
-    // no picture of its own: Labib's mark; its own: its face, and only Home has one
-    expect(html).toMatch(/data-fixed="true"[^]*?<img[^>]*src=/);
+    // wave 5 fix: an agent that never picked a look wears its default face here too, as in the list (not Labib's mark)
+    const face = (h: string) => h.slice(h.indexOf('data-fixed="true"'), h.indexOf('lb-tab-add'));
+    expect(face(html)).toContain('lb-bot');
+    expect(face(html)).not.toMatch(/<img[^>]*src=/);
+    // the very face the agents list draws for it (Sidebar: `<BotAvatar bot={b} … still />`)
+    const listFace = renderToStaticMarkup(createElement(BotAvatar, { bot, size: 18, still: true }));
+    // (its drawing's ids are React's own, different in each render)
+    const shape = (h: string) => h.replace(/lb-_R_[A-Za-z0-9]+_/g, 'lb-id');
+    expect(shape(face(html))).toContain(shape(listFace));
     html = tabsHtml({ ...bot, avatarStyle: { kind: 'shape' } } as unknown as Bot);
-    expect(html).toContain('lb-bot');
     expect(html.match(/lb-bot/g)).toHaveLength(1);
     expect(html).not.toMatch(/data-fixed="true"[^]*?aria-label="Close/);
+  });
+
+  it('lets Home give way in a short bar so the tab on screen keeps its words and its ✕', async () => {
+    const { HOME_NAME, HOME_FULL_ONLY } = await import('./ChatTabs');
+    // under 420 px of bar: no "· Home", a shorter name; under 300 px: the picture alone
+    expect(HOME_FULL_ONLY).toContain('@max-[420px]/tabs:hidden');
+    expect(HOME_NAME).toContain('@max-[420px]/tabs:max-w-24');
+    expect(HOME_NAME).toContain('@max-[300px]/tabs:hidden');
+    // the bar's column is the container they measure
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync(new URL('./ChatHeader.tsx', import.meta.url), 'utf8')).toMatch(/className="@container\/tabs [^"]*"><ChatTabs bot=\{bot\} \/>/);
+    // with only its picture showing, Home is still named, and says its name as a tooltip
+    const html = tabsHtml();
+    expect(html).toMatch(/title="Echo, Home" aria-label="Echo, Home"/);
+    // the tab on screen keeps room for its words and its ✕
+    const css = readFileSync(new URL('../../../../../../../labib/packages/ui/src/segmented/segmented.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.lb-tab\[data-on\]:not\(\[data-fixed\]\) \{ min-width: 112px; \}/);
   });
 
   it('puts the "+" right after Home, named and with a tooltip, before the other tabs', async () => {
@@ -187,7 +212,8 @@ describe("the chat's tabs (wave 4)", async () => {
     ui.openTab('b1', older.id);
     const t1 = await actions.startThread('b1');
     // Home's empty chat is on screen already: the computer is asked for a new one
-    expect(gateway.rpc).toHaveBeenCalledWith('threads.start', { botId: 'b1', fresh: true });
+    // Home's empty chat is on screen already: the computer is asked for a new one, a quiet one (no opening turn)
+    expect(gateway.rpc).toHaveBeenCalledWith('threads.start', { botId: 'b1', fresh: true, quiet: true });
     expect(t1?.id).toBe('thr_new1');
     expect(tabs()).toEqual({ open: [older.id, 'thr_new1'], on: 'thr_new1' });
     expect(getState().selectedThreadId).toBe('thr_new1');
@@ -205,6 +231,32 @@ describe("the chat's tabs (wave 4)", async () => {
     expect(getState().threadPick).toEqual({ b1: home.id });
     showHome('b1');
     expect(getState().selectedThreadId).toBe(home.id);
+  });
+
+  it('opens a new thread tab quiet, and closing it unused leaves no empty thread behind; a used one stays', async () => {
+    const t1 = await actions.startThread('b1');
+    await vi.waitFor(() => expect(getState().convo[t1!.id]?.loaded).toBe(true));
+    expect(gateway.rpc).toHaveBeenCalledWith('threads.start', expect.objectContaining({ quiet: true }));
+    // titled "New thread" until the person writes (no greeting turn names it)
+    expect(tabNames(tabsHtml())).toContain('*New thread');
+    actions.closeThreadTab('b1', t1!.id);
+    expect(tabs()).toEqual({ open: [], on: null });
+    expect(gateway.rpc).toHaveBeenCalledWith('threads.delete', { id: t1!.id, ifEmpty: true });
+    // a thread with something in it only closes its tab
+    gateway.rpc.mockClear();
+    await actions.openThread(older.id);
+    setState({ threads: getState().threads.map((x) => (x.id === older.id ? { ...x, lastMessagePreview: 'March invoices' } : x)) });
+    actions.closeThreadTab('b1', older.id);
+    expect(tabs()).toEqual({ open: [], on: null });
+    expect(gateway.rpc).not.toHaveBeenCalledWith('threads.delete', expect.anything());
+    // nor one with words typed and not sent yet
+    const t2 = await actions.startThread('b1');
+    await vi.waitFor(() => expect(getState().convo[t2!.id]?.loaded).toBe(true));
+    const { drafts } = await import('./attachments');
+    drafts.set(`thread:${t2!.id}`, 'half a thought');
+    actions.closeThreadTab('b1', t2!.id);
+    expect(gateway.rpc).not.toHaveBeenCalledWith('threads.delete', expect.anything());
+    drafts.delete(`thread:${t2!.id}`);
   });
 
   it('opens a thread from the Threads tab in its tab, or brings its tab back; Home\'s thread shows Home', async () => {
