@@ -8,6 +8,7 @@ import { Auth } from './auth';
 import { Gateway } from './gateway';
 import { consoleLogger, errMsg } from './util';
 import { SettingsService } from './services/settings';
+import { moveOffRemovedGift } from './services/giftLeftovers'; // LABIB: after the launch gift's removal
 import { NotificationsService } from './services/notifications';
 import { TailscaleService } from './services/tailscale';
 import { ConnectService } from './services/connect';
@@ -179,6 +180,8 @@ export function createCore(deps: CoreDeps): Core {
       started = true;
       s.providers.applyCustom();
       s.providers.migrateRetired();
+      // LABIB: bots left on the removed launch gift's agent go back to what they used (services/giftLeftovers.ts)
+      moveOffRemovedGift(ctx);
       s.bots.ensureDefault();
       // LABIB: the Office manager (a built-in bot, made once) stands after the default bot, which it must not replace
       s.office = deps.office?.(ctx);

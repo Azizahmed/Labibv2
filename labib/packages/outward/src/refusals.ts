@@ -53,6 +53,8 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   providerKeyFirst: { en: 'Save the provider’s key first.', ar: 'احفظ مفتاح المزوّد أولًا.' },
   tenProviders: { en: 'Ten providers at most: remove one first.', ar: 'عشرة مزوّدين على الأكثر: احذف واحدًا أولًا.' },
   providerGone: { en: 'That provider isn’t here any more.', ar: 'لم يعد هذا المزوّد هنا.' },
+  // apps/desktop core chat.ts `ENGINE_GONE`: a bot on an engine no longer on the computer
+  engineGone: { en: 'This agent’s engine is no longer available. Pick another in its settings.', ar: 'لم يعد محرّك هذا الوكيل متاحًا. اختر محرّكًا آخر من إعداداته.' },
   builtInProvider: { en: 'Built-in providers cannot be deleted', ar: 'لا يمكن حذف المزوّدين المدمجين.' },
   serverCommand: { en: 'Enter the command that starts the server, like npx.', ar: 'اكتب الأمر الذي يشغّل الخادم، مثل npx.' },
   serverAddressLocal: { en: 'Enter the server’s address, like http://127.0.0.1:11434/v1.', ar: 'اكتب عنوان الخادم، مثل http://127.0.0.1:11434/v1.' },
@@ -63,7 +65,6 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   telegramNotToken: { en: 'Bot token: not a Telegram bot token (123456789:AAH…)', ar: 'رمز الوكيل: ليس رمز وكيل في Telegram (123456789:AAH…).' },
   telegramRequired: { en: 'Bot token: Required', ar: 'رمز الوكيل: مطلوب.' },
   noThread: { en: 'No such thread', ar: 'هذه المحادثة غير موجودة.' },
-  botGone: { en: 'That bot isn’t here any more.', ar: 'لم يعد هذا الوكيل هنا.' },
   routineGone: { en: 'That routine is gone.', ar: 'لم يعد هذا الروتين موجودًا.' },
   connectorGone: { en: 'That connector was removed.', ar: 'أُزيل هذا الموصّل.' },
   officeBuiltIn: { en: 'The Office manager is built in and cannot be deleted.', ar: 'مدير المكتب مدمج ولا يمكن حذفه.' },

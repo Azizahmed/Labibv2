@@ -52,7 +52,8 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
 
   function getSpec(id: string): ProviderSpec {
     const spec = providers.get(id);
-    if (!spec) throw new Error(`Unknown provider: ${id}`);
+    // words a person may read (a chat's failure card): never the engine's raw id
+    if (!spec) throw new Error('This agent’s engine is no longer available. Pick another in its settings.');
     return spec;
   }
 
