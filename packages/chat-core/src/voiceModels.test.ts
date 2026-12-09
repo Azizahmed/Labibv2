@@ -9,8 +9,9 @@ const v = (patch: Partial<Settings['voice']> = {}): Settings['voice'] => ({ sttM
 describe('voice model rows', () => {
   it('lists a kind in the catalog’s order, the ones that don’t speak English folded', () => {
     const { rows, others } = voiceModelRows('stt', status(), v());
-    expect(rows[0]!.info.id).toBe('parakeet-unified-en');
-    expect(rows[0]!.picked).toBe(true);
+    // LABIB: the hearing model people get is first in the catalog; the picked one follows it
+    expect(rows[0]!.info.id).toBe('cohere-transcribe-2-nano');
+    expect(rows.find((r) => r.info.id === 'parakeet-unified-en')!.picked).toBe(true);
     expect(rows.map((r) => r.info.id)).not.toContain('indicconformer-hi');
     expect(others.map((r) => r.info.id)).toEqual(['indicconformer-hi']);
     expect(othersLabel(1)).toBe('1 more that doesn’t speak English');

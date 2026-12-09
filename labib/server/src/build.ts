@@ -8,6 +8,8 @@ import { DevMessenger, NoResetMailer, UnconfiguredMessenger } from './adapters/m
 import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
+import { FakeSpeechProvider } from './adapters/speech/fake';
+import { GeminiSpeechProvider } from './adapters/speech/gemini';
 import type { Config } from './config';
 import type { Ctx } from './context';
 import { memoryRepo, pgRepo, type Repo } from './db/repo';
@@ -32,6 +34,9 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       ? new CranlProvider({ apiKey: config.CRANL_API_KEY!, baseUrl: config.CRANL_BASE_URL, ...(config.CRANL_PROJECT_ID ? { projectId: config.CRANL_PROJECT_ID } : {}) })
       : config.COMPUTE_PROVIDER === 'host' ? new HostProvider(config.computeHosts)
       : new FakeComputerProvider(),
+    speech: config.SPEECH_PROVIDER === 'gemini'
+      ? new GeminiSpeechProvider({ apiKey: config.GEMINI_API_KEY!, model: config.GEMINI_LIVE_MODEL, voice: config.GEMINI_VOICE, baseUrl: config.GEMINI_BASE_URL })
+      : config.SPEECH_PROVIDER === 'fake' ? new FakeSpeechProvider() : null,
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
     messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger(),
     resetMailer: new NoResetMailer(),

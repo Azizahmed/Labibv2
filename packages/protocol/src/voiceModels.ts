@@ -8,6 +8,8 @@ import { z } from 'zod';
  */
 
 export const VOICE_STT_MODEL_IDS = [
+  // LABIB: Cohere Transcribe 2 Nano first: the one hearing model people get (`VOICE_OFFER`)
+  'cohere-transcribe-2-nano',
   // LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
   'parakeet-unified-en', 'cohere-transcribe', 'cohere-transcribe-arabic', 'whisper-turbo', 'parakeet-tdt-0.6b-v2', 'parakeet-tdt-0.6b-v3',
   'qwen3-asr-0.6b', 'sensevoice-small', 'bark-3.0-plus', 'bark-3.0-clean', 'nemotron-3.5-asr', 'indicconformer-hi',
@@ -22,6 +24,28 @@ export const VoiceModelId = z.enum([...VOICE_STT_MODEL_IDS, ...VOICE_TTS_MODEL_I
 export type VoiceModelId = z.infer<typeof VoiceModelId>;
 export const DEFAULT_VOICE_STT_MODEL: VoiceSttModelId = VOICE_STT_MODEL_IDS[0];
 export const DEFAULT_VOICE_TTS_MODEL: VoiceTtsModelId = VOICE_TTS_MODEL_IDS[0];
+
+// LABIB: what people get (2026-12-09, the owner's decisions)
+/**
+ * What Labib offers of all this. Hearing: Cohere Transcribe 2 Nano alone, on the computer and on the phone; nobody sees
+ * or picks a hearing model, and the older ones stay in the code only until the Nano has passed its test on the owner's
+ * computer and phone. Speaking: Labib's server reads replies aloud (Google Gemini 4 Live, its key in the server's
+ * settings; `voice.allowance`), so no voice model is offered. `tts` is the slot for a local voice: an id put here is
+ * downloaded, listed in Settings › Voice and reads when the server can't.
+ */
+export interface VoiceOffer {
+  /** the hearing models offered; the first is the one used unless Settings picks another of them */
+  stt: readonly VoiceSttModelId[];
+  /** the local voices offered (none today) */
+  tts: readonly VoiceTtsModelId[];
+  /** a person's own speech providers by API key (Settings › Voices) hear and speak */
+  providers: boolean;
+  /** Labib's server reads replies aloud, within the account's allowance */
+  server: boolean;
+}
+export const VOICE_OFFER: VoiceOffer = { stt: ['cohere-transcribe-2-nano'], tts: [], providers: false, server: true };
+/** Everything, as it was before `VOICE_OFFER`: what the tests of the models that stay in the code run with. */
+export const VOICE_OFFER_BEFORE: VoiceOffer = { stt: VOICE_STT_MODEL_IDS.filter((id) => id !== 'cohere-transcribe-2-nano'), tts: VOICE_TTS_MODEL_IDS, providers: true, server: false };
 export const isSttModel = (id: string): id is VoiceSttModelId => (VOICE_STT_MODEL_IDS as readonly string[]).includes(id);
 export const isTtsModel = (id: string): id is VoiceTtsModelId => (VOICE_TTS_MODEL_IDS as readonly string[]).includes(id);
 
@@ -127,6 +151,8 @@ const COHERE_LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'ja', 'ko', 
 // LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
 /** Cohere Transcribe Arabic: Arabic (MSA and the dialects) and English, told which (it can't find the language itself) */
 const COHERE_ARABIC_LANGUAGES = ['ar', 'en'] as const;
+/** Cohere Transcribe 2 Nano's 14 languages, Arabic first: it must be told which, and Arabic is what it is here for */
+const COHERE_NANO_LANGUAGES = ['ar', 'en', 'de', 'el', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'vi', 'zh'] as const;
 const SENSEVOICE_LANGUAGES = ['zh', 'yue', 'en', 'ja', 'ko'] as const;
 /** Nemotron 3.5 ASR's transcription-ready and broad-coverage languages (its model card) */
 const NEMOTRON_LANGUAGES = ['en', 'ar', 'bg', 'cs', 'da', 'de', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'it', 'ja', 'ko', 'nb', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sv', 'tr', 'uk', 'vi', 'zh'] as const;
@@ -141,6 +167,10 @@ const NABRA_SAUDI_7M_BYTES = 32_931_926;
 
 /** Hearing first, then the voices; each kind in the order Settings › Voice lists it. */
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
+  // LABIB: the one hearing model people get. Measured 2026-12-09 on a Ryzen AI 9 HX 370 (4 threads, sherpa-onnx 2.0.3): it
+  // loads in 2 s and hears 100 FLEURS Arabic sentences (18 minutes) at 0.054x real time, 10.2% of words wrong before
+  // any spelling is evened out (1.7% of letters)
+  { id: 'cohere-transcribe-2-nano', kind: 'stt', name: 'Cohere Transcribe 2 Nano', bytes: 687_670_229, about: 'Arabic and 13 more languages, fast, in a small download.', speaks: '14 languages', english: true, languages: COHERE_NANO_LANGUAGES, wait: 'Under 1 s', credit: { by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano', note: 'Converted to ONNX (int4) by whisperian, laid out for sherpa-onnx by Sporer and choppli' } },
   { id: 'parakeet-unified-en', kind: 'stt', name: 'Parakeet Unified English', tag: 'Recommended', bytes: 663_043_117, about: 'NVIDIA’s newest English model: fast and accurate, with punctuation.', speaks: 'English', english: true, wait: 'Under 1 s', credit: { by: 'NVIDIA', license: NVIDIA_OPEN, url: 'https://huggingface.co/nvidia/parakeet-unified-en-0.6b' } },
   { id: 'cohere-transcribe', kind: 'stt', name: 'Cohere Transcribe', tag: 'Fewest wrong words', bytes: 2_888_052_036, about: 'The fewest wrong words of these, in 14 languages. A big download.', speaks: '14 languages', english: true, languages: COHERE_LANGUAGES, wait: '2 s', wer: 6.72, credit: { by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-03-2026' } },
   // LABIB: the Arabic speaking and hearing models, shared by the computer and the phone
@@ -181,10 +211,15 @@ export function voiceFor(model: VoiceModelId | string, voice: string | undefined
 }
 
 /** The language a speech model is told to expect: one it takes, else automatic ('auto'). */
-export function sttLanguageFor(model: VoiceModelId | string, language: string | undefined): string {
+// LABIB: `ui`: the app's language, what a model that can't find the language itself expects when none is picked
+export function sttLanguageFor(model: VoiceModelId | string, language: string | undefined, ui?: string): string {
   const m = findVoiceModel(model);
   const raw = (language ?? 'auto').trim().toLowerCase();
-  if (!m?.languages || !raw || raw === 'auto') return m?.languages && !m.autoLanguage ? m.languages[0]! : 'auto';
+  if (!m?.languages || !raw || raw === 'auto') {
+    if (!m?.languages || m.autoLanguage) return 'auto';
+    const own = (ui ?? '').trim().toLowerCase().split(/[-_]/)[0]!;
+    return m.languages.includes(own) ? own : m.languages[0]!;
+  }
   const code = m.languages.includes(raw) ? raw : raw.split(/[-_]/)[0]!;
   if (m.languages.includes(code) || (m.anyLanguage && /^[a-z]{2,3}$/.test(code))) return code;
   return m.autoLanguage ? 'auto' : m.languages[0]!;

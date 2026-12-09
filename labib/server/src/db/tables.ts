@@ -112,6 +112,8 @@ export interface PaymentMeta {
   change?: { plan: CloudPlanId; interval: CloudInterval; seats?: number };
   trial?: boolean;
   returnTo?: string;
+  /** an order for spoken replies (`purpose: 'voice_hour'`): the seconds it buys */
+  voiceSeconds?: number;
   /** the one refund the gateway allows (`BillingService.refund`) */
   refund?: { id: string; amountHalalas: number; at: number };
   /** a team made as a workspace: its mark; a team restored from its archive: its id (the same team comes back) */
@@ -126,7 +128,7 @@ export interface PaymentMeta {
 export interface PaymentRow {
   /** the order id we gave the provider (`ord_…`) */
   id: string; subscriptionId: string | null; ownerKind: 'account' | 'team' | null; ownerId: string | null; accountId: string;
-  purpose: 'checkout' | 'renewal' | 'upgrade'; amount: number; currency: string; status: 'pending' | 'approved' | 'declined';
+  purpose: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour'; amount: number; currency: string; status: 'pending' | 'approved' | 'declined';
   providerTxnId: string | null; meta: PaymentMeta; createdAt: number; updatedAt: number;
 }
 export const payments: TableDef<PaymentRow> = {
@@ -262,4 +264,15 @@ export const passwords: TableDef<PasswordRow> = {
 };
 
 export type { CloudBackup };
-export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords] as const;
+/**
+ * Spoken replies: what an account has had read aloud, in milliseconds, by what paid for it. One row per account (its
+ * id), changed only through `Repo.voiceCharge` (atomic). `planWindowStart`: the plan month `planUsedMs` counts in.
+ */
+export interface VoiceUsageRow { id: string; freeUsedMs: number; planUsedMs: number; planWindowStart: number | null; boughtUsedMs: number; updatedAt: number }
+export const voiceUsage: TableDef<VoiceUsageRow> = { name: 'voice_usage', cols: { id: t(), freeUsedMs: n(), planUsedMs: n(), planWindowStart: n(true), boughtUsedMs: n(), updatedAt: n() } };
+
+/** Spoken replies bought on top: one row per paid order (its id is the order's, so a webhook delivered twice adds once) */
+export interface VoicePurchaseRow { id: string; accountId: string; seconds: number; amount: number; currency: string; paidAt: number }
+export const voicePurchases: TableDef<VoicePurchaseRow> = { name: 'voice_purchases', cols: { id: t(), accountId: t(), seconds: n(), amount: n(), currency: t(), paidAt: n() }, index: [['accountId']] };
+
+export const ALL_TABLES = [voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords] as const;

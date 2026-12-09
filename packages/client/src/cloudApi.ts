@@ -11,6 +11,11 @@ import {
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema,
   type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
 } from '@appubot/protocol';
+// LABIB: spoken replies
+import {
+  CloudVoiceAllowanceSchema, CloudVoiceCheckoutResponseSchema, CloudVoiceSpeakResponseSchema,
+  type CloudVoiceAllowance, type CloudVoiceCheckoutResponse, type CloudVoiceSpeakRequest, type CloudVoiceSpeakResponse,
+} from '@appubot/protocol';
 // LABIB: team workspaces (labib/packages/workspaces): join codes, join requests, a team made as a workspace, its archive
 import {
   CloudJoinCodeSchema, CloudJoinRequestsSchema, CloudJoinResponseSchema, CloudTeamArchiveResponseSchema, CloudTeamWorkspaceResponseSchema,
@@ -109,6 +114,13 @@ export class CloudApi {
   }
   session(): Promise<CloudSession> { return this.call('GET', '/auth/session', CloudSessionSchema); }
   async signOut(): Promise<void> { try { await this.call('POST', '/auth/signout', okSchema, {}); } finally { this.token = null; } }
+
+  // --- LABIB: spoken replies (the server reads aloud and counts the seconds; §"Spoken replies") ---
+  voiceAllowance(): Promise<CloudVoiceAllowance> { return this.call('GET', '/voice/allowance', CloudVoiceAllowanceSchema); }
+  /** words read aloud: 16-bit PCM in base64; refused as `voice_allowance_ended` or `voice_unavailable` */
+  voiceSpeak(req: CloudVoiceSpeakRequest, timeoutMs = 30_000): Promise<CloudVoiceSpeakResponse> { return this.call('POST', '/voice/speak', CloudVoiceSpeakResponseSchema, req, { timeoutMs }); }
+  /** a hosted checkout for one more hour of spoken replies */
+  voiceCheckout(): Promise<CloudVoiceCheckoutResponse> { return this.call('POST', '/voice/checkout', CloudVoiceCheckoutResponseSchema, {}); }
 
   // --- the account and the computer ---
   // Every computer and billing call takes an optional `team`: absent, the person's own cloud computer; a team's id,
