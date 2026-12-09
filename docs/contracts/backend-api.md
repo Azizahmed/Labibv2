@@ -250,7 +250,7 @@ and English.
 
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
-| `POST /v1/computer/heartbeat` | C | `CloudHeartbeatSchema` (`cloud.ts:743`) every minute while awake | `CloudHeartbeatResponseSchema` (`cloud.ts:775`): `{ state: ok\|on-hold\|export-only, idleSleepSeconds, noticeSeq }` |
+| `POST /v1/computer/heartbeat` | C | `CloudHeartbeatSchema` (`cloud.ts:743`) every minute while awake | `CloudHeartbeatResponseSchema` (`cloud.ts:775`): `{ state: ok\|on-hold\|export-only, idleSleepSeconds, noticeSeq, agentsAtOnce? }` (`agentsAtOnce`: the owner's plan's agents at the same time, 2 / 5 / 11 / 25; the computer's core holds to it) |
 | `POST /v1/connect/ticket` | C | as above | as above (account = the owner) |
 
 The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses

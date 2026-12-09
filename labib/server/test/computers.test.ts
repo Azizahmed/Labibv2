@@ -6,6 +6,7 @@ import {
 } from '@appubot/protocol';
 import type { Sandbox } from '../src/adapters/compute/types';
 import { backendTokenFor } from '../src/context';
+import { PLANS } from '../src/plans';
 import { MINUTE } from '../src/util';
 import { harness, SECRET, subscribe, type Harness } from './helpers';
 
@@ -70,6 +71,18 @@ describe('setting up a computer', () => {
 });
 
 describe('sleeping and waking', () => {
+  it('answers a heartbeat with the plan’s agents at the same time, by the computer’s owner: 2 on Starter, 5 once they move to Pro', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const bk = backendTokenFor(h.ctx, (await computerRow(h)).id);
+    const beat = async () => (await h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: false, clients: 0, takeover: false, noticeSeq: 0 } })).json;
+    expect((await beat()).agentsAtOnce).toBe(2);
+    expect((await h.call('POST', '/v1/billing/change-plan', { token, body: { plan: 'pro', interval: 'monthly' } })).status).toBe(200);
+    await h.work();
+    expect((await beat()).agentsAtOnce).toBe(5);
+    // every plan carries its number, a team plan its personal twin's
+    expect(Object.fromEntries(Object.values(PLANS).map((p) => [p.id, p.agentsAtOnce]))).toEqual({ starter: 2, pro: 5, max: 11, ultra: 25, team: 5, business: 11, scale: 25 });
+  });
   it('pauses an idle computer, wakes it on demand, and keeps a busy one up', async () => {
     const h = await harness({ IDLE_MINUTES: '15' });
     const { token } = await subscribe(h);
@@ -289,7 +302,7 @@ describe('the computer’s own calls', () => {
         notices: [{ seq: 1, at: now - 2000, bot: 'Ada', kind: 'done' }, { seq: 2, at: now - 1000, bot: 'Bo', kind: 'needs-you', threadId: 'thr_1' }],
       },
     });
-    expect(CloudHeartbeatResponseSchema.parse(hb.json)).toEqual({ state: 'ok', idleSleepSeconds: 900, noticeSeq: 2 });
+    expect(CloudHeartbeatResponseSchema.parse(hb.json)).toEqual({ state: 'ok', idleSleepSeconds: 900, noticeSeq: 2, agentsAtOnce: 2 });
     // the same heartbeat again stores nothing twice
     await h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: false, clients: 1, takeover: false, noticeSeq: 2, notices: [{ seq: 2, at: now, bot: 'Bo', kind: 'needs-you' }] } });
     const n = CloudNoticesSchema.parse((await h.call('GET', '/v1/computer/notices?after=0', { token })).json);

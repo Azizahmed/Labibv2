@@ -830,6 +830,12 @@ export const CloudHeartbeatResponseSchema = z.object({
   logins: CloudTeamLogins.optional(),
   /** the included credit (§6.13): its status every minute, the token when the computer's `creditKey` isn't the current one */
   credit: CloudCreditSettingsSchema.optional(),
+  /**
+   * LABIB: the most agents the owner's plan works at the same time (2, 5, 11, 25). The computer holds to it from this
+   * answer on (`CloudDeps.maxLiveSessions`), so a plan change lands within a minute with nothing restarted. Absent from
+   * an older backend, or while no plan is active: the computer keeps the number it started with.
+   */
+  agentsAtOnce: z.number().int().min(1).max(100).optional(),
 });
 export type CloudHeartbeatResponse = z.infer<typeof CloudHeartbeatResponseSchema>;
 
