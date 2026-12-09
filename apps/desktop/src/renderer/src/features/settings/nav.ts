@@ -1,7 +1,7 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
   SettingsBlocks, SettingsCard, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
-  SettingsLink /* LABIB: Shared pages */, SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
+  SettingsLink /* LABIB: Shared pages */, SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
@@ -14,7 +14,8 @@ import { iso } from '@labib/ui/appWords'; // LABIB: a name kept whole in right t
  *
  * Pages (`SETTINGS_PAGES`, one per `SettingsSection`) are what deep links, `ui.openSettings` and the search name; the
  * sidebar (`SETTINGS_NAV_ITEMS`) has one row per page, in five groups, and no page hides behind tabs on another (the
- * owner's call 2026-11-28: Vault, Usage, Instructions, Permissions and What’s new each got their own row). The ids are
+ * owner's call 2026-11-28: Vault, Usage, Instructions and Permissions each got their own row; What’s new is About's own
+ * part since wave 5 #7, its old id landing there: store.ts `openSettings`). The ids are
  * the ones the tabs had, so every old link opens its page directly.
  *
  * The groups are named for what is in them (the owner's ask 2026-11-14, after You / AppuBot / Bots / This Mac read
@@ -102,7 +103,6 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('permissions', SettingsShield),
   page('devices', SettingsDevices),
   page('about', SettingsInfo),
-  page('whats-new', SettingsSparkles),
   page('storage', SettingsDrive),
   // LABIB: Settings › Shared pages (@labib/ui/shares), its words Labib's (`labib.shares.*`)
   { id: 'shares', icon: SettingsLink, get label() { return t('labib.shares.nav'); }, get description() { return t('labib.shares.desc'); } },
@@ -151,7 +151,6 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   // the app itself
   row('app', 'appearance'),
   row('app', 'about'),
-  row('app', 'whats-new'),
 ];
 
 /** The sidebar row of a page (General's for Computer use where it doesn't exist). */
@@ -173,6 +172,7 @@ export function settingAnchorId(title: string): string {
 /** titles that name the machine ("Keep this PC awake"), shared with the rows they find; in the current language */
 export const keepAwakeTitle = (): string => t('general.keepAwake', machineParams());
 export const openAtLoginTitle = (): string => t('general.openAtLogin');
+/** About's What's new part (its anchor is the store's WHATS_NEW_ANCHOR, where the old What's new page id lands) */
 export const WHATS_NEW_TITLE = 'What’s new';
 /** Settings › Apps' last row (what was Sign out of the apps account) */
 export const DISCONNECT_APPS_TITLE = 'Disconnect all apps';
@@ -330,8 +330,9 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'usage', title: USAGE_BY_AGENT_TITLE, keywords: 'usage agents profiles accounts claude code codex grok opencode copilot gemini pi tokens cost' },
   { section: 'about', title: 'Version', keywords: 'update check restart' },
   { section: 'about', title: LINKS_TITLE, keywords: 'website site x twitter sarthak contact email follow support help chat feedback bug question' },
-  { section: 'about', title: CREDITS_TITLE, keywords: 'credits thanks acknowledgements rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices' },
-  { section: 'whats-new', title: WHATS_NEW_TITLE, keywords: 'whats new release notes changelog updates history features' },
+  // LABIB: What's new is About's part now, before the credits (wave 5 #7)
+  { section: 'about', title: WHATS_NEW_TITLE, keywords: 'whats new release notes changelog updates history features' },
+  { section: 'about', title: CREDITS_TITLE, keywords: 'credits thanks acknowledgements starting project apache rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices' },
   { section: 'permissions', title: PERMISSIONS_TITLE, keywords: 'accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland' },
   // last, so Channels' own rows rank first for "telegram"
   { section: 'voice', title: SPEECH_MODEL_TITLE, keywords: 'voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model' },

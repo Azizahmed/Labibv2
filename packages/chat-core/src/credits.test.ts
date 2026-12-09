@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CREDITS, creditByline, creditGroups, creditLinkText, modelCredits } from './credits';
+import { ORIGIN, ORIGIN_LICENSE, ORIGIN_NOTICE } from './origin';
 
 describe('credits', () => {
   it('names everyone once, in plain words, with addresses that open', () => {
@@ -29,8 +32,8 @@ describe('credits', () => {
 
   it('groups them for the page, the models from the voice list', () => {
     const groups = creditGroups();
-    expect(groups.map((g) => g.title)).toEqual(['Built on', 'Runs on', 'Fonts and icons', 'Speech models']);
-    expect(groups.flatMap((g) => g.credits).length).toBe(CREDITS.length + modelCredits().length);
+    expect(groups.map((g) => g.title)).toEqual(['Started from', 'Built on', 'Runs on', 'Fonts and icons', 'Speech models']);
+    expect(groups.flatMap((g) => g.credits).length).toBe(1 + CREDITS.length + modelCredits().length);
     expect(modelCredits().every((m) => m.by && m.license && m.url)).toBe(true);
   });
 
@@ -39,5 +42,30 @@ describe('credits', () => {
     expect(creditByline({ kind: 'service', name: 'x', used: '' })).toBe('');
     expect(creditLinkText('https://www.sarvam.ai/')).toBe('sarvam.ai');
     expect(creditLinkText('https://github.com/hardbeat920/monocode')).toBe('github.com/hardbeat920/monocode');
+  });
+
+  // LABIB: the project Labib started from (wave 5 #8), credited first, with its licence and notice as the licence asks
+  describe('the project Labib started from', () => {
+    const root = join(__dirname, '..', '..', '..');
+
+    it('is credited first, as AppuBot by Sarthak Gupta under the Apache License 2.0, linked to its source', () => {
+      const first = creditGroups()[0]!;
+      expect(first.kind).toBe('origin');
+      expect(first.credits).toEqual([ORIGIN]);
+      expect(ORIGIN).toMatchObject({ name: 'AppuBot', by: 'Sarthak Gupta', license: 'Apache-2.0', url: 'https://github.com/sarthakguptadev/AppuBot' });
+      expect(creditByline(ORIGIN)).toBe('Sarthak Gupta · Apache-2.0');
+      // the NOTICE file's own attribution: based on its code, not made, sponsored or approved by its maker
+      expect(ORIGIN.used).toMatch(/^The project Labib started from\. /);
+      expect(ORIGIN.used).toContain('not made, sponsored or approved by AppuBot’s maker');
+      // only one credit names it, and nothing else in the list does
+      expect(CREDITS.some((c) => /appubot/i.test(`${c.name} ${c.used}`))).toBe(false);
+    });
+
+    it('carries the repository’s own NOTICE and LICENSE, word for word', () => {
+      expect(ORIGIN_NOTICE).toBe(readFileSync(join(root, 'NOTICE'), 'utf8'));
+      expect(ORIGIN_LICENSE).toBe(readFileSync(join(root, 'LICENSE'), 'utf8'));
+      expect(ORIGIN_NOTICE).toMatch(/^AppuBot\nCopyright 2026 Sarthak Gupta/);
+      expect(ORIGIN_LICENSE).toContain('Apache License\n                           Version 2.0, January 2004');
+    });
   });
 });

@@ -13,6 +13,13 @@ export interface ReleaseFeature {
   title: string;
   /** one plain sentence or two */
   description: string;
+  /** LABIB: the same note in Arabic (every Labib note has it: whatsNew.test.ts), shown when the app is in Arabic */
+  ar?: { title: string; description: string };
+}
+
+/** LABIB: a note's title and line in the interface's language: its Arabic when there is one, else its English */
+export function featureWords(f: ReleaseFeature, lang: string): { title: string; description: string } {
+  return lang === 'ar' && f.ar ? f.ar : { title: f.title, description: f.description };
 }
 
 export interface ReleaseNotes {

@@ -18,9 +18,14 @@ export const SIDEBAR_WIDTH = 308;
 /** The Connect apps popup's two views. */
 // LABIB: the popup is Labib's Marketplace: Apps (its two views), then Agents and Skills
 export type AppsView = 'browse' | 'connected' | 'agents' | 'skills';
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */ | 'shares' /* LABIB: Settings › Shared pages (@labib/ui/shares) */ | 'folders' /* LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders) */;
-/** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
-export type LegacySettingsSection = 'cloud';
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */ | 'shares' /* LABIB: Settings › Shared pages (@labib/ui/shares) */ | 'folders' /* LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders) */;
+/**
+ * Old names still sent: `cloud` (main's `appubot:navigate {id: 'cloud'}` after a sign-in or checkout) opens Billing;
+ * LABIB: `whats-new` (the tray's What's New, old links) opens About at its What's new part (wave 5 #7: one About page)
+ */
+export type LegacySettingsSection = 'cloud' | 'whats-new';
+/** LABIB: About's What's new part: `settingAnchorId(WHATS_NEW_TITLE)` (nav.ts; nav.test.ts holds them equal) */
+export const WHATS_NEW_ANCHOR = 'setting-what-s-new';
 export type ComputerActionEvent = EventPayload<'computer.action'>;
 
 export type Modal =
@@ -784,7 +789,11 @@ export const ui = {
   /** The Connect apps popup (a dialog over whatever is on screen), on the directory or on the connected apps. */
   openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view }); },
   closeApps(): void { setState({ appsOpen: false }); },
-  openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void { setState({ settingsSection: section === 'cloud' ? 'billing' : section, settingsTarget: target ?? null, appsOpen: false }); },
+  openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void {
+    // LABIB: What's new is a part of About now (wave 5 #7): its old page id opens About scrolled to it
+    if (section === 'whats-new') { setState({ settingsSection: 'about', settingsTarget: target ?? WHATS_NEW_ANCHOR, appsOpen: false }); return; }
+    setState({ settingsSection: section === 'cloud' ? 'billing' : section, settingsTarget: target ?? null, appsOpen: false });
+  },
   closeSettings(): void { setState({ settingsSection: null, settingsTarget: null }); },
   openModal(modal: Modal): void { setState({ modal }); },
   closeModal(): void { setState({ modal: null }); },

@@ -3,15 +3,15 @@
  * pressing it opens them, ✕ or closing them counts as seen. The first time the app is loaded, in front and free of other
  * screens after an update, the dialog opens by itself (`useWhatsNewAutoOpen`; the card stays as the fallback).
  * The dialog also lists every release ("All updates"),
- * as does Settings › What's new. What was seen is the app version kept in localStorage; onboarding records the
+ * as does Settings › About's What's new part. What was seen is the app version kept in localStorage; onboarding records the
  * version a new install starts on, so only updates are announced.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { create } from 'zustand';
-import { WHATS_NEW_OPEN_DELAY_MS, getLocale, notesFor, releaseDate as releaseDateEn, releasesNewestFirst, versionDay, whatsNewOpensNow, whatsNewToShow, type ReleaseNotes } from '@appubot/chat-core';
-// LABIB: the card and the dialog in the interface's language (labib.ft.wn.*); the notes are written in English and keep
-// their own direction
+import { WHATS_NEW_OPEN_DELAY_MS, featureWords, getLocale, notesFor, releaseDate as releaseDateEn, releasesNewestFirst, versionDay, whatsNewOpensNow, whatsNewToShow, type ReleaseNotes } from '@appubot/chat-core';
+// LABIB: the card and the dialog in the interface's language (labib.ft.wn.*); each note is written in English and
+// Arabic (chat-core releases.ts `ar`) and shown in the interface's language (`featureWords`), keeping its own direction
 import { t, tn } from '../../lib/i18n';
 import { iso } from '@labib/ui/appWords';
 
@@ -57,7 +57,7 @@ export function markWhatsNewSeen(): void {
   useWhatsNew.setState({ card: undefined });
 }
 
-/** LABIB: whether this version's notes are still unseen (Settings' column marks What's new with a dot, wave 3 #4) */
+/** LABIB: whether this version's notes are still unseen (Settings' column marks About, which holds them, with a dot) */
 export const useWhatsNewUnseen = (): boolean => useWhatsNew((s) => !!s.card);
 
 /** The command palette's "What's new": this version's notes (every release if none). */
@@ -115,7 +115,8 @@ export function useWhatsNewAutoOpen(): void {
 
 export function WhatsNewCard() {
   const card = useWhatsNew((s) => s.card);
-  const lead = card?.features[0];
+  const first = card?.features[0];
+  const lead = first ? featureWords(first, getLocale()) : undefined; // LABIB: in the interface's language
   return (
     <AnimatePresence initial={false}>
       {card && lead ? (
@@ -155,13 +156,16 @@ export function WhatsNewCard() {
 function Features({ notes }: { notes: ReleaseNotes }) {
   return (
     <ul className="flex flex-col gap-4">
-      {notes.features.map((f) => (
-        <li key={f.id} className="flex flex-col gap-0.5">
-          {/* LABIB: a note keeps its own direction */}
-          <h3 dir="auto" className="text-copy leading-snug font-medium text-fg">{f.title}</h3>
-          <p dir="auto" className="text-copy leading-relaxed text-fg-2">{f.description}</p>
-        </li>
-      ))}
+      {notes.features.map((f) => {
+        const w = featureWords(f, getLocale()); // LABIB: in the interface's language
+        return (
+          <li key={f.id} className="flex flex-col gap-0.5">
+            {/* LABIB: a note keeps its own direction */}
+            <h3 dir="auto" className="text-copy leading-snug font-medium text-fg">{w.title}</h3>
+            <p dir="auto" className="text-copy leading-relaxed text-fg-2">{w.description}</p>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -179,7 +183,7 @@ function ReleaseRow({ notes, defaultOpen, divider }: { notes: ReleaseNotes; defa
       >
         <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-200', open && 'rotate-90 rtl:-rotate-90')} />
         <span className="text-copy font-medium text-fg">{releaseDate(notes.version)}</span>
-        <span className="min-w-0 flex-1 truncate text-copy text-muted">{notes.features[0]?.title}</span>
+        <span dir="auto" className="min-w-0 flex-1 truncate text-start text-copy text-muted">{notes.features[0] ? featureWords(notes.features[0], getLocale()).title : null}</span>
         {/* LABIB: Arabic, logical alignment and indent */}
         <span className="shrink-0 text-note text-muted tabular-nums">{tn('labib.ft.wn.updates', notes.features.length)}</span>
       </button>
@@ -188,7 +192,7 @@ function ReleaseRow({ notes, defaultOpen, divider }: { notes: ReleaseNotes; defa
   );
 }
 
-/** Every release as Settings › What's new draws it (a card of folding rows), here and in the dialog; `open` starts open. */
+/** Every release as Settings › About's What's new draws it (a card of folding rows), here and in the dialog; `open` starts open. */
 function ReleaseList({ open }: { open?: string }) {
   return (
     <SettingsCard>
@@ -253,7 +257,7 @@ export function WhatsNewDialog() {
   );
 }
 
-/** Settings › What's new: every release, the installed one open. */
+/** Settings › About's What's new part (wave 5 #7): every day's notes, the installed version's open. */
 export function WhatsNewSection() {
   const current = notesFor(RELEASES, installed())?.version ?? ALL[0]?.version;
   if (!ALL.length) return <SettingsEmptyState>{t('labib.ft.wn.none') /* LABIB: Arabic */}</SettingsEmptyState>;

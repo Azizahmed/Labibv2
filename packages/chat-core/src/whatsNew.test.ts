@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RELEASES } from './releases';
-import { compareVersions, notesFor, releaseDate, versionDay, releasesNewestFirst, whatsNewOpensNow, whatsNewToShow, type ReleaseNotes, type WhatsNewOpenState } from './whatsNew';
+import { compareVersions, featureWords, notesFor, releaseDate, versionDay, releasesNewestFirst, whatsNewOpensNow, whatsNewToShow, type ReleaseNotes, type WhatsNewOpenState } from './whatsNew';
 
 const notes = (version: string): ReleaseNotes => ({ version, features: [{ id: 'x', title: version, description: '' }] });
 const ALL = [notes('2026.10.21'), notes('2026.10.27'), notes('2026.9.30')];
@@ -89,5 +89,52 @@ describe('whatsNew', () => {
     expect(releaseDate('2026.1307.1')).toBe('2026.1307.1');
     expect(versionDay('2026.1231.3')).toEqual({ year: 2026, month: 12, day: 31 });
     expect(versionDay('2026.11.07')).toEqual({ year: 2026, month: 11, day: 7 });
+  });
+
+  // LABIB: one entry for every day Labib was worked on, newest first, in English and Arabic (wave 5 #10)
+  describe('Labib’s notes', () => {
+    it('are one entry a day, newest first, each the day’s first release (year.MMDD.1)', () => {
+      const days = RELEASES.map((r) => {
+        expect(r.version, r.version).toMatch(/^2026\.(1[0-2])(0[1-9]|[12]\d|3[01])\.1$/);
+        const d = versionDay(r.version)!;
+        return Date.UTC(d.year, d.month - 1, d.day);
+      });
+      for (let i = 1; i < days.length; i++) expect(days[i - 1]!, RELEASES[i]!.version).toBeGreaterThan(days[i]!);
+      expect(new Set(days).size).toBe(days.length);
+      // from the day Labib began to the newest day of work
+      expect(RELEASES.at(-1)!.version).toBe('2026.1125.1');
+      expect(RELEASES[0]!.version).toBe('2026.1209.1');
+    });
+
+    it('say every note in English and in Arabic, a few short lines a day', () => {
+      for (const r of RELEASES) {
+        expect(r.features.length, r.version).toBeGreaterThan(0);
+        expect(r.features.length, r.version).toBeLessThanOrEqual(5);
+        expect(new Set(r.features.map((f) => f.id)).size, r.version).toBe(r.features.length);
+        for (const f of r.features) {
+          const where = `${r.version} ${f.id}`;
+          expect(f.title.length, where).toBeGreaterThan(3);
+          expect(f.description.length, where).toBeLessThanOrEqual(200);
+          expect(f.ar?.title, where).toMatch(/[\u0600-\u06FF]/);
+          expect(f.ar?.description, where).toMatch(/[\u0600-\u06FF]/);
+          expect(f.ar!.description.length, where).toBeLessThanOrEqual(200);
+        }
+      }
+    });
+
+    it('never name the project Labib started from, an internal id, a host or a secret', () => {
+      const banned = /appubot|agent37|host1|hostd|labib\.bot|azoz\.cloud|cranl|hostinger|gvisor|@labib\/|#\d+|\bsk-|token|labib-vmd|webmcp|\bacp\b/i;
+      for (const r of RELEASES) for (const f of r.features) {
+        const words = [f.title, f.description, f.ar?.title ?? '', f.ar?.description ?? ''].join(' ');
+        expect(words.match(banned)?.[0], `${r.version} ${f.id}`).toBeUndefined();
+      }
+    });
+
+    it('show the Arabic when the app is in Arabic and the English otherwise', () => {
+      const f = RELEASES[0]!.features[0]!;
+      expect(featureWords(f, 'ar')).toEqual(f.ar);
+      expect(featureWords(f, 'en')).toEqual({ title: f.title, description: f.description });
+      expect(featureWords({ id: 'x', title: 'T', description: 'D' }, 'ar')).toEqual({ title: 'T', description: 'D' });
+    });
   });
 });

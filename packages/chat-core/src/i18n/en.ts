@@ -101,7 +101,7 @@ export const en = {
   'settings.page.devices': 'Devices',
   'settings.page.devices.desc': 'Phones and computers paired with {thisMachine}.',
   'settings.page.about': 'About',
-  'settings.page.about.desc': 'Version, updates and links.',
+  'settings.page.about.desc': 'Version, updates, links and what’s new.', // LABIB: What’s new is About’s part (wave 5 #7)
   'settings.page.whats-new': 'What’s new',
   'settings.page.whats-new.desc': 'What each update brought, newest first.',
   'settings.page.storage': 'Storage',

@@ -1,12 +1,13 @@
-// Settings › About › Credits: whose work AppuBot is made with, a group at a time (chat-core `creditGroups`: the code
-// and designs ported in, what the apps run on, faces and icons, and the speech models).
+// Settings › About › Credits: whose work Labib is made with, a group at a time (chat-core `creditGroups`: the project
+// it started from, with its licence and notice in full, the code and designs ported in, what the apps run on, faces
+// and icons, and the speech models).
 // The same list feeds the notices file every build writes, which the button at the foot opens: every package the app
 // carries with its licence's text.
 // LABIB: in the interface's language (العربية 6)
 import { useState } from 'react';
-import { creditByline, creditGroups, creditLinkText, type Credit } from '@appubot/chat-core';
-import { Button, Dialog } from '../../components/ui';
-import { ExternalLink, FileText } from '../../components/ui/icons';
+import { ORIGIN_LICENSE, ORIGIN_NOTICE, creditByline, creditGroups, creditLinkText, type Credit } from '@appubot/chat-core';
+import { Button, Dialog, Icon, cn } from '../../components/ui';
+import { ChevronRight, ExternalLink, FileText } from '../../components/ui/icons';
 import { SettingsCard, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE } from '../../components/ui/SettingsCard';
 import { native } from '../../lib/native';
 // LABIB: the credits in the interface's language, names and licences kept as they are (العربية 6)
@@ -40,6 +41,34 @@ function CreditRow({ credit }: { credit: Credit }) {
   );
 }
 
+/**
+ * LABIB: the starting project's NOTICE and the Apache License 2.0's text, in full, under its credit (wave 5 #8): the
+ * licence asks for both to go with every copy, and here they are readable in the app itself, not only in the notices
+ * file. Folded until asked for; the legal text stays in English, left to right, in both languages.
+ */
+function OriginLicence() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={SETTINGS_ROW}>
+      <button
+        type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 rounded-control text-ui text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+      >
+        <Icon icon={ChevronRight} size={14} className={cn('shrink-0 transition-transform duration-200', open && 'rotate-90 rtl:-rotate-90')} />
+        {st(open ? 'credits.licence.hide' : 'credits.licence.show')}
+      </button>
+      {open ? (
+        <div className="mt-2.5 flex flex-col gap-1.5">
+          <p className="text-note text-muted">{st('credits.licence.english')}</p>
+          <pre data-origin-licence dir="ltr" className="selectable max-h-[340px] overflow-auto rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] p-3 text-start font-mono text-[11.5px] leading-[17px] whitespace-pre-wrap text-fg-2">
+            {`${ORIGIN_NOTICE.trim()}\n\n${'-'.repeat(60)}\n\n${ORIGIN_LICENSE.trim()}`}
+          </pre>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function CreditsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const groups = creditGroups().map(creditGroupWords); // LABIB: said in the language of the moment
   // this build's own file of licences: none in a browser preview, or a build that was never packaged with one
@@ -69,6 +98,7 @@ export function CreditsDialog({ open, onClose }: { open: boolean; onClose: () =>
             </div>
             <SettingsCard>
               {g.credits.map((c) => <CreditRow key={`${g.kind}:${c.name}`} credit={c} />)}
+              {g.kind === 'origin' ? <OriginLicence /> : null}
             </SettingsCard>
           </section>
         ))}
