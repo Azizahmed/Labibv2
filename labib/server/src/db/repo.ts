@@ -86,11 +86,11 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
       return r.rows[0] ? tables.jobs.get(r.rows[0].id as string) : undefined;
     },
     async takeOtpAttempt(id, max) {
-      const r = await pool.query('UPDATE otps SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id', [id, max]);
+      const r = await pool.query(`UPDATE ${T.otps.name} SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id`, [id, max]);
       return r.rows[0] ? tables.otps.get(id) : undefined;
     },
     async consumeOtp(id, at) {
-      const r = await pool.query('UPDATE otps SET consumed_at = $2 WHERE id = $1 AND consumed_at IS NULL', [id, at]);
+      const r = await pool.query(`UPDATE ${T.otps.name} SET consumed_at = $2 WHERE id = $1 AND consumed_at IS NULL`, [id, at]);
       return (r.rowCount ?? 0) > 0;
     },
     async close() { await pool.end(); },
