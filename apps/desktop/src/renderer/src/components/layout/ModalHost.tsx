@@ -7,7 +7,6 @@ import { QuickSwitcher } from './QuickSwitcher';
 import { WhatsNewDialog } from '../../features/whatsNew/WhatsNew';
 import { ImageGallery } from '../../features/chat/GalleryDialog';
 import { FileViewer } from '../../features/files/FileViewer';
-import { LaunchGiftDialog } from '../../features/promo/LaunchGiftDialog';
 import { getLocale } from '@appubot/chat-core';
 import { t as say, tn as sayN, machineParams } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
@@ -115,7 +114,6 @@ export function ModalHost() {
       <OnceOpened open={modal?.kind === 'cloud-welcome'}><CloudWelcome modal={modal?.kind === 'cloud-welcome' ? modal : null} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'cloud-devices'}><CloudDevicesDialog modal={modal?.kind === 'cloud-devices' ? modal : null} /></OnceOpened>
       <WhatsNewDialog />
-      <LaunchGiftDialog />
       <ImageGallery />
       <FileViewer />
       <QuitDialog />

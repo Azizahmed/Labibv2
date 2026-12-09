@@ -65,7 +65,6 @@ import type { CloudAccountService } from './services/cloudAccount';
 import type { LoginsService, LoginScope } from './services/logins';
 import type { CreditService } from './services/credit';
 import type { AgentSetupService } from './services/agentSetup';
-import type { PromoService } from './services/promo';
 import type { FreeAgentService } from './services/freeAgent';
 import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
@@ -618,8 +617,6 @@ export interface Services {
   credit: CreditService;
   /** an AppuBot Cloud computer setting Claude Code up at its first start (`services/agentSetup.ts`); idle off the cloud */
   agentSetup: AgentSetupService;
-  /** the free Claude day on a person's own computer (`services/promo.ts`) */
-  promo: PromoService;
   /** OpenCode, the agent that needs no account: installed, switched on and made the default where it should be (`services/freeAgent.ts`) */
   freeAgent: FreeAgentService;
   files: FilesService;

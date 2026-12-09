@@ -299,10 +299,10 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   ] : []),
   // "cloud" stays a keyword (people search for it), never a name
   { section: 'account', title: ACCOUNT_YOU_TITLE, keywords: 'account sign in sign out log out email google apple profile' },
-  { section: 'account', title: ACCOUNT_COMPUTERS_TITLE, keywords: 'appubot computer cloud server always on 24/7 remote awake asleep team this mac pc' },
+  { section: 'account', title: ACCOUNT_COMPUTERS_TITLE, keywords: 'labib computer cloud server always on 24/7 remote awake asleep team this mac pc' },
   { section: 'account', title: ACCOUNT_WHERE_TITLE, keywords: 'only in the cloud cloud only both this mac pc laptop stop turn off disable local computer use bots run routines' },
   { section: 'account', title: FIX_COMPUTER_TITLE, keywords: 'update recover reset restore backup repair stuck broken not working unreachable rebuild manage computer cloud' },
-  { section: 'billing', title: BILLING_PLAN_TITLE, keywords: 'billing subscription plan cancel renew change upgrade downgrade yearly monthly cloud payment card invoice receipt portal dodo manage claude credit launch bonus appubot ai included' },
+  { section: 'billing', title: BILLING_PLAN_TITLE, keywords: 'billing subscription plan cancel renew change upgrade downgrade yearly monthly cloud payment card invoice receipt portal dodo manage claude credit launch bonus labib ai included' },
   { section: 'billing', title: BILLING_PLANS_TITLE, keywords: 'plans price pricing buy subscribe free starter pro max work team business scale custom cloud add' },
   { section: 'team', title: TEAM_PEOPLE_TITLE, keywords: 'team members invite people roles admin remove seats leave' },
   { section: 'team', title: TEAM_LOGINS_TITLE, keywords: 'team logins sign-ins shared own accounts claude codex' },
@@ -310,7 +310,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   // after Team's own rows, so "invite" finds People first
   { section: 'billing', title: BILLING_TEAMS_TITLE, keywords: 'start a team join team invite invitation accept decline work' },
   { section: 'import', title: 'Where are your bots now?', keywords: 'import migrate move switch from grok bot grokbot dots openai muse meta openbot mausbot openclaw hermes manus chatgpt claude gemini another assistant json file prompt export' },
-  { section: 'transfer', title: TRANSFER_BOTS_TITLE, keywords: 'transfer import copy move bots from mac to appubot computer memory skills chats routines' },
+  { section: 'transfer', title: TRANSFER_BOTS_TITLE, keywords: 'transfer import copy move bots from mac to labib computer memory skills chats routines' },
   { section: 'transfer', title: TRANSFER_SKILLS_TITLE, keywords: 'transfer import copy skills claude agents codex shared global' },
   { section: 'transfer', title: TRANSFER_GROUPS_TITLE, keywords: 'transfer import copy move groups group chat room team bots together lead' },
   { section: 'transfer', title: TRANSFER_VAULT_TITLE, keywords: 'transfer vault passwords logins api keys contact bring copy carry from mac' },

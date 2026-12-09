@@ -32,7 +32,7 @@ Conventions marked **(assumed)** are not settled by the code: they are our decis
 - **Format**: JSON in, JSON out, UTF-8. A request with a body sends `content-type: application/json`; every request sends `accept: application/json`.
   The client parses the answer even on errors; an empty body is read as `null`.
 - **Auth**: `Authorization: Bearer <session token>` (the token is `cs_...`). Routes marked *public* take none (the client sends the
-  header anyway when signed in, except `auth: false` calls: `/auth/token`, `/promo`).
+  header anyway when signed in, except `auth: false` calls: `/auth/token`).
 - **Time zone header**: every request carries `x-appubot-time-zone: <IANA zone>` when the device can say (`TIME_ZONE_HEADER`, `cloud.ts:26`;
   `cloudApi.ts:75`). The backend keeps the owner's zone and tells their computer (`POST /control/locale`).
 - **Timeouts** (client side, `cloudApi.ts`): 20 s by default; `pair`, `devices` and `devices/remove` wait up to `CLOUD_PAIR_WAIT_MS` = 240 s
@@ -145,8 +145,8 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 | `GET /v1/computer/backups` | S (owner; a team's admins) | - | `CloudBackupListSchema` (`cloud.ts:440`): `{ backups: [{ id, kind: nightly\|manual, createdAt, sizeBytes? }], asOf }`, newest first | `cloudApi.ts:163` |
 | `POST /v1/computer/repair` | S (owner; a team's admins) | `CloudRepairRequestSchema` (`cloud.ts:464`): `{ kind: update\|recover\|reset, backupId?, confirm?: 'reset', requestId? (8-80) }` | `CloudRepairResponseSchema` (`cloud.ts:472`): `{ repair, message? }`; `repair: null` + a message when Update has nothing to do. Progress rides `computer.repair` | `repair`, `cloudApi.ts:165` |
 | `POST /v1/connect/ticket` | S, or C | `ConnectTicketRequestSchema` (`cloud.ts:540`): `{ publicKey }` (base64url Ed25519, 40-64 chars) | `ConnectTicketResponseSchema` (`cloud.ts:541`): `{ ticket, expiresAt }` | `connectTicket`, `cloudApi.ts:154`; a cloud computer calls it itself with its backend token, `cloudAccount.ts:288` |
-| `GET /v1/promo` | P | - | `CloudPromoSchema` (`cloud.ts:156`) | `promo`, `cloudApi.ts:169`. Labib has no free Claude day: answers `{ id: 'none', open: false, model: 'none' }` |
-| `POST /v1/promo/start` | S | `{}` | `CloudCreditSettingsSchema` (`cloud.ts:124`) | `startPromo`, `cloudApi.ts:171`. Answers `{ enabled: false }` |
+| `GET /v1/promo` | P | - | `{ id, open, model }` | No app asks since 2026-12-09 (the launch gift was removed); kept for older desktops. Labib has no free Claude day: answers `{ id: 'none', open: false, model: 'none' }` |
+| `POST /v1/promo/start` | S | `{}` | `{ enabled: false }` | No app asks since 2026-12-09; kept for older desktops. Answers `{ enabled: false }` |
 
 Every computer route (`/computer...`) also exists under `/v1/teams/:id/computer...` for a team's shared computer: any member may use it, only
 admins `backups` and `repair`; a non-member gets 404 `not_found`. `devices` on a team's computer lists and removes only the caller's own devices.

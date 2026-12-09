@@ -204,7 +204,7 @@ export class ProvidersService {
     // AppuBot AI needs no login: the included credit is its sign-in; a plan on hold (or ended) pauses it
     if (id === APPUBOT_AI_PROVIDER_ID && this.ctx.s.credit?.offered()) {
       const on = this.ctx.s.credit.active();
-      const account = this.ctx.s.credit.promo() ? (on ? 'Labib Launch Gift' : 'Launch gift ended') : !on ? 'Launch bonus paused' : this.ctx.s.credit.ended() ? 'Launch bonus ended' : 'Claude launch bonus';
+      const account = !on ? 'Launch bonus paused' : this.ctx.s.credit.ended() ? 'Launch bonus ended' : 'Claude launch bonus';
       return { authStatus: on ? 'authenticated' : 'needs_auth', auth: { state: on ? 'logged_in' : 'logged_out', account, checkedAt: st.auth?.checkedAt ?? Date.now() } };
     }
     const keys = this.readKeys(scope)[id] ?? {};

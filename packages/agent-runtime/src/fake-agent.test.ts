@@ -102,18 +102,6 @@ describe('runtime against fake ACP agent', () => {
     expect(ops.some((o) => o.sessionId === credit.id && o.op.op === 'fast')).toBe(false);
   }, 30000);
 
-  it('offers one model under the agent’s own name where the spec says so (the launch gift’s "Claude"), sets nothing on the agent, and takes no other', async () => {
-    runtime = makeRuntime();
-    runtime.setProviders([{ id: APPUBOT_AI_PROVIDER_ID, name: 'Claude', command: '$node', args: [FAKE], env: { FAKE_CLAUDE: '1', CLAUDE_CODE_EXECUTABLE: process.execPath }, oneModel: { id: 'claude-haiku-5-5', name: 'Claude' } }]);
-    const gift = await runtime.createSession({ providerId: APPUBOT_AI_PROVIDER_ID, cwd: dir, modelId: 'claude-haiku-5-5' });
-    expect(gift.models).toEqual([{ id: 'claude-haiku-5-5', name: 'Claude' }]);
-    expect(gift.currentModelId).toBe('claude-haiku-5-5');
-    expect(gift.fastAvailable).toBe(false);
-    expect((await runtime.setModel(gift.id, 'claude-haiku-5-5')).currentModelId).toBe('claude-haiku-5-5');
-    await expect(runtime.setModel(gift.id, 'sonnet')).rejects.toThrow(/runs one model/);
-    expect(runtime.listSessions().find((x) => x.id === gift.id)!.models).toEqual([{ id: 'claude-haiku-5-5', name: 'Claude' }]);
-  }, 30000);
-
   it('asks an agent one of its own extension methods in a process of its own, no session', async () => {
     runtime = makeRuntime();
     expect(await runtime.extMethod('fake', '_fake/billing', {})).toEqual({ config: { creditUsagePercent: 6 }, subscription_tier: 'Fake Plus' });

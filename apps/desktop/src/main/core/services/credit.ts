@@ -14,15 +14,12 @@
  * ended: `enabled: false`) the agent stays listed, shown as paused and signed out, and its turns get the backend's
  * refusal, so nothing of the user's is moved around by a short hold; the credit coming back signs it in again.
  *
- * A person's own computer (`deps.cloud` absent) has no plan's credit. It holds credit only during a free Claude day
- * (`promo.ts`: `CloudCreditSettings.promo` set, from `POST /v1/promo/start`): the same agent id, token and
- * environment, but shown as "Claude" under the profile "AppuBot Launch Gift" with one model row, "Claude" (the gift's
- * model is never named: `ProviderSpec.oneModel`, every alias of Claude Code's pointed at it), no amounts shown anywhere (`status()` answers none) and no defaults applied here (`PromoService`
- * moves the bots and puts them back); `clear()` takes it all away when the day is over.
+ * A person's own computer (`deps.cloud` absent) holds no credit: the backend's word is ignored there, and a credit file
+ * left from AppuBot's free Claude day (its launch gift, removed 2026-12-09) is dropped at start.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { APPUBOT_AI_BIG_MODEL, APPUBOT_AI_DEFAULT_MODEL, APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, PROMO_AGENT_NAME, PROMO_DEFAULT_MODEL, PROMO_PROFILE_NAME, creditModelAllowed, modelDisplayName, promoModelAllowed, type CloudCreditSettings, type CloudCreditStatus } from '@appubot/protocol';
+import { APPUBOT_AI_BIG_MODEL, APPUBOT_AI_DEFAULT_MODEL, APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, creditModelAllowed, modelDisplayName, type CloudCreditSettings, type CloudCreditStatus } from '@appubot/protocol';
 import type { ProviderSpec } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 // LABIB: B.4: agents' folders outside the core's data, owned by their user
@@ -38,8 +35,6 @@ interface StoredCredit {
   token?: string;
   key?: string;
   defaultsAppliedAt?: number;
-  /** a free Claude day's credit (its id), not a plan's: the only kind a person's own computer holds */
-  promo?: string;
   at: number;
 }
 
@@ -50,9 +45,8 @@ export const isAppubotAi = (providerId: string): boolean => providerId === APPUB
  * pick of another model or of fast mode for it is refused here with words for the user, wherever it comes from (the
  * pickers, the bot editor, `update_bot`, Telegram's /model and /fast).
  */
-export function checkCreditPick(providerId: string, pick: { modelId?: string; fast?: boolean }, gift = false): void {
+export function checkCreditPick(providerId: string, pick: { modelId?: string; fast?: boolean }): void {
   if (!isAppubotAi(providerId)) return;
-  if (pick.modelId && gift && !promoModelAllowed(pick.modelId)) throw new RpcError('invalid_params', 'Labib’s launch gift runs its own Claude model only. Move this bot to your own Claude account to pick another.');
   if (pick.modelId && !creditModelAllowed(pick.modelId)) throw new RpcError('invalid_params', `Labib AI runs ${CREDIT_MODELS_TEXT} only. Pick one of them, or move this bot to your own Claude account for ${modelDisplayName(pick.modelId)}.`);
   if (pick.fast) throw new RpcError('invalid_params', 'Labib AI has no fast mode. Move this bot to your own Claude account to use it.');
 }
@@ -62,8 +56,8 @@ export class CreditService {
 
   constructor(private ctx: CoreCtx) {
     this.stored = this.read();
-    // a person's own computer keeps only a free day's credit
-    if (!ctx.deps.cloud && this.stored && !this.stored.promo) this.stored = null;
+    // a person's own computer keeps no credit (a free Claude day's, from before its removal, included)
+    if (!ctx.deps.cloud && this.stored) this.stored = null;
   }
 
   private get file(): string { return join(systemDirOf(this.ctx.paths), 'cloud-credit.json'); }
@@ -85,16 +79,13 @@ export class CreditService {
   }
 
   /** the AppuBot AI agent is offered: this computer holds a credit token (the plan may be paused meanwhile: `active`) */
-  offered(): boolean { return (!!this.ctx.deps.cloud || !!this.stored?.promo) && !!this.stored?.token && !!this.stored.baseUrl; }
-  /** this credit is a free Claude day's (its id), not a plan's */
-  promo(): string | undefined { return this.offered() ? this.stored?.promo : undefined; }
+  offered(): boolean { return !!this.ctx.deps.cloud && !!this.stored?.token && !!this.stored.baseUrl; }
   /** the credit is on and the token is here: the AppuBot AI agent can work */
   active(): boolean { return this.offered() && !!this.stored?.enabled; }
 
   /** `SystemInfo.cloud.credit`: the amounts, while the plan has credit (never the token) */
   status(): CloudCreditStatus | undefined {
-    // a free day's amounts are its fair-use limit: never shown
-    return this.stored?.enabled && this.stored.status && !this.stored.promo ? this.stored.status : undefined;
+    return this.stored?.enabled && this.stored.status ? this.stored.status : undefined;
   }
 
   /** the token's fingerprint, for the heartbeat ('' when none: the backend sends the token again) */
@@ -114,15 +105,6 @@ export class CreditService {
     let claude: ProviderSpec | undefined;
     try { claude = this.ctx.runtime.getProviders().find((p) => p.id === 'claude-code' && !p.profile); } catch { claude = undefined; }
     if (!claude) return null;
-    // the launch gift: "Claude" under the profile "AppuBot Launch Gift", one model row named "Claude"
-    if (this.stored?.promo) {
-      return {
-        id: APPUBOT_AI_PROVIDER_ID, name: PROMO_AGENT_NAME, description: 'Claude, free while Labib’s launch gift lasts.',
-        command: claude.command, args: [], env: {}, icon: claude.icon ?? 'sparkles', enabled: true,
-        profile: { of: 'claude-code', name: PROMO_PROFILE_NAME, home: this.home(), source: 'credit' },
-        oneModel: { id: this.giftModel(), name: PROMO_AGENT_NAME },
-      };
-    }
     return {
       id: APPUBOT_AI_PROVIDER_ID, name: APPUBOT_AI_NAME, description: 'Claude Sonnet and Haiku on your plan’s launch bonus, for a limited time. Sonnet uses it faster.',
       command: claude.command, args: [], env: {}, icon: claude.icon ?? 'sparkles', enabled: true,
@@ -138,15 +120,6 @@ export class CreditService {
    */
   env(providerId: string): Record<string, string> | undefined {
     if (!isAppubotAi(providerId) || !this.offered()) return undefined;
-    if (this.stored?.promo) {
-      // the launch gift pays for one model: Claude Code's default and every alias of its (a subagent's or plan mode's pick) run it
-      const model = this.giftModel();
-      return {
-        ANTHROPIC_BASE_URL: this.stored.baseUrl!, ANTHROPIC_AUTH_TOKEN: this.stored.token!,
-        CLAUDE_CODE_DISABLE_FAST_MODE: '1', ANTHROPIC_MODEL: model, CLAUDE_CODE_SUBAGENT_MODEL: model,
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: model, ANTHROPIC_DEFAULT_SONNET_MODEL: model, ANTHROPIC_DEFAULT_OPUS_MODEL: model, ANTHROPIC_DEFAULT_FABLE_MODEL: model,
-      };
-    }
     return {
       ANTHROPIC_BASE_URL: this.stored!.baseUrl!, ANTHROPIC_AUTH_TOKEN: this.stored!.token!,
       CLAUDE_CODE_DISABLE_FAST_MODE: '1',
@@ -161,7 +134,7 @@ export class CreditService {
    * defaults applied the first time. The token only changes when one is sent (a status-only answer keeps it).
    */
   apply(c: CloudCreditSettings): void {
-    if (!this.ctx.deps.cloud && !c.promo) return;
+    if (!this.ctx.deps.cloud) return;
     const prev = this.stored;
     const wasOffered = this.offered(), wasActive = this.active();
     const status: CloudCreditStatus | undefined = c.enabled && c.budgetCents !== undefined && c.usedCents !== undefined && c.resetsAt !== undefined
@@ -170,7 +143,7 @@ export class CreditService {
     const next: StoredCredit = {
       enabled: c.enabled, ...(status ? { status } : {}), baseUrl: c.baseUrl ?? prev?.baseUrl,
       token: c.token ?? prev?.token, key: c.token ? c.key ?? prev?.key : c.key ?? prev?.key,
-      ...(prev?.defaultsAppliedAt ? { defaultsAppliedAt: prev.defaultsAppliedAt } : {}), ...(c.promo ? { promo: c.promo } : {}), at: Date.now(),
+      ...(prev?.defaultsAppliedAt ? { defaultsAppliedAt: prev.defaultsAppliedAt } : {}), at: Date.now(),
     };
     // a token the backend knows by another key is stale: forget it, the next heartbeat brings the new one
     if (!c.token && c.key && prev?.key && c.key !== prev.key) { next.token = undefined; next.key = c.key; }
@@ -181,7 +154,7 @@ export class CreditService {
     if (nowOffered !== wasOffered || nowActive !== wasActive) {
       this.ctx.log.info(`cloud credit: ${nowActive ? 'on' : nowOffered ? 'paused' : 'off'}${status ? ` (${status.usedCents} of ${status.budgetCents} cents used)` : ''}`);
       if (nowOffered !== wasOffered) this.ctx.s.providers.applyCustom();
-      if (nowActive && !next.promo) this.applyDefaultsOnce();
+      if (nowActive) this.applyDefaultsOnce();
       void this.ctx.s.providers.refreshQuiet(APPUBOT_AI_PROVIDER_ID);
       this.ctx.bus.emit('providers.updated', this.ctx.s.providers.list());
     } else if (nowActive && c.token && c.token !== prev?.token) {
@@ -191,23 +164,6 @@ export class CreditService {
     }
     this.ctx.s.system.cloudChanged();
   }
-
-  /** the launch gift's one model (the backend's word, else the protocol's) */
-  giftModel(): string { return this.stored?.status?.defaultModel ?? PROMO_DEFAULT_MODEL; }
-
-  /** A free Claude day is over here: the token and the agent go (the bots were moved off it first: `PromoService`). */
-  clear(): void {
-    if (!this.stored) return;
-    const wasOffered = this.offered();
-    this.save(null);
-    if (!wasOffered) return;
-    this.ctx.log.info('credit: the free Claude day’s credit is gone; Labib AI is taken away');
-    this.ctx.s.providers.applyCustom();
-    this.ctx.bus.emit('providers.updated', this.ctx.s.providers.list());
-  }
-
-  /** the free day's fair-use limit is reached for this account (the backend's word) */
-  usedUp(): boolean { return !!this.stored?.promo && !!this.stored.status?.exhausted; }
 
   /** the launch bonus has ended for everyone (the backend's `ended`): AppuBot AI's turns are refused like a used-up month */
   ended(): boolean { return !!this.stored?.enabled && !!this.stored.status?.ended; }

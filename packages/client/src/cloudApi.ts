@@ -6,10 +6,10 @@
  */
 import { z } from 'zod';
 import {
-  CLOUD_API_PREFIX, CLOUD_API_URL, CLOUD_CATALOG_VERSION, TIME_ZONE_HEADER, knownCatalogPlans, CLOUD_SIGNED_IN_LINK, CloudAccessLogSchema, CloudBackupListSchema, CloudRepairResponseSchema, CloudAccountSchema, CloudAuthTokenResponseSchema, CloudCatalogSchema, CloudCheckoutResponseSchema, CloudCreditSettingsSchema, CloudPromoSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudErrorSchema,
+  CLOUD_API_PREFIX, CLOUD_API_URL, CLOUD_CATALOG_VERSION, TIME_ZONE_HEADER, knownCatalogPlans, CLOUD_SIGNED_IN_LINK, CloudAccessLogSchema, CloudBackupListSchema, CloudRepairResponseSchema, CloudAccountSchema, CloudAuthTokenResponseSchema, CloudCatalogSchema, CloudCheckoutResponseSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudErrorSchema,
   ConnectTicketResponseSchema, type ConnectTicketResponse,
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema,
-  type CloudCreditSettings, type CloudPromo, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
+  type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
 } from '@appubot/protocol';
 // LABIB: team workspaces (labib/packages/workspaces): join codes, join requests, a team made as a workspace, its archive
 import {
@@ -168,9 +168,7 @@ export class CloudApi {
 
   // --- the free Claude day ---
   /** whether a free Claude day is on (public: a signed-out app asks too) */
-  promo(): Promise<CloudPromo> { return this.call('GET', '/promo', CloudPromoSchema, undefined, { auth: false }); }
   /** this account's place in the free day: the pass-through's address and the day's token (the same one however often it is asked) */
-  startPromo(): Promise<CloudCreditSettings> { return this.call('POST', '/promo/start', CloudCreditSettingsSchema, {}); }
 
   // --- billing (§6.6) ---
   /** the plans on sale with Dodo's prices (the apps never carry a price of their own) */

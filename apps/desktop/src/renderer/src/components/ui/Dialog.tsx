@@ -17,7 +17,7 @@ export function useDialogOpen(): boolean {
 }
 
 /**
- * A full-window screen that isn't a `Dialog` counts as one while it is up (the launch gift): what opens by itself
+ * A full-window screen that isn't a `Dialog` counts as one while it is up (the cloud computer's welcome): what opens by itself
  * (What's new) waits for it, and global shortcuts stand down.
  */
 export function useModalPresence(open: boolean): void {

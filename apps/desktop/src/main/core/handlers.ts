@@ -150,7 +150,7 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       return;
     case 'full': {
       // the Mac's AppuBot Cloud account is the Mac's own: a phone has its own account with the backend
-      if (method.startsWith('cloudAccount.') || method.startsWith('promo.')) deny();
+      if (method.startsWith('cloudAccount.')) deny();
       // a team member on the team's shared computer signs in only agent profiles of their own; the shared logins are
       // the admins' (their keys too: a member's own profile's keys are theirs to set)
       if (cx.member && MEMBER_PROFILE_METHODS.has(method)) {
@@ -801,9 +801,6 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'system.openNotificationSettings': () => s.notifications.openSettings(),
     'system.notificationAccess': () => s.notifications.access(),
     'system.requestNotifications': () => s.notifications.request(),
-    'promo.start': () => s.promo.begin(),
-    'promo.dismiss': () => s.promo.dismiss(),
-    'promo.use': (p) => s.promo.useBot(p.botId, p.on),
     'system.checkForUpdate': () => s.appUpdate.check(),
     'system.installUpdate': () => s.appUpdate.install(),
     'usage.summary': (p) => s.usage.summary(p.range, p.scope),

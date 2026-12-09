@@ -549,7 +549,7 @@ export class AgentSession {
     if (cfg.models) {
       this.info.models = this.offeredModels(cfg.models);
       this.modelConfigId = cfg.modelConfigId;
-      if (cfg.currentModelId && !this.spec.oneModel) this.info.currentModelId = cfg.currentModelId;
+      if (cfg.currentModelId) this.info.currentModelId = cfg.currentModelId;
     }
     // config options come as a full set: without an effort option the current model has no effort choice
     this.info.efforts = cfg.efforts ?? [];
@@ -581,9 +581,6 @@ export class AgentSession {
   /** AppuBot AI (the launch bonus): it pays for Sonnet and Haiku at the standard speed only, so nothing else is offered or set */
   private get creditOnly(): boolean { return this.spec.id === APPUBOT_AI_PROVIDER_ID; }
   private offeredModels(models: SessionModel[]): SessionModel[] {
-    // one model under a name of the agent's own (`ProviderSpec.oneModel`): the only row, and the current one
-    const one = this.spec.oneModel;
-    if (one) { this.info.currentModelId = one.id; return [{ id: one.id, name: one.name }]; }
     return this.creditOnly ? models.filter((m) => creditModelAllowed(m.id)) : models;
   }
 
@@ -645,7 +642,7 @@ export class AgentSession {
           break;
         case 'models':
           this.info.models = op.models;
-          if (op.currentModelId && !this.spec.oneModel) this.info.currentModelId = op.currentModelId;
+          if (op.currentModelId) this.info.currentModelId = op.currentModelId;
           stateChanged = true;
           break;
         case 'efforts':
@@ -925,12 +922,6 @@ export class AgentSession {
 
   async setModel(modelId: string): Promise<SessionInfo> {
     this.ensureUsable();
-    if (this.spec.oneModel) {
-      // its environment picks the model: nothing to set on the agent
-      if (modelId !== this.spec.oneModel.id) throw new Error(`${this.spec.name} runs one model`);
-      this.info.currentModelId = modelId;
-      return this.snapshot();
-    }
     if (this.creditOnly && !creditModelAllowed(modelId)) throw new Error(`Labib AI runs ${CREDIT_MODELS_TEXT} only`);
     if (!this.modelConfigId) throw new Error(`${this.spec.name} does not expose model selection`);
     const res = await this.conn!.agent.request(AGENT_METHODS.session_set_config_option, { sessionId: this.info.id, configId: this.modelConfigId, value: modelId });

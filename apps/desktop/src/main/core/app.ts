@@ -36,7 +36,6 @@ import { ComposioService } from './services/composio';
 import { LoginsService } from './services/logins';
 import { CreditService } from './services/credit';
 import { AgentSetupService } from './services/agentSetup';
-import { PromoService } from './services/promo';
 import { FreeAgentService } from './services/freeAgent';
 import { JsonFile } from './store';
 import { FilesService } from './services/files';
@@ -126,7 +125,6 @@ export function createCore(deps: CoreDeps): Core {
   s.logins = new LoginsService(ctx);
   s.credit = new CreditService(ctx);
   s.agentSetup = new AgentSetupService(ctx);
-  s.promo = new PromoService(ctx);
   s.freeAgent = new FreeAgentService(ctx);
   s.composio = new ComposioService(ctx);
   // a team member's connected apps live in their own file (`LoginsService`); made on first use, flushed with the rest
@@ -235,8 +233,6 @@ export function createCore(deps: CoreDeps): Core {
         void s.providers.refreshQuiet();
         // an AppuBot Cloud computer: Claude Code installs itself where it is missing (the launch bonus runs on it)
         s.agentSetup.start();
-        // a person's own computer: the free Claude day, when one is on (services/promo.ts)
-        s.promo.start();
         // every computer: OpenCode, the agent that needs no account, installed where missing and made the default where it should be
         s.freeAgent.start();
         s.providerUpdates.start();
@@ -278,7 +274,6 @@ export function createCore(deps: CoreDeps): Core {
       s.providers.shutdown();
       s.providerUpdates.stop();
       s.agentSetup.stop();
-      s.promo.stop();
       s.freeAgent.stop();
       s.appUpdate.stop();
       s.storage.stop();

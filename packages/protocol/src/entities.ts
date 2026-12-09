@@ -1489,30 +1489,6 @@ export const CloudInfoSchema = z.object({
 export type CloudInfo = z.infer<typeof CloudInfoSchema>;
 
 /**
- * The free Claude day on this computer (2026-11-10; a person's own computer only, never an AppuBot Cloud one): for a
- * set window AppuBot AI runs Claude for free here. `offer`: a day is on and this computer hasn't taken it (the window
- * shows it once); `starting`: Start was pressed (`step`: the account's place, Claude Code being installed); `on`: its
- * agent is there to pick for any bot until `endsAt`; `over`: it ended here (`why`) and the bots that were on it are
- * back on what they used, said once. Absent: nothing to show. Never an amount.
- */
-export const PromoStatusSchema = z.object({
-  id: z.string(), model: z.string(), endsAt: Timestamp.optional(),
-  state: z.enum(['offer', 'starting', 'on', 'over']),
-  step: z.enum(['account', 'install']).optional(),
-  /** `over`: the day's end, or this account's fair-use limit */
-  why: z.enum(['ended', 'used-up']).optional(),
-  /** the last Start didn't go through: why, in words */
-  error: z.string().optional(),
-  /** signed in to AppuBot here (Start needs it) */
-  signedIn: z.boolean(),
-  /** how many bots are on it now (the person picks them: none move by themselves) */
-  bots: z.number().int().nonnegative().optional(),
-  /** the backend's own launch page and X post words for the card, when it sent any (else the app's) */
-  launchUrl: z.string().optional(), postText: z.string().optional(),
-});
-export type PromoStatus = z.infer<typeof PromoStatusSchema>;
-
-/**
  * What this computer takes in a transfer from another one (Settings › Transfer, the Move dialog, the cloud's first
  * visit): the biggest upload it accepts at once (`POST /api/files`, also through AppuBot Connect's channel), and whether
  * it can take a group's room (`groups.restore`). Absent from computers that predate it: `UPLOAD_MAX_BEFORE` and no room.
@@ -1544,8 +1520,6 @@ export const SystemInfoSchema = z.object({
   connect: ConnectStatusSchema.optional(),
   /** this computer is an AppuBot Cloud computer: its state (absent on a Mac, and from computers that predate it) */
   cloud: CloudInfoSchema.optional(),
-  /** the free Claude day, while there is something to show (absent otherwise, and from computers that predate it) */
-  promo: PromoStatusSchema.optional(),
   /** what it takes in a transfer (absent from computers that predate it: see `transferLimit`) */
   transfer: TransferTakesSchema.optional(),
   /** it keeps a group's pin (`groups.update {pinned}`): absent from computers that predate it, where the apps don't offer Pin */

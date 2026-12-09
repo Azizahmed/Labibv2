@@ -16,7 +16,7 @@ export class NativeHelperBackend implements ComputerBackend {
 
   private h(): HelperTransport {
     const t = this.helper();
-    if (!t) throw new Error('appubot-helper is not available');
+    if (!t) throw new Error('Labib’s native helper is not available');
     return t;
   }
 

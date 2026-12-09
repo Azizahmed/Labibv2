@@ -9,7 +9,7 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { readSkillPackage, SkillPackageError } from '@labib/ui/skillPackage'; // LABIB: Marketplace › Upload skill
 import { CORE_ERRORS } from '@labib/outward'; // LABIB: a locked Vault item's refusal, the core's words (#81)
@@ -1332,24 +1332,6 @@ export function createHandlers(g: MockGateway): Handlers {
     // ?notifications=off|not-asked previews the chat's "notifications are off" notice
     'system.notificationAccess': () => ({ access: mockNotificationAccess() }),
     'system.requestNotifications': () => { notifyAccess = 'on'; return { access: 'on' as const }; },
-    // the launch gift: Start sets Claude up in a few steps, then it is on
-    'promo.start': async () => {
-      const set = (promo: NonNullable<typeof g.db.system.promo>) => { g.db.system = { ...g.db.system, promo }; g.emit('system.updated', g.db.system); return promo; };
-      const base = g.db.system.promo ?? { id: 'free-claude-day', model: 'claude-haiku-5-5', state: 'offer' as const, signedIn: true };
-      for (const step of ['account', 'install'] as const) { set({ ...base, state: 'starting', step }); await new Promise((r) => setTimeout(r, 900)); }
-      return set({ ...base, state: 'on', bots: 0 });
-    },
-    'promo.use': (p) => {
-      const was = bot(p.botId);
-      // on: the gift's agent; off: plain Claude Code (the mock keeps no record of what it used)
-      return putBot(BotSchema.parse({ ...was, providerId: p.on ? APPUBOT_AI_PROVIDER_ID : 'claude-code', modelId: p.on ? 'claude-haiku-5-5' : undefined, updatedAt: Date.now() }));
-    },
-    'promo.dismiss': () => {
-      const { promo: _gone, ...rest } = g.db.system;
-      g.db.system = rest;
-      g.emit('system.updated', g.db.system);
-      return { ok: true as const };
-    },
     // "Check for updates" finds 0.2.0 and downloads it in a few steps
     'system.checkForUpdate': () => {
       const setUpdate = (update: NonNullable<typeof g.db.system.update>) => {
