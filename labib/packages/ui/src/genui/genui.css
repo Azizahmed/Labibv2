@@ -138,6 +138,26 @@
 .lb-gu-inv-sum[data-total='true'] { margin-block-start: 4px; padding-block-start: 8px; border-block-start: 1px solid var(--ab-border); font-size: 15px; font-weight: 650; }
 .lb-gu-inv-notes { margin-block-start: 10px; font-size: 12px; color: var(--ab-muted); }
 
+/* ------------------------------------------------------------------ where a fact came from */
+.lb-gu-source { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-block-start: 4px; font-size: 12px; color: var(--ab-muted); }
+
+/* ------------------------------------------------------------------ match */
+.lb-gu-match { display: flex; flex-direction: column; gap: 10px; }
+.lb-gu-match-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.lb-gu-match-top > :only-child { margin-inline-start: auto; }
+.lb-gu-match-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px 12px; border-radius: 12px; background: var(--ab-surface-2); }
+.lb-gu-match-side { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
+.lb-gu-match-logo { width: 56px; height: 56px; object-fit: contain; flex-shrink: 0; }
+.lb-gu-match-logo[data-empty='true'] { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ab-surface-3); color: var(--ab-fg-2); font-size: 22px; font-weight: 650; }
+.lb-gu-match-name { font-weight: 600; overflow-wrap: anywhere; max-width: 100%; }
+.lb-gu-match-score { display: flex; align-items: baseline; gap: 10px; font-size: 34px; font-weight: 700; line-height: 1; }
+.lb-gu-match-dash { color: var(--ab-muted); font-weight: 500; }
+.lb-gu-match-note { text-align: center; font-size: 13px; color: var(--ab-fg-2); }
+.lb-gu-match-scorers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; font-size: 13px; }
+.lb-gu-match-goals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.lb-gu-match-goals[data-end='true'] { text-align: end; }
+.lb-gu-match-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--ab-muted); }
+
 /* ------------------------------------------------------------------ chart */
 .lb-gu-chart { position: relative; }
 .lb-gu-chart svg { display: block; width: 100%; height: auto; overflow: visible; }

@@ -38,6 +38,13 @@ export const GENUI_EN: Record<string, string> = {
   'labib.genui.rows': '{n} rows',
   'labib.genui.showAll': 'Show all {n}',
   'labib.genui.showLess': 'Show less',
+  // where a fact came from, and a match's score box (item 75)
+  'labib.genui.source': 'Source:',
+  'labib.genui.unconfirmed': 'Unconfirmed',
+  'labib.genui.match.upcoming': 'Not played yet',
+  'labib.genui.match.live': 'Live',
+  'labib.genui.match.finished': 'Full time',
+  'labib.genui.match.postponed': 'Postponed',
 };
 
 export const GENUI_AR: Record<string, string> = {
@@ -78,4 +85,10 @@ export const GENUI_AR: Record<string, string> = {
   'labib.genui.rows': '{n} صفوف',
   'labib.genui.showAll': 'اعرض الكل ({n})',
   'labib.genui.showLess': 'اعرض أقل',
+  'labib.genui.source': 'المصدر:',
+  'labib.genui.unconfirmed': 'غير مؤكد',
+  'labib.genui.match.upcoming': 'لم تُلعب بعد',
+  'labib.genui.match.live': 'مباشر',
+  'labib.genui.match.finished': 'انتهت',
+  'labib.genui.match.postponed': 'مؤجلة',
 };

@@ -17,6 +17,38 @@ describe('checkProps', () => {
     expect(checkProps('chart', { kind: 'pie', labels: ['a'], series: [{ name: 'x', values: [1] }, { name: 'y', values: [2] }] }).ok).toBe(false);
   });
 
+  // item 75: the window checks a card's props again before drawing it, and a built-in picture is a long `data:` URL
+  it('takes a picture the computer built in, and still turns down an over-long address', () => {
+    const built = `data:image/png;base64,${'A'.repeat(60_000)}`;
+    expect(checkProps('cards', { items: [{ title: 'A', image: built }] }).ok).toBe(true);
+    expect(checkProps('cards', { items: [{ title: 'A', image: `https://x.sa/${'a'.repeat(3000)}` }] }).ok).toBe(false);
+    expect(checkProps('cards', { items: [{ title: 'A', image: `data:image/png;base64,${'A'.repeat(800_000)}` }] }).ok).toBe(false);
+  });
+
+  it('checks a match: both scores or neither, and a played one has a score', () => {
+    const ok = checkProps('match', { home: { name: 'الصقور', score: 3, scorers: [{ name: 'سالم', minute: '12' }] }, away: { name: 'النخيل', score: 1 } });
+    expect(ok.ok && ok.props.status).toBe('finished');
+    expect(checkProps('match', { status: 'upcoming', home: { name: 'A' }, away: { name: 'B' }, date: 'Sat 21:00' }).ok).toBe(true);
+    expect(checkProps('match', { home: { name: 'A', score: 2 }, away: { name: 'B' } })).toEqual({ ok: false, error: expect.stringContaining('away.score: give both sides a score, or neither') });
+    expect(checkProps('match', { home: { name: 'A' }, away: { name: 'B' } })).toEqual({ ok: false, error: expect.stringContaining('a finished match needs both scores') });
+    expect(checkProps('match', { status: 'live', home: { name: 'A', score: -1 }, away: { name: 'B', score: 0 } }).ok).toBe(false);
+  });
+
+  it('says a match and a sourced item in words, in the computer\'s language', () => {
+    const m = checkProps('match', {
+      competition: 'دوري المحترفين', home: { name: 'الصقور', score: 3, scorers: [{ name: 'سالم', minute: '12' }, { name: 'ماجد', minute: '45+2', note: 'ركلة جزاء' }] }, away: { name: 'النخيل', score: 1 },
+      date: '8 ديسمبر 2026', venue: 'الرياض', source: 'الموقع الرسمي', url: 'https://league.example/m/1', unconfirmed: true,
+    });
+    if (!m.ok) throw new Error(m.error);
+    expect(componentText('match', m.props, { lang: 'ar' })).toBe([
+      'دوري المحترفين · انتهت', '**الصقور 3 – 1 النخيل**', "- الصقور: سالم 12', ماجد 45+2' (ركلة جزاء)", '8 ديسمبر 2026 · الرياض', 'المصدر: الموقع الرسمي (غير مؤكد)', 'https://league.example/m/1',
+    ].join('\n'));
+    const live = checkProps('match', { status: 'live', minute: '67', home: { name: 'A', score: 0 }, away: { name: 'B', score: 0 } });
+    expect(live.ok && componentText('match', live.props)).toBe("Live 67'\n**A 0 – 0 B**");
+    const c = checkProps('cards', { items: [{ title: 'Signing agreed', source: 'BBC Sport', date: '9 Dec 2026', unconfirmed: true, url: 'https://bbc.example/a' }] });
+    expect(c.ok && componentText('cards', c.props)).toBe('- **Signing agreed**\n  Source: BBC Sport · 9 Dec 2026 · (Unconfirmed)\n  https://bbc.example/a');
+  });
+
   it('keeps ids unique', () => {
     const r = checkProps('cards', { items: [{ id: 'a', title: 'A' }, { id: 'a', title: 'B' }] });
     expect(r.ok && (r.props.items as { id: string }[]).map((x) => x.id)).toEqual(['a', 'a-2']);

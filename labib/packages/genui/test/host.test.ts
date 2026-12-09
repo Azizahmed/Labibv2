@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Message, Part } from '@appubot/protocol';
 import { describe, expect, it } from 'vitest';
 import { createGenuiHost, type GenuiCore } from '../src/host';
-import type { ComponentPart } from '../src/schema';
+import { checkProps, type ComponentPart } from '../src/schema';
 
 /** A chat with one running turn, as the core's services would keep it. */
 function fakeCore(o: { fetch?: typeof fetch } = {}) {
@@ -116,6 +116,21 @@ describe('the cards host', () => {
     expect(items[1]!.image).toBe('data:image/jpeg;base64,AQI=');
     expect(items[2]!.image).toBeUndefined();
     expect(fetched).toEqual(['https://x.sa/p.jpg']);
+  });
+
+  // item 75: a match's badges are built in like a card's pictures, and a real one still passes the window's check
+  it('builds a match\'s badges in, drops one that is no picture, and the card still checks', async () => {
+    const big = new Uint8Array(40_000).fill(7);
+    const f = fakeCore({ fetch: (async (u: string) => (u.endsWith('.png') ? new Response(big, { headers: { 'content-type': 'image/png' } }) : new Response('<html>', { headers: { 'content-type': 'text/html' } }))) as unknown as typeof fetch });
+    const h = createGenuiHost(f.core);
+    const r = await h.call(a, 'show', { component: 'match', props: { home: { name: 'Falcons', logo: 'https://x.sa/falcons.png', score: 2 }, away: { name: 'Palms', logo: 'https://x.sa/palms', score: 2 } } });
+    expect(r.isError).toBeUndefined();
+    const p = f.card().props as { home: { logo?: string }; away: { logo?: string; name: string } };
+    expect(p.home.logo).toMatch(/^data:image\/png;base64,/);
+    expect(p.home.logo!.length).toBeGreaterThan(2048);
+    expect(p.away).toEqual({ name: 'Palms', score: 2 });
+    expect(checkProps('match', f.card().props).ok).toBe(true);
+    expect(f.card().text).toContain('**Falcons 2 – 2 Palms**');
   });
 
   it('lists the bot\'s cards in its chat', async () => {
