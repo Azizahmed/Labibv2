@@ -20,9 +20,15 @@ export function computerHears(computer: VoiceStatus | null): boolean {
   return !!computer?.supported && computer.models.some((m) => m.kind === 'stt' && m.phase === 'ready');
 }
 
-/** The computer reads aloud for the phone: it runs a voice (or only reads, an AppuBot computer) and has one downloaded. */
+/**
+ * The computer reads aloud for the phone: it runs a voice (or only reads, a cloud computer) and has one downloaded, or
+ * it lists no voice of its own at all, which is a computer that speaks through Labib's server (nothing to download;
+ * when the server can't, `voice.speak` says why and the reply is written on the call's board).
+ */
 export function computerSpeaks(computer: VoiceStatus | null): boolean {
-  return !!(computer?.supported || computer?.speaks) && computer.models.some((m) => m.kind === 'tts' && m.phase === 'ready');
+  if (!computer || !(computer.supported || computer.speaks)) return false;
+  const voices = computer.models.filter((m) => m.kind === 'tts');
+  return !voices.length || voices.some((m) => m.phase === 'ready');
 }
 
 /** On the phone when it can and its model is there; else through the computer when that hears (or reads); else nowhere. */

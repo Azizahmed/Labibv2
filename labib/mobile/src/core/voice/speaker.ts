@@ -43,6 +43,23 @@ export interface SpeakerEvents {
   start?: (owner: string, text: string) => void;
   idle?: (owner: string) => void;
   error?: (owner: string, message: string) => void;
+  /**
+   * `owner`'s words can't be spoken (the computer's `voice_unavailable`: signed out, the minutes ran out, the voice
+   * can't be reached): asked once, what of it wasn't played yet is dropped, and whoever shows it is told once.
+   */
+  unspoken?: (owner: string, why: SpeechWhy, message: string) => void;
+}
+
+/** why a reply isn't spoken (the desktop's `VoiceSpeechWhy`) */
+export type SpeechWhy = 'signed_out' | 'allowance' | 'unreachable' | 'off' | 'failed';
+const WHYS: readonly SpeechWhy[] = ['signed_out', 'allowance', 'unreachable', 'off', 'failed'];
+
+/** What a `voice_unavailable` error from the computer says, or null for any other failure. */
+export function unspokenWhy(e: unknown): SpeechWhy | null {
+  const err = e as { code?: unknown; data?: { why?: unknown } | null } | null;
+  if (!err || err.code !== 'voice_unavailable') return null;
+  const why = err.data?.why;
+  return WHYS.includes(why as SpeechWhy) ? (why as SpeechWhy) : 'failed';
 }
 
 interface Job extends Part { audio?: Promise<{ clip: number; durationMs: number } | null> }
@@ -58,6 +75,8 @@ export class Speaker {
   private current: { clip: number; done: () => void } | null = null;
   private reading: Reading = IDLE;
   private ducked = false;
+  /** the readings already told they can't be spoken (the newest few) */
+  private told = new Set<string>();
 
   constructor(private readonly voice: SpeakerVoice, private readonly timers: { setTimeout: (fn: () => void, ms: number) => unknown; clearTimeout: (t: unknown) => void } = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) }) {
     voice.onPlayback((e) => {
@@ -149,11 +168,29 @@ export class Speaker {
         return await this.voice.make(job);
       } catch (e) {
         const wanted = this.queue.includes(job);
+        // the voice isn't there for this account or right now: asking again changes nothing
+        const why = unspokenWhy(e);
+        if (why) {
+          if (wanted) this.unspoken(job, why, e instanceof Error ? e.message : String(e));
+          return null;
+        }
         if (wanted && attempt < SPEAK_TRIES) continue;
         if (wanted) this.emit('error', job.owner, e instanceof Error ? e.message : String(e));
         return null;
       }
     }
+  }
+
+  /** `job`'s reading can't be spoken: its parts not yet playing leave the queue, and whoever shows it is told once. */
+  private unspoken(job: Job, why: SpeechWhy, message: string): void {
+    const head = this.queue[0];
+    const dropped = this.queue.filter((j) => j !== job && j !== head && j.owner === job.owner);
+    this.queue = this.queue.filter((j) => !dropped.includes(j));
+    for (const j of dropped) void j.audio?.then((a) => { if (a) this.voice.drop(a.clip); });
+    if (this.told.has(job.owner)) return;
+    this.told.add(job.owner);
+    if (this.told.size > 50) this.told.delete(this.told.values().next().value!);
+    this.emit('unspoken', job.owner, why, message);
   }
 
   private async pump(): Promise<void> {

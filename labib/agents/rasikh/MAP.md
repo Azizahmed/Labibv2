@@ -182,6 +182,11 @@ Each package is private ESM, run as source, and tested with `pnpm --filter @labi
 
 ## 7. Voice
 
+- **What people get (items 76 and 77, 2026-12-09):** `VOICE_OFFER` in `voiceModels.ts` = one hearing model (`cohere-transcribe-2-nano`, int4, 688 MB, sherpa-onnx's Cohere engine; never named or picked), no voice on the device, no providers, `server: true`. Everything below about other models, voices and providers is still in the code (`VOICE_OFFER_BEFORE`, the tests' seam `CoreDeps.voiceOffer` / the phone's `PhoneEngine.offer`) but is not offered, and waits to be deleted.
+  - Speaking: `voice.speak` → `services/voiceSpeech.ts` → Labib's server `POST /v1/voice/speak` (`labib/server/src/services/voice.ts`, `adapters/speech/gemini.ts`; contract §2.5.1). The key lives only in the server's environment. Minutes are counted per account there (`voice_usage`, `voice_purchases`; `voice.allowance`, `voice.allowance.buy`, event `voice.allowance`).
+  - When speech can't be had the core answers `voice_unavailable` with `data.why` (`signed_out`, `allowance`, `unreachable`, `off`, `failed`). The window's `Speaker` emits `unspoken`, the call keeps going, and `CallCanvas` writes the whole reply with one line of why (`callCanvas.ts` `UnspokenItem`; the phone the same in `core/voice/{speaker,call,callCanvas}.ts`).
+  - Settings › Voice is `@labib/ui/SpeechSettings` (hearing, the language you speak, spoken minutes, add an hour); the old page is `VoiceSectionBefore`. Mock preview: `?speech=ended|out|down`, `?call=text`.
+  - Nano measured here (Ryzen AI 9 HX 370, 4 threads, sherpa-onnx 2.0.3, 100 FLEURS Arabic sentences): real-time factor 0.054, WER 10.2%, CER 1.7%, about 1.4 GB of memory. Not tried on a phone (the APK's sherpa-onnx is 2.0.0).
 - **Models:** `packages/protocol/src/voiceModels.ts` lists `VOICE_TTS_MODEL_IDS`: `supertonic-3`, `kokoro-en`, `nabra-saudi` (82M, 328 MB) and `nabra-saudi-7m` (33 MB, about 8× faster).
   - Nabra is Arabic-only and has one voice, `af_msa`. It is credited to oddadmix under Apache 2.0.
 - **Pinned files:** `voiceModelFiles.ts` pins the Hugging Face revisions (`Aziiizco/nabra-saudi-{82m,7m}-sherpa-onnx`) and a sha256 for every file.

@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { speechLanguage } from '@appubot/chat-core';
 import {
   SPEECH_LANGUAGES, VOICE_MODEL_SPECS, VOICE_STT_ENGINES, findVoiceModel, voiceSpecBytes, voiceTtsVoice,
-  type SpeechLanguage, type VoiceModelId, type VoiceStatus,
+  type SpeechLanguage, type VoiceAllowance, type VoiceModelId, type VoiceStatus,
 } from '@appubot/protocol';
 import { LabibVoice, type CaptureEvent, type VoiceInfo } from '../../modules/labib-voice';
 import { createStore } from '../core/observable';
@@ -65,6 +65,8 @@ export interface VoiceModel {
   computer: VoiceStatus | null;
   /** the computer's own voice setup (its picks and the models it has), to set the phone up the same */
   setup: ComputerVoice | null;
+  /** the account's spoken minutes, as the paired computer has them (`voice.allowance`); null until asked, or from a computer without them */
+  allowance: VoiceAllowance | null;
   /** "same as my computer" is installing these, in this order */
   installing: VoiceModelId[];
   /** what the person said about downloading voice (core/voice/phonePack.ts) */
@@ -82,6 +84,7 @@ export const voiceStore = createStore<VoiceModel>({
   space: null,
   computer: null,
   setup: null,
+  allowance: null,
   installing: [],
   consent: null,
   net: null,
@@ -279,6 +282,31 @@ export async function refreshComputerVoice(): Promise<VoiceStatus | null> {
   return computer;
 }
 
+/**
+ * The account's spoken minutes: Labib's server speaks, asked through the paired computer, which also knows what is
+ * left. `fresh`: the computer asks the server again; otherwise what it last had. Null from a computer without them.
+ */
+let allowanceAt = 0;
+export async function refreshAllowance(fresh = true): Promise<VoiceAllowance | null> {
+  allowanceAt = Date.now();
+  const allowance = await callComputer('voice.allowance', fresh ? { refresh: true } : {}, { timeoutMs: 10_000, background: true }).catch(() => null);
+  voiceStore.set((v) => ({ ...v, allowance }));
+  return allowance;
+}
+
+/** Whether the account can be spoken to again, from what the computer last said (asked anew at most every 30 s). */
+export function canSpeakNow(): boolean {
+  if (Date.now() - allowanceAt > 30_000) void refreshAllowance(false);
+  const a = voiceStore.get().allowance;
+  return !!a?.signedIn && !!a.allowance?.available && a.allowance.remainingSeconds > 0;
+}
+
+/** The payment page for one more hour of spoken replies (the computer asks Labib's server for it); null when it can't. */
+export async function voiceHourCheckout(): Promise<string | null> {
+  const res = await callComputer('voice.allowance.buy', {}, { timeoutMs: 20_000 }).catch(() => null);
+  return res?.checkoutUrl ?? null;
+}
+
 /** The paired computer's voice setup: `settings.get`'s `voice` and the models `voice.status` has ready. */
 export async function refreshComputerSetup(): Promise<ComputerVoice | null> {
   const c = activeComputer(model.get().computers);
@@ -345,7 +373,7 @@ export async function warm(o: { hear?: boolean; speak?: boolean } = { hear: true
   const v = voiceStore.get().voice;
   const route = currentRoute();
   if (o.hear && route.hear === 'phone' && native) {
-    await native.warmStt({ engine: VOICE_STT_ENGINES[v.sttModel].engine, dir: models.dir(v.sttModel), language: hearingLanguage(v) });
+    await native.warmStt({ engine: VOICE_STT_ENGINES[v.sttModel].engine, dir: models.dir(v.sttModel), language: hearingLanguage(v, model.get().lang) });
     engine.stt = v.sttModel;
   }
   if (o.speak && route.speak === 'phone' && native) {
@@ -382,11 +410,11 @@ export async function hear(pcm: Int16Array, timeoutMs = 60_000): Promise<string>
   if (route.hear === 'phone' && native) {
     const { engine: e, leadMs } = VOICE_STT_ENGINES[v.sttModel];
     engine.stt = v.sttModel;
-    const r = await native.transcribe({ engine: e, dir: models.dir(v.sttModel), language: hearingLanguage(v), pcm: toBase64Pcm(pcm), ...(leadMs ? { leadMs } : {}) });
+    const r = await native.transcribe({ engine: e, dir: models.dir(v.sttModel), language: hearingLanguage(v, model.get().lang), pcm: toBase64Pcm(pcm), ...(leadMs ? { leadMs } : {}) });
     return r.text;
   }
   if (route.hear === 'computer') {
-    const lang = hearingLanguage(v);
+    const lang = hearingLanguage(v, model.get().lang);
     const r = await callComputer('voice.transcribe', { audio: toBase64Pcm(pcm), format: 'pcm16', ...(lang !== 'auto' ? { language: lang } : {}) }, { timeoutMs });
     fellBack('hear', r.notice);
     return r.text;
@@ -443,6 +471,8 @@ async function makeHere(part: Part): Promise<{ clip: number; durationMs: number 
 export const readHere = (text: string, language: SpeechLanguage): Promise<{ clip: number; durationMs: number; ms?: number }> =>
   makeHere({ owner: 'test', text, language });
 
+// a refusal (`voice_unavailable`: signed out, the minutes ran out, no way to the voice) comes through as it is: the
+// speaker reads its code and why, and the call writes the reply on its board (core/voice/speaker.ts `unspokenWhy`)
 async function makeAway(part: Part): Promise<{ clip: number; durationMs: number }> {
   // a call's reading names its bot, so the computer reads it in that bot's own voice
   const res = await callComputer('voice.speak', { text: part.text, language: part.language, format: 'wav', ...(part.live ? { live: true } : {}), ...(part.botId ? { botId: part.botId } : {}) }, { timeoutMs: part.live ? 30_000 : 60_000 });

@@ -6,13 +6,17 @@ import { Speaker, type Part, type SpeakerVoice } from './speaker';
 const CHUNK = 1024;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
+/** what the computer answers `voice.speak` with when it can't speak (its `voice_unavailable`); null: it speaks */
+let refuse: unknown = null;
+const unavailable = (why: string) => Object.assign(new Error('Your voice minutes are used up.'), { code: 'voice_unavailable', data: { why } });
+
 /** a voice that makes a clip at once and plays it in an instant, noting what it read */
 function fakeVoice() {
   const made: Part[] = [];
   let listener: ((e: { clip: number; state: 'start' | 'level' | 'end' | 'error'; db: number }) => void) | null = null;
   let next = 1;
   const voice: SpeakerVoice = {
-    make: async (p) => { made.push(p); return { clip: next++, durationMs: 500 }; },
+    make: async (p) => { made.push(p); if (refuse) throw refuse; return { clip: next++, durationMs: 500 }; },
     play: (clip) => { setTimeout(() => { listener?.({ clip, state: 'start', db: -20 }); listener?.({ clip, state: 'end', db: -100 }); }, 1); },
     drop: () => undefined,
     stop: () => undefined,
@@ -102,6 +106,59 @@ describe('a call on the phone (the desktop’s voice mode loop)', () => {
     expect(answered).toEqual(['The office first']);
     expect(t.sent).toEqual([]);
     t.call.end();
+  });
+
+  // items 76 and 77: Labib's server speaks within the account's minutes; without it the call goes on by reading
+  test('a reply the voice can’t speak still follows what was heard, and is written on the board with why', async () => {
+    refuse = unavailable('allowance');
+    let minutes = false;
+    try {
+      const t = setup('What is two plus two?', { canSpeak: () => minutes });
+      await t.call.start();
+      await t.feed(false, 500);
+      await t.feed(true, 1800);
+      await t.feed(false, 2500);
+      // what was heard went to the agent as always
+      expect(t.sent).toEqual(['What is two plus two?']);
+      t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'streaming', parts: [{ type: 'text', text: 'Two plus two is four. And' }], createdAt: 2 } as Message);
+      t.call.onConvo();
+      await t.feed(false, 200);
+      expect(t.call.state.unspoken).toEqual({ r1: 'allowance' });
+      const asked = t.made.length;
+      t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'complete', parts: [{ type: 'text', text: 'Two plus two is four. And four plus four is eight. And eight plus eight is sixteen.' }], createdAt: 2 } as Message);
+      t.call.onConvo();
+      await t.feed(false, 300);
+      // the voice was asked once and never again for this reply; no red error, and the call listens again
+      expect(t.made.length).toBe(asked);
+      expect(t.call.state.error).toBeNull();
+      expect(t.phase()).toBe('listening');
+
+      // the minutes are still out: the next reply is written without asking the voice at all
+      await t.feed(true, 1800);
+      await t.feed(false, 2500);
+      t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'complete', parts: [{ type: 'text', text: 'Two plus two is four. And four plus four is eight. And eight plus eight is sixteen. Anything else?' }], createdAt: 2 } as Message);
+      t.call.onConvo();
+      await t.feed(false, 200);
+      expect(t.made.length).toBe(asked);
+      t.call.end();
+    } finally { refuse = null; }
+  });
+
+  test('a voice that can’t be reached is asked again on the next reply', async () => {
+    refuse = unavailable('unreachable');
+    try {
+      const t = setup('Hello there my friend');
+      await t.call.start();
+      await t.feed(false, 500);
+      await t.feed(true, 1800);
+      await t.feed(false, 2500);
+      t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'complete', parts: [{ type: 'text', text: 'Hello to you.' }], createdAt: 2 } as Message);
+      t.call.onConvo();
+      await t.feed(false, 200);
+      expect(t.call.state.unspoken).toEqual({ r1: 'unreachable' });
+      expect(t.logs.join('\n')).not.toMatch(/Hello to you/);
+      t.call.end();
+    } finally { refuse = null; }
   });
 
   test('silence is not a turn: nothing is heard or sent', async () => {

@@ -2,11 +2,12 @@ import { describe, expect, test } from 'vitest';
 import type { VoiceModelId, VoiceStatus } from '@appubot/protocol';
 import { defaultPhoneVoice, type PhoneEngine } from './phoneModels';
 import { computerHears, computerSpeaks, readyToHear, routeFor, type MicPermission, type Route } from './speechRoute';
+import { VOICE_OFFER_BEFORE as BEFORE } from '@appubot/protocol'; // the models people picked from before the offer (items 76, 77), still in the code
 
-const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9 };
+const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9, offer: BEFORE };
 /** a voice the phone reads with itself (Kokoro, English): Nabra Saudi, the default, reads on the computer (#37) */
-const PHONE = { ...defaultPhoneVoice(), ttsModel: 'kokoro-en' as const, voice: 'af_heart' };
-const NABRA = defaultPhoneVoice();
+const PHONE = { ...defaultPhoneVoice(BEFORE), ttsModel: 'kokoro-en' as const, voice: 'af_heart' };
+const NABRA = defaultPhoneVoice(BEFORE);
 const none = () => false;
 const both = (id: VoiceModelId) => id === 'nemotron-3.5-asr' || id === 'kokoro-en';
 
@@ -17,6 +18,29 @@ const computer = (o: { supported?: boolean; speaks?: boolean; stt?: boolean; tts
   ...(o.speaks ? { speaks: true } : {}),
   models: [model('nemotron-3.5-asr', 'stt', o.stt === false ? 'missing' : 'ready'), model('nabra-saudi', 'tts', o.tts === false ? 'missing' : 'ready')],
   busy: { stt: false, tts: false },
+});
+
+// items 76 and 77: the phone hears with the one model; Labib's server speaks, asked through the computer
+describe('where speech runs with what people get', () => {
+  const NOW: PhoneEngine = { available: true, memoryBytes: 6e9 };
+  const V = defaultPhoneVoice();
+  /** a computer of now: it lists the hearing model and no voice of its own */
+  const now = (stt: 'ready' | 'missing' = 'ready'): VoiceStatus => ({ supported: true, models: [model('cohere-transcribe-2-nano', 'stt', stt)], busy: { stt: false, tts: false } });
+
+  test('a computer that lists no voice speaks through Labib’s server: nothing to download', () => {
+    expect(computerSpeaks(now())).toBe(true);
+    expect(computerSpeaks(now('missing'))).toBe(true);
+    expect(computerSpeaks({ ...now(), supported: false })).toBe(false);
+    expect(computerSpeaks(null)).toBe(false);
+  });
+
+  test('the phone hears once its hearing is downloaded, and the computer always reads', () => {
+    expect(routeFor(V, NOW, (id) => id === 'cohere-transcribe-2-nano', now())).toEqual({ hear: 'phone', speak: 'computer', why: 'unavailable' });
+    // not downloaded yet: the computer hears too, and the download is offered
+    expect(routeFor(V, NOW, none, now())).toEqual({ hear: 'computer', speak: 'computer', why: 'not-downloaded' });
+    // no computer in reach: the phone still hears, and replies are read on the screen
+    expect(routeFor(V, NOW, (id) => id === 'cohere-transcribe-2-nano', null)).toMatchObject({ hear: 'phone', speak: null });
+  });
 });
 
 describe('where speech runs', () => {

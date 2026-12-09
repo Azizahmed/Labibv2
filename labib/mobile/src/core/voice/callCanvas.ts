@@ -7,7 +7,16 @@ import type { Message } from '@appubot/protocol';
 import { blocksOf, type Block } from '../chatView';
 
 export type CanvasBlock = Extract<Block, { kind: 'card' | 'form' | 'question' | 'page' | 'app' }>;
-export type CanvasItem = { key: string; messageId: string; block: CanvasBlock; live: boolean };
+export type CanvasItem = { key: string; messageId: string; block: CanvasBlock; live: boolean } | UnspokenItem;
+/**
+ * A reply the voice couldn't speak (signed out, the minutes ran out, the voice can't be reached): its whole text,
+ * written on the board with why in one line, so the call goes on by reading.
+ */
+export type UnspokenItem = { key: string; messageId: string; /** the reply's words so far (Markdown) */ reply: string; why: string; live: boolean };
+export const isUnspoken = (item: CanvasItem): item is UnspokenItem => 'reply' in item;
+
+/** The words of a reply so far: its text parts, not thoughts, tool calls or plans (call.ts reads the same). */
+const replyWords = (m: Message): string => m.parts.flatMap((p) => (p.type === 'text' && p.text.trim() ? [p.text] : [])).join('\n\n');
 
 const SHOWN = new Set<Block['kind']>(['card', 'form', 'question', 'page', 'app']);
 
@@ -21,13 +30,19 @@ export function callCutoff(messages: readonly Message[]): number {
   return at;
 }
 
-/** The bot's cards made since the call began, oldest first, so the newest is last. */
-export function canvasItems(messages: readonly Message[], cutoff: number): CanvasItem[] {
+/**
+ * The bot's cards made since the call began, oldest first, so the newest is last. A reply in `unspoken` (its message
+ * id, and why the voice didn't speak it) is written out before its cards.
+ */
+export function canvasItems(messages: readonly Message[], cutoff: number, unspoken: Readonly<Record<string, string>> = {}): CanvasItem[] {
   const out: CanvasItem[] = [];
   for (const m of messages) {
     if (m.role !== 'agent') continue;
     const live = m.status === 'streaming';
     if (!live && m.createdAt <= cutoff) continue;
+    const why = unspoken[m.id];
+    const reply = why ? replyWords(m) : '';
+    if (why && reply.trim()) out.push({ key: `${m.id}:reply`, messageId: m.id, reply, why, live });
     const declined = new Set(m.parts.flatMap((p) => (p.type === 'question' && p.declined ? [p.questionId] : [])));
     for (const b of blocksOf(m.parts)) {
       if (!SHOWN.has(b.kind)) continue;

@@ -18,7 +18,7 @@ import {
   firstClauseMin, joinSegments, junkHeard, novelty, ownWords, speakableEnd, speakablePiece, stepLoudness, tooQuiet,
   verifyCutIn, type HeardTurn, type VadModel,
 } from './shared';
-import type { Speaker } from './speaker';
+import type { Speaker, SpeechWhy } from './speaker';
 
 const SAID_KEEP = 4;
 const VERIFY_TIMEOUT_MS = 10_000;
@@ -36,9 +36,11 @@ export interface CallState {
   level: number;
   /** an error code or words the screen shows */
   error: string | null;
+  /** the replies the voice couldn't speak in this call (message id → why): the call's board writes them out */
+  unspoken: Record<string, SpeechWhy>;
 }
 
-export const CALL_IDLE: CallState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null };
+export const CALL_IDLE: CallState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, unspoken: {} };
 
 /** One chunk of the microphone: 16 kHz samples, Silero's probability per 512-sample frame (null: no VAD), its dBFS. */
 export interface MicChunk { pcm: Int16Array; probs: number[] | null; db: number }
@@ -71,6 +73,8 @@ export interface CallDeps {
   careful(): boolean;
   /** the speech model hears a whole turn better than its pieces (Whisper, IndicConformer) */
   hearsWhole(): boolean;
+  /** the account has spoken minutes again (after they ran out or it was signed out); none: never asked again in this call */
+  canSpeak?(): boolean;
   /** the voice reads far away (the computer's): the first piece is longer */
   readsFar(): boolean;
   onState(s: CallState): void;
@@ -138,7 +142,22 @@ export class Call {
   private readonly owners = new Set<string>();
   private speakError: string | null = null;
   private reply: Reply | null = null;
+  /**
+   * why nothing more is asked of the voice in this call (signed out, the minutes ran out, speech isn't set up): every
+   * reply after it is written on the board without asking again, until the account has minutes again (`d.canSpeak`)
+   */
+  private noSpeech: SpeechWhy | null = null;
   private readonly offSpeaker: () => void;
+
+  private quietWhy(): SpeechWhy | null {
+    if (this.noSpeech && this.d.canSpeak?.()) this.noSpeech = null;
+    return this.noSpeech;
+  }
+
+  /** the call's board writes this reply out, with why in one line */
+  private writeOut(id: string, why: SpeechWhy): void {
+    if (this.s.unspoken[id] !== why) this.set({ unspoken: { ...this.s.unspoken, [id]: why } });
+  }
 
   constructor(private readonly d: CallDeps, readonly botId: string, public threadId: string | null) {
     this.offSpeaker = d.speaker.on({
@@ -158,6 +177,13 @@ export class Call {
         this.log('reading error', { message });
         this.speakError = 'speak';
         this.set({ error: this.speakError });
+      },
+      // the voice can't speak this reply: the call goes on, and the board writes the reply out with why
+      unspoken: (owner, why) => {
+        if (!this.owners.has(owner)) return;
+        this.log('reply not spoken', { why });
+        if (why === 'signed_out' || why === 'allowance' || why === 'off') this.noSpeech = why;
+        this.writeOut(owner, why);
       },
     });
   }
@@ -483,7 +509,10 @@ export class Call {
     if (cut > r.spoken) {
       const words = speakablePiece(text.slice(r.spoken, cut));
       r.spoken = cut;
-      if (words) {
+      // a reply the voice can't speak is on the board; nothing more of it is asked for
+      const quiet = this.s.unspoken[r.id] ?? this.quietWhy();
+      if (words && quiet) this.writeOut(r.id, quiet);
+      else if (words) {
         r.language ??= this.d.readingLanguage(speakablePiece(text.slice(0, cut)));
         this.d.speaker.enqueue(r.id, words, r.language, { live: true, botId: this.botId });
         r.pieces++;

@@ -256,6 +256,23 @@ and English.
 The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses
 a computer unseen for `IDLE_MINUTES`); `nextWakeAt` is when a routine is due (the server wakes it then); `notices` are stored (<= 50 kept); `revision` is the image revision (`Fix your computer`).
 
+### 2.5.1 Spoken replies (2026-12-09, logged items 76 and 77)
+
+Labib's server reads replies aloud (Google Gemini Live; the key is `GEMINI_API_KEY` in the server's environment and never reaches an app) and counts the account's spoken minutes. Auth: S (a
+session) or C (a computer's backend token, which speaks for its owner's account; a team's computer is refused with `forbidden` until whose minutes a team spends is decided).
+
+| Method path | Auth | Request | Answer |
+|---|---|---|---|
+| `GET /v1/voice/allowance` | S or C | | `CloudVoiceAllowanceSchema`: `{ available, remainingSeconds, free{seconds,usedSeconds}, plan?{seconds,usedSeconds,renewsAt}, bought{seconds,usedSeconds}, extraHour: CloudPrice }` |
+| `POST /v1/voice/speak` | S or C | `CloudVoiceSpeakRequestSchema` `{ text (<= 4000 chars), language? }` | `CloudVoiceSpeakResponseSchema` `{ audio (base64 PCM16 mono), sampleRate, durationMs, allowance }` |
+| `POST /v1/voice/checkout` | S | | `{ checkoutUrl }`: EdfaPay's hosted page for one more hour (`VOICE_HOUR_HALALAS`, SAR 10); the paid webhook adds 3600 s (`voice_purchases`) |
+
+Counting: every account has `VOICE_FREE_SECONDS` (900) once. A reading's seconds are taken from the plan's month first (`plans.ts` `voiceHoursMonthly`, **0 for every plan until the owner
+decides**), then the free minutes, then bought hours. A reading that passes the end is charged up to what was left and the next is refused. Errors: `voice_allowance_ended` (402) when nothing
+is left; `voice_unavailable` (503) when no speech provider is configured (`SPEECH_PROVIDER=none`) or the provider fails (nothing is charged). At most 3 readings run at once per account.
+Not checked live: the Gemini Live adapter (`adapters/speech/gemini.ts`, written from the documented `BidiGenerateContent` WebSocket API and tested against a fake socket), the EdfaPay charge
+for an hour, and `Repo.voiceCharge` on PostgreSQL (tested on the memory repository).
+
 ### 2.6 Webhooks (providers -> server)
 
 | Method path | Auth | What |

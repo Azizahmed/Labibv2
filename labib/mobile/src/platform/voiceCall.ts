@@ -10,12 +10,13 @@ import { isConnected } from '../core/conn';
 import { questionGone } from '../core/answer'; // LABIB: a question that is gone
 import { createStore } from '../core/observable';
 import { carefulHearing } from '../core/voice/shared';
+import { hearingLanguage } from '../core/voice/phoneModels';
 import { readyToHear } from '../core/voice/speechRoute';
 import { createVoiceLog } from '../core/voice/voiceLog';
 import { callComputer, model, sendToBot, voiceChatFor } from './app';
 import { callEndedThread, callThreadOf } from '../core/voice/callThread'; // LABIB: the voice conversation (wave 4)
 import {
-  computerFallback, currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
+  canSpeakNow, computerFallback, currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
   speaker, voiceStore, warm,
 } from './voice';
 
@@ -112,7 +113,9 @@ export async function startCall(botId: string, threadId: string | null): Promise
       log('ready', { hear: route.hear, speak: route.speak, stt: voiceStore.get().voice.sttModel, tts: voiceStore.get().voice.ttsModel });
     },
     readingLanguage,
-    careful: () => carefulHearing(voiceStore.get().voice),
+    // the language hearing is told (Labib's own until one is picked), not the saved 'auto'
+    careful: () => carefulHearing({ sttModel: voiceStore.get().voice.sttModel, language: hearingLanguage(voiceStore.get().voice, model.get().lang) }),
+    canSpeak: canSpeakNow,
     hearsWhole: () => !!findVoiceModel(voiceStore.get().voice.sttModel)?.hearsWhole,
     readsFar: () => currentRoute().speak === 'computer',
     onState: (s) => { if (call === c) callStore.set((cur) => ({ ...cur, ...s, threadId: c.threadId })); },
