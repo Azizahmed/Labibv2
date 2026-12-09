@@ -384,7 +384,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.voice': (p) => s.threads.voiceFor(s.bots.require(p.botId).id),
     // LABIB: a call there ended: what was said in it is remembered (wave 4)
     'threads.callEnded': (p) => { s.chat.callEnded(p.id); return { ok: true as const }; },
-    'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile', p.fresh === true), // LABIB: `fresh` (wave 5)
+    'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile', p.fresh === true, p.quiet === true), // LABIB: `fresh`, `quiet` (wave 5)
     'threads.get': (p) => s.threads.getWithMessages(p.id),
     'threads.commands': (p) => {
       const t = s.threads.get(p.id);
@@ -394,7 +394,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.messages': (p) => s.threads.messages(p.id, { before: p.before, limit: p.limit }),
     'threads.history': (p) => s.threads.threadHistory(p.id, p),
     'threads.rename': (p) => s.threads.rename(p.id, p.title),
-    'threads.delete': (p) => s.threads.delete(p.id),
+    // LABIB: `ifEmpty` (wave 5 fix): a thread with any message stays
+    'threads.delete': (p) => (p.ifEmpty && !s.threads.isEmpty(p.id) ? { ok: true as const, kept: true } : s.threads.delete(p.id)),
     // a thread's picker changes run one at a time, in the order sent (quick High → Low → Medium lands on Medium)
     'threads.setMode': (p) => s.chat.inOrder(p.id, () => s.chat.setMode(p.id, p.modeId)),
     'threads.setModel': (p) => s.chat.inOrder(p.id, () => s.chat.setModel(p.id, p.modelId)),

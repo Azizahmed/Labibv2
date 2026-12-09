@@ -224,7 +224,9 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
   try {
     const real = await realId(botId);
     if (!real) throw new Error('The bot wasn’t made.');
-    t = await whenUp(() => rpc('threads.start', { botId: real, ...(fresh ? { fresh: true } : {}) }));
+    // LABIB (wave 5 fix): `quiet`: the agent doesn't open the new thread with a line of its own (a turn, tokens, a
+    // tab titled "Greeting"); it stays "New thread" and the agent speaks once the person has written
+    t = await whenUp(() => rpc('threads.start', { botId: real, quiet: true, ...(fresh ? { fresh: true } : {}) }));
   } catch (e) {
     resolve(null);
     dropStartedThread(local.id, before, botId, beforeOn);
@@ -252,6 +254,24 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
   rethreadSends(local.id, t.id);
   void loadConversation(t.id);
   return t;
+}
+
+/**
+ * LABIB (wave 5 fix): closes a thread's tab. A thread nobody has written in (a "+" tab never used) goes with it, so
+ * empty threads don't pile up in the Threads tab; the computer deletes it only while it is still empty (`ifEmpty`),
+ * and anything typed in it, sent or not, keeps it. Any other thread stays and opens again from the Threads tab.
+ */
+export function closeThreadTab(botId: string, threadId: string): void {
+  const s = getState();
+  const t = s.threads.find((x) => x.id === threadId);
+  ui.closeTab(botId, threadId);
+  if (!t || t.voice || isLocalId(threadId)) return;
+  const c = s.convo[threadId];
+  const sending = Object.values(useOutbox.getState().sends).some((q) => q.threadId === threadId);
+  const typed = !!drafts.get(`thread:${threadId}`)?.trim();
+  const empty = !t.lastMessagePreview && t.status === 'idle' && (!c || (c.loaded && c.ids.length === 0));
+  if (!empty || sending || typed) return;
+  void rpc('threads.delete', { id: threadId, ifEmpty: true }).catch(() => undefined);
 }
 
 /** A new chat the computer refused: it goes, the one before it is back on screen, and what was typed in it isn't lost. */

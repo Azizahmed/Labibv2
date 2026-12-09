@@ -712,8 +712,9 @@ export const Methods = {
    * (nothing of that shows in its chat), then its agent is let go (a later message there resumes it).
    */
   // LABIB: `fresh` (wave 5, the desktop's "+" tab): a new thread even where the current one is still empty (that one
-  // is already on screen there); older computers ignore it and hand back the empty one
-  'threads.start': { params: z.object({ botId: Id, fresh: z.boolean().optional() }), result: ThreadSchema },
+  // is already on screen there); older computers ignore it and hand back the empty one. `quiet` (wave 5 fix): the bot
+  // doesn't open it with a line of its own (no turn, no tokens); it speaks once the person has written
+  'threads.start': { params: z.object({ botId: Id, fresh: z.boolean().optional(), quiet: z.boolean().optional() }), result: ThreadSchema },
   /**
    * LABIB: the agent's voice conversation (wave 4): the one thread its spoken calls go to (`Thread.voice`), made on
    * first use. It never becomes the agent's current chat, so voice turns stay out of its chat (the window's Home tab).
@@ -738,7 +739,9 @@ export const Methods = {
   'threads.commands': { params: z.object({ id: Id }), result: z.object({ commands: z.array(SlashCommandSchema) }) },
   'threads.messages': { params: z.object({ id: Id, before: Timestamp.optional(), limit: z.number().default(200) }), result: z.array(MessageSchema) },
   'threads.rename': { params: z.object({ id: Id, title: z.string() }), result: ThreadSchema },
-  'threads.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  // LABIB: `ifEmpty` (wave 5 fix, the desktop's closed tab of a thread never written in): only a thread with no
+  // messages goes; one with any is kept (`kept`), so a stale window can't delete what was said
+  'threads.delete': { params: z.object({ id: Id, ifEmpty: z.boolean().optional() }), result: z.object({ ok: z.literal(true), kept: z.boolean().optional() }) },
   'threads.setMode': { params: z.object({ id: Id, modeId: z.string() }), result: ThreadSchema },
   'threads.setModel': { params: z.object({ id: Id, modelId: z.string() }), result: ThreadSchema },
   /** Also becomes the bot's own `effort` (its next chats start with it). */

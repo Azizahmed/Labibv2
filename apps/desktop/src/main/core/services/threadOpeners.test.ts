@@ -98,6 +98,35 @@ describe('a new thread is opened by its bot', () => {
     expect(texts(c.services.threads.messages(empty.id)[0]!)).toBe('Morning! Want me to check the inbox?');
   });
 
+  // LABIB (wave 5 fix): the desktop's new thread tab ("+", ⌘N, the panel's New thread) asks for a quiet one: no
+  // opening line, no turn spent (the tabs came out all titled "Greeting"); the bot answers the person's first message
+  it("doesn't open a quiet new thread (the desktop's new tab): no turn, its title kept, until the person writes", async () => {
+    const c = await start(true);
+    const bot = c.services.bots.list()[0]!;
+    const first = c.services.threads.chatFor(bot.id);
+    c.services.chat.send({ threadId: first.id, text: 'hello', attachments: [], images: [] }, 'desktop');
+    await until(() => c.services.threads.messages(first.id).some((m) => m.role === 'agent' && m.status === 'complete'));
+    // (the chat left behind may still be asked what to remember, once, as on any New thread: not an opener)
+    const turns = () => promptsOf().filter((p) => !p.includes('moved on from this thread')).length;
+    const before = turns();
+    const quiet = c.services.chat.startThread(bot.id, 'desktop', true, true);
+    const again = c.services.chat.startThread(bot.id, 'desktop', true, true);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(again.id).not.toBe(quiet.id);
+    expect(turns()).toBe(before);
+    expect(promptsOf().some((p) => p.includes('Open the thread yourself'))).toBe(false);
+    expect(c.services.threads.messages(quiet.id)).toHaveLength(0);
+    expect(c.services.threads.require(quiet.id).title).toBe('New thread');
+    // the person writes: the bot answers then
+    c.services.chat.send({ threadId: quiet.id, text: 'check my inbox', attachments: [], images: [] }, 'desktop');
+    await until(() => c.services.threads.messages(quiet.id).some((m) => m.role === 'agent' && m.status === 'complete'));
+    expect(c.services.threads.messages(quiet.id).map((m) => m.role)).toEqual(['user', 'agent']);
+    // without `quiet` (the phone, Telegram's /new) a new thread is still opened by its bot
+    const opened = c.services.chat.startThread(bot.id, 'desktop', true);
+    await until(() => c.services.threads.messages(opened.id).some((m) => m.status === 'complete'));
+    expect(texts(c.services.threads.messages(opened.id)[0]!)).toBe('Morning! Want me to check the inbox?');
+  });
+
   it('leaves a new thread empty where the switch is off', async () => {
     const c = await start(false);
     const bot = c.services.bots.list()[0]!;

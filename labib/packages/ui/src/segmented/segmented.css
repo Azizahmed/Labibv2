@@ -147,6 +147,9 @@
   container-type: inline-size;
 }
 .lb-tab[data-fixed] { flex: none; width: auto; min-width: 0; container-type: normal; }
+/* the tab on screen never shrinks past the room its words and its ✕ need (wave 5 fix: at the 1040-px window with both
+   side panels open it was cut to a letter and its ✕ hidden); the others shrink around it, and the run keeps it in view */
+.lb-tab[data-on]:not([data-fixed]) { min-width: 112px; }
 .lb-tab:hover { color: var(--ab-fg); }
 .lb-tab[data-on] { background: var(--lb-seg-block); color: var(--ab-fg); box-shadow: var(--lb-seg-lift); }
 .lb-tab-main {

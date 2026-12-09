@@ -57,4 +57,15 @@ describe('threads.start, fresh (wave 5)', () => {
     const ids = (await owner.call('threads.list', { botId: bot.id })).map((t) => t.id);
     expect(ids).toEqual(expect.arrayContaining([first.id, second.id, third.id]));
   });
+
+  // LABIB (wave 5 fix): a thread tab closed before anything was said in it leaves no empty thread behind
+  it('deletes a thread `ifEmpty` only while nothing was said in it', async () => {
+    const empty = await owner.call('threads.start', { botId: bot.id, fresh: true, quiet: true });
+    expect(await owner.call('threads.delete', { id: empty.id, ifEmpty: true })).toEqual({ ok: true });
+    expect((await owner.call('threads.list', { botId: bot.id })).some((t) => t.id === empty.id)).toBe(false);
+    const used = await owner.call('threads.start', { botId: bot.id, fresh: true, quiet: true });
+    await owner.call('chat.send', { botId: bot.id, threadId: used.id, text: 'keep me' });
+    expect(await owner.call('threads.delete', { id: used.id, ifEmpty: true })).toEqual({ ok: true, kept: true });
+    expect((await owner.call('threads.list', { botId: bot.id })).some((t) => t.id === used.id)).toBe(true);
+  });
 });
