@@ -8,9 +8,10 @@ import { useHotkey } from '../../lib/hooks';
 import { ui, useStore, type SettingsSection } from '../../lib/store';
 import { SHOW_COMPUTER_SETTINGS, transferTitle, settingsPage } from './nav';
 // LABIB: Settings' four groups, every page listed under its group's heading (@labib/ui/settingsGroups, wave 3 #4)
-import { SETTINGS_GROUPS, settingsGroupLabel, settingsGroupPages } from '@labib/ui/settingsGroups';
+// and About alone at the foot of the column, set apart (wave 5 #11)
+import { SETTINGS_FOOT_PAGE, SETTINGS_GROUPS, settingsGroupLabel, settingsGroupPages } from '@labib/ui/settingsGroups';
 import { agentLimits } from '@appubot/chat-core'; // LABIB: Usage's dot while an agent's plan runs low
-import { useWhatsNewUnseen } from '../whatsNew/WhatsNew'; // LABIB: What's new's dot after an update
+import { useWhatsNewUnseen } from '../whatsNew/WhatsNew'; // LABIB: About's dot after an update, for its What's new
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
 import { shortcut } from '../../lib/platform';
@@ -19,7 +20,6 @@ type SettingResult = ReturnType<typeof searchSettings<SettingRow>>[number];
 import { AboutSection } from './sections/About';
 import { AppearanceSection } from './sections/Appearance';
 import { PermissionsSection } from './sections/Permissions';
-import { WhatsNewSection } from '../whatsNew/WhatsNew';
 import { AppsSection } from './sections/Apps';
 import { ChannelsSection } from './sections/Channels';
 import { ComputerUseSection } from './sections/ComputerUse';
@@ -70,7 +70,6 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   vault: VaultSection,
   storage: StorageSection,
   about: AboutSection,
-  'whats-new': WhatsNewSection,
   permissions: PermissionsSection,
   account: AccountSection,
   billing: BillingSection,
@@ -115,14 +114,14 @@ function useShownPages(): (id: SettingsSection) => boolean {
 
 /**
  * LABIB: the pages with something new on them, each marked by a dot in the column: Permissions while the system still has
- * to allow something (as before), What's new after an update until its notes are seen, and Usage while an agent's plan
- * is running low or used up.
+ * to allow something (as before), About after an update until its What's new notes are seen, and Usage while an agent's
+ * plan is running low or used up.
  */
 function useNews(): (id: SettingsSection) => boolean {
   const permissions = usePermissionsNeeded();
   const whatsNew = useWhatsNewUnseen();
   const usage = useStore((s) => s.limits.some((l) => { const tone = agentLimits(l, Date.now())?.tone; return tone === 'low' || tone === 'out'; }));
-  return (id) => (id === 'permissions' && permissions) || (id === 'whats-new' && whatsNew) || (id === 'usage' && usage);
+  return (id) => (id === 'permissions' && permissions) || (id === 'about' && whatsNew) || (id === 'usage' && usage);
 }
 
 /** The column: the title and back, the search field, the computer picker, then every page under its group's heading. */
@@ -136,6 +135,26 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   const shown = useShownPages();
   const news = useNews();
   const searching = query.trim().length > 0;
+  const foot = SETTINGS_FOOT_PAGE as SettingsSection;
+
+  /** a page's row: its icon, its name and its dot, the open page's filled */
+  const row = (id: SettingsSection) => {
+    const page = settingsPage(id);
+    const on = !searching && id === active;
+    return (
+      <button
+        type="button"
+        aria-current={on ? 'page' : undefined}
+        data-settings-page={id}
+        className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
+        onClick={() => { setQuery(''); ui.openSettings(id); }}
+      >
+        <Icon icon={page.icon} size={16} className="shrink-0 text-fg-2" />
+        <span className="min-w-0 flex-1 truncate">{page.label}</span>
+        {news(id) ? <span role="img" aria-label={t('labib.settings.news')} className="ms-auto size-2 shrink-0 rounded-full bg-attention" /> : null}
+      </button>
+    );
+  };
 
   return (
     <nav aria-label={t('labib.settings.nav')} className="flex w-[264px] shrink-0 flex-col border-e border-[var(--st-divider)]">
@@ -192,30 +211,16 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
             <section key={g.id} aria-labelledby={heading} className="pt-3">
               <h2 id={heading} className="px-2.5 pb-1 text-[13px] leading-5 text-[var(--st-label)]">{settingsGroupLabel(g.id)}</h2>
               <ul className="flex flex-col gap-0.5">
-                {pages.map((id) => {
-                  const page = settingsPage(id);
-                  const on = !searching && id === active;
-                  return (
-                    <li key={id}>
-                      <button
-                        type="button"
-                        aria-current={on ? 'page' : undefined}
-                        data-settings-page={id}
-                        className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
-                        onClick={() => { setQuery(''); ui.openSettings(id); }}
-                      >
-                        <Icon icon={page.icon} size={16} className="shrink-0 text-fg-2" />
-                        <span className="min-w-0 flex-1 truncate">{page.label}</span>
-                        {news(id) ? <span role="img" aria-label={t('labib.settings.news')} className="ms-auto size-2 shrink-0 rounded-full bg-attention" /> : null}
-                      </button>
-                    </li>
-                  );
-                })}
+                {pages.map((id) => <li key={id}>{row(id)}</li>)}
               </ul>
             </section>
           );
         })}
       </div>
+      {/* LABIB: About alone at the very bottom, outside the four groups and set apart by a hairline (wave 5 #11) */}
+      {listed(foot, shown) ? (
+        <div data-settings-foot className="no-drag shrink-0 border-t border-[var(--st-divider)] px-3 pt-2 pb-3">{row(foot)}</div>
+      ) : null}
     </nav>
   );
 }

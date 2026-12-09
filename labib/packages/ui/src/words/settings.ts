@@ -508,6 +508,13 @@ const ROWS: Row[] = [
   ['credits.noFile', 'This build has no licence file. It is in every installed copy.', 'لا يحوي هذا الإصدار ملف التراخيص. وهو موجود في كل نسخة مثبّتة.'],
   ['credits.every', 'Every package in the app, with its licence.', 'كل حزمة في التطبيق، مع ترخيصها.'],
   ['credits.open', 'Open licences', 'افتح التراخيص'],
+  // the project Labib started from (wave 5 #8): the one place its name is shown, its licence and notice in full
+  ['credits.group.origin', 'Started from', 'بدأ من'],
+  ['credits.line.origin', 'Where Labib began. Its licence and notice are below, in full.', 'حيث بدأ لبيب. ترخيصه وإشعاره كاملان أدناه.'],
+  ['credits.used.AppuBot', 'The project Labib started from. Labib is based on its code, used under the Apache License, Version 2.0. Labib is not AppuBot, and is not made, sponsored or approved by AppuBot’s maker.', 'المشروع الذي بدأ منه لبيب. لبيب مبني على شيفرته، ويستخدمها بموجب ترخيص Apache، الإصدار 2.0. ولبيب ليس AppuBot، ولم يصنعه صانع AppuBot ولا يرعاه ولا يعتمده.'],
+  ['credits.licence.show', 'Read the licence and notice', 'اقرأ الترخيص والإشعار'],
+  ['credits.licence.hide', 'Hide the licence and notice', 'أخفِ الترخيص والإشعار'],
+  ['credits.licence.english', 'In English, as they are written.', 'بالإنجليزية كما كُتبا.'],
   ['credits.group.code', 'Built on', 'مبني على'],
   ['credits.line.code', 'Code and designs ported into Labib. Each keeps its own licence.', 'شيفرات وتصاميم نُقلت إلى لبيب. يحتفظ كلٌّ منها بترخيصه.'],
   ['credits.group.service', 'Runs on', 'يعمل على'],

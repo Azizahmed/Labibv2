@@ -3,10 +3,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { SETTINGS_GROUPS, settingsGroupOf } from '@labib/ui/settingsGroups';
+import { SETTINGS_FOOT_PAGE, SETTINGS_GROUPS, settingsGroupOf as groupOf } from '@labib/ui/settingsGroups';
 import { SETTINGS_PAGES, SETTINGS_SEARCH_ENTRIES, BILLING_PLANS_TITLE, PERMISSIONS_TITLE, settingAnchorId, teamInviteTarget } from './nav';
 import { settingRows } from './settingsSearch';
 import { getState, ui, type SettingsSection } from '../../lib/store';
+
+/** a page's place in the column: its group, or the foot for About (alone under the groups, wave 5 #11) */
+const settingsGroupOf = (page: string) => groupOf(page) ?? (page === SETTINGS_FOOT_PAGE ? { id: 'foot' } : null);
 
 /** where Settings is open: its group and page */
 const at = () => {
@@ -15,8 +18,8 @@ const at = () => {
 };
 
 describe('the four groups', () => {
-  it('give every page Settings has one group', () => {
-    const pages = SETTINGS_GROUPS.flatMap((g) => g.pages);
+  it('give every page Settings has one group, About its own place at the foot', () => {
+    const pages = [...SETTINGS_GROUPS.flatMap((g) => g.pages), SETTINGS_FOOT_PAGE];
     expect([...pages].sort()).toEqual(SETTINGS_PAGES.map((p) => p.id).sort());
     for (const p of SETTINGS_PAGES) expect(settingsGroupOf(p.id), p.id).not.toBeNull();
   });
@@ -24,7 +27,8 @@ describe('the four groups', () => {
   it('put the owner’s pages under his groups, by their names, in his order', () => {
     const label = (id: string) => SETTINGS_PAGES.find((p) => p.id === id)!.label;
     const named = (g: string) => SETTINGS_GROUPS.find((x) => x.id === g)!.pages.map(label);
-    expect(named('general')).toEqual(['General', 'Appearance', 'About', 'What’s new']);
+    // About moved to the foot, What's new into About (wave 5 #7, #11)
+    expect(named('general')).toEqual(['General', 'Appearance']);
     expect(named('account')).toEqual(['Account', 'Billing', 'Usage', 'Permissions', 'Workspace', 'Team']);
     expect(named('agents')).toEqual(['Agents', 'Instructions', 'Voice', 'Computer use', 'Folders']); // LABIB: Folders, the folders agents may use
     // LABIB: Telegram's page is Connectivity (wave 2, #12); Shared pages after Import, then any other page
@@ -61,6 +65,9 @@ describe('links into Settings', () => {
     expect(open('import')).toEqual(['integrations', 'import', null]);
     expect(open('vault', 'setting-saved-items')).toEqual(['integrations', 'vault', 'setting-saved-items']);
     expect(open('transfer')).toEqual(['integrations', 'transfer', null]);
+    // About from the tray, and its What's new part from the tray's What's New and old links (wave 5 #7)
+    expect(open('about')).toEqual(['foot', 'about', null]);
+    expect(open('whats-new')).toEqual(['foot', 'about', 'setting-what-s-new']);
     ui.closeSettings();
   });
 

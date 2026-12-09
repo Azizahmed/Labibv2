@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SETTINGS_NAV_GROUPS, SETTINGS_NAV_ITEMS, SETTINGS_PAGES, SETTINGS_SEARCH_ENTRIES, VAULT_TITLE, settingAnchorId, settingsNavItem } from './nav';
+import { SETTINGS_NAV_GROUPS, SETTINGS_NAV_ITEMS, SETTINGS_PAGES, SETTINGS_SEARCH_ENTRIES, VAULT_TITLE, WHATS_NEW_TITLE, settingAnchorId, settingsNavItem } from './nav';
 import { searchSettings, settingRows } from './settingsSearch';
-import { getState, ui } from '../../lib/store';
+import { WHATS_NEW_ANCHOR, getState, ui } from '../../lib/store';
 
 /** Settings' search as the overlay and the palette run it: pages and settings, the palette's ranking */
 const rankSettingsSearch = (query: string, limit: number) => searchSettings(settingRows(), query).slice(0, limit).map((r) => ({ section: r.section, title: r.label }));
@@ -26,21 +26,31 @@ describe('settings nav', () => {
 
   it('puts the pages that were tabs on rows of their own', () => {
     const row = (id: string) => SETTINGS_NAV_ITEMS.find((s) => s.id === id);
-    expect(['vault', 'usage', 'instructions', 'permissions', 'whats-new'].map((id) => [row(id)?.id, row(id)?.label])).toEqual([
-      ['vault', 'Vault'], ['usage', 'Usage'], ['instructions', 'Instructions'], ['permissions', 'Permissions'], ['whats-new', 'What’s new'],
+    expect(['vault', 'usage', 'instructions', 'permissions'].map((id) => [row(id)?.id, row(id)?.label])).toEqual([
+      ['vault', 'Vault'], ['usage', 'Usage'], ['instructions', 'Instructions'], ['permissions', 'Permissions'],
     ]);
     expect(row('vault')?.icon).toBe(SETTINGS_PAGES.find((p) => p.id === 'vault')?.icon);
-    // Apps › Vault is the Vault row now, About › What’s new the What’s new row
+    // Apps › Vault is the Vault row now
     expect(settingsNavItem('vault').id).toBe('vault');
-    expect(settingsNavItem('whats-new').id).toBe('whats-new');
     expect(settingsNavItem('usage').id).toBe('usage');
+  });
+
+  it('has no What’s new page or row: it is About’s own part, found there by the search (wave 5 #7)', () => {
+    expect(SETTINGS_PAGES.map((p) => p.id)).not.toContain('whats-new');
+    expect(SETTINGS_NAV_ITEMS.map((s) => s.id)).not.toContain('whats-new');
+    expect(SETTINGS_SEARCH_ENTRIES.find((e) => e.title === WHATS_NEW_TITLE)?.section).toBe('about');
+    // the store's anchor for the old page id is About's What's new part
+    expect(WHATS_NEW_ANCHOR).toBe(settingAnchorId(WHATS_NEW_TITLE));
+    const found = searchSettings(settingRows(), 'release notes')[0];
+    expect(found).toMatchObject({ section: 'about', anchor: WHATS_NEW_ANCHOR });
   });
 
   it('opens the old routes on their pages', () => {
     ui.openSettings('vault', settingAnchorId(VAULT_TITLE));
     expect([getState().settingsSection, getState().settingsTarget]).toEqual(['vault', 'setting-saved-items']);
+    // the tray's What's New and old links: About, at its What's new part
     ui.openSettings('whats-new');
-    expect(getState().settingsSection).toBe('whats-new');
+    expect([getState().settingsSection, getState().settingsTarget]).toEqual(['about', WHATS_NEW_ANCHOR]);
     // the old Cloud page is Billing
     ui.openSettings('cloud');
     expect(getState().settingsSection).toBe('billing');
@@ -83,7 +93,7 @@ describe('the groups', () => {
     expect(['providers', 'usage', 'instructions', 'voice'].map(group)).toEqual(['ai', 'ai', 'ai', 'ai']);
     expect(['apps', 'vault', 'channels', 'devices', 'transfer', 'import'].map(group)).toEqual(Array(6).fill('connections'));
     expect(['general', 'permissions', 'storage'].map(group)).toEqual(Array(3).fill('computer'));
-    expect(['appearance', 'about', 'whats-new'].map(group)).toEqual(Array(3).fill('app'));
+    expect(['appearance', 'about'].map(group)).toEqual(Array(2).fill('app'));
   });
 });
 

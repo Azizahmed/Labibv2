@@ -55,6 +55,14 @@ const CREDITS = JSON.parse(readFileSync(join(DESKTOP, '..', '..', 'packages', 'c
   }));
 
 
+/** LABIB: the project Labib started from (chat-core origin.ts and origin.json: the repository's NOTICE and LICENSE). */
+const ORIGIN = (() => {
+  const src = readFileSync(join(DESKTOP, '..', '..', 'packages', 'chat-core', 'src', 'origin.ts'), 'utf8');
+  const texts = JSON.parse(readFileSync(join(DESKTOP, '..', '..', 'packages', 'chat-core', 'src', 'origin.json'), 'utf8'));
+  const field = (name) => new RegExp(`${name}: '([^']*)'`).exec(src)?.[1] ?? '';
+  return { name: field('name'), url: field('url'), used: field('used'), notice: texts.notice.trim(), license: texts.license.trim() };
+})();
+
 /** The speech models Settings › Voice downloads on first use (from Hugging Face; not part of the app). */
 const MODELS = [
   { name: 'Parakeet Unified English 0.6B', by: 'NVIDIA', license: 'NVIDIA Open Model License', url: 'https://huggingface.co/nvidia/parakeet-unified-en-0.6b', note: 'Converted for sherpa-onnx by csukuangfj (int8). License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/' },
@@ -184,8 +192,21 @@ export function writeNotices() {
     'Labib is made with the open-source software below. Thank you to everyone who wrote it.',
     'Each part keeps its own license, reproduced here.',
     '',
+    // LABIB: the project Labib started from, its NOTICE and the Apache License 2.0 in full, as that licence asks
+    // (chat-core origin.ts; the same words View credits shows)
     RULE,
-    'CODE PORTED INTO APPUBOT',
+    'STARTED FROM',
+    RULE,
+    '',
+    `${ORIGIN.name} (${ORIGIN.url})`,
+    ORIGIN.used,
+    '',
+    ORIGIN.notice,
+    '',
+    ORIGIN.license,
+    '',
+    RULE,
+    'CODE PORTED INTO LABIB',
     RULE,
   ];
   for (const c of CREDITS) {

@@ -9,8 +9,10 @@ import { FOUNDER_X_HANDLE, FOUNDER_X_URL, TELEGRAM_GROUP_HANDLE, TELEGRAM_GROUP_
 import { SUPPORT_EMAIL, emailSupport } from '../../support/support'; // LABIB: support is email
 import { restartToUpdate } from '../../update/restartToUpdate';
 import { native } from '../../../lib/native';
-import { CREDITS_TITLE, LINKS_TITLE, settingAnchorId } from '../nav';
+import { CREDITS_TITLE, LINKS_TITLE, WHATS_NEW_TITLE, settingAnchorId } from '../nav';
 import { CreditsDialog } from '../CreditsDialog';
+// LABIB: What's new is a part of About, after Developer and before the credits (wave 5 #7)
+import { WhatsNewSection } from '../../whatsNew/WhatsNew';
 import { SETTINGS_ROW, SettingRow, SettingsCard, SettingsGroup } from './shared';
 // LABIB: the developer Inspector's switch (labib/packages/ui/src/inspector)
 import { t } from '@appubot/chat-core';
@@ -119,9 +121,15 @@ export function AboutSection() {
         </SettingRow>
       </SettingsGroup>
 
-      {/* Whose work AppuBot is made with, out of the way: one quiet button at the foot of the page that opens the list
-          (Rare UI's licence asks for a credit people can find, with its link: it is in there, and Settings' search finds
-          "Credits"; apps/desktop/scripts/licenses/RareUI.txt) */}
+      {/* LABIB: What's new, every day's notes with this version's open (wave 5 #7); the old What's new page id and the
+          tray's What's New land here (store.ts `openSettings`, WHATS_NEW_ANCHOR), its title found by Settings' search */}
+      <SettingsGroup title={WHATS_NEW_TITLE} bare>
+        <WhatsNewSection />
+      </SettingsGroup>
+
+      {/* Whose work Labib is made with, the last thing on the page: one quiet button that opens the list, the project
+          Labib started from first with its licence and notice in full (Rare UI's licence asks for a credit people can
+          find, with its link: it is in there, and Settings' search finds "Credits"; apps/desktop/scripts/licenses/RareUI.txt) */}
       <div id={settingAnchorId(CREDITS_TITLE)} className="mt-8 flex scroll-mt-24 justify-center">
         <button
           type="button" onClick={() => setCredits(true)}
