@@ -115,8 +115,9 @@
  * TabStrip (TabStrip.tsx, wave 5): the same bar, with tabs that close and a "+" among them. The tabs share the bar's
  * width as a browser's do: each one up to 176px, shrinking together down to 64px (its words cut with an ellipsis), and
  * past that their part of the bar (.lb-tabs-run) scrolls, its hidden side faded. The fixed tabs at the start (Home)
- * and the "+" after them keep their size and stay in view. A narrow tab drops its ✕ unless it is the one on screen, so
- * the ✕ of the tab you're on is always there.
+ * and the "+" after the last tab keep their size and stay in view: the run sizes to its tabs, so the "+" follows the
+ * last one, and once they overflow the run shrinks while the "+" stays at the bar's end (2026-12-09). A narrow tab drops
+ * its ✕ unless it is the one on screen, so the ✕ of the tab you're on is always there.
  */
 .lb-seg.lb-tabs { display: flex; min-width: 0; overflow: hidden; }
 .lb-tabs-run {

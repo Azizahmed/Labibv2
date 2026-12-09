@@ -210,12 +210,27 @@ describe("the chat's tabs (wave 4)", async () => {
     expect(html).toContain(`<span aria-hidden="true" class="text-muted ${HOME_FULL_ONLY}">·</span><span class="${HOME_FULL_ONLY}">Home</span>`);
   });
 
-  it('puts the "+" right after Home, named and with a tooltip, before the other tabs', async () => {
+  // the owner, 2026-12-09: the "+" follows the last tab, as a browser's does (it sat right after Home before)
+  const strip = (html: string) => [...html.matchAll(/data-id="([^"]+)"|class="(lb-tab-add)"/g)].map((m) => m[1] ?? m[2]);
+  it('puts the "+" right after Home while only Home is open, named and with a tooltip', () => {
+    expect(strip(tabsHtml())).toEqual(['home', 'lb-tab-add']);
+    expect(tabsHtml()).toMatch(/<button type="button" class="lb-tab-add" aria-label="New thread">/);
+  });
+
+  it('puts the "+" after the last tab once tabs are open, the Conversation tab among them, in either language', async () => {
     ui.openTab('b1', older.id);
-    const html = tabsHtml();
-    const plus = html.indexOf('aria-label="New thread"');
-    expect(plus).toBeGreaterThan(html.indexOf('Echo, Home'));
-    expect(plus).toBeLessThan(html.indexOf('title="Invoices"'));
+    await openConversation('b1');
+    expect(strip(tabsHtml())).toEqual(['home', older.id, 'voice', 'lb-tab-add']);
+    // in Arabic the order is the same (the bar's direction puts it on the left, after the last tab in reading order)
+    const { TRANSLATIONS, addTranslations, setLocale } = await import('@appubot/chat-core');
+    addTranslations(TRANSLATIONS);
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    try {
+      const ar = tabsHtml();
+      expect(strip(ar)).toEqual(['home', older.id, 'voice', 'lb-tab-add']);
+      expect(ar).toContain('class="lb-tab-add" aria-label="محادثة جديدة"');
+    } finally { setLocale('en'); }
   });
 
   it('"+" makes a new thread on the computer and opens it in a tab after the others, on screen', async () => {

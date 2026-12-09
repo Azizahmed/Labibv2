@@ -10,7 +10,7 @@
 // holds the chat's tabs (ChatTabs: Home, and Conversation, the voice conversation); the voice button opens that tab and
 // starts the call there (conversationTab.ts). A team's room keeps its tile and has no tabs.
 // LABIB: wave 5 #1-#6: the agent's name and role line left the middle too; the tabs fill the strip up to its buttons
-// (ChatTabs: Home with the agent's picture and name, "+", then the agent's threads open as tabs), on a strip of two
+// (ChatTabs: Home with the agent's picture and name, then the agent's threads open as tabs, then "+"), on a strip of two
 // columns (`AGENT_HEADER_STRIP`). A team's room keeps `HEADER_STRIP`, its tile, name and role line.
 import type { Bot, Thread } from '@appubot/protocol';
 import { useStore } from '../../lib/store'; // LABIB: opening the panel is HeaderTools' now (wave 3 #2)
