@@ -105,6 +105,10 @@ describe('names and memory', () => {
     expect(importName('Ada', ['Bo'])).toBe('Ada');
     expect(importName('Ada', ['ada'])).toBe('Ada (imported)');
     expect(importName('Ada', ['Ada', 'Ada (imported)'])).toBe('Ada (imported 2)');
+    // LABIB: the mark in the interface's language
+    const ar = (i: number) => (i === 1 ? 'مستورد' : `مستورد ${i}`);
+    expect(importName('Ada', ['ada'], ar)).toBe('Ada (مستورد)');
+    expect(importName('Ada', ['Ada', 'Ada (مستورد)'], ar)).toBe('Ada (مستورد 2)');
   });
 
   it('writes the facts as dated memory entries, once each', () => {

@@ -482,6 +482,8 @@ const ROWS: Row[] = [
   ['imp.botsDesc', 'Each comes as a new bot with its instructions, memory and skills. Routines arrive switched off: turn on the ones you want. It runs on the agent you use for new bots.', 'يأتي كلٌّ منها وكيلًا جديدًا بتعليماته وذاكرته ومهاراته. وتصل الروتينات مطفأة: شغّل ما تريده منها. ويعمل على المحرّك الذي تستخدمه للوكلاء الجدد.'],
   ['imp.importName', 'Import {name}', 'استورد {name}'],
   ['imp.comesAs', ' · comes as {name}', ' · يأتي باسم {name}'],
+  ['imp.mark', 'imported', 'مستورد'],
+  ['imp.markN', 'imported {n}', 'مستورد {n}'],
   ['imp.failed', 'Couldn’t import it: {error}', 'تعذّر استيراده: {error}'],
   ['imp.without', 'Imported, without {list}.', 'استُورد، دون {list}.'],
   ['imp.instructionsOnly', 'Instructions only', 'تعليمات فقط'],

@@ -32,6 +32,8 @@ const lookFor = (i: number) => ({ color: BOT_COLORS[(i * 3 + 1) % BOT_COLORS.len
 
 type RowState = { status: 'idle' } | { status: 'running'; step: string } | { status: 'done'; botId: string; name: string; skipped: string[] } | { status: 'failed'; error: string };
 
+/** LABIB: the mark a taken name gets, «مستورد» in Arabic, "imported" in English */
+const importedMark = (i: number): string => (i === 1 ? st('imp.mark') : st('imp.markN', { n: i }));
 const errorText = (e: unknown): string => (e instanceof Error && e.message ? e.message : st('somethingWrong')); // LABIB: in the interface's language
 
 /** One source to pick: its own mark on a tile and its name. */
@@ -119,7 +121,7 @@ export function ImportSection() {
     try {
       // LABIB: each step and what was left out in the interface's language
       setRow(i, { status: 'running', step: st('imp.step.bot') });
-      const name = importName(bot.name, taken);
+      const name = importName(bot.name, taken, importedMark);
       taken.push(name);
       const made: Bot = await rpc('bots.create', { name, job: bot.job, instructions: bot.instructions, providerId, ...lookFor(i) });
       if (bot.memory.length) {
@@ -205,7 +207,7 @@ export function ImportSection() {
           <SettingsCard>
             {file.bots.map((b, i) => {
               const state = rows[i] ?? { status: 'idle' };
-              const newName = state.status === 'done' ? b.name : importName(b.name, names);
+              const newName = state.status === 'done' ? b.name : importName(b.name, names, importedMark);
               const summary = importSummaryWords(b); // LABIB: in the interface's language
               return (
                 <label key={i} className={cn(SETTINGS_ROW, 'flex items-center gap-3', state.status === 'idle' && !running ? 'cursor-pointer' : 'cursor-default')}>

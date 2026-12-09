@@ -15,14 +15,14 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'thread-tabs',
         title: 'Threads open as tabs',
-        description: 'An agent’s threads open as tabs beside Home, and + starts a new one. A closed tab’s thread stays in the panel’s Threads tab, and each agent keeps its own tabs after a restart.',
-        ar: { title: 'المحادثات تُفتح في تبويبات', description: 'تُفتح محادثات الوكيل في تبويبات بجانب «الرئيسية»، وزر + يبدأ محادثة جديدة. وتبقى محادثة التبويب المغلق في تبويب «المحادثات» باللوحة، ولكل وكيل تبويباته حتى بعد إعادة التشغيل.' },
+        description: 'An agent’s threads open as tabs beside Home, and the + after the last tab starts a new one. A closed tab’s thread stays in the panel’s Threads tab, and each agent keeps its tabs after a restart.',
+        ar: { title: 'المحادثات تُفتح في تبويبات', description: 'تُفتح محادثات الوكيل في تبويبات بجانب «الرئيسية»، وزر + بعد آخر تبويب يبدأ محادثة جديدة. وتبقى محادثة التبويب المغلق في تبويب «المحادثات» باللوحة، ولكل وكيل تبويباته بعد إعادة التشغيل.' },
       },
       {
         id: 'about-whats-new',
-        title: 'What’s new lives in About',
-        description: 'Settings › About now holds What’s new and the credits, and About sits on its own at the bottom of the Settings list.',
-        ar: { title: '«ما الجديد» صار في «حول»', description: 'تضم صفحة «حول» في الإعدادات الآن «ما الجديد» والشكر والتقدير، وتقف «حول» وحدها أسفل قائمة الإعدادات.' },
+        title: 'About and Import in Settings',
+        description: 'Settings › About now holds What’s new and the credits, on its own at the bottom of the list. Import asks the other assistant for a file named labib-import.json.',
+        ar: { title: '«حول» و«استيراد» في الإعدادات', description: 'تضم صفحة «حول» الآن «ما الجديد» والشكر والتقدير، وتقف وحدها أسفل قائمة الإعدادات. ويطلب «استيراد» من المساعد الآخر ملفًا اسمه labib-import.json.' },
       },
       {
         id: 'calls-installed',
