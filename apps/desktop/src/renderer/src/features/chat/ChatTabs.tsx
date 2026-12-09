@@ -1,9 +1,11 @@
 // LABIB: whole file. The chat's tabs (wave 4, grown in wave 5), filling the header's start (the left in English, the
-// right in Arabic): Home, the agent's chat, with its small picture and name, which can't close; a "+" right after it
-// that opens a new thread in a tab; then the agent's threads open as tabs (lib/chatTabs.ts) and its Conversation tab
-// (the voice conversation, conversationTab.ts) among them, each with its ✕. Closing a tab closes the tab only: the
-// thread stays in the agent panel's Threads tab and opens again from there. Many tabs shrink to share the bar, as a
-// browser's do (@labib/ui/segmented `TabStrip`, the shared bar's look: `Segmented` scrolls and has no ✕ or "+").
+// right in Arabic): Home, the agent's chat, with its small picture and name, which can't close; then the agent's
+// threads open as tabs (lib/chatTabs.ts) and its Conversation tab (the voice conversation, conversationTab.ts) among
+// them, each with its ✕; then a "+" after the last tab that opens a new thread in a tab, as a browser's (the owner,
+// 2026-12-09; it sat right after Home before): right after Home while only Home is open, and kept at the bar's end
+// when the tabs overflow. Closing a tab closes the tab only: the thread stays in the agent panel's Threads tab and
+// opens again from there. Many tabs shrink to share the bar, as a browser's do (@labib/ui/segmented `TabStrip`, the
+// shared bar's look: `Segmented` scrolls and has no ✕ or "+").
 import { useEffect, useMemo, useState } from 'react';
 import { voiceThread, type Bot, type Thread } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';

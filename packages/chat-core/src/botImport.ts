@@ -10,9 +10,19 @@
  */
 import { appendMemory, memoryTemplate } from './memory';
 
-export const IMPORT_FORMAT = 'appubot-import';
+// LABIB (2026-12-09, the owner): the prompt asks for Labib's own names; files made with AppuBot's names before keep
+// reading, since `parseImport` takes either format value and the file chooser goes by the .json ending, not the name
+export const IMPORT_FORMAT = 'labib-import';
 export const IMPORT_VERSION = 1;
-export const IMPORT_FILE_NAME = 'appubot-import.json';
+export const IMPORT_FILE_NAME = 'labib-import.json';
+/** the names the prompt asked for before 2026-12-09: still read */
+export const IMPORT_FORMAT_OLD = 'appubot-import';
+export const IMPORT_FILE_NAME_OLD = 'appubot-import.json';
+/** every format value an import file may carry (a file saying another, or none, is still read: it is another model's
+ * writing, and its bots are what matter) */
+export const IMPORT_FORMATS: readonly string[] = [IMPORT_FORMAT, IMPORT_FORMAT_OLD];
+/** every file name the prompt has asked for */
+export const IMPORT_FILE_NAMES: readonly string[] = [IMPORT_FILE_NAME, IMPORT_FILE_NAME_OLD];
 
 export const IMPORT_BOTS_MAX = 20;
 export const IMPORT_NAME_MAX = 40;

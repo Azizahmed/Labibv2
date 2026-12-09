@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  IMPORT_BOTS_MAX, IMPORT_SOURCES, ImportError, importMemoryText, importName, importPrompt, importSummary, parseImport, plainCron,
+  IMPORT_BOTS_MAX, IMPORT_FILE_NAME, IMPORT_FILE_NAMES, IMPORT_FORMAT, IMPORT_FORMATS, IMPORT_SOURCES, ImportError, importMemoryText, importName, importPrompt, importSummary, parseImport, plainCron,
 } from './botImport';
 
 const DOC = {
-  format: 'appubot-import', version: 1, from: 'Grok Bot',
+  format: 'labib-import', version: 1, from: 'Grok Bot',
   bots: [{
     name: 'Ada', job: 'Keeps the books', instructions: 'Be brief.\nAsk before paying anything.',
     memory: ['Sarthak lives in Jammu.', '- Invoices are in INR.', 'Sarthak lives in Jammu.', '[left out]'],
@@ -20,9 +20,11 @@ describe('importPrompt', () => {
   it('names the product, shows the shape and asks for no secrets', () => {
     const p = importPrompt('grokbot');
     expect(p).toContain('"from": "Grok Bot"');
-    expect(p).toContain('"format": "appubot-import"');
+    // Labib's own names (2026-12-09), never AppuBot's
+    expect(p).toContain('"format": "labib-import"');
     expect(p).toMatch(/passwords, API keys/);
-    expect(p).toContain('appubot-import.json');
+    expect(p).toContain('save it as a file named labib-import.json');
+    expect(p).not.toMatch(/appubot/i);
     // every source has a prompt of its own, and an unknown one falls back to the general one
     for (const s of IMPORT_SOURCES) expect(importPrompt(s.id)).toContain(s.hint);
     expect(importPrompt('nope')).toContain(IMPORT_SOURCES[0]!.hint);
@@ -42,6 +44,17 @@ describe('parseImport', () => {
     expect(ada.skills).toEqual([{ name: 'File GST', description: 'Files the return', body: '1. Open the portal\n2. Upload' }]);
     expect(f.notes.join(' ')).toMatch(/Vague one.*left out/);
     expect(importSummary(ada)).toBe('2 memories · 1 routine · 1 skill');
+  });
+
+  it('reads a file in the new format and one in the old format alike', () => {
+    expect(IMPORT_FORMAT).toBe('labib-import');
+    expect(IMPORT_FILE_NAME).toBe('labib-import.json');
+    expect(IMPORT_FORMATS).toEqual(['labib-import', 'appubot-import']);
+    expect(IMPORT_FILE_NAMES).toEqual(['labib-import.json', 'appubot-import.json']);
+    const fresh = parseImport(JSON.stringify(DOC));
+    const old = parseImport(JSON.stringify({ ...DOC, format: 'appubot-import' }));
+    expect(old).toEqual(fresh);
+    expect(old.bots[0]!.name).toBe('Ada');
   });
 
   it('finds the JSON inside a chatty answer, a code block, a bare list or one bot', () => {
