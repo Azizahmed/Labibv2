@@ -41,7 +41,6 @@ export * from './voiceModels';
 export * from './whatsNew';
 export * from './versionPolicy';
 export * from './cloudPromo';
-export * from './launchGift';
 export * from './releases';
 export * from './mathDelimiters';
 export * from './usage';

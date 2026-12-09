@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import {
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
-  type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
+  type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
 import type { CloudPhonePairing } from '@appubot/protocol'; // LABIB
 import type { CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse } from '@appubot/protocol'; // LABIB: team workspaces
@@ -245,7 +245,7 @@ export class CloudAccountService {
     this.account = a;
     if (was !== !!a) {
       // pairing and AppuBot Connect follow the sign-in (ConnectService.wanted)
-      queueMicrotask(() => { this.ctx.s.connect?.accountChanged(!!a); this.ctx.s.promo?.accountChanged(); });
+      queueMicrotask(() => { this.ctx.s.connect?.accountChanged(!!a); });
     }
     try {
       if (!a) { if (existsSync(this.file)) rmSync(this.file); return; }
@@ -339,16 +339,6 @@ export class CloudAccountService {
 
   /** Signed in to AppuBot here (an AppuBot Cloud computer is the account's own: always). Pairing and AppuBot Connect need it. */
   isSignedIn(): boolean { return !!this.ctx.deps.cloud || !!this.account; }
-
-  /* ---------------------------------------------------- the free Claude day */
-
-  /** whether a free Claude day is on (public: asked signed out too; `PromoService`) */
-  promo(): Promise<CloudPromo> { return this.api.promo(); }
-  /** this account's place in it: the pass-through's address and the day's token */
-  startPromo(): Promise<CloudCreditSettings> {
-    if (!this.account) throw new RpcError('sign_in_required', 'Sign in to Labib first.');
-    return this.api.startPromo();
-  }
 
   /* --------------------------------------------------------------- view */
 

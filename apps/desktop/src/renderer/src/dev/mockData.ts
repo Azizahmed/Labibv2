@@ -62,8 +62,6 @@ export interface MockOptions {
   updateRequired: boolean;
   /** `?update=downloading|ready`: the app's own update on its way or downloaded (the sidebar's update row) */
   updateState?: 'downloading' | 'ready';
-  /** `?gift=1|signedout|on|over`: AppuBot's launch gift card (the free Claude day) */
-  gift?: 'offer' | 'signedout' | 'on' | 'over';
   /**
    * `?computer=on-screen|background|waiting`: Appu is using the computer in its main thread, with its window in front,
    * in the background, or waiting for the user to pause (add `&approval=0`: an approval hides the line)
@@ -135,7 +133,6 @@ export function readOptions(): MockOptions {
     newBot: q.get('editor') === 'new',
     updateRequired: q.get('update') === 'required',
     updateState: (['downloading', 'ready'] as const).find((x) => x === q.get('update')),
-    gift: q.get('gift') === '1' ? 'offer' : (['signedout', 'on', 'over'] as const).find((x) => x === q.get('gift')),
     computer: (['on-screen', 'background', 'waiting'] as const).find((x) => x === q.get('computer')),
     // LABIB: the preview's Labib switches (cards, the Office manager)
     thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', /* LABIB */ 'cards', 'office', 'restarted', 'gone', 'voice' /* LABIB: wave 3 #1 */] as const).find((x) => x === q.get('thread')),
@@ -522,7 +519,7 @@ export function buildSeed(opts: MockOptions): Seed {
       pendingPermissions: opts.approval ? [permissionRequest()] : [],
       computer,
       settings,
-      system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of Labib has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },
+      system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of Labib has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), },
       devices: devices.map((d) => ({ ...d })),
       routines: routines.map((r) => ({ ...r })),
       groups: opts.groups ? [{ ...mockGroup(opts.groupsFilm), ...(opts.groupsPinned ? { pinned: true } : {}) }] : [],

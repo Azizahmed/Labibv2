@@ -6,7 +6,7 @@
  * flip with the theme. Paths from Synara's Icons.tsx (MIT) and Simple Icons (CC0).
  */
 // LABIB: four permission choices
-import { FREE_MODELS_ACCOUNT, PROMO_AGENT_NAME, PROMO_PROFILE_NAME, permissionChoiceOf, providerBase, type PermissionChoice, type Provider } from '@appubot/protocol';
+import { FREE_MODELS_ACCOUNT, permissionChoiceOf, providerBase, type PermissionChoice, type Provider } from '@appubot/protocol';
 
 export interface ProviderMarkPath {
   d: string;
@@ -108,15 +108,9 @@ type AgentLike = Pick<Provider, 'id' | 'name'> & Partial<Pick<Provider, 'profile
  * The profile's name ("work", "Main") of an agent that has profiles: a profile itself, or a built-in that has some
  * (its own default one is "Main" until renamed); '' for an agent without any.
  */
-/** AppuBot's launch gift (the free Claude day's agent): "Claude" under the profile "AppuBot Launch Gift" */
-export const isLaunchGift = (a: AgentLike | undefined): boolean => a?.profile?.source === 'credit' && a.profile.name === PROMO_PROFILE_NAME;
-/** what a model of an agent is called when its list doesn't name it: the gift's is "Claude", never its id's name */
-export const giftModelName = (a: AgentLike | undefined): string | undefined => (isLaunchGift(a) ? PROMO_AGENT_NAME : undefined);
-
 export function agentProfileLabel(a: AgentLike, all: readonly AgentLike[]): string {
-  // AppuBot AI (the included credit's own Claude Code profile) is an agent of its own name, not "Claude Code · AppuBot AI";
-  // the launch gift is "Claude" under its profile, "AppuBot Launch Gift"
-  if (a.profile?.source === 'credit') return isLaunchGift(a) ? a.profile.name : '';
+  // AppuBot AI (the included credit's own Claude Code profile) is an agent of its own name, not "Claude Code · AppuBot AI"
+  if (a.profile?.source === 'credit') return '';
   if (!a.profile && !all.some((p) => p.profile?.of === a.id && p.profile.source !== 'credit')) return '';
   return a.profile?.name ?? a.profileName ?? 'Main';
 }
@@ -125,7 +119,7 @@ export function agentProfileLabel(a: AgentLike, all: readonly AgentLike[]): stri
 export function agentDisplayName(a: AgentLike, all: readonly AgentLike[]): string {
   const prof = agentProfileLabel(a, all);
   if (!prof) return a.name;
-  const base = isLaunchGift(a) ? a.name : a.profile ? all.find((p) => p.id === a.profile!.of)?.name ?? a.name.split(' · ')[0]! : a.name;
+  const base = a.profile ? all.find((p) => p.id === a.profile!.of)?.name ?? a.name.split(' · ')[0]! : a.name;
   return `${base} · ${prof}`;
 }
 

@@ -55,9 +55,6 @@ export interface FakeCloudFile {
   team?: CloudWorkPlanId;
   seats?: number;
   teamName?: string;
-  /** a launch gift is on (the free Claude day: `GET /promo` says open for the next `giftHours`, default 24; its token is a stand-in, so the card and pickers show but Claude doesn't answer) */
-  gift?: boolean;
-  giftHours?: number;
 }
 
 export interface CloudFakeOptions {
@@ -408,10 +405,6 @@ export class CloudFakeBackend {
   }
   private error(status: number, code: string, message: string): Response { return this.json(status, { error: { code, message } }); }
 
-  /** when the stand-in gift ends: fixed from the first ask, so the card's countdown runs */
-  private giftEndsAt = 0;
-  private giftEnd(): number { return (this.giftEndsAt ||= this.now() + (this.file.giftHours ?? 24) * 3_600_000); }
-
   private async handle(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
@@ -435,14 +428,7 @@ export class CloudFakeBackend {
     }
     // the plans are public, as on the backend: a signed-out app shows them too
     if (path === '/billing/catalog') return this.json(200, this.catalog());
-    // the launch gift (the free Claude day), while `cloud-fake.json` says `gift: true`: public, like the backend's
-    if (path === '/promo' && method === 'GET') return this.json(200, { id: 'free-claude-day', open: !!this.file.gift, model: 'claude-haiku-5-5', ...(this.file.gift ? { endsAt: this.giftEnd() } : {}) });
     if (!signedIn) return this.error(401, 'unauthorized', this.signedOutByState ? 'Your session ended.' : 'Sign in again.');
-    if (path === '/promo/start' && method === 'POST') {
-      if (!this.file.gift) return this.json(200, { enabled: false, promo: 'free-claude-day' });
-      const endsAt = this.giftEnd();
-      return this.json(200, { enabled: true, promo: 'free-claude-day', baseUrl: 'https://cloud.fake/v1/ai', token: 'cp_fake_gift', key: 'fakegift0000', budgetCents: 2500, usedCents: 0, currency: 'USD', resetsAt: endsAt, endsAt, exhausted: false, defaultModel: 'claude-haiku-5-5' });
-    }
     if (path === '/auth/session') return this.json(200, session());
     if (path === '/auth/signout' && method === 'POST') { this.token = null; return this.json(200, { ok: true }); }
     if (path === '/account') return this.json(200, this.account());

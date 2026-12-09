@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { createPortal } from 'react-dom';
 import type { Provider } from '@appubot/protocol';
 import { agentChoices, modelDisplayName } from '@appubot/protocol';
-import { giftModelName, agentLimits, modelRowLimits, planLine, limitsForModel, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core'; // LABIB: its limit words are Labib's (limitWords)
+import { agentLimits, modelRowLimits, planLine, limitsForModel, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core'; // LABIB: its limit words are Labib's (limitWords)
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, Star, Undo, Zap } from '../../components/ui/icons';
 import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Spinner, cn } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
@@ -376,7 +376,7 @@ export function ModelPicker({
 
   const nameOf = (pid: string, mid: string): string => {
     const known = pid === providerId ? curModels : agentChoices(threads, pid).models.length ? agentChoices(threads, pid).models : fetchedChoices.get(pid)?.models ?? [];
-    return known.find((m) => m.id === mid)?.name ?? giftModelName(providers.find((a) => a.id === pid)) ?? modelDisplayName(mid);
+    return known.find((m) => m.id === mid)?.name ?? modelDisplayName(mid);
   };
 
   const rows = useMemo<Row[]>(() => {
@@ -391,7 +391,7 @@ export function ModelPicker({
       const models = tab === providerId ? curModels : other.models;
       out = models.map((m) => ({ key: favKey(tab, m.id), providerId: tab, modelId: m.id, name: m.name, ...(m.description ? { description: m.description } : {}) }));
       // a model the agent no longer lists stays visible while it is the current one
-      if (tab === providerId && modelId && !models.some((m) => m.id === modelId)) out.unshift({ key: favKey(tab, modelId), providerId: tab, modelId, name: giftModelName(providers.find((a) => a.id === tab)) ?? modelDisplayName(modelId) });
+      if (tab === providerId && modelId && !models.some((m) => m.id === modelId)) out.unshift({ key: favKey(tab, modelId), providerId: tab, modelId, name: modelDisplayName(modelId) });
       if (withDefault) out.unshift({ key: favKey(tab, ''), providerId: tab, modelId: '', name: t('labib.app.mode.agentDefault'), isDefault: true }); // LABIB: in the interface's language
       if (unset) out.unshift({ key: UNSET_KEY, providerId: tab, modelId: '', name: unset.label, isDefault: true });
     }
@@ -480,7 +480,7 @@ export function ModelPicker({
   /* trigger */
   const curModel = curModels.find((m) => m.id === modelId);
   // the agent's own name for it, else a Claude id read as a name ("claude-haiku-5-5" → "Haiku 5.5"), never the raw id
-  const modelName = modelId ? curModel?.name ?? giftModelName(agent) ?? modelDisplayName(modelId) : withDefault ? t('labib.app.mode.agentDefault') /* LABIB: in the interface's language */ : curModels[0]?.name ?? '';
+  const modelName = modelId ? curModel?.name ?? modelDisplayName(modelId) : withDefault ? t('labib.app.mode.agentDefault') /* LABIB: in the interface's language */ : curModels[0]?.name ?? '';
   const effortName = curEfforts.find((e) => e.id === effort)?.name ?? '';
   const effortText = [effortName, fastAvailable && fast ? t('labib.app.model.fast') : ''].filter(Boolean).join(' · '); // LABIB: in the interface's language
   const prof = profileLabel(agent, providers);

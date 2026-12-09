@@ -127,46 +127,8 @@ export const CloudCreditSettingsSchema = CloudCreditSchema.partial().extend({
   baseUrl: z.string().url().optional(),
   token: z.string().optional(),
   key: z.string().optional(),
-  /** this credit is a free Claude day's (`CloudPromo.id`), not a plan's: what a Mac gets from `POST /v1/promo/start` */
-  promo: z.string().optional(),
 });
 export type CloudCreditSettings = z.infer<typeof CloudCreditSettingsSchema>;
-
-// ---------------------------------------------------------------------------------------------------------------
-// The free Claude day, AppuBot's launch gift (2026-11-10, the Product Hunt launch): for a set window every signed-in
-// person may use Claude through the pass-through at no cost, on their own computer too, paid from a pool of its own
-// (never a plan's month). It runs one model (`PROMO_DEFAULT_MODEL`, `promoModelAllowed`), which the apps never name:
-// the agent shows as "Claude" (`PROMO_AGENT_NAME`) under the profile "AppuBot Launch Gift" (`PROMO_PROFILE_NAME`) with
-// one model row, "Claude". `GET /v1/promo` (public) says whether one is on; `POST /v1/promo/start` (signed in)
-// answers `CloudCreditSettings` with a token of the day's own (`promo` set).
-
-/** the model the gift runs (never named in the apps) */
-export const PROMO_DEFAULT_MODEL = 'claude-haiku-5-5';
-/** what the gift's agent and its one model are called, and the profile it shows under */
-export const PROMO_AGENT_NAME = 'Claude';
-export const PROMO_PROFILE_NAME = 'Labib Launch Gift';
-/** whether the gift pays for a model: its own family only (the id, with a date, a `[1m]` suffix or a prefix, or Claude Code's alias) */
-export function promoModelAllowed(model: string | null | undefined): boolean {
-  if (!model) return false;
-  const bare = model.trim().toLowerCase().replace(/\[1m\]$/, '').replace(/^(?:[a-z]{2,4}\.)?anthropic\./, '').replace(/-v\d+(?::\d+)?$/, '').replace(/[@-]\d{8}$/, '');
-  return bare === 'haiku' || bare.startsWith('claude-haiku-');
-}
-/** what the free day's tokens start with (a plan's credit tokens start `ck_`) */
-export const PROMO_TOKEN_PREFIX = 'cp_';
-export const CloudPromoSchema = z.object({
-  /** which free day this is: an app that showed or finished one doesn't offer it again */
-  id: z.string(),
-  /** it is running now: started, not over, its pool not spent, not switched off */
-  open: z.boolean(),
-  model: z.string(),
-  startsAt: Ms.optional(),
-  endsAt: Ms.optional(),
-  /** the launch the day celebrates (its Product Hunt page): the apps' card opens it first; absent = the app's own */
-  launchUrl: z.string().url().max(300).optional(),
-  /** what the card's X post says; absent = the app's own words */
-  postText: z.string().max(270).optional(),
-});
-export type CloudPromo = z.infer<typeof CloudPromoSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Accounts and sign-in (§6.5)

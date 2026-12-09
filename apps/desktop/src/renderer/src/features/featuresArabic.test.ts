@@ -1,5 +1,5 @@
 // LABIB: the rest of the app in Arabic (ar-features, after the leftovers list of 2026-12-04): routines and their
-// schedules, memory's count, files' kinds and progress, the launch gift, the cloud's devices dialog, its screen and
+// schedules, memory's count, files' kinds and progress, the cloud's devices dialog, its screen and
 // Watching / Take control, and its chat notices. In Arabic these say no English but names and products; English stays
 // word for word as AppuBot had it. The screens themselves keep no English literal where a person reads it.
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,6 @@ import { installTranslations } from '@labib/ui/i18n';
 import { cronWords as chatCronWords } from '@labib/ui/chatWords';
 import { cronWords, routineLineWords } from './routines/routineWords';
 import { fileKindWords, progressWords } from './files/fileWords';
-import { LAUNCH_GIFT, giftEndsWords } from './promo/giftWords';
 import { deviceRows, devicesFullLine, seenText } from './cloud/devicesFull';
 import { controlNoteWords, controlPillWords, screenCardWords } from './cloud/screenWords';
 import { agentSetupNoticeWords, creditNoticeWords } from './cloud/noticeWords';
@@ -114,14 +113,6 @@ describe('a group room’s own notes', () => {
     expect(groupNoteWords('Goal on hold: the group needs you', 'ar')).toBe('الهدف معلّق: الفريق يحتاج إليك');
     expect(groupNoteWords('Stopped.', 'ar')).toBe('أُوقف.');
     expect(groupNoteWords('Stopped.', 'en')).toBe('Stopped.');
-  });
-});
-
-describe('the launch gift', () => {
-  it('reads in Arabic, its countdown with Arabic plurals', () => {
-    expect(english(LAUNCH_GIFT.launch.title, ['Product', 'Hunt'])).toEqual([]);
-    expect(giftEndsWords(NOW + 21 * 3_600_000, NOW)).toBe('ينتهي بعد 21 ساعة');
-    expect(giftEndsWords(NOW + 2 * 3_600_000, NOW)).toBe('ينتهي بعد ساعتين');
   });
 });
 

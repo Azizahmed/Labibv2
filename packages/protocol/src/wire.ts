@@ -2,7 +2,7 @@ import { z } from 'zod';
 // LABIB: FileAccessStatusSchema, for `fileAccess.status`
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
@@ -1662,12 +1662,6 @@ export const Methods = {
   'system.checkForUpdate': { params: Empty, result: AppUpdateStatusSchema },
   /** quits AppuBot, installs the downloaded update and opens it again (only once `ready`) */
   'system.installUpdate': { params: Empty, result: z.object({ ok: z.literal(true) }) },
-  /** the free Claude day: take it on this computer (signed in to AppuBot): Claude Code is installed if missing and the gift's agent is there to pick until it ends (no bot moves by itself) */
-  'promo.start': { params: Empty, result: PromoStatusSchema },
-  /** while the gift is on: put one bot on it (`on`), or back on what it used before */
-  'promo.use': { params: z.object({ botId: Id, on: z.boolean() }), result: BotSchema },
-  /** close the day's offer ("Not now"), or its "it's over" note: not shown again for this day */
-  'promo.dismiss': { params: Empty, result: z.object({ ok: z.literal(true) }) },
   /** how much the agents on this computer were used, from their own history, with an estimated API cost (Settings › Usage) */
   'usage.summary': { params: z.object({ range: UsageRange.default('7d'), scope: UsageScope.default('all') }), result: UsageSummarySchema },
   /** how much room AppuBot's files, logs, voice models and downloaded agents take (Settings › Storage) */

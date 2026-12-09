@@ -104,7 +104,8 @@ describe('CloudApi (packages/client) against the server', () => {
     expect(await api.account()).toMatchObject({ email: 'int1@example.com' });
     const o = await api.overview();
     expect(o).toMatchObject({ account: { email: 'int1@example.com' }, computer: { state: 'none' }, teams: [] });
-    expect(await api.promo()).toMatchObject({ open: false });
+    // the apps no longer ask (the launch gift is gone, 2026-12-09); older desktops still do, and hear "no"
+    expect(await (await fetch(`${base}/v1/promo`)).json()).toMatchObject({ open: false });
     // the grant works once
     await expect(new CloudApi({ baseUrl: base }).redeemGrant(code, pk.verifier, device)).rejects.toMatchObject({ code: 'unauthorized' });
     await api.signOut();

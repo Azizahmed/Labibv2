@@ -251,7 +251,6 @@ export function profileSpec(builtin: ProviderSpec, saved: ProviderSpec & { profi
     env: { ...builtin.env, ...(saved.env ?? {}), ...(homeVar ? { [homeVar]: saved.profile.home } : {}) },
     builtin: false,
     profile: { ...saved.profile, of: builtin.id },
-    ...(saved.oneModel ? { oneModel: saved.oneModel } : {}),
   };
 }
 

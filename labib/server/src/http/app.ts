@@ -124,7 +124,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   v1.get('/health', (c) => c.json({ ok: true }));
   v1.get('/billing/catalog', (c) => c.json(s.billing.catalog(Number(c.req.query('v') ?? 1) || 1)));
-  // Labib has no free Claude day (AppuBot's launch gift): the question is answered "no", the same shapes
+  // Labib has no free Claude day: the apps no longer ask (2026-12-09), and older desktops that still do hear "no"
   v1.get('/promo', (c) => c.json({ id: 'none', open: false, model: 'none' }));
   v1.post('/promo/start', (c) => c.json({ enabled: false }));
 

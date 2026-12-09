@@ -226,7 +226,6 @@ describe('the core’s other notices (NotificationsService.notify), in the windo
     expect(ar('Ada couldn’t finish · My Cloud Computer').title).toBe('لم يستطع Ada الإنهاء · كمبيوتري السحابي');
     expect(ar('Ada · Bo’s chat').title).toBe('Ada · محادثة Bo');
     expect(ar('Labib is still running', 'Labib keeps running in the system tray. To quit, use its icon there or press Ctrl+Q in its window.').body).toBe('يبقى لبيب يعمل في علبة النظام. لإنهائه استخدم أيقونته هناك أو اضغط Ctrl+Q في نافذته.');
-    expect(ar('Labib’s launch gift has ended', 'The bots you put on it are back on what they used before.').title).toBe('انتهت هدية إطلاق لبيب');
     expect(ar('Labib', 'Notifications are working.').body).toBe('الإشعارات تعمل.');
     // a stopped version with no message of the policy's own: chat-core STOPPED_MESSAGE
     expect(ar('Labib needs an update', STOPPED_MESSAGE)).toEqual({ title: 'يحتاج لبيب إلى تحديث', body: 'توقفت هذه النسخة من لبيب عن العمل. حدّثها لتواصل استخدامه.' });

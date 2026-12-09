@@ -2,7 +2,7 @@ import { arch, homedir, platform } from 'node:os';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type PromoStatus, type SystemInfo } from '@appubot/protocol';
+import { BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type SystemInfo } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
 import { RpcError, errMsg } from '../util';
@@ -170,7 +170,6 @@ export class SystemService {
       connect: this.ctx.s.connect?.info(),
       update: this.ctx.s.appUpdate.status(),
       ...(this.ctx.deps.cloud ? { cloud: this.cloudInfo() } : {}),
-      ...(this.promoInfo()),
       // what a transfer may send here: the gateway's uploads and the channel's request bodies, the smaller
       transfer: { uploadMax: Math.min(UPLOAD_MAX, this.ctx.s.connect?.limits.requestBody ?? UPLOAD_MAX), groupRooms: true },
       groupPins: true,
@@ -178,12 +177,6 @@ export class SystemService {
       // LABIB: which bot is the Office manager, asked of its host, so the window and the phone put its pinned tile first
       ...(this.ctx.s.office ? { officeManagerId: this.ctx.s.bots.list().find((b) => this.ctx.s.office!.isManager(b.id))?.id } : {}),
     };
-  }
-
-  /** `SystemInfo.promo`: the free Claude day, while there is something to show (a person's own computer only) */
-  private promoInfo(): { promo?: PromoStatus } {
-    const promo = this.ctx.s.promo?.status();
-    return promo ? { promo } : {};
   }
 
   async openPath(p: string): Promise<{ ok: true }> {

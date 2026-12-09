@@ -37,34 +37,34 @@ export type RoutineCreateParams = MethodParams<'routines.create'>;
 /** The notes a person (or a review) can read about what the mapping does not carry over. */
 export const MAPPING_NOTES = {
   hops:
-    "AppuBot has one hop limit for every room (`GROUP_HOPS_MAX`, 12). Labib adds `hopsMax` to a group (`groups.create`/`update`, " +
+    "The core has one hop limit for every room (`GROUP_HOPS_MAX`, 12). Labib adds `hopsMax` to a group (`groups.create`/`update`, " +
     "`Group.hopsMax`, 1 to `GROUP_HOPS_LIMIT`), and the team's `hops` is sent as it. A computer that predates it ignores the field " +
     'and keeps the global limit.',
   answers:
-    'AppuBot sends a message that names nobody to the group lead when there is one, else to every member. `answers: lead` ' +
+    'The core sends a message that names nobody to the group lead when there is one, else to every member. `answers: lead` ' +
     'maps to leadId; `everyone` leaves leadId out; `auto` (a model picks who answers) has no equivalent and uses the lead.',
   asks:
     'Labib has four permission choices per bot (modeId `default` = Ask first, `acceptEdits` = Accept edits, `auto` = Auto, `bypassPermissions` = Full access). Any ' +
     'ask maps to `auto`; which kind (write, edit, delete, command, network) is lost. No asks: modeId is left out.',
   engine:
     "`any` leaves providerId out so Settings' default agent applies. `claude-code` and `codex` are used only when the " +
-    'caller says that provider is installed; `openai-compatible` has no AppuBot provider and is left out.',
+    'caller says that provider is installed; `openai-compatible` has no provider in the core and is left out.',
   skills:
     '`skills.save` writes one SKILL.md per bot with source `user` (the gateway cannot write `bundled`). A skill\'s supporting ' +
     'files cannot be written as files through it: they are added to the SKILL.md body under "Reference file" headings. The ' +
-    'skill is named by its English id in both languages, because AppuBot only takes a-z, 0-9 and - as a skill folder name.',
+    'skill is named by its English id in both languages, because the core only takes a-z, 0-9 and - as a skill folder name.',
   face:
     '`bots.create` takes the face as `avatarStyle` (Labib, phase 2); a computer that predates it ignores the field. The face is ' +
-    'also kept as `BotDraft.face`, and `bots.create` still gets an approximate AppuBot shape and colour (the shape only where ' +
-    'it exists among AppuBot\'s eight everywhere-supported shapes) so an older computer draws something close.',
+    'also kept as `BotDraft.face`, and `bots.create` still gets an approximate shape and colour from the core (the shape only where ' +
+    'it exists among the core\'s eight everywhere-supported shapes) so an older computer draws something close.',
   starter:
-    "A starter's first words and first question have no gateway call: AppuBot's `greet` is its own greeting. They are kept on " +
+    "A starter's first words and first question have no gateway call: the core's `greet` is its own greeting. They are kept on " +
     'the draft (`firstWords`, `question`) for the new-agent page to show.',
   knowledge:
     "Knowledge lines are added under a heading at the end of the new bot's MEMORY.md (read, then written whole: the gateway " +
     'has no append). The bot may change or forget them later like any memory.',
   routines:
-    'Each scheduled routine becomes an AppuBot routine on the computer\'s own clock, delivered as a notification. "On request" ' +
+    'Each scheduled routine becomes a routine on the computer\'s own clock, delivered as a notification. "On request" ' +
     'routines are suggestions only: nothing is scheduled for them.',
   apps:
     'The apps a ready agent needs are kept on the bot (`Bot.template`) for the health check; a computer that predates it ' +

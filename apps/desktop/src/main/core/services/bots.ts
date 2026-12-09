@@ -442,7 +442,7 @@ export class BotsService {
     // an empty model is the agent's own default; another agent doesn't have the old one's model
     if (patch.modelId === '' || (next.providerId !== prev.providerId && patch.modelId === undefined)) delete next.modelId;
     // AppuBot AI (the launch bonus): Sonnet and Haiku, no fast mode; a pick of anything else is refused, an old one dropped
-    checkCreditPick(next.providerId, { modelId: patch.modelId, fast: patch.fast }, !!this.ctx.s.credit?.promo());
+    checkCreditPick(next.providerId, { modelId: patch.modelId, fast: patch.fast });
     if (isAppubotAi(next.providerId)) {
       if (next.modelId && !creditModelAllowed(next.modelId)) delete next.modelId;
       next.fast = false;
@@ -461,8 +461,6 @@ export class BotsService {
     if (next.folder === next.workspace) delete next.folder;
     if (!next.role) delete next.role; // LABIB: its role line ('' takes it off)
     this.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? next : b)));
-    // the launch gift remembers what a bot used before it was put on the gift (services/promo.ts)
-    if (next.providerId !== prev.providerId) this.ctx.s.promo?.botMoved(prev, next);
     // LABIB: renamed while its memory is still the untouched template (the first bot, named «لبيب» by an Arabic setup
     // after the core made it as Labib): the template takes the new name, in the window's language
     if (next.name !== prev.name) this.retitleMemory(prev, next);

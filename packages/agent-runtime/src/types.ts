@@ -32,11 +32,6 @@ export interface ProviderSpec {
   profile?: { of: string; name: string; home: string; source?: 'appubot' | 'synara' | 'folder' | 'credit' };
   /** a built-in that has profiles: the name of its default one (the user's; absent = "Default") */
   profileName?: string;
-  /**
-   * The agent offers exactly this model, under this name (AppuBot's launch gift: "Claude"): its own list is replaced by
-   * the one row, nothing is set on the agent (its environment picks the model) and no other can be picked.
-   */
-  oneModel?: { id: string; name: string };
 }
 
 export interface ProviderStatus extends ProviderSpec {
