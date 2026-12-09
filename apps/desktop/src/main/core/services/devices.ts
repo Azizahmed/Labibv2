@@ -72,8 +72,10 @@ export class DevicesService {
     if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) {
       throw new RpcError('sign_in_required', `Sign in to Labib on this ${machineName(process.platform)} first (Settings › Account), then pair your phone.`);
     }
-    const p = this.ctx.auth.startPairing(ttlSec);
     if (o.member && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only a Labib Cloud computer pairs a team member.');
+    // LABIB: a suspended member (the members panel) gets no pairing, whoever asks: only the backend lifting it does
+    if (o.member && this.memberSuspended(o.member.id)) throw new RpcError('forbidden', 'This team member is suspended.');
+    const p = this.ctx.auth.startPairing(ttlSec);
     this.pairingRole = o.role ?? 'full';
     this.pairingMember = o.member ?? null;
     // the QR carries every address the gateway admits, Tailscale's and the local network's, whichever the phone
@@ -217,6 +219,7 @@ export class DevicesService {
     const removed = f.removedMembers ?? [];
     if (!gone.length && removed.includes(memberId)) return 0;
     this.ctx.store.devices.set({
+      ...f,
       devices: f.devices.filter((d) => d.memberId !== memberId),
       revoked: [...f.revoked, ...gone.map((d) => d.tokenHash)].slice(-500),
       removedMembers: [...removed.filter((x) => x !== memberId), memberId].slice(-500),
@@ -239,7 +242,7 @@ export class DevicesService {
   snapshot(): ControlDevicesSnapshot {
     if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only a Labib Cloud computer hands out its device list.');
     const f = this.ctx.store.devices.get();
-    return { devices: f.devices.map((d) => ({ ...d }) as unknown as Record<string, unknown>), revoked: [...f.revoked], removedMembers: [...(f.removedMembers ?? [])], at: Date.now() };
+    return { devices: f.devices.map((d) => ({ ...d }) as unknown as Record<string, unknown>), revoked: [...f.revoked], removedMembers: [...(f.removedMembers ?? [])], suspendedMembers: [...(f.suspendedMembers ?? [])], at: Date.now() };
   }
 
   /**
@@ -259,11 +262,15 @@ export class DevicesService {
     const gone = new Set(revoked);
     const removedMembers = [...new Set([...(f.removedMembers ?? []), ...(snap.removedMembers ?? [])])];
     const removedSet = new Set(removedMembers);
-    const keep = (d: StoredDevice) => !gone.has(d.tokenHash) && !(d.memberId && removedSet.has(d.memberId));
+    // LABIB: who is suspended is what was read just before the restore (the copy's own list is older: someone let back
+    // in since must not be suspended again); the heartbeat's answer brings the backend's own list right after
+    const suspendedMembers = snap.suspendedMembers ?? f.suspendedMembers ?? [];
+    const suspendedSet = new Set(suspendedMembers);
+    const keep = (d: StoredDevice) => !gone.has(d.tokenHash) && !(d.memberId && (removedSet.has(d.memberId) || suspendedSet.has(d.memberId)));
     const merged = [...theirs.filter(keep), ...f.devices.filter((d) => keep(d) && !theirs.some((t) => t.id === d.id))];
     const added = merged.filter((d) => !f.devices.some((x) => x.id === d.id && x.tokenHash === d.tokenHash));
     const dropped = f.devices.filter((d) => !merged.some((x) => x.id === d.id));
-    this.ctx.store.devices.set({ ...f, devices: merged, revoked: revoked.slice(-500), removedMembers: removedMembers.slice(-500) });
+    this.ctx.store.devices.set({ ...f, devices: merged, revoked: revoked.slice(-500), removedMembers: removedMembers.slice(-500), suspendedMembers: suspendedMembers.slice(-500) });
     for (const d of dropped) {
       this.online.delete(d.id);
       this.ctx.gateway.disconnectDevice(d.id);
@@ -273,6 +280,52 @@ export class DevicesService {
     this.ctx.log.info(`devices: merged the list from before a repair: ${added.length} back, ${dropped.length} gone`);
     return { added: added.length, removed: dropped.length };
   }
+
+  /**
+   * LABIB: the members panel (`/control/members/suspend`, or the heartbeat's `suspendedMembers`): an admin suspended a
+   * team member, or let them back in. Suspended, every device paired for them is revoked at once, its sockets closed, as
+   * a removed member's are, and `startPairing` refuses them until `suspended: false` comes (their devices then pair again
+   * through the backend). Idempotent; answers how many devices went.
+   */
+  setMemberSuspended(memberId: string, suspended: boolean): number {
+    if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only a Labib Cloud computer has team members.');
+    const f = this.ctx.store.devices.get();
+    const listed = f.suspendedMembers ?? [];
+    if (!suspended) {
+      if (listed.includes(memberId)) {
+        this.ctx.store.devices.set({ ...f, suspendedMembers: listed.filter((x) => x !== memberId) });
+        this.ctx.log.info('devices: a team member was let back in');
+      }
+      return 0;
+    }
+    // a code made for them and not used yet is no good now
+    if (this.pairingMember?.id === memberId) this.clearPairing();
+    const gone = f.devices.filter((d) => d.memberId === memberId);
+    if (!gone.length && listed.includes(memberId)) return 0;
+    this.ctx.store.devices.set({
+      ...f,
+      devices: f.devices.filter((d) => d.memberId !== memberId),
+      revoked: [...f.revoked, ...gone.map((d) => d.tokenHash)].slice(-500),
+      suspendedMembers: [...listed.filter((x) => x !== memberId), memberId].slice(-500),
+    });
+    for (const d of gone) {
+      this.online.delete(d.id);
+      this.ctx.gateway.disconnectDevice(d.id);
+      this.ctx.bus.emit('device.deleted', { id: d.id });
+    }
+    this.ctx.log.info(`devices: a team member was suspended; ${gone.length} of their device(s) revoked`);
+    return gone.length;
+  }
+
+  /** LABIB: the backend's whole list of suspended members (a heartbeat's answer): the ones named are suspended, the rest let back in */
+  syncSuspendedMembers(ids: readonly string[]): void {
+    const want = new Set(ids);
+    for (const id of this.ctx.store.devices.get().suspendedMembers ?? []) if (!want.has(id)) this.setMemberSuspended(id, false);
+    for (const id of want) this.setMemberSuspended(id, true);
+  }
+
+  /** LABIB: whether an admin suspended this team member (checked by the member's id, never by what a device says) */
+  memberSuspended(memberId: string): boolean { return !!this.ctx.store.devices.get().suspendedMembers?.includes(memberId); }
 
   /** whether a team member was removed from this computer (a pairing for them comes only through the backend again) */
   memberRemoved(memberId: string): boolean { return !!this.ctx.store.devices.get().removedMembers?.includes(memberId); }

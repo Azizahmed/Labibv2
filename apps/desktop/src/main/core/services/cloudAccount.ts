@@ -692,6 +692,8 @@ export class CloudAccountService {
   /** `dropSeat`: their seat goes too, at the next billing date */
   revokeInvite(team: string, inviteId: string, opts: { dropSeat?: boolean } = {}): Promise<CloudTeam> { return this.teamCall(() => this.api.revokeInvite(team, inviteId, opts)); }
   setMemberRole(team: string, memberId: string, role: CloudTeamRole): Promise<CloudTeam> { return this.teamCall(() => this.api.setMemberRole(team, memberId, role)); }
+  /** LABIB: the members panel: suspend a member, or let them back in; the backend checks the admin and the plan by id */
+  suspendMember(team: string, memberId: string, suspended: boolean): Promise<CloudTeam> { return this.teamCall(() => this.api.suspendMember(team, memberId, suspended)); }
   removeMember(team: string, memberId: string, opts: { dropSeat?: boolean } = {}): Promise<CloudTeam> { return this.teamCall(() => this.api.removeMember(team, memberId, opts)); }
   renameTeam(team: string, name: string): Promise<CloudTeam> { return this.teamCall(() => this.api.renameTeam(team, name)); }
   /** admins: each person's own logins on the team's computer, or one shared set (§6.11); the backend tells the computer */

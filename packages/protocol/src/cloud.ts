@@ -640,12 +640,23 @@ export const CloudTeamMemberSchema = z.object({
   invitedBy: z.string().optional(),
   /** this row is the person asking */
   you: z.boolean().optional(),
+  /** LABIB: this row is the team's owner (its first admin, who pays): never suspended. Told to admins only. */
+  owner: z.boolean().optional(),
+  // LABIB: the members panel (Business and Scale, `cloudTeamHasMemberPanel`). Optional fields beside `status`, so an app
+  // from before them still reads the team (a suspended member reads as active there). What a member may use, and their
+  // usage, come later as more optional fields here.
+  /** suspended by an admin since then: still on the team and in their seat, but their devices are off its computer */
+  suspendedAt: Ms.optional(),
+  /** when a device of theirs last used the team's computer (admins of a team with the panel; absent: never, or not told) */
+  lastActiveAt: Ms.optional(),
 });
 export type CloudTeamMember = z.infer<typeof CloudTeamMemberSchema>;
 
 /** a team as a person's account lists it (`CloudAccount.teams`) */
 export const CloudTeamSummarySchema = z.object({
   id: z.string(), name: z.string(), role: CloudTeamRole,
+  /** LABIB: an admin suspended the person asking: they see the team, but not its computer, until an admin lets them back */
+  suspended: z.boolean().optional(),
   /** how the team's computer signs agents in (§6.11, admins' setting; `own` when absent: a backend from before it) */
   logins: CloudTeamLogins.optional(),
   plan: CloudWorkPlanId.optional(), interval: CloudInterval.optional(), status: CloudAccountStatus.optional(),
@@ -706,6 +717,19 @@ export const CloudInviteRequestSchema = z.object({ email: Email, role: CloudTeam
 export const CloudSeatDropRequestSchema = z.object({ dropSeat: z.boolean().optional() });
 /** `POST /v1/teams/:id/members/:memberId/role` */
 export const CloudMemberRoleRequestSchema = z.object({ role: CloudTeamRole });
+/**
+ * LABIB: the members panel: the team plans whose admins get every member's last activity and may suspend one. Keyed on
+ * the plan's id (names change); Team keeps the simple list.
+ */
+export const MEMBER_PANEL_PLANS: readonly CloudWorkPlanId[] = ['business', 'scale'];
+export const cloudTeamHasMemberPanel = (plan: string | undefined): boolean => !!plan && (MEMBER_PANEL_PLANS as readonly string[]).includes(plan);
+/**
+ * `POST /v1/teams/:id/members/:memberId/suspend` (admins; suspending needs a plan with the members panel, letting back
+ * in never does): a suspended member keeps their place, role and seat, but their devices lose the team's computer at
+ * once and can't pair with it until an admin sends `suspended: false`. Not for oneself or the team's owner. Calling it
+ * again with the same value changes nothing.
+ */
+export const CloudMemberSuspendRequestSchema = z.object({ suspended: z.boolean() });
 /** `POST /v1/teams/:id/rename` */
 export const CloudTeamRenameRequestSchema = z.object({ name: z.string().trim().min(1).max(60) });
 /** `POST /v1/teams/:id/logins` (admins): each person's own logins, or one shared set for the whole team */
@@ -826,6 +850,11 @@ export const CloudHeartbeatResponseSchema = z.object({
    * backend also calls `/control/members/revoke` at once; this catches a computer that was asleep then).
    */
   revokedMembers: z.array(z.string()).max(500).optional(),
+  /**
+   * LABIB: a team's computer: every member suspended now (the whole list, so one let back in while it slept is let back
+   * too). The backend also calls `/control/members/suspend` at once. Absent on a personal computer.
+   */
+  suspendedMembers: z.array(z.string()).max(500).optional(),
   /** a team's computer: the admins' logins setting (§6.11); applied like `/control/state`'s, so a change made while it slept lands */
   logins: CloudTeamLogins.optional(),
   /** the included credit (§6.13): its status every minute, the token when the computer's `creditKey` isn't the current one */
@@ -865,6 +894,12 @@ export const ControlPairingRequestSchema = z.object({ role: z.enum(['owner', 'fu
 /** `POST /control/members/revoke`: a removed member's devices lose the computer at once (sockets closed, tokens refused) */
 export const ControlMemberRevokeRequestSchema = z.object({ memberId: z.string().min(1).max(80) });
 export const ControlMemberRevokeResponseSchema = z.object({ revoked: z.number().int().nonnegative() });
+/**
+ * LABIB: `POST /control/members/suspend`: a suspended member's devices lose the computer at once, as a removed one's do,
+ * and the computer refuses a pairing for them until `suspended: false` arrives (a removal, or a pairing, never lifts it).
+ */
+export const ControlMemberSuspendRequestSchema = z.object({ memberId: z.string().min(1).max(80), suspended: z.boolean() });
+export const ControlMemberSuspendResponseSchema = z.object({ revoked: z.number().int().nonnegative(), suspended: z.boolean() });
 /** `POST /control/members/role`: an admin is an owner device, a member a full one (their devices follow a role change) */
 export const ControlMemberRoleRequestSchema = z.object({ memberId: z.string().min(1).max(80), role: z.enum(['owner', 'full']) });
 export const ControlMemberRoleResponseSchema = z.object({ updated: z.number().int().nonnegative() });
@@ -897,6 +932,8 @@ export const ControlDevicesSnapshotSchema = z.object({
   devices: z.array(z.record(z.string(), z.unknown())).max(500),
   revoked: z.array(z.string()).max(1000),
   removedMembers: z.array(z.string()).max(1000).optional(),
+  /** LABIB: the members suspended when it was read (they stay off the computer after the restore) */
+  suspendedMembers: z.array(z.string()).max(1000).optional(),
   at: Ms,
 });
 export type ControlDevicesSnapshot = z.infer<typeof ControlDevicesSnapshotSchema>;
@@ -1059,6 +1096,8 @@ export const CloudGatewayMethods = {
   /** admins: make someone an admin or a member (a team always keeps one admin) */
   'cloudAccount.setMemberRole': { params: CloudMemberRoleRequestSchema.extend({ team: z.string(), memberId: z.string() }), result: CloudTeamSchema },
   /** admins: remove someone (their devices lose the team's computer at once) */
+  // LABIB: the members panel: suspend a member, or let them back in (`CloudMemberSuspendRequestSchema`)
+  'cloudAccount.suspendMember': { params: CloudMemberSuspendRequestSchema.extend({ team: z.string(), memberId: z.string() }), result: CloudTeamSchema },
   'cloudAccount.removeMember': { params: z.object({ team: z.string(), memberId: z.string(), dropSeat: z.boolean().optional() }), result: CloudTeamSchema },
   'cloudAccount.renameTeam': { params: CloudTeamRenameRequestSchema.extend({ team: z.string() }), result: CloudTeamSchema },
   /** admins: how the team's computer signs agents in: each person's own logins, or one shared set (§6.11) */
@@ -1089,6 +1128,10 @@ export const CloudErrorCode = z.enum([
   'email_unverified',
   /** teams (§6.11): only an admin may; no free seat for an invite (or seats below the people on the team); more people than the plan takes (move up); the last admin can't go; the invite is gone or for another email */
   'not_admin', 'seat_limit', 'plan_limit', 'last_admin', 'invite_invalid',
+  /** LABIB: an admin suspended the person asking on this team: its computer is closed to them until they are let back */
+  'member_suspended',
+  /** LABIB: the team's plan doesn't include what was asked (suspending a member needs the members panel's plans) */
+  'plan_feature',
   /** a fix (Update / Recover / Reset) is already running on this computer, or one is running and blocks this */
   'repair_running',
   /** LABIB: team workspaces: no such join code; the code (or the request) ran out; the person is on the team already */

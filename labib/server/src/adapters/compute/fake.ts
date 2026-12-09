@@ -76,6 +76,7 @@ export class FakeControl implements ComputerControl {
   async state(c: ControlTarget, req: Parameters<ComputerControl['state']>[1]) { this.rec('state', c, req); }
   async locale(c: ControlTarget, req: Parameters<ComputerControl['locale']>[1]) { this.rec('locale', c, req); }
   async revokeMember(c: ControlTarget, memberId: string) { this.rec('revokeMember', c, memberId); }
+  async suspendMember(c: ControlTarget, memberId: string, suspended: boolean) { this.rec('suspendMember', c, { memberId, suspended }); }
   async memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full') { this.rec('memberRole', c, { memberId, role }); }
   async revokeDevice(c: ControlTarget, deviceId: string) { this.rec('revokeDevice', c, deviceId); }
   /** what `saveDevices` answers (tests set it) */

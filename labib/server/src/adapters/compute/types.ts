@@ -75,6 +75,8 @@ export interface ComputerControl {
   state(c: ControlTarget, req: ControlStateRequest): Promise<void>;
   locale(c: ControlTarget, req: ControlLocaleRequest): Promise<void>;
   revokeMember(c: ControlTarget, memberId: string): Promise<void>;
+  /** the members panel: a suspended member's devices go and no pairing is made for them; `false` lets them back */
+  suspendMember(c: ControlTarget, memberId: string, suspended: boolean): Promise<void>;
   memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full'): Promise<void>;
   /** remove one paired device (assumed route, see `control.ts`) */
   revokeDevice(c: ControlTarget, deviceId: string): Promise<void>;

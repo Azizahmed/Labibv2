@@ -197,6 +197,17 @@ describe('teams', async () => {
     expect(rows[2]!.line).toMatch(/^Invited · expires .* · by priya@acme\.com$/);
     expect(memberRows({ ...team, people: [{ ...team.people[0]!, expiresAt: now - 1 }] }, now)[0]).toMatchObject({ expired: true, line: expect.stringMatching(/^Invite expired/) });
   });
+  it('the members panel: a row says who is suspended, who owns the team and when they were last active', () => {
+    const people = [
+      { ...team.people[1]!, suspendedAt: now - DAY, lastActiveAt: now - 3 * 3_600_000 },
+      { ...team.people[2]!, owner: true, lastActiveAt: now - 5 * 60_000 },
+      { ...team.people[0]!, lastActiveAt: now - 60_000 },
+    ];
+    const rows = memberRows({ ...team, plan: 'business', people }, now);
+    expect(rows.map((r) => [r.email, r.suspended, r.owner, r.lastActive])).toEqual([['a@b.co', false, true, '5m ago'], ['dev@acme.com', true, false, '3h ago'], ['omar@acme.com', false, false, '']]);
+    // before the panel's fields (the Team plan, an older backend): nobody suspended, no activity told
+    expect(memberRows(team, now).every((r) => !r.suspended && !r.owner && r.lastActive === '')).toBe(true);
+  });
   it('never lets seats go under the people on the team or past the plan', () => {
     expect(seatCheck(team, 4, workCatalog.work!.plans).ok).toBe(true);
     expect(seatCheck(team, 3, workCatalog.work!.plans)).toEqual({ ok: false, reason: expect.stringContaining('4 people are on the team or invited') });

@@ -7,8 +7,9 @@
  */
 import { createHash } from 'node:crypto';
 import type {
-  CloudAccountView, CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamSummary, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse,
+  CloudAccountView, CloudJoinCode, CloudTeam, CloudJoinRequests, CloudJoinResponse, CloudTeamSummary, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse,
 } from '@appubot/protocol';
+import { cloudTeamHasMemberPanel, type WorkspaceMembers } from '@appubot/protocol';
 import { freeMark, markTaken, PERSONAL_MARK, validMark, type Mark } from './marks';
 import type { Registry, WorkspaceItem } from './registry';
 
@@ -20,6 +21,9 @@ export interface TeamAccount {
   join(code: string): Promise<CloudJoinResponse>;
   joinRequests(team: string): Promise<CloudJoinRequests>;
   answerJoin(team: string, requestId: string, approve: boolean): Promise<{ ok: true }>;
+  /** the members panel: the team with its people, fresh; and suspending one or letting them back in */
+  team(team: string): Promise<CloudTeam>;
+  suspendMember(team: string, memberId: string, suspended: boolean): Promise<CloudTeam>;
   teamWorkspace(req: CloudTeamWorkspaceRequest): Promise<CloudTeamWorkspaceResponse>;
   archiveTeam(team: string): Promise<{ archivedAt: number; purgeAt: number }>;
   restoreTeam(team: string): Promise<CloudTeamWorkspaceResponse>;
@@ -40,6 +44,21 @@ export function teamRef(item: Pick<WorkspaceItem, 'kind' | 'team'>): TeamRef | n
   return {
     id: t.id, name: typeof t.name === 'string' ? t.name : '', role: t.role === 'admin' ? 'admin' : 'member', owner: t.owner === true,
     ...(typeof t.url === 'string' && t.url ? { url: t.url } : {}),
+  };
+}
+
+/**
+ * The members panel (item 80): a team's people as the phone lists them. `panel`: the plan has it (by the plan's id) and
+ * the person asking is an admin. An invite still open is listed for admins only, as the window does.
+ */
+export function teamMembers(team: CloudTeam): WorkspaceMembers {
+  const canManage = team.canManage;
+  return {
+    panel: canManage && cloudTeamHasMemberPanel(team.plan), canManage,
+    members: team.people.filter((p) => canManage || p.status !== 'invited').map((p) => ({
+      id: p.id, email: p.email, role: p.role, status: p.suspendedAt ? 'suspended' as const : p.status, since: p.since,
+      ...(p.lastActiveAt ? { lastActiveAt: p.lastActiveAt } : {}), ...(p.you ? { you: true } : {}), ...(p.owner ? { owner: true } : {}),
+    })),
   };
 }
 

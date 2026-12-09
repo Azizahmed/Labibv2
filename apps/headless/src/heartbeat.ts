@@ -148,5 +148,7 @@ export class Heartbeat {
       s.credit.apply(a.credit);
     }
     for (const m of a.revokedMembers ?? []) s.devices.revokeMember(m);
+    // LABIB: the members panel: the backend's whole list of who is suspended now
+    if (a.suspendedMembers) s.devices.syncSuspendedMembers(a.suspendedMembers);
   }
 }

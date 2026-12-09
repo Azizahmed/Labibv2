@@ -311,6 +311,16 @@ export async function setMemberRole(team: string, memberId: string, role: CloudT
   takeTeam(await act(busyKey(`role-${memberId}`, team), tr('labib.cloud.err.role'), () => cloudCall('cloudAccount.setMemberRole', { team, memberId, role })));
 }
 
+/**
+ * LABIB: the members panel (item 80). Admins: suspend someone (their devices lose the team's computer at once; they keep
+ * their place and seat), or let them back in. The backend checks the admin and the plan.
+ */
+export async function suspendMember(team: string, memberId: string, suspended: boolean): Promise<boolean> {
+  const t = await act(busyKey(`suspend-${memberId}`, team), tr(suspended ? 'labib.cloud.err.suspend' : 'labib.cloud.err.unsuspend'), () => cloudCall('cloudAccount.suspendMember', { team, memberId, suspended }));
+  takeTeam(t);
+  return !!t;
+}
+
 /** Admins: remove someone; their devices lose the team's computer at once. `dropSeat`: their seat goes at the renewal. */
 export async function removeMember(team: string, memberId: string, dropSeat = false): Promise<boolean> {
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)

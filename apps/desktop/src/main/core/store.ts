@@ -130,8 +130,12 @@ export interface StoredPush extends PushRegistration { at: number }
  */
 /** `identity`: the id the device pairs with (`DeviceIdentity.id`, the phone's own), so pairing again takes its old place */
 export interface StoredDevice extends Device { tokenHash: string; push?: StoredPush; memberId?: string; memberEmail?: string; identity?: string }
-/** `removedMembers`: team members removed from this computer (their devices revoked; a new pairing for them clears it) */
-export interface DevicesFile { devices: StoredDevice[]; revoked: string[]; removedMembers?: string[] }
+/**
+ * `removedMembers`: team members removed from this computer (their devices revoked; a new pairing for them clears it).
+ * LABIB: `suspendedMembers`: team members an admin suspended (the members panel): their devices are revoked and no
+ * pairing is made for them until the backend lifts it (`DevicesService.setMemberSuspended`).
+ */
+export interface DevicesFile { devices: StoredDevice[]; revoked: string[]; removedMembers?: string[]; suspendedMembers?: string[] }
 /**
  * What was last pushed to the Telegram bot's own profile (`tgId`: which Telegram bot; a new token starts over):
  * its name, its description and a key of the avatar its photo was drawn from.

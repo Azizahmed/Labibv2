@@ -11,6 +11,7 @@ import { workspacesAr, workspacesEn } from './workspacesStrings';
 import { tasksAr, tasksEn } from './tasksStrings';
 import { notesAr, notesEn } from './notesStrings';
 import { sharesAr, sharesEn } from './sharesStrings';
+import { membersAr, membersEn } from './membersStrings';
 import { outwardAr, outwardEn } from './outwardStrings';
 import { agentShareAr, agentShareEn } from './agentShareStrings';
 
@@ -29,6 +30,8 @@ export const en = {
   ...notesEn,
   // Shared pages: Settings › Computer on a cloud computer (sharesStrings.ts)
   ...sharesEn,
+  // the members panel: Settings › a team workspace › Members (membersStrings.ts)
+  ...membersEn,
   // a bot's outward action counting down with Undo (outwardStrings.ts)
   ...outwardEn,
   // sharing an agent as a link, and adding one someone shared (agentShareStrings.ts)
@@ -373,6 +376,7 @@ export const ar: Record<string, string> = {
   ...tasksAr,
   ...notesAr,
   ...sharesAr,
+  ...membersAr,
   ...outwardAr,
   ...agentShareAr,
   ...teamAr,

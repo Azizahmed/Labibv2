@@ -1011,7 +1011,7 @@ export function createHandlers(g: MockGateway): Handlers {
     // (open `&cloud=team-admin` too for its members, invite and join requests) and an archived one; `?workspaces=studio`
     // starts in Studio; `?workspaces=busy` answers a switch with two bots mid-turn until "Switch anyway". Join: a code
     // with K7QF waits for an admin, J0IN joins Acme, EXPD has expired, anything else is no such code.
-    ...((): Pick<Handlers, 'workspaces.list' | 'workspaces.create' | 'workspaces.update' | 'workspaces.delete' | 'workspaces.restore' | 'workspaces.switch' | 'workspaces.invite' | 'workspaces.join' | 'workspaces.requests' | 'workspaces.answer' | 'workspaces.team'> => {
+    ...((): Pick<Handlers, 'workspaces.list' | 'workspaces.create' | 'workspaces.update' | 'workspaces.delete' | 'workspaces.restore' | 'workspaces.switch' | 'workspaces.invite' | 'workspaces.join' | 'workspaces.requests' | 'workspaces.answer' | 'workspaces.members' | 'workspaces.suspendMember' | 'workspaces.team'> => {
       const now = Date.now();
       const DAY = 86_400_000;
       const mode = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('workspaces');
@@ -1026,6 +1026,12 @@ export function createHandlers(g: MockGateway): Handlers {
         ...(rich ? extra : []),
       ];
       let busy = mode === 'busy';
+      let members: MethodResult<'workspaces.members'>['members'] = [
+        { id: 'acc_priya', email: 'priya@acme.com', role: 'admin', status: 'active', since: now - 30 * DAY, lastActiveAt: now - 2 * 3_600_000, owner: true },
+        { id: 'acc_me', email: 'sarthak@example.com', role: 'admin', status: 'active', since: now - 21 * DAY, lastActiveAt: now - 60_000, you: true },
+        { id: 'acc_sara', email: 'sara@acme.com', role: 'member', status: 'suspended', since: now - 9 * DAY, lastActiveAt: now - 6 * DAY },
+        { id: 'inv_omar', email: 'omar@acme.com', role: 'member', status: 'invited', since: now - 2 * DAY },
+      ];
       let requests: { id: string; email: string; name?: string; at: number }[] = rich ? [
         { id: 'req_noura', email: 'noura@example.com', name: 'Noura', at: now - 2 * 3_600_000 },
         { id: 'req_omar', email: 'omar@example.com', at: now - DAY },
@@ -1079,6 +1085,12 @@ export function createHandlers(g: MockGateway): Handlers {
         },
         'workspaces.requests': () => ({ requests }),
         'workspaces.answer': (p) => { requests = requests.filter((r) => r.id !== p.requestId); return { ok: true as const }; },
+        // LABIB: the members panel as a phone reads it (item 80): Acme's people on a plan with the panel
+        'workspaces.members': () => ({ panel: true, canManage: true, members }),
+        'workspaces.suspendMember': (p) => {
+          members = members.map((m) => (m.id === p.memberId && m.status !== 'invited' ? { ...m, status: p.suspended ? 'suspended' as const : 'active' as const } : m));
+          return { panel: true, canManage: true, members };
+        },
         'workspaces.team': (p) => {
           if (taken(p.mark)) throw new GatewayError('mark_taken', 'Another workspace on this computer already wears that colour and pattern.');
           const w = put({ id: `wmock${Date.now().toString(36)}`, name: p.name.trim(), kind: 'team', mark: p.mark, state: 'active', current: false, createdAt: Date.now(), muted: false, team: 'team_acme' });

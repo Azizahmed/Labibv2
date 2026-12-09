@@ -1,0 +1,56 @@
+/**
+ * The members panel on the phone (item 80: Settings › a team workspace › Members), in English and Arabic: joined into
+ * strings.ts's tables, so i18n.test.ts holds the two languages to the same keys. The desktop's are @labib/ui
+ * `accountPages/strings.ts` (`labib.team.*`).
+ */
+export const membersEn = {
+  'members.title': 'Members',
+  'members.row': '{name}’s members',
+  'members.row.hint': 'Roles, status and last activity',
+  'members.search': 'Search people',
+  'members.loading': 'Loading…',
+  'members.failed': 'Couldn’t read the team’s members. Pull down to try again.',
+  'members.offline': 'Sign in to Labib on the computer to see the team’s members.',
+  'members.empty': 'No one matches.',
+  'members.simple': 'Last activity and suspending a member come with the bigger team plans.',
+  'members.you': '(you)',
+  'members.role.admin': 'Admin',
+  'members.role.member': 'Member',
+  'members.status.active': 'Active',
+  'members.status.invited': 'Invited',
+  'members.status.suspended': 'Suspended',
+  'members.lastActive': 'Last activity: {when}',
+  'members.lastActive.never': 'Last activity: not yet',
+  'members.suspend': 'Suspend',
+  'members.unsuspend': 'Let back in',
+  'members.suspend.title': 'Suspend {email}?',
+  'members.suspend.body': 'Their devices lose the team’s computer at once. They keep their place, their role and their seat. You can let them back in at any time.',
+  'members.suspend.failed': 'Couldn’t suspend them. Try again.',
+  'members.unsuspend.failed': 'Couldn’t let them back in. Try again.',
+};
+
+export const membersAr: Record<keyof typeof membersEn, string> = {
+  'members.title': 'الأعضاء',
+  'members.row': 'أعضاء {name}',
+  'members.row.hint': 'الأدوار والحالة وآخر نشاط',
+  'members.search': 'ابحث عن أشخاص',
+  'members.loading': 'جارٍ التحميل…',
+  'members.failed': 'تعذّرت قراءة أعضاء الفريق. اسحب للأسفل للمحاولة مجددًا.',
+  'members.offline': 'سجّل الدخول إلى لبيب على الكمبيوتر لترى أعضاء الفريق.',
+  'members.empty': 'لا أحد يطابق.',
+  'members.simple': 'آخر نشاط وإيقاف عضو مؤقتًا يأتيان مع خطط الفرق الأكبر.',
+  'members.you': '(أنت)',
+  'members.role.admin': 'مشرف',
+  'members.role.member': 'عضو',
+  'members.status.active': 'نشط',
+  'members.status.invited': 'مدعوّ',
+  'members.status.suspended': 'موقوف',
+  'members.lastActive': 'آخر نشاط: {when}',
+  'members.lastActive.never': 'آخر نشاط: لم يبدأ بعد',
+  'members.suspend': 'أوقفه مؤقتًا',
+  'members.unsuspend': 'أعِد تفعيله',
+  'members.suspend.title': 'إيقاف {email} مؤقتًا؟',
+  'members.suspend.body': 'تفقد أجهزته كمبيوتر الفريق فورًا. يبقى في مكانه بدوره ومقعده. يمكنك إعادة تفعيله في أي وقت.',
+  'members.suspend.failed': 'تعذّر إيقافه مؤقتًا. حاول مجددًا.',
+  'members.unsuspend.failed': 'تعذّرت إعادة تفعيله. حاول مجددًا.',
+};

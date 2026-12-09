@@ -17,7 +17,7 @@ import { folderName, pathsFor, removeWorkspaceFolders, workspacesBotsRoot, type 
 import { planGate, type PlanView } from './plan';
 import { newWorkspaceId, PERSONAL_ID, WorkspaceError, type Registry, type WorkspaceItem } from './registry';
 import { deleteOutcome, PURGE_EVERY_MS, purgeDue } from './rules';
-import { syncTeams, teamItemId, teamRef, upsertTeam, type TeamAccount, type TeamRef } from './teams';
+import { syncTeams, teamItemId, teamMembers, teamRef, upsertTeam, type TeamAccount, type TeamRef } from './teams';
 
 /** what the host asks of whoever switches cores (`WorkspaceSwitcher`) */
 export interface WorkspaceController {
@@ -321,6 +321,17 @@ export function createWorkspacesHost(ctx: CoreCtx, ctl: WorkspaceController, o: 
       const team = teamOf(p.id);
       await viaAccount((a) => a.answerJoin(team.id, p.requestId, p.approve));
       return { ok: true };
+    },
+
+    // the members panel (item 80): the backend decides who may (an admin, by the account's id) and on which plan
+    async members(p: MethodParams<'workspaces.members'>): Promise<MethodResult<'workspaces.members'>> {
+      const team = teamOf(p.id);
+      return teamMembers(await viaAccount((a) => a.team(team.id)));
+    },
+
+    async suspendMember(p: MethodParams<'workspaces.suspendMember'>): Promise<MethodResult<'workspaces.suspendMember'>> {
+      const team = teamOf(p.id);
+      return teamMembers(await viaAccount((a) => a.suspendMember(team.id, p.memberId, p.suspended)));
     },
 
     async team(p: MethodParams<'workspaces.team'>): Promise<MethodResult<'workspaces.team'>> {

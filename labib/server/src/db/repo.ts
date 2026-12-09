@@ -25,6 +25,7 @@ export interface Repo {
   teamSpaces: Table<T.TeamSpaceRow>;
   joinCodes: Table<T.JoinCodeRow>;
   joinRequests: Table<T.JoinRequestRow>;
+  teamMemberStates: Table<T.TeamMemberStateRow>;
   identities: Table<T.IdentityRow>;
   passwords: Table<T.PasswordRow>;
   /** take the oldest queued job that is due (or whose lock ran out): it is `running` and locked for `lockMs` */
@@ -43,7 +44,7 @@ export function memoryRepo(): Repo {
     subscriptions: new MemoryTable(T.subscriptions), payments: new MemoryTable(T.payments), paymentEvents: new MemoryTable(T.paymentEvents),
     computers: new MemoryTable(T.computers), notices: new MemoryTable(T.notices), pairings: new MemoryTable(T.pairings), accessLog: new MemoryTable(T.accessLog),
     jobs: new MemoryTable(T.jobs), relayRooms: new MemoryTable(T.relayRooms),
-    teamSpaces: new MemoryTable(T.teamSpaces), joinCodes: new MemoryTable(T.joinCodes), joinRequests: new MemoryTable(T.joinRequests),
+    teamSpaces: new MemoryTable(T.teamSpaces), joinCodes: new MemoryTable(T.joinCodes), joinRequests: new MemoryTable(T.joinRequests), teamMemberStates: new MemoryTable(T.teamMemberStates),
     identities: new MemoryTable(T.identities), passwords: new MemoryTable(T.passwords),
   };
   return {
@@ -70,7 +71,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     subscriptions: new PgTable(pool, T.subscriptions), payments: new PgTable(pool, T.payments), paymentEvents: new PgTable(pool, T.paymentEvents),
     computers: new PgTable(pool, T.computers), notices: new PgTable(pool, T.notices), pairings: new PgTable(pool, T.pairings), accessLog: new PgTable(pool, T.accessLog),
     jobs: new PgTable(pool, T.jobs), relayRooms: new PgTable(pool, T.relayRooms),
-    teamSpaces: new PgTable(pool, T.teamSpaces), joinCodes: new PgTable(pool, T.joinCodes), joinRequests: new PgTable(pool, T.joinRequests),
+    teamSpaces: new PgTable(pool, T.teamSpaces), joinCodes: new PgTable(pool, T.joinCodes), joinRequests: new PgTable(pool, T.joinRequests), teamMemberStates: new PgTable(pool, T.teamMemberStates),
     identities: new PgTable(pool, T.identities), passwords: new PgTable(pool, T.passwords),
   };
   return {

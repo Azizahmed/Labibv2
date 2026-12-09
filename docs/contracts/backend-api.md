@@ -200,6 +200,7 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
 | `POST /v1/teams/:id/invites/:inviteId/resend` | admin | `{}` | `CloudTeam` | new token, new 14 days |
 | `POST /v1/teams/:id/invites/:inviteId/revoke` | admin | `{ dropSeat? }` | `CloudTeam` | same answer if already gone; `dropSeat` schedules one seat less at the renewal |
 | `POST /v1/teams/:id/members/:memberId/role` | admin | `{ role }` | `CloudTeam` | `last_admin` |
+| `POST /v1/teams/:id/members/:memberId/suspend` | admin | `{ suspended }` | `CloudTeam` | the members panel (item 80): suspending needs a Business or Scale plan (`plan_feature`), letting back in never does; never oneself or the owner; the member keeps place, role and seat, their devices lose the computer at once (`/control/members/suspend`, and every heartbeat's `suspendedMembers`) and they get `member_suspended` (403) on the team's computer routes; state in `team_member_states` |
 | `POST /v1/teams/:id/members/:memberId/remove` | admin | `{ dropSeat? }` | `CloudTeam` | their devices lose the computer at once; same answer if already gone; `last_admin` |
 | `POST /v1/teams/:id/leave` | member | `{}` | `{ ok: true }` | `last_admin` |
 | `POST /v1/invites/accept` | S | `{ inviteId }` or `{ token }` (`cloud.ts:735`) | `CloudTeam` | `invite_invalid` for another email, used or lapsed |

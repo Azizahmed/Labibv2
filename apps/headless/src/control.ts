@@ -10,6 +10,7 @@
  *   POST /control/prepare          drain turns, pause routines and Telegram's webhooks, flush: the computer is about to stop
  *   POST /control/locale           the owner's time zone and locale
  *   POST /control/members/revoke   a removed team member's devices lose the computer
+ *   POST /control/members/suspend  a suspended member's devices lose the computer until they are let back in
  *   POST /control/members/role     their devices follow a role change
  *   POST /control/devices/revoke   one paired device (by its id, or the id it paired as)
  *   POST /control/devices/save     the paired devices as kept (a repair reads them before a restore)
@@ -28,7 +29,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { z } from 'zod';
 import {
   ControlBootstrapRequestSchema, ControlDevicesRestoreRequestSchema, ControlLocaleRequestSchema, ControlMemberRevokeRequestSchema,
-  ControlMemberRoleRequestSchema, ControlPairingRequestSchema, ControlPrepareRequestSchema, ControlStateRequestSchema, toBase64Url,
+  ControlMemberRoleRequestSchema, ControlMemberSuspendRequestSchema, ControlPairingRequestSchema, ControlPrepareRequestSchema, ControlStateRequestSchema, toBase64Url,
   type CloudGatewayState,
 } from '@appubot/protocol';
 import type { Core } from '../../desktop/src/main/core/app';
@@ -136,6 +137,11 @@ export class ControlApi {
         case '/prepare': return await this.prepare(core, body);
         case '/locale': return ok(this.o.locale.set(ControlLocaleRequestSchema.parse(body ?? {})));
         case '/members/revoke': return ok({ revoked: core.ctx.s.devices.revokeMember(ControlMemberRevokeRequestSchema.parse(body).memberId) });
+        // LABIB: the members panel: a suspended member's devices go and none pairs for them until they are let back in
+        case '/members/suspend': {
+          const r = ControlMemberSuspendRequestSchema.parse(body);
+          return ok({ revoked: core.ctx.s.devices.setMemberSuspended(r.memberId, r.suspended), suspended: r.suspended });
+        }
         case '/members/role': {
           const r = ControlMemberRoleRequestSchema.parse(body);
           return ok({ updated: core.ctx.s.devices.setMemberRole(r.memberId, r.role) });

@@ -41,6 +41,9 @@ export const E = {
   seatLimit: (m: string) => new ApiError(409, 'seat_limit', m),
   planLimit: (m: string) => new ApiError(409, 'plan_limit', m),
   lastAdmin: (m = 'A team always keeps one admin: make someone else an admin first.') => new ApiError(409, 'last_admin', m),
+  // the members panel: the person asking is suspended on the team; the team's plan has no panel
+  memberSuspended: (m = 'An admin has suspended you on this team. Ask an admin to let you back in.') => new ApiError(403, 'member_suspended', m),
+  planFeature: (m = 'This team’s plan doesn’t include that. Pick a bigger plan.') => new ApiError(409, 'plan_feature', m),
   inviteInvalid: (m = 'This invite is gone or has expired. Ask an admin to send a new one.') => new ApiError(409, 'invite_invalid', m),
   repairRunning: (m = 'A fix is already running on your cloud computer. Wait for it to finish, then try again.') => new ApiError(409, 'repair_running', m),
   emailUnverified: (m = 'Verify your email first.') => new ApiError(403, 'email_unverified', m),

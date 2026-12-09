@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CloudAccountSchema, CloudComputerSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPlanChangeResponseSchema, CloudTeamSchema } from '@appubot/protocol';
+import { backendTokenFor } from '../src/context';
 import { harness, type Harness } from './helpers';
 
 const MAC = { name: 'Mac', platform: 'macos' };
@@ -268,5 +269,120 @@ describe('seats and the plan', () => {
     expect(await team(h, alice, id)).toMatchObject({ logins: 'own' });
     const t = CloudTeamSchema.parse((await h.call('POST', `/v1/teams/${id}/logins`, { token: alice, body: { logins: 'own' } })).json);
     expect(t.logins).toBe('own');
+  });
+});
+
+describe('the members panel (Business and Scale)', () => {
+  const idOf = async (h: Harness, token: string, id: string, email: string) => (await team(h, token, id)).people.find((p) => p.email === email)!.id;
+  const suspend = (h: Harness, token: string, id: string, memberId: string, suspended: boolean) => h.call('POST', `/v1/teams/${id}/members/${memberId}/suspend`, { token, body: { suspended } });
+
+  it('suspends a member without removing them: their devices go at once, nothing pairs for them, and they come back when let in', async () => {
+    const h = await harness();
+    const { alice, id } = await acme(h, 3, 'business');
+    const bob = await join(h, alice, id, 'bob@acme.test');
+    await h.call('POST', `/v1/teams/${id}/computer/pair`, { token: bob, body: { device: MAC, identity: 'dev_bob' } });
+    const bobId = await idOf(h, alice, id, 'bob@acme.test');
+    h.control.calls.length = 0;
+    const r = await suspend(h, alice, id, bobId, true);
+    expect(r.status).toBe(200);
+    await h.work();
+    // the computer is told by the member's id, and their pairings are gone
+    expect(h.control.calls).toEqual([expect.objectContaining({ call: 'suspendMember', arg: { memberId: bobId, suspended: true } })]);
+    expect(await h.ctx.repo.pairings.count({ memberId: bobId })).toBe(0);
+    // still on the team, in their seat, with their role
+    const t = CloudTeamSchema.parse(r.json);
+    expect(t.people.find((p) => p.id === bobId)).toMatchObject({ role: 'member', status: 'active', suspendedAt: expect.any(Number), lastActiveAt: expect.any(Number) });
+    expect([t.members, t.used]).toEqual([2, 2]);
+    // Bob reads the team (and that he is suspended), never its computer
+    expect(await team(h, bob, id)).toMatchObject({ suspended: true, canManage: false });
+    for (const [m, p] of [['GET', 'computer'], ['POST', 'computer/pair'], ['POST', 'computer/start'], ['GET', 'computer/devices']] as const) {
+      const x = await h.call(m, `/v1/teams/${id}/${p}`, { token: bob, body: m === 'POST' ? { device: MAC, identity: 'dev_bob' } : undefined });
+      expect([p, x.status, x.json.error.code]).toEqual([p, 403, 'member_suspended']);
+    }
+    const o = CloudOverviewSchema.parse((await h.call('GET', '/v1/overview', { token: bob })).json);
+    expect(o.teams[0]).toMatchObject({ team: { suspended: true } });
+    expect(o.teams[0]!.computer).toBeUndefined();
+    expect(h.control.calls.filter((c) => c.call === 'pairing')).toEqual([]);
+    // suspending again changes nothing
+    h.control.calls.length = 0;
+    expect((await suspend(h, alice, id, bobId, true)).status).toBe(200);
+    await h.work();
+    expect(h.control.calls).toEqual([]);
+    // let back in: the computer is told, and his device pairs again
+    expect(CloudTeamSchema.parse((await suspend(h, alice, id, bobId, false)).json).people.find((p) => p.id === bobId)!.suspendedAt).toBeUndefined();
+    await h.work();
+    expect(h.control.calls).toEqual([expect.objectContaining({ call: 'suspendMember', arg: { memberId: bobId, suspended: false } })]);
+    expect((await h.call('POST', `/v1/teams/${id}/computer/pair`, { token: bob, body: { device: MAC, identity: 'dev_bob' } })).status).toBe(200);
+    expect((await team(h, bob, id)).suspended).toBeUndefined();
+  });
+
+  it('is the admins’ alone, by id: not a member, not a suspended admin, never oneself or the owner; Team keeps the simple list', async () => {
+    const h = await harness();
+    const { alice, id } = await acme(h, 4, 'scale');
+    const bob = await join(h, alice, id, 'bob@acme.test');
+    const cara = await join(h, alice, id, 'cara@acme.test', 'admin');
+    const [aliceId, bobId, caraId] = await Promise.all(['alice@acme.test', 'bob@acme.test', 'cara@acme.test'].map((e) => idOf(h, alice, id, e)));
+    // a member can't; someone outside the team doesn't see it at all
+    expect((await suspend(h, bob, id, caraId!, true)).json.error.code).toBe('not_admin');
+    expect((await suspend(h, await h.signIn('eve@else.test'), id, bobId!, true)).status).toBe(404);
+    // never oneself, never the owner (who pays), never someone who isn't on the team
+    expect((await suspend(h, alice, id, aliceId!, true)).status).toBe(400);
+    expect((await suspend(h, cara, id, aliceId!, true)).status).toBe(400);
+    expect((await suspend(h, alice, id, 'acc_nobody', true)).status).toBe(404);
+    // admins read who owns the team and each member's last use; a member reads neither
+    expect((await team(h, cara, id)).people.find((p) => p.id === aliceId)!.owner).toBe(true);
+    expect((await team(h, bob, id)).people.some((p) => p.owner || p.lastActiveAt !== undefined)).toBe(false);
+    // a suspended admin manages nothing, and doesn't count as the admin a team keeps
+    expect((await suspend(h, alice, id, caraId!, true)).status).toBe(200);
+    expect((await suspend(h, cara, id, bobId!, true)).json.error.code).toBe('not_admin');
+    expect((await h.call('POST', `/v1/teams/${id}/rename`, { token: cara, body: { name: 'Hers' } })).json.error.code).toBe('not_admin');
+    expect((await h.call('POST', `/v1/teams/${id}/members/${aliceId}/role`, { token: alice, body: { role: 'member' } })).json.error.code).toBe('last_admin');
+    // removing a suspended member lifts it on the computer too, so a later invite pairs
+    await h.work();
+    h.control.calls.length = 0;
+    expect((await h.call('POST', `/v1/teams/${id}/members/${caraId}/remove`, { token: alice, body: {} })).status).toBe(200);
+    await h.work();
+    expect(h.control.calls.map((c) => c.call).sort()).toEqual(['revokeMember', 'suspendMember']);
+    expect(h.control.calls.find((c) => c.call === 'suspendMember')!.arg).toEqual({ memberId: caraId, suspended: false });
+    expect(await h.ctx.repo.teamMemberStates.count({ teamId: id })).toBe(0);
+
+    // the Team plan: no suspending, no last activity
+    const h2 = await harness();
+    const t2 = await acme(h2, 3, 'team');
+    await join(h2, t2.alice, t2.id, 'bob@acme.test');
+    const bob2 = await idOf(h2, t2.alice, t2.id, 'bob@acme.test');
+    const no = await suspend(h2, t2.alice, t2.id, bob2, true);
+    expect([no.status, no.json.error.code]).toEqual([409, 'plan_feature']);
+    expect((await team(h2, t2.alice, t2.id)).people.some((p) => p.suspendedAt !== undefined || p.lastActiveAt !== undefined)).toBe(false);
+  });
+
+  it('tells a computer that slept through it what the team says now, in the call and in its heartbeat', async () => {
+    const h = await harness({ IDLE_MINUTES: '5' });
+    const { alice, id } = await acme(h, 3, 'business');
+    const bob = await join(h, alice, id, 'bob@acme.test');
+    await h.call('POST', `/v1/teams/${id}/computer/pair`, { token: bob, body: { device: MAC, identity: 'dev_bob' } });
+    const bobId = await idOf(h, alice, id, 'bob@acme.test');
+    h.advance(10 * 60_000);
+    await h.worker.schedule(); await h.work();
+    expect((await h.ctx.repo.computers.find())[0]!.state).toBe('asleep');
+    h.control.calls.length = 0;
+    // suspended, then let back in, while it sleeps: it is told once it runs, and told the last of the two
+    await suspend(h, alice, id, bobId, true);
+    await h.work();
+    expect(h.control.calls).toEqual([]);
+    expect(await h.ctx.repo.teamMemberStates.find({ teamId: id })).toEqual([expect.objectContaining({ accountId: bobId, suspendedAt: expect.any(Number) })]);
+    // its heartbeat's answer names everyone suspended now, whole
+    const bk = backendTokenFor(h.ctx, (await h.ctx.repo.computers.find())[0]!.id);
+    const beat = async () => (await h.call('POST', '/v1/computer/heartbeat', { token: bk, body: { busy: false, clients: 0, takeover: false, noticeSeq: 0 } })).json.suspendedMembers;
+    expect(await beat()).toEqual([bobId]);
+    await suspend(h, alice, id, bobId, false);
+    expect(await beat()).toEqual([]);
+    await h.call('POST', `/v1/teams/${id}/computer/start`, { token: alice, body: {} });
+    await h.work();
+    h.advance(11 * 60_000);
+    await h.work();
+    const told = h.control.calls.filter((c) => c.call === 'suspendMember');
+    expect(told.length).toBeGreaterThan(0);
+    expect(told.every((c) => (c.arg as { suspended: boolean }).suspended === false)).toBe(true);
   });
 });

@@ -10,8 +10,8 @@ import { t as tr, tn } from '@appubot/chat-core';
 import {
   computerWords, dateWords, iso, keepDaysWords, peopleWords, perWords, priceAWord, priceWords, teamComputerWords,
 } from '@labib/ui/accountPages';
-import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInviteForMe, type CloudPlanChangePreview, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView } from '@appubot/protocol';
-import { AlertTriangle, ChevronDown, Copy, KeyRound, LogOut, Minus, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2, User, UserPlus, X } from '../../components/ui/icons';
+import { CLOUD_TEAM_MEMBERS, cloudTeamHasMemberPanel, type CloudAccountView, type CloudInviteForMe, type CloudPlanChangePreview, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView } from '@appubot/protocol';
+import { AlertTriangle, ChevronDown, Copy, KeyRound, LogOut, Minus, MoreHorizontal, Pause, Pencil, Play, Plus, RefreshCw, Search, Trash2, User, UserPlus, X } from '../../components/ui/icons';
 import { Badge, Button, CachedImg, Dialog, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { ui } from '../../lib/store';
@@ -19,7 +19,7 @@ import { Segmented } from '@labib/ui/segmented'; // LABIB: the app's one bar for
 import { SettingsGroup } from '../settings/sections/shared';
 import { TEAM_LOGINS_TITLE, TEAM_PEOPLE_TITLE } from '../settings/nav';
 import {
-  acceptInvite, busyKey, changePlan, declineInvite, inviteToTeam, leaveTeam, loadTeam, openBilling, previewPlanChange, removeMember, renameTeam, resendInvite,
+  acceptInvite, busyKey, changePlan, declineInvite, inviteToTeam, leaveTeam, loadTeam, openBilling, previewPlanChange, removeMember, renameTeam, resendInvite, suspendMember,
   revokeInvite, setMemberRole, setTeamLogins, useCloud,
 } from './cloudAccount';
 import { forgetTeamCloud } from './cloudClient';
@@ -303,6 +303,8 @@ function RolePicker({ team, id, role, email }: { team: string; id: string; role:
 
 const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
 const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_104px_112px_28px] items-center gap-3 px-4 py-2.5';
+// LABIB: the members panel (item 80, Business and Scale): role, status and last activity each in a column of its own
+const PANEL_GRID = 'grid grid-cols-[minmax(0,1fr)_104px_92px_104px_28px] items-center gap-3 px-4 py-2.5';
 
 /** The team's people: everyone sees the list; admins change roles, remove people, resend and take invites back. */
 export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamView }) {
@@ -312,15 +314,27 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
   const busy = useCloud((s) => s.busy);
   const rows = memberRows(team, now);
   const invitedCount = rows.filter((r) => r.invited).length;
-  const [tab, setTab] = useState<'all' | 'invited'>('all');
+  // LABIB: the members panel (item 80): the admins of a Business or Scale team (by the plan's id) get each member's
+  // status and last activity and may suspend one; Team keeps this list as it was. The backend checks both by id.
+  const panel = admin && cloudTeamHasMemberPanel(team.plan);
+  const suspendedCount = rows.filter((r) => r.suspended).length;
+  const [tab, setTab] = useState<'all' | 'invited' | 'suspended'>('all');
   const [query, setQuery] = useState('');
   const [removing, setRemoving] = useState<{ id: string; email: string; invited: boolean } | null>(null);
+  const [suspending, setSuspending] = useState<{ id: string; email: string } | null>(null);
   const shown = rows
-    .filter((r) => (tab === 'invited' ? r.invited : admin || !r.invited))
+    .filter((r) => (tab === 'invited' ? r.invited : tab === 'suspended' ? r.suspended : admin || !r.invited))
     .filter((r) => !query.trim() || r.email.toLowerCase().includes(query.trim().toLowerCase()));
   const everyone = admin ? rows.length : rows.filter((r) => !r.invited).length;
   return (
     <SettingsGroup title={tr('labib.team.people')} anchor={TEAM_PEOPLE_TITLE} bare>
+      {/* LABIB: the person asking is suspended on this team (item 80) */}
+      {team.suspended ? (
+        <p role="status" className="mb-3 flex items-start gap-2 rounded-card bg-surface-2 px-4 py-3 text-copy leading-5 text-fg">
+          <Icon icon={AlertTriangle} size={15} className="mt-0.5 shrink-0 text-warning" />
+          <span>{tr('labib.team.youSuspended')}</span>
+        </p>
+      ) : null}
       <div className="squircle overflow-hidden rounded-card bg-surface shadow-raised">
         <div className="flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-3 py-2.5">
           {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
@@ -329,6 +343,7 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
             items={[
               { id: 'all' as const, label: tr('labib.team.everyone'), extra: <span className="text-muted tabular-nums">{everyone}</span> },
               ...(admin && invitedCount ? [{ id: 'invited' as const, label: tr('labib.team.invited'), extra: <span className="text-muted tabular-nums">{invitedCount}</span> }] : []),
+              ...(admin && suspendedCount ? [{ id: 'suspended' as const, label: tr('labib.team.suspendedTab'), extra: <span className="text-muted tabular-nums">{suspendedCount}</span> }] : []),
             ]} />
           <span className="flex-1" />
           <label className="relative w-56 max-w-[45%]">
@@ -337,9 +352,18 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('labib.team.search')} aria-label={tr('labib.team.search')} className="h-7 w-full ps-8 text-ui" spellCheck={false} />
           </label>
         </div>
+        {panel && shown.length ? (
+          <div className={cn(PANEL_GRID, 'border-b border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] py-1.5 text-note text-muted')}>
+            <span>{tr('labib.team.col.member')}</span>
+            <span>{tr('labib.team.col.role')}</span>
+            <span>{tr('labib.team.col.status')}</span>
+            <span>{tr('labib.team.col.lastActive')}</span>
+            <span />
+          </div>
+        ) : null}
         {shown.map((r) => {
           const role = team.people.find((m) => m.id === r.id)?.role ?? 'member';
-          const spin = !!(busy[busyKey(`role-${r.id}`, team.id)] || busy[busyKey(`remove-${r.id}`, team.id)] || busy[busyKey(`resend-${r.id}`, team.id)] || busy[busyKey(`revoke-${r.id}`, team.id)]);
+          const spin = !!(busy[busyKey(`suspend-${r.id}`, team.id)] || busy[busyKey(`role-${r.id}`, team.id)] || busy[busyKey(`remove-${r.id}`, team.id)] || busy[busyKey(`resend-${r.id}`, team.id)] || busy[busyKey(`revoke-${r.id}`, team.id)]);
           const menu: (MenuItem | 'separator')[] = r.invited ? [
             { label: tr('labib.team.resend'), icon: RefreshCw, onSelect: () => void resendInvite(team.id, r.id) },
             { label: tr('labib.team.copyEmail'), icon: Copy, onSelect: () => copy(r.email) },
@@ -350,11 +374,17 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
             { label: tr(role === 'admin' ? 'labib.team.makeMember' : 'labib.team.makeAdmin'), icon: User, onSelect: () => void setMemberRole(team.id, r.id, role === 'admin' ? 'member' : 'admin') },
             { label: tr('labib.team.copyEmail'), icon: Copy, onSelect: () => copy(r.email) },
             'separator',
+            // LABIB: the members panel: suspend (never the owner), and let back in on any plan (a team that moved down keeps the way back)
+            ...(r.suspended ? [{ label: tr('labib.team.unsuspend'), icon: Play, onSelect: () => void suspendMember(team.id, r.id, false) }]
+              : panel && !r.owner ? [{ label: tr('labib.team.suspend'), icon: Pause, onSelect: () => setSuspending({ id: r.id, email: r.email }) }] : []),
             // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
             { label: tr('labib.team.removeFrom', { team: iso(team.name) }), icon: Trash2, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: false }) },
           ];
+          const status = r.invited ? <Badge tone={r.expired ? 'danger' : 'warning'}>{tr(r.expired ? 'labib.team.expired' : 'labib.team.pending')}</Badge>
+            : r.suspended ? <Badge tone="danger">{tr('labib.team.suspended')}</Badge>
+            : <Badge tone="success">{tr('labib.team.active')}</Badge>;
           return (
-            <div key={r.id} className={cn(ROW_GRID, 'border-t border-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] first-of-type:border-t-0')}>
+            <div key={r.id} className={cn(panel ? PANEL_GRID : ROW_GRID, 'border-t border-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] first-of-type:border-t-0')}>
               <div className="flex min-w-0 items-center gap-3">
                 <PersonAvatar email={r.email} dashed={r.invited} {...(r.you && view.account ? { name: view.account.name, photoUrl: view.account.photoUrl } : {})} />
                 <div className="min-w-0">
@@ -363,7 +393,7 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
                     <bdi dir="ltr" className="selectable truncate">{r.email}</bdi>
                     {r.you ? <span className="shrink-0 font-normal text-muted">{tr('labib.team.you')}</span> : null}
                   </p>
-                  {r.invited ? <p className={cn('truncate text-note leading-4', r.expired ? 'text-warning' : 'text-muted')}>{r.line}</p> : null}
+                  {r.invited || panel ? <p className={cn('truncate text-note leading-4', r.expired ? 'text-warning' : 'text-muted')}>{r.line}</p> : null}
                 </div>
               </div>
               <div className="justify-self-start">
@@ -373,9 +403,9 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
               </div>
               <div className="justify-self-start">
                 {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
-                {r.invited ? <Badge tone={r.expired ? 'danger' : 'warning'}>{tr(r.expired ? 'labib.team.expired' : 'labib.team.pending')}</Badge>
-                  : <span className="text-ui text-muted tabular-nums">{r.line}</span>}
+                {panel || r.invited || r.suspended ? status : <span className="text-ui text-muted tabular-nums">{r.line}</span>}
               </div>
+              {panel ? <span className="truncate text-ui text-muted tabular-nums">{r.invited ? '—' : r.lastActive || tr('labib.team.neverActive')}</span> : null}
               <div className="flex justify-end">
                 {spin ? <Spinner size={14} className="text-muted" /> : admin && !r.you ? (
                   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
@@ -389,7 +419,29 @@ export function PeopleGroup({ view, t }: { view: CloudAccountView; t: CloudTeamV
         {!shown.length ? <p className="px-4 py-6 text-center text-copy text-muted">{query ? tr('labib.team.noMatch', { query: iso(query) }) : tr('labib.team.empty')}</p> : null}
       </div>
       <RemoveDialog view={view} t={t} removing={removing} onClose={() => setRemoving(null)} />
+      <SuspendDialog team={team} suspending={suspending} onClose={() => setSuspending(null)} />
     </SettingsGroup>
+  );
+}
+
+/** LABIB: the members panel (item 80): suspending someone says what they lose and keep, and is undone from the same menu. */
+function SuspendDialog({ team, suspending, onClose }: { team: CloudTeamView['team']; suspending: { id: string; email: string } | null; onClose: () => void }) {
+  const busy = useCloud((s) => s.busy);
+  const confirm = async () => { if (suspending && await suspendMember(team.id, suspending.id, true)) onClose(); };
+  return (
+    <Dialog
+      open={!!suspending}
+      onClose={onClose}
+      size="md"
+      title={tr('labib.team.suspendQ', { email: iso(suspending?.email ?? '') })}
+      description={tr('labib.team.suspendLoses', { team: iso(team.name) })}
+      footer={(
+        <>
+          <Button variant="ghost" onClick={onClose}>{tr('labib.acct.cancel')}</Button>
+          <Button variant="danger" loading={!!(suspending && busy[busyKey(`suspend-${suspending.id}`, team.id)])} onClick={() => void confirm()}>{tr('labib.team.suspend')}</Button>
+        </>
+      )}
+    />
   );
 }
 
