@@ -49,7 +49,7 @@ export interface MockOptions {
   /** `?apps=none`: nothing connected yet; `?apps=one`: one Gmail; `?apps=many`: fifteen apps connected; `?apps=accounts`: two Gmail accounts and three Google Calendars */
   appsSeed?: 'none' | 'one' | 'many' | 'accounts';
   /** `?settings=providers` (any section) opens Settings there */
-  settings?: SettingsSection;
+  settings?: SettingsSection | 'whats-new' /* LABIB: About scrolled to its What's new part, as the tray's link does */;
   /** `?threads=1` opens the side panel on its Threads tab, with one thread unread */
   threads: boolean;
   /** `?unread=1`: Ledger pinned, with a reply you haven't seen (its tile's blue dot; its chat's NEW line) */
@@ -106,7 +106,7 @@ export interface MockOptions {
 }
 
 const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser' /* LABIB: the Browser tab */];
-const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'shares', 'folders']; // LABIB: `?settings=shares`, Settings › Shared pages; `?settings=folders`, the folders agents may use
+const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'storage', 'about', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'shares', 'folders']; // LABIB: `?settings=shares`, Settings › Shared pages; `?settings=folders`, the folders agents may use
 
 export function readOptions(): MockOptions {
   const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
@@ -128,7 +128,7 @@ export function readOptions(): MockOptions {
     groupsFilm: q.get('groups') === 'film',
     appsKey: q.get('apps') !== 'onboarding',
     appsSeed: (['none', 'one', 'many', 'accounts'] as const).find((x) => x === q.get('apps')),
-    settings: SECTIONS.find((x) => x === q.get('settings')) ?? (q.get('settings') === 'cloud' ? 'billing' : undefined),
+    settings: SECTIONS.find((x) => x === q.get('settings')) ?? (q.get('settings') === 'cloud' ? 'billing' : q.get('settings') === 'whats-new' ? 'whats-new' : undefined), // LABIB: What's new is About's part (wave 5 #7)
     threads: q.get('threads') === '1',
     unread: q.get('unread') === '1',
     editor: q.get('editor') === '1',

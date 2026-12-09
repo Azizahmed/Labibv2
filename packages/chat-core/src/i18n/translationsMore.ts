@@ -92,7 +92,7 @@ const ar: Messages = {
   'settings.page.devices': 'الأجهزة',
   'settings.page.devices.desc': 'الهواتف وأجهزة الكمبيوتر المقترنة بـ {thisMachine}.',
   'settings.page.about': 'حول',
-  'settings.page.about.desc': 'الإصدار والتحديثات والروابط.',
+  'settings.page.about.desc': 'الإصدار والتحديثات والروابط وما الجديد.', // LABIB: What’s new is About’s part (wave 5 #7)
   'settings.page.whats-new': 'ما الجديد',
   'settings.page.whats-new.desc': 'ما جلبه كل تحديث، الأحدث أولًا.',
   'settings.page.storage': 'التخزين',

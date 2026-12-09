@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import * as groups from '../src/settingsGroups';
-import { SETTINGS_GROUPS, settingsGroupLabel, settingsGroupOf, settingsGroupPages } from '../src/settingsGroups';
+import { SETTINGS_FOOT_PAGE, SETTINGS_GROUPS, settingsGroupLabel, settingsGroupOf, settingsGroupPages } from '../src/settingsGroups';
 import { SETTINGS_GROUPS_AR, SETTINGS_GROUPS_EN } from '../src/settingsGroups/strings';
 import { installTranslations } from '../src/i18n';
 
@@ -23,7 +23,8 @@ describe('the four groups', () => {
     expect(SETTINGS_GROUPS.map((g) => g.id)).toEqual(['general', 'account', 'agents', 'integrations']);
     expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['General settings & info', 'Account & administration', 'Agent capabilities', 'Integrations & data']);
     const pages = (id: string) => SETTINGS_GROUPS.find((g) => g.id === id)!.pages;
-    expect(pages('general')).toEqual(['general', 'appearance', 'about', 'whats-new']);
+    // About left the group for the column's foot, What's new inside it (wave 5 #7, #11)
+    expect(pages('general')).toEqual(['general', 'appearance']);
     // Account, Billing, Usage, Permissions, Workspace as he listed them; Team (only on a team) after
     expect(pages('account')).toEqual(['account', 'billing', 'usage', 'permissions', 'workspace', 'team']);
     expect(pages('agents')).toEqual(['providers', 'instructions', 'voice', 'computer', 'folders']);
@@ -38,13 +39,20 @@ describe('the four groups', () => {
     expect(settingsGroupOf('nowhere')).toBeNull();
   });
 
+  it('leave About alone at the foot, in no group, and have no What’s new page (wave 5 #7, #11)', () => {
+    expect(SETTINGS_FOOT_PAGE).toBe('about');
+    expect(settingsGroupOf('about')).toBeNull();
+    expect(SETTINGS_GROUPS.flatMap((g) => g.pages)).not.toContain('whats-new');
+    expect(SETTINGS_GROUPS.flatMap((g) => g.pages)).not.toContain('about');
+  });
+
   it('list only the pages that show here', () => {
     expect(settingsGroupPages('account', (p) => p !== 'team' && p !== 'workspace')).toEqual(['account', 'billing', 'usage', 'permissions']);
     expect(settingsGroupPages('agents', (p) => p !== 'computer' && p !== 'folders')).toEqual(['providers', 'instructions', 'voice']);
   });
 
   it('have no tabs left: no tab row, no tab keys, no tab kept per section', () => {
-    expect(Object.keys(groups).sort()).toEqual(['SETTINGS_GROUPS', 'settingsGroupLabel', 'settingsGroupOf', 'settingsGroupPages']);
+    expect(Object.keys(groups).sort()).toEqual(['SETTINGS_FOOT_PAGE', 'SETTINGS_GROUPS', 'settingsGroupLabel', 'settingsGroupOf', 'settingsGroupPages']);
     expect(readdirSync(join(__dirname, '../src/settingsGroups')).sort()).toEqual(['index.ts', 'model.ts', 'strings.ts']);
     expect(Object.keys(SETTINGS_GROUPS_EN).some((k) => k.includes('tabs'))).toBe(false);
   });

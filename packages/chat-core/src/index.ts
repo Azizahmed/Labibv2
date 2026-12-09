@@ -47,6 +47,7 @@ export * from './mathDelimiters';
 export * from './usage';
 export * from './limits';
 export * from './credits';
+export * from './origin'; // LABIB: the project Labib started from, credited in View credits
 export * from './images';
 export * from './appMark';
 export * from './cloud';

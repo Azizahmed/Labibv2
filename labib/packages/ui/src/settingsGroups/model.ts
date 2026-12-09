@@ -19,7 +19,8 @@ export interface SettingsGroup {
 }
 
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
-  { id: 'general', pages: ['general', 'appearance', 'about', 'whats-new'] },
+  // About sits alone under the groups (SETTINGS_FOOT_PAGE), and What's new is a part of it (wave 5, #7 and #11)
+  { id: 'general', pages: ['general', 'appearance'] },
   // the workspace's own page (only where this computer keeps workspaces), then Team (only on a team)
   { id: 'account', pages: ['account', 'billing', 'usage', 'permissions', 'workspace', 'team'] },
   // "Agents" is the page whose id is `providers`; "Computer use" is `computer`; Folders: the folders agents may open
@@ -29,10 +30,16 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { id: 'integrations', pages: ['apps', 'channels', 'devices', 'vault', 'storage', 'import', 'shares', 'transfer'] },
 ];
 
+/**
+ * The page that sits alone at the very bottom of the column, outside the four groups and set apart from them (the
+ * owner's ask, wave 5 #11): About, which holds What's new and the credits too (#7).
+ */
+export const SETTINGS_FOOT_PAGE = 'about';
+
 /** the group's name, in the interface's language */
 export const settingsGroupLabel = (id: SettingsGroupId): string => t(`labib.settings.group.${id}`);
 
-/** the group a page is in (null for a page no group has) */
+/** the group a page is in (null for a page no group has: About, at the foot) */
 export function settingsGroupOf(page: string): SettingsGroup | null {
   return SETTINGS_GROUPS.find((g) => g.pages.includes(page)) ?? null;
 }

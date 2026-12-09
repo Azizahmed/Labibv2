@@ -10,6 +10,7 @@
  */
 import { VOICE_MODELS } from '@appubot/protocol';
 import list from './credits.json';
+import { ORIGIN } from './origin';
 
 export type CreditKind = 'code' | 'asset' | 'service';
 
@@ -31,7 +32,8 @@ export interface Credit {
 
 export const CREDITS: Credit[] = list as Credit[];
 
-export interface CreditGroup { kind: CreditKind | 'models'; title: string; line: string; credits: Credit[] }
+/** `origin`: the project Labib started from (origin.ts), first, with its NOTICE and licence shown in full */
+export interface CreditGroup { kind: CreditKind | 'models' | 'origin'; title: string; line: string; credits: Credit[] }
 
 /** A speech model as a credit: who made it and under which licence, linked to its model card. */
 export function modelCredits(): Credit[] {
@@ -45,6 +47,8 @@ export function modelCredits(): Credit[] {
 export function creditGroups(): CreditGroup[] {
   const of = (kind: CreditKind) => CREDITS.filter((c) => c.kind === kind);
   const groups: CreditGroup[] = [
+    // LABIB: the project Labib started from, the one place its name is shown (wave 5 #8)
+    { kind: 'origin', title: 'Started from', line: 'The project Labib began as. Its licence and notice are below, in full.', credits: [ORIGIN] },
     { kind: 'code', title: 'Built on', line: 'Code and designs ported into Labib. Each keeps its own licence.', credits: of('code') },
     { kind: 'service', title: 'Runs on', line: 'What the apps are built with and talk to.', credits: of('service') },
     { kind: 'asset', title: 'Fonts and icons', line: 'The logos of agents and apps are their owners’, shown only to name them.', credits: of('asset') },
