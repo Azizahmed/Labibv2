@@ -25,6 +25,8 @@ export interface Ctx {
   connectTicketSecret: Uint8Array | null;
   /** how a wait sleeps (tests make it instant) */
   sleep: (ms: number) => Promise<void>;
+  /** how the operator panel asks each host for its health (`GET /v1/info`); unset: the global `fetch`. Tests pass a fake. */
+  hostFetch?: typeof fetch;
 }
 
 /** the token a cloud computer authenticates to this backend with (heartbeat, relay pass): `bk_<computer id>.<mac>` */

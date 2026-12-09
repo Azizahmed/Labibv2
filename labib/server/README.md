@@ -63,6 +63,7 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `TRUST_PROXY` | how many proxies in front append to `X-Forwarded-For` (CranL: 1). The client address is read that many entries from the right, as the relay does; default 1 in production, 0 (the socket) elsewhere |
 | `JOIN_URL` | the origin of join and invite links (`/j/<code>`, `/invite`). Default: `PUBLIC_URL`, since this server serves both |
 | `ALERT_ACCOUNTS` | Labib's operator accounts (emails): their own computers get a `credit_low` notice, at most once a day, when the compute provider's prepaid credit runs low. Customers never see it |
+| `PANEL_OPERATORS` | who may sign in to the operator panel at `/panel` (emails, comma separated; `email=viewer` for a read-only role, the default is `owner`). Empty (the default): no panel, every `/panel` address answers 404. See "The operator panel" below |
 
 Also: `PUBLIC_URL` / `WEB_URL` (default the brand's `SITE.api` and `SITE.web`), `APP_SCHEME`, `CRANL_WEBHOOK_SECRET`, `COMPUTER_PORT`, `COMPUTER_IMAGE_REVISION`, `TRIAL_DAYS`,
 `IDLE_MINUTES`, `KEEP_DAYS_AFTER_END`, `GRACE_DAYS`, the rate limits, `RUN_WORKER`.
@@ -72,6 +73,25 @@ Things you set up by hand at the providers:
 1. **EdfaPay dashboard** -> Configuration -> Webhook: URL `https://run.labib.bot/v1/webhooks/edfapay`, a secret (that is `EDFAPAY_WEBHOOK_SECRET`), events for transactions. Ask EdfaPay support to enable recurring (card token) payments for the merchant.
 2. **CranL**: a project in `riyadh-1`; an API key with a spend cap; (optionally) an account webhook `POST /api/v1/sandboxes/webhooks` to `.../v1/webhooks/cranl` for `sandbox.*` and `credit.*`; prepaid credit (the worker logs `ALERT` when it runs low).
 3. **DNS**: `run.labib.bot` to this app on CranL (PLAN.md, section 7, question 12).
+
+## The operator panel (`/panel`)
+
+Labib's own panel for running the business, served by this server (`src/panel`): an overview (customers, paying
+customers, monthly income), customers and teams (plan, status, members), payments as recorded here, each host's health
+(hostd `GET /v1/info`), and an audit log. Arabic and English. It is in this server, not an app beside it, because it reads
+the same tables through the same repository and deploys with it; nothing new holds the database's address.
+
+- **Who gets in**: three checks on every request, each made here against ids. An account session (the usual sign-in), that
+  account's email in `PANEL_OPERATORS`, and a panel session opened with an authenticator code (TOTP). Anyone else gets the
+  same 404 as an address that doesn't exist. The panel session lasts 12 hours, 30 minutes idle.
+- **Enrol an authenticator**: `pnpm --filter @labib/server panel-enrol <email> [--replace]`, run where the server runs.
+  Like the refund there is no HTTP route for it. The secret is printed once and kept sealed under `SERVER_SECRET`, so
+  rotating that secret means enrolling again.
+- **What it changes**: one thing, suspending a customer or lifting it (owner role; the operator types the customer's email
+  and a reason). Refunds stay on the `refund` command. Every sign-in, refused code and change is a row in `panel_audit`.
+- **What it never shows**: chats and agent memory are not in this database; tokens, card tokens, computer keys and
+  addresses are never put on a page (`panel/service.ts` names every field it returns; `test/panel.test.ts` checks it).
+- Next: hosts in the database and one-command enrolment, `docs/design/panel-hosts.md`.
 
 ## Where it runs (CranL, test deploy since 2026-11-26)
 

@@ -214,6 +214,7 @@ Each package is private ESM, run as source, and tested with `pnpm --filter @labi
 - Tables are created at startup (`CREATE TABLE IF NOT EXISTS`); there are no migration files.
 - Local run: `cp .env.example .env`, then either set `MEMORY_DB=1` or point at a Postgres, then `pnpm --filter @labib/server dev`. Sign-in codes are printed in the log.
 - The EdfaPay and CranL adapters have never been run against the live services.
+- The operator panel is `src/panel` (`routes.ts`, `service.ts`, `pages.ts`, `totp.ts`), at `/panel`: off unless `PANEL_OPERATORS` is set; an operator is an account session, an email on that list and a TOTP code (`panel-enrol` command). It changes one thing (suspend) and writes `panel_audit`. Its pages are plain HTML forms with their own `P` strings table (Arabic and English), no script. Hosts in the database come next: `docs/design/panel-hosts.md`.
 - The test checkout page works only with fake payments, outside production, and for `TEST_CHECKOUT_EMAILS`.
 
 **Relay:**
