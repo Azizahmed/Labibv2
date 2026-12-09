@@ -23,6 +23,6 @@ describe('voice settings saved by another version', () => {
   it('takes a model it doesn’t know as the default instead of resetting every setting', () => {
     const s = load({ sttModel: 'a-newer-model', language: 'auto', ttsModel: 'a-newer-voice', voice: 'nova', telegramVoiceReplies: true });
     expect(s.theme).toBe('dark');
-    expect(s.voice).toMatchObject({ sttModel: 'parakeet-unified-en', ttsModel: 'supertonic-3', voice: 'F1' });
+    expect(s.voice).toMatchObject({ sttModel: 'cohere-transcribe-2-nano' /* LABIB: the hearing model people get */, ttsModel: 'supertonic-3', voice: 'F1' });
   });
 });

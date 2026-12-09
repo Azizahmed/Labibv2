@@ -14,9 +14,9 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FileAttachment, SpeechLanguage, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceStatus, VoiceTtsModelId } from '@appubot/protocol';
+import type { FileAttachment, SpeechLanguage, SpeechVoice, VoiceModelId, VoiceOffer, VoiceSttModelId, VoiceStatus, VoiceTtsModelId } from '@appubot/protocol';
 import {
-  DEFAULT_VOICE_TTS_MODEL, VOICE_MAX_SECONDS, VOICE_MODELS, VOICE_PCM_RATE, VOICE_SPEAK_MAX_CHARS, VOICE_STT_MODEL_IDS, VOICE_TTS_MODEL_IDS, VOICE_WARM_MS,
+  VOICE_MAX_SECONDS, VOICE_MODELS, VOICE_OFFER, VOICE_PCM_RATE, VOICE_SPEAK_MAX_CHARS, VOICE_WARM_MS,
   sttLanguageFor, voiceFor, voiceModelInfo,
 } from '@appubot/protocol';
 import { speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
@@ -30,6 +30,7 @@ import { VoiceModelsStore } from './voiceModels';
 import { HostVoiceEngine, VoiceEngineError } from './voiceEngine';
 import { TTS_LIVE_STEPS } from './voiceHostCore';
 import { VoiceCloudService } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { VoiceSpeechService } from './voiceSpeech'; // LABIB: spoken replies from Labib's server
 
 export interface TranscribeInput {
   audio: Uint8Array;
@@ -106,9 +107,12 @@ export class VoiceService {
   private prefetchTimer: NodeJS.Timeout | undefined;
   /** LABIB: cloud voice by API (voiceCloud.ts): the providers in Settings › Voices, and the fallback to this computer */
   readonly cloud: VoiceCloudService;
+  /** LABIB: spoken replies from Labib's server, within the account's minutes (voiceSpeech.ts) */
+  readonly speech: VoiceSpeechService;
 
   constructor(private ctx: CoreCtx) {
     this.cloud = new VoiceCloudService(ctx); // LABIB: cloud voice by API
+    this.speech = new VoiceSpeechService(ctx); // LABIB
     this.store = new VoiceModelsStore({
       root: join(agentDirOf(ctx.paths), 'voice-models'),
       fetch: () => ctx.deps.fetch ?? fetch,
@@ -132,6 +136,29 @@ export class VoiceService {
     this.prefetchTimer.unref?.();
   }
 
+  /** LABIB: what people get of the models and providers (`VOICE_OFFER`: one hearing model, Labib's server speaks) */
+  private offer(): VoiceOffer { return this.ctx.deps.voiceOffer ?? VOICE_OFFER; }
+
+  /** LABIB: the hearing model in use: the one Settings picks when it is offered, else the first offered */
+  private sttPick(): VoiceSttModelId {
+    const { stt } = this.offer();
+    const picked = this.ctx.s.settings.get().voice.sttModel;
+    return stt.includes(picked) ? picked : stt[0]!;
+  }
+
+  /** LABIB: the local voice in use, when one is offered (none today: Labib's server speaks) */
+  private ttsPick(): VoiceTtsModelId | null {
+    const { tts } = this.offer();
+    const picked = this.ctx.s.settings.get().voice.ttsModel;
+    return picked && tts.includes(picked) ? picked : tts[0] ?? null;
+  }
+
+  /** LABIB: the models this computer fetches and keeps ready: the hearing model where it hears, and an offered voice */
+  private wanted(rt: { supported: boolean }, only?: 'voice' | 'speech'): VoiceModelId[] {
+    const tts = this.ttsPick();
+    return [...(rt.supported && only !== 'voice' ? [this.sttPick()] : []), ...(tts && only !== 'speech' ? [tts] : [])];
+  }
+
   /** where the models fetched by themselves are written down: each only once, so one someone removed stays removed */
   private get prefetchedFile(): string { return join(this.ctx.paths.dataDir, 'voice-prefetched.json'); }
 
@@ -147,10 +174,9 @@ export class VoiceService {
   prefetch(): void {
     const rt = this.runtime();
     if (!rt.speaks) return;
-    const v = this.ctx.s.settings.get().voice;
     const done = this.prefetched();
     const before = done.size;
-    for (const id of [...(rt.supported ? [v.sttModel] : []), v.ttsModel ?? DEFAULT_VOICE_TTS_MODEL] as VoiceModelId[]) {
+    for (const id of this.wanted(rt)) { // LABIB: what is offered
       const phase = this.store.state(id).phase;
       if (phase === 'ready') { done.add(id); continue; }
       if (done.has(id) || phase === 'downloading') continue;
@@ -178,14 +204,16 @@ export class VoiceService {
       ...(reason ? { reason } : {}),
       ...(speakOnly ? { speaks: true } : {}),
       // a computer that only speaks lists its voices alone
-      models: VOICE_MODELS.filter((m) => !speakOnly || m.kind === 'tts').map((m) => ({ id: m.id, kind: m.kind, name: m.name, bytes: m.bytes, ...this.store.state(m.id) })),
+      // LABIB: only what people get (`VOICE_OFFER`): the one hearing model, and a local voice once one is offered
+      models: VOICE_MODELS.filter((m) => (m.kind === 'stt' ? this.offer().stt as readonly string[] : this.offer().tts as readonly string[]).includes(m.id)).filter((m) => !speakOnly || m.kind === 'tts').map((m) => ({ id: m.id, kind: m.kind, name: m.name, bytes: m.bytes, ...this.store.state(m.id) })),
       busy: { stt: this.busy.stt > 0, tts: this.busy.tts > 0 },
     };
   }
 
   /** the model this kind needs with the current settings is downloaded and the runtime is here */
   ready(kind: 'stt' | 'tts'): boolean {
-    if (this.cloud.using(kind)) return true; // LABIB: a cloud provider hears or speaks: no model needed here
+    if (this.offer().providers && this.cloud.using(kind)) return true; // LABIB: a cloud provider hears or speaks: no model needed here
+    if (kind === 'tts' && this.offer().server) return true; // LABIB: Labib's server speaks (and a reply it can't speak is shown as text)
     const rt = this.runtime();
     return kind === 'stt' ? rt.supported && !!this.sttModel() : rt.speaks && !!this.ttsModel();
   }
@@ -227,8 +255,7 @@ export class VoiceService {
   prepare(only?: 'voice' | 'speech'): VoiceStatus {
     const rt = this.runtime();
     if (!rt.speaks) return this.status();
-    const v = this.ctx.s.settings.get().voice;
-    for (const id of [...(rt.supported && only !== 'voice' ? [v.sttModel] : []), ...(only !== 'speech' ? [v.ttsModel ?? DEFAULT_VOICE_TTS_MODEL] : [])] as VoiceModelId[]) {
+    for (const id of this.wanted(rt, only)) { // LABIB: what is offered
       const st = this.store.state(id).phase;
       if (st === 'missing' || st === 'error') this.fetchModel(id);
     }
@@ -236,7 +263,9 @@ export class VoiceService {
   }
 
   async transcribe(o: TranscribeInput): Promise<TranscribeResult> {
-    // LABIB: the cloud provider Settings › Voices picks hears it; with none, or when it fails, this computer does
+    // LABIB: this computer hears (the one hearing model people get). Where a person's own providers are offered: the
+    // one Settings › Voices picks hears it; with none, or when it fails, this computer does
+    if (!this.offer().providers) return this.transcribeHere(o);
     return this.cloud.transcribe(o, (x) => this.decode(x), (x) => this.transcribeHere(x));
   }
 
@@ -324,22 +353,23 @@ export class VoiceService {
    * 'en-US' is 'en'. A model that takes none gets ''.
    */
   private sttLanguage(model: VoiceSttModelId, asked?: string): string {
-    const lang = sttLanguageFor(model, asked ?? this.ctx.s.settings.get().voice.language);
+    // LABIB: a model that must be told the language (the Nano) and wasn't: the computer's own
+    const lang = sttLanguageFor(model, asked ?? this.ctx.s.settings.get().voice.language, this.ctx.deps.systemLanguage?.());
     return lang === 'auto' ? '' : lang;
   }
 
   /** the speech-to-text model to use: the one picked in Settings, else another one already here */
   private sttModel(): VoiceSttModelId | null {
-    const picked = this.ctx.s.settings.get().voice.sttModel;
+    const picked = this.sttPick(); // LABIB: of the ones offered
     if (this.store.onDisk(picked)) return picked;
-    return VOICE_STT_MODEL_IDS.find((id) => this.store.onDisk(id)) ?? null;
+    return this.offer().stt.find((id) => this.store.onDisk(id)) ?? null;
   }
 
   /** the voice model to read with: the one picked in Settings, else another one already here */
   private ttsModel(): VoiceTtsModelId | null {
-    const picked = this.ctx.s.settings.get().voice.ttsModel ?? DEFAULT_VOICE_TTS_MODEL;
-    if (this.store.onDisk(picked)) return picked;
-    return VOICE_TTS_MODEL_IDS.find((id) => this.store.onDisk(id)) ?? null;
+    const picked = this.ttsPick(); // LABIB: of the ones offered (none today)
+    if (picked && this.store.onDisk(picked)) return picked;
+    return this.offer().tts.find((id) => this.store.onDisk(id)) ?? null;
   }
 
   private engine(): VoiceEngine {
@@ -371,8 +401,16 @@ export class VoiceService {
   }
 
   /** LABIB: what `o` says: read by the cloud provider Settings › Voices picks (voiceCloud.ts), else (or when it fails, with a `notice`) here */
-  private read(o: SpeakInput): Promise<{ reading: Reading; words: string; notice?: string }> {
-    return this.cloud.read(o, (x) => this.readHere(x));
+  private async read(o: SpeakInput): Promise<{ reading: Reading; words: string; notice?: string }> {
+    const offer = this.offer();
+    if (!offer.server) return offer.providers ? this.cloud.read(o, (x) => this.readHere(x)) : this.readHere(o);
+    // LABIB: Labib's server reads it, within the account's minutes. When it can't, an offered local voice that is
+    // downloaded reads instead (the slot for one: `VOICE_OFFER.tts`); with none, the failure stands
+    // (`voice_unavailable`) and whoever asked shows the reply as text.
+    try { return await this.speech.read(o); } catch (e) {
+      if (!(e instanceof RpcError) || e.code !== 'voice_unavailable' || !this.runtime().speaks || !this.ttsModel()) throw e;
+      return { ...(await this.readHere(o)), notice: e.message };
+    }
   }
 
   /** what `o` says, as words and as samples (LABIB: this computer's own reading, `read` before cloud voice) */

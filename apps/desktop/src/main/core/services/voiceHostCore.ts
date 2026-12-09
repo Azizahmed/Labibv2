@@ -6,7 +6,7 @@
  * Pure apart from loading the addon (`loadAddon`, injected in tests), and self-contained: the host bundle carries no
  * app code but this, so nothing here imports beyond node:*.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 // LABIB: Saudi Arabic speech (Nabra 82M and 7M) and better Arabic hearing
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
@@ -244,9 +244,12 @@ export class VoiceHostCore {
             ...common,
           },
         };
-      case 'cohere':
+      case 'cohere': {
         // its weights are in encoder.int8.onnx.data beside it, found by onnxruntime
-        return { featConfig, modelConfig: { cohereTranscribe: { encoder: join(dir, 'encoder.int8.onnx'), decoder: join(dir, 'decoder.int8.onnx'), language: language || 'en', usePunct: 1, useItn: 1 }, tokens, ...common } };
+        // LABIB: Cohere Transcribe 2 Nano's package (int4) names its files `encoder.onnx` and `decoder.onnx`
+        const part = (name: string) => join(dir, existsSync(join(dir, `${name}.onnx`)) ? `${name}.onnx` : `${name}.int8.onnx`);
+        return { featConfig, modelConfig: { cohereTranscribe: { encoder: part('encoder'), decoder: part('decoder'), language: language || 'en', usePunct: 1, useItn: 1 }, tokens, ...common } };
+      }
       case 'qwen3':
         return {
           featConfig,

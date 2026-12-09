@@ -4,8 +4,9 @@
 // (components/ui) and theme tokens. Settings: the voice (with a sample), the bot's reasoning effort, the language
 // Whisper hears and the microphone. Hanging up ends voice mode, then the window closes (`onEnd`).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { findVoiceModel, voiceFor, type Bot, type Settings, type Thread } from '@appubot/protocol';
-import { languageChoices, pickedModel, shownLanguage } from '@appubot/chat-core';
+import { VOICE_OFFER, findVoiceModel, voiceFor, type Bot, type Settings, type Thread } from '@appubot/protocol';
+import { heardWith } from '../models'; // LABIB
+import { languageChoices, pickedModel } from '@appubot/chat-core';
 import { BotAvatar, Button, FIELD_LABEL, Select, SettingsSegmented, cn } from '../../../components/ui';
 import { Mic, MicOff, PhoneOff, Play, ScrollText, Settings as SettingsIcon, Stop } from '../../../components/ui/icons';
 import { setThreadEffort, updateSettings, useThreadChoices } from '../../../lib/choices';
@@ -44,7 +45,8 @@ function clock(ms: number): string {
 }
 
 function languageLabel(code: string): string {
-  if (code === 'auto') return say('labib.chat.call.autoDetect'); // LABIB: Arabic
+  // LABIB: the hearing people get is told a language: unpicked, it is Labib's own ("Same as Labib (العربية)")
+  if (code === 'auto') return say('labib.hearing.language.app', { name: languageLabel(getLocale() === 'ar' ? 'ar' : 'en') });
   try {
     // LABIB: the language's name in the interface's language, not the system's
     return new Intl.DisplayNames([getLocale() === 'ar' ? 'ar' : navigator.language || 'en'], { type: 'language' }).of(code) ?? code;
@@ -168,11 +170,14 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
     if (now) void updateSettings({ voice: { ...now.voice, ...patch } });
   };
   const tts = pickedModel('tts', voice);
-  const voices = findVoiceModel(tts)?.voices ?? [];
+  // LABIB: Labib's server speaks: a voice is picked here only once one on the device is offered again
+  const voices = VOICE_OFFER.tts.length ? findVoiceModel(tts)?.voices ?? [] : [];
   const picked = voiceFor(tts, voice.voice);
   const pickedName = voiceNameWords(voices.find((v) => v.id === picked)?.name ?? picked); // LABIB: «صوت نسائي 1» in Arabic
   const efforts = thread?.efforts ?? [];
-  const languages = languageChoices(voice.sttModel);
+  // LABIB: the languages of the model people get; 'auto' is Labib's own language for one that can't find it itself
+  const heard = heardWith(voice, getLocale());
+  const languages = ['auto', ...languageChoices(heard.sttModel).filter((l) => l !== 'auto')];
 
   return (
     <div className="flex flex-col gap-3 px-3.5 py-3">
@@ -206,7 +211,7 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
       ) : null}
       {languages.length ? (
         <Row label={say('labib.chat.call.language')}>
-          <Select aria-label={say('labib.chat.call.language')} value={shownLanguage(voice)} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
+          <Select aria-label={say('labib.chat.call.language')} value={voice.language === 'auto' ? 'auto' : heard.language} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
             {languages.map((l) => <option key={l} value={l}>{languageLabel(l)}</option>)}
           </Select>
         </Row>

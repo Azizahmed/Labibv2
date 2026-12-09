@@ -3,11 +3,14 @@
  *   ?call=1       the call opens in the Conversation tab of the agent on screen (Appu's) (`&approval=0`: no approval waiting, so the canvas is empty)
  *   ?call=cards   …and Appu builds cards while you talk: a table (loading, then filled in), a chart, then an expense
  *                 to approve or reject (its buttons go back to the bot as `chat.ui`, as a real card's do)
+ *   ?call=text    …and the voice can't speak Appu's reply (the minutes ran out; `&speech=out|down` for the other
+ *                 reasons): the reply is written on the board with why, then a card under it
  */
 import { newId, type Message, type Part } from '@appubot/protocol';
 import { cardPart, checkProps } from '@labib/genui';
 import { openConversation } from '../features/chat/conversationTab'; // LABIB: the call in its own tab (wave 4)
 import { getState } from '../lib/store';
+import { useVoiceState } from '../features/voice/useVoiceConversation';
 import type { MockGateway } from './MockGateway';
 import { IDS } from './mockIds';
 
@@ -43,6 +46,7 @@ export function startMockCall(g: MockGateway, how: string): void {
   void openConversation(botId, { call: true }).then(() => {
     const threadId = getState().voiceMode?.threadId;
     if (threadId && how === 'cards') playCards(g, threadId);
+    if (threadId && how === 'text') playUnspoken(g, threadId);
   });
 }
 
@@ -57,4 +61,30 @@ function playCards(g: MockGateway, threadId: string): void {
   g.later(() => g.setMessagePart(threadId, agentId, 0, card('cmp_call_table', 'table', TABLE)), 1900);
   g.later(() => g.setMessagePart(threadId, agentId, 1, card('cmp_call_chart', 'chart', CHART)), 2500);
   g.later(() => g.setMessagePart(threadId, agentId, 2, card('cmp_call_approve', 'cards', APPROVAL)), 3100);
+}
+
+const REPLY_EN = [
+  'This week the team spent **1,845 SAR** across three expenses.',
+  '\n\n- Sara: client lunch, 420 SAR\n- Omar: taxi to the airport, 185 SAR\n- Lina: team dinner, 1,240 SAR',
+  '\n\nLina’s dinner is over the 1,000 SAR limit, so it needs your approval. Shall I send it to you?',
+];
+const REPLY_AR = [
+  'صرف الفريق هذا الأسبوع **1,845 ريالًا** في ثلاثة مصروفات.',
+  '\n\n- سارة: غداء مع عميل، 420 ريالًا\n- عمر: سيارة أجرة إلى المطار، 185 ريالًا\n- لينا: عشاء الفريق، 1,240 ريالًا',
+  '\n\nعشاء لينا يتجاوز حد 1,000 ريال، فهو يحتاج موافقتك. هل أرسله إليك؟',
+];
+
+/** The voice can't speak the reply: it streams onto the board as text, marked as the call's session marks it. */
+function playUnspoken(g: MockGateway, threadId: string): void {
+  const now = () => Date.now();
+  const ar = document.documentElement.lang === 'ar';
+  const reply = ar ? REPLY_AR : REPLY_EN;
+  const agentId = newId('m');
+  const speech = new URLSearchParams(location.search).get('speech');
+  const why = speech === 'out' ? 'signed_out' : speech === 'down' ? 'unreachable' : 'allowance';
+  g.later(() => g.addMessage({ id: newId('m'), threadId, role: 'user', parts: [{ type: 'text', text: ar ? 'كم صرف الفريق هذا الأسبوع؟' : 'How much did the team spend this week?', said: true } as Part], status: 'complete', via: 'desktop', createdAt: now(), updatedAt: now() }), 600);
+  g.later(() => g.addMessage({ id: agentId, threadId, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: now(), updatedAt: now() }), 900);
+  g.later(() => useVoiceState.setState((s) => ({ unspoken: { ...s.unspoken, [agentId]: why } })), 950);
+  reply.forEach((_, i) => g.later(() => g.setMessagePart(threadId, agentId, 0, { type: 'text', text: reply.slice(0, i + 1).join('') }), 1000 + i * 500));
+  g.later(() => g.setMessagePart(threadId, agentId, 1, card('cmp_call_table', 'table', TABLE)), 2600);
 }

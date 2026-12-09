@@ -118,6 +118,8 @@ export class CloudFakeBackend {
   state: FakeCloudState = 'signed-out';
   private file: FakeCloudFile = {};
   private token: string | null = null;
+  /** LABIB: spoken replies as the fake counts them: `seconds` a reading lasts (unset: by its words), `fail` the next readings */
+  voice: { available: boolean; freeSeconds: number; boughtSeconds: number; usedSeconds: number; seconds?: number; fail?: { status: number; code: string } } = { available: true, freeSeconds: 900, boughtSeconds: 0, usedSeconds: 0 };
   private signedOutByState = false;
   private notices: CloudNotice[] = [];
   private noticeSeq = 0;
@@ -432,6 +434,25 @@ export class CloudFakeBackend {
     if (path === '/auth/session') return this.json(200, session());
     if (path === '/auth/signout' && method === 'POST') { this.token = null; return this.json(200, { ok: true }); }
     if (path === '/account') return this.json(200, this.account());
+    // LABIB: spoken replies: a quiet tone as long as the words would take, counted as the real server counts
+    if (path === '/voice/allowance' && method === 'GET') return this.json(200, this.voiceAllowance());
+    if (path === '/voice/speak' && method === 'POST') {
+      const v = this.voice;
+      if (v.fail) return this.error(v.fail.status, v.fail.code, 'Spoken replies can’t be reached right now.');
+      if (!v.available) return this.error(503, 'voice_unavailable', 'Spoken replies aren’t turned on.');
+      if (this.voiceAllowance().remainingSeconds <= 0) return this.error(402, 'voice_allowance_ended', 'Your spoken replies are used up.');
+      const text = String((body as { text?: unknown } | undefined)?.text ?? '');
+      const rate = 24_000;
+      const pcm = new Int16Array(Math.round((v.seconds ?? Math.max(0.5, text.length / 15)) * rate));
+      for (let i = 0; i < pcm.length; i++) pcm[i] = Math.round(1200 * Math.sin((2 * Math.PI * 220 * i) / rate));
+      v.usedSeconds = Math.min(v.freeSeconds + v.boughtSeconds, v.usedSeconds + pcm.length / rate);
+      return this.json(200, { audio: Buffer.from(pcm.buffer).toString('base64'), sampleRate: rate, durationMs: Math.round((pcm.length / rate) * 1000), allowance: this.voiceAllowance() });
+    }
+    if (path === '/voice/checkout' && method === 'POST') {
+      // the fake has no payment page: the hour is there at once
+      this.voice.boughtSeconds += 3600;
+      return this.json(200, { checkoutUrl: 'https://cloud.test/checkout/voice-hour', sessionId: `ord_fake_${randomBytes(4).toString('hex')}` });
+    }
     if (path === '/computer') return this.json(200, this.computer());
     // the account views in one request, as the backend answers them
     if (path === '/overview' && method === 'GET') return this.json(200, { account: this.account(), computer: this.computer(), teams: this.teams.map((t) => ({ team: this.team(t), computer: this.teamComputer(t) })) });
@@ -667,6 +688,19 @@ export class CloudFakeBackend {
       return this.json(200, { status: 'checkout', checkoutUrl: `https://cloud.fake/checkout/${t.plan}:${t.interval}?team=${t.id}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
     }
     return null;
+  }
+
+  /** LABIB: `GET /voice/allowance`: the free minutes are spent first, then bought hours */
+  private voiceAllowance() {
+    const v = this.voice;
+    const freeUsed = Math.min(v.freeSeconds, v.usedSeconds);
+    const boughtUsed = Math.min(v.boughtSeconds, v.usedSeconds - freeUsed);
+    const round = (n: number) => Math.round(n * 10) / 10;
+    return {
+      available: v.available, remainingSeconds: round(v.freeSeconds - freeUsed + v.boughtSeconds - boughtUsed),
+      free: { seconds: v.freeSeconds, usedSeconds: round(freeUsed) }, bought: { seconds: v.boughtSeconds, usedSeconds: round(boughtUsed) },
+      extraHour: { amount: 1000, currency: 'SAR', display: 'SAR 10', interval: 'once' as const, taxInclusive: true },
+    };
   }
 
   private acceptInvite(b: { inviteId?: string; token?: string } | undefined): Response {

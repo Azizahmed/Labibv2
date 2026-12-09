@@ -27,6 +27,73 @@ import { CloudVoicesSettings, cloudOf, type CloudVoicesBridge, type CloudVoicesK
 import { Input } from '../../../components/ui';
 import { confirm } from '../../../lib/actions';
 import { t as say } from '../../../lib/i18n'; // LABIB: in the interface's language
+// LABIB: Settings › Voice as people get it: one hearing model nobody picks, replies spoken by Labib's server (items 76, 77)
+import { VOICE_OFFER, findVoiceModel as offeredModel } from '@appubot/protocol';
+import { HearingSettings, SpeechSettings, type SpeechSettingsKit } from '@labib/ui/SpeechSettings';
+import { ui } from '../../../lib/store';
+import { rpc } from '../../../lib/gateway';
+
+const LABIB_SPEECH_KIT: SpeechSettingsKit = { SettingsGroup, SettingRow, Button, Select, Badge };
+
+/**
+ * LABIB: Settings › Voice. Hearing runs here with the one model people get (`VOICE_OFFER`; never named, never picked:
+ * ready or one download away, and the language you speak); replies are spoken by Labib's server within the account's
+ * minutes (`voice.allowance`: what is left, an hour to add, or how to sign in). The models, voices, providers and
+ * Storage list from before stay below as `VoiceSectionBefore` until they are deleted; nobody is shown them.
+ */
+export function VoiceSection() {
+  const settings = useStore((s) => s.settings);
+  const status = useStore((s) => s.voice);
+  const allowance = useStore((s) => s.voiceAllowance);
+  const refresh = async () => {
+    // quietly: a computer from before spoken minutes has no such method, and the row says what it has
+    const a = await rpc('voice.allowance', { refresh: true }).catch(() => ({ signedIn: true, why: 'failed' as const }));
+    setState({ voiceAllowance: a });
+  };
+  // the models' state may have moved while this window wasn't listening, and the minutes are the server's to say
+  useEffect(() => {
+    void call('voice.status').then((st) => { if (st) setState({ voice: st }); });
+    void refresh();
+  }, []);
+
+  if (!settings) return <SectionLoading />;
+  const v = settings.voice;
+  const hearingId = VOICE_OFFER.stt[0];
+  const hearing = status?.supported ? status.models.find((m) => m.id === hearingId) : undefined;
+  return (
+    <div className="space-y-6">
+      <HearingSettings
+        kit={LABIB_SPEECH_KIT}
+        model={hearing}
+        reason={hearing ? undefined : status?.reason ?? (status ? st('voice.cantRun', here()) : st('voice.newer'))}
+        language={v.language ?? 'auto'}
+        languages={(hearingId ? offeredModel(hearingId)?.languages : undefined) ?? []}
+        onLanguage={(language) => updateVoice(v, { language })}
+        onDownload={() => { if (hearing) void download(hearing.id); }}
+        onCancel={() => { if (hearing) void act('voice.models.cancel', hearing.id, st('voice.couldNotCancel')); }}
+      >
+        {/* a voice message has to be heard before it can be answered: only where the computer hears */}
+        {hearing ? (
+          <SettingRow title={TELEGRAM_VOICE_TITLE} description={st('voice.telegramDesc')}>
+            <Switch label={titleWords(TELEGRAM_VOICE_TITLE)} checked={v.telegramVoiceReplies} onChange={(telegramVoiceReplies) => updateVoice(v, { telegramVoiceReplies })} />
+          </SettingRow>
+        ) : null}
+      </HearingSettings>
+      <SpeechSettings
+        kit={LABIB_SPEECH_KIT}
+        allowance={allowance}
+        onRefresh={refresh}
+        onBuy={async () => {
+          const res = await call('voice.allowance.buy', {}, { errorTitle: say('labib.speech.buy.failed') });
+          if (!res) return false;
+          void native().openExternal(res.checkoutUrl);
+          return true;
+        }}
+        onSignIn={() => ui.openSettings('account')}
+      />
+    </div>
+  );
+}
 
 // LABIB: what the cloud voices' section draws with, and how it reaches the computer
 const LABIB_CLOUD_KIT: CloudVoicesKit = { SettingsGroup, SettingRow, Button, Input, Select, Badge, row: SETTINGS_ROW, rowTitle: SETTINGS_ROW_TITLE, rowDescription: SETTINGS_ROW_DESCRIPTION };
@@ -273,7 +340,8 @@ function Storage({ models }: { models: VoiceModelStatus[] }) {
   );
 }
 
-export function VoiceSection() {
+/** LABIB: Settings › Voice as it was (every model, voice and provider to pick from): kept until the older models are deleted */
+export function VoiceSectionBefore() {
   const settings = useStore((s) => s.settings);
   const status = useStore((s) => s.voice);
   const botName = useStore((s) => selectSelectedBot(s)?.name ?? s.bots[0]?.name ?? 'Labib');

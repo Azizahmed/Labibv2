@@ -409,6 +409,7 @@ const ROWS: Row[] = [
   ['voice.accent.Saudi, female', 'Saudi, female', 'سعودية، أنثى'],
   // what each model is for (protocol VOICE_MODELS `about`), by its id
   ['voice.about.parakeet-unified-en', 'NVIDIA’s newest English model: fast and accurate, with punctuation.', 'أحدث نموذج إنجليزي من NVIDIA: سريع ودقيق، مع علامات الترقيم.'],
+  ['voice.about.cohere-transcribe-2-nano', 'Arabic and 13 more languages, fast, in a small download.', 'العربية و13 لغة أخرى، سريع، وتنزيله صغير.'],
   ['voice.about.cohere-transcribe', 'The fewest wrong words of these, in 14 languages. A big download.', 'أقل هذه النماذج أخطاءً، في 14 لغة. تنزيله كبير.'],
   ['voice.about.cohere-transcribe-arabic', 'Arabic, Gulf, Najdi, Hijazi and Egyptian among its dialects, and Arabic mixed with English. A big download.', 'العربية، ومن لهجاتها الخليجية والنجدية والحجازية والمصرية، والعربية الممزوجة بالإنجليزية. تنزيله كبير.'],
   ['voice.about.whisper-turbo', 'About 100 languages, Bengali, Tamil and Urdu among them. Slower than the others.', 'نحو 100 لغة، منها البنغالية والتاميلية والأردية. أبطأ من غيره.'],

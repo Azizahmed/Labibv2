@@ -2,7 +2,7 @@ import { loadMacRemembered, type RememberedMap } from './rememberedData';
 import { create } from 'zustand';
 import type {
   AppsStatus, Bot, Channel, Character, ComputerFrame, ComputerStatus, Device, EventPayload, FileAttachment, Message, NotificationAccess, PairingInfo,
-  PermissionRequest, Provider, Routine, Settings, Skill, Snapshot, SystemInfo, TeachSession, Thread, VoiceStatus, ProviderLimits, Group, GroupMessage,
+  PermissionRequest, Provider, Routine, Settings, Skill, Snapshot, SystemInfo, TeachSession, Thread, VoiceStatus, VoiceAllowance, ProviderLimits, Group, GroupMessage,
 } from '@appubot/protocol';
 import { currentChat, currentGroupChat, voiceThread } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
@@ -167,6 +167,8 @@ export interface AppState {
   apps: AppsStatus | null;
   /** speech on this computer: which models are downloaded or downloading (null from a server that predates it) */
   voice: VoiceStatus | null;
+  /** LABIB: the account's spoken minutes on the computer on screen (`voice.allowance`); null until asked */
+  voiceAllowance: VoiceAllowance | null;
   /** the custom characters bots can wear (the computer's library) */
   characters: Character[];
   /** the computer has characters (`characters.*`; one that predates them sends none in the snapshot) */
@@ -363,7 +365,7 @@ export function macSystemOf(s: Pick<AppState, 'system' | 'macSystem'>): SystemIn
 const initial: AppState = {
   conn: 'idle', hydrated: false,
   bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, channels: [],
-  system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, remembered: loadMacRemembered(),
+  system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, voiceAllowance: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: keptTabs.picks, chatTabs: keptTabs.tabs, unread: loadUnread(),
@@ -430,6 +432,7 @@ export function hydrate(snap: Snapshot): void {
       selectedGroupId,
       pendingPermissions: snap.pendingPermissions.filter((p) => !p.resolvedAt),
       voice: snap.voice ?? null,
+      voiceAllowance: null, // LABIB: another computer's minutes are asked for anew
       characters: snap.characters ?? [], charactersSupported: snap.characters !== undefined,
       limits: snap.limits ?? [], limitsSupported: snap.limits !== undefined,
       selectedBotId, selectedThreadId,
