@@ -3,6 +3,8 @@
  * needs Electron or a person at the keyboard, plus what the cloud needs (`cloud`, `liveScreen`, `edge`).
  */
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { createAgentRuntime } from '@appubot/agent-runtime';
 import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/core/context';
 import desktopPackage from '../../desktop/package.json';
@@ -20,6 +22,8 @@ import { createTasksHost } from '@labib/tasks/host';
 import { createNotesHost } from '@labib/notes/host';
 import { createKnowledgeHost } from '@labib/knowledge/host';
 import { createShareHost, type ShareHostApi } from '@labib/share/host';
+import { createWebMcpHost } from '@labib/webmcp';
+import { createCdpBrowser, launchChromium } from '@labib/webmcp/cdp';
 import { RpcError } from '../../desktop/src/main/core/util';
 import { forwardedAddress } from '../../desktop/src/main/core/gateway';
 import { cloudSecretBox } from '../../desktop/src/main/core/secretBox';
@@ -108,6 +112,20 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
       o.onShare?.(host);
       return host;
     },
+    // the page tools (web_open, web_read…, item 75): no Labib window here, so a page opens in a Chromium without one,
+    // started on the first page and gone with the last. It runs as the agents' user like every program the core starts
+    // (agentUser.ts), keeps its profile (emptied at each start) among the agents' own, and is driven over a pipe only
+    // the core holds, so no agent reaches it past the host's rules.
+    web: (ctx) => createWebMcpHost(ctx, createCdpBrowser({
+      launch: () => launchChromium({
+        userDataDir: join(cfg.agentDir, 'labib-web'),
+        ...(cfg.agentUser ? { prepare: (dir: string) => giveToAgentUser(dir, cfg.agentUser!) } : {}),
+        // the image's start script leaves this where the host can't give Chromium's sandbox its namespaces (no gVisor)
+        noSandbox: existsSync('/run/labib/chromium-no-sandbox'),
+        log: (level, msg) => o.log[level](msg),
+      }),
+      log: (level, msg) => o.log[level](msg),
+    })),
     ...(pool && cfg.netHold ? { netHold: (ctx) => (hold = startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ready: readyFile(cfg.netHold!.readyPath), ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log })) } : {}),
     ...o.override,
   };

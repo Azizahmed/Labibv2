@@ -221,7 +221,8 @@ export interface McpAppsHost {
 
 // LABIB: WebMCP (labib/packages/webmcp): a bot opens web pages in Labib browser windows and uses the tools the pages
 // offer. Given by the desktop app (`CoreDeps.web`, from `@labib/wiring/main`), made on the first `agent.web` call; the
-// core only hands it the calls. Absent (the headless computer, tests): `agent.web` says web pages are not available.
+// core only hands it the calls. The headless computer gives one over a windowless Chromium (`@labib/webmcp/cdp`, item 75).
+// Absent (tests): `agent.web` says web pages are not available.
 export interface WebHost {
   call(a: AgentContext, tool: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
   // LABIB: the Browser tab of a bot's panel (`web.*`, the computer's own window only); false: there is no such tab

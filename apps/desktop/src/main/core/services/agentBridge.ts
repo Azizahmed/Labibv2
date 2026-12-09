@@ -68,6 +68,9 @@ const CHOICE_ROW: Record<PermissionChoice, string> = {
   bypassPermissions: 'Full access: runs everything without asking',
 };
 
+/** LABIB: how soon after a run `run_routine` may start the same routine again (item 75) */
+export const ROUTINE_RUN_GAP_MS = 60_000;
+
 export class AgentBridgeService {
   private questions = new Map<string, PendingQuestion>();
   /** bots waiting for another bot's reply (`message_bot wait`), by the agent message that will carry it */
@@ -831,6 +834,23 @@ export class AgentBridgeService {
   deleteRoutine(a: AgentContext, id: string): MethodResult<'agent.routines.delete'> {
     this.routineOf(a, id);
     return this.ctx.s.routines.delete(id);
+  }
+
+  /**
+   * LABIB: run a routine now (`run_routine`, item 75), as its schedule would: its prompt, which the person allowed when
+   * the routine was set up, goes to its agent's chat. Two things are refused here, where no agent can talk its way round
+   * them: a routine starting itself from its own run (it would never stop), and one that ran in the last minute.
+   */
+  async runRoutine(a: AgentContext, id: string): Promise<MethodResult<'agent.routines.run'>> {
+    const r = this.routineOf(a, id);
+    const asked = [...this.ctx.s.threads.messages(a.threadId, { limit: 40 })].reverse().find((m) => m.role === 'user');
+    if (asked?.via === 'routine' && asked.routine?.id === r.id) throw new RpcError('forbidden', `This turn is the routine ${r.name}'s own run, so it can't start itself again. It runs next on its schedule.`);
+    const since = Date.now() - (r.lastRunAt ?? 0);
+    if (since < ROUTINE_RUN_GAP_MS) throw new RpcError('busy', `The routine ${r.name} ran ${Math.max(1, Math.round(since / 1000))} seconds ago. Wait for its result in the chat instead of running it again.`);
+    // a cloud computer on hold runs nothing (RoutinesService.run would only list it as skipped): say so
+    if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', `The routine ${r.name} can't run now: this computer is paused.`);
+    await this.ctx.s.routines.run(r.id);
+    return this.withWhen(this.routineOf(a, id));
   }
 
   /** The bot's reaction on the user's message in its own thread: \`messageId\`, else the latest one. */

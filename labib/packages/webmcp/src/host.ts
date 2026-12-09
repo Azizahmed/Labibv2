@@ -1,7 +1,7 @@
 /**
  * WebMCP's host in the main process: what `agent.web` runs (AppuBot's core asks it through `CoreDeps.web`,
  * apps/desktop/src/main/core/context.ts). It holds no Electron: the browser windows are a `WebBrowser` the app gives
- * (./electron.ts on the desktop; a fake in the tests; none on the headless computer, where `agent.web` says so).
+ * (./electron.ts on the desktop; ./cdp.ts, a windowless Chromium, on the headless computer; a fake in the tests).
  *
  * It decides, for every call: whose tab it is (a chat sees and uses only the tabs it opened), whether the input fits
  * the tool's schema (./schema.ts), and whether the user allowed the site in this chat (./permissions.ts: a card on the
@@ -163,7 +163,8 @@ function header(info: TabInfo): string {
 
 function toolsSummary(info: TabInfo): string {
   if (!info.tools.length) {
-    return 'The page offers no WebMCP tools (yet: some pages add them after a step, so web_tools may find some later). Work with it another way, e.g. the computer tools if you have them, or tell the user.';
+    // item 75: an agent that opened a page for a fact is told how to read it, instead of being sent away from it
+    return 'The page offers no tools of its own to agents. Read it with web_read (its text and what can be clicked on it), and work on it with web_click, web_type and web_scroll.';
   }
   return `The page offers ${info.tools.length} tool${info.tools.length === 1 ? '' : 's'} (run one with web_call; web_tools gives each one's full input schema):\n${info.tools.map(toolLine).join('\n')}`;
 }

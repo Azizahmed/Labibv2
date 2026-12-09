@@ -2,7 +2,7 @@
  * WebMCP through AppuBot's real core, with no Electron: the gateway, its role checks and its cards, `CoreDeps.web` given
  * the way the desktop app gives it (`createWebMcpHost`), and a fake browser of fake pages in place of the windows.
  * A gateway client with an agent token is what AppuBot's MCP bridge is; the owner's client is the window that answers
- * the card. And a core given no `web` (the headless computer) says the tools are not there.
+ * the card. And a core given no `web` says the tools are not there.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';

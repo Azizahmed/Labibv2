@@ -390,7 +390,7 @@ export const botTools = {
     }),
   },
   list_routines: {
-    description: "Your routines (or another bot's with bot_id): prompts that run on a schedule in your current chat, as if the user sent them. Each with its id, schedule (cron and in words), whether it is on, and where its results go.",
+    description: "Your routines (or another bot's with bot_id): prompts that run on a schedule in your current chat, as if the user sent them. Each with its id, schedule (cron and in words), whether it is on, and where its results go. run_routine runs one now.",
     input: z.object({ bot_id: botId }),
   },
   create_routine: {
@@ -413,6 +413,11 @@ export const botTools = {
       enabled: z.boolean().optional(),
       deliver_to: z.enum(['notify', 'thread']).optional(),
     }),
+  },
+  // LABIB: run a routine now (item 75); the core refuses a routine starting itself and one that ran a moment ago
+  run_routine: {
+    description: 'Run a routine now (id from list_routines), without waiting for its schedule: when the user says "run it now", or right after you set one up and they want to see what it gives. Its prompt is sent to its agent\'s chat at once, as its schedule would send it; a routine of yours arrives as your next message once this turn ends, and its result shows in the chat like any run. The schedule stays as it is. Never from the routine\'s own run.',
+    input: z.object({ routine_id: z.string() }),
   },
   delete_routine: {
     description: 'Remove a routine (id from list_routines) when the user no longer wants it. It stops running.',

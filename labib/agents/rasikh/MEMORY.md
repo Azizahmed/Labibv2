@@ -36,6 +36,8 @@ These are durable facts the code and the git log don't state. Each line is dated
 
 ## Open items
 
+- 2026-12-09 (item 75): how agents get web facts and when they answer with cards is told once in `bots.ts` (`FACTS_AND_CARDS_PARAGRAPH`), never per agent; changing that text restarts every agent's session at its next turn. An agent starts a routine now with `run_routine` (`agent.routines.run`: not from the routine's own run, once a minute). The cloud computer's page tools (`@labib/webmcp/cdp`) were tested against a local Chrome only, never on a cloud computer: the image must have a Chromium at one of `CHROMIUM_PATHS`, and `/run/labib/chromium-no-sandbox` turns its sandbox off. What's new has no note for item 75: 2026.1209.1 already holds its five.
+
 - 2026-12-01: Open decisions from round 1130 (`builds/features/REVIEW-NOTES.md`): whether Personal's name/mark should stay editable (#6); whether to scope `own`-login profiles per member on team computers (#19); cloud computers (`apps/headless`) still lack an Office manager / per-member manager (#12); an earlier 2A run may have left test sessions in `~/.local/share/opencode/opencode.db` (#11).
 - 2026-12-01: Gotcha: any workspace package in `apps/desktop/package.json` `dependencies` that is imported from Electron's main process (like `@labib/ui/accountsStrings` via `@labib/accounts`) must be in `externalizeDepsPlugin.exclude` in `apps/desktop/electron.vite.config.ts`, or packaged builds crash on launch with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`.
 - 2026-11-30: Agents run with worktree isolation start from `main` (`fda5aaa`), not from `Azizahmed/Labibv2`. Their first step must be `git reset --hard Azizahmed/Labibv2`.

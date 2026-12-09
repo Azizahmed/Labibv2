@@ -4,14 +4,18 @@
  * caller, the arguments, the user's permission and the page (./host.ts).
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { WEB_TOOLS, WEB_TOOL_NAMES, type WebAnswer, type WebToolName } from './spec';
+import { CLOUD_WEB_DESCRIPTIONS, CLOUD_WEB_TOOL_NAMES, WEB_TOOLS, WEB_TOOL_NAMES, type WebAnswer, type WebToolName } from './spec';
 
 export type WebCall = (tool: WebToolName, args: Record<string, unknown>) => Promise<WebAnswer>;
 
-export function addWebTools(server: McpServer, call: WebCall): void {
-  for (const name of WEB_TOOL_NAMES) {
+/** `cloud`: a cloud computer, where a page opens in a browser without a window (item 75): the page tools, in its words */
+export function addWebTools(server: McpServer, call: WebCall, o: { cloud?: boolean } = {}): void {
+  for (const name of o.cloud ? CLOUD_WEB_TOOL_NAMES : WEB_TOOL_NAMES) {
     const spec = WEB_TOOLS[name];
-    server.registerTool(name, { description: spec.description, inputSchema: spec.input.shape }, async (args: Record<string, unknown>) => {
+    const description = (o.cloud ? CLOUD_WEB_DESCRIPTIONS[name] : undefined) ?? spec.description;
+    // reading pages is how a fact is checked: loaded up front, so an agent meets these before it settles for a search's summary
+    const meta = name === 'web_open' || name === 'web_read' ? { _meta: { 'anthropic/alwaysLoad': true } } : {};
+    server.registerTool(name, { description, inputSchema: spec.input.shape, ...meta }, async (args: Record<string, unknown>) => {
       try {
         const r = await call(name, args);
         return { content: [{ type: 'text' as const, text: r.text }], ...(r.isError ? { isError: true } : {}) };

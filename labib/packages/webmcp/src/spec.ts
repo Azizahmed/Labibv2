@@ -12,7 +12,7 @@ const TAB = z.string().min(1).max(40).describe('The tab id web_open returned ("1
 
 export const WEB_TOOLS = {
   web_open: {
-    description: 'Open a web page in a Labib browser window the user sees (their own browser session for Labib: what they signed in to there stays signed in), and get the tools the page offers to AI agents (WebMCP). Use it when a site may offer such tools: calling them (web_call) does in one step what clicking through the page would, and more reliably. You get the tab id, the page\'s title and its tools with their inputs. With tab_id, the page opens in that tab instead of a new one. A page that offers no tools still opens: tell the user, or work with it through the computer tools if you have them. Only http and https pages.',
+    description: 'Open a web page in a Labib browser window the user sees (their own browser session for Labib: what they signed in to there stays signed in), and get the tools the page offers to AI agents (WebMCP). Use it whenever a fact comes from the web: open the page itself (the address a search gave you) and read it with web_read, instead of trusting a search\'s summary of it. Use it too when a site may offer tools: calling them (web_call) does in one step what clicking through the page would, and more reliably. You get the tab id, the page\'s title and its tools with their inputs. With tab_id, the page opens in that tab instead of a new one. A page that offers no tools still opens: tell the user, or work with it through the computer tools if you have them. Only http and https pages.',
     input: z.object({
       url: z.string().min(1).max(4096).describe('The page\'s address ("https://shop.example/"); "shop.example" is read as https'),
       tab_id: TAB.optional().describe('Open it in this tab of yours instead of a new one'),
@@ -66,5 +66,17 @@ export const WEB_TOOLS = {
 } as const;
 
 export type WebToolName = keyof typeof WEB_TOOLS;
+
+/**
+ * A cloud computer (item 75): no Labib window there, so a page opens in a browser without one (./cdp.ts), which keeps
+ * nothing and nobody is signed in to. The page tools are the same; a site's own tools (`web_tools`, `web_call`) are
+ * left out, and three descriptions say what is true there.
+ */
+export const CLOUD_WEB_TOOL_NAMES: WebToolName[] = ['web_open', 'web_read', 'web_click', 'web_type', 'web_scroll', 'web_close'];
+export const CLOUD_WEB_DESCRIPTIONS: Partial<Record<WebToolName, string>> = {
+  web_open: 'Open a web page and get its tab id and title, to read it with web_read. Use it whenever a fact comes from the web: open the page itself (the address a search gave you) and read it, instead of trusting a search\'s summary of it. The page opens in a browser on this computer that has no window: its scripts run, nobody is signed in there, it keeps nothing between uses and downloads nothing. With tab_id, the page opens in that tab instead of a new one. Close a tab when you are done with it (web_close): only a few are open at once. A site that turns such a browser away says so in what you read: tell the user, and take the fact from another source. Only http and https pages.',
+  web_click: 'Click an element of the page (a ref from your latest web_read) with a real mouse click at its centre, after scrolling it into view: "more", the next page, a tab, a cookie notice. The first action on a site in this chat asks the user to allow it, on a card. Answers with what changed (address, title) and a fresh read of the page.',
+  web_type: 'Type into a field of the page (a ref from your latest web_read), such as a site\'s search box: it is focused, what it holds is replaced with your text, and with submit it then gets Enter. Passwords, payment card details and one-time codes are refused, and nobody can sign in to this browser: for a page behind a sign-in, say so. The first action on a site in this chat asks the user to allow it (the same permission as web_click). Answers like web_click.',
+};
 export const WEB_TOOL_NAMES = Object.keys(WEB_TOOLS) as WebToolName[];
 export const isWebTool = (name: string): name is WebToolName => Object.prototype.hasOwnProperty.call(WEB_TOOLS, name);

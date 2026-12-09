@@ -301,6 +301,9 @@ importers:
       '@labib/tasks':
         specifier: workspace:*
         version: link:../../labib/packages/tasks
+      '@labib/webmcp':
+        specifier: workspace:*
+        version: link:../../labib/packages/webmcp
       jpeg-js:
         specifier: ^0.4.4
         version: 0.4.4
