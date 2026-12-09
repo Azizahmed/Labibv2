@@ -458,16 +458,6 @@
 | `packages/chat-core/src/providers.test.ts` | اختبارات الخيارات الأربعة لـClaude Code وCodex وغيرهما | يثبت الخيارات الأربعة | الخيارات الأربعة للأذونات |
 | `apps/desktop/src/main/core/gateway.test.ts` | وكيل يغيّر خيار وكيل آخر إلى ما هو أوسع يظهر بطاقة للشخص، وإلى ما هو أضيق يُطبَّق دونها | يثبت أن التوسيع يحتاج الشخص | الخيارات الأربعة للأذونات |
 | `apps/desktop/src/main/core/services/chat.otherAgents.test.ts` | «يستأذن أولًا» و«قبول التعديلات» يطبّقهما لبيب على محرّك عام وعلى OpenCode، والخيار يبقى حين ينتقل الوكيل إلى محرّك آخر | يثبت ما يطبّقه لبيب | الخيارات الأربعة للأذونات |
-| `packages/protocol/src/wire.ts` | الطريقة `agent.routines.run` (`{ id }` ← الروتين ومعه `when`) | روتين يُشغَّل الآن بطلب الشخص من الوكيل، بلا انتظار موعده | البند 75 (2026-12-09) |
-| `apps/desktop/src/main/core/handlers.ts` | `agent.routines.run` في `AGENT_ALLOWED` ومعالجها، وهوية الوكيل من جلسته (`agentCtx`) لا من المعاملات | تشغيل الروتين الآن | البند 75 (2026-12-09) |
-| `apps/desktop/src/main/core/services/agentBridge.ts` | `runRoutine` و`ROUTINE_RUN_GAP_MS`: يرفض إن كان الطلب من تشغيل الروتين نفسه، أو شُغّل قبل أقل من دقيقة، أو الكمبيوتر السحابي متوقف | حتى لا يشغّل الروتين نفسه في حلقة | البند 75 (2026-12-09) |
-| `apps/desktop/src/main/core/services/routines.runNow.test.ts` | ملف جديد: وكيل يشغّل روتينه الآن من الجسر، ويُرفض من تشغيل الروتين نفسه وقبل مرور دقيقة | يثبت تشغيل الروتين الآن وحدوده | البند 75 (2026-12-09) |
-| `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | رد المعاينة لـ`agent.routines.run` (مرفوض: ليس في المعاينة) | كل طريقة لها رد في المعاينة | البند 75 (2026-12-09) |
-| `packages/mcp-bridge/src/tools.ts`، `bridge.ts` | الأداة `run_routine`، و`list_routines` يذكرها؛ وأدوات صفحات الويب تُسجَّل على الكمبيوتر السحابي أيضًا (`addWebTools(..., { cloud })`) | تشغيل الروتين الآن؛ والوكيل يقرأ الصفحة نفسها على الكمبيوتر السحابي | البند 75 (2026-12-09) |
-| `apps/desktop/src/main/core/services/bots.ts` | `WEB_TOOLS_INSTRUCTION` و`CARDS_INSTRUCTION` و`FACTS_AND_CARDS_PARAGRAPH` في تعليمات كل وكيل، و`run_routine` في سطر الروتينات (تتغير التعليمات فيُعاد تشغيل جلسة كل وكيل عند دوره التالي) | الحقائق من الصفحات نفسها لا من ملخصات البحث، والأرقام من مصدرين، ولكل خبر تاريخه واسم مصدره، وغير المؤكد يُعلَّم؛ والبطاقات هي الأصل حين يكون للجواب شكل | البند 75 (2026-12-09) |
-| `apps/desktop/src/main/core/services/labib.test.ts` | اختبار قسمَي «Facts from the web» و«Answers with a shape» في تعليمات الوكيل على الكمبيوتر وعلى الكمبيوتر السحابي | يثبت ما تقوله التعليمات | البند 75 (2026-12-09) |
-| `apps/desktop/src/main/core/context.ts` | تعليق `WebHost`: الكمبيوتر السحابي يعطي متصفحًا بلا نافذة | تعليق فقط | البند 75 (2026-12-09) |
-| `apps/desktop/src/renderer/src/features/chat/Suggestions.tsx` | `say` يُعطى دائمًا (كلمات لبيب بالإنجليزية أيضًا: agents وteam)، و`useFacts(bot, arabicChat)`: حبّات المحادثة العربية عربية في نافذة إنجليزية | حبة «Put my bots in a group» كانت بالإنجليزية في محادثة عربية وتقول bots وgroup | البند 75 (2026-12-09) |
 
 ## سجل الدمج
 
