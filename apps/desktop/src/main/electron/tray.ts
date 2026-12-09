@@ -14,6 +14,7 @@ import { drawGlyph, drawMark } from './trayGlyph';
 import { mainWindow, showMainWindow } from './window';
 import { closeVoiceBar, onVoiceBarChange, openVoiceBar, voiceBarBot } from './voiceBar';
 // LABIB: no Crisp support chat (support is email to support@labib.bot)
+import { onWindowLanguage, trayWords } from '@labib/ui/chatWordsCore'; // LABIB: the menu in the window's language (wave 5 fix)
 
 function trayIcon(): NativeImage {
   // LABIB: Windows and Linux: the mark in colour, each size drawn on its own pixels rather than the app icon shrunk
@@ -48,25 +49,21 @@ function go(to: { to: 'settings' | 'bot'; id?: string }): void {
 
 const REBUILD_ON = new Set<EventName>(['computer.status', 'thread.updated', 'thread.deleted', 'settings.updated', 'system.updated', 'bot.updated', 'bot.deleted', 'cloudAccount.updated']);
 
-const LID_LINE: Record<PowerStatus['lidClosed'], string> = {
-  on: 'Lid closed: stays awake',
-  off: 'Lid closed: sleeps',
-  setup: 'Lid closed: set up in Settings',
-  'paused-battery': 'Lid closed: paused, battery low',
-  'paused-heat': 'Lid closed: paused, Mac is hot',
-  error: 'Lid closed: needs attention',
-};
+const SUPPORT_EMAIL = 'support@labib.bot';
+const SITE = 'labib.azoz.cloud';
 
 export function createTray(core: Core, quit: () => void): Tray {
   const tray = new Tray(trayIcon());
-  tray.setToolTip('Labib');
   const rebuild = (): void => {
+    // LABIB: every word in the window's language (@labib/ui chatWordsCore `trayWords`), drawn again when it changes
+    const w = trayWords();
+    const name = app.getName();
+    tray.setToolTip(w.tooltip);
     const cs = core.services.computer.status();
     const running = core.services.threads.list({ limit: 200 }).filter((t) => t.status !== 'idle').length;
-    const status = running ? `${running} bot${running === 1 ? '' : 's'} working` : 'Idle';
     const power = core.services.settings.get().power;
     const ps = core.services.power.status();
-    const lid = ps && power.keepAwake && power.lidClosed ? LID_LINE[ps.lidClosed] : null;
+    const lid = ps && power.keepAwake && power.lidClosed ? w.lid(ps.lidClosed as PowerStatus['lidClosed']) : null;
     const update = core.services.appUpdate.status();
     const bots = core.services.bots.list();
     // bots by when you last talked to them (their non-Telegram chats), newest first
@@ -82,57 +79,57 @@ export function createTray(core: Core, quit: () => void): Tray {
     const call = (id: string) => () => openVoiceBar(id);
     // a voice call from the menu bar: the bots talked to last, the rest under More Bots
     const talk: MenuItemConstructorOptions[] = inCall
-      ? [{ label: `End Call${callee ? ` with ${callee.name}` : ''}`, click: () => closeVoiceBar() }]
+      ? [{ label: w.endCall(callee?.name), click: () => closeVoiceBar() }]
       : [
         ...byRecent.slice(0, SHOWN_BOTS).map((b) => ({ label: b.name, click: call(b.id) })),
-        ...(byRecent.length > SHOWN_BOTS ? [{ label: 'More Bots', submenu: byRecent.slice(SHOWN_BOTS).map((b) => ({ label: b.name, click: call(b.id) })) }] : []),
+        ...(byRecent.length > SHOWN_BOTS ? [{ label: w.moreBots, submenu: byRecent.slice(SHOWN_BOTS).map((b) => ({ label: b.name, click: call(b.id) })) }] : []),
       ];
     const quick: MenuItemConstructorOptions[] = [
       // computer use: macOS, Windows and Linux
       ...(computerUseSupported(process.platform) ? [{
-        label: 'Pause Computer Use', type: 'checkbox' as const, checked: cs.paused,
+        label: w.pauseComputerUse, type: 'checkbox' as const, checked: cs.paused,
         click: () => { if (cs.paused) core.services.computer.resume(); else core.services.computer.pause(); },
       }, {
         // background mode: bots' windows stay behind the user's while they keep working
-        label: 'Work in the Background', type: 'checkbox' as const, checked: cs.background,
+        label: w.background, type: 'checkbox' as const, checked: cs.background,
         click: () => { const c = core.services.settings.get().computer; core.services.settings.update({ computer: { ...c, background: !c.background } }); },
       }] : []),
       ...(ps ? [{
-        label: `Keep ${machineName(process.platform)} Awake`, type: 'checkbox' as const, checked: power.keepAwake,
+        label: w.keepAwake(machineName(process.platform)), type: 'checkbox' as const, checked: power.keepAwake,
         click: () => { core.services.settings.update({ power: { ...power, keepAwake: !power.keepAwake } }); },
       }] : []),
     ];
     const notes = [
-      ...(update.required ? ['Update required to keep working'] : []),
+      ...(update.required ? [w.updateRequired] : []),
       ...(lid ? [lid] : []),
       // background mode: a bot's step that needs its window in front waits for the user to pause
-      ...(cs.waiting ? [`A bot needs ${cs.waiting.app ?? 'its window'} in front: waiting for you to pause`] : []),
+      ...(cs.waiting ? [w.waitingFor(cs.waiting.app ?? undefined)] : []),
     ];
     tray.setContextMenu(Menu.buildFromTemplate([
-      header(`Labib: ${status}`),
+      header(w.status(name, running)),
       ...notes.map((label) => ({ label, enabled: false })),
       { type: 'separator' },
       // "Only in the cloud": this computer's bots aren't offered for a call (one already on stays, to be ended)
-      ...(bots.length && (inCall || !core.services.cloudAccount.cloudOnly()) ? [header(inCall ? 'On a Call:' : 'Talk to:'), ...talk, { type: 'separator' as const }] : []),
-      { label: 'Open Labib', accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
-      ...(quick.length ? [{ label: 'Quick Settings', submenu: quick }] : []),
-      { label: 'Settings…', accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => go({ to: 'settings' }) },
+      ...(bots.length && (inCall || !core.services.cloudAccount.cloudOnly()) ? [header(inCall ? w.onCall : w.talkTo), ...talk, { type: 'separator' as const }] : []),
+      { label: w.open(name), accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
+      ...(quick.length ? [{ label: w.quickSettings, submenu: quick }] : []),
+      { label: w.settings, accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => go({ to: 'settings' }) },
       { type: 'separator' },
-      { label: `About ${app.getName()}`, click: () => go({ to: 'settings', id: 'about' }) },
+      { label: w.about(name), click: () => go({ to: 'settings', id: 'about' }) },
       {
-        label: 'Feedback & Support',
+        label: w.support,
         submenu: [
           // LABIB: no Crisp support chat (it went to AppuBot's inbox): support is email only
-          { label: 'Email support@labib.bot', click: () => void shell.openExternal('mailto:support@labib.bot') },
+          { label: w.email(SUPPORT_EMAIL), click: () => void shell.openExternal(`mailto:${SUPPORT_EMAIL}`) },
           { type: 'separator' },
-          { label: "What's New", click: () => go({ to: 'settings', id: 'whats-new' }) },
-          { label: 'labib.azoz.cloud', click: () => void shell.openExternal('https://labib.azoz.cloud') },
+          { label: w.whatsNew, click: () => go({ to: 'settings', id: 'whats-new' }) },
+          { label: SITE, click: () => void shell.openExternal(`https://${SITE}`) },
         ],
       },
       { type: 'separator' },
       // a downloaded update (it would install at the next quit anyway)
-      ...(update.state === 'ready' ? [{ label: `Restart to Update to ${update.version ?? 'the New Version'}`, click: () => { core.services.appUpdate.install(); } }] : []),
-      { label: `Quit ${app.getName()}`, accelerator: 'CommandOrControl+Q', registerAccelerator: false, click: quit },
+      ...(update.state === 'ready' ? [{ label: w.restartToUpdate(update.version ?? undefined), click: () => { core.services.appUpdate.install(); } }] : []),
+      { label: w.quit(name), accelerator: 'CommandOrControl+Q', registerAccelerator: false, click: quit },
     ]));
   };
   rebuild();
@@ -140,6 +137,8 @@ export function createTray(core: Core, quit: () => void): Tray {
   if (process.platform === 'win32') tray.on('click', () => showMainWindow());
   let timer: NodeJS.Timeout | null = null;
   onVoiceBarChange(() => { if (!tray.isDestroyed()) rebuild(); });
+  // LABIB: the window changed language: the menu follows at once
+  onWindowLanguage(() => { if (!tray.isDestroyed()) rebuild(); });
   core.ctx.bus.on(({ event }) => {
     if (!REBUILD_ON.has(event)) return;
     if (!timer) timer = setTimeout(() => { timer = null; if (!tray.isDestroyed()) rebuild(); }, 250);
