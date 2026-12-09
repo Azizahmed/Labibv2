@@ -511,4 +511,6 @@ export function pageTools(op: PageOp, g: any = globalThis): any {
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** the code that runs one step in the page's isolated world */
-export const pageToolsCode = (op: PageOp): string => `(${pageTools.toString()})(${JSON.stringify(op)})`;
+// `__name`: a bundle that keeps functions' names (esbuild `keepNames`, the headless core's pack) wraps each function in
+// `pageTools` in its own helper of that name, which no page has; the text brings one that does nothing
+export const pageToolsCode = (op: PageOp): string => `(()=>{const __name=(f)=>f;return (${pageTools.toString()})(${JSON.stringify(op)})})()`;

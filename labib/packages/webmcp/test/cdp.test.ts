@@ -76,6 +76,18 @@ describe('the cloud computer’s page browser, against a fake Chromium', () => {
     b.stop();
   });
 
+  it('says in words an agent can pass on when the browser is gone before its first answer, and tries again next time', async () => {
+    // Chromium with no usable sandbox (a computer that gives it no namespaces) exits as soon as it starts
+    let closed: () => void = () => undefined;
+    let launches = 0;
+    const dead: CdpPipe = { send() { queueMicrotask(() => closed()); }, onMessage() { /* never answers */ }, onClose(fn) { closed = fn; }, close() { closed(); } };
+    const f = fakeChromium();
+    const b = createCdpBrowser({ launch: async () => (++launches === 1 ? dead : f.pipe) });
+    await expect(b.open('https://news.example/a', {})).rejects.toThrow(/The browser could not start on this computer.*tell the user/);
+    expect((await b.open('https://news.example/a', {})).url).toBe('https://news.example/a');
+    expect(launches).toBe(2);
+  });
+
   it('says why a page did not load, and leaves no page behind', async () => {
     const f = fakeChromium();
     const b = createCdpBrowser({ launch: f.launch });

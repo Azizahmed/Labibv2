@@ -59,6 +59,10 @@ ARG WITH_VOXL=1
 ARG LABIB_CARGO_JOBS=
 COPY labib/images/computer/setup.sh labib/images/computer/labib-computer labib/images/computer/labib-net-rules /opt/labib-setup/
 RUN /opt/labib-setup/setup.sh $([ "$WITH_VOXL" = 1 ] || echo --no-voxl) && rm -rf /var/lib/apt/lists/* /root/.cargo/registry /root/.rustup
+# Chromium is Debian's `chromium`, which setup.sh installs for the desktop: there is no second browser. The agents' page
+# tools (web_open, web_read…: labib/packages/webmcp/src/cdp.ts, which looks for /usr/bin/chromium first) start the same
+# program without a window, as the agents' user, with a profile of its own. The build stops here if it is ever missing.
+RUN test -x /usr/bin/chromium && chromium --version
 # labib-vm-guest comes with the local computer (phase 7); the headless core is here
 COPY --from=headless /out /opt/labib/headless
 # the network hold (docs/design/network-hold.md): the egress runs as labib-net; labib-computer start writes the rules and

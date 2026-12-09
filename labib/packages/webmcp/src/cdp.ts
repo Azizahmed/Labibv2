@@ -261,7 +261,12 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
       (reaper as { unref?: () => void }).unref?.();
       log('info', 'webmcp: the browser started');
       return p;
-    })().catch((e) => { starting = undefined; throw e; });
+    })().catch((e) => {
+      starting = undefined;
+      // gone before its first answer (a computer that gives Chromium's sandbox no namespaces, for one: the log has its last words)
+      if (e instanceof Error && e.message === 'The browser closed.') throw new Error('The browser could not start on this computer, so pages can\'t be opened here right now. Trying again won\'t help: tell the user.');
+      throw e;
+    });
     return starting;
   }
 
@@ -332,8 +337,12 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
         if (typeof w.executionContextId !== 'number') throw new Error('The page could not be read (it may still be loading). Try again in a moment.');
         t.world = w.executionContextId;
       }
-      const r = await call('Runtime.evaluate', { expression: pageToolsCode(op), contextId: t.world, returnByValue: true, awaitPromise: true }, t.sessionId) as { result?: { value?: unknown }; exceptionDetails?: { text?: string } };
-      if (r.exceptionDetails) throw new Error('The page could not be read (its document refused the reader).');
+      const r = await call('Runtime.evaluate', { expression: pageToolsCode(op), contextId: t.world, returnByValue: true, awaitPromise: true }, t.sessionId) as { result?: { value?: unknown }; exceptionDetails?: { text?: string; exception?: { description?: string } } };
+      if (r.exceptionDetails) {
+        // why, for the computer's log only: it is the reader's own failure, nothing an agent can act on
+        log('warn', `webmcp: the reader failed in the page: ${(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text ?? '').slice(0, 300)}`);
+        throw new Error('The page could not be read (its document refused the reader).');
+      }
       return r.result?.value ?? null;
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
