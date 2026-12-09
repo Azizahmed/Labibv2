@@ -576,13 +576,14 @@ export class ChatService {
    * started right away so it is up by the time the user has typed; the bot's memory comes with its first prompt. A
    * current thread nobody has written in yet (empty, or only the bot's opening line) is returned instead. The thread it
    * replaces is left (see `leave`). The bot opens the thread itself (`openThread`), so it never sits empty.
+   * LABIB: `fresh` (wave 5, the desktop's "+" tab): a new thread even when the current one is untouched.
    */
-  startThread(botId: string, source: 'desktop' | 'mobile' = 'desktop'): Thread {
+  startThread(botId: string, source: 'desktop' | 'mobile' = 'desktop', fresh = false): Thread {
     const bot = this.ctx.s.bots.require(botId);
     const threads = this.ctx.s.threads;
     const prev = currentChat(threads.conversationThreads(bot.id), bot.id);
     const prevRun = prev && this.runs.get(prev.id);
-    if (prev && threads.isUntouched(prev.id) && !prevRun?.queue.length) {
+    if (!fresh && prev && threads.isUntouched(prev.id) && !prevRun?.queue.length) {
       // one still empty (from before the bot opened threads, or its opening line couldn't be said then) is opened now
       this.openThread(prev, bot);
       return threads.require(prev.id);

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HEAD_BUTTON, HEAD_ID, HEAD_NAME, HEAD_ROLE, HEAD_TOOLS } from './HeaderTools';
-import { HEADER_STRIP } from './ChatHeader';
+import { AGENT_HEADER_STRIP, HEADER_STRIP } from './ChatHeader';
 
 const SRC = join(__dirname, '../..');
 const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
@@ -17,8 +17,8 @@ describe("the chat's header (wave 3 #2)", () => {
     expect(HEAD_NAME).toContain('shrink-0');
     expect(HEAD_ROLE).toEqual(expect.stringContaining('truncate'));
     expect(HEAD_ROLE).toContain('text-muted');
-    const header = read('features/chat/ChatHeader.tsx');
-    expect(header).toContain('role={roleLine(bot)}');
+    // LABIB: wave 5: a team's room keeps it; an agent's header gave its middle to the tabs
+    expect(read('features/groups/GroupView.tsx')).toContain('role={roleLine(group)}');
   });
 
   it('maps each button to what Labib has: the call, the Computer tab on a cloud computer, the Browser tab on this one, the panel', () => {
@@ -48,19 +48,21 @@ describe("the chat's header (wave 3 #2)", () => {
   // gave the end one less room than its buttons take); the end column now keeps their width and the middle gives way
   it('never lets the buttons run over the name and role line: the end column keeps their width, the middle truncates', () => {
     const cols = /grid-cols-\[([^\]]+)\]/.exec(HEADER_STRIP)?.[1]?.split('_');
-    // LABIB: wave 4: the start column keeps the chat's tabs whole the same way
+    // LABIB: wave 4: the start column keeps the chat's tabs whole the same way (a team's room, since wave 5)
     expect(cols).toEqual(['minmax(min-content,1fr)', 'minmax(0,auto)', 'minmax(min-content,1fr)']);
+    // LABIB: wave 5: an agent's header is its tabs, which shrink to whatever its buttons leave
+    expect(/grid-cols-\[([^\]]+)\]/.exec(AGENT_HEADER_STRIP)?.[1]?.split('_')).toEqual(['minmax(0,1fr)', 'auto']);
     expect(HEAD_TOOLS).toContain('shrink-0');
     expect(HEAD_ID).toContain('min-w-0');
     expect(HEAD_ROLE).toMatch(/\bmin-w-0\b.*\btruncate\b/);
   });
 
-  // LABIB: wave 4 #1: the agent's picture left the header; its name and role line stay, the tabs take the start
-  it("drops the agent's picture from the header and puts the chat's tabs at its start", () => {
+  // LABIB: wave 4 #1: the agent's picture left the header, the tabs take the start; wave 5 #1: its name and role
+  // line left too (Home's tab wears the picture and the name), and the tabs run up to the buttons
+  it("drops the agent's picture, name and role line from the header and gives it to the chat's tabs", () => {
     const header = read('features/chat/ChatHeader.tsx');
-    expect(header).not.toMatch(/<BotAvatar\b/);
-    expect(header).toContain('name={bot.name}');
-    expect(header).toMatch(/<header className=\{HEADER_STRIP\}[^]*?<ChatTabs bot=\{bot\} \/>[^]*?<HeaderIdentity/);
+    expect(header).not.toMatch(/<BotAvatar\b|<HeaderIdentity|roleLine/);
+    expect(header).toMatch(/<header className=\{AGENT_HEADER_STRIP\}[^]*?<ChatTabs bot=\{bot\} \/>[^]*?<HeaderButtons/);
   });
 
   it('uses no physical side, so it mirrors in Arabic', () => {

@@ -1,5 +1,6 @@
 // LABIB: whole file. The chat's Conversation tab (wave 4): a voice conversation with an agent happens in a thread of
-// its own (`Thread.voice`, made on first use by `threads.voice`), shown in a second tab beside Home, the agent's chat.
+// its own (`Thread.voice`, made on first use by `threads.voice`), shown in a tab of its own among the agent's tabs
+// (lib/chatTabs.ts, wave 5).
 // The voice button (and the composer's, the palette's Talk, the Talk by voice suggestion) opens it and starts the
 // call; the agent panel's Voice conversation row opens it without one. Closing the tab ends a live call and keeps the
 // thread, so opening it again shows what was said. Moving to Home leaves the call on; leaving the agent ends it as
@@ -9,6 +10,7 @@ import { voiceThread, type Thread } from '@appubot/protocol';
 import { GatewayError, rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
 import { getState, ui, upsertThreads } from '../../lib/store';
+import { VOICE } from '../../lib/chatTabs'; // LABIB: its entry among the agent's tabs (wave 5)
 import { endVoice, startVoice } from '../voice/useVoiceConversation';
 import { t } from '../../lib/i18n';
 
@@ -42,18 +44,18 @@ export async function openConversation(botId: string, opts: { call?: boolean } =
     return;
   }
   if (getState().selectedBotId !== botId) ui.selectBot(botId);
-  ui.setVoiceTab(botId, 'shown');
+  ui.openTab(botId, VOICE);
   const vm = getState().voiceMode;
   if (opts.call && !(vm?.botId === botId && vm.threadId === thread.id)) startVoice(botId, thread.id);
 }
 
 /** Home on screen; the Conversation tab stays in the bar (a call there goes on). */
 export function showHome(botId: string): void {
-  ui.setVoiceTab(botId, getState().voiceTab[botId] ? 'open' : undefined);
+  ui.showHome(botId);
 }
 
 /** Closes the Conversation tab: a call with the agent ends, its thread (what was said) stays for next time. */
 export function closeConversation(botId: string): void {
   if (getState().voiceMode?.botId === botId) endVoice();
-  ui.setVoiceTab(botId, undefined);
+  ui.closeTab(botId, VOICE);
 }
