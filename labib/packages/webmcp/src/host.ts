@@ -75,6 +75,8 @@ export interface TabInfo {
   tools: PageTool[];
   /** the browser's own WebMCP (else Labib's polyfill) */
   native?: boolean;
+  /** what the site answered for the page's document (200, 403, 404…), when the browser knows */
+  status?: number;
   /** for the Browser tab: the page is loading, has a page to go back or forward to, is shown in the panel now */
   loading?: boolean;
   canBack?: boolean;
@@ -136,6 +138,8 @@ export interface WebMcpHostOptions {
   maxAnswerChars?: number;
   /** `web.tabs.changed` comes at most this often per bot (default 150 ms) */
   coalesceMs?: number;
+  /** a browser nobody sees (a cloud computer's): `web_open` doesn't say the user watches its window */
+  windowless?: boolean;
 }
 
 const DEFAULT_MAX_ANSWER = 60_000;
@@ -159,6 +163,24 @@ function toolLine(t: PageTool): string {
 
 function header(info: TabInfo): string {
   return `Tab ${info.id}: “${info.title || '(no title)'}” ${redactUrl(info.url)}`;
+}
+
+/**
+ * A page the site answered with a refusal or an error (403 to a browser it takes for a program, 404, 503…): what is in
+ * it is the site's notice, not the page asked for. The agent is told so in as many words, so it tells the person
+ * which source it could not read instead of going quiet about it or reading the notice as news. Nothing here tries
+ * to get past a refusal.
+ */
+export function refusalNote(info: Pick<TabInfo, 'status' | 'url'>): string {
+  const st = info.status;
+  if (st === undefined || st < 400) return '';
+  const site = siteName(siteOf(info.url) ?? '') || 'the site';
+  const why = st === 401 || st === 403 || st === 429 || st === 451
+    ? `${site} refused this browser (HTTP ${st}): it turns automated browsers away, or asks for a check only a person can pass`
+    : st === 404 || st === 410
+      ? `${site} has no page at this address (HTTP ${st})`
+      : `${site} answered with an error (HTTP ${st})`;
+  return `${why}. What the tab shows is the site's notice, not the page you asked for: take nothing from it as a fact. ${st === 404 || st === 410 ? 'Look for the page\'s right address (the site\'s home page or its search), or use another source.' : 'Don\'t try to get around it. Take the fact from another source, and tell the user plainly that you could not read ' + site + '.'}`;
 }
 
 function toolsSummary(info: TabInfo): string {
@@ -308,7 +330,8 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
     const info = tabOf(a, String(args.tab_id));
     const site = siteOf(info.url);
     if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
-    const ref = args.ref === undefined ? undefined : String(args.ref);
+    // a ref is "e17" in the outline; an agent that hands back the bare number ("17", or [e17]) means the same element
+    const ref = args.ref === undefined ? undefined : String(args.ref).trim().replace(/^\[(.+)\]$/, '$1').replace(/^(\d+)$/, 'e$1');
     // a read of another site (the page went on since) has no refs here
     const last = reads.get(info.id)?.site === site ? reads.get(info.id) : undefined;
     const item = ref === undefined ? undefined : last?.refs.get(ref);
@@ -390,7 +413,10 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         reads.delete(info.id);
         changed(info.id);
         const allowed = grants.has(a.threadId, siteOf(info.url) ?? '');
-        return { text: `${header(info)}\nThe user sees this window and may use or close it.${allowed ? ' The user already allowed this site\'s tools in this chat.' : ''}\n${toolsSummary(info)}` };
+        const note = refusalNote(info);
+        if (note) core.log.info(`webmcp: ${a.botId} web_open on ${siteOf(info.url) ?? '?'}: HTTP ${info.status}`);
+        const seen = [o.windowless ? '' : 'The user sees this window and may use or close it.', allowed ? 'The user already allowed this site\'s tools in this chat.' : ''].filter(Boolean).join(' ');
+        return { text: [header(info), note, seen, toolsSummary(info)].filter(Boolean).join('\n') };
       }
       case 'web_tools': {
         if (args.tab_id === undefined) {
@@ -439,7 +465,9 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         const site = siteOf(info.url);
         if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
         const max = typeof args.max_chars === 'number' ? args.max_chars : DEFAULT_READ_CHARS;
-        return { text: await readNow(info.id, site, 'web_read', max, READ_ITEMS) };
+        const text = await readNow(info.id, site, 'web_read', max, READ_ITEMS);
+        const note = refusalNote(browser.info(info.id) ?? info);
+        return { text: note ? `${note}\n${text}` : text };
       }
       case 'web_click':
       case 'web_type':

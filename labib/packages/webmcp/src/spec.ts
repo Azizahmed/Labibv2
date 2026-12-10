@@ -44,13 +44,13 @@ export const WEB_TOOLS = {
   },
   web_click: {
     description: 'Click an element of the page (a ref from your latest web_read) with a real mouse click at its centre, after scrolling it into view. This acts on the site for the user, signed in as them: the first action on a site in this chat asks the user to allow it, on a card (the same permission as web_call). The user watches in the Browser tab and can take over. Answers with what changed (address, title) and a fresh read of the page.',
-    input: z.object({ tab_id: TAB, ref: z.string().min(2).max(12).describe('The element\'s ref from your latest read ("e12")') }),
+    input: z.object({ tab_id: TAB, ref: z.string().min(1).max(12).describe('The element\'s ref from your latest read ("e12")') }),
   },
   web_type: {
     description: 'Type into a field of the page (a ref from your latest web_read): it is focused, what it holds is replaced with your text, and with submit it then gets Enter (which sends most forms and search boxes). Passwords, payment card details and one-time codes are refused: ask the user to type those themselves in the Browser tab. Acts on the site for the user, like web_click (the same permission). Answers like web_click.',
     input: z.object({
       tab_id: TAB,
-      ref: z.string().min(2).max(12).describe('The field\'s ref from your latest read ("e7")'),
+      ref: z.string().min(1).max(12).describe('The field\'s ref from your latest read ("e7")'),
       text: z.string().max(20_000).describe('What the field should hold ("" empties it)'),
       submit: z.boolean().optional().describe('Press Enter after typing'),
     }),
@@ -60,7 +60,7 @@ export const WEB_TOOLS = {
     input: z.object({
       tab_id: TAB,
       direction: z.enum(['down', 'up']).describe('Which way to scroll'),
-      ref: z.string().min(2).max(12).optional().describe('Bring this element into view instead'),
+      ref: z.string().min(1).max(12).optional().describe('Bring this element into view instead'),
     }),
   },
 } as const;

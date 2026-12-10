@@ -125,7 +125,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
         log: (level, msg) => o.log[level](msg),
       }),
       log: (level, msg) => o.log[level](msg),
-    })),
+    }), { windowless: true }),
     ...(pool && cfg.netHold ? { netHold: (ctx) => (hold = startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ready: readyFile(cfg.netHold!.readyPath), ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log })) } : {}),
     ...o.override,
   };

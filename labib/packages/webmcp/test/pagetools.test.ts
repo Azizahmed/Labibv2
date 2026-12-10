@@ -120,6 +120,17 @@ describe('web_click, web_type and web_scroll', () => {
     expect(cards).toHaveLength(1);
   });
 
+  it('take a ref handed back as its bare number or in the outline’s brackets (a real run: "17" for [e17], three clicks lost)', async () => {
+    const { host, browser } = setup(['Allow']);
+    await host.call(chat, 'web_open', { url: 'https://login.example/' });
+    await host.call(chat, 'web_read', { tab_id: '1' });
+    expect((await host.call(chat, 'web_type', { tab_id: '1', ref: '1', text: 'sara' })).text.split('\n')[0]).toBe('Typed into textbox "User". The address stayed the same.');
+    expect(field(browser, 'u').value).toBe('sara');
+    expect((await host.call(chat, 'web_click', { tab_id: '1', ref: '[e3]' })).text.split('\n')[0]).toBe('Clicked button "Sign in". The address stayed the same.');
+    // a number that is on no read is still refused
+    expect(await host.call(chat, 'web_click', { tab_id: '1', ref: '99' })).toMatchObject({ isError: true, text: expect.stringContaining('Read the page again with web_read') });
+  });
+
   it('share web_call\'s Allow for the site, both ways, and a refusal does nothing', async () => {
     const a = setup(['Allow']);
     await a.host.call(chat, 'web_open', { url: 'https://login.example/' });

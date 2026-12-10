@@ -43,6 +43,8 @@ const QUIET_MS = 400;
 const PAGE_STEP_MS = 10_000;
 /** how long an action waits for the load it set off */
 const LOAD_MS = 15_000;
+/** the most `web_open` waits for a page's load to end before the page is read as it is */
+const OPEN_MS = 25_000;
 /** the permissions a page may have without asking the user (none of them reaches a device or the user's data) */
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock']);
 
@@ -82,6 +84,8 @@ interface Tab {
   pending: Map<string, Pending>;
   /** tools of the page waiting for the user now */
   waitingForUser: number;
+  /** what the site answered for the page's document, once known */
+  status?: number;
   /** bumped when the page starts going to another document (the page tools wait for it to load) */
   navs: number;
 }
@@ -224,7 +228,8 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     // the Browser tab's address bar: what loads, where it is, whether it can go back
     wc.on('did-start-loading', () => notify(t));
     wc.on('did-stop-loading', () => notify(t));
-    wc.on('did-navigate', () => notify(t));
+    // what the site answered for the page's document (a 403 is a refusal, not a page to read)
+    wc.on('did-navigate', (_e, _url, code) => { t.status = typeof code === 'number' && code > 0 ? code : undefined; notify(t); });
     wc.on('did-navigate-in-page', () => notify(t));
     wc.on('did-start-navigation', (e) => {
       if (!e.isMainFrame || e.isSameDocument) return;
@@ -327,6 +332,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     id: t.id, url: t.wc.getURL(), title: t.wc.getTitle(), tools: t.tools, native: t.native,
     loading: t.wc.isLoading(), canBack: t.wc.navigationHistory.canGoBack(), canForward: t.wc.navigationHistory.canGoForward(),
     docked: docked?.tab === t,
+    ...(t.status !== undefined ? { status: t.status } : {}),
   });
 
   /** after a load: until the tools' list has been quiet a moment, at most SETTLE_MS */
@@ -423,8 +429,14 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       const t = existing ?? newTab(label);
       if (!existing) t.own.showInactive();
       const since = t.reports;
+      t.status = undefined;
       try {
-        await t.wc.loadURL(url);
+        // a page whose last request never ends (an advert, a stream) would hold the agent for ever: after OPEN_MS it is
+        // read as it is, still loading
+        const load = t.wc.loadURL(url);
+        load.catch(() => undefined);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([load, new Promise<void>((r) => { timer = setTimeout(r, OPEN_MS); })]).finally(() => clearTimeout(timer));
       } catch (e) {
         // a redirect or a page that moves on by itself aborts the first load: what loaded in the end counts
         const msg = e instanceof Error ? e.message : String(e);
