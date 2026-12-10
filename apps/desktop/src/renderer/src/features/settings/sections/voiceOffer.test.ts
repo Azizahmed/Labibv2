@@ -40,7 +40,7 @@ describe('Settings › Voice', () => {
   it('shows hearing without naming or offering a model, voice or provider', () => {
     setLocale('en');
     const out = draw(hears('ready'));
-    expect(out).toContain('Hearing');
+    expect(out).toContain('Dictation');
     expect(out).toContain('Ready');
     expect(out).toContain('The language you speak');
     for (const gone of ['Cohere', 'Parakeet', 'Whisper', 'Kokoro', 'Supertonic', 'Nabra', 'Cloud voices', 'Add a provider', 'Speech model', 'Voice model', 'Storage']) expect(out).not.toContain(gone);
@@ -49,7 +49,9 @@ describe('Settings › Voice', () => {
   it('offers the one download when hearing isn’t here yet', () => {
     setLocale('en');
     const out = draw(hears('missing'));
-    expect(out).toContain('Needs a one-time download (688 MB).');
+    // LABIB (item 83): the download is for dictation, and a live call doesn't need it
+    expect(out).toContain('An optional one-time download (688 MB), for dictation only.');
+    expect(out).toContain('Live calls don’t need this download.');
     expect(out).toContain('Download');
   });
 
@@ -64,7 +66,7 @@ describe('Settings › Voice', () => {
 
   it('says the minutes are used up, and counts a bought hour', () => {
     setLocale('en');
-    expect(draw(hears('ready'), minutes(900))).toContain('Your voice minutes are used up. Replies arrive as text until you add an hour.');
+    expect(draw(hears('ready'), minutes(900))).toContain('Your voice minutes are used up. Add an hour to go on with live calls.');
     const out = draw(hears('ready'), minutes(900, 3600));
     expect(out).toContain('Minutes left: 60');
     expect(out).toContain('Bought minutes used: 0 of 60');
@@ -73,7 +75,7 @@ describe('Settings › Voice', () => {
   it('asks a signed-out person to sign in', () => {
     setLocale('en');
     const out = draw(hears('ready'), { signedIn: false, why: 'signed_out' });
-    expect(out).toContain('Sign in to Labib to hear replies aloud.');
+    expect(out).toContain('Sign in to Labib to make live calls.');
     expect(out).toContain('Sign in');
     expect(out).not.toContain('Add an hour');
   });
@@ -82,7 +84,7 @@ describe('Settings › Voice', () => {
     setLocale('en');
     const out = draw({ supported: false, speaks: false, reason: 'Speech needs a newer processor.', models: [] } as unknown as VoiceStatus);
     expect(out).toContain('Speech needs a newer processor.');
-    expect(out).toContain('Spoken replies');
+    expect(out).toContain('Live calls');
     expect(out).not.toContain('The language you speak');
   });
 
@@ -90,7 +92,9 @@ describe('Settings › Voice', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50)); // Labib's Arabic joins the table as the locale changes
     const out = draw(hears('ready'));
-    expect(out).toContain('السماع');
+    expect(out).toContain('الإملاء الصوتي');
+    expect(out).toContain('المكالمات المباشرة');
+    expect(out).toContain('تستخدم المكالمات المباشرة دقائق الصوت السحابية من لبيب مباشرة');
     expect(out).toContain('الدقائق المتبقية: 8');
     expect(out).toContain('أضف ساعة · 10 ر.س');
     expect(out).not.toContain('Cohere');

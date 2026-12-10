@@ -339,9 +339,9 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'permissions', title: PERMISSIONS_TITLE, keywords: 'accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland' },
   // last, so Channels' own rows rank first for "telegram"
   // LABIB: the rows people get; the models and voices from before aren't offered, so the search doesn't name them
-  { section: 'voice', title: HEARING_TITLE, keywords: 'voice speech hear hearing recognition transcribe dictation microphone download call' },
+  { section: 'voice', title: HEARING_TITLE, keywords: 'voice speech hear hearing recognition transcribe dictation dictate voice note microphone download' },
   { section: 'voice', title: SPOKEN_LANGUAGE_TITLE, keywords: 'voice speech hear language arabic english spoken' },
-  { section: 'voice', title: SPOKEN_REPLIES_TITLE, keywords: 'speak read aloud voice minutes allowance free hour buy add call replies sound' },
+  { section: 'voice', title: SPOKEN_REPLIES_TITLE, keywords: 'live call calls speak talk voice minutes allowance free hour buy add replies sound' },
   { section: 'voice', title: TELEGRAM_VOICE_TITLE, keywords: 'telegram voice replies notes audio' },
   { section: 'storage', title: STORAGE_TITLE, keywords: 'storage disk space size files logs clean up delete free room' },
   { section: 'storage', title: KEEP_FILES_TITLE, keywords: 'storage files attachments pictures images voice messages pages delete old days retention clean' },

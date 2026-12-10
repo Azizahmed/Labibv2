@@ -560,6 +560,8 @@ export interface CoreDeps {
   voiceRuntime?: VoiceRuntime;
   /** override what runs the speech models (tests) */
   voiceEngine?: VoiceEngine;
+  /** LABIB: how a live call's socket to Labib's server is opened (services/voiceLive.ts); unset: Node's, the token in a header. Tests pass a fake. */
+  voiceLiveConnect?: import('@appubot/client').VoiceLiveConnect;
   // LABIB: what of the speech models and providers people get (protocol `VOICE_OFFER`); tests of the ones that stay in the code pass `VOICE_OFFER_BEFORE`
   voiceOffer?: VoiceOffer;
   /**

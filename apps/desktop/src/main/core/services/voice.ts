@@ -31,6 +31,7 @@ import { HostVoiceEngine, VoiceEngineError } from './voiceEngine';
 import { TTS_LIVE_STEPS } from './voiceHostCore';
 import { VoiceCloudService } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
 import { VoiceSpeechService, type StreamedReading } from './voiceSpeech'; // LABIB: spoken replies from Labib's server
+import { VoiceLiveService } from './voiceLive'; // LABIB: live calls (item 83)
 
 export interface TranscribeInput {
   audio: Uint8Array;
@@ -109,10 +110,13 @@ export class VoiceService {
   readonly cloud: VoiceCloudService;
   /** LABIB: spoken replies from Labib's server, within the account's minutes (voiceSpeech.ts) */
   readonly speech: VoiceSpeechService;
+  /** LABIB: live calls, speech to speech through Labib's server (item 83) */
+  readonly live: VoiceLiveService;
 
   constructor(private ctx: CoreCtx) {
     this.cloud = new VoiceCloudService(ctx); // LABIB: cloud voice by API
     this.speech = new VoiceSpeechService(ctx); // LABIB
+    this.live = new VoiceLiveService(ctx); // LABIB
     this.store = new VoiceModelsStore({
       root: join(agentDirOf(ctx.paths), 'voice-models'),
       fetch: () => ctx.deps.fetch ?? fetch,
@@ -132,6 +136,9 @@ export class VoiceService {
     const { supported, speaks, reason } = this.runtime();
     if (!speaks) { this.ctx.log.info(`voice: unavailable (${reason})`); return; }
     if (!supported) { this.ctx.log.info('voice: reads aloud only'); this.prepare(); return; }
+    // LABIB (item 83, 2026-12-10): a live call needs no model here, so nothing is fetched by itself any more: the
+    // hearing model is for dictation and voice notes, downloaded when someone dictates or asks for it in Settings › Voice
+    if (this.offer().server && !this.ttsPick()) return;
     this.prefetchTimer = setTimeout(() => this.prefetch(), VOICE_PREFETCH_DELAY_MS);
     this.prefetchTimer.unref?.();
   }
@@ -188,6 +195,7 @@ export class VoiceService {
   }
 
   async shutdown(): Promise<void> {
+    this.live.shutdown(); // LABIB
     clearTimeout(this.trailing);
     clearTimeout(this.prefetchTimer);
     this.store.cancelAll();

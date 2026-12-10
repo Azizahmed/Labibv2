@@ -1211,6 +1211,80 @@ export type CloudVoiceStreamDone = Extract<CloudVoiceStreamLine, { done: true }>
 /** `POST /v1/voice/warm`: a call is on, so the voice is made ready for the next reading in `language`; costs nothing */
 export const CloudVoiceWarmRequestSchema = z.object({ language: z.string().regex(/^[a-z]{2,3}$/).optional() });
 export type CloudVoiceWarmRequest = z.infer<typeof CloudVoiceWarmRequestSchema>;
+// LABIB: a live call (item 83, the owner's decision of 2026-12-10): `GET /v1/voice/live` upgraded to a WebSocket. The
+// app talks with Gemini 4 Live through Labib's server, speech to speech: the mic's samples go up, the voice's come
+// down, and the server counts the seconds of voice it sent. Every frame is one JSON text message with a `type`.
+// The Google key never leaves the server; nothing said is stored or logged there.
+export const CLOUD_VOICE_LIVE_PATH = '/voice/live';
+/** the longest system instruction a call may set, in characters (cut on the server) */
+export const CLOUD_VOICE_LIVE_INSTRUCTION_MAX = 12_000;
+/** the tools a call may declare, and the longest of one's description */
+export const CLOUD_VOICE_LIVE_TOOLS_MAX = 4;
+/** base64 of one frame's samples: about 4 s of 16 kHz 16-bit mono at most */
+export const CLOUD_VOICE_LIVE_AUDIO_MAX = 180_000;
+/** a tool the voice may call while it talks; `NON_BLOCKING`: it goes on talking while the app runs it */
+export const CloudVoiceLiveToolSchema = z.object({
+  name: z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/),
+  description: z.string().max(2000).default(''),
+  /** JSON Schema of the arguments (an object of plain fields) */
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  behavior: z.enum(['NON_BLOCKING', 'BLOCKING']).default('NON_BLOCKING'),
+});
+export type CloudVoiceLiveTool = z.infer<typeof CloudVoiceLiveToolSchema>;
+/** how the voice takes a tool's answer: once it stops talking, cutting itself short, or without saying anything */
+export const CloudVoiceLiveScheduling = z.enum(['WHEN_IDLE', 'INTERRUPT', 'SILENT']);
+export type CloudVoiceLiveScheduling = z.infer<typeof CloudVoiceLiveScheduling>;
+/** what the app sends; `start` first and once */
+export const CloudVoiceLiveClientFrameSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('start'),
+    language: z.string().regex(/^[a-z]{2,3}$/).optional(),
+    /** one of the voice's own names; unsent: the server's */
+    voice: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/).optional(),
+    systemInstruction: z.string().optional(),
+    tools: z.array(CloudVoiceLiveToolSchema).max(CLOUD_VOICE_LIVE_TOOLS_MAX).optional(),
+  }),
+  /** the mic: base64 of 16-bit little-endian mono PCM at 16 kHz */
+  z.object({ type: z.literal('audio'), pcm: z.string().min(1).max(CLOUD_VOICE_LIVE_AUDIO_MAX) }),
+  /** the mic went quiet for good (muted) */
+  z.object({ type: z.literal('audioEnd') }),
+  /** a turn in writing */
+  z.object({ type: z.literal('text'), text: z.string().trim().min(1).max(CLOUD_VOICE_TEXT_MAX) }),
+  z.object({
+    type: z.literal('toolResponse'), id: z.string().min(1).max(200), name: z.string().min(1).max(63),
+    response: z.record(z.string(), z.unknown()), scheduling: CloudVoiceLiveScheduling.default('WHEN_IDLE'),
+  }),
+  z.object({ type: z.literal('stop') }),
+]);
+export type CloudVoiceLiveClientFrame = z.input<typeof CloudVoiceLiveClientFrameSchema>;
+export const CloudVoiceLiveToolCallSchema = z.object({ id: z.string(), name: z.string(), args: z.record(z.string(), z.unknown()).default({}) });
+export type CloudVoiceLiveToolCall = z.infer<typeof CloudVoiceLiveToolCallSchema>;
+/** why a call ended: the app asked, the minutes ran out, the voice broke off, the server is stopping */
+export const CloudVoiceLiveEnd = z.enum(['stopped', 'allowance', 'failed', 'closing']);
+export type CloudVoiceLiveEnd = z.infer<typeof CloudVoiceLiveEnd>;
+/** what the server sends */
+export const CloudVoiceLiveServerFrameSchema = z.discriminatedUnion('type', [
+  /** the voice is set up: the mic may go up */
+  z.object({ type: z.literal('ready'), allowance: CloudVoiceAllowanceSchema }),
+  /** the voice: base64 of 16-bit little-endian mono PCM at `sampleRate` (24 kHz) */
+  z.object({ type: z.literal('audio'), pcm: z.string().min(1), sampleRate: z.number().int().positive() }),
+  /** the person talked over the voice: whatever of it still waits to play is dropped */
+  z.object({ type: z.literal('interrupted') }),
+  /** the next words heard of the person, and of the voice */
+  z.object({ type: z.literal('inputTranscript'), text: z.string() }),
+  z.object({ type: z.literal('outputTranscript'), text: z.string() }),
+  z.object({ type: z.literal('turnComplete') }),
+  z.object({ type: z.literal('toolCall'), calls: z.array(CloudVoiceLiveToolCallSchema) }),
+  z.object({ type: z.literal('toolCallCancellation'), ids: z.array(z.string()) }),
+  /** the minutes left, after each count */
+  z.object({ type: z.literal('allowance'), allowance: CloudVoiceAllowanceSchema }),
+  /** refused or broken (`unauthorized`, `voice_allowance_ended`, `voice_unavailable`, `rate_limited`, `invalid_request`); the socket closes after it */
+  z.object({ type: z.literal('error'), code: z.string(), message: z.string(), retryAfter: z.number().optional() }),
+  /** the call's last frame: how much voice was counted */
+  z.object({ type: z.literal('ended'), why: CloudVoiceLiveEnd, durationMs: z.number().nonnegative(), allowance: CloudVoiceAllowanceSchema.optional() }),
+]);
+export type CloudVoiceLiveServerFrame = z.infer<typeof CloudVoiceLiveServerFrameSchema>;
+
 /** `POST /v1/voice/checkout`: a hosted checkout for one more hour */
 export const CloudVoiceCheckoutResponseSchema = z.object({ checkoutUrl: z.string().url(), sessionId: z.string() });
 export type CloudVoiceCheckoutResponse = z.infer<typeof CloudVoiceCheckoutResponseSchema>;

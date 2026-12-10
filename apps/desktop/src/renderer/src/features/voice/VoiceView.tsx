@@ -67,7 +67,8 @@ export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: P
   const macModels = useMacVoice(useShallow((m) => macReadiness(activeVoiceRoute(), m.voice, m.settings)));
   const models = macModels ?? screenModels;
   const speaking = v.phase === 'speaking';
-  const downloading = v.phase === 'starting' && models.state === 'downloading' ? models.progress : null;
+  // LABIB (item 83): a live call downloads nothing; only a call run turn by turn (an older computer) waits for the speech model
+  const downloading = !v.live && v.phase === 'starting' && models.state === 'downloading' ? models.progress : null;
   // LABIB: the agent's face, and its colour for the orb
   const face = useMemo(() => callFace(bot), [bot]);
   const tint = useMemo(() => faceColour(face), [face]);
@@ -78,9 +79,11 @@ export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: P
   useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => v.end(), !approvals.length && !cardsOpen);
 
   const caption = speaking ? v.said
-    : v.phase === 'listening' || v.phase === 'transcribing' || v.phase === 'thinking' ? v.heard : '';
+    : v.working && v.phase === 'thinking' ? '' : v.phase === 'listening' || v.phase === 'transcribing' || v.phase === 'thinking' ? v.heard : '';
   // LABIB: what the call is doing, while nothing is being said
-  const status = v.muted && v.phase === 'listening' ? t('labib.call.phase.muted') : v.phase === 'error' ? '' : t(STATUS[v.phase], { name: bot.name });
+  const status = v.muted && v.phase === 'listening' ? t('labib.call.phase.muted') : v.phase === 'error' ? ''
+    // LABIB (item 83): the bot's agent is doing the work the voice asked for
+    : v.working && v.phase === 'thinking' ? t('labib.live.working', { name: bot.name }) : t(STATUS[v.phase], { name: bot.name });
 
   return (
     <section role="region" aria-label={t('labib.call.region', { name: bot.name })} className="relative flex min-h-0 flex-1 flex-col items-center gap-2 px-5 pt-1 pb-5">

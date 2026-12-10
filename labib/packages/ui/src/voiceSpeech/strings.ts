@@ -1,6 +1,7 @@
 /**
- * Spoken replies and hearing, as people see them (logged items 76 and 77, 2026-12-09): Labib's server reads replies
- * aloud within the account's minutes, and one hearing model nobody picks hears on the device. Plain data with no
+ * Live calls and dictation, as people see them (logged items 76, 77 and 83): a live call talks through Labib's server
+ * within the account's minutes (item 83, 2026-12-10) and needs nothing downloaded; one hearing model nobody picks
+ * hears dictation and voice notes on the device. Plain data with no
  * window, so the main process words its notices from the same table (`notice.ts`).
  */
 export const VOICE_SPEECH_EN: Record<string, string> = {
@@ -13,15 +14,22 @@ export const VOICE_SPEECH_EN: Record<string, string> = {
   // the call board, when a reply isn't spoken
   'labib.speech.board.notice': '{why} The reply is written here.',
   'labib.speech.board.reply': '{name}’s reply',
+  // a live call that can't start or broke off (`voice.live.event` `ended`, `voice_unavailable`'s `data.why`)
+  'labib.live.why.signed_out': 'Sign in to Labib to start a live call.',
+  'labib.live.why.allowance': 'Your voice minutes are used up. Add an hour in Settings › Voice to go on.',
+  'labib.live.why.unreachable': 'The call’s voice can’t be reached right now. Check your connection and try again.',
+  'labib.live.why.off': 'Live calls aren’t available yet.',
+  'labib.live.why.failed': 'The call’s voice isn’t available right now. Try again in a moment.',
+  'labib.live.working': '{name} is working on it…',
   // Settings › Voice
-  'labib.speech.title': 'Spoken replies',
-  'labib.speech.about': 'In a call, Labib reads the agent’s replies aloud. Every account gets 15 free minutes once; when they run out, replies arrive as text.',
+  'labib.speech.title': 'Live calls',
+  'labib.speech.about': 'Live calls use Labib’s cloud voice minutes directly: you talk and your agent answers aloud, with nothing to download. Every account gets 15 free minutes once, and a plan adds hours each month.',
   'labib.speech.left': 'Minutes left: {n}',
   'labib.speech.free': 'Free minutes used: {used} of {total}',
   'labib.speech.plan': 'Your plan’s minutes used this month: {used} of {total}',
   'labib.speech.bought': 'Bought minutes used: {used} of {total}',
-  'labib.speech.ended': 'Your voice minutes are used up. Replies arrive as text until you add an hour.',
-  'labib.speech.signIn': 'Sign in to Labib to hear replies aloud. Until then, replies arrive as text.',
+  'labib.speech.ended': 'Your voice minutes are used up. Add an hour to go on with live calls.',
+  'labib.speech.signIn': 'Sign in to Labib to make live calls. They use your account’s voice minutes.',
   'labib.speech.signIn.go': 'Sign in',
   'labib.speech.buy': 'Add an hour · {price}',
   'labib.speech.buy.opened': 'The payment page opened in your browser. Your hour shows here once it is paid.',
@@ -29,13 +37,13 @@ export const VOICE_SPEECH_EN: Record<string, string> = {
   'labib.speech.refresh': 'Refresh',
   'labib.speech.price.sar': 'SAR {n}',
   // hearing
-  'labib.hearing.title': 'Hearing',
-  'labib.hearing.about': 'Labib hears you on this device. What you say is turned into text here and never leaves it.',
+  'labib.hearing.title': 'Dictation',
+  'labib.hearing.about': 'Dictation and voice notes are turned into text on this device and never leave it. Live calls don’t need this download.',
   'labib.hearing.ready': 'Ready',
-  'labib.hearing.missing': 'Needs a one-time download ({size}).',
+  'labib.hearing.missing': 'An optional one-time download ({size}), for dictation only.',
   'labib.hearing.download': 'Download',
   'labib.hearing.language': 'The language you speak',
-  'labib.hearing.language.about': 'Labib listens for this language. Pick the one you speak most in calls.',
+  'labib.hearing.language.about': 'Labib listens for this language when you dictate. Pick the one you speak most.',
   'labib.hearing.language.app': 'Same as Labib ({name})',
 };
 
@@ -47,26 +55,32 @@ export const VOICE_SPEECH_AR: Record<string, string> = {
   'labib.speech.why.failed': 'الصوت غير متاح الآن.',
   'labib.speech.board.notice': '{why} الرد مكتوب هنا.',
   'labib.speech.board.reply': 'رد {name}',
-  'labib.speech.title': 'الردود الصوتية',
-  'labib.speech.about': 'في المكالمة يقرأ لبيب ردود الوكيل بالصوت. لكل حساب 15 دقيقة مجانية مرة واحدة، وبعد انتهائها تصلك الردود نصًّا.',
+  'labib.live.why.signed_out': 'سجّل الدخول إلى لبيب لتبدأ مكالمة مباشرة.',
+  'labib.live.why.allowance': 'انتهت دقائق الصوت لديك. أضف ساعة من الإعدادات › الصوت لتواصل.',
+  'labib.live.why.unreachable': 'تعذّر الوصول إلى صوت المكالمة الآن. تحقق من اتصالك وحاول مرة أخرى.',
+  'labib.live.why.off': 'المكالمات المباشرة غير متاحة بعد.',
+  'labib.live.why.failed': 'صوت المكالمة غير متاح الآن. حاول بعد قليل.',
+  'labib.live.working': '{name} يعمل على طلبك…',
+  'labib.speech.title': 'المكالمات المباشرة',
+  'labib.speech.about': 'تستخدم المكالمات المباشرة دقائق الصوت السحابية من لبيب مباشرة: تتحدث فيجيبك وكيلك بالصوت، دون تنزيل أي شيء. لكل حساب 15 دقيقة مجانية مرة واحدة، وتضيف الخطة ساعات كل شهر.',
   'labib.speech.left': 'الدقائق المتبقية: {n}',
   'labib.speech.free': 'المستخدم من الدقائق المجانية: {used} من {total}',
   'labib.speech.plan': 'المستخدم من دقائق خطتك هذا الشهر: {used} من {total}',
   'labib.speech.bought': 'المستخدم من الدقائق المشتراة: {used} من {total}',
-  'labib.speech.ended': 'انتهت دقائق الصوت لديك. تصلك الردود نصًّا إلى أن تضيف ساعة.',
-  'labib.speech.signIn': 'سجّل الدخول إلى لبيب لتسمع الردود بالصوت. وإلى ذلك الحين تصلك الردود نصًّا.',
+  'labib.speech.ended': 'انتهت دقائق الصوت لديك. أضف ساعة لتواصل المكالمات المباشرة.',
+  'labib.speech.signIn': 'سجّل الدخول إلى لبيب لتجري المكالمات المباشرة. تستخدم دقائق الصوت في حسابك.',
   'labib.speech.signIn.go': 'تسجيل الدخول',
   'labib.speech.buy': 'أضف ساعة · {price}',
   'labib.speech.buy.opened': 'فُتحت صفحة الدفع في المتصفح. تظهر ساعتك هنا بعد إتمام الدفع.',
   'labib.speech.buy.failed': 'تعذّر فتح صفحة الدفع.',
   'labib.speech.refresh': 'تحديث',
   'labib.speech.price.sar': '{n} ر.س',
-  'labib.hearing.title': 'السماع',
-  'labib.hearing.about': 'يسمعك لبيب على هذا الجهاز. يتحوّل ما تقوله إلى نص هنا ولا يغادره.',
+  'labib.hearing.title': 'الإملاء الصوتي',
+  'labib.hearing.about': 'يتحوّل ما تمليه وملاحظاتك الصوتية إلى نص على هذا الجهاز ولا يغادره. المكالمات المباشرة لا تحتاج إلى هذا التنزيل.',
   'labib.hearing.ready': 'جاهز',
-  'labib.hearing.missing': 'يحتاج إلى تنزيل لمرة واحدة ({size}).',
+  'labib.hearing.missing': 'تنزيل اختياري لمرة واحدة ({size})، للإملاء الصوتي فقط.',
   'labib.hearing.download': 'تنزيل',
   'labib.hearing.language': 'اللغة التي تتحدث بها',
-  'labib.hearing.language.about': 'يستمع لبيب إلى هذه اللغة. اختر اللغة التي تتحدث بها غالبًا في المكالمات.',
+  'labib.hearing.language.about': 'يستمع لبيب إلى هذه اللغة حين تملي. اختر اللغة التي تتحدث بها غالبًا.',
   'labib.hearing.language.app': 'مثل لغة لبيب ({name})',
 };

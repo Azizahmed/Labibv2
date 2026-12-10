@@ -64,7 +64,10 @@ export class VoiceSpeechService {
   }
 
   /** one call to Labib's server as the account; fails as an `RpcError` with the server's own code */
-  private async ask<T>(fn: (api: CloudApi) => Promise<T>): Promise<T> {
+  private ask<T>(fn: (api: CloudApi) => Promise<T>): Promise<T> { return this.asServer(fn); }
+
+  /** the same call for a live call's line (services/voiceLive.ts) */
+  async asServer<T>(fn: (api: CloudApi) => Promise<T>): Promise<T> {
     const cloud = this.ctx.deps.cloud;
     if (!cloud) return this.ctx.s.cloudAccount.asAccount(fn);
     if (!cloud.backendUrl || !cloud.backendToken) throw new RpcError('signed_out', 'This computer isn’t tied to a Labib account.');
@@ -173,7 +176,7 @@ export class VoiceSpeechService {
   }
 
   /** a failed reading as the apps hear of it: `voice_unavailable` with why, noted for `voice.allowance` */
-  private refused(e: unknown): RpcError {
+  refused(e: unknown): RpcError {
     const why = speechWhy(e, this.last);
     this.ctx.log.warn(`voice: the reply wasn’t spoken (${why}): ${errMsg(e)}`);
     // the minutes ran out: nothing is left, whatever was last told
@@ -204,6 +207,17 @@ export class VoiceSpeechService {
     this.lastAt = 0;
     return { checkoutUrl: r.checkoutUrl };
   }
+
+  /* a live call (services/voiceLive.ts) tells what the server said in it */
+  /** the allowance as the server just gave it */
+  heard(allowance: CloudVoiceAllowance): void { this.note(allowance, !allowance.available ? 'off' : allowance.remainingSeconds <= 0 ? 'allowance' : undefined); }
+  lastAllowance(): CloudVoiceAllowance | undefined { return this.last; }
+  /** the minutes ran out in a call */
+  ranOut(): void { if (this.last) this.note({ ...this.last, remainingSeconds: 0 }, 'allowance'); else this.note(undefined, 'allowance'); }
+  /** a call ended because the voice can't be had: what is in the way now */
+  blocked(why: VoiceSpeechWhy): void { this.note(this.last, why); }
+  /** one line saying why, in the computer's language */
+  whyLine(why: VoiceSpeechWhy): string { return voiceSpeechWhy(this.language(), why); }
 
   private view(): VoiceAllowance {
     return { signedIn: this.signedIn(), ...(this.last ? { allowance: this.last } : {}), ...(this.why ? { why: this.why } : {}) };

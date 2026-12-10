@@ -21,6 +21,7 @@ import {
   CloudJoinCodeSchema, CloudJoinRequestsSchema, CloudJoinResponseSchema, CloudTeamArchiveResponseSchema, CloudTeamWorkspaceResponseSchema,
   type CloudJoinCode, type CloudJoinRequests, type CloudJoinResponse, type CloudTeamWorkspaceRequest, type CloudTeamWorkspaceResponse,
 } from '@appubot/protocol';
+import { openVoiceLive, type VoiceLiveLine, type VoiceLiveOptions } from './voiceLive';
 
 /** how long `pair` may take: the backend wakes the computer and waits for its gateway before it asks for the code */
 export const CLOUD_PAIR_WAIT_MS = 240_000;
@@ -188,6 +189,17 @@ export class CloudApi {
   }
   /** a call is on: the server gets the voice ready for the next reading (nothing is counted); a server from before answers 404 */
   voiceWarm(language?: string): Promise<{ ok: boolean }> { return this.call('POST', '/voice/warm', okSchema, language ? { language } : {}, { timeoutMs: 10_000 }); }
+  /**
+   * LABIB: a live call as this account (or this computer): the line to `/v1/voice/live` (voiceLive.ts). Rejects as
+   * `unauthorized` without a token.
+   */
+  voiceLive(o: Omit<VoiceLiveOptions, 'baseUrl' | 'token'>): Promise<VoiceLiveLine> {
+    if (!this.token) return Promise.reject(new CloudApiError('unauthorized', 'Sign in to Labib first.', 401));
+    return openVoiceLive({ ...o, baseUrl: this.baseUrl, token: this.token }).catch((e: unknown) => {
+      if (e instanceof CloudApiError && e.status === 401) this.onUnauthorized?.();
+      throw e;
+    });
+  }
   /** a hosted checkout for one more hour of spoken replies */
   voiceCheckout(): Promise<CloudVoiceCheckoutResponse> { return this.call('POST', '/voice/checkout', CloudVoiceCheckoutResponseSchema, {}); }
 

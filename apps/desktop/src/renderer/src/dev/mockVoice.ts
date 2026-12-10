@@ -7,13 +7,13 @@
  * are spoken by Labib's server within the account's minutes: `?speech=ended` has them used up, `?speech=out` is
  * signed out, `?speech=down` can't reach the voice (each refuses `voice.speak` as the real computer does).
  */
-import { DEFAULT_VOICE_STT_MODEL, VOICE_MODELS, VOICE_OFFER, newId, type FileAttachment, type VoiceAllowance, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+import { DEFAULT_VOICE_STT_MODEL, VOICE_MODELS, VOICE_OFFER, newId, voiceThread, type EventPayload, type FileAttachment, type VoiceAllowance, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
 import { voiceSpeechWhy, type VoiceSpeechWhy } from '@labib/ui/voiceSpeech';
 import { GatewayError } from '../lib/gateway';
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
 
-type VoiceHandlers = Pick<Handlers, 'voice.status' | 'voice.models.download' | 'voice.models.cancel' | 'voice.models.remove' | 'voice.prepare' | 'voice.warm' | 'voice.transcribe' | 'voice.speak' | 'voice.speak.stop' | 'voice.allowance' | 'voice.allowance.buy'>;
+type VoiceHandlers = Pick<Handlers, 'voice.status' | 'voice.models.download' | 'voice.models.cancel' | 'voice.models.remove' | 'voice.prepare' | 'voice.warm' | 'voice.transcribe' | 'voice.speak' | 'voice.speak.stop' | 'voice.allowance' | 'voice.allowance.buy' | 'voice.live.start' | 'voice.live.audio' | 'voice.live.stop'>;
 
 const option = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('voice'));
 const speechOption = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('speech'));
@@ -57,6 +57,19 @@ export function mockVoiceStatus(): VoiceStatus {
   };
 }
 
+/** LABIB: a live call's event without its call's id */
+type LiveSaid = EventPayload<'voice.live.event'> extends infer E ? (E extends { sessionId: string } ? Omit<E, 'sessionId'> : never) : never;
+
+/** LABIB: 100 ms of a quiet 220 Hz tone at 24 kHz, 16-bit, as base64: the preview's stand-in for the call's voice */
+const MOCK_VOICE = ((): string => {
+  const pcm = new Int16Array(2400);
+  for (let i = 0; i < pcm.length; i++) pcm[i] = Math.round(500 * Math.sin((2 * Math.PI * 220 * i) / 24_000));
+  const bytes = new Uint8Array(pcm.buffer);
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]!);
+  return typeof btoa === 'function' ? btoa(s) : '';
+})();
+
 export function createVoiceHandlers(g: MockGateway): VoiceHandlers {
   const timers = new Map<VoiceModelId, ReturnType<typeof setInterval>>();
   const status = (): VoiceStatus => g.db.voice ?? (g.db.voice = mockVoiceStatus());
@@ -83,6 +96,8 @@ export function createVoiceHandlers(g: MockGateway): VoiceHandlers {
   // LABIB: everyone hears with the one model, whatever older settings name
   const stt = (): VoiceModelId => VOICE_OFFER.stt[0] ?? DEFAULT_VOICE_STT_MODEL;
   let bought = 0;
+  /** LABIB: the live call under way in the preview */
+  let live: string | null = null;
   return {
     'voice.status': () => status(),
     'voice.models.download': (p) => download(p.id),
@@ -113,6 +128,33 @@ export function createVoiceHandlers(g: MockGateway): VoiceHandlers {
       // about 15 characters a second, like a voice reading
       return { audio: '', mimeType: p.format === 'wav' ? 'audio/wav' as const : 'audio/ogg' as const, durationMs: Math.max(800, Math.round((p.text.length / 15) * 1000)), language: p.language ?? 'en' };
     },
+    // LABIB: a live call in the preview (item 83). No voice is heard: the call's words appear as the real events bring
+    // them (what you said, the agent's answer), so the screen can be seen in each phase. `?speech=ended|out|down`
+    // refuses the call as the real computer does; `?live=work` has the voice hand a task to the agent (`toolStart`).
+    'voice.live.start': (p) => {
+      const why = unspokenWhy();
+      if (why) throw new GatewayError('voice_unavailable', voiceSpeechWhy(document.documentElement.lang || 'en', why), { why });
+      const thread = (p.threadId ? g.db.threads.find((x) => x.id === p.threadId) : undefined) ?? voiceThread(g.db.threads, p.botId);
+      if (!thread) throw new GatewayError('not_found', 'No such thread');
+      const sessionId = newId('vlive');
+      live = sessionId;
+      const ar = (document.documentElement.lang || 'en') === 'ar';
+      const say = (e: LiveSaid, ms: number): void => { g.later(() => { if (live === sessionId) g.emit('voice.live.event', { ...e, sessionId } as EventPayload<'voice.live.event'>); }, ms); };
+      const heard = ar ? 'كم صرف الفريق هذا الأسبوع؟' : 'How much did the team spend this week?';
+      const answer = ar ? 'صرف الفريق هذا الأسبوع ألفًا وثمانمئة وخمسة وأربعين ريالًا.' : 'The team spent one thousand eight hundred and forty-five riyals this week.';
+      say({ type: 'inputTranscript', text: heard }, 1200);
+      if (new URLSearchParams(location.search).get('live') === 'work') {
+        say({ type: 'toolStart', id: 'mock-ask', task: heard }, 2000);
+        say({ type: 'toolDone', id: 'mock-ask', ok: true, cards: 1 }, 9000);
+      }
+      say({ type: 'outputTranscript', text: answer }, 2400);
+      // a short quiet tone stands in for the voice, so the screen shows the agent speaking
+      for (let i = 0; i < 40; i++) say({ type: 'audio', seq: i, audio: MOCK_VOICE, sampleRate: 24_000 }, 2400 + i * 90);
+      say({ type: 'turnComplete' }, 6200);
+      return { sessionId, threadId: thread.id, allowance: mockVoiceAllowance(bought) };
+    },
+    'voice.live.audio': (p) => { if (p.sessionId !== live) throw new GatewayError('not_found', 'That call is over.'); return { ok: true as const }; },
+    'voice.live.stop': (p) => { if (p.sessionId === live) live = null; return { ok: true as const }; },
     'voice.allowance': () => mockVoiceAllowance(bought),
     // the mock has no payment page: the hour is simply there a moment later, as after a paid checkout
     'voice.allowance.buy': () => {

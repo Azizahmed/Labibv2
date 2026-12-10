@@ -8,8 +8,9 @@ import { DevMessenger, NoResetMailer, UnconfiguredMessenger } from './adapters/m
 import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
-import { FakeSpeechProvider } from './adapters/speech/fake';
+import { FakeLiveProvider, FakeSpeechProvider } from './adapters/speech/fake';
 import { GeminiSpeechProvider } from './adapters/speech/gemini';
+import { GeminiLiveProvider } from './adapters/speech/geminiLive';
 import type { Config } from './config';
 import type { Ctx } from './context';
 import { memoryRepo, pgRepo, type Repo } from './db/repo';
@@ -37,6 +38,9 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
     speech: config.SPEECH_PROVIDER === 'gemini'
       ? new GeminiSpeechProvider({ apiKey: config.GEMINI_API_KEY!, model: config.GEMINI_LIVE_MODEL, voice: config.GEMINI_VOICE, baseUrl: config.GEMINI_BASE_URL })
       : config.SPEECH_PROVIDER === 'fake' ? new FakeSpeechProvider() : null,
+    live: config.SPEECH_PROVIDER === 'gemini'
+      ? new GeminiLiveProvider({ apiKey: config.GEMINI_API_KEY!, model: config.GEMINI_LIVE_MODEL, voice: config.GEMINI_VOICE, baseUrl: config.GEMINI_BASE_URL })
+      : config.SPEECH_PROVIDER === 'fake' ? new FakeLiveProvider() : null,
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
     messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger(),
     resetMailer: new NoResetMailer(),

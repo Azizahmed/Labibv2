@@ -54,3 +54,51 @@ export interface SpeechProvider {
 
 /** how long a reading is, in milliseconds */
 export const speechMs = (r: SpeechResult): number => Math.round(((r.pcm.byteLength / 2) / r.sampleRate) * 1000);
+
+/* ------------------------------------------------------------------ a live call (item 83, 2026-12-10) */
+
+/** a tool the voice may call while it talks (`NON_BLOCKING`: it goes on talking while the app runs it) */
+export interface LiveTool { name: string; description: string; parameters?: Record<string, unknown>; behavior: 'NON_BLOCKING' | 'BLOCKING' }
+export interface LiveSetup {
+  language?: string;
+  voice?: string;
+  /** who the voice is and how it talks, already cut to length */
+  systemInstruction?: string;
+  tools?: LiveTool[];
+}
+export interface LiveToolCall { id: string; name: string; args: Record<string, unknown> }
+export interface LiveToolResponse { id: string; name: string; response: Record<string, unknown>; scheduling: 'WHEN_IDLE' | 'INTERRUPT' | 'SILENT' }
+
+/** what a live session tells whoever opened it; never called after `onClose` */
+export interface LiveEvents {
+  /** the voice: 16-bit little-endian mono PCM, whole samples */
+  onAudio(pcm: Uint8Array, sampleRate: number): void;
+  /** the person talked over the voice: it stopped */
+  onInterrupted(): void;
+  onInputTranscript(text: string): void;
+  onOutputTranscript(text: string): void;
+  onTurnComplete(): void;
+  onToolCall(calls: LiveToolCall[]): void;
+  onToolCallCancellation(ids: string[]): void;
+  /** the session is over: `null` when it was closed from here, else why it broke */
+  onClose(err: SpeechError | null): void;
+}
+
+/** One conversation with the voice, speech to speech. Nothing sent after `close` goes anywhere. */
+export interface LiveSession {
+  /** the mic: 16-bit little-endian mono PCM at 16 kHz */
+  audio(pcm: Uint8Array): void;
+  audioEnd(): void;
+  text(text: string): void;
+  toolResponse(r: LiveToolResponse): void;
+  close(): void;
+}
+
+export interface LiveProvider {
+  readonly name: string;
+  /** resolves once the voice is set up; throws `SpeechError` when it can't be */
+  open(setup: LiveSetup, events: LiveEvents): Promise<LiveSession>;
+}
+
+/** how long a piece of 16-bit mono audio is, in milliseconds (not rounded: a call adds many up) */
+export const pcmMs = (bytes: number, sampleRate: number): number => ((bytes / 2) / sampleRate) * 1000;

@@ -281,6 +281,38 @@ a little more than was played; the server never takes the app's word for what pl
 Not checked live: the Gemini Live adapter (`adapters/speech/gemini.ts`, written from the documented `BidiGenerateContent` WebSocket API and tested against a fake socket), the EdfaPay charge
 for an hour, and `Repo.voiceCharge` on PostgreSQL (tested on the memory repository).
 
+### 2.5.2 Live calls (2026-12-10, logged item 83)
+
+A call is one WebSocket to `GET /v1/voice/live` (`CLOUD_VOICE_LIVE_PATH`), which the server relays to Gemini 4 Live speech to speech (`models/gemini-4-live`, audio out, no `thinkingConfig`,
+the person's and the voice's words transcribed). The key stays in the server's environment. Auth: S or C as in §2.5.1, by `Authorization: Bearer` on the upgrade or `?token=` (never logged;
+the token is cut from every logged URL). Any other upgrade path is answered 404. Frames are JSON text, one object each with a `type`
+(`CloudVoiceLiveClientFrameSchema`, `CloudVoiceLiveServerFrameSchema` in `packages/protocol/src/cloud.ts`).
+
+| From | Frame | Meaning |
+|---|---|---|
+| app | `start { instruction (<= 12000 chars), language?, tools? (<= 4) }` | first frame, within 10 s. The server checks the payer's minutes and the 3-at-once limit, then opens Google's session. Each tool is declared `NON_BLOCKING` |
+| app | `audio { pcm }` | base64 PCM16 mono at 16 kHz (<= 180 000 chars a frame) |
+| app | `audioEnd` | the microphone paused (muted) |
+| app | `text { text }` | words typed into the call |
+| app | `toolResponse { id, name, response, scheduling? }` | a tool's answer; `scheduling` is `INTERRUPT`, `WHEN_IDLE` or `SILENT` |
+| app | `stop` | hang up |
+| server | `ready { allowance }` | Google's session is set up; send audio now |
+| server | `audio { pcm, sampleRate }` | base64 PCM16 mono, 24 kHz |
+| server | `interrupted` | the person talked over the voice: drop any audio not yet played |
+| server | `inputTranscript { text }`, `outputTranscript { text }` | pieces of what was heard and said |
+| server | `turnComplete` | the voice finished a turn |
+| server | `toolCall { calls: [{ id, name, args }] }`, `toolCallCancellation { ids }` | the voice asks for a tool, or takes the ask back |
+| server | `allowance { allowance }` | the minutes after each count |
+| server | `error { code, message }` | then the socket closes |
+| server | `ended { why, durationMs, allowance? }` | `why`: `stopped`, `allowance`, `failed`, `limit` |
+
+Counting is the server's alone: it adds up the PCM the voice produced (24 kHz, 2 bytes a sample), and charges it every 10 s (`LIVE_CHECKPOINT_MS`) and at the end, from the same counts as a
+reading (§2.5.1). Only the voice's own audio is counted; listening is free. When the minutes end mid-call the server sends `error voice_allowance_ended`, `ended { why: 'allowance' }` and
+closes. A call lasts at most an hour (`limit`). A refusal is an `error` frame and a close code: 4401 unauthorized, 4402 `voice_allowance_ended`, 4429 too many at once, 4503
+`voice_unavailable`, 4400 anything else (a WebSocket has no HTTP status once it is open). The app closing the socket ends Google's session and counts what was produced.
+`/voice/speak`, `/voice/speak/stream` and `/voice/warm` are unchanged (read aloud, older apps, the phone).
+Not checked live: `adapters/speech/geminiLive.ts` was written from the documented `BidiGenerateContent` API and tested against a fake socket; no call has run against Google.
+
 ### 2.6 Webhooks (providers -> server)
 
 | Method path | Auth | What |

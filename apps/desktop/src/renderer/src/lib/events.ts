@@ -365,6 +365,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       setState({ voiceAllowance: payload as P<'voice.allowance'> });
       return;
     case 'voice.speak.audio': // LABIB: a streamed reading's next piece: the speaker takes it itself (features/voice/speech.ts)
+    case 'voice.live.event': // LABIB: a live call's events: the call takes them itself (features/voice/liveCall.ts)
       return;
     case 'notification': {
       const n = payload as P<'notification'>;
