@@ -31,7 +31,7 @@ describe('account pages’ words', () => {
     expect(perWords(price)).toBe('SAR 499 / month');
     expect(displayWords('499 SAR')).toBe('499 SAR'); // English is never rewritten
     // what a plan gives is Labib's own wording: agents at the same time and storage, never the machine's CPU or memory
-    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['Up to 5 agents at the same time', 'Room for busy websites all day', '20 GB of storage']);
+    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['Up to 5 agents at the same time', '5 hours of voice a month', 'Room for busy websites all day', '20 GB of storage']);
     expect(planSizeWords('pro', 20)).toBe('Up to 5 agents at the same time · 20 GB of storage');
     expect(computerWords({ team: 'Acme' })).toBe('Acme Cloud Computer');
     expect(windowLabelWords('Week · Opus')).toBe('Week · Opus');
@@ -48,9 +48,9 @@ describe('account pages’ words', () => {
     expect(displayWords('SAR 89')).toBe(`${FSI}89${NBSP}ر.س${PDI}`);
     expect(displayWords('499 SAR')).toBe(`${FSI}499${NBSP}ر.س${PDI}`);
     expect(displayWords('$49')).toBe(`${FSI}$49${PDI}`);
-    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['حتى 5 وكلاء في الوقت نفسه', 'يتّسع للعمل في المواقع المزدحمة طوال اليوم', `مساحة تخزين ${FSI}20 GB${PDI}`]);
+    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريًا', 'يتّسع للعمل في المواقع المزدحمة طوال اليوم', `مساحة تخزين ${FSI}20 GB${PDI}`]);
     expect(planRows('business', [...CHAT_CORE_ROWS, { icon: 'users', text: 'Up to 15 members' }, { icon: 'tag', text: 'SAR 299 + SAR 75 per extra member' }]).map((r) => r.text))
-      .toEqual(['حتى 15 عضوًا', 'حتى 11 وكيلًا في الوقت نفسه', `مساحة تخزين ${FSI}20 GB${PDI}`, `${FSI}299${NBSP}ر.س${PDI} + ${FSI}75${NBSP}ر.س${PDI} لكل عضو إضافي`]);
+      .toEqual(['حتى 15 عضوًا', 'حتى 11 وكيلًا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريًا', `مساحة تخزين ${FSI}20 GB${PDI}`, `${FSI}299${NBSP}ر.س${PDI} + ${FSI}75${NBSP}ر.س${PDI} لكل عضو إضافي`]);
     expect(planSizeWords('starter', 12)).toBe(`حتى وكيلين في الوقت نفسه · مساحة تخزين ${FSI}12 GB${PDI}`);
     // a plan Labib doesn't name says its storage and nothing it would have to guess
     expect(planRows('enterprise', CHAT_CORE_ROWS).map((r) => r.text)).toEqual([`مساحة تخزين ${FSI}20 GB${PDI}`]);

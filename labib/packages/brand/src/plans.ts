@@ -20,6 +20,15 @@ export const PLAN_AGENTS_AT_ONCE = {
   team: 5, business: 11, scale: 25,
 } as const;
 
+/**
+ * the hours of spoken replies each plan includes a month (the backend's `voiceHoursMonthly`, which is what counts; the
+ * plan cards say this copy, and plans.test.ts holds it equal)
+ */
+export const PLAN_VOICE_HOURS = {
+  starter: 2, pro: 5, max: 10, ultra: 20,
+  team: 5, business: 10, scale: 20,
+} as const;
+
 /** what each member after the first adds a month to a Work plan */
 export const MEMBER_MONTHLY_HALALAS = 7_500;
 

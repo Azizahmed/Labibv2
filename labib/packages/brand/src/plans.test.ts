@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MEMBER_MONTHLY_HALALAS, PLAN_AGENTS_AT_ONCE, PLAN_CURRENCY, PLAN_MONTHLY_HALALAS, sarPrice } from './plans';
+import { MEMBER_MONTHLY_HALALAS, PLAN_AGENTS_AT_ONCE, PLAN_CURRENCY, PLAN_MONTHLY_HALALAS, PLAN_VOICE_HOURS, sarPrice } from './plans';
 
 /** the backend's own table: read as text (the backend is a package of its own, not this one's dependency) */
 const server = readFileSync(fileURLToPath(new URL('../../../server/src/plans.ts', import.meta.url)), 'utf8');
@@ -21,6 +21,13 @@ describe('the plans’ prices', () => {
       expect(Number(row), id).toBe(agents);
     }
     expect(PLAN_AGENTS_AT_ONCE).toEqual({ starter: 2, pro: 5, max: 11, ultra: 25, team: 5, business: 11, scale: 25 });
+  });
+  it('come with the backend’s hours of voice a month: 2, 5, 10 and 20 by price, a team’s as its personal twin’s', () => {
+    for (const [id, hours] of Object.entries(PLAN_VOICE_HOURS)) {
+      const row = server.match(new RegExp(`\\b${id}: \\{ id: '${id}'.*?voiceHoursMonthly: ([0-9]+)`))?.[1];
+      expect(Number(row), id).toBe(hours);
+    }
+    expect(PLAN_VOICE_HOURS).toEqual({ starter: 2, pro: 5, max: 10, ultra: 20, team: 5, business: 10, scale: 20 });
   });
   it('are written as the backend writes them', () => {
     expect(sarPrice(8_900, 'month')).toEqual({ amount: 8_900, currency: 'SAR', display: 'SAR 89', interval: 'month', taxInclusive: true });

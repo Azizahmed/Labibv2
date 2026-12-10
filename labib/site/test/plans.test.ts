@@ -14,7 +14,9 @@ function serverPlan(id: string) {
   assert.ok(m, `plans.ts has no plan ${id}`);
   const agents = new RegExp(`\\b${id}: \\{[^}]*shape: \\{[^}]*\\}[^}]*agentsAtOnce: (\\d+)`).exec(src);
   assert.ok(agents, `plans.ts has no agentsAtOnce for ${id}`);
-  return { shape: { cpu: +m[1]!, memory: +m[2]!, disk: +m[3]! }, monthly: halalas(m[4]!), maxMembers: m[5] ? +m[5] : undefined, agents: +agents[1]! };
+  const voice = new RegExp(`\\b${id}: \\{[^}]*shape: \\{[^}]*\\}[^}]*voiceHoursMonthly: (\\d+)`).exec(src);
+  assert.ok(voice, `plans.ts has no voiceHoursMonthly for ${id}`);
+  return { shape: { cpu: +m[1]!, memory: +m[2]!, disk: +m[3]! }, monthly: halalas(m[4]!), maxMembers: m[5] ? +m[5] : undefined, agents: +agents[1]!, voiceHours: +voice[1]! };
 }
 
 test('personal plans match the server', () => {
@@ -23,6 +25,7 @@ test('personal plans match the server', () => {
     assert.equal(p.monthly, s.monthly, `${p.id} price`);
     assert.deepEqual(p.shape, s.shape, `${p.id} shape`);
     assert.equal(p.agents, s.agents, `${p.id} agents at the same time`);
+    assert.equal(p.voiceHours, s.voiceHours, `${p.id} hours of voice a month`);
   }
 });
 
@@ -33,6 +36,7 @@ test('team plans match the server', () => {
     assert.deepEqual(p.shape, s.shape, `${p.id} shape`);
     assert.equal(p.maxMembers, s.maxMembers, `${p.id} members`);
     assert.equal(p.agents, s.agents, `${p.id} agents at the same time`);
+    assert.equal(p.voiceHours, s.voiceHours, `${p.id} hours of voice a month`);
   }
 });
 
@@ -44,6 +48,15 @@ test('the plans say agents at the same time, as the owner approved: 2, 5, 11, 25
   // Arabic counts agree with the noun: وكيلين، وكلاء، وكيلًا
   assert.deepEqual(PERSONAL.map((p) => tn('ar', 'plan.agents', p.agents)), ['حتى وكيلين في الوقت نفسه', 'حتى 5 وكلاء في الوقت نفسه', 'حتى 11 وكيلًا في الوقت نفسه', 'حتى 25 وكيلًا في الوقت نفسه']);
   assert.deepEqual(PERSONAL.map((p) => tn('en', 'plan.agents', p.agents)), ['Up to 2 agents at the same time', 'Up to 5 agents at the same time', 'Up to 11 agents at the same time', 'Up to 25 agents at the same time']);
+});
+
+test('each paid plan says its hours of voice a month, as the owner decided: 2, 5, 10, 20 by price', () => {
+  assert.deepEqual(PERSONAL.map((p) => [p.id, p.monthly, p.voiceHours]), [['starter', 89, 2], ['pro', 199, 5], ['max', 299, 10], ['ultra', 409, 20]]);
+  assert.deepEqual(WORK.map((p) => [p.id, p.monthly, p.voiceHours]), [['team', 199, 5], ['business', 299, 10], ['scale', 409, 20]]);
+  // Arabic counts agree with the noun: ساعتان، ساعات، ساعة
+  assert.deepEqual(PERSONAL.map((p) => tn('ar', 'plan.voice', p.voiceHours)), ['ساعتان من المحادثة الصوتية شهريًا', '5 ساعات من المحادثة الصوتية شهريًا', '10 ساعات من المحادثة الصوتية شهريًا', '20 ساعة من المحادثة الصوتية شهريًا']);
+  assert.deepEqual(PERSONAL.map((p) => tn('en', 'plan.voice', p.voiceHours)), ['2 hours of voice a month', '5 hours of voice a month', '10 hours of voice a month', '20 hours of voice a month']);
+  assert.equal(tn('en', 'plan.voice', 1), '1 hour of voice a month');
 });
 
 test('each paid plan builds on the one before it, and the team names run فريق، مؤسسة، شركة', () => {

@@ -311,6 +311,7 @@ export type { CloudBackup };
 /**
  * Spoken replies: what an account has had read aloud, in milliseconds, by what paid for it. One row per account (its
  * id), changed only through `Repo.voiceCharge` (atomic). `planWindowStart`: the plan month `planUsedMs` counts in.
+ * A team has a row too (its id): only the plan's month, for what the team's computer read aloud (services/voice.ts).
  */
 export interface VoiceUsageRow { id: string; freeUsedMs: number; planUsedMs: number; planWindowStart: number | null; boughtUsedMs: number; updatedAt: number }
 export const voiceUsage: TableDef<VoiceUsageRow> = { name: 'voice_usage', cols: { id: t(), freeUsedMs: n(), planUsedMs: n(), planWindowStart: n(true), boughtUsedMs: n(), updatedAt: n() } };

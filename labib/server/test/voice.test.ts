@@ -4,7 +4,7 @@ import { GeminiSpeechProvider, GEMINI_LIVE_PATH, type LiveSocket } from '../src/
 import { SpeechError } from '../src/adapters/speech/types';
 import { backendTokenFor } from '../src/context';
 import type { VoiceUsageRow } from '../src/db/tables';
-import { PLANS, VOICE_HOURS_UNDECIDED } from '../src/plans';
+import { PLANS } from '../src/plans';
 import { voiceCharge, voiceLeft, type VoiceGrants } from '../src/services/voice';
 import { harness, subscribe } from './helpers';
 
@@ -157,8 +157,9 @@ describe('spoken replies: a cloud computer speaks for its owner', () => {
     const bk = backendTokenFor(h.ctx, computer.id);
     const r = await say(h, bk);
     expect(r.status).toBe(200);
-    expect((await h.call('GET', '/v1/voice/allowance', { token })).json.remainingSeconds).toBe(840);
-    expect((await h.call('GET', '/v1/voice/allowance', { token: bk })).json.remainingSeconds).toBe(840);
+    // Starter's two hours a month and the 15 free minutes, less the minute just read
+    expect((await h.call('GET', '/v1/voice/allowance', { token })).json.remainingSeconds).toBe(7200 + 840);
+    expect((await h.call('GET', '/v1/voice/allowance', { token: bk })).json.remainingSeconds).toBe(7200 + 840);
     expect((await say(h, `bk_${computer.id}.${'0'.repeat(48)}`)).status).toBe(401);
     // buying is the person's own act, never a computer's
     expect((await h.call('POST', '/v1/voice/checkout', { token: bk, body: {} })).status).toBe(401);
@@ -187,27 +188,119 @@ describe('spoken replies: what pays for a reading', () => {
     expect(voiceCharge(used, next, 1000)).toMatchObject({ planUsedMs: 1000, planWindowStart: 2000, freeUsedMs: 900_000 });
   });
 
-  it('holds the hours per plan as a setting the owner has not decided yet', () => {
-    // a placeholder on purpose: this test changes with the owner's decision
-    expect(VOICE_HOURS_UNDECIDED).toBe(0);
-    for (const p of Object.values(PLANS)) expect(p.voiceHoursMonthly).toBe(VOICE_HOURS_UNDECIDED);
+  it('includes hours of voice a month by the plan’s price: 2, 5, 10 and 20, a team plan’s as the personal plan of its price', () => {
+    expect(Object.fromEntries(Object.values(PLANS).map((p) => [p.id, [p.monthly / 100, p.voiceHoursMonthly]]))).toEqual({
+      starter: [89, 2], pro: [199, 5], max: [299, 10], ultra: [409, 20], team: [199, 5], business: [299, 10], scale: [409, 20],
+    });
   });
 
-  it('adds a paid plan’s hours once a plan has any', async () => {
-    const before = PLANS.starter.voiceHoursMonthly;
-    PLANS.starter.voiceHoursMonthly = 2;
-    try {
-      const { h } = await speaking(60);
-      const { token } = await subscribe(h);
-      const al = (await h.call('GET', '/v1/voice/allowance', { token })).json;
-      expect(al.plan).toMatchObject({ seconds: 7200, usedSeconds: 0 });
-      expect(al.remainingSeconds).toBe(7200 + 900);
-      expect((await say(h, token)).json.allowance).toMatchObject({ plan: { usedSeconds: 60 }, free: { usedSeconds: 0 } });
-      // the next month: the plan's hours are whole again
-      h.advance(31 * 86_400_000);
-      const later = (await h.call('GET', '/v1/voice/allowance', { token })).json;
-      if (later.plan) expect(later.plan.usedSeconds).toBe(0);
-    } finally { PLANS.starter.voiceHoursMonthly = before; }
+  it('adds a paid plan’s hours to the free minutes, and spends them first', async () => {
+    const { h } = await speaking(60);
+    const { token } = await subscribe(h);
+    const al = (await h.call('GET', '/v1/voice/allowance', { token })).json;
+    expect(al.plan).toMatchObject({ seconds: 7200, usedSeconds: 0 });
+    expect(al.remainingSeconds).toBe(7200 + 900);
+    expect((await say(h, token)).json.allowance).toMatchObject({ plan: { usedSeconds: 60 }, free: { usedSeconds: 0 } });
+    // the next month: the plan's hours are whole again
+    h.advance(31 * 86_400_000);
+    const later = (await h.call('GET', '/v1/voice/allowance', { token })).json;
+    if (later.plan) expect(later.plan.usedSeconds).toBe(0);
+  });
+
+  it('gives Pro five hours a month', async () => {
+    const { h } = await speaking(60);
+    const { token } = await subscribe(h, 'pro@example.com', { plan: 'pro', interval: 'monthly' });
+    expect((await h.call('GET', '/v1/voice/allowance', { token })).json).toMatchObject({ plan: { seconds: 5 * 3600, usedSeconds: 0 }, remainingSeconds: 5 * 3600 + 900 });
+  });
+});
+
+/** a paying team of Alice's (its owner) with Bob in it, and its computer's own token */
+async function acme(h: Awaited<ReturnType<typeof harness>>, plan = 'team') {
+  const alice = await h.signIn('alice@acme.test');
+  const co = await h.call('POST', '/v1/billing/checkout', { token: alice, body: { plan, interval: 'monthly', members: 3, teamName: 'Acme' } });
+  expect(co.status).toBe(200);
+  await h.pay(co.json.sessionId);
+  await h.work();
+  const computer = (await h.ctx.repo.computers.find({ ownerKind: 'team' }))[0]!;
+  const inv = await h.call('POST', `/v1/teams/${computer.ownerId}/invites`, { token: alice, body: { email: 'bob@acme.test' } });
+  expect(inv.status).toBe(200);
+  const bob = await h.signIn('bob@acme.test');
+  expect((await h.call('POST', '/v1/invites/accept', { token: bob, body: { token: new URL(h.mail.invites.at(-1)!.link).searchParams.get('token') } })).status).toBe(200);
+  return { alice, bob, computer, bk: backendTokenFor(h.ctx, computer.id) };
+}
+const allowance = async (h: Awaited<ReturnType<typeof harness>>, token: string) => (await h.call('GET', '/v1/voice/allowance', { token })).json;
+
+describe('spoken replies: a team’s cloud computer', () => {
+  it('speaks: the team’s plan gives the month’s hours, and nobody else’s minutes move', async () => {
+    const { h } = await speaking(60);
+    const { alice, bob, bk } = await acme(h);
+    // Team is SAR 199, as Pro: 5 hours a month, with the owner's 15 free minutes behind them
+    expect(await allowance(h, bk)).toMatchObject({ plan: { seconds: 5 * 3600, usedSeconds: 0 }, free: { seconds: 900, usedSeconds: 0 }, remainingSeconds: 5 * 3600 + 900 });
+    const r = await say(h, bk);
+    expect(r.status).toBe(200);
+    expect(r.json.allowance).toMatchObject({ plan: { usedSeconds: 60 }, free: { usedSeconds: 0 }, remainingSeconds: 5 * 3600 + 900 - 60 });
+    expect(await allowance(h, bk)).toMatchObject({ plan: { usedSeconds: 60 } });
+    // the owner's own account has no plan of its own: its free minutes are untouched, and so are a member's
+    const own = await allowance(h, alice);
+    expect(own.plan).toBeUndefined();
+    expect(own.remainingSeconds).toBe(900);
+    expect((await allowance(h, bob)).remainingSeconds).toBe(900);
+  });
+
+  it('spends the team owner’s free minutes and bought hours once the plan’s hours are gone, never a member’s', async () => {
+    const { h } = await speaking(60, { VOICE_FREE_SECONDS: '90' });
+    const { alice, bob, bk, computer } = await acme(h);
+    expect((await say(h, bk)).json.allowance).toMatchObject({ plan: { usedSeconds: 60 }, free: { usedSeconds: 0 } });
+    // the month's five hours are nearly spent: 30 seconds are left of them
+    await h.ctx.repo.voiceCharge(computer.ownerId, h.ctx.clock(), () => ({ planUsedMs: 5 * 3_600_000 - 30_000 }));
+    // the next minute ends the plan's hours and passes into the owner's free minutes; the one after takes the rest of them
+    expect((await say(h, bk)).json.allowance).toMatchObject({ plan: { usedSeconds: 5 * 3600 }, free: { usedSeconds: 30 }, remainingSeconds: 60 });
+    expect((await say(h, bk)).json.allowance).toMatchObject({ plan: { usedSeconds: 5 * 3600 }, free: { usedSeconds: 90 }, remainingSeconds: 0 });
+    expect((await allowance(h, alice)).free).toEqual({ seconds: 90, usedSeconds: 90 });
+    expect((await allowance(h, bob)).remainingSeconds).toBe(90);
+    const over = await say(h, bk);
+    expect(over.status).toBe(402);
+    expect(over.json.error.code).toBe('voice_allowance_ended');
+    // an hour the owner buys is the team's computer's to speak with
+    const co = await h.call('POST', '/v1/voice/checkout', { token: alice, body: {} });
+    expect(co.status).toBe(200);
+    await h.pay(co.json.sessionId);
+    expect((await allowance(h, bk)).remainingSeconds).toBe(3600);
+    expect((await say(h, bk)).json.allowance).toMatchObject({ bought: { seconds: 3600, usedSeconds: 60 }, remainingSeconds: 3540 });
+    // the rows: the team's holds only the plan's month, the owner's only what the plan did not cover
+    expect(await h.ctx.repo.voiceUsage.get(computer.ownerId)).toMatchObject({ planUsedMs: 5 * 3_600_000, freeUsedMs: 0, boughtUsedMs: 0 });
+    expect(await h.ctx.repo.voiceUsage.get((await h.ctx.repo.accounts.one({ email: 'alice@acme.test' }))!.id)).toMatchObject({ planUsedMs: 0, planWindowStart: null, freeUsedMs: 90_000, boughtUsedMs: 60_000 });
+  });
+
+  it('keeps the owner’s own plan count apart from the team’s', async () => {
+    const { h } = await speaking(60);
+    const { alice, bk } = await acme(h);
+    const co = await h.call('POST', '/v1/billing/checkout', { token: alice, body: { plan: 'starter', interval: 'monthly' } });
+    expect(co.status).toBe(200);
+    await h.pay(co.json.sessionId);
+    await h.work();
+    expect((await say(h, alice)).json.allowance).toMatchObject({ plan: { seconds: 2 * 3600, usedSeconds: 60 } });
+    expect((await say(h, bk)).json.allowance).toMatchObject({ plan: { seconds: 5 * 3600, usedSeconds: 60 } });
+    expect((await say(h, alice)).json.allowance).toMatchObject({ plan: { seconds: 2 * 3600, usedSeconds: 120 } });
+    expect((await allowance(h, bk)).plan).toMatchObject({ usedSeconds: 60 });
+  });
+
+  it('finds the payer by ids on the server: a made-up token, a deleted team or a suspended owner speaks for no one, and a computer never buys', async () => {
+    const { h } = await speaking(60);
+    const { alice, bk, computer } = await acme(h);
+    expect((await say(h, `bk_${computer.id}.${'0'.repeat(48)}`)).status).toBe(401);
+    expect((await h.call('POST', '/v1/voice/checkout', { token: bk, body: {} })).status).toBe(401);
+    // nothing the computer sends names the payer
+    const named = await h.call('POST', '/v1/voice/speak', { token: bk, body: { text: 'hello', accountId: 'acc_someone_else', teamId: 'team_other' } });
+    expect([200, 400]).toContain(named.status);
+    expect((await allowance(h, alice)).remainingSeconds).toBe(900);
+    const owner = (await h.ctx.repo.accounts.one({ email: 'alice@acme.test' }))!;
+    await h.ctx.repo.accounts.update(owner.id, { suspended: true });
+    expect((await say(h, bk)).status).toBe(401);
+    await h.ctx.repo.accounts.update(owner.id, { suspended: false });
+    expect((await say(h, bk)).status).toBe(200);
+    await h.ctx.repo.teams.update(computer.ownerId, { deletedAt: h.ctx.clock() });
+    expect((await say(h, bk)).status).toBe(401);
   });
 });
 

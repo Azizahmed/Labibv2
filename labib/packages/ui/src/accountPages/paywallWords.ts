@@ -6,7 +6,8 @@
  * Labib.
  *
  * What a plan GIVES is Labib's own in both languages (the owner's wording, the site's too: labib/site/lib/strings.ts
- * `plan.*`): how many agents work at the same time (@labib/brand `PLAN_AGENTS_AT_ONCE`), each plan as "Everything in
+ * `plan.*`): how many agents work at the same time (@labib/brand `PLAN_AGENTS_AT_ONCE`), the hours of voice a month
+ * (`PLAN_VOICE_HOURS`), each plan as "Everything in
  * <the one before>, plus", storage, and never the machine's CPU or memory. So a card's blurb and rows are built here by
  * its plan id (`planRows`), and chat-core's own rows ("8 GB memory · 4 vCPU", "Unlimited bots", "No hour limits", the
  * launch offer) are read only for the numbers the catalog gave them: storage, members, the price per member.
@@ -16,7 +17,7 @@ import {
   type PaywallCell, type PaywallKind, type PaywallView, type PaywallWhere, type PlanRow,
 } from '@appubot/chat-core';
 import type { CloudInterval } from '@appubot/protocol';
-import { PLAN_AGENTS_AT_ONCE } from '@labib/brand';
+import { PLAN_AGENTS_AT_ONCE, PLAN_VOICE_HOURS } from '@labib/brand';
 import { planWords } from './cloudWords';
 import { iso, keepDaysWords, moneyWords, peopleWords } from './words';
 
@@ -51,6 +52,10 @@ export function paywallSpecWords(k: PaywallKind, id?: string): string {
 export const agentsAtOnceWords = (n: number): string => tn('labib.plan.agents', n);
 /** the most agents a plan's computer works at the same time (undefined for a plan Labib doesn't name) */
 export const planAgentsAtOnce = (id: string | undefined): number | undefined => (id ? (PLAN_AGENTS_AT_ONCE as Record<string, number>)[id] : undefined);
+/** "5 hours of voice a month" («5 ساعات من المحادثة الصوتية شهريًا», the count agreeing: ساعتان، 20 ساعة) */
+export const voiceHoursWords = (n: number): string => tn('labib.plan.voice', n);
+/** the hours of spoken replies a plan includes each month (undefined for a plan Labib doesn't name) */
+export const planVoiceHours = (id: string | undefined): number | undefined => (id ? (PLAN_VOICE_HOURS as Record<string, number>)[id] : undefined);
 /** a plan's size as a person reads it: "Up to 5 agents at the same time · 20 GB storage" (no CPU, no memory) */
 export function planSizeWords(id: string | undefined, disk: number | undefined): string {
   const n = planAgentsAtOnce(id);
@@ -120,6 +125,7 @@ export function planRows(id: string, rows: readonly PlanRow[]): PlanRow[] {
   const out: PlanRow[] = [];
   const add = (icon: PlanRow['icon'], text: string | null | undefined): void => { if (text) out.push({ icon, text }); };
   const agents = planAgentsAtOnce(id);
+  const voice = planVoiceHours(id);
   const disk = find(STORAGE);
   const storage = disk ? t('labib.pw.row.storage', { disk: iso(`${disk[1]} GB`) }) : null;
   const members = rows.map((r) => upTo(r.text)).find(Boolean);
@@ -127,6 +133,7 @@ export function planRows(id: string, rows: readonly PlanRow[]): PlanRow[] {
   if (id === 'starter') add('cloud', t('labib.pw.row.cloud'));
   if (members) add('users', members);
   if (agents) add('bolt', agentsAtOnceWords(agents));
+  if (voice) add('check', voiceHoursWords(voice));
   if (id === 'starter') { add('send', t('labib.pw.row.channels')); add('phone', t('labib.pw.row.phone')); add('sparkle', t('labib.pw.row.share')); }
   if (id === 'pro') add('grid', t('labib.pw.row.busy'));
   if (id === 'max') add('grid', t('labib.pw.row.heavy'));

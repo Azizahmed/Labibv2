@@ -6,17 +6,22 @@ import type { AccountRow, PaymentRow, VoiceUsageRow } from '../db/tables';
 import { E } from '../errors';
 import { PLANS, priceOf } from '../plans';
 import { DAY, newId } from '../util';
-import { subOf } from './views';
+import { subOf, teamOwnerId } from './views';
 
 /**
  * Spoken replies (logged items 76 and 77, the owner's decisions of 2026-12-09). The apps send words, this server has
  * them read aloud by the speech provider (Google Gemini 4 Live, its key in the server's settings alone) and counts
  * every second against the account:
  * - 15 free minutes, once per account (`VOICE_FREE_SECONDS`);
- * - a paid plan's hours each month (`PlanDef.voiceHoursMonthly`: NOT DECIDED YET, see `VOICE_HOURS_UNDECIDED`);
+ * - a paid plan's hours each month (`PlanDef.voiceHoursMonthly`: 2, 5, 10, 20 by price, the owner's decision of 2026-12-10);
  * - hours bought on top, SAR 10 each (`VOICE_HOUR_HALALAS`), which never run out by date.
  * A reading is paid for by the plan's hours first (they end with the month), then the free minutes, then bought hours.
  * With nothing left the answer is `voice_allowance_ended` and the apps show the reply as text.
+ *
+ * A team's cloud computer spends its owner's minutes (the owner's decision, 2026-12-10): the team's plan gives the
+ * month's hours, counted on a row of the team's own (`voice_usage` by the team's id), and past them the free minutes and
+ * bought hours of the team's owner, the first admin, who pays for it. The owner's own plan, if they have one, keeps its
+ * own count on their account's row.
  */
 
 /** a plan's hours count in months of 30 days from the subscription's start */
@@ -25,6 +30,12 @@ const MONTH = 30 * DAY;
 export const VOICE_HOUR_SECONDS = 3_600;
 /** readings one account may have under way at once (a call asks for the next sentence while one plays) */
 const AT_ONCE = 3;
+
+/**
+ * Who a reading is counted against: the account whose free minutes and bought hours are spent, and, for a team's
+ * computer, the team whose plan gives the month's hours. Made on the server from a session or a computer's own token.
+ */
+export interface VoicePayer { account: AccountRow; teamId?: string }
 
 /** what an account may have read aloud, in milliseconds, by source */
 export interface VoiceGrants { freeMs: number; planMs: number; planWindowStart: number | null; boughtMs: number }
@@ -67,19 +78,29 @@ export class VoiceService {
 
   constructor(private ctx: Ctx) {}
 
-  /** the account a cloud computer speaks for: its owner's. A team's computer has none yet (whose minutes a team spends is not decided). */
-  async accountOfComputer(bearer: string): Promise<AccountRow> {
+  /**
+   * Who a cloud computer speaks for, by its own token and the ids on record (never by anything it says): its owner's
+   * account, or for a team's computer the team and the account of the team's owner.
+   */
+  async payerOfComputer(bearer: string): Promise<VoicePayer> {
     const id = computerIdFromBackendToken(this.ctx, bearer);
     const c = id ? await this.ctx.repo.computers.get(id) : undefined;
     if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
-    if (c.ownerKind !== 'account') throw E.voiceUnavailable('Spoken replies aren’t set up for team computers yet.');
-    const account = await this.ctx.repo.accounts.get(c.ownerId);
+    let accountId = c.ownerId;
+    if (c.ownerKind === 'team') {
+      const team = await this.ctx.repo.teams.get(c.ownerId);
+      const owner = team && team.deletedAt === null ? await teamOwnerId(this.ctx, team.id) : null;
+      if (!owner) throw E.unauthorized('Unknown computer.');
+      accountId = owner;
+    }
+    const account = await this.ctx.repo.accounts.get(accountId);
     if (!account || account.deletedAt !== null || account.suspended) throw E.unauthorized('Unknown computer.');
-    return account;
+    return c.ownerKind === 'team' ? { account, teamId: c.ownerId } : { account };
   }
 
-  private async grants(account: AccountRow, now: number): Promise<VoiceGrants & { renewsAt?: number }> {
-    const sub = await subOf(this.ctx, { kind: 'account', id: account.id });
+  private async grants(p: VoicePayer, now: number): Promise<VoiceGrants & { renewsAt?: number }> {
+    const account = p.account;
+    const sub = await subOf(this.ctx, p.teamId ? { kind: 'team', id: p.teamId } : { kind: 'account', id: account.id });
     const hours = sub && sub.status === 'active' ? PLANS[sub.plan].voiceHoursMonthly : 0;
     const window = hours > 0 && sub ? sub.periodStart + Math.floor(Math.max(0, now - sub.periodStart) / MONTH) * MONTH : null;
     const bought = (await this.ctx.repo.voicePurchases.find({ accountId: account.id })).reduce((n, p) => n + p.seconds, 0);
@@ -101,30 +122,63 @@ export class VoiceService {
     };
   }
 
-  private async row(accountId: string, now: number): Promise<VoiceUsageRow> {
-    return (await this.ctx.repo.voiceUsage.get(accountId)) ?? { id: accountId, freeUsedMs: 0, planUsedMs: 0, planWindowStart: null, boughtUsedMs: 0, updatedAt: now };
+  private async one(id: string, now: number): Promise<VoiceUsageRow> {
+    return (await this.ctx.repo.voiceUsage.get(id)) ?? { id, freeUsedMs: 0, planUsedMs: 0, planWindowStart: null, boughtUsedMs: 0, updatedAt: now };
+  }
+
+  /** the payer's counters as one row: the account's, with the plan's month read from the team's row on a team's computer */
+  private async row(p: VoicePayer, now: number): Promise<VoiceUsageRow> {
+    const own = await this.one(p.account.id, now);
+    if (!p.teamId) return own;
+    const team = await this.one(p.teamId, now);
+    return { ...own, planUsedMs: team.planUsedMs, planWindowStart: team.planWindowStart };
+  }
+
+  /**
+   * Count `ms` more against the payer: the row after, as `row` reads it. A team's computer changes two rows, each
+   * atomically: the team's (the plan's month), then the owner's with what the plan's hours did not cover. The owner's
+   * own plan count is never touched from a team's computer.
+   */
+  private async charge(p: VoicePayer, g: VoiceGrants, ms: number): Promise<VoiceUsageRow> {
+    const id = p.account.id;
+    if (!p.teamId) return this.ctx.repo.voiceCharge(id, this.ctx.clock(), (r) => voiceCharge(r, g, ms));
+    let rest = Math.max(0, Math.round(ms));
+    let plan = { planUsedMs: 0, planWindowStart: g.planWindowStart };
+    if (g.planWindowStart !== null) {
+      const team = await this.ctx.repo.voiceCharge(p.teamId, this.ctx.clock(), (r) => {
+        const took = Math.min(rest, voiceLeft(r, { ...g, freeMs: 0, boughtMs: 0 }).plan);
+        rest -= took;
+        return { planUsedMs: planUsedIn(r, g) + took, planWindowStart: g.planWindowStart };
+      });
+      plan = { planUsedMs: team.planUsedMs, planWindowStart: team.planWindowStart };
+    }
+    const own = rest > 0
+      ? await this.ctx.repo.voiceCharge(id, this.ctx.clock(), (r) => { const next = voiceCharge(r, { ...g, planMs: 0 }, rest); return { freeUsedMs: next.freeUsedMs, boughtUsedMs: next.boughtUsedMs }; })
+      : await this.one(id, this.ctx.clock());
+    return { ...own, ...plan };
   }
 
   /** `GET /v1/voice/allowance` */
-  async allowance(account: AccountRow): Promise<CloudVoiceAllowance> {
+  async allowance(p: VoicePayer): Promise<CloudVoiceAllowance> {
     const now = this.ctx.clock();
-    return this.view(await this.row(account.id, now), await this.grants(account, now));
+    return this.view(await this.row(p, now), await this.grants(p, now));
   }
 
   /** `POST /v1/voice/speak`: the words read aloud, and the seconds counted once they are */
-  async speak(account: AccountRow, req: CloudVoiceSpeakRequest): Promise<CloudVoiceSpeakResponse> {
+  async speak(p: VoicePayer, req: CloudVoiceSpeakRequest): Promise<CloudVoiceSpeakResponse> {
     const speech = this.ctx.speech;
     if (!speech) throw E.voiceUnavailable('Spoken replies aren’t turned on.');
+    const account = p.account;
     const now = this.ctx.clock();
-    const g = await this.grants(account, now);
-    if (voiceLeft(await this.row(account.id, now), g).total <= 0) throw E.voiceAllowanceEnded();
+    const g = await this.grants(p, now);
+    if (voiceLeft(await this.row(p, now), g).total <= 0) throw E.voiceAllowanceEnded();
     const n = this.underWay.get(account.id) ?? 0;
     if (n >= AT_ONCE) throw E.rateLimited(1, 'Too many readings at once. Try again in a moment.');
     this.underWay.set(account.id, n + 1);
     try {
       const out = await speech.speak({ text: req.text, ...(req.language ? { language: req.language } : {}) });
       const ms = speechMs(out);
-      const row = await this.ctx.repo.voiceCharge(account.id, this.ctx.clock(), (r) => voiceCharge(r, g, ms));
+      const row = await this.charge(p, g, ms);
       return { audio: Buffer.from(out.pcm.buffer, out.pcm.byteOffset, out.pcm.byteLength).toString('base64'), sampleRate: out.sampleRate, durationMs: ms, allowance: this.view(row, g) };
     } catch (e) {
       if (!(e instanceof SpeechError)) throw e;

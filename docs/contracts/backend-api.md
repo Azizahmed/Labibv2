@@ -260,7 +260,8 @@ a computer unseen for `IDLE_MINUTES`); `nextWakeAt` is when a routine is due (th
 ### 2.5.1 Spoken replies (2026-12-09, logged items 76 and 77)
 
 Labib's server reads replies aloud (Google Gemini Live; the key is `GEMINI_API_KEY` in the server's environment and never reaches an app) and counts the account's spoken minutes. Auth: S (a
-session) or C (a computer's backend token, which speaks for its owner's account; a team's computer is refused with `forbidden` until whose minutes a team spends is decided).
+session) or C (a computer's backend token, which speaks for its owner's account; a team's computer spends the team's plan hours and then the minutes of the team's owner, the first admin,
+found on the server from the token and the ids on record).
 
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
@@ -268,8 +269,9 @@ session) or C (a computer's backend token, which speaks for its owner's account;
 | `POST /v1/voice/speak` | S or C | `CloudVoiceSpeakRequestSchema` `{ text (<= 4000 chars), language? }` | `CloudVoiceSpeakResponseSchema` `{ audio (base64 PCM16 mono), sampleRate, durationMs, allowance }` |
 | `POST /v1/voice/checkout` | S | | `{ checkoutUrl }`: EdfaPay's hosted page for one more hour (`VOICE_HOUR_HALALAS`, SAR 10); the paid webhook adds 3600 s (`voice_purchases`) |
 
-Counting: every account has `VOICE_FREE_SECONDS` (900) once. A reading's seconds are taken from the plan's month first (`plans.ts` `voiceHoursMonthly`, **0 for every plan until the owner
-decides**), then the free minutes, then bought hours. A reading that passes the end is charged up to what was left and the next is refused. Errors: `voice_allowance_ended` (402) when nothing
+Counting: every account has `VOICE_FREE_SECONDS` (900) once. A reading's seconds are taken from the plan's month first (`plans.ts` `voiceHoursMonthly`: starter 2, pro 5, max 10, ultra 20, team 5, business 10,
+scale 20, the owner's decision of 2026-12-10), then the free minutes, then bought hours. A team's plan hours are counted on a `voice_usage` row of the team's own id; what they don't cover
+comes from the team owner's account row (free, then bought), whose own plan count is left alone. A reading that passes the end is charged up to what was left and the next is refused. Errors: `voice_allowance_ended` (402) when nothing
 is left; `voice_unavailable` (503) when no speech provider is configured (`SPEECH_PROVIDER=none`) or the provider fails (nothing is charged). At most 3 readings run at once per account.
 Not checked live: the Gemini Live adapter (`adapters/speech/gemini.ts`, written from the documented `BidiGenerateContent` WebSocket API and tested against a fake socket), the EdfaPay charge
 for an hour, and `Repo.voiceCharge` on PostgreSQL (tested on the memory repository).

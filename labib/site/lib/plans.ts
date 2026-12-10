@@ -15,6 +15,8 @@ export interface CloudPlan {
   shape: Shape;
   /** the most agents working at the same time (the server's `agentsAtOnce`, which the cloud computer holds to) */
   agents: number;
+  /** hours of spoken replies included each month (the server's `voiceHoursMonthly`) */
+  voiceHours: number;
   recommended?: boolean;
 }
 export interface WorkPlan {
@@ -25,19 +27,21 @@ export interface WorkPlan {
   maxMembers: number;
   /** the most agents working at the same time, as the personal plan of the same size */
   agents: number;
+  /** hours of spoken replies included each month, as the personal plan of the same price */
+  voiceHours: number;
 }
 
 export const PERSONAL: CloudPlan[] = [
-  { id: 'starter', monthly: 89, shape: { cpu: 2, memory: 4, disk: 12 }, agents: 2 },
-  { id: 'pro', monthly: 199, shape: { cpu: 4, memory: 8, disk: 20 }, agents: 5, recommended: true },
-  { id: 'max', monthly: 299, shape: { cpu: 4, memory: 16, disk: 40 }, agents: 11 },
-  { id: 'ultra', monthly: 409, shape: { cpu: 4, memory: 32, disk: 80 }, agents: 25 },
+  { id: 'starter', monthly: 89, shape: { cpu: 2, memory: 4, disk: 12 }, agents: 2, voiceHours: 2 },
+  { id: 'pro', monthly: 199, shape: { cpu: 4, memory: 8, disk: 20 }, agents: 5, voiceHours: 5, recommended: true },
+  { id: 'max', monthly: 299, shape: { cpu: 4, memory: 16, disk: 40 }, agents: 11, voiceHours: 10 },
+  { id: 'ultra', monthly: 409, shape: { cpu: 4, memory: 32, disk: 80 }, agents: 25, voiceHours: 20 },
 ];
 
 export const WORK: WorkPlan[] = [
-  { id: 'team', monthly: 199, shape: { cpu: 4, memory: 8, disk: 20 }, maxMembers: 5, agents: 5 },
-  { id: 'business', monthly: 299, shape: { cpu: 4, memory: 16, disk: 40 }, maxMembers: 15, agents: 11 },
-  { id: 'scale', monthly: 409, shape: { cpu: 4, memory: 32, disk: 80 }, maxMembers: 30, agents: 25 },
+  { id: 'team', monthly: 199, shape: { cpu: 4, memory: 8, disk: 20 }, maxMembers: 5, agents: 5, voiceHours: 5 },
+  { id: 'business', monthly: 299, shape: { cpu: 4, memory: 16, disk: 40 }, maxMembers: 15, agents: 11, voiceHours: 10 },
+  { id: 'scale', monthly: 409, shape: { cpu: 4, memory: 32, disk: 80 }, maxMembers: 30, agents: 25, voiceHours: 20 },
 ];
 
 /** the plan a card says it builds on ("Everything in Starter, plus"); the first team plan builds on none */

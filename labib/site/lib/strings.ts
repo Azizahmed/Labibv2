@@ -276,6 +276,13 @@ export const STRINGS = {
   'plan.agents_few': { en: 'Up to {count} agents at the same time', ar: 'حتى {count} وكلاء في الوقت نفسه' },
   'plan.agents_many': { en: 'Up to {count} agents at the same time', ar: 'حتى {count} وكيلًا في الوقت نفسه' },
   'plan.agents_other': { en: 'Up to {count} agents at the same time', ar: 'حتى {count} وكيل في الوقت نفسه' },
+  // the hours of spoken replies a paid plan includes each month (the server's `voiceHoursMonthly`)
+  'plan.voice_zero': { en: '{count} hours of voice a month', ar: '{count} ساعة من المحادثة الصوتية شهريًا' },
+  'plan.voice_one': { en: '{count} hour of voice a month', ar: 'ساعة واحدة من المحادثة الصوتية شهريًا' },
+  'plan.voice_two': { en: '{count} hours of voice a month', ar: 'ساعتان من المحادثة الصوتية شهريًا' },
+  'plan.voice_few': { en: '{count} hours of voice a month', ar: '{count} ساعات من المحادثة الصوتية شهريًا' },
+  'plan.voice_many': { en: '{count} hours of voice a month', ar: '{count} ساعة من المحادثة الصوتية شهريًا' },
+  'plan.voice_other': { en: '{count} hours of voice a month', ar: '{count} ساعة من المحادثة الصوتية شهريًا' },
   // the number and its unit are set apart (FSI … PDI) so the Arabic line shows "20 GB", not "GB 20"
   'plan.storage': { en: '{disk} GB of storage', ar: 'مساحة تخزين \u2068{disk} GB\u2069' },
   // the card's own line over the list already says whose computer it is

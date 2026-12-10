@@ -64,6 +64,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                   <ul className="ticks">
                     {p.id === 'starter' ? <li><Check />{t(lang, 'plan.starter.cloud')}</li> : null}
                     <li><Check />{tn(lang, 'plan.agents', p.agents)}</li>
+                    <li><Check />{tn(lang, 'plan.voice', p.voiceHours)}</li>
                     {(ADDS[p.id] ?? []).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
                     <li><Check />{t(lang, 'plan.storage', { disk: p.shape.disk })}</li>
                   </ul>
@@ -86,6 +87,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                   <ul className="ticks">
                     <li><Check />{tn(lang, 'price.upTo', p.maxMembers)}</li>
                     <li><Check />{tn(lang, 'plan.agents', p.agents)}</li>
+                    <li><Check />{tn(lang, 'plan.voice', p.voiceHours)}</li>
                     <li><Check />{t(lang, 'plan.storage', { disk: p.shape.disk })}</li>
                     {(ADDS[p.id] ?? []).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
                   </ul>

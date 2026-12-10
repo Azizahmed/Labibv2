@@ -15,6 +15,7 @@ import { UniqueViolation } from '../db/table';
 import { PLANS } from '../plans';
 import type { Services } from '../services';
 import type { Target } from '../services/computers';
+import type { VoicePayer } from '../services/voice';
 import { accountStatus, accountView, computerOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
 import { errMessage, hmacHex, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
@@ -259,17 +260,18 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   /* ------------------------------------------------------ spoken replies */
 
-  // a signed-in app, or a cloud computer speaking for its owner (its backend token): the owner's minutes either way
-  const speaker = async (c: Ctx0): Promise<AccountRow> => {
+  // a signed-in app, or a cloud computer speaking for its owner (its backend token): the owner's minutes either way.
+  // A team's computer spends its team's plan hours, then the minutes of the team's owner (VoiceService.payerOfComputer)
+  const speaker = async (c: Ctx0): Promise<VoicePayer> => {
     const token = bearer(c);
-    if (!token?.startsWith('bk_')) return (await authed(c)).account;
-    const account = await s.voice.accountOfComputer(token);
-    const gate = accountLimit.hit(account.id);
+    if (!token?.startsWith('bk_')) return { account: (await authed(c)).account };
+    const payer = await s.voice.payerOfComputer(token);
+    const gate = accountLimit.hit(payer.account.id);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
-    return account;
+    return payer;
   };
   v1.get('/voice/allowance', async (c) => c.json(await s.voice.allowance(await speaker(c))));
-  v1.post('/voice/speak', async (c) => { const account = await speaker(c); return c.json(await s.voice.speak(account, await body(c, CloudVoiceSpeakRequestSchema))); });
+  v1.post('/voice/speak', async (c) => c.json(await s.voice.speak(await speaker(c), await body(c, CloudVoiceSpeakRequestSchema))));
   v1.post('/voice/checkout', async (c) => c.json(await s.voice.checkout(A(c).account)));
 
   /* --------------------------------------------------------------- teams */
