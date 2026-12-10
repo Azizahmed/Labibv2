@@ -25,6 +25,9 @@ function fakeChromium() {
   let closed: () => void = () => undefined;
   let targets = 0;
   let launches = 0;
+  let flaky = 0;
+  /** what `document.body.innerText.length` answers, look after look (a page still writing itself) */
+  const sizes: number[] = [];
   const emit = (method: string, params: Record<string, unknown>, sessionId?: string) => toCore(JSON.stringify({ method, params, ...(sessionId ? { sessionId } : {}) }));
   const pipe: CdpPipe = {
     send(raw) {
@@ -35,12 +38,20 @@ function fakeChromium() {
       if (m.method === 'Target.attachToTarget') result = { sessionId: `S${String(m.params.targetId).slice(1)}` };
       if (m.method === 'Page.getFrameTree') result = { frameTree: { frame: { id: `F${m.sessionId!.slice(1)}` } } };
       if (m.method === 'Page.createIsolatedWorld') result = { executionContextId: 7 };
-      if (m.method === 'Runtime.evaluate') result = { result: { value: m.params.contextId === 7 ? { token: 'k', title: 'Read', items: [], more: 0, text: 'body', textChars: 4, scrollTop: 0, scrollHeight: 1, viewHeight: 1 } : 'A title' } };
+      if (m.method === 'Runtime.evaluate' && String(m.params.expression).includes('innerText.length')) result = { result: { value: sizes.length > 1 ? sizes.shift() : sizes[0] } };
+      else if (m.method === 'Runtime.evaluate') result = { result: { value: m.params.contextId === 7 ? { token: 'k', title: 'Read', items: [], more: 0, text: 'body', textChars: 4, scrollTop: 0, scrollHeight: 1, viewHeight: 1 } : 'A title' } };
       if (m.method === 'Page.navigate') {
-        result = String(m.params.url).includes('nowhere') ? { errorText: 'net::ERR_NAME_NOT_RESOLVED' } : { loaderId: 'L' };
+        const url = String(m.params.url);
+        result = url.includes('nowhere') ? { errorText: 'net::ERR_NAME_NOT_RESOLVED' }
+          : url.includes('badcert') ? { errorText: 'net::ERR_CERT_DATE_INVALID' }
+          // the browser's certificate checker swapped under the first request, as at a start
+          : url.includes('flaky') && flaky++ === 0 ? { errorText: 'net::ERR_CERT_VERIFIER_CHANGED' }
+          : { loaderId: 'L' };
         if (!result.errorText) {
           const frameId = `F${m.sessionId!.slice(1)}`;
           queueMicrotask(() => {
+            emit('Network.requestWillBeSent', { requestId: 'R', type: 'Document', frameId }, m.sessionId);
+            emit('Network.responseReceived', { requestId: 'R', response: { status: url.includes('refused') ? 403 : 200 } }, m.sessionId);
             emit('Page.frameNavigated', { frame: { id: frameId, url: m.params.url } }, m.sessionId);
             emit('Page.loadEventFired', {}, m.sessionId);
             emit('Page.lifecycleEvent', { frameId, name: 'networkAlmostIdle' }, m.sessionId);
@@ -53,7 +64,7 @@ function fakeChromium() {
     onClose(fn) { closed = fn; },
     close() { closed(); },
   };
-  return { pipe, sent, emit, launch: async () => { launches++; return pipe; }, launches: () => launches, methods: () => sent.map((x) => x.method) };
+  return { pipe, sent, emit, sizes, launch: async () => { launches++; return pipe; }, launches: () => launches, methods: () => sent.map((x) => x.method) };
 }
 
 describe('the cloud computer’s page browser, against a fake Chromium', () => {
@@ -94,6 +105,52 @@ describe('the cloud computer’s page browser, against a fake Chromium', () => {
     await expect(b.open('https://nowhere.example/', {})).rejects.toThrow('The page did not load: no site has that name.');
     expect(f.methods()).toContain('Target.closeTarget');
     expect(b.info('1')).toBeUndefined();
+    b.stop();
+  });
+
+  it('tries a load once more when the network failed under it, and not when the site itself is at fault', async () => {
+    const f = fakeChromium();
+    const warned: string[] = [];
+    const b = createCdpBrowser({ launch: f.launch, retryMs: 1, log: (level, msg) => { if (level === 'warn') warned.push(msg); } });
+    // the first try of a fresh browser failed with a certificate error for a site whose certificate is good
+    await expect(b.open('https://flaky.example/', {})).resolves.toMatchObject({ url: 'https://flaky.example/', status: 200 });
+    expect(f.sent.filter((x) => x.method === 'Page.navigate')).toHaveLength(2);
+    expect(warned.join(' ')).toContain('ERR_CERT_VERIFIER_CHANGED');
+    // a certificate that is really bad fails twice and is called what it is; a name nobody has is not tried again
+    await expect(b.open('https://badcert.example/', {})).rejects.toThrow('The page did not load: the site\'s certificate is not valid.');
+    expect(f.sent.filter((x) => x.method === 'Page.navigate')).toHaveLength(4);
+    await expect(b.open('https://nowhere.example/', {})).rejects.toThrow('no site has that name');
+    expect(f.sent.filter((x) => x.method === 'Page.navigate')).toHaveLength(5);
+    b.stop();
+  });
+
+  it('waits for a page that is still writing its text, and reads one that never stops as it is', async () => {
+    const f = fakeChromium();
+    const b = createCdpBrowser({ launch: f.launch, textMs: 1500 });
+    const looks = () => f.sent.filter((x) => x.method === 'Runtime.evaluate' && String(x.params.expression).includes('innerText.length')).length;
+    // the menu first, then the news, then nothing more: read once two looks agree
+    f.sizes.push(120, 900, 4000, 4000);
+    await b.open('https://club.example/', {});
+    expect(looks()).toBe(4);
+    // a page with a clock in it: not waited for past textMs
+    f.sizes.length = 0;
+    let n = 0;
+    Object.defineProperty(f.sizes, '0', { get: () => ++n, configurable: true });
+    const t0 = Date.now();
+    await b.open('https://ticker.example/', {});
+    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(n).toBeGreaterThan(3);
+    b.stop();
+  });
+
+  it('gives what the site answered for the page, so a refusal is told as one', async () => {
+    const f = fakeChromium();
+    const b = createCdpBrowser({ launch: f.launch });
+    expect((await b.open('https://refused.example/sports', {})).status).toBe(403);
+    expect(b.info('1')!.status).toBe(403);
+    // the tab goes on to a page that opens: the old answer is not kept
+    expect((await b.open('https://news.example/', { tabId: '1' })).status).toBe(200);
+    expect(f.methods()).toContain('Network.enable');
     b.stop();
   });
 

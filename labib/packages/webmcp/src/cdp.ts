@@ -49,12 +49,21 @@ export interface CdpBrowserOptions {
   loadMs?: number;
   /** after the load, how long to wait for the page's own requests to quieten (default 3 s) */
   quietMs?: number;
+  /** then, how long to wait for the page's text to stop growing (default 2.5 s; 0: not at all) */
+  textMs?: number;
+  /** the wait before a load that failed in the network is tried once more (default 0.7 s) */
+  retryMs?: number;
 }
 
 export const CDP_MAX_TABS = 6;
 export const CDP_IDLE_MS = 10 * 60_000;
 const LOAD_MS = 20_000;
 const QUIET_MS = 3000;
+/** after that, how long a page's scripts may go on writing its text before it is read as it is (default 2.5 s), looked at every `TEXT_STEP_MS` */
+const TEXT_MS = 2500;
+const TEXT_STEP_MS = 300;
+/** before the one more try a load gets when the network failed under it */
+const RETRY_MS = 700;
 /** the most one protocol call may take */
 const CALL_MS = 30_000;
 /** the most one page-tools step may take in the page */
@@ -78,6 +87,10 @@ interface Tab {
   /** the document now in the page has finished loading, and its own requests have quietened */
   loadFired: boolean;
   quietFired: boolean;
+  /** what the site answered for the document now in the page (200, 403, 404…), once known */
+  status?: number;
+  /** the request of the navigation under way, whose answer is the document's */
+  navRequest?: string;
   lastUsed: number;
   /** told when the main frame's load ends, or the page's requests quieten */
   waiters: Set<(what: 'load' | 'quiet' | 'gone') => void>;
@@ -89,10 +102,18 @@ interface Reply { id?: number; result?: Params; error?: { message?: string }; me
 const sleep = (ms: number) => new Promise<void>((r) => { (setTimeout(r, ms) as { unref?: () => void }).unref?.(); });
 
 /** a load's error as a person would say it (`net::ERR_NAME_NOT_RESOLVED` → the site's name was not found) */
+/**
+ * A load that failed under the network and not at the site's word (a connection cut, the browser's certificate checker
+ * swapped at its start, a slow answer): tried once more before the agent is told the page would not open.
+ */
+export const passingLoadError = (text: string): boolean => /CERT_|SSL_|CONNECTION_|NETWORK_CHANGED|EMPTY_RESPONSE|TIMED_OUT|ADDRESS_UNREACHABLE/.test(text);
+
 function loadError(text: string): string {
   if (/NAME_NOT_RESOLVED/.test(text)) return 'no site has that name';
   if (/CONNECTION_REFUSED|CONNECTION_RESET|CONNECTION_CLOSED|ADDRESS_UNREACHABLE/.test(text)) return 'the site did not answer';
   if (/TIMED_OUT/.test(text)) return 'the site took too long to answer';
+  // the browser's own checker changed under the request (it does at a start): nothing about the site
+  if (/CERT_VERIFIER_CHANGED/.test(text)) return 'the connection was interrupted';
   if (/CERT_|SSL_/.test(text)) return 'the site\'s certificate is not valid';
   if (/INTERNET_DISCONNECTED|NETWORK_CHANGED/.test(text)) return 'this computer is not connected to the internet';
   return text.replace(/^net::/, '');
@@ -189,6 +210,15 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
         t.loadFired = false;
         t.quietFired = false;
         notify(t);
+        return;
+      }
+      case 'Network.requestWillBeSent':
+        // the page's own document (a redirect keeps the request's id, and the last answer is the document's)
+        if (p.type === 'Document' && p.frameId === t.frameId && typeof p.requestId === 'string') { t.navRequest = p.requestId; t.status = undefined; }
+        return;
+      case 'Network.responseReceived': {
+        const status = (p.response as { status?: unknown } | undefined)?.status;
+        if (p.requestId === t.navRequest && typeof status === 'number') t.status = status;
         return;
       }
       case 'Page.navigatedWithinDocument':
@@ -288,6 +318,8 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
     try {
       await call('Page.enable', {}, sessionId);
       await call('Page.setLifecycleEventsEnabled', { enabled: true }, sessionId);
+      // what the site answers for the page's document (a 403 is a refusal, not a page to read)
+      await call('Network.enable', {}, sessionId).catch(() => undefined);
       const tree = await call('Page.getFrameTree', {}, sessionId) as { frameTree?: { frame?: { id?: string } } };
       t.frameId = String(tree.frameTree?.frame?.id ?? '');
       // CSS px of the page are the input's points; a page without a window still takes focus and typing
@@ -320,6 +352,28 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
     });
     if (!t.closed && !t.loadFired) await wait('load', o.loadMs ?? LOAD_MS);
     if (!t.closed && !t.quietFired) await wait('quiet', o.quietMs ?? QUIET_MS);
+    await textSettled(t);
+  }
+
+  /**
+   * Until the page's scripts have stopped writing its text: many pages (a club's site, a league's table) fill in after
+   * their requests went quiet, and one read a moment too early has the menu and none of the news. Two looks the same,
+   * or `textMs` at most.
+   */
+  async function textSettled(t: Tab): Promise<void> {
+    const ms = o.textMs ?? TEXT_MS;
+    const size = async (): Promise<number | undefined> => {
+      const r = await call('Runtime.evaluate', { expression: 'document.body ? document.body.innerText.length : 0', returnByValue: true }, t.sessionId).catch(() => undefined) as { result?: { value?: unknown } } | undefined;
+      return typeof r?.result?.value === 'number' ? r.result.value : undefined;
+    };
+    const t0 = Date.now();
+    let before = ms > 0 && !t.closed ? await size() : undefined;
+    while (before !== undefined && !t.closed && Date.now() - t0 < ms) {
+      await new Promise((r) => setTimeout(r, Math.min(TEXT_STEP_MS, ms)));
+      const now = await size();
+      if (now === undefined || (now === before && now > 0)) return;
+      before = now;
+    }
   }
 
   /** the page's title as it is now (the browser's own report of it can come a moment later) */
@@ -396,7 +450,7 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
     if (t && !t.closed) { t.lastUsed = Date.now(); return t; }
     return undefined;
   };
-  const info = (t: Tab): TabInfo => ({ id: t.id, url: t.url, title: t.title, tools: [], loading: t.loading, canBack: false, canForward: false, docked: false });
+  const info = (t: Tab): TabInfo => ({ id: t.id, url: t.url, title: t.title, tools: [], loading: t.loading, canBack: false, canForward: false, docked: false, ...(t.status !== undefined ? { status: t.status } : {}) });
 
   return {
     async open(url, { tabId }) {
@@ -404,14 +458,21 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
       const existing = tabId ? live(tabId) : undefined;
       if (tabId && !existing) throw new Error(`Tab ${tabId} is closed.`);
       const t = existing ?? await newTab();
-      t.loadFired = false;
-      t.quietFired = false;
       let r: { errorText?: string; loaderId?: string };
-      try {
-        r = await call('Page.navigate', { url }, t.sessionId) as { errorText?: string; loaderId?: string };
-      } catch (e) {
-        if (!existing) await closeTab(t);
-        throw new Error(`The page did not load: ${e instanceof Error ? e.message : String(e)}`);
+      for (let attempt = 0; ; attempt++) {
+        t.loadFired = false;
+        t.quietFired = false;
+        t.status = undefined;
+        try {
+          r = await call('Page.navigate', { url }, t.sessionId) as { errorText?: string; loaderId?: string };
+        } catch (e) {
+          if (!existing) await closeTab(t);
+          throw new Error(`The page did not load: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        if (attempt > 0 || !r.errorText || !passingLoadError(r.errorText) || t.closed) break;
+        // the browser's own word for it stays in the computer's log; the agent gets it in plain words if the second try fails too
+        log('warn', `webmcp: a page did not load (${r.errorText}), trying once more`);
+        await new Promise((res) => setTimeout(res, o.retryMs ?? RETRY_MS));
       }
       // a redirect or a page that moves on by itself aborts the first load: what loaded in the end counts
       if (r.errorText && !/ERR_ABORTED/.test(r.errorText)) {

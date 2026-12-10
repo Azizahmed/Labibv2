@@ -24,7 +24,7 @@ const shop: FakeSite = (win) => {
 };
 const blog: FakeSite = () => ({ title: 'A blog without tools' });
 
-function setup(answers: (string | null)[] = [], o: { coalesceMs?: number } = {}) {
+function setup(answers: (string | null)[] = [], o: { coalesceMs?: number; windowless?: boolean; status?: number } = {}) {
   const cards: { threadId: string; question: string; options: string[] }[] = [];
   const logs: string[] = [];
   const events: string[] = [];
@@ -42,7 +42,16 @@ function setup(answers: (string | null)[] = [], o: { coalesceMs?: number } = {})
     bus: { emit: (_event, p) => { events.push(p.botId); } },
   };
   const browser = new FakeBrowser({ 'https://shop.example/': shop, 'https://blog.example/': blog, 'https://pay.example/': shop });
-  const host = createWebMcpHost(core, browser, o);
+  // a site that answers its pages with `o.status` (403: it turns this browser away)
+  const answering = o.status === undefined ? browser : new Proxy(browser, {
+    get(t, k) {
+      if (k === 'open') return async (url: string, oo: { tabId?: string; label?: string }) => ({ ...(await t.open(url, oo)), status: o.status });
+      if (k === 'info') return (id: string) => { const i = t.info(id); return i ? { ...i, status: o.status } : undefined; };
+      const v = Reflect.get(t, k, t);
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+  const host = createWebMcpHost(core, answering, o);
   return { host, browser, cards, logs, events, setLang: (l: string) => { lang = l; } };
 }
 
@@ -68,6 +77,29 @@ describe('web_open and web_tools', () => {
     const { host } = setup();
     const r = await host.call(chat, 'web_open', { url: 'https://blog.example/' });
     expect(r.text).toContain('offers no tools of its own to agents. Read it with web_read');
+  });
+
+  it('says plainly when the site refused the browser, so the agent tells the user which source it could not read', async () => {
+    const { host, logs } = setup([], { status: 403 });
+    const r = await host.call(chat, 'web_open', { url: 'https://blog.example/' });
+    expect(r.text).toContain('blog.example refused this browser (HTTP 403)');
+    expect(r.text).toContain('take nothing from it as a fact');
+    expect(r.text).toContain('Don\'t try to get around it');
+    expect(r.text).toContain('tell the user plainly that you could not read blog.example');
+    expect(logs.join('\n')).toContain('web_open on https://blog.example: HTTP 403');
+    // the read of that tab says it again, above the notice the site put there
+    const read = await host.call(chat, 'web_read', { tab_id: '1' });
+    expect(read.text.startsWith('blog.example refused this browser (HTTP 403)')).toBe(true);
+    // a page that is not there is another matter; a page that opened has no such line
+    expect((await setup([], { status: 404 }).host.call(chat, 'web_open', { url: 'https://blog.example/' })).text).toContain('has no page at this address (HTTP 404)');
+    expect((await setup([], { status: 200 }).host.call(chat, 'web_open', { url: 'https://blog.example/' })).text).not.toContain('HTTP');
+  });
+
+  it('does not say the user watches a window where there is none (a cloud computer)', async () => {
+    expect((await setup().host.call(chat, 'web_open', { url: 'https://blog.example/' })).text).toContain('The user sees this window');
+    const r = await setup([], { windowless: true }).host.call(chat, 'web_open', { url: 'https://blog.example/' });
+    expect(r.text).not.toContain('The user sees this window');
+    expect(r.text).toBe('Tab 1: “A blog without tools” https://blog.example/\nThe page offers no tools of its own to agents. Read it with web_read (its text and what can be clicked on it), and work on it with web_click, web_type and web_scroll.');
   });
 
   it('opens only http(s) pages, and a load error comes back as an error', async () => {
