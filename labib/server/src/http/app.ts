@@ -24,6 +24,7 @@ import { sha256b64url } from '../util';
 import { clientAddress } from './clientip';
 import { safeNext } from './next';
 import { RateLimiter } from './ratelimit';
+import { mountPanel } from '../panel/routes';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
 type Env = { Variables: { auth: Auth; nonce: string } };
@@ -448,6 +449,9 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (!token) return null;
     try { const r = await s.auth.authenticate(token); return { ...r, token }; } catch { return null; }
   };
+
+  // Labib's own operator panel (src/panel): `/panel/*`, a 404 for everyone but the operators in PANEL_OPERATORS
+  mountPanel(app, s, { webAuth, clientIp });
 
   // the portal link the app opens: a signed, expiring link that becomes a web session
   app.get('/portal', async (c) => {

@@ -28,6 +28,9 @@ export interface Repo {
   teamMemberStates: Table<T.TeamMemberStateRow>;
   identities: Table<T.IdentityRow>;
   passwords: Table<T.PasswordRow>;
+  panelOperators: Table<T.PanelOperatorRow>;
+  panelSessions: Table<T.PanelSessionRow>;
+  panelAudit: Table<T.PanelAuditRow>;
   /** take the oldest queued job that is due (or whose lock ran out): it is `running` and locked for `lockMs` */
   claimJob(now: number, lockMs: number): Promise<T.JobRow | undefined>;
   /** count one guess at a sign-in code, if it has fewer than `max` and isn't used: the row after, or undefined (atomic) */
@@ -46,6 +49,7 @@ export function memoryRepo(): Repo {
     jobs: new MemoryTable(T.jobs), relayRooms: new MemoryTable(T.relayRooms),
     teamSpaces: new MemoryTable(T.teamSpaces), joinCodes: new MemoryTable(T.joinCodes), joinRequests: new MemoryTable(T.joinRequests), teamMemberStates: new MemoryTable(T.teamMemberStates),
     identities: new MemoryTable(T.identities), passwords: new MemoryTable(T.passwords),
+    panelOperators: new MemoryTable(T.panelOperators), panelSessions: new MemoryTable(T.panelSessions), panelAudit: new MemoryTable(T.panelAudit),
   };
   return {
     ...tables,
@@ -73,6 +77,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     jobs: new PgTable(pool, T.jobs), relayRooms: new PgTable(pool, T.relayRooms),
     teamSpaces: new PgTable(pool, T.teamSpaces), joinCodes: new PgTable(pool, T.joinCodes), joinRequests: new PgTable(pool, T.joinRequests), teamMemberStates: new PgTable(pool, T.teamMemberStates),
     identities: new PgTable(pool, T.identities), passwords: new PgTable(pool, T.passwords),
+    panelOperators: new PgTable(pool, T.panelOperators), panelSessions: new PgTable(pool, T.panelSessions), panelAudit: new PgTable(pool, T.panelAudit),
   };
   return {
     ...tables,
@@ -87,11 +92,11 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
       return r.rows[0] ? tables.jobs.get(r.rows[0].id as string) : undefined;
     },
     async takeOtpAttempt(id, max) {
-      const r = await pool.query('UPDATE otps SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id', [id, max]);
+      const r = await pool.query(`UPDATE ${T.otps.name} SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id`, [id, max]);
       return r.rows[0] ? tables.otps.get(id) : undefined;
     },
     async consumeOtp(id, at) {
-      const r = await pool.query('UPDATE otps SET consumed_at = $2 WHERE id = $1 AND consumed_at IS NULL', [id, at]);
+      const r = await pool.query(`UPDATE ${T.otps.name} SET consumed_at = $2 WHERE id = $1 AND consumed_at IS NULL`, [id, at]);
       return (r.rowCount ?? 0) > 0;
     },
     async close() { await pool.end(); },

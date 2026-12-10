@@ -98,7 +98,28 @@ const EnvSchema = z.object({
    * compute provider's prepaid credit runs low (docs/PLAN.md, 5.5). Customers never see it. Empty: the log line only.
    */
   ALERT_ACCOUNTS: z.string().default(''),
+  /**
+   * who may sign in to the operator panel (`/panel`): emails, comma separated, each optionally `=owner` (everything; the
+   * default) or `=viewer` (reads only). Empty: there is no panel (every `/panel` address answers 404). Being listed is
+   * not enough: the account signs in as usual, then gives a code from the authenticator enrolled with `panel-enrol`.
+   */
+  PANEL_OPERATORS: z.string().default(''),
 });
+
+export type PanelRole = 'owner' | 'viewer';
+export interface PanelOperator { email: string; role: PanelRole }
+/** parse PANEL_OPERATORS: `a@x.com,b@x.com=viewer` */
+export function parsePanelOperators(raw: string): PanelOperator[] {
+  const out: PanelOperator[] = [];
+  for (const part of raw.split(',').map((x) => x.trim()).filter(Boolean)) {
+    const [email = '', role = 'owner', ...rest] = part.toLowerCase().split('=').map((x) => x.trim());
+    if (rest.length || !/^[^\s@=,]+@[^\s@=,]+\.[^\s@=,]+$/.test(email)) throw new Error(`PANEL_OPERATORS: "${part.slice(0, 60)}" is not an email (or email=role)`);
+    if (role !== 'owner' && role !== 'viewer') throw new Error(`PANEL_OPERATORS: ${email} has the role "${role.slice(0, 20)}" (owner or viewer)`);
+    if (out.some((o) => o.email === email)) throw new Error(`PANEL_OPERATORS: ${email} is listed twice`);
+    out.push({ email, role });
+  }
+  return out;
+}
 
 /** a redirect entry is an exp:// one (an Expo dev client) */
 const isExpo = (r: string): boolean => /^exp:\/\//i.test(r);
@@ -136,6 +157,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (e.COMPUTE_PROVIDER === 'cranl' && !e.CRANL_API_KEY) problems.push('CRANL_API_KEY is required for COMPUTE_PROVIDER=cranl');
   let computeHosts: ComputeHost[] = [];
   try { computeHosts = parseComputeHosts(e.COMPUTE_HOSTS); } catch (err) { problems.push((err as Error).message); }
+  let panelOperators: PanelOperator[] = [];
+  try { panelOperators = parsePanelOperators(e.PANEL_OPERATORS); } catch (err) { problems.push((err as Error).message); }
   if (e.COMPUTE_PROVIDER === 'host' && !computeHosts.length) problems.push('COMPUTE_HOSTS is required for COMPUTE_PROVIDER=host');
   if (!e.DATABASE_URL && !e.MEMORY_DB) problems.push('set DATABASE_URL (or MEMORY_DB=1 for development)');
   if (problems.length) throw new Error(`Bad configuration:\n - ${problems.join('\n - ')}`);
@@ -143,6 +166,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ...e,
     production,
     computeHosts,
+    /** the operator panel's allow-list (empty: no panel) */
+    panelOperators,
     OTP_SENDER: otpSender,
     /** the one-time code's sign-in routes are served (development only) */
     otpSignIn: !production && otpSender === 'dev',

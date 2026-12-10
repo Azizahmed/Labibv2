@@ -275,5 +275,35 @@ export const passwords: TableDef<PasswordRow> = {
   cols: { id: t(), hash: t(), updatedAt: n() },
 };
 
+/**
+ * The operator panel (src/panel). Who may sign in is PANEL_OPERATORS in the environment, never a row here: this table
+ * holds only an operator's second step (the TOTP secret, sealed under SERVER_SECRET) and the last code step used.
+ */
+export interface PanelOperatorRow { id: string; email: string; secret: string; lastStep: number; enrolledAt: number }
+export const panelOperators: TableDef<PanelOperatorRow> = {
+  name: 'panel_operators',
+  cols: { id: t(), email: t(), secret: t(), lastStep: n(), enrolledAt: n() },
+  unique: [['email']],
+};
+/** a panel session, made after the second step; `id` is the sha256 of its token, `webSessionId` the account session it rides on */
+export interface PanelSessionRow { id: string; email: string; accountId: string; webSessionId: string; createdAt: number; expiresAt: number; lastSeenAt: number; revokedAt: number | null }
+export const panelSessions: TableDef<PanelSessionRow> = {
+  name: 'panel_sessions',
+  cols: { id: t(), email: t(), accountId: t(), webSessionId: t(), createdAt: n(), expiresAt: n(), lastSeenAt: n(), revokedAt: n(true) },
+  index: [['accountId']],
+};
+/** everything an operator did in the panel (and the enrolment command): who, what, to whom, from where. Rows are only ever added. */
+export interface PanelAuditRow {
+  id: string; at: number;
+  /** the operator's email, or `cli` for the commands run on the server */
+  operator: string; action: string; targetKind: 'account' | 'team' | 'operator' | null; targetId: string | null;
+  detail: Record<string, unknown> | null; ip: string | null;
+}
+export const panelAudit: TableDef<PanelAuditRow> = {
+  name: 'panel_audit',
+  cols: { id: t(), at: n(), operator: t(), action: t(), targetKind: t(true), targetId: t(true), detail: j(true), ip: t(true) },
+  index: [['at'], ['targetId']],
+};
+
 export type { CloudBackup };
-export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates] as const;
+export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit] as const;
