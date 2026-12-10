@@ -13,7 +13,7 @@ import {
 } from '@appubot/protocol';
 // LABIB: spoken replies
 import {
-  CloudVoiceAllowanceSchema, CloudVoiceCheckoutResponseSchema, CloudVoiceSpeakResponseSchema,
+  CloudVoiceAllowanceSchema, CloudVoiceCheckoutResponseSchema, CloudVoiceSpeakResponseSchema, CloudVoiceStreamLineSchema, type CloudVoiceStreamDone,
   type CloudVoiceAllowance, type CloudVoiceCheckoutResponse, type CloudVoiceSpeakRequest, type CloudVoiceSpeakResponse,
 } from '@appubot/protocol';
 // LABIB: team workspaces (labib/packages/workspaces): join codes, join requests, a team made as a workspace, its archive
@@ -119,6 +119,75 @@ export class CloudApi {
   voiceAllowance(): Promise<CloudVoiceAllowance> { return this.call('GET', '/voice/allowance', CloudVoiceAllowanceSchema); }
   /** words read aloud: 16-bit PCM in base64; refused as `voice_allowance_ended` or `voice_unavailable` */
   voiceSpeak(req: CloudVoiceSpeakRequest, timeoutMs = 30_000): Promise<CloudVoiceSpeakResponse> { return this.call('POST', '/voice/speak', CloudVoiceSpeakResponseSchema, req, { timeoutMs }); }
+  /**
+   * The same reading while it is made: each piece of audio goes to `onAudio` as it arrives (16-bit little-endian mono
+   * PCM), and the answer is the stream's last line. `signal` aborted (the person talked over the reply): the
+   * connection closes, the server stops the voice and counts what it had made; this then rejects as `network`.
+   * `timeoutMs`: the longest wait for the next piece. A server from before has no such route (404, `not_found`).
+   */
+  async voiceSpeakStream(req: CloudVoiceSpeakRequest, onAudio: (pcm: Uint8Array, sampleRate: number) => void, opts: { timeoutMs?: number; signal?: AbortSignal } = {}): Promise<CloudVoiceStreamDone> {
+    const ctl = new AbortController();
+    const wait = opts.timeoutMs ?? 30_000;
+    let timer = setTimeout(() => ctl.abort(), wait);
+    const stop = () => ctl.abort();
+    opts.signal?.addEventListener('abort', stop, { once: true });
+    if (opts.signal?.aborted) ctl.abort();
+    const headers: Record<string, string> = { accept: 'application/x-ndjson', 'content-type': 'application/json' };
+    if (this.token) headers.authorization = `Bearer ${this.token}`;
+    try {
+      let res: Response;
+      try {
+        res = await this.fetchFn(`${this.baseUrl}${CLOUD_API_PREFIX}/voice/speak/stream`, { method: 'POST', headers, body: JSON.stringify(req), signal: ctl.signal });
+      } catch (e) {
+        throw new CloudApiError('network', `Couldn’t reach Labib’s account service: ${(e as Error).message}`, 0);
+      }
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        let json: unknown = null;
+        try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+        const err = CloudErrorSchema.safeParse(json);
+        if (res.status === 401) this.onUnauthorized?.();
+        if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter);
+        throw new CloudApiError(res.status === 401 ? 'unauthorized' : res.status === 404 ? 'not_found' : 'internal', `Labib’s account service answered ${res.status}`, res.status);
+      }
+      if (!res.body) throw new CloudApiError('bad_answer', 'Labib’s account service answered without the audio.', res.status);
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let rest = '';
+      let last: CloudVoiceStreamDone | null = null;
+      const take = (raw: string): void => {
+        if (!raw.trim()) return;
+        let json: unknown;
+        try { json = JSON.parse(raw); } catch { throw new CloudApiError('bad_answer', 'Labib’s account service answered in a shape this app doesn’t know.', res.status); }
+        const line = CloudVoiceStreamLineSchema.safeParse(json);
+        if (!line.success) throw new CloudApiError('bad_answer', 'Labib’s account service answered in a shape this app doesn’t know (update Labib?).', res.status);
+        const l = line.data;
+        if ('error' in l) throw new CloudApiError((CloudErrorSchema.safeParse(l).success ? l.error.code : 'internal') as CloudErrorCode, l.error.message, res.status);
+        if ('done' in l) { last = l; return; }
+        const bin = atob(l.audio);
+        const pcm = new Uint8Array(bin.length & ~1);
+        for (let i = 0; i < pcm.length; i++) pcm[i] = bin.charCodeAt(i);
+        if (pcm.length) onAudio(pcm, l.sampleRate);
+      };
+      for (;;) {
+        let step: ReadableStreamReadResult<Uint8Array>;
+        try { step = await reader.read(); } catch (e) { throw new CloudApiError('network', `The audio broke off: ${(e as Error).message}`, 0); }
+        if (step.done) break;
+        clearTimeout(timer);
+        timer = setTimeout(() => ctl.abort(), wait);
+        rest += dec.decode(step.value, { stream: true });
+        for (let nl = rest.indexOf('\n'); nl !== -1; nl = rest.indexOf('\n')) { take(rest.slice(0, nl)); rest = rest.slice(nl + 1); }
+      }
+      take(rest);
+      if (!last) throw new CloudApiError('network', 'The audio broke off before its end.', 0);
+      return last;
+    } finally {
+      clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', stop);
+    }
+  }
+  /** a call is on: the server gets the voice ready for the next reading (nothing is counted); a server from before answers 404 */
+  voiceWarm(language?: string): Promise<{ ok: boolean }> { return this.call('POST', '/voice/warm', okSchema, language ? { language } : {}, { timeoutMs: 10_000 }); }
   /** a hosted checkout for one more hour of spoken replies */
   voiceCheckout(): Promise<CloudVoiceCheckoutResponse> { return this.call('POST', '/voice/checkout', CloudVoiceCheckoutResponseSchema, {}); }
 

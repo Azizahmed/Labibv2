@@ -364,6 +364,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'voice.allowance': // LABIB: the spoken minutes changed (a reply was read, an hour was bought, signed in or out)
       setState({ voiceAllowance: payload as P<'voice.allowance'> });
       return;
+    case 'voice.speak.audio': // LABIB: a streamed reading's next piece: the speaker takes it itself (features/voice/speech.ts)
+      return;
     case 'notification': {
       const n = payload as P<'notification'>;
       // main sends a notice here only while the app is in front, or when its OS notification couldn't go out. A

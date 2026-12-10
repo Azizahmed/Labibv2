@@ -6,7 +6,7 @@ import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
   CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, ROOM_ID_RE, TIME_ZONE_HEADER,
-  CloudVoiceSpeakRequestSchema, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
+  CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
   type CloudAccount, type CloudOverview,
 } from '@appubot/protocol';
 import { ApiError, E } from '../errors';
@@ -116,7 +116,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path;
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak'];
+    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -274,6 +274,26 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   };
   v1.get('/voice/allowance', async (c) => c.json(await s.voice.allowance(await speaker(c))));
   v1.post('/voice/speak', async (c) => c.json(await s.voice.speak(await speaker(c), await body(c, CloudVoiceSpeakRequestSchema))));
+  // the same reading as lines of JSON while its audio is made; the app closing the connection stops it (the person
+  // talked over the reply), and what was made until then is counted
+  v1.post('/voice/speak/stream', async (c) => {
+    const run = await s.voice.speakStream(await speaker(c), await body(c, CloudVoiceSpeakRequestSchema));
+    const stop = new AbortController();
+    c.req.raw.signal?.addEventListener('abort', () => stop.abort(), { once: true });
+    const enc = new TextEncoder();
+    const lines = new ReadableStream<Uint8Array>({
+      start(out) {
+        const line = (o: CloudVoiceStreamLine) => { try { out.enqueue(enc.encode(`${JSON.stringify(o)}\n`)); } catch { stop.abort(); } };
+        void run({ signal: stop.signal, onAudio: (pcm, sampleRate) => line({ audio: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString('base64'), sampleRate }) })
+          .then((done) => line(done), (e: unknown) => line({ error: e instanceof ApiError ? { code: e.code, message: e.message } : { code: 'internal', message: 'Something went wrong.' } }))
+          .finally(() => { try { out.close(); } catch { /* the app left */ } });
+      },
+      cancel() { stop.abort(); },
+    });
+    // `x-accel-buffering`: a proxy in front must hand each line on as it comes
+    return new Response(lines, { status: 200, headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
+  });
+  v1.post('/voice/warm', async (c) => c.json(await s.voice.warm(await speaker(c), await body(c, CloudVoiceWarmRequestSchema))));
   v1.post('/voice/checkout', async (c) => c.json(await s.voice.checkout(A(c).account)));
 
   /* --------------------------------------------------------------- teams */

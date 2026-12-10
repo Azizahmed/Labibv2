@@ -1181,6 +1181,36 @@ export const CloudVoiceSpeakResponseSchema = z.object({
   allowance: CloudVoiceAllowanceSchema,
 });
 export type CloudVoiceSpeakResponse = z.infer<typeof CloudVoiceSpeakResponseSchema>;
+/** how a reading went on the server, in milliseconds from when it was asked for (for the apps' logs: no words) */
+export const CloudVoiceTimingSchema = z.object({
+  /** a session opened ahead of time took it */
+  warm: z.boolean(),
+  /** until the voice was ready for the words; until its first audio (null: none); until its last */
+  readyMs: z.number().nonnegative(), firstMs: z.number().nonnegative().nullable(), totalMs: z.number().nonnegative(),
+});
+export type CloudVoiceTiming = z.infer<typeof CloudVoiceTimingSchema>;
+/**
+ * `POST /v1/voice/speak/stream`: the same request, answered while the audio is made as lines of JSON
+ * (`application/x-ndjson`): `audio` lines in order (base64 of 16-bit little-endian mono PCM, whole samples), then one
+ * `done` line. A refusal before any audio (signed out, the allowance ended, speech off) is an ordinary error answer
+ * with its status; one after is an `error` line. Closing the connection stops the reading: what was made until then
+ * is counted (`cut`). A server from before answers 404: the apps then ask `/voice/speak`.
+ */
+export const CloudVoiceStreamLineSchema = z.union([
+  z.object({ audio: z.string().min(1), sampleRate: z.number().int().positive() }),
+  z.object({
+    done: z.literal(true), durationMs: z.number().nonnegative(),
+    /** the reading ended before its words did (stopped, or the voice broke off) */
+    cut: z.boolean().optional(),
+    allowance: CloudVoiceAllowanceSchema, timing: CloudVoiceTimingSchema.optional(),
+  }),
+  z.object({ error: z.object({ code: z.string(), message: z.string() }) }),
+]);
+export type CloudVoiceStreamLine = z.infer<typeof CloudVoiceStreamLineSchema>;
+export type CloudVoiceStreamDone = Extract<CloudVoiceStreamLine, { done: true }>;
+/** `POST /v1/voice/warm`: a call is on, so the voice is made ready for the next reading in `language`; costs nothing */
+export const CloudVoiceWarmRequestSchema = z.object({ language: z.string().regex(/^[a-z]{2,3}$/).optional() });
+export type CloudVoiceWarmRequest = z.infer<typeof CloudVoiceWarmRequestSchema>;
 /** `POST /v1/voice/checkout`: a hosted checkout for one more hour */
 export const CloudVoiceCheckoutResponseSchema = z.object({ checkoutUrl: z.string().url(), sessionId: z.string() });
 export type CloudVoiceCheckoutResponse = z.infer<typeof CloudVoiceCheckoutResponseSchema>;

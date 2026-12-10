@@ -13,7 +13,7 @@ import { GatewayError } from '../lib/gateway';
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
 
-type VoiceHandlers = Pick<Handlers, 'voice.status' | 'voice.models.download' | 'voice.models.cancel' | 'voice.models.remove' | 'voice.prepare' | 'voice.warm' | 'voice.transcribe' | 'voice.speak' | 'voice.allowance' | 'voice.allowance.buy'>;
+type VoiceHandlers = Pick<Handlers, 'voice.status' | 'voice.models.download' | 'voice.models.cancel' | 'voice.models.remove' | 'voice.prepare' | 'voice.warm' | 'voice.transcribe' | 'voice.speak' | 'voice.speak.stop' | 'voice.allowance' | 'voice.allowance.buy'>;
 
 const option = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('voice'));
 const speechOption = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('speech'));
@@ -105,6 +105,7 @@ export function createVoiceHandlers(g: MockGateway): VoiceHandlers {
       }
       return { text: 'This is what you said in the mock.', durationMs, ...(recording ? { recording } : {}) };
     },
+    'voice.speak.stop': () => ({ ok: true as const }),
     'voice.speak': (p) => {
       // LABIB: Labib's server speaks, within the account's minutes; when it can't, the computer says why
       const why = unspokenWhy();

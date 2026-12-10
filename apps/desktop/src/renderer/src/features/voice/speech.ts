@@ -5,11 +5,14 @@
 // more than a few times the part before it (reading it takes less time than playing that one, so no gap opens).
 // A part that fails to be made is asked for once more, then skipped (an `error` event, never a stalled queue), and
 // one that never finishes playing is let go. `duck` lowers the voice while voice mode checks whether you cut in.
+// LABIB: a call's part is heard while it is made: it is asked for with a `stream` id, its audio comes as
+// `voice.speak.audio` events and plays from the first piece on, each next one set to start where the last ends; a
+// part stopped (you talked over it) tells the computer, so the server stops its voice and counts only what it made.
 // `useReading` tells what is being read now and how loud it is, for the voice panel's waveform.
 import { create } from 'zustand';
 import { SPEECH_FIRST_PART_MAX, SPEECH_PART_GROWTH, SPEECH_PART_MAX, speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
 import { SPEECH_LANGUAGES, type SpeechLanguage, type SpeechVoice } from '@appubot/protocol';
-import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
+import { GatewayError, errorMessage, gateway, localGateway, rpc } from '../../lib/gateway';
 import { getState } from '../../lib/store';
 import { LEVEL_INTERVAL_MS } from './levels';
 import { analyserLevel, fromBase64 } from './audio';
@@ -41,6 +44,49 @@ export interface Reading {
 const IDLE: Reading = { owner: null, text: '', paused: false, level: 0, startedAt: 0 };
 export const useReading = create<Reading>(() => IDLE);
 
+/** LABIB: a part's audio as it comes: buffers to play in order, more of them until `done`. */
+interface Clip {
+  buffers: AudioBuffer[];
+  /** no more will come */
+  done: boolean;
+  /** its length so far (ms) */
+  ms: number;
+  /** more came, or it is done (the player's) */
+  onMore: (() => void) | null;
+  /** it isn't wanted any more: the computer is told to stop making it */
+  cancel(): void;
+}
+
+/** LABIB: who waits for which streamed reading's audio (`voice.speak.audio`), by its id */
+const streams = new Map<string, (p: { seq: number; audio: string; sampleRate: number }) => void>();
+const hooked = new WeakSet<object>();
+/** The computers that may read (the one on screen, this one) send their audio events here; hooked once each. */
+function hookAudio(): void {
+  for (const get of [gateway, localGateway]) {
+    try {
+      const g = get();
+      if (hooked.has(g)) continue;
+      hooked.add(g);
+      g.onAny((event, payload) => {
+        if (event !== 'voice.speak.audio') return;
+        const p = payload as { stream: string; seq: number; audio: string; sampleRate: number };
+        streams.get(p.stream)?.(p);
+      });
+    } catch { /* not connected yet */ }
+  }
+}
+const streamId = (): string => `sp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+
+/** 16-bit PCM as a buffer to play (the context plays any rate). */
+function pcmBuffer(ac: AudioContext, b64: string, sampleRate: number): AudioBuffer | null {
+  const pcm = new Int16Array(fromBase64(b64));
+  if (!pcm.length) return null;
+  const buf = ac.createBuffer(1, pcm.length, sampleRate);
+  const out = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) out[i] = pcm[i]! / 32768;
+  return buf;
+}
+
 interface Job {
   owner: string;
   text: string;
@@ -50,12 +96,16 @@ interface Job {
   live?: boolean;
   /** LABIB: the bot whose reply this is: the computer reads it in that bot's own voice (cloud voice) */
   botId?: string;
-  audio?: Promise<AudioBuffer | null>;
+  audio?: Promise<Clip | null>;
+  /** LABIB: its audio being made (set as soon as it is asked for) */
+  clip?: Clip;
 }
 
 export interface SpeakerEvents {
   /** a part of `owner`'s starts playing */
   start?: (owner: string, text: string) => void;
+  /** LABIB: the first audio of a part of `owner`'s arrived here (it plays once its turn comes) */
+  arrived?: (owner: string) => void;
   /** nothing of `owner`'s is left to play (it ran out, or was stopped) */
   idle?: (owner: string) => void;
   error?: (owner: string, message: string) => void;
@@ -102,7 +152,9 @@ export class Speaker {
   private queue: Job[] = [];
   private gen = 0;
   private pumping = false;
-  private source: AudioBufferSourceNode | null = null;
+  /** what plays now and what is set to play after it (LABIB: a part is several pieces) */
+  private sources = new Set<AudioBufferSourceNode>();
+  private playing: Clip | null = null;
   private finish: (() => void) | null = null;
   private analyser: AnalyserNode | null = null;
   private gain: GainNode | null = null;
@@ -148,6 +200,8 @@ export class Speaker {
     if (!this.queue.some(hit)) return;
     const owners = new Set(this.queue.filter(hit).map((j) => j.owner));
     const head = this.queue[0]!;
+    // LABIB: parts still being made aren't wanted: the computer stops them (the one playing is stopped by `halt`)
+    for (const j of this.queue) if (hit(j) && j !== head) j.clip?.cancel();
     this.queue = this.queue.filter((j) => !hit(j));
     if (hit(head)) {
       this.gen++;
@@ -162,7 +216,7 @@ export class Speaker {
   }
 
   pause(): void {
-    if (!this.source) return;
+    if (!this.sources.size) return;
     void playback().suspend();
     useReading.setState({ paused: true });
   }
@@ -206,7 +260,7 @@ export class Speaker {
   }
 
   /** A part's audio: asked for up to `SPEAK_TRIES` times; null (and an `error` event) when it can't be had. */
-  private async synth(job: Job): Promise<AudioBuffer | null> {
+  private async synth(job: Job): Promise<Clip | null> {
     for (let attempt = 1; ; attempt++) {
       try {
         return await this.speakOnce(job);
@@ -237,6 +291,7 @@ export class Speaker {
    */
   private unspoken(job: Job, why: VoiceSpeechWhy, message: string): void {
     const head = this.queue[0];
+    for (const j of this.queue) if (j !== job && j !== head && j.owner === job.owner) j.clip?.cancel();
     this.queue = this.queue.filter((j) => j === job || j === head || j.owner !== job.owner);
     if (this.unspokenOwners.has(job.owner)) return;
     this.unspokenOwners.add(job.owner);
@@ -246,17 +301,76 @@ export class Speaker {
     if (!shown) pushToast({ title: message, level: 'info' });
   }
 
-  private async speakOnce(job: Job): Promise<AudioBuffer> {
-    const res = await speakCall('voice.speak', { text: job.text, language: job.language, format: 'wav', ...(job.live ? { live: true } : {}), ...(job.voice ? { voice: job.voice } : {}), ...(job.botId ? { botId: job.botId } : {}) /* LABIB */ }, { timeoutMs: job.live ? 30_000 : 60_000 });
-    voiceNotice(res.notice, (t) => pushToast(t)); // LABIB: the cloud provider failed and this computer read it: one quiet line (the toast looked up only then)
+  /**
+   * A part asked for: answers once there is something to play. A call's part (`live`) is asked for as a stream, so
+   * that is its first piece (LABIB); any other, or a computer that can't stream, its whole audio.
+   */
+  private speakOnce(job: Job): Promise<Clip> {
     const ac = playback();
-    // the dev mock has no voice: a silence as long as the reading would be
-    if (!res.audio) {
-      const silence = ac.createBuffer(1, Math.max(1, Math.round((res.durationMs / 1000) * ac.sampleRate)), ac.sampleRate);
-      silences.add(silence);
-      return silence;
-    }
-    return await ac.decodeAudioData(fromBase64(res.audio));
+    const call = speakCall;
+    const id = job.live ? streamId() : null;
+    const t0 = performance.now();
+    let firstMs: number | null = null;
+    let stopped = false;
+    let off = (): void => undefined;
+    const clip: Clip = {
+      buffers: [], done: false, ms: 0, onMore: null,
+      cancel: () => {
+        if (clip.done || stopped) return;
+        stopped = true;
+        off();
+        clip.done = true;
+        try { if (id) void call('voice.speak.stop', { stream: id }).catch(() => undefined); } catch { /* not connected */ }
+      },
+    };
+    job.clip = clip;
+    return new Promise<Clip>((resolve, reject) => {
+      const add = (buf: AudioBuffer | null): void => {
+        if (!buf || stopped) return;
+        clip.buffers.push(buf);
+        clip.ms += buf.duration * 1000;
+        if (firstMs === null) {
+          firstMs = Math.round(performance.now() - t0);
+          this.emit('arrived', job.owner);
+          resolve(clip);
+        }
+        clip.onMore?.();
+      };
+      if (id) {
+        hookAudio();
+        streams.set(id, (p) => add(pcmBuffer(ac, p.audio, p.sampleRate)));
+        off = () => { streams.delete(id); };
+      }
+      call('voice.speak', { text: job.text, language: job.language, format: 'wav', ...(job.live ? { live: true } : {}), ...(id ? { stream: id } : {}), ...(job.voice ? { voice: job.voice } : {}), ...(job.botId ? { botId: job.botId } : {}) /* LABIB */ }, { timeoutMs: job.live ? 30_000 : 60_000 })
+        .then(async (res) => {
+          voiceNotice(res.notice, (t) => pushToast(t)); // LABIB: the cloud provider failed and this computer read it: one quiet line (the toast looked up only then)
+          if (!res.streamed) {
+            // the dev mock has no voice: a silence as long as the reading would be
+            if (!res.audio) {
+              const silence = ac.createBuffer(1, Math.max(1, Math.round((res.durationMs / 1000) * ac.sampleRate)), ac.sampleRate);
+              silences.add(silence);
+              add(silence);
+            } else add(await ac.decodeAudioData(fromBase64(res.audio)));
+          }
+          // LABIB: one line per part of a call, for the turn's timing: sizes and times, never the words
+          if (job.live) {
+            const sv = res.timing?.server;
+            voiceLog('speech', {
+              chars: job.text.length, streamed: !!res.streamed, pieces: clip.buffers.length, firstMs: firstMs ?? undefined, allMs: Math.round(performance.now() - t0), audioMs: Math.round(res.durationMs),
+              computerFirstMs: res.timing?.firstMs ?? undefined, ...(sv ? { serverSession: sv.warm ? 'ready' : 'opened', serverReadyMs: sv.readyMs, serverFirstMs: sv.firstMs ?? undefined, serverAllMs: sv.totalMs } : {}), ...(res.cut ? { cut: true } : {}),
+            });
+          }
+          if (firstMs === null && !stopped) throw new Error('The answer held no audio.');
+          clip.done = true;
+          clip.onMore?.();
+        })
+        .catch((e: unknown) => {
+          // it broke off after its first words were heard: the part is short, not failed
+          if (firstMs !== null) { voiceLog('speak broke off', { owner: job.owner, message: errorMessage(e), ms: Math.round(clip.ms) }); clip.done = true; clip.onMore?.(); }
+          else { clip.done = true; reject(e instanceof Error ? e : new Error(String(e))); }
+        })
+        .finally(() => off());
+    });
   }
 
   private async pump(): Promise<void> {
@@ -266,11 +380,11 @@ export class Speaker {
     while (gen === this.gen && this.queue.length) {
       this.prefetch();
       const job = this.queue[0]!;
-      const buf = await job.audio!;
+      const clip = await job.audio!;
       if (gen !== this.gen) return;
-      if (buf) {
+      if (clip) {
         this.emit('start', job.owner, job.text);
-        await this.play(job, buf, gen);
+        await this.play(job, clip, gen);
         if (gen !== this.gen) return;
       }
       this.queue.shift();
@@ -282,7 +396,7 @@ export class Speaker {
     if (gen === this.gen) this.pumping = false;
   }
 
-  private play(job: Job, buf: AudioBuffer, gen: number): Promise<void> {
+  private play(job: Job, clip: Clip, gen: number): Promise<void> {
     const ac = playback();
     if (!this.analyser || !this.gain) {
       // source → gain (ducking) → analyser (the level, as heard) → speakers
@@ -294,18 +408,16 @@ export class Speaker {
       this.analyser.connect(ac.destination);
     }
     const analyser = this.analyser;
-    const src = ac.createBufferSource();
-    src.buffer = buf;
-    src.connect(this.gain);
-    this.source = src;
+    const gain = this.gain;
+    const sources = this.sources;
+    this.playing = clip;
     const { paused } = useReading.getState();
     useReading.setState({ owner: job.owner, text: job.text, paused, level: 0, startedAt: Date.now() });
     const samples = new Float32Array(analyser.fftSize);
     // the mock's silence still moves the bars a little, so the panel can be looked at
-    const silent = silences.has(buf);
+    const silent = silences.has(clip.buffers[0]!);
     // how long it has played, not counting a pause: past its length (and `STALL_MS`) it has stalled
     let playedMs = 0;
-    const lengthMs = buf.duration * 1000;
     if (this.meter) clearInterval(this.meter);
     this.meter = setInterval(() => {
       const held = useReading.getState().paused;
@@ -314,32 +426,55 @@ export class Speaker {
       if (held) return;
       if (ac.state === 'suspended') void ac.resume().catch(() => undefined);
       playedMs += LEVEL_INTERVAL_MS;
-      if (playedMs > lengthMs + STALL_MS && gen === this.gen && this.source === src) {
-        voiceLog('reading stalled, part let go', { owner: job.owner, ms: Math.round(lengthMs), output: ac.state });
+      // (a part still being made can't be told from one that plays on: its own wait for audio ends it)
+      if (clip.done && playedMs > clip.ms + STALL_MS && gen === this.gen && this.playing === clip) {
+        voiceLog('reading stalled, part let go', { owner: job.owner, ms: Math.round(clip.ms), output: ac.state });
         this.emit('error', job.owner, 'The voice stopped playing.');
         this.halt();
       }
     }, LEVEL_INTERVAL_MS);
     return new Promise<void>((resolve) => {
       this.finish = resolve;
-      src.onended = () => {
-        if (gen === this.gen) this.halt();
+      // where the next piece starts (the context's clock), and how many were set to play
+      let at = 0;
+      let taken = 0;
+      const ended = (): void => {
+        if (!clip.done || taken < clip.buffers.length || sources.size) return;
+        if (gen === this.gen && this.playing === clip) this.halt();
         resolve();
       };
+      // LABIB: each piece starts where the one before ends (now, when that has passed: the voice caught up with its making)
+      const feed = (): void => {
+        if (this.playing !== clip) return;
+        while (taken < clip.buffers.length) {
+          const src = ac.createBufferSource();
+          src.buffer = clip.buffers[taken++]!;
+          src.connect(gain);
+          sources.add(src);
+          src.onended = () => { sources.delete(src); src.disconnect(); ended(); };
+          const when = Math.max(at, ac.currentTime);
+          at = when + src.buffer.duration;
+          src.start(when);
+        }
+        ended();
+      };
+      clip.onMore = feed;
       if (!paused) void ac.resume().catch(() => undefined);
-      src.start();
+      feed();
     });
   }
 
   /** Silences what plays and lets its promise go. */
   private halt(): void {
-    const src = this.source;
-    this.source = null;
-    if (src) {
+    const clip = this.playing;
+    this.playing = null;
+    if (clip) { clip.onMore = null; clip.cancel(); }
+    for (const src of this.sources) {
       src.onended = null;
       try { src.stop(); } catch { /* not started */ }
       src.disconnect();
     }
+    this.sources.clear();
     if (this.meter) { clearInterval(this.meter); this.meter = null; }
     useReading.setState({ level: 0 });
     this.finish?.();

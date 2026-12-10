@@ -1,5 +1,5 @@
-import type { CloudVoiceAllowance, CloudVoiceCheckoutResponse, CloudVoiceSpeakRequest, CloudVoiceSpeakResponse } from '@appubot/protocol';
-import { SpeechError, speechMs } from '../adapters/speech/types';
+import type { CloudVoiceAllowance, CloudVoiceCheckoutResponse, CloudVoiceSpeakRequest, CloudVoiceSpeakResponse, CloudVoiceStreamDone, CloudVoiceWarmRequest } from '@appubot/protocol';
+import { SpeechError, speechMs, type SpeechOptions, type SpeechResult } from '../adapters/speech/types';
 import { computerIdFromBackendToken, type Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, PaymentRow, VoiceUsageRow } from '../db/tables';
@@ -164,8 +164,14 @@ export class VoiceService {
     return this.view(await this.row(p, now), await this.grants(p, now));
   }
 
-  /** `POST /v1/voice/speak`: the words read aloud, and the seconds counted once they are */
-  async speak(p: VoicePayer, req: CloudVoiceSpeakRequest): Promise<CloudVoiceSpeakResponse> {
+  /**
+   * A reading may start: speech is on, the payer has minutes left and not too many readings under way. Answers how to
+   * run it: `run` has the words read (each piece of audio to `opts.onAudio` as it is made), counts what was made
+   * against the payer, also of a reading stopped half way (`opts.signal`: the app closed the connection because the
+   * person talked over it), and frees the place. What is counted is what the voice produced, never what the app says
+   * it played.
+   */
+  private async begin(p: VoicePayer, req: CloudVoiceSpeakRequest): Promise<(opts?: SpeechOptions) => Promise<{ out: SpeechResult | null; ms: number; row: VoiceUsageRow; g: VoiceGrants & { renewsAt?: number } }>> {
     const speech = this.ctx.speech;
     if (!speech) throw E.voiceUnavailable('Spoken replies aren’t turned on.');
     const account = p.account;
@@ -175,20 +181,58 @@ export class VoiceService {
     const n = this.underWay.get(account.id) ?? 0;
     if (n >= AT_ONCE) throw E.rateLimited(1, 'Too many readings at once. Try again in a moment.');
     this.underWay.set(account.id, n + 1);
-    try {
-      const out = await speech.speak({ text: req.text, ...(req.language ? { language: req.language } : {}) });
-      const ms = speechMs(out);
-      const row = await this.charge(p, g, ms);
-      return { audio: Buffer.from(out.pcm.buffer, out.pcm.byteOffset, out.pcm.byteLength).toString('base64'), sampleRate: out.sampleRate, durationMs: ms, allowance: this.view(row, g) };
-    } catch (e) {
-      if (!(e instanceof SpeechError)) throw e;
-      // the provider's own words stay in the log (they hold no key); the apps get one plain line
-      this.ctx.log(`voice: ${speech.name} couldn’t read aloud (${e.kind}): ${e.message}`);
-      throw E.voiceUnavailable();
-    } finally {
+    let ran = false;
+    const free = () => {
       const left = (this.underWay.get(account.id) ?? 1) - 1;
       if (left > 0) this.underWay.set(account.id, left); else this.underWay.delete(account.id);
-    }
+    };
+    return async (opts = {}) => {
+      if (ran) throw new Error('a reading runs once');
+      ran = true;
+      try {
+        const out = await speech.speak({ text: req.text, ...(req.language ? { language: req.language } : {}) }, opts);
+        const ms = speechMs(out);
+        const t = out.timing;
+        // one line per reading: sizes and times, never the words
+        this.ctx.log(`voice: ${speech.name} read ${req.text.length} chars as ${ms} ms${out.cut ? ' (cut short)' : ''}${t ? `: session ${t.warm ? 'ready ahead' : 'opened now'}, ready ${t.readyMs} ms, first audio ${t.firstMs ?? '-'} ms, all ${t.totalMs} ms` : ''}`);
+        return { out, ms, row: await this.charge(p, g, ms), g };
+      } catch (e) {
+        // stopped before any audio was made: nothing to count
+        if (opts.signal?.aborted && e instanceof SpeechError) return { out: null, ms: 0, row: await this.row(p, this.ctx.clock()), g };
+        if (!(e instanceof SpeechError)) throw e;
+        // the provider's own words stay in the log (they hold no key); the apps get one plain line
+        this.ctx.log(`voice: ${speech.name} couldn’t read aloud (${e.kind}): ${e.message}`);
+        throw E.voiceUnavailable();
+      } finally { free(); }
+    };
+  }
+
+  /** `POST /v1/voice/speak`: the words read aloud, and the seconds counted once they are */
+  async speak(p: VoicePayer, req: CloudVoiceSpeakRequest): Promise<CloudVoiceSpeakResponse> {
+    const r = await (await this.begin(p, req))();
+    const out = r.out!;
+    return { audio: Buffer.from(out.pcm.buffer, out.pcm.byteOffset, out.pcm.byteLength).toString('base64'), sampleRate: out.sampleRate, durationMs: r.ms, allowance: this.view(r.row, r.g) };
+  }
+
+  /**
+   * `POST /v1/voice/speak/stream`: refused here (before a byte is sent) as `speak` is; otherwise the audio goes to
+   * `onAudio` as it is made and the answer is the stream's last line.
+   */
+  async speakStream(p: VoicePayer, req: CloudVoiceSpeakRequest): Promise<(opts: SpeechOptions) => Promise<CloudVoiceStreamDone>> {
+    const run = await this.begin(p, req);
+    return async (opts) => {
+      const r = await run(opts);
+      return { done: true, durationMs: r.ms, ...(r.out?.cut || !r.out ? { cut: true } : {}), allowance: this.view(r.row, r.g), ...(r.out?.timing ? { timing: r.out.timing } : {}) };
+    };
+  }
+
+  /** `POST /v1/voice/warm`: a call is on: the voice gets ready for its next reading (nothing is counted) */
+  async warm(p: VoicePayer, req: CloudVoiceWarmRequest): Promise<{ ok: true }> {
+    const speech = this.ctx.speech;
+    if (!speech?.warm) return { ok: true };
+    const now = this.ctx.clock();
+    if (voiceLeft(await this.row(p, now), await this.grants(p, now)).total > 0) speech.warm(req.language);
+    return { ok: true };
   }
 
   /** `POST /v1/voice/checkout`: a hosted checkout for one more hour (the same gateway and return page as a plan's) */

@@ -1,10 +1,11 @@
 // How long a spoken turn takes, stage by stage, from the moment voice mode notices you stopped (`endQuietMs` after
-// your last sound): your words heard, sent, the bot's first words, the first piece queued to read, its first sound.
+// your last sound): your words heard, sent, the bot's first words, the first piece queued to read, its first audio arriving (LABIB: a
+// call's reading is streamed), its first sound.
 // One line per turn goes to the voice log (`voiceLog.ts`, always printed); the last `KEEP` turns stay in memory.
 import { create } from 'zustand';
 import { voiceLog } from './voiceLog';
 
-export const TIMING_MARKS = ['heard', 'sent', 'firstText', 'firstPiece', 'firstAudio'] as const;
+export const TIMING_MARKS = ['heard', 'sent', 'firstText', 'firstPiece', 'audioIn', 'firstAudio'] as const;
 export type TimingMark = (typeof TIMING_MARKS)[number];
 
 export interface TurnTiming {
@@ -22,7 +23,7 @@ export interface TurnTiming {
 }
 
 const KEEP = 20;
-const LABELS: Record<TimingMark, string> = { heard: 'heard', sent: 'sent', firstText: 'first words', firstPiece: 'first piece', firstAudio: 'first sound' };
+const LABELS: Record<TimingMark, string> = { heard: 'heard', sent: 'sent', firstText: 'first words', firstPiece: 'first piece', audioIn: 'audio in', firstAudio: 'first sound' };
 
 export const useVoiceTimings = create<{ turns: TurnTiming[] }>(() => ({ turns: [] }));
 

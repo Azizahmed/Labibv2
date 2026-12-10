@@ -304,6 +304,135 @@ describe('spoken replies: a team’s cloud computer', () => {
   });
 });
 
+/** a streamed reading's lines, read as they come; `stopAfter`: the app hangs up after that many audio lines */
+async function stream(h: Awaited<ReturnType<typeof harness>>, token: string, o: { text?: string; stopAfter?: number } = {}) {
+  const res = await h.app.request('/v1/voice/speak/stream', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ text: o.text ?? 'مرحبًا، كيف أساعدك اليوم؟', language: 'ar' }) });
+  const lines: any[] = [];
+  if (res.status !== 200) return { status: res.status, lines, json: await res.json() as any };
+  const reader = res.body!.getReader();
+  const dec = new TextDecoder();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    rest += dec.decode(value, { stream: true });
+    for (let nl = rest.indexOf('\n'); nl !== -1; nl = rest.indexOf('\n')) { lines.push(JSON.parse(rest.slice(0, nl))); rest = rest.slice(nl + 1); }
+    if (o.stopAfter && lines.filter((l) => l.audio).length >= o.stopAfter) { await reader.cancel(); break; }
+  }
+  return { status: 200, lines, json: null as any };
+}
+
+describe('spoken replies: a reading streamed while it is made', () => {
+  it('hands the audio on piece by piece, then counts the whole reading', async () => {
+    const { h, speech } = await speaking(2);
+    const token = await h.signIn('you@example.com');
+    const r = await stream(h, token);
+    expect(r.status).toBe(200);
+    const audio = r.lines.filter((l) => l.audio);
+    // 2 s in pieces of 100 ms, each whole samples at the voice's rate
+    expect(audio.length).toBe(20);
+    expect(audio.every((l) => l.sampleRate === 24_000 && Buffer.from(l.audio, 'base64').byteLength === 4800)).toBe(true);
+    const last = r.lines.at(-1);
+    expect(last).toMatchObject({ done: true, durationMs: 2000, timing: { warm: false } });
+    expect(last.cut).toBeUndefined();
+    expect(last.allowance.remainingSeconds).toBe(898);
+    expect(speech.asked).toEqual([{ text: 'مرحبًا، كيف أساعدك اليوم؟', language: 'ar' }]);
+  });
+
+  it('refuses before any audio exactly as the whole reading does: signed out, the minutes used up, speech off', async () => {
+    const { h, speech } = await speaking(900);
+    const token = await h.signIn('you@example.com');
+    expect((await stream(h, 'cs_nobody')).status).toBe(401);
+    await say(h, token);
+    const over = await stream(h, token);
+    expect(over.status).toBe(402);
+    expect(over.json.error.code).toBe('voice_allowance_ended');
+    expect(speech.asked.length).toBe(1);
+    const off = await harness();
+    const t2 = await off.signIn('you@example.com');
+    const none = await stream(off, t2);
+    expect(none.status).toBe(503);
+    expect(none.json.error.code).toBe('voice_unavailable');
+  });
+
+  it('counts only what the voice had made when the app hung up (the person talked over the reply)', async () => {
+    const { h, speech } = await speaking(60);
+    // a slow voice: 100 ms of audio every 20 ms, so most of the minute is never made
+    speech.delays = { openMs: 0, firstMs: 0, pace: 5 };
+    const token = await h.signIn('you@example.com');
+    const r = await stream(h, token, { stopAfter: 3 });
+    expect(r.lines.filter((l) => l.audio).length).toBeGreaterThanOrEqual(3);
+    // the server notices the hang-up, stops the voice and counts
+    let used = 0;
+    for (let i = 0; i < 50 && !used; i++) { await new Promise((res) => setTimeout(res, 20)); used = (await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds; }
+    expect(used).toBeGreaterThan(0);
+    expect(used).toBeLessThan(5);
+    // and the place is free again: three more may run at once
+    speech.delays = null;
+    speech.seconds = 1;
+    const again = await Promise.all([say(h, token), say(h, token), say(h, token)]);
+    expect(again.map((x) => x.status)).toEqual([200, 200, 200]);
+  });
+
+  it('over real HTTP, as the server is served: the first audio arrives while the rest is made, and hanging up stops the voice', async () => {
+    const { serve } = await import('@hono/node-server');
+    const { h, speech } = await speaking(3);
+    // 100 ms of audio every 50 ms: three seconds take a second and a half to make
+    speech.delays = { openMs: 0, firstMs: 0, pace: 2 };
+    const token = await h.signIn('you@example.com');
+    const server = serve({ fetch: h.app.fetch, port: 0, hostname: '127.0.0.1' });
+    try {
+      await new Promise<void>((res) => server.once('listening', () => res()));
+      const port = (server.address() as { port: number }).port;
+      const ask = (signal?: AbortSignal) => fetch(`http://127.0.0.1:${port}/v1/voice/speak/stream`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ text: 'مرحبًا', language: 'ar' }), ...(signal ? { signal } : {}) });
+      const t0 = Date.now();
+      const res = await ask();
+      expect(res.headers.get('content-type')).toContain('application/x-ndjson');
+      const reader = res.body!.getReader();
+      const first = await reader.read();
+      const firstAt = Date.now() - t0;
+      expect(new TextDecoder().decode(first.value)).toContain('"audio"');
+      for (;;) { if ((await reader.read()).done) break; }
+      const allAt = Date.now() - t0;
+      expect(firstAt).toBeLessThan(600);
+      expect(allAt).toBeGreaterThan(1200);
+      expect((await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds).toBe(3);
+      // the app hangs up after the first piece: the voice stops, and far less than three seconds more is counted
+      const stop = new AbortController();
+      const cut = await ask(stop.signal);
+      await cut.body!.getReader().read();
+      stop.abort();
+      let used = 3;
+      for (let i = 0; i < 40 && used === 3; i++) { await new Promise((r) => setTimeout(r, 25)); used = (await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds; }
+      expect(used).toBeGreaterThan(3);
+      expect(used).toBeLessThan(4.5);
+    } finally { server.close(); }
+  });
+
+  it('says so in a line when the voice fails after the stream began', async () => {
+    const { h, speech } = await speaking(2);
+    const token = await h.signIn('you@example.com');
+    speech.failWith = new SpeechError('server', 'overloaded');
+    const r = await stream(h, token);
+    expect(r.status).toBe(200);
+    expect(r.lines).toEqual([{ error: { code: 'voice_unavailable', message: expect.any(String) } }]);
+    expect((await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds).toBe(0);
+  });
+
+  it('gets the voice ready when a call starts, for an account with minutes left, and counts nothing', async () => {
+    const { h, speech } = await speaking(900);
+    const token = await h.signIn('you@example.com');
+    expect((await h.call('POST', '/v1/voice/warm', { token, body: { language: 'ar' } })).json).toEqual({ ok: true });
+    expect(speech.warmed).toEqual(['ar']);
+    expect((await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds).toBe(0);
+    expect((await h.call('POST', '/v1/voice/warm', { body: {} })).status).toBe(401);
+    // the minutes are gone: nothing is made ready for a reading that would be refused
+    await say(h, token);
+    await h.call('POST', '/v1/voice/warm', { token, body: { language: 'ar' } });
+    expect(speech.warmed).toEqual(['ar']);
+  });
+});
+
 /** a socket that answers as Google's Live API pages say it does */
 class ScriptedSocket implements LiveSocket {
   binaryType = '';
@@ -362,5 +491,86 @@ describe('spoken replies: Google Gemini 4 Live (against a scripted socket; not c
     expect(await silent.speak({ text: 'hello' }).catch((x: SpeechError) => x.kind)).toBe('timeout');
     const empty = provider((s, m) => { if (m.setup) s.answer({ setupComplete: {} }); if (m.clientContent) s.answer({ serverContent: { turnComplete: true } }); });
     expect(await empty.speak({ text: 'hello' }).catch((x: SpeechError) => x.kind)).toBe('reply');
+  });
+  it('hands each piece of audio on as Google sends it, before the turn is complete', async () => {
+    let more: (() => void) | undefined;
+    const p = provider((s, m) => {
+      if (m.setup) s.answer({ setupComplete: {} });
+      if (m.clientContent) { s.answer(audio([1, 2])); more = () => { s.answer(audio([3])); s.answer({ serverContent: { turnComplete: true } }); }; }
+    });
+    const got: number[][] = [];
+    const reading = p.speak({ text: 'hello', language: 'en' }, { onAudio: (pcm) => got.push([...new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength))]) });
+    await new Promise((r) => setTimeout(r, 10));
+    // the first piece is out while Google still speaks
+    expect(got).toEqual([[1, 2]]);
+    more!();
+    const out = await reading;
+    expect(got).toEqual([[1, 2], [3]]);
+    expect(out.cut).toBeUndefined();
+    expect(out.timing).toMatchObject({ warm: false });
+    expect(out.timing!.firstMs).not.toBeNull();
+  });
+
+  it('reads on a session set up ahead of time: the words go at once, and another is made ready for the next sentence', async () => {
+    const sockets: ScriptedSocket[] = [];
+    const p = provider((s, m) => {
+      if (m.setup) s.answer({ setupComplete: {} });
+      if (m.clientContent) { s.answer(audio([7])); s.answer({ serverContent: { turnComplete: true } }); }
+    }, sockets);
+    p.warm('ar');
+    await new Promise((r) => setTimeout(r, 5));
+    expect(sockets.length).toBe(1);
+    expect(sockets[0]!.sent.map((m) => Object.keys(m)[0])).toEqual(['setup']);
+    const out = await p.speak({ text: 'أهلًا', language: 'ar' });
+    expect(out.timing!.warm).toBe(true);
+    // the waiting session read it (one turn, then closed), and the next one is already being set up
+    expect(sockets[0]!.sent[1]).toEqual({ clientContent: { turns: [{ role: 'user', parts: [{ text: 'أهلًا' }] }], turnComplete: true } });
+    expect(sockets[0]!.closed).toBe(true);
+    expect(sockets.length).toBe(2);
+    const next = await p.speak({ text: 'ثانيًا', language: 'ar' });
+    expect(next.timing!.warm).toBe(true);
+    expect(sockets[1]!.sent[1].clientContent.turns[0].parts[0].text).toBe('ثانيًا');
+    // a session never reads two turns: no reading carries another's words
+    expect(sockets.every((s) => s.sent.filter((m) => m.clientContent).length <= 1)).toBe(true);
+    // another language has no session waiting
+    expect((await p.speak({ text: 'hello', language: 'en' })).timing!.warm).toBe(false);
+  });
+
+  it('opens a fresh session when the one that waited has gone stale', async () => {
+    const sockets: ScriptedSocket[] = [];
+    const p = provider((s, m) => {
+      if (m.setup) s.answer({ setupComplete: {} });
+      // the first session (the one that waited) breaks off when given its words
+      if (m.clientContent && s === sockets[0]) s.onclose?.({ code: 1006 });
+      else if (m.clientContent) { s.answer(audio([9])); s.answer({ serverContent: { turnComplete: true } }); }
+    }, sockets);
+    p.warm('ar');
+    await new Promise((r) => setTimeout(r, 5));
+    const out = await p.speak({ text: 'أهلًا', language: 'ar' });
+    expect([...new Int16Array(out.pcm.buffer, out.pcm.byteOffset, out.pcm.byteLength / 2)]).toEqual([9]);
+    expect(out.timing!.warm).toBe(false);
+  });
+
+  it('stops when told to, and answers with what was made until then', async () => {
+    const sockets: ScriptedSocket[] = [];
+    const p = provider((s, m) => {
+      if (m.setup) s.answer({ setupComplete: {} });
+      if (m.clientContent) s.answer(audio([1, 2, 3]));
+    }, sockets);
+    const stop = new AbortController();
+    const reading = p.speak({ text: 'a long reply' }, { signal: stop.signal });
+    await new Promise((r) => setTimeout(r, 10));
+    stop.abort();
+    const out = await reading;
+    expect(out.cut).toBe(true);
+    expect(out.pcm.byteLength).toBe(6);
+    expect(sockets[0]!.closed).toBe(true);
+    // stopped before any audio: nothing to answer with
+    const none = new AbortController();
+    const quiet = provider((s, m) => { if (m.setup) s.answer({ setupComplete: {} }); });
+    const r2 = quiet.speak({ text: 'x' }, { signal: none.signal }).catch((x: SpeechError) => x.kind);
+    await new Promise((r) => setTimeout(r, 10));
+    none.abort();
+    expect(await r2).toBe('rejected');
   });
 });
