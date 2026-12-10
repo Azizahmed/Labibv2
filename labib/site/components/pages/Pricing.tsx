@@ -1,7 +1,7 @@
 import { Arrow, Check, Footer, Header } from '../Chrome';
-import { MEMBER_MONTHLY_SAR, PERSONAL, teamMonthly, WORK, yearly } from '@/lib/plans';
-import { href } from '@/lib/site';
-import { num, t, tn, type Lang } from '@/lib/strings';
+import { BEFORE, MAX_TEAM, MEMBER_MONTHLY_SAR, PERSONAL, teamMonthly, WORK, yearly } from '@/lib/plans';
+import { href, SUPPORT_EMAIL } from '@/lib/site';
+import { num, t, tn, type Key, type Lang } from '@/lib/strings';
 
 function Price({ lang, amount, per }: { lang: Lang; amount: number; per: string }) {
   return (
@@ -11,9 +11,25 @@ function Price({ lang, amount, per }: { lang: Lang; amount: number; per: string 
   );
 }
 
+/** what a plan adds to the one before it, besides its agents and storage (nothing about the machine's CPU or memory) */
+const ADDS: Record<string, readonly Key[]> = {
+  starter: ['plan.starter.channels', 'plan.starter.phone', 'plan.starter.share'],
+  pro: ['plan.pro.work'],
+  max: ['plan.max.work'],
+  team: ['plan.team.roles', 'plan.team.signIn'],
+};
+
+/** "Everything in Starter, plus": the line a card's list opens with */
+function Everything({ lang, id }: { lang: Lang; id: keyof typeof BEFORE }) {
+  const before = BEFORE[id];
+  return before ? <p className="plan-plus">{t(lang, 'plan.everything', { plan: t(lang, `plan.${before}`) })}</p> : null;
+}
+
 export function PricingPage({ lang }: { lang: Lang }) {
   const example = WORK[0]!;
   const people = 5;
+  const email = <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="email">{SUPPORT_EMAIL}</a>;
+  const [biggerBefore, biggerAfter] = t(lang, 'price.bigger', { count: MAX_TEAM, email: '\u0000' }).split('\u0000');
   return (
     <>
       <Header lang={lang} path="/pricing/" />
@@ -33,7 +49,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                 <Price lang={lang} amount={0} per={t(lang, 'price.perMonth')} />
                 <p className="plan-where">{t(lang, 'plan.free.where')}</p>
                 <ul className="ticks">
-                  {(['plan.free.agents', 'plan.free.ai', 'plan.free.extras', 'plan.free.vm'] as const).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
+                  {(['plan.free.agents', 'plan.free.channels', 'plan.free.ai', 'plan.free.voice'] as const).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
                 </ul>
               </li>
               {PERSONAL.map((p) => (
@@ -44,9 +60,12 @@ export function PricingPage({ lang }: { lang: Lang }) {
                   <p className="plan-year">{t(lang, 'price.yearly', { price: yearly(p.monthly) })}</p>
                   <p className="plan-where">{t(lang, 'plan.cloud')}</p>
                   <p className="plan-blurb">{t(lang, `plan.${p.id}.blurb`)}</p>
+                  <Everything lang={lang} id={p.id} />
                   <ul className="ticks">
-                    <li><Check />{t(lang, 'plan.spec', { ...p.shape })}</li>
-                    <li><Check />{t(lang, p.agents.more ? 'plan.agentsAtOnceMore' : 'plan.agentsAtOnce', { count: p.agents.count })}</li>
+                    {p.id === 'starter' ? <li><Check />{t(lang, 'plan.starter.cloud')}</li> : null}
+                    <li><Check />{tn(lang, 'plan.agents', p.agents)}</li>
+                    {(ADDS[p.id] ?? []).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
+                    <li><Check />{t(lang, 'plan.storage', { disk: p.shape.disk })}</li>
                   </ul>
                 </li>
               ))}
@@ -63,9 +82,12 @@ export function PricingPage({ lang }: { lang: Lang }) {
                   <Price lang={lang} amount={p.monthly} per={t(lang, 'price.firstMember')} />
                   <p className="plan-year">{t(lang, 'price.member', { price: MEMBER_MONTHLY_SAR })}</p>
                   <p className="plan-blurb">{t(lang, `plan.${p.id}.blurb`)}</p>
+                  <Everything lang={lang} id={p.id} />
                   <ul className="ticks">
                     <li><Check />{tn(lang, 'price.upTo', p.maxMembers)}</li>
-                    <li><Check />{t(lang, 'plan.spec', { ...p.shape })}</li>
+                    <li><Check />{tn(lang, 'plan.agents', p.agents)}</li>
+                    <li><Check />{t(lang, 'plan.storage', { disk: p.shape.disk })}</li>
+                    {(ADDS[p.id] ?? []).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
                   </ul>
                 </li>
               ))}
@@ -75,6 +97,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                 people, plan: t(lang, `plan.${example.id}`), base: example.monthly, extra: people - 1, member: MEMBER_MONTHLY_SAR, total: teamMonthly(example, people),
               })}
             </p>
+            <p className="example">{biggerBefore}{email}{biggerAfter}</p>
           </section>
 
           <section className="notes" aria-label={t(lang, 'pricing.kicker')}>

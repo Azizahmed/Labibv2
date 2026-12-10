@@ -86,10 +86,10 @@ const H_ = PLAN_MONTHLY_HALALAS;
 const CATALOG: CloudCatalog = {
   plans: [
     // LABIB: the typed handler list needs Labib's routes (#14, #20)
-    { id: 'starter', name: 'Starter', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: price(H_.starter, 'month'), yearly: price(H_.starter * 10, 'year') },
-    { id: 'pro', name: 'Pro', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: price(H_.pro, 'month'), yearly: price(H_.pro * 10, 'year') },
-    { id: 'max', name: 'Max', blurb: 'Many bots at once, heavy websites, long jobs and big files, all in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: price(H_.max, 'month'), yearly: price(H_.max * 10, 'year') },
-    { id: 'ultra', name: 'Ultra', blurb: 'The biggest computer in the cloud, for bots that never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: price(H_.ultra, 'month'), yearly: price(H_.ultra * 10, 'year') },
+    { id: 'starter', name: 'Starter', blurb: 'Your agents keep working in the cloud while your computer is off.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: price(H_.starter, 'month'), yearly: price(H_.starter * 10, 'year') },
+    { id: 'pro', name: 'Pro', blurb: 'For agents that spend the day in a browser and your apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: price(H_.pro, 'month'), yearly: price(H_.pro * 10, 'year') },
+    { id: 'max', name: 'Max', blurb: 'For many agents at once, heavy websites and long jobs.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: price(H_.max, 'month'), yearly: price(H_.max * 10, 'year') },
+    { id: 'ultra', name: 'Ultra', blurb: 'Our largest plan, for a whole team of agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: price(H_.ultra, 'month'), yearly: price(H_.ultra * 10, 'year') },
   ],
   asOf: Date.now(),
 };
@@ -103,9 +103,9 @@ const work = (id: CloudWorkPlanId, name: string, blurb: string, base: number, sh
 });
 CATALOG.work = {
   plans: [
-    work('team', 'Team', 'A small team sharing bots, routines and apps on one computer in the cloud.', 49, { cpu: 4, memory: 8, disk: 20 }, 5),
-    work('business', 'Business', 'A growing team with busy bots all day, on one computer in the cloud.', 79, { cpu: 4, memory: 16, disk: 40 }, 15),
-    work('scale', 'Scale', 'The biggest computer in the cloud, for teams whose bots never stop.', 109, { cpu: 4, memory: 32, disk: 80 }, 30),
+    work('team', 'Team', 'A small team sharing agents, routines and apps.', 49, { cpu: 4, memory: 8, disk: 20 }, 5),
+    work('business', 'Business', 'A growing team whose agents are busy all day.', 79, { cpu: 4, memory: 16, disk: 40 }, 15),
+    work('scale', 'Scale', 'Our largest team plan, for a company with many agents at work.', 109, { cpu: 4, memory: 32, disk: 80 }, 30),
   ],
   members: { min: 2, max: 30, default: 5 },
 };

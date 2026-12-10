@@ -95,6 +95,27 @@ describe('the heartbeat', () => {
     expect(h.core.ctx.s.system.cloudState()).toBe('ok');
   });
 
+  it('holds to the plan’s agents at the same time as the backend says them, and keeps its own number while the backend says none', async () => {
+    let answer: Record<string, unknown> = { state: 'ok', idleSleepSeconds: 900, noticeSeq: 0 };
+    const b = backend(() => answer);
+    const h = await makeHeadless({ env: { ...ENV, LABIB_MAX_SESSIONS: '3' }, fetch: b.f });
+    const cap = () => h.core.ctx.deps.cloud!.maxLiveSessions;
+    await h.heartbeat.tick();
+    expect(cap()).toBe(3);
+    // Starter: 2 agents at the same time
+    answer = { ...answer, agentsAtOnce: 2 };
+    await h.heartbeat.tick();
+    expect(cap()).toBe(2);
+    // the owner moved to Max: 11 from the next heartbeat, with nothing restarted
+    answer = { ...answer, agentsAtOnce: 11 };
+    await h.heartbeat.tick();
+    expect(cap()).toBe(11);
+    // a number that makes no sense is the whole answer refused, and the last good one stays
+    answer = { ...answer, agentsAtOnce: 0 };
+    await h.heartbeat.tick();
+    expect(cap()).toBe(11);
+  });
+
   it('reports the devices paired here by the identity the backend knows them by, and never a token', async () => {
     const b = backend();
     const h = await makeHeadless({ env: ENV, fetch: b.f });

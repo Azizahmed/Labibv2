@@ -366,7 +366,11 @@ export class ComputerService {
     if (top > Math.max(c.noticeSeq, hb.noticeSeq)) await this.ctx.repo.computers.update(c.id, { noticeSeq: top });
     await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: top - MAX_NOTICES } });
     const gateway = c.state === 'on-hold' ? 'on-hold' : c.state === 'export-only' ? 'export-only' : 'ok';
-    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top };
+    // the plan's agents at the same time, by the computer's owner (never by anything the computer says): the core
+    // refuses a turn past it. No plan on record (a computer being kept after its plan ended): nothing is said
+    const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
+    const agentsAtOnce = sub ? PLANS[sub.plan]?.agentsAtOnce : undefined;
+    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}) };
   }
 
   /**

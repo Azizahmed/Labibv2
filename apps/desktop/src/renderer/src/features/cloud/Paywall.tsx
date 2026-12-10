@@ -118,8 +118,8 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
               key={c.id}
               name={c.name}
               where="cloud"
-              // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-              specLabel={paywallSpecWords(v.kind)}
+              // LABIB: "Everything in Starter, plus" for a plan that builds on another, in the interface's language
+              specLabel={paywallSpecWords(v.kind, c.id)}
               highlight={c.highlight}
               off={c.off}
               badge={c.badge ? <span className="pw-badge" data-tone={c.badge.tone}>{c.badge.text}</span> : null}

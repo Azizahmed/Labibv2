@@ -75,13 +75,13 @@ const DAY = 86_400_000;
 /** the plans as the backend's config has them (placeholders in the shape of the backend's catalog; work plans' is the base) */
 // LABIB: the fake backend answers Labib's routes (team workspaces, 2C) as labib/server does
 const PLANS: Record<CloudPlanId, { name: string; blurb: string; shape: CloudShape; rank: number; maxMembers?: number }> = {
-  starter: { name: 'Starter', blurb: 'A few bots, routines and Telegram, running in the cloud around the clock.', shape: { cpu: 2, memory: 4, disk: 12 }, rank: 1 },
-  pro: { name: 'Pro', blurb: 'Bots that spend the day in a browser and your apps, on a cloud computer.', shape: { cpu: 4, memory: 8, disk: 20 }, rank: 2 },
-  max: { name: 'Max', blurb: 'Many bots at once, heavy websites, long jobs and big files, all in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, rank: 3 },
-  ultra: { name: 'Ultra', blurb: 'The biggest computer in the cloud, for bots that never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, rank: 4 },
-  team: { name: 'Team', blurb: 'A small team sharing bots, routines and apps on one computer in the cloud.', shape: { cpu: 4, memory: 8, disk: 20 }, rank: 1, maxMembers: 5 },
-  business: { name: 'Business', blurb: 'A growing team with busy bots all day, on one computer in the cloud.', shape: { cpu: 4, memory: 16, disk: 40 }, rank: 2, maxMembers: 15 },
-  scale: { name: 'Scale', blurb: 'The biggest computer in the cloud, for teams whose bots never stop.', shape: { cpu: 4, memory: 32, disk: 80 }, rank: 3, maxMembers: 30 },
+  starter: { name: 'Starter', blurb: 'Your agents keep working in the cloud while your computer is off.', shape: { cpu: 2, memory: 4, disk: 12 }, rank: 1 },
+  pro: { name: 'Pro', blurb: 'For agents that spend the day in a browser and your apps.', shape: { cpu: 4, memory: 8, disk: 20 }, rank: 2 },
+  max: { name: 'Max', blurb: 'For many agents at once, heavy websites and long jobs.', shape: { cpu: 4, memory: 16, disk: 40 }, rank: 3 },
+  ultra: { name: 'Ultra', blurb: 'Our largest plan, for a whole team of agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, rank: 4 },
+  team: { name: 'Team', blurb: 'A small team sharing agents, routines and apps.', shape: { cpu: 4, memory: 8, disk: 20 }, rank: 1, maxMembers: 5 },
+  business: { name: 'Business', blurb: 'A growing team whose agents are busy all day.', shape: { cpu: 4, memory: 16, disk: 40 }, rank: 2, maxMembers: 15 },
+  scale: { name: 'Scale', blurb: 'Our largest team plan, for a company with many agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, rank: 3, maxMembers: 30 },
 };
 const PLAN_ORDER: CloudPlanId[] = ['starter', 'pro', 'max', 'ultra'];
 const WORK_ORDER: CloudWorkPlanId[] = ['team', 'business', 'scale'];

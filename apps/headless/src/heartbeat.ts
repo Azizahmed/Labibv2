@@ -4,7 +4,8 @@
  * `ComputersService.heartbeat` answers it). It tells the backend whether the computer is in use (so the idle sweep leaves
  * it alone), when a routine is next due (so the backend wakes it in time), the notices bots raised, and how it came up.
  * The answer carries the state to show (`ok`, `on-hold`, `export-only`), team members to drop, the logins setting and the
- * credit, applied here as `/control/state` would.
+ * credit, applied here as `/control/state` would, and how many agents the owner's plan works at the same time
+ * (`agentsAtOnce`), which becomes the core's `maxLiveSessions` from then on.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -148,5 +149,11 @@ export class Heartbeat {
       s.credit.apply(a.credit);
     }
     for (const m of a.revokedMembers ?? []) s.devices.revokeMember(m);
+    // the plan's agents at the same time: the backend's word, by the owner's plan. The core reads the number at every
+    // turn (ChatService `makeRoomForSession`), so a plan change holds from the next turn; agents already at work finish
+    if (a.agentsAtOnce !== undefined && a.agentsAtOnce !== this.o.cloud.maxLiveSessions) {
+      this.o.log.info(`heartbeat: the plan works ${a.agentsAtOnce} agents at the same time (was ${this.o.cloud.maxLiveSessions})`);
+      this.o.cloud.maxLiveSessions = a.agentsAtOnce;
+    }
   }
 }

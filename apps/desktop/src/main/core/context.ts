@@ -88,7 +88,10 @@ export interface CloudDeps {
   /** the AppuBot Cloud backend (`https://account.appubot.com`) and what this computer sends it */
   backendUrl: string;
   backendToken: string;
-  /** agent sessions kept up at once across every bot (the 4 GB computer's measured room: V2) */
+  /**
+   * agent sessions kept up at once across every bot (the 4 GB computer's measured room: V2).
+   * LABIB: the owner's plan's agents at the same time once the backend's heartbeat answer says it (apps/headless heartbeat.ts)
+   */
   maxLiveSessions: number;
 }
 

@@ -93,10 +93,6 @@ export function teamComputerWords(teamName: string | undefined): string {
   return n ? t('labib.acct.teamComputer', { team: iso(n) }) : t('labib.acct.teamComputerNone');
 }
 
-/** "4 vCPU · 8 GB RAM · 20 GB disk" (a plan's size) */
-export const shapeWords = (s: { cpu: number; memory: number; disk: number }): string =>
-  t('labib.acct.shape', { memory: s.memory, cpu: s.cpu, disk: s.disk });
-
 /** a question in the interface's language ("Upgrade to Pro?" / "…؟") */
 export const question = (label: string): string => t('labib.acct.question', { label });
 

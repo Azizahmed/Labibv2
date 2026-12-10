@@ -13,8 +13,8 @@ export interface CloudPlan {
   id: 'starter' | 'pro' | 'max' | 'ultra';
   monthly: number;
   shape: Shape;
-  /** about how many agents work at once (the earlier site's guide); `more`: "or more" */
-  agents: { count: number; more?: boolean };
+  /** the most agents working at the same time (the server's `agentsAtOnce`, which the cloud computer holds to) */
+  agents: number;
   recommended?: boolean;
 }
 export interface WorkPlan {
@@ -23,20 +23,29 @@ export interface WorkPlan {
   monthly: number;
   shape: Shape;
   maxMembers: number;
+  /** the most agents working at the same time, as the personal plan of the same size */
+  agents: number;
 }
 
 export const PERSONAL: CloudPlan[] = [
-  { id: 'starter', monthly: 89, shape: { cpu: 2, memory: 4, disk: 12 }, agents: { count: 4 } },
-  { id: 'pro', monthly: 199, shape: { cpu: 4, memory: 8, disk: 20 }, agents: { count: 8 }, recommended: true },
-  { id: 'max', monthly: 299, shape: { cpu: 4, memory: 16, disk: 40 }, agents: { count: 15, more: true } },
-  { id: 'ultra', monthly: 409, shape: { cpu: 4, memory: 32, disk: 80 }, agents: { count: 30, more: true } },
+  { id: 'starter', monthly: 89, shape: { cpu: 2, memory: 4, disk: 12 }, agents: 2 },
+  { id: 'pro', monthly: 199, shape: { cpu: 4, memory: 8, disk: 20 }, agents: 5, recommended: true },
+  { id: 'max', monthly: 299, shape: { cpu: 4, memory: 16, disk: 40 }, agents: 11 },
+  { id: 'ultra', monthly: 409, shape: { cpu: 4, memory: 32, disk: 80 }, agents: 25 },
 ];
 
 export const WORK: WorkPlan[] = [
-  { id: 'team', monthly: 199, shape: { cpu: 4, memory: 8, disk: 20 }, maxMembers: 5 },
-  { id: 'business', monthly: 299, shape: { cpu: 4, memory: 16, disk: 40 }, maxMembers: 15 },
-  { id: 'scale', monthly: 409, shape: { cpu: 4, memory: 32, disk: 80 }, maxMembers: 30 },
+  { id: 'team', monthly: 199, shape: { cpu: 4, memory: 8, disk: 20 }, maxMembers: 5, agents: 5 },
+  { id: 'business', monthly: 299, shape: { cpu: 4, memory: 16, disk: 40 }, maxMembers: 15, agents: 11 },
+  { id: 'scale', monthly: 409, shape: { cpu: 4, memory: 32, disk: 80 }, maxMembers: 30, agents: 25 },
 ];
+
+/** the plan a card says it builds on ("Everything in Starter, plus"); the first team plan builds on none */
+export const BEFORE: Record<CloudPlan['id'] | WorkPlan['id'], 'free' | CloudPlan['id'] | WorkPlan['id'] | null> = {
+  starter: 'free', pro: 'starter', max: 'pro', ultra: 'max', team: null, business: 'team', scale: 'business',
+};
+/** the largest team a plan takes; a bigger one writes to us */
+export const MAX_TEAM = Math.max(...WORK.map((p) => p.maxMembers));
 
 export const yearly = (monthly: number): number => monthly * YEARLY_MONTHS;
 /** a Work plan's monthly price for a team of `people` */

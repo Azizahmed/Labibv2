@@ -34,7 +34,7 @@ const words = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/g, ' ').r
  */
 // plan names are Arabic too (احترافي, فريق… as Labib's site says them), so they aren't here
 const NAMES = new Set([
-  'Acme', 'Claude', 'ChatGPT', 'Codex', 'Telegram', 'Labib',
+  'Acme', 'Claude', 'ChatGPT', 'Codex', 'Telegram', 'Labib', 'WhatsApp', 'Microsoft', 'Teams', 'Slack', 'Discord',
   'vCPU', 'RAM', 'GB', 'Mac', 'Linux', 'Windows', 'Stripe', 'Visa', 'Mastercard', 'Gemini', 'Grok', 'Opus', 'Sonnet',
 ]);
 const english = (text: string): string[] =>
@@ -84,7 +84,8 @@ describe('account pages in Arabic', async () => {
     expect(own).toContain('فريق');
     expect(own).not.toMatch(/\b(Pro|Team)\b/);
     const cards = words(render('no-plan', BillingSection, { ...mockCloudView('no-plan'), teams: [] }));
-    for (const n of ['أساسي', 'احترافي', 'متقدم', 'أعمال', 'مجاني']) expect(cards).toContain(n);
+    for (const n of ['أساسي', 'احترافي', 'متقدم', 'قصوى', 'مجاني', 'كل ما في «متقدم»، ومعه', 'حتى وكيلين في الوقت نفسه', 'حتى 11 وكيلًا في الوقت نفسه']) expect(cards).toContain(n);
+    for (const gone of ['vCPU', 'ذاكرة', 'بلا حد', 'أعمال']) expect(cards).not.toContain(gone);
     expect(words(render('team-admin', TeamSection))).toContain('فريق');
   });
 

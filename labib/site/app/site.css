@@ -263,6 +263,8 @@ img { max-width: 100%; }
 .plan-year { font-size: 14px; color: var(--ink-2); }
 .plan-where { font-size: 14px; font-weight: 600; color: var(--rust); margin-top: 6px; }
 .plan-blurb { color: var(--muted); font-size: 14.5px; }
+.plan-plus { margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.plan .plan-plus + .ticks { margin-top: 2px; }
 .plan .ticks { margin-top: 10px; gap: 8px; font-size: 14px; }
 .example { padding: 18px 40px 0; color: var(--ink-2); }
 .notes { padding-top: 12px; }
