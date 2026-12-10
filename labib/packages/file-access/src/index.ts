@@ -13,7 +13,7 @@ import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, normalize } from 'node:path';
 import { claudeFileSettings, withOpenCodeFolders } from './engines';
 import { FolderRefused, allowedFoldersFor, allows, privatePlaces, unique, type FolderPolicy, type FolderRule } from './policy';
-import { confineLaunch, engineDirs, programPaths, sandboxStatus, type Launch, type SandboxStatus } from './sandbox';
+import { ENGINE_HOME_ENTRIES, confineLaunch, engineDirs, programPaths, sandboxStatus, type Launch, type SandboxStatus } from './sandbox';
 
 export { REFUSAL, FolderRefused, allowedFoldersFor, allows, inPersonFolders, inside, insideAny, mayHandOver, privatePlaces, realPath, refusalMessage, type FolderPolicy, type FolderRule } from './policy';
 export { ENGINE_HOME_ENTRIES, confineLaunch, engineDirs, findBwrap, lockedFolders, programPaths, programRoot, sandboxArgs, sandboxStatus, type Launch, type SandboxStatus } from './sandbox';
@@ -36,6 +36,8 @@ export interface PolicyInput {
   programs?: string[];
   /** the PATH it runs with */
   path?: string;
+  /** the environment to inspect for custom XDG folders (defaults to `process.env`) */
+  env?: NodeJS.ProcessEnv;
 }
 
 /** The policy for one bot's agent (see ./policy.ts). */
@@ -43,7 +45,7 @@ export function folderPolicy(o: PolicyInput): FolderPolicy {
   const homes = unique((o.homes ?? [homedir()]).filter((h) => h && isAbsolute(h)).map((h) => normalize(h)));
   const hidden = privatePlaces(homes);
   const folders = unique([...o.own.filter((p) => p && isAbsolute(p)).map((p) => normalize(p)), ...allowedFoldersFor(o.rules, o.botId)]);
-  const tools = [...engineDirs(homes), ...(o.agentDir ? AGENT_DATA_ENTRIES.map((e) => join(o.agentDir!, e)) : [])];
+  const tools = [...engineDirs(homes, ENGINE_HOME_ENTRIES, o.env), ...(o.agentDir ? AGENT_DATA_ENTRIES.map((e) => join(o.agentDir!, e)) : [])];
   return { hidden, folders, tools, readOnly: programPaths(hidden, o.programs ?? [], o.path) };
 }
 

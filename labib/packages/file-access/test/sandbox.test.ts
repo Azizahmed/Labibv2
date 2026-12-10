@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { REFUSAL, claudeFileSettings, confineLaunch, lockedFolders, programPaths, openCodeExternalDirectory, programRoot, sandboxArgs, sandboxStatus, sessionFolders, withOpenCodeFolders, type FolderPolicy } from '../src/index';
+import { ENGINE_HOME_ENTRIES, REFUSAL, claudeFileSettings, confineLaunch, engineDirs, folderPolicy, lockedFolders, programPaths, openCodeExternalDirectory, programRoot, sandboxArgs, sandboxStatus, sessionFolders, withOpenCodeFolders, type FolderPolicy } from '../src/index';
 
 const root = mkdtempSync(join(tmpdir(), 'labib-sb-'));
 const home = join(root, 'person');
@@ -102,5 +102,46 @@ describe('the sandbox an agent runs in', () => {
   it('says the refusal in both languages', () => {
     expect(REFUSAL.en).toBe('I can’t open that folder. You can allow it in Settings.');
     expect(REFUSAL.ar).toBe('لا أستطيع فتح هذا المجلد. يمكنك السماح به من الإعدادات.');
+  });
+
+  it('includes existing engine subdirs under custom XDG_CACHE_HOME and XDG_CONFIG_HOME inside homes', () => {
+    const customCache = join(home, '.custom-cache');
+    const customConfig = join(home, '.custom-config');
+    const outsideCache = join(root, 'outside-cache');
+    for (const d of [
+      join(home, '.cache', 'opencode'),
+      join(customCache, 'opencode'),
+      join(customCache, 'uv'),
+      join(customCache, 'private-other'),
+      join(customConfig, 'opencode'),
+      join(customConfig, 'git'),
+      join(outsideCache, 'opencode'),
+    ]) mkdirSync(d, { recursive: true });
+
+    const dirs = engineDirs([home], ENGINE_HOME_ENTRIES, {
+      XDG_CACHE_HOME: customCache,
+      HOST_XDG_CACHE_HOME: join(home, '.cache'),
+      XDG_CONFIG_HOME: customConfig,
+      XDG_DATA_HOME: outsideCache,
+    });
+    expect(dirs).toContain(join(home, '.cache', 'opencode'));
+    expect(dirs).toContain(join(customCache, 'opencode'));
+    expect(dirs).toContain(join(customCache, 'uv'));
+    expect(dirs).toContain(join(customConfig, 'opencode'));
+    expect(dirs).toContain(join(customConfig, 'git'));
+    // non-engine folders inside custom XDG stay excluded, and paths outside homes are ignored
+    expect(dirs).not.toContain(join(customCache, 'private-other'));
+    expect(dirs).not.toContain(join(outsideCache, 'opencode'));
+
+    const customPolicy = folderPolicy({
+      own: [bot],
+      botId: 'bot-1',
+      homes: [home],
+      env: { XDG_CACHE_HOME: customCache, XDG_CONFIG_HOME: customConfig },
+    });
+    const args = sandboxArgs(customPolicy, bot).join(' ');
+    expect(args).toContain(`--bind-try ${join(customCache, 'opencode')} ${join(customCache, 'opencode')}`);
+    expect(args).toContain(`--bind-try ${join(customConfig, 'opencode')} ${join(customConfig, 'opencode')}`);
+    expect(args).not.toContain(`--bind-try ${join(customCache, 'private-other')}`);
   });
 });

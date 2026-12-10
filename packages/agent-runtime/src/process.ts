@@ -204,9 +204,11 @@ export class AgentSession {
   private terminals: TerminalManager;
   private replaying = false;
   private closing = false;
+  private started = false;
   private exited = false;
   private exitPromise: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
   private resolveExit!: (v: { code: number | null; signal: NodeJS.Signals | null }) => void;
+  private stderrDone: Promise<void> = Promise.resolve();
   private stderrTail: string[] = [];
   private pendingPermissionCancels = new Set<() => void>();
   private promptCancelled = false;
@@ -304,6 +306,7 @@ export class AgentSession {
 
     if (child.stderr) {
       const rl = createInterface({ input: child.stderr });
+      this.stderrDone = new Promise<void>((resolve) => rl.once('close', resolve));
       rl.on('line', (line) => {
         // while signing in for another device, an OAuth link the agent prints counts as its sign-in page too
         const url = capturedUrl(line) ?? (this.signingIn && this.hooks.catchSignInLinks ? authorizeLink(line) : undefined);
@@ -323,15 +326,35 @@ export class AgentSession {
     const stream = this.opts.trace ? tapStream(raw, this.opts.trace) : raw;
     this.conn = this.makeClient().connect(stream);
 
-    const exitedEarly = this.exitPromise.then(({ code, signal }) => {
-      throw new AgentProcessError(
-        `${this.spec.name} exited during startup (code ${code ?? 'null'}${signal ? `, signal ${signal}` : ''})${this.stderrSuffix()}`,
+    const exitError = async (code: number | null, signal: NodeJS.Signals | null): Promise<AgentProcessError> => {
+      if (this.closing) return new AgentProcessError('Session closed');
+      // Wait briefly for stderr readline to drain any lines printed right before exit.
+      await Promise.race([this.stderrDone, new Promise((r) => setTimeout(r, 200))]);
+      const phase = this.started ? 'unexpectedly' : 'during startup';
+      return new AgentProcessError(
+        `${this.spec.name} exited ${phase} (code ${code ?? 'null'}${signal ? `, signal ${signal}` : ''})${this.stderrSuffix()}`,
         code,
         signal,
       );
+    };
+
+    const exitedEarly = this.exitPromise.then(async ({ code, signal }) => {
+      throw await exitError(code, signal);
     });
     exitedEarly.catch(() => undefined);
-    this.guard = <T>(p: Promise<T>, ms: number, what: string) => Promise.race([withTimeout(p, ms, what, () => this.silentSuffix()), spawnError, exitedEarly]);
+    this.guard = async <T>(p: Promise<T>, ms: number, what: string): Promise<T> => {
+      try {
+        return await Promise.race([withTimeout(p, ms, what, () => this.silentSuffix()), spawnError, exitedEarly]);
+      } catch (err) {
+        if (!(err instanceof AgentProcessError) && (this.conn?.signal.aborted || this.exited)) {
+          // stdout EOF can close the ACP stream before Node's `exit` event fires; wait briefly for the real exit status and stderr.
+          const exited = await Promise.race([this.exitPromise, new Promise<null>((r) => setTimeout(() => r(null), 1500))]);
+          if (exited && !this.closing) throw await exitError(exited.code, exited.signal);
+          if (this.closing) throw new AgentProcessError('Session closed');
+        }
+        throw err;
+      }
+    };
 
     const init = await this.guard(
       this.conn.agent.request(AGENT_METHODS.initialize, {
@@ -464,6 +487,7 @@ export class AgentSession {
 
       this.applyModes(modes);
       this.applyConfigOptions(configOptions);
+      this.started = true;
       this.info.state = 'ready';
 
       if (this.approvals) {

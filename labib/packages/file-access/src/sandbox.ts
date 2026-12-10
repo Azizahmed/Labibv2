@@ -31,9 +31,34 @@ export const ENGINE_HOME_ENTRIES: readonly string[] = [
   '.gitconfig', '.config/git', '.npm', '.cache/node-gyp', '.cache/pip', '.cache/uv', '.cache/ms-playwright',
 ];
 
-/** `entries` under each home folder, those that exist. */
-export function engineDirs(homes: readonly string[], entries: readonly string[] = ENGINE_HOME_ENTRIES): string[] {
-  return unique(homes.filter((h) => h && isAbsolute(h)).flatMap((h) => entries.map((e) => join(h, e)))).filter((p) => existsSync(p));
+/** Default home-relative prefixes for each XDG base directory, paired with its standard and AppImage-host env vars. */
+const XDG_BASES: readonly { prefix: string; vars: readonly [string, string] }[] = [
+  { prefix: '.config/', vars: ['XDG_CONFIG_HOME', 'HOST_XDG_CONFIG_HOME'] },
+  { prefix: '.local/share/', vars: ['XDG_DATA_HOME', 'HOST_XDG_DATA_HOME'] },
+  { prefix: '.local/state/', vars: ['XDG_STATE_HOME', 'HOST_XDG_STATE_HOME'] },
+  { prefix: '.cache/', vars: ['XDG_CACHE_HOME', 'HOST_XDG_CACHE_HOME'] },
+];
+
+/** `entries` under each home folder (plus matching subdirs under any custom XDG base inside `homes`), those that exist. */
+export function engineDirs(
+  homes: readonly string[],
+  entries: readonly string[] = ENGINE_HOME_ENTRIES,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const validHomes = unique(homes.filter((h) => h && isAbsolute(h)).map((h) => normalize(h)));
+  const candidates = validHomes.flatMap((h) => entries.map((e) => join(h, e)));
+  for (const { prefix, vars } of XDG_BASES) {
+    const subdirs = entries.filter((e) => e.startsWith(prefix)).map((e) => e.slice(prefix.length));
+    if (!subdirs.length) continue;
+    for (const key of vars) {
+      const raw = env[key];
+      if (!raw || !isAbsolute(raw)) continue;
+      const base = normalize(raw);
+      if (!insideAny(base, validHomes)) continue;
+      for (const sub of subdirs) candidates.push(join(base, sub));
+    }
+  }
+  return unique(candidates).filter((p) => existsSync(p));
 }
 
 /**

@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { LOGOUT_ARGS, checkLogin, type CliInvocation, type Login } from './login';
 import { getPathString, resolveExecutable } from './path';
-import { cmdShimTarget, directExecutable, killTree, mergeEnv, processGroup, spawnCommand, withPath } from './spawn';
+import { cmdShimTarget, directExecutable, killTree, mergeEnv, processGroup, restoreHostXdg, spawnCommand, withPath } from './spawn';
 // LABIB: four permission choices
 import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, PERMISSION_CHOICES, PROFILE_HOME_ENV, claudeSessionSettings, creditModelAllowed, engineModeId, permissionChoiceOf, providerBase, type PermissionChoice, type SessionMode } from '@appubot/protocol';
 import type { ProviderSpec, ProviderStatus } from './types';
@@ -350,7 +350,7 @@ export async function providerCli(spec: ProviderSpec, _nodeExecutable: string): 
 export async function probeLogin(spec: ProviderSpec, nodeExecutable: string): Promise<Login | undefined> {
   const PATH = await getPathString();
   const cli = await providerCli(spec, nodeExecutable);
-  return checkLogin(providerBase(spec.id), cli, mergeEnv([withPath(process.env, PATH), spec.env]));
+  return checkLogin(providerBase(spec.id), cli, mergeEnv([withPath(restoreHostXdg(process.env), PATH), spec.env]));
 }
 
 /** Apply a login check to a status: `auth`, the ACP-level `authStatus` it implies, and whether logout is offered. */
@@ -441,7 +441,7 @@ export async function probeVersion(command: string, timeoutMs = 5000): Promise<s
     };
     let child: ReturnType<typeof spawnCommand>;
     try {
-      child = spawnCommand(command, ['--version'], { stdio: ['ignore', 'pipe', 'pipe'], env: withPath(process.env, PATH), detached: processGroup() });
+      child = spawnCommand(command, ['--version'], { stdio: ['ignore', 'pipe', 'pipe'], env: withPath(restoreHostXdg(process.env), PATH), detached: processGroup() });
     } catch {
       resolve(undefined);
       return;
