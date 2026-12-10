@@ -164,7 +164,7 @@ type FailureKind = 'not-installed' | 'model' | 'limit' | 'context' | 'sign-in' |
 /**
  * A failed turn's card (chat-core `turnFailure`) in the window's language: its title, line and button by its kind; the
  * agent's own words under them stay as it said them, but a refusal of the core's (the network hold's full pool, the
- * cloud computer's bots at once) reads in Arabic.
+ * cloud computer's agents at once) reads in Arabic.
  */
 export function failureWords<F extends { kind: FailureKind; title: string; body: string; agentsLabel: string; detail: string }>(
   f: F, who: { botName: string; agentName?: string; asked?: boolean }, lang: Lang = getLocale(),

@@ -239,7 +239,7 @@ export const liveStep = (steps: readonly Step[]): Step | undefined => [...steps]
 
 /**
  * A failed turn's own words under "The bot couldn't finish": what the core refused in Arabic when it is one of its own
- * refusals (the cloud computer's network hold full, its bots at once; @labib/outward refusals.ts), else the agent's
+ * refusals (the cloud computer's network hold full, its agents at once; @labib/outward refusals.ts), else the agent's
  * words as they came.
  */
 /**

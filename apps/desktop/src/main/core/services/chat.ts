@@ -1343,7 +1343,7 @@ export class ChatService {
       if (idx >= 0) live.splice(idx, 1);
     }
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
-    if (isCloud && live.length >= cap) throw new RpcError('busy', `Your cloud computer is already running ${cap} bots at once. Wait for one to finish, or stop it, and try again.`);
+    if (isCloud && live.length >= cap) throw new RpcError('busy', `Your cloud computer is already running ${cap} agents at once. Wait for one to finish, or stop it, and try again.`);
   }
 
   /**

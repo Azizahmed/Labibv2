@@ -1,5 +1,5 @@
 /**
- * The core's refusals in Arabic: the network hold's full pool and the cloud computer's bots at once reach a chat's
+ * The core's refusals in Arabic: the network hold's full pool and the cloud computer's agents at once reach a chat's
  * failure card and the phone's failed line as the core's English; in Arabic they read in Arabic, numbers kept whole.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -25,9 +25,17 @@ describe('refusalWords', () => {
     expect(refusalWords(straight, 'en')).toBe(straight);
   });
 
-  it('says the cloud computer’s limit on bots at once and a paused computer', () => {
-    expect(refusalWords('Your cloud computer is already running 3 bots at once. Wait for one to finish, or stop it, and try again.', 'ar'))
-      .toBe('يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معًا، وهو ⁨3⁩. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددًا.');
+  it('says the cloud computer’s limit on agents at once and a paused computer', () => {
+    const now = 'Your cloud computer is already running 3 agents at once. Wait for one to finish, or stop it, and try again.';
+    const before = 'Your cloud computer is already running 3 bots at once. Wait for one to finish, or stop it, and try again.';
+    expect(refusalText('cloudBotsCap', { n: 3 })).toBe(now);
+    expect(refusalText('cloudBotsCap', { n: 3 })).not.toMatch(/bots?/i);
+    for (const en of [now, before]) {
+      expect(refusalWords(en, 'ar')).toBe('يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معًا، وهو ⁨3⁩. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددًا.');
+    }
+    // a cloud computer from before still writes "bots": the English window says agents too
+    expect(refusalWords(before, 'en')).toBe(now);
+    expect(refusalWords(now, 'en')).toBe(now);
     expect(refusalWords('This Labib computer is paused', 'ar')).toBe('كمبيوتر لبيب هذا متوقّف مؤقتًا.');
   });
 

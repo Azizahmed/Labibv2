@@ -194,6 +194,7 @@ describe('a failed turn’s own words', () => {
     expect(failedWords(full, 'ar')).toContain('بلغ كمبيوترك السحابي حدّه من جلسات الوكلاء، وهو \u206864\u2069');
     expect(failedWords(full, 'en')).toBe(full);
     expect(failedWords('Your cloud computer is already running 3 bots at once. Wait for one to finish, or stop it, and try again.', 'ar')).not.toMatch(/[A-Za-z]/);
+    expect(failedWords('Your cloud computer is already running 3 agents at once. Wait for one to finish, or stop it, and try again.', 'ar')).not.toMatch(/[A-Za-z]/);
     expect(failedWords('ECONNRESET', 'ar')).toBe('ECONNRESET');
   });
   test('a form card’s refusals from the computer read in Arabic too (ui/forms/FormCard.tsx)', () => {

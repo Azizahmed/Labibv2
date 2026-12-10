@@ -39,7 +39,7 @@ export function serverLineWords(line: string, fallback: string, lang: string = g
 export function errorWords(code: string | undefined, message: string, lang: string = getLocale()): string {
   if (lang !== 'ar') return message;
   // a refusal of the core's own that says more than its code (the network hold's full pool and the cloud computer's
-  // bots at once are both `busy`): said by its own words (@labib/outward refusals.ts)
+  // agents at once are both `busy`): said by its own words (@labib/outward refusals.ts)
   const own = refusalWords(message, 'ar');
   if (own !== message) return own;
   if (!code) return message;

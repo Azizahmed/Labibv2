@@ -97,7 +97,7 @@ describe('the live session cap', () => {
     const refused = core.services.chat.send({ botId: ada.id, text: 'me too', attachments: [], images: [] });
     await until(() => core.services.threads.messages(refused.userMessage.threadId).some((m) => m.id === refused.agentMessageId && m.status === 'error'));
     const err = core.services.threads.messages(refused.userMessage.threadId).find((m) => m.id === refused.agentMessageId)!;
-    expect(err.error).toMatch(/already running 1 bots at once/);
+    expect(err.error).toMatch(/already running 1 agents at once/);
     await core.services.chat.cancel(slow.userMessage.threadId);
     await until(() => core.services.chat.busyThreads() === 0);
   });

@@ -2,7 +2,7 @@
  * What the core says when it won't start a bot's work, in English and Arabic. The core writes the English (a turn's
  * error, an RPC refusal's message), and both windows and the phone show it as it came, so in Arabic each line it knows is
  * said by its key, its number kept whole. The network hold's pool (apps/headless netHold.ts) takes its English from
- * here; the cloud computer's limit on bots at once is the core's own (apps/desktop chat.ts), and
+ * here; the cloud computer's limit on agents at once is the core's own (apps/desktop chat.ts), and
  * test/refusals.test.ts reads that source so the two stay the same words.
  */
 export type RefusalLang = 'en' | 'ar';
@@ -15,8 +15,13 @@ const NET_POOL_FULL = {
 
 export const REFUSALS = {
   netPoolFull: NET_POOL_FULL,
-  // apps/desktop/src/main/core/services/chat.ts, the cloud computer's bots at once
+  // apps/desktop/src/main/core/services/chat.ts, the cloud computer's agents at once
   cloudBotsCap: {
+    en: 'Your cloud computer is already running {n} agents at once. Wait for one to finish, or stop it, and try again.',
+    ar: 'يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معًا، وهو {n}. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددًا.',
+  },
+  // the same line as a cloud computer from before 2026-12-10 writes it ("bots"): read, never written
+  cloudBotsCapBefore: {
     en: 'Your cloud computer is already running {n} bots at once. Wait for one to finish, or stop it, and try again.',
     ar: 'يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معًا، وهو {n}. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددًا.',
   },
@@ -135,12 +140,18 @@ const PATTERNS = Object.keys(SAID).map((key) => {
   return { key, names, re: new RegExp(`^${parts.join('(.+?)')}\\.?$`) };
 });
 
+const OLDER = PATTERNS.find((p) => p.key === 'cloudBotsCapBefore')!;
+
 /**
  * The core's refusal `message` in `lang`: in Arabic, a line it knows is said in Arabic with its numbers kept whole;
- * anything else (an agent's own words) is returned as it came, as it is in English.
+ * anything else (an agent's own words) is returned as it came, as it is in English (but for an older computer's "bots").
  */
 export function refusalWords(message: string, lang: RefusalLang): string {
-  if (lang !== 'ar') return message;
+  if (lang !== 'ar') {
+    // an older cloud computer's "bots at once" reads as today's words in English too
+    const before = OLDER.re.exec(message.trim());
+    return before ? fill(REFUSALS.cloudBotsCap.en, { n: before[1]! }) : message;
+  }
   const text = message.trim();
   for (const { key, names, re } of PATTERNS) {
     const m = re.exec(text);
