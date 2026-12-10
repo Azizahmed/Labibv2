@@ -73,7 +73,7 @@ afterAll(async () => {
 });
 
 describe('roles', () => {
-  const methods = ['workspaces.list', 'workspaces.create', 'workspaces.update', 'workspaces.delete', 'workspaces.restore', 'workspaces.switch'] as const;
+  const methods = ['workspaces.list', 'workspaces.create', 'workspaces.update', 'workspaces.delete', 'workspaces.restore', 'workspaces.switch', 'workspaces.members', 'workspaces.suspendMember'] as const;
   it('the owner and a full phone may; a limited device, a bot and a team member may not', () => {
     for (const m of methods) {
       expect(() => checkRole(m, {}, { role: 'owner', deviceId: 'desktop' })).not.toThrow();

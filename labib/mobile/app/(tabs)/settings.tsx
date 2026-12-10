@@ -7,6 +7,7 @@ import { downloadPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, routeLabel } from '../../src/core/conn';
 import { cloudAddress } from '../../src/core/route';
+import { teamWorkspaces } from '../../src/core/members';
 import type { LangSetting } from '../../src/core/i18n';
 import { LOOKS, type ThemeSetting } from '../../src/core/theme';
 import { setLanguage, setLook, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
@@ -42,6 +43,8 @@ export default function Settings() {
   const computer = activeComputer(computers);
   const onCloud = !!computer && !!cloudAddress(computer);
   const shown = useShown();
+  // a team's members are read through the Labib account of the computer on screen (not on a team's own computer)
+  const teams = shown.kind === 'local' ? teamWorkspaces(shown.items) : [];
   const chevron = <Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={18} color={c.faint} />;
   const check = <Icon name="check" size={18} color={c.accentStrong} strokeWidth={2.4} />;
 
@@ -83,6 +86,18 @@ export default function Settings() {
               last={shown.kind !== 'local'}
             />
             {shown.kind === 'local' ? <MuteRow workspace={shown.current} inRow /> : null}
+          </Section>
+        ) : null}
+
+        {/* the members panel (item 80): each team the computer's Labib account is on, read through that account */}
+        {teams.length ? (
+          <Section title={t('members.title')}>
+            {teams.map((w, i) => (
+              <Row
+                key={w.id} icon="groups" label={t('members.row', { name: w.name })} value={t('members.row.hint')}
+                onPress={() => router.push({ pathname: '/members', params: { id: w.id, name: w.name } })} last={i === teams.length - 1} trailing={chevron}
+              />
+            ))}
           </Section>
         ) : null}
 

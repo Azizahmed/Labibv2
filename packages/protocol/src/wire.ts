@@ -523,6 +523,18 @@ export type NoteInput = z.infer<typeof NoteInputSchema>;
 export const NotePatchSchema = NoteInputSchema;
 export type NotePatch = z.infer<typeof NotePatchSchema>;
 export const JoinRequestSchema = z.object({ id: z.string(), email: z.string(), name: z.string().optional(), at: z.number() });
+// LABIB: the members panel (item 80): a team workspace's people as the computer's Labib account reads them, for the phone
+// (the window reads `cloudAccount.team`). `panel`: the team's plan has the panel and the person asking is an admin, so
+// `lastActiveAt` is told and `workspaces.suspendMember` works; without it the list is the simple one. The backend checks
+// the admin and the plan by id; nothing here is trusted from the device. What a member may use, and their usage, come
+// later as more optional fields of a member.
+export const WorkspaceMemberSchema = z.object({
+  id: z.string(), email: z.string(), role: z.enum(['admin', 'member']), status: z.enum(['active', 'invited', 'suspended']), since: z.number(),
+  lastActiveAt: z.number().optional(), you: z.boolean().optional(), owner: z.boolean().optional(),
+});
+export type WorkspaceMember = z.infer<typeof WorkspaceMemberSchema>;
+export const WorkspaceMembersSchema = z.object({ panel: z.boolean(), canManage: z.boolean(), members: z.array(WorkspaceMemberSchema) });
+export type WorkspaceMembers = z.infer<typeof WorkspaceMembersSchema>;
 // LABIB: one entry of the developer Inspector (labib/packages/inspector, `inspector.read`): a JSON-RPC message between
 // Labib and a chat's agent (`acp`; `send`: to the agent), a bot's call through the bridge (`gateway`: the call `send`,
 // its answer `recv`) or a moment of the session's life (`life`). `data` is the message as it passed, secrets redacted.
@@ -1478,6 +1490,8 @@ export const Methods = {
   'workspaces.join':     { params: z.object({ code: z.string().min(8).max(300) /* a code or the link */ }), result: z.object({ status: z.enum(['pending', 'joined']), workspace: WorkspaceSchema.optional(), team: z.string().optional() }) },
   'workspaces.requests': { params: z.object({ id: z.string() }), result: z.object({ requests: z.array(JoinRequestSchema) }) },
   'workspaces.answer':   { params: z.object({ id: z.string(), requestId: z.string(), approve: z.boolean() }), result: z.object({ ok: z.literal(true) }) },
+  'workspaces.members':  { params: z.object({ id: z.string() }), result: WorkspaceMembersSchema },
+  'workspaces.suspendMember': { params: z.object({ id: z.string(), memberId: z.string().min(1).max(80), suspended: z.boolean() }), result: WorkspaceMembersSchema },
   'workspaces.team':     { params: z.object({ name: z.string().min(1).max(60), mark: WorkspaceMarkSchema }), result: z.object({ status: z.enum(['created', 'checkout']), workspace: WorkspaceSchema.optional(), checkoutUrl: z.string().url().optional() }) },
   // LABIB: My tasks (labib/packages/tasks, `CoreDeps.tasks`). Who sees and changes what is decided in the core by the
   // caller's role, team member id and bot id (handlers.ts `checkRole`, labib/packages/tasks `rules.ts`), never by text:

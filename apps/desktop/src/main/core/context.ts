@@ -271,6 +271,9 @@ export interface WorkspacesHost {
   join(p: MethodParams<'workspaces.join'>): Promise<MethodResult<'workspaces.join'>>;
   requests(p: MethodParams<'workspaces.requests'>): Promise<MethodResult<'workspaces.requests'>>;
   answer(p: MethodParams<'workspaces.answer'>): Promise<MethodResult<'workspaces.answer'>>;
+  // LABIB: the members panel, as the phone reads it: a team workspace's people, and suspending one or letting them back in
+  members(p: MethodParams<'workspaces.members'>): Promise<MethodResult<'workspaces.members'>>;
+  suspendMember(p: MethodParams<'workspaces.suspendMember'>): Promise<MethodResult<'workspaces.suspendMember'>>;
   team(p: MethodParams<'workspaces.team'>): Promise<MethodResult<'workspaces.team'>>;
   /** the workspace this core serves has its notifications muted */
   muted(): boolean;

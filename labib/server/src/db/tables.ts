@@ -227,6 +227,20 @@ export const teamSpaces: TableDef<TeamSpaceRow> = {
   cols: { id: t(), mark: j(true), archivedAt: n(true), purgeAt: n(true), archivedBy: t(true) },
 };
 
+/**
+ * What the admins set for one member of a team (the members panel), beside `team_members` for the reason `team_spaces`
+ * is beside `teams`. `id` is the member row's (`<teamId>:<accountId>`); it goes when the member does. Suspended: still
+ * on the team and in their seat, off its computer. `lastActiveAt`: their devices' last use of the team's computer as it
+ * was when they were suspended (the pairings that say it go then). What a member may use comes later, as columns of a
+ * table beside this one.
+ */
+export interface TeamMemberStateRow { id: string; teamId: string; accountId: string; suspendedAt: number | null; suspendedBy: string | null; lastActiveAt: number | null }
+export const teamMemberStates: TableDef<TeamMemberStateRow> = {
+  name: 'team_member_states',
+  cols: { id: t(), teamId: t(), accountId: t(), suspendedAt: n(true), suspendedBy: t(true), lastActiveAt: n(true) },
+  index: [['teamId'], ['accountId']],
+};
+
 /** a team's join code (`XXXX-XXXX`, an alphabet without look-alikes): one active per team, for JOIN_CODE_TTL_DAYS */
 export interface JoinCodeRow { id: string; teamId: string; code: string; createdBy: string; since: number; expiresAt: number; status: 'active' | 'replaced' }
 export const joinCodes: TableDef<JoinCodeRow> = {
@@ -262,4 +276,4 @@ export const passwords: TableDef<PasswordRow> = {
 };
 
 export type { CloudBackup };
-export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords] as const;
+export const ALL_TABLES = [accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates] as const;

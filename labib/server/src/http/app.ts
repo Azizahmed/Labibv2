@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
-  CloudMemberRoleRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
+  CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
   CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, ROOM_ID_RE, TIME_ZONE_HEADER,
   CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
   type CloudAccount, type CloudOverview,
@@ -185,7 +185,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const failedTeams: string[] = [];
     const teams: CloudOverview['teams'] = [];
     for (const t of await teamsOf(ctx, account.id)) {
-      try { teams.push({ team: await teamView(ctx, t.team, account.id), computer: await computerView(ctx, { kind: 'team', id: t.team.id }) }); } catch (e) { ctx.log(`overview: team ${t.team.id}: ${errMessage(e)}`); failedTeams.push(t.team.id); }
+      // a suspended member reads the team, never its computer (`TeamService.target` refuses them the same)
+      try { const team = await teamView(ctx, t.team, account.id); teams.push({ team, ...(team.suspended ? {} : { computer: await computerView(ctx, { kind: 'team', id: t.team.id }) }) }); } catch (e) { ctx.log(`overview: team ${t.team.id}: ${errMessage(e)}`); failedTeams.push(t.team.id); }
     }
     return c.json({ account: acc, computer: await computerView(ctx, { kind: 'account', id: account.id }), teams, ...(failedTeams.length ? { failedTeams } : {}) });
   });
@@ -265,6 +266,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.post('/teams/:id/invites/:iid/resend', async (c) => { const { a, id } = T(c); return c.json(await s.teams.resendInvite(a, id, c.req.param('iid')!)); });
   v1.post('/teams/:id/invites/:iid/revoke', async (c) => { const { a, id } = T(c); return c.json(await s.teams.revokeInvite(a, id, c.req.param('iid')!, (await body(c, CloudSeatDropRequestSchema)).dropSeat === true)); });
   v1.post('/teams/:id/members/:mid/role', async (c) => { const { a, id } = T(c); return c.json(await s.teams.setMemberRole(a, id, c.req.param('mid')!, (await body(c, CloudMemberRoleRequestSchema)).role)); });
+  v1.post('/teams/:id/members/:mid/suspend', async (c) => { const { a, id } = T(c); return c.json(await s.teams.suspendMember(a, id, c.req.param('mid')!, (await body(c, CloudMemberSuspendRequestSchema)).suspended)); });
   v1.post('/teams/:id/members/:mid/remove', async (c) => { const { a, id } = T(c); return c.json(await s.teams.removeMember(a, id, c.req.param('mid')!, (await body(c, CloudSeatDropRequestSchema)).dropSeat === true)); });
   v1.post('/teams/:id/leave', async (c) => { const { a, id } = T(c); await s.teams.leave(a, id); return c.json({ ok: true }); });
   v1.post('/invites/accept', async (c) => c.json(await s.teams.acceptInvite(A(c).account, await body(c, CloudInviteAcceptRequestSchema))));
@@ -465,7 +467,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const id = c.req.param('id');
     if (!id) return { auth, owner: { kind: 'account', id: auth.account.id }, heading: tr('account', lang(c)), canManage: true, action: '/account/subscription' };
     const { team, me } = await s.teams.member(auth.account, id);
-    return { auth, owner: { kind: 'team', id: team.id }, heading: team.name, canManage: me.role === 'admin', action: `/account/teams/${encodeURIComponent(team.id)}/subscription` };
+    return { auth, owner: { kind: 'team', id: team.id }, heading: team.name, canManage: me.role === 'admin' && !(await s.teams.isSuspended(team.id, auth.account.id)), action: `/account/teams/${encodeURIComponent(team.id)}/subscription` };
   };
   const renderAccount = async (c: Ctx0) => {
     const l = lang(c);

@@ -241,6 +241,19 @@ export class ComputerService {
     await this.ctx.repo.pairings.deleteWhere({ computerId, memberId });
     await enqueue(this.ctx, 'computer.revoke', { computerId, memberId }, { key: `revoke:${computerId}:member:${memberId}` });
   }
+  /**
+   * The members panel: a member was suspended or let back in. Suspended, their pairings go as a removed member's do. The
+   * computer is told what the team's record says when the job runs (not what was asked when it was queued), so a suspend
+   * and its undo made while the computer slept land as the last of the two.
+   */
+  async memberSuspended(computerId: string, memberId: string, suspended: boolean): Promise<void> {
+    if (suspended) await this.ctx.repo.pairings.deleteWhere({ computerId, memberId });
+    await enqueue(this.ctx, 'computer.revoke', { computerId, memberId, suspend: true }, { key: `suspend:${computerId}:${memberId}` });
+  }
+  /** when a device of this member last used the computer (0: none paired) */
+  async memberLastSeen(computerId: string, memberId: string): Promise<number> {
+    return Math.max(0, ...(await this.ctx.repo.pairings.find({ computerId, memberId })).map((p) => p.lastSeenAt));
+  }
   async memberRole(computerId: string, memberId: string, role: 'owner' | 'full'): Promise<void> {
     for (const p of await this.ctx.repo.pairings.find({ computerId, memberId })) await this.ctx.repo.pairings.update(p.id, { role });
     await enqueue(this.ctx, 'computer.revoke', { computerId, memberId, role }, { key: `role:${computerId}:${memberId}` });
@@ -370,7 +383,9 @@ export class ComputerService {
     // refuses a turn past it. No plan on record (a computer being kept after its plan ended): nothing is said
     const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
     const agentsAtOnce = sub ? PLANS[sub.plan]?.agentsAtOnce : undefined;
-    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}) };
+    // a team's computer: who is suspended now, whole (it catches a computer that slept through the call, or was restored)
+    const suspendedMembers = c.ownerKind === 'team' ? (await this.ctx.repo.teamMemberStates.find({ teamId: c.ownerId })).filter((r) => r.suspendedAt).map((r) => r.accountId).slice(0, 500) : undefined;
+    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}) };
   }
 
   /**
@@ -698,11 +713,15 @@ export class ComputerService {
   }
 
   /** tell the computer about a removed device or member; a computer that isn't running is asked later */
-  async runRevoke(p: { computerId: string; deviceId?: string; memberId?: string; role?: 'owner' | 'full' }): Promise<'done' | 'later'> {
+  async runRevoke(p: { computerId: string; deviceId?: string; memberId?: string; role?: 'owner' | 'full'; suspend?: boolean }): Promise<'done' | 'later'> {
     const c = await this.ctx.repo.computers.get(p.computerId);
     if (!c || !c.publicUrl || ['deleted', 'export-only', 'on-hold'].includes(c.state)) return 'done';
     if (c.state !== 'running') return 'later';
-    if (p.deviceId) await this.ctx.control.revokeDevice(this.target(c), p.deviceId);
+    if (p.suspend && p.memberId) {
+      const st = c.ownerKind === 'team' ? await this.ctx.repo.teamMemberStates.get(`${c.ownerId}:${p.memberId}`) : undefined;
+      await this.ctx.control.suspendMember(this.target(c), p.memberId, !!st?.suspendedAt);
+    }
+    else if (p.deviceId) await this.ctx.control.revokeDevice(this.target(c), p.deviceId);
     else if (p.memberId && p.role) await this.ctx.control.memberRole(this.target(c), p.memberId, p.role);
     else if (p.memberId) await this.ctx.control.revokeMember(this.target(c), p.memberId);
     return 'done';

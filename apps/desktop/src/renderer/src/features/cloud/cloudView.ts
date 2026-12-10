@@ -17,6 +17,7 @@ import type { BadgeTone } from '../../components/ui';
 import { COMPUTER_NAME, exportOnlyText, onHoldText } from './names';
 // LABIB: every line here in the interface's language (t('labib.acct.*')), prices, dates and counts through Labib's words
 import { t, tn } from '@appubot/chat-core';
+import { agoWords } from '@labib/ui/appWords';
 import { computerWords, dateWords, intervalWords, iso, keepDaysWords, moneyWords, perWords, planSizeWords, planWords, priceAWord, priceWords, peopleWords } from '@labib/ui/accountPages';
 import { serverLineWords } from '@labib/ui/serverWords'; // LABIB: the backend's progress and failure lines
 
@@ -230,7 +231,9 @@ export function teamCard(v: CloudAccountView, tm: CloudTeamView, now = Date.now(
 }
 
 /** One row of the members list: who, their role, and what's going on (invited, expires…). */
-export interface MemberRow { id: string; email: string; role: string; line: string; invited: boolean; you: boolean; expired: boolean }
+// LABIB: the members panel (item 80): `suspended` (an admin suspended them), `owner` (the team's owner: never suspended)
+// and `lastActive` (when a device of theirs last used the team's computer, in words; '' when never, or not told)
+export interface MemberRow { id: string; email: string; role: string; line: string; invited: boolean; you: boolean; expired: boolean; suspended: boolean; owner: boolean; lastActive: string }
 export function memberRows(team: CloudTeam, now = Date.now()): MemberRow[] {
   const order = (m: CloudTeamMember) => (m.status === 'active' ? (m.role === 'admin' ? 0 : 1) : 2);
   return [...team.people].sort((a, b) => order(a) - order(b) || a.email.localeCompare(b.email)).map((m) => {
@@ -239,6 +242,7 @@ export function memberRows(team: CloudTeam, now = Date.now()): MemberRow[] {
     return {
       // LABIB: in the interface's language, the inviter's email set apart
       id: m.id, email: m.email, role: t(m.role === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member'), invited, you: !!m.you, expired,
+      suspended: !invited && !!m.suspendedAt, owner: !!m.owner, lastActive: !invited && m.lastActiveAt ? agoWords(m.lastActiveAt, now) : '',
       line: invited
         ? (m.expiresAt ? (m.expiresAt < now ? t('labib.acct.member.expired') : t('labib.acct.member.expires', { date: dateWords(m.expiresAt, now) })) : t('labib.acct.member.invited'))
           + (m.invitedBy ? t('labib.acct.member.by', { email: iso(m.invitedBy) }) : '')

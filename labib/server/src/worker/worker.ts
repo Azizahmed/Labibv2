@@ -56,7 +56,7 @@ export class Worker {
       case 'computer.repair': await cs.runRepair(String(p.computerId), String(p.repairId)); break;
       case 'computer.backup': await cs.runBackup(String(p.computerId)); break;
       case 'computer.revoke': {
-        const r = await cs.runRevoke({ computerId: String(p.computerId), deviceId: p.deviceId as string | undefined, memberId: p.memberId as string | undefined, role: p.role as 'owner' | 'full' | undefined });
+        const r = await cs.runRevoke({ computerId: String(p.computerId), deviceId: p.deviceId as string | undefined, memberId: p.memberId as string | undefined, role: p.role as 'owner' | 'full' | undefined, suspend: p.suspend === true });
         if (r === 'later') return { retryAt: this.s.ctx.clock() + 10 * MINUTE };
         break;
       }

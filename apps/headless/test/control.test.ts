@@ -147,6 +147,44 @@ describe('pairing, members and devices', () => {
     expect(h.core.ctx.s.devices.list()).toEqual([]);
   });
 
+  it('a suspended team member’s devices go at once and none pairs for them, by their id, until they are let back in', async () => {
+    const h = await makeHeadless();
+    await control(h, 'POST', '/bootstrap', BOOT('https://3000-sbx1.sandbox.cranl.net'));
+    const sara = { id: 'acc_sara', email: 'sara@example.com' };
+    const whose = () => h.core.ctx.s.devices.list().map((d) => h.core.ctx.s.devices.memberOf(d.id));
+    const pairFor = (member: { id: string; email: string }, name: string) => control(h, 'POST', '/pairing', { role: 'full', device: { name, platform: 'ios' }, member });
+    const p = ControlPairingResponseSchema.parse((await pairFor(sara, 'Sara’s phone')).json);
+    const paired = await pairOver(h.url, p.code, 'dev_sara');
+    const omar = ControlPairingResponseSchema.parse((await pairFor({ id: 'acc_omar', email: 'omar@example.com' }, 'Omar’s phone')).json);
+    expect((await pairOver(h.url, omar.code, 'dev_omar')).status).toBe(200);
+    const token = (paired.json as { token: string }).token;
+    expect(h.core.ctx.auth.verify(token, 'lan').kind).toBe('device');
+    // suspended: her device is revoked, Omar's stays
+    expect((await control(h, 'POST', '/members/suspend', { memberId: 'acc_sara', suspended: true })).json).toEqual({ revoked: 1, suspended: true });
+    expect((await control(h, 'POST', '/members/suspend', { memberId: 'acc_sara', suspended: true })).json).toEqual({ revoked: 0, suspended: true });
+    expect(whose()).toEqual(['acc_omar']);
+    expect(h.core.ctx.auth.verify(token, 'lan').kind).toBe('revoked');
+    // no pairing for her, though the backend's control asks; a removal doesn't lift it either
+    const no = await pairFor(sara, 'Sara’s phone');
+    expect([no.status, (no.json as { error: { code: string } }).error.code]).toEqual([403, 'forbidden']);
+    await control(h, 'POST', '/members/revoke', { memberId: 'acc_sara' });
+    expect((await pairFor(sara, 'Sara’s phone')).status).toBe(403);
+    // a device of hers that came back some other way (an older file) opens nothing while she is suspended
+    const { hash } = h.core.ctx.auth.newDeviceToken();
+    h.core.ctx.store.devices.update((f) => ({ ...f, devices: [...f.devices, { ...f.devices[0]!, id: 'dev_back', tokenHash: hash, memberId: 'acc_sara' }] }));
+    expect(h.core.ctx.s.devices.snapshot().suspendedMembers).toEqual(['acc_sara']);
+    h.core.ctx.s.devices.syncSuspendedMembers(['acc_sara']);
+    expect(whose()).toEqual(['acc_omar']);
+    // let back in: she pairs again; the heartbeat's whole list does the same both ways
+    expect((await control(h, 'POST', '/members/suspend', { memberId: 'acc_sara', suspended: false })).json).toEqual({ revoked: 0, suspended: false });
+    const again = ControlPairingResponseSchema.parse((await pairFor(sara, 'Sara’s phone')).json);
+    expect((await pairOver(h.url, again.code, 'dev_sara')).status).toBe(200);
+    h.core.ctx.s.devices.syncSuspendedMembers(['acc_omar']);
+    expect(whose()).toEqual(['acc_sara']);
+    h.core.ctx.s.devices.syncSuspendedMembers([]);
+    expect(h.core.ctx.s.devices.memberSuspended('acc_omar')).toBe(false);
+  });
+
   it('revokes one device by the id it paired as or by its own, and says when there is none', async () => {
     const h = await makeHeadless();
     await control(h, 'POST', '/bootstrap', BOOT('https://3000-sbx1.sandbox.cranl.net'));

@@ -55,6 +55,9 @@ export class Auth {
     if (agent) return route === 'local' ? { kind: 'agent', role: 'agent', deviceId: `agent-${agent.threadId}`, agent } : { kind: 'invalid' };
     const h = sha256(token);
     const dev = this.store.devices.get().devices.find((d) => d.tokenHash === h);
+    // LABIB: a suspended team member's device opens nothing (it is revoked when they are suspended; this holds for one
+    // that came back some other way, like a restore)
+    if (dev?.memberId && this.store.devices.get().suspendedMembers?.includes(dev.memberId)) return { kind: 'revoked' };
     if (dev) return { kind: 'device', role: dev.role, deviceId: dev.id, device: dev };
     if (this.store.devices.get().revoked.includes(h)) return { kind: 'revoked' };
     return { kind: 'invalid' };

@@ -10,7 +10,8 @@
  * `team-member` (the same team as a member: read-only), `team-invite` (an invite to Acme waiting), `personal-team`
  * (Pro of your own and admin of Acme). Invite, roles, remove, resend, take back, seats, leave and accept move it along
  * and keep the rules (seat_limit, plan_limit, last_admin, not_admin). `&kind=work&members=12&billing=y` opens the
- * paywall on Work for 12 people, yearly.
+ * paywall on Work for 12 people, yearly. `&teamplan=business` (or `scale`) puts Acme on a plan with the members panel
+ * (item 80): each member's last activity, one member suspended, and Suspend / Let back in in the menu.
  * Fix your computer: `&fix=<kind>:<state>` shows a repair (`recover:restoring`, `reset:failed`, `update:done`…),
  * `&fix=current` a computer already on the newest version; Update, Recover and Reset run through their steps a second
  * or two each (Reset's copies: seven nightly ones and one saved on demand).
@@ -20,7 +21,7 @@ import type {
   CloudAccountView, CloudBackup, CloudCatalog, CloudRepair, CloudRepairKind, CloudRepairState, CloudComputer, CloudInterval, CloudPlanChangePreview, CloudPlanId, CloudSubscription, CloudTeam, CloudTeamMember, CloudTeamRole,
   CloudTeamView, CloudWorkPlanId, DeviceLogin, CloudCredit, CloudPairedDevice,
 } from '@appubot/protocol';
-import { APPUBOT_AI_DEFAULT_MODEL, cloudCreditUsd } from '@appubot/protocol';
+import { APPUBOT_AI_DEFAULT_MODEL, cloudCreditUsd, cloudTeamHasMemberPanel } from '@appubot/protocol';
 import { seatDropOffer } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import { fixStart, paywallStart } from '../features/cloud/cloudAccount';
@@ -36,7 +37,7 @@ type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
   | 'cloudAccount.team' | 'cloudAccount.invite' | 'cloudAccount.resendInvite' | 'cloudAccount.revokeInvite' | 'cloudAccount.setMemberRole'
-  | 'cloudAccount.removeMember' | 'cloudAccount.renameTeam' | 'cloudAccount.setTeamLogins' | 'cloudAccount.leaveTeam' | 'cloudAccount.acceptInvite' | 'cloudAccount.declineInvite'>;
+  | 'cloudAccount.suspendMember' | 'cloudAccount.removeMember' | 'cloudAccount.renameTeam' | 'cloudAccount.setTeamLogins' | 'cloudAccount.leaveTeam' | 'cloudAccount.acceptInvite' | 'cloudAccount.declineInvite'>;
 
 /** `dropSeat` on a removal: one seat fewer at the renewal, the backend's rule (chat-core `seatDropOffer`) */
 function seatDropSub(team: CloudTeam, dropSeat: boolean): CloudTeam['subscription'] | null {
@@ -260,10 +261,24 @@ function makeTeam(role: CloudTeamRole): MockTeam {
     person('acc_dev', 'dev@acme.com', 'member', 12),
     { id: 'inv_omar', email: 'omar@acme.com', role: 'member', status: 'invited', since: now - 2 * DAY, expiresAt: now + 12 * DAY, invitedBy: 'priya@acme.com' },
   ];
+  // LABIB: `&teamplan=business|scale`: a plan with the members panel, as the backend answers an admin there
+  const asked = q().get('teamplan');
+  const plan: CloudWorkPlanId = asked === 'business' || asked === 'scale' ? asked : 'team';
+  if (cloudTeamHasMemberPanel(plan)) {
+    people.splice(3, 0, person('acc_sara', 'sara@acme.com', 'member', 9), person('acc_noor', 'noor@acme.com', 'member', 3));
+    if (role === 'admin') {
+      const HOUR = 3_600_000;
+      const seen: Record<string, number> = { acc_priya: 2 * HOUR, acc_me: 60_000, acc_dev: 26 * HOUR, acc_sara: 6 * DAY };
+      for (const m of people) if (seen[m.id]) m.lastActiveAt = now - seen[m.id]!;
+      people[0]!.owner = true;
+    }
+    people.find((m) => m.id === 'acc_sara')!.suspendedAt = now - 2 * DAY;
+  }
+  const seats = plan === 'team' ? 5 : 8;
   return { state: 'asleep', paired: true, team: recount({
-    id: 'team_acme', name: 'Acme', role, plan: 'team', interval: 'monthly', status: 'active', seats: 5, members: 0, used: 0,
+    id: 'team_acme', name: 'Acme', role, plan, interval: 'monthly', status: 'active', seats, members: 0, used: 0,
     minMembers: 2, maxMembers: 5, people, canManage: role === 'admin', accountUrl: 'https://run.labib.bot/account/teams/team_acme',
-    subscription: { status: 'active', plan: 'team', interval: 'monthly', periodStart: now - 20 * DAY, periodEnd: now + 10 * DAY, cancelAtPeriodEnd: false, seats: 5 },
+    subscription: { status: 'active', plan, interval: 'monthly', periodStart: now - 20 * DAY, periodEnd: now + 10 * DAY, cancelAtPeriodEnd: false, seats },
   }) };
 }
 
@@ -560,6 +575,15 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       if (!who) throw new GatewayError('not_found', 'They aren’t on the team.');
       if (who.role === 'admin' && p.role === 'member' && admins(t.team).length <= 1) throw new GatewayError('last_admin', 'A team needs at least one admin: make someone else an admin first.');
       return teamAnswer(put(t, { ...t.team, people: t.team.people.map((m) => (m.id === p.memberId ? { ...m, role: p.role } : m)) }));
+    },
+    // LABIB: the members panel (item 80): as the backend does it (admins, a plan with the panel, never oneself or the owner)
+    'cloudAccount.suspendMember': (p) => {
+      const t = needAdmin(p.team);
+      const who = t.team.people.find((m) => m.id === p.memberId && m.status === 'active');
+      if (!who) throw new GatewayError('not_found', 'They aren’t on the team.');
+      if (p.suspended && !cloudTeamHasMemberPanel(t.team.plan)) throw new GatewayError('plan_feature', 'This team’s plan doesn’t include that. Pick a bigger plan.');
+      if (p.suspended && (who.you || who.owner)) throw new GatewayError('invalid_request', 'The team’s owner can’t be suspended.');
+      return teamAnswer(put(t, { ...t.team, people: t.team.people.map((m) => (m.id === p.memberId ? { ...m, suspendedAt: p.suspended ? Date.now() : undefined } : m)) }));
     },
     'cloudAccount.removeMember': (p) => {
       const t = needAdmin(p.team);

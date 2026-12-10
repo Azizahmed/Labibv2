@@ -1,7 +1,7 @@
 import type {
   CloudAccount, CloudAccountStatus, CloudComputer, CloudInviteForMe, CloudSubscription, CloudTeam, CloudTeamMember, CloudTeamSummary,
 } from '@appubot/protocol';
-import { CLOUD_TEAM_MEMBERS } from '@appubot/protocol';
+import { CLOUD_TEAM_MEMBERS, cloudTeamHasMemberPanel } from '@appubot/protocol';
 import type { Ctx } from '../context';
 import type { AccountRow, ComputerRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { PLANS, periodAmount, planIsWork, priceOf, per } from '../plans';
@@ -54,6 +54,7 @@ export async function teamOwnerId(ctx: Ctx, teamId: string): Promise<string | nu
 }
 
 export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'member', viewerId?: string): Promise<CloudTeamSummary> {
+  const suspended = viewerId ? !!(await ctx.repo.teamMemberStates.get(`${team.id}:${viewerId}`))?.suspendedAt : false;
   const sub = await subOf(ctx, { kind: 'team', id: team.id });
   const comp = await computerOf(ctx, { kind: 'team', id: team.id });
   const members = await ctx.repo.teamMembers.count({ teamId: team.id });
@@ -63,6 +64,7 @@ export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'memb
   const owner = viewerId && role === 'admin' ? (await teamOwnerId(ctx, team.id)) === viewerId : false;
   return {
     id: team.id, name: team.name, role, logins: teamLogins(team), members,
+    ...(suspended ? { suspended: true } : {}),
     ...(sub && planIsWork(sub.plan) ? { plan: sub.plan, interval: sub.interval } : {}),
     ...(status ? { status } : {}),
     ...(sub?.seats ? { seats: sub.seats } : {}),
@@ -145,11 +147,27 @@ export async function teamView(ctx: Ctx, team: TeamRow, viewerId: string): Promi
   const me = members.find((m) => m.accountId === viewerId);
   const sub = await subOf(ctx, { kind: 'team', id: team.id });
   const summary = await teamSummary(ctx, team, me?.role ?? 'member', viewerId);
+  // the members panel: who is suspended (everyone on the team sees it); for an admin who can act, also who owns the team
+  // and, on a plan with the panel, each member's last use of the team's computer
+  const states = new Map((await ctx.repo.teamMemberStates.find({ teamId: team.id })).map((r) => [r.accountId, r]));
+  const canManage = me?.role === 'admin' && !states.get(viewerId)?.suspendedAt;
+  const ownerId = canManage ? await teamOwnerId(ctx, team.id) : null;
+  const comp = canManage && cloudTeamHasMemberPanel(sub?.plan) ? await computerOf(ctx, { kind: 'team', id: team.id }) : undefined;
+  const seen = new Map<string, number>();
+  if (comp) for (const p of await ctx.repo.pairings.find({ computerId: comp.id })) if (p.memberId) seen.set(p.memberId, Math.max(seen.get(p.memberId) ?? 0, p.lastSeenAt));
+  const panel = canManage && cloudTeamHasMemberPanel(sub?.plan);
   const people: CloudTeamMember[] = [];
   for (const m of members) {
     const a = await ctx.repo.accounts.get(m.accountId);
     if (!a) continue;
-    people.push({ id: a.id, email: a.email, role: m.role, status: 'active', since: m.since, ...(a.id === viewerId ? { you: true } : {}) });
+    const st = states.get(a.id);
+    const lastActiveAt = panel ? Math.max(st?.lastActiveAt ?? 0, seen.get(a.id) ?? 0) : 0;
+    people.push({
+      id: a.id, email: a.email, role: m.role, status: 'active', since: m.since, ...(a.id === viewerId ? { you: true } : {}),
+      ...(ownerId === a.id ? { owner: true } : {}),
+      ...(st?.suspendedAt ? { suspendedAt: st.suspendedAt } : {}),
+      ...(lastActiveAt ? { lastActiveAt } : {}),
+    });
   }
   const invites = await ctx.repo.teamInvites.find({ teamId: team.id, status: 'open', expiresAt: { gt: now } }, { orderBy: ['since', 'asc'] });
   for (const i of invites) people.push({ id: i.id, email: i.email, role: i.role, status: 'invited', since: i.since, expiresAt: i.expiresAt, invitedBy: i.invitedBy });
@@ -160,7 +178,7 @@ export async function teamView(ctx: Ctx, team: TeamRow, viewerId: string): Promi
     used: members.length + invites.length,
     minMembers: CLOUD_TEAM_MEMBERS.min, maxMembers: sub && planIsWork(sub.plan) ? (PLANS[sub.plan].maxMembers ?? CLOUD_TEAM_MEMBERS.max) : CLOUD_TEAM_MEMBERS.max,
     ...(sched?.seats && sched.seats !== sub?.seats ? { scheduledSeats: sched.seats } : {}),
-    people, canManage: me?.role === 'admin', accountUrl: `${ctx.config.publicUrl}/account/teams/${encodeURIComponent(team.id)}`,
+    people, canManage, accountUrl: `${ctx.config.publicUrl}/account/teams/${encodeURIComponent(team.id)}`,
   };
 }
 

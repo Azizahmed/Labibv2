@@ -195,6 +195,8 @@ export class CloudApi {
   revokeInvite(team: string, inviteId: string, opts: { dropSeat?: boolean } = {}): Promise<CloudTeam> { return this.call('POST', `/teams/${enc(team)}/invites/${enc(inviteId)}/revoke`, CloudTeamSchema, opts.dropSeat ? { dropSeat: true } : {}); }
   setMemberRole(team: string, memberId: string, role: CloudTeamRole): Promise<CloudTeam> { return this.call('POST', `/teams/${enc(team)}/members/${enc(memberId)}/role`, CloudTeamSchema, { role }); }
   /** admins: remove someone; their devices lose the team's computer at once */
+  /** LABIB: the members panel: suspend a member (their devices lose the team's computer), or let them back in */
+  suspendMember(team: string, memberId: string, suspended: boolean): Promise<CloudTeam> { return this.call('POST', `/teams/${enc(team)}/members/${enc(memberId)}/suspend`, CloudTeamSchema, { suspended }); }
   removeMember(team: string, memberId: string, opts: { dropSeat?: boolean } = {}): Promise<CloudTeam> { return this.call('POST', `/teams/${enc(team)}/members/${enc(memberId)}/remove`, CloudTeamSchema, opts.dropSeat ? { dropSeat: true } : {}); }
   leaveTeam(team: string): Promise<{ ok: true }> { return this.call('POST', `/teams/${enc(team)}/leave`, okSchema, {}); }
   /** accept an invite: by its id (listed in `account().invites`) or the link's token */

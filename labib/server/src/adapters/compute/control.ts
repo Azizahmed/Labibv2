@@ -42,6 +42,7 @@ export class HttpControl implements ComputerControl {
   async state(c: ControlTarget, req: Parameters<ComputerControl['state']>[1]) { await this.post(c, '/state', req); }
   async locale(c: ControlTarget, req: Parameters<ComputerControl['locale']>[1]) { await this.post(c, '/locale', req); }
   async revokeMember(c: ControlTarget, memberId: string) { await this.post(c, '/members/revoke', { memberId }); }
+  async suspendMember(c: ControlTarget, memberId: string, suspended: boolean) { await this.post(c, '/members/suspend', { memberId, suspended }); }
   async memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full') { await this.post(c, '/members/role', { memberId, role }); }
   async revokeDevice(c: ControlTarget, deviceId: string) { await this.post(c, '/devices/revoke', { id: deviceId }); }
   async saveDevices(c: ControlTarget) { return ControlDevicesSnapshotSchema.parse(await this.post(c, '/devices/save', {})); }

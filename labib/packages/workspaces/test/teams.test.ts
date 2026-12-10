@@ -116,6 +116,22 @@ class FakeAccount implements TeamAccount {
   }
   async joinRequests(team: string) { this.calls.push(`joinRequests ${team}`); return { requests: this.requests }; }
   async answerJoin(team: string, rid: string, approve: boolean) { this.calls.push(`answerJoin ${team} ${rid} ${approve}`); return { ok: true as const }; }
+  /** the members panel: the team's people as the backend lists them for the person asking */
+  plan: CloudTeam['plan'] = 'business';
+  canManage = true;
+  people: CloudTeam['people'] = [
+    { id: 'acc_me', email: 'me@example.com', role: 'admin', status: 'active', since: 1, you: true, owner: true, lastActiveAt: 900 },
+    { id: 'acc_sara', email: 'sara@example.com', role: 'member', status: 'active', since: 2, lastActiveAt: 800 },
+    { id: 'inv_1', email: 'omar@example.com', role: 'member', status: 'invited', since: 3, expiresAt: 9000 },
+  ];
+  private asked(team: string): CloudTeam { return { ...asTeam(summary(team, 'Acme', { plan: this.plan })), people: this.people, canManage: this.canManage }; }
+  async team(team: string) { this.calls.push(`team ${team}`); return this.asked(team); }
+  async suspendMember(team: string, memberId: string, suspended: boolean) {
+    this.calls.push(`suspendMember ${team} ${memberId} ${suspended}`);
+    if (!this.canManage) throw new RpcError('not_admin', 'Only an admin of this team can do that.');
+    this.people = this.people.map((p) => (p.id === memberId ? { ...p, suspendedAt: suspended ? 5000 : undefined } : p));
+    return this.asked(team);
+  }
   async teamWorkspace(req: { name: string; mark: { colour: number; pattern: number } }) {
     this.calls.push(`teamWorkspace ${req.name} ${req.mark.colour}/${req.mark.pattern}`);
     if (this.createAnswer === 'checkout') return { status: 'checkout' as const, checkoutUrl: 'https://pay.example/c/1', sessionId: 'ord_1' };
@@ -192,6 +208,29 @@ describe('team workspaces through the gateway', () => {
     expect(await c.call('workspaces.answer', { id: acme, requestId: 'jr_1', approve: true })).toEqual({ ok: true });
     expect(acc.calls).toEqual(expect.arrayContaining(['joinCode team_a', 'joinRequests team_a', 'answerJoin team_a jr_1 true']));
     await expect(c.call('workspaces.invite', { id: 'personal' })).rejects.toMatchObject({ code: 'invalid' });
+  });
+
+  it('the members panel: a team’s people with status and last activity, suspending by id, and the backend’s refusal as it is', async () => {
+    const c = await owner();
+    const acme = teamItemId('team_a');
+    const list = await c.call('workspaces.members', { id: acme });
+    expect(list).toEqual({ panel: true, canManage: true, members: [
+      { id: 'acc_me', email: 'me@example.com', role: 'admin', status: 'active', since: 1, lastActiveAt: 900, you: true, owner: true },
+      { id: 'acc_sara', email: 'sara@example.com', role: 'member', status: 'active', since: 2, lastActiveAt: 800 },
+      { id: 'inv_1', email: 'omar@example.com', role: 'member', status: 'invited', since: 3 },
+    ] });
+    const after = await c.call('workspaces.suspendMember', { id: acme, memberId: 'acc_sara', suspended: true });
+    expect(after.members.find((m) => m.id === 'acc_sara')!.status).toBe('suspended');
+    expect((await c.call('workspaces.suspendMember', { id: acme, memberId: 'acc_sara', suspended: false })).members.find((m) => m.id === 'acc_sara')!.status).toBe('active');
+    expect(acc.calls).toEqual(expect.arrayContaining(['team team_a', 'suspendMember team_a acc_sara true', 'suspendMember team_a acc_sara false']));
+    // the Team plan keeps the simple list (the panel follows the plan's id); a member sees no open invites and can't suspend
+    acc.plan = 'team';
+    expect((await c.call('workspaces.members', { id: acme })).panel).toBe(false);
+    acc.plan = 'scale'; acc.canManage = false;
+    expect(await c.call('workspaces.members', { id: acme })).toMatchObject({ panel: false, canManage: false, members: [{ id: 'acc_me' }, { id: 'acc_sara' }] });
+    await expect(c.call('workspaces.suspendMember', { id: acme, memberId: 'acc_sara', suspended: true })).rejects.toMatchObject({ code: 'not_admin' });
+    // a workspace on this computer has no members
+    await expect(c.call('workspaces.members', { id: 'personal' })).rejects.toMatchObject({ code: 'invalid' });
   });
 
   it('asking to join: pending, joined (the team appears), and the backend’s refusals as they are', async () => {

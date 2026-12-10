@@ -252,6 +252,7 @@ export class TeamWorkspaceService {
     if (c) await this.computers.runDelete(c.id);
     const now = this.ctx.clock();
     await this.ctx.repo.teamMembers.deleteWhere({ teamId });
+    await this.ctx.repo.teamMemberStates.deleteWhere({ teamId });
     await this.ctx.repo.joinRequests.deleteWhere({ teamId });
     await this.ctx.repo.joinCodes.deleteWhere({ teamId });
     await this.ctx.repo.teams.update(teamId, { deletedAt: now });

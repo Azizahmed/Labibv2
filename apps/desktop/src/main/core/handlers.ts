@@ -773,6 +773,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workspaces.join': (p) => workspacesOf(s).join(p),
     'workspaces.requests': (p) => workspacesOf(s).requests(p),
     'workspaces.answer': (p) => workspacesOf(s).answer(p),
+    'workspaces.members': (p) => workspacesOf(s).members(p),
+    'workspaces.suspendMember': (p) => workspacesOf(s).suspendMember(p),
     'workspaces.team': (p) => workspacesOf(s).team(p),
 
     // LABIB: the developer Inspector (`CoreDeps.inspector`); only the computer's own window gets here (`checkRole`)
@@ -843,6 +845,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.resendInvite': (p) => s.cloudAccount.resendInvite(p.team, p.inviteId),
     'cloudAccount.revokeInvite': (p) => s.cloudAccount.revokeInvite(p.team, p.inviteId, { ...(p.dropSeat ? { dropSeat: true } : {}) }),
     'cloudAccount.setMemberRole': (p) => s.cloudAccount.setMemberRole(p.team, p.memberId, p.role),
+    'cloudAccount.suspendMember': (p) => s.cloudAccount.suspendMember(p.team, p.memberId, p.suspended),
     'cloudAccount.removeMember': (p) => s.cloudAccount.removeMember(p.team, p.memberId, { ...(p.dropSeat ? { dropSeat: true } : {}) }),
     'cloudAccount.renameTeam': (p) => s.cloudAccount.renameTeam(p.team, p.name),
     'cloudAccount.setTeamLogins': (p) => s.cloudAccount.setTeamLogins(p.team, p.logins),

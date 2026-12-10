@@ -1,11 +1,11 @@
-import { CLOUD_INVITE_TTL_DAYS, CLOUD_TEAM_MEMBERS, type CloudTeam, type CloudTeamLogins, type CloudTeamRole } from '@appubot/protocol';
+import { CLOUD_INVITE_TTL_DAYS, CLOUD_TEAM_MEMBERS, cloudTeamHasMemberPanel, type CloudTeam, type CloudTeamLogins, type CloudTeamRole } from '@appubot/protocol';
 import { controlTokenFor, type Ctx } from '../context';
 import type { AccountRow, TeamInviteRow, TeamMemberRow, TeamRow } from '../db/tables';
 import { E } from '../errors';
 import { DAY, newId, newToken, sha256hex } from '../util';
 import type { BillingService } from './billing';
 import type { ComputerService, Target } from './computers';
-import { subOf, teamView } from './views';
+import { subOf, teamOwnerId, teamView } from './views';
 
 export const INVITE_TTL_MS = CLOUD_INVITE_TTL_DAYS * DAY;
 
@@ -22,12 +22,18 @@ export class TeamService {
   }
   async admin(account: AccountRow, teamId: string): Promise<{ team: TeamRow; me: TeamMemberRow }> {
     const r = await this.member(account, teamId);
-    if (r.me.role !== 'admin') throw E.notAdmin();
+    // a suspended admin manages nothing until another admin lets them back in
+    if (r.me.role !== 'admin' || await this.isSuspended(teamId, account.id)) throw E.notAdmin();
     return r;
+  }
+  /** the members panel: an admin suspended this member (checked by their account's id wherever the team's computer is reached) */
+  async isSuspended(teamId: string, accountId: string): Promise<boolean> {
+    return !!(await this.ctx.repo.teamMemberStates.get(`${teamId}:${accountId}`))?.suspendedAt;
   }
   /** a computer request for a team: who is asking and as what */
   async target(account: AccountRow, teamId: string, adminOnly = false): Promise<Target> {
     const { team, me } = adminOnly ? await this.admin(account, teamId) : await this.member(account, teamId);
+    if (await this.isSuspended(teamId, account.id)) throw E.memberSuspended();
     return { owner: { kind: 'team', id: team.id }, role: me.role === 'admin' ? 'admin' : 'member', team };
   }
 
@@ -41,7 +47,11 @@ export class TeamService {
   private async used(teamId: string): Promise<number> {
     return (await this.ctx.repo.teamMembers.count({ teamId })) + (await this.ctx.repo.teamInvites.count({ teamId, status: 'open', expiresAt: { gt: this.ctx.clock() } }));
   }
-  private async admins(teamId: string): Promise<number> { return this.ctx.repo.teamMembers.count({ teamId, role: 'admin' }); }
+  /** the admins who can act: a suspended one doesn't count, so a team is never left with only suspended admins */
+  private async admins(teamId: string): Promise<number> {
+    const off = new Set((await this.ctx.repo.teamMemberStates.find({ teamId })).filter((r) => r.suspendedAt).map((r) => r.accountId));
+    return (await this.ctx.repo.teamMembers.find({ teamId, role: 'admin' })).filter((m) => !off.has(m.accountId)).length;
+  }
 
   async rename(account: AccountRow, teamId: string, name: string): Promise<CloudTeam> {
     const { team } = await this.admin(account, teamId);
@@ -128,10 +138,41 @@ export class TeamService {
     await this.admin(account, teamId);
     const m = await this.ctx.repo.teamMembers.get(`${teamId}:${memberId}`);
     if (!m) throw E.notFound('No such member.');
-    if (m.role === 'admin' && role === 'member' && (await this.admins(teamId)) === 1) throw E.lastAdmin();
+    if (m.role === 'admin' && role === 'member' && !(await this.isSuspended(teamId, memberId)) && (await this.admins(teamId)) === 1) throw E.lastAdmin();
     await this.ctx.repo.teamMembers.update(m.id, { role });
     const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: teamId });
     if (c) await this.computers.memberRole(c.id, memberId, role === 'admin' ? 'owner' : 'full');
+    return this.fresh(account, teamId);
+  }
+
+  /**
+   * The members panel (`CloudMemberSuspendRequestSchema`): an admin suspends a member, or lets them back in. Suspended,
+   * the member keeps their place, role and seat; their devices lose the team's computer at once and nothing pairs for
+   * them (`target`). Suspending needs a plan with the panel; letting back in never does (a team that moved down a plan
+   * can still undo it). Never oneself (so an admin who can act always remains) nor the owner, who pays.
+   */
+  async suspendMember(account: AccountRow, teamId: string, memberId: string, suspended: boolean): Promise<CloudTeam> {
+    await this.admin(account, teamId);
+    const m = await this.ctx.repo.teamMembers.get(`${teamId}:${memberId}`);
+    if (!m) throw E.notFound('No such member.');
+    const st = await this.ctx.repo.teamMemberStates.get(m.id);
+    // as asked already: the same answer, nothing more
+    if (!!st?.suspendedAt === suspended) return this.fresh(account, teamId);
+    const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: teamId });
+    if (suspended) {
+      if (!cloudTeamHasMemberPanel((await subOf(this.ctx, { kind: 'team', id: teamId }))?.plan)) throw E.planFeature('Suspending a member comes with the bigger team plans. Pick a bigger plan, or remove them.');
+      if (memberId === account.id) throw E.invalid('You can’t suspend yourself.');
+      if ((await teamOwnerId(this.ctx, teamId)) === memberId) throw E.invalid('The team’s owner can’t be suspended.');
+      const now = this.ctx.clock();
+      // their last use of the computer is kept: the pairings that say it go now
+      const seen = c ? await this.computers.memberLastSeen(c.id, memberId) : 0;
+      const row = { suspendedAt: now, suspendedBy: account.id, lastActiveAt: Math.max(st?.lastActiveAt ?? 0, seen) || null };
+      if (st) await this.ctx.repo.teamMemberStates.update(st.id, row);
+      else await this.ctx.repo.teamMemberStates.insert({ id: m.id, teamId, accountId: memberId, ...row });
+    } else if (st) {
+      await this.ctx.repo.teamMemberStates.update(st.id, { suspendedAt: null, suspendedBy: null });
+    }
+    if (c) await this.computers.memberSuspended(c.id, memberId, suspended);
     return this.fresh(account, teamId);
   }
 
@@ -140,7 +181,7 @@ export class TeamService {
     const m = await this.ctx.repo.teamMembers.get(`${teamId}:${memberId}`);
     // removed already: the same answer, no second seat dropped
     if (!m) return this.fresh(account, teamId);
-    if (m.role === 'admin' && (await this.admins(teamId)) === 1) throw E.lastAdmin();
+    if (m.role === 'admin' && !(await this.isSuspended(teamId, memberId)) && (await this.admins(teamId)) === 1) throw E.lastAdmin();
     const drop = dropSeat ? await this.seatDrop(teamId) : null;
     await this.dropMember(teamId, m);
     await this.applyDrop(teamId, drop);
@@ -150,15 +191,20 @@ export class TeamService {
   }
 
   private async dropMember(teamId: string, m: TeamMemberRow): Promise<void> {
+    const st = await this.ctx.repo.teamMemberStates.get(m.id);
     await this.ctx.repo.teamMembers.delete(m.id);
+    // what the admins set for them goes with them: invited again, they start as any new member
+    if (st) await this.ctx.repo.teamMemberStates.delete(st.id);
     const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: teamId });
     // their devices lose the team's computer at once
     if (c) await this.computers.revokeMember(c.id, m.accountId);
+    // and a suspension the computer holds is lifted there, or a later invite could never pair
+    if (c && st?.suspendedAt) await this.computers.memberSuspended(c.id, m.accountId, false);
   }
 
   async leave(account: AccountRow, teamId: string): Promise<void> {
     const { me } = await this.member(account, teamId);
-    if (me.role === 'admin' && (await this.admins(teamId)) === 1) throw E.lastAdmin('Make someone else an admin first: a team always has one.');
+    if (me.role === 'admin' && !(await this.isSuspended(teamId, account.id)) && (await this.admins(teamId)) === 1) throw E.lastAdmin('Make someone else an admin first: a team always has one.');
     await this.dropMember(teamId, me);
   }
 
