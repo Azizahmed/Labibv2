@@ -78,7 +78,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
-  'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
+  'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete', /* LABIB: run_routine */ 'agent.routines.run',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
   'agent.connectors.tools', 'agent.connectors.call',
@@ -718,6 +718,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.routines.create': (p, cx) => s.agentBridge.createRoutine(agentCtx(cx), p),
     'agent.routines.update': (p, cx) => s.agentBridge.updateRoutine(agentCtx(cx), p.id, p.patch),
     'agent.routines.delete': (p, cx) => s.agentBridge.deleteRoutine(agentCtx(cx), p.id),
+    'agent.routines.run': (p, cx) => s.agentBridge.runRoutine(agentCtx(cx), p.id), // LABIB: run_routine (item 75)
     'agent.bots.message': (p, cx) => s.agentBridge.messageBot(agentCtx(cx), p),
     'agent.bots.broadcast': (p, cx) => s.agentBridge.broadcast(agentCtx(cx), p),
     'agent.groups.list': (_p, cx) => s.agentBridge.listGroups(agentCtx(cx)),

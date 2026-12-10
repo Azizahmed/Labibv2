@@ -67,7 +67,7 @@ describe('web_open and web_tools', () => {
   it('says so when a page offers no tools', async () => {
     const { host } = setup();
     const r = await host.call(chat, 'web_open', { url: 'https://blog.example/' });
-    expect(r.text).toContain('offers no WebMCP tools');
+    expect(r.text).toContain('offers no tools of its own to agents. Read it with web_read');
   });
 
   it('opens only http(s) pages, and a load error comes back as an error', async () => {

@@ -1,7 +1,7 @@
 // The fixed kinds of card, each drawn from its checked props (@labib/genui's schema.ts).
 import { useState, type FormEvent } from 'react';
 import { t } from '@appubot/chat-core';
-import { invoiceTotals, type Action, type CardsProps, type InvoiceProps, type StatsProps, type TableProps, type TasksProps, type TimelineProps } from '@labib/genui';
+import { invoiceTotals, type Action, type CardsProps, type InvoiceProps, type MatchProps, type StatsProps, type TableProps, type TasksProps, type TimelineProps } from '@labib/genui';
 import { dirOf, formatValue, numberFormat, useCardEnv } from './context';
 
 /** A row of buttons; the one pressed last shows as picked. */
@@ -161,6 +161,20 @@ export function StatsCard({ p }: { p: StatsProps }) {
   );
 }
 
+/* ------------------------------------------------------------------ where a fact came from */
+
+/** One quiet line under a fact (item 75): the source's name as the site writes it, its date, and a mark when unconfirmed. */
+export function SourceLine({ source, date, unconfirmed }: { source?: string; date?: string; unconfirmed?: boolean }) {
+  if (!source && !date && !unconfirmed) return null;
+  return (
+    <div className="lb-gu-source">
+      {source && <span>{t('labib.genui.source')} <bdi>{source}</bdi></span>}
+      {date && <span><bdi>{date}</bdi></span>}
+      {unconfirmed && <span className="lb-gu-badge" data-tone="warning">{t('labib.genui.unconfirmed')}</span>}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ cards */
 
 export function CardsCard({ p }: { p: CardsProps }) {
@@ -184,6 +198,7 @@ export function CardsCard({ p }: { p: CardsProps }) {
                 {it.fields.map((f, k) => <div key={k}><dt>{f.label}</dt><dd><bdi>{f.value}</bdi></dd></div>)}
               </dl>
             ) : null}
+            <SourceLine source={it.source} date={it.date} unconfirmed={it.unconfirmed} />
             {it.url && <button type="button" className="lb-gu-link" onClick={() => env.openUrl(it.url!)}>{t('labib.genui.open')} ↗</button>}
             <ActionButtons actions={it.actions} item={it.id} className="lb-gu-item-actions" />
           </div>
@@ -262,6 +277,63 @@ export function InvoiceCard({ p }: { p: InvoiceProps }) {
         <div className="lb-gu-inv-sum" data-total="true"><span>{t('labib.genui.total')}</span><span className="lb-gu-num">{money(sums.total)}</span></div>
       </div>
       {p.notes && <div className="lb-gu-inv-notes" dir={dirOf(p.notes)}>{p.notes}</div>}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ match */
+
+/** A side's badge; without one (none given, or it could not be built in), its name's first letter on a disc. */
+function MatchBadge({ side }: { side: MatchProps['home'] }) {
+  if (side.logo && /^(https:|data:image\/)/.test(side.logo)) return <img className="lb-gu-match-logo" src={side.logo} alt="" loading="lazy" />;
+  return <span className="lb-gu-match-logo" data-empty="true" aria-hidden="true">{[...side.name.trim()][0] ?? ''}</span>;
+}
+
+/**
+ * A match's score box (item 75): the home side at the start, the score in the middle, the away side at the end, so in
+ * Arabic the home side sits on the right with its own score beside it; then who scored under each side, and one line
+ * with when, where and the source.
+ */
+export function MatchCard({ p }: { p: MatchProps }) {
+  const env = useCardEnv();
+  const played = p.home.score !== undefined && p.away.score !== undefined;
+  const tone = p.status === 'live' ? 'danger' : p.status === 'postponed' ? 'warning' : p.status === 'upcoming' ? 'muted' : 'success';
+  const side = (s: MatchProps['home']) => (
+    <div className="lb-gu-match-side">
+      <MatchBadge side={s} />
+      <div className="lb-gu-match-name" dir={dirOf(s.name)}>{s.name}</div>
+    </div>
+  );
+  const goals = (s: MatchProps['home'], end?: boolean) => (
+    <ul className="lb-gu-match-goals" data-end={end || undefined}>
+      {s.scorers?.map((g, i) => (
+        <li key={i}><bdi>{g.name}</bdi>{g.minute && <span className="lb-gu-num lb-gu-muted"> <bdi>{g.minute}′</bdi></span>}{g.note && <span className="lb-gu-muted"> (<bdi>{g.note}</bdi>)</span>}</li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="lb-gu-match">
+      <div className="lb-gu-match-top">
+        {p.competition && <span className="lb-gu-muted" dir={dirOf(p.competition)}>{p.competition}</span>}
+        <span className="lb-gu-badge" data-tone={tone}>{t(`labib.genui.match.${p.status}`)}{p.status === 'live' && p.minute ? <bdi>&nbsp;{p.minute}′</bdi> : null}</span>
+      </div>
+      <div className="lb-gu-match-row">
+        {side(p.home)}
+        <div className="lb-gu-match-score lb-gu-num" aria-label={played ? `${p.home.name} ${p.home.score}, ${p.away.name} ${p.away.score}` : undefined}>
+          {played ? <><span>{p.home.score}</span><span className="lb-gu-match-dash" aria-hidden="true">–</span><span>{p.away.score}</span></> : <span className="lb-gu-match-dash" aria-hidden="true">–</span>}
+        </div>
+        {side(p.away)}
+      </div>
+      {p.note && <div className="lb-gu-match-note" dir={dirOf(p.note)}>{p.note}</div>}
+      {(p.home.scorers?.length || p.away.scorers?.length) ? <div className="lb-gu-match-scorers">{goals(p.home)}{goals(p.away, true)}</div> : null}
+      {(p.date || p.venue) && (
+        <div className="lb-gu-match-meta">
+          {p.date && <span><bdi>{p.date}</bdi></span>}
+          {p.venue && <span><bdi>{p.venue}</bdi></span>}
+        </div>
+      )}
+      <SourceLine source={p.source} unconfirmed={p.unconfirmed} />
+      {p.url && <button type="button" className="lb-gu-link" onClick={() => env.openUrl(p.url!)}>{t('labib.genui.open')} ↗</button>}
     </div>
   );
 }

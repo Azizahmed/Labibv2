@@ -5,7 +5,7 @@
 import { surfaceText, type A2uiComponent } from './a2ui';
 import { invoiceTotals } from './money';
 import { CARD_WORDS, type CardLang } from './words';
-import type { CardsProps, ChartProps, InvoiceProps, StatsProps, TableProps, TasksProps, TimelineProps } from './schema';
+import type { CardsProps, ChartProps, InvoiceProps, MatchProps, StatsProps, TableProps, TasksProps, TimelineProps } from './schema';
 
 const cell = (v: unknown) => (v === null || v === undefined ? '' : String(v)).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
@@ -65,6 +65,9 @@ export function componentText(kind: string, props: Record<string, unknown>, o: {
         out.push(`- **${it.title}**${it.badge ? ` · ${it.badge}` : ''}${it.price ? ` · ${it.price}` : ''}${it.subtitle ? `\n  ${it.subtitle}` : ''}`);
         if (it.description) out.push(`  ${it.description}`);
         if (it.fields?.length) out.push(`  ${it.fields.map((f) => `${f.label}: ${f.value}`).join(' · ')}`);
+        const from = [it.source && `${w.source}: ${it.source}`, it.date, it.unconfirmed && `(${w.unconfirmed})`].filter(Boolean).join(' · ');
+        if (from) out.push(`  ${from}`);
+        if (it.url) out.push(`  ${it.url}`);
         const b = buttons(it.actions);
         if (b) out.push(`  ${b}`);
       }
@@ -93,6 +96,24 @@ export function componentText(kind: string, props: Record<string, unknown>, o: {
       if (t.tax) out.push(`${w.tax(p.taxRate ?? 0)}: ${money(t.tax)}`);
       out.push(`**${w.total}: ${money(t.total)}**`);
       if (p.notes) out.push(`_${p.notes}_`);
+      break;
+    }
+    case 'match': {
+      const p = props as MatchProps;
+      out.push(...head(p));
+      const top = [p.competition, p.status === 'live' && p.minute ? `${w.match.live} ${p.minute}'` : w.match[p.status]].filter(Boolean).join(' · ');
+      if (top) out.push(top);
+      const played = p.home.score !== undefined && p.away.score !== undefined;
+      out.push(played ? `**${p.home.name} ${p.home.score} – ${p.away.score} ${p.away.name}**` : `**${p.home.name} – ${p.away.name}**`);
+      for (const side of [p.home, p.away]) {
+        if (side.scorers?.length) out.push(`- ${side.name}: ${side.scorers.map((g) => `${g.name}${g.minute ? ` ${g.minute}'` : ''}${g.note ? ` (${g.note})` : ''}`).join(', ')}`);
+      }
+      if (p.note) out.push(p.note);
+      const when = [p.date, p.venue].filter(Boolean).join(' · ');
+      if (when) out.push(when);
+      const from = [p.source && `${w.source}: ${p.source}`, p.unconfirmed && `(${w.unconfirmed})`].filter(Boolean).join(' ');
+      if (from) out.push(from);
+      if (p.url) out.push(p.url);
       break;
     }
     case 'ui': {

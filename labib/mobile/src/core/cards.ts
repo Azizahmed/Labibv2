@@ -142,6 +142,22 @@ export function invoiceView(p: InvoiceProps, lang: Lang): {
   };
 }
 
+/* ---------- a match's score box ---------- */
+
+/**
+ * A side's badge the phone can draw: an https picture or one the computer built in, but never an SVG. React Native's
+ * `Image` draws none, and a stranger's SVG is not given to react-native-svg (a filter it can't read closes the app,
+ * nativeSvg.ts). Without one the side shows its name's first letter.
+ */
+export function matchLogo(logo: string | undefined): string | undefined {
+  if (!logo || !/^(https:\/\/|data:image\/)/i.test(logo)) return undefined;
+  if (/^data:image\/svg/i.test(logo) || /\.svg(\?|#|$)/i.test(logo)) return undefined;
+  return logo;
+}
+
+/** The first letter of a side's name, for the disc that stands in for a badge. */
+export const matchInitial = (name: string): string => [...name.trim()][0] ?? '';
+
 /* ---------- charts ---------- */
 
 /** Round tick steps (1, 2, 2.5, 5 × 10ⁿ) from the low to the high value, zero always on the axis (the desktop's `niceTicks`). */

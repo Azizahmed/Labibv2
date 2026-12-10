@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { cardAfterEvent, cardPart } from './card';
 import { applyOps, OpSchema } from './ops';
 import { cardLangOf, type CardLang } from './words';
-import { checkProps, isKind, KIND_NAMES, STATUSES, type ComponentPart, type Status } from './schema';
+import { checkProps, IMAGE_DATA_MAX, isKind, KIND_NAMES, STATUSES, type ComponentPart, type Status } from './schema';
 
 /** The core's services the host uses. */
 export interface GenuiCore {
@@ -105,7 +105,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
 
   /** An image a card names: an https one fetched, a local one read (home or temp), both built in as data: URLs. */
   async function imageUrl(ref: string, budget: { left: number }, threadId: string): Promise<string | undefined> {
-    if (ref.startsWith('data:image/')) return ref.length <= IMAGE_MAX * 1.4 ? ref : undefined;
+    if (ref.startsWith('data:image/')) return ref.length <= IMAGE_DATA_MAX ? ref : undefined;
     try {
       if (/^https:\/\//i.test(ref)) {
         const ctl = new AbortController();
@@ -145,6 +145,19 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
         return url ? { ...rest, image: url } : rest;
       }));
       return { ...props, items };
+    }
+    // a match's two badges (item 75); one that can't be built in is dropped and the side shows its first letter
+    if (kind === 'match') {
+      const side = async (v: unknown): Promise<unknown> => {
+        if (!v || typeof v !== 'object') return v;
+        const it = v as Record<string, unknown>;
+        if (typeof it.logo !== 'string' || it.logo.startsWith('data:')) return it;
+        const url = await imageUrl(it.logo, budget, threadId);
+        const { logo: _, ...rest } = it;
+        return url ? { ...rest, logo: url } : rest;
+      };
+      const [home, away] = await Promise.all([side(props.home), side(props.away)]);
+      return { ...props, home, away };
     }
     if (kind === 'ui' && Array.isArray(props.components)) {
       const components = await Promise.all((props.components as Record<string, unknown>[]).map(async (c) => {

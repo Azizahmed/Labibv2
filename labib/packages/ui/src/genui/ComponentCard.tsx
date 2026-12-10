@@ -9,7 +9,7 @@ import { useLang } from '../lang';
 import { A2uiCard } from './A2ui';
 import { ChartCard } from './Chart';
 import { CardEnvContext, dirOf, type CardEnv } from './context';
-import { ActionButtons, CardsCard, InvoiceCard, StatsCard, TableCard, TasksCard, TimelineCard } from './kinds';
+import { ActionButtons, CardsCard, InvoiceCard, MatchCard, StatsCard, TableCard, TasksCard, TimelineCard } from './kinds';
 import './genui.css';
 
 export interface ComponentCardProps {
@@ -77,6 +77,7 @@ export function ComponentCard({ part, onEvent, onOpenUrl, markdown }: ComponentC
       case 'cards': body = <CardsCard p={props as never} />; break;
       case 'timeline': body = <TimelineCard p={props as never} />; break;
       case 'invoice': body = <InvoiceCard p={props as never} />; break;
+      case 'match': body = <MatchCard p={props as never} />; break;
       case 'ui': body = <A2uiCard p={props as never} />; break;
     }
   }

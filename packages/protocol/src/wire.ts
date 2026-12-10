@@ -1359,6 +1359,9 @@ export const Methods = {
   },
   'agent.routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.pick({ name: true, prompt: true, schedule: true, enabled: true, deliverTo: true })) }), result: RoutineSchema.extend({ when: z.string() }) },
   'agent.routines.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  // LABIB: run a routine now (run_routine, item 75): the prompt the person already allowed goes to its agent's chat at
+  // once, as its schedule would send it. The core refuses a routine starting itself and one that ran a moment ago.
+  'agent.routines.run': { params: z.object({ id: Id }), result: RoutineSchema.extend({ when: z.string() }) },
   /**
    * Bots talking to each other. `message`: one bot, by id or name, gets `text` in its current chat as a message from
    * the caller (never the user) and answers; with `wait` (default) the reply comes back here, else only

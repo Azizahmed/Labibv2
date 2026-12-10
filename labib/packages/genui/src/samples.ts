@@ -5,6 +5,11 @@
 import { cardPart } from './card';
 import { checkProps, type ComponentPart } from './schema';
 
+/** a made-up club's badge for the sample match: a plain shield in two colours, drawn here so the preview needs no file */
+const badge = (fill: string, stripe: string): string => `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 3 43 9v14c0 11-7.6 18.6-19 22C12.600 41.600 5 34 5 23V9z" fill="${fill}"/><path d="M12 18h24M14 28h20" stroke="${stripe}" stroke-width="4" stroke-linecap="round"/></svg>`,
+)}`;
+
 const SAMPLE_PROPS: { id: string; kind: string; props: Record<string, unknown> }[] = [
   {
     id: 'cmp_sample_tasks', kind: 'tasks', props: {
@@ -88,6 +93,25 @@ const SAMPLE_PROPS: { id: string; kind: string; props: Record<string, unknown> }
     },
   },
   {
+    // item 75: a match's score box and the news under it, as an agent answers a routine in Arabic (made-up clubs)
+    id: 'cmp_sample_match', kind: 'match', props: {
+      title: 'نتيجة مباراة الأمس', competition: 'دوري المحترفين · الجولة 12', status: 'finished',
+      home: { name: 'الصقور', logo: badge('#0f766e', '#99f6e4'), score: 3, scorers: [{ name: 'سالم الحربي', minute: '12' }, { name: 'ماجد العتيبي', minute: '45+2', note: 'ركلة جزاء' }, { name: 'سالم الحربي', minute: '78' }] },
+      away: { name: 'النخيل', logo: badge('#b45309', '#fde68a'), score: 1, scorers: [{ name: 'فهد القحطاني', minute: '60' }] },
+      date: 'الثلاثاء 8 ديسمبر 2026، 21:00', venue: 'ملعب المدينة الرياضية، الرياض',
+      source: 'الموقع الرسمي للدوري', url: 'https://league.example/matches/1204',
+    },
+  },
+  {
+    id: 'cmp_sample_news', kind: 'cards', props: {
+      title: 'أخبار الفريق اليوم',
+      items: [
+        { id: 'n1', title: 'المدرب يعلن قائمة مباراة السبت', description: 'القائمة تضم 23 لاعبًا، ويعود الحارس الأساسي بعد غياب مباراتين.', source: 'الموقع الرسمي للنادي', date: '9 ديسمبر 2026', url: 'https://club.example/news/881' },
+        { id: 'n2', title: 'مفاوضات لتجديد عقد قائد الفريق', description: 'مصدر واحد فقط ذكر الخبر، ولم يؤكده النادي.', source: 'صحيفة الملاعب', date: '9 ديسمبر 2026', unconfirmed: true, url: 'https://almalaeb.example/a/5512' },
+      ],
+    },
+  },
+  {
     id: 'cmp_sample_ui', kind: 'ui', props: {
       title: 'Book a call', sendDataModel: true,
       components: [
@@ -108,6 +132,7 @@ const SAMPLE_PROPS: { id: string; kind: string; props: Record<string, unknown> }
 ];
 
 /** The samples as chat parts, checked as the computer checks a bot's. */
+
 export function sampleCards(): ComponentPart[] {
   const ready = SAMPLE_PROPS.map(({ id, kind, props }) => {
     const c = checkProps(kind, props);

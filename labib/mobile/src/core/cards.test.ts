@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { sampleCards, type ChartProps, type InvoiceProps } from '@labib/genui';
 import {
-  cardAhead, cardCall, cardEvents, cardTitle, cardView, chartGeometry, dirOf, formatValue, invoiceView, isPicked, niceTicks, percentOf, pieSlices, statTrend, taskProgress,
+  cardAhead, cardCall, cardEvents, cardTitle, cardView, chartGeometry, dirOf, formatValue, invoiceView, isPicked, matchInitial, matchLogo, niceTicks, percentOf, pieSlices, statTrend, taskProgress,
   type CardPart,
 } from './cards';
 
@@ -15,6 +15,20 @@ describe('a card’s state', () => {
       else if (c.status === 'error') expect(v).toEqual({ state: 'error', message: c.message });
       else expect(v).toMatchObject({ state: 'ready', kind: c.kind });
     }
+  });
+  // item 75: the score box is a kind the phone draws, and a real (long) built-in badge doesn't turn it into words
+  test('a match draws as a match, with a badge the computer built in', () => {
+    const built = `data:image/png;base64,${'A'.repeat(60_000)}`;
+    const v = cardView({ status: 'ready', kind: 'match', props: { home: { name: 'الصقور', logo: built, score: 3 }, away: { name: 'النخيل', score: 1 } }, text: 'words' });
+    expect(v).toMatchObject({ state: 'ready', kind: 'match', props: { status: 'finished' } });
+    expect(matchLogo(built)).toBe(built);
+    expect(matchLogo('https://x.sa/badge.png')).toBe('https://x.sa/badge.png');
+    // never an SVG (React Native's Image draws none) nor anything but https or a built-in picture
+    expect(matchLogo('data:image/svg+xml;base64,PHN2Zz4=')).toBeUndefined();
+    expect(matchLogo('https://x.sa/badge.svg?v=2')).toBeUndefined();
+    expect(matchLogo('http://x.sa/badge.png')).toBeUndefined();
+    expect(matchLogo('/home/labib/badge.png')).toBeUndefined();
+    expect(matchInitial(' الصقور')).toBe('ا');
   });
   test('a kind this version doesn’t know shows in words', () => {
     expect(cardView({ status: 'ready', kind: 'map', props: {}, text: '**Map**' })).toEqual({ state: 'unknown', text: '**Map**' });

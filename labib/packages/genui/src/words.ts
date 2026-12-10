@@ -19,6 +19,9 @@ export const CARD_WORDS = {
     discount: 'Discount',
     tax: (rate: number) => `Tax (${rate}%)`,
     total: 'Total',
+    source: 'Source',
+    unconfirmed: 'Unconfirmed',
+    match: { upcoming: 'Not played yet', live: 'Live', finished: 'Full time', postponed: 'Postponed' },
   },
   ar: {
     loading: 'جارٍ العمل عليها…',
@@ -33,6 +36,9 @@ export const CARD_WORDS = {
     discount: 'الخصم',
     tax: (rate: number) => `الضريبة (${rate}%)`,
     total: 'الإجمالي',
+    source: 'المصدر',
+    unconfirmed: 'غير مؤكد',
+    match: { upcoming: 'لم تُلعب بعد', live: 'مباشر', finished: 'انتهت', postponed: 'مؤجلة' },
   },
 } as const;
 

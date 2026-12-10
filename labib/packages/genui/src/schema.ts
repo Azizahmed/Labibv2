@@ -19,8 +19,14 @@ export type Action = z.infer<typeof ActionSchema>;
 
 const Words = (max: number) => z.string().trim().min(1).max(max);
 const ItemId = z.string().trim().min(1).max(60).describe('Your own id for it (kept across updates, sent back on clicks)');
-/** An image: an https URL, or a picture on this computer by absolute path (home or temp folder), built into the card. */
-const ImageRef = z.string().trim().min(1).max(2048);
+/** the longest picture the computer builds into a card, as a `data:` URL (host.ts: 512 KB of image, in base64) */
+export const IMAGE_DATA_MAX = 720_000;
+/**
+ * An image: an https URL, or a picture on this computer by absolute path (home or temp folder), built into the card as
+ * a `data:` URL. The built-in form is far longer than an address, and the window checks the props again before it
+ * draws: a cap of 2048 on both turned every card with a real picture into its words.
+ */
+const ImageRef = z.string().trim().min(1).max(IMAGE_DATA_MAX).refine((v) => v.length <= 2048 || v.startsWith('data:image/'), 'an address or path of at most 2048 characters');
 
 /** What every kind shares: a heading, a line under it, buttons for the whole card. */
 const Common = {
@@ -101,6 +107,10 @@ export const CardsSchema = z.object({
     price: z.string().trim().max(40).optional(),
     fields: z.array(z.object({ label: Words(40), value: Words(120) })).max(8).optional(),
     url: z.string().trim().url().max(2048).optional().describe('Opens in the browser'),
+    // where a fact came from (item 75): shown as one quiet line under the item, and a mark when it is not confirmed
+    source: z.string().trim().max(80).optional().describe('The source\'s name as the site writes it ("الرياضية", "BBC Sport")'),
+    date: z.string().trim().max(40).optional().describe('The date the source gives it, as you would say it ("9 Dec 2026")'),
+    unconfirmed: z.boolean().optional().describe('true when only one source says it, or the page did not confirm it'),
     actions: z.array(ActionSchema).max(3).optional(),
   })).min(1).max(30),
 });
@@ -136,6 +146,37 @@ export const InvoiceSchema = z.object({
   notes: z.string().trim().max(600).optional(),
 });
 
+/** One side of a match: the club or the player, its badge, its score and who scored. */
+const MatchSide = z.object({
+  name: Words(60),
+  logo: ImageRef.optional().describe('The club\'s badge or flag: an https URL or an absolute path on this computer'),
+  score: z.number().int().min(0).max(999).optional().describe('Left out for a match not played yet'),
+  scorers: z.array(z.object({
+    name: Words(80),
+    minute: z.string().trim().max(12).optional().describe('As the source writes it ("45+2")'),
+    note: z.string().trim().max(24).optional().describe('"pen", "own goal"… in the user\'s language'),
+  })).max(20).optional(),
+});
+/** A match's score box (item 75): two sides with their badges, the score, who scored, when and where. */
+export const MatchSchema = z.object({
+  ...Common,
+  competition: z.string().trim().max(80).optional().describe('The league or cup, and the round ("Roshn Saudi League · Round 12")'),
+  status: z.enum(['upcoming', 'live', 'finished', 'postponed']).default('finished'),
+  minute: z.string().trim().max(12).optional().describe('For a live match, the minute as the source writes it ("67")'),
+  home: MatchSide,
+  away: MatchSide,
+  date: z.string().trim().max(60).optional().describe('When it is or was played, as you would say it ("Tue 8 Dec 2026, 21:00")'),
+  venue: z.string().trim().max(120).optional(),
+  note: z.string().trim().max(200).optional().describe('One line under the score ("4-3 on penalties")'),
+  source: z.string().trim().max(80).optional().describe('The source\'s name as the site writes it'),
+  url: z.string().trim().url().max(2048).optional().describe('The source page; opens in the browser'),
+  unconfirmed: z.boolean().optional().describe('true when only one source gives this score'),
+}).superRefine((m, ctx) => {
+  // a score box with half a score would draw wrong: both sides or neither, and a played match has one
+  if ((m.home.score === undefined) !== (m.away.score === undefined)) ctx.addIssue({ code: 'custom', path: [m.home.score === undefined ? 'home' : 'away', 'score'], message: 'give both sides a score, or neither' });
+  if ((m.status === 'finished' || m.status === 'live') && m.home.score === undefined && m.away.score === undefined) ctx.addIssue({ code: 'custom', path: ['home', 'score'], message: `a ${m.status} match needs both scores (use status "upcoming" for one not played yet)` });
+});
+
 /** Every kind, by the name the bot uses. */
 export const KINDS = {
   tasks: TasksSchema,
@@ -145,6 +186,7 @@ export const KINDS = {
   cards: CardsSchema,
   timeline: TimelineSchema,
   invoice: InvoiceSchema,
+  match: MatchSchema,
   ui: A2uiSurfaceSchema,
 } as const;
 export type Kind = keyof typeof KINDS;
@@ -158,6 +200,7 @@ export type StatsProps = PropsOf<'stats'>;
 export type CardsProps = PropsOf<'cards'>;
 export type TimelineProps = PropsOf<'timeline'>;
 export type InvoiceProps = PropsOf<'invoice'>;
+export type MatchProps = PropsOf<'match'>;
 
 export const isKind = (k: string): k is Kind => Object.hasOwn(KINDS, k);
 

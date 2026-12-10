@@ -303,6 +303,14 @@ Ships in: the cloud computer's image only, installed from Debian, unmodified. La
 
 Licence: GPL-2.0-or-later (poppler) and GPL-2.0 parts from xpdf. Its source is Debian's `poppler` source package (https://sources.debian.org/src/poppler/); the copyright file is `/usr/share/doc/poppler-utils/copyright` in the image.
 
+### Chromium (cloud computer image only)
+
+https://www.chromium.org (Debian's `chromium` package and what it depends on, from the Debian release the image is built on)
+
+Ships in: the cloud computer's image only, installed from Debian, unmodified (`labib/images/computer/setup.sh`). It is the desktop's browser there, and Labib starts the same program without a window, as the agents' user, for the agents' page tools (`labib/packages/webmcp/src/cdp.ts`). It is not in the desktop app or the phone app, which use the browser engine Electron and the phone already have.
+
+Licence: BSD-3-Clause (The Chromium Authors), with parts under other licences (MIT, Apache-2.0, LGPL-2.1-or-later for FFmpeg, and others) listed in `/usr/share/doc/chromium/copyright` in the image. Its source is Debian's `chromium` source package (https://sources.debian.org/src/chromium/).
+
 ### Noto fonts (cloud computer image only)
 
 https://notofonts.github.io (Debian's `fonts-noto-core`: Noto Naskh Arabic, Noto Sans Arabic, Noto Sans, Noto Serif and Noto Sans Mono among others)

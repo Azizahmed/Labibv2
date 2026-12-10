@@ -10,6 +10,7 @@ import {
 } from '@appubot/chat-core';
 import type { FormChange, FormField, QuestionForm } from '@appubot/protocol';
 import { iso } from '../onboarding';
+import { CHAT_WORDS_AR } from './strings'; // the pills of a chat held in Arabic in an English window
 import { goalWhyWords } from './notices'; // the core's pause notes, said the same in the window and in a notification
 
 type Lang = string;
@@ -257,12 +258,25 @@ export function goalNoteWords(note: string | undefined, lang: Lang = getLocale()
 
 /* ---------- the suggestion pills ---------- */
 
-/** A pill's words (chat-core suggestions.ts `say`): in Arabic its own; an ask is sent as it reads. */
-export function suggestionWords(id: SuggestionId, botName: string, lang: Lang = getLocale()): string | undefined {
-  if (!ar(lang)) return undefined;
+/** Arabic letters in what a person wrote: their chat is held in Arabic whatever the window's language. */
+export const writtenInArabic = (text: string | undefined): boolean => !!text && /[\u0600-\u06FF]/.test(text);
+
+/**
+ * A pill's words (chat-core suggestions.ts `say`), Labib's own in both languages (agents and a team, never bots and a
+ * group); an ask is sent as it reads. They are Arabic in an Arabic window, and also when the chat itself is held in
+ * Arabic (`arabicChat`: the person's latest message there) in an English window, whose table has no Arabic loaded.
+ */
+export function suggestionWords(id: SuggestionId, botName: string, lang: Lang = getLocale(), arabicChat = false): string | undefined {
+  const key = `labib.chat.suggest.${id}`;
+  const to = ar(lang) || arabicChat ? 'ar' : lang;
   // an ask is sent to the bot as its message: no isolates in it
-  const bot = id === 'telegram' || id === 'voice' || id === 'teach' ? iso(botName, lang) : botName;
-  return t(`labib.chat.suggest.${id}`, { bot });
+  const bot = id === 'telegram' || id === 'voice' || id === 'teach' ? iso(botName, to) : botName;
+  if (arabicChat && !ar(lang)) {
+    const words = CHAT_WORDS_AR[key];
+    if (words) return words.replace(/\{bot\}/g, bot);
+  }
+  const said = t(key, { bot });
+  return said === key ? undefined : said; // a pill Labib has no words for keeps the core's
 }
 
 /* ---------- the call bar ---------- */

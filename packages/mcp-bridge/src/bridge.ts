@@ -354,9 +354,10 @@ if (apps) {
   });
 }
 
-// LABIB: WebMCP: web pages in a Labib window and the tools they offer; the gateway checks each call (`agent.web`). An
-// AppuBot Cloud computer has no window to open them in, so its bots don't get the tools.
-if (process.env.APPUBOT_CLOUD !== '1') addWebTools(server, async (tool, args) => { await waitConnected(); return client.call('agent.web', { tool, args }); });
+// LABIB: WebMCP: web pages in a Labib window and the tools they offer; the gateway checks each call (`agent.web`). A
+// cloud computer has no window to open them in: there a page opens in a browser without one, and its bots get the page
+// tools (web_open, web_read…) to read the pages themselves (item 75).
+addWebTools(server, async (tool, args) => { await waitConnected(); return client.call('agent.web', { tool, args }); }, { cloud: process.env.APPUBOT_CLOUD === '1' });
 
 const B = botTools;
 const json = (v: unknown) => JSON.stringify(v, null, 2);
@@ -460,6 +461,14 @@ server.registerTool('update_routine', { description: B.update_routine.descriptio
     await waitConnected();
     const r = await client.call('agent.routines.update', { id: routine_id, patch: { ...patch, ...(deliver_to ? { deliverTo: deliver_to } : {}) } });
     return text(`Updated:\n${routineLine(r)}`);
+  } catch (e) { return err(e); }
+});
+// LABIB: run a routine now (item 75): one `agent.routines.run` call; the core decides
+server.registerTool('run_routine', { description: B.run_routine.description, inputSchema: B.run_routine.input.shape }, async ({ routine_id }) => {
+  try {
+    await waitConnected();
+    const r = await client.call('agent.routines.run', { id: routine_id });
+    return text(`Started now:\n${routineLine(r)}\nIts result shows in the chat when the run ends; don't write the result yourself.`);
   } catch (e) { return err(e); }
 });
 server.registerTool('delete_routine', { description: B.delete_routine.description, inputSchema: B.delete_routine.input.shape }, async ({ routine_id }) => {

@@ -1246,6 +1246,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.routines.create': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.routines.update': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.routines.delete': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.routines.run': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.bots.create': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.react': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.vault.list': () => { throw new GatewayError('forbidden', 'Not in the mock'); },

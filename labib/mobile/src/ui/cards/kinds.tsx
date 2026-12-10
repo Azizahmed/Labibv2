@@ -1,13 +1,13 @@
 /**
  * The fixed kinds of card, each drawn from its checked props (@labib/genui's schema.ts), as the desktop draws them
  * (labib/packages/ui/src/genui/kinds.tsx and genui.css) at a phone's width: tasks, a table, stats, option cards, a
- * timeline and an invoice. Logical layout throughout, so a card reads right to left in Arabic; each piece of the
+ * timeline, an invoice and a match's score box. Logical layout throughout, so a card reads right to left in Arabic; each piece of the
  * bot's words sits in its own direction.
  */
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import type { Action, CardsProps, InvoiceProps, StatsProps, TableProps, TasksProps, TimelineProps } from '@labib/genui';
-import { cardEvents, dirOf, formatValue, invoiceView, isNumericFormat, isPicked, numberFormat, statTrend, taskProgress } from '../../core/cards';
+import type { Action, CardsProps, InvoiceProps, MatchProps, StatsProps, TableProps, TasksProps, TimelineProps } from '@labib/genui';
+import { cardEvents, dirOf, formatValue, invoiceView, isNumericFormat, isPicked, matchInitial, matchLogo, numberFormat, statTrend, taskProgress } from '../../core/cards';
 import { haptics } from '../../platform/haptics';
 import { useWords } from '../hooks';
 import { Icon } from '../Icon';
@@ -189,6 +189,21 @@ export function StatsCard({ p }: { p: StatsProps }) {
   );
 }
 
+/* ---------- where a fact came from ---------- */
+
+/** One quiet line under a fact (item 75): the source's name as the site writes it, its date, and a mark when unconfirmed. */
+function SourceLine({ source, date, unconfirmed }: { source?: string; date?: string; unconfirmed?: boolean }) {
+  const { t } = useWords();
+  if (!source && !date && !unconfirmed) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2, marginTop: 4 }}>
+      {source ? <AppText size="note" tone="muted" auto>{`${t('card.source')} ${source}`}</AppText> : null}
+      {date ? <AppText size="note" tone="muted" auto>{date}</AppText> : null}
+      {unconfirmed ? <Pill tone="warning" label={t('card.unconfirmed')} /> : null}
+    </View>
+  );
+}
+
 /* ---------- option cards ---------- */
 
 export function CardsCard({ p }: { p: CardsProps }) {
@@ -220,6 +235,7 @@ export function CardsCard({ p }: { p: CardsProps }) {
                   ))}
                 </View>
               ) : null}
+              <SourceLine source={it.source} date={it.date} unconfirmed={it.unconfirmed} />
               {it.url ? (
                 <Pressable accessibilityRole="link" onPress={() => env.openUrl(it.url!)} hitSlop={10} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
                   <AppText size="note" tone="link">{t('card.open')} ↗</AppText>
@@ -331,7 +347,78 @@ export function InvoiceCard({ p }: { p: InvoiceProps }) {
   );
 }
 
+/* ---------- a match's score box ---------- */
+
+const MATCH_TONE: Record<MatchProps['status'], PillTone> = { finished: 'success', live: 'danger', upcoming: 'muted', postponed: 'warning' };
+
+/**
+ * A match's score box, as the desktop's `MatchCard`: the home side at the start, the score in the middle, the away
+ * side at the end (the row follows the card's direction, so in Arabic the home side is on the right with its own
+ * score beside it), who scored under each side, then when, where and the source.
+ */
+export function MatchCard({ p }: { p: MatchProps }) {
+  const align = useAlign();
+  const env = useCardEnv();
+  const { t } = useWords();
+  const s = useStyles();
+  const played = p.home.score !== undefined && p.away.score !== undefined;
+  const side = (sd: MatchProps['home']) => {
+    const logo = matchLogo(sd.logo);
+    return (
+      <View style={s.matchSide}>
+        {logo
+          ? <Image source={{ uri: logo }} style={s.matchLogo} resizeMode="contain" accessibilityIgnoresInvertColors />
+          : <View style={[s.matchLogo, s.matchNoLogo]}><AppText weight="semibold" tone="fg2" style={{ fontSize: 20, lineHeight: 26 }}>{matchInitial(sd.name)}</AppText></View>}
+        <AppText weight="semibold" auto numberOfLines={2} style={{ textAlign: 'center' }}>{sd.name}</AppText>
+      </View>
+    );
+  };
+  const goals = (sd: MatchProps['home'], end?: boolean) => (
+    <View style={{ flex: 1, gap: 2, alignItems: end ? 'flex-end' : 'flex-start' }}>
+      {sd.scorers?.map((g, i) => (
+        <AppText key={i} size="small" auto>{g.name}<AppText size="small" tone="muted">{`${g.minute ? ` ${g.minute}′` : ''}${g.note ? ` (${g.note})` : ''}`}</AppText></AppText>
+      ))}
+    </View>
+  );
+  return (
+    <View style={{ gap: space.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+        {p.competition ? <AppText size="note" tone="muted" auto style={[{ flex: 1 }, align(p.competition)]}>{p.competition}</AppText> : <View />}
+        <Pill tone={MATCH_TONE[p.status]} label={`${t(`card.match.${p.status}` as never)}${p.status === 'live' && p.minute ? ` ${p.minute}′` : ''}`} />
+      </View>
+      <View style={s.matchRow} accessibilityLabel={played ? `${p.home.name} ${p.home.score}, ${p.away.name} ${p.away.score}` : `${p.home.name}, ${p.away.name}`}>
+        {side(p.home)}
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          {played ? <AppText weight="bold" style={s.matchScore}>{String(p.home.score)}</AppText> : null}
+          <AppText tone="muted" style={s.matchScore}>–</AppText>
+          {played ? <AppText weight="bold" style={s.matchScore}>{String(p.away.score)}</AppText> : null}
+        </View>
+        {side(p.away)}
+      </View>
+      {p.note ? <AppText size="small" tone="fg2" auto style={{ textAlign: 'center' }}>{p.note}</AppText> : null}
+      {p.home.scorers?.length || p.away.scorers?.length ? <View style={{ flexDirection: 'row', gap: space.md }}>{goals(p.home)}{goals(p.away, true)}</View> : null}
+      {p.date || p.venue ? (
+        <View style={{ gap: 2 }}>
+          {p.date ? <AppText size="note" tone="muted" auto style={align(p.date)}>{p.date}</AppText> : null}
+          {p.venue ? <AppText size="note" tone="muted" auto style={align(p.venue)}>{p.venue}</AppText> : null}
+        </View>
+      ) : null}
+      <SourceLine source={p.source} unconfirmed={p.unconfirmed} />
+      {p.url ? (
+        <Pressable accessibilityRole="link" onPress={() => env.openUrl(p.url!)} hitSlop={10} style={{ alignSelf: 'flex-start' }}>
+          <AppText size="note" tone="link">{t('card.open')} ↗</AppText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 const useStyles = makeStyles((t) => ({
+  matchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14, paddingHorizontal: space.md, borderRadius: radius.controlLg, backgroundColor: t.c.surface2 },
+  matchSide: { flex: 1, alignItems: 'center', gap: space.sm },
+  matchLogo: { width: 52, height: 52 },
+  matchNoLogo: { borderRadius: 26, backgroundColor: t.c.surface3, alignItems: 'center', justifyContent: 'center' },
+  matchScore: { fontSize: 30, lineHeight: 38 },
   progress: { height: 4, borderRadius: 4, backgroundColor: t.c.surface2, overflow: 'hidden' },
   progressFill: { height: 4, borderRadius: 4, backgroundColor: t.c.accent },
   task: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: 10 },
