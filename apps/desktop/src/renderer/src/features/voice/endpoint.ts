@@ -8,12 +8,18 @@ import type { Settings } from '@appubot/protocol';
 import { VOICE_PCM_RATE, findVoiceModel } from '@appubot/protocol';
 import { isNoise, speechWords } from './bargeIn';
 
-/** quiet that ends a turn after a finished sentence, and after one left open (or nothing heard yet) */
-export const END_SENTENCE_MS = 700;
-export const END_OPEN_MS = 1500;
+/**
+ * quiet that ends a turn after a finished sentence, and after one left open (or nothing heard yet). LABIB: the
+ * finished one is short (it was 700 and 900 ms): the hearing model ends a finished sentence with its mark and leaves
+ * an unfinished phrase bare, in Arabic too (Cohere Transcribe 2 Nano, measured 2026-12-10: «ما هو الطقس اليوم في»
+ * comes back without one, «ما هي عاصمة فرنسا؟» with it), its words are there about half a second after the last
+ * sound, and a turn ended too soon is taken back anyway (`GRACE_MS`: speech soon after goes on with it).
+ */
+export const END_SENTENCE_MS = 450;
+export const END_OPEN_MS = 1300;
 /** the same for Whisper or a language other than English (slower speech, slower words) */
-export const END_SENTENCE_CAREFUL_MS = 900;
-export const END_OPEN_CAREFUL_MS = 1800;
+export const END_SENTENCE_CAREFUL_MS = 500;
+export const END_OPEN_CAREFUL_MS = 1500;
 /** a turn or segment this far below your own voice (smoothed dBFS) is not speech */
 export const QUIET_MARGIN_DB = 25;
 /** the same before your voice level is learned */

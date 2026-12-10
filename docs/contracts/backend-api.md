@@ -267,12 +267,17 @@ found on the server from the token and the ids on record).
 |---|---|---|---|
 | `GET /v1/voice/allowance` | S or C | | `CloudVoiceAllowanceSchema`: `{ available, remainingSeconds, free{seconds,usedSeconds}, plan?{seconds,usedSeconds,renewsAt}, bought{seconds,usedSeconds}, extraHour: CloudPrice }` |
 | `POST /v1/voice/speak` | S or C | `CloudVoiceSpeakRequestSchema` `{ text (<= 4000 chars), language? }` | `CloudVoiceSpeakResponseSchema` `{ audio (base64 PCM16 mono), sampleRate, durationMs, allowance }` |
+| `POST /v1/voice/speak/stream` | S or C | the same | `application/x-ndjson`, written while the audio is made: `{ audio (base64 PCM16 mono), sampleRate }` lines in order, then `{ done: true, durationMs, cut?, allowance, timing? }` (`CloudVoiceStreamLineSchema`). Refused before any audio exactly as `/voice/speak` (its status and error); a failure after is an `{ error }` line. The app closing the connection stops the voice |
+| `POST /v1/voice/warm` | S or C | `{ language? }` | `{ ok: true }`: a call is on, so a session is set up ahead for the next reading (only for a payer with minutes left); nothing is counted |
 | `POST /v1/voice/checkout` | S | | `{ checkoutUrl }`: EdfaPay's hosted page for one more hour (`VOICE_HOUR_HALALAS`, SAR 10); the paid webhook adds 3600 s (`voice_purchases`) |
 
 Counting: every account has `VOICE_FREE_SECONDS` (900) once. A reading's seconds are taken from the plan's month first (`plans.ts` `voiceHoursMonthly`: starter 2, pro 5, max 10, ultra 20, team 5, business 10,
 scale 20, the owner's decision of 2026-12-10), then the free minutes, then bought hours. A team's plan hours are counted on a `voice_usage` row of the team's own id; what they don't cover
 comes from the team owner's account row (free, then bought), whose own plan count is left alone. A reading that passes the end is charged up to what was left and the next is refused. Errors: `voice_allowance_ended` (402) when nothing
 is left; `voice_unavailable` (503) when no speech provider is configured (`SPEECH_PROVIDER=none`) or the provider fails (nothing is charged). At most 3 readings run at once per account.
+Speed (2026-12-10): a reading's Gemini Live session is opened ahead of time, by `/voice/warm` and after every reading for 45 s (`KEEP_WARM_MS`), so a sentence only sends its words; a session still
+reads one turn and is closed. A streamed reading that is stopped (the person talked over the reply and the app hung up) is charged for the audio the voice had produced until then, which can be
+a little more than was played; the server never takes the app's word for what played. One log line per reading holds its sizes and times (session ready ahead or opened now, ready, first audio, all), never its words.
 Not checked live: the Gemini Live adapter (`adapters/speech/gemini.ts`, written from the documented `BidiGenerateContent` WebSocket API and tested against a fake socket), the EdfaPay charge
 for an hour, and `Repo.voiceCharge` on PostgreSQL (tested on the memory repository).
 

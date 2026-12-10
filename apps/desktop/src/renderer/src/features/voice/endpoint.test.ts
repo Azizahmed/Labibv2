@@ -24,7 +24,12 @@ describe('endpoint', () => {
     expect(endQuietMs(null, false)).toBe(END_OPEN_MS);
     expect(endQuietMs('हो गया।', true)).toBe(END_SENTENCE_CAREFUL_MS);
     expect(endQuietMs('आपका नाम के आपका', true)).toBe(END_OPEN_CAREFUL_MS);
-    expect([END_SENTENCE_MS, END_OPEN_MS, END_SENTENCE_CAREFUL_MS, END_OPEN_CAREFUL_MS]).toEqual([700, 1500, 900, 1800]);
+    // LABIB: a finished sentence ends the turn in about half a second (it was 700 and 900 ms); an open one still waits
+    expect([END_SENTENCE_MS, END_OPEN_MS, END_SENTENCE_CAREFUL_MS, END_OPEN_CAREFUL_MS]).toEqual([450, 1300, 500, 1500]);
+    // as the hearing model writes Arabic: a finished question carries its mark, a phrase left open carries none
+    expect(endQuietMs('ما هي عاصمة فرنسا؟', true)).toBe(500);
+    expect(endQuietMs('اشرح لي كيف تعمل الطاقة الشمسية باختصار.', true)).toBe(500);
+    expect(endQuietMs('ما هو الطقس اليوم في', true)).toBe(1500);
     expect(carefulHearing({ sttModel: 'whisper-turbo', language: 'auto' })).toBe(true);
     expect(carefulHearing({ sttModel: 'parakeet-tdt-0.6b-v3', language: 'de' })).toBe(true);
     expect(carefulHearing({ sttModel: 'parakeet-tdt-0.6b-v3', language: 'en' })).toBe(false);

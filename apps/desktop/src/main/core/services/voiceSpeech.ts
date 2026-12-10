@@ -11,7 +11,7 @@
  * - **A local voice** has a slot (`VOICE_OFFER.tts`, empty today): `VoiceService.read` reads with one when the server can't.
  */
 import { CloudApi } from '@appubot/client';
-import { VOICE_SPEAK_MAX_CHARS, type CloudVoiceAllowance, type SpeechLanguage, type VoiceAllowance, type VoiceSpeechWhy } from '@appubot/protocol';
+import { VOICE_SPEAK_MAX_CHARS, type CloudVoiceAllowance, type CloudVoiceTiming, type SpeechLanguage, type VoiceAllowance, type VoiceSpeechWhy } from '@appubot/protocol';
 import { speechLanguage, speechText } from '@appubot/chat-core';
 import { voiceSpeechWhy } from '@labib/ui/voiceSpeech';
 import type { CoreCtx } from '../context';
@@ -20,6 +20,21 @@ import type { Reading, SpeakInput } from './voice';
 
 /** how long the server's last answer about the allowance is told again without asking */
 const ALLOWANCE_FRESH_MS = 60_000;
+/** a server without streamed readings (one from before) is asked for one again after this long */
+const NO_STREAM_MS = 10 * 60_000;
+/** the server is asked to get its voice ready at most this often while a call is on */
+const WARM_EVERY_MS = 15_000;
+
+/** A reading streamed from the server: what it came to, and how long the waits were. */
+export interface StreamedReading {
+  words: string;
+  language: SpeechLanguage;
+  durationMs: number;
+  /** it ended before its words did (stopped here, or the voice broke off) */
+  cut?: boolean;
+  /** this computer's wait for the first audio and the last; the server's own times when it sent them */
+  timing: { server?: CloudVoiceTiming; firstMs: number | null; totalMs: number };
+}
 
 /** why a call to the server failed, as the apps name it (`off`: the server said speech isn't set up) */
 export function speechWhy(e: unknown, last?: CloudVoiceAllowance): VoiceSpeechWhy {
@@ -76,13 +91,95 @@ export class VoiceSpeechService {
       this.note(r.allowance, r.allowance.remainingSeconds <= 0 ? 'allowance' : undefined);
       return { reading: { pcm16, sampleRate: r.sampleRate, durationMs: Math.round((pcm16.length / r.sampleRate) * 1000), language }, words };
     } catch (e) {
-      const why = speechWhy(e, this.last);
-      this.ctx.log.warn(`voice: the reply wasn’t spoken (${why}): ${errMsg(e)}`);
-      // the minutes ran out: nothing is left, whatever was last told
-      if (why === 'allowance' && this.last) this.last = { ...this.last, remainingSeconds: 0 };
-      this.note(this.last, why);
-      throw new RpcError('voice_unavailable', voiceSpeechWhy(this.language(), why), { why });
+      throw this.refused(e);
     }
+  }
+
+  /**
+   * The same reading heard while it is made: each piece goes to `onAudio` as the server sends it. `signal` aborted
+   * (the person talked over the reply): the connection closes, the server stops its voice and counts what it had
+   * made, and this answers `cut` with what had arrived. Fails as `read` does when nothing could be spoken. A server
+   * from before has no streamed readings: the whole reading is asked for and handed on in one piece.
+   */
+  async readStream(o: SpeakInput, onAudio: (pcm16: Int16Array, sampleRate: number) => void, signal: AbortSignal): Promise<StreamedReading> {
+    const words = cut(speechText(o.text), VOICE_SPEAK_MAX_CHARS);
+    if (!words) throw new RpcError('invalid_params', 'There are no words to read in that text.');
+    const language: SpeechLanguage = o.language ?? speechLanguage(words, 'en');
+    const t0 = Date.now();
+    let firstMs: number | null = null;
+    let samples = 0;
+    let rate = 24_000;
+    const piece = (bytes: Uint8Array, sampleRate: number): void => {
+      const even = bytes.byteLength & ~1;
+      if (!even || signal.aborted) return;
+      // a copy: the bytes may sit at an odd offset
+      const pcm16 = new Int16Array(new Uint8Array(bytes.subarray(0, even)).buffer);
+      firstMs ??= Date.now() - t0;
+      samples += pcm16.length;
+      rate = sampleRate;
+      onAudio(pcm16, sampleRate);
+    };
+    const heard = () => Math.round((samples / rate) * 1000);
+    try {
+      if (!this.signedIn()) throw new RpcError('signed_out', 'Sign in to Labib first.');
+      if (Date.now() - this.noStreamAt < NO_STREAM_MS) return await this.whole(o, words, language, onAudio, t0);
+      try {
+        const done = await this.ask((api) => api.voiceSpeakStream({ text: words, language }, piece, { timeoutMs: o.live ? 25_000 : 50_000, signal }));
+        this.note(done.allowance, done.allowance.remainingSeconds <= 0 ? 'allowance' : undefined);
+        if (!samples && !signal.aborted) throw new RpcError('voice_unavailable', 'The answer held no audio.');
+        return { words, language, durationMs: heard(), ...(done.cut || signal.aborted ? { cut: true } : {}), timing: { ...(done.timing ? { server: done.timing } : {}), firstMs, totalMs: Date.now() - t0 } };
+      } catch (e) {
+        // stopped here: what arrived is the reading (the server counts what it made, and says so at the next ask)
+        if (signal.aborted) { this.lastAt = 0; return { words, language, durationMs: heard(), cut: true, timing: { firstMs, totalMs: Date.now() - t0 } }; }
+        if (e instanceof RpcError && e.code === 'not_found' && !samples) {
+          this.noStreamAt = Date.now();
+          this.ctx.log.info('voice: the server has no streamed readings yet; asking for whole ones');
+          return await this.whole(o, words, language, onAudio, t0);
+        }
+        // it broke off after audio was heard: the reading is short, not failed
+        if (samples) { this.ctx.log.warn(`voice: the reading broke off after ${heard()} ms: ${errMsg(e)}`); this.lastAt = 0; return { words, language, durationMs: heard(), cut: true, timing: { firstMs, totalMs: Date.now() - t0 } }; }
+        throw e;
+      }
+    } catch (e) {
+      throw this.refused(e);
+    }
+  }
+
+  /** a whole reading from a server without streamed ones, handed on in one piece */
+  private async whole(o: SpeakInput, words: string, language: SpeechLanguage, onAudio: (pcm16: Int16Array, sampleRate: number) => void, t0: number): Promise<StreamedReading> {
+    const r = await this.ask((api) => api.voiceSpeak({ text: words, language }, o.live ? 25_000 : 50_000));
+    const bytes = Buffer.from(r.audio, 'base64');
+    const even = bytes.byteLength & ~1;
+    if (!even) throw new RpcError('voice_unavailable', 'The answer held no audio.');
+    const pcm16 = new Int16Array(new Uint8Array(bytes.subarray(0, even)).buffer);
+    this.note(r.allowance, r.allowance.remainingSeconds <= 0 ? 'allowance' : undefined);
+    const ms = Date.now() - t0;
+    onAudio(pcm16, r.sampleRate);
+    return { words, language, durationMs: Math.round((pcm16.length / r.sampleRate) * 1000), timing: { firstMs: ms, totalMs: ms } };
+  }
+
+  /** when the server last said it has no streamed readings */
+  private noStreamAt = 0;
+  private warmedAt = 0;
+
+  /**
+   * A call is on: the server gets its voice ready for the next reading in `language`, so the first sentence doesn't
+   * wait for a session to open. Asked at most every `WARM_EVERY_MS`; never fails and counts nothing.
+   */
+  warm(language?: string): void {
+    if (!this.signedIn() || Date.now() - this.warmedAt < WARM_EVERY_MS) return;
+    this.warmedAt = Date.now();
+    void this.ask((api) => api.voiceWarm(language)).catch(() => undefined);
+  }
+
+  /** a failed reading as the apps hear of it: `voice_unavailable` with why, noted for `voice.allowance` */
+  private refused(e: unknown): RpcError {
+    const why = speechWhy(e, this.last);
+    this.ctx.log.warn(`voice: the reply wasn’t spoken (${why}): ${errMsg(e)}`);
+    // the minutes ran out: nothing is left, whatever was last told
+    if (why === 'allowance' && this.last) this.last = { ...this.last, remainingSeconds: 0 };
+    this.note(this.last, why);
+    return new RpcError('voice_unavailable', voiceSpeechWhy(this.language(), why), { why });
   }
 
   /** `voice.allowance`: never fails; `why` says what is in the way */

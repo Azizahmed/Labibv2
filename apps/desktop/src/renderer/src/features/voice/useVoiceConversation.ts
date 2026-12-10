@@ -198,6 +198,7 @@ class Session {
         this.speakError = null;
         set({ phase: 'speaking', said: text });
       },
+      arrived: (owner) => { if (owner === this.reply?.id) this.reply.clock?.mark('audioIn'); }, // LABIB
       idle: (owner) => { if (owner === this.reply?.id) this.readingPaused(); },
       error: (owner, message) => {
         if (!this.owners.has(owner)) return;

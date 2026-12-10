@@ -68,7 +68,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
-  'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
+  'voice.status', 'voice.transcribe', 'voice.speak', 'voice.speak.stop', 'voice.warm', 'voice.convert',
   // LABIB: how many spoken minutes are left (buying an hour stays with the owner: `voice.allowance.buy`)
   'voice.allowance',
   // LABIB: My tasks: a limited member's own and the team's shared ones only (labib/packages/tasks decides which)
@@ -895,8 +895,17 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // LABIB: spoken replies from Labib's server (services/voiceSpeech.ts)
     'voice.allowance': (p) => s.voice.speech.allowance(p.refresh),
     'voice.allowance.buy': () => s.voice.speech.buy(),
-    'voice.speak': async (p) => {
+    'voice.speak.stop': (p) => { s.voice.stopStream(p.stream); return { ok: true as const }; }, // LABIB
+    'voice.speak': async (p, cx) => {
       const o = { text: p.text, language: p.language, voice: p.voice, live: p.live, /* LABIB: its own voice */ botId: p.botId };
+      // LABIB: a call's reading goes to the asking connection piece by piece while Labib's server makes it
+      const conn = cx.conn;
+      if (p.stream && conn && p.format === 'wav' && !p.messageId && s.voice.streamsReadings()) {
+        const id = p.stream;
+        const send = conn.send as unknown as (event: 'voice.speak.audio', payload: { stream: string; seq: number; audio: string; sampleRate: number }) => boolean | void;
+        const r = await s.voice.speakStreamed(o, id, (seq, pcm16, sampleRate) => send('voice.speak.audio', { stream: id, seq, audio: Buffer.from(pcm16.buffer, pcm16.byteOffset, pcm16.byteLength).toString('base64'), sampleRate }) !== false);
+        return { audio: '', mimeType: 'audio/wav' as const, durationMs: r.durationMs, language: r.language, streamed: true, ...(r.cut ? { cut: true } : {}), timing: r.timing };
+      }
       const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language, /* LABIB: the cloud provider failed */ ...(r.notice ? { notice: r.notice } : {}) });
       // a reading kept on a message is OGG whatever was asked: every client plays it again
       if (p.threadId && p.messageId) {

@@ -223,11 +223,99 @@ describe('speaking: Labib’s server reads replies aloud', () => {
   });
 });
 
+describe('speaking in a call: the reading is heard while it is made', () => {
+  /** a streamed reading: the pieces as they came, with when (ms since asked) */
+  async function streamed(voice: Awaited<ReturnType<typeof boot>>, text: string, o: { id?: string; stopAfter?: number } = {}) {
+    const t0 = Date.now();
+    const pieces: { seq: number; samples: number; rate: number; at: number }[] = [];
+    const id = o.id ?? 'sp_test0001';
+    const r = await voice.speakStreamed({ text, live: true }, id, (seq, pcm16, sampleRate) => {
+      pieces.push({ seq, samples: pcm16.length, rate: sampleRate, at: Date.now() - t0 });
+      if (o.stopAfter && pieces.length >= o.stopAfter) voice.stopStream(id);
+      return true;
+    });
+    return { r, pieces, ms: Date.now() - t0 };
+  }
+
+  it('hands the first audio on long before the reading is over, on a voice as slow as a real one', async () => {
+    const voice = await boot();
+    // a session takes 150 ms to open, the first audio comes 100 ms after the words, audio is made at twice real time
+    fake.tune({ voiceSlow: { openMs: 150, firstMs: 100, pace: 2 } });
+    fake.voice.seconds = 2;
+    const { r, pieces, ms } = await streamed(voice, 'عاصمة فرنسا هي باريس.');
+    expect(pieces.map((p) => p.seq)).toEqual(pieces.map((_, i) => i));
+    expect(pieces.reduce((n, p) => n + p.samples, 0)).toBe(48_000);
+    expect(r).toMatchObject({ durationMs: 2000, language: 'ar', timing: { server: { warm: false } } });
+    expect(r.cut).toBeUndefined();
+    // the whole reading took over a second to make; its first piece was here in about a quarter of one
+    expect(ms).toBeGreaterThan(1150);
+    expect(pieces[0]!.at).toBeLessThan(600);
+    expect(r.timing.firstMs).toBeLessThan(600);
+    expect(fake.requests.filter((x) => x.path === '/voice/speak/stream').map((x) => x.body)).toEqual([{ text: 'عاصمة فرنسا هي باريس.', language: 'ar' }]);
+    // the minutes are counted there and told here
+    expect((await voice.speech.allowance()).allowance!.remainingSeconds).toBe(898);
+  });
+
+  it('asks the server to get its voice ready while a call is on, so the next sentence waits for no session', async () => {
+    const voice = await boot({ deps: { systemLanguage: () => 'ar-SA' } });
+    fake.tune({ voiceSlow: { openMs: 300, firstMs: 20, pace: 50 } });
+    fake.voice.seconds = 0.5;
+    // voice mode's own call, every 20 s while it is open
+    await voice.warm('voice');
+    await new Promise((res) => setTimeout(res, 350));
+    expect(fake.requests.filter((x) => x.path === '/voice/warm').map((x) => x.body)).toEqual([{ language: 'ar' }]);
+    const first = await streamed(voice, 'أهلًا بك.');
+    expect(first.r.timing.server).toMatchObject({ warm: true });
+    expect(first.pieces[0]!.at).toBeLessThan(250);
+    // asked again at once, the server is not: once every while is enough
+    await voice.warm('voice');
+    expect(fake.requests.filter((x) => x.path === '/voice/warm').length).toBe(1);
+  });
+
+  it('stops the server’s voice when the reading is stopped, and only what was made is counted', async () => {
+    const voice = await boot();
+    fake.tune({ voiceSlow: { openMs: 0, firstMs: 0, pace: 5 } });
+    fake.voice.seconds = 30;
+    const { r, pieces } = await streamed(voice, 'جواب طويل جدًا.', { stopAfter: 3 });
+    expect(r.cut).toBe(true);
+    expect(pieces.length).toBeLessThan(10);
+    expect(r.durationMs).toBeLessThan(1000);
+    await new Promise((res) => setTimeout(res, 100));
+    const left = (await voice.speech.allowance(true)).allowance!.remainingSeconds;
+    expect(left).toBeGreaterThan(895);
+    expect(left).toBeLessThan(900);
+  });
+
+  it('asks a server from before for the whole reading and hands it on in one piece', async () => {
+    const voice = await boot();
+    fake.tune({ voiceStream: false });
+    fake.voice.seconds = 1;
+    const a = await streamed(voice, 'مرحبًا.');
+    expect(a.pieces.map((p) => p.samples)).toEqual([24_000]);
+    expect(a.r.durationMs).toBe(1000);
+    // and doesn't ask for a stream again for a while
+    await streamed(voice, 'مرحبًا.', { id: 'sp_test0002' });
+    expect(fake.requests.filter((x) => x.path === '/voice/speak/stream').length).toBe(1);
+    expect(fake.requests.filter((x) => x.path === '/voice/speak').length).toBe(2);
+  });
+
+  it('refuses as the whole reading does when the minutes are gone or nobody is signed in: the call writes the reply instead', async () => {
+    const voice = await boot();
+    fake.voice.usedSeconds = 900;
+    const e = await streamed(voice, 'مرحبًا.').catch((x: unknown) => x as { code: string; data: { why: string } });
+    expect(e).toMatchObject({ code: 'voice_unavailable', data: { why: 'allowance' } });
+    await core.services.cloudAccount.signOut();
+    const out = await streamed(voice, 'مرحبًا.', { id: 'sp_test0003' }).catch((x: unknown) => x as { code: string; data: { why: string } });
+    expect(out).toMatchObject({ code: 'voice_unavailable', data: { why: 'signed_out' } });
+  });
+});
+
 describe('who may ask', () => {
   const cx = (role: 'owner' | 'full' | 'limited' | 'agent', member = false) => ({ role, deviceId: role === 'owner' ? 'desktop' : 'd1', ...(member ? { member: { id: 'm1' } } : {}) }) as never;
   it('lets a limited phone read the allowance and speak, and only the owner buy an hour', () => {
     expect(() => checkRole('voice.allowance', {}, cx('limited'))).not.toThrow();
     expect(() => checkRole('voice.speak', {}, cx('limited'))).not.toThrow();
+    expect(() => checkRole('voice.speak.stop', {}, cx('limited'))).not.toThrow();
     expect(() => checkRole('voice.allowance.buy', {}, cx('owner'))).not.toThrow();
     expect(() => checkRole('voice.allowance.buy', {}, cx('full'))).not.toThrow();
     for (const who of [cx('limited'), cx('agent'), cx('full', true)]) expect(() => checkRole('voice.allowance.buy', {}, who)).toThrow(/not allowed/);

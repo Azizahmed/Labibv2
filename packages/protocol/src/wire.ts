@@ -15,7 +15,7 @@ import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
 import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'; // LABIB: sharing an agent
 import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
-import { CloudGatewayEvents, CloudGatewayMethods, VoiceAllowanceSchema } from './cloud';
+import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1641,13 +1641,26 @@ export const Methods = {
       format: z.enum(['ogg', 'wav']).default('ogg'), live: z.boolean().default(false),
       /** LABIB: the bot whose reply this is, for its own voice (`Bot.voice`) when nothing ties the reading to a message (a call) */
       botId: Id.optional(),
+      /**
+       * LABIB: a call's reading, heard while it is made: an id the caller makes up. The audio then comes to this
+       * connection as `voice.speak.audio` events with that id, in order, and the answer (once the reading is over)
+       * says `streamed` with an empty `audio`. Only with `format: 'wav'` and no message; a computer that can't (one
+       * from before, or one whose voice isn't Labib's server) answers with the whole `audio` as ever.
+       */
+      stream: z.string().min(8).max(64).optional(),
     }),
     result: z.object({
       audio: z.string(), mimeType: z.enum(['audio/ogg', 'audio/wav']), durationMs: z.number(), language: SpeechLanguage, file: FileAttachmentSchema.optional(),
       /** LABIB: the cloud provider failed and this computer read it instead (contract 3): one line, in the computer's language */
       notice: z.string().optional(),
+      /** LABIB: the audio went out as `voice.speak.audio` events (`stream`); `cut`: it ended before its words did */
+      streamed: z.boolean().optional(), cut: z.boolean().optional(),
+      /** LABIB: how the reading went, for the call's timing line: the server's own times, and this computer's wait for the first audio and the last (ms) */
+      timing: z.object({ server: CloudVoiceTimingSchema.optional(), firstMs: z.number().nullable(), totalMs: z.number() }).optional(),
     }),
   },
+  /** LABIB: stop a streamed reading (the person talked over it): no more audio comes, and the server counts what it had made */
+  'voice.speak.stop': { params: z.object({ stream: z.string().min(8).max(64) }), result: z.object({ ok: z.literal(true) }) },
   /**
    * A stored recording or reading (a `voice` part's file: OGG/Opus, WebM, anything this computer decodes; a WAV is
    * answered as it is) as a WAV file this computer makes once and keeps (the same one answered next time), for a
@@ -1784,6 +1797,11 @@ export const Events = {
   'voice.status': VoiceStatusSchema,
   /** LABIB: the spoken-replies allowance moved (a reading was counted, an hour was bought, the account changed) */
   'voice.allowance': VoiceAllowanceSchema,
+  /**
+   * LABIB: the next piece of a streamed reading (`voice.speak`'s `stream`), to the connection that asked only:
+   * base64 of 16-bit little-endian mono PCM at `sampleRate`, `seq` from 0.
+   */
+  'voice.speak.audio': z.object({ stream: z.string(), seq: z.number().int().nonnegative(), audio: z.string(), sampleRate: z.number().int().positive() }),
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
   // LABIB: a bot's pages in the Labib browser changed (opened, closed, title, address, loading, busy, docked) or a site

@@ -51,6 +51,15 @@ export interface FakeCloudFile {
   notice?: number;
   /** the signed-in account's address (default you@example.com) */
   email?: string;
+  /**
+   * LABIB: spoken replies as slow as a real voice, to measure a call with: a session takes `openMs` to open unless
+   * one was made ready ahead (`/voice/warm`, and after each reading), the first audio comes `firstMs` after the words,
+   * and audio is made at `pace` times real time. `voiceStream: false`: a server from before, without streamed readings.
+   */
+  voiceSlow?: { openMs: number; firstMs: number; pace: number };
+  voiceStream?: boolean;
+  /** false: no session is ever ready ahead (every reading opens its own), as before the voice was kept ready */
+  voiceSpare?: boolean;
   /** the team states: Acme's plan, its seats and its name (default team, 3, Acme) */
   team?: CloudWorkPlanId;
   seats?: number;
@@ -153,6 +162,9 @@ export class CloudFakeBackend {
     }
     this.fetch = (async (input: string | URL | Request, init?: RequestInit) => this.handle(input, init)) as typeof fetch;
   }
+
+  /** LABIB: the file's knobs turned from a test (`voiceSlow`, `voiceStream`) */
+  tune(patch: Partial<FakeCloudFile>): void { this.file = { ...this.file, ...patch }; }
 
   close(): void {
     if (this.o.file) unwatchFile(this.o.file);
@@ -446,9 +458,56 @@ export class CloudFakeBackend {
       const text = String((body as { text?: unknown } | undefined)?.text ?? '');
       const rate = 24_000;
       const pcm = new Int16Array(Math.round((v.seconds ?? Math.max(0.5, text.length / 15)) * rate));
+      // as slow as a real voice when asked: the whole reading is made before any of it is answered
+      const slow = this.file.voiceSlow;
+      if (slow) await new Promise((r) => setTimeout(r, this.takeSession().waitMs + slow.firstMs + ((pcm.length / rate) * 1000) / slow.pace));
       for (let i = 0; i < pcm.length; i++) pcm[i] = Math.round(1200 * Math.sin((2 * Math.PI * 220 * i) / rate));
       v.usedSeconds = Math.min(v.freeSeconds + v.boughtSeconds, v.usedSeconds + pcm.length / rate);
       return this.json(200, { audio: Buffer.from(pcm.buffer).toString('base64'), sampleRate: rate, durationMs: Math.round((pcm.length / rate) * 1000), allowance: this.voiceAllowance() });
+    }
+    // LABIB: the same reading as lines while it is made, and the voice made ready ahead (labib/server's routes)
+    if (path === '/voice/warm' && method === 'POST') { this.spareAt = Math.min(this.spareAt, this.now() + (this.file.voiceSlow?.openMs ?? 0)); return this.json(200, { ok: true }); }
+    if (path === '/voice/speak/stream' && method === 'POST') {
+      const v = this.voice;
+      if (this.file.voiceStream === false) return this.error(404, 'not_found', 'Not found.');
+      if (v.fail) return this.error(v.fail.status, v.fail.code, 'Spoken replies can’t be reached right now.');
+      if (!v.available) return this.error(503, 'voice_unavailable', 'Spoken replies aren’t turned on.');
+      if (this.voiceAllowance().remainingSeconds <= 0) return this.error(402, 'voice_allowance_ended', 'Your spoken replies are used up.');
+      const text = String((body as { text?: unknown } | undefined)?.text ?? '');
+      const rate = 24_000;
+      const total = Math.round((v.seconds ?? Math.max(0.5, text.length / 15)) * rate);
+      const slow = this.file.voiceSlow;
+      const t0 = this.now();
+      const { warm, waitMs } = this.takeSession();
+      const signal = init?.signal ?? undefined;
+      const enc = new TextEncoder();
+      const sleep = (ms: number) => new Promise<void>((r) => { if (ms <= 0 || signal?.aborted) { r(); return; } const t = setTimeout(r, ms); signal?.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); });
+      const lines = new ReadableStream<Uint8Array>({
+        start: async (out) => {
+          const put = (o: unknown) => { try { out.enqueue(enc.encode(`${JSON.stringify(o)}\n`)); } catch { /* the app left */ } };
+          await sleep(waitMs);
+          const readyMs = this.now() - t0;
+          await sleep(slow?.firstMs ?? 0);
+          let made = 0;
+          let firstMs: number | null = null;
+          const step = rate / 10;
+          while (made < total && !signal?.aborted) {
+            const n = Math.min(step, total - made);
+            const pcm = new Int16Array(n);
+            for (let i = 0; i < n; i++) pcm[i] = Math.round(1200 * Math.sin((2 * Math.PI * 220 * (made + i)) / rate));
+            made += n;
+            firstMs ??= this.now() - t0;
+            put({ audio: Buffer.from(pcm.buffer).toString('base64'), sampleRate: rate });
+            if (slow && made < total) await sleep(100 / slow.pace);
+          }
+          // what was made is counted, also of a reading the app hung up on
+          v.usedSeconds = Math.min(v.freeSeconds + v.boughtSeconds, v.usedSeconds + made / rate);
+          if (!signal?.aborted) put({ done: true, durationMs: Math.round((made / rate) * 1000), allowance: this.voiceAllowance(), timing: { warm, readyMs, firstMs, totalMs: this.now() - t0 } });
+          try { out.close(); } catch { /* gone */ }
+        },
+      });
+      if (signal?.aborted) return Promise.reject(new DOMException('This operation was aborted', 'AbortError'));
+      return new Response(lines, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
     }
     if (path === '/voice/checkout' && method === 'POST') {
       // the fake has no payment page: the hour is there at once
@@ -690,6 +749,18 @@ export class CloudFakeBackend {
       return this.json(200, { status: 'checkout', checkoutUrl: `https://cloud.fake/checkout/${t.plan}:${t.interval}?team=${t.id}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
     }
     return null;
+  }
+
+  /** LABIB: when the voice's session made ready ahead is there (Infinity: none is being made) */
+  private spareAt = Infinity;
+  /** LABIB: the session a reading takes: one made ready ahead (and how long until it is), else a new one; the next is made meanwhile */
+  private takeSession(): { warm: boolean; waitMs: number } {
+    const open = this.file.voiceSlow?.openMs ?? 0;
+    const now = this.now();
+    const warm = this.file.voiceSpare !== false && Number.isFinite(this.spareAt);
+    const waitMs = warm ? Math.max(0, this.spareAt - now) : open;
+    this.spareAt = now + open;
+    return { warm, waitMs };
   }
 
   /** LABIB: `GET /voice/allowance`: the free minutes are spent first, then bought hours */

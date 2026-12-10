@@ -30,7 +30,7 @@ import { VoiceModelsStore } from './voiceModels';
 import { HostVoiceEngine, VoiceEngineError } from './voiceEngine';
 import { TTS_LIVE_STEPS } from './voiceHostCore';
 import { VoiceCloudService } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
-import { VoiceSpeechService } from './voiceSpeech'; // LABIB: spoken replies from Labib's server
+import { VoiceSpeechService, type StreamedReading } from './voiceSpeech'; // LABIB: spoken replies from Labib's server
 
 export interface TranscribeInput {
   audio: Uint8Array;
@@ -292,6 +292,11 @@ export class VoiceService {
    */
   async warm(only?: 'voice' | 'speech'): Promise<{ stt: boolean; tts: boolean }> {
     const rt = this.runtime();
+    // LABIB: Labib's server speaks: it gets its voice ready too while a call is on, in the language spoken here
+    if (only !== 'speech' && this.offer().server) {
+      const said = this.ctx.s.settings.get().voice.language;
+      this.speech.warm(/^[a-z]{2,3}$/.test(said) ? said : /^ar\b/i.test(this.ctx.deps.systemLanguage?.() ?? '') ? 'ar' : 'en');
+    }
     if (!rt.speaks) return { stt: false, tts: false };
     // a client that hears you itself asks for the voice alone (no 2 GB speech model loaded for nothing), and one
     // that has the reply read elsewhere for the speech model alone
@@ -310,6 +315,35 @@ export class VoiceService {
     ]);
     return { stt, tts: voice };
   }
+
+  /** LABIB: the streamed readings under way, by the id their caller made up (`voice.speak.stop` ends one) */
+  private streams = new Map<string, AbortController>();
+
+  /** LABIB: Labib's server reads, so a call's reading can be heard while it is made (`speakStreamed`) */
+  streamsReadings(): boolean { return this.offer().server; }
+
+  /**
+   * LABIB: a call's reading heard while it is made (`voice.speak`'s `stream`): each piece of audio goes to `send`
+   * as Labib's server makes it, so the voice starts on the first piece instead of after the last. `send` answering
+   * false (the link is too far behind) stops the reading. One log line per reading: sizes and times, never words.
+   */
+  async speakStreamed(o: SpeakInput, id: string, send: (seq: number, pcm16: Int16Array, sampleRate: number) => boolean): Promise<{ durationMs: number; language: SpeechLanguage; cut?: boolean; timing: StreamedReading['timing'] }> {
+    if (this.streams.has(id)) throw new RpcError('invalid_params', 'That reading is already under way.');
+    const stop = new AbortController();
+    this.streams.set(id, stop);
+    let seq = 0;
+    try {
+      const r = await this.speech.readStream(o, (pcm16, sampleRate) => { if (!send(seq++, pcm16, sampleRate)) stop.abort(); }, stop.signal);
+      const t = r.timing;
+      this.ctx.log.info(`voice: read ${r.words.length} chars as ${r.durationMs} ms in ${seq} pieces${r.cut ? ' (cut short)' : ''}: first audio here ${t.firstMs ?? '-'} ms, all ${t.totalMs} ms${t.server ? `; server: session ${t.server.warm ? 'ready ahead' : 'opened now'}, ready ${t.server.readyMs} ms, first audio ${t.server.firstMs ?? '-'} ms, all ${t.server.totalMs} ms` : ''}`);
+      return { durationMs: r.durationMs, language: r.language, ...(r.cut ? { cut: true } : {}), timing: t };
+    } finally {
+      this.streams.delete(id);
+    }
+  }
+
+  /** LABIB: `voice.speak.stop`: that reading ends now (the person talked over it) */
+  stopStream(id: string): void { this.streams.get(id)?.abort(); }
 
   /** `o` read aloud: OGG/Opus (any client plays it, kept on messages), or a WAV that needs no encoding (`wav`) */
   async speak(o: SpeakInput & { format?: 'ogg' | 'wav' }): Promise<SpeakResult> {
