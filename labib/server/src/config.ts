@@ -50,6 +50,22 @@ const EnvSchema = z.object({
   EDFAPAY_BASE_URL: z.string().url().default('https://app-api.edfapay.com'),
   EDFAPAY_WEBHOOK_SECRET: z.string().optional(),
 
+  /**
+   * Spoken replies: who reads a reply aloud. `gemini`: Google's Gemini Live API with GEMINI_API_KEY (the key stays
+   * here; the apps never hold one). `fake`: a tone as long as the words would take (development and tests). `none`:
+   * no speech, replies stay text.
+   */
+  SPEECH_PROVIDER: z.enum(['gemini', 'fake', 'none']).default('none'),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_LIVE_MODEL: z.string().default('gemini-4-live'),
+  /** one of Google's prebuilt voices */
+  GEMINI_VOICE: z.string().default('Kore'),
+  GEMINI_BASE_URL: z.string().url().default('https://generativelanguage.googleapis.com'),
+  /** the spoken replies every account gets once, in seconds (15 minutes) */
+  VOICE_FREE_SECONDS: int(900),
+  /** what one more hour of spoken replies costs, in halalas, VAT included (SAR 10) */
+  VOICE_HOUR_HALALAS: int(1_000),
+
   COMPUTE_PROVIDER: z.enum(['cranl', 'host', 'fake']).default('fake'),
   /** COMPUTE_PROVIDER=host: the hosts running labib-hostd, a JSON array of {"name","url","token"} (the tokens are secrets) */
   COMPUTE_HOSTS: z.string().optional(),
@@ -142,7 +158,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (e.PAYMENT_PROVIDER === 'fake') problems.push('PAYMENT_PROVIDER=fake is for development only');
     if (e.COMPUTE_PROVIDER === 'fake') problems.push('COMPUTE_PROVIDER=fake is for development only');
     if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev logs sign-in codes: for development only');
+    if (e.SPEECH_PROVIDER === 'fake') problems.push('SPEECH_PROVIDER=fake is for development only');
   }
+  if (e.SPEECH_PROVIDER === 'gemini' && !e.GEMINI_API_KEY) problems.push('GEMINI_API_KEY is required for SPEECH_PROVIDER=gemini');
   if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   const otpSender = e.OTP_SENDER ?? (production ? 'none' : 'dev');
   const allowedRedirects = e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean);

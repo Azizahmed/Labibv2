@@ -103,13 +103,13 @@ describe('voice settings', () => {
   });
 
   it('finds its rows', () => {
-    expect(rankSettingsSearch('whisper', 10).map((e) => e.title)).toEqual(['Speech model', 'Which language?', 'Storage']);
-    expect(rankSettingsSearch('hindi', 1)[0]).toMatchObject({ section: 'voice', title: 'Speech model' });
-    expect(rankSettingsSearch('kokoro', 1)[0]).toMatchObject({ section: 'voice', title: 'Voice model' });
-    expect(rankSettingsSearch('remove', 10).map((e) => e.title)).toContain('Storage');
-    expect(rankSettingsSearch('voice', 2).map((e) => [e.section, e.title])).toEqual([['voice', 'Voice'], ['voice', 'Voice model']]);
+    // LABIB: the rows people get (hearing, the language you speak, spoken replies); no model or voice is named
+    expect(rankSettingsSearch('hearing', 1)[0]).toMatchObject({ section: 'voice', title: 'Hearing' });
+    expect(rankSettingsSearch('arabic', 10).map((e) => e.title)).toContain('The language you speak');
+    expect(rankSettingsSearch('minutes', 1)[0]).toMatchObject({ section: 'voice', title: 'Spoken replies' });
+    for (const gone of ['whisper', 'kokoro', 'parakeet', 'supertonic']) expect(rankSettingsSearch(gone, 10).filter((e) => e.section === 'voice')).toEqual([]);
     expect(rankSettingsSearch('telegram voice', 10).map((e) => e.title)).toEqual(['Answer voice messages with voice']);
-    expect(rankSettingsSearch('voice replies', 10).map((e) => e.title)).toEqual(['Answer voice messages with voice']);
+    expect(rankSettingsSearch('voice replies', 10).map((e) => e.title)).toEqual(['Spoken replies', 'Answer voice messages with voice']);
   });
 });
 

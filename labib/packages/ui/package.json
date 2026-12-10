@@ -30,6 +30,8 @@
     "./BrowserPanel": "./src/browser/BrowserPanel.tsx",
     "./voiceCloud": "./src/voiceCloud/index.ts",
     "./voiceCloudNotice": "./src/voiceCloud/notice.ts",
+    "./voiceSpeech": "./src/voiceSpeech/notice.ts",
+    "./SpeechSettings": "./src/voiceSpeech/SpeechSettings.tsx",
     "./workspaces": "./src/workspaces/index.ts",
     "./accountsStrings": "./src/accounts/strings.ts",
     "./accounts": "./src/accounts/index.ts",

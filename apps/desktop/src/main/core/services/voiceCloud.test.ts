@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BotSchema, SettingsSchema, type Message, type MethodName, type VoiceModelId } from '@appubot/protocol';
+import { BotSchema, VOICE_OFFER_BEFORE, SettingsSchema, type Message, type MethodName, type VoiceModelId } from '@appubot/protocol';
 import { knownSecrets } from '@labib/wiring/main';
 import { createCore, type Core } from '../app';
 import { checkRole, type CallCtx } from '../handlers';
@@ -79,6 +79,7 @@ async function boot(o: { models?: VoiceModelId[]; lang?: string } = {}) {
     helperTransport: () => null,
     voiceRuntime: { addonPath: __filename },
     voiceEngine: engine,
+    voiceOffer: VOICE_OFFER_BEFORE, // LABIB: the models and providers that stay in the code, as they were offered before 2026-12-09
     ...(o.lang ? { systemLanguage: () => o.lang } : {}),
   });
   await core.start();

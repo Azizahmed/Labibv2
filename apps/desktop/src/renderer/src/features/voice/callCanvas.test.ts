@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Message, Part } from '@appubot/protocol';
-import { callCutoff, canvasItems } from './callCanvas';
+import { callCutoff, canvasItems, isUnspoken } from './callCanvas';
 
 const msg = (id: string, at: number, status: Message['status'], parts: Part[], role: Message['role'] = 'agent'): Message =>
   ({ id, threadId: 't', role, parts, status, via: 'desktop', createdAt: at, updatedAt: at });
@@ -37,5 +37,17 @@ describe('the call’s canvas', () => {
       msg('b', 21, 'streaming', [q('declined', { declined: true }), q('open')]),
     ], 0);
     expect(list.map((x) => x.key)).toEqual(['q:answered', 'q:open']);
+  });
+
+  // LABIB: the voice can't speak a reply (signed out, the minutes ran out, no way to the voice): it is written here
+  it('writes out a reply the voice couldn’t speak, before its cards, and only that reply', () => {
+    const list = canvasItems([
+      msg('r1', 21, 'complete', [{ type: 'text', text: 'Spoken fine.' }, card('cmp_a')]),
+      msg('r2', 30, 'streaming', [{ type: 'thought', text: 'hm' }, { type: 'text', text: '**Sales** rose.' }, card('cmp_b'), { type: 'text', text: 'More soon.' }]),
+      msg('r3', 31, 'streaming', [{ type: 'text', text: '  ' }]),
+    ], 0, { r2: 'allowance', r3: 'allowance' });
+    expect(list.map((x) => x.key)).toEqual(['c:cmp_a', 'r:r2', 'c:cmp_b']);
+    const written = list[1]!;
+    expect(isUnspoken(written) && written).toMatchObject({ messageId: 'r2', reply: '**Sales** rose.\n\nMore soon.', why: 'allowance', live: true });
   });
 });

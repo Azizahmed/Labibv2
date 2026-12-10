@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
+const toasts: string[] = [];
+// LABIB: the error the gateway hands on (its code and data say why a reply can't be spoken)
+class GatewayError extends Error { constructor(public code: string, message: string, public data?: unknown) { super(message); } }
 vi.mock('../../lib/gateway', () => ({
   rpc: (...a: unknown[]) => rpc(...a),
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
+  GatewayError,
 }));
-vi.mock('../../lib/store', () => ({ getState: () => ({ settings: { voice: { voice: 'F1', language: 'auto' } } }) }));
+vi.mock('../../lib/store', () => ({
+  getState: () => ({ settings: { voice: { voice: 'F1', language: 'auto' } } }),
+  pushToast: (t: { title: string }) => { toasts.push(t.title); return 't'; },
+}));
 vi.mock('./audio', () => ({ analyserLevel: () => 0.5, fromBase64: () => new ArrayBuffer(0) }));
 
 const { DUCK_GAIN } = await import('./bargeIn');
@@ -59,6 +66,7 @@ describe('Speaker', () => {
     vi.stubGlobal('AudioContext', FakeContext);
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     rpc.mockReset();
+    toasts.length = 0;
     stall = false;
     gains.length = 0;
   });
@@ -90,6 +98,40 @@ describe('Speaker', () => {
     expect(rpc.mock.calls.filter(([, p]) => (p as { text: string }).text === 'Broken part.')).toHaveLength(2);
     expect(log).toEqual(['error m1 voice_failed', 'start m1 Fine part.', 'idle m1']);
     expect(s.busy()).toBe(false);
+  });
+
+  // LABIB: spoken replies come from Labib's server, within the account's minutes
+  it('asks once for a reply the voice can’t speak, drops the rest of it and tells whoever shows it', async () => {
+    rpc.mockImplementation((_m: string, p: { text: string }) => (p.text.startsWith('Other')
+      ? spoken()
+      : Promise.reject(new GatewayError('voice_unavailable', 'Your voice minutes are used up.', { why: 'allowance' }))));
+    const s = new Speaker();
+    const log = listen(s);
+    s.on({ unspoken: (o, why) => { log.push(`unspoken ${o} ${why}`); return true; } });
+    s.enqueue('m1', 'First sentence of a long reply that is cut into parts.', 'en', { live: true });
+    s.enqueue('m1', 'A second sentence that is long enough to stay a part of its own, well past the first part’s size.', 'en', { live: true });
+    s.enqueue('m1', 'And a third sentence, just as long as the one before it, so that it is never joined to the others.', 'en', { live: true });
+    s.enqueue('m2', 'Other reply.', 'en');
+    await vi.advanceTimersByTimeAsync(500);
+    // never asked again, and the parts behind it were never asked for at all
+    expect(rpc.mock.calls.filter(([, p]) => !(p as { text: string }).text.startsWith('Other')).length).toBeLessThanOrEqual(2);
+    expect(log).toEqual(['unspoken m1 allowance', 'idle m1', 'start m2 Other reply.', 'idle m2']);
+    expect(toasts).toEqual([]);
+    expect(s.busy()).toBe(false);
+  });
+
+  it('says why in one toast when nobody shows an unspoken reading', async () => {
+    rpc.mockRejectedValue(new GatewayError('voice_unavailable', 'Sign in to Labib to hear replies aloud.', { why: 'signed_out' }));
+    const s = new Speaker();
+    const log = listen(s);
+    s.enqueue('m1', 'Read this aloud.', 'en');
+    s.enqueue('m1', 'And this, which is long enough to stay a part of its own, well past the first part’s size.', 'en');
+    s.enqueue('m1', 'And a third sentence, just as long as the one before it, so that it is never joined to the others.', 'en');
+    await vi.advanceTimersByTimeAsync(500);
+    // the part playing and the one after it are made together (a pipeline of one); nothing behind them is asked for
+    expect(rpc.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(toasts).toEqual(['Sign in to Labib to hear replies aloud.']);
+    expect(log).toEqual(['idle m1']);
   });
 
   it('doesn’t ask again for a part stopped meanwhile', async () => {

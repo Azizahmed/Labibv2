@@ -48,7 +48,8 @@ describe('where voice runs', () => {
     expect(macReadiness(HERE, mac(), null)).toBeNull();
     // the voice missing doesn't hold back a route where the other computer reads
     expect(macReadiness({ hear: 'mac', speak: 'screen' }, mac('ready', 'missing'), null)).toEqual({ state: 'ready' });
-    expect(macReadiness({ hear: 'mac', speak: 'mac' }, mac('ready', 'missing'), null)).toEqual({ state: 'missing' });
+    // LABIB: nor one where this Mac reads: Labib's server speaks, so there is no voice to download
+    expect(macReadiness({ hear: 'mac', speak: 'mac' }, mac('ready', 'missing'), null)).toEqual({ state: 'ready' });
     expect(macReadiness({ hear: 'mac', speak: 'screen' }, mac('missing'), null)).toEqual({ state: 'missing' });
   });
 });

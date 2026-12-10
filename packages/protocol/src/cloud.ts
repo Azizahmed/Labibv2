@@ -1125,6 +1125,59 @@ export const CloudGatewayEvents = {
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------
+// LABIB: spoken replies (docs/contracts/backend-api.md, "Spoken replies"). Labib's server reads a reply aloud (Google
+// Gemini 4 Live; the key is the server's, the apps never hold one) and counts the seconds against the account:
+// 15 free minutes once, a paid plan's hours each month, and hours bought on top.
+
+export const CloudVoiceAllowanceSchema = z.object({
+  /** speech is set up on the server (false: replies stay text whatever is left) */
+  available: z.boolean(),
+  /** what is left to speak, from every source */
+  remainingSeconds: z.number().nonnegative(),
+  /** the free minutes every account gets once */
+  free: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative() }),
+  /** the plan's hours this month, on a plan that has any; `renewsAt`: when the month's count starts again */
+  plan: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative(), renewsAt: z.number() }).optional(),
+  /** hours bought on top: they never run out by date */
+  bought: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative() }),
+  /** what one more hour costs */
+  extraHour: CloudPriceSchema,
+});
+export type CloudVoiceAllowance = z.infer<typeof CloudVoiceAllowanceSchema>;
+/** `POST /v1/voice/speak`: words (already plain: no Markdown) to read aloud, at most `CLOUD_VOICE_TEXT_MAX` characters */
+export const CLOUD_VOICE_TEXT_MAX = 4000;
+export const CloudVoiceSpeakRequestSchema = z.object({
+  text: z.string().trim().min(1).max(CLOUD_VOICE_TEXT_MAX),
+  /** ISO 639-1 ('ar'); unsent: the voice reads the language the words are in */
+  language: z.string().regex(/^[a-z]{2,3}$/).optional(),
+});
+export type CloudVoiceSpeakRequest = z.infer<typeof CloudVoiceSpeakRequestSchema>;
+export const CloudVoiceSpeakResponseSchema = z.object({
+  /** base64 of 16-bit little-endian mono PCM at `sampleRate` */
+  audio: z.string().min(1), sampleRate: z.number().int().positive(), durationMs: z.number().nonnegative(),
+  /** the allowance after this reading */
+  allowance: CloudVoiceAllowanceSchema,
+});
+export type CloudVoiceSpeakResponse = z.infer<typeof CloudVoiceSpeakResponseSchema>;
+/** `POST /v1/voice/checkout`: a hosted checkout for one more hour */
+export const CloudVoiceCheckoutResponseSchema = z.object({ checkoutUrl: z.string().url(), sessionId: z.string() });
+export type CloudVoiceCheckoutResponse = z.infer<typeof CloudVoiceCheckoutResponseSchema>;
+
+/** why a reply can't be spoken: no Labib account here, the minutes are used up, no way to the server, speech not set up there, anything else */
+export const VoiceSpeechWhy = z.enum(['signed_out', 'allowance', 'unreachable', 'off', 'failed']);
+export type VoiceSpeechWhy = z.infer<typeof VoiceSpeechWhy>;
+/** what a computer tells its apps about spoken replies (`voice.allowance`) */
+export const VoiceAllowanceSchema = z.object({
+  /** this computer is signed in to a Labib account (a cloud computer speaks for its owner) */
+  signedIn: z.boolean(),
+  /** what the server last said; absent while signed out or before it could be asked */
+  allowance: CloudVoiceAllowanceSchema.optional(),
+  /** replies can't be spoken now, and why; absent: they can */
+  why: VoiceSpeechWhy.optional(),
+});
+export type VoiceAllowance = z.infer<typeof VoiceAllowanceSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
 // Errors the backend answers with (`{ error: { code, message } }`), branched on by the apps
 
 export const CloudErrorCode = z.enum([
@@ -1142,6 +1195,8 @@ export const CloudErrorCode = z.enum([
   'repair_running',
   /** LABIB: team workspaces: no such join code; the code (or the request) ran out; the person is on the team already */
   'invalid_code', 'expired', 'already_member',
+  /** LABIB: spoken replies: the account's minutes are used up; speech isn't set up on the server, or its provider failed */
+  'voice_allowance_ended', 'voice_unavailable',
 ]);
 export type CloudErrorCode = z.infer<typeof CloudErrorCode>;
 export const CloudErrorSchema = z.object({ error: z.object({ code: CloudErrorCode, message: z.string(), retryAfter: z.number().optional() }) });

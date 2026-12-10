@@ -9,11 +9,12 @@ import {
   MAX_RETRIES, VAD_FILE, netHint, offerSetup, packState, parseConsent, phonePack, readerFor, retryDelay, shouldResume, waitingForWifi,
   type Net, type PackState,
 } from './phonePack';
+import { VOICE_OFFER_BEFORE as BEFORE } from '@appubot/protocol'; // the models people picked from before the offer (items 76, 77), still in the code
 
-const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9 };
+const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9, offer: BEFORE };
 const WIFI: Net = { connected: true, metered: false, cellular: false, wifi: true };
 const MOBILE: Net = { connected: true, metered: true, cellular: true, wifi: false };
-const V = defaultPhoneVoice();
+const V = defaultPhoneVoice(BEFORE);
 const st = (phase: ModelState['phase'], have: number, total: number, error?: string): ModelState => ({ phase, have, total, used: have, partial: phase !== 'ready' && have > 0, ...(error ? { error } : {}) });
 
 /** Kokoro as the phone's own voice (English): the voice the phone itself can read with */

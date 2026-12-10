@@ -7,6 +7,7 @@ import type { AcpTrace, AgentRuntime, McpServerStdio, RuntimeHooks } from '@appu
 import type { MethodParams, MethodResult, NotificationAccess } from '@appubot/protocol'; // LABIB: MethodParams, MethodResult (LearningHost, McpAppsHost, ChatChannelsHost)
 import type { FileAttachment } from '@appubot/protocol'; // LABIB: the chat channels' host (`ChatChannelsHost`)
 import type { Bot, Thread } from '@appubot/protocol'; // LABIB: the account pool's host (`AccountsHost`)
+import type { VoiceOffer } from '@appubot/protocol'; // LABIB: what of the speech models people get
 import type { AgentSharePreview } from '@appubot/protocol'; // LABIB: an agent shared as a link (`ShareHost.createAgent`)
 import type { Store } from './store';
 import type { EventBus } from './events';
@@ -559,6 +560,8 @@ export interface CoreDeps {
   voiceRuntime?: VoiceRuntime;
   /** override what runs the speech models (tests) */
   voiceEngine?: VoiceEngine;
+  // LABIB: what of the speech models and providers people get (protocol `VOICE_OFFER`); tests of the ones that stay in the code pass `VOICE_OFFER_BEFORE`
+  voiceOffer?: VoiceOffer;
   /**
    * Decodes a compressed recording (WebM/Opus, MP3, M4A, WAV…) to 16 kHz mono PCM (Electron offscreen window; absent
    * in tests, where only PCM and OGG/Opus are read).

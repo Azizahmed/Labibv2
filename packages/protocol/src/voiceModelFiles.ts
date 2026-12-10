@@ -100,6 +100,22 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
       { name: 'tokens.txt', bytes: 8_952, sha256: 'dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff' },
     ],
   },
+  // LABIB: Cohere Transcribe 2.0 Nano (Apache 2.0, 450M parameters, 14 languages), int4. No official sherpa-onnx export
+  // exists yet (k2-fsa/sherpa-onnx issue 4418): this is the community package whose decoder loads on ONNX Runtime
+  // 1.28.2, the one inside sherpa-onnx 2.0.x (the first layout crashed it), through the same Cohere interface. Each
+  // `.onnx` finds its weights in the `.data` file beside it by that name, so no file is renamed.
+  'cohere-transcribe-2-nano': {
+    id: 'cohere-transcribe-2-nano',
+    dir: 'cohere-transcribe-2-nano-int4',
+    base: 'https://huggingface.co/choppli/choppli-cohere-transcribe-2-nano-sherpa/resolve/9a7bd0840fd99dc24dd6191544b72938b94448f1/',
+    files: [
+      { name: 'encoder.onnx', bytes: 378_953, sha256: 'fe9533c8ca1751a387f953dee23630b93af3a4200753e8c9adc024fb8d13f8c2' },
+      { name: 'encoder.onnx.data', bytes: 375_134_208, sha256: '11578f6b291907a062353bdd0fdfb96d68bf12283b007d9638e5fbd0ae24d984' },
+      { name: 'decoder.onnx', bytes: 362_820, sha256: '51c9adbf4d6a2524d2024a2ca445152e171dd735c7637c75f229f608a1cb2e19' },
+      { name: 'decoder.onnx.data', bytes: 311_586_816, sha256: '6c0ca42832d509d6700af31141d2f7d3c6f643c294b4b7532f7a949722d60a70' },
+      { name: 'tokens.txt', bytes: 207_432, sha256: '21ab6cd6f8e45f78021764f2e904e66434ff3a82508463a7f0a218eada320899' },
+    ],
+  },
   // Cohere Transcribe 03-2026 (Apache 2.0), 14 languages, int8; the encoder's weights are in encoder.int8.onnx.data
   'cohere-transcribe': {
     id: 'cohere-transcribe',
@@ -284,6 +300,7 @@ export type VoiceTtsEngine = 'supertonic' | 'kokoro' | 'nabra';
 
 /** how each speech model runs, and the silence some want before the words (Underdog Bark was scored with 0.25 s) */
 export const VOICE_STT_ENGINES: Record<VoiceSttModelId, { engine: VoiceSttEngine; leadMs?: number }> = {
+  'cohere-transcribe-2-nano': { engine: 'cohere' }, // LABIB
   'parakeet-unified-en': { engine: 'nemo-transducer' },
   'cohere-transcribe': { engine: 'cohere' },
   'cohere-transcribe-arabic': { engine: 'cohere' },

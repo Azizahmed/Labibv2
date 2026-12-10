@@ -2,7 +2,7 @@ import pg from 'pg';
 import { MemoryTable } from './memory';
 import { migrate, PgTable } from './pg';
 import * as T from './tables';
-import type { Table } from './table';
+import { UniqueViolation, type Table } from './table';
 
 /** All tables, plus the few operations that must be atomic in the database. */
 export interface Repo {
@@ -31,6 +31,13 @@ export interface Repo {
   panelOperators: Table<T.PanelOperatorRow>;
   panelSessions: Table<T.PanelSessionRow>;
   panelAudit: Table<T.PanelAuditRow>;
+  voiceUsage: Table<T.VoiceUsageRow>;
+  voicePurchases: Table<T.VoicePurchaseRow>;
+  /**
+   * Change an account's spoken-replies counters by what they hold now (made at zero the first time): the row after.
+   * Atomic: two readings that end together are both counted.
+   */
+  voiceCharge(accountId: string, now: number, f: (row: T.VoiceUsageRow) => Partial<T.VoiceUsageRow>): Promise<T.VoiceUsageRow>;
   /** take the oldest queued job that is due (or whose lock ran out): it is `running` and locked for `lockMs` */
   claimJob(now: number, lockMs: number): Promise<T.JobRow | undefined>;
   /** count one guess at a sign-in code, if it has fewer than `max` and isn't used: the row after, or undefined (atomic) */
@@ -39,6 +46,8 @@ export interface Repo {
   consumeOtp(id: string, at: number): Promise<boolean>;
   close(): Promise<void>;
 }
+
+const zeroVoiceUsage = (id: string, now: number): T.VoiceUsageRow => ({ id, freeUsedMs: 0, planUsedMs: 0, planWindowStart: null, boughtUsedMs: 0, updatedAt: now });
 
 export function memoryRepo(): Repo {
   const tables = {
@@ -50,6 +59,7 @@ export function memoryRepo(): Repo {
     teamSpaces: new MemoryTable(T.teamSpaces), joinCodes: new MemoryTable(T.joinCodes), joinRequests: new MemoryTable(T.joinRequests), teamMemberStates: new MemoryTable(T.teamMemberStates),
     identities: new MemoryTable(T.identities), passwords: new MemoryTable(T.passwords),
     panelOperators: new MemoryTable(T.panelOperators), panelSessions: new MemoryTable(T.panelSessions), panelAudit: new MemoryTable(T.panelAudit),
+    voiceUsage: new MemoryTable(T.voiceUsage), voicePurchases: new MemoryTable(T.voicePurchases),
   };
   return {
     ...tables,
@@ -58,6 +68,10 @@ export function memoryRepo(): Repo {
       const j = due.find((x) => (x.status === 'queued' && x.runAt <= now) || (x.status === 'running' && (x.lockedUntil ?? 0) <= now));
       if (!j) return undefined;
       return tables.jobs.update(j.id, { status: 'running', lockedUntil: now + lockMs, attempts: j.attempts + 1 });
+    },
+    async voiceCharge(accountId, now, f) {
+      try { await tables.voiceUsage.insert(zeroVoiceUsage(accountId, now)); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return (await tables.voiceUsage.mutate(accountId, (r) => ({ ...f(r), updatedAt: now })))!;
     },
     // read and write with no await between them: one step, as the SQL's single UPDATE is
     takeOtpAttempt: (id, max) => tables.otps.mutate(id, (r) => (r.consumedAt === null && r.attempts < max ? { attempts: r.attempts + 1 } : null)),
@@ -78,6 +92,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     teamSpaces: new PgTable(pool, T.teamSpaces), joinCodes: new PgTable(pool, T.joinCodes), joinRequests: new PgTable(pool, T.joinRequests), teamMemberStates: new PgTable(pool, T.teamMemberStates),
     identities: new PgTable(pool, T.identities), passwords: new PgTable(pool, T.passwords),
     panelOperators: new PgTable(pool, T.panelOperators), panelSessions: new PgTable(pool, T.panelSessions), panelAudit: new PgTable(pool, T.panelAudit),
+    voiceUsage: new PgTable(pool, T.voiceUsage), voicePurchases: new PgTable(pool, T.voicePurchases),
   };
   return {
     ...tables,
@@ -90,6 +105,28 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
         [now + lockMs, now],
       );
       return r.rows[0] ? tables.jobs.get(r.rows[0].id as string) : undefined;
+    },
+    async voiceCharge(accountId, now, f) {
+      await pool.query('INSERT INTO voice_usage (id, free_used_ms, plan_used_ms, plan_window_start, bought_used_ms, updated_at) VALUES ($1, 0, 0, NULL, 0, $2) ON CONFLICT (id) DO NOTHING', [accountId, now]);
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        // the row is locked until COMMIT: a second reading's charge waits and then sees this one's
+        const r = await client.query('SELECT * FROM voice_usage WHERE id = $1 FOR UPDATE', [accountId]);
+        const x = r.rows[0] as Record<string, unknown>;
+        const cur: T.VoiceUsageRow = {
+          id: accountId, freeUsedMs: Number(x.free_used_ms), planUsedMs: Number(x.plan_used_ms),
+          planWindowStart: x.plan_window_start === null ? null : Number(x.plan_window_start), boughtUsedMs: Number(x.bought_used_ms), updatedAt: Number(x.updated_at),
+        };
+        const next = { ...cur, ...f(cur), id: accountId, updatedAt: now };
+        await client.query('UPDATE voice_usage SET free_used_ms = $2, plan_used_ms = $3, plan_window_start = $4, bought_used_ms = $5, updated_at = $6 WHERE id = $1',
+          [accountId, next.freeUsedMs, next.planUsedMs, next.planWindowStart, next.boughtUsedMs, now]);
+        await client.query('COMMIT');
+        return next;
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw e;
+      } finally { client.release(); }
     },
     async takeOtpAttempt(id, max) {
       const r = await pool.query(`UPDATE ${T.otps.name} SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id`, [id, max]);

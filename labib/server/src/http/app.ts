@@ -6,7 +6,7 @@ import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
   CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, ROOM_ID_RE, TIME_ZONE_HEADER,
-  CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
+  CloudVoiceSpeakRequestSchema, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
   type CloudAccount, type CloudOverview,
 } from '@appubot/protocol';
 import { ApiError, E } from '../errors';
@@ -114,7 +114,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path;
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake'];
+    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -256,6 +256,21 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   };
   billingRoutes(v1, '', (c) => ({ kind: 'account', id: A(c).account.id }), () => undefined);
   billingRoutes(v1, '/teams/:id', async (c) => (await s.teams.target(A(c).account, c.req.param('id')!, true)).owner, (c) => c.req.param('id'));
+
+  /* ------------------------------------------------------ spoken replies */
+
+  // a signed-in app, or a cloud computer speaking for its owner (its backend token): the owner's minutes either way
+  const speaker = async (c: Ctx0): Promise<AccountRow> => {
+    const token = bearer(c);
+    if (!token?.startsWith('bk_')) return (await authed(c)).account;
+    const account = await s.voice.accountOfComputer(token);
+    const gate = accountLimit.hit(account.id);
+    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    return account;
+  };
+  v1.get('/voice/allowance', async (c) => c.json(await s.voice.allowance(await speaker(c))));
+  v1.post('/voice/speak', async (c) => { const account = await speaker(c); return c.json(await s.voice.speak(account, await body(c, CloudVoiceSpeakRequestSchema))); });
+  v1.post('/voice/checkout', async (c) => c.json(await s.voice.checkout(A(c).account)));
 
   /* --------------------------------------------------------------- teams */
 

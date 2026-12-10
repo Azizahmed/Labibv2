@@ -591,6 +591,12 @@ export class CloudAccountService {
     try { return await fn(); } catch (e) { throw this.wrap(e); }
   }
 
+  // LABIB: spoken replies (services/voiceSpeech.ts): a call to Labib's server as the signed-in account
+  /** signed in to a Labib account on this computer (never on a cloud computer: it has its own token) */
+  signedInNow(): boolean { return !this.ctx.deps.cloud && !!this.account && this.api.signedIn; }
+  /** `fn` with the account's own client; fails as the server's code (`signed_out` with no account) */
+  asAccount<T>(fn: (api: CloudApi) => Promise<T>): Promise<T> { return this.call(() => fn(this.api)); }
+
   /** A hosted checkout for a plan at an interval, opened in the browser (the fake's isn't: there is no page). */
   async checkout(req: CloudCheckoutRequest): Promise<{ checkoutUrl: string; sessionId: string }> {
     const r = await this.call(() => this.api.checkout(req));

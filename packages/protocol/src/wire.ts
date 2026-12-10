@@ -15,7 +15,7 @@ import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
 import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'; // LABIB: sharing an agent
 import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
-import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
+import { CloudGatewayEvents, CloudGatewayMethods, VoiceAllowanceSchema } from './cloud';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1625,10 +1625,16 @@ export const Methods = {
    * `language` unsent: guessed from the text; `voice` (one of that model's `VoiceModelInfo.voices`; another reads in
    * its first) unsent: `settings.voice.voice`. With `threadId` and `messageId` the audio is also stored and attached to that
    * message as a `voice` part (`kind: 'reply'`, always OGG), so every client can play it again. Fails with
-   * `voice_not_ready` while the voice model is missing. A live conversation's reading (voice mode) asks for `wav`
+   * `voice_not_ready` while the voice model is missing. LABIB: fails with `voice_unavailable` (`data.why`: a
+   * `VoiceSpeechWhy`) when the reply can't be spoken: the caller shows its text instead. A live conversation's reading (voice mode) asks for `wav`
    * (16-bit PCM WAV at the voice's rate: no encoding, plays at once) and `live` (the voice model takes fewer passes:
    * about a third sooner, a little less polish).
    */
+  // LABIB: spoken replies come from Labib's server, within the account's minutes (services/voiceSpeech.ts). What is
+  // left, read from the server (`refresh`: now, not the last answer kept); never fails: `why` says what is in the way.
+  'voice.allowance': { params: z.object({ refresh: z.boolean().optional() }), result: VoiceAllowanceSchema },
+  /** LABIB: a hosted checkout for one more hour of spoken replies, opened in the browser of the computer; the owner's own act */
+  'voice.allowance.buy': { params: Empty, result: z.object({ checkoutUrl: z.string().url() }) },
   'voice.speak': {
     params: z.object({
       text: z.string().min(1).max(VOICE_SPEAK_MAX_CHARS), language: SpeechLanguage.optional(), voice: SpeechVoice.optional(), threadId: Id.optional(), messageId: Id.optional(),
@@ -1776,6 +1782,8 @@ export const Events = {
   'system.updated': SystemInfoSchema,
   /** a speech model's download moved, finished or failed; a transcription or reading started or ended */
   'voice.status': VoiceStatusSchema,
+  /** LABIB: the spoken-replies allowance moved (a reading was counted, an hour was bought, the account changed) */
+  'voice.allowance': VoiceAllowanceSchema,
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
   // LABIB: a bot's pages in the Labib browser changed (opened, closed, title, address, loading, busy, docked) or a site

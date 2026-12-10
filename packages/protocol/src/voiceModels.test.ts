@@ -10,9 +10,10 @@ describe('the voice model catalog', () => {
   it('describes every model once, in each kind’s order, the first of each the default', () => {
     expect(VOICE_MODELS.filter((m) => m.kind === 'stt').map((m) => m.id)).toEqual([...VOICE_STT_MODEL_IDS]);
     expect(VOICE_MODELS.filter((m) => m.kind === 'tts').map((m) => m.id)).toEqual([...VOICE_TTS_MODEL_IDS]);
-    expect(DEFAULT_VOICE_STT_MODEL).toBe('parakeet-unified-en');
+    // LABIB: the hearing model people get comes first (items 76 and 77); nobody picks it, so it carries no tag
+    expect(DEFAULT_VOICE_STT_MODEL).toBe('cohere-transcribe-2-nano');
     expect(DEFAULT_VOICE_TTS_MODEL).toBe('supertonic-3');
-    expect(voiceModelInfo(DEFAULT_VOICE_STT_MODEL).tag).toBe('Recommended');
+    expect(voiceModelInfo('parakeet-unified-en').tag).toBe('Recommended');
   });
 
   it('gives every voice model voices with ids of their own, and every model a credit', () => {
@@ -90,12 +91,12 @@ describe('settings from before voice models', () => {
   });
 
   it('starts a new install on the first model of each kind', () => {
-    expect(SettingsSchema.parse({}).voice).toEqual({ sttModel: 'parakeet-unified-en', language: 'auto', ttsModel: 'supertonic-3', voice: 'F1', telegramVoiceReplies: true });
+    expect(SettingsSchema.parse({}).voice).toEqual({ sttModel: 'cohere-transcribe-2-nano' /* LABIB */, language: 'auto', ttsModel: 'supertonic-3', voice: 'F1', telegramVoiceReplies: true });
   });
 
   it('takes models it doesn’t know (a newer version’s) as the defaults rather than failing', () => {
     const v = tidyVoiceSettings({ sttModel: 'some-future-model', language: 'auto', ttsModel: 'some-future-voice', voice: 'x1', telegramVoiceReplies: true });
-    expect(SettingsSchema.parse({ voice: v }).voice).toMatchObject({ sttModel: 'parakeet-unified-en', ttsModel: 'supertonic-3', voice: 'F1' });
+    expect(SettingsSchema.parse({ voice: v }).voice).toMatchObject({ sttModel: 'cohere-transcribe-2-nano' /* LABIB */, ttsModel: 'supertonic-3', voice: 'F1' });
     // a voice the voice model hasn't got is its first
     expect(tidyVoiceSettings({ sttModel: 'whisper-turbo', ttsModel: 'kokoro-en', voice: 'F2' })).toMatchObject({ voice: 'af_heart' });
   });

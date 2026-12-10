@@ -8,6 +8,7 @@ import { ACP_REGISTRY } from '@appubot/protocol';
 import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
 import { machineParams, t } from '../../lib/i18n';
 import { iso } from '@labib/ui/appWords'; // LABIB: a name kept whole in right to left
+import { HEARING_TITLE, SPOKEN_LANGUAGE_TITLE, SPOKEN_REPLIES_TITLE } from '@labib/ui/voiceSpeech'; // LABIB
 
 /*
  * Settings taxonomy shared by the sidebar nav, the page header and the settings search (Synara's settingsNavigation).
@@ -201,6 +202,8 @@ export const ALL_VOICE_MODELS_TITLE = 'All voice models';
 export const SPEECH_VOICE_TITLE = 'Voice';
 export const TELEGRAM_VOICE_TITLE = 'Answer voice messages with voice';
 export const VOICE_STORAGE_TITLE = 'Storage';
+// LABIB: Settings › Voice as people get it (one hearing model nobody picks, replies spoken by Labib's server)
+export { HEARING_TITLE, SPOKEN_LANGUAGE_TITLE, SPOKEN_REPLIES_TITLE };
 /** Settings › Permissions: what AppuBot needs the system to allow (the chat's notices open it) */
 export const PERMISSIONS_TITLE = 'Permissions';
 /** Settings › Usage's groups */
@@ -335,13 +338,12 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'about', title: CREDITS_TITLE, keywords: 'credits thanks acknowledgements starting project apache rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices' },
   { section: 'permissions', title: PERMISSIONS_TITLE, keywords: 'accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland' },
   // last, so Channels' own rows rank first for "telegram"
-  { section: 'voice', title: SPEECH_MODEL_TITLE, keywords: 'voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model' },
-  { section: 'voice', title: WHICH_LANGUAGE_TITLE, keywords: 'voice speech other languages whisper automatic' },
-  { section: 'voice', title: VOICE_MODEL_TITLE, keywords: 'speak read aloud tts text to speech supertonic kokoro model' },
-  { section: 'voice', title: SPEECH_VOICE_TITLE, keywords: 'speak read aloud tts female male sound american british' },
+  // LABIB: the rows people get; the models and voices from before aren't offered, so the search doesn't name them
+  { section: 'voice', title: HEARING_TITLE, keywords: 'voice speech hear hearing recognition transcribe dictation microphone download call' },
+  { section: 'voice', title: SPOKEN_LANGUAGE_TITLE, keywords: 'voice speech hear language arabic english spoken' },
+  { section: 'voice', title: SPOKEN_REPLIES_TITLE, keywords: 'speak read aloud voice minutes allowance free hour buy add call replies sound' },
   { section: 'voice', title: TELEGRAM_VOICE_TITLE, keywords: 'telegram voice replies notes audio' },
   { section: 'storage', title: STORAGE_TITLE, keywords: 'storage disk space size files logs clean up delete free room' },
   { section: 'storage', title: KEEP_FILES_TITLE, keywords: 'storage files attachments pictures images voice messages pages delete old days retention clean' },
   { section: 'storage', title: KEEP_LOGS_TITLE, keywords: 'storage logs delete old days retention clean' },
-  { section: 'voice', title: VOICE_STORAGE_TITLE, keywords: 'voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro' },
 ];

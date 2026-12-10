@@ -12,6 +12,7 @@ import { PLANS, catalog, changeKind, periodAmount, periodLengthMs, planIsWork, p
 import { DAY, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
 import { computerOf, subOf, subscriptionView, type Owner } from './views';
+import { creditVoiceHour } from './voice';
 import { activateSpace } from './workspaces';
 
 const RENEWAL_RETRY_MS = 12 * 3_600_000;
@@ -146,6 +147,8 @@ export class BillingService {
     // activation first, the order is marked paid last: a failure halfway leaves it pending, and the gateway's retry redoes the
     // (repeatable) steps instead of finding an approved order and skipping the work the customer paid for
     if (pay.purpose === 'checkout') await this.activate(pay, ev);
+    // an hour of spoken replies: written down first (once per order), the order marked paid after
+    else if (pay.purpose === 'voice_hour') { await creditVoiceHour(this.ctx, pay); await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: now }); }
     else await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: now });
     return 'ok';
   }

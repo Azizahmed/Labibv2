@@ -1,6 +1,6 @@
 // What voice needs downloaded with the current settings (the speech-to-text model picked in Settings › Voice and the
 // voice), and how far their downloads are. Pure, shared by the voice panel, dictation, the chat's notice and Settings.
-import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, type Settings, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, VOICE_OFFER, sttLanguageFor, type Settings, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
 
 export type VoiceUse = 'converse' | 'dictate';
 
@@ -11,9 +11,28 @@ export function neededModelIds(settings: Pick<Settings, 'voice'> | null, use: Vo
   return use === 'dictate' ? [stt] : [stt, settings?.voice.ttsModel ?? DEFAULT_VOICE_TTS_MODEL];
 }
 
+/**
+ * LABIB: what people get (`VOICE_OFFER`): the one hearing model, whatever older settings name, and a voice on the
+ * device only once one is offered (Labib's server speaks, so a conversation needs no voice downloaded).
+ */
+export function offeredModelIds(use: VoiceUse = 'converse'): VoiceModelId[] {
+  return [...VOICE_OFFER.stt.slice(0, 1), ...(use === 'dictate' ? [] : VOICE_OFFER.tts.slice(0, 1))];
+}
+
+/**
+ * LABIB: what hears, as the computer hears it: the model people get (not the one older settings name) and the language
+ * it is told (a model that can't find the language itself takes Labib's, `ui`, until one is picked).
+ */
+export function heardWith(voice: Pick<Settings['voice'], 'sttModel' | 'language'> | undefined, ui: string): Pick<Settings['voice'], 'sttModel' | 'language'> {
+  const sttModel = VOICE_OFFER.stt[0] ?? voice?.sttModel ?? DEFAULT_VOICE_STT_MODEL;
+  return { sttModel, language: sttLanguageFor(sttModel, voice?.language, ui) };
+}
+
 export function neededModels(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null, use: VoiceUse = 'converse'): VoiceModelStatus[] {
   if (!status) return [];
-  const ids = neededModelIds(settings, use);
+  // LABIB: a computer lists only what it offers; one from before the offer lists every model and still goes by its settings
+  const offered = offeredModelIds(use);
+  const ids = status.models.some((m) => offered.includes(m.id)) ? offered : neededModelIds(settings, use);
   return status.models.filter((m) => ids.includes(m.id));
 }
 
@@ -43,6 +62,8 @@ export function readiness(status: VoiceStatus | null, settings: Pick<Settings, '
  * it reads (your AppuBot computer, `VoiceStatus.speaks`; voiceRoute.ts).
  */
 export function voiceModelReady(status: VoiceStatus | null | undefined, settings: Pick<Settings, 'voice'> | null | undefined): boolean {
+  // LABIB: a computer that lists no voice of its own speaks through Labib's server: nothing to download
+  if (status && VOICE_OFFER.server && !status.models.some((m) => m.kind === 'tts')) return true;
   const id = settings?.voice.ttsModel ?? DEFAULT_VOICE_TTS_MODEL;
   return status?.models.find((m) => m.id === id)?.phase === 'ready';
 }

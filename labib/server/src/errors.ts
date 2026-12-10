@@ -51,6 +51,9 @@ export const E = {
   invalidCode: (m = 'That code isn’t a Labib workspace’s. Check it and try again.') => new ApiError(404, 'invalid_code', m),
   expired: (m = 'That code has run out. Ask the workspace’s admin for a new one.') => new ApiError(410, 'expired', m),
   alreadyMember: (m = 'You’re in that workspace already.') => new ApiError(409, 'already_member', m),
+  // spoken replies
+  voiceAllowanceEnded: (m = 'Your spoken replies are used up. Replies arrive as text; you can buy another hour.') => new ApiError(402, 'voice_allowance_ended', m),
+  voiceUnavailable: (m = 'Spoken replies can’t be reached right now.') => new ApiError(503, 'voice_unavailable', m),
   // sign-in with a password: one answer for a wrong email and a wrong password
   badCredentials: () => why(new ApiError(401, 'unauthorized', 'That email and password don’t match.'), 'credentials'),
   weakPassword: (m: string) => why(new ApiError(400, 'invalid_request', m), 'weak'),

@@ -1,0 +1,162 @@
+import type { CloudVoiceAllowance, CloudVoiceCheckoutResponse, CloudVoiceSpeakRequest, CloudVoiceSpeakResponse } from '@appubot/protocol';
+import { SpeechError, speechMs } from '../adapters/speech/types';
+import { computerIdFromBackendToken, type Ctx } from '../context';
+import { UniqueViolation } from '../db/table';
+import type { AccountRow, PaymentRow, VoiceUsageRow } from '../db/tables';
+import { E } from '../errors';
+import { PLANS, priceOf } from '../plans';
+import { DAY, newId } from '../util';
+import { subOf } from './views';
+
+/**
+ * Spoken replies (logged items 76 and 77, the owner's decisions of 2026-12-09). The apps send words, this server has
+ * them read aloud by the speech provider (Google Gemini 4 Live, its key in the server's settings alone) and counts
+ * every second against the account:
+ * - 15 free minutes, once per account (`VOICE_FREE_SECONDS`);
+ * - a paid plan's hours each month (`PlanDef.voiceHoursMonthly`: NOT DECIDED YET, see `VOICE_HOURS_UNDECIDED`);
+ * - hours bought on top, SAR 10 each (`VOICE_HOUR_HALALAS`), which never run out by date.
+ * A reading is paid for by the plan's hours first (they end with the month), then the free minutes, then bought hours.
+ * With nothing left the answer is `voice_allowance_ended` and the apps show the reply as text.
+ */
+
+/** a plan's hours count in months of 30 days from the subscription's start */
+const MONTH = 30 * DAY;
+/** a bought hour */
+export const VOICE_HOUR_SECONDS = 3_600;
+/** readings one account may have under way at once (a call asks for the next sentence while one plays) */
+const AT_ONCE = 3;
+
+/** what an account may have read aloud, in milliseconds, by source */
+export interface VoiceGrants { freeMs: number; planMs: number; planWindowStart: number | null; boughtMs: number }
+
+/** the plan's count for the month `g` is in (a new month starts at zero) */
+const planUsedIn = (row: VoiceUsageRow, g: VoiceGrants): number => (g.planWindowStart !== null && row.planWindowStart === g.planWindowStart ? row.planUsedMs : 0);
+
+export function voiceLeft(row: VoiceUsageRow, g: VoiceGrants): { plan: number; free: number; bought: number; total: number } {
+  const plan = Math.max(0, g.planMs - planUsedIn(row, g));
+  const free = Math.max(0, g.freeMs - row.freeUsedMs);
+  const bought = Math.max(0, g.boughtMs - row.boughtUsedMs);
+  return { plan, free, bought, total: plan + free + bought };
+}
+
+/**
+ * The counters after `ms` more were read aloud: the plan's hours first, then the free minutes, then bought hours. A
+ * reading that ends past the allowance takes what is left (it was already heard); the next one is refused.
+ */
+export function voiceCharge(row: VoiceUsageRow, g: VoiceGrants, ms: number): Pick<VoiceUsageRow, 'freeUsedMs' | 'planUsedMs' | 'planWindowStart' | 'boughtUsedMs'> {
+  const left = voiceLeft(row, g);
+  let rest = Math.max(0, Math.round(ms));
+  const take = (room: number): number => { const n = Math.min(rest, room); rest -= n; return n; };
+  const plan = take(left.plan);
+  const free = take(left.free);
+  const bought = take(left.bought);
+  return { planUsedMs: planUsedIn(row, g) + plan, planWindowStart: g.planWindowStart, freeUsedMs: row.freeUsedMs + free, boughtUsedMs: row.boughtUsedMs + bought };
+}
+
+const seconds = (ms: number): number => Math.round(ms / 100) / 10;
+
+/** a paid order for an hour is written down once (the order's id is the row's), whatever the gateway delivers twice */
+export async function creditVoiceHour(ctx: Ctx, pay: PaymentRow): Promise<void> {
+  try {
+    await ctx.repo.voicePurchases.insert({ id: pay.id, accountId: pay.accountId, seconds: pay.meta.voiceSeconds ?? VOICE_HOUR_SECONDS, amount: pay.amount, currency: pay.currency, paidAt: ctx.clock() });
+  } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+}
+
+export class VoiceService {
+  private underWay = new Map<string, number>();
+
+  constructor(private ctx: Ctx) {}
+
+  /** the account a cloud computer speaks for: its owner's. A team's computer has none yet (whose minutes a team spends is not decided). */
+  async accountOfComputer(bearer: string): Promise<AccountRow> {
+    const id = computerIdFromBackendToken(this.ctx, bearer);
+    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
+    if (c.ownerKind !== 'account') throw E.voiceUnavailable('Spoken replies aren’t set up for team computers yet.');
+    const account = await this.ctx.repo.accounts.get(c.ownerId);
+    if (!account || account.deletedAt !== null || account.suspended) throw E.unauthorized('Unknown computer.');
+    return account;
+  }
+
+  private async grants(account: AccountRow, now: number): Promise<VoiceGrants & { renewsAt?: number }> {
+    const sub = await subOf(this.ctx, { kind: 'account', id: account.id });
+    const hours = sub && sub.status === 'active' ? PLANS[sub.plan].voiceHoursMonthly : 0;
+    const window = hours > 0 && sub ? sub.periodStart + Math.floor(Math.max(0, now - sub.periodStart) / MONTH) * MONTH : null;
+    const bought = (await this.ctx.repo.voicePurchases.find({ accountId: account.id })).reduce((n, p) => n + p.seconds, 0);
+    return {
+      freeMs: this.ctx.config.VOICE_FREE_SECONDS * 1000, planMs: hours * 3_600_000, planWindowStart: window, boughtMs: bought * 1000,
+      ...(window !== null ? { renewsAt: window + MONTH } : {}),
+    };
+  }
+
+  private view(row: VoiceUsageRow, g: VoiceGrants & { renewsAt?: number }): CloudVoiceAllowance {
+    const left = voiceLeft(row, g);
+    return {
+      available: !!this.ctx.speech,
+      remainingSeconds: seconds(left.total),
+      free: { seconds: seconds(g.freeMs), usedSeconds: seconds(Math.min(g.freeMs, row.freeUsedMs)) },
+      ...(g.planWindowStart !== null ? { plan: { seconds: seconds(g.planMs), usedSeconds: seconds(g.planMs - left.plan), renewsAt: g.renewsAt! } } : {}),
+      bought: { seconds: seconds(g.boughtMs), usedSeconds: seconds(Math.min(g.boughtMs, row.boughtUsedMs)) },
+      extraHour: priceOf(this.ctx.config.VOICE_HOUR_HALALAS, 'once'),
+    };
+  }
+
+  private async row(accountId: string, now: number): Promise<VoiceUsageRow> {
+    return (await this.ctx.repo.voiceUsage.get(accountId)) ?? { id: accountId, freeUsedMs: 0, planUsedMs: 0, planWindowStart: null, boughtUsedMs: 0, updatedAt: now };
+  }
+
+  /** `GET /v1/voice/allowance` */
+  async allowance(account: AccountRow): Promise<CloudVoiceAllowance> {
+    const now = this.ctx.clock();
+    return this.view(await this.row(account.id, now), await this.grants(account, now));
+  }
+
+  /** `POST /v1/voice/speak`: the words read aloud, and the seconds counted once they are */
+  async speak(account: AccountRow, req: CloudVoiceSpeakRequest): Promise<CloudVoiceSpeakResponse> {
+    const speech = this.ctx.speech;
+    if (!speech) throw E.voiceUnavailable('Spoken replies aren’t turned on.');
+    const now = this.ctx.clock();
+    const g = await this.grants(account, now);
+    if (voiceLeft(await this.row(account.id, now), g).total <= 0) throw E.voiceAllowanceEnded();
+    const n = this.underWay.get(account.id) ?? 0;
+    if (n >= AT_ONCE) throw E.rateLimited(1, 'Too many readings at once. Try again in a moment.');
+    this.underWay.set(account.id, n + 1);
+    try {
+      const out = await speech.speak({ text: req.text, ...(req.language ? { language: req.language } : {}) });
+      const ms = speechMs(out);
+      const row = await this.ctx.repo.voiceCharge(account.id, this.ctx.clock(), (r) => voiceCharge(r, g, ms));
+      return { audio: Buffer.from(out.pcm.buffer, out.pcm.byteOffset, out.pcm.byteLength).toString('base64'), sampleRate: out.sampleRate, durationMs: ms, allowance: this.view(row, g) };
+    } catch (e) {
+      if (!(e instanceof SpeechError)) throw e;
+      // the provider's own words stay in the log (they hold no key); the apps get one plain line
+      this.ctx.log(`voice: ${speech.name} couldn’t read aloud (${e.kind}): ${e.message}`);
+      throw E.voiceUnavailable();
+    } finally {
+      const left = (this.underWay.get(account.id) ?? 1) - 1;
+      if (left > 0) this.underWay.set(account.id, left); else this.underWay.delete(account.id);
+    }
+  }
+
+  /** `POST /v1/voice/checkout`: a hosted checkout for one more hour (the same gateway and return page as a plan's) */
+  async checkout(account: AccountRow): Promise<CloudVoiceCheckoutResponse> {
+    if (!account.emailVerified) throw E.emailUnverified();
+    const now = this.ctx.clock();
+    const order: PaymentRow = {
+      id: newId('ord'), subscriptionId: null, ownerKind: 'account', ownerId: account.id, accountId: account.id, purpose: 'voice_hour', amount: this.ctx.config.VOICE_HOUR_HALALAS, currency: 'SAR',
+      status: 'pending', providerTxnId: null, meta: { voiceSeconds: VOICE_HOUR_SECONDS }, createdAt: now, updatedAt: now,
+    };
+    await this.ctx.repo.payments.insert(order);
+    const back = (status: 'success' | 'failure') => `${this.ctx.config.publicUrl}/checkout/return?order=${encodeURIComponent(order.id)}&status=${status}`;
+    try {
+      const s = await this.ctx.payments.createCheckout({
+        orderId: order.id, amountHalalas: order.amount, currency: 'SAR', saveCard: false,
+        customer: { name: account.name ?? account.email.split('@')[0]!, email: account.email, ...(account.phone ? { phone: account.phone } : {}) },
+        successUrl: back('success'), failureUrl: back('failure'),
+      });
+      return { checkoutUrl: s.redirectUrl, sessionId: order.id };
+    } catch (e) {
+      await this.ctx.repo.payments.update(order.id, { status: 'declined', updatedAt: this.ctx.clock() });
+      throw e;
+    }
+  }
+}

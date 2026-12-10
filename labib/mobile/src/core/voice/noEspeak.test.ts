@@ -8,6 +8,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { defaultPhoneVoice, phoneModel, type PhoneEngine } from './phoneModels';
 import { phonePack } from './phonePack';
+import { VOICE_OFFER_BEFORE as BEFORE } from '@appubot/protocol'; // the models people picked from before the offer (items 76, 77), still in the code
 
 const MOBILE = join(__dirname, '..', '..', '..');
 const ANDROID = join(MOBILE, 'modules', 'labib-voice', 'android');
@@ -54,9 +55,9 @@ describe('no espeak-ng in the phone app (#37)', () => {
   });
 
   test('Nabra Saudi reads through the computer, so its espeak-ng data never downloads to the phone', () => {
-    const engine: PhoneEngine = { available: true, memoryBytes: 6e9 };
+    const engine: PhoneEngine = { available: true, memoryBytes: 6e9, offer: BEFORE };
     expect(phoneModel('nabra-saudi', engine).unavailable).toBe('computer-reads');
     expect(phoneModel('nabra-saudi-7m', engine).unavailable).toBe('computer-reads');
-    expect(phonePack(defaultPhoneVoice(), engine).map((x) => x.id)).toEqual(['nemotron-3.5-asr']);
+    expect(phonePack(defaultPhoneVoice(BEFORE), engine).map((x) => x.id)).toEqual(['nemotron-3.5-asr']);
   });
 });

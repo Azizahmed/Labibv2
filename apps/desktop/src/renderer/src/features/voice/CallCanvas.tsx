@@ -2,24 +2,27 @@
 // drawn by the chat's own component (CardPart for a table, a chart or an option card with Approve and Reject, whose
 // presses go back to the bot as `chat.ui`; McpAppCard, PagePart, FormCard, QuestionCard), then every approval of the
 // bot (ApprovalBar). Oldest first; a new one scrolls into view unless you have scrolled up to an older one, when a
-// "Newest" pill takes you there. Before the first card: a quiet sketch of what can appear. One column as wide as a card
+// "Newest" pill takes you there. A reply the voice couldn't speak (signed out, the minutes ran out, the voice can't be
+// reached) is written out here in full with why in one line, so the call goes on by reading. Before the first card: a quiet sketch of what can appear. One column as wide as a card
 // (genui.css: 620px), so the cards and the approvals line up.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { Bot, PermissionRequest } from '@appubot/protocol';
 import { t } from '@appubot/chat-core';
 import { McpAppCard } from '@labib/ui/McpAppCard';
-import { ArrowDown, Check, X } from '../../components/ui/icons';
+import { ArrowDown, AudioLines, Check, X } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { useLocale } from '../../lib/i18n';
 import { ApprovalBar } from '../chat/ApprovalBar';
 import { CardPart } from '../chat/CardPart';
+import { ChatMarkdown } from '../chat/Markdown';
 import { FormCard } from '../chat/FormCard';
 import { PagePart } from '../chat/PagePart';
 import { QuestionCard } from '../chat/QuestionCard';
 import { mcpAppsBridge } from '../chat/mcpAppsBridge';
-import { callCutoff, canvasItems, type CanvasItem } from './callCanvas';
+import { callCutoff, canvasItems, isUnspoken, type CanvasItem, type UnspokenItem } from './callCanvas';
+import { useVoiceState } from './useVoiceConversation';
 
 /** how close to the end still counts as following the newest card (px) */
 const NEAR_END = 64;
@@ -42,10 +45,30 @@ function useCanvas(threadId: string | undefined): CanvasItem[] {
     else if (conv?.loaded) start.cutoffs.set(threadId, callCutoff(messages));
   }
   const from = threadId ? start.cutoffs.get(threadId) : 0;
-  return useMemo(() => (from === undefined ? NO_ITEMS : canvasItems(messages, from)), [messages, from]);
+  const unspoken = useVoiceState((s) => s.unspoken);
+  return useMemo(() => (from === undefined ? NO_ITEMS : canvasItems(messages, from, unspoken)), [messages, from, unspoken]);
+}
+
+/** A reply the voice couldn't speak: why, in one line, then the whole reply as the chat would draw it. */
+function UnspokenReply({ item, bot }: { item: UnspokenItem; bot: Bot }) {
+  return (
+    <section
+      aria-label={t('labib.speech.board.reply', { name: bot.name })}
+      className="flex flex-col gap-2.5 rounded-[1.2rem] border border-[color:var(--ab-surface-border)] bg-surface px-4 py-3.5 text-start"
+    >
+      <p role="status" className="flex items-start gap-2 text-note leading-snug text-muted">
+        <Icon icon={AudioLines} size={15} className="mt-px shrink-0 text-[color:var(--call-tint)]" />
+        <span>{t('labib.speech.board.notice', { why: t(`labib.speech.why.${item.why}`) })}</span>
+      </p>
+      <div dir="auto" className="min-w-0 text-copy text-fg">
+        <ChatMarkdown text={item.reply} streaming={item.live} />
+      </div>
+    </section>
+  );
 }
 
 function Item({ item, bot, threadId }: { item: CanvasItem; bot: Bot; threadId: string }) {
+  if (isUnspoken(item)) return <UnspokenReply item={item} bot={bot} />;
   const { part, messageId, live } = item;
   switch (part.type) {
     case 'component': return <CardPart part={part} threadId={threadId} messageId={messageId} />;

@@ -50,8 +50,13 @@ class Stt(private val threads: Int) {
         whisper = OfflineWhisperModelConfig(encoder = p("turbo-encoder.int8.onnx"), decoder = p("turbo-decoder.int8.onnx"), language = language, task = "transcribe", tailPaddings = -1),
         tokens = p("turbo-tokens.txt"),
       )
-      // its weights are in encoder.int8.onnx.data beside it, found by onnxruntime
-      "cohere" -> OfflineModelConfig(cohereTranscribe = OfflineCohereTranscribeModelConfig(encoder = p("encoder.int8.onnx"), decoder = p("decoder.int8.onnx"), language = language.ifEmpty { "en" }, usePunct = true, useItn = true), tokens = tokens)
+      // its weights are in encoder.int8.onnx.data beside it, found by onnxruntime. Cohere Transcribe 2 Nano (the hearing
+      // people get, items 76 and 77) names its files encoder.onnx and decoder.onnx (int4, weights in .onnx.data): those
+      // when they are there, as the desktop does (voiceHostCore.ts). NOT TRIED ON A REAL PHONE YET.
+      "cohere" -> {
+        val nano = File(dir, "encoder.onnx").exists()
+        OfflineModelConfig(cohereTranscribe = OfflineCohereTranscribeModelConfig(encoder = p(if (nano) "encoder.onnx" else "encoder.int8.onnx"), decoder = p(if (nano) "decoder.onnx" else "decoder.int8.onnx"), language = language.ifEmpty { "en" }, usePunct = true, useItn = true), tokens = tokens)
+      }
       "qwen3" -> OfflineModelConfig(qwen3Asr = OfflineQwen3AsrModelConfig(convFrontend = p("conv_frontend.onnx"), encoder = p("encoder.int8.onnx"), decoder = p("decoder.int8.onnx"), tokenizer = p("tokenizer")))
       "sense-voice" -> OfflineModelConfig(senseVoice = OfflineSenseVoiceModelConfig(model = p("model.int8.onnx"), language = language.ifEmpty { "auto" }, useInverseTextNormalization = true), tokens = tokens)
       else -> OfflineModelConfig(

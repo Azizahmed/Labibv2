@@ -7,8 +7,8 @@ import type { ComputerCloud } from '../voiceCloud';
 import { translate, translatePlural, type Lang } from '../i18n';
 import type { MessageKey } from '../strings';
 import {
-  VOICE_MODEL_SPECS, findVoiceModel, isSttModel, isTtsModel, sttLanguageFor, voiceFor, voiceSpecBytes,
-  type VoiceModelId, type VoiceModelInfo, type VoiceSttModelId, type VoiceTtsModelId,
+  VOICE_MODEL_SPECS, VOICE_OFFER, findVoiceModel, isSttModel, isTtsModel, sttLanguageFor, voiceFor, voiceSpecBytes,
+  type VoiceModelId, type VoiceModelInfo, type VoiceOffer, type VoiceSttModelId, type VoiceTtsModelId,
 } from '@appubot/protocol';
 
 /** What the phone itself knows of its speech engine (the native module's `info()`), or null where it has none. */
@@ -16,17 +16,25 @@ export interface PhoneEngine {
   /** the native module is in this build (Android) */
   available: boolean;
   memoryBytes: number;
+  /** what people get; unset: `VOICE_OFFER`. The tests of the models from before pass `VOICE_OFFER_BEFORE`. */
+  offer?: VoiceOffer;
 }
 
 /**
- * The models the phone runs: Nemotron 3.5 hears, and Kokoro reads English (core/voice/phonePack.ts). Nabra Saudi, the
- * Arabic voice, needs espeak-ng's phonemes, and espeak-ng (GPL-3.0) is not in the phone app (the owner's decision,
- * 2026-12-01, Jadawel 1171 #37): on the phone Nabra reads through the paired computer, its own voice or its cloud voice
- * (`computer-reads`), as a model the phone can't run does.
- * The phone follows the computer's `settings.voice`, so another pair picked there later is offered too; until it is
- * added here (and tried on a phone) the phone says it isn't supported on phones yet.
+ * The models the phone runs: the one hearing model people get (`VOICE_OFFER`, Cohere Transcribe 2 Nano; nobody picks
+ * it or sees it named). The phone has no voice of its own: Labib's server speaks, asked through the paired computer
+ * (`voice.speak`), so every voice model is the computer's part here (`computer-reads`). The models and voices from
+ * before (Nemotron, Kokoro, Nabra Saudi, the readers of phonePack.ts) stay in the code until they are deleted.
+ * NOT TRIED ON A REAL PHONE YET: Nano's files load through sherpa-onnx's Cohere engine as on the desktop, but its
+ * speed and memory on a phone are still to be measured.
  */
-export const PHONE_MODELS: readonly VoiceModelId[] = ['nemotron-3.5-asr', 'kokoro-en'];
+/** the pair the phone ran before the offer (Nemotron hears, Kokoro reads English), still in the code */
+const PHONE_MODELS_BEFORE: readonly VoiceModelId[] = ['nemotron-3.5-asr', 'kokoro-en'];
+const offerOf = (engine: PhoneEngine | null): VoiceOffer => engine?.offer ?? VOICE_OFFER;
+const runsHere = (offer: VoiceOffer): readonly VoiceModelId[] => (offer.server ? offer.stt.slice(0, 1) : PHONE_MODELS_BEFORE);
+export const PHONE_MODELS: readonly VoiceModelId[] = runsHere(VOICE_OFFER);
+/** the model the phone hears with, whatever older picks (its own, or the computer's) name */
+export const offeredHearing = (fallback: VoiceSttModelId, offer: VoiceOffer = VOICE_OFFER): VoiceSttModelId => (offer.server ? offer.stt[0] ?? fallback : fallback);
 /** The Saudi voices the phone offers for Arabic (Settings › Voice): Nabra Saudi, and the same voice small and fast. */
 export const NABRA_MODELS = ['nabra-saudi', 'nabra-saudi-7m'] as const satisfies readonly VoiceTtsModelId[];
 export const isNabra = (id: string): boolean => (NABRA_MODELS as readonly string[]).includes(id);
@@ -45,8 +53,9 @@ export function phoneModel(id: VoiceModelId, engine: PhoneEngine | null): PhoneM
   const info = findVoiceModel(id)!;
   const bytes = voiceSpecBytes(VOICE_MODEL_SPECS[id]);
   const unavailable: Unavailable | undefined = !engine?.available ? 'no-engine'
-    : isNabra(id) ? 'computer-reads'
-      : !PHONE_MODELS.includes(id) ? 'not-on-phones'
+    // a voice the phone isn't offered is read through the computer (Labib's server speaks; before, Nabra Saudi had no espeak-ng here)
+    : isNabra(id) || (offerOf(engine).server && isTtsModel(id) && !offerOf(engine).tts.includes(id)) ? 'computer-reads'
+      : !runsHere(offerOf(engine)).includes(id) ? 'not-on-phones'
         : undefined;
   return { info, bytes, ...(unavailable ? { unavailable } : {}) };
 }
@@ -95,7 +104,7 @@ export const picksOf = (v: ComputerVoice['voice']): string => JSON.stringify([v.
  * keeps the phone's), and the two to download. A model this phone can't run yet is left out (the screen says so).
  */
 export function planFromComputer(c: ComputerVoice, current: PhoneVoice, engine: PhoneEngine | null): VoicePlan {
-  const sttModel = isSttModel(c.voice.sttModel) ? c.voice.sttModel : current.sttModel;
+  const sttModel = offeredHearing(isSttModel(c.voice.sttModel) ? c.voice.sttModel : current.sttModel, offerOf(engine));
   const ttsModel = isTtsModel(c.voice.ttsModel) ? c.voice.ttsModel : current.ttsModel;
   const voice: PhoneVoice = {
     sttModel, language: c.voice.language || 'auto', ttsModel, voice: voiceFor(ttsModel, c.voice.voice),
@@ -135,16 +144,17 @@ export function sameVoice(phone: PhoneVoice, c: ComputerVoice | null, engine: Ph
   return followState(phone, c) === 'changed' ? 'changed' : 'offer';
 }
 
-/** Before the computer is asked: the user's pair (Nemotron hears in any of its languages, Nabra Saudi reads). */
-export function defaultPhoneVoice(): PhoneVoice {
-  return { sttModel: 'nemotron-3.5-asr', language: 'auto', ttsModel: 'nabra-saudi', voice: voiceFor('nabra-saudi', undefined), where: 'auto' };
+/** Before the computer is asked: the hearing model people get, in Labib's language; the voice named is the computer's part. */
+export function defaultPhoneVoice(offer: VoiceOffer = VOICE_OFFER): PhoneVoice {
+  return { sttModel: offeredHearing('nemotron-3.5-asr', offer), language: 'auto', ttsModel: 'nabra-saudi', voice: voiceFor('nabra-saudi', undefined), where: 'auto' };
 }
 
 /** What was saved, made whole: an unknown model is the default, a voice the model hasn't got its first. */
-export function parsePhoneVoice(raw: string | null, fallback: PhoneVoice): PhoneVoice {
+export function parsePhoneVoice(raw: string | null, fallback: PhoneVoice, offer: VoiceOffer = VOICE_OFFER): PhoneVoice {
   let d: Partial<PhoneVoice> = {};
   try { d = raw ? (JSON.parse(raw) as Partial<PhoneVoice>) : {}; } catch { d = {}; }
-  const sttModel = typeof d.sttModel === 'string' && isSttModel(d.sttModel) ? d.sttModel : fallback.sttModel;
+  // picks saved before the offer name a model nobody gets any more: the phone hears with the offered one
+  const sttModel = offeredHearing(typeof d.sttModel === 'string' && isSttModel(d.sttModel) ? d.sttModel : fallback.sttModel, offer);
   const ttsModel = typeof d.ttsModel === 'string' && isTtsModel(d.ttsModel) ? d.ttsModel : fallback.ttsModel;
   const voice = voiceFor(ttsModel, typeof d.voice === 'string' ? d.voice : undefined);
   const language = typeof d.language === 'string' && d.language ? d.language : fallback.language;
@@ -154,8 +164,8 @@ export function parsePhoneVoice(raw: string | null, fallback: PhoneVoice): Phone
   return { sttModel, language, ttsModel, voice, where, ...(follows ? { follows } : {}) };
 }
 
-/** The language the speech model is told to expect (the desktop's rule). */
-export const hearingLanguage = (v: PhoneVoice): string => sttLanguageFor(v.sttModel, v.language);
+/** The language the speech model is told to expect (the desktop's rule): unpicked, a model that can't find it itself takes Labib's (`ui`). */
+export const hearingLanguage = (v: PhoneVoice, ui?: string): string => sttLanguageFor(v.sttModel, v.language, ui);
 
 /** A size for people: 145 MB, 1.0 GB (the desktop's `modelSize`). */
 export function modelSize(bytes: number): string {

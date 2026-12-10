@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { VOICE_MODELS, VOICE_WARM_MS, type EventPayload, type Message, type VoiceModelId } from '@appubot/protocol';
+import { VOICE_MODELS, VOICE_OFFER_BEFORE, VOICE_WARM_MS, type EventPayload, type Message, type VoiceModelId } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import type { CoreDeps } from '../context';
 import { FakeRuntime } from '../testing/fakeRuntime';
@@ -12,6 +12,9 @@ import { pcmToWav, wavDecode } from '../audio/pcm';
 import { VOICE_MODEL_SPECS, markerOf } from './voiceModels';
 import { joinReadings, type VoiceEngine } from './voice';
 import { TTS_LIVE_STEPS } from './voiceHostCore';
+
+/** LABIB: the models listed under the earlier offer: all but the Nano */
+const BEFORE_MODELS = VOICE_MODELS.filter((m) => m.id !== 'cohere-transcribe-2-nano');
 
 /** a model's files as they'd be after a download: sparse files of the right sizes and the marker */
 function placeModel(dataDir: string, id: VoiceModelId): void {
@@ -62,6 +65,7 @@ async function boot(o: { models?: VoiceModelId[]; deps?: Partial<CoreDeps> } = {
     helperTransport: () => null,
     voiceRuntime: { addonPath: __filename },
     voiceEngine: engine,
+    voiceOffer: VOICE_OFFER_BEFORE, // LABIB: the models and providers that stay in the code, as they were offered before 2026-12-09
     ...o.deps,
   });
   core.ctx.bus.on((e) => events.push({ event: e.event, payload: e.payload }));
@@ -78,7 +82,7 @@ describe('VoiceService', () => {
     const st = voice.status();
     expect(st.supported).toBe(false);
     expect(st.reason).toMatch(/64-bit/);
-    expect(st.models.map((m) => m.phase)).toEqual(VOICE_MODELS.map(() => 'missing'));
+    expect(st.models.map((m) => m.phase)).toEqual(BEFORE_MODELS.map(() => 'missing'));
     expect(voice.ready('stt')).toBe(false);
     expect(() => voice.download('supertonic-3')).toThrow(RpcError);
     expect(voice.prepare().supported).toBe(false);
@@ -331,7 +335,7 @@ describe('VoiceService', () => {
     voice.cancel('parakeet-unified-en');
     release();
     await new Promise((r) => setTimeout(r, 50));
-    expect(statuses().at(-1)!.models.map((m) => m.phase)).toEqual(VOICE_MODELS.map(() => 'missing'));
+    expect(statuses().at(-1)!.models.map((m) => m.phase)).toEqual(BEFORE_MODELS.map(() => 'missing'));
     expect((await voice.remove('supertonic-3')).models.find((m) => m.id === 'supertonic-3')!.phase).toBe('missing');
   });
 

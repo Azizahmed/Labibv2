@@ -29,6 +29,9 @@ export const SERVER_WORDS_EN: Table = {
   'labib.server.error.not_admin': 'Only an admin of this team can do that.',
   'labib.server.error.seat_limit': 'The team doesn’t have enough seats for that. Change its seats in Settings › Billing.',
   'labib.server.error.plan_limit': 'More people are on the team than its plan takes. Pick a bigger plan.',
+  // spoken replies (items 76 and 77)
+  'labib.server.error.voice_allowance_ended': 'Your spoken replies are used up. Replies arrive as text; you can buy another hour.',
+  'labib.server.error.voice_unavailable': 'Spoken replies can’t be reached right now.',
   'labib.server.error.last_admin': 'A team always keeps one admin: make someone else an admin first.',
   'labib.server.error.invite_invalid': 'This invite is gone or has expired. Ask an admin to send a new one.',
   'labib.server.error.member_suspended': 'An admin has suspended you on this team. Ask an admin to let you back in.',
@@ -104,6 +107,8 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.error.not_admin': 'لا يستطيع ذلك إلا مشرف في هذا الفريق.',
   'labib.server.error.seat_limit': 'مقاعد الفريق لا تكفي لذلك. غيّر عدد المقاعد من الإعدادات › الفوترة.',
   'labib.server.error.plan_limit': 'في الفريق أشخاص أكثر مما تتّسع له خطته. اختر خطة أكبر.',
+  'labib.server.error.voice_allowance_ended': 'انتهت دقائق الردود الصوتية لديك. تصلك الردود نصًّا، ويمكنك شراء ساعة أخرى.',
+  'labib.server.error.voice_unavailable': 'تعذّر الوصول إلى الردود الصوتية الآن.',
   'labib.server.error.last_admin': 'يبقى للفريق مشرف واحد دائمًا: اجعل شخصًا آخر مشرفًا أولًا.',
   'labib.server.error.invite_invalid': 'هذه الدعوة لم تعد متاحة أو انتهت صلاحيتها. اطلب من أحد المشرفين دعوة جديدة.',
   'labib.server.error.member_suspended': 'أوقفك أحد المشرفين مؤقتًا في هذا الفريق. اطلب من أحد المشرفين إعادة تفعيلك.',

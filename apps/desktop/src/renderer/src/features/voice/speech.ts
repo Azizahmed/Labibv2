@@ -9,7 +9,7 @@
 import { create } from 'zustand';
 import { SPEECH_FIRST_PART_MAX, SPEECH_PART_GROWTH, SPEECH_PART_MAX, speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
 import { SPEECH_LANGUAGES, type SpeechLanguage, type SpeechVoice } from '@appubot/protocol';
-import { errorMessage, rpc } from '../../lib/gateway';
+import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { getState } from '../../lib/store';
 import { LEVEL_INTERVAL_MS } from './levels';
 import { analyserLevel, fromBase64 } from './audio';
@@ -17,6 +17,7 @@ import { DUCK_GAIN } from './bargeIn';
 import { voiceLog } from './voiceLog';
 import { voiceNotice } from '@labib/ui/voiceCloud'; // LABIB: cloud voice's fallback line
 import { pushToast } from '../../lib/store'; // LABIB
+import { speechWhyOf, type VoiceSpeechWhy } from '@labib/ui/voiceSpeech'; // LABIB: a reply the voice can't speak
 
 /** times a part is asked for before it is skipped */
 export const SPEAK_TRIES = 2;
@@ -58,6 +59,12 @@ export interface SpeakerEvents {
   /** nothing of `owner`'s is left to play (it ran out, or was stopped) */
   idle?: (owner: string) => void;
   error?: (owner: string, message: string) => void;
+  /**
+   * LABIB: `owner`'s words can't be spoken (`voice_unavailable`: signed out, the minutes ran out, the voice can't be
+   * reached). Asked once, never again for that reading; what of it wasn't played yet is dropped. A listener that
+   * shows it itself answers true (a call writes the reply on its board); otherwise the reason is one quiet toast.
+   */
+  unspoken?: (owner: string, why: VoiceSpeechWhy, message: string) => boolean | void;
 }
 
 let ctx: AudioContext | null = null;
@@ -102,6 +109,8 @@ export class Speaker {
   private ducked = false;
   private meter: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<SpeakerEvents>();
+  /** LABIB: the readings already told they can't be spoken (the newest few) */
+  private unspokenOwners = new Set<string>();
 
   on(events: SpeakerEvents): () => void {
     this.listeners.add(events);
@@ -205,6 +214,12 @@ export class Speaker {
         const message = errorMessage(e);
         // stopped meanwhile: nobody waits for it
         const wanted = this.queue.includes(job);
+        // LABIB: the voice isn't there for this account or right now: asking again changes nothing
+        if (e instanceof GatewayError && e.code === 'voice_unavailable') {
+          voiceLog('speak unavailable', { owner: job.owner, chars: job.text.length, why: speechWhyOf(e.data) });
+          if (wanted) this.unspoken(job, speechWhyOf(e.data), message);
+          return null;
+        }
         if (wanted && attempt < SPEAK_TRIES) {
           voiceLog('speak failed, trying again', { owner: job.owner, chars: job.text.length, message });
           continue;
@@ -214,6 +229,21 @@ export class Speaker {
         return null;
       }
     }
+  }
+
+  /**
+   * LABIB: `job`'s reading can't be spoken: the parts of it not yet playing leave the queue (the one playing ends by
+   * itself, and `job` as the pump reaches it), then whoever shows it is told, once per reading.
+   */
+  private unspoken(job: Job, why: VoiceSpeechWhy, message: string): void {
+    const head = this.queue[0];
+    this.queue = this.queue.filter((j) => j === job || j === head || j.owner !== job.owner);
+    if (this.unspokenOwners.has(job.owner)) return;
+    this.unspokenOwners.add(job.owner);
+    if (this.unspokenOwners.size > 50) this.unspokenOwners.delete(this.unspokenOwners.values().next().value!);
+    let shown = false;
+    for (const l of this.listeners) if (l.unspoken?.(job.owner, why, message) === true) shown = true;
+    if (!shown) pushToast({ title: message, level: 'info' });
   }
 
   private async speakOnce(job: Job): Promise<AudioBuffer> {

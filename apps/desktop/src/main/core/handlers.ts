@@ -69,6 +69,8 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'settings.get', 'system.info', 'system.ping',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
+  // LABIB: how many spoken minutes are left (buying an hour stays with the owner: `voice.allowance.buy`)
+  'voice.allowance',
   // LABIB: My tasks: a limited member's own and the team's shared ones only (labib/packages/tasks decides which)
   'tasks.list', 'tasks.add', 'tasks.update', 'tasks.remove',
   // LABIB: Notes: a limited member's own and the shared ones only (labib/packages/notes decides which)
@@ -129,6 +131,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
   // (and so is copying a bot into another of them)
   if ((method.startsWith('workspaces.') || method === 'bots.copyToWorkspace') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
+  // LABIB: an hour of spoken replies is bought on the owner's own account: the owner, on the computer or a full phone
+  if (method === 'voice.allowance.buy' && ((cx.role !== 'owner' && cx.role !== 'full') || cx.member)) deny();
   // LABIB: the account pool (contract 4): on a team's computer each member's accounts are their own (the owner's
   // decision, 2026-12-01), so a member reads and changes theirs (the host keeps every call to the caller's own); Claude
   // Code's settings and the admins' one-time note stay with the owner (a team's admin pairs as one) and the owner's own
@@ -888,6 +892,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'voice.cloud.voices': (p) => s.voice.cloud.voices(p.id),
     'voice.cloud.use': (p) => s.voice.cloud.use(p),
     'voice.cloud.preview': (p) => s.voice.cloud.preview(p), // LABIB: a voice heard before it is picked
+    // LABIB: spoken replies from Labib's server (services/voiceSpeech.ts)
+    'voice.allowance': (p) => s.voice.speech.allowance(p.refresh),
+    'voice.allowance.buy': () => s.voice.speech.buy(),
     'voice.speak': async (p) => {
       const o = { text: p.text, language: p.language, voice: p.voice, live: p.live, /* LABIB: its own voice */ botId: p.botId };
       const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language, /* LABIB: the cloud provider failed */ ...(r.notice ? { notice: r.notice } : {}) });

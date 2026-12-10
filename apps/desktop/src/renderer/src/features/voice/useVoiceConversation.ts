@@ -43,6 +43,10 @@ import { voiceLog } from './voiceLog';
 import { voiceNotice } from '@labib/ui/voiceCloud'; // LABIB: cloud voice's fallback line
 import { pushToast } from '../../lib/store'; // LABIB
 import { noteCallEnded } from './callEnded'; // LABIB: what was said in a call is remembered (wave 4)
+import { replyText } from './replyText'; // LABIB
+import { heardWith } from './models'; // LABIB
+import { getLocale } from '@appubot/chat-core'; // LABIB
+import type { VoiceSpeechWhy } from '@labib/ui/voiceSpeech'; // LABIB: a reply the voice can't speak is written on the call board
 
 /** how often the speech models' lease is renewed while voice mode is open (it runs out after `VOICE_WARM_MS`) */
 const WARM_EVERY_MS = 20_000;
@@ -64,9 +68,11 @@ export interface VoiceConversationState {
   /** the mic's loudness now, 0..1 */
   level: number;
   error: string | null;
+  /** LABIB: the replies the voice couldn't speak in this call (message id → why): the call board writes them out */
+  unspoken: Record<string, VoiceSpeechWhy>;
 }
 
-const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null };
+const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, unspoken: {} };
 export const useVoiceState = create<VoiceConversationState>(() => IDLE);
 const set = (patch: Partial<VoiceConversationState>) => useVoiceState.setState(patch);
 
@@ -89,10 +95,7 @@ interface Reply {
   clock?: TurnClock;
 }
 
-/** The words of a reply so far: its text parts, not thoughts, tool calls or plans. */
-export function replyText(m: Message): string {
-  return m.parts.flatMap((p) => (p.type === 'text' && p.text.trim() ? [p.text] : [])).join('\n\n');
-}
+export { replyText }; // LABIB: its home is replyText.ts, shared with the call board
 
 /** A cut-in being checked, with the reading ducked meanwhile. */
 interface Check {
@@ -171,6 +174,11 @@ class Session {
   private readonly owners = new Set<string>();
   /** the speaker's error on show, cleared when a part plays again */
   private speakError: string | null = null;
+  /**
+   * LABIB: why nothing more is asked of the voice in this call (signed out, the minutes ran out, speech isn't set up):
+   * every reply after it is written on the board without asking again, until the account has minutes again.
+   */
+  private noSpeech: VoiceSpeechWhy | null = null;
   private reply: Reply | null = null;
   private warmTimer: ReturnType<typeof setInterval> | null = null;
   /** where hearing and reading run (voiceRoute.ts): this Mac for both, unless another computer is on screen */
@@ -196,6 +204,14 @@ class Session {
         voiceLog('reading error', { message });
         this.speakError = `Couldn’t read part of the reply aloud: ${message}`;
         set({ error: this.speakError });
+      },
+      // LABIB: the voice can't speak this reply: the call goes on, and the board writes the reply out with why
+      unspoken: (owner, why) => {
+        if (!this.owners.has(owner)) return false;
+        voiceLog('reply not spoken', { why });
+        if (why === 'signed_out' || why === 'allowance' || why === 'off') this.noSpeech = why;
+        this.writeOut(owner, why);
+        return true;
       },
     });
   }
@@ -364,7 +380,7 @@ class Session {
             return j;
           },
           // Whisper (and IndicConformer) hear a whole utterance better than its pieces: those are only the captions
-          whole: !!(v && findVoiceModel(v.sttModel)?.hearsWhole),
+          whole: !!(v && findVoiceModel(heardWith(v, getLocale()).sttModel)?.hearsWhole), // LABIB: the model people get
         },
       )
       : null;
@@ -407,7 +423,7 @@ class Session {
     if (this.check) this.check.duckedPeak = Math.max(this.check.duckedPeak, level);
     this.peakDb = Math.max(this.peakDb, db);
     // a finished sentence ends the turn sooner than one left open
-    this.det.endQuietMs = endQuietMs(this.hearing?.lastText ?? null, carefulHearing(getState().settings?.voice));
+    this.det.endQuietMs = endQuietMs(this.hearing?.lastText ?? null, carefulHearing(heardWith(getState().settings?.voice, getLocale()) /* LABIB: the model people get, in the language it is told */));
     const vad = this.vadFeed?.active ? this.activity.take() : undefined;
     const signal = this.det.feed(level, now, out.owner && !out.paused ? out.level : 0, db, vad);
     // your voice's level is learned from speech only while nothing plays (no echo in it)
@@ -702,7 +718,10 @@ class Session {
     if (cut > r.spoken) {
       const words = speakablePiece(text.slice(r.spoken, cut));
       r.spoken = cut;
-      if (words) {
+      // LABIB: a reply the voice can't speak is on the board (CallCanvas); nothing more of it is asked for
+      const quiet = this.unspokenWhy(r.id);
+      if (words && quiet) this.writeOut(r.id, quiet);
+      else if (words) {
         r.language ??= readingLanguage(speakablePiece(text.slice(0, cut)));
         speaker.enqueue(r.id, words, r.language, { live: true, botId: this.botId /* LABIB: the bot's own voice */ });
         r.pieces++;
@@ -719,6 +738,22 @@ class Session {
   }
 
   /** Nothing of the reply is left to read for now: listen again if it's done or asks you, else it's still at work. */
+  /** LABIB: why `id`'s reply isn't spoken, if it isn't: it failed already, or the call's voice is out (until the account has minutes again) */
+  private unspokenWhy(id: string): VoiceSpeechWhy | null {
+    const mine = useVoiceState.getState().unspoken[id];
+    if (mine) return mine;
+    if (!this.noSpeech) return null;
+    const a = getState().voiceAllowance;
+    if (a?.signedIn && a.allowance?.available && a.allowance.remainingSeconds > 0) this.noSpeech = null;
+    return this.noSpeech;
+  }
+
+  /** LABIB: the call board writes this reply out, with why in one line */
+  private writeOut(id: string, why: VoiceSpeechWhy): void {
+    const now = useVoiceState.getState().unspoken;
+    if (now[id] !== why) set({ unspoken: { ...now, [id]: why } });
+  }
+
   private readingPaused(): void {
     const r = this.reply;
     if (!r || !this.alive) return;

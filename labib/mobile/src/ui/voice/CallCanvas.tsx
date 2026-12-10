@@ -3,17 +3,20 @@
  * talk (core/voice/callCanvas.ts `canvasItems`), each drawn by the chat's own card (ui/cards BotCard for a table, a
  * chart or an option card with Approve and Reject, whose presses go back to the bot; ui/forms; FileTile), then every
  * approval of the bot (ApprovalCard). Oldest first; a new one scrolls into view unless you scrolled up to an older one,
- * when a "Newest" pill takes you there. Before the first card: a quiet sketch of what can appear.
+ * when a "Newest" pill takes you there. A reply the voice couldn't speak (signed out, the minutes ran out, the voice
+ * can't be reached) is written out here in full with why in one line. Before the first card: a quiet sketch of what
+ * can appear.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import type { Bot, Message } from '@appubot/protocol';
 import { cards as approvalCards } from '../../core/approvals';
-import { callCutoff, canvasItems, type CanvasItem } from '../../core/voice/callCanvas';
+import { callCutoff, canvasItems, isUnspoken, type CanvasItem, type UnspokenItem } from '../../core/voice/callCanvas';
 import { botApprovals } from '../../core/voice/voiceCards';
 import { isConnected } from '../../core/conn';
 import { loadHistory } from '../../platform/app';
-import { callThread } from '../../platform/voiceCall';
+import { callStore, callThread } from '../../platform/voiceCall';
+import { Markdown } from '../Markdown';
 import { ApprovalCard } from '../ApprovalCard';
 import { BotCard } from '../cards/BotCard';
 import { FormCard, QuestionCard } from '../forms';
@@ -29,8 +32,25 @@ const NEAR_END = 64;
 /** the room left above a card scrolled to */
 const ABOVE = 12;
 
-function Item({ item, bot, threadId }: { item: CanvasItem; bot: Bot; threadId: string }) {
+/** A reply the voice couldn't speak: why, in one line, then the whole reply as the chat would draw it. */
+function UnspokenReply({ item, bot, tint }: { item: UnspokenItem; bot: Bot; tint: string }) {
   const { t } = useWords();
+  const s = useStyles();
+  const why = t(`speech.why.${item.why}` as never);
+  return (
+    <View style={s.reply} accessibilityLabel={t('speech.board.reply', { name: bot.name })}>
+      <View style={s.replyNotice} accessibilityRole="alert">
+        <View style={[s.replyDot, { backgroundColor: tint }]} />
+        <AppText size="small" tone="muted" style={{ flex: 1 }} auto>{t('speech.board.notice', { why })}</AppText>
+      </View>
+      <Markdown text={item.reply} />
+    </View>
+  );
+}
+
+function Item({ item, bot, threadId, tint }: { item: CanvasItem; bot: Bot; threadId: string; tint: string }) {
+  const { t } = useWords();
+  if (isUnspoken(item)) return <UnspokenReply item={item} bot={bot} tint={tint} />;
   const { block, messageId, live } = item;
   switch (block.kind) {
     case 'card': return <BotCard part={block.part} threadId={threadId} messageId={messageId} />;
@@ -103,7 +123,8 @@ export function CallCanvas({ bot, threadId, tint }: { bot: Bot; threadId: string
     else if (loaded) start.cutoffs.set(threadId, callCutoff(messages));
   }
   const from = threadId ? start.cutoffs.get(threadId) : 0;
-  const items = useMemo(() => (from === undefined ? [] : canvasItems(messages, from)), [messages, from]);
+  const unspoken = useSyncExternalStore(callStore.subscribe, () => callStore.get().unspoken, () => callStore.get().unspoken);
+  const items = useMemo(() => (from === undefined ? [] : canvasItems(messages, from, unspoken)), [messages, from, unspoken]);
   const approvals = useMemo(() => approvalCards(botApprovals(pending, bot.id), bots), [pending, bot.id, bots]);
 
   const scroller = useRef<ScrollViewInstance>(null);
@@ -151,7 +172,7 @@ export function CallCanvas({ bot, threadId, tint }: { bot: Bot; threadId: string
         {!count ? <EmptyCanvas bot={bot} tint={tint} /> : null}
         {threadId ? items.map((item) => (
           <Arrive key={item.key} {...(item.key === newestKey ? { onLayout: onNewestLayout(item.key) } : {})}>
-            <Item item={item} bot={bot} threadId={threadId} />
+            <Item item={item} bot={bot} threadId={threadId} tint={tint} />
           </Arrive>
         )) : null}
         {approvals.map((a) => {
@@ -178,6 +199,9 @@ const useStyles = makeStyles(({ c }) => ({
   tile: { width: 84, height: 68, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.raised, padding: 9, gap: 5 },
   line: { height: 5, borderRadius: 3, backgroundColor: c.surface3 },
   pill: { flex: 1, height: 15, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  reply: { borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.raised, padding: space.md, gap: space.sm },
+  replyNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  replyDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
   newestWrap: { position: 'absolute', left: 0, right: 0, bottom: space.sm, alignItems: 'center' },
   newest: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, paddingVertical: 7, borderRadius: radius.pill },
 }));

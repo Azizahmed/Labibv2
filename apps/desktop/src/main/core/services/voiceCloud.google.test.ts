@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import type { MethodName, VoiceModelId } from '@appubot/protocol';
+import { VOICE_OFFER_BEFORE, type MethodName, type VoiceModelId } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { checkRole, type CallCtx } from '../handlers';
 import type { Logger } from '../util';
@@ -90,6 +90,7 @@ async function boot(o: { lang?: string } = {}) {
     helperTransport: () => null,
     voiceRuntime: { addonPath: __filename },
     voiceEngine: engine,
+    voiceOffer: VOICE_OFFER_BEFORE, // LABIB: the models and providers that stay in the code, as they were offered before 2026-12-09
     ...(o.lang ? { systemLanguage: () => o.lang } : {}),
   });
   await core.start();
