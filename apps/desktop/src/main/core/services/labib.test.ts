@@ -207,6 +207,17 @@ describe('facts from the pages and answers as cards, in every agent\'s instructi
       expect(text).toMatch(/show it as a card with `show_component` instead of writing it out as text/);
       expect(text).toMatch(/a match's result as a `match`/);
       expect(text).toMatch(/A routine's result first of all/);
+      // the owner's test of 2026-12-10: a club's news and last result came as paragraphs, «الخلود» as "الـholood", a source
+      // "that could not be opened" unnamed, and old items among the latest
+      expect(text).toMatch(/paragraphs and bullet lists \(or a markdown table\) in place of the cards are a wrong answer in Labib/);
+      expect(text).toMatch(/A club's or a team's news and results, for example: one `match` card for its last match, then one `cards` card for the news/);
+      expect(text).toMatch(/Keep the text beside the cards short/);
+      expect(text).toMatch(/say plainly which one you could not read, by name/);
+      expect(text).toMatch(/don't try to get around a refusal/);
+      expect(text).toContain('in an Arabic chat «الخلود», never "Al-Kholood" and never a word half in Arabic letters and half in Latin ones');
+      expect(text).toMatch(/an item older than about a week carries its date clearly and goes under a heading of its own for older news, after the recent ones, or is left out/);
+      // the chips under the answer are written by the agent too
+      expect(text).toMatch(/A name in a line \(a club, a person, a place\) is written as in your answer: in the user's language, whole/);
       expect(text).toContain('`run_routine` runs one now');
       // among the Labib tools, and the two sections before the follow-ups
       expect(text.indexOf('`web_open`')).toBeGreaterThan(text.indexOf('## Labib tools'));
