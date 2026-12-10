@@ -7,7 +7,7 @@ import type { AuthMethod, InitializeResponse } from '@agentclientprotocol/sdk/un
 import { AgentAuthError, ProviderNotInstalledError, SessionNotFoundError, errorMessage } from './errors';
 import { getPathEntries, getPathString, resolveExecutable, setExtraPath } from './path';
 import { AgentSession, authMethodInfos, type SpawnSpec } from './process';
-import { applyLoginHome, mergeEnv, withPath, withoutEnv } from './spawn';
+import { applyLoginHome, mergeEnv, restoreHostXdg, withPath, withoutEnv } from './spawn';
 import { LOGOUT_ARGS, checkLogin, logoutCli } from './login';
 import { PROFILE_HOME_ENV, providerBase } from '@appubot/protocol';
 import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins } from './providers';
@@ -24,7 +24,7 @@ export { TurnAssembler, extractConfig, mapToolKind, friendlyToolTitle } from './
 export { TerminalManager } from './terminals';
 export {
   applyLoginHome, cmdLaunch, cmdLine, cmdShimTarget, directExecutable, escapeCmdArg, executableNames, killGroup, killTree, launchSpec, mergeEnv,
-  pathKey, processGroup, spawnCommand, taskkillCommand, whichSync, withPath, withoutEnv, type Launch,
+  pathKey, processGroup, restoreHostXdg, spawnCommand, taskkillCommand, whichSync, withPath, withoutEnv, type Launch,
 } from './spawn';
 
 /** How long an agent's own sign-in (`login`) may take: the user finishes it in the browser. */
@@ -38,8 +38,8 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
   void getPathEntries().catch(() => undefined);
 
   const nodeExecutable = opts.nodeExecutable ?? process.execPath;
-  /** this process's environment as every agent, login and logout starts from: `hideEnv` left out */
-  const hostEnv = (): NodeJS.ProcessEnv => withoutEnv(process.env, opts.hideEnv ?? []);
+  /** this process's environment as every agent, login and logout starts from: `hideEnv` left out, host XDG restored */
+  const hostEnv = (): NodeJS.ProcessEnv => restoreHostXdg(withoutEnv(process.env, opts.hideEnv ?? []));
   /** where agents that need folders of their own get them (`quirks.ts`) */
   const dataDir = opts.dataDir ?? join(tmpdir(), 'appubot-runtime');
   /** agents whose throwaway folders were emptied in this run */

@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  cmdLaunch, cmdLine, directExecutable, escapeCmdArg, executableNames, hasDir, killTree, launchSpec, mergeEnv, parseCmdShim,
-  pathKey, processGroup, taskkillCommand, whichSync, withPath, withoutEnv,
+  applyLoginHome, cmdLaunch, cmdLine, directExecutable, escapeCmdArg, executableNames, hasDir, killTree, launchSpec, mergeEnv, parseCmdShim,
+  pathKey, processGroup, restoreHostXdg, taskkillCommand, whichSync, withPath, withoutEnv,
 } from './spawn';
 import { commonDirs } from './path';
 import { ghConfigDir } from './login';
@@ -32,6 +32,38 @@ describe('env merging', () => {
     expect(pathKey({ X: '1' }, 'win32')).toBe('Path');
     expect(withPath({ Path: 'C:\\a', X: '1' }, 'C:\\b', 'win32')).toEqual({ Path: 'C:\\b', X: '1' });
     expect(mergeEnv([{ Path: 'C:\\a', SystemRoot: 'C:\\Windows' }, { PATH: 'C:\\b', SYSTEMROOT: 'D:\\W' }], 'win32')).toEqual({ PATH: 'C:\\b', SYSTEMROOT: 'D:\\W' });
+  });
+  it('restores host XDG folders overridden by AppImage launchers, and still lets loginHome override them afterwards', () => {
+    const restored = restoreHostXdg({
+      XDG_CACHE_HOME: '/home/u/.cache/AppImage-Cache',
+      HOST_XDG_CACHE_HOME: '/home/u/.cache',
+      XDG_CONFIG_HOME: '/home/u/.config/AppImage-Config',
+      HOST_XDG_CONFIG_HOME: '/home/u/.config',
+      XDG_DATA_HOME: '/home/u/.local/share/AppImage-Data',
+      HOST_XDG_DATA_HOME: '/home/u/.local/share',
+      XDG_STATE_HOME: '/home/u/.local/state/AppImage-State',
+      HOST_XDG_STATE_HOME: '/home/u/.local/state',
+      OTHER: 'keep',
+    });
+    expect(restored).toEqual({
+      XDG_CACHE_HOME: '/home/u/.cache',
+      XDG_CONFIG_HOME: '/home/u/.config',
+      XDG_DATA_HOME: '/home/u/.local/share',
+      XDG_STATE_HOME: '/home/u/.local/state',
+      OTHER: 'keep',
+    });
+    // empty HOST_XDG_* leaves existing XDG_* alone
+    expect(restoreHostXdg({ XDG_CACHE_HOME: '/custom/cache', HOST_XDG_CACHE_HOME: '' })).toEqual({
+      XDG_CACHE_HOME: '/custom/cache',
+      HOST_XDG_CACHE_HOME: '',
+    });
+    // team-member login home applied afterwards still wins
+    const withMember = applyLoginHome(restored, '/var/lib/labib/homes/member', [], false, 'linux');
+    expect(withMember.HOME).toBe('/var/lib/labib/homes/member');
+    expect(withMember.XDG_CACHE_HOME).toBe('/var/lib/labib/homes/member/.cache');
+    expect(withMember.XDG_CONFIG_HOME).toBe('/var/lib/labib/homes/member/.config');
+    expect(withMember.XDG_DATA_HOME).toBe('/var/lib/labib/homes/member/.local/share');
+    expect(withMember.XDG_STATE_HOME).toBe('/var/lib/labib/homes/member/.local/state');
   });
 });
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
 // LABIB: SessionFolders, for the folders test
-import { AgentAuthError, AgentBusyError, createAgentRuntime, type AgentRuntime, type ElicitationAnswer, type ElicitationAsk, type McpServer, type PermissionAsk, type SessionFolders, type SessionInfo, type TurnOp } from './index';
+import { AgentAuthError, AgentBusyError, AgentProcessError, createAgentRuntime, type AgentRuntime, type ElicitationAnswer, type ElicitationAsk, type McpServer, type PermissionAsk, type SessionFolders, type SessionInfo, type TurnOp } from './index';
 
 const FAKE = resolve(fileURLToPath(new URL('.', import.meta.url)), '../test/fake-agent.mjs');
 
@@ -408,6 +408,24 @@ describe('runtime against fake ACP agent', () => {
     expect(s.state).toBe('error');
     expect(s.error).toMatch(/code 3/);
     expect(states.at(-1)).toMatchObject({ id: info.id, state: 'error' });
+  }, 30000);
+
+  it('surfaces exit code and stderr instead of generic ACP connection closed when a child crashes on startup', async () => {
+    runtime = makeRuntime();
+    const detail = "Error: EACCES: permission denied, mkdir '/home/u/.cache/AppImage-Cache/opencode/bin'";
+    runtime.setProviders([{
+      id: 'crasher',
+      name: 'Crasher',
+      command: '$node',
+      args: ['-e', `process.stderr.write(${JSON.stringify(`${detail}\n`)}); process.exit(1);`],
+      env: {},
+    }]);
+    const err = await runtime.createSession({ providerId: 'crasher', cwd: dir }).catch((e) => e);
+    expect(err).toBeInstanceOf(AgentProcessError);
+    expect((err as AgentProcessError).exitCode).toBe(1);
+    expect((err as Error).message).toContain('Crasher exited during startup (code 1)');
+    expect((err as Error).message).toContain(detail);
+    expect((err as Error).message).not.toContain('ACP connection closed');
   }, 30000);
 
   it('throws AgentAuthError and flags needs_auth when the agent requires auth', async () => {

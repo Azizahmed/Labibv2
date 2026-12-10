@@ -58,6 +58,29 @@ export function withPath(env: NodeJS.ProcessEnv, path: string, platform: Platfor
   return mergeEnv([env, { [pathKey(env, platform)]: path }], platform);
 }
 
+const HOST_XDG_PAIRS: readonly [string, string][] = [
+  ['XDG_CACHE_HOME', 'HOST_XDG_CACHE_HOME'],
+  ['XDG_CONFIG_HOME', 'HOST_XDG_CONFIG_HOME'],
+  ['XDG_DATA_HOME', 'HOST_XDG_DATA_HOME'],
+  ['XDG_STATE_HOME', 'HOST_XDG_STATE_HOME'],
+];
+
+/**
+ * Restore the host's XDG folders when an AppImage launcher (e.g. AppManager / URUNTIME) redirected `XDG_*_HOME` into a
+ * private launcher cache while preserving the originals in `HOST_XDG_*_HOME`.
+ */
+export function restoreHostXdg(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { ...env };
+  for (const [xdg, host] of HOST_XDG_PAIRS) {
+    const val = out[host];
+    if (val) {
+      out[xdg] = val;
+      delete out[host];
+    }
+  }
+  return out;
+}
+
 /** the variables a login home sets: the process's home and the XDG folders under it */
 export function loginHomeEnv(home: string): Record<string, string> {
   const j = (...parts: string[]) => (process.platform === 'win32' ? win32 : posix).join(home, ...parts);
