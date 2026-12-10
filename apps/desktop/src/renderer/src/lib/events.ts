@@ -10,7 +10,7 @@ import { t } from './i18n'; // LABIB: the operator's low-credit toast, in the wi
 import { reloadTasks as labibTasksChanged } from '@labib/ui/tasks/host'; // LABIB: My tasks read their list again on `tasks.changed`
 import { notesChanged as labibNotesChanged } from '@labib/ui/notes/host'; // Notes read again on `notes.changed`, once their tab was opened
 import { knowledgeChanged } from '../features/files/ReferenceFiles'; // LABIB: an agent's reference files read again
-import { createOutwardNotices, setNetHold } from '@labib/ui/notices'; // LABIB: a bot's outward action counting down with Undo
+import { createOutwardNotices, heldNow, setNetHold } from '@labib/ui/notices'; // LABIB: a bot's outward action counting down with Undo
 import { rpc } from './gateway';
 
 type P<E extends EventName> = EventPayload<E>;
@@ -63,8 +63,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       settingsFromServer((payload as Snapshot).settings);
       // LABIB: what is counting down on this computer now (the window opened, or came back, mid-countdown)
       // (no gateway yet, as in a test: `rpc` throws at once)
-      // and whether it holds its agents' network sends (the Full access note says what is held)
-      void Promise.resolve().then(() => rpc('outward.list')).then((r) => { outwardNotices.resume(r.items); setNetHold(r.netHold === true); }, () => undefined);
+      // and whether it holds its agents' network sends (the Full access note says what is held).
+      // The answer is read as the protocol writes it (`heldNow`): a computer of another version may answer without
+      // the list, and `for … of` over a missing one threw inside this promise with nothing to catch it
+      void Promise.resolve().then(() => rpc('outward.list')).then((r) => { const held = heldNow(r); outwardNotices.resume(held.items); setNetHold(held.netHold); }, () => undefined);
       return;
 
     /* ---------- bots ---------- */

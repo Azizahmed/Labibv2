@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { installTranslations } from '../src/i18n';
 import {
-  announcement, closesOnOpen, Countdown, FullAccessNote, createOutwardNotices, setNetHold, deckFocus, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
+  announcement, closesOnOpen, Countdown, FullAccessNote, createOutwardNotices, heldNow, setNetHold, deckFocus, isNoticeShortcut, isQuick, outwardNoticeId, placeNotice, secondsLeft, sourceOf,
   undoChoices, undoLabel, type NoticeLike, type OutwardNotice,
 } from '../src/notices';
 
@@ -133,6 +133,23 @@ describe('a bot’s outward action on the notices', () => {
     expect(h.cards.get(outwardNoticeId('h1'))!.countdown).toEqual({ endsAt: 4000, totalMs: 8000 });
     o.settled({ id: 'h1', threadId: 't1', botId: 'b1', kind: 'send', outcome: 'failed' });
     expect(h.cards.get(outwardNoticeId('h1'))).toMatchObject({ level: 'error', title: 'It didn’t go through' });
+  });
+
+  it('reads a computer’s list of what is counting down as the protocol writes it, whatever the computer answered', () => {
+    const one = { ...hold, leftMs: 3000 };
+    expect(heldNow({ items: [one], netHold: true })).toEqual({ items: [one], netHold: true });
+    expect(heldNow({ items: [] })).toEqual({ items: [], netHold: false });
+    // an answer with no list (a computer of another version, a fake that answers {} to everything): nothing is held
+    for (const odd of [{}, null, undefined, 'ok', 7, { items: null }, { items: 'none' }, { items: {} }]) expect(heldNow(odd), JSON.stringify(odd)).toEqual({ items: [], netHold: false });
+    // a hold that doesn't fit is left out; the ones that do are still shown
+    expect(heldNow({ items: [{ id: 'x' }, null, one, { ...one, id: 'h9', kind: 'teleport' }], netHold: 'yes' })).toEqual({ items: [one], netHold: false });
+    // and resuming from any of them never throws
+    const h = host();
+    const o = createOutwardNotices(h);
+    expect(() => o.resume(heldNow({}).items)).not.toThrow();
+    expect(h.cards.size).toBe(0);
+    o.resume(heldNow({ items: [one, { nonsense: true }] }).items);
+    expect([...h.cards.keys()]).toEqual([outwardNoticeId('h1')]);
   });
 
   it('rounds the seconds left up', () => {

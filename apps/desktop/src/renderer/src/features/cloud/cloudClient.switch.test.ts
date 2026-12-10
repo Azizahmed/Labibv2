@@ -77,6 +77,8 @@ function fakeClient() {
     close() { this.state = 'closed'; for (const f of states) f('closed'); },
     call: vi.fn(async (method: string) => {
       if (method === 'threads.history') return { messages: [msg('m1', 't1', 10), msg('m2', 't1', 20), msg('m3', 't1', 30)], hasMore: false };
+      // the hello asks what is counting down (lib/events.ts): nothing, as the protocol writes it
+      if (method === 'outward.list') return { items: [] };
       return {};
     }),
   };

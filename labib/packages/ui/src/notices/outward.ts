@@ -4,7 +4,7 @@
  * of it (sent, undone, stopped, failed). The window hands in its notice store and its gateway (`OutwardNoticesHost`).
  */
 import { getLocale, t } from '@appubot/chat-core';
-import type { EventPayload } from '@appubot/protocol';
+import { OutwardHoldSchema, type EventPayload } from '@appubot/protocol';
 import { actionLabel } from '@labib/outward';
 
 type Hold = EventPayload<'outward.pending'>;
@@ -75,6 +75,22 @@ export function settledNotice(s: Settled, labels: readonly string[] | undefined)
     case 'undone': return { ...base, title: t('labib.outward.undone'), body: t(`labib.outward.undone.${s.kind}`), level: 'info' };
     case 'stopped': return { ...base, title: t('labib.outward.stopped'), body: what, level: 'info' };
   }
+}
+
+/**
+ * A computer's answer to `outward.list`, read as the protocol writes it before anything is shown from it. The window
+ * talks to computers of other versions (a cloud computer on an older or newer image), and a packaged core never checks
+ * what it answers, so the answer is checked here: each hold that fits `OutwardHoldSchema` is kept, one that doesn't is
+ * left out, and an answer with no list of holds (`{}`) has none. The network hold counts as on only when said so.
+ */
+export function heldNow(answer: unknown): { items: Hold[]; netHold: boolean } {
+  const a = (answer && typeof answer === 'object' ? answer : {}) as { items?: unknown; netHold?: unknown };
+  const items: Hold[] = [];
+  for (const x of Array.isArray(a.items) ? a.items : []) {
+    const hold = OutwardHoldSchema.safeParse(x);
+    if (hold.success) items.push(hold.data);
+  }
+  return { items, netHold: a.netHold === true };
 }
 
 export interface OutwardNotices {
