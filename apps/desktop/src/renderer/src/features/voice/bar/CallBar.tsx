@@ -158,7 +158,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
+export function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
   const voice = useStore((st) => st.settings?.voice);
   const mics = useMicrophones();
   const [mic, setMic] = useState(() => micDeviceId() ?? 'default');
