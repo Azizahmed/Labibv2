@@ -8,9 +8,10 @@ import type { Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, PaymentRow, SubscriptionRow } from '../db/tables';
 import { E } from '../errors';
-import { PLANS, catalog, changeKind, periodAmount, periodLengthMs, planHasTrial, planIsWork, planPrice, priceOf } from '../plans';
+import { PLANS, catalog, changeKind, offerAt, offerFits, periodAmount, periodLengthMs, planHasTrial, planIsWork, planPrice, priceOf } from '../plans';
 import { DAY, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
+import { clearOffer, dueAmount, grantOffer, offerOf, spendOfferMonth } from './offer';
 import { computerOf, subOf, subscriptionView, type Owner } from './views';
 import { creditVoiceHour } from './voice';
 import { activateSpace } from './workspaces';
@@ -28,7 +29,8 @@ export class BillingService {
   constructor(private ctx: Ctx, private computers: ComputerService) {}
 
   catalog(version: number): CloudCatalog {
-    return catalog(this.ctx.clock(), { version, trialDays: this.ctx.config.TRIAL_DAYS, trialPriceHalalas: this.ctx.config.TRIAL_PRICE_HALALAS });
+    const now = this.ctx.clock();
+    return catalog(now, { version, trialDays: this.ctx.config.TRIAL_DAYS, trialPriceHalalas: this.ctx.config.TRIAL_PRICE_HALALAS, offer: offerAt(this.ctx.config.starterOffer, now) });
   }
 
   private returnUrl(orderId: string, status: 'success' | 'failure'): string {
@@ -80,11 +82,14 @@ export class BillingService {
     // card on file, the plan's price comes when it ends. Every other plan is charged its price here, whatever the app showed
     const hadPlan = !!(await subOf(this.ctx, { kind: 'account', id: account.id })) || (await this.ctx.repo.teamMembers.count({ accountId: account.id })) > 0;
     const trial = this.ctx.config.TRIAL_DAYS > 0 && !hadPlan && planHasTrial(req.plan);
-    const amount = trial ? this.ctx.config.TRIAL_PRICE_HALALAS : periodAmount(req.plan, req.interval, work ? req.members : undefined);
     const now = this.ctx.clock();
+    // the pre-launch offer, when it is on and the order is for its plan: decided here from the server's settings, and kept on
+    // the order, so what was promised at checkout holds even if the offer is switched off before the payment lands
+    const offer = offerFits(req.plan, req.interval) ? offerAt(this.ctx.config.starterOffer, now) : null;
+    const amount = trial ? this.ctx.config.TRIAL_PRICE_HALALAS : offer ? offer.priceHalalas : periodAmount(req.plan, req.interval, work ? req.members : undefined);
     const order: PaymentRow = {
       id: newId('ord'), subscriptionId: null, ownerKind: null, ownerId: null, accountId: account.id, purpose: 'checkout', amount, currency: 'SAR', status: 'pending', providerTxnId: null,
-      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial, ...(extra.mark ? { mark: extra.mark } : {}), ...(extra.teamId ? { teamId: extra.teamId } : {}) }, createdAt: now, updatedAt: now,
+      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial, ...(offer ? { offer: { priceHalalas: offer.priceHalalas, months: offer.months } } : {}), ...(extra.mark ? { mark: extra.mark } : {}), ...(extra.teamId ? { teamId: extra.teamId } : {}) }, createdAt: now, updatedAt: now,
     };
     await this.ctx.repo.payments.insert(order);
     return order;
@@ -182,6 +187,9 @@ export class BillingService {
     const sub = had
       ? (await this.ctx.repo.subscriptions.update(had.id, fields))!
       : await this.ctx.repo.subscriptions.insert({ id: newId('sub'), ownerKind: owner.kind, ownerId: owner.id, createdAt: now, ...fields });
+    // joined under the offer: its price for the months promised (this payment was the first of them, unless it only started a trial)
+    if (m.offer && offerFits(sub.plan, sub.interval)) await grantOffer(this.ctx, sub.id, m.offer.priceHalalas, m.offer.months ? m.offer.months - (m.trial ? 0 : 1) : null);
+    else await clearOffer(this.ctx, sub.id);
     await this.computers.ensure(owner, sub, hostName);
     await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, subscriptionId: sub.id, ownerKind: owner.kind, ownerId: owner.id, updatedAt: this.ctx.clock() });
     // a computer already there whose shape differs from the new plan's (a returning customer on another plan) is resized
@@ -252,7 +260,8 @@ export class BillingService {
     const endsTrial = trialing && moved && !planHasTrial(to.plan);
     const newCycle = moved && (!trialing || endsTrial);
     const left = Math.max(0, Math.min(1, (sub.periodEnd - now) / Math.max(1, sub.periodEnd - sub.periodStart)));
-    const oldAmount = periodAmount(sub.plan, sub.interval, sub.seats ?? undefined);
+    // what the period under way really cost: the offer's price while it holds
+    const oldAmount = dueAmount(sub, await offerOf(this.ctx, sub));
     const newAmount = periodAmount(to.plan, to.interval, to.seats);
     const amount = trialing ? (endsTrial ? newAmount : 0) : newCycle ? Math.max(0, newAmount - Math.round(oldAmount * left)) : Math.max(0, Math.round((newAmount - oldAmount) * left));
     return { kind: 'upgrade', when: 'immediate', effectiveAt: now, ...(amount > 0 ? { chargeNow: priceOf(amount, 'once') } : {}), recurring, shape, ...(seats ? { seats } : {}), newCycle };
@@ -286,10 +295,12 @@ export class BillingService {
         plan: to.plan, interval: to.interval, seats: to.seats ?? null, scheduledChange: null, updatedAt: now,
         ...(newCycle ? { periodStart: now, periodEnd: now + periodLengthMs(to.interval), trialEndsAt: null } : {}),
       }))!;
+      // off Starter monthly: the offer's price ends with it
+      if (to.plan !== sub.plan || to.interval !== sub.interval) await clearOffer(this.ctx, sub.id);
       const c = await computerOf(this.ctx, o);
       if (c && c.state !== 'deleted' && (preview.shape.cpu !== c.shape.cpu || preview.shape.memory !== c.shape.memory || preview.shape.disk !== c.shape.disk)) await this.computers.resize(o, preview.shape, paid);
     }
-    return { ...preview, subscription: subscriptionView(next) };
+    return { ...preview, subscription: subscriptionView(next, await offerOf(this.ctx, next)) };
   }
 
   async cancelPlanChange(o: Owner): Promise<void> {
@@ -361,8 +372,11 @@ export class BillingService {
     if (last && now - last.createdAt < RENEWAL_RETRY_MS) return;
     const next: Plan = sub.scheduledChange ? { plan: sub.scheduledChange.plan, interval: sub.scheduledChange.interval, seats: sub.scheduledChange.seats ?? sub.seats ?? undefined } : { plan: sub.plan, interval: sub.interval, seats: sub.seats ?? undefined };
     const payer = await this.payerOf(sub);
-    const amount = periodAmount(next.plan, next.interval, next.seats);
-    const r = sub.recurringToken && payer ? await this.charge(sub, amount, 'renewal', payer, `Labib ${PLANS[next.plan].name} renewal`) : null;
+    // the offer's price while its months last, for a plan that stays as it is
+    const stays = next.plan === sub.plan && next.interval === sub.interval;
+    const offer = stays ? await offerOf(this.ctx, sub) : undefined;
+    const amount = dueAmount(next, offer);
+    const r = sub.recurringToken && payer ? await this.charge(sub, amount, 'renewal', payer, `Labib ${PLANS[next.plan].name} renewal`, offer ? { offer: { priceHalalas: offer.priceHalalas } } : {}) : null;
     if (r?.status !== 'approved') {
       await this.ctx.repo.subscriptions.update(sub.id, { status: 'past_due', pastDueEndsAt: sub.pastDueEndsAt ?? now + this.ctx.config.GRACE_DAYS * DAY, updatedAt: now });
       return;
@@ -373,6 +387,8 @@ export class BillingService {
       plan: next.plan, interval: next.interval, seats: next.seats ?? null, scheduledChange: null, status: 'active', pastDueEndsAt: null, trialEndsAt: null,
       periodStart: start, periodEnd: start + periodLengthMs(next.interval), updatedAt: now,
     });
+    if (offer) await spendOfferMonth(this.ctx, offer);
+    else if (!stays) await clearOffer(this.ctx, sub.id);
     if (changedShape) await this.computers.resize(o, PLANS[next.plan].shape, r.orderId);
   }
 
@@ -386,6 +402,7 @@ export class BillingService {
   private async end(sub: SubscriptionRow, o: Owner): Promise<void> {
     const now = this.ctx.clock();
     await this.ctx.repo.subscriptions.update(sub.id, { status: 'expired', endedAt: now, scheduledChange: null, updatedAt: now });
+    await clearOffer(this.ctx, sub.id);
     await this.computers.stopFor(o, 'export-only');
   }
 

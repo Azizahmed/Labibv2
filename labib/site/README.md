@@ -27,6 +27,7 @@ Sans Arabic, copied from `labib/packages/brand` by `scripts/brand-assets.mjs`). 
 |---|---|
 | Every visible word, Arabic beside English | `lib/strings.ts` (`t()`, `tn()` for counts; Latin digits) |
 | Prices | `lib/plans.ts`, held to `labib/server/src/plans.ts` by `test/plans.test.ts` |
+| The pre-launch offer on Starter | not in the site's files: the pricing page is built with Starter's own price and, once open, asks the server's public catalog (`lib/offer.ts`, `components/StarterPrice.tsx`). While the owner has the offer on there (`STARTER_OFFER`), the card shows the plan's price struck through beside the offer's, the label and the price that comes after; off or out of reach, the plan's own price. The site's one request to another address: Labib's own server, with no cookie |
 | The 12 ready teams, their agents and faces | `labib/packages/catalogue/data` and `@labib/avatar`, read at build time |
 | Legal pages | `docs/legal/*.md` (Arabic part, `---`, English part), rendered by `lib/legal.ts` |
 | Colours, logo, font, the site's address | `labib/packages/brand` |

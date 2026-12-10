@@ -106,11 +106,24 @@ export const subscriptions: TableDef<SubscriptionRow> = {
   index: [['status', 'periodEnd']],
 };
 
+/**
+ * The offer price a subscription holds (services/offer.ts), beside `subscriptions` for the reason `team_spaces` is
+ * beside `teams`. `id` is the subscription's. `monthsLeft`: the billing months still to charge at `priceHalalas`
+ * (null: no limit); the row goes when they are spent, or when the subscription leaves the offer's plan.
+ */
+export interface SubscriptionOfferRow { id: string; priceHalalas: number; monthsLeft: number | null; since: number }
+export const subscriptionOffers: TableDef<SubscriptionOfferRow> = {
+  name: 'subscription_offers',
+  cols: { id: t(), priceHalalas: i(), monthsLeft: i(true), since: n() },
+};
+
 export interface PaymentMeta {
   plan?: CloudPlanId; interval?: CloudInterval; members?: number; teamName?: string; region?: CloudRegion;
   /** a plan change paid now: what to apply when it is approved */
   change?: { plan: CloudPlanId; interval: CloudInterval; seats?: number };
   trial?: boolean;
+  /** charged (or, with `trial`, to be charged) at an offer's price: the price, and for a checkout the months it was promised for (0: no limit) */
+  offer?: { priceHalalas: number; months?: number };
   returnTo?: string;
   /** an order for spoken replies (`purpose: 'voice_hour'`): the seconds it buys */
   voiceSeconds?: number;
@@ -320,4 +333,4 @@ export const voiceUsage: TableDef<VoiceUsageRow> = { name: 'voice_usage', cols: 
 export interface VoicePurchaseRow { id: string; accountId: string; seconds: number; amount: number; currency: string; paidAt: number }
 export const voicePurchases: TableDef<VoicePurchaseRow> = { name: 'voice_purchases', cols: { id: t(), accountId: t(), seconds: n(), amount: n(), currency: t(), paidAt: n() }, index: [['accountId']] };
 
-export const ALL_TABLES = [voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit] as const;
+export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit] as const;

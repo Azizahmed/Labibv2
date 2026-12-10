@@ -93,10 +93,25 @@ export function changeKind(from: { plan: CloudPlanId; interval: CloudInterval; s
   return 'same';
 }
 
-export function catalog(now: number, opts: { version: number; trialDays: number; trialPriceHalalas: number }): CloudCatalog {
+/**
+ * The pre-launch offer (the owner's decisions, 2026-12-10): Starter, paid monthly, at a lower price for the first billing
+ * months of someone who joins while it is on. The owner sets it in the server's environment (config.ts `STARTER_OFFER*`);
+ * `PLANS.starter.monthly` stays the real price. Yearly has no offer: a year of Starter costs what it did.
+ */
+export const OFFER_PLAN: CloudPlanId = 'starter';
+export interface Offer { priceHalalas: number; /** billing months at that price; 0: no limit */ months: number; /** closed to newcomers after this moment (null: until switched off) */ endsAt: number | null }
+export const offerFits = (plan: CloudPlanId, interval: CloudInterval): boolean => plan === OFFER_PLAN && interval === 'monthly';
+/** the offer as a newcomer meets it at `now`: null when off, or past its last day */
+export const offerAt = (offer: Offer | null, now: number): Offer | null => (offer && (offer.endsAt === null || now <= offer.endsAt) ? offer : null);
+
+export function catalog(now: number, opts: { version: number; trialDays: number; trialPriceHalalas: number; offer?: Offer | null }): CloudCatalog {
   const personal = PERSONAL_ORDER.filter((id) => opts.version >= 2 || (CATALOG_PLANS_V1 as readonly string[]).includes(id));
+  const offer = opts.offer ?? null;
   return {
-    plans: personal.map((id) => ({ id, name: PLANS[id].name, blurb: PLANS[id].blurb, shape: PLANS[id].shape, monthly: planPrice(id, 'monthly'), yearly: planPrice(id, 'yearly') })),
+    plans: personal.map((id) => ({
+      id, name: PLANS[id].name, blurb: PLANS[id].blurb, shape: PLANS[id].shape, monthly: planPrice(id, 'monthly'), yearly: planPrice(id, 'yearly'),
+      ...(offer && id === OFFER_PLAN ? { offer: { monthly: priceOf(offer.priceHalalas, 'month'), ...(offer.months > 0 ? { months: offer.months } : {}), ...(offer.endsAt !== null ? { endsAt: offer.endsAt } : {}) } } : {}),
+    })),
     asOf: now,
     work: {
       plans: WORK_ORDER.map((id) => ({

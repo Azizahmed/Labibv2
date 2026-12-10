@@ -131,7 +131,7 @@ export function mockCredit(): CloudCredit {
 
 function planInfo(): NonNullable<CloudComputer['plan']> {
   const p = catalogPlan(currentPlan);
-  return { id: p.id, name: p.name, interval: currentInterval, region: 'us', shape: p.shape, price: p[currentInterval] };
+  return { id: p.id, name: p.name, interval: currentInterval, region: 'us', shape: p.shape, price: holdsOffer() ? price(MOCK_OFFER_HALALAS, 'month') /* LABIB: what the offer charges */ : p[currentInterval] };
 }
 
 /* ---------- Fix your computer ---------- */
@@ -194,9 +194,18 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
 
 function catalog(): CloudCatalog | undefined {
   if (q().get('catalog') === '0') return undefined;
-  // LABIB: the trial is Starter's alone, as labib/server's catalog says it
-  return { ...CATALOG, asOf: Date.now(), trialDays: mockTrialDays(), trialPlans: ['starter'] };
+  // LABIB: the trial is Starter's alone, as labib/server's catalog says it; `&offer=1`: the pre-launch offer on Starter
+  const plans = CATALOG.plans.map((p) => (mockOffer() && p.id === 'starter' ? { ...p, offer: { monthly: price(MOCK_OFFER_HALALAS, 'month'), months: 3 } } : p));
+  return { ...CATALOG, plans, asOf: Date.now(), trialDays: mockTrialDays(), trialPlans: ['starter'] };
 }
+/**
+ * LABIB: `&offer=1`: the pre-launch offer as labib/server's catalog carries it when its STARTER_OFFER is on (Starter at
+ * SAR 44 a month for a newcomer's first 3 billing months, then its own price); a Starter monthly plan on screen holds it
+ * with 2 of its months left.
+ */
+const mockOffer = (): boolean => q().get('offer') === '1';
+const MOCK_OFFER_HALALAS = 4_400;
+const holdsOffer = (): boolean => mockOffer() && currentPlan === 'starter' && currentInterval === 'monthly';
 /** the free trial a first plan starts with in the mock: 3 days; `&trial=0` none, `&trial=on` the plan shown is on it */
 const mockTrialDays = (): number => (q().get('trial') === '0' ? 0 : 3);
 
@@ -222,6 +231,7 @@ function personalView(s: PersonalState): CloudAccountView {
     ...(s === 'past-due' ? { pastDueEndsAt: now + 2 * DAY } : {}),
     ...(scheduled ? { scheduledChange: { ...scheduled, at: now + 9 * DAY } } : {}),
     ...(q().get('trial') === 'on' && status === 'active' ? { periodStart: now - 1 * DAY, periodEnd: now + 2 * DAY, trialEndsAt: now + 2 * DAY } : {}),
+    ...(holdsOffer() ? { offer: { price: price(MOCK_OFFER_HALALAS, 'month'), regular: catalogPlan('starter').monthly!, monthsLeft: 2 } } : {}), // LABIB
   };
   return {
     signedIn: true,

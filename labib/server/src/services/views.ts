@@ -3,19 +3,21 @@ import type {
 } from '@appubot/protocol';
 import { CLOUD_TEAM_MEMBERS, cloudTeamHasMemberPanel } from '@appubot/protocol';
 import type { Ctx } from '../context';
-import type { AccountRow, ComputerRow, SubscriptionRow, TeamRow } from '../db/tables';
-import { PLANS, periodAmount, planIsWork, priceOf, per } from '../plans';
+import type { AccountRow, ComputerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
+import { PLANS, planIsWork, planPrice, priceOf, per } from '../plans';
+import { dueAmount, offerOf } from './offer';
 
 export interface Owner { kind: 'account' | 'team'; id: string }
 
-/** A subscription as the apps read it (protocol `CloudSubscriptionSchema`). */
-export function subscriptionView(s: SubscriptionRow): CloudSubscription {
+/** A subscription as the apps read it (protocol `CloudSubscriptionSchema`); `offer`: the offer price it holds (`offerOf`). */
+export function subscriptionView(s: SubscriptionRow, offer?: SubscriptionOfferRow): CloudSubscription {
   return {
     status: s.status, plan: s.plan, interval: s.interval, periodStart: s.periodStart, periodEnd: s.periodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd,
     ...(s.scheduledChange ? { scheduledChange: { plan: s.scheduledChange.plan, interval: s.scheduledChange.interval, at: s.scheduledChange.at, ...(s.scheduledChange.seats ? { seats: s.scheduledChange.seats } : {}) } } : {}),
     ...(s.seats ? { seats: s.seats } : {}),
     ...(s.pastDueEndsAt ? { pastDueEndsAt: s.pastDueEndsAt } : {}),
     ...(s.trialEndsAt ? { trialEndsAt: s.trialEndsAt } : {}),
+    ...(offer ? { offer: { price: priceOf(offer.priceHalalas, 'month'), regular: planPrice(s.plan, s.interval), ...(offer.monthsLeft !== null ? { monthsLeft: offer.monthsLeft } : {}) } } : {}),
   };
 }
 
@@ -98,7 +100,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
     id: account.id, email: account.email, createdAt: account.createdAt, signupsOpen: ctx.config.SIGNUPS_OPEN, emailVerified: account.emailVerified,
     ...(account.name ? { name: account.name } : {}),
     ...(status ? { status } : {}),
-    ...(sub ? { plan: sub.plan, interval: sub.interval, region: sub.region, subscription: subscriptionView(sub) } : {}),
+    ...(sub ? { plan: sub.plan, interval: sub.interval, region: sub.region, subscription: subscriptionView(sub, await offerOf(ctx, sub)) } : {}),
     ...(ended && comp?.exportUntil ? { exportUntil: comp.exportUntil } : {}),
     // a first plan starts with the trial: not for someone who has had a plan, or is on a team
     trialDays: !sub && !teams.length ? trial : 0,
@@ -117,7 +119,8 @@ export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
     const p = PLANS[sub.plan];
     out.plan = {
       id: sub.plan, name: p.name, interval: sub.interval, region: sub.region, shape: p.shape,
-      price: priceOf(periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), per(sub.interval)),
+      // what the next period is charged: the offer's price while it holds
+      price: priceOf(dueAmount(sub, await offerOf(ctx, sub)), per(sub.interval)),
       ...(sub.seats ? { seats: sub.seats } : {}), kind: planIsWork(sub.plan) ? 'work' : 'personal',
     };
   }

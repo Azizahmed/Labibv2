@@ -1,9 +1,10 @@
 import type { PanelOperator, PanelRole } from '../config';
 import type { Ctx } from '../context';
-import type { AccountRow, ComputerRow, PanelAuditRow, PanelSessionRow, PaymentRow, SessionRow, SubscriptionRow, TeamRow } from '../db/tables';
+import type { AccountRow, ComputerRow, PanelAuditRow, PanelSessionRow, PaymentRow, SessionRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { UniqueViolation } from '../db/table';
 import { RateLimiter } from '../http/ratelimit';
-import { netOf, periodAmount } from '../plans';
+import { netOf } from '../plans';
+import { dueAmount, offerHolds } from '../services/offer';
 import { accountStatus } from '../services/views';
 import { DAY, MINUTE, hmacHex, newId, newToken, sha256hex } from '../util';
 import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './totp';
@@ -36,7 +37,7 @@ const SEARCH_SPAN = 5_000;
 
 export interface Operator { email: string; role: PanelRole; account: AccountRow; webSession: SessionRow }
 
-export interface PlanCell { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats: number | null; status: SubscriptionRow['status']; periodEnd: number; cancelling: boolean; trial: boolean; monthlyHalalas: number }
+export interface PlanCell { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats: number | null; status: SubscriptionRow['status']; periodEnd: number; cancelling: boolean; trial: boolean; /** what it is charged a month (a yearly plan: a twelfth), at its offer's price while one holds */ monthlyHalalas: number; /** charged an offer's price for now */ offer: boolean }
 export interface ComputerCell { id: string; state: ComputerRow['state']; cpu: number; memoryGb: number; diskGb: number; region: string; host: string | null; lastActiveAt: number; createdAt: number }
 export interface CustomerLine { id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean; plan: PlanCell | null; status: ReturnType<typeof accountStatus> | 'suspended' }
 export interface TeamLine { id: string; name: string; createdAt: number; members: number; plan: PlanCell | null; archived: boolean }
@@ -51,10 +52,16 @@ export interface Overview {
   computers: number; computersRunning: number;
 }
 
-const planCell = (s: SubscriptionRow | undefined, now: number): PlanCell | null => (s ? {
-  plan: s.plan, interval: s.interval, seats: s.seats, status: s.status, periodEnd: s.periodEnd, cancelling: s.cancelAtPeriodEnd, trial: !!s.trialEndsAt && s.trialEndsAt > now,
-  monthlyHalalas: Math.round(periodAmount(s.plan, s.interval, s.seats ?? undefined) / (s.interval === 'yearly' ? 12 : 1)),
-} : null);
+type Offers = Map<string, SubscriptionOfferRow>;
+/** `offers`: the offer rows by subscription (`offersFor`), so the money shown is what the plan is really charged */
+const planCell = (s: SubscriptionRow | undefined, now: number, offers?: Offers): PlanCell | null => {
+  if (!s) return null;
+  const offer = offerHolds(s, offers?.get(s.id));
+  return {
+    plan: s.plan, interval: s.interval, seats: s.seats, status: s.status, periodEnd: s.periodEnd, cancelling: s.cancelAtPeriodEnd, trial: !!s.trialEndsAt && s.trialEndsAt > now,
+    monthlyHalalas: Math.round(dueAmount(s, offer) / (s.interval === 'yearly' ? 12 : 1)), offer: !!offer,
+  };
+};
 /** `host1:abc` is on host1 (adapters/compute/host.ts); anything else has no host of ours */
 const hostOf = (providerId: string | null): string | null => { const i = providerId?.indexOf(':') ?? -1; return i > 0 ? providerId!.slice(0, i) : null; };
 const computerCell = (c: ComputerRow | undefined): ComputerCell | null => (c && c.state !== 'deleted' ? {
@@ -156,7 +163,9 @@ export class PanelService {
     const r = this.ctx.repo;
     const subs = await r.subscriptions.find({ status: { in: ['active', 'past_due'] } });
     const pay = subs.filter((s) => paying(s, now));
-    const monthlyHalalas = pay.reduce((sum, s) => sum + planCell(s, now)!.monthlyHalalas, 0);
+    // at what each plan is really charged: an offer's price while it holds, never the list price in its place
+    const offers = await this.offersFor(pay);
+    const monthlyHalalas = pay.reduce((sum, s) => sum + planCell(s, now, offers)!.monthlyHalalas, 0);
     const recent = await r.payments.find({ status: 'approved', createdAt: { gte: now - 30 * DAY } });
     const computers = await r.computers.find({ deletedAt: null });
     return {
@@ -168,6 +177,12 @@ export class PanelService {
       received30Halalas: recent.reduce((sum, p) => sum + p.amount - (p.meta.refund?.amountHalalas ?? 0), 0),
       computers: computers.filter((c) => c.state !== 'deleted').length, computersRunning: computers.filter((c) => c.state === 'running').length,
     };
+  }
+
+  /** the offer rows of these subscriptions, by subscription */
+  private async offersFor(subs: (SubscriptionRow | undefined)[]): Promise<Offers> {
+    const ids = subs.filter((s): s is SubscriptionRow => !!s).map((s) => s.id);
+    return new Map((ids.length ? await this.ctx.repo.subscriptionOffers.find({ id: { in: ids } }) : []).map((o) => [o.id, o]));
   }
 
   private async subsOf(kind: 'account' | 'team', ids: string[]): Promise<Map<string, SubscriptionRow>> {
@@ -183,11 +198,12 @@ export class PanelService {
     if (needle) all = all.filter((a) => a.email.toLowerCase().includes(needle) || (a.name ?? '').toLowerCase().includes(needle) || a.id === q.trim());
     const page = all.slice(0, LIST_LIMIT);
     const subs = await this.subsOf('account', page.map((a) => a.id));
+    const offers = await this.offersFor([...subs.values()]);
     return {
       more: all.length > LIST_LIMIT,
       rows: page.map((a) => {
         const s = subs.get(a.id);
-        return { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, plan: planCell(s, now), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) };
+        return { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, plan: planCell(s, now, offers), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) };
       }),
     };
   }
@@ -207,7 +223,7 @@ export class PanelService {
       if (t && !t.deletedAt) teams.push({ id: t.id, name: t.name, role: m.role });
     }
     return {
-      line: { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, plan: planCell(s, now), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) },
+      line: { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, plan: planCell(s, now, await this.offersFor([s])), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) },
       phone: a.phone, locale: a.locale, timeZone: a.timeZone, emailVerified: a.emailVerified,
       devices: await r.sessions.count({ accountId: a.id, revokedAt: null, expiresAt: { gt: now } }),
       computer: computerCell(await r.computers.one({ ownerKind: 'account', ownerId: a.id })),

@@ -196,6 +196,11 @@ export const CloudSubscriptionSchema = z.object({
   /** while `past_due`: the grace deadline from the `subscription.past_due` event */
   pastDueEndsAt: Ms.optional(),
   /**
+   * LABIB: charged an offer's price for now (the pre-launch offer on Starter): `price` each month in place of `regular`,
+   * for `monthsLeft` more billing months (absent: for as long as the plan stays as it is). Absent: the plan's own price.
+   */
+  offer: z.object({ price: z.lazy(() => CloudPriceSchema), regular: z.lazy(() => CloudPriceSchema), monthsLeft: z.number().int().nonnegative().optional() }).optional().catch(undefined),
+  /**
    * On its free trial until then: nothing has been charged yet, and the first charge comes that day (= `periodEnd`)
    * unless the plan is cancelled first. Absent once the trial is over, without one, and from a backend from before trials.
    */
@@ -312,6 +317,15 @@ export const CloudPriceSchema = z.object({
 });
 export type CloudPrice = z.infer<typeof CloudPriceSchema>;
 
+/**
+ * LABIB: an offer on a plan's monthly price, set on the backend (labib/server `STARTER_OFFER*`): someone who starts the
+ * plan while it is listed is charged `monthly` in place of the plan's own monthly price for their first `months` billing
+ * months (absent: for as long as they stay on it), then the plan's own. `endsAt`: the offer closes to newcomers then.
+ * The backend decides what is charged; this is what to show. Yearly has none.
+ */
+export const CloudPlanOfferSchema = z.object({ monthly: CloudPriceSchema, months: z.number().int().positive().optional(), endsAt: Ms.optional() });
+export type CloudPlanOffer = z.infer<typeof CloudPlanOfferSchema>;
+
 /** one plan as the catalog lists it (`GET /v1/billing/catalog`): its shape and the price of each interval Dodo sells */
 export const CloudCatalogPlanSchema = z.object({
   id: CloudPlanId, name: z.string(),
@@ -320,6 +334,8 @@ export const CloudCatalogPlanSchema = z.object({
   shape: CloudShapeSchema,
   /** absent while that product isn't on sale (no Dodo product id configured, or Dodo didn't answer) */
   monthly: CloudPriceSchema.optional(), yearly: CloudPriceSchema.optional(),
+  /** LABIB: the offer on this plan's monthly price while one is on (absent: none, and from a backend from before) */
+  offer: CloudPlanOfferSchema.optional().catch(undefined),
 });
 export type CloudCatalogPlan = z.infer<typeof CloudCatalogPlanSchema>;
 /** a Work plan in the catalog: the base price of each interval, the price per member and how many members it takes */

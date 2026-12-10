@@ -1,4 +1,5 @@
 import { Arrow, Check, Footer, Header } from '../Chrome';
+import { StarterPrice } from '../StarterPrice';
 import { BEFORE, MAX_TEAM, MEMBER_MONTHLY_SAR, PERSONAL, teamMonthly, WORK, yearly } from '@/lib/plans';
 import { href, SUPPORT_EMAIL } from '@/lib/site';
 import { num, t, tn, type Key, type Lang } from '@/lib/strings';
@@ -56,7 +57,8 @@ export function PricingPage({ lang }: { lang: Lang }) {
                 <li key={p.id} className={p.recommended ? 'plan plan-pop' : 'plan'}>
                   {p.recommended ? <span className="badge">{t(lang, 'plan.recommended')}</span> : null}
                   <h3>{t(lang, `plan.${p.id}`)}</h3>
-                  <Price lang={lang} amount={p.monthly} per={t(lang, 'price.perMonth')} />
+                  {/* Starter's price follows the server's pre-launch offer while it is on (components/StarterPrice.tsx) */}
+                  {p.id === 'starter' ? <StarterPrice lang={lang} amount={p.monthly} per={t(lang, 'price.perMonth')} /> : <Price lang={lang} amount={p.monthly} per={t(lang, 'price.perMonth')} />}
                   <p className="plan-year">{t(lang, 'price.yearly', { price: yearly(p.monthly) })}</p>
                   <p className="plan-where">{t(lang, 'plan.cloud')}</p>
                   <p className="plan-blurb">{t(lang, `plan.${p.id}.blurb`)}</p>

@@ -7,7 +7,7 @@ import {
 // Arabic is said by @labib/ui (English comes back exactly as chat-core wrote it)
 import {
   customCardWords, freeCardWords, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, labibPaywallView,
-  paywallWhereWords,
+  paywallWhereWords, type PlanOfferWords,
 } from '@labib/ui/accountPages';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
@@ -50,11 +50,14 @@ export function usePlanChoice(start: { kind?: PaywallKind; interval?: CloudInter
  * the cards start at the right like the rest of the app. Kept here, not in chat-core, which the backend's page shares.
  */
 const RTL = '[dir="rtl"] .pw{text-align:start}[dir="rtl"] .pw-save{margin-left:0;margin-inline-start:4px}';
+/** LABIB: the pre-launch offer's line under a card's price: a small "50% off" mark, then the sentence, then its last day */
+const OFFER = '.pw-offer{display:block;margin-top:6px;font-size:12.5px;line-height:19px;color:var(--pw-accent)}.pw-off{display:inline-block;margin-inline-end:6px;border-radius:9999px;padding:0 8px;background:var(--pw-accent-soft);font-weight:600}.pw-until{display:block;color:var(--pw-muted)}';
 
 /** the shared stylesheet, once: the site's paywall CSS with the app's light/dark, and the face */
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 ${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}
-${RTL}`;
+${RTL}
+${OFFER}`;
 
 export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel }: {
   view: CloudAccountView;
@@ -124,7 +127,8 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
               highlight={c.highlight}
               off={c.off}
               badge={c.badge ? <span className="pw-badge" data-tone={c.badge.tone}>{c.badge.text}</span> : null}
-              price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} />}
+              // LABIB: the pre-launch offer on a first plan: its line under the price says how long it lasts and what comes after
+              price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} offer={c.offer} />}
               blurb={c.blurb}
               cta={(
                 <button
@@ -174,7 +178,7 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 
 /* ---------- one plan's cell ---------- */
 
-function Price({ price, per, struck, sub, forever }: { price: string; per?: string; struck?: string; sub: string; forever?: boolean }) {
+function Price({ price, per, struck, sub, forever, offer }: { price: string; per?: string; struck?: string; sub: string; forever?: boolean; offer?: PlanOfferWords }) {
   return (
     <>
       <div className="pw-price" data-forever={forever || undefined}>
@@ -182,7 +186,9 @@ function Price({ price, per, struck, sub, forever }: { price: string; per?: stri
         <span className="pw-amount">{price}</span>
         {per ? <span className="pw-per">{per}</span> : null}
       </div>
-      <p className="pw-sub">{sub}</p>
+      {/* LABIB: the offer says its later price itself, so the struck-through one above can stay hidden from a screen reader.
+          It sits inside the line under the price: the cards share seven rows, and a row of its own would push the list out. */}
+      <p className="pw-sub">{sub}{offer ? <span className="pw-offer"><span className="pw-off">{offer.off}</span>{offer.line}{offer.until ? <span className="pw-until">{offer.until}</span> : null}</span> : null}</p>
     </>
   );
 }

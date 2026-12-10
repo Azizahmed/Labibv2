@@ -4,7 +4,7 @@ import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS } from '@appubot/chat-core';
 import { t, tn } from '@appubot/chat-core'; // LABIB: the billing page's line in both languages
 // LABIB: every line of the page through t() in both languages; prices, dates and counts in the interface's language,
 // set apart from the Arabic around them so "SAR 199 + 4 extra seats × SAR 75" keeps its order right to left
-import { computerWords, dateWords, intervalWords, keepDaysWords, peopleWords, planWords, priceAWord, priceWords, question } from '@labib/ui/accountPages';
+import { computerWords, dateWords, intervalWords, keepDaysWords, peopleWords, planWords, priceAWord, priceWords, question, subscriptionOfferWords } from '@labib/ui/accountPages';
 import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
 import { useNow } from '../../../lib/hooks';
@@ -119,9 +119,11 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
     plan: name, periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
     scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal,
   }, now);
+  const offer = subscriptionOfferWords(sub.offer); // LABIB
   const facts: Fact[] = ended ? [] : [
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-    { label: t('labib.acct.fact.price'), value: price ? perText(price) : card.price || name, sub: sub.interval === 'yearly' ? t('labib.acct.fact.billedYearly') : <>{t('labib.acct.fact.billedMonthly')}{save ? <> · <QuietLink onClick={onYearly}>{t('labib.acct.saveYearly', { amount: save })}</QuietLink></> : null}</> },
+    // LABIB: held at the pre-launch offer's price: the plan's own struck through, and how long the offer's lasts (no "save with yearly" beside it)
+    { label: t('labib.acct.fact.price'), value: price ? perText(price) : card.price || name, sub: offer ? <><s>{offer.struck}</s> · {offer.line}</> : sub.interval === 'yearly' ? t('labib.acct.fact.billedYearly') : <>{t('labib.acct.fact.billedMonthly')}{save ? <> · <QuietLink onClick={onYearly}>{t('labib.acct.saveYearly', { amount: save })}</QuietLink></> : null}</> },
     ...(fact ? [fact] : []),
     ...(credit ? [(() => { const c = creditFact(credit, now); return { label: t('labib.acct.fact.bonus'), value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
   ];

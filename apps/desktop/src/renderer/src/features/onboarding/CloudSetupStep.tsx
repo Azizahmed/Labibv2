@@ -38,11 +38,13 @@ interface Screen { mark: ReactNode; title: string; body: ReactNode; note?: strin
  * `cloudAccount.updated`, plus a read every few seconds while it waits), with the way to open the browser's page
  * again and, always, the way on with this computer instead.
  */
-export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlans, onOwn, onBack }: {
+export function CloudSetupStep({ stage, pick, trialDays, offerNote, opening, onOpen, onPlans, onOwn, onBack }: {
   stage: CloudStage;
   /** the plan picked on the screen before (none after a relaunch, or for someone who came to sign in) */
   pick: PlanPick | null;
   trialDays: number;
+  /** LABIB: the picked plan starts under an offer: what it costs, for how long, and the price after (said before paying) */
+  offerNote?: string;
   opening: boolean;
   onOpen: (team?: string) => void;
   onPlans: () => void;
@@ -89,7 +91,7 @@ export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlan
           mark: <Mark icon={ExternalLink} />,
           title: t('labib.setup.cloud.checkout'),
           body: t('labib.setup.cloud.checkoutLine'),
-          note: trialTerms(trialDays),
+          note: [trialTerms(trialDays), offerNote].filter(Boolean).join(' '), // LABIB: and the offer's price, months and later price
           primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members)}>{t('labib.setup.cloud.checkoutAgain')}</Button>,
           second: <Button size="lg" variant="ghost" onClick={onPlans}>{t('labib.setup.cloud.otherPlan')}</Button>,
           quiet: true,

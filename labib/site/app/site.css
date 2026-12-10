@@ -260,6 +260,12 @@ img { max-width: 100%; }
 .price b { font-size: 34px; font-weight: 700; color: var(--navy); line-height: 1.2; }
 .price span { font-weight: 600; color: var(--rust); }
 .price small { width: 100%; color: var(--muted); font-size: 13px; }
+.price s { font-size: 20px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; }
+.plan-offer { font-size: 13.5px; color: var(--rust); }
+.plan-offer strong { font-weight: 700; }
+.plan-off { display: inline-block; padding: 0 8px; border-radius: 999px; background: var(--amber); color: var(--navy); font-size: 12px; font-weight: 700; }
+.plan-offer-line { display: block; color: var(--ink-2); }
+.plan-offer-until { color: var(--muted); }
 .plan-year { font-size: 14px; color: var(--ink-2); }
 .plan-where { font-size: 14px; font-weight: 600; color: var(--rust); margin-top: 6px; }
 .plan-blurb { color: var(--muted); font-size: 14.5px; }

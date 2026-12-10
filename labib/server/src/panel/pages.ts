@@ -61,6 +61,7 @@ const P = {
   seats: { ar: '{n} مقاعد', en: '{n} seats' },
   renews: { ar: 'تتجدد أو تنتهي في', en: 'Renews or ends on' },
   perMonth: { ar: 'في الشهر', en: 'a month' },
+  offerWord: { ar: 'عرض ما قبل الإطلاق', en: 'pre-launch offer' },
   // customer
   customer: { ar: 'العميل', en: 'Customer' },
   phone: { ar: 'الجوال', en: 'Mobile' },
@@ -250,7 +251,7 @@ ${card(pt('suspendedCount', l), String(o.suspended))}</div>`);
 const planName = (p: PlanCell, lang: Lang): string => (lang === 'ar' ? PLANS[p.plan].nameAr : PLANS[p.plan].name);
 function planHtml(p: PlanCell | null, lang: Lang): string {
   if (!p) return `<span class="sub">${esc(pt('noPlan', lang))}</span>`;
-  return `${esc(planName(p, lang))}<span class="sub">${esc(pt(p.interval === 'yearly' ? 'yearlyWord' : 'monthlyWord', lang))}${p.seats ? ` · ${esc(pt('seats', lang, { n: p.seats }))}` : ''} · ${esc(money(p.monthlyHalalas, lang))} ${esc(pt('perMonth', lang))}</span>`;
+  return `${esc(planName(p, lang))}<span class="sub">${esc(pt(p.interval === 'yearly' ? 'yearlyWord' : 'monthlyWord', lang))}${p.seats ? ` · ${esc(pt('seats', lang, { n: p.seats }))}` : ''} · ${esc(money(p.monthlyHalalas, lang))} ${esc(pt('perMonth', lang))}${p.offer ? ` · ${esc(pt('offerWord', lang))}` : ''}</span>`;
 }
 const pill = (text: string, tone: 'ok' | 'bad' | 'warn' | '' = ''): string => `<span class="pill${tone ? ` ${tone}` : ''}">${esc(text)}</span>`;
 function planStatus(p: PlanCell | null, lang: Lang): string {

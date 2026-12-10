@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { SITE, SITE_ROOT, APP } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
+import { OFFER_PLAN, PLANS } from './plans';
 
 /**
  * Everything the server reads from its environment (labib/server/README.md lists them with what they do). Secrets only
@@ -99,6 +100,19 @@ const EnvSchema = z.object({
   /** a first plan's free trial in days (0: none), on the plans that have one (plans.ts `TRIAL_PLANS`: Starter); `TRIAL_PRICE_HALALAS` is charged to put the card on file */
   TRIAL_DAYS: int(0),
   TRIAL_PRICE_HALALAS: int(100),
+  /**
+   * The pre-launch offer on Starter, monthly (the owner's decisions, 2026-12-10). On: Starter's catalog entry carries the
+   * offer, and a Starter monthly checkout is charged STARTER_OFFER_HALALAS in place of the plan's price (plans.ts keeps
+   * the real one, SAR 89). Off (the default): everything reads and charges the plan's price again; people who joined
+   * during the offer keep what they were promised.
+   */
+  STARTER_OFFER: bool(false),
+  /** the offer's monthly price in halalas, VAT included (SAR 44) */
+  STARTER_OFFER_HALALAS: int(4_400),
+  /** how many billing months someone who joins during the offer is charged its price before the plan's own (3); 0: for as long as they stay on Starter monthly */
+  STARTER_OFFER_MONTHS: int(3),
+  /** the offer's last day, `YYYY-MM-DD` (to the end of that day in Riyadh), or a full ISO time; unset: until STARTER_OFFER is switched off */
+  STARTER_OFFER_UNTIL: z.string().trim().optional(),
   /** a running computer with no heartbeat saying busy and no client for this long is paused */
   IDLE_MINUTES: int(15),
   /** the days a plan's stopped computer is kept before it is deleted (docs/PLAN.md, 5.5: one day) */
@@ -135,6 +149,11 @@ export function parsePanelOperators(raw: string): PanelOperator[] {
     out.push({ email, role });
   }
   return out;
+}
+
+/** when an offer's last day ends: `YYYY-MM-DD` runs to the end of that day in Riyadh (UTC+3); anything else is read as a time. NaN: unreadable */
+export function offerEnd(raw: string): number {
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? Date.parse(`${raw}T23:59:59.999+03:00`) : Date.parse(raw);
 }
 
 /** a redirect entry is an exp:// one (an Expo dev client) */
@@ -178,12 +197,17 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   let panelOperators: PanelOperator[] = [];
   try { panelOperators = parsePanelOperators(e.PANEL_OPERATORS); } catch (err) { problems.push((err as Error).message); }
   if (e.COMPUTE_PROVIDER === 'host' && !computeHosts.length) problems.push('COMPUTE_HOSTS is required for COMPUTE_PROVIDER=host');
+  const offerEndsAt = e.STARTER_OFFER_UNTIL ? offerEnd(e.STARTER_OFFER_UNTIL) : null;
+  if (offerEndsAt !== null && Number.isNaN(offerEndsAt)) problems.push('STARTER_OFFER_UNTIL is a date like 2027-01-31 (or a full ISO time)');
+  if (e.STARTER_OFFER && (e.STARTER_OFFER_HALALAS <= 0 || e.STARTER_OFFER_HALALAS >= PLANS[OFFER_PLAN].monthly)) problems.push(`STARTER_OFFER_HALALAS is more than 0 and less than Starter's price (${PLANS[OFFER_PLAN].monthly})`);
   if (!e.DATABASE_URL && !e.MEMORY_DB) problems.push('set DATABASE_URL (or MEMORY_DB=1 for development)');
   if (problems.length) throw new Error(`Bad configuration:\n - ${problems.join('\n - ')}`);
   return {
     ...e,
     production,
     computeHosts,
+    /** the pre-launch offer on Starter monthly as set (null: off); whether it is still open at a given moment is plans.ts `offerAt` */
+    starterOffer: e.STARTER_OFFER && !Number.isNaN(offerEndsAt) ? { priceHalalas: e.STARTER_OFFER_HALALAS, months: e.STARTER_OFFER_MONTHS, endsAt: offerEndsAt } : null,
     /** the operator panel's allow-list (empty: no panel) */
     panelOperators,
     OTP_SENDER: otpSender,

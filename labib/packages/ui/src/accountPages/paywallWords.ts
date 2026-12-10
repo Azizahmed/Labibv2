@@ -16,10 +16,10 @@ import {
   CUSTOM_CARD, getLocale, paywallView, stepperText, t, tn, trialDaysOf,
   type PaywallCell, type PaywallKind, type PaywallView, type PaywallWhere, type PlanRow,
 } from '@appubot/chat-core';
-import type { CloudCatalog, CloudInterval } from '@appubot/protocol';
+import type { CloudCatalog, CloudInterval, CloudPrice, CloudSubscription } from '@appubot/protocol';
 import { PLAN_AGENTS_AT_ONCE, PLAN_VOICE_HOURS } from '@labib/brand';
 import { planWords } from './cloudWords';
-import { iso, keepDaysWords, moneyWords, peopleWords } from './words';
+import { dateWords, iso, keepDaysWords, moneyWords, peopleWords, perWords, priceWords } from './words';
 
 const isAr = (): boolean => getLocale() === 'ar';
 
@@ -208,20 +208,88 @@ export function trialDaysFor(catalog: Pick<CloudCatalog, 'trialDays' | 'trialPla
   return plans && !plans.includes(plan) ? 0 : trialDaysOf(catalog, account);
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// The pre-launch offer (the owner's decisions, 2026-12-10): Starter at a lower monthly price for a newcomer's first
+// billing months. The backend sets it and charges it (labib/server `STARTER_OFFER*`); the catalog carries it on the plan
+// (`offer`), and with none everything here reads the plan's own price. A person always reads the later price too.
+
+/** an offer as a plan card says it */
+export interface PlanOfferWords {
+  /** the label: "Pre-launch offer" */
+  badge: string;
+  /** "50% off" (whole percents, rounded down, so it never says more than is so) */
+  off: string;
+  /** the offer's price and the plan's own struck through beside it, as the card writes prices */
+  price: string; struck: string;
+  /** the price in a sentence, for how long, and what comes after: "SAR 44 a month for your first 3 months, then SAR 89" */
+  line: string;
+  /** "Offer ends 31 Jan", when the offer has a last day */
+  until?: string;
+}
+
+/**
+ * The offer a first plan on `plan` at `interval` would start with, in the interface's language; null when the catalog
+ * lists none for it (or lists one that isn't lower than the plan's price, which is not said to be an offer).
+ */
+export function planOfferWords(catalog: Pick<CloudCatalog, 'plans'> | null | undefined, plan: string, interval: CloudInterval, now = Date.now()): PlanOfferWords | null {
+  if (interval !== 'monthly') return null;
+  const p = catalog?.plans.find((x) => x.id === plan);
+  const offer = p?.offer, regular = p?.monthly;
+  if (!offer || !regular || offer.monthly.currency !== regular.currency || offer.monthly.amount >= regular.amount) return null;
+  if (offer.endsAt !== undefined && offer.endsAt < now) return null;
+  const vars = { price: priceWords(offer.monthly), regular: priceWords(regular) };
+  return {
+    badge: t('labib.pw.offer.badge'),
+    off: t('labib.pw.offer.off', { percent: iso(`${Math.floor((1 - offer.monthly.amount / regular.amount) * 100)}%`) }),
+    price: priceWords(offer.monthly), struck: priceWords(regular),
+    line: offer.months ? tn('labib.pw.offer.first', offer.months, vars) : t('labib.pw.offer.kept', vars),
+    ...(offer.endsAt !== undefined ? { until: t('labib.pw.offer.until', { date: iso(dateWords(offer.endsAt, now)) }) } : {}),
+  };
+}
+
+/** a plan held at an offer's price, as Settings › Billing says it under the price: the plan's own price, and how long the offer's lasts */
+export function subscriptionOfferWords(offer: CloudSubscription['offer']): { struck: string; line: string } | null {
+  if (!offer) return null;
+  const regular = priceWords(offer.regular);
+  return {
+    struck: perWords(offer.regular as CloudPrice),
+    line: offer.monthsLeft === undefined ? t('labib.acct.offer.kept') : tn('labib.acct.offer.left', offer.monthsLeft, { regular }),
+  };
+}
+
+/** a plan card as Labib draws it: chat-core's cell, and the offer its plan starts with */
+export type LabibPaywallCell = PaywallCell & { offer?: PlanOfferWords };
+export type LabibPaywallView = Omit<PaywallView, 'cells'> & { cells: LabibPaywallCell[] };
+
 /**
  * The plan cards as Labib shows them: chat-core's `paywallView`, with the trial's button and line only on the plans
- * that have a trial (the rest say Subscribe and their price's own line), in the interface's language.
+ * that have a trial (the rest say Subscribe and their price's own line), in the interface's language; and on a first
+ * plan the catalog lists an offer for, the offer's price with the plan's own struck through beside it.
  */
-export function labibPaywallView(catalog: CloudCatalog | null | undefined, o: Parameters<typeof paywallView>[1]): PaywallView {
+export function labibPaywallView(catalog: CloudCatalog | null | undefined, o: Parameters<typeof paywallView>[1]): LabibPaywallView {
+  const v = paywallViewWords(trialByPlan(catalog, o));
+  // someone changing a plan is not joining: the offer is a newcomer's
+  if (o.current) return v;
+  return {
+    ...v,
+    cells: v.cells.map((c): LabibPaywallCell => {
+      const offer = c.off ? null : planOfferWords(catalog, c.id, v.interval);
+      return offer ? { ...c, price: offer.price, struck: offer.struck, badge: { text: offer.badge, tone: 'accent' }, offer } : c;
+    }),
+  };
+}
+
+/** chat-core's view, the trial only on the plans that have one */
+function trialByPlan(catalog: CloudCatalog | null | undefined, o: Parameters<typeof paywallView>[1]): PaywallView {
   const offered = paywallView(catalog, o);
-  if (!offered.trialDays) return paywallViewWords(offered);
+  if (!offered.trialDays) return offered;
   const plans = trialPlansOf(catalog);
   // the same cards with no trial: what a plan outside `trialPlans` shows
   const paid = paywallView(catalog, { ...o, trialDays: 0 }).cells;
   const cells = offered.cells.map((c, i) => (!plans || plans.includes(c.id) ? c : paid[i] ?? c));
   const any = cells.some((c) => TRIAL_BUTTON.test(c.button.label));
   const { trialPrice: _price, ...rest } = offered;
-  return paywallViewWords(any ? { ...offered, cells } : { ...rest, cells, trialDays: 0 });
+  return any ? { ...offered, cells } : { ...rest, cells, trialDays: 0 };
 }
 
 type Card = { name: string; price: string; per?: string; sub: string; blurb: string; rows: PlanRow[] };

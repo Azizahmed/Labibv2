@@ -12,7 +12,8 @@ import {
 import { ApiError, E } from '../errors';
 import type { AccountRow, SessionRow } from '../db/tables';
 import { UniqueViolation } from '../db/table';
-import { PLANS } from '../plans';
+import { PLANS, periodAmount } from '../plans';
+import { dueAmount, offerOf } from '../services/offer';
 import type { Services } from '../services';
 import type { Target } from '../services/computers';
 import type { VoicePayer } from '../services/voice';
@@ -125,7 +126,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   /* ------------------------------------------------------------- public */
 
   v1.get('/health', (c) => c.json({ ok: true }));
-  v1.get('/billing/catalog', (c) => c.json(s.billing.catalog(Number(c.req.query('v') ?? 1) || 1)));
+  // public and the same for everyone, so the website's pricing page may read it from the browser (the pre-launch offer shows there while it is on)
+  v1.get('/billing/catalog', (c) => { c.header('Access-Control-Allow-Origin', '*'); return c.json(s.billing.catalog(Number(c.req.query('v') ?? 1) || 1)); });
   // Labib has no free Claude day: the apps no longer ask (2026-12-09), and older desktops that still do hear "no"
   v1.get('/promo', (c) => c.json({ id: 'none', open: false, model: 'none' }));
   v1.post('/promo/start', (c) => c.json({ enabled: false }));
@@ -496,7 +498,9 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (!sc) return c.redirect(`/sign-in?next=${encodeURIComponent(c.req.path)}&lang=${l}`);
     const sub = await subOf(ctx, sc.owner);
     const comp = await computerOf(ctx, sc.owner);
+    const offer = await offerOf(ctx, sub);
     return html(c, accountPage(l, c.get('nonce'), {
+      ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
       heading: sc.heading, planName: sub ? PLANS[sub.plan].name : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
       cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired', action: sc.action,
     }));

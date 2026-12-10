@@ -9,7 +9,7 @@ import { TRANSLATIONS, addTranslations, paywallView, setLocale } from '@appubot/
 import type { CloudCatalog, CloudShape } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
-  customCardWords, freeCardWords, labibPaywallView, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, paywallViewWords, paywallWhereWords,
+  customCardWords, freeCardWords, labibPaywallView, planOfferWords, subscriptionOfferWords, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, paywallViewWords, paywallWhereWords,
   trialDaysFor,
 } from '../src/accountPages';
 
@@ -38,6 +38,12 @@ const CATALOG: CloudCatalog = {
 /** the same while a first plan starts with 3 free days, on Starter alone (the backend's `TRIAL_PLANS`) */
 const TRIAL_CATALOG: CloudCatalog = { ...CATALOG, trialDays: 3, trialPlans: ['starter'] };
 
+/** the same while the pre-launch offer is on: Starter at SAR 44 a month for a newcomer's first 3 billing months (the backend's STARTER_OFFER*) */
+const offerCatalog = (offer: { months?: number; endsAt?: number; amount?: number } = { months: 3 }): CloudCatalog => ({
+  ...TRIAL_CATALOG,
+  plans: TRIAL_CATALOG.plans.map((p) => (p.id === 'starter' ? { ...p, offer: { monthly: sar(offer.amount ?? 4_400, 'month'), ...(offer.months ? { months: offer.months } : {}), ...(offer.endsAt ? { endsAt: offer.endsAt } : {}) } } : p)),
+});
+
 /** what may stay in Latin letters in an Arabic line: product names, units, digits (plan names read as the site says them) */
 const LATIN_OK = /\b(GB|Telegram|Slack|Discord|WhatsApp|Microsoft Teams|support@labib\.bot)\b/g;
 const english = (line: string): boolean => /[A-Za-z]/.test(line.replace(LATIN_OK, ''));
@@ -64,6 +70,18 @@ function everyArabicLine(): string[] {
   // and as the app draws them: the trial on Starter alone, Subscribe on the rest
   for (const kind of ['personal', 'work'] as const) {
     for (const interval of ['monthly', 'yearly'] as const) drawn.push(labibPaywallView(TRIAL_CATALOG, { mode: 'buy', kind, interval, members: 4, trialDays: 3 }));
+  }
+  // and under the pre-launch offer, for each number of months Arabic counts differently, with and without a last day
+  for (const months of [undefined, 1, 2, 3, 11, 100]) {
+    for (const endsAt of [undefined, Date.now() + 40 * 86_400_000]) {
+      const v = labibPaywallView(offerCatalog({ ...(months ? { months } : {}), ...(endsAt ? { endsAt } : {}) }), { mode: 'buy', kind: 'personal', interval: 'monthly', members: 2, trialDays: 3 });
+      drawn.push(v);
+      for (const c of v.cells) if (c.offer) for (const s of [c.offer.badge, c.offer.off, c.offer.line, c.offer.until]) if (s) lines.add(s);
+    }
+  }
+  for (const monthsLeft of [undefined, 0, 1, 2, 3, 11, 100]) {
+    const w = subscriptionOfferWords({ price: sar(4_400, 'month'), regular: sar(8_900, 'month'), ...(monthsLeft !== undefined ? { monthsLeft } : {}) })!;
+    lines.add(w.struck).add(w.line);
   }
   for (const v of drawn) {
     lines.add(paywallPeopleWords(v.people));
@@ -188,5 +206,60 @@ describe('the free trial is Starter’s alone', () => {
     expect(trialDaysFor(TRIAL_CATALOG, { trialDays: 3 }, 'pro')).toBe(0);
     expect(trialDaysFor(TRIAL_CATALOG, null, 'team')).toBe(0);
     expect(trialDaysFor(TRIAL_CATALOG, { trialDays: 0 }, 'starter')).toBe(0);
+  });
+});
+
+describe('the pre-launch offer on Starter', () => {
+  const say = async (lang: 'ar' | 'en') => { setLocale(lang); await new Promise((r) => setTimeout(r, 50)); };
+  afterEach(() => say('ar'));
+  const buy = (catalog: CloudCatalog, interval: 'monthly' | 'yearly' = 'monthly') => labibPaywallView(catalog, { mode: 'buy', kind: 'personal', interval, members: 2, trialDays: 3 }).cells;
+  const card = (c: ReturnType<typeof buy>[number]) => ({ price: plain(c.price), struck: plain(c.struck), badge: c.badge?.text, button: plain(c.button.label), off: c.offer && plain(c.offer.off), line: c.offer && plain(c.offer.line) });
+
+  it('in English: SAR 89 struck through beside SAR 44, the label, and the later price said on the card', async () => {
+    await say('en');
+    const [starter, pro, max, ultra] = buy(offerCatalog());
+    expect(card(starter!)).toEqual({ price: 'SAR 44', struck: 'SAR 89', badge: 'Pre-launch offer', button: 'Start 3-day free trial', off: '50% off', line: 'SAR 44 a month for your first 3 months, then SAR 89' });
+    // the other plans are as they were: their price, no struck one, Subscribe
+    expect([pro, max, ultra].map((c) => card(c!))).toEqual([
+      { price: 'SAR 199', struck: '', badge: 'Most popular', button: 'Subscribe', off: undefined, line: undefined },
+      { price: 'SAR 299', struck: '', badge: undefined, button: 'Subscribe', off: undefined, line: undefined },
+      { price: 'SAR 409', struck: '', badge: undefined, button: 'Subscribe', off: undefined, line: undefined },
+    ]);
+    expect(plain(planOfferWords(offerCatalog({ months: 1 }), 'starter', 'monthly')!.line)).toBe('SAR 44 a month for your first month, then SAR 89');
+    expect(plain(planOfferWords(offerCatalog({}), 'starter', 'monthly')!.line)).toBe('SAR 44 a month for as long as you stay on this plan, in place of SAR 89');
+    expect(planOfferWords(offerCatalog({ months: 3, endsAt: Date.UTC(2027, 0, 31, 12) }), 'starter', 'monthly', Date.UTC(2026, 11, 10))!.until).toBe('Offer ends Jan 31, 2027');
+    // the percent is rounded down, never up: 29 of 89 is 67.4% off
+    expect(planOfferWords(offerCatalog({ months: 3, amount: 2_900 }), 'starter', 'monthly')!.off).toBe('67% off');
+  });
+
+  it('in Arabic: «عرض ما قبل الإطلاق», «خصم 50%» and «لأول 3 أشهر، ثم 89 ر.س»', () => {
+    const [starter, pro] = buy(offerCatalog());
+    expect(card(starter!)).toEqual({ price: '44\u00a0ر.س', struck: '89\u00a0ر.س', badge: 'عرض ما قبل الإطلاق', button: 'ابدأ تجربة مجانية لمدة 3 أيام', off: 'خصم 50%', line: '44\u00a0ر.س شهريًا لأول 3 أشهر، ثم 89\u00a0ر.س' });
+    expect(card(pro!)).toMatchObject({ price: '199\u00a0ر.س', struck: '', button: 'اشترك' });
+    expect(plain(planOfferWords(offerCatalog({ months: 2 }), 'starter', 'monthly')!.line)).toBe('44\u00a0ر.س شهريًا لأول شهرين، ثم 89\u00a0ر.س');
+  });
+
+  it('reads SAR 89 again with the offer off, past its last day, on yearly, and for someone changing a plan', async () => {
+    await say('en');
+    const plainly = { price: 'SAR 89', struck: '', badge: undefined, off: undefined, line: undefined };
+    expect(card(buy(TRIAL_CATALOG)[0]!)).toMatchObject(plainly);
+    expect(card(buy(offerCatalog({ months: 3, endsAt: Date.now() - 1_000 }))[0]!)).toMatchObject(plainly);
+    expect(card(buy(offerCatalog(), 'yearly')[0]!)).toMatchObject({ price: 'SAR 890', off: undefined, line: undefined });
+    const changing = labibPaywallView(offerCatalog(), { mode: 'personal', kind: 'personal', interval: 'monthly', members: 2, current: { plan: 'pro', interval: 'monthly' } }).cells[0]!;
+    expect(card(changing)).toMatchObject({ price: 'SAR 89', struck: '', button: 'Downgrade to Starter', line: undefined });
+    // a price that is not lower is not called an offer
+    expect(planOfferWords(offerCatalog({ months: 3, amount: 8_900 }), 'starter', 'monthly')).toBeNull();
+    expect(planOfferWords(offerCatalog(), 'pro', 'monthly')).toBeNull();
+  });
+
+  it('Billing says how many months are left at the price and what comes after', async () => {
+    const offer = (monthsLeft?: number) => ({ price: sar(4_400, 'month'), regular: sar(8_900, 'month'), ...(monthsLeft !== undefined ? { monthsLeft } : {}) });
+    expect(subscriptionOfferWords(undefined)).toBeNull();
+    expect(plain(subscriptionOfferWords(offer(2))!.line)).toBe('عرض ما قبل الإطلاق: شهران آخران بهذا السعر، ثم 89\u00a0ر.س');
+    expect(plain(subscriptionOfferWords(offer(3))!.struck)).toBe('89\u00a0ر.س شهريًا');
+    await say('en');
+    expect(subscriptionOfferWords(offer(2))).toEqual({ struck: 'SAR 89 / month', line: 'Pre-launch offer: 2 more months at this price, then SAR 89' });
+    expect(subscriptionOfferWords(offer(1))!.line).toBe('Pre-launch offer: one more month at this price, then SAR 89');
+    expect(subscriptionOfferWords(offer())!.line).toBe('Pre-launch offer: this price for as long as you stay on this plan');
   });
 });

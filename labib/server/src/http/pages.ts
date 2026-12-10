@@ -35,6 +35,12 @@ const T = {
   account: { ar: 'حسابك', en: 'Your account' },
   plan: { ar: 'الباقة', en: 'Plan' },
   status: { ar: 'الحالة', en: 'Status' },
+  price: { ar: 'السعر', en: 'Price' },
+  priceMonth: { ar: '{amount} ر.س شهريًا', en: 'SAR {amount} a month' },
+  priceYear: { ar: '{amount} ر.س سنويًا', en: 'SAR {amount} a year' },
+  offer: { ar: 'عرض ما قبل الإطلاق', en: 'Pre-launch offer' },
+  offerLeft: { ar: 'يبقى هذا السعر {months}، ثم {regular}.', en: 'This price holds for {months}, then {regular}.' },
+  offerKept: { ar: 'يبقى هذا السعر ما دمت على هذه الباقة.', en: 'This price holds for as long as you stay on this plan.' },
   renews: { ar: 'تجدد في', en: 'Renews on' },
   ends: { ar: 'تنتهي في', en: 'Ends on' },
   none: { ar: 'لا توجد باقة بعد. اشترك من التطبيق.', en: 'No plan yet. Subscribe from the app.' },
@@ -215,13 +221,28 @@ export function joinPage(lang: Lang, nonce: string, code: string, appLink: strin
   return layout(lang, tr('joinTitle', lang), body, nonce);
 }
 
+/** "3 more months" as a person reads it («لـ3 أشهر أخرى», the count agreeing) */
+export function monthsMore(n: number, lang: Lang): string {
+  if (lang === 'en') return `${n} more month${n === 1 ? '' : 's'}`;
+  return n === 1 ? 'لشهر واحد آخر' : n === 2 ? 'لشهرين آخرين' : n <= 10 ? `لـ${n} أشهر أخرى` : `لـ${n} شهرًا آخر`;
+}
+const sarText = (halalas: number): string => { const v = halalas / 100; return Number.isInteger(v) ? String(v) : v.toFixed(2); };
+
 export interface AccountPageData {
+  /** what the plan is charged each period, in halalas; `offer`: at an offer's price for now, the plan's own (`regular`) struck through beside it */
+  price?: { amount: number; interval: 'monthly' | 'yearly'; offer?: { regular: number; monthsLeft: number | null } };
   heading: string; planName: string | null; status: CloudAccountStatus | undefined; periodEnd: number | null; cancelling: boolean; canManage: boolean; action: string;
 }
 export function accountPage(lang: Lang, nonce: string, d: AccountPageData): string {
   const date = (ms: number) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Riyadh' }).format(ms);
+  const per = (halalas: number): string => tr(d.price?.interval === 'yearly' ? 'priceYear' : 'priceMonth', lang, { amount: sarText(halalas) });
+  const o = d.price?.offer;
+  // under an offer: the plan's own price struck through beside what is charged, and for how long, so the later price is known
+  const price = !d.price ? '' : `<dt>${esc(tr('price', lang))}</dt><dd>${o
+    ? `<s>${esc(per(o.regular))}</s> <strong>${esc(per(d.price.amount))}</strong><br><span class="hint">${esc(tr('offer', lang))}: ${esc(o.monthsLeft === null ? tr('offerKept', lang) : tr('offerLeft', lang, { months: monthsMore(o.monthsLeft, lang), regular: per(o.regular) }))}</span>`
+    : esc(per(d.price.amount))}</dd>`;
   const rows = d.planName
-    ? `<dl><dt>${esc(tr('plan', lang))}</dt><dd>${esc(d.planName)}</dd><dt>${esc(tr('status', lang))}</dt><dd>${esc(statusText(d.status, lang))}</dd>${d.periodEnd ? `<dt>${esc(d.cancelling ? tr('ends', lang) : tr('renews', lang))}</dt><dd>${esc(date(d.periodEnd))}</dd>` : ''}</dl>`
+    ? `<dl><dt>${esc(tr('plan', lang))}</dt><dd>${esc(d.planName)}</dd>${price}<dt>${esc(tr('status', lang))}</dt><dd>${esc(statusText(d.status, lang))}</dd>${d.periodEnd ? `<dt>${esc(d.cancelling ? tr('ends', lang) : tr('renews', lang))}</dt><dd>${esc(date(d.periodEnd))}</dd>` : ''}</dl>`
     : `<p>${esc(tr('none', lang))}</p>`;
   const act = d.planName && d.canManage
     ? `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${d.cancelling ? 'keep' : 'cancel'}"><button type="submit" class="${d.cancelling ? '' : 'secondary'}">${esc(d.cancelling ? tr('keep', lang) : tr('cancel', lang))}</button></form><p class="hint">${esc(tr('cancelNote', lang))}</p>`
