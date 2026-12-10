@@ -371,6 +371,8 @@ export class CloudFakeBackend {
         members: { ...CLOUD_TEAM_MEMBERS },
       },
       trialDays: FAKE_TRIAL_DAYS,
+      // LABIB: the trial is Starter's alone, as labib/server's catalog says it
+      trialPlans: ['starter'],
     };
   }
 

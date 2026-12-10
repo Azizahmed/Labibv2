@@ -1,7 +1,7 @@
 <!--
   Before launch, a Saudi lawyer reviews this page (the E-Commerce Law's cancellation and refund rules in particular).
   The periods match labib/server: GRACE_DAYS 3, KEEP_DAYS_AFTER_END 1, the six-month team archive, TRIAL_DAYS 0 (no
-  trial; a trial would charge TRIAL_PRICE_HALALAS, 1 SAR). The site renders the Arabic part at /legal/refunds/ and the
+  trial; a trial would charge TRIAL_PRICE_HALALAS, 1 SAR, and exists for Starter only: plans.ts TRIAL_PLANS). The site renders the Arabic part at /legal/refunds/ and the
   English part at /en/legal/refunds/ (labib/site).
 -->
 # سياسة الإلغاء والاسترجاع
@@ -18,7 +18,7 @@
 لا نسترجع مبالغ التجديد، إلا إذا تعذّر تقديم الخدمة بسبب خلل من جانبنا، فنعيد لك ما يقابل المدة المتأثرة.
 
 ## 4. الفترة التجريبية
-لا نقدم فترة تجريبية مجانية حاليًا. وإن قدمناها، فإلغاؤك قبل انتهائها يعني أنك لا تدفع سعر الباقة.
+لا نقدم فترة تجريبية مجانية حاليًا. وإن قدمناها، فهي للباقة الأساسية وحدها، وإلغاؤك قبل انتهائها يعني أنك لا تدفع سعر الباقة.
 
 ## 5. تغيير الباقة
 - **الترقية** تُحتسب فورًا بالتناسب مع ما بقي من الفترة، وكذلك إضافة أعضاء إلى باقة الفريق.
@@ -57,7 +57,7 @@ If you ask within 14 days of the first payment of your first plan, we refund it 
 Renewals are not refunded, unless we failed to provide the service because of a fault on our side; then we refund the part of the period that was affected.
 
 ## 4. Trial
-We do not offer a free trial at present. If we do, cancelling before it ends means you don't pay the plan's price.
+We do not offer a free trial at present. If we do, it is for the Starter plan only, and cancelling before it ends means you don't pay the plan's price.
 
 ## 5. Changing plans
 - **Upgrades** are charged immediately, in proportion to what is left of the period; so is adding members to a team plan.

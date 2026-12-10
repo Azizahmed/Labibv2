@@ -9,7 +9,8 @@ import { TRANSLATIONS, addTranslations, paywallView, setLocale } from '@appubot/
 import type { CloudCatalog, CloudShape } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
-  customCardWords, freeCardWords, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, paywallViewWords, paywallWhereWords,
+  customCardWords, freeCardWords, labibPaywallView, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, paywallViewWords, paywallWhereWords,
+  trialDaysFor,
 } from '../src/accountPages';
 
 // setLocale loads the language's table and settles a moment later (as test/i18n.test.ts waits for it)
@@ -34,6 +35,9 @@ const CATALOG: CloudCatalog = {
   asOf: 0,
 };
 
+/** the same while a first plan starts with 3 free days, on Starter alone (the backend's `TRIAL_PLANS`) */
+const TRIAL_CATALOG: CloudCatalog = { ...CATALOG, trialDays: 3, trialPlans: ['starter'] };
+
 /** what may stay in Latin letters in an Arabic line: product names, units, digits (plan names read as the site says them) */
 const LATIN_OK = /\b(GB|Telegram|Slack|Discord|WhatsApp|Microsoft Teams|support@labib\.bot)\b/g;
 const english = (line: string): boolean => /[A-Za-z]/.test(line.replace(LATIN_OK, ''));
@@ -56,8 +60,12 @@ function everyArabicLine(): string[] {
   for (const plan of ['team', 'business'] as const) {
     for (const members of [2, 6, 12]) views.push(paywallView(CATALOG, { mode: 'team', kind: 'work', interval: 'monthly', members, current: { plan, interval: 'monthly', seats: 4 } }));
   }
-  for (const raw of views) {
-    const v = paywallViewWords(raw);
+  const drawn = views.map((raw) => paywallViewWords(raw));
+  // and as the app draws them: the trial on Starter alone, Subscribe on the rest
+  for (const kind of ['personal', 'work'] as const) {
+    for (const interval of ['monthly', 'yearly'] as const) drawn.push(labibPaywallView(TRIAL_CATALOG, { mode: 'buy', kind, interval, members: 4, trialDays: 3 }));
+  }
+  for (const v of drawn) {
     lines.add(paywallPeopleWords(v.people));
     for (const c of v.cells) {
       for (const s of [c.name, c.price, c.per, c.struck, c.sub, c.blurb, c.badge?.text, c.button.label, c.button.aria, paywallSpecWords(v.kind, c.id), ...c.rows.map((r) => r.text)]) if (s) lines.add(s);
@@ -130,5 +138,55 @@ describe('the plan cards in Arabic', () => {
     const lines = everyArabicLine();
     expect(lines.length).toBeGreaterThan(100);
     expect(lines.filter(english)).toEqual([]);
+  });
+});
+
+describe('the free trial is Starter’s alone', () => {
+  const say = async (lang: 'ar' | 'en') => { setLocale(lang); await new Promise((r) => setTimeout(r, 50)); };
+  afterEach(() => say('ar'));
+  const buttons = (kind: 'personal' | 'work', interval: 'monthly' | 'yearly' = 'monthly') => labibPaywallView(TRIAL_CATALOG, { mode: 'buy', kind, interval, members: 3, trialDays: 3 }).cells
+    .map((c) => [c.id, plain(c.button.label), plain(c.sub), plain(c.button.aria)]);
+
+  it('in English: Starter starts its trial, every other plan says Subscribe and shows no trial line', async () => {
+    await say('en');
+    expect(buttons('personal')).toEqual([
+      ['starter', 'Start 3-day free trial', '3 days free, then billed monthly', 'Start 3-day free trial of Starter'],
+      ['pro', 'Subscribe', 'Billed monthly', 'Subscribe to Pro'],
+      ['max', 'Subscribe', 'Billed monthly', 'Subscribe to Max'],
+      ['ultra', 'Subscribe', 'Billed monthly', 'Subscribe to Ultra'],
+    ]);
+    expect(buttons('work')).toEqual([
+      ['team', 'Subscribe', 'Billed monthly', 'Subscribe to Team for 3 people'],
+      ['business', 'Subscribe', 'Billed monthly', 'Subscribe to Business for 3 people'],
+      ['scale', 'Subscribe', 'Billed monthly', 'Subscribe to Scale for 3 people'],
+    ]);
+    // the team cards hold no trial at all
+    expect(labibPaywallView(TRIAL_CATALOG, { mode: 'buy', kind: 'work', interval: 'monthly', members: 3, trialDays: 3 }).trialDays).toBe(0);
+    expect(buttons('personal', 'yearly').map((b) => b[1])).toEqual(['Start 3-day free trial', 'Subscribe', 'Subscribe', 'Subscribe']);
+  });
+
+  it('in Arabic: «ابدأ تجربة مجانية» on أساسي, «اشترك» on the rest', () => {
+    expect(buttons('personal')).toEqual([
+      ['starter', 'ابدأ تجربة مجانية لمدة 3 أيام', '3 أيام مجانًا، ثم يُدفع شهريًا', 'ابدأ تجربة مجانية لمدة 3 أيام: أساسي'],
+      ['pro', 'اشترك', 'يُدفع شهريًا', 'اشترك في احترافي'],
+      ['max', 'اشترك', 'يُدفع شهريًا', 'اشترك في متقدم'],
+      ['ultra', 'اشترك', 'يُدفع شهريًا', 'اشترك في قصوى'],
+    ]);
+    expect(buttons('work').map((b) => [b[1], b[2]])).toEqual([['اشترك', 'يُدفع شهريًا'], ['اشترك', 'يُدفع شهريًا'], ['اشترك', 'يُدفع شهريًا']]);
+  });
+
+  it('someone who has had a plan sees no trial anywhere, and a backend from before the rule keeps its trial on every plan', async () => {
+    await say('en');
+    expect(labibPaywallView(TRIAL_CATALOG, { mode: 'buy', kind: 'personal', interval: 'monthly', members: 2, trialDays: 0 }).cells.map((c) => c.button.label)).toEqual(['Subscribe', 'Subscribe', 'Subscribe', 'Subscribe']);
+    expect(labibPaywallView({ ...CATALOG, trialDays: 3 }, { mode: 'buy', kind: 'personal', interval: 'monthly', members: 2, trialDays: 3 }).cells.map((c) => c.button.label)).toEqual(Array(4).fill('Start 3-day free trial'));
+    // someone changing a plan keeps the moves' own buttons
+    expect(labibPaywallView(TRIAL_CATALOG, { mode: 'personal', kind: 'personal', interval: 'monthly', members: 2, current: { plan: 'starter', interval: 'monthly' }, trialDays: 3 }).cells.map((c) => c.button.label)).toEqual(['Your plan', 'Upgrade to Pro', 'Upgrade to Max', 'Upgrade to Ultra']);
+  });
+
+  it('the days a picked plan starts with: Starter’s, none for the others', () => {
+    expect(trialDaysFor(TRIAL_CATALOG, { trialDays: 3 }, 'starter')).toBe(3);
+    expect(trialDaysFor(TRIAL_CATALOG, { trialDays: 3 }, 'pro')).toBe(0);
+    expect(trialDaysFor(TRIAL_CATALOG, null, 'team')).toBe(0);
+    expect(trialDaysFor(TRIAL_CATALOG, { trialDays: 0 }, 'starter')).toBe(0);
   });
 });

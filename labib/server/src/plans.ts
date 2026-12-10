@@ -51,6 +51,14 @@ export const WORK_ORDER: CloudWorkPlanId[] = ['team', 'business', 'scale'];
 
 export const planIsWork = (id: string): id is CloudWorkPlanId => isWorkPlan(id);
 
+/**
+ * The plans a first plan's free trial exists for (the owner's decision, 2026-12-10): Starter only. Every other plan,
+ * personal or team, is paid for at checkout. Decided here by plan id and nowhere else: what an app sends or shows
+ * never makes a trial.
+ */
+export const TRIAL_PLANS: readonly CloudPlanId[] = ['starter'];
+export const planHasTrial = (id: CloudPlanId): boolean => TRIAL_PLANS.includes(id);
+
 /** the price of one billing period in halalas: the plan, the interval, and for a Work plan its seats */
 export function periodAmount(plan: CloudPlanId, interval: CloudInterval, seats?: number): number {
   const p = PLANS[plan];
@@ -99,6 +107,6 @@ export function catalog(now: number, opts: { version: number; trialDays: number;
       })),
       members: { ...CLOUD_TEAM_MEMBERS },
     },
-    ...(opts.trialDays > 0 ? { trialDays: opts.trialDays, trialPrice: priceOf(opts.trialPriceHalalas, 'once') } : {}),
+    ...(opts.trialDays > 0 ? { trialDays: opts.trialDays, trialPlans: [...TRIAL_PLANS], trialPrice: priceOf(opts.trialPriceHalalas, 'once') } : {}),
   };
 }

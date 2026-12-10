@@ -8,7 +8,7 @@ import type { Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, PaymentRow, SubscriptionRow } from '../db/tables';
 import { E } from '../errors';
-import { PLANS, catalog, changeKind, periodAmount, periodLengthMs, planIsWork, planPrice, priceOf } from '../plans';
+import { PLANS, catalog, changeKind, periodAmount, periodLengthMs, planHasTrial, planIsWork, planPrice, priceOf } from '../plans';
 import { DAY, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
 import { computerOf, subOf, subscriptionView, type Owner } from './views';
@@ -50,8 +50,8 @@ export class BillingService {
 
   /**
    * A Work plan bought for a team workspace, or a team its owner archived bought again (`extra.teamId`): the same order
-   * and checkout as `checkout`, except that an order with nothing due (a free trial with no card charge) is activated at
-   * once instead of sending the person to a payment page for nothing.
+   * and checkout as `checkout`, except that an order with nothing due is activated at once instead of sending the person
+   * to a payment page for nothing (no order is like that today: a team plan has no trial, `planHasTrial`).
    */
   async workCheckout(account: AccountRow, req: CloudCheckoutRequest, extra: WorkExtra): Promise<{ status: 'created'; teamId: string } | { status: 'checkout'; checkoutUrl: string; sessionId: string }> {
     const order = await this.newOrder(account, req, extra);
@@ -76,9 +76,10 @@ export class BillingService {
       const sub = await subOf(this.ctx, { kind: 'account', id: account.id });
       if (sub && sub.status === 'active') throw E.conflict('You already have a Labib Cloud plan. Change it from your account page.');
     }
-    // a first plan starts with the trial (when one is on): a small charge puts the card on file, the plan's price comes when it ends
+    // a first plan starts with the trial (when one is on, and only on a plan that has one: Starter): a small charge puts the
+    // card on file, the plan's price comes when it ends. Every other plan is charged its price here, whatever the app showed
     const hadPlan = !!(await subOf(this.ctx, { kind: 'account', id: account.id })) || (await this.ctx.repo.teamMembers.count({ accountId: account.id })) > 0;
-    const trial = this.ctx.config.TRIAL_DAYS > 0 && !hadPlan;
+    const trial = this.ctx.config.TRIAL_DAYS > 0 && !hadPlan && planHasTrial(req.plan);
     const amount = trial ? this.ctx.config.TRIAL_PRICE_HALALAS : periodAmount(req.plan, req.interval, work ? req.members : undefined);
     const now = this.ctx.clock();
     const order: PaymentRow = {
@@ -231,6 +232,11 @@ export class BillingService {
     return { plan: req.plan, interval: req.interval, ...(seats !== undefined ? { seats } : {}), kind };
   }
 
+  /**
+   * What a change costs and when it applies. `newCycle`: the subscription starts a new paid period now. A plan on its
+   * free trial that moves to a plan with no trial (Starter to Pro) ends the trial and pays the new plan's whole price now;
+   * one that stays on a plan with a trial (Starter monthly to yearly) keeps its trial's days and is charged when they end.
+   */
   private async compute(o: Owner, sub: SubscriptionRow, to: Plan & { kind: 'upgrade' | 'downgrade' }): Promise<CloudPlanChangePreview & { newCycle: boolean }> {
     const now = this.ctx.clock();
     const c = await computerOf(this.ctx, o);
@@ -242,11 +248,13 @@ export class BillingService {
     if (to.kind === 'downgrade') return { kind: 'downgrade', when: 'scheduled', effectiveAt: sub.periodEnd, recurring, shape, ...(seats ? { seats } : {}), newCycle: false };
     // an upgrade: the new plan's cycle less what is left of the old one; seats alone: the difference for the time left
     const trialing = !!sub.trialEndsAt && sub.trialEndsAt > now;
-    const newCycle = to.plan !== sub.plan || to.interval !== sub.interval;
+    const moved = to.plan !== sub.plan || to.interval !== sub.interval;
+    const endsTrial = trialing && moved && !planHasTrial(to.plan);
+    const newCycle = moved && (!trialing || endsTrial);
     const left = Math.max(0, Math.min(1, (sub.periodEnd - now) / Math.max(1, sub.periodEnd - sub.periodStart)));
     const oldAmount = periodAmount(sub.plan, sub.interval, sub.seats ?? undefined);
     const newAmount = periodAmount(to.plan, to.interval, to.seats);
-    const amount = trialing ? 0 : newCycle ? Math.max(0, newAmount - Math.round(oldAmount * left)) : Math.max(0, Math.round((newAmount - oldAmount) * left));
+    const amount = trialing ? (endsTrial ? newAmount : 0) : newCycle ? Math.max(0, newAmount - Math.round(oldAmount * left)) : Math.max(0, Math.round((newAmount - oldAmount) * left));
     return { kind: 'upgrade', when: 'immediate', effectiveAt: now, ...(amount > 0 ? { chargeNow: priceOf(amount, 'once') } : {}), recurring, shape, ...(seats ? { seats } : {}), newCycle };
   }
 

@@ -13,10 +13,10 @@
  * launch offer) are read only for the numbers the catalog gave them: storage, members, the price per member.
  */
 import {
-  CUSTOM_CARD, getLocale, stepperText, t, tn,
+  CUSTOM_CARD, getLocale, paywallView, stepperText, t, tn, trialDaysOf,
   type PaywallCell, type PaywallKind, type PaywallView, type PaywallWhere, type PlanRow,
 } from '@appubot/chat-core';
-import type { CloudInterval } from '@appubot/protocol';
+import type { CloudCatalog, CloudInterval } from '@appubot/protocol';
 import { PLAN_AGENTS_AT_ONCE, PLAN_VOICE_HOURS } from '@labib/brand';
 import { planWords } from './cloudWords';
 import { iso, keepDaysWords, moneyWords, peopleWords } from './words';
@@ -92,16 +92,20 @@ const upTo = (s: string): string | null => {
   return m ? tn('labib.pw.upTo', Number(m[1])) : null;
 };
 
-/** a card's button ("Choose Pro", "Upgrade to Max", "Start 3-day free trial", "Up to 5 members", …) */
+/** chat-core's button on a card that starts with the free trial ("Start 3-day free trial", "Start 3-day trial for SAR 1") */
+const TRIAL_BUTTON = /^Start \d+-day (free )?trial/;
+/** chat-core's button on a first plan that is paid for at once ("Choose Pro"): Labib's says Subscribe, and goes to payment */
+const FIRST_BUTTON = /^Choose .+$/;
+
+/** a card's button ("Subscribe", "Upgrade to Max", "Start 3-day free trial", "Up to 5 members", …) */
 function buttonWords(label: string, name: string): string {
   const n = iso(name);
   if (label === 'Switch to yearly') return t('labib.pw.toYearly');
   if (label === 'Switch to monthly') return t('labib.pw.toMonthly');
   if (label === 'Change seats') return t('labib.acct.changeSeats');
   if (label === 'Your plan') return t('labib.pw.yours');
-  let m = /^Choose (.+)$/.exec(label);
-  if (m) return t('labib.pw.choose', { name: n });
-  m = /^Upgrade to (.+)$/.exec(label);
+  if (FIRST_BUTTON.test(label)) return t('labib.pw.subscribe');
+  let m = /^Upgrade to (.+)$/.exec(label);
   if (m) return t('labib.pw.upgrade', { name: n });
   m = /^Downgrade to (.+)$/.exec(label);
   if (m) return t('labib.pw.downgrade', { name: n });
@@ -150,17 +154,29 @@ function blurbWords(id: string, blurb: string): string {
   return said === key ? iso(blurb) : said;
 }
 
-/** a paid card in English: chat-core's own, with what the plan gives as Labib words it */
-const cellPlan = (c: PaywallCell): PaywallCell => ({ ...c, blurb: blurbWords(c.id, c.blurb), rows: planRows(c.id, c.rows) });
+/**
+ * A card's button and its spoken name. The trial's button and Subscribe say the same on every card they are on, so
+ * their spoken names add the plan ("Subscribe to Pro"); a Work card's adds the team's size.
+ */
+function buttonOf(c: PaywallCell, v: PaywallView, name: string): { label: string; aria: string } {
+  const label = buttonWords(c.button.label, name);
+  const spoken = c.off ? label
+    : TRIAL_BUTTON.test(c.button.label) ? t('labib.pw.ariaOf', { label, name: iso(name) })
+      : FIRST_BUTTON.test(c.button.label) ? t('labib.pw.subscribeTo', { name: iso(name) }) : label;
+  return { label, aria: v.kind === 'work' && !c.current && !c.off ? t('labib.pw.ariaFor', { label: spoken, members: paywallPeopleWords(v.members) }) : spoken };
+}
+
+/** a paid card in English: chat-core's own, with what the plan gives as Labib words it, and Subscribe on a first plan paid at once */
+const cellPlan = (c: PaywallCell, v: PaywallView): PaywallCell => ({
+  ...c, blurb: blurbWords(c.id, c.blurb), rows: planRows(c.id, c.rows),
+  ...(FIRST_BUTTON.test(c.button.label) && !c.off ? { button: { ...c.button, ...buttonOf(c, v, c.name) } } : {}),
+});
 
 /** a paid card as drawn, in Arabic */
 function cellWords(c: PaywallCell, v: PaywallView): PaywallCell {
   // the plan as Labib's site names it (احترافي, فريق…)
   const name = planWords(c.id, c.name);
-  const label = buttonWords(c.button.label, name);
-  // the spoken name as chat-core builds it: a trial's button adds the plan; a Work card the team's size
-  const spoken = v.trialDays && !c.off ? t('labib.pw.ariaOf', { label, name: iso(name) }) : label;
-  const aria = v.kind === 'work' && !c.current && !c.off ? t('labib.pw.ariaFor', { label: spoken, members: peopleWords(v.members) }) : spoken;
+  const { label, aria } = buttonOf(c, v, name);
   return {
     ...c,
     name,
@@ -178,7 +194,34 @@ function cellWords(c: PaywallCell, v: PaywallView): PaywallCell {
 
 /** chat-core's `paywallView` in the interface's language, each card saying what its plan gives in Labib's words */
 export function paywallViewWords(v: PaywallView): PaywallView {
-  return { ...v, cells: v.cells.map((c) => (isAr() ? cellWords(c, v) : cellPlan(c))) };
+  return { ...v, cells: v.cells.map((c) => (isAr() ? cellWords(c, v) : cellPlan(c, v))) };
+}
+
+/**
+ * The plans the free trial exists for, as the catalog says (`trialPlans`: Starter alone, the owner's decision of
+ * 2026-12-10); null from a backend from before it (every plan). What is shown only: the backend decides at checkout.
+ */
+export const trialPlansOf = (catalog: Pick<CloudCatalog, 'trialPlans'> | null | undefined): readonly string[] | null => catalog?.trialPlans ?? null;
+/** the days of free trial this viewer's first plan would start with on `plan` (0: that plan is paid for at checkout) */
+export function trialDaysFor(catalog: Pick<CloudCatalog, 'trialDays' | 'trialPlans'> | null | undefined, account: { trialDays?: number | undefined } | null | undefined, plan: string): number {
+  const plans = trialPlansOf(catalog);
+  return plans && !plans.includes(plan) ? 0 : trialDaysOf(catalog, account);
+}
+
+/**
+ * The plan cards as Labib shows them: chat-core's `paywallView`, with the trial's button and line only on the plans
+ * that have a trial (the rest say Subscribe and their price's own line), in the interface's language.
+ */
+export function labibPaywallView(catalog: CloudCatalog | null | undefined, o: Parameters<typeof paywallView>[1]): PaywallView {
+  const offered = paywallView(catalog, o);
+  if (!offered.trialDays) return paywallViewWords(offered);
+  const plans = trialPlansOf(catalog);
+  // the same cards with no trial: what a plan outside `trialPlans` shows
+  const paid = paywallView(catalog, { ...o, trialDays: 0 }).cells;
+  const cells = offered.cells.map((c, i) => (!plans || plans.includes(c.id) ? c : paid[i] ?? c));
+  const any = cells.some((c) => TRIAL_BUTTON.test(c.button.label));
+  const { trialPrice: _price, ...rest } = offered;
+  return paywallViewWords(any ? { ...offered, cells } : { ...rest, cells, trialDays: 0 });
 }
 
 type Card = { name: string; price: string; per?: string; sub: string; blurb: string; rows: PlanRow[] };

@@ -40,7 +40,7 @@
 - الأسعار بالريال السعودي وتشمل ضريبة القيمة المضافة (15%)، والدفع عبر بوابة الدفع EdfaPay.
 - يتجدد الاشتراك تلقائيًا كل شهر أو كل سنة حتى تلغيه. الاشتراك السنوي بسعر 10 أشهر. وفي باقات الفرق يضاف 75 ر.س شهريًا لكل عضو بعد الأول.
 - **الفواتير الضريبية والإيصالات تصدرها بوابة الدفع EdfaPay** عند كل عملية دفع.
-- **الفترة التجريبية:** لا نقدم فترة تجريبية مجانية حاليًا. وإن قدمناها، يعرض التطبيق مدتها قبل الدفع، ونخصم 1 ر.س لتسجيل بطاقتك، ثم يُحتسب سعر الباقة عند انتهائها ما لم تلغِ قبل ذلك.
+- **الفترة التجريبية:** لا نقدم فترة تجريبية مجانية حاليًا. وإن قدمناها، فهي للباقة الأساسية وحدها، ويعرض التطبيق مدتها قبل الدفع، ونخصم 1 ر.س لتسجيل بطاقتك، ثم يُحتسب سعر الباقة عند انتهائها ما لم تلغِ قبل ذلك.
 - **الترقية** تُحتسب فورًا بالتناسب مع ما بقي من الفترة. **التخفيض** يسري من الفترة التالية.
 - **إذا تعذّر الدفع** عند التجديد نعيد المحاولة ثلاثة أيام، ثم يُوقف الكمبيوتر السحابي مؤقتًا وتُحفظ ملفاتك ووكلاؤك حتى يتم الدفع.
 - نبلغك بأي تغيير في الأسعار قبل 30 يومًا على الأقل من سريانه على اشتراكك.
@@ -119,7 +119,7 @@ By using the Labib app, the phone app, a cloud computer or this website, you agr
 - Prices are in Saudi riyals and include 15% VAT, paid through the EdfaPay payment gateway.
 - Plans renew automatically every month or year until you cancel. A yearly plan costs 10 months. Team plans add 75 SAR a month for each member after the first.
 - **VAT invoices and receipts are issued by the payment gateway, EdfaPay,** for every payment.
-- **Trial:** we do not offer a free trial at present. If we do, the app shows its length before you pay; we charge 1 SAR to put your card on file, and the plan's price is charged when the trial ends unless you cancel first.
+- **Trial:** we do not offer a free trial at present. If we do, it is for the Starter plan only, and the app shows its length before you pay; we charge 1 SAR to put your card on file, and the plan's price is charged when the trial ends unless you cancel first.
 - **Upgrades** are charged immediately, in proportion to what is left of the period. **Downgrades** apply from the next period.
 - **If a renewal payment fails** we retry for three days; then the cloud computer is paused, and your files and agents are kept until the payment goes through.
 - We tell you about any price change at least 30 days before it applies to your plan.

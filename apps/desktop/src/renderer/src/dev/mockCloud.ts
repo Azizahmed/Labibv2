@@ -194,7 +194,8 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
 
 function catalog(): CloudCatalog | undefined {
   if (q().get('catalog') === '0') return undefined;
-  return { ...CATALOG, asOf: Date.now(), trialDays: mockTrialDays() };
+  // LABIB: the trial is Starter's alone, as labib/server's catalog says it
+  return { ...CATALOG, asOf: Date.now(), trialDays: mockTrialDays(), trialPlans: ['starter'] };
 }
 /** the free trial a first plan starts with in the mock: 3 days; `&trial=0` none, `&trial=on` the plan shown is on it */
 const mockTrialDays = (): number => (q().get('trial') === '0' ? 0 : 3);

@@ -96,7 +96,7 @@ const EnvSchema = z.object({
    */
   TEST_CHECKOUT_EMAILS: z.string().default(''),
   SIGNUPS_OPEN: bool(true),
-  /** a first plan's free trial in days (0: none); `TRIAL_PRICE_HALALAS` is charged to put the card on file */
+  /** a first plan's free trial in days (0: none), on the plans that have one (plans.ts `TRIAL_PLANS`: Starter); `TRIAL_PRICE_HALALAS` is charged to put the card on file */
   TRIAL_DAYS: int(0),
   TRIAL_PRICE_HALALAS: int(100),
   /** a running computer with no heartbeat saying busy and no client for this long is paused */

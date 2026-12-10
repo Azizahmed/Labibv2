@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import {
-  PAYWALL_WHERE, clampMembers, getLocale, paywallCss, paywallIconPaths, paywallView, stepPeople, trialDaysOf,
+  PAYWALL_WHERE, clampMembers, getLocale, paywallCss, paywallIconPaths, stepPeople, trialDaysOf,
   type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PaywallWhere, type PlanRow,
 } from '@appubot/chat-core';
 // LABIB: the plan cards in the interface's language; chat-core's English is shared with the phone and the site, so
 // Arabic is said by @labib/ui (English comes back exactly as chat-core wrote it)
 import {
-  customCardWords, freeCardWords, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, paywallViewWords,
+  customCardWords, freeCardWords, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, labibPaywallView,
   paywallWhereWords,
 } from '@labib/ui/accountPages';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
@@ -74,7 +74,8 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   // a first plan starts with the free trial: a signed-in person's own (none once they've had a plan), else the catalog's
   const trialDays = trialDaysOf(view.catalog, view.signedIn ? (view.account ?? {}) : null);
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-  const v = paywallViewWords(paywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays })); // LABIB
+  // LABIB: the trial's button only on the plans that have one (Starter); the others say Subscribe and go to payment
+  const v = labibPaywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays }); // LABIB
   const bounds = view.catalog?.work?.members ?? CLOUD_TEAM_MEMBERS;
   const setPeople = (n: number) => {
     const next = stepPeople(mode, v.kind, n, bounds);

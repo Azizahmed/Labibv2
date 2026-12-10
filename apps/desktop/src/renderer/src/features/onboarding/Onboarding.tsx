@@ -24,6 +24,7 @@ import { Welcome } from './Welcome';
 import { EASE_OUT } from '../../lib/motion';
 import { useLocale, useT } from '../../lib/i18n'; // LABIB: setup in the window's language
 import { priceText } from '@labib/ui/cloudPromo';
+import { trialDaysFor } from '@labib/ui/accountPages'; // LABIB: the trial is Starter's alone
 
 export type { OnboardingStep };
 
@@ -155,7 +156,8 @@ export function Onboarding() {
           {step === 'plans' ? <PlansStep stage={stage} onPicked={(p) => { setPick(p); goTo('cloud'); }} onOwn={own} onBack={back} /> : null}
           {step === 'cloud' ? (
             <CloudSetupStep
-              stage={stage} pick={pick} trialDays={trialDays} opening={opening}
+              // LABIB: "nothing is charged for 3 days" only for a picked plan that has the trial (Starter); the others are paid at checkout
+              stage={stage} pick={pick} trialDays={pick ? trialDaysFor(view?.catalog, view?.signedIn ? (view.account ?? {}) : null, pick.plan) : trialDays} opening={opening}
               onOpen={(team) => void openCloud(team)} onPlans={() => goTo('plans')} onOwn={own}
               // back to the plans a plan was picked on; anything else was reached from the choice (a computer that is
               // there already, "I already have one")

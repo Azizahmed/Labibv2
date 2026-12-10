@@ -32,6 +32,8 @@ describe('the catalog', () => {
     const cat = CloudCatalogSchema.parse((await h.call('GET', '/v1/billing/catalog?v=2')).json);
     expect(cat.trialDays).toBe(7);
     expect(cat.trialPrice).toMatchObject({ amount: 100, currency: 'SAR', interval: 'once' });
+    // and says which plans have it: Starter alone
+    expect(cat.trialPlans).toEqual(['starter']);
     expect(CloudCatalogSchema.parse((await (await harness()).call('GET', '/v1/billing/catalog?v=2')).json).trialDays).toBeUndefined();
   });
 });
@@ -148,6 +150,98 @@ describe('checkout and the payment webhook', () => {
     const after = await account(h, token);
     expect(after.subscription).toMatchObject({ status: 'active' });
     expect(after.subscription!.trialEndsAt).toBeUndefined();
+  });
+
+  it('gives the trial to Starter only: every other plan, personal or team, is charged its price at checkout', async () => {
+    const h = await harness({ TRIAL_DAYS: '3', TRIAL_PRICE_HALALAS: '100' });
+    const prices: Record<string, number> = { pro: 19_900, max: 29_900, ultra: 40_900 };
+    for (const [plan, amount] of Object.entries(prices)) {
+      const token = await h.signIn(`${plan}@example.com`);
+      // the account is still one a trial may start for; the plan decides
+      expect((await account(h, token)).trialDays).toBe(3);
+      const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan, interval: 'monthly' } });
+      expect(CloudCheckoutResponseSchema.parse(co.json).trialDays).toBeUndefined();
+      expect(h.payments.checkouts.at(-1)!.amountHalalas).toBe(amount);
+      await h.pay(co.json.sessionId);
+      const sub = (await account(h, token)).subscription!;
+      expect(sub.trialEndsAt).toBeUndefined();
+      expect(sub.periodEnd - sub.periodStart).toBe(30 * DAY);
+    }
+    for (const plan of ['team', 'business', 'scale']) {
+      const token = await h.signIn(`${plan}@acme.test`);
+      const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan, interval: 'monthly', members: 2, teamName: 'Acme' } });
+      expect(CloudCheckoutResponseSchema.parse(co.json).trialDays).toBeUndefined();
+      expect(h.payments.checkouts.at(-1)!.amountHalalas).toBe(prices[{ team: 'pro', business: 'max', scale: 'ultra' }[plan]!]! + 7_500);
+    }
+    // Starter, monthly or yearly, starts with it
+    const yearly = await h.signIn('yearly@example.com');
+    const co = await h.call('POST', '/v1/billing/checkout', { token: yearly, body: { plan: 'starter', interval: 'yearly' } });
+    expect(CloudCheckoutResponseSchema.parse(co.json).trialDays).toBe(3);
+    expect(h.payments.checkouts.at(-1)!.amountHalalas).toBe(100);
+  });
+
+  it('keeps one trial an account: someone who has had a plan pays Starter’s price at once', async () => {
+    const h = await harness({ TRIAL_DAYS: '3', TRIAL_PRICE_HALALAS: '100' });
+    const { token } = await subscribe(h);
+    await h.call('POST', '/v1/billing/portal', { token });
+    await h.services.billing.setCancelAtPeriodEnd({ kind: 'account', id: (await account(h, token)).id }, true);
+    h.advance(4 * DAY);
+    await h.ctx.repo.jobs.deleteWhere({});
+    await h.worker.schedule();
+    await h.work();
+    expect((await account(h, token)).status).toBe('ended');
+    const again = await h.call('POST', '/v1/billing/checkout', { token, body: { plan: 'starter', interval: 'monthly' } });
+    expect(CloudCheckoutResponseSchema.parse(again.json).trialDays).toBeUndefined();
+    expect(h.payments.checkouts.at(-1)!.amountHalalas).toBe(8_900);
+  });
+
+  it('ends the trial and charges the whole price when a plan on its trial moves to a plan with none', async () => {
+    const h = await harness({ TRIAL_DAYS: '3', TRIAL_PRICE_HALALAS: '100' });
+    const { token } = await subscribe(h);
+    expect((await account(h, token)).subscription!.trialEndsAt).toBeDefined();
+    h.advance(DAY);
+    const pv = CloudPlanChangePreviewSchema.parse((await h.call('POST', '/v1/billing/change-plan/preview', { token, body: { plan: 'pro', interval: 'monthly' } })).json);
+    expect(pv).toMatchObject({ kind: 'upgrade', when: 'immediate', chargeNow: { amount: 19_900 } });
+    const r = CloudPlanChangeResponseSchema.parse((await h.call('POST', '/v1/billing/change-plan', { token, body: { plan: 'pro', interval: 'monthly' } })).json);
+    expect(h.payments.charges.at(-1)).toMatchObject({ amountHalalas: 19_900 });
+    expect(r.subscription.trialEndsAt).toBeUndefined();
+    expect(r.subscription.periodEnd - r.subscription.periodStart).toBe(30 * DAY);
+  });
+
+  it('keeps the trial’s days when Starter on its trial moves to yearly, and charges the year when they end', async () => {
+    const h = await harness({ TRIAL_DAYS: '3', TRIAL_PRICE_HALALAS: '100' });
+    const { token } = await subscribe(h);
+    const before = (await account(h, token)).subscription!;
+    h.advance(DAY);
+    const r = CloudPlanChangeResponseSchema.parse((await h.call('POST', '/v1/billing/change-plan', { token, body: { plan: 'starter', interval: 'yearly' } })).json);
+    expect(r.chargeNow).toBeUndefined();
+    expect(h.payments.charges).toHaveLength(0);
+    expect(r.subscription).toMatchObject({ plan: 'starter', interval: 'yearly', trialEndsAt: before.trialEndsAt, periodEnd: before.periodEnd });
+    h.advance(3 * DAY);
+    await h.ctx.repo.jobs.deleteWhere({});
+    await h.worker.schedule();
+    await h.work();
+    expect(h.payments.charges.at(-1)).toMatchObject({ amountHalalas: 89_000 });
+    const after = (await account(h, token)).subscription!;
+    expect(after.trialEndsAt).toBeUndefined();
+    expect(after.periodEnd - after.periodStart).toBe(365 * DAY);
+  });
+
+  it('lets a plan already on a trial from before finish it: the first charge comes the day it ends', async () => {
+    const h = await harness({ TRIAL_DAYS: '3', TRIAL_PRICE_HALALAS: '100' });
+    const { token } = await subscribe(h);
+    // as a Pro plan that started its trial before Starter alone had one
+    const id = (await account(h, token)).id;
+    const row = (await h.ctx.repo.subscriptions.one({ ownerKind: 'account', ownerId: id }))!;
+    await h.ctx.repo.subscriptions.update(row.id, { plan: 'pro' });
+    expect((await account(h, token)).subscription).toMatchObject({ plan: 'pro', trialEndsAt: row.trialEndsAt });
+    expect(h.payments.charges).toHaveLength(0);
+    h.advance(4 * DAY);
+    await h.ctx.repo.jobs.deleteWhere({});
+    await h.worker.schedule();
+    await h.work();
+    expect(h.payments.charges.at(-1)).toMatchObject({ amountHalalas: 19_900 });
+    expect((await account(h, token)).subscription!.trialEndsAt).toBeUndefined();
   });
 });
 

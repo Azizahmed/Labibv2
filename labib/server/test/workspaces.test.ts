@@ -195,15 +195,18 @@ describe('a team made as a workspace', () => {
     expect(acc.teams![0]!.archivedAt).toBeUndefined();
   });
 
-  it('is there at once when nothing is due (a trial with no card charge)', async () => {
+  it('goes to payment even while a trial is on: a team plan has none', async () => {
     const h = await harness({ TRIAL_DAYS: '14', TRIAL_PRICE_HALALAS: '0' });
     const alice = await h.signIn('alice@acme.test');
     const r = CloudTeamWorkspaceResponseSchema.parse((await h.call('POST', '/v1/workspaces/team', { token: alice, body: { name: 'Studio', mark: { colour: 1, pattern: 2 } } })).json);
-    expect(r.status).toBe('created');
-    expect(r.team).toMatchObject({ name: 'Studio', owner: true, mark: { colour: 1, pattern: 2 } });
-    expect(h.payments.checkouts).toHaveLength(0);
+    expect(r.status).toBe('checkout');
+    expect(h.payments.checkouts.at(-1)!.amountHalalas).toBe(19_900 + 7_500);
+    expect((await account(h, alice)).teams).toEqual([]);
+    await h.pay(r.sessionId!);
     await h.work();
-    expect(CloudComputerSchema.parse((await h.call('GET', `/v1/teams/${r.team!.id}/computer`, { token: alice })).json).state).toBe('running');
+    const team = (await account(h, alice)).teams![0]!;
+    expect(team).toMatchObject({ name: 'Studio', owner: true, mark: { colour: 1, pattern: 2 }, status: 'active' });
+    expect(CloudComputerSchema.parse((await h.call('GET', `/v1/teams/${team.id}/computer`, { token: alice })).json).state).toBe('running');
   });
 });
 
