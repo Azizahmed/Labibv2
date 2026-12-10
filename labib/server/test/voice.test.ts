@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeSpeechProvider } from '../src/adapters/speech/fake';
-import { GeminiSpeechProvider, GEMINI_LIVE_PATH, type LiveSocket } from '../src/adapters/speech/gemini';
+import { GeminiSpeechProvider, GEMINI_LIVE_PATH, GEMINI_READER, type LiveSocket } from '../src/adapters/speech/gemini';
 import { SpeechError } from '../src/adapters/speech/types';
 import { backendTokenFor } from '../src/context';
 import type { VoiceUsageRow } from '../src/db/tables';
@@ -453,8 +453,22 @@ const audio = (samples: number[]) => ({ serverContent: { modelTurn: { parts: [{ 
 
 describe('spoken replies: Google Gemini 4 Live (against a scripted socket; not checked live)', () => {
   const provider = (script: (s: ScriptedSocket, m: any) => void, sockets: ScriptedSocket[] = [], timeoutMs = 2000) => new GeminiSpeechProvider({
-    apiKey: KEY, model: 'gemini-4-live', voice: 'Kore', baseUrl: 'https://generativelanguage.googleapis.com', timeoutMs,
+    apiKey: KEY, model: 'gemini-4-live', voice: 'Sulafat', baseUrl: 'https://generativelanguage.googleapis.com', timeoutMs,
     connect: (url) => { const s = new ScriptedSocket(url, script); sockets.push(s); return s; },
+  });
+
+  it('defaults GEMINI_VOICE to Sulafat (Warm) and reads Arabic in a warm, brisk Saudi white Arabic tone', async () => {
+    const { loadConfig } = await import('../src/config');
+    const def = loadConfig({ MEMORY_DB: '1' });
+    expect(def.GEMINI_VOICE).toBe('Sulafat');
+    expect(loadConfig({ MEMORY_DB: '1', GEMINI_VOICE: 'Puck' }).GEMINI_VOICE).toBe('Puck');
+    expect(GEMINI_READER).toContain('word for word');
+    expect(GEMINI_READER).toContain('Never answer it');
+    expect(GEMINI_READER).toContain('Saudi white Arabic');
+    expect(GEMINI_READER).toContain('اللهجة السعودية البيضاء');
+    expect(GEMINI_READER).toMatch(/brisk/i);
+    expect(GEMINI_READER).toMatch(/warm/i);
+    expect(GEMINI_READER).toMatch(/English/i);
   });
 
   it('sets up gemini-4-live for audio, sends the words as one turn, and joins the audio that comes back', async () => {
@@ -470,7 +484,8 @@ describe('spoken replies: Google Gemini 4 Live (against a scripted socket; not c
     expect(s.url).toBe(`wss://generativelanguage.googleapis.com${GEMINI_LIVE_PATH}?key=${KEY}`);
     expect(s.sent[0].setup).toMatchObject({
       model: 'models/gemini-4-live',
-      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } }, languageCode: 'ar' } },
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Sulafat' } }, languageCode: 'ar' } },
+      systemInstruction: { parts: [{ text: GEMINI_READER }] },
     });
     expect(s.sent[1]).toEqual({ clientContent: { turns: [{ role: 'user', parts: [{ text: 'مرحبًا بك في لبيب' }] }], turnComplete: true } });
     expect(s.closed).toBe(true);

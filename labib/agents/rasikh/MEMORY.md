@@ -22,6 +22,7 @@ These are durable facts the code and the git log don't state. Each line is dated
 - 2026-11-28: The phone isn't in the app stores, so the store badges are hidden (`PHONE_IN_STORES` is false).
 - 2026-12-08: Reference files: no vector database, embeddings or outside API; Arabic matched by light stemming; PDFs searchable only where a golden test passes (cloud `pdftotext`, not the desktop); `pdftotext` never in the AppImage; no OCR (a scanned PDF is «صور فقط»); the list given to an agent has names, kinds, dates and counts, never text from inside a file.
 - 2026-12-10: Voice hours included a month: Starter 2, Pro 5, Max 10, Ultra 20; Team 5, Business 10, Scale 20 (by price). A team's cloud computer spends its team's plan hours, then the team owner's free minutes and bought hours; nobody else's.
+- 2026-12-10: Labib's spoken voice speaks natural Saudi white Arabic («اللهجة السعودية البيضاء») when in Arabic, at a brisker, warmer pace with a light sense of humor, like a sharp personal assistant aware of what has been done and what is next; default Gemini voice changes from Kore (Firm) to Sulafat (Warm).
 - 2026-11-30: Every bot gets instructions and skills, written or uploaded, through the create-bot wizard. A bot can also have its own working folder.
 
 ## Where Rasikh runs

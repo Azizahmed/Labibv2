@@ -59,8 +59,8 @@ const EnvSchema = z.object({
   SPEECH_PROVIDER: z.enum(['gemini', 'fake', 'none']).default('none'),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_LIVE_MODEL: z.string().default('gemini-4-live'),
-  /** one of Google's prebuilt voices */
-  GEMINI_VOICE: z.string().default('Kore'),
+  /** one of Google's prebuilt voices (Sulafat: Warm) */
+  GEMINI_VOICE: z.string().default('Sulafat'),
   GEMINI_BASE_URL: z.string().url().default('https://generativelanguage.googleapis.com'),
   /** the spoken replies every account gets once, in seconds (15 minutes) */
   VOICE_FREE_SECONDS: int(900),

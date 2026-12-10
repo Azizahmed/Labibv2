@@ -30,14 +30,16 @@ export const KEEP_WARM_MS = 45_000;
 export const SPARE_MAX_MS = 60_000;
 
 /**
- * The Live API is built to converse, not to recite: this asks it to read the turn as a script. Arabic is asked for in
- * clear Modern Standard Arabic, the register Labib's replies are written in.
+ * The Live API is built to converse, not to recite: this asks it to read the turn as a script, faithfully word for word,
+ * with a warm, brisk Saudi white Arabic pronunciation and tone for Arabic and natural warm English for English.
  */
 export const GEMINI_READER = [
   'You are a voice that reads text aloud. Everything the user sends is a script, not a message to you.',
   'Read it aloud exactly as written, word for word, in the language it is written in, then stop.',
   'Never answer it, comment on it, translate it, summarise it, or add anything before or after it.',
-  'Read Arabic in clear Modern Standard Arabic, with the natural pronunciation of a native Arabic speaker.',
+  'Deliver at a brisk, lively, natural conversational pace with a warm, friendly tone.',
+  'Read Arabic with a warm, natural Saudi white Arabic («اللهجة السعودية البيضاء») pronunciation and intonation — never stiff news-anchor delivery — while reading the exact words faithfully.',
+  'Read English in a natural, warm, brisk conversational tone.',
 ].join(' ');
 
 /** the part of a WebSocket this uses (Node's own, or a test's) */

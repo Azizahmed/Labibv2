@@ -196,13 +196,13 @@ describe('Google Live: the session', () => {
     expect(s.sent).toHaveLength(2);
   });
 
-  it('uses the models Settings names, and Kore when no voice is chosen', async () => {
+  it('uses the models Settings names, and Sulafat when no voice is chosen', async () => {
     const voice = await boot();
     addGoogle({ ttsModel: 'gemini-3.8-live', sttModel: 'models/gemini-4-live' });
     script = (s, msg) => { reads(s, msg); if (msg.realtimeInput?.audioStreamEnd) hears(s, msg); };
     await voice.speak({ text: 'Hello there.', format: 'wav' });
     expect(sessions[0]!.sent[0]!.setup.model).toBe('models/gemini-3.8-live');
-    expect(sessions[0]!.sent[0]!.setup.generationConfig.speechConfig).toEqual({ voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } }, languageCode: 'en' });
+    expect(sessions[0]!.sent[0]!.setup.generationConfig.speechConfig).toEqual({ voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Sulafat' } }, languageCode: 'en' });
     // a conversational model asked to hear answers in audio (the only way it answers), told only to listen
     await voice.transcribe({ audio: pcm16k(1), format: 'pcm16' });
     const setup = sessions[1]!.sent[0]!.setup;

@@ -351,11 +351,11 @@ describe('a live call: what Google is sent', () => {
   };
   const provider = () => {
     const sockets: GoogleSocket[] = [];
-    const p = new GeminiLiveProvider({ apiKey: KEY, model: 'gemini-4-live', voice: 'Kore', baseUrl: 'https://generativelanguage.googleapis.com', connect: (url) => { const s = new GoogleSocket(url); sockets.push(s); return s; } });
+    const p = new GeminiLiveProvider({ apiKey: KEY, model: 'gemini-4-live', voice: 'Sulafat', baseUrl: 'https://generativelanguage.googleapis.com', connect: (url) => { const s = new GoogleSocket(url); sockets.push(s); return s; } });
     return { p, sockets };
   };
 
-  it('sets the session up for speech to speech, with no thinking level', async () => {
+  it('sets the session up for speech to speech, with Sulafat voice and no thinking level', async () => {
     const { p, sockets } = provider();
     const { e } = events();
     await p.open({ language: 'ar', systemInstruction: 'You are Appu.', tools: [ASK_AGENT] }, e);
@@ -363,7 +363,7 @@ describe('a live call: what Google is sent', () => {
     expect(s.url).toBe(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${KEY}`);
     expect(s.sent[0]).toEqual({ setup: {
       model: 'models/gemini-4-live',
-      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } }, languageCode: 'ar' } },
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Sulafat' } }, languageCode: 'ar' } },
       systemInstruction: { parts: [{ text: 'You are Appu.' }] },
       tools: [{ functionDeclarations: [ASK_AGENT] }],
       inputAudioTranscription: {}, outputAudioTranscription: {},

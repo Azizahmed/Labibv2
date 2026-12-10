@@ -6,14 +6,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { VoiceLiveSocket } from '@appubot/client';
-import type { Message } from '@appubot/protocol';
+import type { Message, Task } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
-import type { CoreDeps } from '../context';
+import type { CoreDeps, TasksHost } from '../context';
 import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { CloudFakeBackend } from './cloudFake';
-import { ASK_AGENT, LIVE_LIMITS, liveInstruction, type LiveCaller, type VoiceLiveEvent } from './voiceLive';
+import { ASK_AGENT, LIVE_LIMITS, liveInstruction, liveTaskHint, summarizeTasks, type LiveCaller, type VoiceLiveEvent } from './voiceLive';
 
 const ALLOWANCE = { available: true, remainingSeconds: 900, free: { seconds: 900, usedSeconds: 0 }, bought: { seconds: 0, usedSeconds: 0 }, extraHour: { amount: 1000, currency: 'SAR', display: 'SAR 10', interval: 'once', taxInclusive: true } };
 
@@ -198,7 +198,82 @@ describe('a live call: who the voice is told it is', () => {
     expect(text).toContain('User: What did we spend in March?');
     expect(text).toContain(ASK_AGENT);
     expect(text).toContain('start in Arabic');
+    expect(text).toContain('Saudi white Arabic');
+    expect(text).toContain('اللهجة السعودية البيضاء');
+    expect(text).toMatch(/personal assistant/i);
+    expect(text).toMatch(/brisk/i);
+    expect(text).toMatch(/warm/i);
+    expect(text).toMatch(/humor/i);
+    expect(text).toContain('أبشر');
     expect(text.length).toBeLessThanOrEqual(LIVE_LIMITS.total);
+    expect(liveTaskHint('check invoices')).toContain('اللهجة السعودية البيضاء');
+    expect(liveTaskHint('check invoices')).toMatch(/personal assistant/i);
+  });
+
+  it('includes open, in-progress and recently completed tasks without leaking notes, and stays bounded', async () => {
+    const now = Date.now();
+    const mkTask = (over: Partial<Task> & Pick<Task, 'id' | 'title' | 'status'>): Task => ({
+      notes: 'SECRET-TASK-NOTE',
+      priority: 'normal',
+      assignee: { kind: 'person' },
+      shared: false,
+      blockedBy: [],
+      source: { kind: 'person' },
+      suggested: [],
+      createdAt: now,
+      updatedAt: now,
+      ...over,
+    });
+    const items: Task[] = [
+      mkTask({ id: 't1', title: 'Review Q4 budget', status: 'in_progress', due: '2026-12-12', time: '14:00' }),
+      mkTask({ id: 't2', title: 'Call Riyadh supplier', status: 'todo', due: '2026-12-13' }),
+      mkTask({ id: 't3', title: 'Send March invoice', status: 'done', doneAt: now - 1000 }),
+    ];
+    const tasksHost: TasksHost = {
+      list: () => ({ items }),
+      add: () => { throw new Error('unused'); },
+      update: () => { throw new Error('unused'); },
+      remove: () => { throw new Error('unused'); },
+      syncGet: async () => ({ app: null, apps: [] }),
+      syncSet: async () => ({ app: null, apps: [] }),
+    };
+    const { live, bot } = await boot({ deps: { tasks: () => tasksHost } });
+    await live.start({ botId: bot.id, language: 'ar' }, ME, () => undefined);
+    const instruction: string = sockets.at(-1)!.of('start')[0].systemInstruction;
+    expect(instruction).toContain('Open / in progress:');
+    expect(instruction).toContain('[in progress] Review Q4 budget (due 2026-12-12 14:00)');
+    expect(instruction).toContain('[todo] Call Riyadh supplier (due 2026-12-13)');
+    expect(instruction).toContain('Recently completed:');
+    expect(instruction).toContain('[done] Send March invoice');
+    expect(instruction).not.toContain('SECRET-TASK-NOTE');
+
+    // bounded summary even with many tasks
+    const many = Array.from({ length: 30 }, (_, i) => mkTask({
+      id: `m${i}`, title: `Task number ${i} ${'z'.repeat(100)}`, status: i < 20 ? 'todo' : 'done', doneAt: i >= 20 ? now - i : undefined,
+    }));
+    expect(summarizeTasks(many).length).toBeLessThanOrEqual(LIVE_LIMITS.tasks);
+  });
+
+  it('starts cleanly when the tasks host is absent or throws', async () => {
+    // absent (default boot has no tasks host)
+    const c1 = await calling();
+    expect(c1.server.of('start')[0].systemInstruction).not.toContain('Current tasks');
+    c1.live.stop({ sessionId: c1.sessionId }, ME);
+    await core.stop();
+
+    // throws on list
+    const brokenTasks: TasksHost = {
+      list: () => { throw new Error('disk gone'); },
+      add: () => { throw new Error('unused'); },
+      update: () => { throw new Error('unused'); },
+      remove: () => { throw new Error('unused'); },
+      syncGet: async () => ({ app: null, apps: [] }),
+      syncSet: async () => ({ app: null, apps: [] }),
+    };
+    const { live, bot } = await boot({ deps: { tasks: () => brokenTasks } });
+    const started = await live.start({ botId: bot.id, language: 'ar' }, ME, () => undefined);
+    expect(started.sessionId).toBeTruthy();
+    expect(sockets.at(-1)!.of('start')[0].systemInstruction).not.toContain('Current tasks');
   });
 
   it('holds nothing from the Vault, a .env or any file but the memory', async () => {
