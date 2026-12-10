@@ -1661,6 +1661,17 @@ export const Methods = {
   },
   /** LABIB: stop a streamed reading (the person talked over it): no more audio comes, and the server counts what it had made */
   'voice.speak.stop': { params: z.object({ stream: z.string().min(8).max(64) }), result: z.object({ ok: z.literal(true) }) },
+  // LABIB: a live call (item 83): speech to speech with Gemini 4 Live through Labib's server, in the bot's voice
+  // thread (services/voiceLive.ts). The window sends the mic as it comes and hears `voice.live.event`s on the
+  // connection that started the call. Real work goes to the bot's own agent (`ask_agent` → a chat turn), so every
+  // permission and tool is the chat's. Needs no speech model on the computer. Fails as `voice_unavailable` (`data.why`).
+  'voice.live.start': {
+    params: z.object({ botId: Id, threadId: Id.optional(), language: SpeechLanguage.optional() }),
+    result: z.object({ sessionId: z.string(), threadId: Id, allowance: VoiceAllowanceSchema.optional() }),
+  },
+  /** the mic: base64 of 16-bit little-endian mono PCM at 16 kHz, about a tenth of a second at a time; `end`: it went quiet (muted) */
+  'voice.live.audio': { params: z.object({ sessionId: z.string(), pcm: z.string().max(180_000), end: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  'voice.live.stop': { params: z.object({ sessionId: z.string() }), result: z.object({ ok: z.literal(true) }) },
   /**
    * A stored recording or reading (a `voice` part's file: OGG/Opus, WebM, anything this computer decodes; a WAV is
    * answered as it is) as a WAV file this computer makes once and keeps (the same one answered next time), for a
@@ -1802,6 +1813,22 @@ export const Events = {
    * base64 of 16-bit little-endian mono PCM at `sampleRate`, `seq` from 0.
    */
   'voice.speak.audio': z.object({ stream: z.string(), seq: z.number().int().nonnegative(), audio: z.string(), sampleRate: z.number().int().positive() }),
+  /**
+   * LABIB: what happens in a live call (`voice.live.start`), to the connection that started it only. `audio`: the next
+   * piece of the voice (base64 of 16-bit little-endian mono PCM at `sampleRate`); `interrupted`: the person talked over
+   * it, so what still waits to play is dropped; the transcripts are the words so far of the turn being said;
+   * `toolStart`/`toolDone`: the bot's agent is doing real work (its cards land in the thread); `ended`: the call is over.
+   */
+  'voice.live.event': z.discriminatedUnion('type', [
+    z.object({ sessionId: z.string(), type: z.literal('audio'), seq: z.number().int().nonnegative(), audio: z.string(), sampleRate: z.number().int().positive() }),
+    z.object({ sessionId: z.string(), type: z.literal('inputTranscript'), text: z.string(), final: z.boolean().optional() }),
+    z.object({ sessionId: z.string(), type: z.literal('outputTranscript'), text: z.string(), final: z.boolean().optional() }),
+    z.object({ sessionId: z.string(), type: z.literal('interrupted') }),
+    z.object({ sessionId: z.string(), type: z.literal('turnComplete') }),
+    z.object({ sessionId: z.string(), type: z.literal('toolStart'), id: z.string(), task: z.string(), messageId: Id.optional() }),
+    z.object({ sessionId: z.string(), type: z.literal('toolDone'), id: z.string(), ok: z.boolean(), messageId: Id.optional(), cards: z.number().int().nonnegative().optional() }),
+    z.object({ sessionId: z.string(), type: z.literal('ended'), why: z.enum(['stopped', 'allowance', 'signed_out', 'unreachable', 'off', 'failed']), message: z.string().optional(), allowance: VoiceAllowanceSchema.optional() }),
+  ]),
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
   // LABIB: a bot's pages in the Labib browser changed (opened, closed, title, address, loading, busy, docked) or a site

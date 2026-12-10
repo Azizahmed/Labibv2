@@ -5,7 +5,7 @@ import type { InviteMailer, OtpSender, PasswordResetMailer } from './adapters/me
 import type { GoogleOAuth } from './adapters/google';
 import type { ComputerControl, ComputerProvider } from './adapters/compute/types';
 import type { PaymentProvider } from './adapters/payment/types';
-import type { SpeechProvider } from './adapters/speech/types';
+import type { LiveProvider, SpeechProvider } from './adapters/speech/types';
 import { hmacHex, newId, safeEqual, sleep, type Clock } from './util';
 
 /** everything the services share: configuration, the repository, the adapters and the clock */
@@ -17,6 +17,8 @@ export interface Ctx {
   control: ComputerControl;
   /** who reads replies aloud (SPEECH_PROVIDER); null: no speech, replies stay text */
   speech: SpeechProvider | null;
+  /** who a live call talks with, speech to speech (the same SPEECH_PROVIDER); null or unset: no live calls */
+  live?: LiveProvider | null;
   messenger: OtpSender & InviteMailer;
   /** the password-reset email (none configured yet: the reset page points to support) */
   resetMailer: PasswordResetMailer;

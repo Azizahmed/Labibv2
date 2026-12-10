@@ -7,3 +7,4 @@ export { pairWithCode, checkHealth, probeHosts, pickReachableHost, uploadFile, u
 export { GatewayError } from './errors';
 export * from './connect';
 export * from './cloudApi';
+export * from './voiceLive'; // LABIB: a live call's line to Labib's server

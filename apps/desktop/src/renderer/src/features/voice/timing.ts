@@ -40,12 +40,14 @@ let nextId = 1;
 
 /** A turn's clock, started when its end is noticed. */
 export class TurnClock {
-  private readonly t0 = performance.now();
+  private readonly t0: number;
   readonly record: TurnTiming;
   private closed = false;
 
-  constructor(quietMs: number) {
-    this.record = { id: nextId++, at: Date.now(), quietMs, marks: {} };
+  /** `since`: when the turn's end was noticed on `performance.now()`'s clock, if not now (LABIB: a live call learns it when the voice answers) */
+  constructor(quietMs: number, since = performance.now()) {
+    this.t0 = since;
+    this.record = { id: nextId++, at: Date.now() - Math.max(0, Math.round(performance.now() - since)), quietMs, marks: {} };
   }
 
   /** A stage reached (only the first time counts); the first sound ends the record. */

@@ -8,6 +8,7 @@ import { RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
 import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import type { LiveCaller, VoiceLiveEvent } from './services/voiceLive'; // LABIB: live calls (item 83)
 import { notRunText } from '@labib/outward'; // LABIB: what a bot hears when its outward action didn't run
 import { refuseOfficeRename } from './services/officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 import { installSkill } from './services/skillInstall'; // LABIB: Marketplace › Upload skill (wave 4)
@@ -53,6 +54,9 @@ export function checkOwnAccount(method: MethodName, params: unknown, cx: CallCtx
   if (id && !s.accounts.mayUse(id, s.logins.scopeOfCall(cx))) throw new RpcError('not_found', `Agent not found: ${id}`);
 }
 
+/** LABIB: who a live call is for: the device that started it (and on a team's computer, its member) */
+const liveCaller = (cx: CallCtx): LiveCaller => ({ via: cx.role === 'owner' ? 'desktop' : 'mobile', deviceId: cx.deviceId, ...(cx.member ? { member: cx.member } : {}) });
+
 type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
 export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => MethodResult<M> | Promise<MethodResult<M>> };
 
@@ -69,6 +73,8 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'settings.get', 'system.info', 'system.ping',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.speak.stop', 'voice.warm', 'voice.convert',
+  // LABIB: a live call with a bot (item 83): what it has done goes through the bot's own chat turn, as `chat.send`
+  'voice.live.start', 'voice.live.audio', 'voice.live.stop',
   // LABIB: how many spoken minutes are left (buying an hour stays with the owner: `voice.allowance.buy`)
   'voice.allowance',
   // LABIB: My tasks: a limited member's own and the team's shared ones only (labib/packages/tasks decides which)
@@ -896,6 +902,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'voice.allowance': (p) => s.voice.speech.allowance(p.refresh),
     'voice.allowance.buy': () => s.voice.speech.buy(),
     'voice.speak.stop': (p) => { s.voice.stopStream(p.stream); return { ok: true as const }; }, // LABIB
+    // LABIB: a live call (services/voiceLive.ts): its events go to the connection that started it alone (no seq), else
+    // to every app (a caller without a connection of its own: the tests, an embedded core)
+    'voice.live.start': (p, cx) => {
+      const conn = cx.conn;
+      const send = conn?.send as unknown as ((event: 'voice.live.event', payload: VoiceLiveEvent) => boolean | void) | undefined;
+      return s.voice.live.start(p, liveCaller(cx), send ? (e) => send('voice.live.event', e) : (e) => { ctx.bus.emit('voice.live.event', e); });
+    },
+    'voice.live.audio': (p, cx) => s.voice.live.audio(p, liveCaller(cx)),
+    'voice.live.stop': (p, cx) => s.voice.live.stop(p, liveCaller(cx)),
     'voice.speak': async (p, cx) => {
       const o = { text: p.text, language: p.language, voice: p.voice, live: p.live, /* LABIB: its own voice */ botId: p.botId };
       // LABIB: a call's reading goes to the asking connection piece by piece while Labib's server makes it

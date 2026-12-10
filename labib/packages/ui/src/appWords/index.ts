@@ -558,7 +558,7 @@ const NAV_TITLES: Record<string, string> = {
   Links: 'labib.app.nav.links', Credits: 'labib.app.nav.credits', 'What’s new': 'labib.app.nav.whatsNew', Permissions: 'labib.app.nav.permissions',
   'Speech model': 'labib.app.nav.speechModel', 'All speech models': 'labib.app.nav.allSpeech', 'Which language?': 'labib.app.nav.language',
   'Voice model': 'labib.app.nav.voiceModel', 'All voice models': 'labib.app.nav.allVoice', Voice: 'labib.app.nav.voice',
-  Hearing: 'labib.hearing.title', 'The language you speak': 'labib.hearing.language', 'Spoken replies': 'labib.speech.title',
+  Dictation: 'labib.hearing.title', 'The language you speak': 'labib.hearing.language', 'Live calls': 'labib.speech.title',
   'Answer voice messages with voice': 'labib.app.nav.telegramVoice', Storage: 'labib.app.nav.storage', 'Space used': 'labib.app.storage.title',
   'Keep files in chats': 'labib.app.storage.keepFiles', 'Keep logs': 'labib.app.storage.keepLogs',
 };

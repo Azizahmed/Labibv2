@@ -127,9 +127,9 @@ describe('the Connectivity page (wave 2, #12)', () => {
 
 describe('the search', () => {
   it('lands each result on its page, at its place there', () => {
-    // LABIB: Voice's rows are hearing and the spoken replies now; no model is named
-    const r = searchSettings(settingRows(), 'spoken replies')[0]!;
-    expect(r).toMatchObject({ section: 'voice', anchor: 'setting-spoken-replies' });
+    // LABIB: Voice's rows are dictation and live calls now (item 83); no model is named
+    const r = searchSettings(settingRows(), 'live calls')[0]!;
+    expect(r).toMatchObject({ section: 'voice', anchor: 'setting-live-calls' });
     const ws = searchSettings(settingRows(), 'workspace')[0]!;
     // the Workspace page is named Workspace now, not General (it stands beside General in the column)
     expect(ws).toMatchObject({ section: 'workspace', label: 'Workspace' });

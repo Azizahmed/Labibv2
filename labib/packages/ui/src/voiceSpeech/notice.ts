@@ -41,6 +41,6 @@ export function speechPrice(lang: string, price: { amount: number; currency: str
 }
 
 /** Settings › Voice's titles in English: the page says them in the interface's language, and its search lands on them */
-export const HEARING_TITLE = 'Hearing';
+export const HEARING_TITLE = 'Dictation';
 export const SPOKEN_LANGUAGE_TITLE = 'The language you speak';
-export const SPOKEN_REPLIES_TITLE = 'Spoken replies';
+export const SPOKEN_REPLIES_TITLE = 'Live calls';

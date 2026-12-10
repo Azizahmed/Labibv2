@@ -15,7 +15,6 @@
 // sooner after a finished sentence than mid-sentence, and audio far fainter than your voice (or Whisper's words for
 // silence) is never sent (`endpoint.ts`). The next recording opens as soon as a turn ends: speech within `GRACE_MS` of
 // it being sent, before the reply makes a sound, continues it (the bot's turn is cancelled and both parts go as one).
-import { create } from 'zustand';
 import type { Message, SpeechLanguage } from '@appubot/protocol';
 import { findVoiceModel } from '@appubot/protocol';
 import { loadConversation, questionGone, sentShown, showSending, unsentShown } from '../../lib/actions';
@@ -47,6 +46,8 @@ import { replyText } from './replyText'; // LABIB
 import { heardWith } from './models'; // LABIB
 import { getLocale } from '@appubot/chat-core'; // LABIB
 import type { VoiceSpeechWhy } from '@labib/ui/voiceSpeech'; // LABIB: a reply the voice can't speak is written on the call board
+import { IDLE, setVoiceState, useVoiceState } from './voiceState'; // LABIB
+import { LiveSession, type CallSession } from './liveCall'; // LABIB: live calls (item 83)
 
 /** how often the speech models' lease is renewed while voice mode is open (it runs out after `VOICE_WARM_MS`) */
 const WARM_EVERY_MS = 20_000;
@@ -55,26 +56,9 @@ const SAID_KEEP = 4;
 /** the longest a cut-in's words may take to be heard */
 const VERIFY_TIMEOUT_MS = 10_000;
 
-export type VoicePhase = 'starting' | 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'offline' | 'error';
-
-export interface VoiceConversationState {
-  phase: VoicePhase;
-  /** the mic is off until unmuted (the bot still speaks) */
-  muted: boolean;
-  /** what you said: live while you speak, then the message sent */
-  heard: string;
-  /** the part of the reply being read now */
-  said: string;
-  /** the mic's loudness now, 0..1 */
-  level: number;
-  error: string | null;
-  /** LABIB: the replies the voice couldn't speak in this call (message id → why): the call board writes them out */
-  unspoken: Record<string, VoiceSpeechWhy>;
-}
-
-const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, unspoken: {} };
-export const useVoiceState = create<VoiceConversationState>(() => IDLE);
-const set = (patch: Partial<VoiceConversationState>) => useVoiceState.setState(patch);
+// LABIB: the call's state lives in voiceState.ts, shared with the live call (liveCall.ts)
+export { useVoiceState, type VoicePhase, type VoiceConversationState } from './voiceState';
+const set = setVoiceState;
 
 /** The bot's reply being followed and read as it streams. */
 interface Reply {
@@ -138,7 +122,12 @@ function openQuestionIn(threadId: string): { questionId: string; messageId: stri
   return null;
 }
 
-class Session {
+/**
+ * LABIB (item 83): the call turn by turn, as it ran before live calls: this window hears with the speech model, sends
+ * what you said as a message and has the reply read aloud. Kept for a computer from before live calls
+ * (`voice.live.start` is `unknown_method` there); every other call is a `LiveSession` (liveCall.ts).
+ */
+class Session implements CallSession {
   alive = true;
   /** the speech models are there: the mic may open */
   private ready = false;
@@ -856,7 +845,7 @@ async function hearRecording(blob: Blob): Promise<Heard> {
   return { text: await hear(pcm16), segments: 1, durationMs };
 }
 
-let session: Session | null = null;
+let session: CallSession | null = null;
 let unwatch: (() => void) | null = null;
 
 /** Voice mode for a bot's chat (`threadId` null: its first message makes the thread). */
@@ -866,7 +855,15 @@ export function startVoice(botId: string, threadId: string | null): void {
   session?.end();
   useVoiceState.setState(IDLE);
   setState({ voiceMode: { botId, threadId } });
-  session = new Session(botId, threadId);
+  // LABIB (item 83): a live call, speech to speech: nothing to download, no speech model on this computer. A computer
+  // from before live calls runs the call turn by turn instead (it hears with the speech model, as it did)
+  const live: CallSession = new LiveSession(botId, threadId, () => {
+    if (session !== live) return;
+    useVoiceState.setState({ ...IDLE, muted: useVoiceState.getState().muted });
+    session = new Session(botId, live.threadId);
+    void session.start();
+  });
+  session = live;
   watch();
   void session.start();
 }

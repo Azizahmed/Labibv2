@@ -1,5 +1,5 @@
 import type { CloudVoiceAllowance, CloudVoiceCheckoutResponse, CloudVoiceSpeakRequest, CloudVoiceSpeakResponse, CloudVoiceStreamDone, CloudVoiceWarmRequest } from '@appubot/protocol';
-import { SpeechError, speechMs, type SpeechOptions, type SpeechResult } from '../adapters/speech/types';
+import { SpeechError, pcmMs, speechMs, type LiveEvents, type LiveSession, type LiveSetup, type SpeechOptions, type SpeechResult } from '../adapters/speech/types';
 import { computerIdFromBackendToken, type Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, PaymentRow, VoiceUsageRow } from '../db/tables';
@@ -30,6 +30,8 @@ const MONTH = 30 * DAY;
 export const VOICE_HOUR_SECONDS = 3_600;
 /** readings one account may have under way at once (a call asks for the next sentence while one plays) */
 const AT_ONCE = 3;
+/** a live call's voice is counted against the account at least this often while it talks */
+export const LIVE_CHECKPOINT_MS = 10_000;
 
 /**
  * Who a reading is counted against: the account whose free minutes and bought hours are spent, and, for a team's
@@ -71,6 +73,19 @@ export async function creditVoiceHour(ctx: Ctx, pay: PaymentRow): Promise<void> 
   try {
     await ctx.repo.voicePurchases.insert({ id: pay.id, accountId: pay.accountId, seconds: pay.meta.voiceSeconds ?? VOICE_HOUR_SECONDS, amount: pay.amount, currency: pay.currency, paidAt: ctx.clock() });
   } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+}
+
+/** A live call under way: the voice's session and the count of what it says. */
+export interface VoiceLiveCall {
+  session: LiveSession;
+  /** the allowance as last written */
+  allowance(): CloudVoiceAllowance;
+  /** a piece of voice was made; `false`: the minutes are used up (it was still made, and is counted) */
+  add(bytes: number, sampleRate: number): boolean;
+  /** what was made so far is written against the payer now */
+  checkpoint(): Promise<CloudVoiceAllowance>;
+  /** closes the voice, writes the rest and frees the place; safe to call twice */
+  end(why: string): Promise<{ durationMs: number; allowance: CloudVoiceAllowance }>;
 }
 
 export class VoiceService {
@@ -223,6 +238,84 @@ export class VoiceService {
     return async (opts) => {
       const r = await run(opts);
       return { done: true, durationMs: r.ms, ...(r.out?.cut || !r.out ? { cut: true } : {}), allowance: this.view(r.row, r.g), ...(r.out?.timing ? { timing: r.out.timing } : {}) };
+    };
+  }
+
+  /**
+   * `GET /v1/voice/live` (item 83): a live call may start: live speech is on, the payer has minutes left and not too
+   * many readings or calls under way (a call takes one of `AT_ONCE`). Opens the voice and answers the call's meter.
+   *
+   * What is counted is the voice the provider made (its bytes as milliseconds, on this server, never what the app
+   * says it heard): written against the payer every `LIVE_CHECKPOINT_MS` of voice at the latest, at each turn's end
+   * and at the call's. `add` answers `false` once nothing is left: the caller then ends the call (`end`).
+   */
+  async live(p: VoicePayer, setup: LiveSetup, events: LiveEvents): Promise<VoiceLiveCall> {
+    const live = this.ctx.live;
+    if (!live) throw E.voiceUnavailable('Live calls aren’t turned on.');
+    const account = p.account;
+    const now = this.ctx.clock();
+    let g = await this.grants(p, now);
+    let row = await this.row(p, now);
+    if (voiceLeft(row, g).total <= 0) throw E.voiceAllowanceEnded();
+    const n = this.underWay.get(account.id) ?? 0;
+    if (n >= AT_ONCE) throw E.rateLimited(1, 'Too many calls at once. Try again in a moment.');
+    this.underWay.set(account.id, n + 1);
+    let freed = false;
+    const free = () => {
+      if (freed) return;
+      freed = true;
+      const left = (this.underWay.get(account.id) ?? 1) - 1;
+      if (left > 0) this.underWay.set(account.id, left); else this.underWay.delete(account.id);
+    };
+    const t0 = Date.now();
+    /** voice made and not yet written down; all of it; the last write, one at a time */
+    let pending = 0;
+    let total = 0;
+    let writing: Promise<void> = Promise.resolve();
+    const write = (): Promise<void> => {
+      const ms = pending;
+      pending = 0;
+      writing = writing.then(async () => {
+        // the grants are read again: a month may have turned, an hour may have been bought meanwhile
+        g = await this.grants(p, this.ctx.clock());
+        row = ms > 0 ? await this.charge(p, g, ms) : await this.row(p, this.ctx.clock());
+      }).catch((e: unknown) => { pending += ms; this.ctx.log(`voice: a live call's count couldn’t be written: ${e instanceof Error ? e.message : String(e)}`); });
+      return writing;
+    };
+    let session: LiveSession;
+    try {
+      session = await live.open(setup, events);
+    } catch (e) {
+      free();
+      if (!(e instanceof SpeechError)) throw e;
+      this.ctx.log(`voice: ${live.name} couldn’t open a live call (${e.kind}): ${e.message}`);
+      throw E.voiceUnavailable();
+    }
+    let ended = false;
+    return {
+      session,
+      allowance: () => this.view(row, g),
+      add: (bytes, sampleRate) => {
+        const ms = pcmMs(bytes, sampleRate);
+        pending += ms;
+        total += ms;
+        const left = voiceLeft(row, g).total;
+        if (pending >= left) { void write(); return false; }
+        if (pending >= LIVE_CHECKPOINT_MS) void write();
+        return true;
+      },
+      checkpoint: async () => { await write(); return this.view(row, g); },
+      end: async (why) => {
+        if (!ended) {
+          ended = true;
+          try { session.close(); } catch { /* already gone */ }
+          await write();
+          free();
+          // one line per call: sizes and times, never a word of it
+          this.ctx.log(`voice: live session on ${live.name} ended (${why}): ${Math.round(total)} ms of voice in ${Date.now() - t0} ms`);
+        }
+        return { durationMs: Math.round(total), allowance: this.view(row, g) };
+      },
     };
   }
 
