@@ -8,7 +8,7 @@
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { offersFastMode, type Bot } from '@appubot/protocol';
+import { VOICE_OFFER, offersFastMode, type Bot } from '@appubot/protocol';
 // LABIB: whose logins a team bot uses is said by @labib/ui/appWords (botLoginsWords)
 import { AlertCircle, ChevronLeft, ChevronRight, Share2 } from '../../components/ui/icons';
 import { EmptyState, Icon, MarkdownEditor, Select, SettingsCard, Switch, cn } from '../../components/ui';
@@ -240,8 +240,10 @@ export function BotPanel() {
           <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label={t('labib.app.bot.chiefSwitch')} />
         </Row>
         <LoginsRow bot={bot} />
-        {/* LABIB: the bot's own voice: this computer's voices or a cloud provider's */}
-        <BotVoiceRow kit={{ Row, Select }} bridge={LABIB_VOICE_BRIDGE} bot={bot} voice={voiceSettings} onSave={(voice) => save({ voice })} />
+        {/* LABIB (item 87): the bot's own voice: hidden while Labib's server speaks and no local/user voice providers are offered (`VOICE_OFFER`) */}
+        {VOICE_OFFER.providers || VOICE_OFFER.tts.length > 0 ? (
+          <BotVoiceRow kit={{ Row, Select }} bridge={LABIB_VOICE_BRIDGE} bot={bot} voice={voiceSettings} onSave={(voice) => save({ voice })} />
+        ) : null}
         <button
           type="button"
           onClick={() => ui.openApps('connected')}
